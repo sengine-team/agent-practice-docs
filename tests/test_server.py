@@ -62,6 +62,28 @@ def test_find_docs_autoreindexes_on_change(tmp_path: Path):
     assert hits[0]["reindexed_at"]  # freshness stamp present
 
 
+def test_find_docs_caution_surfaced(tmp_path: Path):
+    """A doc with 'Do not read when:' surfaces caution in its find_docs hit (D-4)."""
+    repo = make_git_repo(tmp_path, {
+        "docs/gated.md": (
+            "# Gated Doc\n\n"
+            "## Agent Index\n\n"
+            "- **Kind:** spec\n"
+            "- **Status:** active\n"
+            "- **Do not read when:** building books\n\n"
+            "Some content about gated workflows.\n"
+        ),
+    })
+    tools = build_tools(repo)
+    hits = tools.find_docs("gated workflows")
+    assert hits, "Expected at least one hit"
+    gated = next((h for h in hits if h["path"] == "docs/gated.md"), None)
+    assert gated is not None, "Expected docs/gated.md in hits"
+    assert gated.get("caution") == "building books", (
+        f"Expected caution='building books'; got {gated.get('caution')!r}"
+    )
+
+
 def test_ensure_fresh_lock_limits_rebuilds(tmp_path: Path):
     """Concurrent calls after a file change should trigger ≤1 build_index (D-2)."""
     import threading
