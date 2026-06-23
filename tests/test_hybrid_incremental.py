@@ -96,25 +96,38 @@ def test_incremental_reindex_only_reembeds_changed_chunks(tmp_path):
     repo = _make_repo(tmp_path)
     db_path = tmp_path / "idx.db"
 
-    # First index
+    # First index — record b.md chunk_ids
     build_index(repo, Config(roots=["docs"]), db_path)
+    con = sqlite3.connect(str(db_path))
+    try:
+        b_ids_before = {
+            row[0] for row in con.execute(
+                "SELECT chunk_id FROM chunk_meta WHERE doc_path=?", ("docs/b.md",)
+            )
+        }
+    finally:
+        con.close()
 
-    # Modify only one doc
+    assert b_ids_before, "b.md must have at least one chunk after first index"
+
+    # Modify only a.md — b.md is unchanged
     (repo / "docs" / "a.md").write_text("# Alpha\n\nCompletely new content here.\n")
 
-    # Second index (same db_path)
+    # Second index (same db_path) — incremental path
     build_index(repo, Config(roots=["docs"]), db_path)
 
     con = sqlite3.connect(str(db_path))
-    ids_after = {row[0] for row in con.execute("SELECT chunk_id FROM chunk_meta")}
-    # chunk_meta entries for b.md should have same IDs (not reembedded)
-    b_ids_after = {
-        row[0] for row in con.execute(
-            "SELECT chunk_id FROM chunk_meta WHERE doc_path=?", ("docs/b.md",)
-        )
-    }
-    con.close()
+    try:
+        b_ids_after = {
+            row[0] for row in con.execute(
+                "SELECT chunk_id FROM chunk_meta WHERE doc_path=?", ("docs/b.md",)
+            )
+        }
+    finally:
+        con.close()
 
-    # b.md didn't change, so it should not have been dropped and reinserted
-    # (its chunk_ids remain in the set)
-    assert b_ids_after.issubset(ids_after), "b.md chunks should persist across reindex"
+    # b.md didn't change — its chunk_ids must be IDENTICAL (not just present)
+    assert b_ids_before == b_ids_after, (
+        f"b.md chunks should have the same IDs after incremental reindex "
+        f"(before={b_ids_before}, after={b_ids_after})"
+    )
