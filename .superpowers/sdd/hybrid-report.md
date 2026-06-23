@@ -11,7 +11,7 @@
 | B | ff1c687 + eda76d5 | feat(hybrid): embed.py — resident bge-m3 singleton with CUDA + graceful degradation | GREEN |
 | C | 99ebe7d + df28716 | feat(hybrid): HybridBackend — sqlite-vec KNN + normalized-weighted BM25/vec fusion | GREEN |
 | D | 19eef62 + 7c8d9ca | feat(hybrid): wire HybridBackend as runtime default; incremental re-embed on reindex | GREEN |
-| E | (this commit) | feat(hybrid): eval harness + README + hybrid-report.md | GREEN |
+| E | 34a3011 | feat(hybrid): eval harness + README + hybrid-report.md | GREEN |
 
 ## Model
 
