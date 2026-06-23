@@ -21,8 +21,17 @@ def _load(repo: Path) -> Index:
 
 
 @app.command()
-def search(query: str, repo: Path = Path("."), limit: int = 10) -> None:
-    for hit in search_docs(_load(repo), query, limit=limit):
+def search(
+    query: str,
+    repo: Path = Path("."),
+    limit: int = 10,
+    kind: list[str] = typer.Option(None),
+    level: list[str] = typer.Option(None),
+    status: list[str] = typer.Option(None),
+) -> None:
+    for hit in search_docs(
+        _load(repo), query, kinds=kind, levels=level, statuses=status, limit=limit
+    ):
         flag = f"  [{hit.excluded_reason}]" if hit.excluded_reason else ""
         typer.echo(f"{hit.path}  ({hit.status}){flag}")
 

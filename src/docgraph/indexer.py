@@ -107,6 +107,89 @@ def _node_from(rel: str, parsed: ParsedDoc, repo_root: Path, cfg: Config) -> Nod
     )
 
 
+_CONVENTION_KIND_MAP: dict[str, EdgeKind] = {
+    "promotes": EdgeKind.promotes_to,
+    "supersedes": EdgeKind.supersedes,
+    "superseded": EdgeKind.superseded_by,
+    "feeds": EdgeKind.feeds,
+    "fed": EdgeKind.fed_by,
+    "blocks": EdgeKind.blocks,
+    "blocked": EdgeKind.blocked_by,
+    "evidence": EdgeKind.evidence,
+}
+
+_MD_LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+
+
+def _convention_edges(
+    rel: str,
+    block: dict,
+    node: Node,
+    known: set[str],
+    heading_index: dict[str, set[str]],
+    repo_root: Path,
+) -> list[Edge]:
+    """Build typed convention edges from a doc's agent_index block."""
+    result: list[Edge] = []
+    for key, edge_kind in _CONVENTION_KIND_MAP.items():
+        value = block.get(key)
+        if not value:
+            continue
+        value = str(value).strip()
+
+        # Extract targets from markdown links first
+        targets = _MD_LINK_RE.findall(value)
+
+        # Fall back: bare path token (no spaces, contains / or ends with .md)
+        if not targets:
+            stripped = value.strip()
+            if " " not in stripped and ("/" in stripped or stripped.endswith(".md")):
+                targets = [stripped]
+
+        if not targets:
+            node.parse_warnings.append(f"{key}: could not extract target from {value!r}")
+            continue
+
+        is_evidence = edge_kind == EdgeKind.evidence
+        for raw_target in targets:
+            # Strip anchor from target path (like refers_to does)
+            path_part, anchor = (raw_target.split("#", 1) + [None])[:2]  # type: ignore[list-item]
+
+            if is_evidence:
+                dst = path_part
+                resolved = (repo_root / path_part).exists()
+                result.append(
+                    Edge(
+                        src=rel,
+                        dst=dst,
+                        kind=edge_kind,
+                        source_line=None,
+                        raw_target=raw_target,
+                        anchor=None,
+                        resolved=resolved,
+                        external=True,
+                    )
+                )
+            else:
+                dst = _norm_join(rel, path_part)
+                resolved = dst in known and (
+                    anchor is None or anchor in heading_index.get(dst, set())
+                )
+                result.append(
+                    Edge(
+                        src=rel,
+                        dst=dst,
+                        kind=edge_kind,
+                        source_line=None,
+                        raw_target=raw_target,
+                        anchor=anchor,
+                        resolved=resolved,
+                        external=False,
+                    )
+                )
+    return result
+
+
 def build_index(repo_root: Path, config: Config, db_path: Path) -> Index:
     rels = [str(p) for p in discover_docs(
         repo_root, config.roots, config.mode, extra_excludes=config.exclude
@@ -124,6 +207,7 @@ def build_index(repo_root: Path, config: Config, db_path: Path) -> Index:
         mtimes[rel] = st.st_mtime + st.st_size  # cheap change signal
 
     nodes = [_node_from(rel, parsed_map[rel], repo_root, config) for rel in rels]
+    node_map = {n.path: n for n in nodes}
     heading_index = {rel: set(parsed_map[rel].heading_slugs) for rel in rels}
 
     edges: list[Edge] = []
@@ -146,6 +230,16 @@ def build_index(repo_root: Path, config: Config, db_path: Path) -> Index:
                     resolved=resolved,
                 )
             )
+
+    # Build convention edges from agent_index blocks
+    if config.convention == "agent-index":
+        for rel in rels:
+            block = parsed_map[rel].agent_index
+            if block:
+                node = node_map[rel]
+                edges.extend(
+                    _convention_edges(rel, block, node, known, heading_index, repo_root)
+                )
 
     backend = SqliteFtsBackend(db_path)
     backend.index(nodes, bodies)

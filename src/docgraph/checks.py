@@ -88,4 +88,4 @@ def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
 
 
 def has_blocking(issues: list[Issue]) -> bool:
-    return any(i.type not in _ADVISORY and i.severity != "advisory" for i in issues)
+    return any(i.severity == "error" for i in issues)

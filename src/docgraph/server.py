@@ -24,12 +24,21 @@ class Tools:
         if current_mtimes(self.repo, self.index.config) != self.index.mtimes:
             self.index = build_index(self.repo, self.index.config, self.db)
 
-    def find_docs(self, query: str, limit: int = 10) -> list[dict]:
+    def find_docs(
+        self,
+        query: str,
+        limit: int = 10,
+        kinds: list[str] | None = None,
+        levels: list[str] | None = None,
+        statuses: list[str] | None = None,
+    ) -> list[dict]:
         self._ensure_fresh()
         stamp = self.index.reindexed_at
         return [
             {**vars(h), "reindexed_at": stamp}
-            for h in search_docs(self.index, query, limit=limit)
+            for h in search_docs(
+                self.index, query, kinds=kinds, levels=levels, statuses=statuses, limit=limit
+            )
         ]
 
     def doc_neighbors(self, path: str, depth: int = 1) -> dict:
@@ -82,9 +91,15 @@ def build_server(repo: Path) -> FastMCP:
     tools = build_tools(repo)
 
     @mcp.tool()
-    def find_docs(query: str, limit: int = 10) -> list[dict]:
+    def find_docs(
+        query: str,
+        limit: int = 10,
+        kinds: list[str] | None = None,
+        levels: list[str] | None = None,
+        statuses: list[str] | None = None,
+    ) -> list[dict]:
         """Lexical, lifecycle-aware search over the repo's markdown."""
-        return tools.find_docs(query, limit)
+        return tools.find_docs(query, limit, kinds=kinds, levels=levels, statuses=statuses)
 
     @mcp.tool()
     def doc_neighbors(path: str, depth: int = 1) -> dict:

@@ -54,3 +54,83 @@ def test_schema_skew_emits_issue(tmp_path: Path):
     repo = _repo(tmp_path, {"docs/a.md": "# A\n"})
     idx = build_index(repo, load_config(repo), tmp_path / "idx.db")
     assert any(i.type == "schema_skew" for i in list_issues(idx, types=["schema_skew"]))
+
+
+# M3: convention edges produce promotes_to edge + level_violation issue
+def test_convention_edge_promotes_to_and_level_violation(tmp_path: Path):
+    """C1->I0 via Promotes to: in agent_index should produce a promotes_to edge
+    AND trigger a level_violation issue (C1 is deeper than I0 on the lattice)."""
+    from docgraph.model import EdgeKind
+
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/a.md": (
+                "# A\n\n"
+                "## Agent Index\n"
+                "- **Kind:** spec\n"
+                "- **Level:** C1\n"
+                "- **Status:** active\n"
+                "- **Promotes to:** [B](b.md)\n"
+            ),
+            "docs/b.md": (
+                "# B\n\n"
+                "## Agent Index\n"
+                "- **Kind:** spec\n"
+                "- **Level:** I0\n"
+                "- **Status:** active\n"
+            ),
+        },
+    )
+    cfg = Config(roots=["docs"], convention="agent-index")
+    idx = build_index(repo, cfg, tmp_path / "idx.db")
+
+    # Should have a promotes_to edge from a.md -> b.md
+    promotes = [
+        e for e in idx.graph.edges
+        if e.kind == EdgeKind.promotes_to and e.src == "docs/a.md" and e.dst == "docs/b.md"
+    ]
+    assert promotes, "Expected a promotes_to edge from a.md to b.md"
+
+    # level_violation: C1 (src) -> I0 (dst) means src is DEEPER than dst -> violation
+    issues = list_issues(idx, types=["level_violation"])
+    assert any(i.type == "level_violation" and i.path == "docs/a.md" for i in issues), (
+        f"Expected level_violation on docs/a.md; got {issues}"
+    )
+
+
+# M3: cycle case -- X supersedes Y, Y supersedes X -> cycle issue
+def test_convention_edge_cycle_detected(tmp_path: Path):
+    """Bidirectional Supersedes via agent_index should produce a cycle issue."""
+    from docgraph.model import EdgeKind
+
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/x.md": (
+                "# X\n\n"
+                "## Agent Index\n"
+                "- **Kind:** spec\n"
+                "- **Status:** active\n"
+                "- **Supersedes:** [Y](y.md)\n"
+            ),
+            "docs/y.md": (
+                "# Y\n\n"
+                "## Agent Index\n"
+                "- **Kind:** spec\n"
+                "- **Status:** active\n"
+                "- **Supersedes:** [X](x.md)\n"
+            ),
+        },
+    )
+    cfg = Config(roots=["docs"], convention="agent-index")
+    idx = build_index(repo, cfg, tmp_path / "idx.db")
+
+    # Should have supersedes edges
+    sup = [e for e in idx.graph.edges if e.kind == EdgeKind.supersedes]
+    assert sup, "Expected supersedes edges"
+
+    issues = list_issues(idx, types=["cycle"])
+    assert any(i.type == "cycle" for i in issues), (
+        f"Expected cycle issue; got {issues}"
+    )
