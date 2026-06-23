@@ -127,6 +127,7 @@ def _encode(texts: list[str]) -> list[list[float]]:
             logger.warning("embed: CUDA OOM — retrying on CPU")
             import torch  # type: ignore[import-untyped]
             _MODEL.to(torch.device("cpu"))  # type: ignore[union-attr]
+            logger.info("embed: model permanently moved to CPU after OOM — all future encodes will use CPU")
             vecs = _MODEL.encode(
                 texts,
                 normalize_embeddings=True,

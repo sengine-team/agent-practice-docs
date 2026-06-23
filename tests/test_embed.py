@@ -5,17 +5,7 @@ IMPORTANT: these tests require the [semantic] extra to be installed
 """
 from __future__ import annotations
 
-import sys
-
 import pytest
-
-
-def _reload_embed():
-    """Force fresh import of embed (needed to test EMBED_AVAILABLE=False override)."""
-    if "docgraph.embed" in sys.modules:
-        del sys.modules["docgraph.embed"]
-    import docgraph.embed as m
-    return m
 
 
 def test_embed_available_flag():
