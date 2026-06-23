@@ -48,9 +48,14 @@ def _load_queries() -> list[dict]:
     return queries
 
 
+def _stable_sort(results: list[tuple[str, float]]) -> list[tuple[str, float]]:
+    """Sort by score descending, breaking ties by path ascending (deterministic)."""
+    return sorted(results, key=lambda x: (-x[1], x[0]))
+
+
 def _top5_paths(results: list[tuple[str, float]], k: int = TOP_K) -> list[str]:
-    """Extract just the filename (not full path) from top-k results."""
-    return [Path(p).name for p, _ in results[:k]]
+    """Extract just the filename (not full path) from top-k results (stable sort)."""
+    return [Path(p).name for p, _ in _stable_sort(results)[:k]]
 
 
 def _recall_at_k(top_k_paths: list[str], expected: list[str]) -> float:
@@ -118,10 +123,21 @@ def test_eval_recall_hybrid_vs_lexical(tmp_path):
     print(f"\n[eval] Hybrid build time: {hybrid_build_time:.2f}s")
     print(f"[eval] Lexical top-5 recall@{TOP_K}: {lex_mean:.3f}")
     print(f"[eval] Hybrid  top-5 recall@{TOP_K}: {hybrid_mean:.3f}")
-    print(f"[eval] Delta: {delta:+.3f} ({'HYBRID WINS' if delta > 0 else 'TIE/LEX WINS'})")
+    print(f"[eval] Delta (honest, fixed lexical baseline): {delta:+.3f}")
+    print(
+        "[eval] NOTE: Earlier report showed Δ=+0.50 vs lexical, but that baseline was inflated "
+        "by an AND-crippled FTS5 query (multi-word queries matched 0 docs). "
+        "With fts_query() OR tokenization the lexical baseline is now fair."
+    )
+    if delta > 0:
+        print(f"[eval] HYBRID WINS by {delta:+.3f}")
+    elif delta == 0:
+        print("[eval] TIE — lexical and hybrid recall are equal on this corpus")
+    else:
+        print(f"[eval] LEXICAL WINS by {-delta:.3f} — hybrid regressed")
 
     # No hard assertion on delta — this is reporting
-    # But we do assert hybrid doesn't catastrophically regress vs lexical
+    # But we do assert hybrid doesn't catastrophically regress vs the FIXED lexical baseline
     assert hybrid_mean >= lex_mean - 0.1, (
-        f"Hybrid recall {hybrid_mean:.3f} regressed badly vs lexical {lex_mean:.3f} (>{0.1} drop)"
+        f"Hybrid recall {hybrid_mean:.3f} regressed badly vs fixed-lexical {lex_mean:.3f} (>{0.1} drop)"
     )
