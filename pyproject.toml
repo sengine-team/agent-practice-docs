@@ -3,11 +3,18 @@ name = "docgraph-mcp"
 version = "0.1.0"
 description = "Queryable graph + lexical search over a repo's markdown, as a CLI and an MCP server."
 license = "MIT"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dependencies = [
     "mcp>=1.27.2,<2",
     "markdown-it-py>=4.2,<5",
     "typer>=0.26,<1",
+]
+
+[project.optional-dependencies]
+semantic = [
+    "sqlite-vec>=0.1.9",
+    "sentence-transformers>=5.6.0",
+    "torch>=2.0",
 ]
 
 [project.scripts]
@@ -27,7 +34,7 @@ packages = ["src/docgraph"]
 dev = ["pytest>=8", "ruff", "basedpyright"]
 
 [tool.ruff]
-target-version = "py311"
+target-version = "py312"
 
 # REQUIRED: default basedpyright errors on bare `dict` annotations (8 errors at
 # the Task 16 gate). "standard" mode clears them. Verified during red-team.

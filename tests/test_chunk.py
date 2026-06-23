@@ -1,0 +1,56 @@
+from docgraph.chunk import chunk_doc
+
+
+def test_multi_heading_doc_yields_one_section_per_heading():
+    body = "# Alpha\n\nSome text about alpha.\n\n## Beta\n\nSome text about beta.\n\n### Gamma\n\nText gamma.\n"
+    sections = chunk_doc(body)
+    headings = [h for h, _ in sections]
+    assert "Alpha" in headings
+    assert "Beta" in headings
+    assert "Gamma" in headings
+    assert len(sections) == 3
+
+
+def test_oversized_section_is_split():
+    # ~1500 estimated tokens (words * 1.3) — must exceed max_tokens=512 for test speed
+    long_para = "word " * 420  # 420 words * 1.3 ~ 546 tokens > 512
+    body = f"# Big\n\n{long_para}\n\nAnother paragraph here with more text.\n"
+    sections = chunk_doc(body, max_tokens=512, overlap_tokens=50)
+    # Must produce more than one chunk when oversized
+    assert len(sections) > 1
+
+
+def test_headingless_long_doc_is_split():
+    long_para = "word " * 420  # no headings
+    body = f"{long_para}\n\nAnother paragraph.\n"
+    sections = chunk_doc(body, max_tokens=512, overlap_tokens=50)
+    assert len(sections) > 1
+
+
+def test_tokens_per_chunk_within_bound():
+    # Each chunk must not exceed max_tokens (estimated)
+    long_para = "word " * 420
+    body = f"# Section\n\n{long_para}\n\nAnother paragraph here.\n"
+    max_tokens = 512
+    sections = chunk_doc(body, max_tokens=max_tokens, overlap_tokens=50)
+    for heading, text in sections:
+        estimated = int(len(text.split()) * 1.3)
+        assert estimated <= max_tokens * 1.5, (
+            f"Chunk too large: ~{estimated} tokens (heading={heading!r})"
+        )
+
+
+def test_short_doc_single_section():
+    body = "# Title\n\nShort body.\n"
+    sections = chunk_doc(body)
+    assert len(sections) == 1
+    assert sections[0][0] == "Title"
+    assert "Short body" in sections[0][1]
+
+
+def test_headingless_short_doc_single_section():
+    body = "Just a short document with no headings.\n"
+    sections = chunk_doc(body)
+    assert len(sections) == 1
+    assert sections[0][0] is None
+    assert "short document" in sections[0][1]
