@@ -210,6 +210,24 @@ class HybridBackend:
                         (path, heading, bh),
                     )
 
+                # Purge chunks for docs no longer in the index
+                current_paths = {n.path for n in nodes}
+                if current_paths:
+                    orphan_rows = self.con.execute(
+                        "SELECT chunk_id FROM chunk_meta WHERE doc_path NOT IN ({})".format(
+                            ",".join("?" for _ in current_paths)
+                        ),
+                        list(current_paths),
+                    ).fetchall()
+                    for (cid,) in orphan_rows:
+                        self.con.execute("DELETE FROM chunks_vec WHERE chunk_id=?", (cid,))
+                    self.con.execute(
+                        "DELETE FROM chunk_meta WHERE doc_path NOT IN ({})".format(
+                            ",".join("?" for _ in current_paths)
+                        ),
+                        list(current_paths),
+                    )
+
             if texts_to_embed:
                 vecs = _embed.embed_documents(texts_to_embed)
                 if vecs is not None:
