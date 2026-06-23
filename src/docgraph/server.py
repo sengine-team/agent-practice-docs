@@ -1,0 +1,113 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+
+from mcp.server.fastmcp import FastMCP
+
+from docgraph.checks import list_issues
+from docgraph.config import load_config
+from docgraph.indexer import Index, build_index, current_mtimes
+from docgraph.safety import resolve_within
+from docgraph.search import search_docs
+
+
+@dataclass
+class Tools:
+    index: Index
+    repo: Path
+    db: Path
+
+    def _ensure_fresh(self) -> None:
+        """On-read freshness: rebuild if any discovered file changed (never serve stale)."""
+        if current_mtimes(self.repo, self.index.config) != self.index.mtimes:
+            self.index = build_index(self.repo, self.index.config, self.db)
+
+    def find_docs(self, query: str, limit: int = 10) -> list[dict]:
+        self._ensure_fresh()
+        stamp = self.index.reindexed_at
+        return [
+            {**vars(h), "reindexed_at": stamp}
+            for h in search_docs(self.index, query, limit=limit)
+        ]
+
+    def doc_neighbors(self, path: str, depth: int = 1) -> dict:
+        self._ensure_fresh()
+        edges = self.index.graph.neighbors(path, depth=depth)
+        node = self.index.graph.nodes.get(path)
+        return {
+            "node": node.model_dump(mode="json") if node else None,
+            "edges": [e.model_dump(mode="json") for e in edges],
+            "reindexed_at": self.index.reindexed_at,
+        }
+
+    def get_doc(self, path: str, include_body: bool = False) -> dict:
+        self._ensure_fresh()
+        node = self.index.graph.nodes.get(path)
+        result: dict = {
+            "node": node.model_dump(mode="json") if node else None,
+            "reindexed_at": self.index.reindexed_at,
+        }
+        if include_body:
+            safe = resolve_within(self.index.repo_root, self.index.config.roots, path)
+            result["body"] = safe.read_text(encoding="utf-8", errors="replace")
+        return result
+
+    def list_issues_tool(self, types: list[str] | None = None) -> list[dict]:
+        self._ensure_fresh()
+        return [vars(i) for i in list_issues(self.index, types=types)]
+
+    def reindex(self) -> dict:
+        start = datetime.now()
+        self.index = build_index(self.repo, self.index.config, self.db)
+        return {
+            "nodes": len(self.index.graph.nodes),
+            "edges": len(self.index.graph.edges),
+            "duration_ms": int((datetime.now() - start).total_seconds() * 1000),
+            "warnings": sum(len(n.parse_warnings) for n in self.index.graph.nodes.values()),
+            "reindexed_at": self.index.reindexed_at,
+        }
+
+
+def build_tools(repo: Path) -> Tools:
+    cfg = load_config(repo)
+    db = repo / ".docgraph" / "index.db"
+    db.parent.mkdir(exist_ok=True)
+    return Tools(index=build_index(repo, cfg, db), repo=repo, db=db)
+
+
+def build_server(repo: Path) -> FastMCP:
+    mcp = FastMCP("docgraph")
+    tools = build_tools(repo)
+
+    @mcp.tool()
+    def find_docs(query: str, limit: int = 10) -> list[dict]:
+        """Lexical, lifecycle-aware search over the repo's markdown."""
+        return tools.find_docs(query, limit)
+
+    @mcp.tool()
+    def doc_neighbors(path: str, depth: int = 1) -> dict:
+        """Graph neighbors (links + backlinks + convention edges) of a doc."""
+        return tools.doc_neighbors(path, depth)
+
+    @mcp.tool()
+    def get_doc(path: str, include_body: bool = False) -> dict:
+        """Fetch a doc's attributes and optionally its body."""
+        return tools.get_doc(path, include_body)
+
+    @mcp.tool()
+    def list_issues_tool(types: list[str] | None = None) -> list[dict]:
+        """Lifecycle/link issues (dangling, stale, cycle, level, skew)."""
+        return tools.list_issues_tool(types)
+
+    @mcp.tool()
+    def reindex() -> dict:
+        """Rebuild the index from disk."""
+        return tools.reindex()
+
+    return mcp
+
+
+def main() -> None:
+    build_server(Path(".")).run()
