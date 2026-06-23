@@ -334,11 +334,11 @@ class HybridBackend:
             return []
 
         # Min-max normalize BM25 (already negated → higher = better)
-        bm25_vals = list(bm25_dict.values()) if bm25_dict else [0.0]
+        bm25_vals = list(bm25_dict.values()) + [0.0]  # anchor at 0 so absent-doc default is in-range
         bm25_min, bm25_max = min(bm25_vals), max(bm25_vals)
 
         # Min-max normalize vector similarities
-        vec_vals = list(doc_best_sim.values()) if doc_best_sim else [0.0]
+        vec_vals = list(doc_best_sim.values()) + [0.0]  # same symmetry for BM25-only docs
         vec_min, vec_max = min(vec_vals), max(vec_vals)
 
         fused: list[tuple[str, float]] = []

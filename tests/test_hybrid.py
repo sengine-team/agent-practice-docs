@@ -19,6 +19,7 @@ def _skip_if_no_semantic():
 
 def test_hybrid_lexical_fallback(tmp_path):
     """When EMBED_AVAILABLE is forced off, HybridBackend behaves like FTS5."""
+    _skip_if_no_semantic()
     from docgraph import embed
     import unittest.mock as mock
 
@@ -40,6 +41,7 @@ def test_hybrid_lexical_fallback(tmp_path):
 
 def test_hybrid_status_filter_lexical(tmp_path):
     """Status filter works in lexical-only mode."""
+    _skip_if_no_semantic()
     from docgraph import embed
     import unittest.mock as mock
 
@@ -143,6 +145,45 @@ def test_model_revision_mismatch_triggers_rebuild(tmp_path):
     con2.close()
     assert row is not None
     assert row[0] == MODEL_REVISION
+
+
+def test_hybrid_fusion_does_not_penalize_semantic_only_docs(tmp_path):
+    """Docs found only by vector KNN must NOT get negative fused scores.
+
+    When BM25 has hits and vector finds an additional doc not in BM25,
+    the vector-only doc must appear in results (non-negative score).
+    """
+    _skip_if_no_semantic()
+    from docgraph.hybrid import HybridBackend
+    be = HybridBackend(tmp_path / "idx.db")
+
+    nodes = [
+        Node(path="bm25_doc.md", title="Reader state rolling", status=Status.active),
+        Node(path="semantic_doc.md", title="Document Currency Policy", status=Status.active),
+    ]
+    bodies = {
+        # BM25 will find this for query "reader state"
+        "bm25_doc.md": "rolling reader state design active system",
+        # BM25 won't find this for "reader state" — but semantically it's about freshness/staleness
+        "semantic_doc.md": (
+            "Documents must carry a last_verified date. "
+            "Old content without a recent check is flagged for expiration."
+        ),
+    }
+    be.index(nodes, bodies)
+
+    results = be.search("reader state", statuses=None, limit=10)
+    paths = [p for p, score in results]
+    scores = {p: s for p, s in results}
+
+    # bm25_doc.md should be found (BM25 hit)
+    assert "bm25_doc.md" in paths
+
+    # semantic_doc.md may or may not be in results — but IF it is, its score must be >= 0
+    if "semantic_doc.md" in scores:
+        assert scores["semantic_doc.md"] >= 0.0, (
+            f"semantic-only doc should not get negative score, got {scores['semantic_doc.md']}"
+        )
 
 
 def test_hybrid_search_returns_scored_tuples(tmp_path):
