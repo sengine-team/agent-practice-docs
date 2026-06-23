@@ -1,0 +1,13 @@
+{"id": 1, "query": "staleness check", "expected": ["doc_staleness_check.md"], "type": "exact"}
+{"id": 2, "query": "FTS5 BM25 ranking", "expected": ["search_design.md"], "type": "exact"}
+{"id": 3, "query": "dense embeddings cosine distance", "expected": ["vector_retrieval.md"], "type": "exact"}
+{"id": 4, "query": "imprint legal entity pen name", "expected": ["imprint_design.md"], "type": "exact"}
+{"id": 5, "query": "voice calibration anchor corpus", "expected": ["voice_lab.md"], "type": "exact"}
+{"id": 6, "query": "CI lint type check pytest", "expected": ["ci_pipeline.md"], "type": "exact"}
+{"id": 7, "query": "document out of date needs review", "expected": ["doc_freshness.md"], "type": "paraphrase"}
+{"id": 8, "query": "how old are the specs", "expected": ["doc_freshness.md", "doc_staleness_check.md"], "type": "paraphrase"}
+{"id": 9, "query": "semantic similarity retrieval", "expected": ["vector_retrieval.md"], "type": "paraphrase"}
+{"id": 10, "query": "publishing house author identity", "expected": ["imprint_design.md"], "type": "paraphrase"}
+{"id": 11, "query": "prose style measurement", "expected": ["voice_lab.md"], "type": "paraphrase"}
+{"id": 12, "query": "outline beats scenes word count", "expected": ["outline_spec.md"], "type": "paraphrase"}
+{"id": 13, "query": "book number assignment per edition", "expected": ["isbn_policy.md"], "type": "paraphrase"}

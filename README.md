@@ -67,3 +67,22 @@ docgraph show docs/specs/0001-self.md
 # Export the full graph
 docgraph graph --format json
 ```
+
+## Hybrid Search (optional)
+
+Install the `[semantic]` extra to enable BM25 + dense-vector fusion:
+
+```bash
+uv sync --extra semantic
+# or for end users:
+pip install "docgraph-mcp[semantic]"
+```
+
+When the extra is present, `docgraph` automatically uses `HybridBackend`:
+- Documents are chunked at heading boundaries (max 1024 tokens per chunk).
+- Chunks are embedded with `BAAI/bge-m3` (1024-dim, fp16, CUDA if available).
+- Queries run BM25 (FTS5) AND vector KNN (sqlite-vec), fused with normalized-weighted scoring (α=0.5).
+- On CUDA OOM, encoding falls back to CPU automatically.
+- Incremental re-index: only changed chunks are re-embedded.
+
+Without the extra, `docgraph` falls back to pure BM25 (no behaviour change).

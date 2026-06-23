@@ -1,0 +1,127 @@
+"""Eval harness: top-5 recall comparison — lexical-only vs hybrid.
+
+This is a REPORTING test — it always passes (no assertion on recall delta).
+Run with: uv run pytest tests/test_eval.py -v -s
+
+The numbers are printed and must be recorded in .superpowers/sdd/hybrid-report.md.
+"""
+from __future__ import annotations
+
+import json
+import subprocess
+import time
+from pathlib import Path
+
+import pytest
+
+from docgraph.config import Config
+from docgraph.indexer import build_index
+
+FIXTURES = Path(__file__).parent / "fixtures" / "eval_corpus"
+QUERIES = Path(__file__).parent / "fixtures" / "eval_queries.jsonl"
+
+TOP_K = 5
+
+
+def _make_eval_repo(tmp_path: Path) -> Path:
+    """Set up a git repo with the eval corpus."""
+    subprocess.run(["git", "init"], cwd=tmp_path, check=True, capture_output=True)
+    corpus_dir = tmp_path / "docs"
+    corpus_dir.mkdir()
+    for src in FIXTURES.glob("*.md"):
+        (corpus_dir / src.name).write_text(src.read_text())
+    subprocess.run(["git", "add", "-A"], cwd=tmp_path, check=True, capture_output=True)
+    subprocess.run(
+        ["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-m", "eval"],
+        cwd=tmp_path, check=True, capture_output=True,
+    )
+    return tmp_path
+
+
+def _load_queries() -> list[dict]:
+    queries = []
+    with open(QUERIES) as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                queries.append(json.loads(line))
+    return queries
+
+
+def _top5_paths(results: list[tuple[str, float]], k: int = TOP_K) -> list[str]:
+    """Extract just the filename (not full path) from top-k results."""
+    return [Path(p).name for p, _ in results[:k]]
+
+
+def _recall_at_k(top_k_paths: list[str], expected: list[str]) -> float:
+    hits = sum(1 for e in expected if e in top_k_paths)
+    return hits / len(expected) if expected else 0.0
+
+
+@pytest.mark.skipif(
+    not __import__("docgraph.embed", fromlist=["EMBED_AVAILABLE"]).EMBED_AVAILABLE,
+    reason="semantic extra not installed — eval requires hybrid",
+)
+def test_eval_recall_hybrid_vs_lexical(tmp_path):
+    """Compute and print top-5 recall for lexical-only vs hybrid."""
+    repo = _make_eval_repo(tmp_path)
+    queries = _load_queries()
+
+    # Build hybrid index
+    t0 = time.perf_counter()
+    hybrid_idx = build_index(repo, Config(roots=["docs"]), tmp_path / "hybrid.db")
+    hybrid_build_time = time.perf_counter() - t0
+    print(f"\n[eval] Hybrid index built in {hybrid_build_time:.2f}s")
+
+    # Build lexical-only index (forced)
+    from docgraph import embed as _embed
+    import unittest.mock as mock
+    with mock.patch.object(_embed, "EMBED_AVAILABLE", False):
+        lex_idx = build_index(repo, Config(roots=["docs"]), tmp_path / "lex.db")
+
+    # Run queries
+    lex_recalls = []
+    hybrid_recalls = []
+
+    print(f"\n{'ID':>3} {'Type':>10} {'Query':<40} {'Lex':>5} {'Hybrid':>6}")
+    print("-" * 72)
+
+    for q in queries:
+        qid = q["id"]
+        query_text = q["query"]
+        expected = q["expected"]
+        qtype = q["type"]
+
+        # Lexical
+        try:
+            lex_raw = lex_idx.backend.search(query_text, statuses=None, limit=TOP_K * 2)
+            lex_top = _top5_paths(lex_raw)
+        except Exception:
+            lex_top = []
+        lex_r = _recall_at_k(lex_top, expected)
+        lex_recalls.append(lex_r)
+
+        # Hybrid
+        hybrid_raw = hybrid_idx.backend.search(query_text, statuses=None, limit=TOP_K * 2)
+        hybrid_top = _top5_paths(hybrid_raw)
+        hybrid_r = _recall_at_k(hybrid_top, expected)
+        hybrid_recalls.append(hybrid_r)
+
+        mark = "✓" if hybrid_r > lex_r else ("=" if hybrid_r == lex_r else "✗")
+        print(f"{qid:>3} {qtype:>10} {query_text:<40} {lex_r:>5.2f} {hybrid_r:>6.2f} {mark}")
+
+    lex_mean = sum(lex_recalls) / len(lex_recalls)
+    hybrid_mean = sum(hybrid_recalls) / len(hybrid_recalls)
+    delta = hybrid_mean - lex_mean
+
+    print(f"\n{'MEAN':>14}{' ':>40} {lex_mean:>5.2f} {hybrid_mean:>6.2f}  Δ={delta:+.2f}")
+    print(f"\n[eval] Hybrid build time: {hybrid_build_time:.2f}s")
+    print(f"[eval] Lexical top-5 recall@{TOP_K}: {lex_mean:.3f}")
+    print(f"[eval] Hybrid  top-5 recall@{TOP_K}: {hybrid_mean:.3f}")
+    print(f"[eval] Delta: {delta:+.3f} ({'HYBRID WINS' if delta > 0 else 'TIE/LEX WINS'})")
+
+    # No hard assertion on delta — this is reporting
+    # But we do assert hybrid doesn't catastrophically regress vs lexical
+    assert hybrid_mean >= lex_mean - 0.1, (
+        f"Hybrid recall {hybrid_mean:.3f} regressed badly vs lexical {lex_mean:.3f} (>{0.1} drop)"
+    )
