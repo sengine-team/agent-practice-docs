@@ -1,0 +1,5 @@
+schema_version = 1
+roots = ["docs"]
+mode = "git"
+convention = "agent-index"
+freshness_days = 30

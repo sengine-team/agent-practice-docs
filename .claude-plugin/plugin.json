@@ -1,0 +1,7 @@
+{
+  "name": "docgraph",
+  "description": "Queryable graph + lexical search over a repo's markdown.",
+  "mcpServers": {
+    "docgraph": { "command": "docgraph-mcp" }
+  }
+}

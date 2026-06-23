@@ -7,6 +7,7 @@ def test_node_defaults_and_enums():
     n = Node(path="docs/a.md", kind=Kind.spec, level=Level.I1, status=Status.active)
     assert n.provenance is Provenance.declared
     assert n.secondary_levels == []
+    assert n.kind is not None
     assert n.kind.value == "spec"
 
 

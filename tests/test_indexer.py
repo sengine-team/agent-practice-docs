@@ -21,6 +21,7 @@ def test_build_index_resolves_and_infers(tmp_path: Path):
 
     idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
     a = idx.graph.nodes["docs/specs/a.md"]
+    assert a.kind is not None
     assert a.kind.value == "spec"  # inferred from specs/ path
     assert a.provenance.value == "inferred"
 
@@ -57,8 +58,10 @@ def test_annotated_agent_index_coerces(tmp_path: Path):
     _git(tmp_path, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-m", "x")
     idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
     n = idx.graph.nodes["docs/x.md"]
+    assert n.kind is not None
     assert n.kind.value == "spec"
     assert n.provenance.value == "declared"
+    assert n.level is not None
     assert n.level.value == "I0"
     assert [lv.value for lv in n.secondary_levels] == ["I1", "I2"]
     assert n.parse_warnings == []
