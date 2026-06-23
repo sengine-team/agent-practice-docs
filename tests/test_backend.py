@@ -1,9 +1,73 @@
-from docgraph.backend import SqliteFtsBackend, fts5_available
+from docgraph.backend import SqliteFtsBackend, fts5_available, fts_query
 from docgraph.model import Node, Status
 
 
 def test_fts5_available():
     assert fts5_available() is True
+
+
+# --- fts_query helper ---
+
+def test_fts_query_single_word():
+    assert fts_query("staleness") == '"staleness"'
+
+
+def test_fts_query_hyphenated_term():
+    """A hyphenated term must be quoted so FTS5 doesn't interpret '-' as subtraction."""
+    result = fts_query("multi-pass")
+    assert result == '"multi-pass"'
+
+
+def test_fts_query_multi_word_joins_with_or():
+    result = fts_query("cross book")
+    assert result == '"cross" OR "book"'
+
+
+def test_fts_query_empty_string():
+    result = fts_query("")
+    assert result == '""'
+
+
+def test_fts_query_internal_quote_escaped():
+    result = fts_query('say "hello"')
+    assert '""hello""' in result
+
+
+# --- SqliteFtsBackend: hyphenated queries don't crash ---
+
+def test_hyphenated_query_returns_doc_not_crash(tmp_path):
+    """A hyphenated query must return the matching doc, not raise OperationalError."""
+    be = SqliteFtsBackend(tmp_path / "idx.db")
+    nodes = [
+        Node(path="spec.md", title="Multi-pass drafter", status=Status.active),
+        Node(path="other.md", title="Unrelated topic", status=Status.active),
+    ]
+    bodies = {
+        "spec.md": "The multi-pass drafter iterates voice and style.",
+        "other.md": "Nothing to see here.",
+    }
+    be.index(nodes, bodies)
+    results = [p for p, _ in be.search("multi-pass", statuses=None, limit=10)]
+    assert "spec.md" in results, f"Expected 'spec.md' in results, got {results}"
+
+
+def test_multi_term_query_returns_any_matching_doc(tmp_path):
+    """A multi-word query should return docs containing ANY term (OR logic)."""
+    be = SqliteFtsBackend(tmp_path / "idx.db")
+    nodes = [
+        Node(path="a.md", title="BM25 ranking", status=Status.active),
+        Node(path="b.md", title="Vector retrieval", status=Status.active),
+        Node(path="c.md", title="Unrelated", status=Status.active),
+    ]
+    bodies = {
+        "a.md": "BM25 ranking and lexical search",
+        "b.md": "vector retrieval using cosine distance",
+        "c.md": "nothing matching here at all",
+    }
+    be.index(nodes, bodies)
+    results = [p for p, _ in be.search("BM25 vector", statuses=None, limit=10)]
+    assert "a.md" in results
+    assert "b.md" in results
 
 
 def test_search_ranks_and_filters_status(tmp_path):

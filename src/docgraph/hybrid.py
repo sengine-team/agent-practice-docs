@@ -20,6 +20,7 @@ from pathlib import Path
 import sqlite_vec  # type: ignore[import-untyped]
 
 from docgraph import embed as _embed
+from docgraph.backend import fts_query
 from docgraph.chunk import chunk_doc
 from docgraph.model import Node
 
@@ -150,31 +151,10 @@ class HybridBackend:
             texts_to_embed: list[str] = []
             chunk_metas: list[tuple[str, str | None, str]] = []  # (doc_path, heading, body_hash)
 
-            for n in nodes:
-                body = bodies.get(n.path, "")
-                sections = chunk_doc(body)
-                for heading, text in sections:
-                    bh = _body_hash(text)
-                    if rebuild_all:
-                        # Embed everything
-                        texts_to_embed.append(text)
-                        chunk_metas.append((n.path, heading, bh))
-                    else:
-                        # Incremental: check if hash changed
-                        existing = self.con.execute(
-                            "SELECT chunk_id FROM chunk_meta "
-                            "WHERE doc_path=? AND heading IS ? AND body_hash=?",
-                            (n.path, heading, bh),
-                        ).fetchone()
-                        if existing is None:
-                            texts_to_embed.append(text)
-                            chunk_metas.append((n.path, heading, bh))
-
             if rebuild_all:
-                # Clean stale chunks for docs that are being reindexed
+                # Full rebuild: delete all existing chunks for indexed docs before inserting
                 doc_paths = {n.path for n in nodes}
                 for path in doc_paths:
-                    # Get chunk_ids for this doc, delete from chunks_vec too
                     ids = [
                         row[0]
                         for row in self.con.execute(
@@ -188,27 +168,58 @@ class HybridBackend:
                     self.con.execute(
                         "DELETE FROM chunk_meta WHERE doc_path=?", (path,)
                     )
+                for n in nodes:
+                    body = bodies.get(n.path, "")
+                    sections = chunk_doc(body)
+                    for heading, text in sections:
+                        bh = _body_hash(text)
+                        texts_to_embed.append(text)
+                        chunk_metas.append((n.path, heading, bh))
             else:
-                # Incremental: remove stale chunks for changed docs
-                for path, heading, bh in chunk_metas:
-                    # Delete old chunks for same heading that now have different hash
-                    old_ids = [
+                # Incremental: for each doc that has ANY changed section (added, modified,
+                # or removed), delete ALL its existing chunks then reinsert the full fresh
+                # section set.  This correctly handles removed headings (no orphaned chunks).
+                changed_docs: set[str] = set()
+                all_doc_sections: dict[str, list[tuple[str | None, str]]] = {}
+                for n in nodes:
+                    body = bodies.get(n.path, "")
+                    sections = chunk_doc(body)
+                    all_doc_sections[n.path] = sections
+
+                    # Check stored chunk count — if it differs from current section count,
+                    # the doc has gained or lost sections → mark as changed.
+                    stored_count: int = self.con.execute(
+                        "SELECT COUNT(*) FROM chunk_meta WHERE doc_path=?", (n.path,)
+                    ).fetchone()[0]
+                    if stored_count != len(sections):
+                        changed_docs.add(n.path)
+                        continue  # no need to check individual sections
+
+                    for heading, text in sections:
+                        bh = _body_hash(text)
+                        existing = self.con.execute(
+                            "SELECT chunk_id FROM chunk_meta "
+                            "WHERE doc_path=? AND heading IS ? AND body_hash=?",
+                            (n.path, heading, bh),
+                        ).fetchone()
+                        if existing is None:
+                            changed_docs.add(n.path)
+
+                # Delete ALL existing chunks for changed docs, then queue their full section set
+                for path in changed_docs:
+                    ids = [
                         row[0]
                         for row in self.con.execute(
-                            "SELECT chunk_id FROM chunk_meta "
-                            "WHERE doc_path=? AND heading IS ? AND body_hash!=?",
-                            (path, heading, bh),
+                            "SELECT chunk_id FROM chunk_meta WHERE doc_path=?", (path,)
                         )
                     ]
-                    for cid in old_ids:
-                        self.con.execute(
-                            "DELETE FROM chunks_vec WHERE chunk_id=?", (cid,)
-                        )
-                    self.con.execute(
-                        "DELETE FROM chunk_meta "
-                        "WHERE doc_path=? AND heading IS ? AND body_hash!=?",
-                        (path, heading, bh),
-                    )
+                    for cid in ids:
+                        self.con.execute("DELETE FROM chunks_vec WHERE chunk_id=?", (cid,))
+                    self.con.execute("DELETE FROM chunk_meta WHERE doc_path=?", (path,))
+                    for heading, text in all_doc_sections[path]:
+                        bh = _body_hash(text)
+                        texts_to_embed.append(text)
+                        chunk_metas.append((path, heading, bh))
 
                 # Purge chunks for docs no longer in the index
                 current_paths = {n.path for n in nodes}
@@ -259,7 +270,7 @@ class HybridBackend:
             "SELECT path, bm25(docs, 0.0, 0.0, 10.0, 5.0, 1.0) AS rank FROM docs "
             "WHERE docs MATCH ?"
         )
-        params: list[object] = [query]
+        params: list[object] = [fts_query(query)]
         if statuses:
             placeholders = ",".join("?" for _ in statuses)
             sql += f" AND status IN ({placeholders})"

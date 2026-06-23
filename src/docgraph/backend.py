@@ -7,6 +7,21 @@ from typing import Protocol
 from docgraph.model import Node
 
 
+def fts_query(raw: str) -> str:
+    """Convert a raw user query into a safe FTS5 MATCH expression.
+
+    Tokenizes on whitespace, double-quotes each term (escaping internal
+    double-quotes as ""), and joins with " OR ".  This safely handles
+    hyphenated terms like "multi-pass" which FTS5 would otherwise interpret
+    as column references.
+    """
+    terms = [t for t in raw.split() if t]
+    if not terms:
+        return '""'
+    quoted = ['"' + t.replace('"', '""') + '"' for t in terms]
+    return " OR ".join(quoted)
+
+
 def fts5_available() -> bool:
     con = sqlite3.connect(":memory:")
     try:
@@ -57,11 +72,14 @@ class SqliteFtsBackend:
             "SELECT path, bm25(docs, 0.0, 0.0, 10.0, 5.0, 1.0) AS rank FROM docs "
             "WHERE docs MATCH ?"
         )
-        params: list[object] = [query]
+        params: list[object] = [fts_query(query)]
         if statuses:
             placeholders = ",".join("?" for _ in statuses)
             sql += f" AND status IN ({placeholders})"
             params.extend(statuses)
         sql += " ORDER BY rank LIMIT ?"
         params.append(limit)
-        return [(row[0], row[1]) for row in self.con.execute(sql, params)]
+        try:
+            return [(row[0], row[1]) for row in self.con.execute(sql, params)]
+        except sqlite3.OperationalError:
+            return []
