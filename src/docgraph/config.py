@@ -1,0 +1,51 @@
+from __future__ import annotations
+
+import tomllib
+from pathlib import Path
+
+from pydantic import BaseModel, Field
+
+SCHEMA_VERSION = 1
+
+_DEFAULT_INFER = {
+    "specs/**": {"kind": "spec", "status": "active"},
+    "plans/**": {"kind": "plan", "status": "active"},
+    "architecture/**": {"kind": "architecture", "status": "built"},
+    "process/**": {"kind": "process", "status": "active"},
+    "research/**": {"kind": "research", "status": "active"},
+    "archive/**": {"kind": "archive", "status": "retired"},
+}
+
+
+class Config(BaseModel):
+    schema_version: int = SCHEMA_VERSION
+    roots: list[str] = Field(default_factory=lambda: ["docs"])
+    mode: str = "git"
+    include: list[str] = Field(default_factory=lambda: ["**/*.md"])
+    exclude: list[str] = Field(default_factory=list)
+    convention: str = "agent-index"
+    enforce: bool = False
+    freshness_days: int = 30
+    heading_nodes: bool = False
+    deprioritize: list[str] = Field(
+        default_factory=lambda: ["retired", "superseded", "abandoned"]
+    )
+    infer_map: dict[str, dict] = Field(default_factory=lambda: dict(_DEFAULT_INFER))
+    budgets: dict[str, int] = Field(default_factory=dict)
+    kind_level_matrix: dict[str, list[str]] = Field(default_factory=dict)
+
+    def schema_skew(self) -> bool:
+        return self.schema_version != SCHEMA_VERSION
+
+
+def load_config(repo_root: Path) -> Config:
+    path = repo_root / "docgraph.toml"
+    if not path.exists():
+        return Config()
+    data = tomllib.loads(path.read_text())
+    search = data.pop("search", {})
+    if "deprioritize" in search:
+        data["deprioritize"] = search["deprioritize"]
+    if "infer" in data:
+        data["infer_map"] = data.pop("infer")
+    return Config(**data)
