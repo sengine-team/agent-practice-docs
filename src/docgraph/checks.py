@@ -1,0 +1,91 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from docgraph.indexer import Index
+from docgraph.infer import infer_attrs
+from docgraph.model import EdgeKind, Level
+
+_LATTICE = {Level.I0: 0, Level.I1: 1, Level.I2: 2, Level.C1: 3, Level.C2: 4}
+_ADVISORY = {"orphan"}
+_LIVE = {"active", "draft", "partial", "built", "implemented"}
+_DEAD = {"retired", "superseded", "abandoned"}
+
+
+@dataclass
+class Issue:
+    type: str
+    path: str
+    detail: str
+    line: int | None
+    severity: str
+
+
+def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
+    g = index.graph
+    cfg = index.config
+    out: list[Issue] = []
+
+    def want(t: str) -> bool:
+        return types is None or t in types
+
+    if want("dangling"):
+        for e in g.dangling():
+            out.append(Issue("dangling", e.src, f"-> {e.raw_target}", e.source_line, "error"))
+
+    if want("stale"):
+        for path, node in g.nodes.items():
+            if node.stale_since:
+                out.append(Issue("stale", path, f"stale_since={node.stale_since}", None, "warning"))
+
+    if want("orphan"):
+        for path in g.orphans(exempt={"README.md"}):
+            if not path.endswith("README.md"):
+                out.append(Issue("orphan", path, "no inbound links", None, "advisory"))
+
+    if want("cycle"):
+        for cyc in g.cycles([EdgeKind.supersedes, EdgeKind.feeds]):
+            out.append(Issue("cycle", cyc[0], " -> ".join(cyc), None, "error"))
+
+    if want("level_violation"):
+        for e in g.edges:
+            if e.kind != EdgeKind.promotes_to:
+                continue
+            s, d = g.nodes.get(e.src), g.nodes.get(e.dst)
+            if s and d and s.level and d.level and _LATTICE[s.level] > _LATTICE[d.level]:
+                out.append(
+                    Issue("level_violation", e.src, f"{s.level.value}->{d.level.value}", e.source_line, "error")
+                )
+
+    if want("kind_level_mismatch") and cfg.kind_level_matrix:
+        for path, node in g.nodes.items():
+            if node.kind and node.level:
+                allowed = cfg.kind_level_matrix.get(node.kind.value)
+                if allowed is not None and node.level.value not in allowed:
+                    out.append(Issue("kind_level_mismatch", path, f"{node.kind.value}/{node.level.value}", None, "error"))
+
+    if want("over_budget"):
+        for path, node in g.nodes.items():
+            cap = cfg.budgets.get(node.kind.value) if node.kind else None
+            if cap is not None and node.line_count > cap:
+                out.append(Issue("over_budget", path, f"{node.line_count}>{cap} lines", None, "warning"))
+
+    if want("contradiction"):
+        # Run path-inference ALONGSIDE the declared status so the two can be compared
+        # (the indexer only infers when no block exists; here we always infer to compare).
+        for path, node in g.nodes.items():
+            if not node.status or node.status.value not in _LIVE:
+                continue
+            implied = infer_attrs(path, cfg.infer_map).get("status")
+            if implied in _DEAD:
+                out.append(Issue("contradiction", path, f"declared {node.status.value}, path implies {implied}", None, "warning"))
+
+    if want("schema_skew") and cfg.schema_skew():
+        out.append(Issue("schema_skew", "docgraph.toml", f"schema_version={cfg.schema_version}", None, "error"))
+
+    out.sort(key=lambda i: (i.type, i.path))
+    return out
+
+
+def has_blocking(issues: list[Issue]) -> bool:
+    return any(i.type not in _ADVISORY and i.severity != "advisory" for i in issues)
