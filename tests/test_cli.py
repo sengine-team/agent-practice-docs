@@ -32,3 +32,33 @@ def test_check_advisory_passes(tmp_path: Path):
     _repo(tmp_path, {"docs/a.md": "# A\n\n[x](missing.md)\n"})
     result = runner.invoke(app, ["check", "--advisory", "--repo", str(tmp_path)])
     assert result.exit_code == 0
+
+
+def test_check_uses_lexical_backend_not_embedder(tmp_path: Path):
+    """check command must use SqliteFtsBackend (semantic=False), not HybridBackend."""
+    _repo(tmp_path, {"docs/a.md": "# A\n\nsome content\n"})
+
+    import docgraph.cli as _cli
+    from docgraph.indexer import build_index
+    from docgraph.backend import SqliteFtsBackend
+
+    captured: list[tuple[bool, object]] = []
+
+    def _patched_build_index(repo_root, config, db_path, *, semantic=True):
+        idx = build_index(repo_root, config, db_path, semantic=semantic)
+        captured.append((semantic, idx.backend))
+        return idx
+
+    import unittest.mock as mock
+    with mock.patch.object(_cli, "build_index", _patched_build_index):
+        result = runner.invoke(app, ["check", "--repo", str(tmp_path)])
+
+    assert result.exit_code == 0
+    assert len(captured) == 1, "build_index should have been called once"
+    semantic_flag, backend = captured[0]
+    assert semantic_flag is False, (
+        "check must call build_index with semantic=False"
+    )
+    assert isinstance(backend, SqliteFtsBackend), (
+        f"check must produce SqliteFtsBackend, got {type(backend).__name__}"
+    )

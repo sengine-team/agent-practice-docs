@@ -54,3 +54,27 @@ def test_headingless_short_doc_single_section():
     assert len(sections) == 1
     assert sections[0][0] is None
     assert "short document" in sections[0][1]
+
+
+def test_single_oversized_paragraph_without_blank_lines_splits(tmp_path=None):
+    """A single dense paragraph (no blank lines) exceeding max_tokens must produce
+    multiple in-bound chunks, not one giant oversized chunk.
+    """
+    from docgraph.chunk import _estimate_tokens
+    # Build a 2000-word block with no blank lines
+    # 2000 words * 1.3 ~ 2600 estimated tokens >> max_tokens=512
+    dense_block = " ".join(f"word{i}" for i in range(2000))
+    assert "\n\n" not in dense_block, "fixture must have no blank lines"
+
+    sections = chunk_doc(dense_block, max_tokens=512, overlap_tokens=50)
+
+    # Must produce more than one chunk
+    assert len(sections) > 1, (
+        f"Expected multiple chunks from a 2000-word paragraph, got {len(sections)}"
+    )
+    # Every chunk must be in-bound
+    for heading, text in sections:
+        est = _estimate_tokens(text)
+        assert est <= 512 * 1.5, (
+            f"Chunk still oversized: ~{est} estimated tokens (heading={heading!r})"
+        )

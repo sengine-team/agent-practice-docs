@@ -131,3 +131,65 @@ def test_incremental_reindex_only_reembeds_changed_chunks(tmp_path):
         f"b.md chunks should have the same IDs after incremental reindex "
         f"(before={b_ids_before}, after={b_ids_after})"
     )
+
+
+def test_incremental_reindex_purges_removed_heading_chunks(tmp_path):
+    """Removing a heading in a doc must purge the old section's chunk from chunk_meta/chunks_vec."""
+    from docgraph.embed import EMBED_AVAILABLE
+    if not EMBED_AVAILABLE:
+        pytest.skip("semantic extra not installed")
+
+    import sqlite3
+    from docgraph.indexer import build_index
+
+    repo = _make_repo(tmp_path)
+    # Overwrite a.md with two headings
+    (repo / "docs" / "a.md").write_text(
+        "# Alpha\n\nFirst section content.\n\n## Beta Section\n\nSecond section content.\n"
+    )
+    db_path = tmp_path / "idx.db"
+
+    # First index — both headings present
+    build_index(repo, Config(roots=["docs"]), db_path)
+    con = sqlite3.connect(str(db_path))
+    try:
+        headings_before = {
+            row[0]
+            for row in con.execute(
+                "SELECT heading FROM chunk_meta WHERE doc_path=?", ("docs/a.md",)
+            )
+        }
+    finally:
+        con.close()
+
+    assert "Beta Section" in headings_before, (
+        f"'Beta Section' heading should exist before removal; got {headings_before}"
+    )
+
+    # Remove the second heading from a.md
+    (repo / "docs" / "a.md").write_text("# Alpha\n\nFirst section content.\n")
+
+    # Second index (same db_path) — incremental path
+    build_index(repo, Config(roots=["docs"]), db_path)
+
+    con = sqlite3.connect(str(db_path))
+    try:
+        headings_after = {
+            row[0]
+            for row in con.execute(
+                "SELECT heading FROM chunk_meta WHERE doc_path=?", ("docs/a.md",)
+            )
+        }
+        chunk_count_after = con.execute(
+            "SELECT COUNT(*) FROM chunk_meta WHERE doc_path=?", ("docs/a.md",)
+        ).fetchone()[0]
+    finally:
+        con.close()
+
+    assert "Beta Section" not in headings_after, (
+        f"Removed heading 'Beta Section' should not remain in chunk_meta; got {headings_after}"
+    )
+    # After removing a heading, there should be exactly one chunk for a.md (just "Alpha")
+    assert chunk_count_after == 1, (
+        f"Expected 1 chunk for docs/a.md after removing Beta Section, got {chunk_count_after}"
+    )

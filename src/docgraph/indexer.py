@@ -190,7 +190,7 @@ def _convention_edges(
     return result
 
 
-def build_index(repo_root: Path, config: Config, db_path: Path) -> Index:
+def build_index(repo_root: Path, config: Config, db_path: Path, *, semantic: bool = True) -> Index:
     rels = [str(p) for p in discover_docs(
         repo_root, config.roots, config.mode, extra_excludes=config.exclude
     )]
@@ -241,9 +241,9 @@ def build_index(repo_root: Path, config: Config, db_path: Path) -> Index:
                     _convention_edges(rel, block, node, known, heading_index, repo_root)
                 )
 
-    # Select backend: HybridBackend when semantic is available, else FTS only
+    # Select backend: HybridBackend when semantic is available AND requested, else FTS only
     from docgraph import embed as _embed
-    if _embed.EMBED_AVAILABLE:
+    if semantic and _embed.EMBED_AVAILABLE:
         from docgraph.hybrid import HybridBackend
         backend: IndexBackend = HybridBackend(db_path)
     else:

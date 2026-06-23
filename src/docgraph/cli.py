@@ -13,11 +13,11 @@ from docgraph.search import search_docs
 app = typer.Typer(help="Queryable graph + lexical search over a repo's markdown.")
 
 
-def _load(repo: Path) -> Index:
+def _load(repo: Path, *, semantic: bool = True) -> Index:
     cfg = load_config(repo)
     db = repo / ".docgraph" / "index.db"
     db.parent.mkdir(exist_ok=True)
-    return build_index(repo, cfg, db)
+    return build_index(repo, cfg, db, semantic=semantic)
 
 
 @app.command()
@@ -62,7 +62,7 @@ def check(
     strict: bool = typer.Option(False, "--strict"),
     advisory: bool = typer.Option(False, "--advisory"),
 ) -> None:
-    issues = list_issues(_load(repo))
+    issues = list_issues(_load(repo, semantic=False))
     for i in issues:
         typer.echo(f"{i.severity.upper()} {i.type} {i.path} {i.detail}")
     if strict and not advisory and has_blocking(issues):
