@@ -35,8 +35,19 @@ def to_dot(graph: Graph) -> str:
     return "\n".join(lines)
 
 
+def _mermaid_id(path: str) -> str:
+    """Return a valid Mermaid node identifier for *path*.
+
+    Replaces every character that is not ``[A-Za-z0-9_]`` with ``_`` and
+    prepends ``n_`` so the id never starts with a digit.
+    """
+    sanitized = "".join(c if c.isalnum() or c == "_" else "_" for c in path)
+    return f"n_{sanitized}"
+
+
 def to_mermaid(graph: Graph) -> str:
     lines = ["flowchart TD"]
     for s, d in _real_edges(graph):
-        lines.append(f'  {s} --> {d}')
+        sid, did = _mermaid_id(s), _mermaid_id(d)
+        lines.append(f'  {sid}["{s}"] --> {did}["{d}"]')
     return "\n".join(lines)
