@@ -24,6 +24,10 @@ MODEL_REVISION = "unknown"
 
 _MODEL = None  # SentenceTransformer singleton
 
+# Total estimated tokens per encode batch (prevents GPU OOM on large corpora).
+# Estimated via len(text.split()) * 1.3 — same proxy the chunker uses.
+_TOKEN_BUDGET: int = 4096
+
 
 def _load() -> None:
     global EMBED_AVAILABLE, MODEL_REVISION, _MODEL
@@ -111,28 +115,78 @@ def embed_query(text: str) -> list[float] | None:
     return result[0] if result else None
 
 
-def _encode(texts: list[str]) -> list[list[float]]:
-    """Run encode, retrying on CUDA OOM by falling back to CPU."""
+def _encode_batch_gpu(texts: list[str]) -> list[list[float]]:
+    """Encode a single batch on GPU with recursive half-split OOM recovery.
+
+    Never moves the model to CPU. If a single text still OOMs, encodes it
+    on CPU via the device= parameter (model stays resident on GPU).
+    """
     assert _MODEL is not None
     try:
         vecs = _MODEL.encode(
             texts,
             normalize_embeddings=True,
-            batch_size=32,
+            batch_size=len(texts),
             show_progress_bar=False,
         )
         return [v.tolist() for v in vecs]
     except RuntimeError as exc:
-        if "out of memory" in str(exc).lower():
-            logger.warning("embed: CUDA OOM — retrying on CPU")
-            import torch  # type: ignore[import-untyped]
-            _MODEL.to(torch.device("cpu"))  # type: ignore[union-attr]
-            logger.info("embed: model permanently moved to CPU after OOM — all future encodes will use CPU")
+        if "out of memory" not in str(exc).lower():
+            raise
+        import torch  # type: ignore[import-untyped]
+        torch.cuda.empty_cache()
+        if len(texts) == 1:
+            # Last resort: encode this single text on CPU without moving the model.
+            logger.warning(
+                "embed: CUDA OOM on single text (%d chars) — encoding on CPU (model stays on GPU)",
+                len(texts[0]),
+            )
             vecs = _MODEL.encode(
                 texts,
                 normalize_embeddings=True,
-                batch_size=32,
+                batch_size=1,
                 show_progress_bar=False,
+                device="cpu",
             )
             return [v.tolist() for v in vecs]
-        raise
+        # Split in half and retry both halves on GPU.
+        mid = len(texts) // 2
+        logger.warning(
+            "embed: CUDA OOM on batch of %d — splitting in half (sizes %d + %d)",
+            len(texts),
+            mid,
+            len(texts) - mid,
+        )
+        left = _encode_batch_gpu(texts[:mid])
+        right = _encode_batch_gpu(texts[mid:])
+        return left + right
+
+
+def _encode(texts: list[str]) -> list[list[float]]:
+    """Token-budget batching: split texts into sub-batches, encode each on GPU."""
+    assert _MODEL is not None
+
+    def _est(text: str) -> int:
+        return int(len(text.split()) * 1.3)
+
+    # Build token-budget batches in original order.
+    batches: list[list[str]] = []
+    current_batch: list[str] = []
+    current_tokens = 0
+    for text in texts:
+        est = _est(text)
+        if current_batch and current_tokens + est > _TOKEN_BUDGET:
+            batches.append(current_batch)
+            current_batch = [text]
+            current_tokens = est
+        else:
+            current_batch.append(text)
+            current_tokens += est
+    if current_batch:
+        batches.append(current_batch)
+
+    # Encode each batch and concatenate in order.
+    results: list[list[float]] = []
+    for batch in batches:
+        results.extend(_encode_batch_gpu(batch))
+    return results

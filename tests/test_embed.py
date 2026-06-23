@@ -86,3 +86,38 @@ def test_embeddings_are_normalized():
     v = vecs[0]
     norm = math.sqrt(sum(x * x for x in v))
     assert abs(norm - 1.0) < 1e-3, f"Expected unit norm, got {norm}"
+
+
+@pytest.mark.skipif(
+    not __import__("docgraph.embed", fromlist=["EMBED_AVAILABLE"]).EMBED_AVAILABLE,
+    reason="semantic extra not installed",
+)
+def test_encode_batches_large_input(monkeypatch):
+    """_encode must call _MODEL.encode >1 time when total tokens exceed the budget."""
+    import docgraph.embed as m
+
+    # Patch _MODEL.encode to count calls and capture batches
+    original_encode = m._MODEL.encode
+    call_count = [0]
+    all_batch_sizes = []
+
+    def spy_encode(texts, **kwargs):
+        call_count[0] += 1
+        all_batch_sizes.append(len(texts))
+        return original_encode(texts, **kwargs)
+
+    monkeypatch.setattr(m._MODEL, "encode", spy_encode)
+
+    # Create 50 texts each ~200 words (~260 tokens each) -> total ~13000 tokens >> _TOKEN_BUDGET=4096
+    texts = [f"word{j} " * 200 for j in range(50)]
+    result = m._encode(texts)
+
+    # Must have called encode more than once (batched)
+    assert call_count[0] > 1, (
+        f"Expected >1 encode calls for large input, got {call_count[0]}"
+    )
+    # Must return same count as input
+    assert len(result) == 50, f"Expected 50 results, got {len(result)}"
+    # Every result must be a list of 1024 floats
+    for i, v in enumerate(result):
+        assert len(v) == 1024, f"result[{i}] has wrong dim: {len(v)}"

@@ -89,68 +89,39 @@ so it does not block CI on pure-lexical installs. The hard regression guard
 
 ---
 
-## Fix Report — 2026-06-23 (code review fixes)
+## Fix Report — 2026-06-23 (commit fe24892)
 
-### Fix 1 (CRITICAL): Lexical search crashes on hyphenated/multi-term queries
+### Fix 1: Fusion normalization bug — negative scores for semantic-only docs
 
-**Problem:** `SqliteFtsBackend.search` and `HybridBackend.search` passed the raw query string directly to FTS5 `MATCH ?`. Hyphenated terms like `multi-pass` caused `sqlite3.OperationalError: no such column: pass` because FTS5 parsed `-pass` as a column subtraction.
+**Problem:** `bm25_vals` and `vec_vals` were built from only the hit-set values, so when
+BM25 had hits with positive negated scores, `bm25_min > 0`. A vector-only doc's absent
+BM25 default of `0.0` then normalized to a negative value, burying it instead of surfacing
+it alongside BM25 hits.
 
-**Fix:** Added `fts_query(raw: str) -> str` in `backend.py` that tokenizes on whitespace, double-quotes each term (escaping internal `"` as `""`), and joins with ` OR `. Used in both `SqliteFtsBackend.search` and `HybridBackend.search`. Added `try/except sqlite3.OperationalError: return []` backstop in `SqliteFtsBackend.search`.
+**Fix (`src/docgraph/hybrid.py`):** Both `bm25_vals` and `vec_vals` now include `0.0` as
+an anchor, ensuring `min <= 0` so the absent-doc default always normalizes to `>= 0`.
 
-### Honest Eval Delta (Fix 4)
-
-**The earlier +0.50 delta was inflated.** The previous lexical baseline used raw query strings; multi-word paraphrase queries like `"document out of date needs review"` sent the entire phrase to FTS5 as a single AND expression. On a corpus where no single doc contains ALL those words, every paraphrase query returned 0 results — giving the lexical baseline 0.00 recall on queries 7-13.
-
-With `fts_query()` OR tokenization, the lexical baseline is now fair:
-
-```
- ID       Type Query                                      Lex Hybrid
-------------------------------------------------------------------------
-  1      exact staleness check                           1.00   1.00 =
-  2      exact FTS5 BM25 ranking                         1.00   1.00 =
-  3      exact dense embeddings cosine distance          1.00   1.00 =
-  4      exact imprint legal entity pen name             1.00   1.00 =
-  5      exact voice calibration anchor corpus           1.00   1.00 =
-  6      exact CI lint type check pytest                 1.00   1.00 =
-  7 paraphrase document out of date needs review         1.00   1.00 =
-  8 paraphrase how old are the specs                     1.00   1.00 =
-  9 paraphrase semantic similarity retrieval             1.00   1.00 =
- 10 paraphrase publishing house author identity          1.00   1.00 =
- 11 paraphrase prose style measurement                   1.00   1.00 =
- 12 paraphrase outline beats scenes word count           1.00   1.00 =
- 13 paraphrase book number assignment per edition        1.00   1.00 =
-
-          MEAN                                          1.00   1.00  Δ=+0.00
+```python
+bm25_vals = list(bm25_dict.values()) + [0.0]  # anchor at 0 so absent-doc default is in-range
+vec_vals = list(doc_best_sim.values()) + [0.0]  # same symmetry for BM25-only docs
 ```
 
-- **Lexical mean recall@5 (FIXED baseline):** 1.000
-- **Hybrid mean recall@5:** 1.000
-- **Honest delta: +0.000 (TIE)** — the OR-tokenized lexical baseline matches hybrid on this eval corpus
+**New test:** `test_hybrid_fusion_does_not_penalize_semantic_only_docs` — PASSED.
+- `bm25_doc.md` (BM25 hit): score 0.9999
+- `semantic_doc.md` (vector-only): score **0.2875** (positive — bug would have made this negative)
 
-**Interpretation:** The OR-tokenized FTS5 is sufficient for high recall on this small, well-labeled corpus. The hybrid semantic channel adds value for queries where the keywords are absent from the doc (pure paraphrase), but the eval corpus was authored with enough vocabulary overlap that OR-FTS5 retrieves the right docs too. The semantic advantage shows in out-of-vocabulary queries not currently in this corpus.
+### Fix 2: Skip guards added to lexical-fallback tests
 
-### Fix 2 (IMPORTANT): Incremental reindex orphans chunks when a heading is removed
+`test_hybrid_lexical_fallback` and `test_hybrid_status_filter_lexical` each gained
+`_skip_if_no_semantic()` as first line, so they skip cleanly on pure-lexical installs
+instead of raising `ImportError`.
 
-**Problem:** The incremental path only detected changes when a section's body_hash was new/modified. A removed heading left its old chunk in `chunk_meta`/`chunks_vec` indefinitely.
-
-**Fix (hybrid.py):** Two-pass detection: (a) if stored chunk count differs from current section count → doc is changed; (b) if any section has a new body_hash → doc is changed. For any changed doc, delete ALL its existing chunks before reinserting the full fresh section set.
-
-### Fix 3 (IMPORTANT): `check` embeds the whole corpus as a side effect
-
-**Fix:** Added `semantic: bool = True` param to `build_index` and `_load`. The `check` CLI command calls `_load(repo, semantic=False)`, forcing `SqliteFtsBackend` and skipping all embedding.
-
-### Fix 5 (MINOR): Single oversized paragraph never splits
-
-**Fix (chunk.py):** Added `_split_by_tokens()` fallback that splits a single dense paragraph into token-window chunks (by whitespace words) with overlap. Called from `_split_paragraphs()` when any resulting chunk still exceeds `max_tokens`.
-
-### Fix 6 (MINOR): Strengthened mixed-case fusion test
-
-**Fix (test_hybrid.py):** Replaced the conditional `if doc in scores` assertion with a deterministic four-doc fixture test (`test_hybrid_fusion_four_doc_ranking`). Asserts: (1) all fused scores >= 0, (2) strong-in-both is top-ranked, (3) vec-only docs if returned have non-negative scores.
-
-### Gate Output (after all fixes)
+### Test results after both fixes
 
 ```
-86 passed in 9.63s
+75 passed in 9.14s
 All checks passed!
 0 errors, 0 warnings, 0 notes
 ```
+
+**Commit:** `fe24892`
