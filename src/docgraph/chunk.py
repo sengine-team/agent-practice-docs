@@ -90,8 +90,8 @@ def _split_paragraphs(text: str, max_tokens: int, overlap_tokens: int) -> list[s
 
 def chunk_doc(
     body: str,
-    max_tokens: int = 1024,
-    overlap_tokens: int = 100,
+    max_tokens: int = 512,
+    overlap_tokens: int = 64,
 ) -> list[Section]:
     """Split markdown body into sections, further splitting oversized ones."""
     # Find all heading positions
