@@ -53,13 +53,14 @@ class Tools:
 
     def get_doc(self, path: str, include_body: bool = False) -> dict:
         self._ensure_fresh()
+        # Safety check always runs, regardless of include_body
+        safe = resolve_within(self.index.repo_root, self.index.config.roots, path)
         node = self.index.graph.nodes.get(path)
         result: dict = {
             "node": node.model_dump(mode="json") if node else None,
             "reindexed_at": self.index.reindexed_at,
         }
         if include_body:
-            safe = resolve_within(self.index.repo_root, self.index.config.roots, path)
             result["body"] = safe.read_text(encoding="utf-8", errors="replace")
         return result
 

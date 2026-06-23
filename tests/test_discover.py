@@ -1,11 +1,7 @@
-import subprocess
 from pathlib import Path
 
 from docgraph.discover import DEFAULT_EXCLUDES, discover_docs
-
-
-def _git(root: Path, *args: str) -> None:
-    subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
+from tests.conftest import git_run as _git
 
 
 def test_git_mode_excludes_worktrees_and_untracked(tmp_path: Path):

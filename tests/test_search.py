@@ -3,23 +3,16 @@ from pathlib import Path
 from docgraph.config import Config
 from docgraph.indexer import build_index
 from docgraph.search import search_docs
-import subprocess
+from tests.conftest import make_git_repo
 
 
 def _repo(tmp_path: Path) -> Path:
-    subprocess.run(["git", "init"], cwd=tmp_path, check=True, capture_output=True)
-    d = tmp_path / "docs"
-    d.mkdir()
-    (d / "live.md").write_text("# Reader state\n\nrolling reader state design\n")
-    (d / "old.md").write_text(
-        "# Reader state old\n\n## Agent Index\n- **Kind:** spec\n- **Status:** retired\n\nreader state\n"
-    )
-    subprocess.run(["git", "add", "-A"], cwd=tmp_path, check=True, capture_output=True)
-    subprocess.run(
-        ["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-m", "x"],
-        cwd=tmp_path, check=True, capture_output=True,
-    )
-    return tmp_path
+    return make_git_repo(tmp_path, {
+        "docs/live.md": "# Reader state\n\nrolling reader state design\n",
+        "docs/old.md": (
+            "# Reader state old\n\n## Agent Index\n- **Kind:** spec\n- **Status:** retired\n\nreader state\n"
+        ),
+    })
 
 
 def test_retired_is_flagged_not_hidden(tmp_path: Path):

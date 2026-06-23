@@ -2,19 +2,11 @@ import subprocess
 from pathlib import Path
 
 from docgraph.server import build_tools
+from tests.conftest import make_git_repo
 
 
 def _repo(tmp_path: Path) -> Path:
-    subprocess.run(["git", "init"], cwd=tmp_path, check=True, capture_output=True)
-    d = tmp_path / "docs"
-    d.mkdir()
-    (d / "a.md").write_text("# Alpha\n\nrolling reader state\n")
-    subprocess.run(["git", "add", "-A"], cwd=tmp_path, check=True, capture_output=True)
-    subprocess.run(
-        ["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-m", "x"],
-        cwd=tmp_path, check=True, capture_output=True,
-    )
-    return tmp_path
+    return make_git_repo(tmp_path, {"docs/a.md": "# Alpha\n\nrolling reader state\n"})
 
 
 def test_find_and_get_doc(tmp_path: Path):
@@ -30,6 +22,16 @@ def test_get_doc_rejects_escape(tmp_path: Path):
     try:
         tools.get_doc("../../etc/passwd", include_body=True)
         assert False, "expected ValueError"
+    except ValueError:
+        pass
+
+
+def test_get_doc_rejects_escape_without_include_body(tmp_path: Path):
+    """Safety check must fire even when include_body=False (cleanup C2)."""
+    tools = build_tools(_repo(tmp_path))
+    try:
+        tools.get_doc("../../etc/passwd", include_body=False)
+        assert False, "expected ValueError even with include_body=False"
     except ValueError:
         pass
 

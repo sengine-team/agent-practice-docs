@@ -54,6 +54,8 @@ def _coerce_levels(raw, warnings: list[str]) -> tuple[Level | None, list[Level]]
         lo, hi = _LEVEL_ORDER.index(found[0]), _LEVEL_ORDER.index(found[1])
         if lo <= hi:
             found = _LEVEL_ORDER[lo : hi + 1]
+        else:
+            warnings.append(f"level: inverted range {raw!r}")
     if not found:
         warnings.append(f"level: cannot parse {raw!r}")
         return None, []
@@ -89,6 +91,12 @@ def _node_from(rel: str, parsed: ParsedDoc, repo_root: Path, cfg: Config) -> Nod
     if last_verified and date.today() - last_verified > timedelta(days=cfg.freshness_days):
         stale_since = last_verified
 
+    caution: str | None = None
+    if block is not None:
+        raw_caution = block.get("do")
+        if raw_caution:
+            caution = str(raw_caution).strip()
+
     return Node(
         path=rel,
         title=parsed.title,
@@ -104,6 +112,7 @@ def _node_from(rel: str, parsed: ParsedDoc, repo_root: Path, cfg: Config) -> Nod
         headings=parsed.heading_slugs,
         external_refs=[link.target for link in parsed.links if link.is_external],
         parse_warnings=warnings,
+        caution=caution,
     )
 
 

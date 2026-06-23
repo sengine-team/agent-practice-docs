@@ -18,6 +18,7 @@ class SearchHit:
     snippet: str
     stale_since: str | None
     excluded_reason: str | None
+    caution: str | None = None
 
 
 def _excluded_reason(node: Node, deprioritize: set[str]) -> str | None:
@@ -74,6 +75,7 @@ def search_docs(
                 snippet=_snippet(body or node.title or "", query),
                 stale_since=node.stale_since.isoformat() if node.stale_since else None,
                 excluded_reason=reason,
+                caution=node.caution,
             )
         )
     hits.sort(key=lambda h: (h.excluded_reason is not None, h.score))

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import enum
 from pathlib import Path
 
 import typer
@@ -9,6 +10,12 @@ from docgraph.config import load_config
 from docgraph.export import to_dot, to_json, to_mermaid
 from docgraph.indexer import Index, build_index
 from docgraph.search import search_docs
+
+
+class GraphFormat(str, enum.Enum):
+    json = "json"
+    dot = "dot"
+    mermaid = "mermaid"
 
 app = typer.Typer(help="Queryable graph + lexical search over a repo's markdown.")
 
@@ -50,9 +57,9 @@ def show(path: str, repo: Path = Path(".")) -> None:
 
 
 @app.command()
-def graph(repo: Path = Path("."), format: str = "json") -> None:
+def graph(repo: Path = Path("."), format: GraphFormat = GraphFormat.json) -> None:
     g = _load(repo).graph
-    emit = {"json": to_json, "dot": to_dot, "mermaid": to_mermaid}[format]
+    emit = {GraphFormat.json: to_json, GraphFormat.dot: to_dot, GraphFormat.mermaid: to_mermaid}[format]
     typer.echo(emit(g))
 
 

@@ -1,23 +1,13 @@
-import subprocess
 from pathlib import Path
 
 from docgraph.checks import list_issues
 from docgraph.config import Config
 from docgraph.indexer import build_index
+from tests.conftest import make_git_repo
 
 
 def _repo(tmp_path: Path, files: dict[str, str]) -> Path:
-    subprocess.run(["git", "init"], cwd=tmp_path, check=True, capture_output=True)
-    for rel, content in files.items():
-        p = tmp_path / rel
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(content)
-    subprocess.run(["git", "add", "-A"], cwd=tmp_path, check=True, capture_output=True)
-    subprocess.run(
-        ["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-m", "x"],
-        cwd=tmp_path, check=True, capture_output=True,
-    )
-    return tmp_path
+    return make_git_repo(tmp_path, files)
 
 
 def test_dangling_reported(tmp_path: Path):
