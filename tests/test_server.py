@@ -47,9 +47,13 @@ def test_doc_neighbors_returns_backlink(tmp_path: Path):
 
 
 def test_find_docs_autoreindexes_on_change(tmp_path: Path):
+    from docgraph.embed import EMBED_AVAILABLE
+
     repo = _repo(tmp_path)
     tools = build_tools(repo)
-    assert not tools.find_docs("gamma")  # term absent at startup
+    if not EMBED_AVAILABLE:
+        # BM25-only: "gamma" is absent so no results expected
+        assert not tools.find_docs("gamma")  # term absent at startup
     (repo / "docs" / "a.md").write_text("# Alpha\n\ngamma gamma gamma\n")  # edit tracked file
     hits = tools.find_docs("gamma")  # _ensure_fresh must rebuild from disk
     assert any(h["path"] == "docs/a.md" for h in hits)

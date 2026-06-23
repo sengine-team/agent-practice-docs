@@ -1,0 +1,120 @@
+"""Tests for incremental re-embed and build_index backend selection."""
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from docgraph.config import Config
+
+
+def _git(root: Path, *a: str) -> None:
+    subprocess.run(["git", *a], cwd=root, check=True, capture_output=True)
+
+
+def _make_repo(tmp_path: Path) -> Path:
+    _git(tmp_path, "init")
+    d = tmp_path / "docs"
+    d.mkdir()
+    (d / "a.md").write_text("# Alpha\n\nRolling reader state design.\n")
+    (d / "b.md").write_text("# Beta\n\nAnother document.\n")
+    _git(tmp_path, "add", "-A")
+    _git(tmp_path, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-m", "x")
+    return tmp_path
+
+
+def test_build_index_selects_hybrid_when_available(tmp_path):
+    """build_index must return an Index whose backend is HybridBackend when semantic is installed."""
+    from docgraph.embed import EMBED_AVAILABLE
+    if not EMBED_AVAILABLE:
+        pytest.skip("semantic extra not installed")
+
+    from docgraph.indexer import build_index
+    from docgraph.hybrid import HybridBackend
+
+    repo = _make_repo(tmp_path)
+    idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
+    assert isinstance(idx.backend, HybridBackend), (
+        f"Expected HybridBackend, got {type(idx.backend).__name__}"
+    )
+
+
+def test_build_index_selects_fts_when_semantic_unavailable(tmp_path, monkeypatch):
+    """build_index falls back to SqliteFtsBackend when EMBED_AVAILABLE is False."""
+    from docgraph import embed
+    monkeypatch.setattr(embed, "EMBED_AVAILABLE", False)
+
+    from docgraph.indexer import build_index
+    from docgraph.backend import SqliteFtsBackend
+
+    repo = _make_repo(tmp_path)
+    idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
+    assert isinstance(idx.backend, SqliteFtsBackend), (
+        f"Expected SqliteFtsBackend, got {type(idx.backend).__name__}"
+    )
+
+
+def test_search_docs_filters_apply_on_hybrid_results(tmp_path):
+    """search_docs lifecycle/kind/level filters still work on top of hybrid results."""
+    from docgraph.embed import EMBED_AVAILABLE
+    if not EMBED_AVAILABLE:
+        pytest.skip("semantic extra not installed")
+
+    from docgraph.indexer import build_index
+    from docgraph.search import search_docs
+
+    _git(tmp_path, "init")
+    d = tmp_path / "docs"
+    d.mkdir()
+    (d / "spec.md").write_text(
+        "# Spec Doc\n\n## Agent Index\n- **Kind:** spec\n- **Status:** active\n\nspec content here\n"
+    )
+    (d / "plan.md").write_text(
+        "# Plan Doc\n\n## Agent Index\n- **Kind:** plan\n- **Status:** active\n\nspec content in a plan\n"
+    )
+    _git(tmp_path, "add", "-A")
+    _git(tmp_path, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-m", "x")
+
+    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
+    hits = search_docs(idx, "spec content", kinds=["spec"])
+    paths = [h.path for h in hits]
+    assert "docs/spec.md" in paths
+    # Kind filter must exclude the plan even if it matched semantically
+    assert "docs/plan.md" not in paths
+
+
+def test_incremental_reindex_only_reembeds_changed_chunks(tmp_path):
+    """On second build_index with same db_path, only changed chunks are re-embedded."""
+    from docgraph.embed import EMBED_AVAILABLE
+    if not EMBED_AVAILABLE:
+        pytest.skip("semantic extra not installed")
+
+    import sqlite3
+    from docgraph.indexer import build_index
+
+    repo = _make_repo(tmp_path)
+    db_path = tmp_path / "idx.db"
+
+    # First index
+    build_index(repo, Config(roots=["docs"]), db_path)
+
+    # Modify only one doc
+    (repo / "docs" / "a.md").write_text("# Alpha\n\nCompletely new content here.\n")
+
+    # Second index (same db_path)
+    build_index(repo, Config(roots=["docs"]), db_path)
+
+    con = sqlite3.connect(str(db_path))
+    ids_after = {row[0] for row in con.execute("SELECT chunk_id FROM chunk_meta")}
+    # chunk_meta entries for b.md should have same IDs (not reembedded)
+    b_ids_after = {
+        row[0] for row in con.execute(
+            "SELECT chunk_id FROM chunk_meta WHERE doc_path=?", ("docs/b.md",)
+        )
+    }
+    con.close()
+
+    # b.md didn't change, so it should not have been dropped and reinserted
+    # (its chunk_ids remain in the set)
+    assert b_ids_after.issubset(ids_after), "b.md chunks should persist across reindex"

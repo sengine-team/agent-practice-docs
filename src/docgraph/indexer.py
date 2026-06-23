@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from docgraph.backend import SqliteFtsBackend
+from docgraph.backend import IndexBackend, SqliteFtsBackend
 from docgraph.config import Config
 from docgraph.discover import discover_docs
 from docgraph.graph import Graph
@@ -17,7 +17,7 @@ from docgraph.parse import ParsedDoc, parse_markdown
 @dataclass
 class Index:
     graph: Graph
-    backend: SqliteFtsBackend
+    backend: IndexBackend
     config: Config
     repo_root: Path
     bodies: dict[str, str]
@@ -241,7 +241,13 @@ def build_index(repo_root: Path, config: Config, db_path: Path) -> Index:
                     _convention_edges(rel, block, node, known, heading_index, repo_root)
                 )
 
-    backend = SqliteFtsBackend(db_path)
+    # Select backend: HybridBackend when semantic is available, else FTS only
+    from docgraph import embed as _embed
+    if _embed.EMBED_AVAILABLE:
+        from docgraph.hybrid import HybridBackend
+        backend: IndexBackend = HybridBackend(db_path)
+    else:
+        backend = SqliteFtsBackend(db_path)
     backend.index(nodes, bodies)
     return Index(
         graph=Graph(nodes, edges),
