@@ -69,7 +69,6 @@ def graph(repo: Path = Path("."), format: GraphFormat = GraphFormat.json) -> Non
 def status(repo: Path = Path(".")) -> None:
     """Health summary: node/edge/issue counts, backend, embeddings."""
     try:
-        from docgraph.server import build_tools
         db = repo / ".docgraph" / "index.db"
         db.parent.mkdir(exist_ok=True)
         # Use lexical for speed
