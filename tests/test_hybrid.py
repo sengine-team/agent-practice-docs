@@ -1,0 +1,160 @@
+"""Tests for HybridBackend.
+
+Semantic test MUST exercise real GPU path (RTX 3070 Ti available).
+"""
+from __future__ import annotations
+
+import pytest
+
+from docgraph.model import Node, Status
+
+
+def _skip_if_no_semantic():
+    from docgraph.embed import EMBED_AVAILABLE
+    if not EMBED_AVAILABLE:
+        pytest.skip("semantic extra not installed")
+
+
+# --- lexical fallback (no embedding) ---
+
+def test_hybrid_lexical_fallback(tmp_path):
+    """When EMBED_AVAILABLE is forced off, HybridBackend behaves like FTS5."""
+    from docgraph import embed
+    import unittest.mock as mock
+
+    with mock.patch.object(embed, "EMBED_AVAILABLE", False):
+        from docgraph.hybrid import HybridBackend
+        be = HybridBackend(tmp_path / "idx.db")
+        nodes = [
+            Node(path="a.md", title="Reader state rolling", status=Status.active),
+            Node(path="b.md", title="Unrelated topic", status=Status.active),
+        ]
+        bodies = {
+            "a.md": "rolling reader state design document",
+            "b.md": "nothing here whatsoever",
+        }
+        be.index(nodes, bodies)
+        results = [p for p, _ in be.search("reader state", statuses=None, limit=10)]
+        assert "a.md" in results
+
+
+def test_hybrid_status_filter_lexical(tmp_path):
+    """Status filter works in lexical-only mode."""
+    from docgraph import embed
+    import unittest.mock as mock
+
+    with mock.patch.object(embed, "EMBED_AVAILABLE", False):
+        from docgraph.hybrid import HybridBackend
+        be = HybridBackend(tmp_path / "idx.db")
+        nodes = [
+            Node(path="a.md", title="Active reader state", status=Status.active),
+            Node(path="b.md", title="Retired reader state", status=Status.retired),
+        ]
+        bodies = {
+            "a.md": "rolling reader state active",
+            "b.md": "reader state retired",
+        }
+        be.index(nodes, bodies)
+        active = [p for p, _ in be.search("reader state", statuses=["active"], limit=10)]
+        assert "a.md" in active
+        assert "b.md" not in active
+
+
+# --- semantic test (must use real GPU+model) ---
+
+def test_hybrid_surfaces_semantic_match_missed_by_lexical(tmp_path):
+    """
+    The core hybrid contract: a doc about 'freshness' and 'last_verified'
+    must surface for query 'staleness' even though that word doesn't appear
+    in the doc. This MUST pass with the GPU model available.
+    """
+    _skip_if_no_semantic()
+    from docgraph.hybrid import HybridBackend
+    be = HybridBackend(tmp_path / "idx.db")
+
+    nodes = [
+        Node(path="fresh.md", title="Document Freshness", status=Status.active),
+        Node(path="unrelated.md", title="Build System", status=Status.active),
+    ]
+    bodies = {
+        # This doc is semantically about staleness but doesn't use the word
+        "fresh.md": (
+            "# Document Freshness\n\n"
+            "Every specification must carry a last_verified date. "
+            "Documents that have not been reviewed recently are considered "
+            "out of date. Reviewers check currency against the project timeline. "
+            "Old content without a recent check is flagged for expiration.\n"
+        ),
+        "unrelated.md": (
+            "# Build System\n\n"
+            "The CI pipeline runs on every pull request. "
+            "Docker containers are rebuilt weekly.\n"
+        ),
+    }
+    be.index(nodes, bodies)
+
+    # Lexical search for "staleness" should miss fresh.md
+    from docgraph.backend import SqliteFtsBackend
+    fts = SqliteFtsBackend(tmp_path / "lex.db")
+    fts.index(nodes, bodies)
+    try:
+        lex_results = [p for p, _ in fts.search("staleness", statuses=None, limit=10)]
+    except Exception:
+        lex_results = []
+    assert "fresh.md" not in lex_results, (
+        "Lexical should NOT find 'fresh.md' for query 'staleness' — word not present"
+    )
+
+    # Hybrid should surface it via semantic similarity
+    hybrid_results = [p for p, _ in be.search("staleness", statuses=None, limit=10)]
+    assert "fresh.md" in hybrid_results, (
+        f"Hybrid should surface 'fresh.md' for query 'staleness'. Got: {hybrid_results}"
+    )
+
+
+def test_model_revision_mismatch_triggers_rebuild(tmp_path):
+    """If vec_meta has a different revision, vec tables are dropped and rebuilt."""
+    _skip_if_no_semantic()
+    from docgraph.hybrid import HybridBackend
+    import sqlite3
+
+    db_path = tmp_path / "idx.db"
+    be = HybridBackend(db_path)
+    nodes = [Node(path="a.md", title="Alpha", status=Status.active)]
+    bodies = {"a.md": "alpha content here"}
+    be.index(nodes, bodies)
+
+    # Manually set a stale revision in vec_meta
+    con = sqlite3.connect(str(db_path))
+    con.execute("DELETE FROM vec_meta")
+    con.execute("INSERT INTO vec_meta(model_id, revision, dim) VALUES (?,?,?)",
+                ("BAAI/bge-m3", "stale-revision-000", 1024))
+    con.commit()
+    con.close()
+
+    # Re-index: should detect mismatch and rebuild without error
+    be2 = HybridBackend(db_path)
+    be2.index(nodes, bodies)
+
+    # Verify the revision was updated to current
+    from docgraph.embed import MODEL_REVISION
+    con2 = sqlite3.connect(str(db_path))
+    row = con2.execute("SELECT revision FROM vec_meta").fetchone()
+    con2.close()
+    assert row is not None
+    assert row[0] == MODEL_REVISION
+
+
+def test_hybrid_search_returns_scored_tuples(tmp_path):
+    """Search must return list of (path, score) floats."""
+    _skip_if_no_semantic()
+    from docgraph.hybrid import HybridBackend
+    be = HybridBackend(tmp_path / "idx.db")
+    nodes = [Node(path="x.md", title="Graph indexer doc", status=Status.active)]
+    bodies = {"x.md": "graph indexer document with nodes and edges"}
+    be.index(nodes, bodies)
+    results = be.search("graph indexer", statuses=None, limit=5)
+    assert len(results) > 0
+    for path, score in results:
+        assert isinstance(path, str)
+        assert isinstance(score, float)
