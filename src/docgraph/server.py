@@ -9,6 +9,7 @@ from mcp.server.fastmcp import FastMCP
 from docgraph.checks import list_issues
 from docgraph.config import load_config
 from docgraph.indexer import Index, build_index, current_mtimes
+from docgraph.model import EdgeKind
 from docgraph.safety import resolve_within
 from docgraph.search import search_docs
 
@@ -41,9 +42,25 @@ class Tools:
             )
         ]
 
-    def doc_neighbors(self, path: str, depth: int = 1) -> dict:
+    def doc_neighbors(
+        self,
+        path: str,
+        depth: int = 1,
+        edge_kinds: list[str] | None = None,
+        direction: str = "both",
+    ) -> dict:
         self._ensure_fresh()
-        edges = self.index.graph.neighbors(path, depth=depth)
+        # Coerce string edge_kinds to EdgeKind values; silently ignore unknowns
+        ek: list[EdgeKind] | None = None
+        if edge_kinds is not None:
+            coerced: list[EdgeKind] = []
+            for k in edge_kinds:
+                try:
+                    coerced.append(EdgeKind(k))
+                except ValueError:
+                    pass
+            ek = coerced or None
+        edges = self.index.graph.neighbors(path, edge_kinds=ek, direction=direction, depth=depth)
         node = self.index.graph.nodes.get(path)
         return {
             "node": node.model_dump(mode="json") if node else None,
@@ -103,9 +120,14 @@ def build_server(repo: Path) -> FastMCP:
         return tools.find_docs(query, limit, kinds=kinds, levels=levels, statuses=statuses)
 
     @mcp.tool()
-    def doc_neighbors(path: str, depth: int = 1) -> dict:
+    def doc_neighbors(
+        path: str,
+        depth: int = 1,
+        edge_kinds: list[str] | None = None,
+        direction: str = "both",
+    ) -> dict:
         """Graph neighbors (links + backlinks + convention edges) of a doc."""
-        return tools.doc_neighbors(path, depth)
+        return tools.doc_neighbors(path, depth, edge_kinds=edge_kinds, direction=direction)
 
     @mcp.tool()
     def get_doc(path: str, include_body: bool = False) -> dict:

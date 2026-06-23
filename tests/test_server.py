@@ -62,6 +62,19 @@ def test_find_docs_autoreindexes_on_change(tmp_path: Path):
     assert hits[0]["reindexed_at"]  # freshness stamp present
 
 
+def test_doc_neighbors_edge_kinds_filter(tmp_path: Path):
+    """doc_neighbors(path, edge_kinds=['referred_by']) returns only backlink edges (D-1)."""
+    from tests.conftest import make_git_repo
+    repo = make_git_repo(tmp_path, {
+        "docs/a.md": "# Alpha\n\nsome content\n",
+        "docs/b.md": "# Beta\n\nsee [a](a.md)\n",
+    })
+    tools = build_tools(repo)
+    nb = tools.doc_neighbors("docs/a.md", edge_kinds=["referred_by"])
+    kinds = {e["kind"] for e in nb["edges"]}
+    assert kinds == {"referred_by"}, f"Expected only referred_by edges; got {kinds}"
+
+
 def test_build_server_registers_five_tools(tmp_path: Path):
     import asyncio
 
