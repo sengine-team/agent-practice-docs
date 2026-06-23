@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+import threading
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
@@ -19,11 +20,20 @@ class Tools:
     index: Index
     repo: Path
     db: Path
+    _lock: threading.Lock = field(default_factory=threading.Lock, compare=False, repr=False)
 
     def _ensure_fresh(self) -> None:
-        """On-read freshness: rebuild if any discovered file changed (never serve stale)."""
-        if current_mtimes(self.repo, self.index.config) != self.index.mtimes:
-            self.index = build_index(self.repo, self.index.config, self.db)
+        """On-read freshness: rebuild if any discovered file changed (never serve stale).
+
+        Double-checked locking: fast path avoids acquiring the lock when fresh;
+        slow path re-checks inside the lock so concurrent callers trigger ≤1 rebuild.
+        """
+        if current_mtimes(self.repo, self.index.config) == self.index.mtimes:
+            return
+        with self._lock:
+            # Re-check after acquiring; another thread may have rebuilt already
+            if current_mtimes(self.repo, self.index.config) != self.index.mtimes:
+                self.index = build_index(self.repo, self.index.config, self.db)
 
     def find_docs(
         self,

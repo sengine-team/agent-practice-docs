@@ -62,6 +62,48 @@ def test_find_docs_autoreindexes_on_change(tmp_path: Path):
     assert hits[0]["reindexed_at"]  # freshness stamp present
 
 
+def test_ensure_fresh_lock_limits_rebuilds(tmp_path: Path):
+    """Concurrent calls after a file change should trigger ≤1 build_index (D-2)."""
+    import threading
+    import unittest.mock as mock
+    import docgraph.server as _srv
+
+    repo = _repo(tmp_path)
+    tools = build_tools(repo)
+
+    build_count = {"n": 0}
+    original_build = _srv.build_index
+
+    def counting_build(*args, **kwargs):
+        build_count["n"] += 1
+        return original_build(*args, **kwargs)
+
+    # Trigger staleness by writing a new file
+    (repo / "docs" / "new.md").write_text("# New\n\nfresh content\n")
+
+    errors: list[Exception] = []
+    with mock.patch.object(_srv, "build_index", counting_build):
+        # Also patch current_mtimes on the tools' index so first fast-path always misses
+        barrier = threading.Barrier(8)
+        def worker():
+            try:
+                barrier.wait()  # all threads start simultaneously
+                tools._ensure_fresh()
+            except Exception as e:
+                errors.append(e)
+
+        threads = [threading.Thread(target=worker) for _ in range(8)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+
+    assert not errors, f"Thread errors: {errors}"
+    assert build_count["n"] <= 1, (
+        f"Expected ≤1 build_index call under concurrent load; got {build_count['n']}"
+    )
+
+
 def test_doc_neighbors_edge_kinds_filter(tmp_path: Path):
     """doc_neighbors(path, edge_kinds=['referred_by']) returns only backlink edges (D-1)."""
     from tests.conftest import make_git_repo
