@@ -5,6 +5,8 @@ from pathlib import Path
 
 import typer
 
+import json as _json
+
 from docgraph.checks import has_blocking, list_issues
 from docgraph.config import load_config
 from docgraph.export import to_dot, to_json, to_mermaid
@@ -61,6 +63,36 @@ def graph(repo: Path = Path("."), format: GraphFormat = GraphFormat.json) -> Non
     g = _load(repo).graph
     emit = {GraphFormat.json: to_json, GraphFormat.dot: to_dot, GraphFormat.mermaid: to_mermaid}[format]
     typer.echo(emit(g))
+
+
+@app.command()
+def status(repo: Path = Path(".")) -> None:
+    """Health summary: node/edge/issue counts, backend, embeddings."""
+    try:
+        from docgraph.server import build_tools
+        db = repo / ".docgraph" / "index.db"
+        db.parent.mkdir(exist_ok=True)
+        # Use lexical for speed
+        from docgraph.config import load_config as _load_config
+        from docgraph.indexer import build_index as _build_index
+        cfg = _load_config(repo)
+        idx = _build_index(repo, cfg, db, semantic=False)
+    except Exception as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    from docgraph.checks import list_issues as _list_issues
+    issue_count = len(_list_issues(idx))
+    info = {
+        "node_count": len(idx.graph.nodes),
+        "edge_count": len(idx.graph.edges),
+        "issue_count": issue_count,
+        "reindexed_at": idx.reindexed_at,
+        "backend": "lexical",
+        "embeddings_available": False,
+        "device": None,
+    }
+    typer.echo(_json.dumps(info, indent=2))
 
 
 @app.command()

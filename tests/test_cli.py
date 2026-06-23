@@ -24,6 +24,19 @@ def test_check_advisory_passes(tmp_path: Path):
     assert result.exit_code == 0
 
 
+def test_status_exits_zero_and_has_counts(tmp_path: Path):
+    """status command over a small repo → node_count > 0, exit 0 (D-3)."""
+    import json
+    _repo(tmp_path, {"docs/a.md": "# A\n\nsome content\n"})
+    result = runner.invoke(app, ["status", "--repo", str(tmp_path)])
+    assert result.exit_code == 0, result.output
+    data = json.loads(result.output)
+    assert data["node_count"] > 0
+    assert "edge_count" in data
+    assert "issue_count" in data
+    assert "reindexed_at" in data
+
+
 def test_graph_bad_format_errors(tmp_path: Path):
     """--format xml should fail with a clean error, not a KeyError."""
     _repo(tmp_path, {"docs/a.md": "# A\n"})

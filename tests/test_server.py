@@ -117,11 +117,11 @@ def test_doc_neighbors_edge_kinds_filter(tmp_path: Path):
     assert kinds == {"referred_by"}, f"Expected only referred_by edges; got {kinds}"
 
 
-def test_build_server_registers_five_tools(tmp_path: Path):
+def test_build_server_registers_tools(tmp_path: Path):
     import asyncio
 
     from docgraph.server import build_server
 
     mcp = build_server(_repo(tmp_path))
     names = {t.name for t in asyncio.run(mcp.list_tools())}
-    assert names == {"find_docs", "doc_neighbors", "get_doc", "list_issues_tool", "reindex"}
+    assert names == {"find_docs", "doc_neighbors", "get_doc", "list_issues_tool", "reindex", "status"}

@@ -91,6 +91,27 @@ class Tools:
             result["body"] = safe.read_text(encoding="utf-8", errors="replace")
         return result
 
+    def status(self) -> dict:
+        """Health summary: node/edge/issue counts, backend type, embedding availability."""
+        from docgraph import embed as _embed
+        from docgraph.hybrid import HybridBackend
+
+        backend_name = "hybrid" if isinstance(self.index.backend, HybridBackend) else "lexical"
+        issue_count = len(list_issues(self.index))
+        device: str | None = None
+        if _embed.EMBED_AVAILABLE:
+            import torch
+            device = "cuda" if torch.cuda.is_available() else "cpu"
+        return {
+            "node_count": len(self.index.graph.nodes),
+            "edge_count": len(self.index.graph.edges),
+            "issue_count": issue_count,
+            "reindexed_at": self.index.reindexed_at,
+            "backend": backend_name,
+            "embeddings_available": _embed.EMBED_AVAILABLE,
+            "device": device,
+        }
+
     def list_issues_tool(self, types: list[str] | None = None) -> list[dict]:
         self._ensure_fresh()
         return [vars(i) for i in list_issues(self.index, types=types)]
@@ -153,6 +174,11 @@ def build_server(repo: Path) -> FastMCP:
     def reindex() -> dict:
         """Rebuild the index from disk."""
         return tools.reindex()
+
+    @mcp.tool()
+    def status() -> dict:
+        """Health summary: node/edge/issue counts, backend, embeddings availability."""
+        return tools.status()
 
     return mcp
 
