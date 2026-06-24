@@ -24,23 +24,30 @@ class Tools:
     index: Index
     repo: Path
     db: Path
+    semantic: bool = False
     _lock: threading.RLock = field(default_factory=threading.RLock, compare=False, repr=False)
 
-    def _ensure_fresh(self) -> None:
+    def _ensure_fresh(self, *, semantic: bool = False) -> None:
         """On-read freshness: rebuild if any discovered file changed (never serve stale).
 
         Double-checked locking: fast path avoids acquiring the lock when fresh;
         slow path re-checks inside the lock so concurrent callers trigger ≤1 rebuild.
         """
-        if current_mtimes(self.repo, self.index.config) == self.index.mtimes:
+        needs_semantic = semantic and not self.semantic
+        if not needs_semantic and current_mtimes(self.repo, self.index.config) == self.index.mtimes:
             return
         with self._lock:
             # Re-check after acquiring; another thread may have rebuilt already
-            if current_mtimes(self.repo, self.index.config) != self.index.mtimes:
-                self.index = build_index(self.repo, self.index.config, self.db)
+            needs_semantic = semantic and not self.semantic
+            if (
+                needs_semantic
+                or current_mtimes(self.repo, self.index.config) != self.index.mtimes
+            ):
+                self.index = build_index(self.repo, self.index.config, self.db, semantic=semantic)
+                self.semantic = semantic
 
     def ensure_fresh(self) -> None:
-        self._ensure_fresh()
+        self._ensure_fresh(semantic=False)
 
     def find_docs(
         self,
@@ -50,7 +57,7 @@ class Tools:
         levels: list[str] | None = None,
         statuses: list[str] | None = None,
     ) -> list[McpObject]:
-        self._ensure_fresh()
+        self._ensure_fresh(semantic=True)
         with self._lock:
             stamp = self.index.reindexed_at
             return [
@@ -138,7 +145,8 @@ class Tools:
     def reindex(self) -> McpObject:
         with self._lock:
             start = datetime.now()
-            self.index = build_index(self.repo, self.index.config, self.db)
+            self.index = build_index(self.repo, self.index.config, self.db, semantic=True)
+            self.semantic = True
             return {
                 "nodes": len(self.index.graph.nodes),
                 "edges": len(self.index.graph.edges),
@@ -148,11 +156,11 @@ class Tools:
             }
 
 
-def build_tools(repo: Path) -> Tools:
+def build_tools(repo: Path, *, semantic: bool = False) -> Tools:
     cfg = load_config(repo)
     db = repo / ".docgraph" / "index.db"
     db.parent.mkdir(exist_ok=True)
-    return Tools(index=build_index(repo, cfg, db), repo=repo, db=db)
+    return Tools(index=build_index(repo, cfg, db, semantic=semantic), repo=repo, db=db, semantic=semantic)
 
 
 @dataclass

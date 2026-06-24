@@ -77,6 +77,35 @@ def test_get_doc_excludes_body_for_safe_non_indexed_file(tmp_path: Path) -> None
     assert result["reindexed_at"]
 
 
+def test_read_only_mcp_tools_do_not_request_semantic_index(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import docgraph.server as _srv
+
+    repo = _repo(tmp_path)
+    calls: list[bool] = []
+    original = _srv.build_index
+
+    def wrapped(repo_root: Path, config: Config, db_path: Path, *, semantic: bool = True) -> Index:
+        calls.append(semantic)
+        return original(repo_root, config, db_path, semantic=semantic)
+
+    monkeypatch.setattr(_srv, "build_index", wrapped)
+    tools = _srv.build_tools(repo)
+
+    read_only_calls = [
+        lambda: tools.status(),
+        lambda: tools.get_doc("docs/a.md"),
+        lambda: tools.list_issues_tool(),
+        lambda: tools.doc_neighbors("docs/a.md"),
+    ]
+    for index, call in enumerate(read_only_calls, start=1):
+        (repo / "docs/a.md").write_text("# Alpha\n\n" + ("reader state " * index))
+        call()
+
+    assert calls == [False, False, False, False, False]
+
+
 def test_doc_neighbors_returns_backlink(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
     (repo / "docs" / "b.md").write_text("# Beta\n\nsee [a](a.md)\n")
