@@ -51,9 +51,7 @@ def _pack(v: list[float]) -> bytes:
     return struct.pack(f"{len(v)}f", *v)
 
 
-def _embedding_validation_error(
-    vecs: list[list[float]] | None, expected_count: int
-) -> str | None:
+def _embedding_validation_error(vecs: list[list[float]] | None, expected_count: int) -> str | None:
     if vecs is None:
         return f"expected {expected_count} embedding vectors, got none"
     if len(vecs) != expected_count:

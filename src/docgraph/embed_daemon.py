@@ -304,9 +304,7 @@ def _open_metadata_fd(path: Path) -> int:
     except FileNotFoundError:
         raise
     except OSError as exc:
-        raise PermissionError(
-            f"could not open embedding daemon metadata safely: {path}"
-        ) from exc
+        raise PermissionError(f"could not open embedding daemon metadata safely: {path}") from exc
 
 
 def _write_metadata(

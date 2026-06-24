@@ -410,7 +410,9 @@ def embed_documents(texts: list[str]) -> list[list[float]] | None:
         if result is None:
             _handle_daemon_empty_result("document embedding")
             return None
-        return _coerce_daemon_vectors(result, expected_count=len(texts), action="document embedding")
+        return _coerce_daemon_vectors(
+            result, expected_count=len(texts), action="document embedding"
+        )
     if not is_available(load=True) or current_model() is None:
         return None
     return _encode(texts)

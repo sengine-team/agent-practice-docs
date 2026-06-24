@@ -6,17 +6,18 @@ Semantic test MUST exercise real GPU path (RTX 3070 Ti available).
 from __future__ import annotations
 
 from pathlib import Path
+from typing import cast
 
 import pytest
 
+from docgraph.hybrid import HybridBackend
 from docgraph.model import Node, Status
 
 
-def _small_hybrid_backend(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+def _small_hybrid_backend(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> HybridBackend:
     pytest.importorskip("sqlite_vec")
 
     from docgraph import embed
-    from docgraph.hybrid import HybridBackend
 
     def unavailable(*, load: bool = False) -> bool:
         return False
@@ -40,9 +41,9 @@ def _small_hybrid_backend(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     return be
 
 
-def _vector_row_counts(be) -> tuple[int, int]:
-    chunk_meta_count = be.con.execute("SELECT COUNT(*) FROM chunk_meta").fetchone()[0]
-    chunks_vec_count = be.con.execute("SELECT COUNT(*) FROM chunks_vec").fetchone()[0]
+def _vector_row_counts(be: HybridBackend) -> tuple[int, int]:
+    chunk_meta_count = cast(int, be.con.execute("SELECT COUNT(*) FROM chunk_meta").fetchone()[0])
+    chunks_vec_count = cast(int, be.con.execute("SELECT COUNT(*) FROM chunks_vec").fetchone()[0])
     return chunk_meta_count, chunks_vec_count
 
 
@@ -191,7 +192,11 @@ def test_forced_daemon_search_propagates_wrong_dimension(
     be = _small_hybrid_backend(tmp_path, monkeypatch)
 
     monkeypatch.setattr(embed, "daemon_mode_forced", lambda: True)
-    monkeypatch.setattr(embed, "embed_query", lambda _query: [0.1])
+
+    def wrong_dim_query(_query: str) -> list[float]:
+        return [0.1]
+
+    monkeypatch.setattr(embed, "embed_query", wrong_dim_query)
 
     with pytest.raises(embed.SemanticDaemonError):
         be.search("reader state", statuses=None, limit=10)
@@ -233,7 +238,11 @@ def test_forced_daemon_index_rejects_vector_count_mismatch(
 
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
     monkeypatch.setattr(embed, "daemon_mode_forced", lambda: True)
-    monkeypatch.setattr(embed, "embed_documents", lambda _texts: [])
+
+    def no_document_vectors(_texts: list[str]) -> list[list[float]]:
+        return []
+
+    monkeypatch.setattr(embed, "embed_documents", no_document_vectors)
 
     be = HybridBackend(tmp_path / "idx.db")
     nodes = [Node(path="a.md", title="Reader state rolling", status=Status.active)]
@@ -255,7 +264,11 @@ def test_forced_daemon_index_rejects_vector_dimension_mismatch(
 
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
     monkeypatch.setattr(embed, "daemon_mode_forced", lambda: True)
-    monkeypatch.setattr(embed, "embed_documents", lambda _texts: [[0.1]])
+
+    def wrong_dim_documents(_texts: list[str]) -> list[list[float]]:
+        return [[0.1]]
+
+    monkeypatch.setattr(embed, "embed_documents", wrong_dim_documents)
 
     be = HybridBackend(tmp_path / "idx.db")
     nodes = [Node(path="a.md", title="Reader state rolling", status=Status.active)]
@@ -278,8 +291,15 @@ def test_non_forced_invalid_embedding_result_cleans_stale_vectors(
     vec = _fake_vector(embed.DIM)
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
     monkeypatch.setattr(embed, "daemon_mode_forced", lambda: False)
-    monkeypatch.setattr(embed, "embed_documents", lambda texts: [vec[:] for _ in texts])
-    monkeypatch.setattr(embed, "embed_query", lambda _query: vec[:])
+
+    def valid_documents(texts: list[str]) -> list[list[float]]:
+        return [vec[:] for _text in texts]
+
+    def valid_query(_query: str) -> list[float]:
+        return vec[:]
+
+    monkeypatch.setattr(embed, "embed_documents", valid_documents)
+    monkeypatch.setattr(embed, "embed_query", valid_query)
 
     be = HybridBackend(tmp_path / "idx.db")
     be.index(
@@ -288,7 +308,10 @@ def test_non_forced_invalid_embedding_result_cleans_stale_vectors(
     )
     assert _vector_row_counts(be) == (1, 1)
 
-    monkeypatch.setattr(embed, "embed_documents", lambda _texts: [])
+    def invalid_documents(_texts: list[str]) -> list[list[float]]:
+        return []
+
+    monkeypatch.setattr(embed, "embed_documents", invalid_documents)
 
     be.index(
         [Node(path="active.md", title="Active Doc", status=Status.active)],

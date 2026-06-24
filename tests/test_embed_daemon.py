@@ -359,7 +359,11 @@ def test_unreadable_actual_command_does_not_validate_live_pid(
         pid=os.getpid(),
         command=["/unreadable/daemon"],
     )
-    monkeypatch.setattr(embed_daemon, "_process_command", lambda _pid: None)
+
+    def no_process_command(_pid: int) -> list[str] | None:
+        return None
+
+    monkeypatch.setattr(embed_daemon, "_process_command", no_process_command)
 
     embed_daemon._remove_stale_socket_or_raise(path)
 
