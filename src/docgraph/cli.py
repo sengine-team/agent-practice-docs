@@ -110,6 +110,28 @@ def context_init(repo: Path = typer.Option(Path("."), "--repo")) -> None:
 
 
 @app.command()
+def reindex(repo: Path = Path(".")) -> None:
+    """Force a fresh index build and print a JSON summary {nodes, edges, reindexed_at}."""
+    try:
+        db = repo / ".docgraph" / "index.db"
+        db.parent.mkdir(exist_ok=True)
+        from docgraph.config import load_config as _load_config
+        from docgraph.indexer import build_index as _build_index
+        cfg = _load_config(repo)
+        idx = _build_index(repo, cfg, db, semantic=False)
+    except Exception as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    info = {
+        "nodes": len(idx.graph.nodes),
+        "edges": len(idx.graph.edges),
+        "reindexed_at": idx.reindexed_at,
+    }
+    typer.echo(_json.dumps(info, indent=2))
+
+
+@app.command()
 def check(
     repo: Path = Path("."),
     strict: bool = typer.Option(False, "--strict"),

@@ -78,11 +78,15 @@ docs_path = "docs"
 include_patterns = ["**/*.md"]
 exclude_patterns = ["docs/_archive/**", "_build/**", ".git/**"]
 
+# rules are ON; run `make`/CI with `docgraph check --advisory` until the baseline is clean, then drop --advisory.
 [workflow]
 enabled = true
-enforce_frontmatter_on_touched = false
+enforce_frontmatter_on_touched = true
+frontmatter_base = "main"
 legacy_unverified = true
-# required_sections = { spec = ["Adversarial Review"] }
+
+[workflow.required_sections]
+spec = ["Adversarial Review"]
 
 [search]
 limit = 10

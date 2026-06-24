@@ -11,7 +11,9 @@ def test_context_init_creates_stubs(tmp_path):
     assert res.exit_code == 0
     assert (tmp_path / "AGENTS.md").exists()
     assert (tmp_path / "docgraph.toml").exists()
-    assert "[workflow]" in (tmp_path / "docgraph.toml").read_text()
+    toml_text = (tmp_path / "docgraph.toml").read_text()
+    assert "[workflow]" in toml_text
+    assert "enabled = true" in toml_text
 
 
 def test_context_init_never_overwrites(tmp_path):

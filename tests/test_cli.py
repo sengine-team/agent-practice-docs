@@ -44,6 +44,18 @@ def test_graph_bad_format_errors(tmp_path: Path):
     assert result.exit_code != 0
 
 
+def test_reindex_exits_zero_and_has_node_count(tmp_path: Path):
+    """reindex over a small repo → exits 0, prints nodes + reindexed_at."""
+    import json
+    _repo(tmp_path, {"docs/a.md": "# A\n\nsome content\n"})
+    result = runner.invoke(app, ["reindex", "--repo", str(tmp_path)])
+    assert result.exit_code == 0, result.output
+    data = json.loads(result.output)
+    assert data["nodes"] > 0
+    assert "edges" in data
+    assert "reindexed_at" in data
+
+
 def test_check_uses_lexical_backend_not_embedder(tmp_path: Path):
     """check command must use SqliteFtsBackend (semantic=False), not HybridBackend."""
     _repo(tmp_path, {"docs/a.md": "# A\n\nsome content\n"})

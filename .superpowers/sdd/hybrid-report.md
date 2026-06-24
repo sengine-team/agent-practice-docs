@@ -125,3 +125,56 @@ All checks passed!
 ```
 
 **Commit:** `fe24892`
+
+---
+
+## GPU OOM Fix Report — 2026-06-23 (commits 16208be + 2422fed)
+
+### Problem
+`_encode()` passed all corpus chunks to a single `_MODEL.encode(..., batch_size=32)` call.
+On a full `docs/` index (~343 docs / ~6,600 chunks) the attention O(seq²) cost OOM'd the
+RTX 3070 Ti (8 GB), and the fallback permanently moved the model to CPU for the entire corpus.
+
+### Fix 1 — Token-bounded dynamic batching (`src/docgraph/embed.py`)
+
+- Added `_TOKEN_BUDGET: int = 4096` module constant.
+- `_encode()` estimates each text's token count (`len(text.split()) * 1.3`) and accumulates
+  texts into sub-batches; starts a new batch when adding the next text would exceed the budget.
+- One `_encode_batch_gpu()` call per sub-batch; results concatenated in original order.
+
+### Fix 2 — Per-batch graceful OOM (model stays on GPU)
+
+- `_encode_batch_gpu()` wraps each `_MODEL.encode()` in `try/except RuntimeError`.
+- On "out of memory": `torch.cuda.empty_cache()` → recursive half-split → retry on GPU.
+- If a single-item batch still OOMs: encode with `device='cpu'` kwarg — `_MODEL.to(cpu)` is
+  never called. Model remains resident on GPU for all subsequent batches.
+
+### Fix 3 — Chunk size reduction (`src/docgraph/chunk.py`)
+
+- `chunk_doc` defaults: `max_tokens` 1024 → 512, `overlap_tokens` 100 → 64.
+- Quarters attention cost per chunk; improves retrieval precision.
+- No existing tests required update (all used explicit `max_tokens=512` or short docs).
+
+### New test
+
+`test_encode_batches_large_input` in `tests/test_embed.py`:
+50 texts × ~200 words (~13,000 estimated tokens >> 4,096 budget) → asserts `_MODEL.encode`
+called >1 time and results preserve count (50) and dimension (1024).
+
+### Real-corpus validation
+
+```
+corpus:     /workspaces/agentic-docs-maintainer/agentic-docs-maintainer  roots=["docs"]
+device:     cuda:0
+peak VRAM:  3.59 GB  (ceiling 7.5 GB — 4.4 GB headroom)
+wall-clock: 242.3s
+result:     PASS — no OOM events logged
+```
+
+### Gate
+
+```
+86 passed
+All checks passed!
+0 errors, 0 warnings, 0 notes
+```
