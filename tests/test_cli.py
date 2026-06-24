@@ -218,7 +218,7 @@ def test_check_lexical_mode_does_not_load_embedder(tmp_path: Path) -> None:
     marker = import_marker.as_posix().replace("\\", "\\\\")
     (fake_modules / "torch.py").write_text(
         textwrap.dedent(
-            f"""
+            """
             import os
             with open(os.environ["DOCGRAPH_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
                 marker.write("torch\\n")
@@ -228,7 +228,7 @@ def test_check_lexical_mode_does_not_load_embedder(tmp_path: Path) -> None:
     )
     (fake_modules / "sentence_transformers.py").write_text(
         textwrap.dedent(
-            f"""
+            """
             import os
             with open(os.environ["DOCGRAPH_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
                 marker.write("sentence_transformers\\n")

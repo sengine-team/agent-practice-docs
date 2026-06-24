@@ -1,6 +1,6 @@
 """Lazy-loaded bge-m3 embedding module for docgraph hybrid retrieval.
 
-Module-level singleton: the model loads ONCE on first import (if available).
+Module-level singleton: the model loads ONCE on first semantic use (if available).
 All public functions return None when semantic embeddings are unavailable.
 
 Environment:
@@ -76,7 +76,7 @@ class _EmbedState:
 
 
 _STATE = _EmbedState()
-_LOAD_ATTEMPTED = False
+_load_attempted = False
 
 # Total estimated tokens per encode batch (prevents GPU OOM on large corpora).
 # Estimated via len(text.split()) * 1.3 — same proxy the chunker uses.
@@ -85,10 +85,10 @@ _TOKEN_BUDGET: int = 4096
 
 def ensure_loaded() -> bool:
     """Load the semantic stack once and report whether embeddings are currently available."""
-    global _LOAD_ATTEMPTED
-    if _LOAD_ATTEMPTED:
+    global _load_attempted
+    if _load_attempted:
         return _STATE.available
-    _LOAD_ATTEMPTED = True
+    _load_attempted = True
     _load()
     return _STATE.available
 

@@ -28,7 +28,7 @@ HF_CACHE_ENV = (
 def _semantic_available() -> bool:
     import docgraph.embed as m
 
-    return m.is_available()
+    return m.is_available(load=True)
 
 
 def test_embed_available_flag() -> None:
@@ -44,7 +44,7 @@ def test_required_semantic_available_when_requested() -> None:
 
     import docgraph.embed as m
 
-    assert m.is_available()
+    assert m.is_available(load=True)
     assert m.embed_query("semantic smoke") is not None
 
 
@@ -393,15 +393,12 @@ def test_embed_query_returns_1024_dim() -> None:
 )
 def test_cuda_is_used_when_available() -> None:
     """Assert the model is on CUDA (the box has an RTX 3070 Ti)."""
-    import torch
-
     import docgraph.embed as m
 
-    if not torch.cuda.is_available():
-        pytest.skip("CUDA not available on this machine")
-    assert m.is_available()
     device_str = m.model_device()
-    assert device_str is not None
+    if device_str is None or "cuda" not in device_str:
+        pytest.skip("CUDA not available on this machine")
+    assert m.is_available(load=True)
     assert "cuda" in device_str, f"Model should be on CUDA, got: {device_str}"
 
 

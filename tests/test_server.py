@@ -258,7 +258,7 @@ def test_status_does_not_load_embedder_for_lexical_backend(tmp_path: Path) -> No
     marker = import_marker.as_posix().replace("\\", "\\\\")
     (fake_modules / "torch.py").write_text(
         textwrap.dedent(
-            f"""
+            """
             import os
             with open(os.environ["DOCGRAPH_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
                 marker.write("torch\\n")
@@ -268,7 +268,7 @@ def test_status_does_not_load_embedder_for_lexical_backend(tmp_path: Path) -> No
     )
     (fake_modules / "sentence_transformers.py").write_text(
         textwrap.dedent(
-            f"""
+            """
             import os
             with open(os.environ["DOCGRAPH_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
                 marker.write("sentence_transformers\\n")
@@ -330,7 +330,7 @@ def test_build_server_initializes_tools_once_on_first_call(tmp_path: Path) -> No
         return original_build_tools(repo_path)
 
     with (
-        mock.patch.object(embed, "is_available", return_value=False),
+        mock.patch.object(embed, "ensure_loaded", return_value=False),
         mock.patch.object(_srv, "build_tools", counting_build_tools),
     ):
         mcp = _srv.build_server(repo)
@@ -359,7 +359,7 @@ def test_build_server_concurrent_first_calls_initialize_tools_once(tmp_path: Pat
         return original_build_tools(repo_path)
 
     with (
-        mock.patch.object(embed, "is_available", return_value=False),
+        mock.patch.object(embed, "ensure_loaded", return_value=False),
         mock.patch.object(_srv, "build_tools", counting_build_tools),
     ):
         mcp = _srv.build_server(repo)
