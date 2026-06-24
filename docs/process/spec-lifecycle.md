@@ -1,0 +1,102 @@
+---
+Status: active
+Owner: CT
+Created: 2026-06-24
+Last verified: 2026-06-24
+Kind: process
+Level: I1
+---
+
+# Spec Lifecycle
+
+**Agent Index**
+- **Kind:** process
+- **Level:** I1
+- **Status:** active
+- **Read when:** retiring a spec, checking whether a spec is live, understanding
+  when to set `status: implemented` vs `status: retired`, or auditing the
+  adversarial-review requirement.
+- **Do not read when:** drafting a new spec (read the workflow design spec
+  instead: `docs/specs/2026-06-23-docgraph-routed-context-workflow-design.md`).
+- **Primary paths:** `skills/spec-retirer/SKILL.md`, `docs/context/decisions.md`
+- **Search terms:** spec lifecycle, retire, retire spec, status retired,
+  adversarial review, tombstone, promotion, evidence block.
+
+## Status Transitions
+
+```
+draft → active → implemented → retired
+            └─── stale ──────────┘
+            └─── abandoned
+```
+
+| Status        | Meaning                                                          |
+|---------------|------------------------------------------------------------------|
+| `draft`       | Being authored; not yet ready for agent consumption.             |
+| `active`      | Authoritative for agents; read this.                             |
+| `implemented` | The spec was built; awaiting formal retirement via spec-retirer. |
+| `retired`     | Superseded by architecture doc; do NOT rely on content.          |
+| `stale`       | `Last verified` > 30 days OR a primary path changed.             |
+| `abandoned`   | Explicitly closed without implementation.                        |
+
+Agents MUST NOT treat `retired`, `superseded`, `abandoned`, or `stale` nodes
+as current truth. See `AGENTS.md § Lifecycle semantics`.
+
+## Metadata Block (required on new and touched docs)
+
+Every spec and plan that is new or touched in a session must carry this block
+(enforced by `[workflow] enforce_frontmatter_on_touched`):
+
+```markdown
+---
+Status: draft | active | implemented | retired | abandoned
+Owner: <initials>
+Created: YYYY-MM-DD
+Last verified: YYYY-MM-DD
+Supersedes: <path or N/A>
+Promotes to: <architecture doc path or N/A>
+Disposition: <one-line summary of the doc's outcome>
+---
+```
+
+## Adversarial Review Requirement
+
+Every `kind: spec` doc MUST have an `## Adversarial Review` section before it
+can be retired (enforced by `[workflow] required_sections`). The section must
+record:
+- Stage (design / implementation / post-implementation)
+- Source (who/what attacked it: subagents, owner, automated)
+- Accepted findings and how they were folded in
+- Residual risks
+
+The `spec-retirer` skill refuses to retire a spec without this section.
+If the section is absent, the retiring agent must either add it (by running the
+adversarial review) or record an explicit `not-applicable` marker with a reason.
+
+## Retirement Procedure
+
+Full procedure: `skills/spec-retirer/SKILL.md`.
+
+Summary:
+1. Confirm metadata block + adversarial review record exist.
+2. Promote built behavior → `docs/architecture/` with evidence block.
+3. Extract residual intent → `intent-map.md`; durable decisions → `decisions.md`.
+4. Link-impact check: `docgraph neighbors <spec>`.
+5. `docgraph reindex`; confirm zero dangling refs.
+6. Set `status: retired`; delete spec (archive only if durable rationale present);
+   write tombstone to `decisions.md`.
+7. Emit retirement manifest.
+
+## Legacy-Unverified Policy
+
+Pre-migration docs without a declared `Status` field are treated as
+`legacy-unverified` regardless of docgraph's inferred status. They are:
+- Not authoritative until a human verifies and sets their status.
+- Flagged by `[workflow] legacy_unverified = true`.
+- Classified by `context-curator` first-sweep (see `docs/process/context-curation.md`).
+
+## Archive Policy
+
+`docs/_archive/` holds retired specs or plans ONLY when they contain durable
+rationale not captured in the architecture doc or `decisions.md`. Default on
+retirement is deletion. Archive is a last resort, not a default.

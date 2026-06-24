@@ -1,0 +1,121 @@
+---
+Status: active
+Owner: CT
+Created: 2026-06-24
+Last verified: 2026-06-24
+Kind: process
+Level: I1
+---
+
+# Context Curation
+
+**Agent Index**
+- **Kind:** process
+- **Level:** I1
+- **Status:** active
+- **Read when:** running `context-curator`, seeding `current-state.md` /
+  `intent-map.md` / `decisions.md`, or performing the first-sweep classification
+  of legacy-unverified docs.
+- **Do not read when:** writing or retiring a spec (read `spec-lifecycle.md`).
+- **Primary paths:** `skills/context-curator/SKILL.md`,
+  `docs/context/current-state.md`, `docs/context/intent-map.md`,
+  `docs/context/decisions.md`.
+- **Search terms:** context curation, current-state, intent-map, decisions,
+  legacy-unverified, curator, authored docs.
+
+## Purpose
+
+The three authored context docs are the injected ground truth the retrieval
+system cannot synthesize:
+
+| File                              | Content                                           |
+|-----------------------------------|---------------------------------------------------|
+| `docs/context/current-state.md`   | Operational digest: what matters now              |
+| `docs/context/intent-map.md`      | Active/deferred/rejected bets + do-not-build list |
+| `docs/context/decisions.md`       | Append-only durable decisions with rationale      |
+
+These files are updated by the `context-curator` skill after every session
+that changes durable truth. They are NOT auto-generated; they are authored.
+
+## Authored-Docs Content Contracts
+
+### `current-state.md`
+- What matters this week (top priorities)
+- In-flight work (branch, task, owner)
+- Red or flaky tests (with paths)
+- High-risk stale areas (with pointers)
+- Updated at the end of each session by the curator.
+
+### `intent-map.md`
+Each entry has a status (`active`, `deferred`, `rejected`, `blocked`,
+`needs-owner-decision`) and a rationale. Sections:
+
+```markdown
+## Active bets
+## Deferred work
+## Rejected directions
+## Blocked (waiting on)
+## Needs owner decision
+## Legacy-unverified sweep (first-sweep classifications)
+```
+
+The `rejected directions` section is critical: it captures directions the
+team has definitively closed. No retrieval can infer these. Do not omit them.
+
+### `decisions.md`
+Append-only. Never edit or delete prior entries.
+
+```markdown
+### YYYY-MM-DD — <Decision title>
+- **Context:** <one sentence>
+- **Decision:** <what was decided>
+- **Rationale:** <why>
+- **Evidence:** <code paths, test names, or measurements>
+- **Remaining work:** <list or "none">
+```
+
+Raw agent memory is NOT authoritative. Only entries in `decisions.md` with an
+`Evidence:` field are treated as durable decisions.
+
+## Curation Procedure
+
+Full procedure: `skills/context-curator/SKILL.md`.
+
+Summary:
+1. Dirty-state check — refuse to mutate files not owned by this session.
+2. Detection via `docgraph check` / `list_issues` — do not re-derive by hand.
+3. Diff-first: inspect only changed files and implicated nodes.
+4. Update current-state / intent-map / decisions where durable truth changed.
+5. First-sweep: classify legacy-unverified docs.
+6. Emit curation manifest.
+
+## Legacy-Unverified Classification
+
+During the first-sweep (Step 5 of the curator), each flagged doc is classified:
+
+| Classification       | Meaning                                                  | Action               |
+|----------------------|----------------------------------------------------------|----------------------|
+| `still-active`       | Content is current; needs a metadata block added.        | Add frontmatter.     |
+| `superseded`         | A newer doc covers this; retire it.                      | Propose retirement.  |
+| `needs-owner-review` | Cannot classify without owner input.                     | Flag for owner.      |
+| `can-retire`         | No inbound refs; content stale; safe to remove.          | Propose deletion.    |
+
+Classifications are added to `intent-map.md § Legacy-unverified sweep`.
+Do not modify the legacy doc itself during classification — propose moves,
+do not auto-apply.
+
+## Dirty-State Rule
+
+The `context-curator` refuses to mutate any file that was not authored or
+explicitly touched in the current session. This prevents the curator from
+overwriting work in progress or clobbering another agent's changes.
+
+Check: `git status --porcelain`. Files listed as modified but not in the
+session's known-changed set → read-only (propose changes in the manifest
+instead of applying them).
+
+## Frequency
+
+The curator runs as part of the `superpowers-adapter` postflight after every
+significant session. For read-only sessions (no writes to the KG), it runs in
+detection-only mode (Step 2) and emits a one-line manifest if nothing changed.
