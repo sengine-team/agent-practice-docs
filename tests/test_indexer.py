@@ -140,3 +140,25 @@ def test_declared_status_without_last_verified_uses_git_date(tmp_path: Path):
 
     assert node.provenance.value == "declared"
     assert node.last_verified is not None
+
+
+def test_multiword_convention_edge_key_is_used(tmp_path: Path) -> None:
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/a.md": (
+                "# A\n\n"
+                "## Agent Index\n"
+                "- **Kind:** spec\n"
+                "- **Status:** active\n"
+                "- **Promotes to:** [B](b.md)\n"
+            ),
+            "docs/b.md": "# B\n",
+        },
+    )
+
+    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
+    assert any(
+        edge.kind is EdgeKind.promotes_to and edge.src == "docs/a.md" and edge.dst == "docs/b.md"
+        for edge in idx.graph.edges
+    )

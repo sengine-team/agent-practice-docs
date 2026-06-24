@@ -111,7 +111,7 @@ def _node_from(rel: str, parsed: ParsedDoc, repo_root: Path, cfg: Config) -> Nod
 
     caution: str | None = None
     if block is not None:
-        raw_caution = block.get("do")
+        raw_caution = block.get("do_not_read_when") or block.get("do")
         if raw_caution:
             caution = str(raw_caution).strip()
 
@@ -172,12 +172,16 @@ def _split_search_terms(raw: str | None) -> list[str]:
 
 _CONVENTION_KIND_MAP: dict[str, EdgeKind] = {
     "promotes": EdgeKind.promotes_to,
+    "promotes_to": EdgeKind.promotes_to,
     "supersedes": EdgeKind.supersedes,
     "superseded": EdgeKind.superseded_by,
+    "superseded_by": EdgeKind.superseded_by,
     "feeds": EdgeKind.feeds,
     "fed": EdgeKind.fed_by,
+    "fed_by": EdgeKind.fed_by,
     "blocks": EdgeKind.blocks,
     "blocked": EdgeKind.blocked_by,
+    "blocked_by": EdgeKind.blocked_by,
     "evidence": EdgeKind.evidence,
 }
 

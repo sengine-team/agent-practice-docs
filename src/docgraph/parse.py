@@ -10,6 +10,9 @@ from docgraph.type_defs import AgentAttrs
 
 _EXTERNAL = re.compile(r"^[a-z][a-z0-9+.\-]*://", re.IGNORECASE)
 _INDEX_ROW = re.compile(r"^[-*]\s*\*\*(?P<key>[^:*]+):\*\*\s*(?P<val>.+?)\s*$")
+_AGENT_INDEX_HEADING = re.compile(r"^\s{0,3}##\s+Agent Index\s*#*\s*$", re.IGNORECASE)
+_LEVEL_TWO_HEADING = re.compile(r"^\s{0,3}##\s+")
+_FENCE = re.compile(r"^\s{0,3}(```|~~~)")
 _KEY_NORMALIZE = re.compile(r"[^0-9a-z]+")
 _YAML_ROW = re.compile(r"^(?P<key>[^:#\n][^:]*)\s*:\s*(?P<val>.*)$")
 
@@ -99,12 +102,18 @@ def _parse_agent_index(text: str) -> AgentAttrs | None:
     lines = text.splitlines()
     out: AgentAttrs = {}
     in_block = False
+    in_fence = False
     for line in lines:
-        if line.strip().lower().startswith("## agent index"):
+        if _FENCE.match(line):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        if _AGENT_INDEX_HEADING.match(line):
             in_block = True
             continue
         if in_block:
-            if line.startswith("## "):
+            if _LEVEL_TWO_HEADING.match(line):
                 break
             m = _INDEX_ROW.match(line.strip())
             if m:

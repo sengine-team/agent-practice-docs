@@ -89,3 +89,30 @@ def test_agent_index_multiword_keys_are_normalized():
     assert d.agent_index.get("search_terms") == "migration, docgraph"
     assert "last" not in d.agent_index
     assert "search" not in d.agent_index
+
+
+def test_agent_index_heading_must_be_exact():
+    d = parse_markdown(
+        """# README
+
+## Agent Index convention
+
+- **Kind:** spec
+- **Status:** active
+"""
+    )
+    assert d.agent_index is None
+
+
+def test_agent_index_ignores_fenced_examples():
+    d = parse_markdown(
+        """# Plan
+
+```markdown
+## Agent Index
+- **Kind:** spec
+- **Status:** active
+```
+"""
+    )
+    assert d.agent_index is None
