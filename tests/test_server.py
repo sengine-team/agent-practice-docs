@@ -106,6 +106,40 @@ def test_read_only_mcp_tools_do_not_request_semantic_index(
     assert calls == [False, False, False, False, False]
 
 
+def test_find_docs_requests_semantic_index_by_default(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import docgraph.server as _srv
+    from docgraph.backend import SqliteFtsBackend
+    from docgraph.graph import Graph
+
+    repo = tmp_path
+    (repo / "docgraph.toml").write_text('roots = ["docs"]\n')
+    (repo / "docs").mkdir()
+    calls: list[bool] = []
+
+    def fake_build_index(
+        repo_root: Path, config: Config, db_path: Path, *, semantic: bool = True
+    ) -> Index:
+        calls.append(semantic)
+        return Index(
+            graph=Graph([], []),
+            backend=SqliteFtsBackend(db_path),
+            config=config,
+            repo_root=repo_root,
+            bodies={},
+            mtimes={},
+            reindexed_at="test",
+        )
+
+    monkeypatch.setattr(_srv, "build_index", fake_build_index)
+    tools = _srv.build_tools(repo, semantic=False)
+
+    tools.find_docs("reader", limit=1)
+
+    assert calls[-1] is True
+
+
 def test_doc_neighbors_returns_backlink(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
     (repo / "docs" / "b.md").write_text("# Beta\n\nsee [a](a.md)\n")
