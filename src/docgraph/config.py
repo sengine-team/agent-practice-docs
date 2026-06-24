@@ -17,6 +17,14 @@ _DEFAULT_INFER = {
 }
 
 
+class WorkflowConfig(BaseModel):
+    enabled: bool = False
+    enforce_frontmatter_on_touched: bool = False
+    frontmatter_base: str = "main"
+    required_sections: dict[str, list[str]] = Field(default_factory=dict)
+    legacy_unverified: bool = False
+
+
 class Config(BaseModel):
     schema_version: int = SCHEMA_VERSION
     roots: list[str] = Field(default_factory=lambda: ["docs"])
@@ -33,6 +41,7 @@ class Config(BaseModel):
     infer_map: dict[str, dict] = Field(default_factory=lambda: dict(_DEFAULT_INFER))
     budgets: dict[str, int] = Field(default_factory=dict)
     kind_level_matrix: dict[str, list[str]] = Field(default_factory=dict)
+    workflow: WorkflowConfig = Field(default_factory=WorkflowConfig)
 
     def schema_skew(self) -> bool:
         return self.schema_version != SCHEMA_VERSION
