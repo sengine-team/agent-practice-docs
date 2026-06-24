@@ -1,0 +1,22 @@
+"""Tests for workflow check rules."""
+from __future__ import annotations
+
+import subprocess
+
+from docgraph.checks import list_issues
+from docgraph.config import Config, WorkflowConfig
+from docgraph.indexer import build_index
+from tests.conftest import make_git_repo  # a HELPER fn (root, files), NOT a pytest fixture
+
+
+def test_missing_frontmatter_on_touched(tmp_path):
+    # make_git_repo already creates+commits the given files
+    repo = make_git_repo(tmp_path, {"docs/old.md": "# Old\n\n**Status:** active\n**Last verified:** 2026-06-01\n"})
+    # add a NEW doc with no metadata block, staged (so git ls-files + --cached see it)
+    (repo / "docs" / "new.md").write_text("# New\n\njust prose\n")
+    subprocess.run(["git", "add", "-A"], cwd=repo, check=True, capture_output=True)
+    cfg = Config(roots=["docs"], workflow=WorkflowConfig(enabled=True, enforce_frontmatter_on_touched=True, frontmatter_base="HEAD"))
+    idx = build_index(repo, cfg, repo / "i.db", semantic=False)  # check gate stays LEXICAL — no embedding
+    issues = list_issues(idx, types=["missing_frontmatter"])
+    assert any(i.type == "missing_frontmatter" and i.path == "docs/new.md" for i in issues)
+    assert not any(i.path == "docs/old.md" for i in issues)  # committed/untouched, exempt

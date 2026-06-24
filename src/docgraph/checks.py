@@ -83,6 +83,16 @@ def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
     if want("schema_skew") and cfg.schema_skew():
         out.append(Issue("schema_skew", "docgraph.toml", f"schema_version={cfg.schema_version}", None, "error"))
 
+    if want("missing_frontmatter") and cfg.workflow.enabled and cfg.workflow.enforce_frontmatter_on_touched:
+        from docgraph.gitdiff import touched_md
+        touched = touched_md(index.repo_root, cfg.workflow.frontmatter_base)
+        for path, node in g.nodes.items():
+            if path not in touched:
+                continue
+            text = index.bodies.get(path, "")
+            if "**Status:**" not in text or "**Last verified:**" not in text:
+                out.append(Issue("missing_frontmatter", path, "missing metadata block on touched doc", None, "error"))
+
     out.sort(key=lambda i: (i.type, i.path))
     return out
 
