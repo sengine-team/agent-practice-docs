@@ -15,6 +15,14 @@ import pytest
 from docgraph import embed_daemon
 
 
+def _bound_stale_socket(path: Path) -> None:
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        sock.bind(str(path))
+    finally:
+        sock.close()
+
+
 def test_socket_path_is_stable_and_keyed_by_device(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -176,6 +184,200 @@ def test_ensure_daemon_replaces_socket_when_recorded_pid_command_mismatches(
         sock.close()
 
     assert len(starts) == 1
+
+
+def test_remove_stale_socket_recovers_from_oversized_metadata(tmp_path: Path) -> None:
+    path = tmp_path / "embed.sock"
+    metadata_path = embed_daemon._metadata_path(path)
+    _bound_stale_socket(path)
+    metadata_path.write_text("x" * (embed_daemon.MAX_METADATA_BYTES + 1), encoding="utf-8")
+    os.chmod(metadata_path, 0o600)
+
+    embed_daemon._remove_stale_socket_or_raise(path)
+
+    assert not path.exists()
+    assert not metadata_path.exists()
+
+
+def test_remove_stale_socket_recovers_from_invalid_json_metadata(tmp_path: Path) -> None:
+    path = tmp_path / "embed.sock"
+    metadata_path = embed_daemon._metadata_path(path)
+    _bound_stale_socket(path)
+    metadata_path.write_text("{", encoding="utf-8")
+    os.chmod(metadata_path, 0o600)
+
+    embed_daemon._remove_stale_socket_or_raise(path)
+
+    assert not path.exists()
+    assert not metadata_path.exists()
+
+
+def test_missing_metadata_command_does_not_validate_live_pid(tmp_path: Path) -> None:
+    path = tmp_path / "embed.sock"
+    metadata_path = embed_daemon._metadata_path(path)
+    _bound_stale_socket(path)
+    embed_daemon._write_metadata(path, nonce="secret", pid=os.getpid(), command=None)
+
+    embed_daemon._remove_stale_socket_or_raise(path)
+
+    assert not path.exists()
+    assert not metadata_path.exists()
+
+
+def test_missing_nonce_metadata_does_not_validate_live_pid(tmp_path: Path) -> None:
+    path = tmp_path / "embed.sock"
+    metadata_path = embed_daemon._metadata_path(path)
+    command = embed_daemon._process_command(os.getpid())
+    assert command is not None
+    _bound_stale_socket(path)
+    metadata_path.write_text(
+        json.dumps(
+            {
+                "command": command,
+                "pid": os.getpid(),
+                "protocol": embed_daemon.PROTOCOL_VERSION,
+                "socket": str(path),
+                "source": "test",
+            }
+        ),
+        encoding="utf-8",
+    )
+    os.chmod(metadata_path, 0o600)
+
+    embed_daemon._remove_stale_socket_or_raise(path)
+
+    assert not path.exists()
+    assert not metadata_path.exists()
+
+
+def test_non_private_metadata_is_recoverable_corrupt(tmp_path: Path) -> None:
+    path = tmp_path / "embed.sock"
+    metadata_path = embed_daemon._metadata_path(path)
+    command = embed_daemon._process_command(os.getpid())
+    assert command is not None
+    _bound_stale_socket(path)
+    embed_daemon._write_metadata(path, nonce="secret", pid=os.getpid(), command=command)
+    os.chmod(metadata_path, 0o644)
+
+    embed_daemon._remove_stale_socket_or_raise(path)
+
+    assert not path.exists()
+    assert not metadata_path.exists()
+
+
+def test_wrong_owner_metadata_raises_before_socket_unlink(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "embed.sock"
+    metadata_path = embed_daemon._metadata_path(path)
+    _bound_stale_socket(path)
+    embed_daemon._write_metadata(path, nonce="secret", pid=os.getpid(), command=["daemon"])
+    metadata_identity = (metadata_path.lstat().st_dev, metadata_path.lstat().st_ino)
+    is_owned_by_current_user = embed_daemon._is_owned_by_current_user
+
+    def fake_is_owned_by_current_user(st_result: os.stat_result) -> bool:
+        identity = (st_result.st_dev, st_result.st_ino)
+        if identity == metadata_identity:
+            return False
+        return is_owned_by_current_user(st_result)
+
+    monkeypatch.setattr(
+        embed_daemon,
+        "_is_owned_by_current_user",
+        fake_is_owned_by_current_user,
+    )
+
+    with pytest.raises(PermissionError, match="metadata is not owned"):
+        embed_daemon._remove_stale_socket_or_raise(path)
+
+    assert path.exists()
+    assert metadata_path.exists()
+
+
+def test_read_metadata_rejects_symlink_without_following_target(tmp_path: Path) -> None:
+    path = tmp_path / "embed.sock"
+    metadata_path = embed_daemon._metadata_path(path)
+    target = tmp_path / "target.json"
+    target.write_text(
+        json.dumps(
+            {
+                "command": ["daemon"],
+                "nonce": "secret",
+                "pid": os.getpid(),
+                "protocol": embed_daemon.PROTOCOL_VERSION,
+            }
+        ),
+        encoding="utf-8",
+    )
+    metadata_path.symlink_to(target)
+
+    with pytest.raises(PermissionError):
+        embed_daemon._read_metadata(path)
+
+    assert target.read_text(encoding="utf-8").startswith("{")
+
+
+def test_stale_cleanup_unlinks_metadata_symlink_without_touching_target(
+    tmp_path: Path,
+) -> None:
+    os.chmod(tmp_path, 0o700)
+    path = tmp_path / "embed.sock"
+    metadata_path = embed_daemon._metadata_path(path)
+    target = tmp_path / "target.json"
+    target.write_text("keep", encoding="utf-8")
+    _bound_stale_socket(path)
+    metadata_path.symlink_to(target)
+
+    embed_daemon._remove_stale_socket_or_raise(path)
+
+    assert not path.exists()
+    assert not metadata_path.exists()
+    assert target.read_text(encoding="utf-8") == "keep"
+
+
+def test_open_private_lock_rejects_symlink(tmp_path: Path) -> None:
+    lock_path = tmp_path / "embed.lock"
+    target = tmp_path / "target.lock"
+    target.write_bytes(b"")
+    lock_path.symlink_to(target)
+
+    with pytest.raises(PermissionError):
+        embed_daemon._open_private_lock(lock_path)
+
+    assert target.exists()
+
+
+def test_unreadable_actual_command_does_not_validate_live_pid(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "embed.sock"
+    metadata_path = embed_daemon._metadata_path(path)
+    _bound_stale_socket(path)
+    embed_daemon._write_metadata(
+        path,
+        nonce="secret",
+        pid=os.getpid(),
+        command=["/unreadable/daemon"],
+    )
+    monkeypatch.setattr(embed_daemon, "_process_command", lambda _pid: None)
+
+    embed_daemon._remove_stale_socket_or_raise(path)
+
+    assert not path.exists()
+    assert not metadata_path.exists()
+
+
+def test_non_regular_metadata_raises_before_socket_unlink(tmp_path: Path) -> None:
+    path = tmp_path / "embed.sock"
+    metadata_path = embed_daemon._metadata_path(path)
+    _bound_stale_socket(path)
+    metadata_path.mkdir()
+
+    with pytest.raises(PermissionError, match="metadata"):
+        embed_daemon._remove_stale_socket_or_raise(path)
+
+    assert path.exists()
+    assert metadata_path.is_dir()
 
 
 def test_request_round_trips_json_to_existing_socket(
