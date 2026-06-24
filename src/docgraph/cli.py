@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import enum
 import json as _json
+from collections.abc import Sequence
 from pathlib import Path
+from typing import cast
 
 import typer
 
@@ -13,6 +15,7 @@ from docgraph.indexer import Index, build_index
 from docgraph.issues import (
     BaselineDiff,
     BaselineIssue,
+    JsonObject,
     make_issue_id,
     issue_to_json,
     load_baseline,
@@ -146,28 +149,34 @@ def reindex(repo: Path = Path(".")) -> None:
     typer.echo(_json.dumps(info, indent=2))
 
 
-def _summary_text(summary: dict[str, object]) -> str:
+def _summary_text(summary: JsonObject) -> str:
     lines = [f"total={summary['total']}"]
-    for key, count in sorted(summary["by_type"].items()):
+    by_type = cast(dict[str, object], summary["by_type"])
+    by_severity = cast(dict[str, object], summary["by_severity"])
+    for key, count in sorted(by_type.items()):
         lines.append(f"{key}={count}")
-    for key, count in sorted(summary["by_severity"].items()):
+    for key, count in sorted(by_severity.items()):
         lines.append(f"{key}={count}")
     baseline = summary.get("baseline")
     if isinstance(baseline, dict):
-        lines.append(f"known={baseline['known']}")
-        lines.append(f"new={baseline['new']}")
-        lines.append(f"resolved={baseline['resolved']}")
+        baseline_summary = cast(dict[str, object], baseline)
+        lines.append(f"known={baseline_summary['known']}")
+        lines.append(f"new={baseline_summary['new']}")
+        lines.append(f"resolved={baseline_summary['resolved']}")
     return "\n".join(lines)
 
 
-def _issue_lines(
-    issues: list[dict[str, object]], *, advisory: bool
-) -> str:
+def _issue_lines(issues: Sequence[JsonObject], *, advisory: bool) -> str:
     if not issues:
         return ""
     out: list[str] = []
     for issue in issues:
-        label = "ADVISORY(error)" if advisory and issue["blocking_in_strict"] else str(issue["severity"]).upper()
+        strict_blocking = issue.get("blocking_in_strict") is True
+        label = (
+            "ADVISORY(error)"
+            if advisory and strict_blocking
+            else str(issue["severity"]).upper()
+        )
         out.append(f"{label} {issue['type']} {issue['path']} {issue['detail']}")
     return "\n".join(out)
 
@@ -197,8 +206,13 @@ def check(
 
     baseline_diff: BaselineDiff | None = None
     known_ids: set[str] = set()
+    baseline_data: dict[str, BaselineIssue] = {}
     if baseline is not None:
-        baseline_data: dict[str, BaselineIssue] = load_baseline(baseline)
+        try:
+            baseline_data = load_baseline(baseline)
+        except (OSError, ValueError) as exc:
+            typer.echo(f"error: {exc}", err=True)
+            raise typer.Exit(code=2) from exc
         baseline_diff = classify_baseline(issues, baseline_data)
         report_summary["baseline"] = {
             "known": len(baseline_diff.known),
@@ -208,14 +222,17 @@ def check(
         known_ids = {make_issue_id(i) for i in baseline_diff.known}
 
     for issue in issue_data:
-        is_known = issue["id"] in known_ids
+        issue_id = str(issue["id"])
+        is_known = issue_id in known_ids
+        baseline_issue = baseline_data.get(issue_id)
+        known_blocking = baseline_issue is not None and baseline_issue.severity == "error"
         issue["known"] = is_known if baseline is not None else False
         issue["blocking_in_strict"] = issue["severity"] == "error"
         issue["blocking_in_this_run"] = (
             issue["blocking_in_strict"]
             and strict
             and not advisory
-            and not is_known
+            and not known_blocking
         )
 
     full_issue_lines = _issue_lines(issue_data, advisory=advisory)
@@ -229,19 +246,31 @@ def check(
     report_text = ""
     file_report_text = ""
     if json_output:
-        report: dict[str, object] = {
-            "issues": display_issues,
-            "summary": report_summary,
-        }
+        report = cast(
+            JsonObject,
+            {
+                "issues": display_issues,
+                "summary": report_summary,
+            },
+        )
         if baseline_diff is not None:
-            report["baseline_issues"] = {
-                "known": [issue_to_json(i) for i in baseline_diff.known],
-                "new": [issue_to_json(i) for i in baseline_diff.new],
-                "resolved": [
-                    {"id": i.id, "type": i.type, "path": i.path, "detail": i.detail}
-                    for i in baseline_diff.resolved
-                ],
-            }
+            report["baseline_issues"] = cast(
+                JsonObject,
+                {
+                    "known": [issue_to_json(i) for i in baseline_diff.known],
+                    "new": [issue_to_json(i) for i in baseline_diff.new],
+                    "resolved": [
+                        {
+                            "id": i.id,
+                            "type": i.type,
+                            "path": i.path,
+                            "detail": i.detail,
+                            "severity": i.severity,
+                        }
+                        for i in baseline_diff.resolved
+                    ],
+                },
+            )
         report_text = _json.dumps(report, indent=2)
         file_report_text = report_text
     else:
@@ -260,7 +289,7 @@ def check(
     # In non-json summary mode we intentionally print only counts, while still writing
     # the full issue report to file so callers can archive detailed output.
 
-    if not (summary and not json_output):
+    if report_text or summary or json_output:
         typer.echo(report_text)
 
     if strict:

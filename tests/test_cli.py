@@ -91,6 +91,93 @@ def test_check_baseline_classifies_known_and_new_issues(tmp_path: Path):
     assert summary["resolved"] == 0
 
 
+def test_check_summary_text_prints_counts(tmp_path: Path):
+    _repo(tmp_path, {"docs/a.md": "# A\n\n[x](missing-a.md)\n"})
+
+    result = runner.invoke(app, ["check", "--summary", "--repo", str(tmp_path)])
+
+    assert result.exit_code == 0, result.output
+    assert "total=" in result.output
+    assert "dangling=1" in result.output
+    assert "ERROR dangling" not in result.output
+
+
+def test_check_baseline_missing_file_errors(tmp_path: Path):
+    _repo(tmp_path, {"docs/a.md": "# A\n\n[x](missing-a.md)\n"})
+
+    result = runner.invoke(
+        app,
+        [
+            "check",
+            "--json",
+            "--baseline",
+            str(tmp_path / ".docgraph/missing-baseline.json"),
+            "--repo",
+            str(tmp_path),
+        ],
+    )
+
+    assert result.exit_code != 0
+    assert "baseline file does not exist" in result.output
+
+
+def test_check_strict_baseline_fails_when_known_issue_becomes_blocking(tmp_path: Path):
+    _repo(tmp_path, {"docs/a.md": "# A\n\n[x](missing-a.md)\n"})
+    baseline = tmp_path / ".docgraph/issues-baseline.json"
+
+    current = runner.invoke(
+        app,
+        [
+            "check",
+            "--json",
+            "--types",
+            "dangling",
+            "--repo",
+            str(tmp_path),
+        ],
+    )
+    assert current.exit_code == 0, current.output
+    issue = json.loads(current.output)["issues"][0]
+    baseline.parent.mkdir(exist_ok=True)
+    baseline.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "issues": [
+                    {
+                        "id": issue["id"],
+                        "type": issue["type"],
+                        "path": issue["path"],
+                        "detail": issue["detail"],
+                        "severity": "warning",
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    result = runner.invoke(
+        app,
+        [
+            "check",
+            "--json",
+            "--types",
+            "dangling",
+            "--strict",
+            "--baseline",
+            str(baseline),
+            "--repo",
+            str(tmp_path),
+        ],
+    )
+
+    assert result.exit_code == 1, result.output
+    checked_issue = json.loads(result.output)["issues"][0]
+    assert checked_issue["known"] is True
+    assert checked_issue["blocking_in_this_run"] is True
+
+
 def test_check_strict_with_baseline_only_fails_on_new_blocking_issues(tmp_path: Path):
     _repo(tmp_path, {"docs/a.md": "# A\n\n[x](missing-a.md)\n"})
     baseline = tmp_path / ".docgraph/issues-baseline.json"

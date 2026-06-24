@@ -4,7 +4,7 @@ import hashlib
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import Literal, cast
 
 from docgraph.type_defs import JsonObject
 
@@ -29,6 +29,7 @@ class BaselineIssue:
     type: str
     path: str
     detail: str
+    severity: IssueSeverity | None = None
 
 
 @dataclass(frozen=True)
@@ -76,12 +77,15 @@ def summarize_issues(issues: list[Issue]) -> JsonObject:
         by_type[i.type] = by_type.get(i.type, 0) + 1
         by_severity[i.severity] = by_severity.get(i.severity, 0) + 1
 
-    return {
-        "total": len(issues),
-        "by_type": by_type,
-        "by_severity": by_severity,
-        "would_block_strict": any(i.severity == "error" for i in issues),
-    }
+    return cast(
+        JsonObject,
+        {
+            "total": len(issues),
+            "by_type": by_type,
+            "by_severity": by_severity,
+            "would_block_strict": any(i.severity == "error" for i in issues),
+        },
+    )
 
 
 _BASELINE_SCHEMA_VERSION = 1
@@ -91,10 +95,12 @@ def _coerce_baseline_issue(raw: object) -> BaselineIssue:
     if not isinstance(raw, dict):
         raise ValueError("baseline issue must be object")
 
-    issue_id = raw.get("id")
-    issue_type = raw.get("type")
-    path = raw.get("path")
-    detail = raw.get("detail")
+    data = cast(dict[str, object], raw)
+    issue_id = data.get("id")
+    issue_type = data.get("type")
+    path = data.get("path")
+    detail = data.get("detail")
+    severity = data.get("severity")
 
     if not isinstance(issue_id, str) or not issue_id:
         raise ValueError("baseline issue missing id")
@@ -104,28 +110,37 @@ def _coerce_baseline_issue(raw: object) -> BaselineIssue:
         raise ValueError("baseline issue missing path")
     if not isinstance(detail, str):
         raise ValueError("baseline issue missing detail")
+    if severity is not None and severity not in ("error", "warning", "advisory"):
+        raise ValueError("baseline issue has unsupported severity")
 
-    return BaselineIssue(id=issue_id, type=issue_type, path=path, detail=detail)
+    return BaselineIssue(
+        id=issue_id,
+        type=issue_type,
+        path=path,
+        detail=detail,
+        severity=severity,
+    )
 
 
 def load_baseline(path: Path) -> dict[str, BaselineIssue]:
     if not path.exists():
-        return {}
+        raise FileNotFoundError(f"baseline file does not exist: {path}")
 
-    raw = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(raw, dict):
+    raw_data: object = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(raw_data, dict):
         raise ValueError("baseline file must be an object")
+    raw = cast(dict[str, object], raw_data)
 
     schema_version = raw.get("schema_version")
     if schema_version != _BASELINE_SCHEMA_VERSION:
         raise ValueError(f"unsupported baseline schema_version: {schema_version}")
 
-    issues = raw.get("issues", [])
-    if not isinstance(issues, list):
+    issues_data = raw.get("issues", [])
+    if not isinstance(issues_data, list):
         raise ValueError("baseline issues must be an array")
 
     parsed: dict[str, BaselineIssue] = {}
-    for issue in issues:
+    for issue in cast(list[object], issues_data):
         record = _coerce_baseline_issue(issue)
         parsed[record.id] = record
     return parsed
@@ -139,6 +154,7 @@ def write_baseline(path: Path, issues: list[Issue]) -> None:
             "type": i.type,
             "path": i.path,
             "detail": i.detail,
+            "severity": i.severity,
         }
         for i in issues
     ]
