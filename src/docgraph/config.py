@@ -5,8 +5,8 @@ from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, Field
-from docgraph.issues import IssueSeverity
 
+from docgraph.issues import IssueSeverity
 from docgraph.type_defs import InferMap
 
 SCHEMA_VERSION = 1

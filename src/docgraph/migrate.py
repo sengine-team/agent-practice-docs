@@ -1,19 +1,18 @@
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
-from pathlib import Path
 import posixpath
 import re
+from datetime import date, datetime, timezone
+from pathlib import Path
 from typing import cast
 
 from pydantic import BaseModel, Field
 
 from docgraph.checks import list_issues
-from docgraph.issues import summarize_issues
 from docgraph.config import load_config
 from docgraph.indexer import Index, build_index
+from docgraph.issues import summarize_issues
 from docgraph.model import EdgeKind
-
 
 _ACCEPTED_STATUSES: frozenset[str] = frozenset(
     {
@@ -33,6 +32,7 @@ _STATUS_TO_DOC: dict[str, str] = {
     "descriptive": "built",
 }
 _MARKDOWN_LINK_RE = re.compile(r"^\[[^\]]+\]\((?P<target>[^)]+)\)$")
+_URI_RE = re.compile(r"^[a-z][a-z0-9+.\-]*:", re.IGNORECASE)
 
 
 class LedgerRecord(BaseModel):
@@ -125,6 +125,8 @@ def _normalize_path(raw: str) -> str:
     if not value:
         return ""
     value, _, _anchor = value.partition("#")
+    if _URI_RE.match(value) and not re.match(r"^[A-Za-z]:[\\/]", value):
+        return ""
     value = value.replace("\\", "/").strip()
     value = value.lstrip("/")
     while value.startswith("./"):
@@ -188,7 +190,7 @@ def parse_ledger(text: str) -> list[LedgerRecord]:
 
         while i < len(lines):
             row_line = lines[i]
-            if "|" not in row_line or not row_line.strip().startswith("|"):
+            if "|" not in row_line:
                 break
             row = _split_row(row_line)
             if not any(cell.strip() for cell in row) or _is_separator_row(row):
@@ -207,6 +209,9 @@ def parse_ledger(text: str) -> list[LedgerRecord]:
             }
 
             doc = _normalize_path(raw["doc"])
+            if not doc:
+                i += 1
+                continue
             status = _normalize_status(raw["status"])
             row_date = date.fromisoformat(raw["date"].strip())
 
@@ -278,7 +283,9 @@ def build_migration_plan(
     ledger_docs = set(ledger_by_doc.keys())
 
     unknown_ledger_paths = sorted(path for path in ledger_docs if path not in indexed_docs)
-    indexed_docs_absent_from_ledger = sorted(path for path in indexed_docs if path not in ledger_docs)
+    indexed_docs_absent_from_ledger = sorted(
+        path for path in indexed_docs if path not in ledger_docs
+    )
 
     issues = list_issues(index, types=issue_types)
     checker_summary = summarize_issues(issues)
@@ -306,7 +313,9 @@ def build_migration_plan(
 
         has_superseder = bool(record.superseded_by)
         has_impl_evidence = (
-            record.status == "implemented" and _is_spec_record(record, index) and _has_evidence(index, record.doc)
+            record.status == "implemented"
+            and _is_spec_record(record, index)
+            and _has_evidence(index, record.doc)
         )
 
         if has_superseder or has_impl_evidence:

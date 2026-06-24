@@ -1,10 +1,10 @@
 import os
 import subprocess
 import sys
+import textwrap
 import threading
 import time
 import unittest.mock as mock
-import textwrap
 from pathlib import Path
 from typing import cast
 
@@ -14,8 +14,8 @@ from mcp.server.fastmcp.exceptions import ToolError
 from docgraph import embed
 from docgraph.config import Config
 from docgraph.indexer import Index
-from docgraph.server import build_tools
 from docgraph.repo import RepoResolutionError, resolve_repo
+from docgraph.server import build_tools
 from tests.conftest import json_list, json_object, json_string, make_git_repo
 
 ROOT_SRC = Path(__file__).resolve().parents[1] / "src"
@@ -218,6 +218,7 @@ def test_mcp_tools_accept_explicit_repo_when_server_cwd_is_not_git(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import asyncio
+
     import docgraph.server as _srv
 
     repo_root = tmp_path / "repo"
@@ -253,6 +254,7 @@ def test_mcp_tools_use_env_repo_when_no_explicit_repo_is_provided(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import asyncio
+
     import docgraph.server as _srv
 
     repo_root = tmp_path / "repo"
@@ -312,6 +314,7 @@ def test_mcp_tools_fail_when_no_repo_can_be_resolved(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import asyncio
+
     import docgraph.server as _srv
 
     host = tmp_path / "host"
@@ -326,7 +329,9 @@ def test_mcp_tools_fail_when_no_repo_can_be_resolved(
         asyncio.run(mcp.call_tool("status", {}))
 
 
-def test_resolve_repo_raises_when_no_git_repo_is_available(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_resolve_repo_raises_when_no_git_repo_is_available(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     host = tmp_path / "host"
     host.mkdir()
     monkeypatch.delenv("DOCGRAPH_REPO", raising=False)

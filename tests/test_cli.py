@@ -1,8 +1,8 @@
+import json
 import os
 import subprocess
 import sys
 import textwrap
-import json
 from pathlib import Path
 
 from typer.testing import CliRunner

@@ -1,14 +1,13 @@
 from __future__ import annotations
 
-import os
 import json
+import os
 import sys
 from pathlib import Path
 
 import pytest
 
 from scripts import mcp_startup_smoke
-
 
 ROOT_SRC = Path(__file__).resolve().parents[1] / "src"
 

@@ -183,8 +183,7 @@ def extract_skill_process_docs(plugin_root: Path, errors: list[str]) -> set[str]
             continue
         text = skill_path.read_text(encoding="utf-8")
         references.update(
-            reference.removeprefix("./")
-            for reference in PROCESS_DOC_REFERENCE_RE.findall(text)
+            reference.removeprefix("./") for reference in PROCESS_DOC_REFERENCE_RE.findall(text)
         )
     for reference in references:
         _expect(

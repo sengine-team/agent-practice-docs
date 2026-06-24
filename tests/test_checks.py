@@ -1,9 +1,9 @@
 from pathlib import Path
 
 from docgraph.checks import Issue, has_blocking, list_issues
-from docgraph.issues import make_issue_id
 from docgraph.config import CheckConfig, Config, WorkflowConfig
 from docgraph.indexer import build_index
+from docgraph.issues import make_issue_id
 from tests.conftest import make_git_repo
 
 
@@ -162,10 +162,7 @@ def test_advisory_missing_section_is_not_blocking(tmp_path: Path) -> None:
         tmp_path,
         {
             "docs/specs/old.md": (
-                "# Old\n\n"
-                "## Agent Index\n"
-                "- **Kind:** spec\n"
-                "- **Status:** retired\n"
+                "# Old\n\n## Agent Index\n- **Kind:** spec\n- **Status:** retired\n"
             ),
         },
     )
@@ -174,7 +171,9 @@ def test_advisory_missing_section_is_not_blocking(tmp_path: Path) -> None:
         checks=CheckConfig(required_section_dead_status_severity="advisory"),
         workflow=WorkflowConfig(enabled=True, required_sections={"spec": ["Adversarial Review"]}),
     )
-    issues = list_issues(build_index(repo, cfg, tmp_path / "idx.db", semantic=False), types=["missing_section"])
+    issues = list_issues(
+        build_index(repo, cfg, tmp_path / "idx.db", semantic=False), types=["missing_section"]
+    )
     assert issues
     assert issues[0].severity == "advisory"
     assert not has_blocking(issues)

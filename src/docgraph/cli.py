@@ -12,18 +12,18 @@ from docgraph.checks import list_issues
 from docgraph.config import load_config
 from docgraph.export import to_dot, to_json, to_mermaid
 from docgraph.indexer import Index, build_index
-from docgraph.migrate import MigrationPlan, build_migration_plan
 from docgraph.issues import (
     BaselineDiff,
     BaselineIssue,
     JsonObject,
-    make_issue_id,
+    classify_baseline,
     issue_to_json,
     load_baseline,
+    make_issue_id,
     summarize_issues,
     write_baseline,
-    classify_baseline,
 )
+from docgraph.migrate import MigrationPlan, build_migration_plan
 from docgraph.search import search_docs
 
 
@@ -176,9 +176,7 @@ def _issue_lines(issues: Sequence[JsonObject], *, advisory: bool) -> str:
     for issue in issues:
         strict_blocking = issue.get("blocking_in_strict") is True
         label = (
-            "ADVISORY(error)"
-            if advisory and strict_blocking
-            else str(issue["severity"]).upper()
+            "ADVISORY(error)" if advisory and strict_blocking else str(issue["severity"]).upper()
         )
         out.append(f"{label} {issue['type']} {issue['path']} {issue['detail']}")
     return "\n".join(out)
@@ -267,10 +265,7 @@ def check(
         issue["known"] = is_known if baseline is not None else False
         issue["blocking_in_strict"] = issue["severity"] == "error"
         issue["blocking_in_this_run"] = (
-            issue["blocking_in_strict"]
-            and strict
-            and not advisory
-            and not known_blocking
+            issue["blocking_in_strict"] and strict and not advisory and not known_blocking
         )
 
     full_issue_lines = _issue_lines(issue_data, advisory=advisory)

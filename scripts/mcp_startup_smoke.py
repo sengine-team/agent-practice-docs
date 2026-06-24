@@ -228,9 +228,7 @@ async def _smoke(
     if repo is not None:
         command_args.extend(["--repo", str(repo)])
 
-    params = StdioServerParameters(
-        command=command, args=command_args, cwd=str(cwd), env=env
-    )
+    params = StdioServerParameters(command=command, args=command_args, cwd=str(cwd), env=env)
     async with AsyncExitStack() as stack:
         read, write = await stack.enter_async_context(stdio_client(params))
         session = await stack.enter_async_context(ClientSession(read, write))

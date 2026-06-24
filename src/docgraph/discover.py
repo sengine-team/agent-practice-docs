@@ -4,8 +4,7 @@ import fnmatch
 import re
 import subprocess
 from collections.abc import Iterable
-from pathlib import Path
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 DEFAULT_EXCLUDES = {".git", ".venv", "node_modules", ".worktrees"}
 IGNORE_MARKER = "<!-- docgraph: ignore -->"
@@ -51,8 +50,10 @@ def _match_segments(path_parts: tuple[str, ...], pattern_parts: tuple[str, ...])
         return _match_segments(path_parts, tail) or (
             bool(path_parts) and _match_segments(path_parts[1:], pattern_parts)
         )
-    return bool(path_parts) and fnmatch.fnmatchcase(path_parts[0], head) and _match_segments(
-        path_parts[1:], tail
+    return (
+        bool(path_parts)
+        and fnmatch.fnmatchcase(path_parts[0], head)
+        and _match_segments(path_parts[1:], tail)
     )
 
 
@@ -142,7 +143,9 @@ def discover_docs(
     include_untracked: bool = False,
     extra_excludes: list[str] | None = None,
 ) -> list[Path]:
-    include_patterns = _normalize_patterns(include if include is not None else ["**/*.md"], "include")
+    include_patterns = _normalize_patterns(
+        include if include is not None else ["**/*.md"], "include"
+    )
     if not include_patterns:
         return []
 

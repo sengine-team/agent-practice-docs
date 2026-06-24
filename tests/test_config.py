@@ -56,7 +56,7 @@ def test_defaults_when_absent(tmp_path: Path):
 
 def test_checks_config_parsed_from_toml(tmp_path: Path):
     (tmp_path / "docgraph.toml").write_text(
-        "[checks]\nrequired_section_exclude = [\"docs/tmp/**\"]\n"
+        '[checks]\nrequired_section_exclude = ["docs/tmp/**"]\n'
         'required_section_dead_status_severity = "ignore"\n'
         'orphan_exclude = ["README.md", "docs/context/**"]\n'
     )

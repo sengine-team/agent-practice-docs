@@ -1,12 +1,12 @@
 from __future__ import annotations
 
+from docgraph.discover import _matches_any, _normalize_patterns  # type: ignore[reportPrivateUsage]
+from docgraph.gitdiff import base_resolves, touched_md
 from docgraph.indexer import Index
 from docgraph.infer import infer_attrs
-from docgraph.model import EdgeKind, Level
-from docgraph.gitdiff import base_resolves, touched_md
-from docgraph.parse import ParsedDoc, parse_markdown
 from docgraph.issues import Issue
-from docgraph.discover import _matches_any, _normalize_patterns  # type: ignore[reportPrivateUsage]
+from docgraph.model import EdgeKind, Level
+from docgraph.parse import ParsedDoc, parse_markdown
 
 _LATTICE = {Level.I0: 0, Level.I1: 1, Level.I2: 2, Level.C1: 3, Level.C2: 4}
 _ADVISORY = {"orphan"}
@@ -190,7 +190,6 @@ def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
         and cfg.workflow.enabled
         and cfg.workflow.enforce_frontmatter_on_touched
     ):
-
         base = cfg.workflow.frontmatter_base
         if not base_resolves(index.repo_root, base):
             if want("workflow_config"):

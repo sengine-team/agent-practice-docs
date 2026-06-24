@@ -79,8 +79,7 @@ def test_discover_respects_docgraph_ignore_marker(tmp_path: Path) -> None:
         "ignore me\nstill ignored\n<!-- docgraph: ignore -->\n# Should not be read\n"
     )
     (tmp_path / "docs" / "late_ignore.md").write_text(
-        "\n".join([f"line {i}" for i in range(10)])
-        + "\n<!-- docgraph: ignore -->\n# Not ignored\n"
+        "\n".join([f"line {i}" for i in range(10)]) + "\n<!-- docgraph: ignore -->\n# Not ignored\n"
     )
 
     _git(tmp_path, "add", "-A")
@@ -191,7 +190,9 @@ def test_discover_globs_do_not_require_python_313_glob_translate(
     }
 
 
-def test_build_index_and_current_mtimes_use_posix_keys(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_build_index_and_current_mtimes_use_posix_keys(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     (tmp_path / "docs").mkdir()
     legacy_path = tmp_path / "docs" / "legacy.md"
     legacy_path.write_text("# Legacy style\n")

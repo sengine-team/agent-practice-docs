@@ -26,7 +26,11 @@ MCP_STARTUP_TIMEOUT_SEC = 180
 MCP_TOOL_TIMEOUT_SEC = 600
 PROCESS_DOCS = ("docs/process/context-curation.md", "docs/process/spec-lifecycle.md")
 PROCESS_DOC_REF_RE = re.compile(r"`(docs/process/[A-Za-z0-9._/-]+\.md)`")
-WORKFLOW_SKILLS = ("skills/context-curator/SKILL.md", "skills/spec-retirer/SKILL.md", "skills/superpowers-adapter/SKILL.md")
+WORKFLOW_SKILLS = (
+    "skills/context-curator/SKILL.md",
+    "skills/spec-retirer/SKILL.md",
+    "skills/superpowers-adapter/SKILL.md",
+)
 
 
 def load_json(path: str) -> JsonObject:
@@ -110,18 +114,19 @@ def test_plugin_includes_process_docs_referenced_by_skills(tmp_path: Path, mode:
         references = _skill_process_references(plugin_root)
         assert references, f"{host} plugin has no process doc references"
         for reference in references:
-            assert (
-                plugin_root / reference
-            ).is_file(), f"{host} plugin missing {reference}"
+            assert (plugin_root / reference).is_file(), f"{host} plugin missing {reference}"
 
         for reference in PROCESS_DOCS:
-            assert (
-                plugin_root / reference
-            ).is_file(), f"{host} plugin missing required process doc {reference}"
+            assert (plugin_root / reference).is_file(), (
+                f"{host} plugin missing required process doc {reference}"
+            )
 
         for skill_file in WORKFLOW_SKILLS:
             skill_text = (plugin_root / skill_file).read_text(encoding="utf-8")
-            assert any(match.group(1).startswith("docs/process/") for match in PROCESS_DOC_REF_RE.finditer(skill_text))
+            assert any(
+                match.group(1).startswith("docs/process/")
+                for match in PROCESS_DOC_REF_RE.finditer(skill_text)
+            )
 
 
 def test_validate_skill_payload_rejects_missing_process_docs(tmp_path: Path) -> None:

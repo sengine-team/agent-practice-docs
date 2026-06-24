@@ -104,15 +104,7 @@ def test_agent_index_overrides_metadata_per_field(tmp_path: Path):
 def test_metadata_owner_and_search_terms_flow_to_node(tmp_path: Path):
     make_git_repo(
         tmp_path,
-        {
-            "docs/a.md": (
-                "---\n"
-                "Owner: CT\n"
-                "Search terms: migration, docgraph hardening\n"
-                "---\n"
-                "# A\n"
-            )
-        },
+        {"docs/a.md": ("---\nOwner: CT\nSearch terms: migration, docgraph hardening\n---\n# A\n")},
     )
 
     idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
@@ -125,14 +117,7 @@ def test_metadata_owner_and_search_terms_flow_to_node(tmp_path: Path):
 def test_declared_status_without_last_verified_uses_git_date(tmp_path: Path):
     make_git_repo(
         tmp_path,
-        {
-            "docs/a.md": (
-                "---\n"
-                "Status: active\n"
-                "---\n"
-                "# A\n"
-            )
-        },
+        {"docs/a.md": ("---\nStatus: active\n---\n# A\n")},
     )
 
     idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")

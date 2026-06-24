@@ -78,18 +78,26 @@ def _node_from(rel: str, parsed: ParsedDoc, repo_root: Path, cfg: Config) -> Nod
     metadata = parsed.metadata
     inferred = infer_attrs(rel, cfg.infer_map)
     has_declared = bool(
-        (block and ("kind" in block or "status" in block or "level" in block or "last_verified" in block))
+        (
+            block
+            and (
+                "kind" in block or "status" in block or "level" in block or "last_verified" in block
+            )
+        )
         or (
             metadata
-            and ("kind" in metadata or "status" in metadata or "level" in metadata or "last_verified" in metadata)
+            and (
+                "kind" in metadata
+                or "status" in metadata
+                or "level" in metadata
+                or "last_verified" in metadata
+            )
         )
     )
     provenance = Provenance.declared if has_declared else Provenance.inferred
 
     warnings: list[str] = []
-    kind = _coerce_enum(
-        Kind, _first_key("kind", block, metadata, inferred), warnings, "kind"
-    )
+    kind = _coerce_enum(Kind, _first_key("kind", block, metadata, inferred), warnings, "kind")
     status = _coerce_enum(
         Status, _first_key("status", block, metadata, inferred), warnings, "status"
     )
@@ -262,7 +270,11 @@ def build_index(repo_root: Path, config: Config, db_path: Path, *, semantic: boo
     rels = [
         _as_posix_path(p)
         for p in discover_docs(
-            repo_root, config.roots, config.mode, include=config.include, extra_excludes=config.exclude
+            repo_root,
+            config.roots,
+            config.mode,
+            include=config.include,
+            extra_excludes=config.exclude,
         )
     ]
     known = set(rels)

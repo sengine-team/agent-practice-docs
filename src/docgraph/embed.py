@@ -287,6 +287,7 @@ def _load() -> bool:
         _STATE.model = None
     return _STATE.available
 
+
 @overload
 def __getattr__(name: Literal["_MODEL"]) -> _SentenceModel | None: ...
 @overload

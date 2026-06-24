@@ -33,10 +33,7 @@ def test_legacy_unverified_not_fired_for_dead_status(tmp_path: Path):
         {
             "docs/archive/old.md": "# Old\n\ninferred archived doc\n",
             "docs/specs/retired.md": (
-                "# Retired\n\n"
-                "## Agent Index\n"
-                "- **Kind:** spec\n"
-                "- **Status:** retired\n"
+                "# Retired\n\n## Agent Index\n- **Kind:** spec\n- **Status:** retired\n"
             ),
         },
     )
@@ -88,7 +85,9 @@ def test_missing_frontmatter_on_touched(tmp_path: Path):
 
 
 def test_missing_frontmatter_accepts_yaml_metadata(tmp_path: Path):
-    repo = make_git_repo(tmp_path, {"docs/old.md": "# Old\n\n**Status:** active\n**Last verified:** 2026-06-01\n"})
+    repo = make_git_repo(
+        tmp_path, {"docs/old.md": "# Old\n\n**Status:** active\n**Last verified:** 2026-06-01\n"}
+    )
     (repo / "docs" / "with-yaml.md").write_text(
         """---
 Status: active
@@ -105,12 +104,12 @@ Last verified: 2026-06-24
             enabled=True, enforce_frontmatter_on_touched=True, frontmatter_base="HEAD"
         ),
     )
-    idx = build_index(
-        repo, cfg, repo / "i.db", semantic=False
-    )
+    idx = build_index(repo, cfg, repo / "i.db", semantic=False)
     issues = list_issues(idx, types=["missing_frontmatter"])
     assert any(i.type == "missing_frontmatter" and i.path == "docs/missing.md" for i in issues)
-    assert not any(i.type == "missing_frontmatter" and i.path == "docs/with-yaml.md" for i in issues)
+    assert not any(
+        i.type == "missing_frontmatter" and i.path == "docs/with-yaml.md" for i in issues
+    )
 
 
 def test_workflow_disabled_emits_no_workflow_issues(tmp_path: Path):
@@ -142,10 +141,7 @@ def test_missing_section_dead_default_advisory(tmp_path: Path):
         tmp_path,
         {
             "docs/specs/old.md": (
-                "# Old\n\n"
-                "## Agent Index\n"
-                "- **Kind:** spec\n"
-                "- **Status:** retired\n"
+                "# Old\n\n## Agent Index\n- **Kind:** spec\n- **Status:** retired\n"
             ),
         },
     )
@@ -156,9 +152,7 @@ def test_missing_section_dead_default_advisory(tmp_path: Path):
     idx = build_index(repo, cfg, repo / "i.db", semantic=False)
     issues = list_issues(idx, types=["missing_section"])
     assert any(
-        i.type == "missing_section"
-        and i.path == "docs/specs/old.md"
-        and i.severity == "advisory"
+        i.type == "missing_section" and i.path == "docs/specs/old.md" and i.severity == "advisory"
         for i in issues
     )
 
@@ -168,10 +162,7 @@ def test_missing_section_dead_ignore(tmp_path: Path):
         tmp_path,
         {
             "docs/specs/old.md": (
-                "# Old\n\n"
-                "## Agent Index\n"
-                "- **Kind:** spec\n"
-                "- **Status:** retired\n"
+                "# Old\n\n## Agent Index\n- **Kind:** spec\n- **Status:** retired\n"
             ),
         },
     )
@@ -189,10 +180,7 @@ def test_required_section_exclude_suppresses_archive_docs(tmp_path: Path):
         tmp_path,
         {
             "docs/_archive/old.md": (
-                "# Old\n\n"
-                "## Agent Index\n"
-                "- **Kind:** spec\n"
-                "- **Status:** retired\n"
+                "# Old\n\n## Agent Index\n- **Kind:** spec\n- **Status:** retired\n"
             ),
         },
     )
@@ -210,10 +198,7 @@ def test_advisory_dead_missing_section_is_not_blocking(tmp_path: Path):
         tmp_path,
         {
             "docs/specs/old.md": (
-                "# Old\n\n"
-                "## Agent Index\n"
-                "- **Kind:** spec\n"
-                "- **Status:** abandoned\n"
+                "# Old\n\n## Agent Index\n- **Kind:** spec\n- **Status:** abandoned\n"
             ),
         },
     )

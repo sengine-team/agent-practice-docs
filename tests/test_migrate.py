@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-import os
 import json
+import os
 import textwrap
 from datetime import datetime, timezone
 from pathlib import Path
@@ -23,7 +23,6 @@ def _ledger(path: Path, body: str) -> None:
     path.write_text(textwrap.dedent(body).strip() + "\n", encoding="utf-8")
 
 
-
 def test_parse_ledger_basic_row_and_normalized_doc() -> None:
     text = textwrap.dedent(
         """
@@ -39,6 +38,37 @@ def test_parse_ledger_basic_row_and_normalized_doc() -> None:
     assert record.doc == "docs/specs/old.md"
     assert record.status == "superseded"
     assert record.superseded_by == ["docs/specs/new.md"]
+
+
+def test_parse_ledger_accepts_table_without_outer_pipes() -> None:
+    text = textwrap.dedent(
+        """
+        subsystem | status | kind | date | doc | conf | open | superseded_by
+        --- | --- | --- | --- | --- | --- | --- | ---
+        migration | implemented | spec | 2026-06-23 | specs/no-pipes.md | high | 0 |
+        """
+    )
+
+    records = parse_ledger(text)
+
+    assert len(records) == 1
+    assert records[0].doc == "docs/specs/no-pipes.md"
+
+
+def test_parse_ledger_ignores_external_uri_paths() -> None:
+    text = textwrap.dedent(
+        """
+        | subsystem | status | kind | date | doc | conf | open | superseded_by |
+        | --- | --- | --- | --- | --- | --- | --- | --- |
+        | migration | implemented | spec | 2026-06-23 | https://example.com/spec.md | high | 0 | |
+        | migration | superseded | spec | 2026-06-23 | specs/local.md | high | 0 | https://example.com/new.md; docs/specs/new.md |
+        """
+    )
+
+    records = parse_ledger(text)
+
+    assert [record.doc for record in records] == ["docs/specs/local.md"]
+    assert records[0].superseded_by == ["docs/specs/new.md"]
 
 
 def test_parse_ledger_prefixed_path_unchanged() -> None:
