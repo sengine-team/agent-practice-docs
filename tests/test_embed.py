@@ -195,11 +195,8 @@ def test_forced_daemon_embed_query_rejects_invalid_results(
 
     monkeypatch.setattr(embed_daemon, "request", invalid_request)
 
-    error_type = getattr(m, "SemanticDaemonError", RuntimeError)
-    with pytest.raises(error_type) as exc_info:
+    with pytest.raises(m.SemanticDaemonError):
         m.embed_query("hello")
-
-    assert type(exc_info.value).__name__ == "SemanticDaemonError"
 
 
 @pytest.mark.parametrize(
@@ -228,11 +225,32 @@ def test_forced_daemon_embed_documents_rejects_invalid_results(
 
     monkeypatch.setattr(embed_daemon, "request", invalid_request)
 
-    error_type = getattr(m, "SemanticDaemonError", RuntimeError)
-    with pytest.raises(error_type) as exc_info:
+    with pytest.raises(m.SemanticDaemonError):
         m.embed_documents(["hello", "world"])
 
-    assert type(exc_info.value).__name__ == "SemanticDaemonError"
+
+def test_default_daemon_result_validation_propagates_unexpected_errors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import docgraph.embed as m
+    from docgraph import embed_daemon
+
+    class BrokenToList:
+        def tolist(self) -> object:
+            raise AssertionError("unexpected validator regression")
+
+    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.delenv("DOCGRAPH_SEMANTIC_MODE", raising=False)
+    monkeypatch.delenv("DOCGRAPH_EMBED_DAEMON", raising=False)
+    monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: True)
+
+    def broken_request(_op: str, _payload: dict[str, object]) -> object:
+        return BrokenToList()
+
+    monkeypatch.setattr(embed_daemon, "request", broken_request)
+
+    with pytest.raises(AssertionError, match="unexpected validator regression"):
+        m.embed_query("hello")
 
 
 def test_disable_semantic_env_disables_embeddings_before_optional_imports(tmp_path: Path) -> None:

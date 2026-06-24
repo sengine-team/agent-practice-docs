@@ -466,7 +466,7 @@ def _coerce_daemon_vector(value: object, *, action: str) -> list[float] | None:
         vector = _coerce_vector(value)
         _validate_vector_dimension(vector, action)
         return vector
-    except Exception as exc:
+    except (TypeError, ValueError) as exc:
         _handle_daemon_failure(action, exc)
         return None
 
@@ -487,7 +487,7 @@ def _coerce_daemon_vectors(
         for index, vector in enumerate(vectors):
             _validate_vector_dimension(vector, f"{action}[{index}]")
         return vectors
-    except Exception as exc:
+    except (TypeError, ValueError) as exc:
         _handle_daemon_failure(action, exc)
         return None
 
