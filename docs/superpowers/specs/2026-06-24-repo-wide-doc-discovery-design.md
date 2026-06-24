@@ -79,9 +79,12 @@ Rationale:
 - `*.md` catches root docs like `README.md`, `AGENTS.md`, `CLAUDE.md`,
   `CONVENTIONS.md`, `ROADMAP.md`, and any other top-level markdown file.
 - `docs/**/*.md` keeps the current docs-tree behavior.
-- `skills/**`, `agent/**`, `agents/**`, and `prompts/**` are excluded because
-  in agent-building repos those directories often contain source artifacts, not
-  repo documentation.
+- Top-level `skills/**`, `agent/**`, `agents/**`, and `prompts/**` are excluded
+  because in agent-building repos those directories often contain source
+  artifacts, not repo documentation. The default patterns intentionally do not
+  exclude `docs/skills/**`, `docs/agent/**`, `docs/agents/**`, or
+  `docs/prompts/**`; under `docs/`, those paths are treated as documentation
+  unless the repo excludes them explicitly.
 - `.claude/**`, `.codex/**`, and similar hidden tool dirs are local state or
   tool configuration. They are not indexed as truth by default.
 - A repo can opt in to any excluded area by editing `include`/`exclude`.
@@ -210,8 +213,10 @@ Tests should cover:
 
 - Top-level markdown files are indexed by default.
 - Markdown under `docs/` is still indexed.
-- `skills/**`, `agent/**`, `agents/**`, hidden tool dirs, `.venv`, and
-  `node_modules` are excluded.
+- Top-level `skills/**`, `agent/**`, `agents/**`, hidden tool dirs, `.venv`,
+  and `node_modules` are excluded.
+- `docs/skills/**` and `docs/agents/**` are indexed by default because they are
+  under the documentation tree.
 - `exclude = ["skills/**"]` works as a glob, not only as a directory-name match.
 - `<!-- docgraph: ignore -->` near the top of a markdown file removes that file
   from indexing and search.
