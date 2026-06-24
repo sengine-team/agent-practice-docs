@@ -52,6 +52,36 @@ def test_read_only_graph_commands_do_not_request_semantic_index(
     assert calls == [False, False, False]
 
 
+def test_search_is_semantic_capable_by_default(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from docgraph.backend import SqliteFtsBackend
+    from docgraph.graph import Graph
+
+    calls: list[bool] = []
+
+    def fake_build_index(
+        repo_root: Path, config: Config, db_path: Path, *, semantic: bool = True
+    ) -> Index:
+        calls.append(semantic)
+        return Index(
+            graph=Graph([], []),
+            backend=SqliteFtsBackend(db_path),
+            config=config,
+            repo_root=repo_root,
+            bodies={},
+            mtimes={},
+            reindexed_at="test",
+        )
+
+    monkeypatch.setattr(cli, "build_index", fake_build_index)
+
+    result = CliRunner().invoke(cli.app, ["search", "reader", "--repo", str(tmp_path)])
+
+    assert result.exit_code == 0, result.output
+    assert calls == [True]
+
+
 def test_check_advisory_passes(tmp_path: Path):
     _repo(tmp_path, {"docs/a.md": "# A\n\n[x](missing.md)\n"})
     result = runner.invoke(app, ["check", "--advisory", "--repo", str(tmp_path)])
