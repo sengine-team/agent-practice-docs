@@ -106,4 +106,6 @@ emit a one-line manifest naming the files considered.
 
 ## Process reference
 See `docs/process/spec-lifecycle.md` and `docs/process/context-curation.md`
-for the detailed procedures this skill delegates to.
+for the detailed procedures this skill delegates to. If the target repo does not
+have these process docs, use the packaged copies at
+`docs/process/spec-lifecycle.md` and `docs/process/context-curation.md`.

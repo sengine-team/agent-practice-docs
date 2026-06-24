@@ -111,4 +111,6 @@ RETIREMENT MANIFEST
 
 ## Process reference
 See `docs/process/spec-lifecycle.md` for the full lifecycle policy and the
-migration rules for pre-existing docs.
+migration rules for pre-existing docs. If the target repo does not have this
+file, read the packaged copy at `docs/process/spec-lifecycle.md` from this
+plugin.

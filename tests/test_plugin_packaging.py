@@ -1,10 +1,15 @@
 from __future__ import annotations
 
 import json
+import re
+import subprocess
+import sys
 import tomllib
 from pathlib import Path
 
+import scripts.validate_plugin_artifacts as validate_plugin_artifacts
 from docgraph.type_defs import JsonObject
+from scripts import build_plugin
 from tests.conftest import json_list, json_object, json_string, load_json_object
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,6 +22,9 @@ SEMANTIC_UVX_FROM = (
 SEMANTIC_MCP_ARGS = ["--from", SEMANTIC_UVX_FROM, "docgraph-mcp"]
 MCP_STARTUP_TIMEOUT_SEC = 180
 MCP_TOOL_TIMEOUT_SEC = 600
+PROCESS_DOCS = ("docs/process/context-curation.md", "docs/process/spec-lifecycle.md")
+PROCESS_DOC_REF_RE = re.compile(r"`(docs/process/[A-Za-z0-9._/-]+\.md)`")
+WORKFLOW_SKILLS = ("skills/context-curator/SKILL.md", "skills/spec-retirer/SKILL.md", "skills/superpowers-adapter/SKILL.md")
 
 
 def load_json(path: str) -> JsonObject:
@@ -80,3 +88,75 @@ def test_claude_plugin_manifest_uses_published_semantic_uvx_target() -> None:
 
 def test_root_claude_marketplace_is_not_repo_root_source() -> None:
     assert not (ROOT / ".claude-plugin" / "marketplace.json").exists()
+
+
+def test_plugin_includes_process_docs_referenced_by_skills(tmp_path: Path) -> None:
+    for host in ("codex", "claude"):
+        target = tmp_path / f"{host}-local"
+        build_plugin.build_plugin(
+            host=host,
+            mode="local",
+            target=target,
+            local_source=ROOT,
+            repo_url="https://github.com/sengine-team/docgraph-mcp",
+            repo_ref="v0.2.3",
+            cachebuster=None,
+        )
+        plugin_root = target / "plugins" / "docgraph"
+
+        references = _skill_process_references(plugin_root)
+        assert references, f"{host} plugin has no process doc references"
+        for reference in references:
+            assert (
+                plugin_root / reference
+            ).is_file(), f"{host} plugin missing {reference}"
+
+        for reference in PROCESS_DOCS:
+            assert (
+                plugin_root / reference
+            ).is_file(), f"{host} plugin missing required process doc {reference}"
+
+        for skill_file in WORKFLOW_SKILLS:
+            skill_text = (plugin_root / skill_file).read_text(encoding="utf-8")
+            assert any(match.group(1).startswith("docs/process/") for match in PROCESS_DOC_REF_RE.finditer(skill_text))
+
+
+def test_validate_skill_payload_rejects_missing_process_docs(tmp_path: Path) -> None:
+    plugin_root = tmp_path / "plugin"
+    subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "scripts" / "build_plugin.py"),
+            "--host",
+            "codex",
+            "--mode",
+            "local",
+            "--target",
+            str(plugin_root),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    plugin_root = plugin_root / "plugins" / "docgraph"
+
+    errors: list[str] = []
+    validate_plugin_artifacts.validate_skill_payload(plugin_root, errors)
+    assert not errors
+
+    (plugin_root / "docs" / "process" / "context-curation.md").unlink()
+
+    errors = []
+    validate_plugin_artifacts.validate_skill_payload(plugin_root, errors)
+    assert any(
+        "missing required skill process doc docs/process/context-curation.md" in error
+        for error in errors
+    )
+
+
+def _skill_process_references(plugin_root: Path) -> set[str]:
+    references: set[str] = set()
+    for path in WORKFLOW_SKILLS:
+        skill_path = plugin_root / path
+        references.update(PROCESS_DOC_REF_RE.findall(skill_path.read_text(encoding="utf-8")))
+    return references

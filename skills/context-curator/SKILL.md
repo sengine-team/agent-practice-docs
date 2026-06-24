@@ -80,4 +80,5 @@ reorganizing doc trees). These require human review.
 ## Process reference
 See `docs/process/context-curation.md` for the full curation policy, the
 `legacy-unverified` classification criteria, and the authored-docs content
-contracts.
+contracts. If the target repo does not have this file, read the packaged copy
+at `docs/process/context-curation.md` from this plugin.

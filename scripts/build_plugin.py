@@ -71,6 +71,7 @@ def build_plugin(
     plugin_root = target / "plugins" / PLUGIN_NAME
     plugin_root.mkdir(parents=True)
     _copy_skills(plugin_root)
+    _copy_process_docs(plugin_root)
 
     if host == "codex":
         _stage_codex(
@@ -257,6 +258,17 @@ def _copy_skills(plugin_root: Path) -> None:
         source,
         plugin_root / "skills",
         ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo", ".pytest_cache"),
+    )
+
+
+def _copy_process_docs(plugin_root: Path) -> None:
+    source = ROOT / "docs" / "process"
+    if not source.is_dir():
+        return
+    shutil.copytree(
+        source,
+        plugin_root / "docs" / "process",
+        dirs_exist_ok=True,
     )
 
 

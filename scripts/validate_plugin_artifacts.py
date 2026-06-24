@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PLUGIN_NAME = "docgraph"
 MCP_STARTUP_TIMEOUT_SEC = 180
 MCP_TOOL_TIMEOUT_SEC = 600
+PROCESS_DOC_REFERENCE_RE = re.compile(r"`(docs/process/[A-Za-z0-9._/-]+\.md)`")
 REQUIRED_SKILL_FILES = (
     "skills/context-curator/SKILL.md",
     "skills/spec-retirer/SKILL.md",
@@ -154,12 +155,41 @@ def _validate_manifest(
 
 
 def _validate_skill_payload(plugin_root: Path, errors: list[str]) -> None:
+    required_process_docs = _extract_skill_process_docs(plugin_root, errors)
     for relative_path in REQUIRED_SKILL_FILES:
         _expect(
             (plugin_root / relative_path).is_file(),
             f"{plugin_root} missing required skill payload {relative_path}",
             errors,
         )
+    for relative_path in required_process_docs:
+        _expect(
+            (plugin_root / relative_path).is_file(),
+            f"{plugin_root} missing required skill process doc {relative_path}",
+            errors,
+        )
+
+
+def validate_skill_payload(plugin_root: Path, errors: list[str]) -> None:
+    _validate_skill_payload(plugin_root, errors)
+
+
+def _extract_skill_process_docs(plugin_root: Path, errors: list[str]) -> set[str]:
+    references: set[str] = set()
+    for relative_path in REQUIRED_SKILL_FILES:
+        skill_path = plugin_root / relative_path
+        if not skill_path.is_file():
+            # _validate_skill_payload will emit explicit missing-file errors.
+            continue
+        text = skill_path.read_text(encoding="utf-8")
+        references.update(PROCESS_DOC_REFERENCE_RE.findall(text))
+    for reference in references:
+        _expect(
+            reference.startswith("docs/process/"),
+            f"{plugin_root} skill reference must stay within docs/process: {reference}",
+            errors,
+        )
+    return references
 
 
 def _validate_mcp_server(server: JsonObject, path: Path, errors: list[str]) -> None:
