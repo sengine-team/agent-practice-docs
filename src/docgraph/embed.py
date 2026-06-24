@@ -300,14 +300,14 @@ def __getattr__(name: str) -> object:
 
 def embed_documents(texts: list[str]) -> list[list[float]] | None:
     """Encode a list of documents. Returns None when unavailable."""
-    if not ensure_loaded() or current_model() is None:
+    if not is_available(load=True) or current_model() is None:
         return None
     return _encode(texts)
 
 
 def embed_query(text: str) -> list[float] | None:
     """Encode a single query. Returns None when unavailable."""
-    if not ensure_loaded() or current_model() is None:
+    if not is_available(load=True) or current_model() is None:
         return None
     result = _encode([text])
     return result[0] if result else None

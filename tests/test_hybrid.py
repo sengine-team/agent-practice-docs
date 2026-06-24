@@ -88,14 +88,21 @@ def test_hybrid_query_vector_failure_returns_bm25_results(
         "a.md": "rolling reader state design document",
         "b.md": "nothing here whatsoever",
     }
+
+    def unavailable(*, load: bool = False) -> bool:
+        return False
+
+    def available(*, load: bool = False) -> bool:
+        return True
+
     with monkeypatch.context() as setup_patch:
-        setup_patch.setattr(embed, "is_available", lambda: False)
+        setup_patch.setattr(embed, "is_available", unavailable)
         be.index(nodes, bodies)
 
     def raise_embed_query(_query: str) -> list[float] | None:
         raise RuntimeError("boom")
 
-    monkeypatch.setattr(embed, "is_available", lambda: True)
+    monkeypatch.setattr(embed, "is_available", available)
     monkeypatch.setattr(embed, "embed_query", raise_embed_query)
 
     results = [p for p, _ in be.search("reader state", statuses=None, limit=10)]

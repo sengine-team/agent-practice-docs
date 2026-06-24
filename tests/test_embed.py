@@ -418,7 +418,10 @@ def test_embed_returns_none_when_disabled(monkeypatch: pytest.MonkeyPatch) -> No
     """Forcing availability off must make functions return None."""
     import docgraph.embed as m
 
-    monkeypatch.setattr(m, "is_available", lambda: False)
+    def unavailable(*, load: bool = False) -> bool:
+        return False
+
+    monkeypatch.setattr(m, "is_available", unavailable)
     assert m.embed_documents(["test"]) is None
     assert m.embed_query("test") is None
 

@@ -228,3 +228,79 @@ def test_mcp_startup_smoke_missing_repo_errors(
 
     assert mcp_startup_smoke.main() == 1
     assert "MCP startup smoke failed" in capsys.readouterr().err
+
+
+def test_exception_group_failure_reports_nested_error(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def fake_run(*_args: object, **_kwargs: object) -> None:
+        raise ExceptionGroup(
+            "unhandled errors in a TaskGroup",
+            [RuntimeError("expected backend 'hybrid'; got 'lexical'")],
+        )
+
+    def fake_load_mcp_command(_manifest: Path) -> mcp_startup_smoke.McpCommand:
+        return mcp_startup_smoke.McpCommand("cmd", [], 30, 30)
+
+    monkeypatch.setattr(
+        mcp_startup_smoke,
+        "load_mcp_command",
+        fake_load_mcp_command,
+    )
+    monkeypatch.setattr(mcp_startup_smoke.anyio, "run", fake_run)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "mcp_startup_smoke.py",
+            "--manifest",
+            "dummy.json",
+            "--cwd",
+            ".",
+        ],
+    )
+
+    assert mcp_startup_smoke.main() == 1
+    err = capsys.readouterr().err
+    assert "MCP startup smoke failed" in err
+    assert "expected backend 'hybrid'; got 'lexical'" in err
+
+
+def test_base_exception_group_failure_reports_nested_error(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    class SmokeBaseError(BaseException):
+        pass
+
+    def fake_run(*_args: object, **_kwargs: object) -> None:
+        raise BaseExceptionGroup(
+            "unhandled base errors in a TaskGroup",
+            [RuntimeError("expected backend 'hybrid'; got 'lexical'"), SmokeBaseError("stop")],
+        )
+
+    def fake_load_mcp_command(_manifest: Path) -> mcp_startup_smoke.McpCommand:
+        return mcp_startup_smoke.McpCommand("cmd", [], 30, 30)
+
+    monkeypatch.setattr(
+        mcp_startup_smoke,
+        "load_mcp_command",
+        fake_load_mcp_command,
+    )
+    monkeypatch.setattr(mcp_startup_smoke.anyio, "run", fake_run)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "mcp_startup_smoke.py",
+            "--manifest",
+            "dummy.json",
+            "--cwd",
+            ".",
+        ],
+    )
+
+    assert mcp_startup_smoke.main() == 1
+    err = capsys.readouterr().err
+    assert "MCP startup smoke failed" in err
+    assert "expected backend 'hybrid'; got 'lexical'" in err
+    assert "SmokeBaseError: stop" in err

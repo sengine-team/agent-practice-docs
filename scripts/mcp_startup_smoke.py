@@ -101,8 +101,11 @@ def main() -> int:
     except TimeoutError:
         print("MCP startup smoke timed out", file=sys.stderr)
         return 1
+    except BaseExceptionGroup as exc:
+        print(f"MCP startup smoke failed: {_format_exception(exc)}", file=sys.stderr)
+        return 1
     except Exception as exc:
-        print(f"MCP startup smoke failed: {exc}", file=sys.stderr)
+        print(f"MCP startup smoke failed: {_format_exception(exc)}", file=sys.stderr)
         return 1
     return 0
 
@@ -298,6 +301,23 @@ def _json_object(value: object, label: str) -> dict[str, object]:
     if not isinstance(value, dict):
         raise TypeError(f"{label} must be a JSON object")
     return cast(dict[str, object], value)
+
+
+def _format_exception(exc: BaseException) -> str:
+    messages: list[str] = []
+
+    def collect(current: BaseException) -> None:
+        text = str(current)
+        if text:
+            label = current.__class__.__name__
+            messages.append(text if current is exc else f"{label}: {text}")
+        if isinstance(current, BaseExceptionGroup):
+            for child in cast(tuple[BaseException, ...], current.exceptions):
+                collect(child)
+
+    collect(exc)
+    deduped = list(dict.fromkeys(messages))
+    return "; ".join(deduped) if deduped else exc.__class__.__name__
 
 
 if __name__ == "__main__":

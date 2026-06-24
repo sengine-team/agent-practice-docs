@@ -66,7 +66,10 @@ def test_build_index_selects_fts_when_semantic_unavailable(
     """build_index falls back to SqliteFtsBackend when semantic availability is false."""
     from docgraph import embed
 
-    monkeypatch.setattr(embed, "is_available", lambda: False)
+    def unavailable(*, load: bool = False) -> bool:
+        return False
+
+    monkeypatch.setattr(embed, "is_available", unavailable)
 
     from docgraph.backend import SqliteFtsBackend
     from docgraph.indexer import build_index
@@ -85,7 +88,10 @@ def test_build_index_falls_back_when_hybrid_backend_unavailable(
     from docgraph.backend import SqliteFtsBackend
     from docgraph.indexer import build_index
 
-    monkeypatch.setattr(embed, "is_available", lambda: True)
+    def available(*, load: bool = False) -> bool:
+        return True
+
+    monkeypatch.setattr(embed, "is_available", available)
     monkeypatch.setitem(sys.modules, "sqlite_vec", None)
 
     repo = _make_repo(tmp_path)
@@ -117,7 +123,10 @@ def test_build_index_falls_back_when_hybrid_indexing_fails(
 
     import docgraph.hybrid as hybrid
 
-    monkeypatch.setattr(embed, "is_available", lambda: True)
+    def available(*, load: bool = False) -> bool:
+        return True
+
+    monkeypatch.setattr(embed, "is_available", available)
     monkeypatch.setattr(hybrid, "HybridBackend", FailingHybridBackend)
 
     repo = _make_repo(tmp_path)

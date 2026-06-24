@@ -326,7 +326,7 @@ def build_index(repo_root: Path, config: Config, db_path: Path, *, semantic: boo
     if semantic:
         from docgraph import embed as _embed
 
-        if _embed.ensure_loaded():
+        if _embed.is_available(load=True):
             try:
                 from docgraph.hybrid import HybridBackend
 
