@@ -5,6 +5,7 @@ import sys
 import textwrap
 from pathlib import Path
 
+import pytest
 from typer.testing import CliRunner
 
 import docgraph.cli as cli
@@ -28,7 +29,7 @@ def test_check_strict_fails_on_dangling(tmp_path: Path):
 
 
 def test_read_only_graph_commands_do_not_request_semantic_index(
-    tmp_path: Path, monkeypatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     repo = _repo(tmp_path, {"docs/a.md": "# A\n\nbody\n"})
     calls: list[bool] = []

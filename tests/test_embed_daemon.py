@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+# pyright: reportPrivateUsage=false
+
 import json
 import socket
 import threading
@@ -7,11 +9,13 @@ import time
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from docgraph import embed_daemon
 
 
 def test_socket_path_is_stable_and_keyed_by_device(
-    tmp_path: Path, monkeypatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(tmp_path))
     monkeypatch.setenv("DOCGRAPH_EMBED_DEVICE", "cuda:0")
@@ -28,7 +32,9 @@ def test_socket_path_is_stable_and_keyed_by_device(
     assert embed_daemon.socket_path() != first
 
 
-def test_ensure_daemon_starts_once_under_lock(tmp_path: Path, monkeypatch) -> None:
+def test_ensure_daemon_starts_once_under_lock(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     path = tmp_path / "embed.sock"
     connectable = iter([False, False, True])
     starts: list[dict[str, Any]] = []
@@ -41,7 +47,10 @@ def test_ensure_daemon_starts_once_under_lock(tmp_path: Path, monkeypatch) -> No
         return next(connectable, True)
 
     monkeypatch.setattr(embed_daemon, "_can_connect", fake_can_connect)
-    monkeypatch.setattr(embed_daemon, "_wait_for_socket", lambda _path, _timeout_sec: None)
+    def no_wait(_path: Path, _timeout_sec: float) -> None:
+        return None
+
+    monkeypatch.setattr(embed_daemon, "_wait_for_socket", no_wait)
     monkeypatch.setattr(embed_daemon.subprocess, "Popen", FakePopen)
 
     embed_daemon.ensure_daemon(path)
@@ -55,7 +64,9 @@ def test_ensure_daemon_starts_once_under_lock(tmp_path: Path, monkeypatch) -> No
     assert env["DOCGRAPH_SEMANTIC_MODE"] == "inproc"
 
 
-def test_request_round_trips_json_to_existing_socket(tmp_path: Path, monkeypatch) -> None:
+def test_request_round_trips_json_to_existing_socket(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     path = tmp_path / "embed.sock"
     received: list[dict[str, object]] = []
     ready = threading.Event()
@@ -77,7 +88,10 @@ def test_request_round_trips_json_to_existing_socket(tmp_path: Path, monkeypatch
     assert ready.wait(timeout=1)
 
     monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
-    monkeypatch.setattr(embed_daemon, "ensure_daemon", lambda _path: None)
+    def no_ensure(_path: Path) -> None:
+        return None
+
+    monkeypatch.setattr(embed_daemon, "ensure_daemon", no_ensure)
 
     result = embed_daemon.request("embed_query", {"text": "hello"})
 
@@ -86,7 +100,9 @@ def test_request_round_trips_json_to_existing_socket(tmp_path: Path, monkeypatch
     assert result == [0.25, 0.75]
 
 
-def test_readiness_probe_does_not_stop_server(tmp_path: Path, monkeypatch) -> None:
+def test_readiness_probe_does_not_stop_server(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     path = tmp_path / "probe.sock"
 
     def fake_handle(_message: dict[str, object]) -> dict[str, object]:
@@ -116,7 +132,9 @@ def test_serve_exits_after_idle_without_requests(tmp_path: Path) -> None:
     assert not path.exists()
 
 
-def test_embed_availability_uses_daemon_by_default(monkeypatch) -> None:
+def test_embed_availability_uses_daemon_by_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     from docgraph import embed
 
     calls: list[tuple[str, dict[str, object]]] = []
@@ -144,7 +162,7 @@ def test_embed_availability_uses_daemon_by_default(monkeypatch) -> None:
     assert calls == [("status", {})]
 
 
-def test_embed_query_uses_daemon_by_default(monkeypatch) -> None:
+def test_embed_query_uses_daemon_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
     from docgraph import embed
 
     calls: list[tuple[str, dict[str, object]]] = []

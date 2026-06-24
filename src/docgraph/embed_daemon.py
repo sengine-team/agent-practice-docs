@@ -28,7 +28,7 @@ def socket_path() -> Path:
             str(_uid()),
             os.environ.get("DOCGRAPH_EMBED_DEVICE", "auto"),
             embed.MODEL_ID,
-            embed._PINNED_REVISION or "latest",
+            embed.PINNED_REVISION or "latest",
             str(embed.DIM),
             PROTOCOL_VERSION,
         ]
@@ -143,8 +143,9 @@ def _socket_dir() -> Path:
 
 
 def _uid() -> int:
-    getuid = getattr(os, "getuid", None)
-    return int(getuid()) if callable(getuid) else 0
+    if hasattr(os, "getuid"):
+        return os.getuid()
+    return 0
 
 
 def _idle_ttl_sec() -> float:
@@ -229,10 +230,15 @@ def _handle_request(message: JsonObject) -> JsonObject:
         result = embed.embed_query(text)
         return {"ok": result is not None, "result": result}
     if op == "embed_documents":
-        texts = message.get("texts")
-        if not isinstance(texts, list) or not all(isinstance(text, str) for text in texts):
+        raw_texts = message.get("texts")
+        if not isinstance(raw_texts, list):
             raise TypeError("embed_documents texts must be a string list")
-        result = embed.embed_documents(cast(list[str], texts))
+        texts: list[str] = []
+        for item in cast(list[object], raw_texts):
+            if not isinstance(item, str):
+                raise TypeError("embed_documents texts must be a string list")
+            texts.append(item)
+        result = embed.embed_documents(texts)
         return {"ok": result is not None, "result": result}
     raise ValueError(f"unknown embedding daemon operation: {op!r}")
 

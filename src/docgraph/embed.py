@@ -25,6 +25,7 @@ logger = logging.getLogger(__name__)
 MODEL_ID = "BAAI/bge-m3"
 # Pinned to the resolved HF commit SHA from the shared AI cache on first install.
 _PINNED_REVISION: str | None = "5617a9f61b028005a4858fdac845db406aefb181"
+PINNED_REVISION: str | None = _PINNED_REVISION
 
 DIM = 1024
 EMBED_AVAILABLE: bool = False
@@ -148,11 +149,12 @@ def _ensure_daemon_available() -> bool:
         _set_model_revision("unknown")
         _STATE.daemon_device = None
         return False
-    available = result.get("available") is True
+    status = cast(dict[str, object], result)
+    available = status.get("available") is True
     _set_available(available)
-    revision = result.get("model_revision")
+    revision = status.get("model_revision")
     _set_model_revision(revision if isinstance(revision, str) else "unknown")
-    device = result.get("device")
+    device = status.get("device")
     _STATE.daemon_device = device if isinstance(device, str) else None
     return available
 

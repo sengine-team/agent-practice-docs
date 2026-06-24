@@ -6,6 +6,8 @@ They will be skipped when semantic embeddings are unavailable.
 
 from __future__ import annotations
 
+# pyright: reportUnusedFunction=false
+
 import os
 import subprocess
 import sys
