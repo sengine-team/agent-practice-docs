@@ -19,6 +19,17 @@ from docgraph.type_defs import AgentAttrs
 logger = logging.getLogger(__name__)
 
 
+class _MissingSemanticDaemonError(Exception):
+    pass
+
+
+def _semantic_daemon_error_type(embed_module: object) -> type[Exception]:
+    error_type = getattr(embed_module, "SemanticDaemonError", _MissingSemanticDaemonError)
+    if isinstance(error_type, type) and issubclass(error_type, Exception):
+        return error_type
+    return _MissingSemanticDaemonError
+
+
 @dataclass
 class Index:
     graph: Graph
@@ -332,6 +343,8 @@ def build_index(repo_root: Path, config: Config, db_path: Path, *, semantic: boo
 
                 backend: IndexBackend = HybridBackend(db_path)
                 backend.index(nodes, bodies)
+            except _semantic_daemon_error_type(_embed):
+                raise
             except Exception as exc:
                 logger.warning("hybrid backend unavailable (%s); falling back to lexical FTS", exc)
                 backend = SqliteFtsBackend(db_path)
