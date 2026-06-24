@@ -7,6 +7,7 @@ from pathlib import Path
 
 from typer.testing import CliRunner
 
+import docgraph.cli as cli
 from docgraph.cli import app
 from docgraph.config import Config
 from docgraph.indexer import Index
@@ -24,6 +25,30 @@ def test_check_strict_fails_on_dangling(tmp_path: Path):
     _repo(tmp_path, {"docs/a.md": "# A\n\n[x](missing.md)\n"})
     result = runner.invoke(app, ["check", "--strict", "--repo", str(tmp_path)])
     assert result.exit_code == 1
+
+
+def test_read_only_graph_commands_do_not_request_semantic_index(
+    tmp_path: Path, monkeypatch
+) -> None:
+    repo = _repo(tmp_path, {"docs/a.md": "# A\n\nbody\n"})
+    calls: list[bool] = []
+    original = cli.build_index
+
+    def wrapped(repo_root: Path, config: Config, db_path: Path, *, semantic: bool = True) -> Index:
+        calls.append(semantic)
+        return original(repo_root, config, db_path, semantic=semantic)
+
+    monkeypatch.setattr(cli, "build_index", wrapped)
+
+    for args in (
+        ["show", "docs/a.md", "--repo", str(repo)],
+        ["neighbors", "docs/a.md", "--repo", str(repo)],
+        ["graph", "--repo", str(repo)],
+    ):
+        result = runner.invoke(app, args)
+        assert result.exit_code == 0, result.output
+
+    assert calls == [False, False, False]
 
 
 def test_check_advisory_passes(tmp_path: Path):

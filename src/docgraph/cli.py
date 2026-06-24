@@ -63,20 +63,20 @@ def search(
 
 @app.command()
 def neighbors(path: str, repo: Path = Path("."), depth: int = 1) -> None:
-    idx = _load(repo)
+    idx = _load(repo, semantic=False)
     for e in idx.graph.neighbors(path, depth=depth):
         typer.echo(f"{e.kind.value}: {e.src} -> {e.dst}")
 
 
 @app.command()
 def show(path: str, repo: Path = Path(".")) -> None:
-    node = _load(repo).graph.nodes.get(path)
+    node = _load(repo, semantic=False).graph.nodes.get(path)
     typer.echo(node.model_dump_json(indent=2) if node else "not found")
 
 
 @app.command()
 def graph(repo: Path = Path("."), format: GraphFormat = GraphFormat.json) -> None:
-    g = _load(repo).graph
+    g = _load(repo, semantic=False).graph
     emit = {GraphFormat.json: to_json, GraphFormat.dot: to_dot, GraphFormat.mermaid: to_mermaid}[
         format
     ]
