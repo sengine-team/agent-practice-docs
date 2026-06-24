@@ -35,7 +35,11 @@ def test_makefile_exposes_local_and_repo_pinned_install_targets() -> None:
         "mcp-startup-smoke:",
         "mcp-startup-smoke-codex-local:",
         "mcp-startup-smoke-claude-local:",
+        "mcp-dogfood:",
+        "mcp-dogfood-codex-local:",
+        "mcp-dogfood-claude-local:",
         "repo-ref-check:",
+        "release-source-check:",
         "semantic-smoke:",
         "release-check:",
     ):
@@ -47,6 +51,16 @@ def test_makefile_exposes_local_and_repo_pinned_install_targets() -> None:
     assert "uv run python scripts/validate_plugin_artifacts.py" in makefile
     assert "uv run python scripts/mcp_startup_smoke.py" in makefile
     assert "--fixture-repo" in makefile
+    assert "--disable-semantic" in makefile
+    assert "--call-find-docs" in makefile
+    assert '--find-query "repo-wide doc discovery"' in makefile
+    assert (
+        "--expect-path docs/superpowers/specs/2026-06-24-repo-wide-doc-discovery-design.md"
+        in makefile
+    )
+    assert "--expect-backend hybrid" in makefile
+    assert "rm -f dist/*.tar.gz dist/*.whl" in makefile
+    assert "git ls-files --error-unmatch" in makefile
     assert "dist/codex-local/plugins/docgraph/.codex-plugin/plugin.json" in makefile
     assert "dist/claude-local/plugins/docgraph/.claude-plugin/plugin.json" in makefile
     assert "--host codex" in makefile
@@ -56,7 +70,7 @@ def test_makefile_exposes_local_and_repo_pinned_install_targets() -> None:
     assert "claude plugin uninstall --scope user docgraph@docgraph-local" in makefile
     assert "claude plugin uninstall --scope user docgraph@docgraph-repo" in makefile
     assert "DOCGRAPH_REQUIRE_SEMANTIC=1 uv run pytest" in makefile
-    assert "release-check: ci repo-ref-check" in makefile
+    assert "release-check: ci release-source-check repo-ref-check" in makefile
 
 
 def test_install_script_supports_dry_run_for_repo_and_local_modes() -> None:
@@ -418,6 +432,8 @@ def test_build_plugin_generates_codex_local_marketplace(tmp_path: Path) -> None:
     assert manifest["version"] == f"{PROJECT_VERSION}+local.test"
     assert not (plugin_root / ".mcp.json").exists()
     assert (plugin_root / "skills" / "context-curator" / "SKILL.md").exists()
+    assert (plugin_root / "skills" / "doc-migrator" / "SKILL.md").exists()
+    assert (plugin_root / "skills" / "doc-migrator" / "agents" / "openai.yaml").exists()
 
     mcp_servers = json_object(manifest["mcpServers"])
     server = json_object(mcp_servers["docgraph"])
@@ -467,6 +483,8 @@ def test_build_plugin_generates_claude_repo_pinned_marketplace(tmp_path: Path) -
     author = json_object(manifest["author"])
     assert author["name"] == "sengine-team"
     assert (plugin_root / "skills" / "spec-retirer" / "SKILL.md").exists()
+    assert (plugin_root / "skills" / "doc-migrator" / "SKILL.md").exists()
+    assert (plugin_root / "skills" / "doc-migrator" / "agents" / "openai.yaml").exists()
 
     mcp_servers = json_object(manifest["mcpServers"])
     server = json_object(mcp_servers["docgraph"])
@@ -750,6 +768,8 @@ def test_sdist_excludes_dev_and_build_artifacts(tmp_path: Path) -> None:
 
     assert any(name.endswith("/src/docgraph/__init__.py") for name in names)
     assert any(name.endswith("/skills/context-curator/SKILL.md") for name in names)
+    assert any(name.endswith("/skills/doc-migrator/SKILL.md") for name in names)
+    assert any(name.endswith("/skills/doc-migrator/agents/openai.yaml") for name in names)
     forbidden = (
         "/.github/",
         "/.superpowers/",

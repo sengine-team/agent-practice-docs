@@ -1,0 +1,137 @@
+---
+name: doc-migrator
+description: >
+  Run a docgraph-governed documentation migration for a repo. Use when the user
+  asks to migrate docs, execute a doc migration runbook, clear legacy_unverified
+  docs, retire superseded or implemented docs in bulk, re-derive context docs,
+  prune needs-owner-decision lists, or produce a cited migration manifest.
+---
+
+# doc-migrator
+
+Use this skill as the top-level migration coordinator. Delegate retirement
+details to `spec-retirer` and context write-back details to `context-curator`.
+
+## Preconditions
+
+1. Use an isolated worktree for any write migration. If the user explicitly
+   insists on the current checkout, run this skill in read-only planning mode:
+   inspect, classify, and emit a plan, but do not edit, retire, or delete docs.
+2. Run `git status --porcelain` before edits. Do not modify dirty files that
+   were not created or explicitly touched by the migration.
+3. Read the migration runbook if the user names one. If no runbook is named,
+   use this skill plus `docgraph check` as the migration plan.
+4. Use `docgraph check` or MCP `list_issues_tool` as the source of truth for
+   `dangling`, `stale`, `contradiction`, `legacy_unverified`,
+   `missing_frontmatter`, `missing_section`, `schema_skew`, and
+   `workflow_config` findings. Do not recreate those issue lists manually.
+5. Inspect `docgraph.toml`. If `[workflow]` is absent or disabled, do not claim
+   a legacy migration is complete; either add the workflow config under the
+   runbook's authorization or emit the required config changes in the plan.
+
+## Workflow
+
+### Step 1 - Establish the migration scope
+
+Collect:
+- Git base/range for the migration branch or worktree.
+- Configured doc roots from `docgraph.toml`.
+- Current `docgraph check` output.
+- Any ledger, decision log, or runbook named by the user.
+
+Emit the initial counts before editing: indexed docs, legacy-unverified docs,
+blocking issues, advisories, and docs outside the migration scope.
+
+### Step 2 - Declare statuses from evidence
+
+For each legacy-unverified or inferred-status doc:
+- Prefer explicit ledger or decision-log evidence over path inference.
+- If the ledger shows a doc is superseded, implemented, retired, abandoned, or
+  still active, classify that outcome first.
+- Only edit the legacy doc's metadata when the runbook or owner explicitly
+  authorizes status writes. Otherwise, record the classification in
+  `docs/context/intent-map.md` through `context-curator` and leave the doc
+  unchanged.
+- If no evidence is available, add an item to `needs-owner-decision` in
+  `docs/context/intent-map.md` with a citation explaining what is missing.
+
+Document `status` values are limited to docgraph statuses: `active`, `draft`,
+`partial`, `built`, `implemented`, `stale`, `retired`, `superseded`, and
+`abandoned`. `needs-owner-decision` is an intent-map state, not document
+metadata.
+
+Every status change must cite at least one concrete source: ledger row,
+decision entry, architecture doc, implementation path, test, or superseding doc.
+
+### Step 3 - Retire superseded or implemented docs
+
+For specs that are fully implemented or superseded:
+- Use `spec-retirer` for the retirement procedure.
+- Respect `spec-retirer` refusal rules: no retirement without a metadata block,
+  an `## Adversarial Review` record, a clean isolated worktree, and link-impact
+  checks.
+- Promote durable built behavior into architecture docs before removing a spec.
+- Preserve rationale only in architecture, decisions, or archive tombstones.
+- Update inbound links or leave tombstones so no dangling references remain.
+
+For plans:
+- Set plan status only when the associated spec retirement or ledger evidence
+  proves the outcome.
+- Do not send standalone plans through `spec-retirer`; update or retire them as
+  supporting docs after the spec decision is resolved.
+
+For non-spec docs, apply the same evidence discipline: do not delete content
+until durable truth is captured elsewhere and inbound references are handled.
+
+### Step 4 - Re-derive authored context
+
+Invoke `context-curator` after status declarations and retirements. It owns:
+- `docs/context/current-state.md`
+- `docs/context/intent-map.md`
+- `docs/context/decisions.md`
+- Legacy-unverified classification summaries
+
+Do not synthesize a separate context system. Keep context authored and cite the
+docs or commits that justify each durable update.
+
+### Step 5 - Prune needs-owner-decision
+
+Build the final owner-decision list by subtracting docs whose status is now
+evidence-backed as decided, superseded, abandoned, retired, or implemented.
+
+Each remaining item must include:
+- Path
+- Question requiring owner input
+- Why docgraph/ledger evidence was insufficient
+- Citation to the relevant doc line, ledger entry, or checker issue
+
+### Step 6 - Verify and emit manifest
+
+Run:
+- `docgraph reindex` or MCP `reindex`
+- `docgraph check --strict`
+- A parsed final issue count for migration-relevant non-error issues:
+  `legacy_unverified`, `stale`, `contradiction`, `missing_frontmatter`,
+  `missing_section`, and `workflow_config`
+- Relevant tests or packaging checks when plugin skills/manifests changed
+
+Emit:
+
+```text
+MIGRATION MANIFEST
+  Worktree:              <path or branch>
+  Git range:             <base..HEAD>
+  Runbook:               <path or N/A>
+  Initial issues:        <counts by type/severity>
+  Final issues:          <counts by type/severity>
+  Statuses declared:     <count + notable paths>
+  Docs retired:          <count + tombstone locations>
+  Context docs updated:  <paths or none>
+  Owner decisions left:  <count + cited list>
+  Verification:          <commands + pass/fail>
+  Commit:                <sha or "not committed">
+```
+
+If `docgraph check --strict` fails, stop with the issue list. If targeted
+advisories or warnings remain, report them explicitly as incomplete migration
+work rather than presenting the migration as complete.

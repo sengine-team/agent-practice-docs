@@ -25,7 +25,8 @@ else
 		uninstall-codex-plugin remove-venv reset upgrade-deps lint-check format typecheck \
 	format-check test test-single test-k pre-commit-check plugin-check build repo-ref-check \
 		mcp-startup-smoke mcp-startup-smoke-codex-local mcp-startup-smoke-claude-local \
-		semantic-smoke clean ci ci-slow
+		mcp-dogfood mcp-dogfood-codex-local mcp-dogfood-claude-local \
+		release-source-check semantic-smoke clean ci ci-slow
 
 .DEFAULT_GOAL := help
 
@@ -167,26 +168,63 @@ mcp-startup-smoke-codex-local: build-codex-plugin-local ## Smoke-test generated 
 	uv run python scripts/mcp_startup_smoke.py \
 		--manifest dist/codex-local/plugins/docgraph/.codex-plugin/plugin.json \
 		--fixture-repo \
+		--disable-semantic \
 		--timeout-sec 30
 
 mcp-startup-smoke-claude-local: build-claude-plugin-local ## Smoke-test generated local Claude MCP startup
 	uv run python scripts/mcp_startup_smoke.py \
 		--manifest dist/claude-local/plugins/docgraph/.claude-plugin/plugin.json \
 		--fixture-repo \
+		--disable-semantic \
 		--timeout-sec 30
 
+mcp-dogfood: mcp-dogfood-codex-local mcp-dogfood-claude-local ## Smoke-test generated local MCP manifests against this repo
+
+mcp-dogfood-codex-local: build-codex-plugin-local ## Dogfood generated local Codex MCP against this repo
+	uv run python scripts/mcp_startup_smoke.py \
+		--manifest dist/codex-local/plugins/docgraph/.codex-plugin/plugin.json \
+		--cwd "$(CURDIR)" \
+		--call-find-docs \
+		--find-query "repo-wide doc discovery" \
+		--expect-path docs/superpowers/specs/2026-06-24-repo-wide-doc-discovery-design.md \
+		--expect-backend hybrid
+
+mcp-dogfood-claude-local: build-claude-plugin-local ## Dogfood generated local Claude MCP against this repo
+	uv run python scripts/mcp_startup_smoke.py \
+		--manifest dist/claude-local/plugins/docgraph/.claude-plugin/plugin.json \
+		--cwd "$(CURDIR)" \
+		--call-find-docs \
+		--find-query "repo-wide doc discovery" \
+		--expect-path docs/superpowers/specs/2026-06-24-repo-wide-doc-discovery-design.md \
+		--expect-backend hybrid
+
 build: ## Build Python distribution packages
+	rm -f dist/*.tar.gz dist/*.whl
 	uv build
 
 repo-ref-check: ## Validate DOCGRAPH_REPO_REF exists without installing packages or plugins
 	./install.sh repo --host none --skip-cli
+
+release-source-check: ## Verify release-critical files are tracked and archives match VERSION
+	git ls-files --error-unmatch \
+		skills/doc-migrator/SKILL.md \
+		skills/doc-migrator/agents/openai.yaml \
+		tests/test_mcp_startup_smoke.py >/dev/null
+	@if ls dist/*.tar.gz dist/*.whl >/dev/null 2>&1; then \
+		bad="$$(ls dist/*.tar.gz dist/*.whl | grep -v "docgraph_mcp-$(VERSION)" || true)"; \
+		if [ -n "$$bad" ]; then \
+			echo "dist contains artifacts that do not match $(VERSION):"; \
+			echo "$$bad"; \
+			exit 1; \
+		fi; \
+	fi
 
 semantic-smoke: ## Fail if the semantic extra cannot initialize hybrid search
 	DOCGRAPH_REQUIRE_SEMANTIC=1 uv run pytest -q \
 		tests/test_embed.py::test_required_semantic_available_when_requested \
 		tests/test_hybrid_incremental.py::test_required_semantic_build_uses_hybrid_when_requested
 
-release-check: ci repo-ref-check ## Run CI plus the remote repo-pinned ref gate
+release-check: ci release-source-check repo-ref-check ## Run CI plus release source and remote ref gates
 
 ci: pre-commit-check test plugin-check mcp-startup-smoke semantic-smoke build ## Run local CI gates
 

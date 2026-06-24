@@ -1,0 +1,4 @@
+interface:
+  display_name: "Doc Migrator"
+  short_description: "Migrate and retire docgraph-managed docs."
+  default_prompt: "Migrate the docs using docgraph."

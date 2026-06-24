@@ -17,3 +17,17 @@ def test_skills_present_and_substantive():
 
     ad = (skills / "superpowers-adapter" / "SKILL.md").read_text().lower()
     assert "preflight" in ad and "postflight" in ad
+
+    dm = (skills / "doc-migrator" / "SKILL.md").read_text().lower()
+    assert "migration manifest" in dm
+    assert "legacy_unverified" in dm
+    assert "spec-retirer" in dm and "context-curator" in dm
+    assert "needs-owner-decision" in dm
+    assert "read-only planning mode" in dm
+    assert "do not edit, retire, or delete docs" in dm
+    assert "only edit the legacy doc's metadata" in dm
+    assert "runbook or owner explicitly" in dm
+    assert "needs-owner-decision" in dm and "intent-map state" in dm
+    assert "respect `spec-retirer` refusal rules" in dm
+    assert "final issue count" in dm
+    assert "incomplete migration" in dm

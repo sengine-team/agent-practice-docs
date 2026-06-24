@@ -11,6 +11,13 @@ ROOT = Path(__file__).resolve().parents[1]
 PLUGIN_NAME = "docgraph"
 MCP_STARTUP_TIMEOUT_SEC = 180
 MCP_TOOL_TIMEOUT_SEC = 600
+REQUIRED_SKILL_FILES = (
+    "skills/context-curator/SKILL.md",
+    "skills/spec-retirer/SKILL.md",
+    "skills/superpowers-adapter/SKILL.md",
+    "skills/doc-migrator/SKILL.md",
+    "skills/doc-migrator/agents/openai.yaml",
+)
 
 
 def main() -> int:
@@ -130,6 +137,7 @@ def _validate_manifest(
     _expect(manifest.get("name") == PLUGIN_NAME, f"{path} name must be {PLUGIN_NAME}", errors)
     _expect(isinstance(manifest.get("version"), str), f"{path} version must be a string", errors)
     _expect(isinstance(manifest.get("description"), str), f"{path} description missing", errors)
+    _validate_skill_payload(plugin_root, errors)
     if expect_skills:
         _expect(manifest.get("skills") == "./skills/", f"{path} must reference ./skills/", errors)
         _expect(
@@ -143,6 +151,15 @@ def _validate_manifest(
     if server is None:
         return
     _validate_mcp_server(server, path, errors)
+
+
+def _validate_skill_payload(plugin_root: Path, errors: list[str]) -> None:
+    for relative_path in REQUIRED_SKILL_FILES:
+        _expect(
+            (plugin_root / relative_path).is_file(),
+            f"{plugin_root} missing required skill payload {relative_path}",
+            errors,
+        )
 
 
 def _validate_mcp_server(server: JsonObject, path: Path, errors: list[str]) -> None:

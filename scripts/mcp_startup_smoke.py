@@ -6,6 +6,8 @@ import os
 import subprocess
 import sys
 import tempfile
+from contextlib import AsyncExitStack
+from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
@@ -25,17 +27,74 @@ FIXTURE_QUERY = "unique boundary smoke token"
 FIXTURE_DOC = "docs/a.md"
 
 
+@dataclass(frozen=True)
+class McpCommand:
+    command: str
+    args: list[str]
+    startup_timeout_sec: float
+    tool_timeout_sec: float
+
+
 def main() -> int:
     args = _parse_args()
+    fixture_repo = bool(args.fixture_repo)
+    call_find_docs = bool(args.call_find_docs)
+    disable_semantic = bool(args.disable_semantic)
+    find_query = cast(str | None, args.find_query)
+    expected_paths = cast(list[str], args.expect_path or [])
+    expected_backend = cast(str | None, args.expect_backend)
+
+    if fixture_repo:
+        find_query = find_query or FIXTURE_QUERY
+        expected_paths = expected_paths or [FIXTURE_DOC]
+    elif expected_paths and not call_find_docs:
+        print("--expect-path requires --call-find-docs unless --fixture-repo", file=sys.stderr)
+        return 2
+    elif call_find_docs and find_query is None:
+        print(
+            "--call-find-docs requires --find-query unless --fixture-repo is used", file=sys.stderr
+        )
+        return 2
+    elif find_query is not None and not call_find_docs:
+        print("--find-query requires --call-find-docs unless --fixture-repo", file=sys.stderr)
+        return 2
+
     try:
-        command, command_args, manifest_timeout = _load_mcp_command(args.manifest)
-        timeout_sec = args.timeout_sec if args.timeout_sec is not None else manifest_timeout
-        if args.fixture_repo:
+        mcp_command = load_mcp_command(args.manifest)
+        startup_timeout_sec = (
+            args.timeout_sec if args.timeout_sec is not None else mcp_command.startup_timeout_sec
+        )
+        tool_timeout_sec = (
+            args.timeout_sec if args.timeout_sec is not None else mcp_command.tool_timeout_sec
+        )
+        if fixture_repo:
             with tempfile.TemporaryDirectory(prefix="docgraph-mcp-smoke-") as tmp:
                 cwd = _create_fixture_repo(Path(tmp))
-                anyio.run(_smoke, command, command_args, cwd, timeout_sec, True)
+                anyio.run(
+                    _smoke,
+                    mcp_command.command,
+                    mcp_command.args,
+                    cwd,
+                    startup_timeout_sec,
+                    tool_timeout_sec,
+                    find_query,
+                    expected_paths,
+                    expected_backend,
+                    disable_semantic,
+                )
         else:
-            anyio.run(_smoke, command, command_args, args.cwd, timeout_sec, args.call_find_docs)
+            anyio.run(
+                _smoke,
+                mcp_command.command,
+                mcp_command.args,
+                args.cwd,
+                startup_timeout_sec,
+                tool_timeout_sec,
+                find_query if call_find_docs else None,
+                expected_paths,
+                expected_backend,
+                disable_semantic,
+            )
     except TimeoutError:
         print("MCP startup smoke timed out", file=sys.stderr)
         return 1
@@ -63,7 +122,7 @@ def _parse_args() -> argparse.Namespace:
         "--timeout-sec",
         type=float,
         default=None,
-        help="Startup timeout for initialize/list-tools/tool call; defaults to manifest value.",
+        help="Override both startup and tool-call timeouts; defaults to manifest values.",
     )
     parser.add_argument(
         "--fixture-repo",
@@ -75,10 +134,32 @@ def _parse_args() -> argparse.Namespace:
         action="store_true",
         help="Call find_docs in the provided --cwd instead of only listing tools.",
     )
+    parser.add_argument(
+        "--find-query",
+        default=None,
+        help="Query to pass to find_docs. Required with --call-find-docs outside --fixture-repo.",
+    )
+    parser.add_argument(
+        "--expect-path",
+        action="append",
+        default=[],
+        help="Path that must be present in find_docs results. May be repeated.",
+    )
+    parser.add_argument(
+        "--disable-semantic",
+        action="store_true",
+        help="Set DOCGRAPH_DISABLE_SEMANTIC=1 for deterministic lexical-only smoke tests.",
+    )
+    parser.add_argument(
+        "--expect-backend",
+        choices=("lexical", "hybrid"),
+        default=None,
+        help="Call status and require the reported backend. 'hybrid' also requires embeddings.",
+    )
     return parser.parse_args()
 
 
-def _load_mcp_command(manifest_path: Path) -> tuple[str, list[str], float]:
+def load_mcp_command(manifest_path: Path) -> McpCommand:
     raw_data: object = json.loads(manifest_path.read_text(encoding="utf-8"))
     data = _json_object(raw_data, str(manifest_path))
     mcp_servers = _json_object(data.get("mcpServers"), f"{manifest_path} mcpServers")
@@ -92,37 +173,60 @@ def _load_mcp_command(manifest_path: Path) -> tuple[str, list[str], float]:
     raw_arg_items = cast(list[object], raw_args)
     if not all(isinstance(item, str) for item in raw_arg_items):
         raise TypeError(f"{manifest_path} docgraph args must be a string list")
-    timeout = server.get("startup_timeout_sec")
-    if not isinstance(timeout, int | float):
+    startup_timeout = server.get("startup_timeout_sec")
+    if not isinstance(startup_timeout, int | float):
         raise TypeError(f"{manifest_path} docgraph startup_timeout_sec must be numeric")
-    return command, cast(list[str], raw_arg_items), float(timeout)
+    tool_timeout = server.get("tool_timeout_sec")
+    if not isinstance(tool_timeout, int | float):
+        raise TypeError(f"{manifest_path} docgraph tool_timeout_sec must be numeric")
+    return McpCommand(
+        command=command,
+        args=cast(list[str], raw_arg_items),
+        startup_timeout_sec=float(startup_timeout),
+        tool_timeout_sec=float(tool_timeout),
+    )
 
 
 async def _smoke(
     command: str,
     command_args: list[str],
     cwd: Path,
-    timeout_sec: float,
-    call_find_docs: bool,
+    startup_timeout_sec: float,
+    tool_timeout_sec: float,
+    find_query: str | None,
+    expected_paths: list[str],
+    expected_backend: str | None,
+    disable_semantic: bool,
 ) -> None:
-    env = {**os.environ, "DOCGRAPH_DISABLE_SEMANTIC": "1"}
+    env = dict(os.environ)
+    if disable_semantic:
+        env["DOCGRAPH_DISABLE_SEMANTIC"] = "1"
     params = StdioServerParameters(command=command, args=command_args, cwd=str(cwd), env=env)
-    with anyio.fail_after(timeout_sec):
-        async with stdio_client(params) as (read, write):
-            async with ClientSession(read, write) as session:
-                await session.initialize()
-                tools_result = await session.list_tools()
-                tool_names = {tool.name for tool in tools_result.tools}
-                if call_find_docs:
-                    find_result = await session.call_tool(
-                        "find_docs", {"query": FIXTURE_QUERY, "limit": 5}
-                    )
-                    _assert_fixture_hit(find_result.model_dump())
+    async with AsyncExitStack() as stack:
+        read, write = await stack.enter_async_context(stdio_client(params))
+        session = await stack.enter_async_context(ClientSession(read, write))
+        with anyio.fail_after(startup_timeout_sec):
+            await session.initialize()
+            tools_result = await session.list_tools()
+            tool_names = {tool.name for tool in tools_result.tools}
 
-    missing = EXPECTED_TOOLS - tool_names
-    if missing:
-        missing_text = ", ".join(sorted(missing))
-        raise RuntimeError(f"missing expected tools: {missing_text}")
+        missing = EXPECTED_TOOLS - tool_names
+        if missing:
+            missing_text = ", ".join(sorted(missing))
+            raise RuntimeError(f"missing expected tools: {missing_text}")
+
+        if find_query is not None:
+            with anyio.fail_after(tool_timeout_sec):
+                find_result = await session.call_tool(
+                    "find_docs", {"query": find_query, "limit": 5}
+                )
+            assert_find_hits(find_result.model_dump(), expected_paths)
+
+        if expected_backend is not None:
+            with anyio.fail_after(tool_timeout_sec):
+                status_result = await session.call_tool("status", {})
+            assert_status(status_result.model_dump(), expected_backend)
+
     print("MCP startup smoke passed: " + ", ".join(sorted(tool_names)))
 
 
@@ -135,17 +239,32 @@ def _create_fixture_repo(root: Path) -> Path:
     return root
 
 
-def _assert_fixture_hit(result: dict[str, object]) -> None:
+def assert_find_hits(result: dict[str, object], expected_paths: list[str]) -> None:
     structured = _json_object(result.get("structuredContent"), "call_tool structuredContent")
     hits = structured.get("result")
     if not isinstance(hits, list):
         raise TypeError("find_docs structured result must be a list")
+    if not expected_paths:
+        return
     hit_items = cast(list[object], hits)
     paths = {
         item.get("path") for item in (_json_object(item, "find_docs hit") for item in hit_items)
     }
-    if FIXTURE_DOC not in paths:
-        raise RuntimeError(f"find_docs did not return fixture doc {FIXTURE_DOC}; got {paths}")
+    missing = set(expected_paths) - paths
+    if missing:
+        raise RuntimeError(
+            f"find_docs did not return expected paths {sorted(missing)}; got {paths}"
+        )
+
+
+def assert_status(result: dict[str, object], expected_backend: str) -> None:
+    structured = _json_object(result.get("structuredContent"), "status structuredContent")
+    status = _json_object(structured.get("result"), "status result")
+    backend = status.get("backend")
+    if backend != expected_backend:
+        raise RuntimeError(f"expected backend {expected_backend!r}; got {backend!r}")
+    if expected_backend == "hybrid" and status.get("embeddings_available") is not True:
+        raise RuntimeError("expected hybrid backend with embeddings_available=true")
 
 
 def _json_object(value: object, label: str) -> dict[str, object]:
