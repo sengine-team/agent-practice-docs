@@ -1,5 +1,7 @@
+import glob
 from pathlib import Path, PureWindowsPath
 from typing import cast
+
 import pytest
 
 from docgraph.config import Config
@@ -156,6 +158,37 @@ def test_discover_rejects_invalid_glob_pattern(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="invalid glob pattern for include: 123"):
         discover_docs(tmp_path, roots=["."], include=["**/*.md", 123])  # type: ignore[list-item]
+
+    with pytest.raises(ValueError, match=r"invalid glob pattern '\*\*/\[foo'"):
+        discover_docs(tmp_path, roots=["."], include=["**/[foo"])
+
+
+def test_discover_globs_do_not_require_python_313_glob_translate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delattr(glob, "translate", raising=False)
+    _git(tmp_path, "init")
+    (tmp_path / "README.md").write_text("# Root\n")
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "guide.md").write_text("# Guide\n")
+    (tmp_path / "docs" / "nested").mkdir()
+    (tmp_path / "docs" / "nested" / "notes.md").write_text("# Notes\n")
+    (tmp_path / "skills").mkdir()
+    (tmp_path / "skills" / "index.md").write_text("# Skill\n")
+    _git(tmp_path, "add", "-A")
+
+    found = discover_docs(
+        tmp_path,
+        roots=["."],
+        include=["*.md", "docs/**/*.md"],
+        extra_excludes=["skills/**"],
+    )
+
+    assert {str(p) for p in found} == {
+        "README.md",
+        "docs/guide.md",
+        "docs/nested/notes.md",
+    }
 
 
 def test_build_index_and_current_mtimes_use_posix_keys(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

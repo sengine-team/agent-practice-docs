@@ -1,35 +1,59 @@
 from __future__ import annotations
 
-import glob
+import fnmatch
 import re
 import subprocess
 from collections.abc import Iterable
 from pathlib import Path
 from pathlib import PurePosixPath
-from typing import cast
 
 DEFAULT_EXCLUDES = {".git", ".venv", "node_modules", ".worktrees"}
 IGNORE_MARKER = "<!-- docgraph: ignore -->"
 
-_GLOB_CACHE: dict[str, re.Pattern[str]] = {}
 _PATH_SEP = "/"
 _NON_GLOB_MARKERS = ("*", "?", "[", "]")
 
 
-def _compile_pattern(pattern: str) -> re.Pattern[str]:
-    cached = _GLOB_CACHE.get(pattern)
-    if cached is not None:
-        return cached
+def _validate_pattern(pattern: str) -> None:
+    i = 0
+    while i < len(pattern):
+        if pattern[i] == "[":
+            j = i + 1
+            if j < len(pattern) and pattern[j] in {"!", "^"}:
+                j += 1
+            if j < len(pattern) and pattern[j] == "]":
+                j += 1
+            close = pattern.find("]", j)
+            if close == -1:
+                raise ValueError(f"invalid glob pattern {pattern!r}")
+            i = close + 1
+            continue
+        if pattern[i] == "]":
+            raise ValueError(f"invalid glob pattern {pattern!r}")
+        i += 1
+
+
+def _glob_match(path: str, pattern: str) -> bool:
     try:
-        regex = cast(str, glob.translate(pattern, recursive=True))  # type: ignore[attr-defined]
+        path_parts = tuple(part for part in path.split(_PATH_SEP) if part)
+        pattern_parts = tuple(part for part in pattern.split(_PATH_SEP) if part)
     except (TypeError, ValueError) as exc:
         raise ValueError(f"invalid glob pattern {pattern!r}") from exc
-    try:
-        compiled: re.Pattern[str] = re.compile(regex)
-    except re.error as exc:
-        raise ValueError(f"invalid glob pattern {pattern!r}") from exc
-    _GLOB_CACHE[pattern] = compiled
-    return compiled
+    return _match_segments(path_parts, pattern_parts)
+
+
+def _match_segments(path_parts: tuple[str, ...], pattern_parts: tuple[str, ...]) -> bool:
+    if not pattern_parts:
+        return not path_parts
+    head, *tail_list = pattern_parts
+    tail = tuple(tail_list)
+    if head == "**":
+        return _match_segments(path_parts, tail) or (
+            bool(path_parts) and _match_segments(path_parts[1:], pattern_parts)
+        )
+    return bool(path_parts) and fnmatch.fnmatchcase(path_parts[0], head) and _match_segments(
+        path_parts[1:], tail
+    )
 
 
 def _normalize_pattern(pattern: str) -> str:
@@ -40,10 +64,6 @@ def _has_glob_magic(pattern: str) -> bool:
     return any(ch in pattern for ch in _NON_GLOB_MARKERS)
 
 
-def _glob_match(path: str, pattern: str) -> bool:
-    return bool(_compile_pattern(pattern).fullmatch(path))
-
-
 def _normalize_patterns(patterns: Iterable[object], label: str) -> list[str]:
     normalized: list[str] = []
     for pattern in patterns:
@@ -52,11 +72,8 @@ def _normalize_patterns(patterns: Iterable[object], label: str) -> list[str]:
         if not pattern:
             continue
         normalized_pattern = _normalize_pattern(pattern)
+        _validate_pattern(normalized_pattern)
         normalized.append(normalized_pattern)
-        if _has_glob_magic(normalized_pattern):
-            # Pre-compile to surface malformed globs early and keep errors
-            # easy-to-interpret for callers.
-            _compile_pattern(normalized_pattern)
     return normalized
 
 
