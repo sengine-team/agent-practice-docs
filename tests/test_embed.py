@@ -6,7 +6,7 @@ They will be skipped when semantic embeddings are unavailable.
 
 from __future__ import annotations
 
-# pyright: reportUnusedFunction=false
+# pyright: reportPrivateUsage=false, reportUnusedFunction=false
 import os
 import subprocess
 import sys
@@ -72,6 +72,70 @@ def test_public_legacy_embed_flags_are_readable() -> None:
     )
 
     assert result.stdout.strip() == "bool str"
+
+
+def test_default_mode_falls_back_to_inproc_when_daemon_ipc_is_unsupported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import docgraph.embed as m
+
+    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.delenv("DOCGRAPH_SEMANTIC_MODE", raising=False)
+    monkeypatch.delenv("DOCGRAPH_EMBED_DAEMON", raising=False)
+    monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: False, raising=False)
+
+    assert m._semantic_mode() == "inproc"
+
+
+def test_explicit_daemon_mode_errors_when_daemon_ipc_is_unsupported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import docgraph.embed as m
+
+    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
+    monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: False, raising=False)
+
+    with pytest.raises(RuntimeError, match="daemon IPC"):
+        m._semantic_mode()
+
+
+def test_explicit_daemon_mode_raises_when_request_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import docgraph.embed as m
+    from docgraph import embed_daemon
+
+    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
+    monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: True)
+
+    def fail_request(_op: str, _payload: dict[str, object]) -> object:
+        raise OSError("daemon unavailable")
+
+    monkeypatch.setattr(embed_daemon, "request", fail_request)
+
+    with pytest.raises(RuntimeError, match="semantic daemon request failed"):
+        m.embed_query("hello")
+
+
+def test_explicit_daemon_mode_raises_when_request_returns_none(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import docgraph.embed as m
+    from docgraph import embed_daemon
+
+    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
+    monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: True)
+
+    def unavailable_request(_op: str, _payload: dict[str, object]) -> object | None:
+        return None
+
+    monkeypatch.setattr(embed_daemon, "request", unavailable_request)
+
+    with pytest.raises(RuntimeError, match="semantic daemon request returned no result"):
+        m.embed_query("hello")
 
 
 def test_disable_semantic_env_disables_embeddings_before_optional_imports(tmp_path: Path) -> None:

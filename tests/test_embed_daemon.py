@@ -2,7 +2,9 @@ from __future__ import annotations
 
 # pyright: reportPrivateUsage=false
 import json
+import os
 import socket
+import stat
 import threading
 import time
 from pathlib import Path
@@ -29,6 +31,44 @@ def test_socket_path_is_stable_and_keyed_by_device(
 
     monkeypatch.setenv("DOCGRAPH_EMBED_DEVICE", "cpu")
     assert embed_daemon.socket_path() != first
+
+
+def test_socket_dir_creates_private_runtime_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runtime_dir = tmp_path / "runtime"
+    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(runtime_dir))
+
+    path = embed_daemon.socket_path()
+
+    assert path.parent == runtime_dir
+    mode = stat.S_IMODE(runtime_dir.stat().st_mode)
+    assert mode == 0o700
+
+
+def test_socket_dir_repairs_overly_permissive_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runtime_dir = tmp_path / "runtime"
+    runtime_dir.mkdir(mode=0o777)
+    os.chmod(runtime_dir, 0o777)
+    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(runtime_dir))
+
+    embed_daemon.socket_path()
+
+    mode = stat.S_IMODE(runtime_dir.stat().st_mode)
+    assert mode == 0o700
+
+
+def test_socket_dir_rejects_symlink(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    real_dir = tmp_path / "real"
+    real_dir.mkdir()
+    runtime_dir = tmp_path / "runtime-link"
+    runtime_dir.symlink_to(real_dir, target_is_directory=True)
+    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(runtime_dir))
+
+    with pytest.raises(PermissionError):
+        embed_daemon.socket_path()
 
 
 def test_ensure_daemon_starts_once_under_lock(
@@ -62,6 +102,80 @@ def test_ensure_daemon_starts_once_under_lock(
     env = start["env"]
     assert env["DOCGRAPH_EMBED_DAEMON"] == "1"
     assert env["DOCGRAPH_SEMANTIC_MODE"] == "inproc"
+
+
+def test_ensure_daemon_does_not_unlink_non_socket_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "embed.sock"
+    path.write_text("not a socket", encoding="utf-8")
+
+    def cannot_connect(_path: Path, *, timeout_sec: float = 0.05) -> bool:
+        return False
+
+    monkeypatch.setattr(embed_daemon, "_can_connect", cannot_connect)
+
+    with pytest.raises(RuntimeError, match="not a socket"):
+        embed_daemon.ensure_daemon(path)
+
+    assert path.exists()
+
+
+def test_ensure_daemon_does_not_replace_socket_when_recorded_pid_is_alive(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "embed.sock"
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    sock.bind(str(path))
+    command = embed_daemon._process_command(os.getpid())
+    embed_daemon._write_metadata(path, nonce="secret", pid=os.getpid(), command=command)
+
+    class FailPopen:
+        def __init__(self, *_args: object, **_kwargs: object) -> None:
+            raise AssertionError("must not spawn while recorded daemon pid is alive")
+
+    monkeypatch.setattr(embed_daemon.subprocess, "Popen", FailPopen)
+
+    try:
+        with pytest.raises(RuntimeError, match="still alive"):
+            embed_daemon.ensure_daemon(path)
+        assert path.exists()
+    finally:
+        sock.close()
+
+
+def test_ensure_daemon_replaces_socket_when_recorded_pid_command_mismatches(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "embed.sock"
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    sock.bind(str(path))
+    embed_daemon._write_metadata(
+        path,
+        nonce="secret",
+        pid=os.getpid(),
+        command=["/definitely/not/the/current/process"],
+    )
+    starts: list[list[str]] = []
+
+    class FakePopen:
+        pid = 123456
+
+        def __init__(self, command: list[str], **_kwargs: object) -> None:
+            starts.append(command)
+
+    def no_wait(_path: Path, _timeout_sec: float) -> None:
+        return None
+
+    monkeypatch.setattr(embed_daemon.subprocess, "Popen", FakePopen)
+    monkeypatch.setattr(embed_daemon, "_wait_for_socket", no_wait)
+
+    try:
+        embed_daemon.ensure_daemon(path)
+    finally:
+        sock.close()
+
+    assert len(starts) == 1
 
 
 def test_request_round_trips_json_to_existing_socket(
@@ -101,6 +215,149 @@ def test_request_round_trips_json_to_existing_socket(
     assert result == [0.25, 0.75]
 
 
+def test_request_does_not_replace_live_daemon_on_transport_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "embed.sock"
+    path.write_text("placeholder", encoding="utf-8")
+    ensure_calls: list[Path] = []
+
+    monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
+
+    def record_ensure(target: Path) -> None:
+        ensure_calls.append(target)
+
+    def can_connect(_path: Path, *, timeout_sec: float = 0.05) -> bool:
+        return True
+
+    monkeypatch.setattr(embed_daemon, "ensure_daemon", record_ensure)
+    monkeypatch.setattr(embed_daemon, "_can_connect", can_connect)
+
+    def raise_transport_error(*_args: object, **_kwargs: object) -> object:
+        raise OSError("transient transport failure")
+
+    monkeypatch.setattr(embed_daemon, "_request_once", raise_transport_error)
+
+    assert embed_daemon.request("status", {}) is None
+    assert ensure_calls == [path]
+    assert path.exists()
+
+
+def test_request_returns_none_for_invalid_metadata(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "embed.sock"
+    metadata_path = embed_daemon._metadata_path(path)
+    metadata_path.write_text("x" * (embed_daemon.MAX_METADATA_BYTES + 1), encoding="utf-8")
+    request_calls: list[Path] = []
+
+    monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
+
+    def no_ensure(_path: Path) -> None:
+        return None
+
+    monkeypatch.setattr(embed_daemon, "ensure_daemon", no_ensure)
+
+    def record_request_once(target: Path, *_args: object, **_kwargs: object) -> object:
+        request_calls.append(target)
+        return "unexpected"
+
+    monkeypatch.setattr(embed_daemon, "_request_once", record_request_once)
+
+    assert embed_daemon.request("status", {}) is None
+    assert request_calls == []
+
+
+def test_request_returns_none_for_oversized_daemon_response(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "oversized-response.sock"
+    ready = threading.Event()
+
+    def server() -> None:
+        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        sock.bind(str(path))
+        sock.listen(1)
+        ready.set()
+        conn, _ = sock.accept()
+        with conn, sock:
+            conn.recv(4096)
+            conn.sendall(b"x" * (embed_daemon.MAX_RESPONSE_BYTES + 1))
+
+    thread = threading.Thread(target=server)
+    thread.start()
+    assert ready.wait(timeout=1)
+
+    monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
+
+    def no_ensure(_path: Path) -> None:
+        return None
+
+    monkeypatch.setattr(embed_daemon, "ensure_daemon", no_ensure)
+
+    assert embed_daemon.request("status", {}) is None
+    thread.join(timeout=1)
+
+
+def test_private_socket_is_created_with_owner_only_permissions(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "private.sock"
+
+    def fake_handle(_message: dict[str, object]) -> dict[str, object]:
+        return {"ok": True}
+
+    monkeypatch.setattr(embed_daemon, "_handle_request", fake_handle)
+    thread = threading.Thread(
+        target=lambda: embed_daemon.serve(path, idle_ttl_sec=0.05),
+    )
+    thread.start()
+    deadline = time.monotonic() + 1
+    while not path.exists():
+        assert time.monotonic() < deadline
+        time.sleep(0.01)
+
+    mode = stat.S_IMODE(path.stat().st_mode)
+    assert mode == 0o600
+
+    thread.join(timeout=1)
+    assert not thread.is_alive()
+
+
+def test_serve_rejects_wrong_nonce(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = tmp_path / "nonce.sock"
+
+    def fake_handle(_message: dict[str, object]) -> dict[str, object]:
+        return {"ok": True, "result": "accepted"}
+
+    monkeypatch.setattr(embed_daemon, "_handle_request", fake_handle)
+    thread = threading.Thread(
+        target=lambda: embed_daemon.serve(path, idle_ttl_sec=0.2, expected_nonce="secret"),
+    )
+    thread.start()
+    deadline = time.monotonic() + 1
+    while not path.exists():
+        assert time.monotonic() < deadline
+        time.sleep(0.01)
+
+    client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        client.settimeout(1)
+        client.connect(str(path))
+        client.sendall(json.dumps({"op": "status", "nonce": "wrong"}).encode("utf-8") + b"\n")
+        line = client.recv(4096)
+    finally:
+        client.close()
+
+    response = json.loads(line.decode("utf-8"))
+    assert response["ok"] is False
+    assert "nonce" in response["error"]
+
+    assert embed_daemon._request_once(path, {"op": "status"}, nonce="secret") == "accepted"
+    thread.join(timeout=1)
+    assert not thread.is_alive()
+
+
 def test_readiness_probe_does_not_stop_server(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -124,6 +381,122 @@ def test_readiness_probe_does_not_stop_server(
 
     thread.join(timeout=1)
     assert not thread.is_alive()
+
+
+def test_stalled_connection_is_not_counted_as_daemon_activity(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    server, client = socket.socketpair()
+    monkeypatch.setattr(embed_daemon, "SERVER_READ_TIMEOUT_SEC", 0.01)
+
+    try:
+        assert embed_daemon._serve_connection(server) is False
+    finally:
+        server.close()
+        client.close()
+
+
+def test_serve_stalled_client_does_not_block_accept_loop(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "stalled.sock"
+
+    def fake_handle(_message: dict[str, object]) -> dict[str, object]:
+        return {"ok": True, "result": "alive"}
+
+    monkeypatch.setattr(embed_daemon, "_handle_request", fake_handle)
+    monkeypatch.setattr(embed_daemon, "SERVER_READ_TIMEOUT_SEC", 0.05)
+    thread = threading.Thread(
+        target=lambda: embed_daemon.serve(path, idle_ttl_sec=0.3),
+    )
+    thread.start()
+    deadline = time.monotonic() + 1
+    while not path.exists():
+        assert time.monotonic() < deadline
+        time.sleep(0.01)
+
+    stalled = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    stalled.connect(str(path))
+    stalled.sendall(b'{"op": "status"')
+
+    result: list[object] = []
+
+    def second_request() -> None:
+        try:
+            result.append(embed_daemon._request_once(path, {"op": "status"}))
+        except Exception as exc:  # pragma: no cover - assertion reports the exception
+            result.append(exc)
+
+    requester = threading.Thread(target=second_request)
+    requester.start()
+    requester.join(timeout=0.2)
+    completed_before_cleanup = not requester.is_alive()
+    stalled.close()
+    requester.join(timeout=1)
+    thread.join(timeout=1)
+
+    assert completed_before_cleanup
+    assert result == ["alive"]
+    assert not thread.is_alive()
+
+
+def test_serve_drops_oversized_requests(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = tmp_path / "oversized.sock"
+    monkeypatch.setattr(embed_daemon, "MAX_REQUEST_BYTES", 32)
+
+    def fake_handle(_message: dict[str, object]) -> dict[str, object]:
+        return {"ok": True}
+
+    monkeypatch.setattr(embed_daemon, "_handle_request", fake_handle)
+    thread = threading.Thread(
+        target=lambda: embed_daemon.serve(path, idle_ttl_sec=0.05),
+    )
+    thread.start()
+    deadline = time.monotonic() + 1
+    while not path.exists():
+        assert time.monotonic() < deadline
+        time.sleep(0.01)
+
+    client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        client.settimeout(1)
+        client.connect(str(path))
+        client.sendall(b'{"op":"' + b"x" * 64 + b'"}\n')
+        line = client.recv(4096)
+    finally:
+        client.close()
+
+    response = json.loads(line.decode("utf-8"))
+    assert response["ok"] is False
+    assert "too large" in response["error"]
+    thread.join(timeout=1)
+    assert not thread.is_alive()
+
+
+def test_request_once_times_out_when_daemon_does_not_respond(tmp_path: Path) -> None:
+    path = tmp_path / "silent.sock"
+    ready = threading.Event()
+
+    def server() -> None:
+        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        sock.bind(str(path))
+        sock.listen(1)
+        ready.set()
+        conn, _ = sock.accept()
+        with conn, sock:
+            time.sleep(0.5)
+
+    thread = threading.Thread(target=server)
+    thread.start()
+    assert ready.wait(timeout=1)
+
+    start = time.monotonic()
+    with pytest.raises(TimeoutError):
+        embed_daemon._request_once(path, {"op": "status"}, timeout_sec=0.05)
+    elapsed = time.monotonic() - start
+
+    thread.join(timeout=1)
+    assert elapsed < 0.3
 
 
 def test_serve_exits_after_idle_without_requests(tmp_path: Path) -> None:

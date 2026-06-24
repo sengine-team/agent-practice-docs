@@ -15,6 +15,7 @@ from __future__ import annotations
 import importlib
 import logging
 import os
+import socket
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -133,18 +134,60 @@ def _semantic_mode() -> Literal["daemon", "disabled", "inproc"]:
     if os.environ.get("DOCGRAPH_DISABLE_SEMANTIC") == "1":
         return "disabled"
     configured = os.environ.get("DOCGRAPH_SEMANTIC_MODE", "").strip().lower()
-    if configured in {"daemon", "disabled", "inproc"}:
-        return cast(Literal["daemon", "disabled", "inproc"], configured)
+    if configured == "daemon":
+        if not _daemon_ipc_supported():
+            raise RuntimeError(
+                "docgraph semantic daemon IPC is unavailable on this platform; "
+                "set DOCGRAPH_SEMANTIC_MODE=inproc or DOCGRAPH_DISABLE_SEMANTIC=1"
+            )
+        return "daemon"
+    if configured in {"disabled", "inproc"}:
+        return cast(Literal["disabled", "inproc"], configured)
     if os.environ.get("DOCGRAPH_EMBED_DAEMON") == "1":
+        return "inproc"
+    if not _daemon_ipc_supported():
         return "inproc"
     return "daemon"
 
 
-def _ensure_daemon_available() -> bool:
-    from docgraph import embed_daemon
+def _daemon_ipc_supported() -> bool:
+    if os.name != "posix" or not hasattr(socket, "AF_UNIX"):
+        return False
+    try:
+        importlib.import_module("fcntl")
+    except ImportError:
+        return False
+    return True
 
-    result = embed_daemon.request("status", {})
+
+def _daemon_mode_explicitly_forced() -> bool:
+    return os.environ.get("DOCGRAPH_SEMANTIC_MODE", "").strip().lower() == "daemon"
+
+
+def _handle_daemon_failure(action: str, exc: Exception) -> None:
+    logger.warning("embed: daemon %s failed (%s)", action, exc)
+    if _daemon_mode_explicitly_forced():
+        raise RuntimeError(f"semantic daemon request failed during {action}") from exc
+
+
+def _handle_daemon_empty_result(action: str) -> None:
+    if _daemon_mode_explicitly_forced():
+        raise RuntimeError(f"semantic daemon request returned no result during {action}")
+
+
+def _ensure_daemon_available() -> bool:
+    try:
+        from docgraph import embed_daemon
+
+        result = embed_daemon.request("status", {})
+    except Exception as exc:
+        _handle_daemon_failure("availability check", exc)
+        _set_available(False)
+        _set_model_revision("unknown")
+        _STATE.daemon_device = None
+        return False
     if not isinstance(result, dict):
+        _handle_daemon_empty_result("availability check")
         _set_available(False)
         _set_model_revision("unknown")
         _STATE.daemon_device = None
@@ -345,10 +388,17 @@ def __getattr__(name: str) -> object:
 def embed_documents(texts: list[str]) -> list[list[float]] | None:
     """Encode a list of documents. Returns None when unavailable."""
     if _semantic_mode() == "daemon":
-        from docgraph import embed_daemon
+        try:
+            from docgraph import embed_daemon
 
-        result = embed_daemon.request("embed_documents", {"texts": texts})
-        return _coerce_vectors(result) if result is not None else None
+            result = embed_daemon.request("embed_documents", {"texts": texts})
+        except Exception as exc:
+            _handle_daemon_failure("document embedding", exc)
+            return None
+        if result is None:
+            _handle_daemon_empty_result("document embedding")
+            return None
+        return _coerce_vectors(result)
     if not is_available(load=True) or current_model() is None:
         return None
     return _encode(texts)
@@ -357,10 +407,17 @@ def embed_documents(texts: list[str]) -> list[list[float]] | None:
 def embed_query(text: str) -> list[float] | None:
     """Encode a single query. Returns None when unavailable."""
     if _semantic_mode() == "daemon":
-        from docgraph import embed_daemon
+        try:
+            from docgraph import embed_daemon
 
-        result = embed_daemon.request("embed_query", {"text": text})
-        return _coerce_vector(result) if result is not None else None
+            result = embed_daemon.request("embed_query", {"text": text})
+        except Exception as exc:
+            _handle_daemon_failure("query embedding", exc)
+            return None
+        if result is None:
+            _handle_daemon_empty_result("query embedding")
+            return None
+        return _coerce_vector(result)
     if not is_available(load=True) or current_model() is None:
         return None
     result = _encode([text])
