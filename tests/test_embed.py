@@ -250,6 +250,7 @@ def test_shared_ai_cache_env_uses_container_cache_layout(tmp_path: Path) -> None
         import sentence_transformers
         import docgraph.embed
 
+        docgraph.embed.is_available(load=True)
         print(json.dumps({
             "available": docgraph.embed.is_available(),
             "cache_folder": sentence_transformers.last_kwargs["cache_folder"],
@@ -298,6 +299,7 @@ def test_explicit_model_cache_overrides_shared_cache(tmp_path: Path) -> None:
         import sentence_transformers
         import docgraph.embed
 
+        docgraph.embed.is_available(load=True)
         print(json.dumps({
             "cache_folder": sentence_transformers.last_kwargs["cache_folder"],
             "hf_hub_cache": os.environ["HF_HUB_CACHE"],
@@ -338,6 +340,7 @@ def test_legacy_transformers_cache_is_respected_when_no_hf_home(tmp_path: Path) 
         import sentence_transformers
         import docgraph.embed
 
+        docgraph.embed.is_available(load=True)
         print(json.dumps({
             "cache_folder": sentence_transformers.last_kwargs["cache_folder"],
         }, sort_keys=True))

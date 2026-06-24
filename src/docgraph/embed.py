@@ -76,13 +76,27 @@ class _EmbedState:
 
 
 _STATE = _EmbedState()
+_LOAD_ATTEMPTED = False
 
 # Total estimated tokens per encode batch (prevents GPU OOM on large corpora).
 # Estimated via len(text.split()) * 1.3 — same proxy the chunker uses.
 _TOKEN_BUDGET: int = 4096
 
 
-def is_available() -> bool:
+def ensure_loaded() -> bool:
+    """Load the semantic stack once and report whether embeddings are currently available."""
+    global _LOAD_ATTEMPTED
+    if _LOAD_ATTEMPTED:
+        return _STATE.available
+    _LOAD_ATTEMPTED = True
+    _load()
+    return _STATE.available
+
+
+def is_available(load: bool = False) -> bool:
+    """Report current embedding availability, optionally triggering load."""
+    if load:
+        return ensure_loaded()
     value = globals().get("EMBED_AVAILABLE")
     return value if isinstance(value, bool) else _STATE.available
 
@@ -190,16 +204,21 @@ def _configure_model_cache() -> Path | None:
     return cache
 
 
-def _load() -> None:
+def _load() -> bool:
     if os.environ.get("DOCGRAPH_DISABLE_SEMANTIC") == "1":
         logger.debug("embed: DOCGRAPH_DISABLE_SEMANTIC=1 — semantic disabled")
-        return
+        _set_available(False)
+        _set_model_revision("unknown")
+        _STATE.model = None
+        return False
     try:
         torch = _import_torch()
         sentence_transformer = _import_sentence_transformer()
         if torch is None or sentence_transformer is None:
             logger.debug("embed: torch/sentence_transformers not installed — semantic disabled")
-            return
+            _set_available(False)
+            _STATE.model = None
+            return False
 
         cache_folder = _configure_model_cache()
         device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -266,11 +285,7 @@ def _load() -> None:
         _set_available(False)
         _set_model_revision("unknown")
         _STATE.model = None
-
-
-# Load at import time
-_load()
-
+    return _STATE.available
 
 @overload
 def __getattr__(name: Literal["_MODEL"]) -> _SentenceModel | None: ...
@@ -284,14 +299,14 @@ def __getattr__(name: str) -> object:
 
 def embed_documents(texts: list[str]) -> list[list[float]] | None:
     """Encode a list of documents. Returns None when unavailable."""
-    if not is_available() or current_model() is None:
+    if not ensure_loaded() or current_model() is None:
         return None
     return _encode(texts)
 
 
 def embed_query(text: str) -> list[float] | None:
     """Encode a single query. Returns None when unavailable."""
-    if not is_available() or current_model() is None:
+    if not ensure_loaded() or current_model() is None:
         return None
     result = _encode([text])
     return result[0] if result else None

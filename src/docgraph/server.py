@@ -103,25 +103,29 @@ class Tools:
 
     def status(self) -> McpObject:
         """Health summary: node/edge/issue counts, backend type, embedding availability."""
-        from docgraph import embed as _embed
-        from docgraph.hybrid import HybridBackend
-
         self._ensure_fresh()
         with self._lock:
-            backend_name = "hybrid" if isinstance(self.index.backend, HybridBackend) else "lexical"
+            backend_name = (
+                "hybrid" if self.index.backend.__class__.__name__ == "HybridBackend" else "lexical"
+            )
             issue_count = len(list_issues(self.index))
             device: str | None = None
-            if _embed.is_available():
-                import torch
+            embeddings_available = False
+            if backend_name == "hybrid":
+                from docgraph import embed as _embed
 
-                device = "cuda" if torch.cuda.is_available() else "cpu"
+                embeddings_available = _embed.is_available()
+                if embeddings_available:
+                    import torch
+
+                    device = "cuda" if torch.cuda.is_available() else "cpu"
             return {
                 "node_count": len(self.index.graph.nodes),
                 "edge_count": len(self.index.graph.edges),
                 "issue_count": issue_count,
                 "reindexed_at": self.index.reindexed_at,
                 "backend": backend_name,
-                "embeddings_available": _embed.is_available(),
+                "embeddings_available": embeddings_available,
                 "device": device,
             }
 

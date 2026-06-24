@@ -1,8 +1,10 @@
+import os
 import subprocess
 import sys
 import threading
 import time
 import unittest.mock as mock
+import textwrap
 from pathlib import Path
 
 from docgraph import embed
@@ -10,6 +12,8 @@ from docgraph.config import Config
 from docgraph.indexer import Index
 from docgraph.server import build_tools
 from tests.conftest import json_list, json_object, json_string, make_git_repo
+
+ROOT_SRC = Path(__file__).resolve().parents[1] / "src"
 
 
 def _repo(tmp_path: Path) -> Path:
@@ -244,6 +248,72 @@ def test_build_server_list_tools_does_not_import_embed_in_fresh_process(tmp_path
         text=True,
     )
     assert result.stdout.strip() == "False"
+
+
+def test_status_does_not_load_embedder_for_lexical_backend(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    fake_modules = tmp_path / "fake_modules"
+    fake_modules.mkdir()
+    import_marker = tmp_path / "embedding-import-marker.txt"
+    marker = import_marker.as_posix().replace("\\", "\\\\")
+    (fake_modules / "torch.py").write_text(
+        textwrap.dedent(
+            f"""
+            import os
+            with open(os.environ["DOCGRAPH_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
+                marker.write("torch\\n")
+            raise RuntimeError("torch should not import")
+            """
+        )
+    )
+    (fake_modules / "sentence_transformers.py").write_text(
+        textwrap.dedent(
+            f"""
+            import os
+            with open(os.environ["DOCGRAPH_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
+                marker.write("sentence_transformers\\n")
+            raise RuntimeError("sentence_transformers should not import")
+            """
+        )
+    )
+
+    code = textwrap.dedent(
+        """
+        import sys
+        from pathlib import Path
+        from docgraph.server import build_tools
+
+        repo = Path("REPO")
+        tools = build_tools(repo)
+        status = tools.status()
+        print(status["backend"])
+        print(status["embeddings_available"])
+        print("sentence_transformers" in __import__("sys").modules)
+        print("torch" in __import__("sys").modules)
+        """
+    )
+    code = code.replace("REPO", str(repo))
+    env = {
+        **os.environ,
+        "DOCGRAPH_DISABLE_SEMANTIC": "1",
+        "PYTHONPATH": f"{fake_modules}:{ROOT_SRC}",
+        "DOCGRAPH_EMBEDDING_IMPORT_MARKER": marker,
+    }
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    backend, embeddings_available, had_st, had_torch = [
+        line.strip() for line in result.stdout.splitlines()[:4]
+    ]
+    assert backend == "lexical"
+    assert embeddings_available == "False"
+    assert had_st == "False"
+    assert had_torch == "False"
+    assert not import_marker.exists()
 
 
 def test_build_server_initializes_tools_once_on_first_call(tmp_path: Path) -> None:

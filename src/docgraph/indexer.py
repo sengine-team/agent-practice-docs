@@ -257,17 +257,21 @@ def build_index(repo_root: Path, config: Config, db_path: Path, *, semantic: boo
                 node = node_map[rel]
                 edges.extend(_convention_edges(rel, block, node, known, heading_index, repo_root))
 
-    # Select backend: HybridBackend when semantic is available AND requested, else FTS only
-    from docgraph import embed as _embed
+    # Select backend: HybridBackend when semantic is requested AND available, else FTS only
+    if semantic:
+        from docgraph import embed as _embed
 
-    if semantic and _embed.is_available():
-        try:
-            from docgraph.hybrid import HybridBackend
+        if _embed.ensure_loaded():
+            try:
+                from docgraph.hybrid import HybridBackend
 
-            backend: IndexBackend = HybridBackend(db_path)
-            backend.index(nodes, bodies)
-        except Exception as exc:
-            logger.warning("hybrid backend unavailable (%s); falling back to lexical FTS", exc)
+                backend: IndexBackend = HybridBackend(db_path)
+                backend.index(nodes, bodies)
+            except Exception as exc:
+                logger.warning("hybrid backend unavailable (%s); falling back to lexical FTS", exc)
+                backend = SqliteFtsBackend(db_path)
+                backend.index(nodes, bodies)
+        else:
             backend = SqliteFtsBackend(db_path)
             backend.index(nodes, bodies)
     else:

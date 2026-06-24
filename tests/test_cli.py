@@ -1,3 +1,7 @@
+import os
+import subprocess
+import sys
+import textwrap
 from pathlib import Path
 
 from typer.testing import CliRunner
@@ -8,6 +12,7 @@ from docgraph.indexer import Index
 from tests.conftest import make_git_repo
 
 runner = CliRunner()
+ROOT_SRC = Path(__file__).resolve().parents[1] / "src"
 
 
 def _repo(tmp_path: Path, files: dict[str, str]) -> Path:
@@ -89,3 +94,62 @@ def test_check_uses_lexical_backend_not_embedder(tmp_path: Path):
     assert isinstance(backend, SqliteFtsBackend), (
         f"check must produce SqliteFtsBackend, got {type(backend).__name__}"
     )
+
+
+def test_check_lexical_mode_does_not_load_embedder(tmp_path: Path) -> None:
+    _repo(tmp_path, {"docs/a.md": "# A\n\nsome content\n"})
+    fake_modules = tmp_path / "fake_modules"
+    fake_modules.mkdir()
+    import_marker = tmp_path / "embedding-import-marker.txt"
+    marker = import_marker.as_posix().replace("\\", "\\\\")
+    (fake_modules / "torch.py").write_text(
+        textwrap.dedent(
+            f"""
+            import os
+            with open(os.environ["DOCGRAPH_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
+                marker.write("torch\\n")
+            raise RuntimeError("torch should not import")
+            """
+        )
+    )
+    (fake_modules / "sentence_transformers.py").write_text(
+        textwrap.dedent(
+            f"""
+            import os
+            with open(os.environ["DOCGRAPH_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
+                marker.write("sentence_transformers\\n")
+            raise RuntimeError("sentence_transformers should not import")
+            """
+        )
+    )
+
+    code = textwrap.dedent(
+        """
+        from typer.testing import CliRunner
+        from docgraph.cli import app
+        import sys
+
+        result = CliRunner().invoke(app, ["check", "--strict", "--repo", sys.argv[1]])
+        print(result.exit_code)
+        print("sentence_transformers" in __import__("sys").modules)
+        print("torch" in __import__("sys").modules)
+        """
+    )
+    env = {
+        **os.environ,
+        "PYTHONPATH": f"{fake_modules}:{ROOT_SRC}",
+        "DOCGRAPH_EMBEDDING_IMPORT_MARKER": marker,
+    }
+    result = subprocess.run(
+        [sys.executable, "-c", code, str(tmp_path)],
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    exit_code_str, had_st, had_torch = [line.strip() for line in result.stdout.splitlines()[:3]]
+    assert exit_code_str == "0"
+    assert had_st == "False"
+    assert had_torch == "False"
+    assert not import_marker.exists()
