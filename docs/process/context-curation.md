@@ -81,6 +81,12 @@ Raw agent memory is NOT authoritative. Only entries in `decisions.md` with an
 
 Full procedure: `skills/context-curator/SKILL.md`.
 
+Downstream migration gate: dogfood on `docgraph-mcp` first. Do not run
+downstream migrations until CLI JSON, MCP repo selection, and strict dogfood
+pass. For noisy downstream repos, begin with `docgraph check --json --summary`
+and an optional baseline; use the first-sweep classification to propose
+retirements before applying destructive changes.
+
 Summary:
 1. Dirty-state check — refuse to mutate files not owned by this session.
 2. Detection via `docgraph check` / `list_issues_tool` — do not re-derive by hand.

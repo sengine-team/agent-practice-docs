@@ -176,6 +176,13 @@ Text mode stays the default; `--summary` prints only counts, while
 `--baseline` adds known/new/resolved tracking so strict checks only fail on new
 blocking issues.
 
+### Migration dogfood gate
+
+Run migration hardening on `docgraph-mcp` first. Do not migrate downstream repos
+until CLI JSON output, MCP repo selection, and strict dogfood pass locally.
+Noisy downstream repos should start with `check --json --summary` and an
+optional baseline, not destructive retirements.
+
 ### Check configuration
 
 `[checks]` controls checker noise and lifecycle severity:

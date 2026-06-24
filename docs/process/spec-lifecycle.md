@@ -90,6 +90,12 @@ adversarial review) or record an explicit `not-applicable` marker with a reason.
 
 Full procedure: `skills/spec-retirer/SKILL.md`.
 
+Downstream migration gate: dogfood lifecycle checks on `docgraph-mcp` before
+running them on downstream repos. Do not retire downstream specs until CLI JSON
+output, MCP repo selection, and strict dogfood all pass. Start noisy downstream
+repos with `docgraph check --json --summary` and an optional baseline before any
+destructive retirement.
+
 Summary:
 1. Confirm metadata block + adversarial review record exist.
 2. Promote built behavior → `docs/architecture/` with evidence block.
