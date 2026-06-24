@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 # pyright: reportPrivateUsage=false
-
 import json
 import socket
 import threading
@@ -47,6 +46,7 @@ def test_ensure_daemon_starts_once_under_lock(
         return next(connectable, True)
 
     monkeypatch.setattr(embed_daemon, "_can_connect", fake_can_connect)
+
     def no_wait(_path: Path, _timeout_sec: float) -> None:
         return None
 
@@ -88,6 +88,7 @@ def test_request_round_trips_json_to_existing_socket(
     assert ready.wait(timeout=1)
 
     monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
+
     def no_ensure(_path: Path) -> None:
         return None
 

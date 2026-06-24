@@ -39,10 +39,7 @@ class Tools:
         with self._lock:
             # Re-check after acquiring; another thread may have rebuilt already
             needs_semantic = semantic and not self.semantic
-            if (
-                needs_semantic
-                or current_mtimes(self.repo, self.index.config) != self.index.mtimes
-            ):
+            if needs_semantic or current_mtimes(self.repo, self.index.config) != self.index.mtimes:
                 self.index = build_index(self.repo, self.index.config, self.db, semantic=semantic)
                 self.semantic = semantic
 
@@ -160,7 +157,9 @@ def build_tools(repo: Path, *, semantic: bool = False) -> Tools:
     cfg = load_config(repo)
     db = repo / ".docgraph" / "index.db"
     db.parent.mkdir(exist_ok=True)
-    return Tools(index=build_index(repo, cfg, db, semantic=semantic), repo=repo, db=db, semantic=semantic)
+    return Tools(
+        index=build_index(repo, cfg, db, semantic=semantic), repo=repo, db=db, semantic=semantic
+    )
 
 
 @dataclass

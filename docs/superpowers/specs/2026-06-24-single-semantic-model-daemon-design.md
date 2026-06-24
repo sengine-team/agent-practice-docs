@@ -29,6 +29,13 @@ Read-only commands have also been able to trigger semantic indexing accidentally
 - Remote daemon networking. The broker is local-only over a Unix domain socket.
 - Multi-GPU scheduling beyond a single configured device key.
 
+## Adversarial Review
+
+- **Old installed plugins can still load duplicate models.** The daemon only governs docgraph versions that route through the broker. Operators must stop or upgrade older `docgraph-mcp` processes after installing this change.
+- **The broker can become a serialization point.** That is acceptable for the current local agent workload because one shared GPU model is the limiting resource. The daemon should serialize or tightly bound embedding calls instead of allowing unbounded parallel CUDA work.
+- **Readiness probes must not kill the daemon.** Startup checks open and close the Unix socket before sending protocol data. Empty connections must be treated as no-ops so the daemon remains available for the real request.
+- **Daemon unavailability must degrade honestly.** Model load failure, CUDA OOM, or socket startup failure should produce lexical fallback with `embeddings_available=false`; protocol/type errors should remain visible in tests and diagnostics.
+
 ## Architecture
 
 Docgraph adds a local embedding broker process. CLI and MCP processes call the broker for semantic embedding operations instead of importing and loading SentenceTransformers in every process.

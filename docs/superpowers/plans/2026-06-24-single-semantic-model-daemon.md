@@ -1,5 +1,14 @@
 # Single Semantic Model Daemon Implementation Plan
 
+## Agent Index
+
+- **Kind:** plan
+- **Status:** active
+- **Level:** C1
+- **Owner:** docgraph
+- **Last_Verified:** 2026-06-24
+- **Search_Terms:** semantic daemon, implementation plan, CUDA memory, embedding broker
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Ensure new docgraph processes share one semantic model broker and stop read-only commands from loading CUDA embeddings.
