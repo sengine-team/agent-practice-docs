@@ -226,6 +226,19 @@ class _DaemonMetadata:
         self.command = command
 
 
+class _MetadataState:
+    def __init__(
+        self,
+        *,
+        metadata: _DaemonMetadata | None = None,
+        removable: bool = False,
+        unsafe_error: Exception | None = None,
+    ) -> None:
+        self.metadata = metadata
+        self.removable = removable
+        self.unsafe_error = unsafe_error
+
+
 def _lstat(path: Path) -> os.stat_result | None:
     try:
         return path.lstat()
@@ -280,6 +293,22 @@ def _open_private_lock(path: Path) -> BinaryIO:
         raise
 
 
+def _open_metadata_fd(path: Path) -> int:
+    flags = os.O_RDONLY
+    if hasattr(os, "O_CLOEXEC"):
+        flags |= os.O_CLOEXEC
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    try:
+        return os.open(path, flags)
+    except FileNotFoundError:
+        raise
+    except OSError as exc:
+        raise PermissionError(
+            f"could not open embedding daemon metadata safely: {path}"
+        ) from exc
+
+
 def _write_metadata(
     path: Path,
     *,
@@ -322,40 +351,120 @@ def _write_metadata(
 
 def _read_metadata(path: Path) -> _DaemonMetadata:
     metadata_path = _metadata_path(path)
-    st_result = _lstat(metadata_path)
-    if st_result is None:
+    try:
+        fd = _open_metadata_fd(metadata_path)
+    except FileNotFoundError:
         return _DaemonMetadata(nonce=None, pid=None, command=None)
-    if stat.S_ISLNK(st_result.st_mode) or not stat.S_ISREG(st_result.st_mode):
-        raise PermissionError(f"embedding daemon metadata is not a regular file: {metadata_path}")
+    try:
+        st_result = os.fstat(fd)
+        if not stat.S_ISREG(st_result.st_mode):
+            raise PermissionError(
+                f"embedding daemon metadata is not a regular file: {metadata_path}"
+            )
+        if not _is_owned_by_current_user(st_result):
+            raise PermissionError(
+                f"embedding daemon metadata is not owned by this user: {metadata_path}"
+            )
+        if stat.S_IMODE(st_result.st_mode) & 0o077:
+            raise PermissionError(f"embedding daemon metadata is not private: {metadata_path}")
+        if st_result.st_size > MAX_METADATA_BYTES:
+            raise ValueError(f"embedding daemon metadata is too large: {metadata_path}")
+        raw_bytes = os.read(fd, MAX_METADATA_BYTES + 1)
+        if len(raw_bytes) > MAX_METADATA_BYTES:
+            raise ValueError(f"embedding daemon metadata is too large: {metadata_path}")
+        raw = json.loads(raw_bytes.decode("utf-8"))
+        metadata = _json_object(raw)
+        if metadata.get("protocol") != PROTOCOL_VERSION:
+            raise ValueError(f"embedding daemon metadata protocol mismatch: {metadata_path}")
+        nonce = metadata.get("nonce")
+        pid = metadata.get("pid")
+        raw_command = metadata.get("command")
+        command: list[str] | None = None
+        if isinstance(raw_command, list):
+            command_items = cast(list[object], raw_command)
+            if all(isinstance(item, str) for item in command_items):
+                command = cast(list[str], command_items)
+        return _DaemonMetadata(
+            nonce=nonce if isinstance(nonce, str) and nonce else None,
+            pid=pid if isinstance(pid, int) and pid > 0 else None,
+            command=command if command else None,
+        )
+    finally:
+        os.close(fd)
+
+
+def _private_runtime_dir(path: Path) -> bool:
+    try:
+        st_result = path.lstat()
+    except OSError:
+        return False
+    return (
+        stat.S_ISDIR(st_result.st_mode)
+        and _is_owned_by_current_user(st_result)
+        and not (stat.S_IMODE(st_result.st_mode) & 0o077)
+    )
+
+
+def _metadata_for_stale_cleanup(path: Path) -> _MetadataState:
+    metadata_path = _metadata_path(path)
+    try:
+        st_result = metadata_path.lstat()
+    except FileNotFoundError:
+        return _MetadataState()
+    except OSError:
+        return _MetadataState(
+            unsafe_error=PermissionError(
+                f"could not inspect embedding daemon metadata safely: {metadata_path}"
+            )
+        )
+    if not _is_owned_by_current_user(st_result):
+        return _MetadataState(
+            unsafe_error=PermissionError(
+                f"embedding daemon metadata is not owned by this user: {metadata_path}"
+            )
+        )
+    if stat.S_ISLNK(st_result.st_mode):
+        if _private_runtime_dir(metadata_path.parent):
+            return _MetadataState(removable=True)
+        return _MetadataState(
+            unsafe_error=PermissionError(
+                f"embedding daemon metadata symlink is not in a private runtime directory: {metadata_path}"
+            )
+        )
+    if not stat.S_ISREG(st_result.st_mode):
+        return _MetadataState(
+            unsafe_error=PermissionError(
+                f"embedding daemon metadata is not a regular file: {metadata_path}"
+            )
+        )
+    try:
+        metadata = _read_metadata(path)
+    except (
+        PermissionError,
+        ValueError,
+        json.JSONDecodeError,
+        TypeError,
+        UnicodeDecodeError,
+    ):
+        return _MetadataState(removable=True)
+    if metadata.pid is None or metadata.command is None:
+        return _MetadataState(removable=True)
+    return _MetadataState(metadata=metadata, removable=True)
+
+
+def _unlink_removable_metadata(path: Path) -> None:
+    metadata_path = _metadata_path(path)
+    try:
+        st_result = metadata_path.lstat()
+    except FileNotFoundError:
+        return
     if not _is_owned_by_current_user(st_result):
         raise PermissionError(
             f"embedding daemon metadata is not owned by this user: {metadata_path}"
         )
-    if stat.S_IMODE(st_result.st_mode) & 0o077:
-        raise PermissionError(f"embedding daemon metadata is not private: {metadata_path}")
-    if st_result.st_size > MAX_METADATA_BYTES:
-        raise ValueError(f"embedding daemon metadata is too large: {metadata_path}")
-    with metadata_path.open("rb") as metadata_file:
-        raw_bytes = metadata_file.read(MAX_METADATA_BYTES + 1)
-    if len(raw_bytes) > MAX_METADATA_BYTES:
-        raise ValueError(f"embedding daemon metadata is too large: {metadata_path}")
-    raw = json.loads(raw_bytes.decode("utf-8"))
-    metadata = _json_object(raw)
-    if metadata.get("protocol") != PROTOCOL_VERSION:
-        return _DaemonMetadata(nonce=None, pid=None, command=None)
-    nonce = metadata.get("nonce")
-    pid = metadata.get("pid")
-    raw_command = metadata.get("command")
-    command: list[str] | None = None
-    if isinstance(raw_command, list):
-        command_items = cast(list[object], raw_command)
-        if all(isinstance(item, str) for item in command_items):
-            command = cast(list[str], command_items)
-    return _DaemonMetadata(
-        nonce=nonce if isinstance(nonce, str) and nonce else None,
-        pid=pid if isinstance(pid, int) and pid > 0 else None,
-        command=command if command else None,
-    )
+    if not (stat.S_ISREG(st_result.st_mode) or stat.S_ISLNK(st_result.st_mode)):
+        raise PermissionError(f"embedding daemon metadata is not safely removable: {metadata_path}")
+    metadata_path.unlink()
 
 
 def _pid_is_alive(pid: int) -> bool:
@@ -384,10 +493,10 @@ def _recorded_daemon_is_alive(metadata: _DaemonMetadata) -> bool:
     if metadata.pid is None or not _pid_is_alive(metadata.pid):
         return False
     if metadata.command is None:
-        return True
+        return False
     actual_command = _process_command(metadata.pid)
     if actual_command is None:
-        return True
+        return False
     return actual_command == metadata.command
 
 
@@ -403,16 +512,17 @@ def _remove_stale_socket_or_raise(path: Path) -> None:
         raise PermissionError(f"embedding daemon socket is not owned by this user: {path}")
     if _can_connect(path):
         raise RuntimeError(f"embedding daemon socket is already in use: {path}")
-    metadata = _read_metadata(path)
-    if _recorded_daemon_is_alive(metadata):
+    metadata_state = _metadata_for_stale_cleanup(path)
+    if metadata_state.unsafe_error is not None:
+        raise metadata_state.unsafe_error
+    metadata = metadata_state.metadata
+    if metadata is not None and _recorded_daemon_is_alive(metadata):
         raise RuntimeError(
             f"embedding daemon socket is unconnectable but recorded daemon pid is still alive: {metadata.pid}"
         )
     path.unlink()
-    metadata_path = _metadata_path(path)
-    metadata_state = _lstat(metadata_path)
-    if metadata_state is not None and stat.S_ISREG(metadata_state.st_mode):
-        metadata_path.unlink()
+    if metadata_state.removable:
+        _unlink_removable_metadata(path)
 
 
 def _can_connect(path: Path, *, timeout_sec: float = 0.05) -> bool:
