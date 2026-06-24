@@ -332,6 +332,8 @@ def build_index(repo_root: Path, config: Config, db_path: Path, *, semantic: boo
 
                 backend: IndexBackend = HybridBackend(db_path)
                 backend.index(nodes, bodies)
+            except _embed.SemanticDaemonError:
+                raise
             except Exception as exc:
                 logger.warning("hybrid backend unavailable (%s); falling back to lexical FTS", exc)
                 backend = SqliteFtsBackend(db_path)

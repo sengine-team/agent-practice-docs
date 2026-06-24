@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from docgraph.config import Config
 from docgraph.indexer import build_index
 from docgraph.model import EdgeKind
@@ -147,3 +149,42 @@ def test_multiword_convention_edge_key_is_used(tmp_path: Path) -> None:
         edge.kind is EdgeKind.promotes_to and edge.src == "docs/a.md" and edge.dst == "docs/b.md"
         for edge in idx.graph.edges
     )
+
+
+def test_build_index_reraises_semantic_daemon_error_in_forced_mode(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pytest.importorskip("sqlite_vec")
+
+    from docgraph import embed
+
+    monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
+    monkeypatch.setattr(embed, "daemon_mode_forced", lambda: True)
+
+    def raise_embed_documents(_texts: list[str]) -> list[list[float]] | None:
+        raise embed.SemanticDaemonError("daemon failed")
+
+    monkeypatch.setattr(embed, "embed_documents", raise_embed_documents)
+    make_git_repo(tmp_path, {"docs/a.md": "# A\n\nreader state design\n"})
+
+    with pytest.raises(embed.SemanticDaemonError):
+        build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db", semantic=True)
+
+
+def test_build_index_non_forced_hybrid_failure_falls_back_to_fts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from docgraph import embed, hybrid
+    from docgraph.backend import SqliteFtsBackend
+
+    class FailingHybridBackend:
+        def __init__(self, _db_path: Path) -> None:
+            raise RuntimeError("hybrid unavailable")
+
+    monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
+    monkeypatch.setattr(hybrid, "HybridBackend", FailingHybridBackend)
+    make_git_repo(tmp_path, {"docs/a.md": "# A\n\nreader state design\n"})
+
+    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db", semantic=True)
+
+    assert isinstance(idx.backend, SqliteFtsBackend)

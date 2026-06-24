@@ -51,6 +51,19 @@ def _pack(v: list[float]) -> bytes:
     return struct.pack(f"{len(v)}f", *v)
 
 
+def _embedding_validation_error(
+    vecs: list[list[float]] | None, expected_count: int
+) -> str | None:
+    if vecs is None:
+        return f"expected {expected_count} embedding vectors, got none"
+    if len(vecs) != expected_count:
+        return f"expected {expected_count} embedding vectors, got {len(vecs)}"
+    for index, vec in enumerate(vecs):
+        if len(vec) != _embed.DIM:
+            return f"embedding vector {index} has dimension {len(vec)}, expected {_embed.DIM}"
+    return None
+
+
 class HybridBackend:
     """IndexBackend that combines FTS5 BM25 with sqlite-vec KNN retrieval."""
 
@@ -165,9 +178,11 @@ class HybridBackend:
         texts_to_embed: list[str] = []
         chunk_metas: list[tuple[str, str | None, str]] = []
 
+        vector_available = _embed.is_available()
+
         # Gather changed chunks using read-only queries, then embed before opening
         # write transactions. This keeps cross-process SQLite locks short.
-        if _embed.is_available():
+        if vector_available:
             rebuild_all = self._needs_rebuild_vec()
             if rebuild_all:
                 for n in nodes:
@@ -204,6 +219,16 @@ class HybridBackend:
                         chunk_metas.append((path, heading, _body_hash(text)))
 
         vecs = _embed.embed_documents(texts_to_embed) if texts_to_embed else None
+        if texts_to_embed:
+            validation_error = _embedding_validation_error(vecs, len(chunk_metas))
+            if validation_error is not None:
+                if _embed.daemon_mode_forced():
+                    raise _embed.SemanticDaemonError(validation_error)
+                logger.warning(
+                    "hybrid document embedding invalid (%s); skipping vector inserts",
+                    validation_error,
+                )
+                vecs = None
 
         # 1. FTS5 (always)
         self.con.execute("DELETE FROM docs")
@@ -212,7 +237,7 @@ class HybridBackend:
         )
 
         # 2. Vector index (only when semantic embeddings are available)
-        if _embed.is_available():
+        if vector_available:
             if rebuild_all:
                 self._drop_vec_tables()
             else:
@@ -300,12 +325,28 @@ class HybridBackend:
         if not _embed.is_available():
             return bm25_raw[:limit]
 
+        # --- Vector KNN ---
         try:
-            # --- Vector KNN ---
             qvec = _embed.embed_query(query)
-            if qvec is None:
-                return bm25_raw[:limit]
+        except _embed.SemanticDaemonError as exc:
+            if _embed.daemon_mode_forced():
+                raise
+            logger.warning("hybrid vector search failed (%s); returning BM25 results", exc)
+            return bm25_raw[:limit]
+        except Exception as exc:
+            logger.warning("hybrid vector search failed (%s); returning BM25 results", exc)
+            return bm25_raw[:limit]
 
+        if qvec is None:
+            return bm25_raw[:limit]
+        if len(qvec) != _embed.DIM:
+            msg = f"query embedding has dimension {len(qvec)}, expected {_embed.DIM}"
+            if _embed.daemon_mode_forced():
+                raise _embed.SemanticDaemonError(msg)
+            logger.warning("hybrid query embedding invalid (%s); returning BM25 results", msg)
+            return bm25_raw[:limit]
+
+        try:
             knn_rows = self.con.execute(
                 "SELECT chunk_id, distance FROM chunks_vec WHERE embedding MATCH ? AND k=?",
                 (_pack(qvec), limit * 4),
