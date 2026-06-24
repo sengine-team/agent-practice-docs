@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, timezone
 from pathlib import Path
+import posixpath
 import re
 from typing import cast
 
@@ -31,6 +32,7 @@ _STATUS_TO_DOC: dict[str, str] = {
     "not-yet-done": "draft",
     "descriptive": "built",
 }
+_MARKDOWN_LINK_RE = re.compile(r"^\[[^\]]+\]\((?P<target>[^)]+)\)$")
 
 
 class LedgerRecord(BaseModel):
@@ -116,7 +118,19 @@ def _normalize_status(raw: str) -> str:
 
 def _normalize_path(raw: str) -> str:
     value = raw.strip().strip("`").strip()
+    link = _MARKDOWN_LINK_RE.match(value)
+    if link:
+        value = link.group("target").strip()
+    value = value.strip().strip("`").strip()
     if not value:
+        return ""
+    value, _, _anchor = value.partition("#")
+    value = value.replace("\\", "/").strip()
+    value = value.lstrip("/")
+    while value.startswith("./"):
+        value = value[2:]
+    value = posixpath.normpath(value)
+    if value == ".":
         return ""
     if value.startswith("docs/"):
         return value
@@ -226,6 +240,20 @@ def _has_doc(path: Path) -> bool:
     return path.exists() and path.is_file()
 
 
+def _is_spec_record(record: LedgerRecord, index: Index) -> bool:
+    node = index.graph.nodes.get(record.doc)
+    if node and node.kind:
+        return node.kind.value == "spec"
+    return record.kind.strip().lower() == "spec"
+
+
+def _repo_relative_path(repo: Path, path: Path) -> str | None:
+    try:
+        return path.resolve().relative_to(repo.resolve()).as_posix()
+    except ValueError:
+        return None
+
+
 def _to_utc_date(path: Path) -> date:
     mtime = path.stat().st_mtime
     return datetime.fromtimestamp(mtime, tz=timezone.utc).date()
@@ -241,8 +269,11 @@ def build_migration_plan(
     db.parent.mkdir(exist_ok=True)
     index = build_index(repo, cfg, db, semantic=False)
 
-    ledger_records = parse_ledger(ledger.read_text(encoding="utf-8"))
+    parsed_records = parse_ledger(ledger.read_text(encoding="utf-8"))
+    ledger_rel = _repo_relative_path(repo, ledger)
+    ledger_records = [record for record in parsed_records if record.doc != ledger_rel]
     ledger_by_doc: dict[str, LedgerRecord] = {record.doc: record for record in ledger_records}
+    deduped_records = list(ledger_by_doc.values())
     indexed_docs = set(index.graph.nodes.keys())
     ledger_docs = set(ledger_by_doc.keys())
 
@@ -257,7 +288,7 @@ def build_migration_plan(
     owner_decisions: list[OwnerDecision] = []
     newer_than_ledger: list[NewerThanLedger] = []
 
-    for record in ledger_records:
+    for record in deduped_records:
         if record.doc not in indexed_docs:
             continue
         node = index.graph.nodes[record.doc]
@@ -274,7 +305,9 @@ def build_migration_plan(
             )
 
         has_superseder = bool(record.superseded_by)
-        has_impl_evidence = record.status == "implemented" and _has_evidence(index, record.doc)
+        has_impl_evidence = (
+            record.status == "implemented" and _is_spec_record(record, index) and _has_evidence(index, record.doc)
+        )
 
         if has_superseder or has_impl_evidence:
             retirement_candidates.append(
@@ -304,7 +337,7 @@ def build_migration_plan(
             )
 
     return MigrationPlan(
-        ledger_records=ledger_records,
+        ledger_records=deduped_records,
         statuses_to_declare=statuses_to_declare,
         retirement_candidates=retirement_candidates,
         owner_decisions=owner_decisions,

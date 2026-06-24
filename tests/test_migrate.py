@@ -68,6 +68,21 @@ def test_parse_ledger_backtick_bare_path_is_prefixed() -> None:
     assert records[0].doc == "docs/superpowers/plans/x.md"
 
 
+def test_parse_ledger_normalizes_links_anchors_and_separators() -> None:
+    text = textwrap.dedent(
+        r"""
+        | subsystem | status | kind | date | doc | conf | open | superseded_by |
+        | --- | --- | --- | --- | --- | --- | --- | --- |
+        | migration | superseded | spec | 2026-06-23 | [Old](./specs\old.md#adversarial-review) | high | 0 | [`New`](\docs\specs\new.md#summary); /docs/specs/next.md#body |
+        """
+    )
+
+    records = parse_ledger(text)
+
+    assert records[0].doc == "docs/specs/old.md"
+    assert records[0].superseded_by == ["docs/specs/new.md", "docs/specs/next.md"]
+
+
 def test_parse_ledger_supports_reordered_columns() -> None:
     text = textwrap.dedent(
         """
@@ -253,6 +268,75 @@ def test_build_plan_retirement_candidates_require_evidence_or_superseder(tmp_pat
     assert "docs/specs/needs-proof.md" in retirement
     assert "docs/specs/needs-review.md" in owner
     assert "docs/specs/needs-review.md" not in retirement
+
+
+def test_build_plan_implemented_evidence_retirement_requires_spec(tmp_path: Path) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/architecture/built.md": (
+                "# Built Architecture\n\n"
+                "## Agent Index\n"
+                "- **Kind:** architecture\n"
+                "- **Status:** built\n"
+                "- **Evidence:** [proof](evidence.md)\n"
+            ),
+            "docs/architecture/evidence.md": "# Evidence\n",
+        },
+    )
+    ledger_path = repo / "docs/ledger.md"
+    _ledger(
+        ledger_path,
+        """
+        | subsystem | status | kind | date | doc | conf | open | superseded_by |
+        | --- | --- | --- | --- | --- | --- | --- | --- |
+        | migration | implemented | architecture | 2026-06-23 | docs/architecture/built.md | high | 0 | |
+        """,
+    )
+
+    plan = build_migration_plan(repo=repo, ledger=ledger_path, issue_types=None)
+
+    assert not plan.retirement_candidates
+
+
+def test_build_plan_skips_ledger_file_row(tmp_path: Path) -> None:
+    repo = _repo(tmp_path, {"docs/specs/a.md": "# A\n"})
+    ledger_path = repo / "docs/ledger.md"
+    _ledger(
+        ledger_path,
+        """
+        | subsystem | status | kind | date | doc | conf | open | superseded_by |
+        | --- | --- | --- | --- | --- | --- | --- | --- |
+        | migration | implemented | spec | 2026-06-23 | docs/ledger.md | high | 0 | |
+        | migration | implemented | spec | 2026-06-23 | docs/specs/a.md | high | 0 | |
+        """,
+    )
+
+    plan = build_migration_plan(repo=repo, ledger=ledger_path, issue_types=None)
+    action_docs = {item.doc for item in plan.statuses_to_declare}
+
+    assert "docs/ledger.md" not in action_docs
+    assert "docs/ledger.md" not in plan.unknown_ledger_paths
+    assert "docs/ledger.md" not in plan.indexed_docs_absent_from_ledger
+
+
+def test_build_plan_deduplicates_ledger_rows_by_doc(tmp_path: Path) -> None:
+    repo = _repo(tmp_path, {"docs/specs/a.md": "# A\n"})
+    ledger_path = repo / "docs/ledger.md"
+    _ledger(
+        ledger_path,
+        """
+        | subsystem | status | kind | date | doc | conf | open | superseded_by |
+        | --- | --- | --- | --- | --- | --- | --- | --- |
+        | migration | implemented | spec | 2026-06-23 | docs/specs/a.md | high | 0 | |
+        | migration | implemented | spec | 2026-06-24 | docs/specs/a.md | high | 0 | |
+        """,
+    )
+
+    plan = build_migration_plan(repo=repo, ledger=ledger_path, issue_types=None)
+
+    assert [item.doc for item in plan.statuses_to_declare] == ["docs/specs/a.md"]
+    assert [record.doc for record in plan.ledger_records] == ["docs/specs/a.md"]
 
 
 def test_build_plan_flags_newer_than_ledger(tmp_path: Path) -> None:
