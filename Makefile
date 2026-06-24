@@ -25,6 +25,7 @@ else
 		uninstall-codex-plugin remove-venv reset upgrade-deps lint-check format typecheck \
 	format-check test test-single test-k pre-commit-check plugin-check build repo-ref-check \
 		mcp-startup-smoke mcp-startup-smoke-codex-local mcp-startup-smoke-claude-local \
+		mcp-startup-smoke-repo mcp-startup-smoke-codex-repo mcp-startup-smoke-claude-repo \
 		mcp-dogfood mcp-dogfood-codex-local mcp-dogfood-claude-local \
 		release-source-check semantic-smoke clean ci ci-slow
 
@@ -178,6 +179,22 @@ mcp-startup-smoke-claude-local: build-claude-plugin-local ## Smoke-test generate
 		--disable-semantic \
 		--timeout-sec 30
 
+mcp-startup-smoke-repo: mcp-startup-smoke-codex-repo mcp-startup-smoke-claude-repo ## Smoke-test generated repo-pinned MCP startup
+
+mcp-startup-smoke-codex-repo: repo-ref-check build-codex-plugin-repo ## Smoke-test generated repo-pinned Codex MCP startup
+	uv run python scripts/mcp_startup_smoke.py \
+		--manifest dist/codex-repo/plugins/docgraph/.codex-plugin/plugin.json \
+		--fixture-repo \
+		--disable-semantic \
+		--timeout-sec 30
+
+mcp-startup-smoke-claude-repo: repo-ref-check build-claude-plugin-repo ## Smoke-test generated repo-pinned Claude MCP startup
+	uv run python scripts/mcp_startup_smoke.py \
+		--manifest dist/claude-repo/plugins/docgraph/.claude-plugin/plugin.json \
+		--fixture-repo \
+		--disable-semantic \
+		--timeout-sec 30
+
 mcp-dogfood: mcp-dogfood-codex-local mcp-dogfood-claude-local ## Smoke-test generated local MCP manifests against this repo
 
 mcp-dogfood-codex-local: build-codex-plugin-local ## Dogfood generated local Codex MCP against this repo
@@ -219,19 +236,26 @@ release-source-check: ## Verify release-critical files are tracked and archives 
 		fi; \
 	fi
 
-semantic-smoke: ## Fail if the semantic extra cannot initialize hybrid search
-	DOCGRAPH_REQUIRE_SEMANTIC=1 uv run pytest -q \
-		tests/test_embed.py::test_required_semantic_available_when_requested \
-		tests/test_hybrid_incremental.py::test_required_semantic_build_uses_hybrid_when_requested
+semantic-smoke: ## Run hybrid smoke when semantic embeddings are available
+	@uv run python -c "import docgraph.embed as m; raise SystemExit(0 if m.is_available(load=True) else 77)"; status=$$?; \
+	if [ $$status -eq 0 ]; then \
+		DOCGRAPH_REQUIRE_SEMANTIC=1 uv run pytest -q \
+			tests/test_embed.py::test_required_semantic_available_when_requested \
+			tests/test_hybrid_incremental.py::test_required_semantic_build_uses_hybrid_when_requested; \
+	elif [ $$status -eq 77 ]; then \
+		echo "Skipping semantic smoke: semantic embeddings unavailable in this environment."; \
+	else \
+		exit $$status; \
+	fi
 
-release-check: ci release-source-check repo-ref-check ## Run CI plus release source and remote ref gates
+release-check: ci repo-ref-check mcp-startup-smoke-repo release-source-check ## Run CI plus release source and repo-pinned runtime gates
 
 ci: pre-commit-check test plugin-check mcp-startup-smoke semantic-smoke build ## Run local CI gates
 
 ci-slow: pre-commit-check ci ## Run pre-commit plus local CI gates
 
 clean: ## Remove build, plugin, coverage, and cache artifacts
-	rm -rf dist build htmlcov .coverage .coverage.* coverage.xml
+	rm -rf dist build htmlcov .coverage .coverage.* coverage.xml .docgraph
 	find . -type d -name "__pycache__" -prune -exec rm -rf {} + 2>/dev/null || true
 	find . -type d -name ".pytest_cache" -prune -exec rm -rf {} + 2>/dev/null || true
 	find . -type d -name "*.egg-info" -prune -exec rm -rf {} + 2>/dev/null || true

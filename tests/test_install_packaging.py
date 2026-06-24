@@ -35,6 +35,9 @@ def test_makefile_exposes_local_and_repo_pinned_install_targets() -> None:
         "mcp-startup-smoke:",
         "mcp-startup-smoke-codex-local:",
         "mcp-startup-smoke-claude-local:",
+        "mcp-startup-smoke-repo:",
+        "mcp-startup-smoke-codex-repo:",
+        "mcp-startup-smoke-claude-repo:",
         "mcp-dogfood:",
         "mcp-dogfood-codex-local:",
         "mcp-dogfood-claude-local:",
@@ -63,6 +66,8 @@ def test_makefile_exposes_local_and_repo_pinned_install_targets() -> None:
     assert "git ls-files --error-unmatch" in makefile
     assert "dist/codex-local/plugins/docgraph/.codex-plugin/plugin.json" in makefile
     assert "dist/claude-local/plugins/docgraph/.claude-plugin/plugin.json" in makefile
+    assert "dist/codex-repo/plugins/docgraph/.codex-plugin/plugin.json" in makefile
+    assert "dist/claude-repo/plugins/docgraph/.claude-plugin/plugin.json" in makefile
     assert "--host codex" in makefile
     assert "--host claude" in makefile
     assert "codex plugin remove docgraph@docgraph-local" in makefile
@@ -70,7 +75,9 @@ def test_makefile_exposes_local_and_repo_pinned_install_targets() -> None:
     assert "claude plugin uninstall --scope user docgraph@docgraph-local" in makefile
     assert "claude plugin uninstall --scope user docgraph@docgraph-repo" in makefile
     assert "DOCGRAPH_REQUIRE_SEMANTIC=1 uv run pytest" in makefile
-    assert "release-check: ci release-source-check repo-ref-check" in makefile
+    assert (
+        "release-check: ci repo-ref-check mcp-startup-smoke-repo release-source-check" in makefile
+    )
 
 
 def test_install_script_supports_dry_run_for_repo_and_local_modes() -> None:
