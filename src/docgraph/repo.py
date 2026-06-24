@@ -11,8 +11,8 @@ class RepoResolutionError(RuntimeError):
 def _normalize_path(value: str | Path, *, cwd: Path) -> Path:
     path = Path(value)
     if path.is_absolute():
-        return path
-    return (cwd / path).resolve()
+        return path.resolve(strict=False)
+    return (cwd / path).resolve(strict=False)
 
 
 def _git_ancestor(start: Path) -> Path | None:

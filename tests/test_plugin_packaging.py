@@ -7,6 +7,8 @@ import sys
 import tomllib
 from pathlib import Path
 
+import pytest
+
 import scripts.validate_plugin_artifacts as validate_plugin_artifacts
 from docgraph.type_defs import JsonObject
 from scripts import build_plugin
@@ -90,12 +92,13 @@ def test_root_claude_marketplace_is_not_repo_root_source() -> None:
     assert not (ROOT / ".claude-plugin" / "marketplace.json").exists()
 
 
-def test_plugin_includes_process_docs_referenced_by_skills(tmp_path: Path) -> None:
+@pytest.mark.parametrize("mode", ["local", "repo"])
+def test_plugin_includes_process_docs_referenced_by_skills(tmp_path: Path, mode: str) -> None:
     for host in ("codex", "claude"):
-        target = tmp_path / f"{host}-local"
+        target = tmp_path / f"{host}-{mode}"
         build_plugin.build_plugin(
             host=host,
-            mode="local",
+            mode=mode,
             target=target,
             local_source=ROOT,
             repo_url="https://github.com/sengine-team/docgraph-mcp",
@@ -152,6 +155,30 @@ def test_validate_skill_payload_rejects_missing_process_docs(tmp_path: Path) -> 
         "missing required skill process doc docs/process/context-curation.md" in error
         for error in errors
     )
+
+
+def test_process_doc_reference_extraction_accepts_markdown_links(tmp_path: Path) -> None:
+    plugin_root = tmp_path / "plugin"
+    skill_dir = plugin_root / "skills" / "context-curator"
+    skill_dir.mkdir(parents=True)
+    process_dir = plugin_root / "docs" / "process"
+    process_dir.mkdir(parents=True)
+    for process_doc in PROCESS_DOCS:
+        (plugin_root / process_doc).write_text("# Process\n", encoding="utf-8")
+
+    for skill_file in validate_plugin_artifacts.REQUIRED_SKILL_FILES:
+        path = plugin_root / skill_file
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("# Skill\n", encoding="utf-8")
+    (skill_dir / "SKILL.md").write_text(
+        "Read [context curation](docs/process/context-curation.md) "
+        "and bare docs/process/spec-lifecycle.md.\n",
+        encoding="utf-8",
+    )
+
+    references = validate_plugin_artifacts.extract_skill_process_docs(plugin_root, [])
+
+    assert references == set(PROCESS_DOCS)
 
 
 def _skill_process_references(plugin_root: Path) -> set[str]:

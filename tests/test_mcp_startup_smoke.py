@@ -67,6 +67,25 @@ def test_status_assertion_requires_expected_backend_and_embeddings() -> None:
         mcp_startup_smoke.assert_status(hybrid_without_embeddings, "hybrid")
 
 
+def test_tool_call_payloads_include_explicit_repo(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+
+    assert mcp_startup_smoke.find_docs_tool_args("needle", 5, repo) == {
+        "query": "needle",
+        "limit": 5,
+        "repo": str(repo),
+    }
+    assert mcp_startup_smoke.status_tool_args(repo) == {"repo": str(repo)}
+
+
+def test_tool_call_payloads_omit_repo_when_not_configured() -> None:
+    assert mcp_startup_smoke.find_docs_tool_args("needle", 5, None) == {
+        "query": "needle",
+        "limit": 5,
+    }
+    assert mcp_startup_smoke.status_tool_args(None) == {}
+
+
 def test_load_mcp_command_reads_startup_and_tool_timeouts(tmp_path: Path) -> None:
     manifest = tmp_path / "plugin.json"
     manifest.write_text(
@@ -188,6 +207,7 @@ def test_mcp_startup_smoke_missing_repo_errors(
         "PYTHONPATH", str(ROOT_SRC) + (os.pathsep + pythonpath if pythonpath else "")
     )
     monkeypatch.setenv("DOCGRAPH_DISABLE_SEMANTIC", "1")
+    monkeypatch.delenv("DOCGRAPH_REPO", raising=False)
     monkeypatch.chdir(host)
     monkeypatch.setattr(
         sys,

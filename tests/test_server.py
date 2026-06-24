@@ -253,6 +253,35 @@ def test_mcp_tools_use_env_repo_when_no_explicit_repo_is_provided(
     assert status["node_count"] == 1
 
 
+def test_mcp_repo_cache_canonicalizes_equivalent_absolute_paths(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import docgraph.server as _srv
+
+    repo_root = tmp_path / "repo"
+    repo_root.mkdir()
+    repo = make_git_repo(repo_root, {"docs/a.md": "# Alpha\n\nrolling reader state\n"})
+    host = tmp_path / "host"
+    host.mkdir()
+    equivalent = repo / ".." / repo.name
+    lazy = _srv.LazyTools(host)
+    build_count: dict[str, int] = {"n": 0}
+    original_build_tools = _srv.build_tools
+
+    def counting_build_tools(repo_path: Path) -> _srv.Tools:
+        build_count["n"] += 1
+        return original_build_tools(repo_path)
+
+    monkeypatch.delenv("DOCGRAPH_REPO", raising=False)
+    with mock.patch.object(_srv, "build_tools", counting_build_tools):
+        first = lazy.get(repo)
+        second = lazy.get(equivalent)
+
+    assert first is second
+    assert build_count["n"] == 1
+
+
 def test_mcp_tools_fail_when_no_repo_can_be_resolved(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

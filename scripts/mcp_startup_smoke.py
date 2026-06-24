@@ -196,6 +196,19 @@ def load_mcp_command(manifest_path: Path) -> McpCommand:
     )
 
 
+def find_docs_tool_args(query: str, limit: int, repo: Path | None) -> dict[str, object]:
+    args: dict[str, object] = {"query": query, "limit": limit}
+    if repo is not None:
+        args["repo"] = str(repo)
+    return args
+
+
+def status_tool_args(repo: Path | None) -> dict[str, object]:
+    if repo is None:
+        return {}
+    return {"repo": str(repo)}
+
+
 async def _smoke(
     command: str,
     command_args: list[str],
@@ -234,13 +247,13 @@ async def _smoke(
         if find_query is not None:
             with anyio.fail_after(tool_timeout_sec):
                 find_result = await session.call_tool(
-                    "find_docs", {"query": find_query, "limit": 5}
+                    "find_docs", find_docs_tool_args(find_query, 5, repo)
                 )
             assert_find_hits(find_result.model_dump(), expected_paths)
 
         if expected_backend is not None:
             with anyio.fail_after(tool_timeout_sec):
-                status_result = await session.call_tool("status", {})
+                status_result = await session.call_tool("status", status_tool_args(repo))
             assert_status(status_result.model_dump(), expected_backend)
 
     print("MCP startup smoke passed: " + ", ".join(sorted(tool_names)))
