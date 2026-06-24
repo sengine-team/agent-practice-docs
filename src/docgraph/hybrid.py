@@ -31,10 +31,6 @@ _ALPHA = 0.5  # BM25 weight in fusion (1-α = vec weight)
 _EPS = 1e-9
 
 
-class _MissingSemanticDaemonError(Exception):
-    pass
-
-
 class _SqliteVecModule(Protocol):
     def load(self, connection: sqlite3.Connection) -> None: ...
 
@@ -53,20 +49,6 @@ def _body_hash(text: str) -> str:
 
 def _pack(v: list[float]) -> bytes:
     return struct.pack(f"{len(v)}f", *v)
-
-
-def _semantic_daemon_error_type() -> type[Exception]:
-    error_type = getattr(_embed, "SemanticDaemonError", _MissingSemanticDaemonError)
-    if isinstance(error_type, type) and issubclass(error_type, Exception):
-        return error_type
-    return _MissingSemanticDaemonError
-
-
-def _daemon_mode_forced() -> bool:
-    forced = getattr(_embed, "daemon_mode_forced", None)
-    if callable(forced):
-        return bool(forced())
-    return False
 
 
 def _embedding_validation_error(
@@ -240,8 +222,8 @@ class HybridBackend:
         if texts_to_embed:
             validation_error = _embedding_validation_error(vecs, len(chunk_metas))
             if validation_error is not None:
-                if _daemon_mode_forced():
-                    raise _semantic_daemon_error_type()(validation_error)
+                if _embed.daemon_mode_forced():
+                    raise _embed.SemanticDaemonError(validation_error)
                 logger.warning("hybrid document embedding invalid (%s); skipping vector update", validation_error)
                 vector_available = False
                 vecs = None
@@ -344,8 +326,8 @@ class HybridBackend:
         # --- Vector KNN ---
         try:
             qvec = _embed.embed_query(query)
-        except _semantic_daemon_error_type() as exc:
-            if _daemon_mode_forced():
+        except _embed.SemanticDaemonError as exc:
+            if _embed.daemon_mode_forced():
                 raise
             logger.warning("hybrid vector search failed (%s); returning BM25 results", exc)
             return bm25_raw[:limit]
@@ -357,8 +339,8 @@ class HybridBackend:
             return bm25_raw[:limit]
         if len(qvec) != _embed.DIM:
             msg = f"query embedding has dimension {len(qvec)}, expected {_embed.DIM}"
-            if _daemon_mode_forced():
-                raise _semantic_daemon_error_type()(msg)
+            if _embed.daemon_mode_forced():
+                raise _embed.SemanticDaemonError(msg)
             logger.warning("hybrid query embedding invalid (%s); returning BM25 results", msg)
             return bm25_raw[:limit]
 

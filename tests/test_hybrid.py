@@ -12,22 +12,6 @@ import pytest
 from docgraph.model import Node, Status
 
 
-def _semantic_daemon_error(monkeypatch: pytest.MonkeyPatch) -> type[Exception]:
-    from docgraph import embed
-
-    error_type = getattr(embed, "SemanticDaemonError", None)
-    if error_type is None:
-
-        class SemanticDaemonError(RuntimeError):
-            pass
-
-        error_type = SemanticDaemonError
-        monkeypatch.setattr(embed, "SemanticDaemonError", error_type, raising=False)
-    if not hasattr(embed, "daemon_mode_forced"):
-        monkeypatch.setattr(embed, "daemon_mode_forced", lambda: False, raising=False)
-    return error_type
-
-
 def _small_hybrid_backend(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     pytest.importorskip("sqlite_vec")
 
@@ -165,16 +149,15 @@ def test_forced_daemon_search_propagates_semantic_daemon_error(
 ) -> None:
     from docgraph import embed
 
-    error_type = _semantic_daemon_error(monkeypatch)
     be = _small_hybrid_backend(tmp_path, monkeypatch)
 
     def raise_embed_query(_query: str) -> list[float] | None:
-        raise error_type("daemon failed")
+        raise embed.SemanticDaemonError("daemon failed")
 
-    monkeypatch.setattr(embed, "daemon_mode_forced", lambda: True, raising=False)
+    monkeypatch.setattr(embed, "daemon_mode_forced", lambda: True)
     monkeypatch.setattr(embed, "embed_query", raise_embed_query)
 
-    with pytest.raises(error_type):
+    with pytest.raises(embed.SemanticDaemonError):
         be.search("reader state", statuses=None, limit=10)
 
 
@@ -183,13 +166,12 @@ def test_non_forced_daemon_search_error_returns_bm25_results(
 ) -> None:
     from docgraph import embed
 
-    error_type = _semantic_daemon_error(monkeypatch)
     be = _small_hybrid_backend(tmp_path, monkeypatch)
 
     def raise_embed_query(_query: str) -> list[float] | None:
-        raise error_type("daemon failed")
+        raise embed.SemanticDaemonError("daemon failed")
 
-    monkeypatch.setattr(embed, "daemon_mode_forced", lambda: False, raising=False)
+    monkeypatch.setattr(embed, "daemon_mode_forced", lambda: False)
     monkeypatch.setattr(embed, "embed_query", raise_embed_query)
 
     results = [p for p, _ in be.search("reader state", statuses=None, limit=10)]
@@ -202,13 +184,12 @@ def test_forced_daemon_search_propagates_wrong_dimension(
 ) -> None:
     from docgraph import embed
 
-    error_type = _semantic_daemon_error(monkeypatch)
     be = _small_hybrid_backend(tmp_path, monkeypatch)
 
-    monkeypatch.setattr(embed, "daemon_mode_forced", lambda: True, raising=False)
+    monkeypatch.setattr(embed, "daemon_mode_forced", lambda: True)
     monkeypatch.setattr(embed, "embed_query", lambda _query: [0.1])
 
-    with pytest.raises(error_type):
+    with pytest.raises(embed.SemanticDaemonError):
         be.search("reader state", statuses=None, limit=10)
 
 
@@ -220,12 +201,11 @@ def test_forced_daemon_index_propagates_document_embedding_error(
     from docgraph import embed
     from docgraph.hybrid import HybridBackend
 
-    error_type = _semantic_daemon_error(monkeypatch)
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
-    monkeypatch.setattr(embed, "daemon_mode_forced", lambda: True, raising=False)
+    monkeypatch.setattr(embed, "daemon_mode_forced", lambda: True)
 
     def raise_embed_documents(_texts: list[str]) -> list[list[float]] | None:
-        raise error_type("daemon failed")
+        raise embed.SemanticDaemonError("daemon failed")
 
     monkeypatch.setattr(embed, "embed_documents", raise_embed_documents)
 
@@ -233,7 +213,7 @@ def test_forced_daemon_index_propagates_document_embedding_error(
     nodes = [Node(path="a.md", title="Reader state rolling", status=Status.active)]
     bodies = {"a.md": "rolling reader state design document"}
 
-    with pytest.raises(error_type):
+    with pytest.raises(embed.SemanticDaemonError):
         be.index(nodes, bodies)
 
     assert _vector_row_counts(be) == (0, 0)
@@ -247,16 +227,15 @@ def test_forced_daemon_index_rejects_vector_count_mismatch(
     from docgraph import embed
     from docgraph.hybrid import HybridBackend
 
-    error_type = _semantic_daemon_error(monkeypatch)
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
-    monkeypatch.setattr(embed, "daemon_mode_forced", lambda: True, raising=False)
+    monkeypatch.setattr(embed, "daemon_mode_forced", lambda: True)
     monkeypatch.setattr(embed, "embed_documents", lambda _texts: [])
 
     be = HybridBackend(tmp_path / "idx.db")
     nodes = [Node(path="a.md", title="Reader state rolling", status=Status.active)]
     bodies = {"a.md": "rolling reader state design document"}
 
-    with pytest.raises(error_type):
+    with pytest.raises(embed.SemanticDaemonError):
         be.index(nodes, bodies)
 
     assert _vector_row_counts(be) == (0, 0)
@@ -270,16 +249,15 @@ def test_forced_daemon_index_rejects_vector_dimension_mismatch(
     from docgraph import embed
     from docgraph.hybrid import HybridBackend
 
-    error_type = _semantic_daemon_error(monkeypatch)
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
-    monkeypatch.setattr(embed, "daemon_mode_forced", lambda: True, raising=False)
+    monkeypatch.setattr(embed, "daemon_mode_forced", lambda: True)
     monkeypatch.setattr(embed, "embed_documents", lambda _texts: [[0.1]])
 
     be = HybridBackend(tmp_path / "idx.db")
     nodes = [Node(path="a.md", title="Reader state rolling", status=Status.active)]
     bodies = {"a.md": "rolling reader state design document"}
 
-    with pytest.raises(error_type):
+    with pytest.raises(embed.SemanticDaemonError):
         be.index(nodes, bodies)
 
     assert _vector_row_counts(be) == (0, 0)
