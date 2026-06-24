@@ -9,6 +9,20 @@ from docgraph.indexer import build_index
 from tests.conftest import make_git_repo  # a HELPER fn (root, files), NOT a pytest fixture
 
 
+def test_required_section_missing(tmp_path):
+    from docgraph.config import Config, WorkflowConfig
+    from docgraph.indexer import build_index
+    from docgraph.checks import list_issues
+    from tests.conftest import make_git_repo
+    repo = make_git_repo(tmp_path, {
+        "docs/specs/a.md": "# A\n\n## Agent Index\n- **Kind:** spec\n- **Status:** active\n\n## Body\n",
+    })
+    cfg = Config(roots=["docs"], workflow=WorkflowConfig(enabled=True, required_sections={"spec": ["Adversarial Review"]}))
+    idx = build_index(repo, cfg, repo / "i.db", semantic=False)
+    issues = list_issues(idx, types=["missing_section"])
+    assert any(i.type == "missing_section" and "docs/specs/a.md" in i.path for i in issues)
+
+
 def test_missing_frontmatter_on_touched(tmp_path):
     # make_git_repo already creates+commits the given files
     repo = make_git_repo(tmp_path, {"docs/old.md": "# Old\n\n**Status:** active\n**Last verified:** 2026-06-01\n"})
