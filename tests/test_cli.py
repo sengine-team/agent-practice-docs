@@ -60,19 +60,21 @@ def test_search_is_semantic_capable_by_default(
 
     calls: list[bool] = []
 
-    def fake_load(repo: Path, *, semantic: bool = True) -> Index:
+    def fake_build_index(
+        repo_root: Path, config: Config, db_path: Path, *, semantic: bool = True
+    ) -> Index:
         calls.append(semantic)
         return Index(
             graph=Graph([], []),
-            backend=SqliteFtsBackend(repo / "index.db"),
-            config=Config(),
-            repo_root=repo,
+            backend=SqliteFtsBackend(db_path),
+            config=config,
+            repo_root=repo_root,
             bodies={},
             mtimes={},
             reindexed_at="test",
         )
 
-    monkeypatch.setattr(cli, "_load", fake_load)
+    monkeypatch.setattr(cli, "build_index", fake_build_index)
 
     result = CliRunner().invoke(cli.app, ["search", "reader", "--repo", str(tmp_path)])
 
