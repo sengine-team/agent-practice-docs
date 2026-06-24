@@ -153,8 +153,14 @@ docgraph search "graph indexer"
 # Show a document's metadata
 docgraph show docs/specs/0001-self.md
 
+# Run MCP against a repo when the current working directory is not a git repo
+docgraph-mcp --repo /path/to/repo
+
 # Export the full graph
 docgraph graph --format json
+
+# In MCP hosts, you can also pass `repo="/path/to/repo"` to
+# status/list_issues_tool/other tools when needed.
 ```
 
 `docgraph check --json` emits issue objects with `id`, `rule`, `target`,

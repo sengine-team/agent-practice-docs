@@ -40,6 +40,7 @@ def main() -> int:
     fixture_repo = bool(args.fixture_repo)
     call_find_docs = bool(args.call_find_docs)
     disable_semantic = bool(args.disable_semantic)
+    repo = cast(Path | None, args.repo)
     find_query = cast(str | None, args.find_query)
     expected_paths = cast(list[str], args.expect_path or [])
     expected_backend = cast(str | None, args.expect_backend)
@@ -75,6 +76,7 @@ def main() -> int:
                     mcp_command.command,
                     mcp_command.args,
                     cwd,
+                    repo,
                     startup_timeout_sec,
                     tool_timeout_sec,
                     find_query,
@@ -88,6 +90,7 @@ def main() -> int:
                 mcp_command.command,
                 mcp_command.args,
                 args.cwd,
+                repo,
                 startup_timeout_sec,
                 tool_timeout_sec,
                 find_query if call_find_docs else None,
@@ -117,6 +120,12 @@ def _parse_args() -> argparse.Namespace:
         type=Path,
         default=Path("."),
         help="Working directory to launch the MCP server from.",
+    )
+    parser.add_argument(
+        "--repo",
+        type=Path,
+        default=None,
+        help="Repository path passed to the MCP command.",
     )
     parser.add_argument(
         "--timeout-sec",
@@ -191,6 +200,7 @@ async def _smoke(
     command: str,
     command_args: list[str],
     cwd: Path,
+    repo: Path | None,
     startup_timeout_sec: float,
     tool_timeout_sec: float,
     find_query: str | None,
@@ -201,7 +211,13 @@ async def _smoke(
     env = dict(os.environ)
     if disable_semantic:
         env["DOCGRAPH_DISABLE_SEMANTIC"] = "1"
-    params = StdioServerParameters(command=command, args=command_args, cwd=str(cwd), env=env)
+    command_args = list(command_args)
+    if repo is not None:
+        command_args.extend(["--repo", str(repo)])
+
+    params = StdioServerParameters(
+        command=command, args=command_args, cwd=str(cwd), env=env
+    )
     async with AsyncExitStack() as stack:
         read, write = await stack.enter_async_context(stdio_client(params))
         session = await stack.enter_async_context(ClientSession(read, write))

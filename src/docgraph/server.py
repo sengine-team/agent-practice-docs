@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 import threading
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -11,6 +12,7 @@ from docgraph.checks import list_issues
 from docgraph.config import load_config
 from docgraph.indexer import Index, build_index, current_mtimes
 from docgraph.model import EdgeKind
+from docgraph.repo import resolve_repo
 from docgraph.safety import resolve_within
 from docgraph.search import search_docs
 
@@ -116,9 +118,7 @@ class Tools:
 
                 embeddings_available = _embed.is_available()
                 if embeddings_available:
-                    import torch
-
-                    device = "cuda" if torch.cuda.is_available() else "cpu"
+                    device = _embed.model_device()
             return {
                 "node_count": len(self.index.graph.nodes),
                 "edge_count": len(self.index.graph.edges),
@@ -157,17 +157,20 @@ def build_tools(repo: Path) -> Tools:
 @dataclass
 class LazyTools:
     repo: Path
-    _tools: Tools | None = None
+    _tools: dict[Path, Tools] = field(default_factory=dict)
     _lock: threading.RLock = field(default_factory=threading.RLock, compare=False, repr=False)
 
-    def get(self) -> Tools:
-        tools = self._tools
+    def get(self, repo: str | Path | None = None) -> Tools:
+        resolved_repo = resolve_repo(repo, default=self.repo)
+        tools = self._tools.get(resolved_repo)
         if tools is not None:
             return tools
         with self._lock:
-            if self._tools is None:
-                self._tools = build_tools(self.repo)
-            return self._tools
+            tools = self._tools.get(resolved_repo)
+            if tools is None:
+                tools = build_tools(resolved_repo)
+                self._tools[resolved_repo] = tools
+            return tools
 
 
 def build_server(repo: Path) -> FastMCP:
@@ -181,9 +184,10 @@ def build_server(repo: Path) -> FastMCP:
         kinds: list[str] | None = None,
         levels: list[str] | None = None,
         statuses: list[str] | None = None,
+        repo: str | None = None,
     ) -> list[McpObject]:
         """Lexical, lifecycle-aware search over the repo's markdown."""
-        return lazy_tools.get().find_docs(
+        return lazy_tools.get(repo).find_docs(
             query, limit, kinds=kinds, levels=levels, statuses=statuses
         )
 
@@ -193,31 +197,35 @@ def build_server(repo: Path) -> FastMCP:
         depth: int = 1,
         edge_kinds: list[str] | None = None,
         direction: str = "both",
+        repo: str | None = None,
     ) -> McpObject:
         """Graph neighbors (links + backlinks + convention edges) of a doc."""
-        return lazy_tools.get().doc_neighbors(
+        return lazy_tools.get(repo).doc_neighbors(
             path, depth, edge_kinds=edge_kinds, direction=direction
         )
 
     @mcp.tool()
-    def get_doc(path: str, include_body: bool = False) -> McpObject:
+    def get_doc(path: str, include_body: bool = False, repo: str | None = None) -> McpObject:
         """Fetch a doc's attributes and optionally its body."""
-        return lazy_tools.get().get_doc(path, include_body)
+        return lazy_tools.get(repo).get_doc(path, include_body)
 
     @mcp.tool()
-    def list_issues_tool(types: list[str] | None = None) -> list[McpObject]:
+    def list_issues_tool(
+        types: list[str] | None = None,
+        repo: str | None = None,
+    ) -> list[McpObject]:
         """Lifecycle/link issues (dangling, stale, cycle, level, skew)."""
-        return lazy_tools.get().list_issues_tool(types)
+        return lazy_tools.get(repo).list_issues_tool(types)
 
     @mcp.tool()
-    def reindex() -> McpObject:
+    def reindex(repo: str | None = None) -> McpObject:
         """Rebuild the index from disk."""
-        return lazy_tools.get().reindex()
+        return lazy_tools.get(repo).reindex()
 
     @mcp.tool()
-    def status() -> McpObject:
+    def status(repo: str | None = None) -> McpObject:
         """Health summary: node/edge/issue counts, backend, embeddings availability."""
-        return lazy_tools.get().status()
+        return lazy_tools.get(repo).status()
 
     if not all(
         callable(tool)
@@ -229,4 +237,12 @@ def build_server(repo: Path) -> FastMCP:
 
 
 def main() -> None:
-    build_server(Path(".")).run()
+    parser = argparse.ArgumentParser(description="Run docgraph MCP server.")
+    parser.add_argument(
+        "--repo",
+        type=Path,
+        default=Path("."),
+        help="Repository root or git-descendant used for MCP resolution.",
+    )
+    args = parser.parse_args()
+    build_server(args.repo).run()

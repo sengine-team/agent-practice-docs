@@ -6,11 +6,16 @@ import time
 import unittest.mock as mock
 import textwrap
 from pathlib import Path
+from typing import cast
+
+import pytest
+from mcp.server.fastmcp.exceptions import ToolError
 
 from docgraph import embed
 from docgraph.config import Config
 from docgraph.indexer import Index
 from docgraph.server import build_tools
+from docgraph.repo import RepoResolutionError, resolve_repo
 from tests.conftest import json_list, json_object, json_string, make_git_repo
 
 ROOT_SRC = Path(__file__).resolve().parents[1] / "src"
@@ -182,6 +187,98 @@ def test_status_autoreindexes_on_change(tmp_path: Path) -> None:
         )
 
         assert tools.status()["node_count"] == 2
+
+
+def test_mcp_tools_accept_explicit_repo_when_server_cwd_is_not_git(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+    import docgraph.server as _srv
+
+    repo_root = tmp_path / "repo"
+    repo_root.mkdir()
+    repo = make_git_repo(
+        repo_root,
+        {
+            "docs/a.md": "# Alpha\n\nrolling reader state\n",
+            "docs/b.md": "# Beta\n\nstatus: active\n",
+        },
+    )
+    host = tmp_path / "host"
+    host.mkdir()
+
+    monkeypatch.chdir(host)
+
+    mcp = _srv.build_server(Path("."))
+    status_result = asyncio.run(mcp.call_tool("status", {"repo": str(repo)}))
+    issues_result = asyncio.run(mcp.call_tool("list_issues_tool", {"repo": str(repo)}))
+
+    status_structured = cast(tuple[object, dict[str, object]], status_result)
+    status_payload = json_object(status_structured[1])
+    status = json_object(status_payload.get("result"))
+    assert status["node_count"] == 2
+
+    issues_structured = cast(tuple[object, dict[str, object]], issues_result)
+    issues_payload = json_object(issues_structured[1])
+    assert isinstance(issues_payload.get("result"), list)
+
+
+def test_mcp_tools_use_env_repo_when_no_explicit_repo_is_provided(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import asyncio
+    import docgraph.server as _srv
+
+    repo_root = tmp_path / "repo"
+    repo_root.mkdir()
+    repo = make_git_repo(
+        repo_root,
+        {
+            "docs/a.md": "# Alpha\n\nrolling reader state\n",
+        },
+    )
+    host = tmp_path / "host"
+    host.mkdir()
+
+    monkeypatch.chdir(host)
+    monkeypatch.setenv("DOCGRAPH_REPO", str(repo))
+
+    mcp = _srv.build_server(Path("."))
+    status_result = asyncio.run(mcp.call_tool("status", {}))
+
+    status_structured = cast(tuple[object, dict[str, object]], status_result)
+    status_payload = json_object(status_structured[1])
+    status = json_object(status_payload.get("result"))
+    assert status["node_count"] == 1
+
+
+def test_mcp_tools_fail_when_no_repo_can_be_resolved(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import asyncio
+    import docgraph.server as _srv
+
+    host = tmp_path / "host"
+    host.mkdir()
+
+    monkeypatch.chdir(host)
+    monkeypatch.delenv("DOCGRAPH_REPO", raising=False)
+
+    mcp = _srv.build_server(Path("."))
+
+    with pytest.raises(ToolError, match="could not resolve git repository root"):
+        asyncio.run(mcp.call_tool("status", {}))
+
+
+def test_resolve_repo_raises_when_no_git_repo_is_available(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    host = tmp_path / "host"
+    host.mkdir()
+    monkeypatch.delenv("DOCGRAPH_REPO", raising=False)
+
+    with pytest.raises(RepoResolutionError):
+        resolve_repo(default=None, cwd=host)
 
 
 def test_doc_neighbors_edge_kinds_filter(tmp_path: Path) -> None:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import json
 import sys
 from pathlib import Path
@@ -7,6 +8,9 @@ from pathlib import Path
 import pytest
 
 from scripts import mcp_startup_smoke
+
+
+ROOT_SRC = Path(__file__).resolve().parents[1] / "src"
 
 
 def test_find_docs_smoke_requires_query_outside_fixture_repo(
@@ -87,3 +91,121 @@ def test_load_mcp_command_reads_startup_and_tool_timeouts(tmp_path: Path) -> Non
     assert command.args == ["--from", "docgraph-mcp[semantic]", "docgraph-mcp"]
     assert command.startup_timeout_sec == 180
     assert command.tool_timeout_sec == 600
+
+
+def test_mcp_startup_smoke_accepts_repo_and_runs_in_non_git_cwd(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from tests.conftest import make_git_repo
+
+    repo_root = tmp_path / "repo"
+    repo_root.mkdir()
+    repo = make_git_repo(
+        repo_root,
+        {
+            "docs/a.md": "# Alpha\n\nboundary smoke token\n",
+        },
+    )
+    host = tmp_path / "host"
+    host.mkdir()
+    manifest = tmp_path / "plugin.json"
+    manifest.write_text(
+        json.dumps(
+            {
+                "mcpServers": {
+                    "docgraph": {
+                        "command": sys.executable,
+                        "args": [
+                            "-c",
+                            "from docgraph.server import main; main()",
+                        ],
+                        "startup_timeout_sec": 30,
+                        "tool_timeout_sec": 30,
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    pythonpath = os.environ.get("PYTHONPATH", "")
+    monkeypatch.setenv(
+        "PYTHONPATH", str(ROOT_SRC) + (os.pathsep + pythonpath if pythonpath else "")
+    )
+    monkeypatch.chdir(host)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "mcp_startup_smoke.py",
+            "--manifest",
+            str(manifest),
+            "--repo",
+            str(repo),
+            "--disable-semantic",
+            "--timeout-sec",
+            "20",
+            "--cwd",
+            str(host),
+        ],
+    )
+
+    assert mcp_startup_smoke.main() == 0
+    assert "MCP startup smoke passed" in capsys.readouterr().out
+
+
+def test_mcp_startup_smoke_missing_repo_errors(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    manifest = tmp_path / "plugin.json"
+    manifest.write_text(
+        json.dumps(
+            {
+                "mcpServers": {
+                    "docgraph": {
+                        "command": sys.executable,
+                        "args": [
+                            "-c",
+                            "from docgraph.server import main; main()",
+                        ],
+                        "startup_timeout_sec": 30,
+                        "tool_timeout_sec": 30,
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    host = tmp_path / "host"
+    host.mkdir()
+
+    pythonpath = os.environ.get("PYTHONPATH", "")
+    monkeypatch.setenv(
+        "PYTHONPATH", str(ROOT_SRC) + (os.pathsep + pythonpath if pythonpath else "")
+    )
+    monkeypatch.setenv("DOCGRAPH_DISABLE_SEMANTIC", "1")
+    monkeypatch.chdir(host)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "mcp_startup_smoke.py",
+            "--manifest",
+            str(manifest),
+            "--call-find-docs",
+            "--find-query",
+            "boundary",
+            "--disable-semantic",
+            "--timeout-sec",
+            "20",
+            "--cwd",
+            str(host),
+        ],
+    )
+
+    assert mcp_startup_smoke.main() == 1
+    assert "MCP startup smoke failed" in capsys.readouterr().err
