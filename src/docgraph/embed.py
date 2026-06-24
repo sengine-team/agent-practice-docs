@@ -33,6 +33,10 @@ EMBED_AVAILABLE: bool = False
 MODEL_REVISION: str = "unknown"
 
 
+class SemanticDaemonError(RuntimeError):
+    """Raised when forced semantic daemon mode cannot satisfy the embed contract."""
+
+
 @runtime_checkable
 class _CudaModule(Protocol):
     def is_available(self) -> bool: ...
@@ -136,7 +140,7 @@ def _semantic_mode() -> Literal["daemon", "disabled", "inproc"]:
     configured = os.environ.get("DOCGRAPH_SEMANTIC_MODE", "").strip().lower()
     if configured == "daemon":
         if not _daemon_ipc_supported():
-            raise RuntimeError(
+            raise SemanticDaemonError(
                 "docgraph semantic daemon IPC is unavailable on this platform; "
                 "set DOCGRAPH_SEMANTIC_MODE=inproc or DOCGRAPH_DISABLE_SEMANTIC=1"
             )
@@ -160,19 +164,25 @@ def _daemon_ipc_supported() -> bool:
     return True
 
 
-def _daemon_mode_explicitly_forced() -> bool:
+def daemon_mode_forced() -> bool:
+    if os.environ.get("DOCGRAPH_DISABLE_SEMANTIC") == "1":
+        return False
     return os.environ.get("DOCGRAPH_SEMANTIC_MODE", "").strip().lower() == "daemon"
+
+
+def _daemon_mode_explicitly_forced() -> bool:
+    return daemon_mode_forced()
 
 
 def _handle_daemon_failure(action: str, exc: Exception) -> None:
     logger.warning("embed: daemon %s failed (%s)", action, exc)
     if _daemon_mode_explicitly_forced():
-        raise RuntimeError(f"semantic daemon request failed during {action}") from exc
+        raise SemanticDaemonError(f"semantic daemon request failed during {action}") from exc
 
 
 def _handle_daemon_empty_result(action: str) -> None:
     if _daemon_mode_explicitly_forced():
-        raise RuntimeError(f"semantic daemon request returned no result during {action}")
+        raise SemanticDaemonError(f"semantic daemon request returned no result during {action}")
 
 
 def _ensure_daemon_available() -> bool:
@@ -387,6 +397,8 @@ def __getattr__(name: str) -> object:
 
 def embed_documents(texts: list[str]) -> list[list[float]] | None:
     """Encode a list of documents. Returns None when unavailable."""
+    if not texts:
+        return []
     if _semantic_mode() == "daemon":
         try:
             from docgraph import embed_daemon
@@ -398,7 +410,7 @@ def embed_documents(texts: list[str]) -> list[list[float]] | None:
         if result is None:
             _handle_daemon_empty_result("document embedding")
             return None
-        return _coerce_vectors(result)
+        return _coerce_daemon_vectors(result, expected_count=len(texts), action="document embedding")
     if not is_available(load=True) or current_model() is None:
         return None
     return _encode(texts)
@@ -417,7 +429,7 @@ def embed_query(text: str) -> list[float] | None:
         if result is None:
             _handle_daemon_empty_result("query embedding")
             return None
-        return _coerce_vector(result)
+        return _coerce_daemon_vector(result, action="query embedding")
     if not is_available(load=True) or current_model() is None:
         return None
     result = _encode([text])
@@ -440,6 +452,44 @@ def _coerce_vectors(value: object) -> list[list[float]]:
     if not isinstance(value, Iterable) or isinstance(value, str | bytes):
         raise TypeError("embedding result must be an iterable of vectors")
     return [_coerce_vector(row) for row in cast(Iterable[object], value)]
+
+
+def _validate_vector_dimension(vector: list[float], action: str) -> None:
+    if len(vector) != DIM:
+        raise ValueError(
+            f"semantic daemon returned vector dimension {len(vector)} during {action}; expected {DIM}"
+        )
+
+
+def _coerce_daemon_vector(value: object, *, action: str) -> list[float] | None:
+    try:
+        vector = _coerce_vector(value)
+        _validate_vector_dimension(vector, action)
+        return vector
+    except (TypeError, ValueError) as exc:
+        _handle_daemon_failure(action, exc)
+        return None
+
+
+def _coerce_daemon_vectors(
+    value: object,
+    *,
+    expected_count: int,
+    action: str,
+) -> list[list[float]] | None:
+    try:
+        vectors = _coerce_vectors(value)
+        if len(vectors) != expected_count:
+            raise ValueError(
+                f"semantic daemon returned {len(vectors)} vectors during {action}; "
+                f"expected {expected_count}"
+            )
+        for index, vector in enumerate(vectors):
+            _validate_vector_dimension(vector, f"{action}[{index}]")
+        return vectors
+    except (TypeError, ValueError) as exc:
+        _handle_daemon_failure(action, exc)
+        return None
 
 
 def _encode_batch_gpu(texts: list[str]) -> list[list[float]]:
