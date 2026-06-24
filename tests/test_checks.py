@@ -31,7 +31,9 @@ def test_deterministic_order(tmp_path: Path):
 def test_contradiction_detected(tmp_path: Path):
     repo = _repo(
         tmp_path,
-        {"docs/archive/old.md": "# Old\n\n## Agent Index\n- **Kind:** spec\n- **Status:** active\n"},
+        {
+            "docs/archive/old.md": "# Old\n\n## Agent Index\n- **Kind:** spec\n- **Status:** active\n"
+        },
     )
     idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
     assert any(i.type == "contradiction" for i in list_issues(idx, types=["contradiction"]))
@@ -64,11 +66,7 @@ def test_convention_edge_promotes_to_and_level_violation(tmp_path: Path):
                 "- **Promotes to:** [B](b.md)\n"
             ),
             "docs/b.md": (
-                "# B\n\n"
-                "## Agent Index\n"
-                "- **Kind:** spec\n"
-                "- **Level:** I0\n"
-                "- **Status:** active\n"
+                "# B\n\n## Agent Index\n- **Kind:** spec\n- **Level:** I0\n- **Status:** active\n"
             ),
         },
     )
@@ -77,7 +75,8 @@ def test_convention_edge_promotes_to_and_level_violation(tmp_path: Path):
 
     # Should have a promotes_to edge from a.md -> b.md
     promotes = [
-        e for e in idx.graph.edges
+        e
+        for e in idx.graph.edges
         if e.kind == EdgeKind.promotes_to and e.src == "docs/a.md" and e.dst == "docs/b.md"
     ]
     assert promotes, "Expected a promotes_to edge from a.md to b.md"
@@ -121,6 +120,4 @@ def test_convention_edge_cycle_detected(tmp_path: Path):
     assert sup, "Expected supersedes edges"
 
     issues = list_issues(idx, types=["cycle"])
-    assert any(i.type == "cycle" for i in issues), (
-        f"Expected cycle issue; got {issues}"
-    )
+    assert any(i.type == "cycle" for i in issues), f"Expected cycle issue; got {issues}"

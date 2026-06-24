@@ -2,29 +2,36 @@
 
 Semantic test MUST exercise real GPU path (RTX 3070 Ti available).
 """
+
 from __future__ import annotations
+
+from pathlib import Path
 
 import pytest
 
 from docgraph.model import Node, Status
 
 
-def _skip_if_no_semantic():
-    from docgraph.embed import EMBED_AVAILABLE
-    if not EMBED_AVAILABLE:
+def _skip_if_no_semantic() -> None:
+    from docgraph.embed import is_available
+
+    if not is_available():
         pytest.skip("semantic extra not installed")
 
 
 # --- lexical fallback (no embedding) ---
 
-def test_hybrid_lexical_fallback(tmp_path):
-    """When EMBED_AVAILABLE is forced off, HybridBackend behaves like FTS5."""
+
+def test_hybrid_lexical_fallback(tmp_path: Path) -> None:
+    """When semantic availability is forced off, HybridBackend behaves like FTS5."""
     _skip_if_no_semantic()
-    from docgraph import embed
     import unittest.mock as mock
 
-    with mock.patch.object(embed, "EMBED_AVAILABLE", False):
+    from docgraph import embed
+
+    with mock.patch.object(embed, "is_available", return_value=False):
         from docgraph.hybrid import HybridBackend
+
         be = HybridBackend(tmp_path / "idx.db")
         nodes = [
             Node(path="a.md", title="Reader state rolling", status=Status.active),
@@ -39,14 +46,16 @@ def test_hybrid_lexical_fallback(tmp_path):
         assert "a.md" in results
 
 
-def test_hybrid_status_filter_lexical(tmp_path):
+def test_hybrid_status_filter_lexical(tmp_path: Path) -> None:
     """Status filter works in lexical-only mode."""
     _skip_if_no_semantic()
-    from docgraph import embed
     import unittest.mock as mock
 
-    with mock.patch.object(embed, "EMBED_AVAILABLE", False):
+    from docgraph import embed
+
+    with mock.patch.object(embed, "is_available", return_value=False):
         from docgraph.hybrid import HybridBackend
+
         be = HybridBackend(tmp_path / "idx.db")
         nodes = [
             Node(path="a.md", title="Active reader state", status=Status.active),
@@ -62,9 +71,42 @@ def test_hybrid_status_filter_lexical(tmp_path):
         assert "b.md" not in active
 
 
+def test_hybrid_query_vector_failure_returns_bm25_results(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pytest.importorskip("sqlite_vec")
+
+    from docgraph import embed
+    from docgraph.hybrid import HybridBackend
+
+    be = HybridBackend(tmp_path / "idx.db")
+    nodes = [
+        Node(path="a.md", title="Reader state rolling", status=Status.active),
+        Node(path="b.md", title="Unrelated topic", status=Status.active),
+    ]
+    bodies = {
+        "a.md": "rolling reader state design document",
+        "b.md": "nothing here whatsoever",
+    }
+    with monkeypatch.context() as setup_patch:
+        setup_patch.setattr(embed, "is_available", lambda: False)
+        be.index(nodes, bodies)
+
+    def raise_embed_query(_query: str) -> list[float] | None:
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(embed, "is_available", lambda: True)
+    monkeypatch.setattr(embed, "embed_query", raise_embed_query)
+
+    results = [p for p, _ in be.search("reader state", statuses=None, limit=10)]
+
+    assert "a.md" in results
+
+
 # --- semantic test (must use real GPU+model) ---
 
-def test_hybrid_surfaces_semantic_match_missed_by_lexical(tmp_path):
+
+def test_hybrid_surfaces_semantic_match_missed_by_lexical(tmp_path: Path) -> None:
     """
     The core hybrid contract: a doc about 'freshness' and 'last_verified'
     must surface for query 'staleness' even though that word doesn't appear
@@ -72,6 +114,7 @@ def test_hybrid_surfaces_semantic_match_missed_by_lexical(tmp_path):
     """
     _skip_if_no_semantic()
     from docgraph.hybrid import HybridBackend
+
     be = HybridBackend(tmp_path / "idx.db")
 
     nodes = [
@@ -97,6 +140,7 @@ def test_hybrid_surfaces_semantic_match_missed_by_lexical(tmp_path):
 
     # Lexical search for "staleness" should miss fresh.md
     from docgraph.backend import SqliteFtsBackend
+
     fts = SqliteFtsBackend(tmp_path / "lex.db")
     fts.index(nodes, bodies)
     try:
@@ -114,11 +158,12 @@ def test_hybrid_surfaces_semantic_match_missed_by_lexical(tmp_path):
     )
 
 
-def test_model_revision_mismatch_triggers_rebuild(tmp_path):
+def test_model_revision_mismatch_triggers_rebuild(tmp_path: Path) -> None:
     """If vec_meta has a different revision, vec tables are dropped and rebuilt."""
     _skip_if_no_semantic()
-    from docgraph.hybrid import HybridBackend
     import sqlite3
+
+    from docgraph.hybrid import HybridBackend
 
     db_path = tmp_path / "idx.db"
     be = HybridBackend(db_path)
@@ -129,8 +174,10 @@ def test_model_revision_mismatch_triggers_rebuild(tmp_path):
     # Manually set a stale revision in vec_meta
     con = sqlite3.connect(str(db_path))
     con.execute("DELETE FROM vec_meta")
-    con.execute("INSERT INTO vec_meta(model_id, revision, dim) VALUES (?,?,?)",
-                ("BAAI/bge-m3", "stale-revision-000", 1024))
+    con.execute(
+        "INSERT INTO vec_meta(model_id, revision, dim) VALUES (?,?,?)",
+        ("BAAI/bge-m3", "stale-revision-000", 1024),
+    )
     con.commit()
     con.close()
 
@@ -139,15 +186,16 @@ def test_model_revision_mismatch_triggers_rebuild(tmp_path):
     be2.index(nodes, bodies)
 
     # Verify the revision was updated to current
-    from docgraph.embed import MODEL_REVISION
+    from docgraph.embed import model_revision
+
     con2 = sqlite3.connect(str(db_path))
     row = con2.execute("SELECT revision FROM vec_meta").fetchone()
     con2.close()
     assert row is not None
-    assert row[0] == MODEL_REVISION
+    assert row[0] == model_revision()
 
 
-def test_hybrid_fusion_does_not_penalize_semantic_only_docs(tmp_path):
+def test_hybrid_fusion_does_not_penalize_semantic_only_docs(tmp_path: Path) -> None:
     """Docs found only by vector KNN must NOT get negative fused scores.
 
     When BM25 has hits and vector finds an additional doc not in BM25,
@@ -155,6 +203,7 @@ def test_hybrid_fusion_does_not_penalize_semantic_only_docs(tmp_path):
     """
     _skip_if_no_semantic()
     from docgraph.hybrid import HybridBackend
+
     be = HybridBackend(tmp_path / "idx.db")
 
     nodes = [
@@ -173,7 +222,7 @@ def test_hybrid_fusion_does_not_penalize_semantic_only_docs(tmp_path):
     be.index(nodes, bodies)
 
     results = be.search("reader state", statuses=None, limit=10)
-    paths = [p for p, score in results]
+    paths = [p for p, _ in results]
     scores = {p: s for p, s in results}
 
     # bm25_doc.md should be found (BM25 hit)
@@ -186,10 +235,11 @@ def test_hybrid_fusion_does_not_penalize_semantic_only_docs(tmp_path):
         )
 
 
-def test_hybrid_search_returns_scored_tuples(tmp_path):
+def test_hybrid_search_returns_scored_tuples(tmp_path: Path) -> None:
     """Search must return list of (path, score) floats."""
     _skip_if_no_semantic()
     from docgraph.hybrid import HybridBackend
+
     be = HybridBackend(tmp_path / "idx.db")
     nodes = [Node(path="x.md", title="Graph indexer doc", status=Status.active)]
     bodies = {"x.md": "graph indexer document with nodes and edges"}

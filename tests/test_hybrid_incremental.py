@@ -1,7 +1,10 @@
 """Tests for incremental re-embed and build_index backend selection."""
+
 from __future__ import annotations
 
+import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -24,14 +27,15 @@ def _make_repo(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def test_build_index_selects_hybrid_when_available(tmp_path):
+def test_build_index_selects_hybrid_when_available(tmp_path: Path) -> None:
     """build_index must return an Index whose backend is HybridBackend when semantic is installed."""
-    from docgraph.embed import EMBED_AVAILABLE
-    if not EMBED_AVAILABLE:
+    from docgraph.embed import is_available
+
+    if not is_available():
         pytest.skip("semantic extra not installed")
 
-    from docgraph.indexer import build_index
     from docgraph.hybrid import HybridBackend
+    from docgraph.indexer import build_index
 
     repo = _make_repo(tmp_path)
     idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
@@ -40,13 +44,32 @@ def test_build_index_selects_hybrid_when_available(tmp_path):
     )
 
 
-def test_build_index_selects_fts_when_semantic_unavailable(tmp_path, monkeypatch):
-    """build_index falls back to SqliteFtsBackend when EMBED_AVAILABLE is False."""
-    from docgraph import embed
-    monkeypatch.setattr(embed, "EMBED_AVAILABLE", False)
+def test_required_semantic_build_uses_hybrid_when_requested(tmp_path: Path) -> None:
+    if os.environ.get("DOCGRAPH_REQUIRE_SEMANTIC") != "1":
+        pytest.skip("DOCGRAPH_REQUIRE_SEMANTIC is not set")
 
+    from docgraph.embed import is_available
+    from docgraph.hybrid import HybridBackend
     from docgraph.indexer import build_index
+
+    assert is_available()
+    repo = _make_repo(tmp_path)
+    idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
+    assert isinstance(idx.backend, HybridBackend), (
+        f"Expected HybridBackend, got {type(idx.backend).__name__}"
+    )
+
+
+def test_build_index_selects_fts_when_semantic_unavailable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """build_index falls back to SqliteFtsBackend when semantic availability is false."""
+    from docgraph import embed
+
+    monkeypatch.setattr(embed, "is_available", lambda: False)
+
     from docgraph.backend import SqliteFtsBackend
+    from docgraph.indexer import build_index
 
     repo = _make_repo(tmp_path)
     idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
@@ -55,10 +78,61 @@ def test_build_index_selects_fts_when_semantic_unavailable(tmp_path, monkeypatch
     )
 
 
-def test_search_docs_filters_apply_on_hybrid_results(tmp_path):
+def test_build_index_falls_back_when_hybrid_backend_unavailable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from docgraph import embed
+    from docgraph.backend import SqliteFtsBackend
+    from docgraph.indexer import build_index
+
+    monkeypatch.setattr(embed, "is_available", lambda: True)
+    monkeypatch.setitem(sys.modules, "sqlite_vec", None)
+
+    repo = _make_repo(tmp_path)
+    idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
+
+    assert isinstance(idx.backend, SqliteFtsBackend), (
+        f"Expected SqliteFtsBackend fallback, got {type(idx.backend).__name__}"
+    )
+
+
+def test_build_index_falls_back_when_hybrid_indexing_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from docgraph import embed
+    from docgraph.backend import SqliteFtsBackend
+    from docgraph.indexer import build_index
+
+    class FailingHybridBackend:
+        def __init__(self, db_path: Path) -> None:
+            self.db_path = db_path
+
+        def index(self, nodes: list[object], bodies: dict[str, str]) -> None:
+            raise RuntimeError("encode failed")
+
+        def search(
+            self, query: str, statuses: list[str] | None, limit: int
+        ) -> list[tuple[str, float]]:
+            return []
+
+    import docgraph.hybrid as hybrid
+
+    monkeypatch.setattr(embed, "is_available", lambda: True)
+    monkeypatch.setattr(hybrid, "HybridBackend", FailingHybridBackend)
+
+    repo = _make_repo(tmp_path)
+    idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
+
+    assert isinstance(idx.backend, SqliteFtsBackend), (
+        f"Expected SqliteFtsBackend fallback, got {type(idx.backend).__name__}"
+    )
+
+
+def test_search_docs_filters_apply_on_hybrid_results(tmp_path: Path) -> None:
     """search_docs lifecycle/kind/level filters still work on top of hybrid results."""
-    from docgraph.embed import EMBED_AVAILABLE
-    if not EMBED_AVAILABLE:
+    from docgraph.embed import is_available
+
+    if not is_available():
         pytest.skip("semantic extra not installed")
 
     from docgraph.indexer import build_index
@@ -84,13 +158,15 @@ def test_search_docs_filters_apply_on_hybrid_results(tmp_path):
     assert "docs/plan.md" not in paths
 
 
-def test_incremental_reindex_only_reembeds_changed_chunks(tmp_path):
+def test_incremental_reindex_only_reembeds_changed_chunks(tmp_path: Path) -> None:
     """On second build_index with same db_path, only changed chunks are re-embedded."""
-    from docgraph.embed import EMBED_AVAILABLE
-    if not EMBED_AVAILABLE:
+    from docgraph.embed import is_available
+
+    if not is_available():
         pytest.skip("semantic extra not installed")
 
     import sqlite3
+
     from docgraph.indexer import build_index
 
     repo = _make_repo(tmp_path)
@@ -101,7 +177,8 @@ def test_incremental_reindex_only_reembeds_changed_chunks(tmp_path):
     con = sqlite3.connect(str(db_path))
     try:
         b_ids_before = {
-            row[0] for row in con.execute(
+            row[0]
+            for row in con.execute(
                 "SELECT chunk_id FROM chunk_meta WHERE doc_path=?", ("docs/b.md",)
             )
         }
@@ -119,7 +196,8 @@ def test_incremental_reindex_only_reembeds_changed_chunks(tmp_path):
     con = sqlite3.connect(str(db_path))
     try:
         b_ids_after = {
-            row[0] for row in con.execute(
+            row[0]
+            for row in con.execute(
                 "SELECT chunk_id FROM chunk_meta WHERE doc_path=?", ("docs/b.md",)
             )
         }
@@ -133,13 +211,15 @@ def test_incremental_reindex_only_reembeds_changed_chunks(tmp_path):
     )
 
 
-def test_incremental_reindex_purges_removed_heading_chunks(tmp_path):
+def test_incremental_reindex_purges_removed_heading_chunks(tmp_path: Path) -> None:
     """Removing a heading in a doc must purge the old section's chunk from chunk_meta/chunks_vec."""
-    from docgraph.embed import EMBED_AVAILABLE
-    if not EMBED_AVAILABLE:
+    from docgraph.embed import is_available
+
+    if not is_available():
         pytest.skip("semantic extra not installed")
 
     import sqlite3
+
     from docgraph.indexer import build_index
 
     repo = _make_repo(tmp_path)

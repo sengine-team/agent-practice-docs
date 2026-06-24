@@ -4,8 +4,82 @@ Queryable graph + lexical search over a repo's markdown, exposed as an MCP serve
 
 ## Install
 
+Install the local semantic CLI and auto-reinstall plugins into whichever host
+CLIs are present on `PATH` (`claude`, `codex`, or both):
+
 ```bash
-uvx docgraph-mcp@<tag>
+make install
+```
+
+Repo-pinned installs are for refs that already exist on the remote. The
+installer validates the ref before installing so it cannot install a plugin
+that points at an unpublished tag. The `v0.2.2` examples below are release
+examples; run the ref check before using them:
+
+```bash
+make install-repo DOCGRAPH_REPO_REF=v0.2.2
+```
+
+Before publishing docs or manifests for a new pinned ref, publish the tag and
+verify it without installing anything:
+
+```bash
+make repo-ref-check DOCGRAPH_REPO_REF=v0.2.2
+```
+
+Both targets delegate to `./install.sh`. The shell installer defaults to the
+repo-pinned mode, and `make install` selects local mode:
+
+```bash
+./install.sh repo
+./install.sh local
+```
+
+Use `DOCGRAPH_REPO_REF` to pin a different published semver tag or full
+40-character commit SHA:
+
+```bash
+make install-repo DOCGRAPH_REPO_REF=v0.2.2
+./install.sh repo --ref v0.2.2
+```
+
+Use `./install.sh repo --dry-run --skip-ref-check` only for offline command
+preview. Release checks should validate the remote ref.
+
+Use host-specific targets when you do not want auto-detection:
+
+```bash
+make install-codex-plugin-local
+make install-claude-plugin-repo DOCGRAPH_REPO_REF=v0.2.2
+```
+
+For one-off execution without installing a tool:
+
+```bash
+uvx --from "docgraph-mcp[semantic] @ git+https://github.com/sengine-team/docgraph-mcp@v0.2.2" docgraph --help
+```
+
+The MCP server entry point is installed the same way:
+
+```bash
+uvx --from "docgraph-mcp[semantic] @ git+https://github.com/sengine-team/docgraph-mcp@v0.2.2" docgraph-mcp
+```
+
+The root Codex and Claude manifests both declare the semantic MCP server. Local
+host installs should still use `make install`, host-specific `make install-*`
+targets, or `./install.sh`; those commands generate minimal `dist/claude-*` and
+`dist/codex-*` marketplace artifacts with local checkout MCP bindings so
+development installs do not depend on a published tag or copy the whole repo.
+The MCP server initializes lazily after the host handshake, and generated plugin
+manifests include extended startup/tool timeouts for first semantic indexing work.
+Local plugin MCP entries run `uv run --project <checkout> --extra semantic
+docgraph-mcp` so Codex and Claude execute the checkout source directly instead
+of reusing an older cached wheel with the same project version.
+
+To verify generated local MCP startup without a host reload:
+
+```bash
+make mcp-startup-smoke
 ```
 
 ## Entry points
@@ -75,7 +149,7 @@ Install the `[semantic]` extra to enable BM25 + dense-vector fusion:
 ```bash
 uv sync --extra semantic
 # or for end users:
-pip install "docgraph-mcp[semantic]"
+uvx --from "docgraph-mcp[semantic] @ git+https://github.com/sengine-team/docgraph-mcp@v0.2.2" docgraph search "graph indexer"
 ```
 
 When the extra is present, `docgraph` automatically uses `HybridBackend`:
@@ -86,3 +160,22 @@ When the extra is present, `docgraph` automatically uses `HybridBackend`:
 - Incremental re-index: only changed chunks are re-embedded.
 
 Without the extra, `docgraph` falls back to pure BM25 (no behaviour change).
+
+### Shared model cache
+
+In the agentic-docs-maintainer devcontainer, `BAAI/bge-m3` is cached under the shared
+Docker volume mounted at `/cache/shared-ai`:
+
+```bash
+HF_HOME=/cache/shared-ai/huggingface
+HF_HUB_CACHE=/cache/shared-ai/huggingface/hub
+SENTENCE_TRANSFORMERS_HOME=/cache/shared-ai/huggingface/hub
+TRANSFORMERS_CACHE=/cache/shared-ai/huggingface/hub
+```
+
+The plugin does not hardcode this path. Outside that devcontainer, `docgraph`
+uses the normal Hugging Face/SentenceTransformer cache defaults unless an
+environment variable overrides them. Set `DOCGRAPH_MODEL_CACHE=/path/to/cache`
+to override the model cache explicitly, or
+`DOCGRAPH_SHARED_AI_CACHE=/path/to/shared-ai` to use the same shared-cache layout
+at a different mount point.

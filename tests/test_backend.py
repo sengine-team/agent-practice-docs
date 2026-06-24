@@ -1,3 +1,6 @@
+import threading
+from pathlib import Path
+
 from docgraph.backend import SqliteFtsBackend, fts5_available, fts_query
 from docgraph.model import Node, Status
 
@@ -7,6 +10,7 @@ def test_fts5_available():
 
 
 # --- fts_query helper ---
+
 
 def test_fts_query_single_word():
     assert fts_query("staleness") == '"staleness"'
@@ -35,7 +39,8 @@ def test_fts_query_internal_quote_escaped():
 
 # --- SqliteFtsBackend: hyphenated queries don't crash ---
 
-def test_hyphenated_query_returns_doc_not_crash(tmp_path):
+
+def test_hyphenated_query_returns_doc_not_crash(tmp_path: Path):
     """A hyphenated query must return the matching doc, not raise OperationalError."""
     be = SqliteFtsBackend(tmp_path / "idx.db")
     nodes = [
@@ -51,7 +56,7 @@ def test_hyphenated_query_returns_doc_not_crash(tmp_path):
     assert "spec.md" in results, f"Expected 'spec.md' in results, got {results}"
 
 
-def test_multi_term_query_returns_any_matching_doc(tmp_path):
+def test_multi_term_query_returns_any_matching_doc(tmp_path: Path):
     """A multi-word query should return docs containing ANY term (OR logic)."""
     be = SqliteFtsBackend(tmp_path / "idx.db")
     nodes = [
@@ -70,7 +75,7 @@ def test_multi_term_query_returns_any_matching_doc(tmp_path):
     assert "b.md" in results
 
 
-def test_search_ranks_and_filters_status(tmp_path):
+def test_search_ranks_and_filters_status(tmp_path: Path):
     be = SqliteFtsBackend(tmp_path / "idx.db")
     nodes = [
         Node(path="a.md", title="Rolling reader state", status=Status.active),
@@ -87,7 +92,43 @@ def test_search_ranks_and_filters_status(tmp_path):
     all_hits = [p for p, _ in be.search("reader state", statuses=None, limit=10)]
     assert "a.md" in all_hits and "b.md" in all_hits
 
-    active_only = [
-        p for p, _ in be.search("reader state", statuses=["active"], limit=10)
-    ]
+    active_only = [p for p, _ in be.search("reader state", statuses=["active"], limit=10)]
     assert "a.md" in active_only and "b.md" not in active_only
+
+
+def test_search_and_index_are_thread_safe(tmp_path: Path) -> None:
+    be = SqliteFtsBackend(tmp_path / "idx.db")
+    nodes = [
+        Node(path="a.md", title="Rolling reader state", status=Status.active),
+        Node(path="b.md", title="Vector retrieval", status=Status.active),
+    ]
+    bodies = {
+        "a.md": "rolling reader state design active",
+        "b.md": "vector retrieval using cosine distance",
+    }
+    be.index(nodes, bodies)
+
+    errors: list[Exception] = []
+
+    def reader() -> None:
+        for _ in range(25):
+            try:
+                be.search("reader state", statuses=None, limit=10)
+            except Exception as exc:
+                errors.append(exc)
+
+    def writer() -> None:
+        for _ in range(10):
+            try:
+                be.index(nodes, bodies)
+            except Exception as exc:
+                errors.append(exc)
+
+    threads = [threading.Thread(target=reader) for _ in range(4)]
+    threads.append(threading.Thread(target=writer))
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert not errors, f"Thread errors: {errors}"

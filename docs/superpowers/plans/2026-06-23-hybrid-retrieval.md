@@ -1705,8 +1705,8 @@ Create `.superpowers/sdd/hybrid-report.md` with:
 ```markdown
 # Hybrid Retrieval Build Report
 
-**Date:** 2026-06-23  
-**Branch:** master  
+**Date:** 2026-06-23
+**Branch:** master
 
 ## Task Outcomes
 

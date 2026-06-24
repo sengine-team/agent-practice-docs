@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from enum import Enum
 from pathlib import Path
 
 from docgraph.backend import IndexBackend, SqliteFtsBackend
@@ -12,6 +14,9 @@ from docgraph.graph import Graph
 from docgraph.infer import git_mtime, infer_attrs
 from docgraph.model import Edge, EdgeKind, Kind, Level, Node, Provenance, Status
 from docgraph.parse import ParsedDoc, parse_markdown
+from docgraph.type_defs import AgentAttrs
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -28,7 +33,9 @@ class Index:
 _LEVEL_ORDER = list(Level)
 
 
-def _coerce_enum(enum_cls, raw, warnings: list[str], field: str):
+def _coerce_enum[T: Enum](
+    enum_cls: type[T], raw: str | None, warnings: list[str], field: str
+) -> T | None:
     if not raw:
         return None
     for token in re.findall(r"[A-Za-z0-9]+", str(raw)):
@@ -40,7 +47,7 @@ def _coerce_enum(enum_cls, raw, warnings: list[str], field: str):
     return None
 
 
-def _coerce_levels(raw, warnings: list[str]) -> tuple[Level | None, list[Level]]:
+def _coerce_levels(raw: str | None, warnings: list[str]) -> tuple[Level | None, list[Level]]:
     if not raw:
         return None, []
     found: list[Level] = []
@@ -64,7 +71,7 @@ def _coerce_levels(raw, warnings: list[str]) -> tuple[Level | None, list[Level]]
 
 def _node_from(rel: str, parsed: ParsedDoc, repo_root: Path, cfg: Config) -> Node:
     block = parsed.agent_index if cfg.convention == "agent-index" else None
-    attrs: dict = {}
+    attrs: AgentAttrs = {}
     provenance = Provenance.declared
     if block and ("kind" in block or "status" in block):
         attrs = block
@@ -132,7 +139,7 @@ _MD_LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 
 def _convention_edges(
     rel: str,
-    block: dict,
+    block: AgentAttrs,
     node: Node,
     known: set[str],
     heading_index: dict[str, set[str]],
@@ -162,7 +169,8 @@ def _convention_edges(
         is_evidence = edge_kind == EdgeKind.evidence
         for raw_target in targets:
             # Strip anchor from target path (like refers_to does)
-            path_part, anchor = (raw_target.split("#", 1) + [None])[:2]  # type: ignore[list-item]
+            path_part, sep, anchor_part = raw_target.partition("#")
+            anchor = anchor_part or None if sep else None
 
             if is_evidence:
                 dst = path_part
@@ -200,9 +208,10 @@ def _convention_edges(
 
 
 def build_index(repo_root: Path, config: Config, db_path: Path, *, semantic: bool = True) -> Index:
-    rels = [str(p) for p in discover_docs(
-        repo_root, config.roots, config.mode, extra_excludes=config.exclude
-    )]
+    rels = [
+        str(p)
+        for p in discover_docs(repo_root, config.roots, config.mode, extra_excludes=config.exclude)
+    ]
     known = set(rels)
     parsed_map: dict[str, ParsedDoc] = {}
     bodies: dict[str, str] = {}
@@ -246,18 +255,24 @@ def build_index(repo_root: Path, config: Config, db_path: Path, *, semantic: boo
             block = parsed_map[rel].agent_index
             if block:
                 node = node_map[rel]
-                edges.extend(
-                    _convention_edges(rel, block, node, known, heading_index, repo_root)
-                )
+                edges.extend(_convention_edges(rel, block, node, known, heading_index, repo_root))
 
     # Select backend: HybridBackend when semantic is available AND requested, else FTS only
     from docgraph import embed as _embed
-    if semantic and _embed.EMBED_AVAILABLE:
-        from docgraph.hybrid import HybridBackend
-        backend: IndexBackend = HybridBackend(db_path)
+
+    if semantic and _embed.is_available():
+        try:
+            from docgraph.hybrid import HybridBackend
+
+            backend: IndexBackend = HybridBackend(db_path)
+            backend.index(nodes, bodies)
+        except Exception as exc:
+            logger.warning("hybrid backend unavailable (%s); falling back to lexical FTS", exc)
+            backend = SqliteFtsBackend(db_path)
+            backend.index(nodes, bodies)
     else:
         backend = SqliteFtsBackend(db_path)
-    backend.index(nodes, bodies)
+        backend.index(nodes, bodies)
     return Index(
         graph=Graph(nodes, edges),
         backend=backend,

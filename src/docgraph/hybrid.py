@@ -1,6 +1,6 @@
 """HybridBackend: BM25 (FTS5) + dense vector (bge-m3) with normalized-weighted fusion.
 
-Falls back to pure BM25 when embed.EMBED_AVAILABLE is False.
+Falls back to pure BM25 when semantic embeddings are unavailable.
 
 Schema (all in same SQLite file as FTS5):
   docs            — FTS5 virtual table (path, status, title, terms, body)
@@ -12,15 +12,16 @@ Schema (all in same SQLite file as FTS5):
 from __future__ import annotations
 
 import hashlib
+import importlib
 import logging
-import struct
 import sqlite3
+import struct
+import threading
 from pathlib import Path
-
-import sqlite_vec  # type: ignore[import-untyped]
+from typing import Protocol, cast
 
 from docgraph import embed as _embed
-from docgraph.backend import fts_query
+from docgraph.backend import SQLITE_BUSY_TIMEOUT_MS, fts_query
 from docgraph.chunk import chunk_doc
 from docgraph.model import Node
 
@@ -28,6 +29,18 @@ logger = logging.getLogger(__name__)
 
 _ALPHA = 0.5  # BM25 weight in fusion (1-α = vec weight)
 _EPS = 1e-9
+
+
+class _SqliteVecModule(Protocol):
+    def load(self, connection: sqlite3.Connection) -> None: ...
+
+
+def _load_sqlite_vec() -> _SqliteVecModule:
+    module = importlib.import_module("sqlite_vec")
+    load = getattr(module, "load", None)
+    if not callable(load):
+        raise TypeError("sqlite_vec module does not expose load(connection)")
+    return cast(_SqliteVecModule, module)
 
 
 def _body_hash(text: str) -> str:
@@ -43,10 +56,14 @@ class HybridBackend:
 
     def __init__(self, db_path: Path | str, alpha: float = _ALPHA) -> None:
         self.alpha = alpha
-        self.con = sqlite3.connect(str(db_path))
+        self._lock = threading.RLock()
+        self.con = sqlite3.connect(
+            str(db_path), timeout=SQLITE_BUSY_TIMEOUT_MS / 1000, check_same_thread=False
+        )
+        self.con.execute(f"PRAGMA busy_timeout = {SQLITE_BUSY_TIMEOUT_MS}")
         # Enable sqlite_vec extension
         self.con.enable_load_extension(True)
-        sqlite_vec.load(self.con)
+        _load_sqlite_vec().load(self.con)
         self.con.enable_load_extension(False)
 
         # FTS5 table (same as SqliteFtsBackend)
@@ -64,9 +81,7 @@ class HybridBackend:
             ")"
         )
         self.con.execute(
-            "CREATE TABLE IF NOT EXISTS vec_meta ("
-            "  model_id TEXT, revision TEXT, dim INTEGER"
-            ")"
+            "CREATE TABLE IF NOT EXISTS vec_meta (  model_id TEXT, revision TEXT, dim INTEGER)"
         )
         self.con.execute(
             f"CREATE VIRTUAL TABLE IF NOT EXISTS chunks_vec "
@@ -79,9 +94,7 @@ class HybridBackend:
     # ------------------------------------------------------------------
 
     def _current_vec_meta(self) -> tuple[str, str, int] | None:
-        row = self.con.execute(
-            "SELECT model_id, revision, dim FROM vec_meta LIMIT 1"
-        ).fetchone()
+        row = self.con.execute("SELECT model_id, revision, dim FROM vec_meta LIMIT 1").fetchone()
         return row if row else None
 
     def _drop_vec_tables(self) -> None:
@@ -103,22 +116,26 @@ class HybridBackend:
         )
         self.con.commit()
 
-    def _maybe_rebuild_vec(self) -> bool:
+    def _needs_rebuild_vec(self) -> bool:
         """Return True if vec tables need rebuilding (model/revision mismatch)."""
-        if not _embed.EMBED_AVAILABLE:
+        if not _embed.is_available():
             return False
         current = self._current_vec_meta()
         if current is None:
             return True
         stored_model, stored_rev, stored_dim = current
         if (stored_model, stored_rev, stored_dim) != (
-            _embed.MODEL_ID, _embed.MODEL_REVISION, _embed.DIM
+            _embed.MODEL_ID,
+            _embed.model_revision(),
+            _embed.DIM,
         ):
             logger.info(
                 "embed: vec_meta mismatch (stored=%s/%s, current=%s/%s) — rebuilding",
-                stored_model, stored_rev, _embed.MODEL_ID, _embed.MODEL_REVISION,
+                stored_model,
+                stored_rev,
+                _embed.MODEL_ID,
+                _embed.model_revision(),
             )
-            self._drop_vec_tables()
             return True
         return False
 
@@ -127,85 +144,78 @@ class HybridBackend:
     # ------------------------------------------------------------------
 
     def index(self, nodes: list[Node], bodies: dict[str, str]) -> None:
-        # 1. FTS5 (always)
-        self.con.execute("DELETE FROM docs")
-        self.con.executemany(
-            "INSERT INTO docs(path, status, title, terms, body) VALUES (?,?,?,?,?)",
-            [
-                (
-                    n.path,
-                    n.status.value if n.status else "",
-                    n.title or "",
-                    " ".join(n.search_terms),
-                    bodies.get(n.path, ""),
-                )
-                for n in nodes
-            ],
-        )
+        with self._lock:
+            self._index_locked(nodes, bodies)
 
-        # 2. Vector index (only when EMBED_AVAILABLE)
-        if _embed.EMBED_AVAILABLE:
-            rebuild_all = self._maybe_rebuild_vec()
+    def _index_locked(self, nodes: list[Node], bodies: dict[str, str]) -> None:
+        fts_rows = [
+            (
+                n.path,
+                n.status.value if n.status else "",
+                n.title or "",
+                " ".join(n.search_terms),
+                bodies.get(n.path, ""),
+            )
+            for n in nodes
+        ]
 
-            # Gather chunks that need (re-)embedding
-            texts_to_embed: list[str] = []
-            chunk_metas: list[tuple[str, str | None, str]] = []  # (doc_path, heading, body_hash)
+        rebuild_all = False
+        changed_docs: set[str] = set()
+        current_paths = {n.path for n in nodes}
+        texts_to_embed: list[str] = []
+        chunk_metas: list[tuple[str, str | None, str]] = []
 
+        # Gather changed chunks using read-only queries, then embed before opening
+        # write transactions. This keeps cross-process SQLite locks short.
+        if _embed.is_available():
+            rebuild_all = self._needs_rebuild_vec()
             if rebuild_all:
-                # Full rebuild: delete all existing chunks for indexed docs before inserting
-                doc_paths = {n.path for n in nodes}
-                for path in doc_paths:
-                    ids = [
-                        row[0]
-                        for row in self.con.execute(
-                            "SELECT chunk_id FROM chunk_meta WHERE doc_path=?", (path,)
-                        )
-                    ]
-                    for cid in ids:
-                        self.con.execute(
-                            "DELETE FROM chunks_vec WHERE chunk_id=?", (cid,)
-                        )
-                    self.con.execute(
-                        "DELETE FROM chunk_meta WHERE doc_path=?", (path,)
-                    )
                 for n in nodes:
                     body = bodies.get(n.path, "")
-                    sections = chunk_doc(body)
-                    for heading, text in sections:
-                        bh = _body_hash(text)
+                    for heading, text in chunk_doc(body):
                         texts_to_embed.append(text)
-                        chunk_metas.append((n.path, heading, bh))
+                        chunk_metas.append((n.path, heading, _body_hash(text)))
             else:
-                # Incremental: for each doc that has ANY changed section (added, modified,
-                # or removed), delete ALL its existing chunks then reinsert the full fresh
-                # section set.  This correctly handles removed headings (no orphaned chunks).
-                changed_docs: set[str] = set()
                 all_doc_sections: dict[str, list[tuple[str | None, str]]] = {}
                 for n in nodes:
                     body = bodies.get(n.path, "")
                     sections = chunk_doc(body)
                     all_doc_sections[n.path] = sections
 
-                    # Check stored chunk count — if it differs from current section count,
-                    # the doc has gained or lost sections → mark as changed.
                     stored_count: int = self.con.execute(
                         "SELECT COUNT(*) FROM chunk_meta WHERE doc_path=?", (n.path,)
                     ).fetchone()[0]
                     if stored_count != len(sections):
                         changed_docs.add(n.path)
-                        continue  # no need to check individual sections
+                        continue
 
                     for heading, text in sections:
-                        bh = _body_hash(text)
                         existing = self.con.execute(
                             "SELECT chunk_id FROM chunk_meta "
                             "WHERE doc_path=? AND heading IS ? AND body_hash=?",
-                            (n.path, heading, bh),
+                            (n.path, heading, _body_hash(text)),
                         ).fetchone()
                         if existing is None:
                             changed_docs.add(n.path)
 
-                # Delete ALL existing chunks for changed docs, then queue their full section set
+                for path in changed_docs:
+                    for heading, text in all_doc_sections[path]:
+                        texts_to_embed.append(text)
+                        chunk_metas.append((path, heading, _body_hash(text)))
+
+        vecs = _embed.embed_documents(texts_to_embed) if texts_to_embed else None
+
+        # 1. FTS5 (always)
+        self.con.execute("DELETE FROM docs")
+        self.con.executemany(
+            "INSERT INTO docs(path, status, title, terms, body) VALUES (?,?,?,?,?)", fts_rows
+        )
+
+        # 2. Vector index (only when semantic embeddings are available)
+        if _embed.is_available():
+            if rebuild_all:
+                self._drop_vec_tables()
+            else:
                 for path in changed_docs:
                     ids = [
                         row[0]
@@ -216,13 +226,8 @@ class HybridBackend:
                     for cid in ids:
                         self.con.execute("DELETE FROM chunks_vec WHERE chunk_id=?", (cid,))
                     self.con.execute("DELETE FROM chunk_meta WHERE doc_path=?", (path,))
-                    for heading, text in all_doc_sections[path]:
-                        bh = _body_hash(text)
-                        texts_to_embed.append(text)
-                        chunk_metas.append((path, heading, bh))
 
                 # Purge chunks for docs no longer in the index
-                current_paths = {n.path for n in nodes}
                 if current_paths:
                     orphan_rows = self.con.execute(
                         "SELECT chunk_id FROM chunk_meta WHERE doc_path NOT IN ({})".format(
@@ -238,37 +243,43 @@ class HybridBackend:
                         ),
                         list(current_paths),
                     )
+                else:
+                    orphan_rows = self.con.execute("SELECT chunk_id FROM chunk_meta").fetchall()
+                    for (cid,) in orphan_rows:
+                        self.con.execute("DELETE FROM chunks_vec WHERE chunk_id=?", (cid,))
+                    self.con.execute("DELETE FROM chunk_meta")
 
-            if texts_to_embed:
-                vecs = _embed.embed_documents(texts_to_embed)
-                if vecs is not None:
-                    for (doc_path, heading, bh), vec in zip(chunk_metas, vecs):
-                        cur = self.con.execute(
-                            "INSERT INTO chunk_meta(doc_path, heading, body_hash) VALUES (?,?,?)",
-                            (doc_path, heading, bh),
-                        )
-                        cid = cur.lastrowid
-                        self.con.execute(
-                            "INSERT INTO chunks_vec(chunk_id, embedding) VALUES (?,?)",
-                            (cid, _pack(vec)),
-                        )
+            if vecs is not None:
+                for (doc_path, heading, bh), vec in zip(chunk_metas, vecs):
+                    cur = self.con.execute(
+                        "INSERT INTO chunk_meta(doc_path, heading, body_hash) VALUES (?,?,?)",
+                        (doc_path, heading, bh),
+                    )
+                    cid = cur.lastrowid
+                    self.con.execute(
+                        "INSERT INTO chunks_vec(chunk_id, embedding) VALUES (?,?)",
+                        (cid, _pack(vec)),
+                    )
 
             # Upsert vec_meta
             self.con.execute("DELETE FROM vec_meta")
             self.con.execute(
                 "INSERT INTO vec_meta(model_id, revision, dim) VALUES (?,?,?)",
-                (_embed.MODEL_ID, _embed.MODEL_REVISION, _embed.DIM),
+                (_embed.MODEL_ID, _embed.model_revision(), _embed.DIM),
             )
 
         self.con.commit()
 
-    def search(
+    def search(self, query: str, statuses: list[str] | None, limit: int) -> list[tuple[str, float]]:
+        with self._lock:
+            return self._search_locked(query, statuses, limit)
+
+    def _search_locked(
         self, query: str, statuses: list[str] | None, limit: int
     ) -> list[tuple[str, float]]:
         # --- BM25 (always) ---
         sql = (
-            "SELECT path, bm25(docs, 0.0, 0.0, 10.0, 5.0, 1.0) AS rank FROM docs "
-            "WHERE docs MATCH ?"
+            "SELECT path, bm25(docs, 0.0, 0.0, 10.0, 5.0, 1.0) AS rank FROM docs WHERE docs MATCH ?"
         )
         params: list[object] = [fts_query(query)]
         if statuses:
@@ -286,19 +297,22 @@ class HybridBackend:
             # FTS query error (e.g. empty query token) → no results
             bm25_raw = []
 
-        if not _embed.EMBED_AVAILABLE:
+        if not _embed.is_available():
             return bm25_raw[:limit]
 
-        # --- Vector KNN ---
-        qvec = _embed.embed_query(query)
-        if qvec is None:
-            return bm25_raw[:limit]
+        try:
+            # --- Vector KNN ---
+            qvec = _embed.embed_query(query)
+            if qvec is None:
+                return bm25_raw[:limit]
 
-        knn_rows = self.con.execute(
-            "SELECT chunk_id, distance FROM chunks_vec "
-            "WHERE embedding MATCH ? AND k=?",
-            (_pack(qvec), limit * 4),
-        ).fetchall()
+            knn_rows = self.con.execute(
+                "SELECT chunk_id, distance FROM chunks_vec WHERE embedding MATCH ? AND k=?",
+                (_pack(qvec), limit * 4),
+            ).fetchall()
+        except Exception as exc:
+            logger.warning("hybrid vector search failed (%s); returning BM25 results", exc)
+            return bm25_raw[:limit]
 
         # Map chunk_id → doc_path, keep best (min distance = max similarity) per doc
         chunk_ids = [row[0] for row in knn_rows]
@@ -345,7 +359,9 @@ class HybridBackend:
             return []
 
         # Min-max normalize BM25 (already negated → higher = better)
-        bm25_vals = list(bm25_dict.values()) + [0.0]  # anchor at 0 so absent-doc default is in-range
+        bm25_vals = list(bm25_dict.values()) + [
+            0.0
+        ]  # anchor at 0 so absent-doc default is in-range
         bm25_min, bm25_max = min(bm25_vals), max(bm25_vals)
 
         # Min-max normalize vector similarities

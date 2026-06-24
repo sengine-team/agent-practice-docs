@@ -1,6 +1,6 @@
 [project]
 name = "docgraph-mcp"
-version = "0.1.0"
+version = "0.2.2"
 description = "Queryable graph + lexical search over a repo's markdown, as a CLI and an MCP server."
 license = "MIT"
 requires-python = ">=3.12"
@@ -30,16 +30,65 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/docgraph"]
 
+[tool.hatch.build.targets.sdist]
+include = [
+    "/src/docgraph",
+    "/skills",
+    "/.codex-plugin/plugin.json",
+    "/.claude-plugin/plugin.json",
+    "/README.md",
+    "/LICENSE",
+    "/pyproject.toml",
+]
+exclude = [
+    "/.github",
+    "/.superpowers",
+    "/.venv",
+    "/dist",
+    "/docs",
+    "/scripts",
+    "/tests",
+    "/Makefile",
+    "/install.sh",
+    "/uv.lock",
+]
+
 [dependency-groups]
-dev = ["pytest>=8", "ruff", "basedpyright"]
+test = [
+    "pytest>=8",
+    "pytest-xdist>=3.8.0",
+]
+lint = [
+    "basedpyright>=1.39.8",
+    "gitlint>=0.19.1",
+    "pre-commit>=4.2.0",
+    "ruff>=0.15.18",
+]
+dev = [
+    { include-group = "test" },
+    { include-group = "lint" },
+]
+all-dev = [
+    { include-group = "dev" },
+]
+
+[tool.uv]
+required-version = ">=0.11.16"
 
 [tool.ruff]
+line-length = 100
 target-version = "py312"
+extend-exclude = ["dist"]
 
-# REQUIRED: default basedpyright errors on bare `dict` annotations (8 errors at
-# the Task 16 gate). "standard" mode clears them. Verified during red-team.
+[tool.ruff.lint.isort]
+known-first-party = ["docgraph"]
+
 [tool.basedpyright]
-typeCheckingMode = "standard"
+include = ["src", "tests", "scripts"]
+exclude = ["**/__pycache__", ".venv", "dist"]
+pythonVersion = "3.12"
+typeCheckingMode = "strict"
 
 [tool.pytest.ini_options]
+addopts = ["-ra", "--strict-config", "--strict-markers"]
 testpaths = ["tests"]

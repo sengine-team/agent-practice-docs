@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from markdown_it import MarkdownIt
 
 from docgraph.slug import SlugCounter
+from docgraph.type_defs import AgentAttrs
 
 _EXTERNAL = re.compile(r"^[a-z][a-z0-9+.\-]*://", re.IGNORECASE)
 _INDEX_ROW = re.compile(r"^[-*]\s*\*\*(?P<key>[^:*]+):\*\*\s*(?P<val>.+?)\s*$")
@@ -25,7 +26,7 @@ class ParsedDoc:
     title: str | None
     links: list[ParsedLink]
     heading_slugs: list[str]
-    agent_index: dict | None
+    agent_index: AgentAttrs | None
     line_count: int
     word_count: int
     warnings: list[str] = field(default_factory=list)
@@ -89,9 +90,9 @@ def parse_markdown(text: str) -> ParsedDoc:
     )
 
 
-def _parse_agent_index(text: str) -> dict | None:
+def _parse_agent_index(text: str) -> AgentAttrs | None:
     lines = text.splitlines()
-    out: dict[str, str] = {}
+    out: AgentAttrs = {}
     in_block = False
     for line in lines:
         if line.strip().lower().startswith("## agent index"):

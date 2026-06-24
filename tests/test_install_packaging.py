@@ -1,0 +1,798 @@
+from __future__ import annotations
+
+import os
+import stat
+import subprocess
+import tarfile
+import tomllib
+from pathlib import Path
+
+from tests.conftest import json_list, json_object, json_string, load_json_object
+
+ROOT = Path(__file__).resolve().parents[1]
+PROJECT_VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"][
+    "version"
+]
+MCP_STARTUP_TIMEOUT_SEC = 180
+MCP_TOOL_TIMEOUT_SEC = 600
+
+
+def test_makefile_exposes_local_and_repo_pinned_install_targets() -> None:
+    makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
+
+    for target in (
+        "install:",
+        "install-local:",
+        "install-repo:",
+        "install-cli-local:",
+        "install-cli-repo:",
+        "install-codex-plugin-local:",
+        "install-codex-plugin-repo:",
+        "install-claude-plugin-local:",
+        "install-claude-plugin-repo:",
+        "pre-commit-check:",
+        "plugin-check:",
+        "mcp-startup-smoke:",
+        "mcp-startup-smoke-codex-local:",
+        "mcp-startup-smoke-claude-local:",
+        "repo-ref-check:",
+        "semantic-smoke:",
+        "release-check:",
+    ):
+        assert target in makefile
+
+    assert "./install.sh local" in makefile
+    assert "./install.sh repo" in makefile
+    assert "uv run python scripts/build_plugin.py" in makefile
+    assert "uv run python scripts/validate_plugin_artifacts.py" in makefile
+    assert "uv run python scripts/mcp_startup_smoke.py" in makefile
+    assert "--fixture-repo" in makefile
+    assert "dist/codex-local/plugins/docgraph/.codex-plugin/plugin.json" in makefile
+    assert "dist/claude-local/plugins/docgraph/.claude-plugin/plugin.json" in makefile
+    assert "--host codex" in makefile
+    assert "--host claude" in makefile
+    assert "codex plugin remove docgraph@docgraph-local" in makefile
+    assert "codex plugin remove docgraph@docgraph-repo" in makefile
+    assert "claude plugin uninstall --scope user docgraph@docgraph-local" in makefile
+    assert "claude plugin uninstall --scope user docgraph@docgraph-repo" in makefile
+    assert "DOCGRAPH_REQUIRE_SEMANTIC=1 uv run pytest" in makefile
+    assert "release-check: ci repo-ref-check" in makefile
+
+
+def test_install_script_supports_dry_run_for_repo_and_local_modes() -> None:
+    script = ROOT / "install.sh"
+    assert script.exists()
+    assert script.stat().st_mode & stat.S_IXUSR
+
+    env = {**os.environ, "DOCGRAPH_REPO_REF": "v9.9.9"}
+    result = subprocess.run(
+        [str(script), "repo", "--host", "codex", "--dry-run", "--skip-ref-check"],
+        cwd=ROOT,
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert "docgraph-mcp" in result.stdout
+    assert "semantic" in result.stdout
+    assert "git+https://github.com/sengine-team/docgraph-mcp@v9.9.9" in result.stdout
+    assert "scripts/build_plugin.py" in result.stdout
+    assert "--host codex" in result.stdout
+    assert "--mode repo" in result.stdout
+    assert "codex plugin marketplace remove docgraph-repo" in result.stdout
+    assert "codex plugin marketplace remove docgraph-local" in result.stdout
+    assert "codex plugin add docgraph@docgraph-repo" in result.stdout
+
+    local = subprocess.run(
+        [str(script), "local", "--host", "none", "--dry-run"],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert "cd " in local.stdout
+    assert "uv tool install --force --reinstall --editable" in local.stdout
+
+
+def test_install_script_dry_run_does_not_require_explicit_host_cli(tmp_path: Path) -> None:
+    env = {**os.environ, "DOCGRAPH_REPO_REF": "v9.9.9", "PATH": f"{tmp_path}:/usr/bin:/bin"}
+    result = subprocess.run(
+        [
+            str(ROOT / "install.sh"),
+            "repo",
+            "--host",
+            "codex",
+            "--dry-run",
+            "--skip-ref-check",
+        ],
+        cwd=ROOT,
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    assert "codex plugin add docgraph@docgraph-repo" in result.stdout
+    assert "codex CLI not found" not in result.stderr
+
+
+def test_install_script_dry_run_validates_repo_ref_by_default(tmp_path: Path) -> None:
+    bare = tmp_path / "remote.git"
+    subprocess.run(["git", "init", "--bare", str(bare)], check=True, capture_output=True)
+
+    env = {
+        **os.environ,
+        "DOCGRAPH_REPO_URL": bare.as_uri(),
+        "DOCGRAPH_REPO_REF": "v9.9.9",
+    }
+    result = subprocess.run(
+        [str(ROOT / "install.sh"), "repo", "--host", "none", "--dry-run"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 1
+    assert "Repo-pinned ref 'v9.9.9' was not found" in result.stderr
+    assert "uv tool install" not in result.stdout
+
+
+def test_install_script_rejects_branch_repo_ref_before_network() -> None:
+    result = subprocess.run(
+        [str(ROOT / "install.sh"), "repo", "--host", "none", "--dry-run", "--ref", "main"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 2
+    assert "semver tag" in result.stderr
+    assert "uv tool install" not in result.stdout
+
+
+def test_install_script_rejects_repo_url_userinfo_before_logging_secret() -> None:
+    secret_url = "https://ghp_EXAMPLESECRET@github.com/org/repo"
+    result = subprocess.run(
+        [
+            str(ROOT / "install.sh"),
+            "repo",
+            "--host",
+            "none",
+            "--dry-run",
+            "--repo-url",
+            secret_url,
+            "--ref",
+            "v1.2.3",
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 2
+    assert "must not include credentials" in result.stderr
+    assert "ghp_EXAMPLESECRET" not in result.stdout
+    assert "ghp_EXAMPLESECRET" not in result.stderr
+
+
+def test_install_script_rejects_repo_url_query_secret_before_logging() -> None:
+    secret_url = "https://github.com/org/repo?token=ghp_EXAMPLESECRET"
+    result = subprocess.run(
+        [
+            str(ROOT / "install.sh"),
+            "repo",
+            "--host",
+            "none",
+            "--dry-run",
+            "--skip-ref-check",
+            "--repo-url",
+            secret_url,
+            "--ref",
+            "v1.2.3",
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 2
+    assert "must not include credentials" in result.stderr
+    assert "ghp_EXAMPLESECRET" not in result.stdout
+    assert "ghp_EXAMPLESECRET" not in result.stderr
+
+
+def test_install_script_rejects_token_scp_style_repo_url_before_logging() -> None:
+    secret_url = "ghp_EXAMPLESECRET@github.com:org/repo"
+    result = subprocess.run(
+        [
+            str(ROOT / "install.sh"),
+            "repo",
+            "--host",
+            "none",
+            "--dry-run",
+            "--skip-ref-check",
+            "--repo-url",
+            secret_url,
+            "--ref",
+            "v1.2.3",
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 2
+    assert "scp-style user must be 'git'" in result.stderr
+    assert "ghp_EXAMPLESECRET" not in result.stdout
+    assert "ghp_EXAMPLESECRET" not in result.stderr
+
+
+def test_install_script_fails_real_repo_mode_for_missing_ref(tmp_path: Path) -> None:
+    bare = tmp_path / "remote.git"
+    subprocess.run(["git", "init", "--bare", str(bare)], check=True, capture_output=True)
+
+    env = {
+        **os.environ,
+        "DOCGRAPH_REPO_URL": bare.as_uri(),
+        "DOCGRAPH_REPO_REF": "v9.9.9",
+    }
+    result = subprocess.run(
+        [str(ROOT / "install.sh"), "repo", "--host", "none"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode != 0
+    assert "Repo-pinned ref 'v9.9.9' was not found" in result.stderr
+
+
+def _fake_executable(path: Path) -> None:
+    path.write_text("#!/usr/bin/env sh\nexit 0\n", encoding="utf-8")
+    path.chmod(0o755)
+
+
+def _fake_host_cli(path: Path, log_path: Path, fail_command: str) -> None:
+    path.write_text(
+        "\n".join(
+            [
+                "#!/usr/bin/env sh",
+                f"printf '%s\\n' \"$*\" >> {str(log_path)!r}",
+                f'if [ "$1 $2 $3" = "{fail_command}" ]; then',
+                "  exit 17",
+                "fi",
+                "exit 0",
+                "",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    path.chmod(0o755)
+
+
+def test_install_script_auto_detects_host_clis_for_reinstall(tmp_path: Path) -> None:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    _fake_executable(bin_dir / "claude")
+    _fake_executable(bin_dir / "codex")
+    env = {**os.environ, "PATH": f"{bin_dir}:/usr/bin:/bin"}
+
+    result = subprocess.run(
+        [str(ROOT / "install.sh"), "local", "--skip-cli", "--dry-run"],
+        cwd=ROOT,
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    assert "claude plugin marketplace remove docgraph-local" in result.stdout
+    assert "claude plugin uninstall --scope user docgraph@docgraph-local" in result.stdout
+    assert "claude plugin uninstall --scope user docgraph@docgraph-repo" in result.stdout
+    assert "claude plugin install --scope user docgraph@docgraph-local" in result.stdout
+    assert "codex plugin marketplace remove docgraph-local" in result.stdout
+    assert "codex plugin add docgraph@docgraph-local" in result.stdout
+
+
+def test_install_script_rejects_short_commit_sha_repo_ref_before_network() -> None:
+    result = subprocess.run(
+        [str(ROOT / "install.sh"), "repo", "--host", "none", "--dry-run", "--ref", "123abcd"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 2
+    assert "full commit SHA" in result.stderr
+    assert "uv tool install" not in result.stdout
+
+
+def test_install_script_auto_skips_missing_host_clis(tmp_path: Path) -> None:
+    env = {**os.environ, "PATH": f"{tmp_path}:/usr/bin:/bin"}
+    result = subprocess.run(
+        [str(ROOT / "install.sh"), "local", "--skip-cli", "--dry-run"],
+        cwd=ROOT,
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    assert "Claude Code CLI not found on PATH; skipping Claude plugin reinstall." in result.stdout
+    assert "Codex CLI not found on PATH; skipping Codex plugin reinstall." in result.stdout
+    assert "No Claude/Codex host CLIs found on PATH; CLI install only." in result.stdout
+
+
+def test_install_script_explicit_missing_host_fails_before_build(tmp_path: Path) -> None:
+    env = {**os.environ, "PATH": f"{tmp_path}:/usr/bin:/bin"}
+    result = subprocess.run(
+        [str(ROOT / "install.sh"), "local", "--skip-cli", "--host", "codex"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 1
+    assert "codex CLI not found on PATH" in result.stderr
+    assert "scripts/build_plugin.py" not in result.stdout
+
+
+def test_install_script_stops_when_codex_marketplace_add_fails(tmp_path: Path) -> None:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    log_path = tmp_path / "codex.log"
+    _fake_host_cli(bin_dir / "codex", log_path, "plugin marketplace add")
+    env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"}
+
+    result = subprocess.run(
+        [str(ROOT / "install.sh"), "local", "--skip-cli", "--host", "codex"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 17
+    log = log_path.read_text(encoding="utf-8")
+    assert "plugin marketplace add" in log
+    assert "plugin add docgraph@docgraph-local" not in log
+
+
+def test_install_script_stops_when_claude_marketplace_add_fails(tmp_path: Path) -> None:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    log_path = tmp_path / "claude.log"
+    _fake_host_cli(bin_dir / "claude", log_path, "plugin marketplace add")
+    env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"}
+
+    result = subprocess.run(
+        [str(ROOT / "install.sh"), "local", "--skip-cli", "--host", "claude"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 17
+    log = log_path.read_text(encoding="utf-8")
+    assert "plugin marketplace add" in log
+    assert "plugin install --scope user docgraph@docgraph-local" not in log
+
+
+def test_build_plugin_generates_codex_local_marketplace(tmp_path: Path) -> None:
+    target = tmp_path / "codex-local"
+    subprocess.run(
+        [
+            "uv",
+            "run",
+            "python",
+            "scripts/build_plugin.py",
+            "--host",
+            "codex",
+            "--mode",
+            "local",
+            "--target",
+            str(target),
+            "--cachebuster",
+            "test",
+        ],
+        cwd=ROOT,
+        check=True,
+    )
+
+    marketplace = load_json_object(target / ".agents" / "plugins" / "marketplace.json")
+    assert marketplace["name"] == "docgraph-local"
+    plugins = json_list(marketplace["plugins"])
+    first_plugin = json_object(plugins[0])
+    assert first_plugin["source"] == {
+        "source": "local",
+        "path": "./plugins/docgraph",
+    }
+
+    plugin_root = target / "plugins" / "docgraph"
+    manifest = load_json_object(plugin_root / ".codex-plugin" / "plugin.json")
+
+    assert manifest["version"] == f"{PROJECT_VERSION}+local.test"
+    assert not (plugin_root / ".mcp.json").exists()
+    assert (plugin_root / "skills" / "context-curator" / "SKILL.md").exists()
+
+    mcp_servers = json_object(manifest["mcpServers"])
+    server = json_object(mcp_servers["docgraph"])
+    args = json_list(server["args"])
+    assert server["command"] == "uv"
+    assert args == [
+        "run",
+        "--project",
+        str(ROOT),
+        "--extra",
+        "semantic",
+        "docgraph-mcp",
+    ]
+    assert server["startup_timeout_sec"] == MCP_STARTUP_TIMEOUT_SEC
+    assert server["tool_timeout_sec"] == MCP_TOOL_TIMEOUT_SEC
+
+
+def test_build_plugin_generates_claude_repo_pinned_marketplace(tmp_path: Path) -> None:
+    target = tmp_path / "claude-repo"
+    subprocess.run(
+        [
+            "uv",
+            "run",
+            "python",
+            "scripts/build_plugin.py",
+            "--host",
+            "claude",
+            "--mode",
+            "repo",
+            "--target",
+            str(target),
+            "--repo-ref",
+            "v9.9.9",
+        ],
+        cwd=ROOT,
+        check=True,
+    )
+
+    marketplace = load_json_object(target / ".claude-plugin" / "marketplace.json")
+    assert marketplace["name"] == "docgraph-repo"
+    plugins = json_list(marketplace["plugins"])
+    first_plugin = json_object(plugins[0])
+    assert first_plugin["source"] == "./plugins/docgraph"
+
+    plugin_root = target / "plugins" / "docgraph"
+    manifest = load_json_object(plugin_root / ".claude-plugin" / "plugin.json")
+    author = json_object(manifest["author"])
+    assert author["name"] == "sengine-team"
+    assert (plugin_root / "skills" / "spec-retirer" / "SKILL.md").exists()
+
+    mcp_servers = json_object(manifest["mcpServers"])
+    server = json_object(mcp_servers["docgraph"])
+    args = json_list(server["args"])
+    assert server["command"] == "uvx"
+    assert args == [
+        "--from",
+        "docgraph-mcp[semantic] @ git+https://github.com/sengine-team/docgraph-mcp@v9.9.9",
+        "docgraph-mcp",
+    ]
+    assert server["startup_timeout_sec"] == MCP_STARTUP_TIMEOUT_SEC
+    assert server["tool_timeout_sec"] == MCP_TOOL_TIMEOUT_SEC
+
+
+def test_build_plugin_rejects_repo_url_userinfo(tmp_path: Path) -> None:
+    target = tmp_path / "codex-repo"
+    result = subprocess.run(
+        [
+            "uv",
+            "run",
+            "python",
+            "scripts/build_plugin.py",
+            "--host",
+            "codex",
+            "--mode",
+            "repo",
+            "--target",
+            str(target),
+            "--repo-url",
+            "https://ghp_EXAMPLESECRET@github.com/org/repo",
+            "--repo-ref",
+            "v1.2.3",
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode != 0
+    assert "must not include credentials" in result.stderr
+    assert not target.exists()
+
+
+def test_build_plugin_rejects_repo_url_query_secret(tmp_path: Path) -> None:
+    target = tmp_path / "codex-repo"
+    result = subprocess.run(
+        [
+            "uv",
+            "run",
+            "python",
+            "scripts/build_plugin.py",
+            "--host",
+            "codex",
+            "--mode",
+            "repo",
+            "--target",
+            str(target),
+            "--repo-url",
+            "https://github.com/org/repo?token=ghp_EXAMPLESECRET",
+            "--repo-ref",
+            "v1.2.3",
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode != 0
+    assert "must not include credentials" in result.stderr
+    assert "ghp_EXAMPLESECRET" not in result.stderr
+    assert not target.exists()
+
+
+def test_build_plugin_rejects_token_scp_style_repo_url(tmp_path: Path) -> None:
+    target = tmp_path / "codex-repo"
+    result = subprocess.run(
+        [
+            "uv",
+            "run",
+            "python",
+            "scripts/build_plugin.py",
+            "--host",
+            "codex",
+            "--mode",
+            "repo",
+            "--target",
+            str(target),
+            "--repo-url",
+            "ghp_EXAMPLESECRET@github.com:org/repo",
+            "--repo-ref",
+            "v1.2.3",
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode != 0
+    assert "scp-style user must be 'git'" in result.stderr
+    assert "ghp_EXAMPLESECRET" not in result.stderr
+    assert not target.exists()
+
+
+def test_build_plugin_rejects_branch_repo_ref(tmp_path: Path) -> None:
+    target = tmp_path / "codex-repo"
+    result = subprocess.run(
+        [
+            "uv",
+            "run",
+            "python",
+            "scripts/build_plugin.py",
+            "--host",
+            "codex",
+            "--mode",
+            "repo",
+            "--target",
+            str(target),
+            "--repo-ref",
+            "main",
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode != 0
+    assert "semver tag or full commit SHA" in result.stderr
+    assert not target.exists()
+
+
+def test_build_plugin_rejects_short_commit_sha_repo_ref(tmp_path: Path) -> None:
+    target = tmp_path / "codex-repo"
+    result = subprocess.run(
+        [
+            "uv",
+            "run",
+            "python",
+            "scripts/build_plugin.py",
+            "--host",
+            "codex",
+            "--mode",
+            "repo",
+            "--target",
+            str(target),
+            "--repo-ref",
+            "123abcd",
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode != 0
+    assert "full commit SHA" in result.stderr
+    assert not target.exists()
+
+
+def test_repo_owned_plugin_artifact_validator_passes() -> None:
+    subprocess.run(
+        ["make", "build-plugins-local"],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    subprocess.run(
+        ["make", "build-plugins-repo"],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    result = subprocess.run(
+        ["uv", "run", "python", "scripts/validate_plugin_artifacts.py"],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    assert "Repo-owned plugin artifact validation passed" in result.stdout
+
+
+def test_build_plugin_refuses_to_delete_unmarked_external_target(tmp_path: Path) -> None:
+    target = tmp_path / "victim"
+    target.mkdir()
+    (target / "important.txt").write_text("keep\n", encoding="utf-8")
+
+    result = subprocess.run(
+        [
+            "uv",
+            "run",
+            "python",
+            "scripts/build_plugin.py",
+            "--host",
+            "codex",
+            "--mode",
+            "local",
+            "--target",
+            str(target),
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode != 0
+    assert (target / "important.txt").read_text(encoding="utf-8") == "keep\n"
+    assert "refusing to remove existing unmarked target" in result.stderr
+
+
+def test_build_plugin_marketplace_identity_comes_from_mode(tmp_path: Path) -> None:
+    target = tmp_path / "custom-name"
+    subprocess.run(
+        [
+            "uv",
+            "run",
+            "python",
+            "scripts/build_plugin.py",
+            "--host",
+            "codex",
+            "--mode",
+            "local",
+            "--target",
+            str(target),
+        ],
+        cwd=ROOT,
+        check=True,
+    )
+
+    marketplace = load_json_object(target / ".agents" / "plugins" / "marketplace.json")
+    assert marketplace["name"] == "docgraph-local"
+    interface = json_object(marketplace["interface"])
+    assert interface["displayName"] == "docgraph Local"
+
+
+def test_build_plugin_default_local_cachebuster_changes(tmp_path: Path) -> None:
+    one = tmp_path / "one"
+    two = tmp_path / "two"
+    for target in (one, two):
+        subprocess.run(
+            [
+                "uv",
+                "run",
+                "python",
+                "scripts/build_plugin.py",
+                "--host",
+                "codex",
+                "--mode",
+                "local",
+                "--target",
+                str(target),
+            ],
+            cwd=ROOT,
+            check=True,
+        )
+
+    one_manifest = load_json_object(one / "plugins" / "docgraph" / ".codex-plugin" / "plugin.json")
+    two_manifest = load_json_object(two / "plugins" / "docgraph" / ".codex-plugin" / "plugin.json")
+    v1 = json_string(one_manifest["version"])
+    v2 = json_string(two_manifest["version"])
+    assert v1 != v2
+    assert v1.startswith(f"{PROJECT_VERSION}+local.")
+    assert v2.startswith(f"{PROJECT_VERSION}+local.")
+
+
+def test_sdist_excludes_dev_and_build_artifacts(tmp_path: Path) -> None:
+    out_dir = tmp_path / "dist"
+    subprocess.run(
+        ["uv", "build", "--sdist", "--out-dir", str(out_dir)],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    archives = sorted(out_dir.glob("*.tar.gz"))
+    assert len(archives) == 1
+    with tarfile.open(archives[0]) as archive:
+        names = archive.getnames()
+
+    assert any(name.endswith("/src/docgraph/__init__.py") for name in names)
+    assert any(name.endswith("/skills/context-curator/SKILL.md") for name in names)
+    forbidden = (
+        "/.github/",
+        "/.superpowers/",
+        "/dist/",
+        "/docs/",
+        "/scripts/",
+        "/tests/",
+        "/Makefile",
+        "/install.sh",
+        "/uv.lock",
+    )
+    assert not any(any(part in f"/{name}" for part in forbidden) for name in names)
+
+
+def test_pyproject_and_precommit_define_dev_gates() -> None:
+    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    groups = pyproject["dependency-groups"]
+    lint_deps = "\n".join(groups["lint"])
+
+    assert pyproject["tool"]["uv"]["required-version"] == ">=0.11.16"
+    assert any(item["include-group"] == "lint" for item in groups["dev"])
+    assert any(item["include-group"] == "test" for item in groups["dev"])
+    assert "pre-commit" in lint_deps
+    assert "gitlint" in lint_deps
+    assert pyproject["tool"]["ruff"]["line-length"] == 100
+    assert pyproject["tool"]["basedpyright"]["include"] == ["src", "tests", "scripts"]
+    assert "/tests" in pyproject["tool"]["hatch"]["build"]["targets"]["sdist"]["exclude"]
+    assert "/skills" in pyproject["tool"]["hatch"]["build"]["targets"]["sdist"]["include"]
+
+    precommit = (ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8")
+    for expected in (
+        "default_install_hook_types: [pre-commit, commit-msg]",
+        "pre-commit/pre-commit-hooks",
+        "gitleaks/gitleaks",
+        "astral-sh/ruff-pre-commit",
+        "uv-lock-check",
+        "basedpyright",
+        "jorisroovers/gitlint",
+    ):
+        assert expected in precommit
+
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert "uv sync --locked --group all-dev --extra semantic" in workflow
+    assert "make ci" in workflow
+    assert "make repo-ref-check" in workflow
+    assert "startsWith(github.ref, 'refs/tags/')" in workflow

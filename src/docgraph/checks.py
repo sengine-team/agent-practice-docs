@@ -54,7 +54,13 @@ def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
             s, d = g.nodes.get(e.src), g.nodes.get(e.dst)
             if s and d and s.level and d.level and _LATTICE[s.level] > _LATTICE[d.level]:
                 out.append(
-                    Issue("level_violation", e.src, f"{s.level.value}->{d.level.value}", e.source_line, "error")
+                    Issue(
+                        "level_violation",
+                        e.src,
+                        f"{s.level.value}->{d.level.value}",
+                        e.source_line,
+                        "error",
+                    )
                 )
 
     if want("kind_level_mismatch") and cfg.kind_level_matrix:
@@ -62,13 +68,23 @@ def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
             if node.kind and node.level:
                 allowed = cfg.kind_level_matrix.get(node.kind.value)
                 if allowed is not None and node.level.value not in allowed:
-                    out.append(Issue("kind_level_mismatch", path, f"{node.kind.value}/{node.level.value}", None, "error"))
+                    out.append(
+                        Issue(
+                            "kind_level_mismatch",
+                            path,
+                            f"{node.kind.value}/{node.level.value}",
+                            None,
+                            "error",
+                        )
+                    )
 
     if want("over_budget"):
         for path, node in g.nodes.items():
             cap = cfg.budgets.get(node.kind.value) if node.kind else None
             if cap is not None and node.line_count > cap:
-                out.append(Issue("over_budget", path, f"{node.line_count}>{cap} lines", None, "warning"))
+                out.append(
+                    Issue("over_budget", path, f"{node.line_count}>{cap} lines", None, "warning")
+                )
 
     if want("contradiction"):
         # Run path-inference ALONGSIDE the declared status so the two can be compared
@@ -78,18 +94,48 @@ def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
                 continue
             implied = infer_attrs(path, cfg.infer_map).get("status")
             if implied in _DEAD:
-                out.append(Issue("contradiction", path, f"declared {node.status.value}, path implies {implied}", None, "warning"))
+                out.append(
+                    Issue(
+                        "contradiction",
+                        path,
+                        f"declared {node.status.value}, path implies {implied}",
+                        None,
+                        "warning",
+                    )
+                )
 
     if want("schema_skew") and cfg.schema_skew():
-        out.append(Issue("schema_skew", "docgraph.toml", f"schema_version={cfg.schema_version}", None, "error"))
+        out.append(
+            Issue(
+                "schema_skew",
+                "docgraph.toml",
+                f"schema_version={cfg.schema_version}",
+                None,
+                "error",
+            )
+        )
 
     if want("legacy_unverified") and cfg.workflow.enabled and cfg.workflow.legacy_unverified:
         for path, node in g.nodes.items():
-            if node.provenance.value == "inferred" and node.status and node.status.value in _LIVE and node.stale_since:
-                out.append(Issue("legacy_unverified", path, "inferred-active + stale: verify status", None, "advisory"))
+            if (
+                node.provenance.value == "inferred"
+                and node.status
+                and node.status.value in _LIVE
+                and node.stale_since
+            ):
+                out.append(
+                    Issue(
+                        "legacy_unverified",
+                        path,
+                        "inferred-active + stale: verify status",
+                        None,
+                        "advisory",
+                    )
+                )
 
     if want("missing_section") and cfg.workflow.enabled and cfg.workflow.required_sections:
         from docgraph.slug import github_slug
+
         for path, node in g.nodes.items():
             if not node.kind:
                 continue
@@ -97,20 +143,35 @@ def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
             have = set(node.headings)
             for title in required:
                 if github_slug(title) not in have:
-                    out.append(Issue("missing_section", path, f"missing required section '{title}'", None, "error"))
+                    out.append(
+                        Issue(
+                            "missing_section",
+                            path,
+                            f"missing required section '{title}'",
+                            None,
+                            "error",
+                        )
+                    )
 
-    if want("missing_frontmatter") and cfg.workflow.enabled and cfg.workflow.enforce_frontmatter_on_touched:
+    if (
+        want("missing_frontmatter")
+        and cfg.workflow.enabled
+        and cfg.workflow.enforce_frontmatter_on_touched
+    ):
         from docgraph.gitdiff import base_resolves, touched_md
+
         base = cfg.workflow.frontmatter_base
         if not base_resolves(index.repo_root, base):
             if want("workflow_config"):
-                out.append(Issue(
-                    "workflow_config",
-                    "docgraph.toml",
-                    f"frontmatter_base '{base}' does not resolve; enforce_frontmatter_on_touched is not comparing against a base",
-                    None,
-                    "advisory",
-                ))
+                out.append(
+                    Issue(
+                        "workflow_config",
+                        "docgraph.toml",
+                        f"frontmatter_base '{base}' does not resolve; enforce_frontmatter_on_touched is not comparing against a base",
+                        None,
+                        "advisory",
+                    )
+                )
         else:
             touched = touched_md(index.repo_root, base)
             for path, node in g.nodes.items():
@@ -118,7 +179,15 @@ def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
                     continue
                 text = index.bodies.get(path, "")
                 if "**Status:**" not in text or "**Last verified:**" not in text:
-                    out.append(Issue("missing_frontmatter", path, "missing metadata block on touched doc", None, "error"))
+                    out.append(
+                        Issue(
+                            "missing_frontmatter",
+                            path,
+                            "missing metadata block on touched doc",
+                            None,
+                            "error",
+                        )
+                    )
 
     out.sort(key=lambda i: (i.type, i.path))
     return out

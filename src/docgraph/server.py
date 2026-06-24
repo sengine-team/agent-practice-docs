@@ -14,13 +14,15 @@ from docgraph.model import EdgeKind
 from docgraph.safety import resolve_within
 from docgraph.search import search_docs
 
+type McpObject = dict[str, object]
+
 
 @dataclass
 class Tools:
     index: Index
     repo: Path
     db: Path
-    _lock: threading.Lock = field(default_factory=threading.Lock, compare=False, repr=False)
+    _lock: threading.RLock = field(default_factory=threading.RLock, compare=False, repr=False)
 
     def _ensure_fresh(self) -> None:
         """On-read freshness: rebuild if any discovered file changed (never serve stale).
@@ -35,6 +37,9 @@ class Tools:
             if current_mtimes(self.repo, self.index.config) != self.index.mtimes:
                 self.index = build_index(self.repo, self.index.config, self.db)
 
+    def ensure_fresh(self) -> None:
+        self._ensure_fresh()
+
     def find_docs(
         self,
         query: str,
@@ -42,15 +47,16 @@ class Tools:
         kinds: list[str] | None = None,
         levels: list[str] | None = None,
         statuses: list[str] | None = None,
-    ) -> list[dict]:
+    ) -> list[McpObject]:
         self._ensure_fresh()
-        stamp = self.index.reindexed_at
-        return [
-            {**vars(h), "reindexed_at": stamp}
-            for h in search_docs(
-                self.index, query, kinds=kinds, levels=levels, statuses=statuses, limit=limit
-            )
-        ]
+        with self._lock:
+            stamp = self.index.reindexed_at
+            return [
+                {**vars(h), "reindexed_at": stamp}
+                for h in search_docs(
+                    self.index, query, kinds=kinds, levels=levels, statuses=statuses, limit=limit
+                )
+            ]
 
     def doc_neighbors(
         self,
@@ -58,74 +64,83 @@ class Tools:
         depth: int = 1,
         edge_kinds: list[str] | None = None,
         direction: str = "both",
-    ) -> dict:
+    ) -> McpObject:
         self._ensure_fresh()
-        # Coerce string edge_kinds to EdgeKind values; silently ignore unknowns
-        ek: list[EdgeKind] | None = None
-        if edge_kinds is not None:
-            coerced: list[EdgeKind] = []
-            for k in edge_kinds:
-                try:
-                    coerced.append(EdgeKind(k))
-                except ValueError:
-                    pass
-            ek = coerced or None
-        edges = self.index.graph.neighbors(path, edge_kinds=ek, direction=direction, depth=depth)
-        node = self.index.graph.nodes.get(path)
-        return {
-            "node": node.model_dump(mode="json") if node else None,
-            "edges": [e.model_dump(mode="json") for e in edges],
-            "reindexed_at": self.index.reindexed_at,
-        }
+        with self._lock:
+            # Coerce string edge_kinds to EdgeKind values; silently ignore unknowns
+            ek: list[EdgeKind] | None = None
+            if edge_kinds is not None:
+                coerced: list[EdgeKind] = []
+                for k in edge_kinds:
+                    try:
+                        coerced.append(EdgeKind(k))
+                    except ValueError:
+                        pass
+                ek = coerced or None
+            edges = self.index.graph.neighbors(
+                path, edge_kinds=ek, direction=direction, depth=depth
+            )
+            node = self.index.graph.nodes.get(path)
+            return {
+                "node": node.model_dump(mode="json") if node else None,
+                "edges": [e.model_dump(mode="json") for e in edges],
+                "reindexed_at": self.index.reindexed_at,
+            }
 
-    def get_doc(self, path: str, include_body: bool = False) -> dict:
+    def get_doc(self, path: str, include_body: bool = False) -> McpObject:
         self._ensure_fresh()
-        # Safety check always runs, regardless of include_body
-        safe = resolve_within(self.index.repo_root, self.index.config.roots, path)
-        node = self.index.graph.nodes.get(path)
-        result: dict = {
-            "node": node.model_dump(mode="json") if node else None,
-            "reindexed_at": self.index.reindexed_at,
-        }
-        if include_body:
-            result["body"] = safe.read_text(encoding="utf-8", errors="replace")
-        return result
+        with self._lock:
+            # Safety check always runs, regardless of include_body
+            safe = resolve_within(self.index.repo_root, self.index.config.roots, path)
+            node = self.index.graph.nodes.get(path)
+            result: McpObject = {
+                "node": node.model_dump(mode="json") if node else None,
+                "reindexed_at": self.index.reindexed_at,
+            }
+            if include_body:
+                result["body"] = safe.read_text(encoding="utf-8", errors="replace")
+            return result
 
-    def status(self) -> dict:
+    def status(self) -> McpObject:
         """Health summary: node/edge/issue counts, backend type, embedding availability."""
         from docgraph import embed as _embed
         from docgraph.hybrid import HybridBackend
 
-        backend_name = "hybrid" if isinstance(self.index.backend, HybridBackend) else "lexical"
-        issue_count = len(list_issues(self.index))
-        device: str | None = None
-        if _embed.EMBED_AVAILABLE:
-            import torch
-            device = "cuda" if torch.cuda.is_available() else "cpu"
-        return {
-            "node_count": len(self.index.graph.nodes),
-            "edge_count": len(self.index.graph.edges),
-            "issue_count": issue_count,
-            "reindexed_at": self.index.reindexed_at,
-            "backend": backend_name,
-            "embeddings_available": _embed.EMBED_AVAILABLE,
-            "device": device,
-        }
-
-    def list_issues_tool(self, types: list[str] | None = None) -> list[dict]:
         self._ensure_fresh()
-        return [vars(i) for i in list_issues(self.index, types=types)]
+        with self._lock:
+            backend_name = "hybrid" if isinstance(self.index.backend, HybridBackend) else "lexical"
+            issue_count = len(list_issues(self.index))
+            device: str | None = None
+            if _embed.is_available():
+                import torch
 
-    def reindex(self) -> dict:
-        start = datetime.now()
-        self.index = build_index(self.repo, self.index.config, self.db)
-        return {
-            "nodes": len(self.index.graph.nodes),
-            "edges": len(self.index.graph.edges),
-            "duration_ms": int((datetime.now() - start).total_seconds() * 1000),
-            "warnings": sum(len(n.parse_warnings) for n in self.index.graph.nodes.values()),
-            "reindexed_at": self.index.reindexed_at,
-        }
+                device = "cuda" if torch.cuda.is_available() else "cpu"
+            return {
+                "node_count": len(self.index.graph.nodes),
+                "edge_count": len(self.index.graph.edges),
+                "issue_count": issue_count,
+                "reindexed_at": self.index.reindexed_at,
+                "backend": backend_name,
+                "embeddings_available": _embed.is_available(),
+                "device": device,
+            }
+
+    def list_issues_tool(self, types: list[str] | None = None) -> list[McpObject]:
+        self._ensure_fresh()
+        with self._lock:
+            return [vars(i) for i in list_issues(self.index, types=types)]
+
+    def reindex(self) -> McpObject:
+        with self._lock:
+            start = datetime.now()
+            self.index = build_index(self.repo, self.index.config, self.db)
+            return {
+                "nodes": len(self.index.graph.nodes),
+                "edges": len(self.index.graph.edges),
+                "duration_ms": int((datetime.now() - start).total_seconds() * 1000),
+                "warnings": sum(len(n.parse_warnings) for n in self.index.graph.nodes.values()),
+                "reindexed_at": self.index.reindexed_at,
+            }
 
 
 def build_tools(repo: Path) -> Tools:
@@ -135,9 +150,25 @@ def build_tools(repo: Path) -> Tools:
     return Tools(index=build_index(repo, cfg, db), repo=repo, db=db)
 
 
+@dataclass
+class LazyTools:
+    repo: Path
+    _tools: Tools | None = None
+    _lock: threading.RLock = field(default_factory=threading.RLock, compare=False, repr=False)
+
+    def get(self) -> Tools:
+        tools = self._tools
+        if tools is not None:
+            return tools
+        with self._lock:
+            if self._tools is None:
+                self._tools = build_tools(self.repo)
+            return self._tools
+
+
 def build_server(repo: Path) -> FastMCP:
     mcp = FastMCP("docgraph")
-    tools = build_tools(repo)
+    lazy_tools = LazyTools(repo)
 
     @mcp.tool()
     def find_docs(
@@ -146,9 +177,11 @@ def build_server(repo: Path) -> FastMCP:
         kinds: list[str] | None = None,
         levels: list[str] | None = None,
         statuses: list[str] | None = None,
-    ) -> list[dict]:
+    ) -> list[McpObject]:
         """Lexical, lifecycle-aware search over the repo's markdown."""
-        return tools.find_docs(query, limit, kinds=kinds, levels=levels, statuses=statuses)
+        return lazy_tools.get().find_docs(
+            query, limit, kinds=kinds, levels=levels, statuses=statuses
+        )
 
     @mcp.tool()
     def doc_neighbors(
@@ -156,29 +189,37 @@ def build_server(repo: Path) -> FastMCP:
         depth: int = 1,
         edge_kinds: list[str] | None = None,
         direction: str = "both",
-    ) -> dict:
+    ) -> McpObject:
         """Graph neighbors (links + backlinks + convention edges) of a doc."""
-        return tools.doc_neighbors(path, depth, edge_kinds=edge_kinds, direction=direction)
+        return lazy_tools.get().doc_neighbors(
+            path, depth, edge_kinds=edge_kinds, direction=direction
+        )
 
     @mcp.tool()
-    def get_doc(path: str, include_body: bool = False) -> dict:
+    def get_doc(path: str, include_body: bool = False) -> McpObject:
         """Fetch a doc's attributes and optionally its body."""
-        return tools.get_doc(path, include_body)
+        return lazy_tools.get().get_doc(path, include_body)
 
     @mcp.tool()
-    def list_issues_tool(types: list[str] | None = None) -> list[dict]:
+    def list_issues_tool(types: list[str] | None = None) -> list[McpObject]:
         """Lifecycle/link issues (dangling, stale, cycle, level, skew)."""
-        return tools.list_issues_tool(types)
+        return lazy_tools.get().list_issues_tool(types)
 
     @mcp.tool()
-    def reindex() -> dict:
+    def reindex() -> McpObject:
         """Rebuild the index from disk."""
-        return tools.reindex()
+        return lazy_tools.get().reindex()
 
     @mcp.tool()
-    def status() -> dict:
+    def status() -> McpObject:
         """Health summary: node/edge/issue counts, backend, embeddings availability."""
-        return tools.status()
+        return lazy_tools.get().status()
+
+    if not all(
+        callable(tool)
+        for tool in (find_docs, doc_neighbors, get_doc, list_issues_tool, reindex, status)
+    ):
+        raise RuntimeError("MCP tool registration failed")
 
     return mcp
 

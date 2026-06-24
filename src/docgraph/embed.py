@@ -1,16 +1,24 @@
 """Lazy-loaded bge-m3 embedding module for docgraph hybrid retrieval.
 
 Module-level singleton: the model loads ONCE on first import (if available).
-All public functions return None when EMBED_AVAILABLE is False — never raise.
+All public functions return None when semantic embeddings are unavailable.
 
 Environment:
   HF_HUB_OFFLINE=1  → disables all HuggingFace network calls (model must be cached).
+  DOCGRAPH_DISABLE_SEMANTIC=1 → disables semantic embeddings without importing torch/ST.
+  DOCGRAPH_MODEL_CACHE=/path → explicit SentenceTransformer/HF model cache.
+  DOCGRAPH_SHARED_AI_CACHE=/path → explicit shared container cache root.
 """
 
 from __future__ import annotations
 
+import importlib
 import logging
 import os
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Literal, Protocol, TypeGuard, cast, overload, runtime_checkable
 
 logger = logging.getLogger(__name__)
 
@@ -19,100 +27,292 @@ MODEL_ID = "BAAI/bge-m3"
 _PINNED_REVISION: str | None = "5617a9f61b028005a4858fdac845db406aefb181"
 
 DIM = 1024
-EMBED_AVAILABLE = False
-MODEL_REVISION = "unknown"
+EMBED_AVAILABLE: bool = False
+MODEL_REVISION: str = "unknown"
 
-_MODEL = None  # SentenceTransformer singleton
+
+@runtime_checkable
+class _CudaModule(Protocol):
+    def is_available(self) -> bool: ...
+    def empty_cache(self) -> None: ...
+
+
+@runtime_checkable
+class _TorchModule(Protocol):
+    cuda: _CudaModule
+
+
+@runtime_checkable
+class _Tokenizer(Protocol):
+    name_or_path: str
+
+
+@runtime_checkable
+class _SentenceModel(Protocol):
+    tokenizer: _Tokenizer
+    device: object
+
+    def encode(
+        self,
+        texts: list[str],
+        *,
+        normalize_embeddings: bool,
+        batch_size: int,
+        show_progress_bar: bool,
+        device: str | None = None,
+    ) -> object: ...
+
+
+@runtime_checkable
+class _ToList(Protocol):
+    def tolist(self) -> object: ...
+
+
+@dataclass
+class _EmbedState:
+    available: bool = False
+    model_revision: str = "unknown"
+    model: _SentenceModel | None = None
+
+
+_STATE = _EmbedState()
 
 # Total estimated tokens per encode batch (prevents GPU OOM on large corpora).
 # Estimated via len(text.split()) * 1.3 — same proxy the chunker uses.
 _TOKEN_BUDGET: int = 4096
 
 
-def _load() -> None:
-    global EMBED_AVAILABLE, MODEL_REVISION, _MODEL
+def is_available() -> bool:
+    value = globals().get("EMBED_AVAILABLE")
+    return value if isinstance(value, bool) else _STATE.available
+
+
+def model_revision() -> str:
+    value = globals().get("MODEL_REVISION")
+    return value if isinstance(value, str) else _STATE.model_revision
+
+
+def current_model() -> _SentenceModel | None:
+    return _STATE.model
+
+
+def model_device() -> str | None:
+    model = current_model()
+    return str(model.device) if model is not None else None
+
+
+def _is_callable(value: object) -> TypeGuard[Callable[..., object]]:
+    return callable(value)
+
+
+def _import_torch() -> _TorchModule | None:
     try:
-        import torch  # type: ignore[import-untyped]  # noqa: F401
-        from sentence_transformers import SentenceTransformer  # type: ignore[import-untyped]  # noqa: F401
+        module = importlib.import_module("torch")
     except ImportError:
-        logger.debug("embed: torch/sentence_transformers not installed — semantic disabled")
-        return
+        return None
+    if not isinstance(module, _TorchModule):
+        raise TypeError("torch module does not expose the expected cuda API")
+    return module
+
+
+def _import_sentence_transformer() -> Callable[..., object] | None:
+    try:
+        module = importlib.import_module("sentence_transformers")
+    except ImportError:
+        return None
+    factory = getattr(module, "SentenceTransformer", None)
+    if not _is_callable(factory):
+        raise TypeError("sentence_transformers.SentenceTransformer is not callable")
+    return factory
+
+
+def _set_available(value: bool) -> None:
+    _STATE.available = value
+    globals()["EMBED_AVAILABLE"] = value
+
+
+def _set_model_revision(value: str) -> None:
+    _STATE.model_revision = value
+    globals()["MODEL_REVISION"] = value
+
+
+def _is_sentence_model(value: object) -> TypeGuard[_SentenceModel]:
+    return isinstance(value, _SentenceModel) and callable(value.encode)
+
+
+def _env_path(name: str) -> Path | None:
+    value = os.environ.get(name)
+    return Path(value).expanduser() if value else None
+
+
+def _shared_ai_cache_root() -> Path | None:
+    return _env_path("DOCGRAPH_SHARED_AI_CACHE")
+
+
+def _preferred_model_cache() -> Path | None:
+    explicit = _env_path("DOCGRAPH_MODEL_CACHE")
+    if explicit is not None:
+        return explicit
+    sentence_transformers_home = _env_path("SENTENCE_TRANSFORMERS_HOME")
+    if sentence_transformers_home is not None:
+        return sentence_transformers_home
+    hf_hub_cache = _env_path("HF_HUB_CACHE")
+    if hf_hub_cache is not None:
+        return hf_hub_cache
+    hf_home = _env_path("HF_HOME")
+    if hf_home is not None:
+        return hf_home / "hub"
+    transformers_cache = _env_path("TRANSFORMERS_CACHE")
+    if transformers_cache is not None:
+        return transformers_cache
+    shared_root = _shared_ai_cache_root()
+    if shared_root is not None:
+        return shared_root / "huggingface" / "hub"
+    return None
+
+
+def _configure_model_cache() -> Path | None:
+    cache = _preferred_model_cache()
+    if cache is None:
+        return None
+
+    shared_root = _shared_ai_cache_root()
+    if "HF_HOME" not in os.environ and shared_root is not None:
+        os.environ["HF_HOME"] = str(shared_root / "huggingface")
+    os.environ.setdefault("HF_HUB_CACHE", str(cache))
+    os.environ.setdefault("SENTENCE_TRANSFORMERS_HOME", str(cache))
+    os.environ.setdefault("TRANSFORMERS_CACHE", str(cache))
 
     try:
-        import torch  # type: ignore[import-untyped]
+        cache.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        logger.debug("embed: could not create model cache %s: %s", cache, exc)
+    return cache
 
+
+def _load() -> None:
+    if os.environ.get("DOCGRAPH_DISABLE_SEMANTIC") == "1":
+        logger.debug("embed: DOCGRAPH_DISABLE_SEMANTIC=1 — semantic disabled")
+        return
+    try:
+        torch = _import_torch()
+        sentence_transformer = _import_sentence_transformer()
+        if torch is None or sentence_transformer is None:
+            logger.debug("embed: torch/sentence_transformers not installed — semantic disabled")
+            return
+
+        cache_folder = _configure_model_cache()
         device = "cuda" if torch.cuda.is_available() else "cpu"
-        logger.info("embed: loading %s on %s (fp16)", MODEL_ID, device)
+        logger.info("embed: loading %s on %s (fp16, cache=%s)", MODEL_ID, device, cache_folder)
 
-        from sentence_transformers import SentenceTransformer  # type: ignore[import-untyped]
-
-        model_kwargs = {"torch_dtype": "float16"}
-        load_kwargs: dict = {"device": device, "model_kwargs": model_kwargs}
+        model_kwargs: dict[str, object] = {"torch_dtype": "float16"}
+        load_kwargs: dict[str, object] = {"device": device, "model_kwargs": model_kwargs}
+        if cache_folder is not None:
+            load_kwargs["cache_folder"] = str(cache_folder)
         if _PINNED_REVISION is not None:
             load_kwargs["revision"] = _PINNED_REVISION
 
-        _MODEL = SentenceTransformer(MODEL_ID, **load_kwargs)
+        model_candidate = sentence_transformer(MODEL_ID, **load_kwargs)
+        if not _is_sentence_model(model_candidate):
+            raise TypeError("SentenceTransformer instance does not expose the expected API")
+        _STATE.model = model_candidate
 
         # Resolve and record the actual revision from cache metadata.
         # Priority: (1) pinned revision we loaded with; (2) SHA in tokenizer path;
         # (3) HF hub cache scan; (4) "latest" fallback.
         try:
             if _PINNED_REVISION is not None:
-                MODEL_REVISION = _PINNED_REVISION
+                _set_model_revision(_PINNED_REVISION)
             else:
                 import re as _re
-                rev = _MODEL.tokenizer.name_or_path  # type: ignore[union-attr]
+
+                rev = model_candidate.tokenizer.name_or_path
                 sha_m = _re.search(r"[0-9a-f]{40}", rev)
                 if sha_m:
-                    MODEL_REVISION = sha_m.group(0)
+                    _set_model_revision(sha_m.group(0))
                 else:
                     # Scan HF hub cache dirs for a snapshot SHA
                     import pathlib
+
                     found = False
+                    configured_cache = _preferred_model_cache()
                     for cache_root in [
+                        configured_cache,
                         pathlib.Path(os.environ.get("HF_HOME", "")) / "hub",
-                        pathlib.Path("/cache/shared-ai/huggingface/hub"),
                         pathlib.Path.home() / ".cache" / "huggingface" / "hub",
                     ]:
+                        if cache_root is None:
+                            continue
                         snaps = cache_root / "models--BAAI--bge-m3" / "snapshots"
                         if snaps.is_dir():
                             shas = sorted(
-                                d.name for d in snaps.iterdir()
+                                d.name
+                                for d in snaps.iterdir()
                                 if _re.fullmatch(r"[0-9a-f]{40}", d.name)
                             )
                             if shas:
-                                MODEL_REVISION = shas[-1]  # most recent (lexicographic)
+                                _set_model_revision(shas[-1])  # most recent (lexicographic)
                                 found = True
                                 break
                     if not found:
-                        MODEL_REVISION = "latest"
+                        _set_model_revision("latest")
         except Exception:
-            MODEL_REVISION = _PINNED_REVISION or "latest"
+            _set_model_revision(_PINNED_REVISION or "latest")
 
-        EMBED_AVAILABLE = True
-        logger.info("embed: model ready, revision=%s, device=%s", MODEL_REVISION, device)
+        _set_available(True)
+        logger.info("embed: model ready, revision=%s, device=%s", _STATE.model_revision, device)
     except Exception as exc:
         logger.warning("embed: model load failed (%s) — semantic disabled", exc)
-        EMBED_AVAILABLE = False
+        _set_available(False)
+        _set_model_revision("unknown")
+        _STATE.model = None
 
 
 # Load at import time
 _load()
 
 
+@overload
+def __getattr__(name: Literal["_MODEL"]) -> _SentenceModel | None: ...
+@overload
+def __getattr__(name: str) -> object: ...
+def __getattr__(name: str) -> object:
+    if name == "_MODEL":
+        return current_model()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
 def embed_documents(texts: list[str]) -> list[list[float]] | None:
     """Encode a list of documents. Returns None when unavailable."""
-    if not EMBED_AVAILABLE or _MODEL is None:
+    if not is_available() or current_model() is None:
         return None
     return _encode(texts)
 
 
 def embed_query(text: str) -> list[float] | None:
     """Encode a single query. Returns None when unavailable."""
-    if not EMBED_AVAILABLE or _MODEL is None:
+    if not is_available() or current_model() is None:
         return None
     result = _encode([text])
     return result[0] if result else None
+
+
+def _coerce_vector(value: object) -> list[float]:
+    raw = value.tolist() if isinstance(value, _ToList) else value
+    if not isinstance(raw, Iterable) or isinstance(raw, str | bytes):
+        raise TypeError("embedding vector must be an iterable of numbers")
+    vector: list[float] = []
+    for item in cast(Iterable[object], raw):
+        if isinstance(item, bool) or not isinstance(item, int | float):
+            raise TypeError("embedding vector items must be numeric")
+        vector.append(float(item))
+    return vector
+
+
+def _coerce_vectors(value: object) -> list[list[float]]:
+    if not isinstance(value, Iterable) or isinstance(value, str | bytes):
+        raise TypeError("embedding result must be an iterable of vectors")
+    return [_coerce_vector(row) for row in cast(Iterable[object], value)]
 
 
 def _encode_batch_gpu(texts: list[str]) -> list[list[float]]:
@@ -121,34 +321,37 @@ def _encode_batch_gpu(texts: list[str]) -> list[list[float]]:
     Never moves the model to CPU. If a single text still OOMs, encodes it
     on CPU via the device= parameter (model stays resident on GPU).
     """
-    assert _MODEL is not None
+    model = current_model()
+    assert model is not None
     try:
-        vecs = _MODEL.encode(
+        vecs = model.encode(
             texts,
             normalize_embeddings=True,
             batch_size=len(texts),
             show_progress_bar=False,
         )
-        return [v.tolist() for v in vecs]
+        return _coerce_vectors(vecs)
     except RuntimeError as exc:
         if "out of memory" not in str(exc).lower():
             raise
-        import torch  # type: ignore[import-untyped]
-        torch.cuda.empty_cache()
+
+        torch = _import_torch()
+        if torch is not None:
+            torch.cuda.empty_cache()
         if len(texts) == 1:
             # Last resort: encode this single text on CPU without moving the model.
             logger.warning(
                 "embed: CUDA OOM on single text (%d chars) — encoding on CPU (model stays on GPU)",
                 len(texts[0]),
             )
-            vecs = _MODEL.encode(
+            vecs = model.encode(
                 texts,
                 normalize_embeddings=True,
                 batch_size=1,
                 show_progress_bar=False,
                 device="cpu",
             )
-            return [v.tolist() for v in vecs]
+            return _coerce_vectors(vecs)
         # Split in half and retry both halves on GPU.
         mid = len(texts) // 2
         logger.warning(
@@ -164,7 +367,7 @@ def _encode_batch_gpu(texts: list[str]) -> list[list[float]]:
 
 def _encode(texts: list[str]) -> list[list[float]]:
     """Token-budget batching: split texts into sub-batches, encode each on GPU."""
-    assert _MODEL is not None
+    assert current_model() is not None
 
     def _est(text: str) -> int:
         return int(len(text.split()) * 1.3)

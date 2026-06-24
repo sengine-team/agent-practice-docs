@@ -1,4 +1,7 @@
 """TDD tests for the context-init scaffold command."""
+
+from pathlib import Path
+
 from typer.testing import CliRunner
 
 from docgraph.cli import app
@@ -7,7 +10,7 @@ from docgraph.config import load_config
 runner = CliRunner()
 
 
-def test_context_init_creates_stubs(tmp_path):
+def test_context_init_creates_stubs(tmp_path: Path):
     res = runner.invoke(app, ["context-init", "--repo", str(tmp_path)])
     assert res.exit_code == 0
     assert (tmp_path / "AGENTS.md").exists()
@@ -17,13 +20,13 @@ def test_context_init_creates_stubs(tmp_path):
     assert "enabled = true" in toml_text
 
 
-def test_context_init_never_overwrites(tmp_path):
+def test_context_init_never_overwrites(tmp_path: Path):
     (tmp_path / "AGENTS.md").write_text("MINE")
     runner.invoke(app, ["context-init", "--repo", str(tmp_path)])
     assert (tmp_path / "AGENTS.md").read_text() == "MINE"
 
 
-def test_scaffold_toml_roundtrips_through_load_config(tmp_path):
+def test_scaffold_toml_roundtrips_through_load_config(tmp_path: Path):
     """Scaffold emits keys that load_config actually reads (no silent ignore)."""
     res = runner.invoke(app, ["context-init", "--repo", str(tmp_path)])
     assert res.exit_code == 0, res.output

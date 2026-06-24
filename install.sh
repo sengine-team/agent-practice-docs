@@ -1,0 +1,322 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+usage() {
+  cat <<'EOF'
+Usage: ./install.sh [local|repo] [options]
+
+Install the docgraph CLI and, optionally, local Codex/Claude plugins.
+
+Modes:
+  local                 Install from this checkout.
+  repo                  Install from the pinned Git repo ref (default).
+
+Options:
+  --host auto|none|codex|claude|both
+                        Host plugin to install after CLI install (default: auto).
+                        auto reinstalls into whichever host CLIs are on PATH.
+  --skip-cli            Only build/install host plugins.
+  --ref REF             Repo semver tag or full commit SHA (default: v<pyproject version>).
+  --repo-url URL        Repo URL for repo-pinned installs.
+  --dry-run             Print commands without running them.
+  --skip-ref-check      Skip repo ref validation, useful for offline dry-runs.
+  -h, --help            Show this help.
+
+Environment:
+  DOCGRAPH_INSTALL_MODE local|repo
+  DOCGRAPH_INSTALL_HOST auto|none|codex|claude|both
+  DOCGRAPH_REPO_REF     Git semver tag or full commit SHA for repo-pinned installs.
+  DOCGRAPH_REPO_URL     GitHub HTTPS URL or git+ URL.
+EOF
+}
+
+project_version() {
+  sed -n 's/^version = "\(.*\)"/\1/p' "$ROOT/pyproject.toml" | head -1
+}
+
+MODE="${DOCGRAPH_INSTALL_MODE:-repo}"
+HOST="${DOCGRAPH_INSTALL_HOST:-auto}"
+SKIP_CLI=0
+DRY_RUN=0
+SKIP_REF_CHECK=0
+DOCGRAPH_REPO_URL="${DOCGRAPH_REPO_URL:-https://github.com/sengine-team/docgraph-mcp}"
+DOCGRAPH_REPO_REF="${DOCGRAPH_REPO_REF:-v$(project_version)}"
+
+if [ "${1:-}" = "local" ] || [ "${1:-}" = "repo" ]; then
+  MODE="$1"
+  shift
+fi
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --host)
+      HOST="${2:?missing value for --host}"
+      shift 2
+      ;;
+    --skip-cli)
+      SKIP_CLI=1
+      shift
+      ;;
+    --ref)
+      DOCGRAPH_REPO_REF="${2:?missing value for --ref}"
+      shift 2
+      ;;
+    --repo-url)
+      DOCGRAPH_REPO_URL="${2:?missing value for --repo-url}"
+      shift 2
+      ;;
+    --dry-run)
+      DRY_RUN=1
+      shift
+      ;;
+    --skip-ref-check)
+      SKIP_REF_CHECK=1
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "Unknown argument: $1" >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
+done
+
+case "$MODE" in
+  local|repo) ;;
+  *)
+    echo "Invalid mode: $MODE" >&2
+    exit 2
+    ;;
+esac
+
+case "$HOST" in
+  auto|none|codex|claude|both) ;;
+  *)
+    echo "Invalid host: $HOST" >&2
+    exit 2
+    ;;
+esac
+
+print_cmd() {
+  printf '+'
+  for arg in "$@"; do
+    printf ' %q' "$arg"
+  done
+  printf '\n'
+}
+
+print_cd_cmd() {
+  directory="$1"
+  shift
+  printf '+ cd %q &&' "$directory"
+  for arg in "$@"; do
+    printf ' %q' "$arg"
+  done
+  printf '\n'
+}
+
+run_cmd() {
+  print_cmd "$@"
+  if [ "$DRY_RUN" -eq 0 ]; then
+    "$@"
+  fi
+}
+
+run_ignore() {
+  print_cmd "$@"
+  if [ "$DRY_RUN" -eq 0 ]; then
+    "$@" || true
+  fi
+}
+
+install_cli() {
+  if [ "$DRY_RUN" -eq 0 ] && ! command -v uv >/dev/null 2>&1; then
+    echo "uv is required. Install it from https://docs.astral.sh/uv/." >&2
+    exit 1
+  fi
+
+  if [ "$MODE" = "local" ]; then
+    if [ "$DRY_RUN" -eq 1 ]; then
+      print_cd_cmd "$ROOT" uv tool install --force --reinstall --editable ".[semantic]"
+    else
+      (cd "$ROOT" && uv tool install --force --reinstall --editable ".[semantic]")
+    fi
+    return
+  fi
+
+  repo_url="${DOCGRAPH_REPO_URL#git+}"
+  package="docgraph-mcp[semantic] @ git+${repo_url}@${DOCGRAPH_REPO_REF}"
+  run_cmd uv tool install --force --reinstall "$package"
+}
+
+build_plugin() {
+  host="$1"
+  target="$ROOT/dist/${host}-${MODE}"
+  run_cmd uv run python "$ROOT/scripts/build_plugin.py" \
+    --host "$host" \
+    --mode "$MODE" \
+    --target "$target" \
+    --repo-url "$DOCGRAPH_REPO_URL" \
+    --repo-ref "$DOCGRAPH_REPO_REF"
+}
+
+install_codex_plugin() {
+  marketplace="docgraph-${MODE}"
+  target="$ROOT/dist/codex-${MODE}"
+  build_plugin codex
+  run_ignore codex plugin remove "docgraph@docgraph-local"
+  run_ignore codex plugin remove "docgraph@docgraph-repo"
+  run_ignore codex plugin marketplace remove docgraph-local
+  run_ignore codex plugin marketplace remove docgraph-repo
+  run_cmd codex plugin marketplace add "$target"
+  run_cmd codex plugin add "docgraph@${marketplace}"
+}
+
+install_claude_plugin() {
+  marketplace="docgraph-${MODE}"
+  target="$ROOT/dist/claude-${MODE}"
+  build_plugin claude
+  run_ignore claude plugin uninstall --scope user "docgraph@docgraph-local"
+  run_ignore claude plugin uninstall --scope user "docgraph@docgraph-repo"
+  run_ignore claude plugin uninstall --scope user docgraph
+  run_ignore claude plugin marketplace remove docgraph-local
+  run_ignore claude plugin marketplace remove docgraph-repo
+  run_cmd claude plugin marketplace add "$target" --scope user
+  run_cmd claude plugin install --scope user "docgraph@${marketplace}"
+}
+
+host_available() {
+  command -v "$1" >/dev/null 2>&1
+}
+
+require_host() {
+  host="$1"
+  if ! host_available "$host"; then
+    echo "$host CLI not found on PATH; install it first or use --host auto/none." >&2
+    exit 1
+  fi
+}
+
+preflight_explicit_hosts() {
+  if [ "$DRY_RUN" -eq 1 ]; then
+    return
+  fi
+  case "$HOST" in
+    codex)
+      require_host codex
+      ;;
+    claude)
+      require_host claude
+      ;;
+    both)
+      require_host claude
+      require_host codex
+      ;;
+  esac
+}
+
+reject_repo_url_userinfo() {
+  repo_url="${DOCGRAPH_REPO_URL#git+}"
+  case "$repo_url" in
+    *://*@*|*://*\?*|*://*\#*)
+      echo "Repo URL must not include credentials, query strings, or fragments; use SSH git@host:path syntax or a credential helper." >&2
+      exit 2
+      ;;
+    *@*:*)
+      user_part="${repo_url%@*}"
+      if [ "$user_part" != "git" ]; then
+        echo "Repo URL scp-style user must be 'git'; use a credential helper for private HTTPS access." >&2
+        exit 2
+      fi
+      ;;
+  esac
+}
+
+validate_repo_ref_shape() {
+  case "$DOCGRAPH_REPO_REF" in
+    refs/heads/*)
+      echo "Repo-pinned ref must be a semver tag or full commit SHA, not a branch: $DOCGRAPH_REPO_REF" >&2
+      exit 2
+      ;;
+  esac
+  if printf '%s' "$DOCGRAPH_REPO_REF" | grep -Eq '^v?[0-9]+\.[0-9]+\.[0-9]+([-.+][A-Za-z0-9.-]+)?$'; then
+    return
+  fi
+  if printf '%s' "$DOCGRAPH_REPO_REF" | grep -Eq '^[0-9a-fA-F]{40}$'; then
+    return
+  fi
+  echo "Repo-pinned ref must be a semver tag (for example v0.2.2) or full commit SHA: $DOCGRAPH_REPO_REF" >&2
+  exit 2
+}
+
+validate_repo_ref() {
+  if [ "$MODE" != "repo" ] || [ "$SKIP_REF_CHECK" -eq 1 ]; then
+    return
+  fi
+  validate_repo_ref_shape
+  if ! command -v git >/dev/null 2>&1; then
+    echo "git is required to validate repo-pinned ref '$DOCGRAPH_REPO_REF'." >&2
+    exit 1
+  fi
+  repo_url="${DOCGRAPH_REPO_URL#git+}"
+  if git ls-remote --exit-code "$repo_url" \
+    "refs/tags/$DOCGRAPH_REPO_REF" >/dev/null 2>&1; then
+    return
+  fi
+  if printf '%s' "$DOCGRAPH_REPO_REF" | grep -Eq '^[0-9a-fA-F]{40}$' \
+    && git ls-remote "$repo_url" | grep -Eiq "^${DOCGRAPH_REPO_REF}[0-9a-fA-F]*[[:space:]]"; then
+    return
+  fi
+  echo "Repo-pinned ref '$DOCGRAPH_REPO_REF' was not found in $repo_url." >&2
+  echo "Publish that tag/ref first, or pass --ref/DOCGRAPH_REPO_REF for an existing ref." >&2
+  exit 1
+}
+
+reject_repo_url_userinfo
+preflight_explicit_hosts
+validate_repo_ref
+
+if [ "$SKIP_CLI" -eq 0 ]; then
+  install_cli
+fi
+
+case "$HOST" in
+  auto)
+    found=0
+    if host_available claude; then
+      found=1
+      install_claude_plugin
+    else
+      echo "Claude Code CLI not found on PATH; skipping Claude plugin reinstall."
+    fi
+    if host_available codex; then
+      found=1
+      install_codex_plugin
+    else
+      echo "Codex CLI not found on PATH; skipping Codex plugin reinstall."
+    fi
+    if [ "$found" -eq 0 ]; then
+      echo "No Claude/Codex host CLIs found on PATH; CLI install only."
+    fi
+    ;;
+  none)
+    ;;
+  codex)
+    install_codex_plugin
+    ;;
+  claude)
+    install_claude_plugin
+    ;;
+  both)
+    install_claude_plugin
+    install_codex_plugin
+    ;;
+esac
+
+echo "Done."

@@ -22,7 +22,7 @@ class SearchHit:
 
 
 def _excluded_reason(node: Node, deprioritize: set[str]) -> str | None:
-    reasons = []
+    reasons: list[str] = []
     if node.status and node.status.value in deprioritize:
         reasons.append(f"status={node.status.value}")
     if node.stale_since:
@@ -78,5 +78,5 @@ def search_docs(
                 caution=node.caution,
             )
         )
-    hits.sort(key=lambda h: (h.excluded_reason is not None, h.score))
+    hits.sort(key=lambda h: (h.excluded_reason is not None, -h.score))
     return hits[:limit]

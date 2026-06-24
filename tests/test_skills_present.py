@@ -1,4 +1,5 @@
 """Structural smoke test for governance skills (spec §9 contracts)."""
+
 from pathlib import Path
 
 
@@ -6,10 +7,10 @@ def test_skills_present_and_substantive():
     skills = Path(__file__).resolve().parent.parent / "skills"
 
     sr = (skills / "spec-retirer" / "SKILL.md").read_text().lower()
-    assert "adversarial" in sr          # refuses without an adversarial-review record (§9)
-    assert "tombstone" in sr            # writes a tombstone
+    assert "adversarial" in sr  # refuses without an adversarial-review record (§9)
+    assert "tombstone" in sr  # writes a tombstone
     assert "doc_neighbors" in sr or "link-impact" in sr  # inbound-ref check before delete
-    assert "evidence" in sr             # architecture promotion cites evidence
+    assert "evidence" in sr  # architecture promotion cites evidence
 
     cc = (skills / "context-curator" / "SKILL.md").read_text().lower()
     assert "dirty" in cc and "docgraph" in cc  # dirty-state check + docgraph-driven detection

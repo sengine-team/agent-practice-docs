@@ -1,11 +1,10 @@
 from __future__ import annotations
 
 import enum
+import json as _json
 from pathlib import Path
 
 import typer
-
-import json as _json
 
 from docgraph.checks import has_blocking, list_issues
 from docgraph.config import load_config
@@ -18,6 +17,7 @@ class GraphFormat(str, enum.Enum):
     json = "json"
     dot = "dot"
     mermaid = "mermaid"
+
 
 app = typer.Typer(help="Queryable graph + lexical search over a repo's markdown.")
 
@@ -61,7 +61,9 @@ def show(path: str, repo: Path = Path(".")) -> None:
 @app.command()
 def graph(repo: Path = Path("."), format: GraphFormat = GraphFormat.json) -> None:
     g = _load(repo).graph
-    emit = {GraphFormat.json: to_json, GraphFormat.dot: to_dot, GraphFormat.mermaid: to_mermaid}[format]
+    emit = {GraphFormat.json: to_json, GraphFormat.dot: to_dot, GraphFormat.mermaid: to_mermaid}[
+        format
+    ]
     typer.echo(emit(g))
 
 
@@ -74,6 +76,7 @@ def status(repo: Path = Path(".")) -> None:
         # Use lexical for speed
         from docgraph.config import load_config as _load_config
         from docgraph.indexer import build_index as _build_index
+
         cfg = _load_config(repo)
         idx = _build_index(repo, cfg, db, semantic=False)
     except Exception as exc:
@@ -81,6 +84,7 @@ def status(repo: Path = Path(".")) -> None:
         raise typer.Exit(code=1) from exc
 
     from docgraph.checks import list_issues as _list_issues
+
     issue_count = len(_list_issues(idx))
     info = {
         "node_count": len(idx.graph.nodes),
@@ -117,6 +121,7 @@ def reindex(repo: Path = Path(".")) -> None:
         db.parent.mkdir(exist_ok=True)
         from docgraph.config import load_config as _load_config
         from docgraph.indexer import build_index as _build_index
+
         cfg = _load_config(repo)
         idx = _build_index(repo, cfg, db, semantic=False)
     except Exception as exc:

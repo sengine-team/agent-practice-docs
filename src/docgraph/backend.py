@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import sqlite3
+import threading
 from pathlib import Path
 from typing import Protocol
 
 from docgraph.model import Node
+
+SQLITE_BUSY_TIMEOUT_MS = 30_000
 
 
 def fts_query(raw: str) -> str:
@@ -42,44 +45,45 @@ class IndexBackend(Protocol):
 
 class SqliteFtsBackend:
     def __init__(self, db_path: Path | str) -> None:
-        self.con = sqlite3.connect(str(db_path))
+        self._lock = threading.RLock()
+        self.con = sqlite3.connect(
+            str(db_path), timeout=SQLITE_BUSY_TIMEOUT_MS / 1000, check_same_thread=False
+        )
+        self.con.execute(f"PRAGMA busy_timeout = {SQLITE_BUSY_TIMEOUT_MS}")
         self.con.execute(
             "CREATE VIRTUAL TABLE IF NOT EXISTS docs "
             "USING fts5(path UNINDEXED, status UNINDEXED, title, terms, body)"
         )
 
     def index(self, nodes: list[Node], bodies: dict[str, str]) -> None:
-        self.con.execute("DELETE FROM docs")
-        self.con.executemany(
-            "INSERT INTO docs(path, status, title, terms, body) VALUES (?,?,?,?,?)",
-            [
-                (
-                    n.path,
-                    n.status.value if n.status else "",
-                    n.title or "",
-                    " ".join(n.search_terms),
-                    bodies.get(n.path, ""),
-                )
-                for n in nodes
-            ],
-        )
-        self.con.commit()
+        with self._lock:
+            self.con.execute("DELETE FROM docs")
+            self.con.executemany(
+                "INSERT INTO docs(path, status, title, terms, body) VALUES (?,?,?,?,?)",
+                [
+                    (
+                        n.path,
+                        n.status.value if n.status else "",
+                        n.title or "",
+                        " ".join(n.search_terms),
+                        bodies.get(n.path, ""),
+                    )
+                    for n in nodes
+                ],
+            )
+            self.con.commit()
 
-    def search(
-        self, query: str, statuses: list[str] | None, limit: int
-    ) -> list[tuple[str, float]]:
-        sql = (
-            "SELECT path, bm25(docs, 0.0, 0.0, 10.0, 5.0, 1.0) AS rank FROM docs "
-            "WHERE docs MATCH ?"
-        )
-        params: list[object] = [fts_query(query)]
-        if statuses:
-            placeholders = ",".join("?" for _ in statuses)
-            sql += f" AND status IN ({placeholders})"
-            params.extend(statuses)
-        sql += " ORDER BY rank LIMIT ?"
-        params.append(limit)
-        try:
-            return [(row[0], row[1]) for row in self.con.execute(sql, params)]
-        except sqlite3.OperationalError:
-            return []
+    def search(self, query: str, statuses: list[str] | None, limit: int) -> list[tuple[str, float]]:
+        with self._lock:
+            sql = "SELECT path, bm25(docs, 0.0, 0.0, 10.0, 5.0, 1.0) AS rank FROM docs WHERE docs MATCH ?"
+            params: list[object] = [fts_query(query)]
+            if statuses:
+                placeholders = ",".join("?" for _ in statuses)
+                sql += f" AND status IN ({placeholders})"
+                params.extend(statuses)
+            sql += " ORDER BY rank LIMIT ?"
+            params.append(limit)
+            try:
+                return [(row[0], -row[1]) for row in self.con.execute(sql, params)]
+            except sqlite3.OperationalError:
+                return []

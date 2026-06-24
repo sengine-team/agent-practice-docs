@@ -1,23 +1,30 @@
 import subprocess
+import sys
+import threading
+import time
+import unittest.mock as mock
 from pathlib import Path
 
+from docgraph import embed
+from docgraph.config import Config
+from docgraph.indexer import Index
 from docgraph.server import build_tools
-from tests.conftest import make_git_repo
+from tests.conftest import json_list, json_object, json_string, make_git_repo
 
 
 def _repo(tmp_path: Path) -> Path:
     return make_git_repo(tmp_path, {"docs/a.md": "# Alpha\n\nrolling reader state\n"})
 
 
-def test_find_and_get_doc(tmp_path: Path):
+def test_find_and_get_doc(tmp_path: Path) -> None:
     tools = build_tools(_repo(tmp_path))
     hits = tools.find_docs("reader state")
     assert any(h["path"] == "docs/a.md" for h in hits)
     doc = tools.get_doc("docs/a.md", include_body=True)
-    assert "rolling reader state" in doc["body"]
+    assert "rolling reader state" in json_string(doc["body"])
 
 
-def test_get_doc_rejects_escape(tmp_path: Path):
+def test_get_doc_rejects_escape(tmp_path: Path) -> None:
     tools = build_tools(_repo(tmp_path))
     try:
         tools.get_doc("../../etc/passwd", include_body=True)
@@ -26,7 +33,7 @@ def test_get_doc_rejects_escape(tmp_path: Path):
         pass
 
 
-def test_get_doc_rejects_escape_without_include_body(tmp_path: Path):
+def test_get_doc_rejects_escape_without_include_body(tmp_path: Path) -> None:
     """Safety check must fire even when include_body=False (cleanup C2)."""
     tools = build_tools(_repo(tmp_path))
     try:
@@ -36,24 +43,27 @@ def test_get_doc_rejects_escape_without_include_body(tmp_path: Path):
         pass
 
 
-def test_doc_neighbors_returns_backlink(tmp_path: Path):
+def test_doc_neighbors_returns_backlink(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
     (repo / "docs" / "b.md").write_text("# Beta\n\nsee [a](a.md)\n")
     subprocess.run(["git", "add", "-A"], cwd=repo, check=True, capture_output=True)
     subprocess.run(
         ["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-m", "b"],
-        cwd=repo, check=True, capture_output=True,
+        cwd=repo,
+        check=True,
+        capture_output=True,
     )
     nb = build_tools(repo).doc_neighbors("docs/a.md")
-    assert ("referred_by", "docs/b.md") in {(e["kind"], e["dst"]) for e in nb["edges"]}
+    edges = [json_object(edge) for edge in json_list(nb["edges"])]
+    assert ("referred_by", "docs/b.md") in {(e["kind"], e["dst"]) for e in edges}
 
 
-def test_find_docs_autoreindexes_on_change(tmp_path: Path):
-    from docgraph.embed import EMBED_AVAILABLE
+def test_find_docs_autoreindexes_on_change(tmp_path: Path) -> None:
+    from docgraph.embed import is_available
 
     repo = _repo(tmp_path)
     tools = build_tools(repo)
-    if not EMBED_AVAILABLE:
+    if not is_available():
         # BM25-only: "gamma" is absent so no results expected
         assert not tools.find_docs("gamma")  # term absent at startup
     (repo / "docs" / "a.md").write_text("# Alpha\n\ngamma gamma gamma\n")  # edit tracked file
@@ -62,18 +72,21 @@ def test_find_docs_autoreindexes_on_change(tmp_path: Path):
     assert hits[0]["reindexed_at"]  # freshness stamp present
 
 
-def test_find_docs_caution_surfaced(tmp_path: Path):
+def test_find_docs_caution_surfaced(tmp_path: Path) -> None:
     """A doc with 'Do not read when:' surfaces caution in its find_docs hit (D-4)."""
-    repo = make_git_repo(tmp_path, {
-        "docs/gated.md": (
-            "# Gated Doc\n\n"
-            "## Agent Index\n\n"
-            "- **Kind:** spec\n"
-            "- **Status:** active\n"
-            "- **Do not read when:** building books\n\n"
-            "Some content about gated workflows.\n"
-        ),
-    })
+    repo = make_git_repo(
+        tmp_path,
+        {
+            "docs/gated.md": (
+                "# Gated Doc\n\n"
+                "## Agent Index\n\n"
+                "- **Kind:** spec\n"
+                "- **Status:** active\n"
+                "- **Do not read when:** building books\n\n"
+                "Some content about gated workflows.\n"
+            ),
+        },
+    )
     tools = build_tools(repo)
     hits = tools.find_docs("gated workflows")
     assert hits, "Expected at least one hit"
@@ -84,21 +97,21 @@ def test_find_docs_caution_surfaced(tmp_path: Path):
     )
 
 
-def test_ensure_fresh_lock_limits_rebuilds(tmp_path: Path):
+def test_ensure_fresh_lock_limits_rebuilds(tmp_path: Path) -> None:
     """Concurrent calls after a file change should trigger ≤1 build_index (D-2)."""
-    import threading
-    import unittest.mock as mock
     import docgraph.server as _srv
 
     repo = _repo(tmp_path)
     tools = build_tools(repo)
 
-    build_count = {"n": 0}
+    build_count: dict[str, int] = {"n": 0}
     original_build = _srv.build_index
 
-    def counting_build(*args, **kwargs):
+    def counting_build(
+        repo_root: Path, config: Config, db_path: Path, *, semantic: bool = True
+    ) -> Index:
         build_count["n"] += 1
-        return original_build(*args, **kwargs)
+        return original_build(repo_root, config, db_path, semantic=semantic)
 
     # Trigger staleness by writing a new file
     (repo / "docs" / "new.md").write_text("# New\n\nfresh content\n")
@@ -107,10 +120,11 @@ def test_ensure_fresh_lock_limits_rebuilds(tmp_path: Path):
     with mock.patch.object(_srv, "build_index", counting_build):
         # Also patch current_mtimes on the tools' index so first fast-path always misses
         barrier = threading.Barrier(8)
-        def worker():
+
+        def worker() -> None:
             try:
                 barrier.wait()  # all threads start simultaneously
-                tools._ensure_fresh()
+                tools.ensure_fresh()
             except Exception as e:
                 errors.append(e)
 
@@ -126,24 +140,185 @@ def test_ensure_fresh_lock_limits_rebuilds(tmp_path: Path):
     )
 
 
-def test_doc_neighbors_edge_kinds_filter(tmp_path: Path):
+def test_concurrent_find_docs_reads_do_not_trip_sqlite_thread_affinity(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    errors: list[Exception] = []
+
+    with mock.patch.object(embed, "is_available", return_value=False):
+        tools = build_tools(repo)
+
+        def worker() -> None:
+            try:
+                tools.find_docs("reader state")
+            except Exception as exc:
+                errors.append(exc)
+
+        threads = [threading.Thread(target=worker) for _ in range(8)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+
+    assert not errors, f"Thread errors: {errors}"
+
+
+def test_status_autoreindexes_on_change(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    with mock.patch.object(embed, "is_available", return_value=False):
+        tools = build_tools(repo)
+        assert tools.status()["node_count"] == 1
+
+        (repo / "docs" / "b.md").write_text("# Beta\n\nnew status-visible doc\n")
+        subprocess.run(["git", "add", "-A"], cwd=repo, check=True, capture_output=True)
+        subprocess.run(
+            ["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-m", "b"],
+            cwd=repo,
+            check=True,
+            capture_output=True,
+        )
+
+        assert tools.status()["node_count"] == 2
+
+
+def test_doc_neighbors_edge_kinds_filter(tmp_path: Path) -> None:
     """doc_neighbors(path, edge_kinds=['referred_by']) returns only backlink edges (D-1)."""
     from tests.conftest import make_git_repo
-    repo = make_git_repo(tmp_path, {
-        "docs/a.md": "# Alpha\n\nsome content\n",
-        "docs/b.md": "# Beta\n\nsee [a](a.md)\n",
-    })
+
+    repo = make_git_repo(
+        tmp_path,
+        {
+            "docs/a.md": "# Alpha\n\nsome content\n",
+            "docs/b.md": "# Beta\n\nsee [a](a.md)\n",
+        },
+    )
     tools = build_tools(repo)
     nb = tools.doc_neighbors("docs/a.md", edge_kinds=["referred_by"])
-    kinds = {e["kind"] for e in nb["edges"]}
+    edges = [json_object(edge) for edge in json_list(nb["edges"])]
+    kinds = {json_string(e["kind"]) for e in edges}
     assert kinds == {"referred_by"}, f"Expected only referred_by edges; got {kinds}"
 
 
-def test_build_server_registers_tools(tmp_path: Path):
+def test_build_server_registers_tools(tmp_path: Path) -> None:
     import asyncio
 
     from docgraph.server import build_server
 
     mcp = build_server(_repo(tmp_path))
     names = {t.name for t in asyncio.run(mcp.list_tools())}
-    assert names == {"find_docs", "doc_neighbors", "get_doc", "list_issues_tool", "reindex", "status"}
+    assert names == {
+        "find_docs",
+        "doc_neighbors",
+        "get_doc",
+        "list_issues_tool",
+        "reindex",
+        "status",
+    }
+
+
+def test_build_server_lists_tools_without_building_index(tmp_path: Path) -> None:
+    import asyncio
+
+    import docgraph.server as _srv
+
+    with mock.patch.object(_srv, "build_tools", side_effect=AssertionError("eager index build")):
+        mcp = _srv.build_server(_repo(tmp_path))
+        names = {t.name for t in asyncio.run(mcp.list_tools())}
+
+    assert "find_docs" in names
+
+
+def test_build_server_list_tools_does_not_import_embed_in_fresh_process(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    code = (
+        "import asyncio, sys; "
+        "from pathlib import Path; "
+        "from docgraph.server import build_server; "
+        "mcp = build_server(Path(sys.argv[1])); "
+        "asyncio.run(mcp.list_tools()); "
+        "print('docgraph.embed' in sys.modules)"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code, str(repo)],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert result.stdout.strip() == "False"
+
+
+def test_build_server_initializes_tools_once_on_first_call(tmp_path: Path) -> None:
+    import asyncio
+
+    import docgraph.server as _srv
+
+    repo = _repo(tmp_path)
+    original_build_tools = _srv.build_tools
+    build_count: dict[str, int] = {"n": 0}
+
+    def counting_build_tools(repo_path: Path) -> _srv.Tools:
+        build_count["n"] += 1
+        return original_build_tools(repo_path)
+
+    with (
+        mock.patch.object(embed, "is_available", return_value=False),
+        mock.patch.object(_srv, "build_tools", counting_build_tools),
+    ):
+        mcp = _srv.build_server(repo)
+        assert build_count["n"] == 0
+
+        asyncio.run(mcp.call_tool("status", {}))
+        asyncio.run(mcp.call_tool("status", {}))
+
+    assert build_count["n"] == 1
+
+
+def test_build_server_concurrent_first_calls_initialize_tools_once(tmp_path: Path) -> None:
+    import asyncio
+
+    import docgraph.server as _srv
+
+    repo = _repo(tmp_path)
+    original_build_tools = _srv.build_tools
+    build_count: dict[str, int] = {"n": 0}
+    barrier = threading.Barrier(8)
+    errors: list[BaseException] = []
+
+    def counting_build_tools(repo_path: Path) -> _srv.Tools:
+        build_count["n"] += 1
+        time.sleep(0.05)
+        return original_build_tools(repo_path)
+
+    with (
+        mock.patch.object(embed, "is_available", return_value=False),
+        mock.patch.object(_srv, "build_tools", counting_build_tools),
+    ):
+        mcp = _srv.build_server(repo)
+
+        def worker() -> None:
+            try:
+                barrier.wait()
+                asyncio.run(mcp.call_tool("status", {}))
+            except BaseException as exc:
+                errors.append(exc)
+
+        threads = [threading.Thread(target=worker) for _ in range(8)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+
+    assert not errors, f"Thread errors: {errors}"
+    assert build_count["n"] == 1
+
+
+def test_build_server_tool_output_schemas_resolve(tmp_path: Path) -> None:
+    import asyncio
+
+    from docgraph.server import build_server
+
+    mcp = build_server(_repo(tmp_path))
+    tools = asyncio.run(mcp.list_tools())
+
+    assert tools
+    for tool in tools:
+        assert isinstance(tool.outputSchema, dict)

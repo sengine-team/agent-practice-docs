@@ -63,9 +63,7 @@ class Graph:
         has_inbound: set[str] = {
             e.dst for e in self.edges if e.kind == EdgeKind.refers_to and e.resolved
         }
-        return sorted(
-            p for p in self.nodes if p not in has_inbound and p not in exempt
-        )
+        return sorted(p for p in self.nodes if p not in has_inbound and p not in exempt)
 
     def cycles(self, kinds: list[EdgeKind]) -> list[list[str]]:
         adj: dict[str, list[str]] = defaultdict(list)

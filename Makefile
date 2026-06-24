@@ -1,0 +1,202 @@
+AI ?=
+LOG := .ci-ai.log
+VERSION := $(shell sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -1)
+DOCGRAPH_REPO_REF ?= v$(VERSION)
+DOCGRAPH_REPO_URL ?= https://github.com/sengine-team/docgraph-mcp
+export DOCGRAPH_REPO_REF
+export DOCGRAPH_REPO_URL
+
+ifdef AI
+_goals := $(or $(MAKECMDGOALS),ci)
+.PHONY: $(_goals)
+$(_goals):
+	@rm -f $(LOG)
+	@$(MAKE) --no-print-directory AI= $@ > $(LOG) 2>&1 \
+		&& echo "$@ passed (log: $(LOG))" \
+		|| (echo "$@ failed:"; tail -80 $(LOG); echo "(full log: $(LOG))"; exit 1)
+
+else
+
+.PHONY: help setup install install-local install-repo install-cli-local install-cli-repo \
+	install-claude install-claude-plugin-local install-claude-plugin-repo \
+	install-codex install-codex-plugin-local install-codex-plugin-repo \
+	build-plugins-local build-plugins-repo build-claude-plugin-local build-claude-plugin-repo \
+		build-codex-plugin-local build-codex-plugin-repo uninstall uninstall-claude-plugin \
+		uninstall-codex-plugin remove-venv reset upgrade-deps lint-check format typecheck \
+	format-check test test-single test-k pre-commit-check plugin-check build repo-ref-check \
+		mcp-startup-smoke mcp-startup-smoke-codex-local mcp-startup-smoke-claude-local \
+		semantic-smoke clean ci ci-slow
+
+.DEFAULT_GOAL := help
+
+help: ## Show this help message
+	@echo "Available commands:"
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-28s %s\n", $$1, $$2}'
+
+setup: ## Sync dev + semantic deps and install pre-commit hooks when supported
+	uv sync --group all-dev --extra semantic
+	@if [ -f .git ]; then \
+		echo "Skipping pre-commit hook install in linked worktree."; \
+	elif [ -n "$$(git config --get core.hooksPath 2>/dev/null)" ]; then \
+		echo "Skipping pre-commit hook install because core.hooksPath is set."; \
+	else \
+		uv run pre-commit install --hook-type pre-commit --hook-type commit-msg; \
+	fi
+
+install: install-local ## Install editable CLI and auto-reinstall detected host plugins
+
+install-local: ## Install editable semantic CLI and auto-reinstall detected host plugins
+	./install.sh local
+
+install-repo: ## Install semantic CLI and auto-reinstall detected host plugins pinned to DOCGRAPH_REPO_REF
+	./install.sh repo
+
+install-cli-local: ## Install editable semantic CLI from this checkout
+	./install.sh local --host none
+
+install-cli-repo: ## Install semantic CLI from git repo pinned to DOCGRAPH_REPO_REF
+	./install.sh repo --host none
+
+install-claude: install-claude-plugin-local ## Alias for local Claude plugin install
+
+install-claude-plugin-local: ## Build and install local Claude plugin
+	./install.sh local --skip-cli --host claude
+
+install-claude-plugin-repo: ## Build and install repo-pinned Claude plugin
+	./install.sh repo --skip-cli --host claude
+
+install-codex: install-codex-plugin-local ## Alias for local Codex plugin install
+
+install-codex-plugin-local: ## Build and install local Codex plugin
+	./install.sh local --skip-cli --host codex
+
+install-codex-plugin-repo: ## Build and install repo-pinned Codex plugin
+	./install.sh repo --skip-cli --host codex
+
+build-plugins-local: build-claude-plugin-local build-codex-plugin-local ## Build local host plugin artifacts
+
+build-plugins-repo: build-claude-plugin-repo build-codex-plugin-repo ## Build repo-pinned host plugin artifacts
+
+build-claude-plugin-local: ## Stage dist/claude-local marketplace from this checkout
+	uv run python scripts/build_plugin.py --host claude --mode local --target dist/claude-local
+
+build-claude-plugin-repo: ## Stage dist/claude-repo marketplace pinned to DOCGRAPH_REPO_REF
+	uv run python scripts/build_plugin.py --host claude --mode repo --target dist/claude-repo --repo-url "$$DOCGRAPH_REPO_URL" --repo-ref "$$DOCGRAPH_REPO_REF"
+
+build-codex-plugin-local: ## Stage dist/codex-local marketplace from this checkout
+	uv run python scripts/build_plugin.py --host codex --mode local --target dist/codex-local
+
+build-codex-plugin-repo: ## Stage dist/codex-repo marketplace pinned to DOCGRAPH_REPO_REF
+	uv run python scripts/build_plugin.py --host codex --mode repo --target dist/codex-repo --repo-url "$$DOCGRAPH_REPO_URL" --repo-ref "$$DOCGRAPH_REPO_REF"
+
+uninstall: uninstall-claude-plugin uninstall-codex-plugin ## Remove installed local/repo docgraph plugins from both hosts
+
+uninstall-claude-plugin: ## Remove docgraph Claude plugin and local marketplaces
+	claude plugin uninstall --scope user docgraph@docgraph-local || true
+	claude plugin uninstall --scope user docgraph@docgraph-repo || true
+	claude plugin uninstall --scope user docgraph || true
+	claude plugin marketplace remove docgraph-local || true
+	claude plugin marketplace remove docgraph-repo || true
+
+uninstall-codex-plugin: ## Remove docgraph Codex plugin and local marketplaces
+	codex plugin remove docgraph@docgraph-local || true
+	codex plugin remove docgraph@docgraph-repo || true
+	codex plugin marketplace remove docgraph-local || true
+	codex plugin marketplace remove docgraph-repo || true
+
+remove-venv: ## Remove the project virtual environment
+	rm -rf .venv
+
+reset: clean remove-venv setup ## Rebuild the local development environment
+
+upgrade-deps: ## Upgrade lockfile and resync dev + semantic dependencies
+	uv lock --upgrade
+	uv sync --group all-dev --extra semantic
+
+lint-check: ## Run ruff lint checks
+	uv run ruff check .
+
+format: ## Apply ruff lint fixes and formatting
+	uv run ruff check --select I --fix .
+	uv run ruff check --fix .
+	uv run ruff format .
+
+format-check: ## Check import sorting and ruff formatting
+	uv run ruff check --select I .
+	uv run ruff format --check .
+
+typecheck: ## Run basedpyright
+	uv run basedpyright --threads
+
+test: ## Run pytest
+	uv run pytest -q
+
+test-single: ## Run one pytest node id: make test-single TEST='tests/...::test_name'
+	@if [ -z "$(TEST)" ]; then echo "Missing TEST parameter."; exit 2; fi
+	uv run pytest -q "$(TEST)"
+
+test-k: ## Run tests by pytest -k expression: make test-k K='pattern'
+	@if [ -z "$(K)" ]; then echo "Missing K parameter."; exit 2; fi
+	uv run pytest -q -k "$(K)"
+
+pre-commit-check: ## Run pre-commit on all files
+	uv run pre-commit run --all-files
+
+plugin-check: build-plugins-local build-plugins-repo ## Validate staged Codex and Claude plugin artifacts
+	uv run python scripts/validate_plugin_artifacts.py
+	@if [ -f /home/local-contributor/.codex/skills/.system/plugin-creator/scripts/validate_plugin.py ]; then \
+		uv run python /home/local-contributor/.codex/skills/.system/plugin-creator/scripts/validate_plugin.py .; \
+		uv run python /home/local-contributor/.codex/skills/.system/plugin-creator/scripts/validate_plugin.py dist/codex-local/plugins/docgraph; \
+		uv run python /home/local-contributor/.codex/skills/.system/plugin-creator/scripts/validate_plugin.py dist/codex-repo/plugins/docgraph; \
+	else \
+		echo "Skipping Codex plugin validator; validator script not found."; \
+	fi
+	@if command -v claude >/dev/null 2>&1; then \
+		claude plugin validate --strict .claude-plugin/plugin.json; \
+		claude plugin validate --strict dist/claude-local/plugins/docgraph; \
+		claude plugin validate --strict dist/claude-repo/plugins/docgraph; \
+		claude plugin validate --strict dist/claude-local; \
+		claude plugin validate --strict dist/claude-repo; \
+	else \
+		echo "Skipping Claude plugin validation; claude CLI not found."; \
+	fi
+
+mcp-startup-smoke: mcp-startup-smoke-codex-local mcp-startup-smoke-claude-local ## Smoke-test generated local MCP startup
+
+mcp-startup-smoke-codex-local: build-codex-plugin-local ## Smoke-test generated local Codex MCP startup
+	uv run python scripts/mcp_startup_smoke.py \
+		--manifest dist/codex-local/plugins/docgraph/.codex-plugin/plugin.json \
+		--fixture-repo \
+		--timeout-sec 30
+
+mcp-startup-smoke-claude-local: build-claude-plugin-local ## Smoke-test generated local Claude MCP startup
+	uv run python scripts/mcp_startup_smoke.py \
+		--manifest dist/claude-local/plugins/docgraph/.claude-plugin/plugin.json \
+		--fixture-repo \
+		--timeout-sec 30
+
+build: ## Build Python distribution packages
+	uv build
+
+repo-ref-check: ## Validate DOCGRAPH_REPO_REF exists without installing packages or plugins
+	./install.sh repo --host none --skip-cli
+
+semantic-smoke: ## Fail if the semantic extra cannot initialize hybrid search
+	DOCGRAPH_REQUIRE_SEMANTIC=1 uv run pytest -q \
+		tests/test_embed.py::test_required_semantic_available_when_requested \
+		tests/test_hybrid_incremental.py::test_required_semantic_build_uses_hybrid_when_requested
+
+release-check: ci repo-ref-check ## Run CI plus the remote repo-pinned ref gate
+
+ci: pre-commit-check test plugin-check mcp-startup-smoke semantic-smoke build ## Run local CI gates
+
+ci-slow: pre-commit-check ci ## Run pre-commit plus local CI gates
+
+clean: ## Remove build, plugin, coverage, and cache artifacts
+	rm -rf dist build htmlcov .coverage .coverage.* coverage.xml
+	find . -type d -name "__pycache__" -prune -exec rm -rf {} + 2>/dev/null || true
+	find . -type d -name ".pytest_cache" -prune -exec rm -rf {} + 2>/dev/null || true
+	find . -type d -name "*.egg-info" -prune -exec rm -rf {} + 2>/dev/null || true
+	rm -f $(LOG)
+
+endif

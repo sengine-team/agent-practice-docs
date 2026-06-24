@@ -5,9 +5,11 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
+from docgraph.type_defs import InferMap
+
 SCHEMA_VERSION = 1
 
-_DEFAULT_INFER = {
+_DEFAULT_INFER: InferMap = {
     "specs/**": {"kind": "spec", "status": "active"},
     "plans/**": {"kind": "plan", "status": "active"},
     "architecture/**": {"kind": "architecture", "status": "built"},
@@ -35,10 +37,10 @@ class Config(BaseModel):
     enforce: bool = False
     freshness_days: int = 30
     heading_nodes: bool = False
-    deprioritize: list[str] = Field(
-        default_factory=lambda: ["retired", "superseded", "abandoned"]
+    deprioritize: list[str] = Field(default_factory=lambda: ["retired", "superseded", "abandoned"])
+    infer_map: InferMap = Field(
+        default_factory=lambda: {k: dict(v) for k, v in _DEFAULT_INFER.items()}
     )
-    infer_map: dict[str, dict] = Field(default_factory=lambda: dict(_DEFAULT_INFER))
     budgets: dict[str, int] = Field(default_factory=dict)
     kind_level_matrix: dict[str, list[str]] = Field(default_factory=dict)
     workflow: WorkflowConfig = Field(default_factory=WorkflowConfig)

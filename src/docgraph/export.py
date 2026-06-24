@@ -8,11 +8,7 @@ from docgraph.model import EdgeKind
 
 def _real_edges(graph: Graph):
     return sorted(
-        (
-            (e.src, e.dst)
-            for e in graph.edges
-            if e.kind == EdgeKind.refers_to and e.resolved
-        ),
+        ((e.src, e.dst) for e in graph.edges if e.kind == EdgeKind.refers_to and e.resolved),
     )
 
 

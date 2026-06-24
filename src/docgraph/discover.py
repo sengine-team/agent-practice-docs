@@ -30,17 +30,11 @@ def discover_docs(
     if mode == "git":
         candidates = _git_listed(repo_root, include_untracked)
     else:
-        candidates = [
-            p.relative_to(repo_root)
-            for p in repo_root.rglob("*.md")
-            if p.is_file()
-        ]
+        candidates = [p.relative_to(repo_root) for p in repo_root.rglob("*.md") if p.is_file()]
     out = [
         rel
         for rel in candidates
-        if rel.suffix == ".md"
-        and _under_roots(rel, roots)
-        and not _excluded(rel, extra)
+        if rel.suffix == ".md" and _under_roots(rel, roots) and not _excluded(rel, extra)
     ]
     return sorted(out)
 

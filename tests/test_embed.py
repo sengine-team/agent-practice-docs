@@ -1,25 +1,370 @@
 """Tests for embed.py.
 
-IMPORTANT: these tests require the [semantic] extra to be installed
-(uv sync --extra semantic). They will be skipped if EMBED_AVAILABLE is False.
+IMPORTANT: these tests require the [semantic] extra to be installed.
+They will be skipped when semantic embeddings are unavailable.
 """
+
 from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import textwrap
+from pathlib import Path
 
 import pytest
 
+ROOT_SRC = Path(__file__).resolve().parents[1] / "src"
+HF_CACHE_ENV = (
+    "DOCGRAPH_MODEL_CACHE",
+    "DOCGRAPH_SHARED_AI_CACHE",
+    "HF_HOME",
+    "HF_HUB_CACHE",
+    "SENTENCE_TRANSFORMERS_HOME",
+    "TRANSFORMERS_CACHE",
+)
 
-def test_embed_available_flag():
-    """EMBED_AVAILABLE must be a bool; True when semantic extra is installed."""
+
+def _semantic_available() -> bool:
     import docgraph.embed as m
-    assert isinstance(m.EMBED_AVAILABLE, bool)
+
+    return m.is_available()
+
+
+def test_embed_available_flag() -> None:
+    """Embedding availability must be a bool; True when semantic extra is installed."""
+    import docgraph.embed as m
+
+    assert isinstance(m.is_available(), bool)
+
+
+def test_required_semantic_available_when_requested() -> None:
+    if os.environ.get("DOCGRAPH_REQUIRE_SEMANTIC") != "1":
+        pytest.skip("DOCGRAPH_REQUIRE_SEMANTIC is not set")
+
+    import docgraph.embed as m
+
+    assert m.is_available()
+    assert m.embed_query("semantic smoke") is not None
+
+
+def test_public_legacy_embed_flags_are_readable() -> None:
+    code = "from docgraph.embed import EMBED_AVAILABLE, MODEL_REVISION; print(type(EMBED_AVAILABLE).__name__, type(MODEL_REVISION).__name__)"
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.stdout.strip() == "bool str"
+
+
+def test_disable_semantic_env_disables_embeddings_before_optional_imports(tmp_path: Path) -> None:
+    (tmp_path / "torch.py").write_text("raise RuntimeError('torch should not import')\n")
+    (tmp_path / "sentence_transformers.py").write_text(
+        "raise RuntimeError('sentence_transformers should not import')\n"
+    )
+    code = "import docgraph.embed as m; print(m.is_available(), m.embed_query('x'))"
+    env = {
+        **os.environ,
+        "DOCGRAPH_DISABLE_SEMANTIC": "1",
+        "PYTHONPATH": f"{tmp_path}:{ROOT_SRC}",
+    }
+
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.stdout.strip() == "False None"
+
+
+def test_broken_optional_semantic_stack_disables_embeddings(tmp_path: Path) -> None:
+    (tmp_path / "torch.py").write_text("# fake torch without cuda\n", encoding="utf-8")
+    code = "import docgraph.embed as m; print(m.is_available(), m.embed_query('x'))"
+    env = {"PYTHONPATH": f"{tmp_path}:{ROOT_SRC}"}
+
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.stdout.strip() == "False None"
+
+
+def test_bad_sentence_transformer_model_disables_embeddings(tmp_path: Path) -> None:
+    (tmp_path / "torch.py").write_text(
+        textwrap.dedent(
+            """
+            class cuda:
+                @staticmethod
+                def is_available():
+                    return False
+
+                @staticmethod
+                def empty_cache():
+                    pass
+            """
+        ),
+        encoding="utf-8",
+    )
+    package = tmp_path / "sentence_transformers"
+    package.mkdir()
+    (package / "__init__.py").write_text(
+        textwrap.dedent(
+            """
+            class Tok:
+                name_or_path = "x"
+
+            class BadModel:
+                tokenizer = Tok()
+                device = "cpu"
+                encode = 123
+
+            def SentenceTransformer(*args, **kwargs):
+                return BadModel()
+            """
+        ),
+        encoding="utf-8",
+    )
+    code = "import docgraph.embed as m; print(m.is_available(), m.embed_query('x'))"
+    env = {"PYTHONPATH": f"{tmp_path}:{ROOT_SRC}"}
+
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.stdout.strip() == "False None"
+
+
+def _fake_semantic_modules(tmp_path: Path) -> None:
+    (tmp_path / "torch.py").write_text(
+        textwrap.dedent(
+            """
+            class cuda:
+                @staticmethod
+                def is_available():
+                    return False
+
+                @staticmethod
+                def empty_cache():
+                    pass
+            """
+        ),
+        encoding="utf-8",
+    )
+    package = tmp_path / "sentence_transformers"
+    package.mkdir()
+    (package / "__init__.py").write_text(
+        textwrap.dedent(
+            """
+            last_kwargs = {}
+
+            class Tok:
+                name_or_path = "models--BAAI--bge-m3/snapshots/5617a9f61b028005a4858fdac845db406aefb181"
+
+            class Model:
+                tokenizer = Tok()
+                device = "cpu"
+
+                def encode(self, texts, **kwargs):
+                    return [[0.0] * 1024 for _ in texts]
+
+            def SentenceTransformer(*args, **kwargs):
+                global last_kwargs
+                last_kwargs = kwargs
+                return Model()
+            """
+        ),
+        encoding="utf-8",
+    )
+
+
+def _cache_test_env(tmp_path: Path) -> dict[str, str]:
+    env = {key: value for key, value in os.environ.items() if key not in HF_CACHE_ENV}
+    env["PYTHONPATH"] = f"{tmp_path}:{ROOT_SRC}"
+    return env
+
+
+def test_huggingface_default_cache_is_used_when_no_cache_env_is_set(tmp_path: Path) -> None:
+    _fake_semantic_modules(tmp_path)
+    env = _cache_test_env(tmp_path)
+    code = textwrap.dedent(
+        """
+        import json
+        import os
+        import sentence_transformers
+        import docgraph.embed
+
+        print(json.dumps({
+            "cache_folder": sentence_transformers.last_kwargs.get("cache_folder"),
+            "hf_home_set": "HF_HOME" in os.environ,
+            "hf_hub_cache_set": "HF_HUB_CACHE" in os.environ,
+            "st_home_set": "SENTENCE_TRANSFORMERS_HOME" in os.environ,
+            "transformers_cache_set": "TRANSFORMERS_CACHE" in os.environ,
+        }, sort_keys=True))
+        """
+    )
+
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    import json
+
+    payload = json.loads(result.stdout)
+    assert payload == {
+        "cache_folder": None,
+        "hf_home_set": False,
+        "hf_hub_cache_set": False,
+        "st_home_set": False,
+        "transformers_cache_set": False,
+    }
+
+
+def test_shared_ai_cache_env_uses_container_cache_layout(tmp_path: Path) -> None:
+    _fake_semantic_modules(tmp_path)
+    shared_cache = tmp_path / "shared-ai"
+    shared_cache.mkdir()
+    env = _cache_test_env(tmp_path)
+    env["DOCGRAPH_SHARED_AI_CACHE"] = str(shared_cache)
+    code = textwrap.dedent(
+        """
+        import json
+        import os
+        import sentence_transformers
+        import docgraph.embed
+
+        print(json.dumps({
+            "available": docgraph.embed.is_available(),
+            "cache_folder": sentence_transformers.last_kwargs["cache_folder"],
+            "hf_home": os.environ["HF_HOME"],
+            "hf_hub_cache": os.environ["HF_HUB_CACHE"],
+            "st_home": os.environ["SENTENCE_TRANSFORMERS_HOME"],
+            "transformers_cache": os.environ["TRANSFORMERS_CACHE"],
+        }, sort_keys=True))
+        """
+    )
+
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    import json
+
+    payload = json.loads(result.stdout)
+    expected = shared_cache / "huggingface" / "hub"
+    assert payload == {
+        "available": True,
+        "cache_folder": str(expected),
+        "hf_home": str(shared_cache / "huggingface"),
+        "hf_hub_cache": str(expected),
+        "st_home": str(expected),
+        "transformers_cache": str(expected),
+    }
+
+
+def test_explicit_model_cache_overrides_shared_cache(tmp_path: Path) -> None:
+    _fake_semantic_modules(tmp_path)
+    shared_cache = tmp_path / "shared-ai"
+    shared_cache.mkdir()
+    model_cache = tmp_path / "custom-model-cache"
+    env = _cache_test_env(tmp_path)
+    env["DOCGRAPH_SHARED_AI_CACHE"] = str(shared_cache)
+    env["DOCGRAPH_MODEL_CACHE"] = str(model_cache)
+    code = textwrap.dedent(
+        """
+        import json
+        import os
+        import sentence_transformers
+        import docgraph.embed
+
+        print(json.dumps({
+            "cache_folder": sentence_transformers.last_kwargs["cache_folder"],
+            "hf_hub_cache": os.environ["HF_HUB_CACHE"],
+            "st_home": os.environ["SENTENCE_TRANSFORMERS_HOME"],
+        }, sort_keys=True))
+        """
+    )
+
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    import json
+
+    payload = json.loads(result.stdout)
+    assert payload == {
+        "cache_folder": str(model_cache),
+        "hf_hub_cache": str(model_cache),
+        "st_home": str(model_cache),
+    }
+
+
+def test_legacy_transformers_cache_is_respected_when_no_hf_home(tmp_path: Path) -> None:
+    _fake_semantic_modules(tmp_path)
+    shared_cache = tmp_path / "shared-ai"
+    shared_cache.mkdir()
+    transformers_cache = tmp_path / "legacy-transformers-cache"
+    env = _cache_test_env(tmp_path)
+    env["DOCGRAPH_SHARED_AI_CACHE"] = str(shared_cache)
+    env["TRANSFORMERS_CACHE"] = str(transformers_cache)
+    code = textwrap.dedent(
+        """
+        import json
+        import sentence_transformers
+        import docgraph.embed
+
+        print(json.dumps({
+            "cache_folder": sentence_transformers.last_kwargs["cache_folder"],
+        }, sort_keys=True))
+        """
+    )
+
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    import json
+
+    payload = json.loads(result.stdout)
+    assert payload == {"cache_folder": str(transformers_cache)}
 
 
 @pytest.mark.skipif(
-    not __import__("docgraph.embed", fromlist=["EMBED_AVAILABLE"]).EMBED_AVAILABLE,
+    not _semantic_available(),
     reason="semantic extra not installed",
 )
-def test_embed_documents_returns_1024_dim():
+def test_embed_documents_returns_1024_dim() -> None:
     import docgraph.embed as m
+
     vecs = m.embed_documents(["The quick brown fox", "staleness and freshness"])
     assert vecs is not None
     assert len(vecs) == 2
@@ -28,59 +373,66 @@ def test_embed_documents_returns_1024_dim():
 
 
 @pytest.mark.skipif(
-    not __import__("docgraph.embed", fromlist=["EMBED_AVAILABLE"]).EMBED_AVAILABLE,
+    not _semantic_available(),
     reason="semantic extra not installed",
 )
-def test_embed_query_returns_1024_dim():
+def test_embed_query_returns_1024_dim() -> None:
     import docgraph.embed as m
+
     vec = m.embed_query("document freshness and staleness")
     assert vec is not None
     assert len(vec) == 1024
 
 
 @pytest.mark.skipif(
-    not __import__("docgraph.embed", fromlist=["EMBED_AVAILABLE"]).EMBED_AVAILABLE,
+    not _semantic_available(),
     reason="semantic extra not installed",
 )
-def test_cuda_is_used_when_available():
+def test_cuda_is_used_when_available() -> None:
     """Assert the model is on CUDA (the box has an RTX 3070 Ti)."""
     import torch
+
     import docgraph.embed as m
+
     if not torch.cuda.is_available():
         pytest.skip("CUDA not available on this machine")
-    assert m.EMBED_AVAILABLE
-    # Verify the singleton model is on a CUDA device
-    device_str = str(m._MODEL.device)  # type: ignore[attr-defined]
+    assert m.is_available()
+    device_str = m.model_device()
+    assert device_str is not None
     assert "cuda" in device_str, f"Model should be on CUDA, got: {device_str}"
 
 
 @pytest.mark.skipif(
-    not __import__("docgraph.embed", fromlist=["EMBED_AVAILABLE"]).EMBED_AVAILABLE,
+    not _semantic_available(),
     reason="semantic extra not installed",
 )
-def test_model_revision_is_recorded():
+def test_model_revision_is_recorded() -> None:
     import docgraph.embed as m
-    assert m.MODEL_REVISION != ""
+
+    assert m.model_revision() != ""
     assert m.MODEL_ID == "BAAI/bge-m3"
     assert m.DIM == 1024
 
 
-def test_embed_returns_none_when_disabled(monkeypatch):
-    """Forcing EMBED_AVAILABLE=False must make functions return None."""
+def test_embed_returns_none_when_disabled(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Forcing availability off must make functions return None."""
     import docgraph.embed as m
-    monkeypatch.setattr(m, "EMBED_AVAILABLE", False)
+
+    monkeypatch.setattr(m, "is_available", lambda: False)
     assert m.embed_documents(["test"]) is None
     assert m.embed_query("test") is None
 
 
 @pytest.mark.skipif(
-    not __import__("docgraph.embed", fromlist=["EMBED_AVAILABLE"]).EMBED_AVAILABLE,
+    not _semantic_available(),
     reason="semantic extra not installed",
 )
-def test_embeddings_are_normalized():
+def test_embeddings_are_normalized() -> None:
     """bge-m3 with normalize_embeddings=True; each vec should have unit norm."""
     import math
+
     import docgraph.embed as m
+
     vecs = m.embed_documents(["hello world"])
     assert vecs is not None
     v = vecs[0]
@@ -89,33 +441,48 @@ def test_embeddings_are_normalized():
 
 
 @pytest.mark.skipif(
-    not __import__("docgraph.embed", fromlist=["EMBED_AVAILABLE"]).EMBED_AVAILABLE,
+    not _semantic_available(),
     reason="semantic extra not installed",
 )
-def test_encode_batches_large_input(monkeypatch):
-    """_encode must call _MODEL.encode >1 time when total tokens exceed the budget."""
+def test_encode_batches_large_input(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Large inputs must call the model encode method more than once."""
     import docgraph.embed as m
 
-    # Patch _MODEL.encode to count calls and capture batches
-    original_encode = m._MODEL.encode
-    call_count = [0]
-    all_batch_sizes = []
+    model = m.current_model()
+    assert model is not None
 
-    def spy_encode(texts, **kwargs):
-        call_count[0] += 1
+    original_encode = model.encode
+    call_count = 0
+    all_batch_sizes: list[int] = []
+
+    def spy_encode(
+        texts: list[str],
+        *,
+        normalize_embeddings: bool,
+        batch_size: int,
+        show_progress_bar: bool,
+        device: str | None = None,
+    ) -> object:
+        nonlocal call_count
+        call_count += 1
         all_batch_sizes.append(len(texts))
-        return original_encode(texts, **kwargs)
+        return original_encode(
+            texts,
+            normalize_embeddings=normalize_embeddings,
+            batch_size=batch_size,
+            show_progress_bar=show_progress_bar,
+            device=device,
+        )
 
-    monkeypatch.setattr(m._MODEL, "encode", spy_encode)
+    monkeypatch.setattr(model, "encode", spy_encode)
 
     # Create 50 texts each ~200 words (~260 tokens each) -> total ~13000 tokens >> _TOKEN_BUDGET=4096
     texts = [f"word{j} " * 200 for j in range(50)]
-    result = m._encode(texts)
+    result = m.embed_documents(texts)
+    assert result is not None
 
     # Must have called encode more than once (batched)
-    assert call_count[0] > 1, (
-        f"Expected >1 encode calls for large input, got {call_count[0]}"
-    )
+    assert call_count > 1, f"Expected >1 encode calls for large input, got {call_count}"
     # Must return same count as input
     assert len(result) == 50, f"Expected 50 results, got {len(result)}"
     # Every result must be a list of 1024 floats

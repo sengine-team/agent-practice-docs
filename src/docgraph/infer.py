@@ -5,9 +5,11 @@ from datetime import date
 from fnmatch import fnmatch
 from pathlib import Path
 
+from docgraph.type_defs import AgentAttrs, InferMap
 
-def infer_attrs(rel_path: str, infer_map: dict[str, dict]) -> dict:
-    out: dict[str, str] = {"provenance": "inferred"}
+
+def infer_attrs(rel_path: str, infer_map: InferMap) -> AgentAttrs:
+    out: AgentAttrs = {"provenance": "inferred"}
     for pattern, attrs in infer_map.items():
         # Match against the path with and without a leading docs root segment.
         if fnmatch(rel_path, pattern) or fnmatch(rel_path, f"*/{pattern}"):

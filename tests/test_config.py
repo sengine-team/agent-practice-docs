@@ -3,17 +3,19 @@ from pathlib import Path
 from docgraph.config import SCHEMA_VERSION, load_config
 
 
-def test_workflow_config_defaults_off(tmp_path):
+def test_workflow_config_defaults_off(tmp_path: Path):
     from docgraph.config import load_config
+
     cfg = load_config(tmp_path)
     assert cfg.workflow.enabled is False
     assert cfg.workflow.required_sections == {}
 
 
-def test_workflow_config_parsed(tmp_path):
+def test_workflow_config_parsed(tmp_path: Path):
     from docgraph.config import load_config
+
     (tmp_path / "docgraph.toml").write_text(
-        '[workflow]\nenabled = true\nenforce_frontmatter_on_touched = true\n'
+        "[workflow]\nenabled = true\nenforce_frontmatter_on_touched = true\n"
         'legacy_unverified = true\n[workflow.required_sections]\nspec = ["Adversarial Review"]\n'
     )
     cfg = load_config(tmp_path)

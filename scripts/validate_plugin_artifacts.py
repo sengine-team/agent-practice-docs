@@ -1,0 +1,249 @@
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+from docgraph.type_defs import JsonObject, JsonValue, is_json_object
+
+ROOT = Path(__file__).resolve().parents[1]
+PLUGIN_NAME = "docgraph"
+MCP_STARTUP_TIMEOUT_SEC = 180
+MCP_TOOL_TIMEOUT_SEC = 600
+
+
+def main() -> int:
+    errors: list[str] = []
+    _validate_source_plugins(errors)
+    for host in ("codex", "claude"):
+        for mode in ("local", "repo"):
+            _validate_staged_marketplace(host=host, mode=mode, errors=errors)
+
+    if errors:
+        for error in errors:
+            print(f"plugin artifact validation failed: {error}", file=sys.stderr)
+        return 1
+    print("Repo-owned plugin artifact validation passed")
+    return 0
+
+
+def _validate_source_plugins(errors: list[str]) -> None:
+    _expect(not (ROOT / ".mcp.json").exists(), "repo root must not contain .mcp.json", errors)
+    _expect(
+        not (ROOT / ".claude-plugin" / "marketplace.json").exists(),
+        "root Claude marketplace must not point at the whole repo",
+        errors,
+    )
+    _validate_manifest(
+        ROOT / ".codex-plugin" / "plugin.json",
+        plugin_root=ROOT,
+        expect_skills=True,
+        errors=errors,
+    )
+    _validate_manifest(
+        ROOT / ".claude-plugin" / "plugin.json",
+        plugin_root=ROOT,
+        expect_skills=False,
+        errors=errors,
+    )
+
+
+def _validate_staged_marketplace(*, host: str, mode: str, errors: list[str]) -> None:
+    target = ROOT / "dist" / f"{host}-{mode}"
+    plugin_root = target / "plugins" / PLUGIN_NAME
+    _expect((target / ".docgraph-plugin-build").is_file(), f"{target} missing build marker", errors)
+    _expect(
+        not (plugin_root / ".mcp.json").exists(),
+        f"{plugin_root} must not contain .mcp.json",
+        errors,
+    )
+
+    if host == "codex":
+        marketplace = _read_json(target / ".agents" / "plugins" / "marketplace.json", errors)
+        _validate_codex_marketplace(marketplace, target, errors)
+        _validate_manifest(
+            plugin_root / ".codex-plugin" / "plugin.json",
+            plugin_root=plugin_root,
+            expect_skills=True,
+            errors=errors,
+        )
+    else:
+        marketplace = _read_json(target / ".claude-plugin" / "marketplace.json", errors)
+        _validate_claude_marketplace(marketplace, target, errors)
+        _validate_manifest(
+            plugin_root / ".claude-plugin" / "plugin.json",
+            plugin_root=plugin_root,
+            expect_skills=False,
+            errors=errors,
+        )
+
+
+def _validate_codex_marketplace(
+    marketplace: JsonObject | None, target: Path, errors: list[str]
+) -> None:
+    if marketplace is None:
+        return
+    plugins = _json_list(marketplace.get("plugins"), f"{target} plugins", errors)
+    if not plugins:
+        return
+    plugin = _json_object(plugins[0], f"{target} first plugin", errors)
+    if plugin is None:
+        return
+    source = _json_object(plugin.get("source"), f"{target} source", errors)
+    if source is None:
+        return
+    _expect(source.get("source") == "local", f"{target} Codex source must be local", errors)
+    _expect(
+        source.get("path") == "./plugins/docgraph", f"{target} Codex source path is wrong", errors
+    )
+
+
+def _validate_claude_marketplace(
+    marketplace: JsonObject | None, target: Path, errors: list[str]
+) -> None:
+    if marketplace is None:
+        return
+    plugins = _json_list(marketplace.get("plugins"), f"{target} plugins", errors)
+    if not plugins:
+        return
+    plugin = _json_object(plugins[0], f"{target} first plugin", errors)
+    if plugin is None:
+        return
+    _expect(
+        plugin.get("source") == "./plugins/docgraph",
+        f"{target} Claude marketplace must source the minimal plugin directory",
+        errors,
+    )
+
+
+def _validate_manifest(
+    path: Path,
+    *,
+    plugin_root: Path,
+    expect_skills: bool,
+    errors: list[str],
+) -> None:
+    manifest = _read_json(path, errors)
+    if manifest is None:
+        return
+    _expect(manifest.get("name") == PLUGIN_NAME, f"{path} name must be {PLUGIN_NAME}", errors)
+    _expect(isinstance(manifest.get("version"), str), f"{path} version must be a string", errors)
+    _expect(isinstance(manifest.get("description"), str), f"{path} description missing", errors)
+    if expect_skills:
+        _expect(manifest.get("skills") == "./skills/", f"{path} must reference ./skills/", errors)
+        _expect(
+            (plugin_root / "skills").is_dir(), f"{plugin_root} missing skills directory", errors
+        )
+
+    mcp_servers = _json_object(manifest.get("mcpServers"), f"{path} mcpServers", errors)
+    if mcp_servers is None:
+        return
+    server = _json_object(mcp_servers.get(PLUGIN_NAME), f"{path} docgraph MCP server", errors)
+    if server is None:
+        return
+    _validate_mcp_server(server, path, errors)
+
+
+def _validate_mcp_server(server: JsonObject, path: Path, errors: list[str]) -> None:
+    command = server.get("command")
+    _expect(command in {"uv", "uvx"}, f"{path} MCP command must be uv or uvx", errors)
+    args = _json_list(server.get("args"), f"{path} MCP args", errors)
+    if args is None:
+        return
+    arg_strings = [item for item in args if isinstance(item, str)]
+    _expect(len(arg_strings) == len(args), f"{path} MCP args must be strings", errors)
+    _expect(arg_strings[-1:] == ["docgraph-mcp"], f"{path} MCP args must run docgraph-mcp", errors)
+    _expect(
+        server.get("startup_timeout_sec") == MCP_STARTUP_TIMEOUT_SEC,
+        f"{path} MCP startup_timeout_sec must be {MCP_STARTUP_TIMEOUT_SEC}",
+        errors,
+    )
+    _expect(
+        server.get("tool_timeout_sec") == MCP_TOOL_TIMEOUT_SEC,
+        f"{path} MCP tool_timeout_sec must be {MCP_TOOL_TIMEOUT_SEC}",
+        errors,
+    )
+    if command == "uv":
+        _validate_local_uv_args(arg_strings, path, errors)
+    elif command == "uvx":
+        _validate_repo_uvx_args(arg_strings, path, errors)
+
+
+def _validate_local_uv_args(arg_strings: list[str], path: Path, errors: list[str]) -> None:
+    _expect(arg_strings[:1] == ["run"], f"{path} local MCP args must start with uv run", errors)
+    _expect("--project" in arg_strings, f"{path} local MCP args must include --project", errors)
+    _expect("--extra" in arg_strings, f"{path} local MCP args must include --extra", errors)
+    if "--extra" in arg_strings:
+        extra_index = arg_strings.index("--extra")
+        if extra_index + 1 >= len(arg_strings):
+            errors.append(f"{path} local MCP --extra must have a value")
+        else:
+            _expect(
+                arg_strings[extra_index + 1] == "semantic",
+                f"{path} local MCP extra must be semantic",
+                errors,
+            )
+
+
+def _validate_repo_uvx_args(arg_strings: list[str], path: Path, errors: list[str]) -> None:
+    _expect("--from" in arg_strings, f"{path} MCP args must include --from", errors)
+    if "--from" not in arg_strings:
+        return
+    from_index = arg_strings.index("--from")
+    if from_index + 1 >= len(arg_strings):
+        errors.append(f"{path} MCP --from must have a package spec")
+        return
+    from_spec = arg_strings[from_index + 1]
+    _expect("[semantic]" in from_spec, f"{path} MCP from-spec must include [semantic]", errors)
+    _expect(
+        not _url_has_userinfo(from_spec),
+        f"{path} MCP from-spec must not contain userinfo",
+        errors,
+    )
+
+
+def _url_has_userinfo(value: str) -> bool:
+    for candidate in re.findall(r"git\+https://\S+|https://\S+", value):
+        raw_url = candidate.removeprefix("git+")
+        if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*://[^/@]+@", raw_url):
+            return True
+    return False
+
+
+def _read_json(path: Path, errors: list[str]) -> JsonObject | None:
+    try:
+        data: object = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        errors.append(f"{path} missing")
+        return None
+    except json.JSONDecodeError as exc:
+        errors.append(f"{path} invalid JSON: {exc}")
+        return None
+    if not is_json_object(data):
+        errors.append(f"{path} must contain a JSON object")
+        return None
+    return data
+
+
+def _json_object(value: JsonValue | None, label: str, errors: list[str]) -> JsonObject | None:
+    if not isinstance(value, dict):
+        errors.append(f"{label} must be a JSON object")
+        return None
+    return value
+
+
+def _json_list(value: JsonValue | None, label: str, errors: list[str]) -> list[JsonValue] | None:
+    if not isinstance(value, list):
+        errors.append(f"{label} must be a JSON list")
+        return None
+    return value
+
+
+def _expect(condition: bool, message: str, errors: list[str]) -> None:
+    if not condition:
+        errors.append(message)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

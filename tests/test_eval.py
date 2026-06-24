@@ -5,12 +5,15 @@ Run with: uv run pytest tests/test_eval.py -v -s
 
 The numbers are printed and must be recorded in .superpowers/sdd/hybrid-report.md.
 """
+
 from __future__ import annotations
 
 import json
 import subprocess
 import time
+from collections.abc import Mapping
 from pathlib import Path
+from typing import TypedDict, cast
 
 import pytest
 
@@ -23,6 +26,13 @@ QUERIES = Path(__file__).parent / "fixtures" / "eval_queries.jsonl"
 TOP_K = 5
 
 
+class EvalQuery(TypedDict):
+    id: int
+    query: str
+    expected: list[str]
+    type: str
+
+
 def _make_eval_repo(tmp_path: Path) -> Path:
     """Set up a git repo with the eval corpus."""
     subprocess.run(["git", "init"], cwd=tmp_path, check=True, capture_output=True)
@@ -33,18 +43,42 @@ def _make_eval_repo(tmp_path: Path) -> Path:
     subprocess.run(["git", "add", "-A"], cwd=tmp_path, check=True, capture_output=True)
     subprocess.run(
         ["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-m", "eval"],
-        cwd=tmp_path, check=True, capture_output=True,
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
     )
     return tmp_path
 
 
-def _load_queries() -> list[dict]:
-    queries = []
-    with open(QUERIES) as f:
+def _as_eval_query(value: object) -> EvalQuery:
+    if not isinstance(value, Mapping):
+        raise TypeError("eval query row must be a JSON object")
+    row = cast(Mapping[str, object], value)
+    qid = row.get("id")
+    query = row.get("query")
+    expected = row.get("expected")
+    qtype = row.get("type")
+    if not isinstance(qid, int):
+        raise TypeError("eval query id must be an int")
+    if not isinstance(query, str):
+        raise TypeError("eval query query must be a string")
+    if not isinstance(expected, list):
+        raise TypeError("eval query expected must be a list of strings")
+    expected_items = cast(list[object], expected)
+    if not all(isinstance(item, str) for item in expected_items):
+        raise TypeError("eval query expected must be a list of strings")
+    if not isinstance(qtype, str):
+        raise TypeError("eval query type must be a string")
+    return {"id": qid, "query": query, "expected": cast(list[str], expected_items), "type": qtype}
+
+
+def _load_queries() -> list[EvalQuery]:
+    queries: list[EvalQuery] = []
+    with QUERIES.open(encoding="utf-8") as f:
         for line in f:
             line = line.strip()
             if line:
-                queries.append(json.loads(line))
+                queries.append(_as_eval_query(json.loads(line)))
     return queries
 
 
@@ -64,10 +98,10 @@ def _recall_at_k(top_k_paths: list[str], expected: list[str]) -> float:
 
 
 @pytest.mark.skipif(
-    not __import__("docgraph.embed", fromlist=["EMBED_AVAILABLE"]).EMBED_AVAILABLE,
+    not __import__("docgraph.embed", fromlist=["is_available"]).is_available(),
     reason="semantic extra not installed — eval requires hybrid",
 )
-def test_eval_recall_hybrid_vs_lexical(tmp_path):
+def test_eval_recall_hybrid_vs_lexical(tmp_path: Path) -> None:
     """Compute and print top-5 recall for lexical-only vs hybrid."""
     repo = _make_eval_repo(tmp_path)
     queries = _load_queries()
@@ -79,14 +113,16 @@ def test_eval_recall_hybrid_vs_lexical(tmp_path):
     print(f"\n[eval] Hybrid index built in {hybrid_build_time:.2f}s")
 
     # Build lexical-only index (forced)
-    from docgraph import embed as _embed
     import unittest.mock as mock
-    with mock.patch.object(_embed, "EMBED_AVAILABLE", False):
+
+    from docgraph import embed as _embed
+
+    with mock.patch.object(_embed, "is_available", return_value=False):
         lex_idx = build_index(repo, Config(roots=["docs"]), tmp_path / "lex.db")
 
     # Run queries
-    lex_recalls = []
-    hybrid_recalls = []
+    lex_recalls: list[float] = []
+    hybrid_recalls: list[float] = []
 
     print(f"\n{'ID':>3} {'Type':>10} {'Query':<40} {'Lex':>5} {'Hybrid':>6}")
     print("-" * 72)

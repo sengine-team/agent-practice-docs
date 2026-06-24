@@ -3,15 +3,17 @@ from pathlib import Path
 from docgraph.config import Config
 from docgraph.indexer import build_index
 from docgraph.model import EdgeKind
-
 from tests.conftest import make_git_repo
 
 
 def test_build_index_resolves_and_infers(tmp_path: Path):
-    make_git_repo(tmp_path, {
-        "docs/specs/a.md": "# A\n\nSee [b](b.md#known).\n",
-        "docs/specs/b.md": "# B\n\n## Known\n",
-    })
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/specs/a.md": "# A\n\nSee [b](b.md#known).\n",
+            "docs/specs/b.md": "# B\n\n## Known\n",
+        },
+    )
 
     idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
     a = idx.graph.nodes["docs/specs/a.md"]
@@ -19,9 +21,7 @@ def test_build_index_resolves_and_infers(tmp_path: Path):
     assert a.kind.value == "spec"  # inferred from specs/ path
     assert a.provenance.value == "inferred"
 
-    out = idx.graph.neighbors(
-        "docs/specs/a.md", edge_kinds=[EdgeKind.refers_to], direction="out"
-    )
+    out = idx.graph.neighbors("docs/specs/a.md", edge_kinds=[EdgeKind.refers_to], direction="out")
     edge = out[0]
     assert edge.dst == "docs/specs/b.md"
     assert edge.resolved is True  # b.md#known exists with a "Known" heading
@@ -34,14 +34,17 @@ def test_unresolved_link_marked_dangling(tmp_path: Path):
 
 
 def test_annotated_agent_index_coerces(tmp_path: Path):
-    make_git_repo(tmp_path, {
-        "docs/x.md": (
-            "# X\n\n## Agent Index\n\n"
-            "- **Kind:** spec\n"
-            "- **Status:** draft\n"
-            "- **Level:** I0-I2 (intent to component design)\n"
-        ),
-    })
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/x.md": (
+                "# X\n\n## Agent Index\n\n"
+                "- **Kind:** spec\n"
+                "- **Status:** draft\n"
+                "- **Level:** I0-I2 (intent to component design)\n"
+            ),
+        },
+    )
     idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
     n = idx.graph.nodes["docs/x.md"]
     assert n.kind is not None
@@ -55,14 +58,17 @@ def test_annotated_agent_index_coerces(tmp_path: Path):
 
 def test_inverted_level_range_emits_warning(tmp_path: Path):
     """A node with Level: I2-I0 (inverted range) should get a parse_warning (cleanup C3)."""
-    make_git_repo(tmp_path, {
-        "docs/inv.md": (
-            "# Inv\n\n## Agent Index\n\n"
-            "- **Kind:** spec\n"
-            "- **Status:** active\n"
-            "- **Level:** I2-I0\n"
-        ),
-    })
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/inv.md": (
+                "# Inv\n\n## Agent Index\n\n"
+                "- **Kind:** spec\n"
+                "- **Status:** active\n"
+                "- **Level:** I2-I0\n"
+            ),
+        },
+    )
     idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
     n = idx.graph.nodes["docs/inv.md"]
     assert any("inverted range" in w for w in n.parse_warnings), (
