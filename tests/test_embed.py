@@ -138,6 +138,103 @@ def test_explicit_daemon_mode_raises_when_request_returns_none(
         m.embed_query("hello")
 
 
+def test_daemon_mode_forced_respects_disable_precedence(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import docgraph.embed as m
+
+    monkeypatch.setenv("DOCGRAPH_DISABLE_SEMANTIC", "1")
+    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
+
+    assert hasattr(m, "daemon_mode_forced")
+    assert m.daemon_mode_forced() is False
+    assert m._daemon_mode_explicitly_forced() is False
+    assert m._semantic_mode() == "disabled"
+
+
+def test_embed_documents_empty_list_does_not_call_daemon(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import docgraph.embed as m
+    from docgraph import embed_daemon
+
+    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
+    monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: True)
+
+    def fail_request(_op: str, _payload: dict[str, object]) -> object:
+        pytest.fail("embed_documents([]) must not call the daemon")
+
+    monkeypatch.setattr(embed_daemon, "request", fail_request)
+
+    assert m.embed_documents([]) == []
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        pytest.param(None, id="none"),
+        pytest.param([], id="empty"),
+        pytest.param([0.1, 0.2], id="wrong-dimension"),
+        pytest.param(["not-a-number"] * 1024, id="malformed-item-type"),
+    ],
+)
+def test_forced_daemon_embed_query_rejects_invalid_results(
+    monkeypatch: pytest.MonkeyPatch,
+    result: object,
+) -> None:
+    import docgraph.embed as m
+    from docgraph import embed_daemon
+
+    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
+    monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: True)
+
+    def invalid_request(_op: str, _payload: dict[str, object]) -> object:
+        return result
+
+    monkeypatch.setattr(embed_daemon, "request", invalid_request)
+
+    error_type = getattr(m, "SemanticDaemonError", RuntimeError)
+    with pytest.raises(error_type) as exc_info:
+        m.embed_query("hello")
+
+    assert type(exc_info.value).__name__ == "SemanticDaemonError"
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        pytest.param(None, id="none"),
+        pytest.param([], id="empty"),
+        pytest.param([[0.1] * 1024], id="wrong-count"),
+        pytest.param([[0.1] * 1024, [0.2]], id="wrong-dimension"),
+        pytest.param([[0.1] * 1024, ["bad"] * 1024], id="malformed-item-type"),
+    ],
+)
+def test_forced_daemon_embed_documents_rejects_invalid_results(
+    monkeypatch: pytest.MonkeyPatch,
+    result: object,
+) -> None:
+    import docgraph.embed as m
+    from docgraph import embed_daemon
+
+    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
+    monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: True)
+
+    def invalid_request(_op: str, _payload: dict[str, object]) -> object:
+        return result
+
+    monkeypatch.setattr(embed_daemon, "request", invalid_request)
+
+    error_type = getattr(m, "SemanticDaemonError", RuntimeError)
+    with pytest.raises(error_type) as exc_info:
+        m.embed_documents(["hello", "world"])
+
+    assert type(exc_info.value).__name__ == "SemanticDaemonError"
+
+
 def test_disable_semantic_env_disables_embeddings_before_optional_imports(tmp_path: Path) -> None:
     (tmp_path / "torch.py").write_text("raise RuntimeError('torch should not import')\n")
     (tmp_path / "sentence_transformers.py").write_text(
