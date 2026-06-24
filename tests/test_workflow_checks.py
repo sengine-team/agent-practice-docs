@@ -62,3 +62,26 @@ def test_required_section_present_no_issue(tmp_path):
     cfg = Config(roots=["docs"], workflow=WorkflowConfig(enabled=True, required_sections={"spec": ["Adversarial Review"]}))
     idx = build_index(repo, cfg, repo / "i.db", semantic=False)
     assert not any(i.type == "missing_section" for i in list_issues(idx))
+
+
+def test_unresolvable_frontmatter_base_emits_advisory_not_missing_frontmatter(tmp_path):
+    """If frontmatter_base doesn't resolve, emit workflow_config advisory, skip per-doc enforcement."""
+    repo = make_git_repo(tmp_path, {"docs/spec.md": "# Spec\n\njust prose\n"})
+    cfg = Config(
+        roots=["docs"],
+        workflow=WorkflowConfig(
+            enabled=True,
+            enforce_frontmatter_on_touched=True,
+            frontmatter_base="nonexistent-branch",
+        ),
+    )
+    idx = build_index(repo, cfg, repo / "i.db", semantic=False)
+    issues = list_issues(idx)
+    # must emit the advisory
+    advisory = [i for i in issues if i.type == "workflow_config"]
+    assert advisory, f"Expected workflow_config advisory; got {issues}"
+    assert advisory[0].severity == "advisory"
+    assert "nonexistent-branch" in advisory[0].detail
+    assert "does not resolve" in advisory[0].detail
+    # must NOT emit missing_frontmatter (the enforcement is skipped)
+    assert not any(i.type == "missing_frontmatter" for i in issues)

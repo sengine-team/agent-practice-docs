@@ -100,14 +100,25 @@ def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
                     out.append(Issue("missing_section", path, f"missing required section '{title}'", None, "error"))
 
     if want("missing_frontmatter") and cfg.workflow.enabled and cfg.workflow.enforce_frontmatter_on_touched:
-        from docgraph.gitdiff import touched_md
-        touched = touched_md(index.repo_root, cfg.workflow.frontmatter_base)
-        for path, node in g.nodes.items():
-            if path not in touched:
-                continue
-            text = index.bodies.get(path, "")
-            if "**Status:**" not in text or "**Last verified:**" not in text:
-                out.append(Issue("missing_frontmatter", path, "missing metadata block on touched doc", None, "error"))
+        from docgraph.gitdiff import base_resolves, touched_md
+        base = cfg.workflow.frontmatter_base
+        if not base_resolves(index.repo_root, base):
+            if want("workflow_config"):
+                out.append(Issue(
+                    "workflow_config",
+                    "docgraph.toml",
+                    f"frontmatter_base '{base}' does not resolve; enforce_frontmatter_on_touched is not comparing against a base",
+                    None,
+                    "advisory",
+                ))
+        else:
+            touched = touched_md(index.repo_root, base)
+            for path, node in g.nodes.items():
+                if path not in touched:
+                    continue
+                text = index.bodies.get(path, "")
+                if "**Status:**" not in text or "**Last verified:**" not in text:
+                    out.append(Issue("missing_frontmatter", path, "missing metadata block on touched doc", None, "error"))
 
     out.sort(key=lambda i: (i.type, i.path))
     return out
