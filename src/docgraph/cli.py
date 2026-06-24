@@ -94,6 +94,21 @@ def status(repo: Path = Path(".")) -> None:
     typer.echo(_json.dumps(info, indent=2))
 
 
+@app.command(name="context-init")
+def context_init(repo: Path = typer.Option(Path("."), "--repo")) -> None:
+    """Write bootstrap stubs (AGENTS.md, CLAUDE.md, docgraph.toml) if absent."""
+    from docgraph import scaffold
+
+    for name, content in scaffold.files().items():
+        p = repo / name
+        if p.exists():
+            typer.echo(f"skip {name} (exists)")
+            continue
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(content)
+        typer.echo(f"created {name}")
+
+
 @app.command()
 def check(
     repo: Path = Path("."),
