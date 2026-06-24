@@ -1,6 +1,8 @@
 from pathlib import Path
 
+from docgraph.config import Config
 from docgraph.discover import DEFAULT_EXCLUDES, discover_docs
+from docgraph.indexer import build_index, current_mtimes
 from tests.conftest import git_run as _git
 
 
@@ -19,6 +21,115 @@ def test_git_mode_excludes_worktrees_and_untracked(tmp_path: Path):
     assert "docs/a.md" in rels
     assert "docs/untracked.md" not in rels  # untracked excluded by default
     assert not any(".worktrees" in r for r in rels)
+
+
+def test_discover_respects_root_include_and_exclude_globs(tmp_path: Path) -> None:
+    _git(tmp_path, "init")
+    (tmp_path / "README.md").write_text("# Root\n")
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "guide.md").write_text("# Guide\n")
+    (tmp_path / "docs" / "nested").mkdir()
+    (tmp_path / "docs" / "nested" / "notes.md").write_text("# Notes\n")
+    (tmp_path / "docs" / "_archive").mkdir()
+    (tmp_path / "docs" / "_archive" / "old.md").write_text("# Old\n")
+    (tmp_path / "skills").mkdir()
+    (tmp_path / "skills" / "index.md").write_text("# Skill\n")
+    (tmp_path / "docs" / "skills").mkdir()
+    (tmp_path / "docs" / "skills" / "internal.md").write_text("# Internal\n")
+    (tmp_path / "other.txt").write_text("not markdown\n")
+
+    _git(tmp_path, "add", "-A")
+    _git(
+        tmp_path,
+        "-c",
+        "user.email=t@t",
+        "-c",
+        "user.name=t",
+        "commit",
+        "-m",
+        "init",
+    )
+
+    found = discover_docs(
+        tmp_path,
+        roots=["."],
+        include=["*.md", "docs/**/*.md"],
+        extra_excludes=["docs/_archive/**", "skills/**"],
+    )
+    rels = {str(p) for p in found}
+    assert rels == {
+        "README.md",
+        "docs/guide.md",
+        "docs/nested/notes.md",
+        "docs/skills/internal.md",
+    }
+
+
+def test_discover_respects_docgraph_ignore_marker(tmp_path: Path) -> None:
+    _git(tmp_path, "init")
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "kept.md").write_text(
+        "# Kept\n\n<!-- docgraph: ignore -->\nignored below heading\n"
+    )
+    (tmp_path / "docs" / "ignored.md").write_text(
+        "ignore me\nstill ignored\n<!-- docgraph: ignore -->\n# Should not be read\n"
+    )
+    (tmp_path / "docs" / "late_ignore.md").write_text(
+        "\n".join([f"line {i}" for i in range(10)])
+        + "\n<!-- docgraph: ignore -->\n# Not ignored\n"
+    )
+
+    _git(tmp_path, "add", "-A")
+    _git(
+        tmp_path,
+        "-c",
+        "user.email=t@t",
+        "-c",
+        "user.name=t",
+        "commit",
+        "-m",
+        "init",
+    )
+
+    found = discover_docs(
+        tmp_path,
+        roots=["."],
+        include=["*.md", "docs/**/*.md"],
+        extra_excludes=["docs/_archive/**"],
+    )
+    rels = {str(p) for p in found}
+    assert "docs/ignored.md" not in rels
+    assert "docs/kept.md" in rels
+    assert "docs/late_ignore.md" in rels
+
+
+def test_current_mtimes_matches_build_index_paths(tmp_path: Path) -> None:
+    _git(tmp_path, "init")
+    (tmp_path / "README.md").write_text("# Root\n")
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "guide.md").write_text("# Guide\n")
+    (tmp_path / "docs" / "ignored.md").write_text("<!-- docgraph: ignore -->\n# skip\n")
+    (tmp_path / "docs" / "_archive").mkdir()
+    (tmp_path / "docs" / "_archive" / "old.md").write_text("# Old\n")
+    _git(tmp_path, "add", "-A")
+    _git(
+        tmp_path,
+        "-c",
+        "user.email=t@t",
+        "-c",
+        "user.name=t",
+        "commit",
+        "-m",
+        "init",
+    )
+
+    cfg = Config(
+        roots=["."],
+        include=["*.md", "docs/**/*.md"],
+        exclude=["docs/_archive/**"],
+    )
+    idx = build_index(tmp_path, cfg, tmp_path / "idx.db")
+    assert set(idx.graph.nodes) == set(current_mtimes(tmp_path, cfg))
 
 
 def test_default_excludes_present():

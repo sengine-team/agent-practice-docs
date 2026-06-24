@@ -94,12 +94,13 @@ class Tools:
         with self._lock:
             # Safety check always runs, regardless of include_body
             safe = resolve_within(self.index.repo_root, self.index.config.roots, path)
-            node = self.index.graph.nodes.get(path)
+            rel = safe.relative_to(self.index.repo_root).as_posix()
+            node = self.index.graph.nodes.get(rel)
             result: McpObject = {
                 "node": node.model_dump(mode="json") if node else None,
                 "reindexed_at": self.index.reindexed_at,
             }
-            if include_body:
+            if include_body and node is not None:
                 result["body"] = safe.read_text(encoding="utf-8", errors="replace")
             return result
 

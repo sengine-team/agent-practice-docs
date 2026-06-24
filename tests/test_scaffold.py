@@ -32,11 +32,22 @@ def test_scaffold_toml_roundtrips_through_load_config(tmp_path: Path):
     assert res.exit_code == 0, res.output
     cfg = load_config(tmp_path)
     # top-level keys
-    assert cfg.roots == ["docs"]
+    assert cfg.roots == ["."]
     assert cfg.mode == "git"
+    assert cfg.include == ["*.md", "docs/**/*.md"]
     assert cfg.convention == "agent-index"
     assert cfg.freshness_days == 30
-    assert cfg.exclude == ["docs/_archive/**"]
+    assert cfg.exclude == [
+        "docs/_archive/**",
+        "agent/**",
+        "agents/**",
+        "skills/**",
+        "prompts/**",
+        ".claude/**",
+        ".codex/**",
+        ".cursor/**",
+        ".docgraph/**",
+    ]
     # [infer] section
     assert "specs/**" in cfg.infer_map
     assert cfg.infer_map["specs/**"]["kind"] == "spec"

@@ -52,6 +52,31 @@ def test_get_doc_rejects_escape_without_include_body(tmp_path: Path) -> None:
         pass
 
 
+def test_get_doc_excludes_body_for_safe_non_indexed_file(tmp_path: Path) -> None:
+    repo = make_git_repo(
+        tmp_path,
+        {
+            "README.md": "# Root\n\nroot context\n",
+            "docs/visible.md": "# Visible\n\nvisible body\n",
+            "docs/_archive/legacy.md": "# Legacy\n\narchive body\n",
+        },
+    )
+    (repo / "docgraph.toml").write_text(
+        """
+        roots = ["."]
+        mode = "git"
+        include = ["*.md", "docs/**/*.md"]
+        exclude = ["docs/_archive/**"]
+        """
+    )
+
+    tools = build_tools(repo)
+    result = tools.get_doc("docs/_archive/legacy.md", include_body=True)
+    assert result["node"] is None
+    assert "body" not in result
+    assert result["reindexed_at"]
+
+
 def test_doc_neighbors_returns_backlink(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
     (repo / "docs" / "b.md").write_text("# Beta\n\nsee [a](a.md)\n")

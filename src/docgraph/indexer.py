@@ -210,7 +210,9 @@ def _convention_edges(
 def build_index(repo_root: Path, config: Config, db_path: Path, *, semantic: bool = True) -> Index:
     rels = [
         str(p)
-        for p in discover_docs(repo_root, config.roots, config.mode, extra_excludes=config.exclude)
+        for p in discover_docs(
+            repo_root, config.roots, config.mode, include=config.include, extra_excludes=config.exclude
+        )
     ]
     known = set(rels)
     parsed_map: dict[str, ParsedDoc] = {}
@@ -291,7 +293,9 @@ def build_index(repo_root: Path, config: Config, db_path: Path, *, semantic: boo
 def current_mtimes(repo_root: Path, config: Config) -> dict[str, float]:
     """Cheap change-signal for on-read freshness checks (no parsing)."""
     out: dict[str, float] = {}
-    for p in discover_docs(repo_root, config.roots, config.mode, extra_excludes=config.exclude):
+    for p in discover_docs(
+        repo_root, config.roots, config.mode, include=config.include, extra_excludes=config.exclude
+    ):
         st = (repo_root / p).stat()
         out[str(p)] = st.st_mtime + st.st_size
     return out
