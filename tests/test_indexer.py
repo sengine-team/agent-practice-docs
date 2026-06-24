@@ -74,3 +74,28 @@ def test_inverted_level_range_emits_warning(tmp_path: Path):
     assert any("inverted range" in w for w in n.parse_warnings), (
         f"Expected inverted range warning; got {n.parse_warnings}"
     )
+
+
+def test_agent_index_overrides_metadata_per_field(tmp_path: Path):
+    from datetime import date
+
+    from docgraph.model import Status
+
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/a.md": (
+                "---\n"
+                "Status: draft\n"
+                "Last verified: 2026-01-01\n"
+                "---\n"
+                "# A\n\n"
+                "## Agent Index\n"
+                "- **Status:** active\n"
+            )
+        },
+    )
+    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
+    node = idx.graph.nodes["docs/a.md"]
+    assert node.status is Status.active
+    assert node.last_verified == date(2026, 1, 1)

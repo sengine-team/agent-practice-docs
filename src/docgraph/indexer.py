@@ -74,22 +74,29 @@ def _as_posix_path(rel: Path) -> str:
 
 
 def _node_from(rel: str, parsed: ParsedDoc, repo_root: Path, cfg: Config) -> Node:
-    block = parsed.agent_index if cfg.convention == "agent-index" else None
-    attrs: AgentAttrs = {}
-    provenance = Provenance.declared
-    if block and ("kind" in block or "status" in block):
-        attrs = block
-    else:
-        attrs = infer_attrs(rel, cfg.infer_map)
-        provenance = Provenance.inferred
+    block = parsed.agent_index
+    metadata = parsed.metadata
+    inferred = infer_attrs(rel, cfg.infer_map)
+    has_declared = bool(
+        (block and ("kind" in block or "status" in block or "level" in block or "last_verified" in block))
+        or (
+            metadata
+            and ("kind" in metadata or "status" in metadata or "level" in metadata or "last_verified" in metadata)
+        )
+    )
+    provenance = Provenance.declared if has_declared else Provenance.inferred
 
     warnings: list[str] = []
-    kind = _coerce_enum(Kind, attrs.get("kind"), warnings, "kind")
-    status = _coerce_enum(Status, attrs.get("status"), warnings, "status")
-    level, secondary = _coerce_levels(attrs.get("level"), warnings)
+    kind = _coerce_enum(
+        Kind, _first_key("kind", block, metadata, inferred), warnings, "kind"
+    )
+    status = _coerce_enum(
+        Status, _first_key("status", block, metadata, inferred), warnings, "status"
+    )
+    level, secondary = _coerce_levels(_first_key("level", block, metadata, inferred), warnings)
 
     last_verified = None
-    lv = attrs.get("last_verified")
+    lv = _first_key("last_verified", block, metadata, inferred)
     if lv:
         try:
             last_verified = date.fromisoformat(str(lv))
@@ -125,6 +132,19 @@ def _node_from(rel: str, parsed: ParsedDoc, repo_root: Path, cfg: Config) -> Nod
         parse_warnings=warnings,
         caution=caution,
     )
+
+
+def _first_key(
+    field: str,
+    agent_index: AgentAttrs | None,
+    metadata: AgentAttrs | None,
+    inferred_attrs: AgentAttrs,
+) -> str | None:
+    if agent_index and field in agent_index:
+        return agent_index.get(field)
+    if metadata and field in metadata:
+        return metadata.get(field)
+    return inferred_attrs.get(field)
 
 
 _CONVENTION_KIND_MAP: dict[str, EdgeKind] = {

@@ -10,6 +10,8 @@ from docgraph.type_defs import AgentAttrs
 
 _EXTERNAL = re.compile(r"^[a-z][a-z0-9+.\-]*://", re.IGNORECASE)
 _INDEX_ROW = re.compile(r"^[-*]\s*\*\*(?P<key>[^:*]+):\*\*\s*(?P<val>.+?)\s*$")
+_KEY_NORMALIZE = re.compile(r"[^0-9a-z]+")
+_YAML_ROW = re.compile(r"^(?P<key>[^:#\n][^:]*)\s*:\s*(?P<val>.*)$")
 
 
 @dataclass
@@ -27,6 +29,7 @@ class ParsedDoc:
     links: list[ParsedLink]
     heading_slugs: list[str]
     agent_index: AgentAttrs | None
+    metadata: AgentAttrs | None
     line_count: int
     word_count: int
     warnings: list[str] = field(default_factory=list)
@@ -77,6 +80,7 @@ def parse_markdown(text: str) -> ParsedDoc:
         i += 1
 
     agent_index = _parse_agent_index(text)
+    metadata = _parse_metadata(text)
     line_count = text.count("\n") + 1
     word_count = len(text.split())
     return ParsedDoc(
@@ -84,6 +88,7 @@ def parse_markdown(text: str) -> ParsedDoc:
         links=links,
         heading_slugs=heading_slugs,
         agent_index=agent_index,
+        metadata=metadata,
         line_count=line_count,
         word_count=word_count,
         warnings=warnings,
@@ -103,6 +108,32 @@ def _parse_agent_index(text: str) -> AgentAttrs | None:
                 break
             m = _INDEX_ROW.match(line.strip())
             if m:
-                key = m.group("key").strip().lower().split()[0]
-                out[key] = m.group("val").strip()
+                key = _normalize_key(m.group("key"))
+                if key:
+                    out[key] = m.group("val").strip()
+    return out or None
+
+
+def _normalize_key(key: str) -> str:
+    return _KEY_NORMALIZE.sub("_", key.strip().lower()).strip("_")
+
+
+def _parse_metadata(text: str) -> AgentAttrs | None:
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return None
+    out: AgentAttrs = {}
+    closed = False
+    for line in lines[1:]:
+        if line.strip() == "---":
+            closed = True
+            break
+        m = _YAML_ROW.match(line)
+        if not m:
+            continue
+        key = _normalize_key(m.group("key"))
+        if key:
+            out[key] = m.group("val").strip()
+    if not closed:
+        return None
     return out or None

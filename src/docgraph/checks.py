@@ -3,6 +3,8 @@ from __future__ import annotations
 from docgraph.indexer import Index
 from docgraph.infer import infer_attrs
 from docgraph.model import EdgeKind, Level
+from docgraph.gitdiff import base_resolves, touched_md
+from docgraph.parse import ParsedDoc, parse_markdown
 from docgraph.issues import Issue
 
 _LATTICE = {Level.I0: 0, Level.I1: 1, Level.I2: 2, Level.C1: 3, Level.C2: 4}
@@ -172,7 +174,6 @@ def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
         and cfg.workflow.enabled
         and cfg.workflow.enforce_frontmatter_on_touched
     ):
-        from docgraph.gitdiff import base_resolves, touched_md
 
         base = cfg.workflow.frontmatter_base
         if not base_resolves(index.repo_root, base):
@@ -188,11 +189,12 @@ def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
                 )
         else:
             touched = touched_md(index.repo_root, base)
-            for path, node in g.nodes.items():
+            for path, _node in g.nodes.items():
                 if path not in touched:
                     continue
                 text = index.bodies.get(path, "")
-                if "**Status:**" not in text or "**Last verified:**" not in text:
+                parsed = parse_markdown(text)
+                if not _has_frontmatter(parsed):
                     out.append(
                         Issue(
                             "missing_frontmatter",
@@ -209,3 +211,13 @@ def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
 
 def has_blocking(issues: list[Issue]) -> bool:
     return any(i.severity == "error" for i in issues)
+
+
+def _has_frontmatter(parsed: ParsedDoc) -> bool:
+    if parsed.agent_index is not None:
+        if parsed.agent_index.get("status") and parsed.agent_index.get("last_verified"):
+            return True
+    if parsed.metadata is not None:
+        if parsed.metadata.get("status") and parsed.metadata.get("last_verified"):
+            return True
+    return False

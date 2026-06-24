@@ -69,6 +69,32 @@ def test_missing_frontmatter_on_touched(tmp_path: Path):
     assert not any(i.path == "docs/old.md" for i in issues)  # committed/untouched, exempt
 
 
+def test_missing_frontmatter_accepts_yaml_metadata(tmp_path: Path):
+    repo = make_git_repo(tmp_path, {"docs/old.md": "# Old\n\n**Status:** active\n**Last verified:** 2026-06-01\n"})
+    (repo / "docs" / "with-yaml.md").write_text(
+        """---
+Status: active
+Last verified: 2026-06-24
+---
+# With YAML
+"""
+    )
+    (repo / "docs" / "missing.md").write_text("# Missing\n\njust prose\n")
+    subprocess.run(["git", "add", "-A"], cwd=repo, check=True, capture_output=True)
+    cfg = Config(
+        roots=["docs"],
+        workflow=WorkflowConfig(
+            enabled=True, enforce_frontmatter_on_touched=True, frontmatter_base="HEAD"
+        ),
+    )
+    idx = build_index(
+        repo, cfg, repo / "i.db", semantic=False
+    )
+    issues = list_issues(idx, types=["missing_frontmatter"])
+    assert any(i.type == "missing_frontmatter" and i.path == "docs/missing.md" for i in issues)
+    assert not any(i.type == "missing_frontmatter" and i.path == "docs/with-yaml.md" for i in issues)
+
+
 def test_workflow_disabled_emits_no_workflow_issues(tmp_path: Path):
     repo = make_git_repo(tmp_path, {"docs/specs/old.md": "# Old\n\nno metadata\n"})
     cfg = Config(roots=["docs"])  # WorkflowConfig defaults: enabled=False

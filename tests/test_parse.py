@@ -18,6 +18,17 @@ this is code: [not a link](nope.md)
 - **Level:** I1
 """
 
+YAML_DOC = """---
+Status: active
+Owner: CT
+Created: 2026-06-24
+Last verified: 2026-06-24
+Kind: process
+Level: I1
+---
+# Yaml metadata
+"""
+
 
 def test_title_and_counts():
     d = parse_markdown(DOC)
@@ -46,3 +57,35 @@ def test_anchor_extracted():
 def test_agent_index_block_parsed():
     d = parse_markdown(DOC)
     assert d.agent_index == {"kind": "spec", "status": "active", "level": "I1"}
+
+
+def test_yaml_metadata_block_parsed():
+    d = parse_markdown(YAML_DOC)
+    assert d.metadata == {
+        "status": "active",
+        "owner": "CT",
+        "created": "2026-06-24",
+        "last_verified": "2026-06-24",
+        "kind": "process",
+        "level": "I1",
+    }
+    assert d.agent_index is None
+
+
+def test_agent_index_multiword_keys_are_normalized():
+    d = parse_markdown(
+        """# Multiword
+
+## Agent Index
+- **Kind:** spec
+- **Status:** active
+- **Last verified:** 2026-06-24
+- **Search terms:** migration, docgraph
+"""
+    )
+    assert d.agent_index is not None
+    assert "last_verified" in d.agent_index
+    assert d.agent_index.get("last_verified") == "2026-06-24"
+    assert d.agent_index.get("search_terms") == "migration, docgraph"
+    assert "last" not in d.agent_index
+    assert "search" not in d.agent_index
