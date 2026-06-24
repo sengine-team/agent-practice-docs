@@ -9,6 +9,24 @@ from docgraph.indexer import build_index
 from tests.conftest import make_git_repo  # a HELPER fn (root, files), NOT a pytest fixture
 
 
+def test_legacy_unverified_flagged(tmp_path):
+    from datetime import date
+    from docgraph.config import Config, WorkflowConfig
+    from docgraph.indexer import build_index
+    from docgraph.checks import list_issues
+    from docgraph.model import Provenance, Status
+    from tests.conftest import make_git_repo
+    repo = make_git_repo(tmp_path, {"docs/specs/old.md": "# Old\n\nno agent index block\n"})  # -> inferred spec/active
+    cfg = Config(roots=["docs"], workflow=WorkflowConfig(enabled=True, legacy_unverified=True))
+    idx = build_index(repo, cfg, repo / "i.db", semantic=False)
+    node = idx.graph.nodes["docs/specs/old.md"]
+    assert node.provenance is Provenance.inferred and node.status is Status.active  # inferred from specs/ path
+    # simulate a pre-migration doc not verified in >30d, then exercise the rule predicate
+    node.stale_since = date(2020, 1, 1)
+    issues = list_issues(idx, types=["legacy_unverified"])
+    assert any(i.type == "legacy_unverified" and i.path == "docs/specs/old.md" for i in issues)
+
+
 def test_required_section_missing(tmp_path):
     from docgraph.config import Config, WorkflowConfig
     from docgraph.indexer import build_index

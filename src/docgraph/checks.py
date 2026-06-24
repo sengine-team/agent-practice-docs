@@ -83,6 +83,11 @@ def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
     if want("schema_skew") and cfg.schema_skew():
         out.append(Issue("schema_skew", "docgraph.toml", f"schema_version={cfg.schema_version}", None, "error"))
 
+    if want("legacy_unverified") and cfg.workflow.enabled and cfg.workflow.legacy_unverified:
+        for path, node in g.nodes.items():
+            if node.provenance.value == "inferred" and node.status and node.status.value in _LIVE and node.stale_since:
+                out.append(Issue("legacy_unverified", path, "inferred-active + stale: verify status", None, "advisory"))
+
     if want("missing_section") and cfg.workflow.enabled and cfg.workflow.required_sections:
         from docgraph.slug import github_slug
         for path, node in g.nodes.items():
