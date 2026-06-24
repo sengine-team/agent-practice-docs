@@ -69,7 +69,7 @@ If no spec was implemented, skip this step.
 
 ### Postflight Step 2 — context-curator
 Invoke the `context-curator` skill. The curator will detect what changed via
-`docgraph check` / `list_issues` and update the authored context docs
+`docgraph check` / `list_issues_tool` and update the authored context docs
 (`current-state.md`, `intent-map.md`, `decisions.md`) where durable truth
 changed.
 

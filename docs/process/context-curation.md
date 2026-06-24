@@ -83,7 +83,7 @@ Full procedure: `skills/context-curator/SKILL.md`.
 
 Summary:
 1. Dirty-state check — refuse to mutate files not owned by this session.
-2. Detection via `docgraph check` / `list_issues` — do not re-derive by hand.
+2. Detection via `docgraph check` / `list_issues_tool` — do not re-derive by hand.
 3. Diff-first: inspect only changed files and implicated nodes.
 4. Update current-state / intent-map / decisions where durable truth changed.
 5. First-sweep: classify legacy-unverified docs.

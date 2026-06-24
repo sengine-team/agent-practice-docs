@@ -2,7 +2,7 @@
 name: context-curator
 description: >
   Update the per-repo authored context docs (current-state.md, intent-map.md,
-  decisions.md) after changes in a session. Uses docgraph check / list_issues
+  decisions.md) after changes in a session. Uses docgraph check / list_issues_tool
   for detection — never re-derives stale-doc lists by hand. Performs the
   first-sweep classification of legacy-unverified docs. Emits a curation
   manifest.
@@ -23,7 +23,7 @@ which ones this session owns. If none are session-owned, emit a one-line
 manifest and stop.
 
 ### Step 2 — Detection via docgraph (do not re-derive by hand)
-Run `docgraph check` (or use the MCP `list_issues` tool). The docgraph checker
+Run `docgraph check` (or use the MCP `list_issues_tool` tool). The docgraph checker
 produces the authoritative list of: dangling refs, stale nodes, status
 mismatches, `legacy_unverified` flags, frontmatter gaps, and contradictions.
 **Do not re-derive this list by reading files manually** — the docgraph output
