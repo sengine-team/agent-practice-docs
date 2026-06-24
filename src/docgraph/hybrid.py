@@ -344,8 +344,11 @@ class HybridBackend:
         # --- Vector KNN ---
         try:
             qvec = _embed.embed_query(query)
-        except _semantic_daemon_error_type():
-            raise
+        except _semantic_daemon_error_type() as exc:
+            if _daemon_mode_forced():
+                raise
+            logger.warning("hybrid vector search failed (%s); returning BM25 results", exc)
+            return bm25_raw[:limit]
         except Exception as exc:
             logger.warning("hybrid vector search failed (%s); returning BM25 results", exc)
             return bm25_raw[:limit]

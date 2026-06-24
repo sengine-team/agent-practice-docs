@@ -56,6 +56,12 @@ def _small_hybrid_backend(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     return be
 
 
+def _vector_row_counts(be) -> tuple[int, int]:
+    chunk_meta_count = be.con.execute("SELECT COUNT(*) FROM chunk_meta").fetchone()[0]
+    chunks_vec_count = be.con.execute("SELECT COUNT(*) FROM chunks_vec").fetchone()[0]
+    return chunk_meta_count, chunks_vec_count
+
+
 def _skip_if_no_semantic() -> None:
     from docgraph.embed import is_available
 
@@ -172,6 +178,25 @@ def test_forced_daemon_search_propagates_semantic_daemon_error(
         be.search("reader state", statuses=None, limit=10)
 
 
+def test_non_forced_daemon_search_error_returns_bm25_results(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from docgraph import embed
+
+    error_type = _semantic_daemon_error(monkeypatch)
+    be = _small_hybrid_backend(tmp_path, monkeypatch)
+
+    def raise_embed_query(_query: str) -> list[float] | None:
+        raise error_type("daemon failed")
+
+    monkeypatch.setattr(embed, "daemon_mode_forced", lambda: False, raising=False)
+    monkeypatch.setattr(embed, "embed_query", raise_embed_query)
+
+    results = [p for p, _ in be.search("reader state", statuses=None, limit=10)]
+
+    assert "a.md" in results
+
+
 def test_forced_daemon_search_propagates_wrong_dimension(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -211,6 +236,8 @@ def test_forced_daemon_index_propagates_document_embedding_error(
     with pytest.raises(error_type):
         be.index(nodes, bodies)
 
+    assert _vector_row_counts(be) == (0, 0)
+
 
 def test_forced_daemon_index_rejects_vector_count_mismatch(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -231,6 +258,31 @@ def test_forced_daemon_index_rejects_vector_count_mismatch(
 
     with pytest.raises(error_type):
         be.index(nodes, bodies)
+
+    assert _vector_row_counts(be) == (0, 0)
+
+
+def test_forced_daemon_index_rejects_vector_dimension_mismatch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pytest.importorskip("sqlite_vec")
+
+    from docgraph import embed
+    from docgraph.hybrid import HybridBackend
+
+    error_type = _semantic_daemon_error(monkeypatch)
+    monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
+    monkeypatch.setattr(embed, "daemon_mode_forced", lambda: True, raising=False)
+    monkeypatch.setattr(embed, "embed_documents", lambda _texts: [[0.1]])
+
+    be = HybridBackend(tmp_path / "idx.db")
+    nodes = [Node(path="a.md", title="Reader state rolling", status=Status.active)]
+    bodies = {"a.md": "rolling reader state design document"}
+
+    with pytest.raises(error_type):
+        be.index(nodes, bodies)
+
+    assert _vector_row_counts(be) == (0, 0)
 
 
 # --- semantic test (must use real GPU+model) ---
