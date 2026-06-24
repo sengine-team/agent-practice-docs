@@ -447,7 +447,7 @@ def _metadata_for_stale_cleanup(path: Path) -> _MetadataState:
         UnicodeDecodeError,
     ):
         return _MetadataState(removable=True)
-    if metadata.pid is None or metadata.command is None:
+    if metadata.nonce is None or metadata.pid is None or metadata.command is None:
         return _MetadataState(removable=True)
     return _MetadataState(metadata=metadata, removable=True)
 
@@ -490,6 +490,8 @@ def _process_command(pid: int) -> list[str] | None:
 
 
 def _recorded_daemon_is_alive(metadata: _DaemonMetadata) -> bool:
+    if metadata.nonce is None:
+        return False
     if metadata.pid is None or not _pid_is_alive(metadata.pid):
         return False
     if metadata.command is None:

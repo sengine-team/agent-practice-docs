@@ -224,6 +224,76 @@ def test_missing_metadata_command_does_not_validate_live_pid(tmp_path: Path) -> 
     assert not metadata_path.exists()
 
 
+def test_missing_nonce_metadata_does_not_validate_live_pid(tmp_path: Path) -> None:
+    path = tmp_path / "embed.sock"
+    metadata_path = embed_daemon._metadata_path(path)
+    command = embed_daemon._process_command(os.getpid())
+    assert command is not None
+    _bound_stale_socket(path)
+    metadata_path.write_text(
+        json.dumps(
+            {
+                "command": command,
+                "pid": os.getpid(),
+                "protocol": embed_daemon.PROTOCOL_VERSION,
+                "socket": str(path),
+                "source": "test",
+            }
+        ),
+        encoding="utf-8",
+    )
+    os.chmod(metadata_path, 0o600)
+
+    embed_daemon._remove_stale_socket_or_raise(path)
+
+    assert not path.exists()
+    assert not metadata_path.exists()
+
+
+def test_non_private_metadata_is_recoverable_corrupt(tmp_path: Path) -> None:
+    path = tmp_path / "embed.sock"
+    metadata_path = embed_daemon._metadata_path(path)
+    command = embed_daemon._process_command(os.getpid())
+    assert command is not None
+    _bound_stale_socket(path)
+    embed_daemon._write_metadata(path, nonce="secret", pid=os.getpid(), command=command)
+    os.chmod(metadata_path, 0o644)
+
+    embed_daemon._remove_stale_socket_or_raise(path)
+
+    assert not path.exists()
+    assert not metadata_path.exists()
+
+
+def test_wrong_owner_metadata_raises_before_socket_unlink(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "embed.sock"
+    metadata_path = embed_daemon._metadata_path(path)
+    _bound_stale_socket(path)
+    embed_daemon._write_metadata(path, nonce="secret", pid=os.getpid(), command=["daemon"])
+    metadata_identity = (metadata_path.lstat().st_dev, metadata_path.lstat().st_ino)
+    is_owned_by_current_user = embed_daemon._is_owned_by_current_user
+
+    def fake_is_owned_by_current_user(st_result: os.stat_result) -> bool:
+        identity = (st_result.st_dev, st_result.st_ino)
+        if identity == metadata_identity:
+            return False
+        return is_owned_by_current_user(st_result)
+
+    monkeypatch.setattr(
+        embed_daemon,
+        "_is_owned_by_current_user",
+        fake_is_owned_by_current_user,
+    )
+
+    with pytest.raises(PermissionError, match="metadata is not owned"):
+        embed_daemon._remove_stale_socket_or_raise(path)
+
+    assert path.exists()
+    assert metadata_path.exists()
+
+
 def test_read_metadata_rejects_symlink_without_following_target(tmp_path: Path) -> None:
     path = tmp_path / "embed.sock"
     metadata_path = embed_daemon._metadata_path(path)
