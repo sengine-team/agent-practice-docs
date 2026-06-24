@@ -12,20 +12,52 @@ DEFAULT_EXCLUDES = {".git", ".venv", "node_modules", ".worktrees"}
 IGNORE_MARKER = "<!-- docgraph: ignore -->"
 
 _GLOB_CACHE: dict[str, re.Pattern[str]] = {}
+_PATH_SEP = "/"
+_NON_GLOB_MARKERS = ("*", "?", "[", "]")
 
 
 def _compile_pattern(pattern: str) -> re.Pattern[str]:
     cached = _GLOB_CACHE.get(pattern)
     if cached is not None:
         return cached
-    regex = cast(str, glob.translate(pattern, recursive=True))  # type: ignore[attr-defined]
-    compiled: re.Pattern[str] = re.compile(regex)
+    try:
+        regex = cast(str, glob.translate(pattern, recursive=True))  # type: ignore[attr-defined]
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"invalid glob pattern {pattern!r}") from exc
+    try:
+        compiled: re.Pattern[str] = re.compile(regex)
+    except re.error as exc:
+        raise ValueError(f"invalid glob pattern {pattern!r}") from exc
     _GLOB_CACHE[pattern] = compiled
     return compiled
 
 
+def _normalize_pattern(pattern: str) -> str:
+    return pattern.replace("\\", _PATH_SEP).strip()
+
+
+def _has_glob_magic(pattern: str) -> bool:
+    return any(ch in pattern for ch in _NON_GLOB_MARKERS)
+
+
 def _glob_match(path: str, pattern: str) -> bool:
     return bool(_compile_pattern(pattern).fullmatch(path))
+
+
+def _normalize_patterns(patterns: Iterable[object], label: str) -> list[str]:
+    normalized: list[str] = []
+    for pattern in patterns:
+        if not isinstance(pattern, str):
+            raise ValueError(f"invalid glob pattern for {label}: {pattern!r}")
+        if not pattern:
+            continue
+        normalized_pattern = _normalize_pattern(pattern)
+        normalized.append(normalized_pattern)
+        if _has_glob_magic(normalized_pattern):
+            # Pre-compile to surface malformed globs early and keep errors
+            # easy-to-interpret for callers.
+            _compile_pattern(normalized_pattern)
+    return normalized
 
 
 def _matches_any(path: str, patterns: Iterable[str]) -> bool:
@@ -34,8 +66,18 @@ def _matches_any(path: str, patterns: Iterable[str]) -> bool:
 
 def _excluded(rel: Path, extra: set[str]) -> bool:
     rel_posix = rel.as_posix()
+    rel_path = PurePosixPath(rel_posix)
     if _matches_any(rel_posix, extra):
         return True
+    for pattern in extra:
+        pattern_posix = pattern.rstrip(_PATH_SEP)
+        if not _has_glob_magic(pattern_posix):
+            try:
+                pattern_path = PurePosixPath(pattern_posix)
+            except Exception:
+                continue
+            if rel_path == pattern_path or rel_path.is_relative_to(pattern_path):
+                return True
     for part in rel.parts:
         if part in DEFAULT_EXCLUDES:
             return True
@@ -83,12 +125,11 @@ def discover_docs(
     include_untracked: bool = False,
     extra_excludes: list[str] | None = None,
 ) -> list[Path]:
-    include_patterns = include if include is not None else ["**/*.md"]
-    include_patterns = [pattern for pattern in include_patterns if pattern]
+    include_patterns = _normalize_patterns(include if include is not None else ["**/*.md"], "include")
     if not include_patterns:
         return []
 
-    extra = set(extra_excludes or [])
+    extra = set(_normalize_patterns(extra_excludes or [], "exclude"))
     if mode == "git":
         candidates = _git_listed(repo_root, include_untracked)
     else:

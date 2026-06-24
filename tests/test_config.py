@@ -26,9 +26,21 @@ def test_workflow_config_parsed(tmp_path: Path):
 
 def test_defaults_when_absent(tmp_path: Path):
     cfg = load_config(tmp_path)
-    assert cfg.roots == ["docs"]
+    assert cfg.roots == ["."]
     assert cfg.mode == "git"
     assert cfg.freshness_days == 30
+    assert cfg.include == ["*.md", "docs/**/*.md"]
+    assert cfg.exclude == [
+        "docs/_archive/**",
+        "agent/**",
+        "agents/**",
+        "skills/**",
+        "prompts/**",
+        ".claude/**",
+        ".codex/**",
+        ".cursor/**",
+        ".docgraph/**",
+    ]
     assert "retired" in cfg.deprioritize
 
 

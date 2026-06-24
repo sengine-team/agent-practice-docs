@@ -1,4 +1,6 @@
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
+from typing import cast
+import pytest
 
 from docgraph.config import Config
 from docgraph.discover import DEFAULT_EXCLUDES, discover_docs
@@ -101,6 +103,81 @@ def test_discover_respects_docgraph_ignore_marker(tmp_path: Path) -> None:
     assert "docs/ignored.md" not in rels
     assert "docs/kept.md" in rels
     assert "docs/late_ignore.md" in rels
+
+
+def test_discover_excludes_directory_patterns_without_glob(tmp_path: Path) -> None:
+    _git(tmp_path, "init")
+    (tmp_path / "README.md").write_text("# Root\n")
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "guide.md").write_text("# Guide\n")
+    (tmp_path / "docs" / "_archive").mkdir()
+    (tmp_path / "docs" / "_archive" / "old.md").write_text("# Old\n")
+    (tmp_path / "docs" / "_archive" / "nested").mkdir()
+    (tmp_path / "docs" / "_archive" / "nested" / "deeper.md").write_text("# Deep\n")
+    (tmp_path / "agent").mkdir()
+    (tmp_path / "agent" / "notes.md").write_text("# Notes\n")
+    (tmp_path / "skills").mkdir()
+    (tmp_path / "skills" / "internal.md").write_text("# Internal\n")
+    (tmp_path / "docs" / "skills").mkdir()
+    (tmp_path / "docs" / "skills" / "guide.md").write_text("# Internal guide\n")
+    (tmp_path / "other").mkdir()
+    (tmp_path / "other" / "other.md").write_text("# Other\n")
+    (tmp_path / "other.txt").write_text("not markdown\n")
+
+    _git(tmp_path, "add", "-A")
+    _git(
+        tmp_path,
+        "-c",
+        "user.email=t@t",
+        "-c",
+        "user.name=t",
+        "commit",
+        "-m",
+        "init",
+    )
+
+    found = discover_docs(
+        tmp_path,
+        roots=["."],
+        include=["*.md", "docs/**/*.md", "*.md", "other/*.md"],
+        extra_excludes=["docs/_archive", "agent", "skills/**"],
+    )
+    rels = {str(p) for p in found}
+    assert rels == {
+        "README.md",
+        "docs/guide.md",
+        "docs/skills/guide.md",
+        "other/other.md",
+    }
+
+
+def test_discover_rejects_invalid_glob_pattern(tmp_path: Path) -> None:
+    _git(tmp_path, "init")
+
+    with pytest.raises(ValueError, match="invalid glob pattern for include: 123"):
+        discover_docs(tmp_path, roots=["."], include=["**/*.md", 123])  # type: ignore[list-item]
+
+
+def test_build_index_and_current_mtimes_use_posix_keys(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "docs").mkdir()
+    legacy_path = tmp_path / "docs" / "legacy.md"
+    legacy_path.write_text("# Legacy style\n")
+
+    def fake_discover_docs(
+        _repo_root: Path,
+        _roots: list[str],
+        _mode: str,
+        include: list[str] | None = None,
+        include_untracked: bool = False,
+        extra_excludes: list[str] | None = None,
+    ) -> list[Path]:
+        return [cast(Path, PureWindowsPath("docs/legacy.md"))]
+
+    monkeypatch.setattr("docgraph.indexer.discover_docs", fake_discover_docs)
+    cfg = Config(roots=["."], include=["*.md", "docs/**/*.md"], mode="git")
+    idx = build_index(tmp_path, cfg, tmp_path / "idx.db")
+    assert set(idx.graph.nodes) == {"docs/legacy.md"}
+    assert set(current_mtimes(tmp_path, cfg)) == {"docs/legacy.md"}
 
 
 def test_current_mtimes_matches_build_index_paths(tmp_path: Path) -> None:

@@ -9,6 +9,20 @@ from docgraph.type_defs import InferMap
 
 SCHEMA_VERSION = 1
 
+DEFAULT_ROOTS = ["."]
+DEFAULT_INCLUDE = ["*.md", "docs/**/*.md"]
+DEFAULT_EXCLUDE = [
+    "docs/_archive/**",
+    "agent/**",
+    "agents/**",
+    "skills/**",
+    "prompts/**",
+    ".claude/**",
+    ".codex/**",
+    ".cursor/**",
+    ".docgraph/**",
+]
+
 _DEFAULT_INFER: InferMap = {
     "specs/**": {"kind": "spec", "status": "active"},
     "plans/**": {"kind": "plan", "status": "active"},
@@ -29,10 +43,10 @@ class WorkflowConfig(BaseModel):
 
 class Config(BaseModel):
     schema_version: int = SCHEMA_VERSION
-    roots: list[str] = Field(default_factory=lambda: ["docs"])
+    roots: list[str] = Field(default_factory=lambda: list(DEFAULT_ROOTS))
     mode: str = "git"
-    include: list[str] = Field(default_factory=lambda: ["**/*.md"])
-    exclude: list[str] = Field(default_factory=list)
+    include: list[str] = Field(default_factory=lambda: list(DEFAULT_INCLUDE))
+    exclude: list[str] = Field(default_factory=lambda: list(DEFAULT_EXCLUDE))
     convention: str = "agent-index"
     enforce: bool = False
     freshness_days: int = 30

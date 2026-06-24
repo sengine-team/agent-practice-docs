@@ -69,6 +69,10 @@ def _coerce_levels(raw: str | None, warnings: list[str]) -> tuple[Level | None, 
     return found[0], found[1:]
 
 
+def _as_posix_path(rel: Path) -> str:
+    return rel.as_posix()
+
+
 def _node_from(rel: str, parsed: ParsedDoc, repo_root: Path, cfg: Config) -> Node:
     block = parsed.agent_index if cfg.convention == "agent-index" else None
     attrs: AgentAttrs = {}
@@ -209,7 +213,7 @@ def _convention_edges(
 
 def build_index(repo_root: Path, config: Config, db_path: Path, *, semantic: bool = True) -> Index:
     rels = [
-        str(p)
+        _as_posix_path(p)
         for p in discover_docs(
             repo_root, config.roots, config.mode, include=config.include, extra_excludes=config.exclude
         )
@@ -296,8 +300,9 @@ def current_mtimes(repo_root: Path, config: Config) -> dict[str, float]:
     for p in discover_docs(
         repo_root, config.roots, config.mode, include=config.include, extra_excludes=config.exclude
     ):
-        st = (repo_root / p).stat()
-        out[str(p)] = st.st_mtime + st.st_size
+        rel = _as_posix_path(p)
+        st = (repo_root / rel).stat()
+        out[rel] = st.st_mtime + st.st_size
     return out
 
 
