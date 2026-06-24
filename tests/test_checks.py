@@ -178,3 +178,22 @@ def test_advisory_missing_section_is_not_blocking(tmp_path: Path) -> None:
     assert issues
     assert issues[0].severity == "advisory"
     assert not has_blocking(issues)
+
+
+def test_orphan_exemptions_suppress_context_noise(tmp_path: Path) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/context/current-state.md": "# Current State\n",
+            "docs/runbooks/a.md": "# Runbook\n",
+            "docs/specs/a.md": "# Spec\n",
+        },
+    )
+    idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db", semantic=False)
+
+    issues = list_issues(idx, types=["orphan"])
+    orphan_paths = {issue.path for issue in issues}
+
+    assert "docs/specs/a.md" in orphan_paths
+    assert "docs/context/current-state.md" not in orphan_paths
+    assert "docs/runbooks/a.md" not in orphan_paths

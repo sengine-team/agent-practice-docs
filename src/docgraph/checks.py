@@ -47,9 +47,11 @@ def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
                 out.append(Issue("stale", path, f"stale_since={node.stale_since}", None, "warning"))
 
     if want("orphan"):
-        for path in g.orphans(exempt={"README.md"}):
-            if not path.endswith("README.md"):
-                out.append(Issue("orphan", path, "no inbound links", None, "advisory"))
+        orphan_exclude = _normalize_patterns(cfg.checks.orphan_exclude, "orphan_exclude")
+        for path in g.orphans(exempt=set()):
+            if _matches_any(path, orphan_exclude):
+                continue
+            out.append(Issue("orphan", path, "no inbound links", None, "advisory"))
 
     if want("cycle"):
         for cyc in g.cycles([EdgeKind.supersedes, EdgeKind.feeds]):

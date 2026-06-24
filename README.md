@@ -171,6 +171,20 @@ Text mode stays the default; `--summary` prints only counts, while
 `--baseline` adds known/new/resolved tracking so strict checks only fail on new
 blocking issues.
 
+### Check configuration
+
+`[checks]` controls checker noise and lifecycle severity:
+
+```toml
+[checks]
+required_section_exclude = ["docs/_archive/**"]
+required_section_dead_status_severity = "advisory"
+orphan_exclude = ["README.md", "docs/context/**", "docs/runbooks/**", "docs/process/**"]
+```
+
+`orphan_exclude` suppresses expected standalone-doc orphan advisories. Specs and
+other docs still report as orphans unless you explicitly add matching patterns.
+
 ## Hybrid Search (optional)
 
 Install the `[semantic]` extra to enable BM25 + dense-vector fusion:

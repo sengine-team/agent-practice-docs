@@ -41,6 +41,14 @@ CheckSeverity = IssueSeverity | Literal["ignore"]
 class CheckConfig(BaseModel):
     required_section_exclude: list[str] = Field(default_factory=lambda: ["docs/_archive/**"])
     required_section_dead_status_severity: CheckSeverity = "advisory"
+    orphan_exclude: list[str] = Field(
+        default_factory=lambda: [
+            "README.md",
+            "docs/context/**",
+            "docs/runbooks/**",
+            "docs/process/**",
+        ]
+    )
 
 
 class WorkflowConfig(BaseModel):
