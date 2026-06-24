@@ -46,6 +46,10 @@ def _vector_row_counts(be) -> tuple[int, int]:
     return chunk_meta_count, chunks_vec_count
 
 
+def _fake_vector(dim: int) -> list[float]:
+    return [1.0] + [0.0] * (dim - 1)
+
+
 def _skip_if_no_semantic() -> None:
     from docgraph.embed import is_available
 
@@ -261,6 +265,39 @@ def test_forced_daemon_index_rejects_vector_dimension_mismatch(
         be.index(nodes, bodies)
 
     assert _vector_row_counts(be) == (0, 0)
+
+
+def test_non_forced_invalid_embedding_result_cleans_stale_vectors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pytest.importorskip("sqlite_vec")
+
+    from docgraph import embed
+    from docgraph.hybrid import HybridBackend
+
+    vec = _fake_vector(embed.DIM)
+    monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
+    monkeypatch.setattr(embed, "daemon_mode_forced", lambda: False)
+    monkeypatch.setattr(embed, "embed_documents", lambda texts: [vec[:] for _ in texts])
+    monkeypatch.setattr(embed, "embed_query", lambda _query: vec[:])
+
+    be = HybridBackend(tmp_path / "idx.db")
+    be.index(
+        [Node(path="removed.md", title="Removed Doc", status=Status.active)],
+        {"removed.md": "obsolete vectoronly content"},
+    )
+    assert _vector_row_counts(be) == (1, 1)
+
+    monkeypatch.setattr(embed, "embed_documents", lambda _texts: [])
+
+    be.index(
+        [Node(path="active.md", title="Active Doc", status=Status.active)],
+        {"active.md": "current replacement content"},
+    )
+
+    assert _vector_row_counts(be) == (0, 0)
+    paths = [p for p, _ in be.search("vectoronly", statuses=None, limit=10)]
+    assert "removed.md" not in paths
 
 
 # --- semantic test (must use real GPU+model) ---

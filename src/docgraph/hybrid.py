@@ -224,8 +224,10 @@ class HybridBackend:
             if validation_error is not None:
                 if _embed.daemon_mode_forced():
                     raise _embed.SemanticDaemonError(validation_error)
-                logger.warning("hybrid document embedding invalid (%s); skipping vector update", validation_error)
-                vector_available = False
+                logger.warning(
+                    "hybrid document embedding invalid (%s); skipping vector inserts",
+                    validation_error,
+                )
                 vecs = None
 
         # 1. FTS5 (always)
