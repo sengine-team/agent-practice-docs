@@ -153,6 +153,11 @@ docgraph search "graph indexer"
 # Show a document's metadata
 docgraph show docs/specs/0001-self.md
 
+# Plan migration from a ledger (read-only planner)
+docgraph migrate-docs plan --ledger docs/specs/audit-ledger.md --repo .
+# JSON output with full plan
+docgraph migrate-docs plan --ledger docs/specs/audit-ledger.md --repo . --json
+
 # Run MCP against a repo when the current working directory is not a git repo
 docgraph-mcp --repo /path/to/repo
 

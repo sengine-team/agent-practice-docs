@@ -12,6 +12,7 @@ from docgraph.checks import list_issues
 from docgraph.config import load_config
 from docgraph.export import to_dot, to_json, to_mermaid
 from docgraph.indexer import Index, build_index
+from docgraph.migrate import MigrationPlan, build_migration_plan
 from docgraph.issues import (
     BaselineDiff,
     BaselineIssue,
@@ -33,6 +34,8 @@ class GraphFormat(str, enum.Enum):
 
 
 app = typer.Typer(help="Queryable graph + lexical search over a repo's markdown.")
+migrate_app = typer.Typer(help="Docgraph migration planning workflows.")
+app.add_typer(migrate_app, name="migrate-docs")
 
 
 def _load(repo: Path, *, semantic: bool = True) -> Index:
@@ -179,6 +182,41 @@ def _issue_lines(issues: Sequence[JsonObject], *, advisory: bool) -> str:
         )
         out.append(f"{label} {issue['type']} {issue['path']} {issue['detail']}")
     return "\n".join(out)
+
+
+def _migration_plan_text(plan: MigrationPlan) -> str:
+    summary = plan.checker_summary
+    by_type = cast(dict[str, object], summary["by_type"])
+    by_severity = cast(dict[str, object], summary["by_severity"])
+    lines = [
+        f"ledger_records={len(plan.ledger_records)}",
+        f"unknown_ledger_paths={len(plan.unknown_ledger_paths)}",
+        f"indexed_docs_absent_from_ledger={len(plan.indexed_docs_absent_from_ledger)}",
+        f"statuses_to_declare={len(plan.statuses_to_declare)}",
+        f"retirement_candidates={len(plan.retirement_candidates)}",
+        f"owner_decisions={len(plan.owner_decisions)}",
+        f"newer_than_ledger={len(plan.newer_than_ledger)}",
+        f"issue_total={summary['total']}",
+    ]
+    for key, value in sorted(by_type.items()):
+        lines.append(f"{key}={value}")
+    for key, value in sorted(by_severity.items()):
+        lines.append(f"{key}={value}")
+    return "\n".join(lines)
+
+
+@migrate_app.command("plan")
+def migrate_plan(
+    repo: Path = typer.Option(Path("."), "--repo"),
+    ledger: Path = typer.Option(..., "--ledger"),
+    json_output: bool = typer.Option(False, "--json"),
+    types: list[str] = typer.Option(None, "--types"),
+) -> None:
+    plan = build_migration_plan(repo=repo, ledger=ledger, issue_types=types)
+    if json_output:
+        typer.echo(_json.dumps(plan.model_dump(mode="json"), indent=2))
+        return
+    typer.echo(_migration_plan_text(plan))
 
 
 @app.command()
