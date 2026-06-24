@@ -1,8 +1,8 @@
 from pathlib import Path
 
-from docgraph.checks import Issue, list_issues
+from docgraph.checks import Issue, has_blocking, list_issues
 from docgraph.issues import make_issue_id
-from docgraph.config import Config
+from docgraph.config import CheckConfig, Config, WorkflowConfig
 from docgraph.indexer import build_index
 from tests.conftest import make_git_repo
 
@@ -84,7 +84,7 @@ def test_schema_skew_emits_issue(tmp_path: Path):
 
 # M3: convention edges produce promotes_to edge + level_violation issue
 def test_convention_edge_promotes_to_and_level_violation(tmp_path: Path):
-    """C1->I0 via Promotes to: in agent_index should produce a promotes_to edge
+    """C1->I0 via Promotes: in agent_index should produce a promotes_to edge
     AND trigger a level_violation issue (C1 is deeper than I0 on the lattice)."""
     from docgraph.model import EdgeKind
 
@@ -97,7 +97,7 @@ def test_convention_edge_promotes_to_and_level_violation(tmp_path: Path):
                 "- **Kind:** spec\n"
                 "- **Level:** C1\n"
                 "- **Status:** active\n"
-                "- **Promotes to:** [B](b.md)\n"
+                "- **Promotes:** [B](b.md)\n"
             ),
             "docs/b.md": (
                 "# B\n\n## Agent Index\n- **Kind:** spec\n- **Level:** I0\n- **Status:** active\n"
@@ -155,3 +155,26 @@ def test_convention_edge_cycle_detected(tmp_path: Path):
 
     issues = list_issues(idx, types=["cycle"])
     assert any(i.type == "cycle" for i in issues), f"Expected cycle issue; got {issues}"
+
+
+def test_advisory_missing_section_is_not_blocking(tmp_path: Path) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/specs/old.md": (
+                "# Old\n\n"
+                "## Agent Index\n"
+                "- **Kind:** spec\n"
+                "- **Status:** retired\n"
+            ),
+        },
+    )
+    cfg = Config(
+        roots=["docs"],
+        checks=CheckConfig(required_section_dead_status_severity="advisory"),
+        workflow=WorkflowConfig(enabled=True, required_sections={"spec": ["Adversarial Review"]}),
+    )
+    issues = list_issues(build_index(repo, cfg, tmp_path / "idx.db", semantic=False), types=["missing_section"])
+    assert issues
+    assert issues[0].severity == "advisory"
+    assert not has_blocking(issues)

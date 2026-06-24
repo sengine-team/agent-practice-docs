@@ -86,7 +86,12 @@ Summary:
 2. Detection via `docgraph check` / `list_issues_tool` — do not re-derive by hand.
 3. Diff-first: inspect only changed files and implicated nodes.
 4. Update current-state / intent-map / decisions where durable truth changed.
-5. First-sweep: classify legacy-unverified docs.
+5. First-sweep: classify legacy-unverified docs:
+   - `legacy_unverified` issues use detail text:
+     `inferred-live status: verify and declare status`.
+   - Missing `Adversarial Review` on dead statuses (`retired`, `superseded`,
+     `abandoned`) defaults to `advisory`; it should be reviewed but does not
+     block context decisions unless configured as `error`/`warning`.
 6. Emit curation manifest.
 
 ## Legacy-Unverified Classification

@@ -6,11 +6,16 @@ from docgraph.model import EdgeKind, Level
 from docgraph.gitdiff import base_resolves, touched_md
 from docgraph.parse import ParsedDoc, parse_markdown
 from docgraph.issues import Issue
+from docgraph.discover import _matches_any, _normalize_patterns  # type: ignore[reportPrivateUsage]
 
 _LATTICE = {Level.I0: 0, Level.I1: 1, Level.I2: 2, Level.C1: 3, Level.C2: 4}
 _ADVISORY = {"orphan"}
 _LIVE = {"active", "draft", "partial", "built", "implemented"}
 _DEAD = {"retired", "superseded", "abandoned"}
+
+
+def _is_live_status(status: str | None) -> bool:
+    return status is not None and status not in _DEAD
 
 
 def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
@@ -135,28 +140,37 @@ def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
         for path, node in g.nodes.items():
             if (
                 node.provenance.value == "inferred"
-                and node.status
-                and node.status.value in _LIVE
-                and node.stale_since
+                and node.status is not None
+                and _is_live_status(node.status.value)
             ):
                 out.append(
                     Issue(
                         "legacy_unverified",
                         path,
-                        "inferred-active + stale: verify status",
+                        "inferred-live status: verify and declare status",
                         None,
                         "advisory",
                     )
                 )
 
     if want("missing_section") and cfg.workflow.enabled and cfg.workflow.required_sections:
+        required_section_exclude = _normalize_patterns(
+            cfg.checks.required_section_exclude, "required_section_exclude"
+        )
+        dead_section_severity = cfg.checks.required_section_dead_status_severity
         from docgraph.slug import github_slug
 
         for path, node in g.nodes.items():
             if not node.kind:
                 continue
+            if _matches_any(path, required_section_exclude):
+                continue
             required = cfg.workflow.required_sections.get(node.kind.value, [])
             have = set(node.headings)
+            is_dead = node.status is not None and node.status.value in _DEAD
+            severity = dead_section_severity if is_dead else "error"
+            if severity == "ignore":
+                continue
             for title in required:
                 if github_slug(title) not in have:
                     out.append(
@@ -165,7 +179,7 @@ def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
                             path,
                             f"missing required section '{title}'",
                             None,
-                            "error",
+                            severity,
                         )
                     )
 

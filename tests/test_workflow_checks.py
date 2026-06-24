@@ -5,30 +5,45 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-from docgraph.checks import list_issues
-from docgraph.config import Config, WorkflowConfig
+from docgraph.checks import has_blocking, list_issues
+from docgraph.config import CheckConfig, Config, WorkflowConfig
 from docgraph.indexer import build_index
 from tests.conftest import make_git_repo  # a HELPER fn (root, files), NOT a pytest fixture
 
 
 def test_legacy_unverified_flagged(tmp_path: Path):
-    from datetime import date
-
-    from docgraph.model import Provenance, Status
-
     repo = make_git_repo(
         tmp_path, {"docs/specs/old.md": "# Old\n\nno agent index block\n"}
     )  # -> inferred spec/active
     cfg = Config(roots=["docs"], workflow=WorkflowConfig(enabled=True, legacy_unverified=True))
     idx = build_index(repo, cfg, repo / "i.db", semantic=False)
-    node = idx.graph.nodes["docs/specs/old.md"]
-    assert (
-        node.provenance is Provenance.inferred and node.status is Status.active
-    )  # inferred from specs/ path
-    # simulate a pre-migration doc not verified in >30d, then exercise the rule predicate
-    node.stale_since = date(2020, 1, 1)
     issues = list_issues(idx, types=["legacy_unverified"])
-    assert any(i.type == "legacy_unverified" and i.path == "docs/specs/old.md" for i in issues)
+    assert any(
+        i.type == "legacy_unverified"
+        and i.path == "docs/specs/old.md"
+        and i.detail == "inferred-live status: verify and declare status"
+        and i.severity == "advisory"
+        for i in issues
+    )
+
+
+def test_legacy_unverified_not_fired_for_dead_status(tmp_path: Path):
+    repo = make_git_repo(
+        tmp_path,
+        {
+            "docs/archive/old.md": "# Old\n\ninferred archived doc\n",
+            "docs/specs/retired.md": (
+                "# Retired\n\n"
+                "## Agent Index\n"
+                "- **Kind:** spec\n"
+                "- **Status:** retired\n"
+            ),
+        },
+    )
+    cfg = Config(roots=["docs"], workflow=WorkflowConfig(enabled=True, legacy_unverified=True))
+    idx = build_index(repo, cfg, repo / "i.db", semantic=False)
+    issues = list_issues(idx, types=["legacy_unverified"])
+    assert not any(i.type == "legacy_unverified" for i in issues)
 
 
 def test_required_section_missing(tmp_path: Path):
@@ -44,7 +59,10 @@ def test_required_section_missing(tmp_path: Path):
     )
     idx = build_index(repo, cfg, repo / "i.db", semantic=False)
     issues = list_issues(idx, types=["missing_section"])
-    assert any(i.type == "missing_section" and "docs/specs/a.md" in i.path for i in issues)
+    assert any(
+        i.type == "missing_section" and "docs/specs/a.md" == i.path and i.severity == "error"
+        for i in issues
+    )
 
 
 def test_missing_frontmatter_on_touched(tmp_path: Path):
@@ -117,6 +135,95 @@ def test_required_section_present_no_issue(tmp_path: Path):
     )
     idx = build_index(repo, cfg, repo / "i.db", semantic=False)
     assert not any(i.type == "missing_section" for i in list_issues(idx))
+
+
+def test_missing_section_dead_default_advisory(tmp_path: Path):
+    repo = make_git_repo(
+        tmp_path,
+        {
+            "docs/specs/old.md": (
+                "# Old\n\n"
+                "## Agent Index\n"
+                "- **Kind:** spec\n"
+                "- **Status:** retired\n"
+            ),
+        },
+    )
+    cfg = Config(
+        roots=["docs"],
+        workflow=WorkflowConfig(enabled=True, required_sections={"spec": ["Adversarial Review"]}),
+    )
+    idx = build_index(repo, cfg, repo / "i.db", semantic=False)
+    issues = list_issues(idx, types=["missing_section"])
+    assert any(
+        i.type == "missing_section"
+        and i.path == "docs/specs/old.md"
+        and i.severity == "advisory"
+        for i in issues
+    )
+
+
+def test_missing_section_dead_ignore(tmp_path: Path):
+    repo = make_git_repo(
+        tmp_path,
+        {
+            "docs/specs/old.md": (
+                "# Old\n\n"
+                "## Agent Index\n"
+                "- **Kind:** spec\n"
+                "- **Status:** retired\n"
+            ),
+        },
+    )
+    cfg = Config(
+        roots=["docs"],
+        workflow=WorkflowConfig(enabled=True, required_sections={"spec": ["Adversarial Review"]}),
+        checks=CheckConfig(required_section_dead_status_severity="ignore"),
+    )
+    idx = build_index(repo, cfg, repo / "i.db", semantic=False)
+    assert not any(i.type == "missing_section" for i in list_issues(idx, types=["missing_section"]))
+
+
+def test_required_section_exclude_suppresses_archive_docs(tmp_path: Path):
+    repo = make_git_repo(
+        tmp_path,
+        {
+            "docs/_archive/old.md": (
+                "# Old\n\n"
+                "## Agent Index\n"
+                "- **Kind:** spec\n"
+                "- **Status:** retired\n"
+            ),
+        },
+    )
+    cfg = Config(
+        roots=["docs"],
+        exclude=[],
+        workflow=WorkflowConfig(enabled=True, required_sections={"spec": ["Adversarial Review"]}),
+    )
+    idx = build_index(repo, cfg, repo / "i.db", semantic=False)
+    assert not any(i.type == "missing_section" for i in list_issues(idx, types=["missing_section"]))
+
+
+def test_advisory_dead_missing_section_is_not_blocking(tmp_path: Path):
+    repo = make_git_repo(
+        tmp_path,
+        {
+            "docs/specs/old.md": (
+                "# Old\n\n"
+                "## Agent Index\n"
+                "- **Kind:** spec\n"
+                "- **Status:** abandoned\n"
+            ),
+        },
+    )
+    cfg = Config(
+        roots=["docs"],
+        workflow=WorkflowConfig(enabled=True, required_sections={"spec": ["Adversarial Review"]}),
+    )
+    idx = build_index(repo, cfg, repo / "i.db", semantic=False)
+    issues = list_issues(idx, types=["missing_section"])
+    assert not has_blocking(issues)
 
 
 def test_unresolvable_frontmatter_base_emits_advisory_not_missing_frontmatter(tmp_path: Path):

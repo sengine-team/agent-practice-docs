@@ -62,12 +62,25 @@ Disposition: <one-line summary of the doc's outcome>
 ## Adversarial Review Requirement
 
 Every `kind: spec` doc MUST have an `## Adversarial Review` section before it
-can be retired (enforced by `[workflow] required_sections`). The section must
+can be retired (enforced by `[workflow] required_sections`). For active/same-stage
+docs this remains a hard error; for retired/superseded/abandoned docs the severity is
+configurable by `[checks].required_section_dead_status_severity` and defaults to
+`advisory`:
+
+- `error` (hard block)
+- `warning`
+- `advisory` (non-blocking, default)
+- `ignore` (suppressed)
+
+The section must
 record:
 - Stage (design / implementation / post-implementation)
 - Source (who/what attacked it: subagents, owner, automated)
 - Accepted findings and how they were folded in
 - Residual risks
+
+`docs/_archive/**` is suppressed for this check by default unless the check
+`[checks] required_section_exclude` is overridden.
 
 The `spec-retirer` skill refuses to retire a spec without this section.
 If the section is absent, the retiring agent must either add it (by running the
@@ -89,10 +102,12 @@ Summary:
 
 ## Legacy-Unverified Policy
 
-Pre-migration docs without a declared `Status` field are treated as
-`legacy-unverified` regardless of docgraph's inferred status. They are:
+Pre-migration docs without a declared `Status` field and with inferred
+**live** status are treated as `legacy-unverified`.
+They are:
 - Not authoritative until a human verifies and sets their status.
-- Flagged by `[workflow] legacy_unverified = true`.
+- Flagged by `[workflow] legacy_unverified = true` via the exact detail:
+  `inferred-live status: verify and declare status`.
 - Classified by `context-curator` first-sweep (see `docs/process/context-curation.md`).
 
 ## Archive Policy

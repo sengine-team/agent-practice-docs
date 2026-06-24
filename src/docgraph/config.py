@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import tomllib
 from pathlib import Path
+from typing import Literal
 
 from pydantic import BaseModel, Field
+from docgraph.issues import IssueSeverity
 
 from docgraph.type_defs import InferMap
 
@@ -33,6 +35,14 @@ _DEFAULT_INFER: InferMap = {
 }
 
 
+CheckSeverity = IssueSeverity | Literal["ignore"]
+
+
+class CheckConfig(BaseModel):
+    required_section_exclude: list[str] = Field(default_factory=lambda: ["docs/_archive/**"])
+    required_section_dead_status_severity: CheckSeverity = "advisory"
+
+
 class WorkflowConfig(BaseModel):
     enabled: bool = False
     enforce_frontmatter_on_touched: bool = False
@@ -57,6 +67,7 @@ class Config(BaseModel):
     )
     budgets: dict[str, int] = Field(default_factory=dict)
     kind_level_matrix: dict[str, list[str]] = Field(default_factory=dict)
+    checks: CheckConfig = Field(default_factory=CheckConfig)
     workflow: WorkflowConfig = Field(default_factory=WorkflowConfig)
 
     def schema_skew(self) -> bool:
