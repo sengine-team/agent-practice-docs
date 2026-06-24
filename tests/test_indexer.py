@@ -99,3 +99,44 @@ def test_agent_index_overrides_metadata_per_field(tmp_path: Path):
     node = idx.graph.nodes["docs/a.md"]
     assert node.status is Status.active
     assert node.last_verified == date(2026, 1, 1)
+
+
+def test_metadata_owner_and_search_terms_flow_to_node(tmp_path: Path):
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/a.md": (
+                "---\n"
+                "Owner: CT\n"
+                "Search terms: migration, docgraph hardening\n"
+                "---\n"
+                "# A\n"
+            )
+        },
+    )
+
+    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
+    node = idx.graph.nodes["docs/a.md"]
+
+    assert node.owner == "CT"
+    assert node.search_terms == ["migration", "docgraph hardening"]
+
+
+def test_declared_status_without_last_verified_uses_git_date(tmp_path: Path):
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/a.md": (
+                "---\n"
+                "Status: active\n"
+                "---\n"
+                "# A\n"
+            )
+        },
+    )
+
+    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
+    node = idx.graph.nodes["docs/a.md"]
+
+    assert node.provenance.value == "declared"
+    assert node.last_verified is not None

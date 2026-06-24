@@ -74,7 +74,7 @@ def _as_posix_path(rel: Path) -> str:
 
 
 def _node_from(rel: str, parsed: ParsedDoc, repo_root: Path, cfg: Config) -> Node:
-    block = parsed.agent_index
+    block = parsed.agent_index if cfg.convention == "agent-index" else None
     metadata = parsed.metadata
     inferred = infer_attrs(rel, cfg.infer_map)
     has_declared = bool(
@@ -102,7 +102,7 @@ def _node_from(rel: str, parsed: ParsedDoc, repo_root: Path, cfg: Config) -> Nod
             last_verified = date.fromisoformat(str(lv))
         except ValueError:
             last_verified = None
-    if last_verified is None and provenance is Provenance.inferred:
+    if last_verified is None and _first_declared_key("last_verified", block, metadata) is None:
         last_verified = git_mtime(repo_root, rel)
 
     stale_since = None
@@ -115,6 +115,9 @@ def _node_from(rel: str, parsed: ParsedDoc, repo_root: Path, cfg: Config) -> Nod
         if raw_caution:
             caution = str(raw_caution).strip()
 
+    owner = _first_key("owner", block, metadata, inferred)
+    search_terms = _split_search_terms(_first_key("search_terms", block, metadata, inferred))
+
     return Node(
         path=rel,
         title=parsed.title,
@@ -122,6 +125,8 @@ def _node_from(rel: str, parsed: ParsedDoc, repo_root: Path, cfg: Config) -> Nod
         level=level,
         secondary_levels=secondary,
         status=status,
+        search_terms=search_terms,
+        owner=owner,
         last_verified=last_verified,
         stale_since=stale_since,
         provenance=provenance,
@@ -145,6 +150,24 @@ def _first_key(
     if metadata and field in metadata:
         return metadata.get(field)
     return inferred_attrs.get(field)
+
+
+def _first_declared_key(
+    field: str,
+    agent_index: AgentAttrs | None,
+    metadata: AgentAttrs | None,
+) -> str | None:
+    if agent_index and field in agent_index:
+        return agent_index.get(field)
+    if metadata and field in metadata:
+        return metadata.get(field)
+    return None
+
+
+def _split_search_terms(raw: str | None) -> list[str]:
+    if not raw:
+        return []
+    return [term.strip() for term in str(raw).split(",") if term.strip()]
 
 
 _CONVENTION_KIND_MAP: dict[str, EdgeKind] = {
