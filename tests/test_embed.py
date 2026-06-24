@@ -26,9 +26,22 @@ HF_CACHE_ENV = (
 
 
 def _semantic_available() -> bool:
+    old_mode = os.environ.get("DOCGRAPH_SEMANTIC_MODE")
+    os.environ["DOCGRAPH_SEMANTIC_MODE"] = "inproc"
     import docgraph.embed as m
 
-    return m.is_available(load=True)
+    try:
+        return m.is_available(load=True)
+    finally:
+        if old_mode is None:
+            os.environ.pop("DOCGRAPH_SEMANTIC_MODE", None)
+        else:
+            os.environ["DOCGRAPH_SEMANTIC_MODE"] = old_mode
+
+
+@pytest.fixture(autouse=True)
+def _legacy_embed_tests_use_inproc(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "inproc")
 
 
 def test_embed_available_flag() -> None:
@@ -86,7 +99,7 @@ def test_disable_semantic_env_disables_embeddings_before_optional_imports(tmp_pa
 def test_broken_optional_semantic_stack_disables_embeddings(tmp_path: Path) -> None:
     (tmp_path / "torch.py").write_text("# fake torch without cuda\n", encoding="utf-8")
     code = "import docgraph.embed as m; print(m.is_available(), m.embed_query('x'))"
-    env = {"PYTHONPATH": f"{tmp_path}:{ROOT_SRC}"}
+    env = {"PYTHONPATH": f"{tmp_path}:{ROOT_SRC}", "DOCGRAPH_SEMANTIC_MODE": "inproc"}
 
     result = subprocess.run(
         [sys.executable, "-c", code],
@@ -135,7 +148,7 @@ def test_bad_sentence_transformer_model_disables_embeddings(tmp_path: Path) -> N
         encoding="utf-8",
     )
     code = "import docgraph.embed as m; print(m.is_available(), m.embed_query('x'))"
-    env = {"PYTHONPATH": f"{tmp_path}:{ROOT_SRC}"}
+    env = {"PYTHONPATH": f"{tmp_path}:{ROOT_SRC}", "DOCGRAPH_SEMANTIC_MODE": "inproc"}
 
     result = subprocess.run(
         [sys.executable, "-c", code],

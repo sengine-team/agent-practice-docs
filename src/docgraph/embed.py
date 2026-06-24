@@ -73,6 +73,7 @@ class _EmbedState:
     available: bool = False
     model_revision: str = "unknown"
     model: _SentenceModel | None = None
+    daemon_device: str | None = None
 
 
 _STATE = _EmbedState()
@@ -85,6 +86,16 @@ _TOKEN_BUDGET: int = 4096
 
 def ensure_loaded() -> bool:
     """Load the semantic stack once and report whether embeddings are currently available."""
+    mode = _semantic_mode()
+    if mode == "disabled":
+        _set_available(False)
+        _set_model_revision("unknown")
+        _STATE.model = None
+        _STATE.daemon_device = None
+        return False
+    if mode == "daemon":
+        return _ensure_daemon_available()
+
     global _load_attempted
     if _load_attempted:
         return _STATE.available
@@ -112,7 +123,38 @@ def current_model() -> _SentenceModel | None:
 
 def model_device() -> str | None:
     model = current_model()
-    return str(model.device) if model is not None else None
+    if model is not None:
+        return str(model.device)
+    return _STATE.daemon_device
+
+
+def _semantic_mode() -> Literal["daemon", "disabled", "inproc"]:
+    if os.environ.get("DOCGRAPH_DISABLE_SEMANTIC") == "1":
+        return "disabled"
+    configured = os.environ.get("DOCGRAPH_SEMANTIC_MODE", "").strip().lower()
+    if configured in {"daemon", "disabled", "inproc"}:
+        return cast(Literal["daemon", "disabled", "inproc"], configured)
+    if os.environ.get("DOCGRAPH_EMBED_DAEMON") == "1":
+        return "inproc"
+    return "daemon"
+
+
+def _ensure_daemon_available() -> bool:
+    from docgraph import embed_daemon
+
+    result = embed_daemon.request("status", {})
+    if not isinstance(result, dict):
+        _set_available(False)
+        _set_model_revision("unknown")
+        _STATE.daemon_device = None
+        return False
+    available = result.get("available") is True
+    _set_available(available)
+    revision = result.get("model_revision")
+    _set_model_revision(revision if isinstance(revision, str) else "unknown")
+    device = result.get("device")
+    _STATE.daemon_device = device if isinstance(device, str) else None
+    return available
 
 
 def _is_callable(value: object) -> TypeGuard[Callable[..., object]]:
@@ -300,6 +342,11 @@ def __getattr__(name: str) -> object:
 
 def embed_documents(texts: list[str]) -> list[list[float]] | None:
     """Encode a list of documents. Returns None when unavailable."""
+    if _semantic_mode() == "daemon":
+        from docgraph import embed_daemon
+
+        result = embed_daemon.request("embed_documents", {"texts": texts})
+        return _coerce_vectors(result) if result is not None else None
     if not is_available(load=True) or current_model() is None:
         return None
     return _encode(texts)
@@ -307,6 +354,11 @@ def embed_documents(texts: list[str]) -> list[list[float]] | None:
 
 def embed_query(text: str) -> list[float] | None:
     """Encode a single query. Returns None when unavailable."""
+    if _semantic_mode() == "daemon":
+        from docgraph import embed_daemon
+
+        result = embed_daemon.request("embed_query", {"text": text})
+        return _coerce_vector(result) if result is not None else None
     if not is_available(load=True) or current_model() is None:
         return None
     result = _encode([text])
