@@ -1,24 +1,14 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
-
 from docgraph.indexer import Index
 from docgraph.infer import infer_attrs
 from docgraph.model import EdgeKind, Level
+from docgraph.issues import Issue
 
 _LATTICE = {Level.I0: 0, Level.I1: 1, Level.I2: 2, Level.C1: 3, Level.C2: 4}
 _ADVISORY = {"orphan"}
 _LIVE = {"active", "draft", "partial", "built", "implemented"}
 _DEAD = {"retired", "superseded", "abandoned"}
-
-
-@dataclass
-class Issue:
-    type: str
-    path: str
-    detail: str
-    line: int | None
-    severity: str
 
 
 def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
@@ -31,7 +21,18 @@ def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
 
     if want("dangling"):
         for e in g.dangling():
-            out.append(Issue("dangling", e.src, f"-> {e.raw_target}", e.source_line, "error"))
+            out.append(
+                Issue(
+                    "dangling",
+                    e.src,
+                    f"-> {e.raw_target}",
+                    e.source_line,
+                    "error",
+                    target=e.dst,
+                    raw_target=e.raw_target,
+                    rule="links.dangling",
+                )
+            )
 
     if want("stale"):
         for path, node in g.nodes.items():
@@ -45,7 +46,17 @@ def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
 
     if want("cycle"):
         for cyc in g.cycles([EdgeKind.supersedes, EdgeKind.feeds]):
-            out.append(Issue("cycle", cyc[0], " -> ".join(cyc), None, "error"))
+            out.append(
+                Issue(
+                    "cycle",
+                    cyc[0],
+                    " -> ".join(cyc),
+                    None,
+                    "error",
+                    target=" -> ".join(cyc),
+                    rule="convention.cycle",
+                )
+            )
 
     if want("level_violation"):
         for e in g.edges:
@@ -60,6 +71,9 @@ def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
                         f"{s.level.value}->{d.level.value}",
                         e.source_line,
                         "error",
+                        target=e.dst,
+                        raw_target=e.raw_target,
+                        rule="convention.level_violation",
                     )
                 )
 

@@ -2,6 +2,7 @@ import os
 import subprocess
 import sys
 import textwrap
+import json
 from pathlib import Path
 
 from typer.testing import CliRunner
@@ -29,6 +30,119 @@ def test_check_advisory_passes(tmp_path: Path):
     _repo(tmp_path, {"docs/a.md": "# A\n\n[x](missing.md)\n"})
     result = runner.invoke(app, ["check", "--advisory", "--repo", str(tmp_path)])
     assert result.exit_code == 0
+
+
+def test_check_json_reports_structured_issues(tmp_path: Path):
+    _repo(tmp_path, {"docs/a.md": "# A\n\n[x](missing.md)\n"})
+    result = runner.invoke(app, ["check", "--json", "--repo", str(tmp_path)])
+    assert result.exit_code == 0, result.output
+    data = json.loads(result.output)
+
+    assert data["summary"]["by_type"]["dangling"] == 1
+    assert data["summary"]["would_block_strict"] is True
+
+    issue = data["issues"][0]
+    assert issue["type"] == "dangling"
+    assert issue["severity"] == "error"
+    assert issue["rule"] == "links.dangling"
+    assert issue["id"]
+
+
+def test_check_baseline_classifies_known_and_new_issues(tmp_path: Path):
+    _repo(tmp_path, {"docs/a.md": "# A\n\n[x](missing-a.md)\n"})
+    baseline = tmp_path / ".docgraph/issues-baseline.json"
+
+    create_baseline = runner.invoke(
+        app,
+        [
+            "check",
+            "--json",
+            "--types",
+            "dangling",
+            "--update-baseline",
+            str(baseline),
+            "--repo",
+            str(tmp_path),
+        ],
+    )
+    assert create_baseline.exit_code == 0, create_baseline.output
+
+    (tmp_path / "docs/b.md").write_text("# B\n\n[y](missing-b.md)\n")
+    subprocess.run(["git", "-C", str(tmp_path), "add", "docs/b.md"], check=True)
+    result = runner.invoke(
+        app,
+        [
+            "check",
+            "--json",
+            "--types",
+            "dangling",
+            "--baseline",
+            str(baseline),
+            "--repo",
+            str(tmp_path),
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    data = json.loads(result.output)
+
+    summary = data["summary"]["baseline"]
+    assert summary["known"] == 1
+    assert summary["new"] == 1
+    assert summary["resolved"] == 0
+
+
+def test_check_strict_with_baseline_only_fails_on_new_blocking_issues(tmp_path: Path):
+    _repo(tmp_path, {"docs/a.md": "# A\n\n[x](missing-a.md)\n"})
+    baseline = tmp_path / ".docgraph/issues-baseline.json"
+
+    baseline_run = runner.invoke(
+        app,
+        [
+            "check",
+            "--json",
+            "--types",
+            "dangling",
+            "--update-baseline",
+            str(baseline),
+            "--repo",
+            str(tmp_path),
+        ],
+    )
+    assert baseline_run.exit_code == 0, baseline_run.output
+
+    known_only = runner.invoke(
+        app,
+        [
+            "check",
+            "--json",
+            "--types",
+            "dangling",
+            "--strict",
+            "--baseline",
+            str(baseline),
+            "--repo",
+            str(tmp_path),
+        ],
+    )
+    assert known_only.exit_code == 0, known_only.output
+
+    (tmp_path / "docs/b.md").write_text("# B\n\n[y](missing-b.md)\n")
+    subprocess.run(["git", "-C", str(tmp_path), "add", "docs/b.md"], check=True)
+    new_failure = runner.invoke(
+        app,
+        [
+            "check",
+            "--json",
+            "--types",
+            "dangling",
+            "--strict",
+            "--baseline",
+            str(baseline),
+            "--repo",
+            str(tmp_path),
+        ],
+    )
+    assert new_failure.exit_code == 1, new_failure.output
 
 
 def test_status_exits_zero_and_has_counts(tmp_path: Path):

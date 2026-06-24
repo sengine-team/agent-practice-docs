@@ -140,6 +140,13 @@ The `docgraph.toml` at the repo root carries a `schema_version` integer that mus
 # Check the repo for issues (errors block exit 1 under --strict)
 docgraph check --strict --repo .
 
+# JSON mode for machine-readable structured output
+docgraph check --json --repo .
+
+# Baseline snapshot + re-check
+docgraph check --json --update-baseline .docgraph/issues-baseline.json --repo .
+docgraph check --json --baseline .docgraph/issues-baseline.json --repo .
+
 # Search for documents
 docgraph search "graph indexer"
 
@@ -149,6 +156,14 @@ docgraph show docs/specs/0001-self.md
 # Export the full graph
 docgraph graph --format json
 ```
+
+`docgraph check --json` emits issue objects with `id`, `rule`, `target`,
+`raw_target`, `blocking_in_strict`, and `blocking_in_this_run`.
+Text mode stays the default; `--summary` prints only counts, while
+`--advisory` displays strict blockers as `ADVISORY(error)`.
+
+`--baseline` adds known/new/resolved tracking so strict checks only fail on new
+blocking issues.
 
 ## Hybrid Search (optional)
 

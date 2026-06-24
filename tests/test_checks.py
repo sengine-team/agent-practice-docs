@@ -1,6 +1,7 @@
 from pathlib import Path
 
-from docgraph.checks import list_issues
+from docgraph.checks import Issue, list_issues
+from docgraph.issues import make_issue_id
 from docgraph.config import Config
 from docgraph.indexer import build_index
 from tests.conftest import make_git_repo
@@ -15,6 +16,39 @@ def test_dangling_reported(tmp_path: Path):
     idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
     issues = list_issues(idx, types=["dangling"])
     assert any(i.type == "dangling" for i in issues)
+
+
+def test_dangling_issue_has_rule_and_targets(tmp_path: Path):
+    repo = _repo(tmp_path, {"docs/a.md": "# A\n\n[x](missing.md)\n"})
+    idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
+    issues = list_issues(idx, types=["dangling"])
+    assert len(issues) == 1
+    issue = issues[0]
+    assert issue.rule == "links.dangling"
+    assert issue.target == "docs/missing.md"
+    assert issue.raw_target == "missing.md"
+
+
+def test_issue_id_is_stable_for_detail_changes(tmp_path: Path):
+    repo = _repo(tmp_path, {"docs/a.md": "# A\n\n[x](missing.md)\n"})
+    idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
+    issue = list_issues(idx, types=["dangling"])[0]
+    same = make_issue_id(issue)
+    assert same == make_issue_id(issue)
+
+    changed = make_issue_id(
+        Issue(
+            issue.type,
+            issue.path,
+            issue.detail + " changed",
+            issue.line,
+            issue.severity,
+            issue.target,
+            issue.raw_target,
+            issue.rule,
+        )
+    )
+    assert changed == same
 
 
 def test_deterministic_order(tmp_path: Path):
