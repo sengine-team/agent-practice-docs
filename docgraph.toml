@@ -1,5 +1,26 @@
 schema_version = 1
-roots = ["docs"]
+roots = ["."]
 mode = "git"
 convention = "agent-index"
 freshness_days = 30
+include = ["*.md", "docs/**/*.md"]
+exclude = [
+  "docs/_archive/**",
+  "agent/**",
+  "agents/**",
+  "skills/**",
+  "prompts/**",
+  ".claude/**",
+  ".codex/**",
+  ".cursor/**",
+  ".docgraph/**",
+]
+
+[workflow]
+enabled = true
+enforce_frontmatter_on_touched = true
+frontmatter_base = "HEAD"
+legacy_unverified = true
+
+[workflow.required_sections]
+spec = ["Adversarial Review"]

@@ -1,3 +1,12 @@
+---
+Status: active
+Owner: CT
+Created: 2026-06-24
+Last verified: 2026-06-24
+Kind: spec
+Level: I2
+---
+
 # Repo-Wide Doc Discovery Design
 
 ## Summary
@@ -226,3 +235,13 @@ Tests should cover:
 - `get_doc("src/example.py", include_body=True)` does not return a source-file
   body when `src/example.py` is not an indexed markdown node.
 - Scaffolded `docgraph.toml` round-trips through `load_config`.
+
+## Adversarial Review
+
+Stage: implementation dogfood.
+Source: repo-wide docgraph strict check after enabling workflow gates in this
+repo.
+Accepted findings: tightened Agent Index parsing so README prose and fenced
+examples cannot masquerade as spec metadata; added explicit metadata to this
+spec so dogfood exercises declared, verified docs.
+Residual risks: non-md reference scanning remains future work from this design.
