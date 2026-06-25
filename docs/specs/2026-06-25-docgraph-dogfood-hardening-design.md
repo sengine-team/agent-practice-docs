@@ -1,5 +1,5 @@
 ---
-Status: draft
+Status: implemented
 Owner: docgraph
 Created: 2026-06-25
 Last verified: 2026-06-25
@@ -12,7 +12,7 @@ Level: I2
 ## Agent Index
 
 - **Kind:** spec
-- **Status:** draft
+- **Status:** implemented
 - **Level:** I2
 - **Owner:** docgraph
 - **Last verified:** 2026-06-25
@@ -165,6 +165,48 @@ and working in-process.
 - The retirement engine correctly refuses on `worktree_not_clean` and self-runs a
   strict check with rollback — these behaved well and should be preserved by any
   fix.
+
+## Resolution — implemented 2026-06-25
+
+All four findings landed on master as file-disjoint worktree tracks (plan:
+`docs/plans/2026-06-25-docgraph-specs-execution.md`), each TDD'd, independently
+red-teamed, and merged behind a strict check.
+
+- Finding 1 (parse scope) — `29cb8d9`: the Agent Index block terminator now
+  matches headings of level 2-6, so a `### entry` closes the block. Test
+  `test_agent_index_stops_at_subsection_heading` in `tests/test_parse.py`.
+- Finding 2 (evidence-edge resolution) — `1b4404c`: shape-based resolution
+  (`./`/`../` source-relative; bare token repo-root-first with a source-relative
+  fallback), existence-check preserved. Tests
+  `test_evidence_relative_token_resolves_source_relative` and the two bare-token
+  tests in `tests/test_indexer.py`. Residual nit (follow-up): a leading-`/`
+  evidence token still produces a malformed `//` dst — treat leading-`/` as
+  repo-root.
+- Finding 3 (retirement reference-rewriting) — `0006a6d`: the replacement doc is
+  never self-linked, and append-only context docs are surfaced report-only for
+  keep-file retirements. Tests
+  `test_no_self_link_when_replacement_references_target` and
+  `test_retire_keeps_decisions_log_byte_identical` in `tests/test_doc_retire.py`.
+- Finding 4 (semantic daemon) — `eef6531`: non-blocking availability op with
+  explicit ready/loading/error state; a dedicated `DOCGRAPH_EMBED_LOAD_TIMEOUT_SEC`
+  budget waits for the ONE shared daemon model on a slow first load; `status`
+  surfaces `semantic_error` via a persisted marker WITHOUT importing torch and
+  keeps `backend: "lexical"` (verified with torch installed); an OPT-IN
+  `DOCGRAPH_SEMANTIC_FALLBACK=inproc` (default off; not in forced/disabled mode;
+  only when the daemon cannot start) flips the process-wide mode as a last resort.
+  Residual follow-ups (LOW): the persisted `semantic_error` marker can be stale
+  until the next successful daemon load; the inproc-fallback latch is permanent
+  for the process; the 300s availability budget can silently delay an interactive
+  reindex.
+
+### Deferred — cross-worktree daemon sharing (residual risk)
+
+The embed daemon keys its socket on the per-checkout install path
+(`socket_path()` via `_install_identity()`), so co-located worktrees of the same
+version each spawn their own daemon rather than sharing one bge-m3 model. This is
+an optimization (avoid duplicate GPU models across worktrees), not a correctness
+bug, and the GC-on-`--force` half already shipped (`b8233ad`). Deferred; revisit
+if multi-worktree GPU pressure becomes a problem.
 
 ## Adversarial Review
 
