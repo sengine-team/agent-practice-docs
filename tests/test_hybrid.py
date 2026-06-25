@@ -469,3 +469,106 @@ def test_hybrid_search_returns_scored_tuples(tmp_path: Path) -> None:
     for path, score in results:
         assert isinstance(path, str)
         assert isinstance(score, float)
+
+
+def test_hybrid_fusion_four_doc_ranking(tmp_path: Path) -> None:
+    """Deterministic fusion test with four doc types.
+
+    Query: "staleness freshness expired last_verified"
+
+    Docs:
+    - strong_both.md — contains ALL query tokens AND is semantically on-topic
+    - bm25_only.md   — contains query tokens but is about an unrelated grocery/food domain
+    - vec_only.md    — semantically about doc currency; does NOT contain query tokens
+    - weak.md        — neither lexically nor semantically related
+
+    Core assertions (what the fusion engine must guarantee):
+    1. All fused scores are >= 0 (normalization must never produce negatives)
+    2. strong_both is the top-ranked result (hits both channels strongly)
+    3. weak is NOT the top result
+    4. vec_only (if returned) has a non-negative score (vector-only docs not penalized)
+    5. strong_both outranks weak when weak appears
+    """
+    _skip_if_no_semantic()
+    from docgraph.hybrid import HybridBackend
+
+    be = HybridBackend(tmp_path / "idx.db")
+
+    nodes = [
+        Node(path="strong_both.md", title="Document Staleness and Freshness Tracker", status=Status.active),
+        Node(path="bm25_only.md", title="Grocery Staleness Freshness Expiry Tracker", status=Status.active),
+        Node(path="vec_only.md", title="Content Currency Policy", status=Status.active),
+        Node(path="weak.md", title="Build Infrastructure CI", status=Status.active),
+    ]
+    bodies = {
+        # Strong in both: all query terms + rich on-topic semantic content
+        "strong_both.md": (
+            "# Document Staleness and Freshness Tracker\n\n"
+            "Staleness freshness tracking is critical for knowledge bases. "
+            "A document is considered expired when it passes its last_verified date. "
+            "Staleness detection prevents teams from relying on expired specifications. "
+            "Every staleness check compares the last_verified date to today. "
+            "Freshness audits ensure content remains current and trustworthy. "
+            "Expired documents must be reviewed immediately to restore freshness."
+        ),
+        # BM25-only: has all query terms but domain is grocery, not docs
+        "bm25_only.md": (
+            "# Grocery Staleness Freshness Expiry Tracker\n\n"
+            "Staleness freshness monitoring for perishable items. "
+            "Food products have a last_verified production date on packaging. "
+            "Items that are expired must be pulled from shelves before sale. "
+            "Freshness checks happen daily at the warehouse distribution center."
+        ),
+        # Vector-only: semantically about doc currency but none of the query tokens present
+        "vec_only.md": (
+            "# Content Currency Policy\n\n"
+            "Every specification must carry a review date. "
+            "Old content without a recent review is flagged for removal. "
+            "Reviewers check currency against the project timeline. "
+            "Outdated documents mislead users and degrade trust in the knowledge base."
+        ),
+        # Weak: completely unrelated
+        "weak.md": (
+            "# Build Infrastructure CI\n\n"
+            "The CI pipeline runs on every pull request. "
+            "Docker containers are rebuilt weekly by the automation team. "
+            "Automated tests gate every merge to the main branch."
+        ),
+    }
+    be.index(nodes, bodies)
+
+    results = be.search("staleness freshness expired last_verified", statuses=None, limit=10)
+    assert results, "Expected non-empty results"
+
+    scores = {p: s for p, s in results}
+    ordered_paths = [p for p, _ in results]
+
+    # 1. All scores must be non-negative (normalization correctness)
+    for path, score in results:
+        assert score >= 0.0, (
+            f"Fused score for {path!r} is negative: {score}"
+        )
+
+    # 2. strong_both must be in results
+    assert "strong_both.md" in scores, (
+        f"strong_both.md must appear in results; got paths: {list(scores)}"
+    )
+
+    # 3. strong_both must be ranked first (hits both channels with all query tokens)
+    assert ordered_paths[0] == "strong_both.md", (
+        f"strong_both.md must be top-ranked; actual ranking: {ordered_paths} "
+        f"with scores {scores}"
+    )
+
+    # 4. strong_both must outrank weak (if weak appears at all)
+    if "weak.md" in scores:
+        assert scores["strong_both.md"] > scores["weak.md"], (
+            f"strong_both ({scores['strong_both.md']:.4f}) must outrank "
+            f"weak ({scores['weak.md']:.4f})"
+        )
+
+    # 5. vec_only IF returned must have non-negative score (no penalty for vector-only docs)
+    if "vec_only.md" in scores:
+        assert scores["vec_only.md"] >= 0.0, (
+            f"vec_only must not get a negative fused score, got {scores['vec_only.md']}"
+        )
