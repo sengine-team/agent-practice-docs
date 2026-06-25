@@ -58,7 +58,7 @@ def test_discover_respects_root_include_and_exclude_globs(tmp_path: Path) -> Non
         tmp_path,
         roots=["."],
         include=["*.md", "docs/**/*.md"],
-        extra_excludes=["docs/_archive/**", "skills/**"],
+        exclude=["docs/_archive/**", "skills/**"],
     )
     rels = {str(p) for p in found}
     assert rels == {
@@ -98,7 +98,7 @@ def test_discover_respects_docgraph_ignore_marker(tmp_path: Path) -> None:
         tmp_path,
         roots=["."],
         include=["*.md", "docs/**/*.md"],
-        extra_excludes=["docs/_archive/**"],
+        exclude=["docs/_archive/**"],
     )
     rels = {str(p) for p in found}
     assert "docs/ignored.md" not in rels
@@ -141,7 +141,7 @@ def test_discover_excludes_directory_patterns_without_glob(tmp_path: Path) -> No
         tmp_path,
         roots=["."],
         include=["*.md", "docs/**/*.md", "*.md", "other/*.md"],
-        extra_excludes=["docs/_archive", "agent", "skills/**"],
+        exclude=["docs/_archive", "agent", "skills/**"],
     )
     rels = {str(p) for p in found}
     assert rels == {
@@ -180,7 +180,7 @@ def test_discover_globs_do_not_require_python_313_glob_translate(
         tmp_path,
         roots=["."],
         include=["*.md", "docs/**/*.md"],
-        extra_excludes=["skills/**"],
+        exclude=["skills/**"],
     )
 
     assert {str(p) for p in found} == {
@@ -197,21 +197,42 @@ def test_build_index_and_current_mtimes_use_posix_keys(
     legacy_path = tmp_path / "docs" / "legacy.md"
     legacy_path.write_text("# Legacy style\n")
 
+    seen_excludes: list[list[str] | None] = []
+
     def fake_discover_docs(
         _repo_root: Path,
         _roots: list[str],
         _mode: str,
         include: list[str] | None = None,
         include_untracked: bool = False,
-        extra_excludes: list[str] | None = None,
+        exclude: list[str] | None = None,
     ) -> list[Path]:
+        assert include == ["*.md", "docs/**/*.md"]
+        assert include_untracked is False
+        seen_excludes.append(exclude)
         return [cast(Path, PureWindowsPath("docs/legacy.md"))]
 
     monkeypatch.setattr("docgraph.indexer.discover_docs", fake_discover_docs)
-    cfg = Config(roots=["."], include=["*.md", "docs/**/*.md"], mode="git")
+    cfg = Config(
+        roots=["."],
+        include=["*.md", "docs/**/*.md"],
+        mode="git",
+        exclude=["docs/_archive/**"],
+    )
     idx = build_index(tmp_path, cfg, tmp_path / "idx.db")
     assert set(idx.graph.nodes) == {"docs/legacy.md"}
     assert set(current_mtimes(tmp_path, cfg)) == {"docs/legacy.md"}
+    assert seen_excludes == [["docs/_archive/**"], ["docs/_archive/**"]]
+
+
+def test_discover_removed_extra_excludes_keyword_raises_type_error(tmp_path: Path) -> None:
+    _git(tmp_path, "init")
+    with pytest.raises(TypeError, match="extra_excludes"):
+        discover_docs(
+            tmp_path,
+            roots=["."],
+            extra_excludes=["docs/_archive/**"],  # type: ignore[call-arg]
+        )
 
 
 def test_current_mtimes_matches_build_index_paths(tmp_path: Path) -> None:

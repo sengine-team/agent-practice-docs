@@ -141,7 +141,7 @@ def discover_docs(
     mode: str = "git",
     include: list[str] | None = None,
     include_untracked: bool = False,
-    extra_excludes: list[str] | None = None,
+    exclude: list[str] | None = None,
 ) -> list[Path]:
     include_patterns = _normalize_patterns(
         include if include is not None else ["**/*.md"], "include"
@@ -149,7 +149,7 @@ def discover_docs(
     if not include_patterns:
         return []
 
-    extra = set(_normalize_patterns(extra_excludes or [], "exclude"))
+    extra = set(_normalize_patterns(exclude or [], "exclude"))
     if mode == "git":
         candidates = _git_listed(repo_root, include_untracked)
     else:

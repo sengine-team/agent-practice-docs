@@ -1,0 +1,61 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from docgraph.path_safety import (
+    PathSafetyError,
+    validate_destination_path,
+    validate_operations_dir,
+    validate_repo_relative_path,
+    validate_source_path,
+)
+
+
+def test_validate_repo_relative_path_rejects_absolute_and_parent_segments() -> None:
+    assert validate_repo_relative_path("docs/a.md") == "docs/a.md"
+    assert validate_repo_relative_path(Path("docs") / "nested" / "a.md") == "docs/nested/a.md"
+
+    for candidate in ["/docs/a.md", "../a.md", "docs/../a.md", Path("/tmp/a.md")]:
+        with pytest.raises(PathSafetyError):
+            validate_repo_relative_path(candidate)
+
+
+def test_validate_source_path_rejects_symlinked_files(tmp_path: Path) -> None:
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    real = docs / "real.md"
+    real.write_text("# Real\n", encoding="utf-8")
+    link = docs / "link.md"
+    link.symlink_to(real)
+
+    assert validate_source_path(tmp_path, "docs/real.md") == real
+    with pytest.raises(PathSafetyError, match="symlink"):
+        validate_source_path(tmp_path, "docs/link.md")
+
+
+def test_validate_destination_path_rejects_symlinked_destination_parents(
+    tmp_path: Path,
+) -> None:
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    real_parent = tmp_path / "real-parent"
+    real_parent.mkdir()
+    symlink_parent = docs / "linked"
+    symlink_parent.symlink_to(real_parent, target_is_directory=True)
+
+    assert validate_destination_path(tmp_path, "docs/new.md") == docs / "new.md"
+    with pytest.raises(PathSafetyError, match="symlink"):
+        validate_destination_path(tmp_path, "docs/linked/new.md")
+
+
+def test_validate_operations_dir_rejects_symlinked_docgraph_operations(tmp_path: Path) -> None:
+    docgraph_dir = tmp_path / ".docgraph"
+    docgraph_dir.mkdir()
+    real_operations = tmp_path / "real-operations"
+    real_operations.mkdir()
+    (docgraph_dir / "operations").symlink_to(real_operations, target_is_directory=True)
+
+    with pytest.raises(PathSafetyError, match="operations"):
+        validate_operations_dir(tmp_path)

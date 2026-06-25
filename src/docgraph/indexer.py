@@ -274,7 +274,7 @@ def build_index(repo_root: Path, config: Config, db_path: Path, *, semantic: boo
             config.roots,
             config.mode,
             include=config.include,
-            extra_excludes=config.exclude,
+            exclude=config.exclude,
         )
     ]
     known = set(rels)
@@ -359,7 +359,7 @@ def current_mtimes(repo_root: Path, config: Config) -> dict[str, float]:
     """Cheap change-signal for on-read freshness checks (no parsing)."""
     out: dict[str, float] = {}
     for p in discover_docs(
-        repo_root, config.roots, config.mode, include=config.include, extra_excludes=config.exclude
+        repo_root, config.roots, config.mode, include=config.include, exclude=config.exclude
     ):
         rel = _as_posix_path(p)
         st = (repo_root / rel).stat()
