@@ -40,6 +40,12 @@ def _finding_paths(report_type: str, report_findings: tuple[IndexHealthFinding, 
     return {finding.path for finding in report_findings if finding.type == report_type}
 
 
+def _findings_of_type(
+    report_type: str, report_findings: tuple[IndexHealthFinding, ...]
+) -> list[IndexHealthFinding]:
+    return [finding for finding in report_findings if finding.type == report_type]
+
+
 def test_reports_indexed_doc_missing_from_files_from_db_baseline(tmp_path: Path) -> None:
     repo = _repo(
         tmp_path,
@@ -64,6 +70,32 @@ def test_reports_indexed_doc_missing_from_files_from_db_baseline(tmp_path: Path)
     assert _finding_paths("missing_from_files", report.findings) == {"docs/missing.md"}
 
 
+def test_deleted_db_only_doc_with_live_reference_reports_inbound_and_blocked(
+    tmp_path: Path,
+) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/deleted.md": "# Deleted\n",
+            "docs/live.md": "# Live\n\n[deleted](deleted.md)\n",
+        },
+    )
+    subprocess.run(["git", "rm", "-q", "docs/deleted.md"], cwd=repo, check=True)
+    db_path = tmp_path / "index.db"
+    _docs_db(db_path, ["docs/deleted.md", "docs/live.md"])
+
+    report = build_index_health(repo, Config(roots=["docs"]), db_path)
+
+    inbound = _findings_of_type("inbound_reference", report.findings)
+    assert report.counts["missing_from_files"] == 1
+    assert report.counts["inbound_references"] == 1
+    assert report.counts["blocked"] == 1
+    assert len(inbound) == 1
+    assert inbound[0].path == "docs/deleted.md"
+    assert inbound[0].source_path == "docs/live.md"
+    assert inbound[0].raw_target == "deleted.md"
+
+
 def test_empty_db_makes_missing_detection_unavailable(tmp_path: Path) -> None:
     repo = _repo(tmp_path, {"docs/a.md": "# A\n"})
     db_path = tmp_path / "index.db"
@@ -76,6 +108,26 @@ def test_empty_db_makes_missing_detection_unavailable(tmp_path: Path) -> None:
     assert report.db_baseline.reason == "empty_docs_table"
     assert report.counts["missing_from_files"] == 0
     assert report.counts["new_unindexed"] == 0
+
+
+def test_tracked_symlink_markdown_source_reports_unsafe_finding(
+    tmp_path: Path,
+) -> None:
+    repo = _repo(tmp_path, {"docs/target.md": "# Target\n"})
+    outside = tmp_path.parent / f"{tmp_path.name}-outside.md"
+    outside.write_text("# Outside\n", encoding="utf-8")
+    os.symlink(outside, repo / "docs" / "link.md")
+    subprocess.run(["git", "add", "docs/link.md"], cwd=repo, check=True, capture_output=True)
+    db_path = tmp_path / "index.db"
+    _docs_db(db_path, ["docs/target.md"])
+
+    report = build_index_health(repo, Config(roots=["docs"]), db_path)
+
+    unsafe = _findings_of_type("unsafe_markdown_source", report.findings)
+    assert report.ok is True
+    assert len(unsafe) == 1
+    assert unsafe[0].path == "docs/link.md"
+    assert "symlink" in unsafe[0].detail
 
 
 def test_health_never_calls_build_index(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -218,6 +270,48 @@ def test_reports_new_misplaced_lifecycle_stale_inbound_and_legacy_findings(
         "docs/specs/old.md",
         "docs/superpowers/plans/move.md",
     }
+
+
+def test_root_markdown_outside_roots_is_scanned_for_inbound_references(
+    tmp_path: Path,
+) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "DOCGRAPH.md": "# Governance\n\n[target](docs/specs/target.md)\n",
+            "docs/specs/target.md": (
+                "# Target\n\n## Agent Index\n- **Kind:** spec\n- **Status:** implemented\n"
+            ),
+        },
+    )
+    db_path = tmp_path / "index.db"
+    _docs_db(db_path, ["docs/specs/target.md"])
+
+    report = build_index_health(repo, Config(roots=["docs"]), db_path)
+
+    inbound = _findings_of_type("inbound_reference", report.findings)
+    assert report.counts["inbound_references"] == 1
+    assert len(inbound) == 1
+    assert inbound[0].path == "docs/specs/target.md"
+    assert inbound[0].source_path == "DOCGRAPH.md"
+
+
+def test_existing_db_path_hidden_by_config_exclude_is_not_missing(
+    tmp_path: Path,
+) -> None:
+    repo = _repo(tmp_path, {"docs/_archive/old.md": "# Old\n"})
+    db_path = tmp_path / "index.db"
+    _docs_db(db_path, ["docs/_archive/old.md"])
+
+    report = build_index_health(
+        repo,
+        Config(roots=["docs"], exclude=["docs/_archive/**"]),
+        db_path,
+    )
+
+    assert report.counts["missing_from_files"] == 0
+    assert report.counts["config_hidden_indexed"] == 1
+    assert _finding_paths("config_hidden_indexed", report.findings) == {"docs/_archive/old.md"}
 
 
 def test_report_to_json_includes_db_baseline_identity(tmp_path: Path) -> None:

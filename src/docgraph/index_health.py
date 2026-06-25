@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+# pyright: reportPrivateUsage=false
 import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -8,10 +9,18 @@ from typing import Literal, cast
 
 from docgraph.config import Config
 from docgraph.db_baseline import DbBaseline, read_db_baseline
-from docgraph.discover import discover_docs
+from docgraph.discover import (  # type: ignore[reportPrivateUsage]
+    IGNORE_MARKER,
+    _excluded,
+    _git_listed,
+    _matches_any,
+    _normalize_patterns,
+    _under_roots,
+)
 from docgraph.infer import git_mtime, infer_attrs
 from docgraph.issues import IssueSeverity
 from docgraph.parse import ParsedDoc, parse_markdown
+from docgraph.path_safety import PathSafetyError, validate_repo_relative_path, validate_source_path
 from docgraph.refactor_refs import scan_references
 from docgraph.type_defs import AgentAttrs, JsonObject
 
@@ -22,6 +31,8 @@ _LIFECYCLE_CANDIDATE_STATUSES = {"implemented", *_DEAD_STATUSES}
 _LIVE_STATUSES = {"active", "draft", "partial", "built", "implemented", "stale"}
 _STATUS_VALUES = _LIVE_STATUSES | _DEAD_STATUSES
 _METADATA_KEYS = {"kind", "status", "level", "last_verified"}
+_BROAD_REFERENCE_INCLUDE = ["*.md", "docs/**/*.md"]
+_MARKDOWN_HEADING_RE = re.compile(r"^\s{0,3}#{1,6}(\s|$)")
 
 
 @dataclass(frozen=True)
@@ -128,34 +139,52 @@ class _DocHealth:
     stale_since: date | None
 
 
+@dataclass(frozen=True)
+class _DiscoveryResult:
+    paths: tuple[str, ...]
+    findings: tuple[IndexHealthFinding, ...] = ()
+
+
 def build_index_health(repo: Path, config: Config, db_path: Path) -> IndexHealthReport:
     repo_root = repo.resolve()
     baseline = read_db_baseline(db_path)
     db_baseline = IndexHealthBaseline.from_db_baseline(baseline)
-    discovered = tuple(
-        rel.as_posix()
-        for rel in discover_docs(
-            repo_root,
-            config.roots,
-            config.mode,
-            include=config.include,
-            exclude=config.exclude,
-        )
+    discovery = _safe_discover_docs(
+        repo_root,
+        roots=config.roots,
+        mode=config.mode,
+        include=config.include,
+        exclude=config.exclude,
     )
+    discovered = discovery.paths
     discovered_set = set(discovered)
 
-    findings: list[IndexHealthFinding] = []
+    findings: list[IndexHealthFinding] = list(discovery.findings)
     counts = _empty_counts()
+    action_targets: set[str] = set()
 
     if baseline.available:
         db_paths = set(baseline.doc_paths)
-        for path in sorted(db_paths - discovered_set):
+        db_only_paths = db_paths - discovered_set
+        missing_paths = {path for path in db_only_paths if not _repo_entry_exists(repo_root, path)}
+        hidden_paths = db_only_paths - missing_paths
+        action_targets.update(missing_paths)
+        for path in sorted(missing_paths):
             findings.append(
                 IndexHealthFinding(
                     type="missing_from_files",
                     path=path,
                     detail="indexed in DB baseline but absent from discovered files",
                     severity="warning",
+                )
+            )
+        for path in sorted(hidden_paths):
+            findings.append(
+                IndexHealthFinding(
+                    type="config_hidden_indexed",
+                    path=path,
+                    detail="indexed in DB baseline but hidden by current discovery configuration",
+                    severity="advisory",
                 )
             )
         for path in sorted(discovered_set - db_paths):
@@ -167,11 +196,12 @@ def build_index_health(repo: Path, config: Config, db_path: Path) -> IndexHealth
                     severity="advisory",
                 )
             )
-        counts["missing_from_files"] = len(db_paths - discovered_set)
+        counts["missing_from_files"] = len(missing_paths)
+        counts["config_hidden_indexed"] = len(hidden_paths)
         counts["new_unindexed"] = len(discovered_set - db_paths)
 
-    docs = _load_docs(repo_root, discovered, config)
-    action_targets: set[str] = set()
+    docs, load_findings = _load_docs(repo_root, discovered, config)
+    findings.extend(load_findings)
 
     for path in discovered:
         proposed_path = _misplaced_superpowers_proposal(path)
@@ -224,14 +254,27 @@ def build_index_health(repo: Path, config: Config, db_path: Path) -> IndexHealth
                 )
             )
 
-    inbound_findings = _inbound_reference_findings(repo_root, discovered, action_targets)
+    reference_discovery = _safe_discover_docs(
+        repo_root,
+        roots=["."],
+        mode=config.mode,
+        include=_BROAD_REFERENCE_INCLUDE,
+        include_untracked=True,
+        exclude=[],
+    )
+    findings.extend(reference_discovery.findings)
+    inbound_findings = _inbound_reference_findings(
+        repo_root, reference_discovery.paths, action_targets
+    )
     findings.extend(inbound_findings)
+    findings = _dedupe_findings(findings)
 
     counts["misplaced"] = _count_type(findings, "misplaced_superpowers_doc")
     counts["lifecycle_candidates"] = _count_type(findings, "lifecycle_candidate")
     counts["stale_report_only"] = _count_type(findings, "stale_report_only")
     counts["inbound_references"] = _count_type(findings, "inbound_reference")
     counts["legacy_unverified"] = _count_type(findings, "legacy_unverified")
+    counts["unsafe_markdown_sources"] = _count_type(findings, "unsafe_markdown_source")
     counts["blocked"] = sum(1 for finding in findings if finding.blocking_reasons)
 
     return IndexHealthReport(
@@ -247,22 +290,107 @@ def _empty_counts() -> dict[str, int]:
     return {
         "missing_from_files": 0,
         "new_unindexed": 0,
+        "config_hidden_indexed": 0,
         "misplaced": 0,
         "lifecycle_candidates": 0,
         "stale_report_only": 0,
         "inbound_references": 0,
         "legacy_unverified": 0,
+        "unsafe_markdown_sources": 0,
         "blocked": 0,
     }
 
 
-def _load_docs(repo_root: Path, paths: tuple[str, ...], config: Config) -> dict[str, _DocHealth]:
+def _safe_discover_docs(
+    repo_root: Path,
+    *,
+    roots: list[str],
+    mode: str,
+    include: list[str] | None,
+    exclude: list[str] | None,
+    include_untracked: bool = False,
+) -> _DiscoveryResult:
+    include_patterns = _normalize_patterns(
+        include if include is not None else ["**/*.md"], "include"
+    )
+    if not include_patterns:
+        return _DiscoveryResult(paths=())
+
+    extra = set(_normalize_patterns(exclude or [], "exclude"))
+    candidates = _safe_candidates(repo_root, mode, include_untracked)
+    paths: set[str] = set()
+    findings: list[IndexHealthFinding] = []
+    for rel in candidates:
+        if not _under_roots(rel, roots):
+            continue
+        rel_posix = rel.as_posix()
+        if not _matches_any(rel_posix, include_patterns) or _excluded(rel, extra):
+            continue
+        try:
+            source = validate_source_path(repo_root, rel_posix)
+        except PathSafetyError as exc:
+            findings.append(_unsafe_source_finding(rel_posix, exc))
+            continue
+        if _safe_has_ignore_marker(source):
+            continue
+        paths.add(rel_posix)
+    return _DiscoveryResult(paths=tuple(sorted(paths)), findings=tuple(findings))
+
+
+def _safe_candidates(repo_root: Path, mode: str, include_untracked: bool) -> list[Path]:
+    if mode == "git":
+        return _git_listed(repo_root, include_untracked)
+    root = repo_root.resolve()
+    candidates: list[Path] = []
+    for path in root.rglob("*"):
+        if not (path.is_file() or path.is_symlink()):
+            continue
+        try:
+            candidates.append(path.relative_to(root))
+        except ValueError:
+            continue
+    return candidates
+
+
+def _safe_has_ignore_marker(path: Path, *, max_nonblank_lines: int = 10) -> bool:
+    nonblank_count = 0
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        if not line.strip():
+            continue
+        if _MARKDOWN_HEADING_RE.match(line):
+            return False
+        if IGNORE_MARKER in line:
+            return True
+        nonblank_count += 1
+        if nonblank_count >= max_nonblank_lines:
+            return False
+    return False
+
+
+def _repo_entry_exists(repo_root: Path, rel_path: str) -> bool:
+    try:
+        rel = validate_repo_relative_path(rel_path)
+    except PathSafetyError:
+        return False
+    path = repo_root / rel
+    return path.exists() or path.is_symlink()
+
+
+def _load_docs(
+    repo_root: Path, paths: tuple[str, ...], config: Config
+) -> tuple[dict[str, _DocHealth], list[IndexHealthFinding]]:
     docs: dict[str, _DocHealth] = {}
+    findings: list[IndexHealthFinding] = []
     for path in paths:
-        text = (repo_root / path).read_text(encoding="utf-8", errors="replace")
+        try:
+            source = validate_source_path(repo_root, path)
+        except PathSafetyError as exc:
+            findings.append(_unsafe_source_finding(path, exc))
+            continue
+        text = source.read_text(encoding="utf-8", errors="replace")
         parsed = parse_markdown(text)
         docs[path] = _doc_health(path, parsed, repo_root, config)
-    return docs
+    return docs, findings
 
 
 def _doc_health(path: str, parsed: ParsedDoc, repo_root: Path, config: Config) -> _DocHealth:
@@ -377,7 +505,12 @@ def _inbound_reference_findings(
     findings: list[IndexHealthFinding] = []
     seen: set[tuple[str, str, str]] = set()
     for source_path in paths:
-        for occurrence in scan_references(repo_root, source_path):
+        try:
+            occurrences = scan_references(repo_root, source_path)
+        except PathSafetyError as exc:
+            findings.append(_unsafe_source_finding(source_path, exc))
+            continue
+        for occurrence in occurrences:
             target = occurrence.resolved_repo_path
             if target is None or target not in action_targets or source_path == target:
                 continue
@@ -397,6 +530,34 @@ def _inbound_reference_findings(
                 )
             )
     return findings
+
+
+def _unsafe_source_finding(path: str, exc: PathSafetyError) -> IndexHealthFinding:
+    return IndexHealthFinding(
+        type="unsafe_markdown_source",
+        path=path,
+        detail=str(exc),
+        severity="warning",
+        blocking_reasons=("unsafe_markdown_source",),
+    )
+
+
+def _dedupe_findings(findings: list[IndexHealthFinding]) -> list[IndexHealthFinding]:
+    deduped: list[IndexHealthFinding] = []
+    seen: set[tuple[str, str, str, str, str]] = set()
+    for finding in findings:
+        key = (
+            finding.type,
+            finding.path,
+            finding.detail,
+            finding.source_path or "",
+            finding.raw_target or "",
+        )
+        if key in seen:
+            continue
+        seen.add(key)
+        deduped.append(finding)
+    return deduped
 
 
 def _count_type(findings: list[IndexHealthFinding], finding_type: str) -> int:
