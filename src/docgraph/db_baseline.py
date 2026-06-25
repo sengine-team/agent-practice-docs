@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
@@ -36,7 +37,10 @@ def read_db_baseline(db_path: Path) -> DbBaseline:
         if docs_table is None:
             return _unavailable(db_path, "missing_docs_table")
 
-        rows = connection.execute("SELECT path FROM docs").fetchall()
+        rows = connection.execute(
+            "SELECT path, status, title, terms, body FROM docs "
+            "ORDER BY path, status, title, terms, body"
+        ).fetchall()
         doc_paths = tuple(sorted({row[0] for row in rows if isinstance(row[0], str) and row[0]}))
         if not doc_paths:
             return _unavailable(db_path, "empty_docs_table")
@@ -44,7 +48,7 @@ def read_db_baseline(db_path: Path) -> DbBaseline:
         return DbBaseline(
             available=True,
             db_path=str(db_path),
-            db_identity=_file_identity(db_path),
+            db_identity=_rows_identity(rows),
             doc_paths=doc_paths,
             reason=None,
         )
@@ -73,9 +77,23 @@ def _read_only_uri(db_path: Path) -> str:
     return f"{db_path.resolve().as_uri()}?mode=ro"
 
 
-def _file_identity(path: Path) -> str:
+def _rows_identity(rows: list[sqlite3.Row] | list[tuple[object, ...]]) -> str:
     digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
+    normalized_rows = [[_stable_cell(cell) for cell in row] for row in rows]
+    digest.update(
+        json.dumps(
+            normalized_rows,
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=True,
+        ).encode("utf-8")
+    )
     return f"sha256:{digest.hexdigest()}"
+
+
+def _stable_cell(value: object) -> object:
+    if isinstance(value, bytes):
+        return {"bytes": value.hex()}
+    if value is None or isinstance(value, str | int | float):
+        return value
+    return str(value)

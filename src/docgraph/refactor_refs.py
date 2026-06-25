@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from docgraph.path_safety import validate_repo_relative_path
+from docgraph.path_safety import PathSafetyError, validate_repo_relative_path, validate_source_path
 
 _MARKDOWN_REF_RE = re.compile(
     r"(?P<bang>!)?\[[^\]\n]*\]\("
@@ -20,6 +20,7 @@ _MARKDOWN_DEFINITION_RE = re.compile(
 )
 _INLINE_CODE_RE = re.compile(r"`(?P<target>[^`\n]+)`")
 _EXTERNAL_RE = re.compile(r"^[a-z][a-z0-9+.\-]*:", re.IGNORECASE)
+_FENCE_START_RE = re.compile(r"^[ \t]{0,3}(?P<fence>`{3,}|~{3,})")
 
 
 @dataclass(frozen=True)
@@ -40,11 +41,15 @@ def scan_references(
     replacements: Mapping[str, str] | None = None,
 ) -> list[ReferenceOccurrence]:
     source_rel = _source_repo_path(repo_root, source_path)
-    text = (repo_root / source_rel).read_text(encoding="utf-8", errors="replace")
+    source_file = validate_source_path(repo_root, source_rel)
+    text = source_file.read_text(encoding="utf-8", errors="replace")
     normalized_replacements = _normalize_replacements(replacements or {})
+    fenced_spans = _fenced_code_spans(text)
 
     occurrences: list[ReferenceOccurrence] = []
     for match in _MARKDOWN_REF_RE.finditer(text):
+        if _inside_spans(match.start("target"), fenced_spans):
+            continue
         occurrences.append(
             _occurrence_from_markdown_target(
                 text,
@@ -56,6 +61,8 @@ def scan_references(
             )
         )
     for match in _MARKDOWN_DEFINITION_RE.finditer(text):
+        if _inside_spans(match.start("target"), fenced_spans):
+            continue
         occurrences.append(
             _occurrence_from_markdown_target(
                 text,
@@ -67,6 +74,8 @@ def scan_references(
             )
         )
     for match in _INLINE_CODE_RE.finditer(text):
+        if _inside_spans(match.start("target"), fenced_spans):
+            continue
         occurrence = _occurrence_from_code_target(
             repo_root,
             text,
@@ -145,9 +154,13 @@ def _occurrence_from_code_target(
 
 
 def _source_repo_path(repo_root: Path, source_path: str | Path) -> str:
+    root = repo_root.resolve()
     candidate = Path(source_path)
     if candidate.is_absolute():
-        return candidate.resolve().relative_to(repo_root.resolve()).as_posix()
+        try:
+            return candidate.relative_to(root).as_posix()
+        except ValueError as exc:
+            raise PathSafetyError(f"source path escapes repo root: {source_path}") from exc
     return validate_repo_relative_path(source_path)
 
 
@@ -258,3 +271,34 @@ def _normalize_repo_path(path: str) -> str:
 
 def _byte_offset(text: str, char_offset: int) -> int:
     return len(text[:char_offset].encode("utf-8"))
+
+
+def _fenced_code_spans(text: str) -> list[tuple[int, int]]:
+    spans: list[tuple[int, int]] = []
+    in_fence = False
+    fence_char = ""
+    fence_len = 0
+    fence_start = 0
+    offset = 0
+    for line in text.splitlines(keepends=True):
+        match = _FENCE_START_RE.match(line)
+        if match is not None:
+            fence = match.group("fence")
+            if not in_fence:
+                in_fence = True
+                fence_char = fence[0]
+                fence_len = len(fence)
+                fence_start = offset
+            elif fence[0] == fence_char and len(fence) >= fence_len:
+                spans.append((fence_start, offset + len(line)))
+                in_fence = False
+                fence_char = ""
+                fence_len = 0
+        offset += len(line)
+    if in_fence:
+        spans.append((fence_start, len(text)))
+    return spans
+
+
+def _inside_spans(position: int, spans: list[tuple[int, int]]) -> bool:
+    return any(start <= position < end for start, end in spans)

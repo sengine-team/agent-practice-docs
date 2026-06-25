@@ -2,6 +2,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
+from docgraph.path_safety import PathSafetyError
 from docgraph.refactor_refs import ReferenceOccurrence, scan_references
 
 
@@ -152,3 +155,41 @@ def test_scan_references_reports_exact_backtick_markdown_paths(tmp_path: Path) -
     assert relative.replacement_text == "../relative-retired.md#part"
     assert "docs/image.png" not in found
     assert "https://example.com/docs/foo.md" not in found
+
+
+def test_scan_references_rejects_symlinked_source_file(tmp_path: Path) -> None:
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    real = docs / "real.md"
+    real.write_text("[A](a.md)\n", encoding="utf-8")
+    symlink = docs / "link.md"
+    symlink.symlink_to(real)
+
+    with pytest.raises(PathSafetyError, match="symlink"):
+        scan_references(tmp_path, "docs/link.md")
+
+
+def test_scan_references_ignores_markdown_and_paths_inside_fenced_code_blocks(
+    tmp_path: Path,
+) -> None:
+    source_rel = "docs/source.md"
+    source = tmp_path / source_rel
+    source.parent.mkdir(parents=True)
+    (tmp_path / "docs" / "a.md").write_text("# A\n", encoding="utf-8")
+    text = "\n".join(
+        [
+            "```markdown",
+            "[hidden](docs/a.md)",
+            "[hidden-ref]: docs/a.md",
+            "`docs/a.md`",
+            "```",
+            "",
+            "Visible [A](a.md).",
+        ]
+    )
+    source.write_text(text, encoding="utf-8")
+
+    occurrences = scan_references(tmp_path, source_rel)
+
+    assert [occurrence.raw_target for occurrence in occurrences] == ["a.md"]
+    assert occurrences[0].resolved_repo_path == "docs/a.md"

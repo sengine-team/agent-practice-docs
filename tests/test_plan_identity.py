@@ -3,9 +3,16 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+import pytest
+
 from docgraph.config import Config
 from docgraph.db_baseline import DbBaseline
-from docgraph.plan_identity import compute_config_fingerprint, compute_plan_id
+from docgraph.path_safety import PathSafetyError
+from docgraph.plan_identity import (
+    compute_config_fingerprint,
+    compute_plan_id,
+    fingerprint_write_set,
+)
 from docgraph.type_defs import JsonObject
 
 
@@ -99,3 +106,19 @@ def test_compute_config_fingerprint_is_stable_for_equivalent_config_dicts() -> N
 
     assert left == right
     assert left != compute_config_fingerprint({"roots": ["."], "exclude": ["docs/old/**"]})
+
+
+def test_fingerprint_write_set_rejects_parent_traversal(tmp_path: Path) -> None:
+    (tmp_path.parent / "outside.md").write_text("# Outside\n", encoding="utf-8")
+
+    with pytest.raises(PathSafetyError, match=r"\.\."):
+        fingerprint_write_set(tmp_path, ["../outside.md"])
+
+
+def test_compute_plan_id_rejects_absolute_write_set_paths_outside_repo(tmp_path: Path) -> None:
+    outside = tmp_path.parent / "outside-absolute.md"
+    outside.write_text("# Outside\n", encoding="utf-8")
+    inputs = replace(_plan_inputs(tmp_path), write_set_paths=(outside,))
+
+    with pytest.raises(PathSafetyError, match="escapes repo root"):
+        _compute_plan_id(inputs)

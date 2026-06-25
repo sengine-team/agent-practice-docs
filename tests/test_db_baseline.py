@@ -129,3 +129,40 @@ def test_read_db_baseline_identity_is_stable_and_changes_with_db_content(tmp_pat
     changed = read_db_baseline(db_path)
     assert changed.db_identity != first.db_identity
     assert changed.doc_paths == ("docs/a.md", "docs/b.md")
+
+
+def test_read_db_baseline_identity_changes_when_visible_row_content_changes_in_wal(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "index.db"
+    con = sqlite3.connect(db_path)
+    try:
+        con.execute("PRAGMA journal_mode=WAL")
+        con.execute("CREATE TABLE docs(path TEXT, status TEXT, title TEXT, terms TEXT, body TEXT)")
+        con.execute(
+            "INSERT INTO docs(path, status, title, terms, body) VALUES (?, ?, ?, ?, ?)",
+            ("docs/a.md", "active", "A", "alpha", "# A\n"),
+        )
+        con.commit()
+        con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    finally:
+        con.close()
+
+    first = read_db_baseline(db_path)
+    main_db_before = db_path.read_bytes()
+    writer = sqlite3.connect(db_path)
+    try:
+        writer.execute("PRAGMA journal_mode=WAL")
+        writer.execute(
+            "UPDATE docs SET status=?, title=?, terms=?, body=? WHERE path=?",
+            ("retired", "A retired", "omega", "# Changed\n", "docs/a.md"),
+        )
+        writer.commit()
+        assert db_path.read_bytes() == main_db_before
+
+        changed = read_db_baseline(db_path)
+    finally:
+        writer.close()
+
+    assert changed.doc_paths == ("docs/a.md",)
+    assert changed.db_identity != first.db_identity

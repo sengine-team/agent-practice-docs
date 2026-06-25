@@ -5,11 +5,12 @@ import json
 import subprocess
 from collections.abc import Sequence
 from dataclasses import dataclass
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import cast
 
 from docgraph.config import Config
 from docgraph.db_baseline import DbBaseline
+from docgraph.path_safety import PathSafetyError, validate_repo_relative_path
 from docgraph.type_defs import JsonObject, JsonValue, is_json_object
 
 
@@ -143,9 +144,9 @@ def _repo_relative_path(repo_root: Path, path: str | Path) -> str:
     if candidate.is_absolute():
         try:
             return candidate.resolve().relative_to(repo_root.resolve()).as_posix()
-        except ValueError:
-            return candidate.as_posix()
-    return PurePosixPath(str(path).replace("\\", "/")).as_posix()
+        except ValueError as exc:
+            raise PathSafetyError(f"write-set path escapes repo root: {path}") from exc
+    return validate_repo_relative_path(path)
 
 
 def _file_sha256(path: Path) -> str:
