@@ -282,6 +282,26 @@ def kill_daemon(
             "reason": "daemon metadata is missing pid or command",
             "status": before,
         }
+    if not _pid_is_alive(metadata.pid):
+        stale_cleanup_error: str | None = None
+        try:
+            if _lstat(target) is None:
+                _remove_stale_metadata_or_raise(target)
+            else:
+                _remove_stale_socket_or_raise(target)
+        except Exception as exc:
+            stale_cleanup_error = str(exc)
+        cleaned = stale_cleanup_error is None
+        stale_response: JsonObject = {
+            "ok": cleaned,
+            "killed": False,
+            "cleaned_stale": cleaned,
+            "reason": "recorded daemon was already stopped",
+            "status": daemon_status(target),
+        }
+        if stale_cleanup_error is not None:
+            stale_response["cleanup_error"] = stale_cleanup_error
+        return stale_response
     binding_error = _metadata_binding_error(metadata, target)
     if binding_error is not None:
         return {

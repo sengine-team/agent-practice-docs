@@ -550,7 +550,7 @@ def test_private_socket_is_created_with_owner_only_permissions(
     )
     thread.start()
     deadline = time.monotonic() + 1
-    while not path.exists():
+    while not embed_daemon._can_connect(path):
         assert time.monotonic() < deadline
         time.sleep(0.01)
 
@@ -573,7 +573,7 @@ def test_serve_rejects_wrong_nonce(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     )
     thread.start()
     deadline = time.monotonic() + 1
-    while not path.exists():
+    while not embed_daemon._can_connect(path):
         assert time.monotonic() < deadline
         time.sleep(0.01)
 
@@ -609,7 +609,7 @@ def test_readiness_probe_does_not_stop_server(
     )
     thread.start()
     deadline = time.monotonic() + 1
-    while not path.exists():
+    while not embed_daemon._can_connect(path):
         assert time.monotonic() < deadline
         time.sleep(0.01)
 
@@ -648,7 +648,7 @@ def test_serve_stalled_client_does_not_block_accept_loop(
     )
     thread.start()
     deadline = time.monotonic() + 1
-    while not path.exists():
+    while not embed_daemon._can_connect(path):
         assert time.monotonic() < deadline
         time.sleep(0.01)
 
@@ -690,7 +690,7 @@ def test_serve_drops_oversized_requests(tmp_path: Path, monkeypatch: pytest.Monk
     )
     thread.start()
     deadline = time.monotonic() + 1
-    while not path.exists():
+    while not embed_daemon._can_connect(path):
         assert time.monotonic() < deadline
         time.sleep(0.01)
 
@@ -757,7 +757,7 @@ def test_stop_daemon_sends_nonce_shutdown_without_spawning(tmp_path: Path) -> No
     )
     thread.start()
     deadline = time.monotonic() + 1
-    while not path.exists():
+    while not embed_daemon._can_connect(path):
         assert time.monotonic() < deadline
         time.sleep(0.01)
 
@@ -782,7 +782,7 @@ def test_stop_daemon_refuses_metadata_for_different_socket(tmp_path: Path) -> No
     )
     thread.start()
     deadline = time.monotonic() + 1
-    while not path.exists():
+    while not embed_daemon._can_connect(path):
         assert time.monotonic() < deadline
         time.sleep(0.01)
 
@@ -827,7 +827,7 @@ def test_stop_daemon_refuses_metadata_for_different_source(tmp_path: Path) -> No
     )
     thread.start()
     deadline = time.monotonic() + 1
-    while not path.exists():
+    while not embed_daemon._can_connect(path):
         assert time.monotonic() < deadline
         time.sleep(0.01)
 
@@ -1006,6 +1006,69 @@ def test_kill_daemon_refuses_command_mismatch(
     assert result["killed"] is False
     assert "recorded daemon is not alive" in str(result["reason"])
     assert metadata_path.exists()
+
+
+def test_kill_daemon_force_cleans_dead_recorded_metadata(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "dead-record.sock"
+    metadata_path = embed_daemon._metadata_path(path)
+    embed_daemon._write_metadata(path, nonce="secret", pid=4242, command=["daemon"])
+
+    def fake_pid_is_alive(pid: int) -> bool:
+        assert pid == 4242
+        return False
+
+    def fail_kill(_pid: int, _sig: int) -> None:
+        raise AssertionError("must not signal a dead recorded process")
+
+    monkeypatch.setattr(embed_daemon, "_pid_is_alive", fake_pid_is_alive)
+    monkeypatch.setattr(embed_daemon.os, "kill", fail_kill)
+
+    result = embed_daemon.kill_daemon(path, force=True, timeout_sec=0.1)
+
+    assert result["ok"] is True
+    assert result["killed"] is False
+    assert result["cleaned_stale"] is True
+    assert "already stopped" in str(result["reason"])
+    assert not metadata_path.exists()
+
+
+def test_kill_daemon_force_cleans_dead_metadata_from_old_source(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "dead-old-source.sock"
+    metadata_path = embed_daemon._metadata_path(path)
+    metadata_path.write_text(
+        json.dumps(
+            {
+                "command": ["daemon"],
+                "nonce": "secret",
+                "pid": 4242,
+                "protocol": embed_daemon.PROTOCOL_VERSION,
+                "socket": str(path),
+                "source": "/tmp/old-docgraph/embed_daemon.py",
+            }
+        ),
+        encoding="utf-8",
+    )
+    os.chmod(metadata_path, 0o600)
+
+    def fake_pid_is_alive(pid: int) -> bool:
+        assert pid == 4242
+        return False
+
+    def fail_kill(_pid: int, _sig: int) -> None:
+        raise AssertionError("must not signal a dead recorded process")
+
+    monkeypatch.setattr(embed_daemon, "_pid_is_alive", fake_pid_is_alive)
+    monkeypatch.setattr(embed_daemon.os, "kill", fail_kill)
+
+    result = embed_daemon.kill_daemon(path, force=True, timeout_sec=0.1)
+
+    assert result["ok"] is True
+    assert result["cleaned_stale"] is True
+    assert not metadata_path.exists()
 
 
 def test_kill_daemon_reaps_child_and_cleans_metadata(tmp_path: Path) -> None:
