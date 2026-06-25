@@ -116,3 +116,29 @@ def test_agent_index_ignores_fenced_examples():
 """
     )
     assert d.agent_index is None
+
+
+def test_agent_index_stops_at_subsection_heading():
+    d = parse_markdown(
+        """# Decisions
+
+## Agent Index
+
+- **Kind:** spec
+- **Status:** active
+- **Last verified:** 2026-06-25
+
+### 2026-06-25 Entry
+
+- **Evidence:** x
+- **Decision:** y
+- **Context:** z
+"""
+    )
+    assert d.agent_index is not None
+    assert d.agent_index.get("kind") == "spec"
+    assert d.agent_index.get("status") == "active"
+    assert d.agent_index.get("last_verified") == "2026-06-25"
+    assert "evidence" not in d.agent_index
+    assert "decision" not in d.agent_index
+    assert "context" not in d.agent_index
