@@ -93,6 +93,24 @@ _APPLYABLE_ACTIONS = frozenset(
     }
 )
 
+# Keep-file retirements leave the source on disk, so inbound references to it can
+# safely be left pointing at the (now tombstoned) doc. References living in the
+# append-only context docs must never be rewritten by these actions; they are
+# surfaced as report-only instead.
+_KEEP_FILE_ACTIONS = frozenset(
+    {
+        RetentionAction.RETIRE_KEEP_FILE,
+        RetentionAction.RETIRE_WITH_DECISION,
+    }
+)
+_APPEND_ONLY_CONTEXT_DOCS = frozenset(
+    {
+        "docs/context/decisions.md",
+        "docs/context/intent-map.md",
+        "docs/context/current-state.md",
+    }
+)
+
 
 @dataclass(frozen=True)
 class WorktreeState:
@@ -152,6 +170,14 @@ class ReportOnlyDoc:
 
 
 @dataclass(frozen=True)
+class ReportOnlyReference:
+    source_path: str
+    target_path: str
+    source_line: int
+    reason: str
+
+
+@dataclass(frozen=True)
 class PlanItem:
     path: str
     action: RetentionAction
@@ -177,6 +203,7 @@ class RetirementPlan:
     write_set: tuple[WriteSetFingerprint, ...]
     items: tuple[PlanItem, ...]
     report_only: tuple[ReportOnlyDoc, ...]
+    report_only_references: tuple[ReportOnlyReference, ...]
 
 
 @dataclass(frozen=True)
@@ -379,6 +406,7 @@ class DocRetireService:
         operations = _plan_operations(items)
         destinations = _plan_destinations(items)
         write_set_paths = _plan_write_set_paths(items)
+        report_only_references = self._report_only_references(items)
         candidate_filters = _candidate_filters_payload(
             include_stale=include_stale,
             requested_candidates=requested_candidates,
@@ -411,6 +439,7 @@ class DocRetireService:
             write_set=write_set,
             items=items,
             report_only=tuple(report_only),
+            report_only_references=report_only_references,
         )
 
     def apply(
@@ -611,6 +640,10 @@ class DocRetireService:
         for source_path in sorted(set(source_paths)):
             if source_path == target_path:
                 continue
+            # The replacement doc commonly links the doc it supersedes; rewriting
+            # that link would turn it into a self-link pointing at the replacement.
+            if replacement is not None and source_path == replacement:
+                continue
             occurrences = scan_references(
                 self.repo_root,
                 source_path,
@@ -632,6 +665,30 @@ class DocRetireService:
                     )
                 )
         return tuple(inbound)
+
+    def _report_only_references(self, items: Sequence[PlanItem]) -> tuple[ReportOnlyReference, ...]:
+        references: list[ReportOnlyReference] = []
+        for item in items:
+            for reference in item.inbound_references:
+                if reference.source_path not in _excluded_reference_sources(item):
+                    continue
+                references.append(
+                    ReportOnlyReference(
+                        source_path=reference.source_path,
+                        target_path=reference.resolved_repo_path,
+                        source_line=self._source_line_for_byte(
+                            reference.source_path,
+                            reference.byte_start,
+                        ),
+                        reason="append_only_context_doc",
+                    )
+                )
+        return tuple(references)
+
+    def _source_line_for_byte(self, source_path: str, byte_start: int) -> int:
+        path = validate_source_path(self.repo_root, source_path)
+        data = path.read_bytes()
+        return data[:byte_start].count(b"\n") + 1
 
     def _assert_plan_current(self, plan: RetirementPlan) -> None:
         reasons: list[str] = []
@@ -716,8 +773,11 @@ class DocRetireService:
         )
 
     def _apply_reference_updates(self, tx: _FileTransaction, item: PlanItem) -> None:
+        excluded = _excluded_reference_sources(item)
         by_source: dict[str, list[InboundReference]] = {}
         for reference in item.inbound_references:
+            if reference.source_path in excluded:
+                continue
             if reference.replacement_text is None:
                 raise ApplyConfirmationError(
                     f"reference cannot be rewritten: {reference.source_path}"
@@ -1263,13 +1323,33 @@ def _plan_destinations(items: Sequence[PlanItem]) -> tuple[str, ...]:
     return tuple(sorted(destinations))
 
 
+def _excluded_reference_sources(item: PlanItem) -> frozenset[str]:
+    """Inbound reference sources that must not be rewritten for *item*.
+
+    Keep-file retirements leave the retired doc on disk, so references from the
+    append-only context docs are reported rather than rewritten. Move and delete
+    actions remove the target, so their references must still be rewritten to
+    avoid dangling links.
+    """
+    if item.action not in _KEEP_FILE_ACTIONS:
+        return frozenset()
+    return frozenset(
+        reference.source_path
+        for reference in item.inbound_references
+        if reference.source_path in _APPEND_ONLY_CONTEXT_DOCS
+    )
+
+
 def _plan_write_set_paths(items: Sequence[PlanItem]) -> tuple[str, ...]:
     paths: set[str] = set()
     for item in items:
         if item.action not in _APPLYABLE_ACTIONS:
             continue
+        excluded = _excluded_reference_sources(item)
         paths.add(item.path)
         for reference in item.inbound_references:
+            if reference.source_path in excluded:
+                continue
             paths.add(reference.source_path)
         if item.action in {
             RetentionAction.RETIRE_WITH_DECISION,

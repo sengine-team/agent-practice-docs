@@ -1072,3 +1072,103 @@ def test_strict_check_failure_after_reindex_rolls_back_db_to_file_state(
     status, body = _indexed_doc(repo, "docs/architecture/old.md")
     assert status == "superseded"
     assert "docgraph-retired" not in body
+
+
+def test_no_self_link_when_replacement_references_target(tmp_path: Path) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/specs/feature.md": _doc(
+                "Feature Spec",
+                kind="spec",
+                status="implemented",
+                review=True,
+            ),
+            "docs/architecture/built.md": _doc(
+                "Built Architecture",
+                kind="architecture",
+                status="built",
+                body="Implements [the feature spec](../specs/feature.md).",
+            ),
+        },
+    )
+    service = _service(
+        repo,
+        reindex_fn=lambda _repo, _db: None,
+        strict_check_fn=lambda _repo: None,
+    )
+    plan = service.plan(
+        candidates=[
+            _request(
+                "docs/specs/feature.md",
+                target_status="implemented",
+                replacement="docs/architecture/built.md",
+                delete=False,
+            )
+        ]
+    )
+    item = plan.items[0]
+    assert item.action is RetentionAction.RETIRE_KEEP_FILE
+
+    service.apply(plan, apply=True, confirm=True, reviewed_plan_id=plan.plan_id)
+
+    built = (repo / "docs" / "architecture" / "built.md").read_text(encoding="utf-8")
+    # The replacement doc's link to the retired spec must survive verbatim, never
+    # rewritten into a self-link pointing at the replacement itself.
+    assert "../specs/feature.md" in built
+    assert "(built.md)" not in built
+    assert all(
+        reference.source_path != "docs/architecture/built.md"
+        for reference in item.inbound_references
+    )
+
+
+def test_retire_keeps_decisions_log_byte_identical(tmp_path: Path) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/specs/feature.md": _doc(
+                "Feature Spec",
+                kind="spec",
+                status="implemented",
+                review=True,
+            ),
+            "docs/architecture/built.md": _doc(
+                "Built Architecture",
+                kind="architecture",
+                status="built",
+            ),
+            "docs/context/decisions.md": (
+                "# Decisions\n\n## Earlier Decision\n\n"
+                "We adopted [the feature spec](../specs/feature.md).\n"
+            ),
+        },
+    )
+    decisions_path = repo / "docs" / "context" / "decisions.md"
+    original_decisions = decisions_path.read_bytes()
+
+    service = _service(
+        repo,
+        reindex_fn=lambda _repo, _db: None,
+        strict_check_fn=lambda _repo: None,
+    )
+    plan = service.plan(
+        candidates=[
+            _request(
+                "docs/specs/feature.md",
+                target_status="implemented",
+                replacement="docs/architecture/built.md",
+                delete=False,
+            )
+        ]
+    )
+    assert plan.items[0].action is RetentionAction.RETIRE_KEEP_FILE
+    assert any(
+        reference.source_path == "docs/context/decisions.md"
+        and reference.target_path == "docs/specs/feature.md"
+        for reference in plan.report_only_references
+    )
+
+    service.apply(plan, apply=True, confirm=True, reviewed_plan_id=plan.plan_id)
+
+    assert decisions_path.read_bytes() == original_decisions
