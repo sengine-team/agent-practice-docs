@@ -13,7 +13,7 @@ Disposition: Defines index health, mechanical cleanup, general doc retirement, a
 ## Agent Index
 
 - **Kind:** spec
-- **Status:** implemented
+- **Status:** retired
 - **Level:** I1
 - **Owner:** CT
 - **Last verified:** 2026-06-25
@@ -600,3 +600,11 @@ Accepted risks and mitigations:
   truth.
   **Mitigation:** `doc-cleanup` and `doc-retirer` skills require
   `index-health` / `docgraph check` first and emit manifests.
+
+<!-- docgraph-retired
+plan_id: dd20bd82ad54adaa8819a2a86c318c10156cda068c0c4c0237d6e42f5664d128
+path: docs/specs/2026-06-25-doc-cleanup-index-health-mcp-parity.md
+action: retire_with_decision
+replacement: docs/architecture/docgraph-engine.md
+evidence: docs/architecture/docgraph-engine.md
+-->

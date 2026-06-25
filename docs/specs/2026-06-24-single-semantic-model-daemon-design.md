@@ -3,7 +3,7 @@
 ## Agent Index
 
 - **Kind:** spec
-- **Status:** implemented
+- **Status:** retired
 - **Level:** C1
 - **Owner:** docgraph
 - **Last_Verified:** 2026-06-25
@@ -81,3 +81,11 @@ If the broker cannot start, cannot load the model, or returns an unavailable res
 - Daemon path tests prove two client calls share the same socket key and do not call the in-process loader in the caller.
 - Idle behavior tests prove the daemon exits after the configured idle timeout when no requests are active.
 - Existing semantic tests continue to run in `DOCGRAPH_SEMANTIC_MODE=inproc` where they intentionally exercise the model loader.
+
+<!-- docgraph-retired
+plan_id: dd20bd82ad54adaa8819a2a86c318c10156cda068c0c4c0237d6e42f5664d128
+path: docs/specs/2026-06-24-single-semantic-model-daemon-design.md
+action: retire_with_decision
+replacement: docs/architecture/docgraph-engine.md
+evidence: docs/architecture/docgraph-engine.md
+-->

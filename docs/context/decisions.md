@@ -66,3 +66,23 @@ Level: I1
 - **Rationale:** `indexer.py` parses `- **Key:** value` rows anywhere in a doc; `Evidence` maps to an `evidence` edge whose target is resolved repo-root-relative (`repo_root / path_part`), so a `../`-relative path resolves outside the repo and dangles. The last `**Evidence:**` value in the file wins.
 - **Evidence:** `src/docgraph/indexer.py` lines ~228-265 (evidence branch: `dst = path_part`, `resolved = (repo_root / path_part).exists()`); strict check `links.dangling` on this file before the fix.
 - **Remaining work:** Consider hardening docgraph to normalize evidence-edge paths or scope field parsing to the Agent Index block.
+
+
+## 2026-06-25 Doc Retirement
+
+- Plan ID: `dd20bd82ad54adaa8819a2a86c318c10156cda068c0c4c0237d6e42f5664d128`
+- Retired: `docs/specs/2026-06-24-single-semantic-model-daemon-design.md`
+- Action: `retire_with_decision`
+- Replacement: `docs/architecture/docgraph-engine.md`
+- Decision: Fully implemented; durable behavior promoted to docs/architecture/docgraph-engine.md.
+- Retained evidence: `docs/architecture/docgraph-engine.md`
+
+
+## 2026-06-25 Doc Retirement
+
+- Plan ID: `dd20bd82ad54adaa8819a2a86c318c10156cda068c0c4c0237d6e42f5664d128`
+- Retired: `docs/specs/2026-06-25-doc-cleanup-index-health-mcp-parity.md`
+- Action: `retire_with_decision`
+- Replacement: `docs/architecture/docgraph-engine.md`
+- Decision: Fully implemented; durable behavior promoted to docs/architecture/docgraph-engine.md.
+- Retained evidence: `docs/architecture/docgraph-engine.md`
