@@ -14,8 +14,9 @@ from pathlib import Path, PurePosixPath
 
 from docgraph.checks import has_blocking, list_issues
 from docgraph.config import Config, load_config
-from docgraph.db_baseline import DbBaseline, read_db_baseline
+from docgraph.db_baseline import DbBaseline
 from docgraph.discover import discover_docs
+from docgraph.index_health import build_index_health
 from docgraph.indexer import build_index
 from docgraph.infer import infer_attrs
 from docgraph.operation_txn import (
@@ -26,6 +27,7 @@ from docgraph.operation_txn import (
 )
 from docgraph.parse import ParsedDoc, parse_markdown
 from docgraph.path_safety import (
+    PathSafetyError,
     validate_destination_path,
     validate_operations_dir,
     validate_repo_relative_path,
@@ -324,14 +326,14 @@ class DocRetireService:
         repo_root: Path,
         db_path: Path | None = None,
         config_loader: Callable[[Path], Config] = load_config,
-        index_health_fn: Callable[[Path, Path], IndexHealthSnapshot] | None = None,
+        index_health_fn: Callable[[Path, Config, Path], IndexHealthSnapshot] | None = None,
         reindex_fn: Callable[[Path, Path], None] | None = None,
         strict_check_fn: Callable[[Path], None] | None = None,
         worktree_state_fn: Callable[[Path], WorktreeState] | None = None,
         git_head_fn: Callable[[Path], str] = current_git_head,
     ) -> None:
         self.repo_root = repo_root.resolve()
-        self.db_path = db_path if db_path is not None else self.repo_root / ".docgraph" / "index.db"
+        self.db_path = _normalize_db_path(self.repo_root, db_path)
         self._config_loader = config_loader
         self._index_health_fn = index_health_fn or _default_index_health
         self._reindex_fn = reindex_fn
@@ -346,7 +348,7 @@ class DocRetireService:
         include_stale: bool = False,
     ) -> RetirementPlan:
         config = self._config_loader(self.repo_root)
-        health = self._index_health_fn(self.repo_root, self.db_path)
+        health = self._index_health_fn(self.repo_root, config, self.db_path)
         docs = self._read_docs(config)
         worktree = self._worktree_state_fn(self.repo_root)
         report_only: list[ReportOnlyDoc] = []
@@ -602,7 +604,7 @@ class DocRetireService:
     def _assert_plan_current(self, plan: RetirementPlan) -> None:
         reasons: list[str] = []
         config = self._config_loader(self.repo_root)
-        db_baseline = self._index_health_fn(self.repo_root, self.db_path).db_baseline
+        db_baseline = self._index_health_fn(self.repo_root, config, self.db_path).db_baseline
         write_set = fingerprint_write_set(self.repo_root, plan.write_set_paths)
         if self._git_head_fn(self.repo_root) != plan.git_head:
             reasons.append("git_head")
@@ -717,9 +719,32 @@ def _normalize_request(request: RetirementRequest) -> RetirementRequest:
     )
 
 
-def _default_index_health(repo_root: Path, db_path: Path) -> IndexHealthSnapshot:
-    baseline = read_db_baseline(db_path)
-    missing = tuple(path for path in baseline.doc_paths if not (repo_root / path).is_file())
+def _normalize_db_path(repo_root: Path, db_path: Path | None) -> Path:
+    root = repo_root.resolve()
+    candidate = db_path if db_path is not None else root / ".docgraph" / "index.db"
+    path = Path(candidate)
+    if path.is_absolute():
+        try:
+            rel_path = path.resolve().relative_to(root).as_posix()
+        except ValueError as exc:
+            raise PathSafetyError(f"db_path escapes repo root: {path}") from exc
+    else:
+        rel_path = validate_repo_relative_path(path)
+    return validate_destination_path(root, rel_path)
+
+
+def _default_index_health(repo_root: Path, config: Config, db_path: Path) -> IndexHealthSnapshot:
+    report = build_index_health(repo_root, config, db_path)
+    missing = tuple(
+        sorted(finding.path for finding in report.findings if finding.type == "missing_from_files")
+    )
+    baseline = DbBaseline(
+        available=report.db_baseline.available,
+        db_path=report.db_baseline.db_path,
+        db_identity=report.db_baseline.db_identity,
+        doc_paths=missing,
+        reason=report.db_baseline.reason,
+    )
     return IndexHealthSnapshot(
         db_baseline=baseline,
         missing_db_only_docs=missing,

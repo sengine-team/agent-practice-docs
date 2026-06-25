@@ -17,6 +17,7 @@ from docgraph.doc_retire import (
     WorktreeState,
 )
 from docgraph.model import Node, Status
+from docgraph.path_safety import PathSafetyError
 from tests.conftest import git_run, make_git_repo
 
 
@@ -268,6 +269,48 @@ def test_stale_docs_are_report_only_unless_included_and_health_reports_db_only_d
     included = service.plan(include_stale=True)
     assert [item.path for item in included.items] == ["docs/stale.md"]
     assert included.report_only == ()
+
+
+def test_default_health_uses_index_health_without_rebuilding(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/present.md": _doc("Present Doc", kind="process", status="active"),
+        },
+    )
+    _db_with_paths(repo, ["docs/present.md", "docs/db-only.md"])
+
+    def forbidden_build_index(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("doc-retirer plan must capture health before any rebuild")
+
+    def forbidden_local_baseline(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("doc-retirer default health must use build_index_health")
+
+    monkeypatch.setattr("docgraph.doc_retire.build_index", forbidden_build_index)
+    monkeypatch.setattr(
+        "docgraph.doc_retire.read_db_baseline",
+        forbidden_local_baseline,
+        raising=False,
+    )
+
+    plan = _service(repo).plan()
+
+    assert plan.index_health.db_baseline.available is True
+    assert plan.index_health.missing_db_only_docs == ("docs/db-only.md",)
+    assert plan.index_health.checked_before_rebuild is True
+
+
+def test_service_rejects_db_path_outside_repo(tmp_path: Path) -> None:
+    repo = _repo(tmp_path, {"docs/present.md": "# Present\n"})
+
+    with pytest.raises(PathSafetyError, match="escapes repo root"):
+        DocRetireService(
+            repo_root=repo,
+            db_path=tmp_path.parent / "outside-index.db",
+        )
 
 
 @pytest.mark.parametrize(
