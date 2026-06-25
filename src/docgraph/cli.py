@@ -1,16 +1,27 @@
 from __future__ import annotations
 
+import dataclasses
 import enum
 import json as _json
+import sys
 from collections.abc import Sequence
 from pathlib import Path
-from typing import cast
+from typing import NoReturn, cast
 
 import typer
 
 from docgraph.checks import list_issues
+from docgraph.cleanup import CleanupApplyError, apply_cleanup_plan, build_cleanup_plan
 from docgraph.config import load_config
+from docgraph.doc_retire import (
+    ApplyConfirmationError,
+    DocRetireError,
+    DocRetireService,
+    PlanChangedError,
+    RetirementRequest,
+)
 from docgraph.export import to_dot, to_json, to_mermaid
+from docgraph.index_health import IndexHealthReport, build_index_health
 from docgraph.indexer import Index, build_index
 from docgraph.issues import (
     BaselineDiff,
@@ -24,7 +35,9 @@ from docgraph.issues import (
     write_baseline,
 )
 from docgraph.migrate import MigrationPlan, build_migration_plan
+from docgraph.path_safety import PathSafetyError
 from docgraph.search import search_docs
+from docgraph.type_defs import JsonValue
 
 
 class GraphFormat(str, enum.Enum):
@@ -36,8 +49,10 @@ class GraphFormat(str, enum.Enum):
 app = typer.Typer(help="Queryable graph + lexical search over a repo's markdown.")
 migrate_app = typer.Typer(help="Docgraph migration planning workflows.")
 embed_daemon_app = typer.Typer(help="Manage the singleton semantic embedding daemon.")
+doc_retirer_app = typer.Typer(help="Plan and apply document retirement workflows.")
 app.add_typer(migrate_app, name="migrate-docs")
 app.add_typer(embed_daemon_app, name="embed-daemon")
+app.add_typer(doc_retirer_app, name="doc-retirer")
 
 
 def _load(repo: Path, *, semantic: bool = True) -> Index:
@@ -45,6 +60,131 @@ def _load(repo: Path, *, semantic: bool = True) -> Index:
     db = repo / ".docgraph" / "index.db"
     db.parent.mkdir(exist_ok=True)
     return build_index(repo, cfg, db, semantic=semantic)
+
+
+def _resolve_repo(repo: Path) -> Path:
+    return repo.resolve()
+
+
+def _default_db(repo_root: Path) -> Path:
+    return repo_root / ".docgraph" / "index.db"
+
+
+def _close_backend(index: Index) -> None:
+    close = getattr(getattr(index, "backend", None), "con", None)
+    if close is not None:
+        close.close()
+
+
+def _build_lexical_index(repo_root: Path, *, filesystem: bool = False) -> Index:
+    cfg = load_config(repo_root)
+    if filesystem:
+        cfg = cfg.model_copy(update={"mode": "filesystem"})
+    db = _default_db(repo_root)
+    db.parent.mkdir(parents=True, exist_ok=True)
+    return build_index(repo_root, cfg, db, semantic=False)
+
+
+def _reindex_summary(index: Index) -> JsonObject:
+    return {
+        "nodes": len(index.graph.nodes),
+        "edges": len(index.graph.edges),
+        "reindexed_at": index.reindexed_at,
+    }
+
+
+def _jsonable(value: object) -> JsonValue:
+    if value is None or isinstance(value, str | bool | int | float):
+        return value
+    if isinstance(value, enum.Enum):
+        return _jsonable(value.value)
+    if isinstance(value, Path):
+        return str(value)
+    to_json_method = getattr(value, "to_json", None)
+    if callable(to_json_method):
+        return _jsonable(to_json_method())
+    model_dump = getattr(value, "model_dump", None)
+    if callable(model_dump):
+        return _jsonable(model_dump(mode="json"))
+    if dataclasses.is_dataclass(value) and not isinstance(value, type):
+        return _jsonable(dataclasses.asdict(value))
+    if isinstance(value, dict):
+        mapping = cast(dict[object, object], value)
+        return {str(key): _jsonable(item) for key, item in mapping.items()}
+    if isinstance(value, tuple | list):
+        items = cast(Sequence[object], value)
+        return [_jsonable(item) for item in items]
+    return str(value)
+
+
+def _echo_json(value: object) -> None:
+    typer.echo(_json.dumps(_jsonable(value), indent=2))
+
+
+def _fail(message: str, *, code: int = 1) -> NoReturn:
+    typer.echo(f"error: {message}", err=True)
+    raise typer.Exit(code=code)
+
+
+def _confirm_or_fail(operation: str, *, yes: bool) -> None:
+    if yes:
+        return
+    if not sys.stdin.isatty():
+        _fail(f"{operation} requires --yes in non-interactive mode", code=2)
+    if not typer.confirm(f"Apply {operation}?"):
+        raise typer.Exit(code=1)
+
+
+def _filtered_index_health_payload(
+    report: IndexHealthReport,
+    *,
+    types: Sequence[str] | None,
+    include_clean: bool,
+) -> JsonObject:
+    payload = report.to_json()
+    type_filters = set(types or ())
+    findings = cast(list[JsonObject], payload["findings"])
+    if type_filters:
+        findings = [finding for finding in findings if str(finding["type"]) in type_filters]
+    payload["findings"] = cast(JsonValue, findings)
+
+    counts = cast(dict[str, int], payload["counts"])
+    if type_filters:
+        filtered_counts = {kind: 0 for kind in type_filters}
+        for finding in findings:
+            kind = str(finding["type"])
+            filtered_counts[kind] = filtered_counts.get(kind, 0) + 1
+        counts = filtered_counts
+    if not include_clean:
+        counts = {kind: value for kind, value in counts.items() if value != 0}
+    payload["counts"] = cast(JsonValue, counts)
+    return payload
+
+
+def _retirement_requests(only: Sequence[str] | None) -> list[RetirementRequest]:
+    return [RetirementRequest(path=path) for path in (only or ())]
+
+
+def _doc_retire_service(repo_root: Path) -> DocRetireService:
+    return DocRetireService(repo_root=repo_root, db_path=_default_db(repo_root))
+
+
+def _doc_retire_plan_payload(plan: object, *, types: Sequence[str] | None) -> JsonObject:
+    payload = cast(JsonObject, _jsonable(plan))
+    if types:
+        filters = set(types)
+        items = cast(list[JsonObject], payload.get("items", []))
+        payload["items"] = [
+            item
+            for item in items
+            if str(item.get("action")) in filters
+            or str(cast(dict[str, object], item.get("retained_knowledge", {})).get("kind"))
+            in filters
+            or str(cast(dict[str, object], item.get("retained_knowledge", {})).get("status"))
+            in filters
+        ]
+        payload["type_filters"] = list(types)
+    return payload
 
 
 @app.command()
@@ -168,26 +308,115 @@ def context_init(repo: Path = typer.Option(Path("."), "--repo")) -> None:
 
 
 @app.command()
-def reindex(repo: Path = Path(".")) -> None:
+def reindex(
+    repo: Path = typer.Option(Path("."), "--repo"),
+    health: bool = typer.Option(False, "--health"),
+) -> None:
     """Force a fresh index build and print a JSON summary {nodes, edges, reindexed_at}."""
+    repo_root = _resolve_repo(repo)
     try:
-        db = repo / ".docgraph" / "index.db"
-        db.parent.mkdir(exist_ok=True)
-        from docgraph.config import load_config as _load_config
-        from docgraph.indexer import build_index as _build_index
-
-        cfg = _load_config(repo)
-        idx = _build_index(repo, cfg, db, semantic=False)
+        pre_reindex_health: IndexHealthReport | None = None
+        if health:
+            pre_reindex_health = build_index_health(
+                repo_root,
+                load_config(repo_root),
+                _default_db(repo_root),
+            )
+        idx = _build_lexical_index(repo_root, filesystem=health)
     except Exception as exc:
         typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(code=1) from exc
 
-    info = {
-        "nodes": len(idx.graph.nodes),
-        "edges": len(idx.graph.edges),
-        "reindexed_at": idx.reindexed_at,
-    }
-    typer.echo(_json.dumps(info, indent=2))
+    info = _reindex_summary(idx)
+    _close_backend(idx)
+    if health and pre_reindex_health is not None:
+        _echo_json(
+            {
+                "pre_reindex_health": pre_reindex_health.to_json(),
+                "reindex": info,
+            }
+        )
+        return
+    _echo_json(info)
+
+
+@app.command(name="index-health")
+def index_health(
+    repo: Path = typer.Option(Path("."), "--repo"),
+    json_output: bool = typer.Option(False, "--json"),
+    types: list[str] = typer.Option(None, "--types"),
+    include_clean: bool = typer.Option(False, "--include-clean"),
+) -> None:
+    """Report read-only index health using the current DB baseline before rebuilds."""
+    try:
+        repo_root = _resolve_repo(repo)
+        report = build_index_health(repo_root, load_config(repo_root), _default_db(repo_root))
+        payload = _filtered_index_health_payload(
+            report,
+            types=types,
+            include_clean=include_clean,
+        )
+    except PathSafetyError as exc:
+        _fail(str(exc), code=2)
+    except Exception as exc:
+        _fail(str(exc))
+
+    if json_output:
+        _echo_json(payload)
+        return
+    counts = cast(dict[str, int], payload["counts"])
+    lines = [f"{key}={value}" for key, value in sorted(counts.items())]
+    typer.echo("\n".join(lines))
+
+
+@app.command()
+def cleanup(
+    repo: Path = typer.Option(Path("."), "--repo"),
+    json_output: bool = typer.Option(False, "--json"),
+    types: list[str] = typer.Option(None, "--types"),
+    only: list[str] = typer.Option(None, "--only"),
+    dry_run: bool = typer.Option(False, "--dry-run"),
+    apply: bool = typer.Option(False, "--apply"),
+    plan_id: str | None = typer.Option(None, "--plan-id"),
+    yes: bool = typer.Option(False, "--yes"),
+) -> None:
+    """Plan or apply mechanical doc cleanup. Defaults to dry-run."""
+    if dry_run and apply:
+        _fail("cannot use --dry-run and --apply together", code=2)
+    try:
+        repo_root = _resolve_repo(repo)
+        plan = build_cleanup_plan(repo_root, only=only, types=types)
+        if not apply:
+            if json_output:
+                _echo_json(plan)
+                return
+            typer.echo(
+                "\n".join(
+                    [
+                        f"plan_id={plan.plan_id}",
+                        f"moves={len(plan.proposed_operations)}",
+                        f"queued_doc_retirements={len(plan.queued_doc_retirements)}",
+                    ]
+                )
+            )
+            return
+
+        _confirm_or_fail("cleanup apply", yes=yes)
+        result = apply_cleanup_plan(
+            repo_root,
+            plan=plan,
+            plan_id=plan_id,
+            confirm=True,
+        )
+    except (PathSafetyError, CleanupApplyError) as exc:
+        _fail(str(exc), code=2)
+    except Exception as exc:
+        _fail(str(exc))
+
+    if json_output:
+        _echo_json(result)
+        return
+    typer.echo(f"applied cleanup plan {result.plan_id}")
 
 
 def _summary_text(summary: JsonObject) -> str:
@@ -253,6 +482,78 @@ def migrate_plan(
         typer.echo(_json.dumps(plan.model_dump(mode="json"), indent=2))
         return
     typer.echo(_migration_plan_text(plan))
+
+
+@doc_retirer_app.command("plan")
+def doc_retire_plan(
+    repo: Path = typer.Option(Path("."), "--repo"),
+    json_output: bool = typer.Option(False, "--json"),
+    types: list[str] = typer.Option(None, "--types"),
+    only: list[str] = typer.Option(None, "--only"),
+    include_stale: bool = typer.Option(False, "--include-stale"),
+) -> None:
+    """Build a read-only document retirement plan."""
+    try:
+        repo_root = _resolve_repo(repo)
+        plan = _doc_retire_service(repo_root).plan(
+            candidates=_retirement_requests(only),
+            include_stale=include_stale,
+        )
+        payload = _doc_retire_plan_payload(plan, types=types)
+    except PathSafetyError as exc:
+        _fail(str(exc), code=2)
+    except DocRetireError as exc:
+        _fail(str(exc), code=2)
+    except Exception as exc:
+        _fail(str(exc))
+
+    if json_output:
+        _echo_json(payload)
+        return
+    typer.echo(
+        "\n".join(
+            [
+                f"plan_id={payload['plan_id']}",
+                f"items={len(cast(list[JsonObject], payload.get('items', [])))}",
+                f"report_only={len(cast(list[JsonObject], payload.get('report_only', [])))}",
+            ]
+        )
+    )
+
+
+@doc_retirer_app.command("apply")
+def doc_retire_apply(
+    repo: Path = typer.Option(Path("."), "--repo"),
+    json_output: bool = typer.Option(False, "--json"),
+    plan_id: str = typer.Option(..., "--plan-id"),
+    yes: bool = typer.Option(False, "--yes"),
+    types: list[str] = typer.Option(None, "--types"),
+    only: list[str] = typer.Option(None, "--only"),
+    include_stale: bool = typer.Option(False, "--include-stale"),
+) -> None:
+    """Apply a currently matching document retirement plan."""
+    try:
+        repo_root = _resolve_repo(repo)
+        service = _doc_retire_service(repo_root)
+        plan = service.plan(
+            candidates=_retirement_requests(only),
+            include_stale=include_stale,
+        )
+        if plan.plan_id != plan_id:
+            _fail("provided plan id does not match current plan", code=2)
+        _confirm_or_fail("doc-retirer apply", yes=yes)
+        result = service.apply(plan, apply=True, confirm=True, reviewed_plan_id=plan_id)
+    except PathSafetyError as exc:
+        _fail(str(exc), code=2)
+    except (ApplyConfirmationError, PlanChangedError, DocRetireError) as exc:
+        _fail(str(exc), code=2)
+    except Exception as exc:
+        _fail(str(exc))
+
+    if json_output:
+        _echo_json(result)
+        return
+    typer.echo(f"applied doc-retirer plan {result.plan_id}")
 
 
 @app.command()

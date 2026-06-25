@@ -482,6 +482,352 @@ def test_reindex_exits_zero_and_has_node_count(tmp_path: Path):
     assert "reindexed_at" in data
 
 
+def test_reindex_health_reports_pre_reindex_missing_and_final_current_disk(
+    tmp_path: Path,
+) -> None:
+    from docgraph.backend import SqliteFtsBackend
+    from docgraph.config import load_config
+    from docgraph.indexer import build_index
+
+    _repo(
+        tmp_path,
+        {
+            "docs/a.md": "# A\n\nsome content\n",
+            "docs/deleted.md": "# Deleted\n\nremove me\n",
+        },
+    )
+    db_path = tmp_path / ".docgraph" / "index.db"
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    idx = build_index(tmp_path, load_config(tmp_path), db_path, semantic=False)
+    assert isinstance(idx.backend, SqliteFtsBackend)
+    idx.backend.con.close()
+    (tmp_path / "docs/deleted.md").unlink()
+
+    result = runner.invoke(app, ["reindex", "--health", "--repo", str(tmp_path)])
+
+    assert result.exit_code == 0, result.output
+    payload = json.loads(result.output)
+    missing = [
+        finding["path"]
+        for finding in payload["pre_reindex_health"]["findings"]
+        if finding["type"] == "missing_from_files"
+    ]
+    assert missing == ["docs/deleted.md"]
+    assert payload["reindex"]["nodes"] == 1
+    assert payload["reindex"]["edges"] == 0
+    assert "reindexed_at" in payload["reindex"]
+
+
+def test_index_health_json_reports_filtered_findings(tmp_path: Path) -> None:
+    from docgraph.backend import SqliteFtsBackend
+    from docgraph.config import load_config
+    from docgraph.indexer import build_index
+
+    _repo(
+        tmp_path,
+        {
+            "docs/a.md": "# A\n",
+            "docs/deleted.md": "# Deleted\n",
+        },
+    )
+    db_path = tmp_path / ".docgraph" / "index.db"
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    idx = build_index(tmp_path, load_config(tmp_path), db_path, semantic=False)
+    assert isinstance(idx.backend, SqliteFtsBackend)
+    idx.backend.con.close()
+    (tmp_path / "docs/deleted.md").unlink()
+
+    result = runner.invoke(
+        app,
+        [
+            "index-health",
+            "--json",
+            "--types",
+            "missing_from_files",
+            "--repo",
+            str(tmp_path),
+        ],
+    )
+
+    assert result.exit_code == 0, result.output
+    payload = json.loads(result.output)
+    assert payload["ok"] is True
+    assert payload["findings"] == [
+        {
+            "type": "missing_from_files",
+            "path": "docs/deleted.md",
+            "detail": "indexed in DB baseline but absent from discovered files",
+            "severity": "warning",
+            "requires_confirmation": False,
+            "blocking_reasons": [],
+        }
+    ]
+
+
+def test_cleanup_json_dry_run_and_apply_success(tmp_path: Path) -> None:
+    _repo(
+        tmp_path,
+        {
+            "docs/superpowers/plans/a.md": "# A\n",
+            "docs/ref.md": "See [A](superpowers/plans/a.md).\n",
+        },
+    )
+
+    dry_run = runner.invoke(app, ["cleanup", "--json", "--repo", str(tmp_path)])
+
+    assert dry_run.exit_code == 0, dry_run.output
+    plan = json.loads(dry_run.output)
+    assert plan["applied"] is False
+    assert plan["proposed_operations"][0]["from_path"] == "docs/superpowers/plans/a.md"
+    assert plan["proposed_operations"][0]["to_path"] == "docs/plans/a.md"
+    assert (tmp_path / "docs/superpowers/plans/a.md").is_file()
+
+    applied = runner.invoke(
+        app,
+        [
+            "cleanup",
+            "--apply",
+            "--yes",
+            "--plan-id",
+            plan["plan_id"],
+            "--json",
+            "--repo",
+            str(tmp_path),
+        ],
+    )
+
+    assert applied.exit_code == 0, applied.output
+    result = json.loads(applied.output)
+    assert result["applied"] is True
+    assert result["plan_id"] == plan["plan_id"]
+    assert not (tmp_path / "docs/superpowers/plans/a.md").exists()
+    assert (tmp_path / "docs/plans/a.md").is_file()
+    assert "](plans/a.md)" in (tmp_path / "docs/ref.md").read_text(encoding="utf-8")
+
+
+def test_cleanup_apply_without_yes_fails_non_interactive(tmp_path: Path) -> None:
+    _repo(tmp_path, {"docs/superpowers/plans/a.md": "# A\n"})
+    plan = json.loads(runner.invoke(app, ["cleanup", "--json", "--repo", str(tmp_path)]).output)
+
+    result = runner.invoke(
+        app,
+        [
+            "cleanup",
+            "--apply",
+            "--plan-id",
+            plan["plan_id"],
+            "--json",
+            "--repo",
+            str(tmp_path),
+        ],
+    )
+
+    assert result.exit_code != 0
+    assert "requires --yes" in result.output
+    assert (tmp_path / "docs/superpowers/plans/a.md").is_file()
+    assert not (tmp_path / "docs/plans/a.md").exists()
+
+
+@pytest.mark.parametrize("only", ["../x", "/tmp/x"])
+def test_cleanup_rejects_unsafe_only_paths(tmp_path: Path, only: str) -> None:
+    _repo(tmp_path, {"docs/superpowers/plans/a.md": "# A\n"})
+
+    result = runner.invoke(app, ["cleanup", "--only", only, "--json", "--repo", str(tmp_path)])
+
+    assert result.exit_code != 0
+    assert "repo-relative path" in result.output
+
+
+def test_doc_retire_plan_json_and_apply_success(tmp_path: Path) -> None:
+    _repo(
+        tmp_path,
+        {
+            "docs/architecture/old.md": (
+                "# Old Architecture\n\n"
+                "## Agent Index\n"
+                "- **Kind:** architecture\n"
+                "- **Status:** superseded\n"
+            ),
+        },
+    )
+
+    planned = runner.invoke(
+        app,
+        [
+            "doc-retirer",
+            "plan",
+            "--only",
+            "docs/architecture/old.md",
+            "--json",
+            "--repo",
+            str(tmp_path),
+        ],
+    )
+
+    assert planned.exit_code == 0, planned.output
+    plan = json.loads(planned.output)
+    assert plan["items"][0]["path"] == "docs/architecture/old.md"
+    assert plan["items"][0]["action"] == "retire_keep_file"
+
+    applied = runner.invoke(
+        app,
+        [
+            "doc-retirer",
+            "apply",
+            "--only",
+            "docs/architecture/old.md",
+            "--plan-id",
+            plan["plan_id"],
+            "--yes",
+            "--json",
+            "--repo",
+            str(tmp_path),
+        ],
+    )
+
+    assert applied.exit_code == 0, applied.output
+    result = json.loads(applied.output)
+    assert result["plan_id"] == plan["plan_id"]
+    assert result["reindexed"] is True
+    assert result["strict_checked"] is True
+    text = (tmp_path / "docs/architecture/old.md").read_text(encoding="utf-8")
+    assert "- **Status:** retired" in text
+    assert plan["plan_id"] in text
+
+
+def test_doc_retire_apply_without_yes_fails_non_interactive(tmp_path: Path) -> None:
+    _repo(
+        tmp_path,
+        {
+            "docs/architecture/old.md": (
+                "# Old Architecture\n\n"
+                "## Agent Index\n"
+                "- **Kind:** architecture\n"
+                "- **Status:** superseded\n"
+            ),
+        },
+    )
+    plan = json.loads(
+        runner.invoke(
+            app,
+            [
+                "doc-retirer",
+                "plan",
+                "--only",
+                "docs/architecture/old.md",
+                "--json",
+                "--repo",
+                str(tmp_path),
+            ],
+        ).output
+    )
+
+    result = runner.invoke(
+        app,
+        [
+            "doc-retirer",
+            "apply",
+            "--only",
+            "docs/architecture/old.md",
+            "--plan-id",
+            plan["plan_id"],
+            "--json",
+            "--repo",
+            str(tmp_path),
+        ],
+    )
+
+    assert result.exit_code != 0
+    assert "requires --yes" in result.output
+    assert "- **Status:** superseded" in (tmp_path / "docs/architecture/old.md").read_text(
+        encoding="utf-8"
+    )
+
+
+@pytest.mark.parametrize("only", ["../x", "/tmp/x"])
+def test_doc_retire_rejects_unsafe_only_paths(tmp_path: Path, only: str) -> None:
+    _repo(tmp_path, {"docs/a.md": "# A\n"})
+
+    result = runner.invoke(
+        app,
+        ["doc-retirer", "plan", "--only", only, "--json", "--repo", str(tmp_path)],
+    )
+
+    assert result.exit_code != 0
+    assert "repo-relative path" in result.output
+
+
+def test_governance_read_paths_do_not_import_semantic_dependencies(tmp_path: Path) -> None:
+    _repo(
+        tmp_path,
+        {
+            "docs/a.md": "# A\n",
+            "docs/superpowers/plans/cleanup.md": "# Cleanup\n",
+        },
+    )
+    fake_modules = tmp_path / "fake_modules"
+    fake_modules.mkdir()
+    import_marker = tmp_path / "embedding-import-marker.txt"
+    (fake_modules / "torch.py").write_text(
+        textwrap.dedent(
+            """
+            import os
+            with open(os.environ["DOCGRAPH_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
+                marker.write("torch\\n")
+            raise RuntimeError("torch should not import")
+            """
+        )
+    )
+    (fake_modules / "sentence_transformers.py").write_text(
+        textwrap.dedent(
+            """
+            import os
+            with open(os.environ["DOCGRAPH_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
+                marker.write("sentence_transformers\\n")
+            raise RuntimeError("sentence_transformers should not import")
+            """
+        )
+    )
+    code = textwrap.dedent(
+        """
+        from typer.testing import CliRunner
+        from docgraph.cli import app
+        import sys
+
+        commands = [
+            ["index-health", "--json", "--repo", sys.argv[1]],
+            ["cleanup", "--json", "--repo", sys.argv[1]],
+            ["doc-retirer", "plan", "--json", "--repo", sys.argv[1]],
+            ["check", "--strict", "--repo", sys.argv[1]],
+        ]
+        for command in commands:
+            result = CliRunner().invoke(app, command)
+            print(command[0], result.exit_code)
+            print("sentence_transformers" in sys.modules)
+            print("torch" in sys.modules)
+            if result.exit_code != 0:
+                print(result.output)
+                raise SystemExit(result.exit_code)
+        """
+    )
+    env = {
+        **os.environ,
+        "PYTHONPATH": f"{fake_modules}:{ROOT_SRC}",
+        "DOCGRAPH_EMBEDDING_IMPORT_MARKER": str(import_marker),
+    }
+
+    result = subprocess.run(
+        [sys.executable, "-c", code, str(tmp_path)],
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    assert "True" not in result.stdout
+    assert not import_marker.exists()
+
+
 def test_check_uses_lexical_backend_not_embedder(tmp_path: Path):
     """check command must use SqliteFtsBackend (semantic=False), not HybridBackend."""
     _repo(tmp_path, {"docs/a.md": "# A\n\nsome content\n"})
