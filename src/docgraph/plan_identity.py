@@ -10,7 +10,11 @@ from typing import cast
 
 from docgraph.config import Config
 from docgraph.db_baseline import DbBaseline
-from docgraph.path_safety import PathSafetyError, validate_repo_relative_path
+from docgraph.path_safety import (
+    PathSafetyError,
+    validate_destination_path,
+    validate_repo_relative_path,
+)
 from docgraph.type_defs import JsonObject, JsonValue, is_json_object
 
 
@@ -99,7 +103,7 @@ def fingerprint_write_set(
 
 def _fingerprint_path(repo_root: Path, path: str | Path) -> WriteSetFingerprint:
     rel_path = _repo_relative_path(repo_root, path)
-    full_path = Path(path) if Path(path).is_absolute() else repo_root / rel_path
+    full_path = validate_destination_path(repo_root, rel_path)
 
     if not full_path.exists() and not full_path.is_symlink():
         return WriteSetFingerprint(
@@ -143,9 +147,10 @@ def _repo_relative_path(repo_root: Path, path: str | Path) -> str:
     candidate = Path(path)
     if candidate.is_absolute():
         try:
-            return candidate.resolve().relative_to(repo_root.resolve()).as_posix()
+            rel_path = candidate.relative_to(repo_root.resolve()).as_posix()
         except ValueError as exc:
             raise PathSafetyError(f"write-set path escapes repo root: {path}") from exc
+        return validate_repo_relative_path(rel_path)
     return validate_repo_relative_path(path)
 
 

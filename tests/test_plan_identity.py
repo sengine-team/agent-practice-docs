@@ -122,3 +122,15 @@ def test_compute_plan_id_rejects_absolute_write_set_paths_outside_repo(tmp_path:
 
     with pytest.raises(PathSafetyError, match="escapes repo root"):
         _compute_plan_id(inputs)
+
+
+def test_fingerprint_write_set_rejects_symlinked_parent_components(tmp_path: Path) -> None:
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    outside = tmp_path.parent / "outside-write-set"
+    outside.mkdir()
+    (outside / "secret.md").write_text("# Secret\n", encoding="utf-8")
+    (docs / "link").symlink_to(outside, target_is_directory=True)
+
+    with pytest.raises(PathSafetyError, match="symlink"):
+        fingerprint_write_set(tmp_path, ["docs/link/secret.md"])

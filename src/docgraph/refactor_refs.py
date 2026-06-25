@@ -6,7 +6,12 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from docgraph.path_safety import PathSafetyError, validate_repo_relative_path, validate_source_path
+from docgraph.path_safety import (
+    PathSafetyError,
+    validate_destination_path,
+    validate_repo_relative_path,
+    validate_source_path,
+)
 
 _MARKDOWN_REF_RE = re.compile(
     r"(?P<bang>!)?\[[^\]\n]*\]\("
@@ -43,12 +48,12 @@ def scan_references(
     source_rel = _source_repo_path(repo_root, source_path)
     source_file = validate_source_path(repo_root, source_rel)
     text = source_file.read_text(encoding="utf-8", errors="replace")
-    normalized_replacements = _normalize_replacements(replacements or {})
-    fenced_spans = _fenced_code_spans(text)
+    normalized_replacements = _normalize_replacements(repo_root, replacements or {})
+    ignored_spans = _ignored_code_spans(text)
 
     occurrences: list[ReferenceOccurrence] = []
     for match in _MARKDOWN_REF_RE.finditer(text):
-        if _inside_spans(match.start("target"), fenced_spans):
+        if _inside_spans(match.start("target"), ignored_spans):
             continue
         occurrences.append(
             _occurrence_from_markdown_target(
@@ -61,7 +66,7 @@ def scan_references(
             )
         )
     for match in _MARKDOWN_DEFINITION_RE.finditer(text):
-        if _inside_spans(match.start("target"), fenced_spans):
+        if _inside_spans(match.start("target"), ignored_spans):
             continue
         occurrences.append(
             _occurrence_from_markdown_target(
@@ -74,7 +79,7 @@ def scan_references(
             )
         )
     for match in _INLINE_CODE_RE.finditer(text):
-        if _inside_spans(match.start("target"), fenced_spans):
+        if _inside_spans(match.start("target"), ignored_spans):
             continue
         occurrence = _occurrence_from_code_target(
             repo_root,
@@ -258,9 +263,9 @@ def _relative_from_source(source_rel: str, target_repo_path: str) -> str:
     return posixpath.relpath(target_repo_path, start=source_dir)
 
 
-def _normalize_replacements(replacements: Mapping[str, str]) -> dict[str, str]:
+def _normalize_replacements(repo_root: Path, replacements: Mapping[str, str]) -> dict[str, str]:
     return {
-        _normalize_repo_path(source): _normalize_repo_path(destination)
+        _normalize_repo_path(source): _replacement_repo_path(repo_root, destination)
         for source, destination in replacements.items()
     }
 
@@ -269,8 +274,25 @@ def _normalize_repo_path(path: str) -> str:
     return PurePosixPath(path.replace("\\", "/").lstrip("/")).as_posix()
 
 
+def _replacement_repo_path(repo_root: Path, path: str) -> str:
+    candidate = Path(path)
+    if candidate.is_absolute():
+        try:
+            rel_path = candidate.relative_to(repo_root.resolve()).as_posix()
+        except ValueError as exc:
+            raise PathSafetyError(f"replacement path escapes repo root: {path}") from exc
+    else:
+        rel_path = validate_repo_relative_path(path)
+    validate_destination_path(repo_root, rel_path)
+    return rel_path
+
+
 def _byte_offset(text: str, char_offset: int) -> int:
     return len(text[:char_offset].encode("utf-8"))
+
+
+def _ignored_code_spans(text: str) -> list[tuple[int, int]]:
+    return [*_fenced_code_spans(text), *_indented_code_spans(text)]
 
 
 def _fenced_code_spans(text: str) -> list[tuple[int, int]]:
@@ -302,3 +324,13 @@ def _fenced_code_spans(text: str) -> list[tuple[int, int]]:
 
 def _inside_spans(position: int, spans: list[tuple[int, int]]) -> bool:
     return any(start <= position < end for start, end in spans)
+
+
+def _indented_code_spans(text: str) -> list[tuple[int, int]]:
+    spans: list[tuple[int, int]] = []
+    offset = 0
+    for line in text.splitlines(keepends=True):
+        if line.startswith("    ") or line.startswith("\t"):
+            spans.append((offset, offset + len(line)))
+        offset += len(line)
+    return spans

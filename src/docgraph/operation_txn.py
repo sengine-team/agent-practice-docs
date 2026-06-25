@@ -5,7 +5,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from docgraph.path_safety import validate_repo_relative_path
+from docgraph.path_safety import (
+    PathSafetyError,
+    validate_destination_path,
+    validate_repo_relative_path,
+)
 from docgraph.type_defs import JsonObject
 
 
@@ -117,14 +121,18 @@ def _normalize_optional_path(repo_root: Path, path: str | Path | None) -> str | 
         return None
     candidate = Path(path)
     if candidate.is_absolute():
-        return candidate.resolve().relative_to(repo_root.resolve()).as_posix()
+        try:
+            rel_path = candidate.relative_to(repo_root.resolve()).as_posix()
+        except ValueError as exc:
+            raise PathSafetyError(f"path escapes repo root: {path}") from exc
+        return validate_repo_relative_path(rel_path)
     return validate_repo_relative_path(path)
 
 
 def _preimage_sha256(repo_root: Path, path: str | None) -> str | None:
     if path is None:
         return None
-    preimage_path = repo_root / path
+    preimage_path = validate_destination_path(repo_root, path)
     if preimage_path.is_file() and not preimage_path.is_symlink():
         return file_sha256(preimage_path)
     return None

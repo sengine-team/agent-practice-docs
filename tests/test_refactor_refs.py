@@ -157,6 +157,20 @@ def test_scan_references_reports_exact_backtick_markdown_paths(tmp_path: Path) -
     assert "https://example.com/docs/foo.md" not in found
 
 
+@pytest.mark.parametrize("replacement", ["../outside.md", "/tmp/outside.md"])
+def test_scan_references_rejects_unsafe_replacement_destinations(
+    tmp_path: Path,
+    replacement: str,
+) -> None:
+    source_rel = "docs/source.md"
+    source = tmp_path / source_rel
+    source.parent.mkdir(parents=True)
+    source.write_text("[A](a.md)\n", encoding="utf-8")
+
+    with pytest.raises(PathSafetyError):
+        scan_references(tmp_path, source_rel, replacements={"docs/a.md": replacement})
+
+
 def test_scan_references_rejects_symlinked_source_file(tmp_path: Path) -> None:
     docs = tmp_path / "docs"
     docs.mkdir()
@@ -183,6 +197,30 @@ def test_scan_references_ignores_markdown_and_paths_inside_fenced_code_blocks(
             "[hidden-ref]: docs/a.md",
             "`docs/a.md`",
             "```",
+            "",
+            "Visible [A](a.md).",
+        ]
+    )
+    source.write_text(text, encoding="utf-8")
+
+    occurrences = scan_references(tmp_path, source_rel)
+
+    assert [occurrence.raw_target for occurrence in occurrences] == ["a.md"]
+    assert occurrences[0].resolved_repo_path == "docs/a.md"
+
+
+def test_scan_references_ignores_markdown_and_paths_inside_indented_code_blocks(
+    tmp_path: Path,
+) -> None:
+    source_rel = "docs/source.md"
+    source = tmp_path / source_rel
+    source.parent.mkdir(parents=True)
+    (tmp_path / "docs" / "a.md").write_text("# A\n", encoding="utf-8")
+    text = "\n".join(
+        [
+            "    [hidden](docs/a.md)",
+            "    [hidden-ref]: docs/a.md",
+            "    `docs/a.md`",
             "",
             "Visible [A](a.md).",
         ]

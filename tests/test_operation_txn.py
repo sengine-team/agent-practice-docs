@@ -2,12 +2,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from docgraph.operation_txn import (
     InverseOperation,
     OperationTransactionManifest,
     capture_manifest_operation,
     file_sha256,
 )
+from docgraph.path_safety import PathSafetyError
 from tests.conftest import json_list, json_object, json_string
 
 
@@ -59,6 +62,31 @@ def test_capture_manifest_operation_can_record_destination_preimage(
     )
 
     assert operation.preimage_sha256 == file_sha256(destination)
+
+
+@pytest.mark.parametrize("preimage_path", ["source", "destination"])
+def test_capture_manifest_operation_rejects_preimage_under_symlinked_parent(
+    tmp_path: Path,
+    preimage_path: str,
+) -> None:
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    outside = tmp_path.parent / f"outside-operation-{preimage_path}"
+    outside.mkdir()
+    (outside / "secret.md").write_text("# Secret\n", encoding="utf-8")
+    (docs / "link").symlink_to(outside, target_is_directory=True)
+    source = "docs/link/secret.md" if preimage_path == "source" else None
+    destination = "docs/link/secret.md" if preimage_path == "destination" else None
+
+    with pytest.raises(PathSafetyError, match="symlink"):
+        capture_manifest_operation(
+            repo_root=tmp_path,
+            action="rewrite",
+            source=source,
+            destination=destination,
+            inverse=InverseOperation(action="restore"),
+            preimage_path=preimage_path,  # type: ignore[arg-type]
+        )
 
 
 def test_operation_transaction_manifest_serializes_phase_rollback_and_recovery_note(
