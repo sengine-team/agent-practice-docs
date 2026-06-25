@@ -31,6 +31,7 @@ WORKFLOW_SKILLS = (
     "skills/spec-retirer/SKILL.md",
     "skills/superpowers-adapter/SKILL.md",
 )
+ENTRYPOINT_SKILL = "skills/using-docgraph/SKILL.md"
 
 
 def load_json(path: str) -> JsonObject:
@@ -65,6 +66,17 @@ def test_codex_plugin_manifest_references_semantic_mcp_and_skills() -> None:
     prompts = json_list(interface["defaultPrompt"])
     assert len(prompts) == 3
     assert all(isinstance(prompt, str) and len(prompt) <= 128 for prompt in prompts)
+
+
+def test_docgraph_plugin_includes_using_docgraph_entrypoint_skill() -> None:
+    skill_path = ROOT / ENTRYPOINT_SKILL
+
+    assert skill_path.is_file()
+    text = skill_path.read_text(encoding="utf-8")
+    assert "name: using-docgraph" in text
+    assert "Use when starting work in a repo containing DOCGRAPH.md or docgraph.toml" in text
+    assert "Read `DOCGRAPH.md`" in text
+    assert "docgraph check" in text
 
 
 def test_readme_documents_codex_generated_artifact_install_path() -> None:
@@ -127,6 +139,8 @@ def test_plugin_includes_process_docs_referenced_by_skills(tmp_path: Path, mode:
                 match.group(1).startswith("docs/process/")
                 for match in PROCESS_DOC_REF_RE.finditer(skill_text)
             )
+
+        assert (plugin_root / ENTRYPOINT_SKILL).is_file()
 
 
 def test_validate_skill_payload_rejects_missing_process_docs(tmp_path: Path) -> None:

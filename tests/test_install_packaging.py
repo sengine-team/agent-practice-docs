@@ -438,6 +438,7 @@ def test_build_plugin_generates_codex_local_marketplace(tmp_path: Path) -> None:
 
     assert manifest["version"] == f"{PROJECT_VERSION}+local.test"
     assert not (plugin_root / ".mcp.json").exists()
+    assert (plugin_root / "skills" / "using-docgraph" / "SKILL.md").exists()
     assert (plugin_root / "skills" / "context-curator" / "SKILL.md").exists()
     assert (plugin_root / "skills" / "doc-migrator" / "SKILL.md").exists()
     assert (plugin_root / "skills" / "doc-migrator" / "agents" / "openai.yaml").exists()
@@ -489,6 +490,7 @@ def test_build_plugin_generates_claude_repo_pinned_marketplace(tmp_path: Path) -
     manifest = load_json_object(plugin_root / ".claude-plugin" / "plugin.json")
     author = json_object(manifest["author"])
     assert author["name"] == "sengine-team"
+    assert (plugin_root / "skills" / "using-docgraph" / "SKILL.md").exists()
     assert (plugin_root / "skills" / "spec-retirer" / "SKILL.md").exists()
     assert (plugin_root / "skills" / "doc-migrator" / "SKILL.md").exists()
     assert (plugin_root / "skills" / "doc-migrator" / "agents" / "openai.yaml").exists()
@@ -774,6 +776,7 @@ def test_sdist_excludes_dev_and_build_artifacts(tmp_path: Path) -> None:
         names = archive.getnames()
 
     assert any(name.endswith("/src/docgraph/__init__.py") for name in names)
+    assert any(name.endswith("/skills/using-docgraph/SKILL.md") for name in names)
     assert any(name.endswith("/skills/context-curator/SKILL.md") for name in names)
     assert any(name.endswith("/skills/doc-migrator/SKILL.md") for name in names)
     assert any(name.endswith("/skills/doc-migrator/agents/openai.yaml") for name in names)

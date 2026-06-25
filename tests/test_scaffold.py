@@ -14,16 +14,68 @@ def test_context_init_creates_stubs(tmp_path: Path):
     res = runner.invoke(app, ["context-init", "--repo", str(tmp_path)])
     assert res.exit_code == 0
     assert (tmp_path / "AGENTS.md").exists()
+    assert (tmp_path / "CLAUDE.md").exists()
+    assert (tmp_path / "CODEX.md").exists()
+    assert (tmp_path / "DOCGRAPH.md").exists()
     assert (tmp_path / "docgraph.toml").exists()
     toml_text = (tmp_path / "docgraph.toml").read_text()
     assert "[workflow]" in toml_text
     assert "enabled = true" in toml_text
 
 
+def test_context_init_delegates_agent_files_to_docgraph_rules(tmp_path: Path):
+    res = runner.invoke(app, ["context-init", "--repo", str(tmp_path)])
+    assert res.exit_code == 0, res.output
+
+    docgraph_text = (tmp_path / "DOCGRAPH.md").read_text()
+    assert "## Retrieval — fallback ladder" in docgraph_text
+    assert "## Lifecycle semantics" in docgraph_text
+    assert "## Write-safety rules" in docgraph_text
+
+    for name in ("AGENTS.md", "CLAUDE.md", "CODEX.md"):
+        text = (tmp_path / name).read_text()
+        assert "Read `DOCGRAPH.md` before docgraph work" in text
+        assert "## Retrieval — fallback ladder" not in text
+        assert "## Write-safety rules" not in text
+
+
+def test_context_init_creates_minimal_doc_and_agent_memory_folders(tmp_path: Path):
+    res = runner.invoke(app, ["context-init", "--repo", str(tmp_path)])
+    assert res.exit_code == 0, res.output
+
+    assert (tmp_path / "docs" / "plans").is_dir()
+    assert (tmp_path / "docs" / "specs").is_dir()
+    assert (tmp_path / "docs" / "context").is_dir()
+    assert not (tmp_path / ".claude").exists()
+    assert not (tmp_path / ".codex").exists()
+    assert not (tmp_path / "docs" / "archive").exists()
+    assert not (tmp_path / "docs" / "superpowers").exists()
+
+
 def test_context_init_never_overwrites(tmp_path: Path):
     (tmp_path / "AGENTS.md").write_text("MINE")
+    (tmp_path / "CLAUDE.md").write_text("CLAUDE MINE")
+    (tmp_path / "CODEX.md").write_text("CODEX MINE")
+    (tmp_path / "DOCGRAPH.md").write_text("DOCGRAPH MINE")
+    (tmp_path / "docgraph.toml").write_text("schema_version = 1\nroots = ['docs']\n")
     runner.invoke(app, ["context-init", "--repo", str(tmp_path)])
     assert (tmp_path / "AGENTS.md").read_text() == "MINE"
+    assert (tmp_path / "CLAUDE.md").read_text() == "CLAUDE MINE"
+    assert (tmp_path / "CODEX.md").read_text() == "CODEX MINE"
+    assert (tmp_path / "DOCGRAPH.md").read_text() == "DOCGRAPH MINE"
+    assert (tmp_path / "docgraph.toml").read_text() == "schema_version = 1\nroots = ['docs']\n"
+
+
+def test_context_init_omits_archive_conventions(tmp_path: Path):
+    res = runner.invoke(app, ["context-init", "--repo", str(tmp_path)])
+    assert res.exit_code == 0, res.output
+
+    docgraph_text = (tmp_path / "DOCGRAPH.md").read_text()
+    toml_text = (tmp_path / "docgraph.toml").read_text()
+
+    assert "docs/_archive" not in docgraph_text
+    assert "docs/_archive" not in toml_text
+    assert "archive/**" not in toml_text
 
 
 def test_scaffold_toml_roundtrips_through_load_config(tmp_path: Path):
@@ -38,7 +90,6 @@ def test_scaffold_toml_roundtrips_through_load_config(tmp_path: Path):
     assert cfg.convention == "agent-index"
     assert cfg.freshness_days == 30
     assert cfg.exclude == [
-        "docs/_archive/**",
         "agent/**",
         "agents/**",
         "skills/**",
@@ -51,6 +102,7 @@ def test_scaffold_toml_roundtrips_through_load_config(tmp_path: Path):
     # [infer] section
     assert "specs/**" in cfg.infer_map
     assert cfg.infer_map["specs/**"]["kind"] == "spec"
+    assert "archive/**" not in cfg.infer_map
     # [workflow] section
     assert cfg.workflow.enabled is True
     assert cfg.workflow.enforce_frontmatter_on_touched is True

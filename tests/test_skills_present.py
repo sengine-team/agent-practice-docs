@@ -31,3 +31,8 @@ def test_skills_present_and_substantive():
     assert "respect `spec-retirer` refusal rules" in dm
     assert "final issue count" in dm
     assert "incomplete migration" in dm
+
+    ud = (skills / "using-docgraph" / "SKILL.md").read_text().lower()
+    assert "docgraph.md" in ud
+    assert "docgraph.toml" in ud
+    assert "mcp" in ud and "docgraph check" in ud

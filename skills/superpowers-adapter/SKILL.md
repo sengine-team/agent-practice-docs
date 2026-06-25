@@ -33,7 +33,7 @@ the Superpowers skill when invoking it.
 The preflight loads the context the task needs. Run these steps in order:
 
 ### Preflight Step 1 — Run the retrieval fallback ladder for the task topic
-Use the three-tier ladder (from AGENTS.md) to find the most relevant docs:
+Use the three-tier ladder from `DOCGRAPH.md` to find the most relevant docs:
 1. MCP `find_docs` with the task's topic keywords (preferred).
 2. `docgraph search <topic>` via Bash if MCP is absent.
 3. `rg` over `docs/` reading each hit's `## Agent Index` if docgraph is absent.

@@ -13,6 +13,7 @@ MCP_STARTUP_TIMEOUT_SEC = 180
 MCP_TOOL_TIMEOUT_SEC = 600
 PROCESS_DOC_REFERENCE_RE = re.compile(r"`?((?:\./)?docs/process/[A-Za-z0-9._/-]+\.md)`?")
 REQUIRED_SKILL_FILES = (
+    "skills/using-docgraph/SKILL.md",
     "skills/context-curator/SKILL.md",
     "skills/spec-retirer/SKILL.md",
     "skills/superpowers-adapter/SKILL.md",

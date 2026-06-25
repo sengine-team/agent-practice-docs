@@ -40,7 +40,7 @@ draft → active → implemented → retired
 | `abandoned`   | Explicitly closed without implementation.                        |
 
 Agents MUST NOT treat `retired`, `superseded`, `abandoned`, or `stale` nodes
-as current truth. See `AGENTS.md § Lifecycle semantics`.
+as current truth. See `DOCGRAPH.md § Lifecycle semantics`.
 
 ## Metadata Block (required on new and touched docs)
 

@@ -151,6 +151,12 @@ def context_init(repo: Path = typer.Option(Path("."), "--repo")) -> None:
     """Write bootstrap stubs (AGENTS.md, CLAUDE.md, docgraph.toml) if absent."""
     from docgraph import scaffold
 
+    for name in scaffold.directories():
+        p = repo / name
+        existed = p.exists()
+        p.mkdir(parents=True, exist_ok=True)
+        typer.echo(f"exists {name}" if existed else f"created {name}")
+
     for name, content in scaffold.files().items():
         p = repo / name
         if p.exists():
