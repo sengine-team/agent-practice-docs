@@ -29,7 +29,7 @@ Level: I1
 - **Context:** Five plans and two specs lived under `docs/superpowers/{plans,specs}/`, a non-canonical location.
 - **Decision:** `git mv` all 7 into `docs/plans/` and `docs/specs/`; remove the empty `docs/superpowers/` tree.
 - **Rationale:** Canonical homes are `docs/plans` and `docs/specs`; the doc-cleanup spec names these as misplaced; owner confirmed the move on 2026-06-25.
-- **Evidence:** `docs/specs/2026-06-25-doc-cleanup-index-health-mcp-parity.md` ("move misplaced `docs/superpowers/**` into canonical folders"); 7 staged renames on branch `worktree-doc-migration-2026-06-25`.
+- **Evidence:** the doc-cleanup / index-health / MCP-parity spec ("move misplaced `docs/superpowers/**` into canonical folders"); 7 staged renames on branch `worktree-doc-migration-2026-06-25`.
 - **Remaining work:** Decide whether the Superpowers adapter must stop emitting into `docs/superpowers/` so this does not regress (see `docs/context/intent-map.md` § Needs owner decision).
 
 ### 2026-06-25 — Declare evidence-backed lifecycle statuses
@@ -40,7 +40,7 @@ Level: I1
 - **Remaining work:** None for status; retirement tracked below.
 
 ### 2026-06-25 — Defer, then execute, retirement of the two implemented specs
-- **Context:** `docs/specs/2026-06-24-single-semantic-model-daemon-design.md` and `docs/specs/2026-06-25-doc-cleanup-index-health-mcp-parity.md` are fully implemented and retire-eligible.
+- **Context:** The single-semantic-model-daemon design spec and the doc-cleanup / index-health / MCP-parity spec are fully implemented and retire-eligible.
 - **Decision:** First marked `implemented`; then (owner-approved) promoted durable behavior to `docs/architecture/docgraph-engine.md` and retired both in place via `doc-retirer apply`.
 - **Rationale:** The `doc-retirer` plan engine returned `action: defer` (blocker `worktree_not_clean`) on the uncommitted tree — committing first cleared it; runbook also requires an architecture promotion target before removing a spec.
 - **Evidence:** `docs/architecture/docgraph-engine.md`; `doc-retirer` plan/apply manifests; implementing code under `src/docgraph/`. See the engine's auto-appended retirement entries below.

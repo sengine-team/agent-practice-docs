@@ -73,5 +73,5 @@ A doc with no metadata block gets an inferred-live status and is flagged
 
 ## Historical sources (retired)
 
-- [Single Semantic Model Daemon Design](../specs/2026-06-24-single-semantic-model-daemon-design.md) — daemon broker design.
-- [Doc Cleanup, Index Health, Doc-Retirer, and MCP Parity](../specs/2026-06-25-doc-cleanup-index-health-mcp-parity.md) — governance engines design.
+- Single Semantic Model Daemon Design — the daemon broker design (retired; this doc supersedes it).
+- Doc Cleanup, Index Health, Doc-Retirer, and MCP Parity — the governance engines design (retired; this doc supersedes it).

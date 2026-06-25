@@ -38,8 +38,7 @@ Level: I1
 ## Deferred work
 
 - **Full tombstone-retirement of the two implemented specs**
-  ([daemon design](../specs/2026-06-24-single-semantic-model-daemon-design.md),
-  [doc-cleanup/parity](../specs/2026-06-25-doc-cleanup-index-health-mcp-parity.md)) —
+  (the daemon-design and doc-cleanup/parity specs) —
   **resolved 2026-06-25:** retired in place this session. Durable behavior was
   promoted to [docgraph engine architecture](../architecture/docgraph-engine.md);
   `doc-retirer apply` ran on the committed clean tree (the engine had earlier

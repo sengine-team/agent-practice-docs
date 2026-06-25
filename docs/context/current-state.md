@@ -30,12 +30,12 @@ Level: I1
 - The **canonical docgraph MCP toolset + CLI parity** is the tested release
   contract (`docgraph_search/check/status/reindex/...`, plus the governance
   tools). Both surfaces share repo-root resolution and issue shape — see
-  [doc-cleanup / index-health / doc-retirer / MCP parity](../specs/2026-06-25-doc-cleanup-index-health-mcp-parity.md)
-  and its [execution plan](../plans/2026-06-25-doc-cleanup-index-health-doc-retirer-mcp-parity.md).
+  the [architecture doc](../architecture/docgraph-engine.md) and the doc-cleanup
+  [execution plan](../plans/2026-06-25-doc-cleanup-index-health-doc-retirer-mcp-parity.md).
 - The **semantic retrieval stack** is shipped and hardened: chunked hybrid
   BM25 + bge-m3 fusion ([hybrid-retrieval plan](../plans/2026-06-23-hybrid-retrieval.md))
   served through a single shared embedding daemon
-  ([daemon design](../specs/2026-06-24-single-semantic-model-daemon-design.md),
+  ([daemon design](../architecture/docgraph-engine.md),
   [base plan](../plans/2026-06-24-single-semantic-model-daemon.md),
   [red-team hardening](../plans/2026-06-24-embed-daemon-red-team-hardening.md),
   [release hardening v3](../plans/2026-06-24-semantic-daemon-release-hardening-v3.md)).
