@@ -41,8 +41,9 @@ modes with truncation metadata, a parser heading substrate, full CLI parity
 (including closing the CLI `show` no-body gap), and skill guidance - without
 weakening node-gating, `resolve_within`, MCP-to-CLI parity, or `docgraph check`.
 
-**Tech stack:** Python 3.12, markdown-it-py, Typer, FastMCP, pytest, ruff,
-basedpyright, `docgraph check --strict`.
+**Tech stack:** Python 3.12, markdown-it-py + mdit-py-plugins
+(`front_matter_plugin`), Typer, FastMCP, pytest, ruff, basedpyright,
+`docgraph check --strict`.
 
 ---
 
@@ -62,10 +63,19 @@ These hold for every task. A task that violates one is not done.
   output. No check reads snippet/view/body-mode data. Changing snippet shape or
   adding views must not change `docgraph check` results. After every task,
   `uv run docgraph check --strict --repo .` stays green.
-- **Preserve `heading_slugs`.** `ParsedDoc.heading_slugs` keeps its exact current
-  value (now derived from the new `headings` list) so `Node.headings`, the
-  indexer `heading_index`, and link/anchor resolution are byte-for-byte
-  unchanged.
+- **Fix frontmatter parsing at the root; `heading_slugs` becomes correct.**
+  Today `parse.py` uses a bare `MarkdownIt()` with no front-matter plugin, so a
+  doc's leading `---...---` frontmatter parses as a setext H2 and pollutes
+  `heading_slugs` (verified: the first slug is the concatenated frontmatter, e.g.
+  `status-draftlast-verified-...disposition-x`). Task 1 adds the
+  `front_matter_plugin` so frontmatter becomes a `front_matter` token, never a
+  heading. Consequence: `heading_slugs` CHANGES for frontmatter docs - it drops
+  the junk leading entry. That entry never matched any real heading slug, so
+  `heading_index`/anchor resolution, `missing_section` (required-section) checks,
+  and `docgraph check --strict` must stay green; Task 1 verifies this on the real
+  corpus. Real heading slugs and their `-N` dedup suffixes are unchanged (no real
+  heading collides with the junk slug). `_parse_metadata` (the YAML reader) is
+  independent of MarkdownIt and is unaffected.
 - **Do not persist the Agent Index on `Node`.** `view=agent_index` /
   `body_mode=agent_index` re-parse `index.bodies[path]` on demand (D3).
 - **Backward compatibility.** Default `find_docs` view stays `snippet`;
@@ -88,35 +98,56 @@ DOCGRAPH_DISABLE_SEMANTIC=1 uv run docgraph check --strict --repo .
 
 ## Task 1: Parser heading substrate
 
-**Size:** S (one module + tests; no API surface change).
+**Size:** S-M (one module + a dependency add + tests).
 
 **Files:**
 
 - Modify: `src/docgraph/parse.py`
+- Modify: `pyproject.toml` and `uv.lock` (add `mdit-py-plugins` - confirmed NOT
+  currently a dependency; only `markdown-it-py>=4.2,<5` is present, and
+  `import mdit_py_plugins` raises `ModuleNotFoundError` today)
 - Modify/Test: `tests/test_parse.py`
 
 **Behavior:**
 
+- **Root-cause frontmatter fix:** add `front_matter_plugin` from
+  `mdit_py_plugins.front_matter` to the `MarkdownIt()` in `parse.py`
+  (`MarkdownIt().use(front_matter_plugin)`). The leading `---...---` then becomes
+  a single `front_matter` token instead of a setext H2, so it never enters
+  `heading_slugs` or `headings`.
 - Add `ParsedHeading` dataclass: `text: str`, `slug: str`, `level: int` (1..6),
   `line: int` (1-indexed, `token.map[0] + 1`), `end_line: int` (1-indexed,
   exclusive).
-- Add `headings: list[ParsedHeading]` to `ParsedDoc`.
-- Derive `heading_slugs = [h.slug for h in headings]` so its value is unchanged.
+- Add `headings: list[ParsedHeading]` to `ParsedDoc`. With the plugin, the walk
+  sees only real heading tokens, so `heading_slugs` and `headings` can come from
+  the same walk and share slug values cleanly.
 - Compute `level` from the `heading_open` token tag (`h1`..`h6`).
 - Section span rule: `end_line` = start line of the next heading whose
   `level <= this.level`, else `line_count + 1`.
-- Reuse the existing token walk; `SlugCounter` and slug values are unchanged.
+- `_parse_metadata` is unchanged (it never used MarkdownIt; verify it still
+  returns the same dict).
 
 **Key test assertions:**
 
 - For a fixture with `# A`, `## B`, `### C`, `## D`: lines and levels are
   correct; `B.end_line` is `D.line` (B's section includes C); `D.end_line` is
   `line_count + 1`.
-- `heading_slugs` equals the pre-change output for several existing fixtures
-  (regression guard on the derived field).
+- **Frontmatter fixture (F1, root-cause):** a doc WITH YAML frontmatter asserts
+  (a) `headings[0]` is the first real H1/H2 (not the frontmatter), and (b)
+  `heading_slugs` no longer contains the junk frontmatter slug (it now starts at
+  the real first heading). `_parse_metadata` still returns the frontmatter dict.
 - A doc with no headings yields `headings == []` and `heading_slugs == []`.
 - Heading text preserves inline content (e.g. `1. Problem`), slug uses
   `github_slug`.
+
+**Corpus regression gate (required for this task):** after the change, run on the
+real repo and confirm all stay green - the dropped `heading_slugs` entries are
+junk that never matched a real heading slug:
+
+```bash
+DOCGRAPH_DISABLE_SEMANTIC=1 uv run docgraph check --strict --repo .   # incl. missing_section + dangling-anchor
+uv run pytest -q tests/test_parse.py tests/test_checks.py tests/test_indexer.py
+```
 
 ---
 
@@ -207,17 +238,26 @@ DOCGRAPH_DISABLE_SEMANTIC=1 uv run docgraph check --strict --repo .
   (`full` if `include_body` else `none`). Preserves `include_body=true` => full.
 - `resolve_within` runs first (unchanged). Body-bearing keys populated only when
   `node is not None` (node-gating).
-- `agent_index` / `headings` re-parse `index.bodies[rel]` via `parse_markdown`
-  (D3); `headings` also returns `line_count`, `word_count`, `parse_warnings`.
+- **Body source (F2):** EVERY body mode (`agent_index`, `headings`, `section`,
+  `range`, `full`) reads from `index.bodies[rel]` (in-memory, decoded with
+  `errors="replace"`, refreshed by `_ensure_fresh`), NOT a fresh
+  `safe.read_text` disk read. This keeps parsed heading line numbers and
+  range/section slices from desyncing. (Today `get_doc` does
+  `safe.read_text(...)`; switch it to `index.bodies[rel]`.)
+- `agent_index` / `headings` re-parse the body via `parse_markdown` (D3);
+  `headings` also returns `line_count`, `word_count`, `parse_warnings`.
 - `section`: slug-match `heading` via `github_slug`; return
   `heading`, `heading_text`, `start_line`, `end_line`, `body`, and truncation
   metadata. Missing heading returns `error="heading_not_found"` +
-  `available_headings` (no body).
+  `available_headings` (no body). No "ambiguous" case - slugs are unique, a bare
+  name resolves to the first occurrence (F5). Matching the H1 title returns
+  ~the whole document; that is expected - use `range` for a tight slice (F7).
 - `range`: 1-indexed inclusive slice; validate (`>=1`, `start<=end`, within
   EOF) else `ValueError`.
 - `max_chars` (`0` = unlimited): when a positive cap cuts a `section`/`range`
   body, set `truncated=true`, `returned_chars`, `total_chars`; `start_line`/
-  `end_line` of the slice remain so the caller can request a narrower range.
+  `end_line` of the slice remain so the caller can request a narrower range. A
+  negative `max_chars` raises `ValueError` (F6).
 - `full` returns the whole body, `truncated=false`, ignoring `max_chars`.
 - Unknown `body_mode` raises `ValueError`.
 
@@ -229,7 +269,10 @@ DOCGRAPH_DISABLE_SEMANTIC=1 uv run docgraph check --strict --repo .
   case-insensitive slug match; missing heading returns `available_headings`.
 - `body_mode="range", start_line, end_line` returns the exact slice; invalid
   range raises.
-- `max_chars=N` cutting output sets `truncated/returned_chars/total_chars`.
+- `max_chars=N` cutting output sets `truncated/returned_chars/total_chars`; a
+  negative `max_chars` raises `ValueError` (F6).
+- Body modes read `index.bodies[rel]`, not disk (F2): a test that mutates the
+  in-memory body and asserts the returned slice matches it (no stray disk read).
 - Node-gating: a valid-but-non-node path returns `node: null` and no body for
   every `body_mode`; a path escaping roots raises via `resolve_within`.
 - `include_body=true` (no `body_mode`) still returns the full body unchanged.
@@ -249,28 +292,35 @@ DOCGRAPH_DISABLE_SEMANTIC=1 uv run docgraph check --strict --repo .
 
 **Behavior:**
 
-- `search`: add `--view {snippet,compact,agent_index}`,
-  `--max-snippet-chars N`, and `--format {text,json}`. Human text default
-  unchanged; JSON mode emits the same row shape as `docgraph_search`.
+- **Shared envelope first (F3).** CLI `search`/`show` today are a separate code
+  path: they never import `Tools`, emit no envelope/`reindexed_at`/body, and use
+  a different serializer (`_jsonable`). Field-for-field parity is impossible
+  without refactor, so first extract a shared row/envelope builder that both the
+  MCP tools (Tasks 3-4) and the CLI call, then route the CLI `--json` paths
+  through it. This is the first structural parity coupling between the surfaces.
+- `search`: add `--view {snippet,compact,agent_index}`, `--max-snippet-chars N`,
+  and `--json` (boolean, repo convention - NOT `--format`, which only `graph`
+  uses because it has three formats) (F4). Human text default unchanged; `--json`
+  emits the same row shape as `docgraph_search`.
 - `show`: today emits node JSON and **no body**. Add `--body-mode`,
   `--section NAME` (=> section + heading), `--range A:B` (=> range +
-  start_line/end_line), `--max-chars N`, `--format {text,json}`. `--body-mode
-  full` (or `--section`/`--range`) now emits a body - this closes the gap.
-- CLI maps flags onto the same code path the MCP tool uses, so JSON output
-  matches field-for-field.
+  start_line/end_line), `--max-chars N`, `--json`. `--body-mode full` (or
+  `--section`/`--range`) now emits a body - this closes the gap.
 - Reject conflicting flags (e.g. `--section` with `--range`) with a usage error.
 
 **Key test assertions:**
 
-- `docgraph search --view compact --format json` matches `docgraph_search(view=
-  "compact")` field-for-field.
+- **Structural parity (F3):** call `docgraph show PATH --json` and the MCP
+  `docgraph_show` for the same args and assert the returned dicts are EQUAL;
+  same for `search --json` vs `docgraph_search`. First parity test.
 - `docgraph show PATH --body-mode full` emits a body (previously absent) -
   explicit regression for the gap.
-- `docgraph show PATH --section NAME --format json` matches the MCP `section`
-  payload; missing section lists `available_headings`.
+- `docgraph show PATH --section NAME --json` missing section lists
+  `available_headings`.
 - `docgraph show PATH --range 2:4 --max-chars N` returns the slice with
   truncation metadata in JSON.
-- Invalid range / unknown view / unknown body-mode exit non-zero with an error.
+- Invalid range / unknown view / unknown body-mode / negative `--max-chars` exit
+  non-zero with an error.
 
 ---
 
