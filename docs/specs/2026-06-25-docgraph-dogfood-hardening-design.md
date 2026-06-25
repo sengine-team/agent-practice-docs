@@ -175,7 +175,7 @@ red-teamed, and merged behind a strict check.
 - Finding 1 (parse scope) — `29cb8d9`: the Agent Index block terminator now
   matches headings of level 2-6, so a `### entry` closes the block. Test
   `test_agent_index_stops_at_subsection_heading` in `tests/test_parse.py`.
-- Finding 2 (evidence-edge resolution) — `1b4404c`: shape-based resolution
+- Finding 2 (evidence-edge resolution) — `0f3e73b`: shape-based resolution
   (`./`/`../` source-relative; bare token repo-root-first with a source-relative
   fallback), existence-check preserved. Tests
   `test_evidence_relative_token_resolves_source_relative` and the two bare-token
