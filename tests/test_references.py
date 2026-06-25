@@ -6,7 +6,7 @@ from docgraph.references import (
     scan_file,
     scan_reference_source,
 )
-from tests.conftest import make_git_repo
+from tests.conftest import json_list, json_object, make_git_repo
 
 
 def test_scan_file_matches_doc_prefix() -> None:
@@ -142,3 +142,35 @@ def test_discover_reference_sources_include_exclude_and_hard_excludes(tmp_path: 
 def test_discover_reference_sources_empty_include_returns_empty(tmp_path: Path) -> None:
     make_git_repo(tmp_path, {"src/x.py": "x = 1\n"})
     assert discover_reference_sources(tmp_path, "git", [], ["vendor/**"]) == []
+
+
+def test_reference_surfaces_in_doc_neighbors(tmp_path: Path) -> None:
+    from docgraph.server import build_tools
+
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/a.md": "# A\n\n## Data flow\n",
+            "src/x.py": "# Doc: docs/a.md\nx = 1\n",
+        },
+    )
+    tools = build_tools(tmp_path)
+    result = tools.doc_neighbors("docs/a.md", edge_kinds=["referred_by"])
+    edges = [json_object(e) for e in json_list(result["edges"])]
+    assert any(e.get("dst") == "src/x.py" and e.get("kind") == "referred_by" for e in edges)
+
+
+def test_non_md_source_get_doc_returns_null_node(tmp_path: Path) -> None:
+    from docgraph.server import build_tools
+
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/a.md": "# A\n",
+            "src/x.py": "# Doc: docs/a.md\nx = 1\n",
+        },
+    )
+    tools = build_tools(tmp_path)
+    got = tools.get_doc("src/x.py", include_body=True)
+    assert got["node"] is None
+    assert "body" not in got
