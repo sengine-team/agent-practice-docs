@@ -1,0 +1,433 @@
+from __future__ import annotations
+
+import sqlite3
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+
+from docgraph.backend import SqliteFtsBackend
+from docgraph.doc_retire import (
+    ApplyConfirmationError,
+    DocRetireService,
+    PlanChangedError,
+    RetentionAction,
+    RetirementRequest,
+    StrictCheckFailed,
+    WorktreeState,
+)
+from docgraph.model import Node, Status
+from tests.conftest import git_run, make_git_repo
+
+
+def _repo(tmp_path: Path, files: dict[str, str]) -> Path:
+    return make_git_repo(tmp_path, files)
+
+
+def _doc(
+    title: str,
+    *,
+    kind: str,
+    status: str,
+    review: bool = False,
+    evidence: str | None = None,
+    body: str = "",
+) -> str:
+    lines = [
+        f"# {title}",
+        "",
+        "## Agent Index",
+        f"- **Kind:** {kind}",
+        f"- **Status:** {status}",
+    ]
+    if evidence is not None:
+        lines.append(f"- **Evidence:** [Evidence]({evidence})")
+    if review:
+        lines.extend(["", "## Adversarial Review", "", "Reviewed against implementation."])
+    if body:
+        lines.extend(["", "## Notes", "", body])
+    return "\n".join(lines) + "\n"
+
+
+def _service(
+    repo: Path,
+    *,
+    strict_check_fn: Callable[[Path], None] | None = None,
+    reindex_fn: Callable[[Path, Path], None] | None = None,
+) -> DocRetireService:
+    return DocRetireService(
+        repo_root=repo,
+        db_path=repo / ".docgraph" / "index.db",
+        worktree_state_fn=lambda _repo: WorktreeState(
+            clean=True,
+            isolated=True,
+            detail="test worktree",
+        ),
+        strict_check_fn=strict_check_fn,
+        reindex_fn=reindex_fn,
+    )
+
+
+def _db_with_paths(repo: Path, paths: list[str]) -> None:
+    db_path = repo / ".docgraph" / "index.db"
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    backend = SqliteFtsBackend(db_path)
+    try:
+        nodes = [Node(path=path, title=path, status=Status.active) for path in paths]
+        backend.index(nodes, {path: f"# {path}\n" for path in paths})
+    finally:
+        backend.con.close()
+
+
+def _request(
+    path: str,
+    *,
+    target_status: str,
+    replacement: str | None = None,
+    delete: bool = True,
+    decision: str | None = None,
+    residual_intent: str | None = None,
+) -> RetirementRequest:
+    return RetirementRequest(
+        path=path,
+        target_status=target_status,
+        replacement=replacement,
+        delete=delete,
+        decision=decision,
+        residual_intent=residual_intent,
+    )
+
+
+def test_implemented_spec_without_adversarial_review_is_blocked(tmp_path: Path) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/specs/implemented.md": _doc(
+                "Implemented Spec",
+                kind="spec",
+                status="implemented",
+            ),
+            "docs/architecture/built.md": _doc(
+                "Built Evidence",
+                kind="architecture",
+                status="built",
+            ),
+        },
+    )
+
+    plan = _service(repo).plan(
+        candidates=[
+            _request(
+                "docs/specs/implemented.md",
+                target_status="implemented",
+                replacement="docs/architecture/built.md",
+            )
+        ]
+    )
+
+    item = plan.items[0]
+    assert item.action is RetentionAction.DEFER
+    assert "missing_adversarial_review" in item.blockers
+
+
+def test_implemented_spec_with_review_but_no_replacement_evidence_requires_owner_decision(
+    tmp_path: Path,
+) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/specs/implemented.md": _doc(
+                "Implemented Spec",
+                kind="spec",
+                status="implemented",
+                review=True,
+                body="Preserve rollout constraints.",
+            ),
+        },
+    )
+
+    plan = _service(repo).plan(
+        candidates=[
+            _request(
+                "docs/specs/implemented.md",
+                target_status="implemented",
+                residual_intent="Preserve rollout constraints.",
+            )
+        ]
+    )
+
+    item = plan.items[0]
+    assert item.action is RetentionAction.REQUIRES_OWNER_DECISION
+    assert "missing_replacement_evidence" in item.owner_decision_reasons
+    assert item.retained_knowledge.title == "Implemented Spec"
+    assert item.retained_knowledge.kind == "spec"
+    assert item.retained_knowledge.status == "implemented"
+    assert item.retained_knowledge.residual_intent == "Preserve rollout constraints."
+    assert item.retained_knowledge.sections["adversarial_review"] == (
+        "Reviewed against implementation."
+    )
+
+
+def test_superseded_non_spec_with_replacement_and_no_inbound_refs_can_delete(
+    tmp_path: Path,
+) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/architecture/old.md": _doc(
+                "Old Architecture",
+                kind="architecture",
+                status="superseded",
+            ),
+            "docs/architecture/new.md": _doc(
+                "New Architecture",
+                kind="architecture",
+                status="built",
+            ),
+        },
+    )
+
+    plan = _service(repo).plan(
+        candidates=[
+            _request(
+                "docs/architecture/old.md",
+                target_status="superseded",
+                replacement="docs/architecture/new.md",
+            )
+        ]
+    )
+
+    item = plan.items[0]
+    assert item.action is RetentionAction.DELETE_AFTER_RETIREMENT
+    assert item.blockers == ()
+    assert item.retained_knowledge.replacement == "docs/architecture/new.md"
+
+
+def test_inbound_reference_blocks_deletion_until_rewrite_target_exists(
+    tmp_path: Path,
+) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/context/current-state.md": (
+                "# Current State\n\nSee [old architecture](../architecture/old.md).\n"
+            ),
+            "docs/architecture/old.md": _doc(
+                "Old Architecture",
+                kind="architecture",
+                status="superseded",
+            ),
+        },
+    )
+    service = _service(repo)
+    request = _request(
+        "docs/architecture/old.md",
+        target_status="superseded",
+        replacement="docs/architecture/new.md",
+    )
+
+    blocked = service.plan(candidates=[request]).items[0]
+    assert blocked.action is RetentionAction.DEFER
+    assert "rewrite_target_missing" in blocked.blockers
+    assert len(blocked.inbound_references) == 1
+    reference = blocked.inbound_references[0]
+    assert reference.source_path == "docs/context/current-state.md"
+    assert reference.rewrite_target_exists is False
+    assert reference.replacement_text == "../architecture/new.md"
+
+    new_path = repo / "docs" / "architecture" / "new.md"
+    new_path.write_text(
+        _doc("New Architecture", kind="architecture", status="built"),
+        encoding="utf-8",
+    )
+
+    rewritable = service.plan(candidates=[request]).items[0]
+    assert rewritable.action is RetentionAction.DELETE_AFTER_RETIREMENT
+    assert rewritable.blockers == ()
+    assert rewritable.inbound_references[0].rewrite_target_exists is True
+
+
+def test_stale_docs_are_report_only_unless_included_and_health_reports_db_only_docs(
+    tmp_path: Path,
+) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/stale.md": _doc("Stale Doc", kind="process", status="stale"),
+            "docs/active.md": _doc("Active Doc", kind="process", status="active"),
+        },
+    )
+    _db_with_paths(repo, ["docs/stale.md", "docs/db-only.md"])
+    service = _service(repo)
+
+    report_only = service.plan(include_stale=False)
+    assert [doc.path for doc in report_only.report_only] == ["docs/stale.md"]
+    assert report_only.items == ()
+    assert report_only.index_health.missing_db_only_docs == ("docs/db-only.md",)
+
+    included = service.plan(include_stale=True)
+    assert [item.path for item in included.items] == ["docs/stale.md"]
+    assert included.report_only == ()
+
+
+@pytest.mark.parametrize(
+    ("mutation", "expected_reason"),
+    [
+        ("head", "git_head"),
+        ("config", "config"),
+        ("db", "db_baseline"),
+        ("write_set", "write_set"),
+    ],
+)
+def test_apply_refuses_when_plan_identity_inputs_change(
+    tmp_path: Path,
+    mutation: str,
+    expected_reason: str,
+) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/architecture/old.md": _doc(
+                "Old Architecture",
+                kind="architecture",
+                status="superseded",
+            ),
+            "docs/architecture/new.md": _doc(
+                "New Architecture",
+                kind="architecture",
+                status="built",
+            ),
+        },
+    )
+    _db_with_paths(repo, ["docs/architecture/old.md"])
+    service = _service(repo)
+    plan = service.plan(
+        candidates=[
+            _request(
+                "docs/architecture/old.md",
+                target_status="superseded",
+                replacement="docs/architecture/new.md",
+            )
+        ]
+    )
+
+    if mutation == "head":
+        (repo / "docs" / "unrelated.md").write_text("# unrelated\n", encoding="utf-8")
+        git_run(repo, "add", "docs/unrelated.md")
+        git_run(repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-m", "change-head")
+    elif mutation == "config":
+        (repo / "docgraph.toml").write_text("freshness_days = 7\n", encoding="utf-8")
+    elif mutation == "db":
+        con = sqlite3.connect(repo / ".docgraph" / "index.db")
+        try:
+            con.execute(
+                "INSERT INTO docs(path, status, title, terms, body) VALUES (?,?,?,?,?)",
+                ("docs/db-only.md", "active", "DB only", "", "# DB only\n"),
+            )
+            con.commit()
+        finally:
+            con.close()
+    else:
+        (repo / "docs" / "architecture" / "old.md").write_text(
+            _doc("Changed Architecture", kind="architecture", status="superseded"),
+            encoding="utf-8",
+        )
+
+    with pytest.raises(PlanChangedError, match=expected_reason):
+        service.apply(
+            plan,
+            apply=True,
+            confirm=True,
+            reviewed_plan_id=plan.plan_id,
+        )
+
+
+def test_apply_requires_apply_confirm_and_reviewed_plan_id(tmp_path: Path) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/architecture/old.md": _doc(
+                "Old Architecture",
+                kind="architecture",
+                status="superseded",
+            ),
+            "docs/architecture/new.md": _doc(
+                "New Architecture",
+                kind="architecture",
+                status="built",
+            ),
+        },
+    )
+    service = _service(repo)
+    plan = service.plan(
+        candidates=[
+            _request(
+                "docs/architecture/old.md",
+                target_status="superseded",
+                replacement="docs/architecture/new.md",
+            )
+        ]
+    )
+
+    with pytest.raises(ApplyConfirmationError, match="apply"):
+        service.apply(plan, apply=False, confirm=True, reviewed_plan_id=plan.plan_id)
+    with pytest.raises(ApplyConfirmationError, match="confirm"):
+        service.apply(plan, apply=True, confirm=False, reviewed_plan_id=plan.plan_id)
+    with pytest.raises(ApplyConfirmationError, match="reviewed_plan_id"):
+        service.apply(plan, apply=True, confirm=True, reviewed_plan_id="not-the-plan")
+
+
+def test_strict_check_failure_rolls_back_tombstone_decision_and_reference_writes(
+    tmp_path: Path,
+) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/context/current-state.md": (
+                "# Current State\n\nSee [old architecture](../architecture/old.md).\n"
+            ),
+            "docs/architecture/old.md": _doc(
+                "Old Architecture",
+                kind="architecture",
+                status="superseded",
+            ),
+            "docs/architecture/new.md": _doc(
+                "New Architecture",
+                kind="architecture",
+                status="built",
+            ),
+        },
+    )
+    original_current = (repo / "docs" / "context" / "current-state.md").read_text(encoding="utf-8")
+    original_old = (repo / "docs" / "architecture" / "old.md").read_text(encoding="utf-8")
+
+    def fail_strict_check(_repo: Path) -> None:
+        raise StrictCheckFailed("forced strict-check failure")
+
+    plan = _service(repo, strict_check_fn=fail_strict_check).plan(
+        candidates=[
+            _request(
+                "docs/architecture/old.md",
+                target_status="superseded",
+                replacement="docs/architecture/new.md",
+                delete=False,
+                decision="Retire old architecture in favor of the built design.",
+                residual_intent="Keep rollout constraints.",
+            )
+        ]
+    )
+    assert plan.items[0].action is RetentionAction.RETIRE_WITH_DECISION
+
+    with pytest.raises(StrictCheckFailed, match="forced strict-check failure"):
+        _service(repo, strict_check_fn=fail_strict_check).apply(
+            plan,
+            apply=True,
+            confirm=True,
+            reviewed_plan_id=plan.plan_id,
+        )
+
+    assert (repo / "docs" / "architecture" / "old.md").read_text(encoding="utf-8") == original_old
+    assert (repo / "docs" / "context" / "current-state.md").read_text(
+        encoding="utf-8"
+    ) == original_current
+    assert not (repo / "docs" / "context" / "decisions.md").exists()
