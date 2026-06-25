@@ -1,0 +1,84 @@
+---
+Status: active
+Owner: docgraph
+Created: 2026-06-25
+Last verified: 2026-06-25
+Kind: process
+Level: I1
+---
+
+# Intent Map
+
+## Agent Index
+
+- **Kind:** process
+- **Status:** active
+- **Level:** I1
+- **Last verified:** 2026-06-25
+- **Read when:** deciding what to build next, or checking whether a direction is
+  active, deferred, rejected, blocked, or needs an owner decision.
+- **Search terms:** intent map, active bets, deferred work, rejected directions,
+  needs owner decision, do-not-build, legacy-unverified sweep.
+
+## Active bets
+
+- **Token-efficient summary mode** (`draft`, owner CT) — design at
+  `docs/specs/2026-06-24-token-efficient-summary-mode-design.md` *(untracked in
+  main checkout, not in this branch)*. Compact `find_docs` payloads,
+  section/agent-index reads,
+  and skill guidance to keep retrieval context small. No code yet.
+- **Docgraph-provided durable memory surface** (`active`, proposed 2026-06-25) —
+  a repo-committed, docgraph-governed memory store that agents write durable
+  insights to, instead of per-machine harness memory files that are not
+  version-controlled and do not travel with the repo. Rationale: durable
+  cross-session truth belongs in the graph (`decisions.md`/`intent-map.md` today;
+  a first-class API ideally). Likely warrants its own spec. See
+  [decisions](decisions.md).
+
+## Deferred work
+
+- **Full tombstone-retirement of the two implemented specs**
+  ([daemon design](../specs/2026-06-24-single-semantic-model-daemon-design.md),
+  [doc-cleanup/parity](../specs/2026-06-25-doc-cleanup-index-health-mcp-parity.md)) —
+  **resolved 2026-06-25:** retired in place this session. Durable behavior was
+  promoted to [docgraph engine architecture](../architecture/docgraph-engine.md);
+  `doc-retirer apply` ran on the committed clean tree (the engine had earlier
+  returned `defer`/`worktree_not_clean`). See [decisions](decisions.md).
+- **Non-markdown reverse-referrals** from
+  [repo-wide doc discovery](../specs/2026-06-24-repo-wide-doc-discovery-design.md)
+  (now `partial`). Markdown discovery shipped; scanning non-md files for
+  references to indexed docs remains future work per that spec's Adversarial
+  Review.
+
+## Rejected directions
+
+- **RRF (k=60) fusion for hybrid retrieval** — rejected in favor of
+  normalized-weighted fusion (`score = α·bm25_norm + (1-α)·vec_norm`, α=0.5).
+  Evidence: [hybrid-retrieval plan](../plans/2026-06-23-hybrid-retrieval.md)
+  Global Constraints ("Fusion: normalized-weighted, NOT RRF-k=60").
+
+## Blocked (waiting on)
+
+- None.
+
+## Needs owner decision
+
+- ~~Retire vs. retain the two implemented specs~~ — **decided 2026-06-25:**
+  retire, promoted to [architecture](../architecture/docgraph-engine.md).
+- **Commit CT's untracked token-efficient draft?** It lives only in the main
+  checkout and is excluded from this migration branch (write-safety: not authored
+  here). Owner decides whether to track it.
+- **Stop the Superpowers adapter emitting into `docs/superpowers/`?** This
+  migration moved 7 misplaced docs into canonical folders; without an adapter fix
+  the misplacement can regress. See
+  [decisions](decisions.md).
+
+## Legacy-unverified sweep (first-sweep classifications)
+
+All three formerly `legacy_unverified` plans classified `still-active` →
+declared `implemented` this session (metadata block added; evidence in
+[decisions](decisions.md)):
+
+- [hybrid-retrieval](../plans/2026-06-23-hybrid-retrieval.md) — `implemented`
+- [docgraph migration engine hardening](../plans/2026-06-24-docgraph-migration-engine-hardening.md) — `implemented`
+- [semantic daemon release hardening v3](../plans/2026-06-24-semantic-daemon-release-hardening-v3.md) — `implemented`

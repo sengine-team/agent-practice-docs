@@ -3,10 +3,10 @@
 ## Agent Index
 
 - **Kind:** spec
-- **Status:** active
+- **Status:** implemented
 - **Level:** C1
 - **Owner:** docgraph
-- **Last_Verified:** 2026-06-24
+- **Last_Verified:** 2026-06-25
 - **Search_Terms:** semantic daemon, embedding broker, CUDA memory, MCP startup, idle unload
 
 ## Problem

@@ -1,5 +1,5 @@
 ---
-Status: active
+Status: implemented
 Owner: CT
 Created: 2026-06-25
 Last verified: 2026-06-25
@@ -13,7 +13,7 @@ Disposition: Defines index health, mechanical cleanup, general doc retirement, a
 ## Agent Index
 
 - **Kind:** spec
-- **Status:** active
+- **Status:** implemented
 - **Level:** I1
 - **Owner:** CT
 - **Last verified:** 2026-06-25

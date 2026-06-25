@@ -1,5 +1,14 @@
 # Docgraph Migration Engine Hardening Implementation Plan
 
+## Agent Index
+
+- **Kind:** plan
+- **Status:** implemented
+- **Level:** C1
+- **Owner:** docgraph
+- **Last_Verified:** 2026-06-25
+- **Search_Terms:** migration engine, dogfooding, structured issue output, repo-root resolution, dry-run planning, CLI MCP parity
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Fix the docgraph engine defects exposed by the failed agentic-docs-maintainer migration attempt, dogfooding every change in the `docgraph-mcp` repo before using it on agentic-docs-maintainer.

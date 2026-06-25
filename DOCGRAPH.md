@@ -3,6 +3,7 @@
 ## Agent Index
 - **Kind:** process
 - **Status:** active
+- **Last verified:** 2026-06-25
 - **Read when:** starting docgraph work, retrieving repo docs, checking doc
   lifecycle state, or updating docgraph-managed context.
 - **Search terms:** docgraph rules, retrieval ladder, lifecycle semantics,
@@ -29,12 +30,12 @@ legacy-unverified; require human-verified status.
 
 ## Injected ground truth (authored, not synthesised)
 
-- `docs/context/current-state.md` — operational digest: what matters now,
-  in-flight work, risks.
-- `docs/context/intent-map.md` — active/deferred/rejected bets; "do not build
-  yet" items.
-- `docs/context/decisions.md` — append-only durable decisions with rationale
-  (never overwrite).
+- [docs/context/current-state.md](docs/context/current-state.md) — operational
+  digest: what matters now, in-flight work, risks.
+- [docs/context/intent-map.md](docs/context/intent-map.md) — active/deferred/
+  rejected bets; "do not build yet" items.
+- [docs/context/decisions.md](docs/context/decisions.md) — append-only durable
+  decisions with rationale (never overwrite).
 
 ## Commands
 

@@ -1,5 +1,14 @@
 # Chunked Hybrid Retrieval Implementation Plan
 
+## Agent Index
+
+- **Kind:** plan
+- **Status:** implemented
+- **Level:** C1
+- **Owner:** docgraph
+- **Last_Verified:** 2026-06-25
+- **Search_Terms:** hybrid retrieval, BM25, bge-m3, semantic fusion, sqlite-vec, chunked embeddings
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Add chunked hybrid retrieval (BM25 + bge-m3 semantic) to the `docgraph` package as a `[semantic]` install extra that auto-activates at runtime when present.
