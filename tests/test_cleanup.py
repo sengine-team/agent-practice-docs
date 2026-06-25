@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sqlite3
 from pathlib import Path
 
 import pytest
@@ -10,6 +11,8 @@ from docgraph.cleanup import (
     build_cleanup_plan,
     cleanup_manifest_relpath,
 )
+from docgraph.config import load_config
+from docgraph.indexer import build_index
 from docgraph.path_safety import PathSafetyError
 from tests.conftest import git_run, load_json_object, make_git_repo
 
@@ -21,6 +24,15 @@ def _repo(tmp_path: Path, files: dict[str, str]) -> Path:
 def _commit_all(repo: Path) -> None:
     git_run(repo, "add", "-A")
     git_run(repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-m", "update")
+
+
+def _indexed_paths(repo: Path) -> list[str]:
+    connection = sqlite3.connect(repo / ".docgraph" / "index.db")
+    try:
+        rows = connection.execute("SELECT path FROM docs ORDER BY path").fetchall()
+    finally:
+        connection.close()
+    return [row[0] for row in rows]
 
 
 def test_dry_run_proposes_only_superpowers_plan_and_spec_moves(tmp_path: Path) -> None:
@@ -100,6 +112,88 @@ def test_apply_with_stale_plan_id_fails_after_source_or_reference_file_changes(
     assert not (repo / "docs/plans/a.md").exists()
 
 
+def test_apply_with_stale_plan_id_fails_after_head_changes(tmp_path: Path) -> None:
+    repo = _repo(tmp_path, {"docs/superpowers/plans/a.md": "# A\n"})
+    plan = build_cleanup_plan(repo)
+    (repo / "notes.txt").write_text("new commit\n", encoding="utf-8")
+    _commit_all(repo)
+
+    with pytest.raises(CleanupApplyError, match="plan id"):
+        apply_cleanup_plan(repo, plan=plan, plan_id=plan.plan_id, confirm=True)
+
+    assert (repo / "docs/superpowers/plans/a.md").exists()
+    assert not (repo / "docs/plans/a.md").exists()
+
+
+def test_apply_with_stale_plan_id_fails_after_config_changes(tmp_path: Path) -> None:
+    repo = _repo(tmp_path, {"docs/superpowers/plans/a.md": "# A\n"})
+    plan = build_cleanup_plan(repo)
+    (repo / "docgraph.toml").write_text('exclude = ["docs/superpowers/**"]\n', encoding="utf-8")
+
+    with pytest.raises(CleanupApplyError, match="plan id"):
+        apply_cleanup_plan(repo, plan=plan, plan_id=plan.plan_id, confirm=True)
+
+    assert (repo / "docs/superpowers/plans/a.md").exists()
+    assert not (repo / "docs/plans/a.md").exists()
+
+
+def test_apply_with_stale_plan_id_fails_after_db_baseline_changes(tmp_path: Path) -> None:
+    repo = _repo(tmp_path, {"docs/superpowers/plans/a.md": "# A\n"})
+    plan = build_cleanup_plan(repo)
+    db_path = repo / ".docgraph" / "index.db"
+    db_path.parent.mkdir()
+    build_index(repo, load_config(repo), db_path, semantic=False)
+
+    with pytest.raises(CleanupApplyError, match="plan id"):
+        apply_cleanup_plan(repo, plan=plan, plan_id=plan.plan_id, confirm=True)
+
+    assert (repo / "docs/superpowers/plans/a.md").exists()
+    assert not (repo / "docs/plans/a.md").exists()
+
+
+def test_apply_with_stale_plan_id_fails_after_candidate_list_changes(tmp_path: Path) -> None:
+    repo = _repo(tmp_path, {"docs/superpowers/plans/a.md": "# A\n"})
+    plan = build_cleanup_plan(repo)
+    new_candidate = repo / "docs/superpowers/specs/b.md"
+    new_candidate.parent.mkdir(parents=True)
+    new_candidate.write_text("# B\n", encoding="utf-8")
+    _commit_all(repo)
+
+    with pytest.raises(CleanupApplyError, match="plan id"):
+        apply_cleanup_plan(repo, plan=plan, plan_id=plan.plan_id, confirm=True)
+
+    assert (repo / "docs/superpowers/plans/a.md").exists()
+    assert not (repo / "docs/plans/a.md").exists()
+
+
+@pytest.mark.parametrize("dirty_path", ["docs/superpowers/plans/a.md", "docs/ref.md"])
+def test_apply_refuses_dirty_write_set_files_that_were_dirty_before_planning(
+    tmp_path: Path,
+    dirty_path: str,
+) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/superpowers/plans/a.md": "# A\n",
+            "docs/ref.md": "See [A](superpowers/plans/a.md).\n",
+        },
+    )
+    if dirty_path == "docs/ref.md":
+        (repo / dirty_path).write_text(
+            "Dirty ref still points at [A](superpowers/plans/a.md).\n",
+            encoding="utf-8",
+        )
+    else:
+        (repo / dirty_path).write_text("# A dirty before review\n", encoding="utf-8")
+    plan = build_cleanup_plan(repo)
+
+    with pytest.raises(CleanupApplyError, match="dirty write-set"):
+        apply_cleanup_plan(repo, plan=plan, plan_id=plan.plan_id, confirm=True)
+
+    assert (repo / "docs/superpowers/plans/a.md").exists()
+    assert not (repo / "docs/plans/a.md").exists()
+
+
 @pytest.mark.parametrize("target_kind", ["inside", "outside"])
 def test_cleanup_rejects_symlink_source_files(tmp_path: Path, target_kind: str) -> None:
     repo = _repo(tmp_path, {"docs/real.md": "# Real\n"})
@@ -142,6 +236,19 @@ def test_cleanup_rejects_symlink_manifest_path(tmp_path: Path) -> None:
 
     assert (repo / "docs/superpowers/plans/a.md").is_file()
     assert not (repo / "docs/plans/a.md").exists()
+
+
+def test_cleanup_rejects_db_path_outside_repo_docgraph(tmp_path: Path) -> None:
+    repo = _repo(tmp_path, {"docs/superpowers/plans/a.md": "# A\n"})
+    bad_paths = [
+        Path("../outside.db"),
+        Path("index.db"),
+        tmp_path.parent / f"{tmp_path.name}-outside.db",
+    ]
+
+    for bad_path in bad_paths:
+        with pytest.raises(PathSafetyError):
+            build_cleanup_plan(repo, db_path=bad_path)
 
 
 @pytest.mark.parametrize("destination_body", ["# A\n", "# Existing\n"])
@@ -199,6 +306,55 @@ def test_apply_accepts_persisted_reviewed_plan_file(tmp_path: Path) -> None:
 
     assert result.applied is True
     assert (repo / "docs/plans/a.md").is_file()
+
+
+def test_plan_id_changes_when_queued_lifecycle_candidate_status_changes(
+    tmp_path: Path,
+) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/superpowers/plans/lifecycle.md": (
+                "# Lifecycle\n\n## Agent Index\n- **Kind:** plan\n- **Status:** implemented\n"
+            ),
+        },
+    )
+    implemented_plan = build_cleanup_plan(repo)
+
+    (repo / "docs/superpowers/plans/lifecycle.md").write_text(
+        "# Lifecycle\n\n## Agent Index\n- **Kind:** plan\n- **Status:** retired\n",
+        encoding="utf-8",
+    )
+    retired_plan = build_cleanup_plan(repo)
+
+    assert implemented_plan.queued_doc_retirements[0].reason == "implemented lifecycle candidate"
+    assert retired_plan.queued_doc_retirements[0].reason == "retired lifecycle candidate"
+    assert retired_plan.plan_id != implemented_plan.plan_id
+
+
+def test_strict_check_failure_rolls_back_files_and_reindexes_db(tmp_path: Path) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/superpowers/plans/a.md": "# A\n\nSee [Topic](../../topic.md).\n",
+            "docs/topic.md": "# Topic\n",
+            "docs/ref.md": "See [A](superpowers/plans/a.md).\n",
+        },
+    )
+    plan = build_cleanup_plan(repo)
+
+    with pytest.raises(CleanupApplyError, match="strict check failed"):
+        apply_cleanup_plan(repo, plan=plan, plan_id=plan.plan_id, confirm=True)
+
+    assert (repo / "docs/superpowers/plans/a.md").read_text(encoding="utf-8") == (
+        "# A\n\nSee [Topic](../../topic.md).\n"
+    )
+    assert not (repo / "docs/plans/a.md").exists()
+    assert (repo / "docs/ref.md").read_text(encoding="utf-8") == (
+        "See [A](superpowers/plans/a.md).\n"
+    )
+    assert "docs/superpowers/plans/a.md" in _indexed_paths(repo)
+    assert "docs/plans/a.md" not in _indexed_paths(repo)
 
 
 def test_forced_strict_check_failure_rolls_back_reference_rewrites_and_moves(

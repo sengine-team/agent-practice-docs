@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import posixpath
+import subprocess
 import tempfile
 import uuid
 from collections import defaultdict
@@ -24,6 +25,7 @@ from docgraph.operation_txn import (
     capture_manifest_operation,
 )
 from docgraph.path_safety import (
+    PathSafetyError,
     validate_destination_path,
     validate_operations_dir,
     validate_repo_relative_path,
@@ -170,7 +172,7 @@ def build_cleanup_plan(
         for source, destination in sorted(replacements.items())
     ]
 
-    write_set_paths = _write_set_paths(operations)
+    write_set_paths = _write_set_paths(operations, queued_retirements)
     candidate_filters = _candidate_filters_payload(
         only_paths=only_paths,
         type_filters=type_filters,
@@ -181,7 +183,7 @@ def build_cleanup_plan(
         config=cfg,
         db_baseline=db_baseline,
         candidate_filters=cast(JsonObject, candidate_filters),
-        operations=[operation.plan_payload() for operation in operations],
+        operations=_identity_operations(operations, queued_retirements),
         destinations=[operation.to_path for operation in operations],
         write_set_paths=write_set_paths,
     )
@@ -231,6 +233,7 @@ def apply_cleanup_plan(
         raise CleanupApplyError(
             "cleanup plan has blocking reasons: " + "; ".join(current_plan.blocking_reasons)
         )
+    _ensure_clean_write_set(repo_root, current_plan)
 
     cfg = load_config(repo_root)
     docs = _discover_doc_paths(repo_root, cfg)
@@ -257,8 +260,11 @@ def apply_cleanup_plan(
         rollback_error: CleanupApplyError | None = None
         try:
             _rollback(repo_root, applied_operations)
+            _reindex_current_files(repo_root, index_db)
         except CleanupApplyError as rollback_exc:
             rollback_error = rollback_exc
+        except Exception as rollback_exc:
+            rollback_error = CleanupApplyError(f"rollback reindex failed: {rollback_exc}")
 
         if rollback_error is None:
             _write_manifest(
@@ -316,10 +322,21 @@ def cleanup_manifest_relpath(plan_id: str) -> str:
 
 def _default_db_path(repo_root: Path, db_path: Path | None) -> Path:
     if db_path is None:
-        return repo_root / ".docgraph" / "index.db"
-    if db_path.is_absolute():
-        return db_path
-    return repo_root / db_path
+        rel_path = ".docgraph/index.db"
+    elif db_path.is_absolute():
+        try:
+            rel_path = db_path.resolve().relative_to(repo_root.resolve()).as_posix()
+        except ValueError as exc:
+            raise PathSafetyError(f"db_path escapes repo root: {db_path}") from exc
+    else:
+        rel_path = validate_repo_relative_path(db_path)
+
+    rel = PurePosixPath(rel_path)
+    docgraph_root = PurePosixPath(".docgraph")
+    if rel == docgraph_root or not rel.is_relative_to(docgraph_root):
+        raise PathSafetyError(f"db_path must be under .docgraph: {db_path}")
+    validate_destination_path(repo_root, rel_path)
+    return repo_root / rel_path
 
 
 def _discover_doc_paths(repo_root: Path, cfg: Config) -> tuple[str, ...]:
@@ -486,13 +503,36 @@ def _relative_from_source(source_rel: str, target_repo_path: str) -> str:
     return posixpath.relpath(target_repo_path, start=source_dir)
 
 
-def _write_set_paths(operations: Sequence[CleanupMoveOperation]) -> tuple[str, ...]:
+def _identity_operations(
+    operations: Sequence[CleanupMoveOperation],
+    queued_retirements: Sequence[QueuedDocRetirement],
+) -> list[JsonObject]:
+    return [
+        *[operation.plan_payload() for operation in operations],
+        *[
+            {
+                "type": "doc_retirer_required",
+                "path": retirement.path,
+                "reason": retirement.reason,
+                "recommended_tool": retirement.recommended_tool,
+            }
+            for retirement in queued_retirements
+        ],
+    ]
+
+
+def _write_set_paths(
+    operations: Sequence[CleanupMoveOperation],
+    queued_retirements: Sequence[QueuedDocRetirement] = (),
+) -> tuple[str, ...]:
     paths: set[str] = set()
     for operation in operations:
         paths.add(operation.from_path)
         paths.add(operation.to_path)
         for update in operation.reference_updates:
             paths.add(update.path)
+    for retirement in queued_retirements:
+        paths.add(retirement.path)
     return tuple(sorted(paths))
 
 
@@ -534,6 +574,21 @@ def _reviewed_plan(
 
     raw_data: object = json.loads(plan_file.read_text(encoding="utf-8"))
     return CleanupPlan.model_validate(raw_data)
+
+
+def _ensure_clean_write_set(repo_root: Path, plan: CleanupPlan) -> None:
+    write_set = _write_set_paths(plan.proposed_operations, plan.queued_doc_retirements)
+    if not write_set:
+        return
+    result = subprocess.run(
+        ["git", "-C", str(repo_root), "status", "--porcelain", "--", *write_set],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    dirty = [line for line in result.stdout.splitlines() if line.strip()]
+    if dirty:
+        raise CleanupApplyError("dirty write-set files: " + "; ".join(dirty))
 
 
 def _filters_from_plan(plan: CleanupPlan) -> tuple[tuple[str, ...], tuple[str, ...]]:
@@ -679,11 +734,7 @@ def _apply_edits(original: bytes, edits: Sequence[_ReferenceEdit]) -> bytes:
 
 
 def _run_post_apply_checks(repo_root: Path, db_path: Path) -> CleanupCheckResult:
-    cfg = load_config(repo_root)
-    filesystem_cfg = cfg.model_copy(update={"mode": "filesystem"})
-    validate_operations_dir(repo_root)
-    db_path.parent.mkdir(parents=True, exist_ok=True)
-    index = build_index(repo_root, filesystem_cfg, db_path, semantic=False)
+    index = _reindex_current_files(repo_root, db_path)
     issues = list_issues(index)
     errors = [issue for issue in issues if issue.severity == "error"]
     if errors:
@@ -692,6 +743,14 @@ def _run_post_apply_checks(repo_root: Path, db_path: Path) -> CleanupCheckResult
             f"strict check failed: {len(errors)} error(s); first={first.type} {first.path}"
         )
     return CleanupCheckResult(strict_exit_code=0, issue_count=len(issues), error_count=0)
+
+
+def _reindex_current_files(repo_root: Path, db_path: Path):
+    cfg = load_config(repo_root)
+    filesystem_cfg = cfg.model_copy(update={"mode": "filesystem"})
+    validate_operations_dir(repo_root)
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    return build_index(repo_root, filesystem_cfg, db_path, semantic=False)
 
 
 def _rollback(repo_root: Path, applied_operations: Sequence[ManifestOperation]) -> None:
