@@ -151,6 +151,11 @@ and working in-process.
 - Document/support `DOCGRAPH_SEMANTIC_MODE=inproc` as the supported fallback when
   the daemon misbehaves (verified working here), and consider auto-falling back to
   inproc on repeated daemon-handshake failure.
+- Prune stale per-worktree daemon registrations: the metadata file accrued 8+
+  entries from different installs/worktrees. `docgraph_semantic_daemon_kill
+  --force` should garbage-collect dead/foreign entries, and the socket key should
+  let co-located worktrees of the same version share one broker instead of each
+  spawning its own.
 
 ## Minor observations (non-blocking)
 
