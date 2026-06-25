@@ -151,6 +151,81 @@ def test_multiword_convention_edge_key_is_used(tmp_path: Path) -> None:
     )
 
 
+def test_evidence_relative_token_resolves_source_relative(tmp_path: Path) -> None:
+    """A ./ or ../ evidence token resolves SOURCE-relative, not repo-root-relative."""
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/specs/a.md": (
+                "# A\n\n"
+                "## Agent Index\n"
+                "- **Kind:** spec\n"
+                "- **Status:** active\n"
+                "- **Evidence:** ../b.md\n"
+            ),
+            "docs/b.md": "# B\n",
+        },
+    )
+    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
+    evid = [
+        e for e in idx.graph.edges if e.kind is EdgeKind.evidence and e.src == "docs/specs/a.md"
+    ]
+    assert len(evid) == 1
+    assert evid[0].dst == "docs/b.md"
+    assert evid[0].resolved is True
+    assert evid[0].external is True
+
+
+def test_evidence_bare_token_resolves_repo_root_first(tmp_path: Path) -> None:
+    """A bare evidence token resolves REPO-ROOT-first (may target non-doc source)."""
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/specs/a.md": (
+                "# A\n\n"
+                "## Agent Index\n"
+                "- **Kind:** spec\n"
+                "- **Status:** active\n"
+                "- **Evidence:** src/x.py\n"
+            ),
+            "src/x.py": "x = 1\n",
+        },
+    )
+    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
+    evid = [
+        e for e in idx.graph.edges if e.kind is EdgeKind.evidence and e.src == "docs/specs/a.md"
+    ]
+    assert len(evid) == 1
+    assert evid[0].dst == "src/x.py"
+    assert evid[0].resolved is True
+    assert evid[0].external is True
+
+
+def test_evidence_bare_token_collision_prefers_repo_root(tmp_path: Path) -> None:
+    """When both a source-relative and a repo-root file exist, bare prefers repo-root."""
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/specs/a.md": (
+                "# A\n\n"
+                "## Agent Index\n"
+                "- **Kind:** spec\n"
+                "- **Status:** active\n"
+                "- **Evidence:** [config](config.py)\n"
+            ),
+            "docs/specs/config.py": "source_relative = 1\n",
+            "config.py": "repo_root = 1\n",
+        },
+    )
+    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
+    evid = [
+        e for e in idx.graph.edges if e.kind is EdgeKind.evidence and e.src == "docs/specs/a.md"
+    ]
+    assert len(evid) == 1
+    assert evid[0].dst == "config.py"  # repo-root wins over docs/specs/config.py
+    assert evid[0].resolved is True
+
+
 def test_build_index_reraises_semantic_daemon_error_in_forced_mode(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
