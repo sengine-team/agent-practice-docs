@@ -22,6 +22,10 @@ Level: I1
 
 ## Active bets
 
+- **Docgraph dogfood hardening** (`draft`, 2026-06-25) — fix the three engine
+  defects this migration surfaced (field-parse scope, evidence-edge path
+  resolution, doc-retirer reference-rewriting safety). See
+  [the hardening spec](../specs/2026-06-25-docgraph-dogfood-hardening-design.md).
 - **Token-efficient summary mode** (`draft`, owner CT) — design at
   `docs/specs/2026-06-24-token-efficient-summary-mode-design.md` *(untracked in
   main checkout, not in this branch)*. Compact `find_docs` payloads,
