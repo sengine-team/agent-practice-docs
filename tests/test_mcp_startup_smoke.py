@@ -69,6 +69,8 @@ def test_status_assertion_requires_expected_backend_and_embeddings() -> None:
 def test_tool_call_payloads_include_explicit_repo(tmp_path: Path) -> None:
     repo = tmp_path / "repo"
 
+    assert "docgraph_search" in mcp_startup_smoke.EXPECTED_TOOLS
+    assert "find_docs" not in mcp_startup_smoke.EXPECTED_TOOLS
     assert mcp_startup_smoke.find_docs_tool_args("needle", 5, repo) == {
         "query": "needle",
         "limit": 5,

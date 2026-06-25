@@ -16,12 +16,12 @@ from mcp import ClientSession
 from mcp.client.stdio import StdioServerParameters, stdio_client
 
 EXPECTED_TOOLS = {
-    "find_docs",
-    "doc_neighbors",
-    "get_doc",
-    "list_issues_tool",
-    "reindex",
-    "status",
+    "docgraph_search",
+    "docgraph_neighbors",
+    "docgraph_show",
+    "docgraph_check",
+    "docgraph_reindex",
+    "docgraph_status",
 }
 FIXTURE_QUERY = "unique boundary smoke token"
 FIXTURE_DOC = "docs/a.md"
@@ -248,13 +248,13 @@ async def _smoke(
         if find_query is not None:
             with anyio.fail_after(tool_timeout_sec):
                 find_result = await session.call_tool(
-                    "find_docs", find_docs_tool_args(find_query, 5, repo)
+                    "docgraph_search", find_docs_tool_args(find_query, 5, repo)
                 )
             assert_find_hits(find_result.model_dump(), expected_paths)
 
         if expected_backend is not None:
             with anyio.fail_after(tool_timeout_sec):
-                status_result = await session.call_tool("status", status_tool_args(repo))
+                status_result = await session.call_tool("docgraph_status", status_tool_args(repo))
             assert_status(status_result.model_dump(), expected_backend)
 
     print("MCP startup smoke passed: " + ", ".join(sorted(tool_names)))
