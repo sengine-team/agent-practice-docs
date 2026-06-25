@@ -435,7 +435,81 @@ def test_build_server_registers_tools(tmp_path: Path) -> None:
         "list_issues_tool",
         "reindex",
         "status",
+        "docgraph_semantic_daemon_status",
+        "docgraph_semantic_daemon_stop",
+        "docgraph_semantic_daemon_kill",
     }
+
+
+def test_mcp_daemon_lifecycle_tools_delegate_without_repo_index(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from docgraph import embed_daemon
+
+    tools = build_tools(_repo(tmp_path))
+    calls: list[str] = []
+
+    def fake_status() -> dict[str, object]:
+        calls.append("status")
+        return {"running": False}
+
+    def fake_stop() -> dict[str, object]:
+        calls.append("stop")
+        return {"ok": True, "stopped": True}
+
+    def fake_kill(*, force: bool = False) -> dict[str, object]:
+        calls.append(f"kill:{force}")
+        return {"ok": True, "killed": True, "signal": "SIGKILL" if force else "SIGTERM"}
+
+    monkeypatch.setattr(embed_daemon, "daemon_status", fake_status)
+    monkeypatch.setattr(embed_daemon, "stop_daemon", fake_stop)
+    monkeypatch.setattr(embed_daemon, "kill_daemon", fake_kill)
+
+    assert tools.docgraph_semantic_daemon_status() == {"running": False}
+    assert tools.docgraph_semantic_daemon_stop() == {"ok": True, "stopped": True}
+    assert tools.docgraph_semantic_daemon_kill(force=True)["signal"] == "SIGKILL"
+    assert calls == ["status", "stop", "kill:True"]
+
+
+def test_mcp_daemon_lifecycle_registered_tools_do_not_build_repo_index(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    import docgraph.server as _srv
+    from docgraph import embed_daemon
+
+    calls: list[str] = []
+
+    def fake_status() -> dict[str, object]:
+        calls.append("status")
+        return {"running": False}
+
+    def fake_stop() -> dict[str, object]:
+        calls.append("stop")
+        return {"ok": True, "stopped": True}
+
+    def fake_kill(*, force: bool = False) -> dict[str, object]:
+        calls.append(f"kill:{force}")
+        return {"ok": True, "killed": True, "signal": "SIGKILL" if force else "SIGTERM"}
+
+    monkeypatch.setattr(embed_daemon, "daemon_status", fake_status)
+    monkeypatch.setattr(embed_daemon, "stop_daemon", fake_stop)
+    monkeypatch.setattr(embed_daemon, "kill_daemon", fake_kill)
+    monkeypatch.setattr(_srv, "build_tools", mock.Mock(side_effect=AssertionError("no index")))
+
+    mcp = _srv.build_server(_repo(tmp_path))
+    status_result = asyncio.run(mcp.call_tool("docgraph_semantic_daemon_status", {}))
+    stop_result = asyncio.run(mcp.call_tool("docgraph_semantic_daemon_stop", {}))
+    kill_result = asyncio.run(mcp.call_tool("docgraph_semantic_daemon_kill", {"force": True}))
+
+    status_payload = json_object(cast(tuple[object, dict[str, object]], status_result)[1])
+    stop_payload = json_object(cast(tuple[object, dict[str, object]], stop_result)[1])
+    kill_payload = json_object(cast(tuple[object, dict[str, object]], kill_result)[1])
+    assert json_object(status_payload["result"])["running"] is False
+    assert json_object(stop_payload["result"])["stopped"] is True
+    assert json_object(kill_payload["result"])["signal"] == "SIGKILL"
+    assert calls == ["status", "stop", "kill:True"]
 
 
 def test_build_server_lists_tools_without_building_index(tmp_path: Path) -> None:

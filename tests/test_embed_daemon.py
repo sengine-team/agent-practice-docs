@@ -3,8 +3,11 @@ from __future__ import annotations
 # pyright: reportPrivateUsage=false
 import json
 import os
+import signal
 import socket
 import stat
+import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -21,6 +24,14 @@ def _bound_stale_socket(path: Path) -> None:
         sock.bind(str(path))
     finally:
         sock.close()
+
+
+def _always_pid_alive(_pid: int) -> bool:
+    return True
+
+
+def _daemon_command(_pid: int) -> list[str]:
+    return ["daemon"]
 
 
 def test_socket_path_is_stable_and_keyed_by_device(
@@ -723,6 +734,438 @@ def test_request_once_times_out_when_daemon_does_not_respond(tmp_path: Path) -> 
 
     thread.join(timeout=1)
     assert elapsed < 0.3
+
+
+def test_daemon_status_does_not_spawn_when_socket_is_missing(tmp_path: Path) -> None:
+    path = tmp_path / "missing.sock"
+
+    status = embed_daemon.daemon_status(path)
+
+    assert status["socket"] == str(path)
+    assert status["socket_exists"] is False
+    assert status["connectable"] is False
+    assert status["metadata_exists"] is False
+    assert status["running"] is False
+    assert "metadata_binding_error" not in status
+
+
+def test_stop_daemon_sends_nonce_shutdown_without_spawning(tmp_path: Path) -> None:
+    path = tmp_path / "shutdown.sock"
+    embed_daemon._write_metadata(path, nonce="secret", pid=None, command=None)
+    thread = threading.Thread(
+        target=lambda: embed_daemon.serve(path, idle_ttl_sec=30.0, expected_nonce="secret"),
+    )
+    thread.start()
+    deadline = time.monotonic() + 1
+    while not path.exists():
+        assert time.monotonic() < deadline
+        time.sleep(0.01)
+
+    result = embed_daemon.stop_daemon(path, timeout_sec=1.0)
+
+    thread.join(timeout=1)
+    assert result["ok"] is True
+    assert result["stopped"] is True
+    assert not thread.is_alive()
+    assert not path.exists()
+    assert not embed_daemon._metadata_path(path).exists()
+
+
+def test_stop_daemon_refuses_metadata_for_different_socket(tmp_path: Path) -> None:
+    path = tmp_path / "shutdown-target.sock"
+    other_path = tmp_path / "shutdown-other.sock"
+    metadata_path = embed_daemon._metadata_path(path)
+    embed_daemon._write_metadata(other_path, nonce="secret", pid=None, command=None)
+    embed_daemon._metadata_path(other_path).replace(metadata_path)
+    thread = threading.Thread(
+        target=lambda: embed_daemon.serve(path, idle_ttl_sec=30.0, expected_nonce="secret"),
+    )
+    thread.start()
+    deadline = time.monotonic() + 1
+    while not path.exists():
+        assert time.monotonic() < deadline
+        time.sleep(0.01)
+
+    try:
+        result = embed_daemon.stop_daemon(path, timeout_sec=0.2)
+
+        assert result["ok"] is False
+        assert result["stopped"] is False
+        assert "does not match socket" in str(result["reason"])
+        assert thread.is_alive()
+    finally:
+        if thread.is_alive() and path.exists():
+            embed_daemon._request_once(
+                path,
+                {"op": "shutdown"},
+                nonce="secret",
+                timeout_sec=1.0,
+            )
+        thread.join(timeout=1)
+        metadata_path.unlink(missing_ok=True)
+
+
+def test_stop_daemon_refuses_metadata_for_different_source(tmp_path: Path) -> None:
+    path = tmp_path / "shutdown-source.sock"
+    metadata_path = embed_daemon._metadata_path(path)
+    metadata_path.write_text(
+        json.dumps(
+            {
+                "command": None,
+                "nonce": "secret",
+                "pid": None,
+                "protocol": embed_daemon.PROTOCOL_VERSION,
+                "socket": str(path),
+                "source": "/tmp/other-docgraph/embed_daemon.py",
+            }
+        ),
+        encoding="utf-8",
+    )
+    os.chmod(metadata_path, 0o600)
+    thread = threading.Thread(
+        target=lambda: embed_daemon.serve(path, idle_ttl_sec=30.0, expected_nonce="secret"),
+    )
+    thread.start()
+    deadline = time.monotonic() + 1
+    while not path.exists():
+        assert time.monotonic() < deadline
+        time.sleep(0.01)
+
+    try:
+        result = embed_daemon.stop_daemon(path, timeout_sec=0.2)
+
+        assert result["ok"] is False
+        assert result["stopped"] is False
+        assert "does not match source" in str(result["reason"])
+        assert thread.is_alive()
+    finally:
+        if thread.is_alive() and path.exists():
+            embed_daemon._request_once(
+                path,
+                {"op": "shutdown"},
+                nonce="secret",
+                timeout_sec=1.0,
+            )
+        thread.join(timeout=1)
+        metadata_path.unlink(missing_ok=True)
+
+
+def test_stop_daemon_requires_shutdown_ack(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = tmp_path / "shutdown-no-ack.sock"
+    _bound_stale_socket(path)
+    embed_daemon._write_metadata(path, nonce="secret", pid=None, command=None)
+
+    def fake_can_connect(_path: Path, *, timeout_sec: float = 0.05) -> bool:
+        return True
+
+    def no_ack_request(
+        _path: Path,
+        _message: dict[str, object],
+        *,
+        nonce: str | None = None,
+        timeout_sec: float = embed_daemon.CLIENT_REQUEST_TIMEOUT_SEC,
+    ) -> object | None:
+        return None
+
+    def fake_wait_for_path_absent(_path: Path, _timeout_sec: float) -> bool:
+        return True
+
+    monkeypatch.setattr(embed_daemon, "_can_connect", fake_can_connect)
+    monkeypatch.setattr(embed_daemon, "_request_once", no_ack_request)
+    monkeypatch.setattr(embed_daemon, "_wait_for_path_absent", fake_wait_for_path_absent)
+
+    result = embed_daemon.stop_daemon(path, timeout_sec=0.1)
+
+    assert result["ok"] is False
+    assert result["stopped"] is False
+    assert "shutdown was not acknowledged" in str(result["reason"])
+
+
+def test_daemon_status_does_not_report_running_from_mismatched_metadata(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "status-target.sock"
+    other_path = tmp_path / "status-other.sock"
+    command = embed_daemon._process_command(os.getpid())
+    assert command is not None
+    embed_daemon._write_metadata(other_path, nonce="secret", pid=os.getpid(), command=command)
+    embed_daemon._metadata_path(other_path).replace(embed_daemon._metadata_path(path))
+
+    status = embed_daemon.daemon_status(path)
+
+    assert status["socket_exists"] is False
+    assert status["metadata_exists"] is True
+    assert status["pid_alive"] is True
+    assert status["command_matches"] is True
+    assert status["running"] is False
+    assert "does not match socket" in str(status["metadata_binding_error"])
+
+
+def test_kill_daemon_signals_only_matching_recorded_process(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "kill.sock"
+    metadata_path = embed_daemon._metadata_path(path)
+    embed_daemon._write_metadata(path, nonce="secret", pid=4242, command=["daemon"])
+    killed: list[tuple[int, int]] = []
+
+    def fake_pid_is_alive(pid: int) -> bool:
+        assert pid == 4242
+        return not killed
+
+    def fake_process_command(pid: int) -> list[str] | None:
+        assert pid == 4242
+        return ["daemon"]
+
+    def fake_kill(pid: int, sig: int) -> None:
+        killed.append((pid, sig))
+
+    monkeypatch.setattr(embed_daemon, "_pid_is_alive", fake_pid_is_alive)
+    monkeypatch.setattr(embed_daemon, "_process_command", fake_process_command)
+    monkeypatch.setattr(embed_daemon.os, "kill", fake_kill)
+
+    result = embed_daemon.kill_daemon(path, force=True, timeout_sec=0.1)
+
+    assert result["ok"] is True
+    assert result["killed"] is True
+    assert result["pid"] == 4242
+    assert result["signal"] == "SIGKILL"
+    assert killed == [(4242, signal.SIGKILL)]
+    assert not metadata_path.exists()
+
+
+def test_kill_daemon_treats_non_child_zombie_as_exited(tmp_path: Path) -> None:
+    path = tmp_path / "non-child-zombie.sock"
+    metadata_path = embed_daemon._metadata_path(path)
+    pid_file = tmp_path / "child.pid"
+    parent_code = (
+        "import subprocess, sys, time\n"
+        "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)'])\n"
+        "open(sys.argv[1], 'w', encoding='utf-8').write(str(child.pid))\n"
+        "time.sleep(30)\n"
+    )
+    parent = subprocess.Popen(
+        [sys.executable, "-c", parent_code, str(pid_file)],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    child_pid: int | None = None
+    try:
+        deadline = time.monotonic() + 2
+        while time.monotonic() < deadline and child_pid is None:
+            if pid_file.exists():
+                child_pid = int(pid_file.read_text(encoding="utf-8"))
+                break
+            time.sleep(0.01)
+        assert child_pid is not None
+        command: list[str] | None = None
+        deadline = time.monotonic() + 1
+        while time.monotonic() < deadline and command is None:
+            command = embed_daemon._process_command(child_pid)
+            if command is None:
+                time.sleep(0.01)
+        assert command is not None
+        embed_daemon._write_metadata(path, nonce="secret", pid=child_pid, command=command)
+
+        result = embed_daemon.kill_daemon(path, force=True, timeout_sec=1.0)
+
+        assert result["ok"] is True
+        assert result["killed"] is True
+        assert not metadata_path.exists()
+    finally:
+        parent.kill()
+        parent.wait(timeout=1)
+
+
+def test_kill_daemon_refuses_command_mismatch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "mismatch.sock"
+    metadata_path = embed_daemon._metadata_path(path)
+    embed_daemon._write_metadata(path, nonce="secret", pid=4242, command=["daemon"])
+
+    def fake_pid_is_alive(pid: int) -> bool:
+        assert pid == 4242
+        return True
+
+    def fake_process_command(pid: int) -> list[str] | None:
+        assert pid == 4242
+        return ["different-process"]
+
+    def fail_kill(_pid: int, _sig: int) -> None:
+        raise AssertionError("must not signal command-mismatched process")
+
+    monkeypatch.setattr(embed_daemon, "_pid_is_alive", fake_pid_is_alive)
+    monkeypatch.setattr(embed_daemon, "_process_command", fake_process_command)
+    monkeypatch.setattr(embed_daemon.os, "kill", fail_kill)
+
+    result = embed_daemon.kill_daemon(path, force=True, timeout_sec=0.1)
+
+    assert result["ok"] is False
+    assert result["killed"] is False
+    assert "recorded daemon is not alive" in str(result["reason"])
+    assert metadata_path.exists()
+
+
+def test_kill_daemon_reaps_child_and_cleans_metadata(tmp_path: Path) -> None:
+    path = tmp_path / "child-kill.sock"
+    metadata_path = embed_daemon._metadata_path(path)
+    process = subprocess.Popen(
+        [sys.executable, "-c", "import time; time.sleep(30)"],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        deadline = time.monotonic() + 1
+        command: list[str] | None = None
+        while time.monotonic() < deadline and command is None:
+            command = embed_daemon._process_command(process.pid)
+            if command is None:
+                time.sleep(0.01)
+        assert command is not None
+        embed_daemon._write_metadata(path, nonce="secret", pid=process.pid, command=command)
+
+        result = embed_daemon.kill_daemon(path, force=True, timeout_sec=1.0)
+
+        assert result["ok"] is True
+        assert result["killed"] is True
+        assert not metadata_path.exists()
+    finally:
+        if process.poll() is None:
+            process.kill()
+            try:
+                process.wait(timeout=1)
+            except ChildProcessError:
+                pass
+
+
+def test_kill_daemon_refuses_metadata_missing_nonce(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "missing-nonce.sock"
+    metadata_path = embed_daemon._metadata_path(path)
+    metadata_path.write_text(
+        json.dumps(
+            {
+                "command": ["daemon"],
+                "pid": 4242,
+                "protocol": embed_daemon.PROTOCOL_VERSION,
+                "socket": str(path),
+                "source": str(Path(embed_daemon.__file__).resolve()),
+            }
+        ),
+        encoding="utf-8",
+    )
+    os.chmod(metadata_path, 0o600)
+
+    def fail_kill(_pid: int, _sig: int) -> None:
+        raise AssertionError("must not signal when metadata is missing nonce")
+
+    monkeypatch.setattr(embed_daemon, "_pid_is_alive", _always_pid_alive)
+    monkeypatch.setattr(embed_daemon, "_process_command", _daemon_command)
+    monkeypatch.setattr(embed_daemon.os, "kill", fail_kill)
+
+    result = embed_daemon.kill_daemon(path, force=True, timeout_sec=0.1)
+
+    assert result["ok"] is False
+    assert result["killed"] is False
+    assert "missing nonce" in str(result["reason"])
+    assert metadata_path.exists()
+
+
+def test_kill_daemon_refuses_metadata_for_different_socket(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "target.sock"
+    other_path = tmp_path / "other.sock"
+    metadata_path = embed_daemon._metadata_path(path)
+    embed_daemon._write_metadata(other_path, nonce="secret", pid=4242, command=["daemon"])
+    embed_daemon._metadata_path(other_path).replace(metadata_path)
+
+    def fail_kill(_pid: int, _sig: int) -> None:
+        raise AssertionError("must not signal when metadata belongs to another socket")
+
+    monkeypatch.setattr(embed_daemon, "_pid_is_alive", _always_pid_alive)
+    monkeypatch.setattr(embed_daemon, "_process_command", _daemon_command)
+    monkeypatch.setattr(embed_daemon.os, "kill", fail_kill)
+
+    result = embed_daemon.kill_daemon(path, force=True, timeout_sec=0.1)
+
+    assert result["ok"] is False
+    assert result["killed"] is False
+    assert "does not match socket" in str(result["reason"])
+    assert metadata_path.exists()
+
+
+def test_kill_daemon_refuses_metadata_for_different_source(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "source-mismatch.sock"
+    metadata_path = embed_daemon._metadata_path(path)
+    metadata_path.write_text(
+        json.dumps(
+            {
+                "command": ["daemon"],
+                "nonce": "secret",
+                "pid": 4242,
+                "protocol": embed_daemon.PROTOCOL_VERSION,
+                "socket": str(path),
+                "source": "/tmp/other-docgraph/embed_daemon.py",
+            }
+        ),
+        encoding="utf-8",
+    )
+    os.chmod(metadata_path, 0o600)
+
+    def fail_kill(_pid: int, _sig: int) -> None:
+        raise AssertionError("must not signal when metadata belongs to another source")
+
+    monkeypatch.setattr(embed_daemon, "_pid_is_alive", _always_pid_alive)
+    monkeypatch.setattr(embed_daemon, "_process_command", _daemon_command)
+    monkeypatch.setattr(embed_daemon.os, "kill", fail_kill)
+
+    result = embed_daemon.kill_daemon(path, force=True, timeout_sec=0.1)
+
+    assert result["ok"] is False
+    assert result["killed"] is False
+    assert "does not match source" in str(result["reason"])
+    assert metadata_path.exists()
+
+
+def test_shutdown_requires_nonce_even_when_server_was_started_without_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "shutdown-no-nonce.sock"
+
+    def fail_handle(_message: dict[str, object]) -> dict[str, object]:
+        raise AssertionError("shutdown without a configured nonce must not reach handler")
+
+    monkeypatch.setattr(embed_daemon, "_handle_request", fail_handle)
+    thread = threading.Thread(
+        target=lambda: embed_daemon.serve(path, idle_ttl_sec=0.5),
+    )
+    thread.start()
+    deadline = time.monotonic() + 1
+    while not embed_daemon._can_connect(path):
+        assert time.monotonic() < deadline
+        time.sleep(0.01)
+
+    client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        client.settimeout(1)
+        client.connect(str(path))
+        client.sendall(json.dumps({"op": "shutdown"}).encode("utf-8") + b"\n")
+        line = client.recv(4096)
+    finally:
+        client.close()
+
+    response = json.loads(line.decode("utf-8"))
+    assert response["ok"] is False
+    assert "shutdown requires nonce" in response["error"]
+    thread.join(timeout=2)
+    assert not thread.is_alive()
 
 
 def test_read_line_limited_uses_total_timeout_not_per_recv() -> None:

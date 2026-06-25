@@ -152,6 +152,21 @@ class Tools:
                 "reindexed_at": self.index.reindexed_at,
             }
 
+    def docgraph_semantic_daemon_status(self) -> McpObject:
+        from docgraph import embed_daemon
+
+        return embed_daemon.daemon_status()
+
+    def docgraph_semantic_daemon_stop(self) -> McpObject:
+        from docgraph import embed_daemon
+
+        return embed_daemon.stop_daemon()
+
+    def docgraph_semantic_daemon_kill(self, *, force: bool = False) -> McpObject:
+        from docgraph import embed_daemon
+
+        return embed_daemon.kill_daemon(force=force)
+
 
 def build_tools(repo: Path, *, semantic: bool = False) -> Tools:
     cfg = load_config(repo)
@@ -235,9 +250,40 @@ def build_server(repo: Path) -> FastMCP:
         """Health summary: node/edge/issue counts, backend, embeddings availability."""
         return lazy_tools.get(repo).status()
 
+    @mcp.tool()
+    def docgraph_semantic_daemon_status() -> McpObject:
+        """Report semantic daemon process/socket state without spawning it."""
+        from docgraph import embed_daemon
+
+        return embed_daemon.daemon_status()
+
+    @mcp.tool()
+    def docgraph_semantic_daemon_stop() -> McpObject:
+        """Ask the running semantic daemon to shut down gracefully."""
+        from docgraph import embed_daemon
+
+        return embed_daemon.stop_daemon()
+
+    @mcp.tool()
+    def docgraph_semantic_daemon_kill(force: bool = False) -> McpObject:
+        """Signal the recorded semantic daemon after validating private metadata."""
+        from docgraph import embed_daemon
+
+        return embed_daemon.kill_daemon(force=force)
+
     if not all(
         callable(tool)
-        for tool in (find_docs, doc_neighbors, get_doc, list_issues_tool, reindex, status)
+        for tool in (
+            find_docs,
+            doc_neighbors,
+            get_doc,
+            list_issues_tool,
+            reindex,
+            status,
+            docgraph_semantic_daemon_status,
+            docgraph_semantic_daemon_stop,
+            docgraph_semantic_daemon_kill,
+        )
     ):
         raise RuntimeError("MCP tool registration failed")
 

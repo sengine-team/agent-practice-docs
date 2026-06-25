@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import secrets
+import signal
 import socket
 import stat
 import struct
@@ -21,6 +22,7 @@ DEFAULT_IDLE_TTL_SEC = 300.0
 STARTUP_TIMEOUT_SEC = 30.0
 CLIENT_REQUEST_TIMEOUT_SEC = 30.0
 SERVER_READ_TIMEOUT_SEC = 5.0
+DAEMON_CONTROL_TIMEOUT_SEC = 2.0
 MAX_REQUEST_BYTES = 1_048_576
 MAX_RESPONSE_BYTES = 67_108_864
 MAX_METADATA_BYTES = 16_384
@@ -118,6 +120,220 @@ def request(op: str, payload: JsonObject) -> object | None:
         return None
 
 
+def daemon_status(path: Path | None = None) -> JsonObject:
+    target = path or socket_path()
+    metadata_path = _metadata_path(target)
+    socket_stat = _lstat(target)
+    metadata_stat = _lstat(metadata_path)
+    connectable = _can_connect(target) if socket_stat is not None else False
+    status: JsonObject = {
+        "socket": str(target),
+        "metadata": str(metadata_path),
+        "socket_exists": socket_stat is not None,
+        "connectable": connectable,
+        "metadata_exists": metadata_stat is not None,
+        "pid": None,
+        "pid_alive": False,
+        "command_matches": None,
+        "has_nonce": False,
+        "running": connectable,
+    }
+    try:
+        metadata = _read_metadata(target)
+    except Exception as exc:
+        status["metadata_error"] = str(exc)
+        return status
+    status["has_nonce"] = metadata.nonce is not None
+    status["pid"] = metadata.pid
+    binding_error = _metadata_binding_error(metadata, target) if metadata_stat is not None else None
+    if binding_error is not None:
+        status["metadata_binding_error"] = binding_error
+    if metadata.pid is None:
+        return status
+    pid_alive = _pid_is_alive(metadata.pid)
+    status["pid_alive"] = pid_alive
+    if metadata.command is not None:
+        actual_command = _process_command(metadata.pid)
+        command_matches = actual_command == metadata.command
+        status["command_matches"] = command_matches
+        if binding_error is None:
+            status["running"] = connectable or (pid_alive and command_matches)
+    return status
+
+
+def stop_daemon(
+    path: Path | None = None,
+    *,
+    timeout_sec: float = DAEMON_CONTROL_TIMEOUT_SEC,
+) -> JsonObject:
+    target = path or socket_path()
+    before = daemon_status(target)
+    if before.get("connectable") is not True:
+        return {
+            "ok": False,
+            "stopped": False,
+            "reason": "daemon socket is not connectable",
+            "status": before,
+        }
+    try:
+        metadata = _read_metadata(target)
+    except Exception as exc:
+        return {
+            "ok": False,
+            "stopped": False,
+            "reason": f"could not read daemon metadata: {exc}",
+            "status": before,
+        }
+    if metadata.nonce is None:
+        return {
+            "ok": False,
+            "stopped": False,
+            "reason": "daemon metadata is missing nonce",
+            "status": before,
+        }
+    binding_error = _metadata_binding_error(metadata, target)
+    if binding_error is not None:
+        return {
+            "ok": False,
+            "stopped": False,
+            "reason": binding_error,
+            "status": before,
+        }
+    try:
+        result = _request_once(
+            target,
+            {"op": "shutdown"},
+            nonce=metadata.nonce,
+            timeout_sec=timeout_sec,
+        )
+    except Exception as exc:
+        return {
+            "ok": False,
+            "stopped": False,
+            "reason": f"daemon shutdown request failed: {exc}",
+            "status": before,
+        }
+    try:
+        ack = _json_object(result)
+    except TypeError:
+        ack = None
+    if ack is None or ack.get("stopping") is not True:
+        return {
+            "ok": False,
+            "stopped": False,
+            "reason": "daemon shutdown was not acknowledged",
+            "result": result,
+            "status": before,
+        }
+    socket_removed = _wait_for_path_absent(target, timeout_sec)
+    pid_exited = True
+    if socket_removed and metadata.pid is not None:
+        pid_exited = _wait_for_pid_exit(metadata.pid, timeout_sec)
+    cleanup_error: str | None = None
+    if socket_removed and pid_exited:
+        try:
+            _remove_stale_metadata_or_raise(target)
+        except Exception as exc:
+            cleanup_error = str(exc)
+    stopped = socket_removed and pid_exited and cleanup_error is None
+    response: JsonObject = {
+        "ok": stopped,
+        "stopped": stopped,
+        "result": result,
+        "status": daemon_status(target),
+    }
+    if cleanup_error is not None:
+        response["cleanup_error"] = cleanup_error
+    if not socket_removed:
+        response["reason"] = "daemon socket remained after shutdown request"
+    elif not pid_exited:
+        response["reason"] = "daemon pid remained alive after shutdown request"
+    return response
+
+
+def kill_daemon(
+    path: Path | None = None,
+    *,
+    force: bool = False,
+    timeout_sec: float = DAEMON_CONTROL_TIMEOUT_SEC,
+) -> JsonObject:
+    target = path or socket_path()
+    before = daemon_status(target)
+    try:
+        metadata = _read_metadata(target)
+    except Exception as exc:
+        return {
+            "ok": False,
+            "killed": False,
+            "reason": f"could not read daemon metadata: {exc}",
+            "status": before,
+        }
+    if metadata.nonce is None:
+        return {
+            "ok": False,
+            "killed": False,
+            "reason": "daemon metadata is missing nonce",
+            "status": before,
+        }
+    if metadata.pid is None or metadata.command is None:
+        return {
+            "ok": False,
+            "killed": False,
+            "reason": "daemon metadata is missing pid or command",
+            "status": before,
+        }
+    binding_error = _metadata_binding_error(metadata, target)
+    if binding_error is not None:
+        return {
+            "ok": False,
+            "killed": False,
+            "reason": binding_error,
+            "status": before,
+        }
+    if not _recorded_daemon_is_alive(metadata):
+        return {
+            "ok": False,
+            "killed": False,
+            "reason": "recorded daemon is not alive with the recorded command",
+            "status": before,
+        }
+    sig = signal.SIGKILL if force else signal.SIGTERM
+    try:
+        os.kill(metadata.pid, sig)
+    except OSError as exc:
+        return {
+            "ok": False,
+            "killed": False,
+            "reason": f"could not signal daemon: {exc}",
+            "pid": metadata.pid,
+            "signal": signal.Signals(sig).name,
+            "status": before,
+        }
+    exited = _wait_for_pid_exit(metadata.pid, timeout_sec)
+    cleanup_error: str | None = None
+    if exited:
+        try:
+            if _lstat(target) is None:
+                _remove_stale_metadata_or_raise(target)
+            else:
+                _remove_stale_socket_or_raise(target)
+        except Exception as exc:
+            cleanup_error = str(exc)
+    killed = exited and cleanup_error is None
+    response: JsonObject = {
+        "ok": killed,
+        "killed": killed,
+        "pid": metadata.pid,
+        "signal": signal.Signals(sig).name,
+        "status": daemon_status(target),
+    }
+    if not exited:
+        response["reason"] = "daemon pid remained alive after signal"
+    if cleanup_error is not None:
+        response["cleanup_error"] = cleanup_error
+    return response
+
+
 def serve(
     path: Path,
     *,
@@ -151,10 +367,12 @@ def serve(
                 continue
             with conn:
                 try:
-                    was_activity = _serve_connection(conn, expected_nonce=expected_nonce)
+                    result = _serve_connection(conn, expected_nonce=expected_nonce)
                 except OSError:
                     continue
-            if was_activity:
+            if result == "shutdown":
+                return 0
+            if result:
                 last_used = time.monotonic()
     finally:
         server.close()
@@ -222,10 +440,14 @@ class _DaemonMetadata:
         nonce: str | None,
         pid: int | None,
         command: list[str] | None,
+        socket_path: str | None,
+        source: str | None,
     ) -> None:
         self.nonce = nonce
         self.pid = pid
         self.command = command
+        self.socket_path = socket_path
+        self.source = source
 
 
 class _MetadataState:
@@ -354,7 +576,13 @@ def _read_metadata(path: Path) -> _DaemonMetadata:
     try:
         fd = _open_metadata_fd(metadata_path)
     except FileNotFoundError:
-        return _DaemonMetadata(nonce=None, pid=None, command=None)
+        return _DaemonMetadata(
+            nonce=None,
+            pid=None,
+            command=None,
+            socket_path=None,
+            source=None,
+        )
     try:
         st_result = os.fstat(fd)
         if not stat.S_ISREG(st_result.st_mode):
@@ -379,6 +607,8 @@ def _read_metadata(path: Path) -> _DaemonMetadata:
         nonce = metadata.get("nonce")
         pid = metadata.get("pid")
         raw_command = metadata.get("command")
+        raw_socket = metadata.get("socket")
+        raw_source = metadata.get("source")
         command: list[str] | None = None
         if isinstance(raw_command, list):
             command_items = cast(list[object], raw_command)
@@ -388,6 +618,8 @@ def _read_metadata(path: Path) -> _DaemonMetadata:
             nonce=nonce if isinstance(nonce, str) and nonce else None,
             pid=pid if isinstance(pid, int) and pid > 0 else None,
             command=command if command else None,
+            socket_path=raw_socket if isinstance(raw_socket, str) and raw_socket else None,
+            source=raw_source if isinstance(raw_source, str) and raw_source else None,
         )
     finally:
         os.close(fd)
@@ -502,6 +734,14 @@ def _recorded_daemon_is_alive(metadata: _DaemonMetadata) -> bool:
     return actual_command == metadata.command
 
 
+def _metadata_binding_error(metadata: _DaemonMetadata, path: Path) -> str | None:
+    if metadata.socket_path != str(path):
+        return "daemon metadata does not match socket"
+    if metadata.source != str(Path(__file__).resolve()):
+        return "daemon metadata does not match source"
+    return None
+
+
 def _remove_stale_metadata_or_raise(path: Path) -> None:
     metadata_state = _metadata_for_stale_cleanup(path)
     if metadata_state.unsafe_error is not None:
@@ -575,6 +815,57 @@ def _wait_for_socket(path: Path, timeout_sec: float) -> None:
     raise RuntimeError(f"embedding daemon did not start: {path}")
 
 
+def _wait_for_path_absent(path: Path, timeout_sec: float) -> bool:
+    deadline = time.monotonic() + timeout_sec
+    while time.monotonic() < deadline:
+        if _lstat(path) is None:
+            return True
+        time.sleep(0.02)
+    return _lstat(path) is None
+
+
+def _wait_for_pid_exit(pid: int, timeout_sec: float) -> bool:
+    deadline = time.monotonic() + timeout_sec
+    while time.monotonic() < deadline:
+        if _pid_has_exited(pid):
+            return True
+        time.sleep(0.02)
+    return _pid_has_exited(pid)
+
+
+def _pid_has_exited(pid: int) -> bool:
+    if pid <= 0:
+        return True
+    if hasattr(os, "waitpid") and hasattr(os, "WNOHANG"):
+        try:
+            waited_pid, _status = os.waitpid(pid, os.WNOHANG)
+        except ChildProcessError:
+            pass
+        except OSError:
+            pass
+        else:
+            if waited_pid == pid:
+                return True
+    if _pid_is_zombie(pid):
+        return True
+    return not _pid_is_alive(pid)
+
+
+def _pid_is_zombie(pid: int) -> bool:
+    stat_path = Path("/proc") / str(pid) / "stat"
+    try:
+        raw = stat_path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    close_paren = raw.rfind(")")
+    if close_paren == -1:
+        return False
+    rest = raw[close_paren + 1 :].strip()
+    if not rest:
+        return False
+    return rest.split(maxsplit=1)[0] == "Z"
+
+
 def _request_once(
     path: Path,
     message: JsonObject,
@@ -607,7 +898,7 @@ def _request_once(
     return None
 
 
-def _serve_connection(conn: socket.socket, *, expected_nonce: str | None = None) -> bool:
+def _serve_connection(conn: socket.socket, *, expected_nonce: str | None = None) -> bool | str:
     try:
         _verify_peer_uid(conn)
         line = _read_line_limited(
@@ -624,15 +915,20 @@ def _serve_connection(conn: socket.socket, *, expected_nonce: str | None = None)
     if not line:
         return False
     response: JsonObject
+    request: JsonObject | None = None
     try:
         raw_request: object = json.loads(line.decode("utf-8"))
         request = _json_object(raw_request)
+        if request.get("op") == "shutdown" and expected_nonce is None:
+            raise PermissionError("embedding daemon shutdown requires nonce")
         if expected_nonce is not None and request.get("nonce") != expected_nonce:
             raise PermissionError("invalid embedding daemon nonce")
         response = _handle_request(request)
     except Exception as exc:
         response = {"ok": False, "error": str(exc)}
     _send_response(conn, response)
+    if response.get("ok") is True and request is not None and request.get("op") == "shutdown":
+        return "shutdown"
     return True
 
 
@@ -721,6 +1017,8 @@ def _handle_request(message: JsonObject) -> JsonObject:
             texts.append(item)
         result = embed.embed_documents(texts)
         return {"ok": result is not None, "result": result}
+    if op == "shutdown":
+        return {"ok": True, "result": {"stopping": True}}
     raise ValueError(f"unknown embedding daemon operation: {op!r}")
 
 

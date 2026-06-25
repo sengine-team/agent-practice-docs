@@ -35,7 +35,9 @@ class GraphFormat(str, enum.Enum):
 
 app = typer.Typer(help="Queryable graph + lexical search over a repo's markdown.")
 migrate_app = typer.Typer(help="Docgraph migration planning workflows.")
+embed_daemon_app = typer.Typer(help="Manage the singleton semantic embedding daemon.")
 app.add_typer(migrate_app, name="migrate-docs")
+app.add_typer(embed_daemon_app, name="embed-daemon")
 
 
 def _load(repo: Path, *, semantic: bool = True) -> Index:
@@ -112,6 +114,36 @@ def status(repo: Path = Path(".")) -> None:
         "device": None,
     }
     typer.echo(_json.dumps(info, indent=2))
+
+
+@embed_daemon_app.command("status")
+def embed_daemon_status() -> None:
+    """Report semantic daemon process/socket state without spawning it."""
+    from docgraph import embed_daemon
+
+    typer.echo(_json.dumps(embed_daemon.daemon_status(), indent=2))
+
+
+def _echo_daemon_control_result(payload: dict[str, object]) -> None:
+    typer.echo(_json.dumps(payload, indent=2))
+    if payload.get("ok") is False:
+        raise typer.Exit(code=1)
+
+
+@embed_daemon_app.command("stop")
+def embed_daemon_stop() -> None:
+    """Ask the running semantic daemon to shut down gracefully."""
+    from docgraph import embed_daemon
+
+    _echo_daemon_control_result(embed_daemon.stop_daemon())
+
+
+@embed_daemon_app.command("kill")
+def embed_daemon_kill(force: bool = typer.Option(False, "--force")) -> None:
+    """Signal the recorded semantic daemon after validating private metadata."""
+    from docgraph import embed_daemon
+
+    _echo_daemon_control_result(embed_daemon.kill_daemon(force=force))
 
 
 @app.command(name="context-init")

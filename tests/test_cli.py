@@ -82,6 +82,166 @@ def test_search_is_semantic_capable_by_default(
     assert calls == [True]
 
 
+def test_embed_daemon_status_command_reports_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    from docgraph import embed_daemon
+
+    monkeypatch.setattr(
+        embed_daemon,
+        "daemon_status",
+        lambda: {"running": False, "socket": "/tmp/docgraph.sock"},
+    )
+
+    result = runner.invoke(app, ["embed-daemon", "status"])
+
+    assert result.exit_code == 0, result.output
+    payload = json.loads(result.output)
+    assert payload["running"] is False
+    assert payload["socket"] == "/tmp/docgraph.sock"
+
+
+def test_embed_daemon_status_command_does_not_spawn_or_load_model(tmp_path: Path) -> None:
+    socket_dir = tmp_path / "runtime"
+    fake_modules = tmp_path / "fake_modules"
+    fake_modules.mkdir()
+    import_marker = tmp_path / "embedding-import-marker.txt"
+    (fake_modules / "torch.py").write_text(
+        textwrap.dedent(
+            """
+            import os
+            with open(os.environ["DOCGRAPH_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
+                marker.write("torch\\n")
+            raise RuntimeError("torch should not import")
+            """
+        )
+    )
+    (fake_modules / "sentence_transformers.py").write_text(
+        textwrap.dedent(
+            """
+            import os
+            with open(os.environ["DOCGRAPH_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
+                marker.write("sentence_transformers\\n")
+            raise RuntimeError("sentence_transformers should not import")
+            """
+        )
+    )
+    code = textwrap.dedent(
+        """
+        import json
+        from typer.testing import CliRunner
+        from docgraph.cli import app
+
+        result = CliRunner().invoke(app, ["embed-daemon", "status"])
+        print(result.exit_code)
+        print(result.output)
+        """
+    )
+    env = {
+        **os.environ,
+        "PYTHONPATH": f"{fake_modules}:{ROOT_SRC}",
+        "DOCGRAPH_EMBEDDING_IMPORT_MARKER": str(import_marker),
+        "DOCGRAPH_EMBED_SOCKET_DIR": str(socket_dir),
+    }
+
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    lines = result.stdout.splitlines()
+    assert lines[0].strip() == "0"
+    payload = json.loads("\n".join(lines[1:]))
+    assert payload["socket_exists"] is False
+    assert payload["connectable"] is False
+    assert payload["running"] is False
+    assert not import_marker.exists()
+    assert not list(socket_dir.glob("*.sock"))
+    assert not list(socket_dir.glob("*.meta"))
+
+
+def test_embed_daemon_stop_command_reports_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    from docgraph import embed_daemon
+
+    monkeypatch.setattr(
+        embed_daemon,
+        "stop_daemon",
+        lambda: {"ok": True, "stopped": True},
+    )
+
+    result = runner.invoke(app, ["embed-daemon", "stop"])
+
+    assert result.exit_code == 0, result.output
+    payload = json.loads(result.output)
+    assert payload == {"ok": True, "stopped": True}
+
+
+def test_embed_daemon_stop_command_exits_nonzero_on_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from docgraph import embed_daemon
+
+    monkeypatch.setattr(
+        embed_daemon,
+        "stop_daemon",
+        lambda: {
+            "ok": False,
+            "stopped": False,
+            "reason": "daemon socket is not connectable",
+        },
+    )
+
+    result = runner.invoke(app, ["embed-daemon", "stop"])
+
+    assert result.exit_code == 1, result.output
+    payload = json.loads(result.output)
+    assert payload["ok"] is False
+    assert payload["reason"] == "daemon socket is not connectable"
+
+
+def test_embed_daemon_kill_command_supports_force(monkeypatch: pytest.MonkeyPatch) -> None:
+    from docgraph import embed_daemon
+
+    calls: list[bool] = []
+
+    def fake_kill_daemon(*, force: bool = False) -> dict[str, object]:
+        calls.append(force)
+        return {"ok": True, "killed": True, "signal": "SIGKILL" if force else "SIGTERM"}
+
+    monkeypatch.setattr(embed_daemon, "kill_daemon", fake_kill_daemon)
+
+    result = runner.invoke(app, ["embed-daemon", "kill", "--force"])
+
+    assert result.exit_code == 0, result.output
+    payload = json.loads(result.output)
+    assert payload["signal"] == "SIGKILL"
+    assert calls == [True]
+
+
+def test_embed_daemon_kill_command_exits_nonzero_on_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from docgraph import embed_daemon
+
+    monkeypatch.setattr(
+        embed_daemon,
+        "kill_daemon",
+        lambda *, force=False: {
+            "ok": False,
+            "killed": False,
+            "reason": "recorded daemon command mismatch",
+        },
+    )
+
+    result = runner.invoke(app, ["embed-daemon", "kill", "--force"])
+
+    assert result.exit_code == 1, result.output
+    payload = json.loads(result.output)
+    assert payload["ok"] is False
+    assert payload["reason"] == "recorded daemon command mismatch"
+
+
 def test_check_advisory_passes(tmp_path: Path):
     _repo(tmp_path, {"docs/a.md": "# A\n\n[x](missing.md)\n"})
     result = runner.invoke(app, ["check", "--advisory", "--repo", str(tmp_path)])
