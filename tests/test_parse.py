@@ -118,6 +118,60 @@ def test_agent_index_ignores_fenced_examples():
     assert d.agent_index is None
 
 
+def test_headings_have_line_levels_and_section_spans():
+    d = parse_markdown("# A\n\n## B\n\n### C\n\n## D\n")
+    headings = {h.text: h for h in d.headings}
+    assert [h.text for h in d.headings] == ["A", "B", "C", "D"]
+    assert headings["A"].level == 1 and headings["A"].line == 1
+    assert headings["B"].level == 2 and headings["B"].line == 3
+    assert headings["C"].level == 3 and headings["C"].line == 5
+    assert headings["D"].level == 2 and headings["D"].line == 7
+    # B's section includes nested C and ends where the next <= level heading (D) starts.
+    assert headings["B"].end_line == headings["D"].line
+    assert headings["C"].end_line == headings["D"].line
+    # The last top-level heading runs to EOF (line_count + 1, exclusive).
+    assert headings["D"].end_line == d.line_count + 1
+    assert headings["A"].end_line == d.line_count + 1
+
+
+def test_frontmatter_is_not_a_heading_and_metadata_survives():
+    d = parse_markdown(YAML_DOC)
+    # (a) headings[0] is the first real heading, not the junk frontmatter.
+    assert d.headings, "expected at least one real heading"
+    assert d.headings[0].text == "Yaml metadata"
+    assert d.headings[0].slug == "yaml-metadata"
+    assert d.headings[0].level == 1
+    # (b) heading_slugs no longer carries the concatenated frontmatter junk entry.
+    assert d.heading_slugs == ["yaml-metadata"]
+    assert not any("status-active" in slug or "disposition" in slug for slug in d.heading_slugs)
+    # _parse_metadata is independent of MarkdownIt and still returns the frontmatter.
+    assert d.metadata == {
+        "status": "active",
+        "owner": "CT",
+        "created": "2026-06-24",
+        "last_verified": "2026-06-24",
+        "kind": "process",
+        "level": "I1",
+    }
+
+
+def test_doc_with_no_headings_has_empty_heading_lists():
+    d = parse_markdown("just some prose with no headings at all\n")
+    assert d.headings == []
+    assert d.heading_slugs == []
+
+
+def test_heading_text_preserves_inline_content_and_slug_matches_github_slug():
+    from docgraph.slug import github_slug
+
+    d = parse_markdown("# 1. Problem\n\n## Open Questions\n")
+    first = d.headings[0]
+    assert first.text == "1. Problem"
+    assert first.slug == github_slug("1. Problem") == "1-problem"
+    # heading_slugs and headings share the same slug values.
+    assert [h.slug for h in d.headings] == d.heading_slugs
+
+
 def test_agent_index_stops_at_subsection_heading():
     d = parse_markdown(
         """# Decisions

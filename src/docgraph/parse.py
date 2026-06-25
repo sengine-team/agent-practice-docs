@@ -4,6 +4,7 @@ import re
 from dataclasses import dataclass, field
 
 from markdown_it import MarkdownIt
+from mdit_py_plugins.front_matter import front_matter_plugin
 
 from docgraph.slug import SlugCounter
 from docgraph.type_defs import AgentAttrs
@@ -27,10 +28,20 @@ class ParsedLink:
 
 
 @dataclass
+class ParsedHeading:
+    text: str
+    slug: str
+    level: int
+    line: int
+    end_line: int
+
+
+@dataclass
 class ParsedDoc:
     title: str | None
     links: list[ParsedLink]
     heading_slugs: list[str]
+    headings: list[ParsedHeading]
     agent_index: AgentAttrs | None
     metadata: AgentAttrs | None
     line_count: int
@@ -46,13 +57,15 @@ def _split_target(href: str) -> tuple[str, str | None]:
 
 
 def parse_markdown(text: str) -> ParsedDoc:
-    md = MarkdownIt()
+    md = MarkdownIt().use(front_matter_plugin)
     tokens = md.parse(text)
     title: str | None = None
     links: list[ParsedLink] = []
     heading_slugs: list[str] = []
+    headings: list[ParsedHeading] = []
     slugger = SlugCounter()
     warnings: list[str] = []
+    line_count = text.count("\n") + 1
 
     i = 0
     while i < len(tokens):
@@ -60,7 +73,19 @@ def parse_markdown(text: str) -> ParsedDoc:
         if tok.type == "heading_open" and i + 1 < len(tokens):
             inline = tokens[i + 1]
             heading_text = inline.content
-            heading_slugs.append(slugger.slug(heading_text))
+            slug = slugger.slug(heading_text)
+            heading_slugs.append(slug)
+            level = int(tok.tag[1]) if tok.tag.startswith("h") and tok.tag[1:].isdigit() else 1
+            line = (tok.map[0] + 1) if tok.map else line_count + 1
+            headings.append(
+                ParsedHeading(
+                    text=heading_text,
+                    slug=slug,
+                    level=level,
+                    line=line,
+                    end_line=line_count + 1,
+                )
+            )
             if tok.tag == "h1" and title is None:
                 title = heading_text
         if tok.type == "inline" and tok.children:
@@ -82,14 +107,24 @@ def parse_markdown(text: str) -> ParsedDoc:
                     )
         i += 1
 
+    # Section span: end_line is the start line of the next heading whose level is
+    # <= this heading's level (its next same-or-higher-level sibling/ancestor), or
+    # line_count + 1 (EOF, exclusive) if none. A section therefore includes its
+    # nested subsections.
+    for idx, heading in enumerate(headings):
+        for later in headings[idx + 1 :]:
+            if later.level <= heading.level:
+                heading.end_line = later.line
+                break
+
     agent_index = _parse_agent_index(text)
     metadata = _parse_metadata(text)
-    line_count = text.count("\n") + 1
     word_count = len(text.split())
     return ParsedDoc(
         title=title,
         links=links,
         heading_slugs=heading_slugs,
+        headings=headings,
         agent_index=agent_index,
         metadata=metadata,
         line_count=line_count,
