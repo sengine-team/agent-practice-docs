@@ -25,7 +25,8 @@ _MARKDOWN_DEFINITION_RE = re.compile(
 )
 _INLINE_CODE_RE = re.compile(r"`(?P<target>[^`\n]+)`")
 _EXTERNAL_RE = re.compile(r"^[a-z][a-z0-9+.\-]*:", re.IGNORECASE)
-_FENCE_START_RE = re.compile(r"^[ \t]{0,3}(?P<fence>`{3,}|~{3,})")
+_FENCE_LINE_RE = re.compile(r"^[ \t]{0,3}(?P<fence>`{3,}|~{3,})(?P<rest>[^\r\n]*)")
+_BLOCKQUOTE_PREFIX_RE = re.compile(r"^[ \t]{0,3}>[ \t]?")
 
 
 @dataclass(frozen=True)
@@ -303,15 +304,19 @@ def _fenced_code_spans(text: str) -> list[tuple[int, int]]:
     fence_start = 0
     offset = 0
     for line in text.splitlines(keepends=True):
-        match = _FENCE_START_RE.match(line)
+        marker_line = _strip_blockquote_prefix(line)
+        match = _FENCE_LINE_RE.match(marker_line)
         if match is not None:
             fence = match.group("fence")
+            rest = match.group("rest")
             if not in_fence:
                 in_fence = True
                 fence_char = fence[0]
                 fence_len = len(fence)
                 fence_start = offset
-            elif fence[0] == fence_char and len(fence) >= fence_len:
+            elif (
+                fence[0] == fence_char and len(fence) >= fence_len and _is_closing_fence_rest(rest)
+            ):
                 spans.append((fence_start, offset + len(line)))
                 in_fence = False
                 fence_char = ""
@@ -330,7 +335,21 @@ def _indented_code_spans(text: str) -> list[tuple[int, int]]:
     spans: list[tuple[int, int]] = []
     offset = 0
     for line in text.splitlines(keepends=True):
-        if line.startswith("    ") or line.startswith("\t"):
+        marker_line = _strip_blockquote_prefix(line)
+        if marker_line.startswith("    ") or marker_line.startswith("\t"):
             spans.append((offset, offset + len(line)))
         offset += len(line)
     return spans
+
+
+def _strip_blockquote_prefix(line: str) -> str:
+    out = line
+    while True:
+        match = _BLOCKQUOTE_PREFIX_RE.match(out)
+        if match is None:
+            return out
+        out = out[match.end() :]
+
+
+def _is_closing_fence_rest(rest: str) -> bool:
+    return rest.strip(" \t\r\n") == ""

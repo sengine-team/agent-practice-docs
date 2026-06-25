@@ -134,3 +134,21 @@ def test_fingerprint_write_set_rejects_symlinked_parent_components(tmp_path: Pat
 
     with pytest.raises(PathSafetyError, match="symlink"):
         fingerprint_write_set(tmp_path, ["docs/link/secret.md"])
+
+
+def test_compute_plan_id_rejects_unsafe_destinations(tmp_path: Path) -> None:
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    outside = tmp_path.parent / f"{tmp_path.name}-outside-destination"
+    outside.mkdir()
+    (docs / "link").symlink_to(outside, target_is_directory=True)
+    unsafe_destinations = (
+        "../outside.md",
+        str(tmp_path.parent / "absolute-outside.md"),
+        "docs/link/secret.md",
+    )
+
+    for destination in unsafe_destinations:
+        inputs = replace(_plan_inputs(tmp_path), destinations=(destination,))
+        with pytest.raises(PathSafetyError):
+            _compute_plan_id(inputs)

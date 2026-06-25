@@ -209,6 +209,30 @@ def test_scan_references_ignores_markdown_and_paths_inside_fenced_code_blocks(
     assert occurrences[0].resolved_repo_path == "docs/a.md"
 
 
+def test_scan_references_requires_valid_closing_fence(tmp_path: Path) -> None:
+    source_rel = "docs/source.md"
+    source = tmp_path / source_rel
+    source.parent.mkdir(parents=True)
+    (tmp_path / "docs" / "a.md").write_text("# A\n", encoding="utf-8")
+    text = "\n".join(
+        [
+            "```markdown",
+            "[hidden](docs/a.md)",
+            "```python",
+            "[still-hidden](docs/a.md)",
+            "```",
+            "",
+            "Visible [A](a.md).",
+        ]
+    )
+    source.write_text(text, encoding="utf-8")
+
+    occurrences = scan_references(tmp_path, source_rel)
+
+    assert [occurrence.raw_target for occurrence in occurrences] == ["a.md"]
+    assert occurrences[0].resolved_repo_path == "docs/a.md"
+
+
 def test_scan_references_ignores_markdown_and_paths_inside_indented_code_blocks(
     tmp_path: Path,
 ) -> None:
@@ -221,6 +245,33 @@ def test_scan_references_ignores_markdown_and_paths_inside_indented_code_blocks(
             "    [hidden](docs/a.md)",
             "    [hidden-ref]: docs/a.md",
             "    `docs/a.md`",
+            "",
+            "Visible [A](a.md).",
+        ]
+    )
+    source.write_text(text, encoding="utf-8")
+
+    occurrences = scan_references(tmp_path, source_rel)
+
+    assert [occurrence.raw_target for occurrence in occurrences] == ["a.md"]
+    assert occurrences[0].resolved_repo_path == "docs/a.md"
+
+
+def test_scan_references_ignores_blockquote_prefixed_code_blocks(tmp_path: Path) -> None:
+    source_rel = "docs/source.md"
+    source = tmp_path / source_rel
+    source.parent.mkdir(parents=True)
+    (tmp_path / "docs" / "a.md").write_text("# A\n", encoding="utf-8")
+    text = "\n".join(
+        [
+            "> ```markdown",
+            "> [hidden](docs/a.md)",
+            "> ```python",
+            "> [still-hidden](docs/a.md)",
+            "> ```",
+            ">     [hidden-indented](docs/a.md)",
+            ">     [hidden-ref]: docs/a.md",
+            ">     `docs/a.md`",
             "",
             "Visible [A](a.md).",
         ]

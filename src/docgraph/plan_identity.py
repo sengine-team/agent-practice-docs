@@ -72,6 +72,9 @@ def compute_plan_id(
 ) -> str:
     head = git_head if git_head is not None else current_git_head(repo_root)
     write_set = fingerprint_write_set(repo_root, write_set_paths)
+    normalized_destinations = tuple(
+        _destination_path(repo_root, destination) for destination in destinations
+    )
     db_payload: JsonObject = (
         db_baseline.identity_payload()
         if db_baseline is not None
@@ -84,7 +87,7 @@ def compute_plan_id(
         "db_baseline": db_payload,
         "candidate_filters": candidate_filters,
         "operations": cast(JsonValue, [dict(operation) for operation in operations]),
-        "destinations": list(destinations),
+        "destinations": list(normalized_destinations),
         "write_set": cast(JsonValue, [item.to_json() for item in write_set]),
     }
     return _hash_json(payload)
@@ -152,6 +155,12 @@ def _repo_relative_path(repo_root: Path, path: str | Path) -> str:
             raise PathSafetyError(f"write-set path escapes repo root: {path}") from exc
         return validate_repo_relative_path(rel_path)
     return validate_repo_relative_path(path)
+
+
+def _destination_path(repo_root: Path, path: str | Path) -> str:
+    rel_path = _repo_relative_path(repo_root, path)
+    validate_destination_path(repo_root, rel_path)
+    return rel_path
 
 
 def _file_sha256(path: Path) -> str:

@@ -89,6 +89,53 @@ def test_capture_manifest_operation_rejects_preimage_under_symlinked_parent(
         )
 
 
+def test_capture_manifest_operation_rejects_destination_under_symlinked_parent_when_not_preimage(
+    tmp_path: Path,
+) -> None:
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    outside = tmp_path.parent / f"{tmp_path.name}-outside-operation-destination"
+    outside.mkdir()
+    (outside / "secret.md").write_text("# Secret\n", encoding="utf-8")
+    (docs / "link").symlink_to(outside, target_is_directory=True)
+
+    with pytest.raises(PathSafetyError, match="symlink"):
+        capture_manifest_operation(
+            repo_root=tmp_path,
+            action="move",
+            source="docs/source.md",
+            destination="docs/link/secret.md",
+            inverse=InverseOperation(action="restore"),
+        )
+
+
+def test_capture_manifest_operation_rejects_absolute_outside_destination(tmp_path: Path) -> None:
+    outside = tmp_path.parent / "outside-operation.md"
+
+    with pytest.raises(PathSafetyError, match="escapes repo root"):
+        capture_manifest_operation(
+            repo_root=tmp_path,
+            action="move",
+            source="docs/source.md",
+            destination=outside,
+            inverse=InverseOperation(action="restore"),
+        )
+
+
+def test_capture_manifest_operation_rejects_absolute_backup_path(tmp_path: Path) -> None:
+    backup = tmp_path / ".docgraph" / "operations" / "tx-1" / "docs" / "a.md"
+
+    with pytest.raises(PathSafetyError, match="absolute"):
+        capture_manifest_operation(
+            repo_root=tmp_path,
+            action="move",
+            source="docs/a.md",
+            destination="docs/archive/a.md",
+            inverse=InverseOperation(action="restore"),
+            backup_path=backup,
+        )
+
+
 def test_operation_transaction_manifest_serializes_phase_rollback_and_recovery_note(
     tmp_path: Path,
 ) -> None:

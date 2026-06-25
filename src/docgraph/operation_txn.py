@@ -92,9 +92,9 @@ def capture_manifest_operation(
     backup_path: str | Path | None = None,
     preimage_path: Literal["source", "destination"] = "source",
 ) -> ManifestOperation:
-    source_rel = _normalize_optional_path(repo_root, source)
-    destination_rel = _normalize_optional_path(repo_root, destination)
-    backup_rel = _normalize_optional_path(repo_root, backup_path)
+    source_rel = _normalize_operation_path(repo_root, source)
+    destination_rel = _normalize_operation_path(repo_root, destination)
+    backup_rel = _normalize_backup_path(repo_root, backup_path)
     selected_preimage_path = source_rel if preimage_path == "source" else destination_rel
     preimage = _preimage_sha256(repo_root, selected_preimage_path)
     return ManifestOperation(
@@ -116,7 +116,7 @@ def file_sha256(path: Path) -> str:
     return f"sha256:{digest.hexdigest()}"
 
 
-def _normalize_optional_path(repo_root: Path, path: str | Path | None) -> str | None:
+def _normalize_operation_path(repo_root: Path, path: str | Path | None) -> str | None:
     if path is None:
         return None
     candidate = Path(path)
@@ -125,8 +125,20 @@ def _normalize_optional_path(repo_root: Path, path: str | Path | None) -> str | 
             rel_path = candidate.relative_to(repo_root.resolve()).as_posix()
         except ValueError as exc:
             raise PathSafetyError(f"path escapes repo root: {path}") from exc
-        return validate_repo_relative_path(rel_path)
-    return validate_repo_relative_path(path)
+    else:
+        rel_path = validate_repo_relative_path(path)
+    validate_destination_path(repo_root, rel_path)
+    return rel_path
+
+
+def _normalize_backup_path(repo_root: Path, path: str | Path | None) -> str | None:
+    if path is None:
+        return None
+    if Path(path).is_absolute():
+        raise PathSafetyError(f"backup path must be repo-relative, not absolute: {path}")
+    rel_path = validate_repo_relative_path(path)
+    validate_destination_path(repo_root, rel_path)
+    return rel_path
 
 
 def _preimage_sha256(repo_root: Path, path: str | None) -> str | None:
