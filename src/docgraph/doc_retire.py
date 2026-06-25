@@ -45,6 +45,7 @@ from docgraph.type_defs import JsonObject
 
 _DEAD_STATUSES = {"retired", "superseded", "abandoned", "obsolete-or-exploratory"}
 _RETIREMENT_SIGNALS = _DEAD_STATUSES | {"implemented"}
+_BROAD_REFERENCE_INCLUDE = ["*.md", "docs/**/*.md"]
 _STATUS_ROW_RE = re.compile(
     r"^(?P<prefix>[ \t]*[-*][ \t]+\*\*Status:\*\*[ \t]*)(?P<status>.+?)(?P<suffix>[ \t]*)$",
     re.IGNORECASE | re.MULTILINE,
@@ -350,6 +351,7 @@ class DocRetireService:
         config = self._config_loader(self.repo_root)
         health = self._index_health_fn(self.repo_root, config, self.db_path)
         docs = self._read_docs(config)
+        reference_source_paths = self._reference_source_paths(config)
         worktree = self._worktree_state_fn(self.repo_root)
         report_only: list[ReportOnlyDoc] = []
         requests = [_normalize_request(request) for request in candidates or ()]
@@ -372,6 +374,7 @@ class DocRetireService:
             self._plan_item(
                 request=request,
                 docs=docs,
+                reference_source_paths=reference_source_paths,
                 worktree=worktree,
             )
             for request in requests
@@ -448,6 +451,7 @@ class DocRetireService:
                     continue
                 self._apply_reference_updates(tx, item)
                 if item.action is RetentionAction.DELETE_AFTER_RETIREMENT:
+                    self._append_decision(tx, item, plan.plan_id)
                     tx.delete(item.path)
                 else:
                     self._apply_retired_tombstone(tx, item, plan.plan_id)
@@ -458,9 +462,21 @@ class DocRetireService:
             self._run_reindex()
             self._run_strict_check()
             manifest = tx.write_manifest("committed", rollback_result="not_needed")
-        except Exception:
-            tx.rollback()
-            tx.write_manifest("rolled_back", rollback_result="success")
+        except Exception as exc:
+            rollback_error: Exception | None = None
+            try:
+                tx.rollback()
+                self._run_reindex()
+            except Exception as rollback_exc:
+                rollback_error = rollback_exc
+
+            if rollback_error is None:
+                tx.write_manifest("rolled_back", rollback_result="success")
+            else:
+                tx.write_manifest("rollback_failed", rollback_result="failed")
+
+            if rollback_error is not None:
+                raise DocRetireError(f"{exc}; rollback reindex failed: {rollback_error}") from exc
             raise
         return ApplyResult(
             plan_id=plan.plan_id,
@@ -491,11 +507,23 @@ class DocRetireService:
             )
         return docs
 
+    def _reference_source_paths(self, config: Config) -> tuple[str, ...]:
+        rel_paths = discover_docs(
+            self.repo_root,
+            ["."],
+            config.mode,
+            include=_BROAD_REFERENCE_INCLUDE,
+            include_untracked=True,
+            exclude=[],
+        )
+        return tuple(path.as_posix() for path in rel_paths)
+
     def _plan_item(
         self,
         *,
         request: RetirementRequest,
         docs: Mapping[str, _DocSnapshot],
+        reference_source_paths: Sequence[str],
         worktree: WorktreeState,
     ) -> PlanItem:
         snapshot = docs.get(request.path)
@@ -518,7 +546,7 @@ class DocRetireService:
                 request=request,
                 retained_knowledge=retained,
                 inbound_references=self._scan_inbound_references(
-                    docs,
+                    reference_source_paths,
                     target_path=request.path,
                     replacement=request.replacement,
                 ),
@@ -528,12 +556,15 @@ class DocRetireService:
 
         retained = _retained_knowledge(snapshot, request)
         inbound = self._scan_inbound_references(
-            docs,
+            reference_source_paths,
             target_path=request.path,
             replacement=request.replacement,
         )
         blockers = list(_reference_blockers(request, inbound))
         owner_reasons: list[str] = []
+
+        if _replacement_missing(self.repo_root, request, snapshot):
+            blockers.append("replacement_missing")
 
         if snapshot.status == "stale" and request.target_status == "stale":
             owner_reasons.append("stale_requires_owner_review")
@@ -565,7 +596,7 @@ class DocRetireService:
 
     def _scan_inbound_references(
         self,
-        docs: Mapping[str, _DocSnapshot],
+        source_paths: Sequence[str],
         *,
         target_path: str,
         replacement: str | None,
@@ -576,7 +607,7 @@ class DocRetireService:
             and validate_destination_path(self.repo_root, replacement).is_file()
         )
         inbound: list[InboundReference] = []
-        for source_path in sorted(docs):
+        for source_path in sorted(set(source_paths)):
             if source_path == target_path:
                 continue
             occurrences = scan_references(
@@ -606,6 +637,15 @@ class DocRetireService:
         config = self._config_loader(self.repo_root)
         db_baseline = self._index_health_fn(self.repo_root, config, self.db_path).db_baseline
         write_set = fingerprint_write_set(self.repo_root, plan.write_set_paths)
+        expected_operations = _plan_operations(plan.items)
+        expected_destinations = _plan_destinations(plan.items)
+        expected_write_set_paths = _plan_write_set_paths(plan.items)
+        if (
+            expected_operations != plan.operations
+            or expected_destinations != plan.destinations
+            or expected_write_set_paths != plan.write_set_paths
+        ):
+            reasons.append("plan_payload")
         if self._git_head_fn(self.repo_root) != plan.git_head:
             reasons.append("git_head")
         if compute_config_fingerprint(config) != plan.config_fingerprint:
@@ -616,8 +656,20 @@ class DocRetireService:
             item.to_json() for item in plan.write_set
         ):
             reasons.append("write_set")
+        current_plan_id = compute_plan_id(
+            repo_root=self.repo_root,
+            config=config,
+            db_baseline=db_baseline,
+            candidate_filters=plan.candidate_filters,
+            operations=plan.operations,
+            destinations=plan.destinations,
+            write_set_paths=plan.write_set_paths,
+            git_head=self._git_head_fn(self.repo_root),
+        )
+        if current_plan_id != plan.plan_id:
+            reasons.append("plan_id")
         if reasons:
-            raise PlanChangedError(reasons)
+            raise PlanChangedError(tuple(dict.fromkeys(reasons)))
 
     def _apply_reference_updates(self, tx: _FileTransaction, item: PlanItem) -> None:
         by_source: dict[str, list[InboundReference]] = {}
@@ -682,7 +734,7 @@ class DocRetireService:
         if self._reindex_fn is not None:
             self._reindex_fn(self.repo_root, self.db_path)
             return
-        config = self._config_loader(self.repo_root)
+        config = _post_apply_config(self._config_loader(self.repo_root))
         index = build_index(self.repo_root, config, self.db_path, semantic=False)
         _close_backend(index.backend)
 
@@ -690,7 +742,7 @@ class DocRetireService:
         if self._strict_check_fn is not None:
             self._strict_check_fn(self.repo_root)
             return
-        config = self._config_loader(self.repo_root)
+        config = _post_apply_config(self._config_loader(self.repo_root))
         index = build_index(self.repo_root, config, self.db_path, semantic=False)
         try:
             issues = list_issues(index)
@@ -717,6 +769,24 @@ def _normalize_request(request: RetirementRequest) -> RetirementRequest:
         decision=request.decision,
         residual_intent=request.residual_intent,
     )
+
+
+def _replacement_missing(
+    repo_root: Path,
+    request: RetirementRequest,
+    snapshot: _DocSnapshot,
+) -> bool:
+    if request.replacement is None:
+        return False
+    if not request.delete and snapshot.kind != "spec":
+        return False
+    if not _is_retirement_signal(request, snapshot):
+        return False
+    return not validate_destination_path(repo_root, request.replacement).is_file()
+
+
+def _post_apply_config(config: Config) -> Config:
+    return config.model_copy(update={"mode": "filesystem"})
 
 
 def _normalize_db_path(repo_root: Path, db_path: Path | None) -> Path:
@@ -1033,7 +1103,10 @@ def _plan_write_set_paths(items: Sequence[PlanItem]) -> tuple[str, ...]:
         paths.add(item.path)
         for reference in item.inbound_references:
             paths.add(reference.source_path)
-        if item.action is RetentionAction.RETIRE_WITH_DECISION:
+        if item.action in {
+            RetentionAction.RETIRE_WITH_DECISION,
+            RetentionAction.DELETE_AFTER_RETIREMENT,
+        }:
             paths.add("docs/context/decisions.md")
         if item.action is RetentionAction.MOVE_ONLY and item.request.move_to is not None:
             paths.add(item.request.move_to)

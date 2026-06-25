@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -78,6 +79,27 @@ def _db_with_paths(repo: Path, paths: list[str]) -> None:
         backend.index(nodes, {path: f"# {path}\n" for path in paths})
     finally:
         backend.con.close()
+
+
+def _indexed_paths(repo: Path) -> list[str]:
+    con = sqlite3.connect(repo / ".docgraph" / "index.db")
+    try:
+        return [
+            str(row[0]) for row in con.execute("SELECT path FROM docs ORDER BY path").fetchall()
+        ]
+    finally:
+        con.close()
+
+
+def _indexed_doc(repo: Path, path: str) -> tuple[str, str]:
+    con = sqlite3.connect(repo / ".docgraph" / "index.db")
+    try:
+        row = con.execute("SELECT status, body FROM docs WHERE path = ?", (path,)).fetchone()
+    finally:
+        con.close()
+    if row is None:
+        raise AssertionError(f"{path} was not indexed")
+    return str(row[0]), str(row[1])
 
 
 def _request(
@@ -204,6 +226,36 @@ def test_superseded_non_spec_with_replacement_and_no_inbound_refs_can_delete(
     assert item.retained_knowledge.replacement == "docs/architecture/new.md"
 
 
+def test_missing_replacement_defers_destructive_retirement(tmp_path: Path) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/architecture/old.md": _doc(
+                "Old Architecture",
+                kind="architecture",
+                status="superseded",
+            ),
+        },
+    )
+
+    item = (
+        _service(repo)
+        .plan(
+            candidates=[
+                _request(
+                    "docs/architecture/old.md",
+                    target_status="superseded",
+                    replacement="docs/architecture/missing.md",
+                )
+            ]
+        )
+        .items[0]
+    )
+
+    assert item.action is RetentionAction.DEFER
+    assert "replacement_missing" in item.blockers
+
+
 def test_inbound_reference_blocks_deletion_until_rewrite_target_exists(
     tmp_path: Path,
 ) -> None:
@@ -248,6 +300,40 @@ def test_inbound_reference_blocks_deletion_until_rewrite_target_exists(
     assert rewritable.inbound_references[0].rewrite_target_exists is True
 
 
+def test_config_hidden_inbound_reference_blocks_deletion(tmp_path: Path) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/_archive/governance.md": ("# Governance\n\nSee [old](../architecture/old.md).\n"),
+            "docs/architecture/old.md": _doc(
+                "Old Architecture",
+                kind="architecture",
+                status="superseded",
+            ),
+        },
+    )
+
+    item = (
+        _service(repo)
+        .plan(
+            candidates=[
+                _request(
+                    "docs/architecture/old.md",
+                    target_status="superseded",
+                    replacement=None,
+                )
+            ]
+        )
+        .items[0]
+    )
+
+    assert item.action is RetentionAction.DEFER
+    assert "unrewritable_references" in item.blockers
+    assert [reference.source_path for reference in item.inbound_references] == [
+        "docs/_archive/governance.md"
+    ]
+
+
 def test_stale_docs_are_report_only_unless_included_and_health_reports_db_only_docs(
     tmp_path: Path,
 ) -> None:
@@ -269,6 +355,121 @@ def test_stale_docs_are_report_only_unless_included_and_health_reports_db_only_d
     included = service.plan(include_stale=True)
     assert [item.path for item in included.items] == ["docs/stale.md"]
     assert included.report_only == ()
+
+
+def test_delete_after_retirement_writes_decision_evidence_before_deleting(
+    tmp_path: Path,
+) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/architecture/old.md": _doc(
+                "Old Architecture",
+                kind="architecture",
+                status="superseded",
+            ),
+            "docs/architecture/new.md": _doc(
+                "New Architecture",
+                kind="architecture",
+                status="built",
+            ),
+        },
+    )
+    plan = _service(
+        repo,
+        reindex_fn=lambda _repo, _db: None,
+        strict_check_fn=lambda _repo: None,
+    ).plan(
+        candidates=[
+            _request(
+                "docs/architecture/old.md",
+                target_status="superseded",
+                replacement="docs/architecture/new.md",
+                residual_intent="Keep rollout constraints.",
+            )
+        ]
+    )
+
+    result = _service(
+        repo,
+        reindex_fn=lambda _repo, _db: None,
+        strict_check_fn=lambda _repo: None,
+    ).apply(plan, apply=True, confirm=True, reviewed_plan_id=plan.plan_id)
+
+    assert not (repo / "docs" / "architecture" / "old.md").exists()
+    decisions = (repo / "docs" / "context" / "decisions.md").read_text(encoding="utf-8")
+    assert plan.plan_id in decisions
+    assert "docs/architecture/old.md" in decisions
+    assert "docs/architecture/new.md" in decisions
+    assert "Keep rollout constraints." in decisions
+    assert any(operation.action == "append_decision" for operation in result.manifest.operations)
+    assert any(operation.action == "delete" for operation in result.manifest.operations)
+
+
+def test_delete_after_retirement_applies_under_default_git_mode(tmp_path: Path) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/architecture/old.md": _doc(
+                "Old Architecture",
+                kind="architecture",
+                status="superseded",
+            ),
+            "docs/architecture/new.md": _doc(
+                "New Architecture",
+                kind="architecture",
+                status="built",
+            ),
+        },
+    )
+    service = _service(repo)
+    plan = service.plan(
+        candidates=[
+            _request(
+                "docs/architecture/old.md",
+                target_status="superseded",
+                replacement="docs/architecture/new.md",
+            )
+        ]
+    )
+
+    service.apply(plan, apply=True, confirm=True, reviewed_plan_id=plan.plan_id)
+
+    assert not (repo / "docs" / "architecture" / "old.md").exists()
+    assert "docs/architecture/old.md" not in _indexed_paths(repo)
+    assert (repo / "docs" / "context" / "decisions.md").is_file()
+
+
+def test_move_only_applies_under_default_git_mode(tmp_path: Path) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/notes/source.md": _doc(
+                "Source",
+                kind="process",
+                status="active",
+            ),
+        },
+    )
+    service = _service(repo)
+    plan = service.plan(
+        candidates=[
+            RetirementRequest(
+                path="docs/notes/source.md",
+                target_status="active",
+                move_to="docs/notes/moved.md",
+            )
+        ]
+    )
+    assert plan.items[0].action is RetentionAction.MOVE_ONLY
+
+    service.apply(plan, apply=True, confirm=True, reviewed_plan_id=plan.plan_id)
+
+    assert not (repo / "docs" / "notes" / "source.md").exists()
+    assert (repo / "docs" / "notes" / "moved.md").is_file()
+    paths = _indexed_paths(repo)
+    assert "docs/notes/source.md" not in paths
+    assert "docs/notes/moved.md" in paths
 
 
 def test_default_health_uses_index_health_without_rebuilding(
@@ -420,6 +621,43 @@ def test_apply_requires_apply_confirm_and_reviewed_plan_id(tmp_path: Path) -> No
         service.apply(plan, apply=True, confirm=True, reviewed_plan_id="not-the-plan")
 
 
+def test_apply_rejects_tampered_plan_items_under_old_plan_id(tmp_path: Path) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/architecture/old.md": _doc(
+                "Old Architecture",
+                kind="architecture",
+                status="superseded",
+            ),
+            "docs/architecture/new.md": _doc(
+                "New Architecture",
+                kind="architecture",
+                status="built",
+            ),
+        },
+    )
+    service = _service(repo)
+    plan = service.plan(
+        candidates=[
+            _request(
+                "docs/architecture/old.md",
+                target_status="superseded",
+                replacement="docs/architecture/new.md",
+            )
+        ]
+    )
+    tampered = replace(plan, items=())
+
+    with pytest.raises(PlanChangedError, match="plan_payload"):
+        service.apply(
+            tampered,
+            apply=True,
+            confirm=True,
+            reviewed_plan_id=plan.plan_id,
+        )
+
+
 def test_strict_check_failure_rolls_back_tombstone_decision_and_reference_writes(
     tmp_path: Path,
 ) -> None:
@@ -474,3 +712,48 @@ def test_strict_check_failure_rolls_back_tombstone_decision_and_reference_writes
         encoding="utf-8"
     ) == original_current
     assert not (repo / "docs" / "context" / "decisions.md").exists()
+
+
+def test_strict_check_failure_after_reindex_rolls_back_db_to_file_state(
+    tmp_path: Path,
+) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/architecture/old.md": _doc(
+                "Old Architecture",
+                kind="architecture",
+                status="superseded",
+            ),
+            "docs/architecture/new.md": _doc(
+                "New Architecture",
+                kind="architecture",
+                status="built",
+            ),
+        },
+    )
+    original_old = (repo / "docs" / "architecture" / "old.md").read_text(encoding="utf-8")
+
+    def fail_strict_check(_repo: Path) -> None:
+        raise StrictCheckFailed("forced strict check failure after reindex")
+
+    service = _service(repo, strict_check_fn=fail_strict_check)
+    plan = service.plan(
+        candidates=[
+            _request(
+                "docs/architecture/old.md",
+                target_status="superseded",
+                replacement="docs/architecture/new.md",
+                delete=False,
+            )
+        ]
+    )
+    assert plan.items[0].action is RetentionAction.RETIRE_KEEP_FILE
+
+    with pytest.raises(StrictCheckFailed, match="forced strict check failure after reindex"):
+        service.apply(plan, apply=True, confirm=True, reviewed_plan_id=plan.plan_id)
+
+    assert (repo / "docs" / "architecture" / "old.md").read_text(encoding="utf-8") == original_old
+    status, body = _indexed_doc(repo, "docs/architecture/old.md")
+    assert status == "superseded"
+    assert "docgraph-retired" not in body
