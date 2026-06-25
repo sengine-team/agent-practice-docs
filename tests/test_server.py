@@ -626,6 +626,7 @@ def test_docgraph_status_stays_lexical_after_semantic_reindex(tmp_path: Path) ->
         status = _mcp_object(asyncio.run(mcp.call_tool("docgraph_status", {"repo": str(repo)})))
 
     assert status["backend"] == "lexical"
+    assert "semantic_error" in status
     assert calls[-1] is False
 
 
@@ -1052,3 +1053,112 @@ def test_build_server_tool_output_schemas_resolve(tmp_path: Path) -> None:
     assert tools
     for tool in tools:
         assert isinstance(tool.outputSchema, dict)
+
+
+def _fake_semantic_modules_dir(tmp_path: Path) -> Path:
+    fake_modules = tmp_path / "fake_modules"
+    fake_modules.mkdir()
+    (fake_modules / "torch.py").write_text(
+        textwrap.dedent(
+            """
+            import os
+            with open(os.environ["DOCGRAPH_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
+                marker.write("torch\\n")
+            raise RuntimeError("torch should not import")
+            """
+        )
+    )
+    (fake_modules / "sentence_transformers.py").write_text(
+        textwrap.dedent(
+            """
+            import os
+            with open(os.environ["DOCGRAPH_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
+                marker.write("sentence_transformers\\n")
+            raise RuntimeError("sentence_transformers should not import")
+            """
+        )
+    )
+    return fake_modules
+
+
+def test_docgraph_status_stays_lexical_without_importing_semantic_deps(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    fake_modules = _fake_semantic_modules_dir(tmp_path)
+    import_marker = tmp_path / "embedding-import-marker.txt"
+
+    code = textwrap.dedent(
+        """
+        import asyncio
+        import sys
+        from pathlib import Path
+        from docgraph.server import build_server
+
+        mcp = build_server(Path(sys.argv[1]))
+        raw = asyncio.run(mcp.call_tool("docgraph_status", {"repo": sys.argv[1]}))
+        status = raw[1]["result"]
+        print(status["backend"])
+        print("semantic_error" in status)
+        print("sentence_transformers" in sys.modules)
+        print("torch" in sys.modules)
+        """
+    )
+    env = {
+        **os.environ,
+        "PYTHONPATH": f"{fake_modules}:{ROOT_SRC}",
+        "DOCGRAPH_EMBEDDING_IMPORT_MARKER": str(import_marker),
+        "DOCGRAPH_EMBED_SOCKET_DIR": str(tmp_path / "runtime"),
+    }
+    result = subprocess.run(
+        [sys.executable, "-c", code, str(repo)],
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    lines = [line.strip() for line in result.stdout.splitlines()]
+    assert lines[0] == "lexical", result.stdout
+    assert lines[1] == "True"  # docgraph_status exposes a semantic_error field
+    assert lines[2] == "False"
+    assert lines[3] == "False"
+    assert not import_marker.exists()
+
+
+def test_semantic_reindex_pinned_disabled_does_not_import_torch(tmp_path: Path) -> None:
+    # reindex(semantic=True) is semantic-by-default; pinned with DOCGRAPH_DISABLE_SEMANTIC=1
+    # it must stay lexical without importing the (fake) torch stack or spawning the daemon.
+    repo = _repo(tmp_path)
+    fake_modules = _fake_semantic_modules_dir(tmp_path)
+    import_marker = tmp_path / "embedding-import-marker.txt"
+
+    code = textwrap.dedent(
+        """
+        import sys
+        from pathlib import Path
+        from docgraph.server import build_tools
+
+        tools = build_tools(Path(sys.argv[1]))
+        tools.reindex(semantic=True)
+        print("sentence_transformers" in sys.modules)
+        print("torch" in sys.modules)
+        """
+    )
+    env = {
+        **os.environ,
+        "PYTHONPATH": f"{fake_modules}:{ROOT_SRC}",
+        "DOCGRAPH_EMBEDDING_IMPORT_MARKER": str(import_marker),
+        "DOCGRAPH_DISABLE_SEMANTIC": "1",
+        "DOCGRAPH_EMBED_SOCKET_DIR": str(tmp_path / "runtime"),
+    }
+    result = subprocess.run(
+        [sys.executable, "-c", code, str(repo)],
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    lines = [line.strip() for line in result.stdout.splitlines()]
+    assert lines[0] == "False", result.stdout
+    assert lines[1] == "False"
+    assert not import_marker.exists()

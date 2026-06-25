@@ -475,9 +475,139 @@ def test_request_does_not_replace_live_daemon_on_transport_error(
 
     monkeypatch.setattr(embed_daemon, "_request_once", raise_transport_error)
 
-    assert embed_daemon.request("status", {}) is None
+    # A connectable (alive) socket that fails the request is BUSY, not empty:
+    # it must be surfaced as DaemonBusyError, never silently collapsed to None.
+    with pytest.raises(embed_daemon.DaemonBusyError):
+        embed_daemon.request("status", {})
     assert ensure_calls == [path]
     assert path.exists()
+
+
+def test_request_raises_unavailable_when_daemon_cannot_be_started(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "embed.sock"
+    monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
+
+    def fail_ensure(_target: Path) -> None:
+        raise RuntimeError("embedding daemon did not start")
+
+    monkeypatch.setattr(embed_daemon, "ensure_daemon", fail_ensure)
+
+    with pytest.raises(embed_daemon.DaemonUnavailableError):
+        embed_daemon.request("status", {})
+
+
+def test_request_raises_busy_when_socket_alive_but_request_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "embed.sock"
+
+    def no_ensure(_target: Path) -> None:
+        return None
+
+    def always_connectable(_path: Path, *, timeout_sec: float = 0.05) -> bool:
+        return True
+
+    monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
+    monkeypatch.setattr(embed_daemon, "ensure_daemon", no_ensure)
+    monkeypatch.setattr(embed_daemon, "_can_connect", always_connectable)
+
+    def raise_timeout(*_args: object, **_kwargs: object) -> object:
+        raise TimeoutError("daemon busy loading model")
+
+    monkeypatch.setattr(embed_daemon, "_request_once", raise_timeout)
+
+    with pytest.raises(embed_daemon.DaemonBusyError):
+        embed_daemon.request("status", {})
+
+
+def test_status_op_reports_state_without_synchronous_model_load(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from docgraph import embed
+
+    started: list[bool] = []
+    monkeypatch.setattr(embed_daemon, "_start_loader", lambda: started.append(True))
+    monkeypatch.setattr(embed_daemon, "_loader_snapshot", lambda: ("loading", None))
+
+    def fail_load(*_args: object, **_kwargs: object) -> object:
+        raise AssertionError("status op must not load the model inside the request")
+
+    monkeypatch.setattr(embed, "ensure_loaded", fail_load)
+    monkeypatch.setattr(embed, "_load", fail_load)
+
+    response = embed_daemon._handle_request({"op": "status"})
+
+    assert response["ok"] is True
+    result = response["result"]
+    assert isinstance(result, dict)
+    assert result["state"] == "loading"
+    assert result["available"] is False
+    assert started == [True]
+
+
+def test_status_op_reports_ready_state(monkeypatch: pytest.MonkeyPatch) -> None:
+    from docgraph import embed
+
+    monkeypatch.setattr(embed_daemon, "_start_loader", lambda: None)
+    monkeypatch.setattr(embed_daemon, "_loader_snapshot", lambda: ("ready", None))
+    monkeypatch.setattr(embed, "model_revision", lambda: "rev-1234")
+    monkeypatch.setattr(embed, "model_device", lambda: "cuda:0")
+
+    response = embed_daemon._handle_request({"op": "status"})
+    result = response["result"]
+    assert isinstance(result, dict)
+    assert result["state"] == "ready"
+    assert result["available"] is True
+    assert result["model_revision"] == "rev-1234"
+    assert result["device"] == "cuda:0"
+
+
+def test_status_op_reports_error_state_with_message(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(embed_daemon, "_start_loader", lambda: None)
+    monkeypatch.setattr(
+        embed_daemon, "_loader_snapshot", lambda: ("error", "model load failed: boom")
+    )
+
+    response = embed_daemon._handle_request({"op": "status"})
+    result = response["result"]
+    assert isinstance(result, dict)
+    assert result["state"] == "error"
+    assert result["available"] is False
+    assert result["error"] == "model load failed: boom"
+
+
+def test_read_semantic_error_returns_none_when_no_marker(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
+    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
+
+    assert embed_daemon.read_semantic_error() is None
+
+
+def test_persist_and_read_semantic_error_round_trips(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
+    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
+
+    embed_daemon._persist_semantic_error("model load failed: kaboom")
+    assert embed_daemon.read_semantic_error() == "model load failed: kaboom"
+
+    embed_daemon._persist_semantic_error(None)
+    assert embed_daemon.read_semantic_error() is None
+
+
+def test_read_semantic_error_is_none_when_semantic_disabled(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
+    embed_daemon._persist_semantic_error("stale error")
+    monkeypatch.setenv("DOCGRAPH_DISABLE_SEMANTIC", "1")
+
+    assert embed_daemon.read_semantic_error() is None
 
 
 def test_request_returns_none_for_invalid_metadata(
@@ -1340,3 +1470,59 @@ def test_embed_query_uses_daemon_by_default(monkeypatch: pytest.MonkeyPatch) -> 
 
     assert embed.embed_query("hello") == [0.5] * embed.DIM
     assert calls == [("embed_query", {"text": "hello"})]
+
+
+def _semantic_inproc_available() -> bool:
+    """Detect whether the in-process semantic stack can load (requires --extra semantic)."""
+    old_mode = os.environ.get("DOCGRAPH_SEMANTIC_MODE")
+    os.environ["DOCGRAPH_SEMANTIC_MODE"] = "inproc"
+    try:
+        from docgraph import embed
+
+        return embed.is_available(load=True)
+    finally:
+        if old_mode is None:
+            os.environ.pop("DOCGRAPH_SEMANTIC_MODE", None)
+        else:
+            os.environ["DOCGRAPH_SEMANTIC_MODE"] = old_mode
+
+
+@pytest.mark.skipif(
+    not _semantic_inproc_available() and os.environ.get("DOCGRAPH_REQUIRE_SEMANTIC") != "1",
+    reason="semantic extra not installed",
+)
+def test_build_index_semantic_recovers_via_daemon_shared_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A slow first load must WAIT on the daemon's one shared model, not fall to lexical."""
+    import tempfile
+
+    from docgraph import embed, embed_daemon
+    from docgraph.config import load_config
+    from docgraph.hybrid import HybridBackend
+    from docgraph.indexer import build_index
+    from tests.conftest import make_git_repo
+
+    # A short AF_UNIX runtime dir: deep pytest tmp paths exceed the ~108-char socket limit.
+    runtime = Path(tempfile.mkdtemp(prefix="dgsock-"))
+    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(runtime))
+    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.delenv("DOCGRAPH_SEMANTIC_MODE", raising=False)
+    monkeypatch.delenv("DOCGRAPH_EMBED_DAEMON", raising=False)
+    monkeypatch.delenv("DOCGRAPH_SEMANTIC_FALLBACK", raising=False)
+    monkeypatch.setattr(embed, "_inproc_fallback_active", False)
+
+    repo_root = tmp_path / "repo"
+    repo_root.mkdir()
+    repo = make_git_repo(repo_root, {"docs/a.md": "# Alpha\n\nshared model body\n"})
+    cfg = load_config(repo)
+    db = repo / ".docgraph" / "index.db"
+    db.parent.mkdir(exist_ok=True)
+
+    try:
+        idx = build_index(repo, cfg, db, semantic=True)
+        assert isinstance(idx.backend, HybridBackend), (
+            "semantic build must wait for the daemon's shared model and produce HybridBackend"
+        )
+    finally:
+        embed_daemon.kill_daemon(force=True)

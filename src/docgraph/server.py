@@ -222,7 +222,16 @@ class Tools:
             return result
 
     def status(self) -> McpObject:
-        """Lexical health summary without importing semantic dependencies."""
+        """Lexical health summary without importing semantic dependencies.
+
+        Surfaces an optional ``semantic_error`` read from the daemon's persisted marker
+        (no torch import, no daemon spawn), so the lexical backend invariant is preserved.
+        """
+        # embed_daemon imports docgraph.embed but not torch; read_semantic_error only reads
+        # a marker file, so the no-torch invariant holds.
+        from docgraph import embed_daemon
+
+        semantic_error = embed_daemon.read_semantic_error()
         self._ensure_lexical_fresh()
         with self._lock:
             issue_count = len(list_issues(self.index))
@@ -234,6 +243,7 @@ class Tools:
                 "backend": "lexical",
                 "embeddings_available": False,
                 "device": None,
+                "semantic_error": semantic_error,
             }
 
     def graph(self, *, format: str = "json") -> McpObject:

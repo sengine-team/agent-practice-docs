@@ -11,6 +11,7 @@ import stat
 import struct
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import BinaryIO, cast
@@ -23,11 +24,139 @@ STARTUP_TIMEOUT_SEC = 30.0
 CLIENT_REQUEST_TIMEOUT_SEC = 30.0
 SERVER_READ_TIMEOUT_SEC = 5.0
 DAEMON_CONTROL_TIMEOUT_SEC = 2.0
+# Bound for an embed op to wait on the background model loader; > a cold load so the one
+# shared model can finish loading instead of the op racing an unfinished load.
+EMBED_LOADER_WAIT_SEC = 300.0
 MAX_REQUEST_BYTES = 1_048_576
 MAX_RESPONSE_BYTES = 67_108_864
 MAX_METADATA_BYTES = 16_384
 
 type JsonObject = dict[str, object]
+
+
+class DaemonUnavailableError(RuntimeError):
+    """The embedding daemon could not be started or contacted at all (empty)."""
+
+
+class DaemonBusyError(RuntimeError):
+    """The embedding daemon socket is alive but did not answer the request (busy)."""
+
+
+# --- background model loader (runs inside the daemon process only) ---
+# The status op must NOT load the model inside the 30s-bounded request; instead the model
+# loads once in this background thread and status reports an explicit ready/loading/error
+# state without blocking.
+_loader_lock = threading.Lock()
+_loader_thread: threading.Thread | None = None
+_loader_state = "idle"  # "idle" | "loading" | "ready" | "error"
+_loader_error: str | None = None
+
+
+def _loader_snapshot() -> tuple[str, str | None]:
+    with _loader_lock:
+        return _loader_state, _loader_error
+
+
+def _start_loader() -> None:
+    """Start the one-shot background model load (idempotent, non-blocking)."""
+    global _loader_thread, _loader_state
+    with _loader_lock:
+        if _loader_thread is not None:
+            return
+        _loader_state = "loading"
+        thread = threading.Thread(target=_run_loader, name="docgraph-embed-loader", daemon=True)
+        _loader_thread = thread
+    thread.start()
+
+
+def _run_loader() -> None:
+    global _loader_state, _loader_error
+    try:
+        available = embed.ensure_loaded()
+    except Exception as exc:  # pragma: no cover - defensive; ensure_loaded swallows most errors
+        error = f"{type(exc).__name__}: {exc}"
+        with _loader_lock:
+            _loader_state = "error"
+            _loader_error = error
+        _persist_semantic_error(error)
+        return
+    if available:
+        with _loader_lock:
+            _loader_state = "ready"
+            _loader_error = None
+        _persist_semantic_error(None)
+        return
+    error = embed.last_semantic_error() or "semantic embeddings unavailable"
+    with _loader_lock:
+        _loader_state = "error"
+        _loader_error = error
+    _persist_semantic_error(error)
+
+
+def _wait_for_loader(timeout_sec: float) -> tuple[str, str | None]:
+    """Block until the loader reaches a terminal state or the budget elapses."""
+    _start_loader()
+    deadline = time.monotonic() + timeout_sec
+    while True:
+        state, error = _loader_snapshot()
+        if state in {"ready", "error"}:
+            return state, error
+        if time.monotonic() >= deadline:
+            return state, error
+        time.sleep(0.05)
+
+
+def _semantic_error_path(path: Path | None = None) -> Path:
+    target = path or socket_path()
+    return target.with_name(f"{target.name}.semantic-error")
+
+
+def _persist_semantic_error(error: str | None) -> None:
+    """Persist (or clear) the daemon's last semantic error for lightweight, no-torch reads."""
+    try:
+        marker = _semantic_error_path()
+    except OSError:
+        return
+    if error is None:
+        try:
+            marker.unlink()
+        except FileNotFoundError:
+            pass
+        except OSError:
+            pass
+        return
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
+    if hasattr(os, "O_CLOEXEC"):
+        flags |= os.O_CLOEXEC
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    try:
+        fd = os.open(marker, flags, 0o600)
+    except OSError:
+        return
+    try:
+        os.write(fd, error.encode("utf-8", errors="replace")[:MAX_METADATA_BYTES])
+    finally:
+        os.close(fd)
+
+
+def read_semantic_error(path: Path | None = None) -> str | None:
+    """Read the daemon's persisted last semantic error without importing torch or spawning.
+
+    Returns None when semantic is explicitly disabled or when no error has been recorded.
+    """
+    if os.environ.get("DOCGRAPH_DISABLE_SEMANTIC") == "1":
+        return None
+    try:
+        marker = _semantic_error_path(path)
+    except OSError:
+        return None
+    try:
+        data = marker.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    data = data.strip()
+    return data or None
 
 
 def socket_path() -> Path:
@@ -101,7 +230,10 @@ def ensure_daemon(path: Path | None = None) -> None:
 
 def request(op: str, payload: JsonObject) -> object | None:
     path = socket_path()
-    ensure_daemon(path)
+    try:
+        ensure_daemon(path)
+    except Exception as exc:
+        raise DaemonUnavailableError(f"embedding daemon could not be started: {exc}") from exc
     message: JsonObject = {"op": op, **payload}
     try:
         nonce = _read_metadata(path).nonce
@@ -109,15 +241,23 @@ def request(op: str, payload: JsonObject) -> object | None:
         return None
     try:
         return _request_once(path, message, nonce=nonce)
-    except (OSError, ValueError, json.JSONDecodeError):
-        if not _can_connect(path):
-            try:
-                ensure_daemon(path)
-                nonce = _read_metadata(path).nonce
-                return _request_once(path, message, nonce=nonce)
-            except (OSError, ValueError, json.JSONDecodeError):
-                return None
-        return None
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        # An alive (connectable) socket that fails the request is BUSY, not empty — surface
+        # it as DaemonBusyError so callers do not collapse a mid-load daemon to "no result".
+        if _can_connect(path):
+            raise DaemonBusyError(f"embedding daemon is not responding: {exc}") from exc
+        # Socket is dead: try a single respawn + retry; a still-dead socket is unavailable.
+        try:
+            ensure_daemon(path)
+        except Exception as respawn_exc:
+            raise DaemonUnavailableError(
+                f"embedding daemon could not be restarted: {respawn_exc}"
+            ) from respawn_exc
+        try:
+            nonce = _read_metadata(path).nonce
+            return _request_once(path, message, nonce=nonce)
+        except (OSError, ValueError, json.JSONDecodeError):
+            return None
 
 
 def daemon_status(path: Path | None = None) -> JsonObject:
@@ -1011,21 +1151,27 @@ def _peer_uid(conn: socket.socket) -> int | None:
 def _handle_request(message: JsonObject) -> JsonObject:
     op = message.get("op")
     if op == "status":
-        available = embed.is_available(load=True)
-        return {
-            "ok": True,
-            "result": {
-                "available": available,
-                "model_revision": embed.model_revision(),
-                "device": embed.model_device() if available else None,
-            },
+        # Kick off the one-shot background load (non-blocking) and report explicit state.
+        # This MUST NOT load the model inside the request: a slow load reports "loading".
+        _start_loader()
+        state, error = _loader_snapshot()
+        available = state == "ready"
+        result: JsonObject = {
+            "state": state,
+            "available": available,
+            "model_revision": embed.model_revision() if available else "unknown",
+            "device": embed.model_device() if available else None,
         }
+        if error is not None:
+            result["error"] = error
+        return {"ok": True, "result": result}
     if op == "embed_query":
         text = message.get("text")
         if not isinstance(text, str):
             raise TypeError("embed_query text must be a string")
-        result = embed.embed_query(text)
-        return {"ok": result is not None, "result": result}
+        _wait_for_loader(EMBED_LOADER_WAIT_SEC)
+        result_value = embed.embed_query(text)
+        return {"ok": result_value is not None, "result": result_value}
     if op == "embed_documents":
         raw_texts = message.get("texts")
         if not isinstance(raw_texts, list):
@@ -1035,8 +1181,9 @@ def _handle_request(message: JsonObject) -> JsonObject:
             if not isinstance(item, str):
                 raise TypeError("embed_documents texts must be a string list")
             texts.append(item)
-        result = embed.embed_documents(texts)
-        return {"ok": result is not None, "result": result}
+        _wait_for_loader(EMBED_LOADER_WAIT_SEC)
+        documents_result = embed.embed_documents(texts)
+        return {"ok": documents_result is not None, "result": documents_result}
     if op == "shutdown":
         return {"ok": True, "result": {"stopping": True}}
     raise ValueError(f"unknown embedding daemon operation: {op!r}")

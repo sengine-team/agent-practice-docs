@@ -241,6 +241,9 @@ def status(repo: Path = Path(".")) -> None:
         typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(code=1) from exc
 
+    # embed_daemon imports docgraph.embed but not torch; read_semantic_error only reads a
+    # marker file (no torch import, no daemon spawn), preserving the lexical invariant.
+    from docgraph import embed_daemon
     from docgraph.checks import list_issues as _list_issues
 
     issue_count = len(_list_issues(idx))
@@ -252,6 +255,7 @@ def status(repo: Path = Path(".")) -> None:
         "backend": "lexical",
         "embeddings_available": False,
         "device": None,
+        "semantic_error": embed_daemon.read_semantic_error(),
     }
     typer.echo(_json.dumps(info, indent=2))
 

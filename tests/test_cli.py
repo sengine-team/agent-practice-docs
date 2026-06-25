@@ -916,3 +916,120 @@ def test_check_lexical_mode_does_not_load_embedder(tmp_path: Path) -> None:
     assert had_st == "False"
     assert had_torch == "False"
     assert not import_marker.exists()
+
+
+def _write_fake_semantic_modules(fake_modules: Path) -> None:
+    fake_modules.mkdir()
+    (fake_modules / "torch.py").write_text(
+        textwrap.dedent(
+            """
+            import os
+            with open(os.environ["DOCGRAPH_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
+                marker.write("torch\\n")
+            raise RuntimeError("torch should not import")
+            """
+        )
+    )
+    (fake_modules / "sentence_transformers.py").write_text(
+        textwrap.dedent(
+            """
+            import os
+            with open(os.environ["DOCGRAPH_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
+                marker.write("sentence_transformers\\n")
+            raise RuntimeError("sentence_transformers should not import")
+            """
+        )
+    )
+
+
+def test_status_command_stays_lexical_without_importing_semantic_dependencies(
+    tmp_path: Path,
+) -> None:
+    _repo(tmp_path, {"docs/a.md": "# A\n\nbody\n"})
+    fake_modules = tmp_path / "fake_modules"
+    _write_fake_semantic_modules(fake_modules)
+    import_marker = tmp_path / "embedding-import-marker.txt"
+
+    code = textwrap.dedent(
+        """
+        import json
+        import sys
+        from typer.testing import CliRunner
+        from docgraph.cli import app
+
+        result = CliRunner().invoke(app, ["status", "--repo", sys.argv[1]])
+        print(result.exit_code)
+        payload = json.loads(result.output)
+        print(payload["backend"])
+        print("semantic_error" in payload)
+        print("sentence_transformers" in sys.modules)
+        print("torch" in sys.modules)
+        if result.exit_code != 0:
+            print(result.output)
+        """
+    )
+    env = {
+        **os.environ,
+        "PYTHONPATH": f"{fake_modules}:{ROOT_SRC}",
+        "DOCGRAPH_EMBEDDING_IMPORT_MARKER": str(import_marker),
+        "DOCGRAPH_EMBED_SOCKET_DIR": str(tmp_path / "runtime"),
+    }
+    result = subprocess.run(
+        [sys.executable, "-c", code, str(tmp_path)],
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    lines = [line.strip() for line in result.stdout.splitlines()]
+    assert lines[0] == "0", result.stdout
+    assert lines[1] == "lexical"
+    assert lines[2] == "True"  # status exposes a semantic_error field
+    assert lines[3] == "False"
+    assert lines[4] == "False"
+    assert not import_marker.exists()
+
+
+def test_reindex_command_pinned_disabled_does_not_import_torch(tmp_path: Path) -> None:
+    # The `reindex` CLI command is lexical-only and, pinned with DOCGRAPH_DISABLE_SEMANTIC=1,
+    # must never import the (fake) torch stack or spawn the embedding daemon.
+    _repo(tmp_path, {"docs/a.md": "# A\n\nbody\n"})
+    fake_modules = tmp_path / "fake_modules"
+    _write_fake_semantic_modules(fake_modules)
+    import_marker = tmp_path / "embedding-import-marker.txt"
+
+    code = textwrap.dedent(
+        """
+        import sys
+        from typer.testing import CliRunner
+        from docgraph.cli import app
+
+        result = CliRunner().invoke(app, ["reindex", "--repo", sys.argv[1]])
+        print(result.exit_code)
+        print("sentence_transformers" in sys.modules)
+        print("torch" in sys.modules)
+        if result.exit_code != 0:
+            print(result.output)
+        """
+    )
+    env = {
+        **os.environ,
+        "PYTHONPATH": f"{fake_modules}:{ROOT_SRC}",
+        "DOCGRAPH_EMBEDDING_IMPORT_MARKER": str(import_marker),
+        "DOCGRAPH_DISABLE_SEMANTIC": "1",
+        "DOCGRAPH_EMBED_SOCKET_DIR": str(tmp_path / "runtime"),
+    }
+    result = subprocess.run(
+        [sys.executable, "-c", code, str(tmp_path)],
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    lines = [line.strip() for line in result.stdout.splitlines()]
+    assert lines[0] == "0", result.stdout
+    assert lines[1] == "False"
+    assert lines[2] == "False"
+    assert not import_marker.exists()

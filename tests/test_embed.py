@@ -717,3 +717,188 @@ def test_encode_batches_large_input(monkeypatch: pytest.MonkeyPatch) -> None:
     # Every result must be a list of 1024 floats
     for i, v in enumerate(result):
         assert len(v) == 1024, f"result[{i}] has wrong dim: {len(v)}"
+
+
+def _enter_daemon_mode(monkeypatch: pytest.MonkeyPatch) -> None:
+    import docgraph.embed as m
+
+    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.delenv("DOCGRAPH_SEMANTIC_MODE", raising=False)
+    monkeypatch.delenv("DOCGRAPH_EMBED_DAEMON", raising=False)
+    monkeypatch.delenv("DOCGRAPH_SEMANTIC_FALLBACK", raising=False)
+    monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: True)
+    monkeypatch.setattr(m, "_inproc_fallback_active", False)
+    monkeypatch.setattr(m, "_load_attempted", False)
+    monkeypatch.setattr(m, "_STATE", m._EmbedState())
+    m._set_available(False)
+    m._set_model_revision("unknown")
+    m._set_last_semantic_error(None)
+
+
+def test_availability_waits_for_loading_daemon_then_reports_ready(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import docgraph.embed as m
+    from docgraph import embed_daemon
+
+    _enter_daemon_mode(monkeypatch)
+    monkeypatch.setenv("DOCGRAPH_EMBED_LOAD_TIMEOUT_SEC", "5")
+
+    states: list[dict[str, object]] = [
+        {"state": "loading", "available": False},
+        {"state": "loading", "available": False},
+        {"state": "ready", "available": True, "model_revision": "rev-x", "device": "cuda:0"},
+    ]
+    calls: list[str] = []
+
+    def fake_request(op: str, _payload: dict[str, object]) -> object:
+        calls.append(op)
+        return states[min(len(calls) - 1, len(states) - 1)]
+
+    monkeypatch.setattr(embed_daemon, "request", fake_request)
+    monkeypatch.setattr(m, "_DAEMON_POLL_INTERVAL_SEC", 0.01, raising=False)
+
+    assert m.is_available(load=True) is True
+    assert m.model_revision() == "rev-x"
+    assert m.model_device() == "cuda:0"
+    assert m.last_semantic_error() is None
+    assert len(calls) >= 3  # polled through the loading states
+
+
+def test_availability_busy_daemon_is_not_collapsed_to_unavailable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import docgraph.embed as m
+    from docgraph import embed_daemon
+
+    _enter_daemon_mode(monkeypatch)
+    monkeypatch.setenv("DOCGRAPH_EMBED_LOAD_TIMEOUT_SEC", "5")
+    monkeypatch.setattr(m, "_DAEMON_POLL_INTERVAL_SEC", 0.01, raising=False)
+
+    calls: list[str] = []
+
+    def fake_request(op: str, _payload: dict[str, object]) -> object:
+        calls.append(op)
+        if len(calls) < 3:
+            raise embed_daemon.DaemonBusyError("daemon busy loading model")
+        return {"state": "ready", "available": True, "model_revision": "rev-busy"}
+
+    monkeypatch.setattr(embed_daemon, "request", fake_request)
+
+    assert m.is_available(load=True) is True
+    assert m.model_revision() == "rev-busy"
+    assert len(calls) >= 3
+
+
+def test_availability_captures_last_semantic_error_on_error_state(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import docgraph.embed as m
+    from docgraph import embed_daemon
+
+    _enter_daemon_mode(monkeypatch)
+
+    def fake_request(_op: str, _payload: dict[str, object]) -> object:
+        return {
+            "state": "error",
+            "available": False,
+            "error": "model load failed: missing weights",
+        }
+
+    monkeypatch.setattr(embed_daemon, "request", fake_request)
+
+    assert m.is_available(load=True) is False
+    assert m.last_semantic_error() == "model load failed: missing weights"
+
+
+def test_availability_still_loading_after_budget_reports_unavailable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import docgraph.embed as m
+    from docgraph import embed_daemon
+
+    _enter_daemon_mode(monkeypatch)
+    monkeypatch.setenv("DOCGRAPH_EMBED_LOAD_TIMEOUT_SEC", "0")
+    monkeypatch.setattr(m, "_DAEMON_POLL_INTERVAL_SEC", 0.01, raising=False)
+
+    def fake_request(_op: str, _payload: dict[str, object]) -> object:
+        return {"state": "loading", "available": False}
+
+    monkeypatch.setattr(embed_daemon, "request", fake_request)
+
+    assert m.is_available(load=True) is False
+
+
+def test_inproc_fallback_flips_mode_when_daemon_unstartable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import docgraph.embed as m
+    from docgraph import embed_daemon
+
+    _enter_daemon_mode(monkeypatch)
+    monkeypatch.setenv("DOCGRAPH_SEMANTIC_FALLBACK", "inproc")
+
+    def unstartable(_op: str, _payload: dict[str, object]) -> object:
+        raise embed_daemon.DaemonUnavailableError("daemon could not be started")
+
+    monkeypatch.setattr(embed_daemon, "request", unstartable)
+
+    def fake_inproc_load() -> bool:
+        m._set_available(True)
+        m._set_model_revision("inproc-rev")
+        return True
+
+    monkeypatch.setattr(m, "_load", fake_inproc_load)
+
+    assert m.is_available(load=True) is True
+    assert m._semantic_mode() == "inproc"  # process-wide mode flipped
+    assert m.model_revision() == "inproc-rev"
+
+
+def test_no_fallback_without_flag_reports_unavailable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import docgraph.embed as m
+    from docgraph import embed_daemon
+
+    _enter_daemon_mode(monkeypatch)
+    monkeypatch.delenv("DOCGRAPH_SEMANTIC_FALLBACK", raising=False)
+
+    def unstartable(_op: str, _payload: dict[str, object]) -> object:
+        raise embed_daemon.DaemonUnavailableError("daemon could not be started")
+
+    monkeypatch.setattr(embed_daemon, "request", unstartable)
+
+    def fail_load() -> bool:
+        raise AssertionError("must not load inproc when fallback is not requested")
+
+    monkeypatch.setattr(m, "_load", fail_load)
+
+    assert m.is_available(load=True) is False
+    assert m._semantic_mode() == "daemon"  # mode NOT flipped
+
+
+def test_forced_daemon_mode_does_not_fall_back_even_with_flag(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import docgraph.embed as m
+    from docgraph import embed_daemon
+
+    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
+    monkeypatch.setenv("DOCGRAPH_SEMANTIC_FALLBACK", "inproc")
+    monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: True)
+    monkeypatch.setattr(m, "_inproc_fallback_active", False)
+
+    def unstartable(_op: str, _payload: dict[str, object]) -> object:
+        raise embed_daemon.DaemonUnavailableError("daemon could not be started")
+
+    monkeypatch.setattr(embed_daemon, "request", unstartable)
+
+    def fail_load() -> bool:
+        raise AssertionError("forced daemon mode must not fall back to inproc")
+
+    monkeypatch.setattr(m, "_load", fail_load)
+
+    with pytest.raises(m.SemanticDaemonError):
+        m.is_available(load=True)

@@ -16,6 +16,7 @@ import importlib
 import logging
 import os
 import socket
+import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -80,10 +81,21 @@ class _EmbedState:
     model_revision: str = "unknown"
     model: _SentenceModel | None = None
     daemon_device: str | None = None
+    last_error: str | None = None
 
 
 _STATE = _EmbedState()
 _load_attempted = False
+
+# Process-wide opt-in fallback latch: once the daemon proves unstartable AND
+# DOCGRAPH_SEMANTIC_FALLBACK=inproc is set (and mode is not forced/disabled), flip the
+# whole process to in-process embeddings so _semantic_mode()-routed calls use inproc.
+_inproc_fallback_active: bool = False
+
+# Default longer-than-cold-load budget for the daemon availability/embedding path so a
+# slow first load WAITS on the daemon's one shared model instead of being misreported.
+_EMBED_LOAD_TIMEOUT_DEFAULT_SEC: float = 300.0
+_DAEMON_POLL_INTERVAL_SEC: float = 0.05
 
 # Total estimated tokens per encode batch (prevents GPU OOM on large corpora).
 # Estimated via len(text.split()) * 1.3 — same proxy the chunker uses.
@@ -98,6 +110,7 @@ def ensure_loaded() -> bool:
         _set_model_revision("unknown")
         _STATE.model = None
         _STATE.daemon_device = None
+        _set_last_semantic_error(None)
         return False
     if mode == "daemon":
         return _ensure_daemon_available()
@@ -139,6 +152,7 @@ def _semantic_mode() -> Literal["daemon", "disabled", "inproc"]:
         return "disabled"
     configured = os.environ.get("DOCGRAPH_SEMANTIC_MODE", "").strip().lower()
     if configured == "daemon":
+        # Forced daemon mode never honors the opt-in inproc fallback latch: it must fail loudly.
         if not _daemon_ipc_supported():
             raise SemanticDaemonError(
                 "docgraph semantic daemon IPC is unavailable on this platform; "
@@ -147,11 +161,67 @@ def _semantic_mode() -> Literal["daemon", "disabled", "inproc"]:
         return "daemon"
     if configured in {"disabled", "inproc"}:
         return cast(Literal["disabled", "inproc"], configured)
+    if _inproc_fallback_active:
+        return "inproc"
     if os.environ.get("DOCGRAPH_EMBED_DAEMON") == "1":
         return "inproc"
     if not _daemon_ipc_supported():
         return "inproc"
     return "daemon"
+
+
+def last_semantic_error() -> str | None:
+    """Most recent semantic-load error string, or None when semantic is healthy/off."""
+    return _STATE.last_error
+
+
+def _set_last_semantic_error(value: str | None) -> None:
+    _STATE.last_error = value
+
+
+def _embed_load_timeout_sec() -> float:
+    raw = os.environ.get("DOCGRAPH_EMBED_LOAD_TIMEOUT_SEC")
+    if raw is None:
+        return _EMBED_LOAD_TIMEOUT_DEFAULT_SEC
+    try:
+        return max(0.0, float(raw))
+    except ValueError:
+        return _EMBED_LOAD_TIMEOUT_DEFAULT_SEC
+
+
+def _inproc_fallback_requested() -> bool:
+    return os.environ.get("DOCGRAPH_SEMANTIC_FALLBACK", "").strip().lower() == "inproc"
+
+
+def _maybe_inproc_fallback() -> bool | None:
+    """Opt-in inproc fallback when the daemon cannot be STARTED (not merely loading/busy).
+
+    Returns the inproc availability when the fallback fires, else None to signal "no
+    fallback" so the caller keeps the daemon-unavailable behavior. Never fires in forced
+    daemon mode or when semantic is disabled, preserving the single-shared-model invariant.
+    """
+    global _inproc_fallback_active, _load_attempted
+    if daemon_mode_forced():
+        return None
+    if not _inproc_fallback_requested():
+        return None
+    if os.environ.get("DOCGRAPH_DISABLE_SEMANTIC") == "1":
+        return None
+    logger.warning(
+        "embed: semantic daemon unstartable; DOCGRAPH_SEMANTIC_FALLBACK=inproc — "
+        "falling back to in-process embeddings"
+    )
+    _inproc_fallback_active = True
+    _load_attempted = True
+    return _load()
+
+
+def _record_daemon_unavailable(message: str | None) -> None:
+    _set_available(False)
+    _set_model_revision("unknown")
+    _STATE.daemon_device = None
+    if message:
+        _set_last_semantic_error(message)
 
 
 def _daemon_ipc_supported() -> bool:
@@ -188,37 +258,77 @@ def _handle_daemon_empty_result(action: str) -> None:
 
 
 def _ensure_daemon_available() -> bool:
-    try:
-        from docgraph import embed_daemon
+    """Poll the daemon's explicit ready/loading/error state within a longer load budget.
 
-        result = embed_daemon.request("status", {})
-    except Exception as exc:
-        _handle_daemon_failure("availability check", exc)
-        _set_available(False)
-        _set_model_revision("unknown")
-        _STATE.daemon_device = None
-        return False
-    if not isinstance(result, dict):
+    The daemon's status op never loads the model inside the request, so each poll is cheap
+    and stays inside the per-request timeout; a slow first load reports "loading" and this
+    loop WAITS for the daemon's one shared model up to DOCGRAPH_EMBED_LOAD_TIMEOUT_SEC
+    instead of being misreported unavailable. A busy (alive-but-unresponsive) daemon raises
+    DaemonBusyError and is treated as transient, not collapsed to "no result".
+    """
+    from docgraph import embed_daemon
+
+    deadline = time.monotonic() + _embed_load_timeout_sec()
+    while True:
+        try:
+            result = embed_daemon.request("status", {})
+        except embed_daemon.DaemonUnavailableError as exc:
+            return _on_daemon_unavailable("availability check", exc)
+        except embed_daemon.DaemonBusyError as exc:
+            if time.monotonic() < deadline:
+                time.sleep(_DAEMON_POLL_INTERVAL_SEC)
+                continue
+            # Forced mode raises BEFORE mutating shared availability state.
+            _handle_daemon_empty_result("availability check")
+            _record_daemon_unavailable(f"semantic daemon busy: {exc}")
+            return False
+        except Exception as exc:
+            _handle_daemon_failure("availability check", exc)
+            _record_daemon_unavailable(str(exc))
+            return False
+
+        if not isinstance(result, dict):
+            _handle_daemon_empty_result("availability check")
+            _record_daemon_unavailable("semantic daemon returned no status")
+            return False
+
+        status = cast(dict[str, object], result)
+        state = status.get("state")
+        error = status.get("error")
+        error_text = error if isinstance(error, str) else None
+
+        if state == "loading":
+            if time.monotonic() < deadline:
+                time.sleep(_DAEMON_POLL_INTERVAL_SEC)
+                continue
+            _handle_daemon_empty_result("availability check")
+            _record_daemon_unavailable(error_text or "semantic model still loading")
+            return False
+
+        # Ready, error, or a legacy result that only carries "available".
+        raw_available = status.get("available")
+        available = state == "ready" or raw_available is True
+        if available:
+            _set_available(True)
+            revision = status.get("model_revision")
+            _set_model_revision(revision if isinstance(revision, str) else "unknown")
+            device = status.get("device")
+            _STATE.daemon_device = device if isinstance(device, str) else None
+            _set_last_semantic_error(None)
+            return True
+
         _handle_daemon_empty_result("availability check")
-        _set_available(False)
-        _set_model_revision("unknown")
-        _STATE.daemon_device = None
+        _record_daemon_unavailable(error_text or "semantic embeddings unavailable")
         return False
-    status = cast(dict[str, object], result)
-    raw_available = status.get("available")
-    if not isinstance(raw_available, bool):
-        _handle_daemon_empty_result("availability check")
-        _set_available(False)
-        _set_model_revision("unknown")
-        _STATE.daemon_device = None
-        return False
-    available = raw_available
-    _set_available(available)
-    revision = status.get("model_revision")
-    _set_model_revision(revision if isinstance(revision, str) else "unknown")
-    device = status.get("device")
-    _STATE.daemon_device = device if isinstance(device, str) else None
-    return available
+
+
+def _on_daemon_unavailable(action: str, exc: Exception) -> bool:
+    fallback = _maybe_inproc_fallback()
+    if fallback is not None:
+        return fallback
+    _handle_daemon_failure(action, exc)
+    _record_daemon_unavailable(str(exc))
+    return False
 
 
 def _is_callable(value: object) -> TypeGuard[Callable[..., object]]:
@@ -316,6 +426,7 @@ def _load() -> bool:
         _set_available(False)
         _set_model_revision("unknown")
         _STATE.model = None
+        _set_last_semantic_error(None)
         return False
     try:
         torch = _import_torch()
@@ -324,6 +435,7 @@ def _load() -> bool:
             logger.debug("embed: torch/sentence_transformers not installed — semantic disabled")
             _set_available(False)
             _STATE.model = None
+            _set_last_semantic_error("semantic stack not installed (torch/sentence_transformers)")
             return False
 
         cache_folder = _configure_model_cache()
@@ -385,12 +497,14 @@ def _load() -> bool:
             _set_model_revision(_PINNED_REVISION or "latest")
 
         _set_available(True)
+        _set_last_semantic_error(None)
         logger.info("embed: model ready, revision=%s, device=%s", _STATE.model_revision, device)
     except Exception as exc:
         logger.warning("embed: model load failed (%s) — semantic disabled", exc)
         _set_available(False)
         _set_model_revision("unknown")
         _STATE.model = None
+        _set_last_semantic_error(f"model load failed: {exc}")
     return _STATE.available
 
 
