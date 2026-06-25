@@ -143,7 +143,11 @@ def _persist_semantic_error(error: str | None) -> None:
 def read_semantic_error(path: Path | None = None) -> str | None:
     """Read the daemon's persisted last semantic error without importing torch or spawning.
 
-    Returns None when semantic is explicitly disabled or when no error has been recorded.
+    Returns None when semantic is explicitly disabled, when no error has been recorded,
+    or when the marker is STALE. A marker older than the daemon idle-TTL is stale: the
+    daemon that wrote it has since exited (it lives at most one idle-TTL without use) and
+    a later lexical-only reindex never refreshes it, so it must self-heal rather than keep
+    surfacing a transient error through ``status``.
     """
     if os.environ.get("DOCGRAPH_DISABLE_SEMANTIC") == "1":
         return None
@@ -151,6 +155,12 @@ def read_semantic_error(path: Path | None = None) -> str | None:
         marker = _semantic_error_path(path)
     except OSError:
         return None
+    try:
+        marker_stat = marker.stat()
+    except OSError:
+        return None
+    if time.time() - marker_stat.st_mtime > _idle_ttl_sec():
+        return None  # stale: predates the writing daemon's lifetime
     try:
         data = marker.read_text(encoding="utf-8", errors="replace")
     except OSError:

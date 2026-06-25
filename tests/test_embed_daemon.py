@@ -610,6 +610,45 @@ def test_read_semantic_error_is_none_when_semantic_disabled(
     assert embed_daemon.read_semantic_error() is None
 
 
+def test_read_semantic_error_heals_stale_marker(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A marker older than the idle TTL is stale and must not keep surfacing.
+
+    A transient daemon error persists the marker; the daemon then exits after its
+    idle TTL and a later lexical reindex never refreshes it. read_semantic_error
+    self-heals by ignoring a marker older than the idle TTL.
+    """
+    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
+    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.delenv("DOCGRAPH_EMBED_IDLE_TTL_SEC", raising=False)
+
+    embed_daemon._persist_semantic_error("model load failed: transient")
+    # Fresh marker still surfaces.
+    assert embed_daemon.read_semantic_error() == "model load failed: transient"
+
+    # Backdate the marker well beyond the idle TTL: now stale and de-surfaced.
+    marker = embed_daemon._semantic_error_path()
+    old = time.time() - (embed_daemon.DEFAULT_IDLE_TTL_SEC + 60.0)
+    os.utime(marker, (old, old))
+    assert embed_daemon.read_semantic_error() is None
+
+
+def test_read_semantic_error_surfaces_fresh_marker_within_ttl(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A marker written within the idle TTL still surfaces (no false healing)."""
+    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
+    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.delenv("DOCGRAPH_EMBED_IDLE_TTL_SEC", raising=False)
+
+    embed_daemon._persist_semantic_error("model load failed: recent")
+    marker = embed_daemon._semantic_error_path()
+    recent = time.time() - (embed_daemon.DEFAULT_IDLE_TTL_SEC / 2.0)
+    os.utime(marker, (recent, recent))
+    assert embed_daemon.read_semantic_error() == "model load failed: recent"
+
+
 def test_request_returns_none_for_invalid_metadata(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

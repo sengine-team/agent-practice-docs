@@ -90,11 +90,23 @@ _load_attempted = False
 # Process-wide opt-in fallback latch: once the daemon proves unstartable AND
 # DOCGRAPH_SEMANTIC_FALLBACK=inproc is set (and mode is not forced/disabled), flip the
 # whole process to in-process embeddings so _semantic_mode()-routed calls use inproc.
+#
+# PERMANENCE (intentional): this latch never resets for the life of the process. The
+# flip is a last-resort, explicitly opt-in degraded mode: when it fires, _load() has
+# already loaded the model in-process and _STATE.model holds it for the process lifetime.
+# Re-probing the daemon and switching back would mean either running BOTH a daemon model
+# and the resident in-process model (double the memory, breaking the single-shared-model
+# invariant) or unloading a model mid-flight. Neither is clean, so once committed to
+# inproc we stay there; a fresh process (next CLI/server invocation) re-probes the daemon
+# from scratch. A timed cooldown re-probe was considered and deliberately NOT added for
+# this reason. The latch is reset only in tests via monkeypatch.
 _inproc_fallback_active: bool = False
 
 # Default longer-than-cold-load budget for the daemon availability/embedding path so a
 # slow first load WAITS on the daemon's one shared model instead of being misreported.
-_EMBED_LOAD_TIMEOUT_DEFAULT_SEC: float = 300.0
+# 90s comfortably covers a cold bge-m3 load while bounding how long status/check block
+# on a wedged loader. Override with DOCGRAPH_EMBED_LOAD_TIMEOUT_SEC.
+_EMBED_LOAD_TIMEOUT_DEFAULT_SEC: float = 90.0
 _DAEMON_POLL_INTERVAL_SEC: float = 0.05
 
 # Total estimated tokens per encode batch (prevents GPU OOM on large corpora).

@@ -829,6 +829,20 @@ def test_availability_still_loading_after_budget_reports_unavailable(
     assert m.is_available(load=True) is False
 
 
+def test_embed_load_timeout_default_is_90_seconds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The availability/model-load wait budget defaults to 90s (env override honored)."""
+    import docgraph.embed as m
+
+    monkeypatch.delenv("DOCGRAPH_EMBED_LOAD_TIMEOUT_SEC", raising=False)
+    assert m._EMBED_LOAD_TIMEOUT_DEFAULT_SEC == 90.0
+    assert m._embed_load_timeout_sec() == 90.0
+    # An explicit override is still honored.
+    monkeypatch.setenv("DOCGRAPH_EMBED_LOAD_TIMEOUT_SEC", "12.5")
+    assert m._embed_load_timeout_sec() == 12.5
+
+
 def test_inproc_fallback_flips_mode_when_daemon_unstartable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
