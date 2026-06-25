@@ -50,6 +50,13 @@ def test_scan_file_matches_bare_md_token() -> None:
     assert any(m.dst == "CHANGELOG.md" and m.anchor is None for m in mentions)
 
 
+def test_scan_file_leading_slash_is_repo_root() -> None:
+    # A leading-/ mention is repo-root-relative; strip the / so the dst can resolve.
+    mentions = scan_file("src/x.py", "# Doc: /docs/a.md\n")
+    assert any(m.dst == "docs/a.md" and m.anchor is None for m in mentions)
+    assert all(not m.dst.startswith("/") for m in mentions)
+
+
 def test_scan_file_rejects_urls() -> None:
     assert scan_file("src/x.py", "# see https://example.com/page.md for details\n") == []
     assert scan_file("src/x.ts", "// [docs](https://example.com/a.md)\n") == []
@@ -158,6 +165,29 @@ def test_reference_surfaces_in_doc_neighbors(tmp_path: Path) -> None:
     result = tools.doc_neighbors("docs/a.md", edge_kinds=["referred_by"])
     edges = [json_object(e) for e in json_list(result["edges"])]
     assert any(e.get("dst") == "src/x.py" and e.get("kind") == "referred_by" for e in edges)
+
+
+def test_leading_slash_reference_resolves_repo_root_edge(tmp_path: Path) -> None:
+    """`# Doc: /docs/a.md` from src/x.py yields a resolved repo-root edge to docs/a.md."""
+    from docgraph.config import Config
+    from docgraph.indexer import build_index
+    from docgraph.model import EdgeKind
+
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/a.md": "# A\n",
+            "src/x.py": "# Doc: /docs/a.md\nx = 1\n",
+        },
+    )
+    idx = build_index(tmp_path, Config(), tmp_path / "idx.db")
+    fwd = [
+        e
+        for e in idx.graph.edges
+        if e.kind is EdgeKind.refers_to and e.src == "src/x.py" and e.dst == "docs/a.md"
+    ]
+    assert len(fwd) == 1
+    assert fwd[0].resolved is True
 
 
 def test_non_md_source_get_doc_returns_null_node(tmp_path: Path) -> None:

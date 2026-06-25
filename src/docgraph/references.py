@@ -146,6 +146,11 @@ def _to_mention(src: str, raw: str, lineno: int) -> ReferenceMention | None:
     anchor = (anchor_part or None) if sep else None
     if path_part.startswith("./"):
         path_part = path_part[2:]
+    elif path_part.startswith("/"):
+        # A leading-/ mention is repo-root-relative; strip the / so the dst can
+        # resolve against the indexed docs (protocol-relative "//" is already
+        # rejected above as a URL).
+        path_part = path_part.lstrip("/")
     if not path_part.endswith(".md"):
         return None
     return ReferenceMention(

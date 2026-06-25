@@ -232,12 +232,20 @@ def _convention_edges(
             anchor = anchor_part or None if sep else None
 
             if is_evidence:
-                # Shape-based resolution: a ./ or ../ (or leading-/) token is
-                # SOURCE-relative — it cannot be repo-root, since repo_root/../
-                # would escape the repo. A BARE token resolves repo-root-first
-                # (evidence may target non-doc source like src/x.py), then falls
-                # back to source-relative. Existence is checked either way.
-                if path_part.startswith(("./", "../", "/")):
+                # Shape-based resolution:
+                #   - A leading-/ token is REPO-ROOT-relative: strip the / and
+                #     resolve under repo_root (joining "/x.md" through _norm_join
+                #     would yield a malformed "//x.md" that never resolves).
+                #   - A ./ or ../ token is SOURCE-relative — it cannot be
+                #     repo-root, since repo_root/../ would escape the repo.
+                #   - A BARE token resolves repo-root-first (evidence may target
+                #     non-doc source like src/x.py), then falls back to
+                #     source-relative.
+                # Existence is checked either way.
+                if path_part.startswith("/"):
+                    dst = path_part.lstrip("/")
+                    resolved = (repo_root / dst).exists()
+                elif path_part.startswith(("./", "../")):
                     dst = _norm_join(rel, path_part)
                     resolved = (repo_root / dst).exists()
                 elif (repo_root / path_part).exists():

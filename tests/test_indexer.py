@@ -226,6 +226,31 @@ def test_evidence_bare_token_collision_prefers_repo_root(tmp_path: Path) -> None
     assert evid[0].resolved is True
 
 
+def test_evidence_leading_slash_token_resolves_repo_root(tmp_path: Path) -> None:
+    """A leading-/ evidence token is REPO-ROOT-relative (strip the /), not //malformed."""
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/specs/a.md": (
+                "# A\n\n"
+                "## Agent Index\n"
+                "- **Kind:** spec\n"
+                "- **Status:** active\n"
+                "- **Evidence:** /src/x.py\n"
+            ),
+            "src/x.py": "x = 1\n",
+        },
+    )
+    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
+    evid = [
+        e for e in idx.graph.edges if e.kind is EdgeKind.evidence and e.src == "docs/specs/a.md"
+    ]
+    assert len(evid) == 1
+    assert evid[0].dst == "src/x.py"  # repo-root-relative, never //src/x.py
+    assert evid[0].resolved is True
+    assert evid[0].external is True
+
+
 def test_non_md_reference_creates_resolved_edge_and_referred_by(tmp_path: Path) -> None:
     """A code file's `# Doc:` mention becomes a resolved refers_to + referred_by."""
     make_git_repo(
