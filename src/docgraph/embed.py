@@ -107,12 +107,12 @@ _inproc_fallback_active: bool = False
 # wedged/non-progressing loader); it does NOT kill the load — the daemon's background
 # loader keeps going. So a cold FIRST load (model download) that exceeds this budget is
 # safe and self-heals: this caller falls back to lexical, but the next invocation re-probes
-# and finds the model ready. 90s is NOT guaranteed to cover a cold download; raise
-# DOCGRAPH_EMBED_LOAD_TIMEOUT_SEC for cold CI that must finish loading in one invocation.
-# Distinct from embed_daemon.EMBED_LOADER_WAIT_SEC (the server-side wait an embed op gives
-# the loader, > a cold load): that budget governs the daemon answering an embed request,
-# this one governs how long a client polls availability.
-_EMBED_LOAD_TIMEOUT_DEFAULT_SEC: float = 90.0
+# and finds the model ready. 300s matches the daemon-side cold-load budget
+# (embed_daemon.EMBED_LOADER_WAIT_SEC) so a normal cold load completes within one invocation;
+# raise DOCGRAPH_EMBED_LOAD_TIMEOUT_SEC further only for an unusually slow first download.
+# This budget governs how long a client polls availability; EMBED_LOADER_WAIT_SEC governs the
+# daemon answering an embed request.
+_EMBED_LOAD_TIMEOUT_DEFAULT_SEC: float = 300.0
 _DAEMON_POLL_INTERVAL_SEC: float = 0.05
 
 # Total estimated tokens per encode batch (prevents GPU OOM on large corpora).

@@ -829,15 +829,15 @@ def test_availability_still_loading_after_budget_reports_unavailable(
     assert m.is_available(load=True) is False
 
 
-def test_embed_load_timeout_default_is_90_seconds(
+def test_embed_load_timeout_default_is_300_seconds(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The availability/model-load wait budget defaults to 90s (env override honored)."""
+    """The availability/model-load wait budget defaults to 300s (env override honored)."""
     import docgraph.embed as m
 
     monkeypatch.delenv("DOCGRAPH_EMBED_LOAD_TIMEOUT_SEC", raising=False)
-    assert m._EMBED_LOAD_TIMEOUT_DEFAULT_SEC == 90.0
-    assert m._embed_load_timeout_sec() == 90.0
+    assert m._EMBED_LOAD_TIMEOUT_DEFAULT_SEC == 300.0
+    assert m._embed_load_timeout_sec() == 300.0
     # An explicit override is still honored (raise it for cold CI where the first
     # model download must complete within a single invocation).
     monkeypatch.setenv("DOCGRAPH_EMBED_LOAD_TIMEOUT_SEC", "12.5")
@@ -847,12 +847,12 @@ def test_embed_load_timeout_default_is_90_seconds(
 def test_budget_bounds_one_client_then_self_heals_on_reprobe(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The 90s budget bounds ONE client's wait, not the daemon's load.
+    """The availability budget bounds ONE client's wait, not the daemon's load.
 
     A cold first load that exceeds the budget reports unavailable for that client
     WITHOUT raising and WITHOUT killing the daemon — the loader keeps going, so the
     next invocation re-probes and finds the model ready (self-heal). This is why the
-    90s default can be shorter than a cold download yet remain safe.
+    default budget can be shorter than a cold download yet remain safe.
     """
     import docgraph.embed as m
     from docgraph import embed_daemon
