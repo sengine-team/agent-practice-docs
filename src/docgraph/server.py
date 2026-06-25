@@ -39,16 +39,23 @@ from docgraph.search import search_docs
 type McpObject = dict[str, object]
 
 
+def _index_db_path(repo: Path) -> Path:
+    return repo / ".docgraph" / "index.db"
+
+
 def _default_db_path(repo: Path) -> Path:
-    db = repo / ".docgraph" / "index.db"
+    db = _index_db_path(repo)
     db.parent.mkdir(exist_ok=True)
     return db
 
 
-def _repo_parts(repo: str | Path | None, *, default: Path | None) -> tuple[Path, Config, Path]:
+def _repo_parts(
+    repo: str | Path | None, *, default: Path | None, create_db_parent: bool = True
+) -> tuple[Path, Config, Path]:
     resolved_repo = resolve_repo(repo, default=default)
     cfg = load_config(resolved_repo)
-    return resolved_repo, cfg, _default_db_path(resolved_repo)
+    db = _default_db_path(resolved_repo) if create_db_parent else _index_db_path(resolved_repo)
+    return resolved_repo, cfg, db
 
 
 def _jsonify(value: object) -> object:
@@ -141,6 +148,14 @@ class Tools:
                 self.index = build_index(self.repo, self.index.config, self.db, semantic=semantic)
                 self.semantic = semantic
 
+    def _ensure_lexical_fresh(self) -> None:
+        if not self.semantic and current_mtimes(self.repo, self.index.config) == self.index.mtimes:
+            return
+        with self._lock:
+            if self.semantic or current_mtimes(self.repo, self.index.config) != self.index.mtimes:
+                self.index = build_index(self.repo, self.index.config, self.db, semantic=False)
+                self.semantic = False
+
     def ensure_fresh(self) -> None:
         self._ensure_fresh(semantic=False)
 
@@ -208,9 +223,8 @@ class Tools:
 
     def status(self) -> McpObject:
         """Lexical health summary without importing semantic dependencies."""
+        self._ensure_lexical_fresh()
         with self._lock:
-            self.index = build_index(self.repo, self.index.config, self.db, semantic=False)
-            self.semantic = False
             issue_count = len(list_issues(self.index))
             return {
                 "node_count": len(self.index.graph.nodes),
@@ -503,7 +517,7 @@ def build_server(repo: Path) -> FastMCP:
     @mcp.tool()
     def docgraph_index_health(repo: str | None = None) -> McpObject:
         """Compare DB baseline to current discovery without rebuilding first."""
-        resolved_repo, cfg, db = _repo_parts(repo, default=lazy_tools.repo)
+        resolved_repo, cfg, db = _repo_parts(repo, default=lazy_tools.repo, create_db_parent=False)
         return cast(McpObject, build_index_health(resolved_repo, cfg, db).to_json())
 
     @mcp.tool()

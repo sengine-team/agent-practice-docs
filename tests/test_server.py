@@ -509,6 +509,31 @@ def test_docgraph_index_health_uses_db_baseline_before_building_index(
     assert json_object(report["counts"])["missing_from_files"] == 1
 
 
+def test_docgraph_index_health_on_cold_repo_does_not_create_docgraph_dir(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    import docgraph.server as _srv
+
+    repo = make_git_repo(tmp_path, {"docs/a.md": "# Alpha\n"})
+    docgraph_dir = repo / ".docgraph"
+    assert not docgraph_dir.exists()
+    monkeypatch.setattr(
+        _srv,
+        "build_index",
+        mock.Mock(side_effect=AssertionError("index health must be read-only")),
+    )
+
+    mcp = _srv.build_server(repo)
+    report = _mcp_object(asyncio.run(mcp.call_tool("docgraph_index_health", {"repo": str(repo)})))
+    baseline = json_object(report["db_baseline"])
+
+    assert baseline["available"] is False
+    assert baseline["reason"] == "missing_db"
+    assert not docgraph_dir.exists()
+
+
 def test_docgraph_reindex_health_captures_baseline_before_rebuild(tmp_path: Path) -> None:
     import asyncio
 
@@ -602,6 +627,29 @@ def test_docgraph_status_stays_lexical_after_semantic_reindex(tmp_path: Path) ->
 
     assert status["backend"] == "lexical"
     assert calls[-1] is False
+
+
+def test_repeated_docgraph_status_calls_do_not_rebuild_unchanged_repo(tmp_path: Path) -> None:
+    import asyncio
+
+    import docgraph.server as _srv
+
+    repo = _repo(tmp_path)
+    calls: list[bool] = []
+    original = _srv.build_index
+
+    def wrapped_build_index(
+        repo_root: Path, config: Config, db_path: Path, *, semantic: bool = True
+    ) -> Index:
+        calls.append(semantic)
+        return original(repo_root, config, db_path, semantic=semantic)
+
+    with mock.patch.object(_srv, "build_index", wrapped_build_index):
+        mcp = _srv.build_server(repo)
+        asyncio.run(mcp.call_tool("docgraph_status", {"repo": str(repo)}))
+        asyncio.run(mcp.call_tool("docgraph_status", {"repo": str(repo)}))
+
+    assert calls == [False]
 
 
 def test_docgraph_graph_json_returns_structured_payload(tmp_path: Path) -> None:
