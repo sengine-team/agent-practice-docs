@@ -157,6 +157,8 @@ def _semantic_mode() -> Literal["daemon", "disabled", "inproc"]:
 def _daemon_ipc_supported() -> bool:
     if os.name != "posix" or not hasattr(socket, "AF_UNIX"):
         return False
+    if not hasattr(socket, "SO_PEERCRED"):
+        return False
     try:
         importlib.import_module("fcntl")
     except ImportError:
@@ -203,7 +205,14 @@ def _ensure_daemon_available() -> bool:
         _STATE.daemon_device = None
         return False
     status = cast(dict[str, object], result)
-    available = status.get("available") is True
+    raw_available = status.get("available")
+    if not isinstance(raw_available, bool):
+        _handle_daemon_empty_result("availability check")
+        _set_available(False)
+        _set_model_revision("unknown")
+        _STATE.daemon_device = None
+        return False
+    available = raw_available
     _set_available(available)
     revision = status.get("model_revision")
     _set_model_revision(revision if isinstance(revision, str) else "unknown")

@@ -87,6 +87,20 @@ def test_default_mode_falls_back_to_inproc_when_daemon_ipc_is_unsupported(
     assert m._semantic_mode() == "inproc"
 
 
+def test_default_mode_falls_back_to_inproc_without_peer_credentials(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import docgraph.embed as m
+
+    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.delenv("DOCGRAPH_SEMANTIC_MODE", raising=False)
+    monkeypatch.delenv("DOCGRAPH_EMBED_DAEMON", raising=False)
+    monkeypatch.delattr(m.socket, "SO_PEERCRED", raising=False)
+
+    assert m._daemon_ipc_supported() is False
+    assert m._semantic_mode() == "inproc"
+
+
 def test_explicit_daemon_mode_errors_when_daemon_ipc_is_unsupported(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -136,6 +150,25 @@ def test_explicit_daemon_mode_raises_when_request_returns_none(
 
     with pytest.raises(RuntimeError, match="semantic daemon request returned no result"):
         m.embed_query("hello")
+
+
+def test_explicit_daemon_mode_raises_when_status_missing_available(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import docgraph.embed as m
+    from docgraph import embed_daemon
+
+    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
+    monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: True)
+
+    def malformed_status(_op: str, _payload: dict[str, object]) -> object:
+        return {}
+
+    monkeypatch.setattr(embed_daemon, "request", malformed_status)
+
+    with pytest.raises(RuntimeError, match="semantic daemon request returned no result"):
+        m.is_available(load=True)
 
 
 def test_daemon_mode_forced_respects_disable_precedence(

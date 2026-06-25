@@ -59,6 +59,8 @@ def ensure_daemon(path: Path | None = None) -> None:
         try:
             if _can_connect(target):
                 return
+            if _lstat(target) is None:
+                _remove_stale_metadata_or_raise(target)
             _remove_stale_socket_or_raise(target)
             nonce = secrets.token_urlsafe(32)
             env = dict(os.environ)
@@ -500,6 +502,19 @@ def _recorded_daemon_is_alive(metadata: _DaemonMetadata) -> bool:
     return actual_command == metadata.command
 
 
+def _remove_stale_metadata_or_raise(path: Path) -> None:
+    metadata_state = _metadata_for_stale_cleanup(path)
+    if metadata_state.unsafe_error is not None:
+        raise metadata_state.unsafe_error
+    metadata = metadata_state.metadata
+    if metadata is not None and _recorded_daemon_is_alive(metadata):
+        raise RuntimeError(
+            f"embedding daemon socket is missing but recorded daemon pid is still alive: {metadata.pid}"
+        )
+    if metadata_state.removable:
+        _unlink_removable_metadata(path)
+
+
 def _remove_stale_socket_or_raise(path: Path) -> None:
     st_result = _lstat(path)
     if st_result is None:
@@ -634,10 +649,14 @@ def _read_line_limited(
     max_bytes: int,
     timeout_sec: float,
 ) -> bytes:
-    conn.settimeout(timeout_sec)
+    deadline = time.monotonic() + timeout_sec
     chunks: list[bytes] = []
     total = 0
     while True:
+        remaining_timeout = deadline - time.monotonic()
+        if remaining_timeout <= 0:
+            raise TimeoutError("embedding daemon message read timed out")
+        conn.settimeout(remaining_timeout)
         remaining = max_bytes + 1 - total
         if remaining <= 0:
             raise ValueError("embedding daemon message too large")
@@ -656,7 +675,9 @@ def _read_line_limited(
 
 def _verify_peer_uid(conn: socket.socket) -> None:
     peer_uid = _peer_uid(conn)
-    if peer_uid is not None and peer_uid != _uid():
+    if peer_uid is None:
+        raise PermissionError("embedding daemon peer uid could not be verified")
+    if peer_uid != _uid():
         raise PermissionError("embedding daemon peer uid mismatch")
 
 

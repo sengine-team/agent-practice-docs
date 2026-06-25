@@ -152,6 +152,26 @@ def test_ensure_daemon_does_not_replace_socket_when_recorded_pid_is_alive(
         sock.close()
 
 
+def test_ensure_daemon_does_not_spawn_when_live_metadata_exists_without_socket(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "embed.sock"
+    command = embed_daemon._process_command(os.getpid())
+    assert command is not None
+    embed_daemon._write_metadata(path, nonce="secret", pid=os.getpid(), command=command)
+
+    class FailPopen:
+        def __init__(self, *_args: object, **_kwargs: object) -> None:
+            raise AssertionError("must not spawn while recorded daemon pid is alive")
+
+    monkeypatch.setattr(embed_daemon.subprocess, "Popen", FailPopen)
+
+    with pytest.raises(RuntimeError, match="still alive"):
+        embed_daemon.ensure_daemon(path)
+
+    assert embed_daemon._metadata_path(path).exists()
+
+
 def test_ensure_daemon_replaces_socket_when_recorded_pid_command_mismatches(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -703,6 +723,54 @@ def test_request_once_times_out_when_daemon_does_not_respond(tmp_path: Path) -> 
 
     thread.join(timeout=1)
     assert elapsed < 0.3
+
+
+def test_read_line_limited_uses_total_timeout_not_per_recv() -> None:
+    server, client = socket.socketpair()
+    result: list[tuple[str, float]] = []
+
+    def reader() -> None:
+        start = time.monotonic()
+        try:
+            embed_daemon._read_line_limited(server, max_bytes=1024, timeout_sec=0.05)
+            result.append(("returned", time.monotonic() - start))
+        except Exception as exc:
+            result.append((type(exc).__name__, time.monotonic() - start))
+
+    thread = threading.Thread(target=reader)
+    thread.start()
+    try:
+        start = time.monotonic()
+        while time.monotonic() - start < 0.15 and not result:
+            client.sendall(b"x")
+            time.sleep(0.02)
+        thread.join(timeout=0.3)
+    finally:
+        client.close()
+        server.close()
+
+    assert result
+    kind, elapsed = result[0]
+    assert kind == "TimeoutError"
+    assert elapsed < 0.12
+
+
+def test_verify_peer_uid_rejects_unverifiable_peer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    server, client = socket.socketpair()
+
+    def no_peer_uid(_conn: socket.socket) -> int | None:
+        return None
+
+    monkeypatch.setattr(embed_daemon, "_peer_uid", no_peer_uid)
+
+    try:
+        with pytest.raises(PermissionError, match="peer uid"):
+            embed_daemon._verify_peer_uid(server)
+    finally:
+        server.close()
+        client.close()
 
 
 def test_serve_exits_after_idle_without_requests(tmp_path: Path) -> None:
