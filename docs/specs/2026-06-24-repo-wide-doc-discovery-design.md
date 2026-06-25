@@ -1,5 +1,5 @@
 ---
-Status: partial
+Status: implemented
 Owner: CT
 Created: 2026-06-24
 Last verified: 2026-06-25
@@ -210,8 +210,11 @@ current doc-search contract.
 ## Error Handling
 
 - Unreadable reference-source files are skipped with an index warning.
-- Invalid anchors produce unresolved edges, matching existing markdown-link
-  behavior.
+- Non-md mentions never produce unresolved edges. A mention whose target doc is
+  not an indexed node, or whose anchor does not resolve to a known heading in
+  the target doc, is dropped — it is never emitted as a dangling edge. This is
+  stricter than markdown-link behavior because a non-md source is not a graph
+  node, so a dangling edge from it would be unfixable within the doc surface.
 - Reference mentions pointing to excluded, ignored, or non-indexed markdown
   files are ignored rather than reported as dangling, because the target is
   outside the docgraph surface by configuration.
@@ -244,4 +247,7 @@ repo.
 Accepted findings: tightened Agent Index parsing so README prose and fenced
 examples cannot masquerade as spec metadata; added explicit metadata to this
 spec so dogfood exercises declared, verified docs.
-Residual risks: non-md reference scanning remains future work from this design.
+Residual risks: non-md reference scanning is now implemented as resolved-only
+`refers_to` edges (shape-based evidence resolution and the non-md scanner landed
+together); a future `find_code` tool can reuse the scanner without changing the
+doc-search contract.
