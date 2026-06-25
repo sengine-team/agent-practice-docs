@@ -1,0 +1,78 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from docgraph.operation_txn import (
+    InverseOperation,
+    OperationTransactionManifest,
+    capture_manifest_operation,
+    file_sha256,
+)
+from tests.conftest import json_list, json_object, json_string
+
+
+def test_capture_manifest_operation_records_inverse_preimage_and_backup(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "docs" / "a.md"
+    source.parent.mkdir()
+    source.write_text("# A\n", encoding="utf-8")
+    inverse = InverseOperation(
+        action="move",
+        source="docs/archive/a.md",
+        destination="docs/a.md",
+    )
+
+    operation = capture_manifest_operation(
+        repo_root=tmp_path,
+        action="move",
+        source="docs/a.md",
+        destination="docs/archive/a.md",
+        inverse=inverse,
+        backup_path=".docgraph/operations/tx-1/docs/a.md",
+    )
+
+    assert operation.inverse == inverse
+    assert operation.preimage_sha256 == file_sha256(source)
+    assert operation.backup_path == ".docgraph/operations/tx-1/docs/a.md"
+
+
+def test_operation_transaction_manifest_serializes_phase_rollback_and_recovery_note(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "docs" / "a.md"
+    source.parent.mkdir()
+    source.write_text("# A\n", encoding="utf-8")
+    operation = capture_manifest_operation(
+        repo_root=tmp_path,
+        action="delete",
+        source="docs/a.md",
+        destination=None,
+        inverse=InverseOperation(
+            action="restore",
+            source=".docgraph/operations/tx-1/docs/a.md",
+            destination="docs/a.md",
+        ),
+        backup_path=".docgraph/operations/tx-1/docs/a.md",
+    )
+
+    manifest = OperationTransactionManifest(
+        transaction_id="tx-1",
+        phase="prepared",
+        operations=(operation,),
+        rollback_result="not_attempted",
+        manual_recovery_note="Restore backup paths listed in operations before retrying.",
+    )
+    data = manifest.to_dict()
+
+    assert data["transaction_id"] == "tx-1"
+    assert data["phase"] == "prepared"
+    assert data["rollback_result"] == "not_attempted"
+    assert (
+        data["manual_recovery_note"] == "Restore backup paths listed in operations before retrying."
+    )
+    operations = json_list(data["operations"])
+    first_operation = json_object(operations[0])
+    assert json_string(first_operation["preimage_sha256"]) == file_sha256(source)
+    inverse = json_object(first_operation["inverse"])
+    assert inverse["action"] == "restore"
