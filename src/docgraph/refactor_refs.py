@@ -302,9 +302,15 @@ def _fenced_code_spans(text: str) -> list[tuple[int, int]]:
     fence_char = ""
     fence_len = 0
     fence_start = 0
+    fence_is_blockquote = False
     offset = 0
     for line in text.splitlines(keepends=True):
-        marker_line = _strip_blockquote_prefix(line)
+        stripped_marker_line = _strip_blockquote_prefix(line)
+        marker_line = stripped_marker_line if _has_blockquote_prefix(line) else line
+        if in_fence and not fence_is_blockquote:
+            marker_line = line
+        elif in_fence and fence_is_blockquote:
+            marker_line = stripped_marker_line
         match = _FENCE_LINE_RE.match(marker_line)
         if match is not None:
             fence = match.group("fence")
@@ -314,6 +320,7 @@ def _fenced_code_spans(text: str) -> list[tuple[int, int]]:
                 fence_char = fence[0]
                 fence_len = len(fence)
                 fence_start = offset
+                fence_is_blockquote = _has_blockquote_prefix(line)
             elif (
                 fence[0] == fence_char and len(fence) >= fence_len and _is_closing_fence_rest(rest)
             ):
@@ -321,6 +328,7 @@ def _fenced_code_spans(text: str) -> list[tuple[int, int]]:
                 in_fence = False
                 fence_char = ""
                 fence_len = 0
+                fence_is_blockquote = False
         offset += len(line)
     if in_fence:
         spans.append((fence_start, len(text)))
@@ -349,6 +357,10 @@ def _strip_blockquote_prefix(line: str) -> str:
         if match is None:
             return out
         out = out[match.end() :]
+
+
+def _has_blockquote_prefix(line: str) -> bool:
+    return _BLOCKQUOTE_PREFIX_RE.match(line) is not None
 
 
 def _is_closing_fence_rest(rest: str) -> bool:
