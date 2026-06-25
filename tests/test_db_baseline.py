@@ -98,6 +98,16 @@ def test_read_db_baseline_reports_unavailable_for_corrupt_db(tmp_path: Path) -> 
     assert baseline.reason == "corrupt_db"
 
 
+def test_read_db_baseline_missing_db_does_not_create_file(tmp_path: Path) -> None:
+    db_path = tmp_path / "missing.db"
+
+    baseline = read_db_baseline(db_path)
+
+    assert baseline.available is False
+    assert baseline.reason == "missing_db"
+    assert not db_path.exists()
+
+
 def test_read_db_baseline_identity_is_stable_and_changes_with_db_content(tmp_path: Path) -> None:
     db_path = tmp_path / "index.db"
     _docs_db(db_path, ["docs/a.md"])

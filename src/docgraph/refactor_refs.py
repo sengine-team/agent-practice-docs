@@ -14,6 +14,11 @@ _MARKDOWN_REF_RE = re.compile(
     r"(?:\s+['\"][^)\n]*['\"])?"
     r"\)"
 )
+_MARKDOWN_DEFINITION_RE = re.compile(
+    r"^[ \t]{0,3}\[[^\]\n]+\]:[ \t]*(?P<target><[^>\n]+>|[^\s\n]+)",
+    re.MULTILINE,
+)
+_INLINE_CODE_RE = re.compile(r"`(?P<target>[^`\n]+)`")
 _EXTERNAL_RE = re.compile(r"^[a-z][a-z0-9+.\-]*:", re.IGNORECASE)
 
 
@@ -40,34 +45,103 @@ def scan_references(
 
     occurrences: list[ReferenceOccurrence] = []
     for match in _MARKDOWN_REF_RE.finditer(text):
-        target_start, target_end = match.span("target")
-        raw_target = _strip_angle_target(match.group("target"))
-        raw_start = target_start + (1 if match.group("target").startswith("<") else 0)
-        raw_end = target_end - (1 if match.group("target").endswith(">") else 0)
-        target_kind, resolved_repo_path = _classify_target(
-            source_rel,
-            raw_target,
-            is_image=match.group("bang") == "!",
-        )
-        replacement_text = _replacement_text(
-            source_rel,
-            raw_target,
-            resolved_repo_path,
-            target_kind,
-            normalized_replacements,
-        )
         occurrences.append(
-            ReferenceOccurrence(
-                source_path=source_rel,
-                byte_start=_byte_offset(text, raw_start),
-                byte_end=_byte_offset(text, raw_end),
-                raw_target=raw_target,
-                resolved_repo_path=resolved_repo_path,
-                target_kind=target_kind,
-                replacement_text=replacement_text,
+            _occurrence_from_markdown_target(
+                text,
+                source_rel,
+                match.group("target"),
+                match.span("target"),
+                normalized_replacements,
+                kind_if_local="image" if match.group("bang") == "!" else "link",
             )
         )
+    for match in _MARKDOWN_DEFINITION_RE.finditer(text):
+        occurrences.append(
+            _occurrence_from_markdown_target(
+                text,
+                source_rel,
+                match.group("target"),
+                match.span("target"),
+                normalized_replacements,
+                kind_if_local="definition",
+            )
+        )
+    for match in _INLINE_CODE_RE.finditer(text):
+        occurrence = _occurrence_from_code_target(
+            repo_root,
+            text,
+            source_rel,
+            match.group("target"),
+            match.span("target"),
+            normalized_replacements,
+        )
+        if occurrence is not None:
+            occurrences.append(occurrence)
     return occurrences
+
+
+def _occurrence_from_markdown_target(
+    text: str,
+    source_rel: str,
+    marked_target: str,
+    span: tuple[int, int],
+    replacements: Mapping[str, str],
+    *,
+    kind_if_local: str,
+) -> ReferenceOccurrence:
+    raw_target = _strip_angle_target(marked_target)
+    raw_start = span[0] + (1 if marked_target.startswith("<") else 0)
+    raw_end = span[1] - (1 if marked_target.endswith(">") else 0)
+    target_kind, resolved_repo_path = _classify_markdown_target(
+        source_rel,
+        raw_target,
+        kind_if_local=kind_if_local,
+    )
+    replacement_text = _replacement_text(
+        source_rel,
+        raw_target,
+        resolved_repo_path,
+        target_kind,
+        replacements,
+    )
+    return ReferenceOccurrence(
+        source_path=source_rel,
+        byte_start=_byte_offset(text, raw_start),
+        byte_end=_byte_offset(text, raw_end),
+        raw_target=raw_target,
+        resolved_repo_path=resolved_repo_path,
+        target_kind=target_kind,
+        replacement_text=replacement_text,
+    )
+
+
+def _occurrence_from_code_target(
+    repo_root: Path,
+    text: str,
+    source_rel: str,
+    raw_target: str,
+    span: tuple[int, int],
+    replacements: Mapping[str, str],
+) -> ReferenceOccurrence | None:
+    resolved_repo_path = _resolve_code_markdown_path(repo_root, source_rel, raw_target)
+    if resolved_repo_path is None:
+        return None
+    replacement_text = _replacement_text(
+        source_rel,
+        raw_target,
+        resolved_repo_path,
+        "code",
+        replacements,
+    )
+    return ReferenceOccurrence(
+        source_path=source_rel,
+        byte_start=_byte_offset(text, span[0]),
+        byte_end=_byte_offset(text, span[1]),
+        raw_target=raw_target,
+        resolved_repo_path=resolved_repo_path,
+        target_kind="code",
+        replacement_text=replacement_text,
+    )
 
 
 def _source_repo_path(repo_root: Path, source_path: str | Path) -> str:
@@ -83,11 +157,11 @@ def _strip_angle_target(target: str) -> str:
     return target
 
 
-def _classify_target(
+def _classify_markdown_target(
     source_rel: str,
     raw_target: str,
     *,
-    is_image: bool,
+    kind_if_local: str,
 ) -> tuple[str, str | None]:
     if _EXTERNAL_RE.match(raw_target):
         return "external", None
@@ -95,7 +169,7 @@ def _classify_target(
     if not target_path and raw_target.startswith("#"):
         return "anchor", source_rel
     resolved = _resolve_repo_path(source_rel, target_path)
-    return ("image" if is_image else "link"), resolved
+    return kind_if_local, resolved
 
 
 def _replacement_text(
@@ -141,6 +215,27 @@ def _resolve_repo_path(source_rel: str, target_path: str) -> str | None:
             continue
         parts.append(part)
     return "/".join(parts) if parts else None
+
+
+def _resolve_code_markdown_path(repo_root: Path, source_rel: str, raw_target: str) -> str | None:
+    if _EXTERNAL_RE.match(raw_target) or any(char.isspace() for char in raw_target):
+        return None
+    target_path, _suffix = _split_target_suffix(raw_target)
+    if not target_path.lower().endswith(".md"):
+        return None
+
+    if target_path.startswith(("./", "../", "/")):
+        resolved = _resolve_repo_path(source_rel, target_path)
+    else:
+        repo_relative = _normalize_repo_path(target_path)
+        if (repo_root / repo_relative).is_file():
+            resolved = repo_relative
+        else:
+            resolved = _resolve_repo_path(source_rel, target_path)
+
+    if resolved is None or not (repo_root / resolved).is_file():
+        return None
+    return resolved
 
 
 def _relative_from_source(source_rel: str, target_repo_path: str) -> str:

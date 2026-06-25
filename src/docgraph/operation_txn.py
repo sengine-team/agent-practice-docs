@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 from docgraph.path_safety import validate_repo_relative_path
 from docgraph.type_defs import JsonObject
@@ -28,6 +29,7 @@ class ManifestOperation:
     source: str | None
     destination: str | None
     inverse: InverseOperation
+    preimage_path: str | None
     preimage_sha256: str | None
     backup_path: str | None
 
@@ -37,6 +39,7 @@ class ManifestOperation:
             "source": self.source,
             "destination": self.destination,
             "inverse": self.inverse.to_dict(),
+            "preimage_path": self.preimage_path,
             "preimage_sha256": self.preimage_sha256,
             "backup_path": self.backup_path,
         }
@@ -83,20 +86,19 @@ def capture_manifest_operation(
     destination: str | Path | None,
     inverse: InverseOperation,
     backup_path: str | Path | None = None,
+    preimage_path: Literal["source", "destination"] = "source",
 ) -> ManifestOperation:
     source_rel = _normalize_optional_path(repo_root, source)
     destination_rel = _normalize_optional_path(repo_root, destination)
     backup_rel = _normalize_optional_path(repo_root, backup_path)
-    preimage = None
-    if source_rel is not None:
-        preimage_path = repo_root / source_rel
-        if preimage_path.is_file() and not preimage_path.is_symlink():
-            preimage = file_sha256(preimage_path)
+    selected_preimage_path = source_rel if preimage_path == "source" else destination_rel
+    preimage = _preimage_sha256(repo_root, selected_preimage_path)
     return ManifestOperation(
         action=action,
         source=source_rel,
         destination=destination_rel,
         inverse=inverse,
+        preimage_path=selected_preimage_path,
         preimage_sha256=preimage,
         backup_path=backup_rel,
     )
@@ -117,3 +119,12 @@ def _normalize_optional_path(repo_root: Path, path: str | Path | None) -> str | 
     if candidate.is_absolute():
         return candidate.resolve().relative_to(repo_root.resolve()).as_posix()
     return validate_repo_relative_path(path)
+
+
+def _preimage_sha256(repo_root: Path, path: str | None) -> str | None:
+    if path is None:
+        return None
+    preimage_path = repo_root / path
+    if preimage_path.is_file() and not preimage_path.is_symlink():
+        return file_sha256(preimage_path)
+    return None

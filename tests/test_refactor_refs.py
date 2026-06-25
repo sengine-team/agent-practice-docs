@@ -77,3 +77,78 @@ def test_scan_references_reports_but_does_not_rewrite_external_or_anchor_links(
     assert anchor.target_kind == "anchor"
     assert anchor.resolved_repo_path == source_rel
     assert anchor.replacement_text is None
+
+
+def test_scan_references_reports_reference_style_definitions(tmp_path: Path) -> None:
+    source_rel = "docs/topics/source.md"
+    source = tmp_path / source_rel
+    source.parent.mkdir(parents=True)
+    text = "\n".join(
+        [
+            "[guide]: ../../guides/guide.md#usage",
+            "[external]: https://example.com/docs/guide.md",
+        ]
+    )
+    source.write_text(text, encoding="utf-8")
+
+    occurrences = scan_references(
+        tmp_path,
+        source_rel,
+        replacements={"guides/guide.md": "docs/archive/guide.md"},
+    )
+
+    found = _by_raw(occurrences)
+    guide = found["../../guides/guide.md#usage"]
+    assert (
+        text.encode("utf-8")[guide.byte_start : guide.byte_end].decode("utf-8") == guide.raw_target
+    )
+    assert guide.source_path == source_rel
+    assert guide.resolved_repo_path == "guides/guide.md"
+    assert guide.target_kind == "definition"
+    assert guide.replacement_text == "../archive/guide.md#usage"
+
+    external = found["https://example.com/docs/guide.md"]
+    assert external.target_kind == "external"
+    assert external.resolved_repo_path is None
+    assert external.replacement_text is None
+
+
+def test_scan_references_reports_exact_backtick_markdown_paths(tmp_path: Path) -> None:
+    source_rel = "docs/topics/source.md"
+    source = tmp_path / source_rel
+    source.parent.mkdir(parents=True)
+    (tmp_path / "docs" / "foo.md").write_text("# Foo\n", encoding="utf-8")
+    (tmp_path / "docs" / "topics" / "relative.md").write_text("# Relative\n", encoding="utf-8")
+    text = (
+        "Repo path `docs/foo.md`; relative `relative.md#part`; "
+        "not markdown `docs/image.png`; external `https://example.com/docs/foo.md`."
+    )
+    source.write_text(text, encoding="utf-8")
+
+    occurrences = scan_references(
+        tmp_path,
+        source_rel,
+        replacements={
+            "docs/foo.md": "docs/archive/foo.md",
+            "docs/topics/relative.md": "docs/relative-retired.md",
+            "https://example.com/docs/foo.md": "docs/local.md",
+        },
+    )
+
+    found = _by_raw(occurrences)
+    repo_path = found["docs/foo.md"]
+    assert repo_path.source_path == source_rel
+    assert (
+        text.encode("utf-8")[repo_path.byte_start : repo_path.byte_end].decode("utf-8")
+        == repo_path.raw_target
+    )
+    assert repo_path.resolved_repo_path == "docs/foo.md"
+    assert repo_path.target_kind == "code"
+    assert repo_path.replacement_text == "../archive/foo.md"
+
+    relative = found["relative.md#part"]
+    assert relative.resolved_repo_path == "docs/topics/relative.md"
+    assert relative.target_kind == "code"
+    assert relative.replacement_text == "../relative-retired.md#part"
+    assert "docs/image.png" not in found
+    assert "https://example.com/docs/foo.md" not in found

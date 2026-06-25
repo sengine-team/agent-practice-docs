@@ -37,6 +37,30 @@ def test_capture_manifest_operation_records_inverse_preimage_and_backup(
     assert operation.backup_path == ".docgraph/operations/tx-1/docs/a.md"
 
 
+def test_capture_manifest_operation_can_record_destination_preimage(
+    tmp_path: Path,
+) -> None:
+    destination = tmp_path / "docs" / "a.md"
+    destination.parent.mkdir()
+    destination.write_text("# Existing\n", encoding="utf-8")
+
+    operation = capture_manifest_operation(
+        repo_root=tmp_path,
+        action="append",
+        source=None,
+        destination="docs/a.md",
+        inverse=InverseOperation(
+            action="restore",
+            source=".docgraph/operations/tx-1/docs/a.md",
+            destination="docs/a.md",
+        ),
+        backup_path=".docgraph/operations/tx-1/docs/a.md",
+        preimage_path="destination",
+    )
+
+    assert operation.preimage_sha256 == file_sha256(destination)
+
+
 def test_operation_transaction_manifest_serializes_phase_rollback_and_recovery_note(
     tmp_path: Path,
 ) -> None:
