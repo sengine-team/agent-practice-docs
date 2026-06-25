@@ -3,7 +3,7 @@ name: superpowers-adapter
 description: >
   Adapter skill that wires the Superpowers skill suite into the docgraph
   workflow. Enforces path overrides, runs a context preflight before task
-  actions, and runs a governance postflight (spec-retirer + context-curator +
+  actions, and runs a governance postflight (doc-retirer + context-curator +
   docgraph check) after Superpowers verification steps complete.
 ---
 
@@ -59,11 +59,11 @@ No bulk history reading. The preflight is scoped to the task.
 
 The postflight writes back the updated context. Run these steps in order:
 
-### Postflight Step 1 — spec-retirer (if a spec was implemented)
+### Postflight Step 1 — doc-retirer (if a spec was implemented)
 If the task implemented a spec (i.e., Superpowers verification passed for a
-spec-backed feature), invoke the `spec-retirer` skill on that spec. Follow
-all spec-retirer prerequisites (adversarial review record must exist; run in
-isolated worktree).
+spec-backed feature), invoke the `doc-retirer` skill with the kind=spec profile
+on that spec. Follow all doc-retirer prerequisites (adversarial review record
+must exist; run in isolated worktree).
 
 If no spec was implemented, skip this step.
 

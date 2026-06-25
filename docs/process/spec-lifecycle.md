@@ -18,7 +18,7 @@ Level: I1
   adversarial-review requirement.
 - **Do not read when:** drafting a new spec (read the workflow design spec
   instead: `docs/specs/2026-06-23-docgraph-routed-context-workflow-design.md`).
-- **Primary paths:** `skills/spec-retirer/SKILL.md`, `docs/context/decisions.md`
+- **Primary paths:** `skills/doc-retirer/SKILL.md`, `docs/context/decisions.md`
 - **Search terms:** spec lifecycle, retire, retire spec, status retired,
   adversarial review, tombstone, promotion, evidence block.
 
@@ -34,7 +34,7 @@ draft → active → implemented → retired
 |---------------|------------------------------------------------------------------|
 | `draft`       | Being authored; not yet ready for agent consumption.             |
 | `active`      | Authoritative for agents; read this.                             |
-| `implemented` | The spec was built; awaiting formal retirement via spec-retirer. |
+| `implemented` | The spec was built; awaiting formal retirement via doc-retirer. |
 | `retired`     | Superseded by architecture doc; do NOT rely on content.          |
 | `stale`       | `Last verified` > 30 days OR a primary path changed.             |
 | `abandoned`   | Explicitly closed without implementation.                        |
@@ -82,13 +82,13 @@ record:
 `docs/_archive/**` is suppressed for this check by default unless the check
 `[checks] required_section_exclude` is overridden.
 
-The `spec-retirer` skill refuses to retire a spec without this section.
+The `doc-retirer` skill refuses to retire a spec without this section.
 If the section is absent, the retiring agent must either add it (by running the
 adversarial review) or record an explicit `not-applicable` marker with a reason.
 
 ## Retirement Procedure
 
-Full procedure: `skills/spec-retirer/SKILL.md`.
+Full procedure: `skills/doc-retirer/SKILL.md` with the kind=spec profile.
 
 Downstream migration gate: dogfood lifecycle checks on `docgraph-mcp` before
 running them on downstream repos. Do not retire downstream specs until CLI JSON
@@ -105,6 +105,18 @@ Summary:
 6. Set `status: retired`; delete spec (archive only if durable rationale present);
    write tombstone to `decisions.md`.
 7. Emit retirement manifest.
+
+## Cleanup vs Retirement
+
+Use `skills/doc-cleanup/SKILL.md` only for mechanical cleanup: formatting,
+metadata normalization, generated detritus, empty folders, or exact duplicate
+files. Do not use cleanup to decide whether content remains authoritative.
+
+Use `skills/doc-retirer/SKILL.md` for retirement, deletion, tombstones,
+supersession, abandoned-doc closure, and "what do we keep" decisions. Existing
+`docs/superpowers/**` material is a cleanup or retirement candidate, not a
+bootstrap convention; discuss whether to keep, migrate, retire, or delete it
+instead of scaffolding new superpowers folders.
 
 ## Legacy-Unverified Policy
 

@@ -86,17 +86,21 @@ legacy-unverified; require human-verified status.
 - `docgraph status` — health: node/edge/issue counts.
 - `docgraph reindex` — rebuild after writes.
 
-## Superpowers adapter postflight
+## Workflow skill routing
 
-After any Superpowers verification step: run spec-retirer if a spec was
-implemented, then context-curator, then `docgraph check --strict`, then emit a
-postflight manifest.
+- Use `doc-retirer` for retirement, deletion, tombstones, supersession, and
+  "what do we keep" decisions. For implemented specs, use its kind=spec profile.
+- Use `doc-cleanup` only for mechanical cleanup: formatting, metadata
+  normalization, generated detritus, empty folders, or exact duplicates.
+- After any Superpowers verification step: run doc-retirer if a spec was
+  implemented, then context-curator, then `docgraph check --strict`, then emit a
+  postflight manifest.
 
 ## Write-safety rules
 
 - Preserve user changes. Never move or delete files you did not author this
   session without a git-clean check first.
-- spec-retirer must run in an isolated worktree.
+- doc-retirer must run in an isolated worktree for write retirements.
 - Invoke required Superpowers skills before task actions.
 - Never promote raw agent memory to instruction without evidence.
 - Every write must pass `docgraph check --strict` and reindex before it is
