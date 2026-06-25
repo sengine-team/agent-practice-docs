@@ -54,6 +54,45 @@ def test_defaults_when_absent(tmp_path: Path):
     assert "retired" in cfg.deprioritize
 
 
+def test_reference_config_defaults_when_absent(tmp_path: Path):
+    cfg = load_config(tmp_path)
+    assert cfg.reference_include == [
+        "**/*.py",
+        "**/*.ts",
+        "**/*.tsx",
+        "**/*.js",
+        "**/*.jsx",
+        "**/*.go",
+        "**/*.rs",
+        "**/*.toml",
+        "**/*.yaml",
+        "**/*.yml",
+        "**/*.json",
+    ]
+    assert cfg.reference_exclude == [
+        "agent/**",
+        "agents/**",
+        "skills/**",
+        "prompts/**",
+        ".claude/**",
+        ".codex/**",
+        ".cursor/**",
+        ".docgraph/**",
+        ".venv/**",
+        "node_modules/**",
+    ]
+
+
+def test_reference_config_roundtrips_through_toml(tmp_path: Path):
+    (tmp_path / "docgraph.toml").write_text(
+        'reference_include = ["**/*.py", "**/*.rs"]\n'
+        'reference_exclude = ["vendor/**", ".venv/**"]\n'
+    )
+    cfg = load_config(tmp_path)
+    assert cfg.reference_include == ["**/*.py", "**/*.rs"]
+    assert cfg.reference_exclude == ["vendor/**", ".venv/**"]
+
+
 def test_checks_config_parsed_from_toml(tmp_path: Path):
     (tmp_path / "docgraph.toml").write_text(
         '[checks]\nrequired_section_exclude = ["docs/tmp/**"]\n'

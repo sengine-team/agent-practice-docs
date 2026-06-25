@@ -102,6 +102,32 @@ def test_scaffold_toml_roundtrips_through_load_config(tmp_path: Path):
         ".cursor/**",
         ".docgraph/**",
     ]
+    # reference scanning fields
+    assert cfg.reference_include == [
+        "**/*.py",
+        "**/*.ts",
+        "**/*.tsx",
+        "**/*.js",
+        "**/*.jsx",
+        "**/*.go",
+        "**/*.rs",
+        "**/*.toml",
+        "**/*.yaml",
+        "**/*.yml",
+        "**/*.json",
+    ]
+    assert cfg.reference_exclude == [
+        "agent/**",
+        "agents/**",
+        "skills/**",
+        "prompts/**",
+        ".claude/**",
+        ".codex/**",
+        ".cursor/**",
+        ".docgraph/**",
+        ".venv/**",
+        "node_modules/**",
+    ]
     # [infer] section
     assert "specs/**" in cfg.infer_map
     assert cfg.infer_map["specs/**"]["kind"] == "spec"

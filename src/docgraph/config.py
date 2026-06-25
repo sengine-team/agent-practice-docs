@@ -25,6 +25,36 @@ DEFAULT_EXCLUDE = [
     ".docgraph/**",
 ]
 
+# Non-md reference scanning (repo-wide-doc-discovery spec). The scanner reuses
+# discover's DEFAULT_EXCLUDES + dot-dir hard-excludes (.git, .venv,
+# node_modules, .worktrees, any dot-dir), so those remain in force regardless of
+# the reference_exclude list below.
+DEFAULT_REFERENCE_INCLUDE = [
+    "**/*.py",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.js",
+    "**/*.jsx",
+    "**/*.go",
+    "**/*.rs",
+    "**/*.toml",
+    "**/*.yaml",
+    "**/*.yml",
+    "**/*.json",
+]
+DEFAULT_REFERENCE_EXCLUDE = [
+    "agent/**",
+    "agents/**",
+    "skills/**",
+    "prompts/**",
+    ".claude/**",
+    ".codex/**",
+    ".cursor/**",
+    ".docgraph/**",
+    ".venv/**",
+    "node_modules/**",
+]
+
 _DEFAULT_INFER: InferMap = {
     "specs/**": {"kind": "spec", "status": "active"},
     "plans/**": {"kind": "plan", "status": "active"},
@@ -65,6 +95,8 @@ class Config(BaseModel):
     mode: str = "git"
     include: list[str] = Field(default_factory=lambda: list(DEFAULT_INCLUDE))
     exclude: list[str] = Field(default_factory=lambda: list(DEFAULT_EXCLUDE))
+    reference_include: list[str] = Field(default_factory=lambda: list(DEFAULT_REFERENCE_INCLUDE))
+    reference_exclude: list[str] = Field(default_factory=lambda: list(DEFAULT_REFERENCE_EXCLUDE))
     convention: str = "agent-index"
     enforce: bool = False
     freshness_days: int = 30

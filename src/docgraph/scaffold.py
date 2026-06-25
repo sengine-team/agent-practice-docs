@@ -8,7 +8,13 @@ Template strings are kept intentionally concise:
 
 from __future__ import annotations
 
-from docgraph.config import DEFAULT_EXCLUDE, DEFAULT_INCLUDE, DEFAULT_ROOTS
+from docgraph.config import (
+    DEFAULT_EXCLUDE,
+    DEFAULT_INCLUDE,
+    DEFAULT_REFERENCE_EXCLUDE,
+    DEFAULT_REFERENCE_INCLUDE,
+    DEFAULT_ROOTS,
+)
 
 SCAFFOLD_EXCLUDE = [item for item in DEFAULT_EXCLUDE if item != "docs/_archive/**"]
 DOCGRAPH_DELEGATE_LINE = (
@@ -118,6 +124,11 @@ convention = "agent-index"
 freshness_days = 30
 include = {DEFAULT_INCLUDE}
 exclude = {SCAFFOLD_EXCLUDE}
+
+# Non-md files scanned for reverse references to indexed markdown docs.
+# Default hard-excludes (.git, .venv, node_modules, .worktrees, dot-dirs) always apply.
+reference_include = {DEFAULT_REFERENCE_INCLUDE}
+reference_exclude = {DEFAULT_REFERENCE_EXCLUDE}
 
 [infer]
 "specs/**" = {{ kind = "spec", status = "active" }}
