@@ -111,6 +111,47 @@ self-links in the promotion/replacement doc.
 - Make rewriting opt-out per run, and list every rewritten span in the apply
   manifest so the author can audit it.
 
+## Finding 4 — Semantic daemon availability check fails; silent lexical fallback; misleading status
+
+**Observed:** With the `[semantic]` extra installed (torch 2.12.1+cu130,
+sentence-transformers, sqlite-vec; bge-m3 cached; CUDA available) and in `inproc`
+mode, `build_index(semantic=True)` returns a `HybridBackend` with
+`is_available()` true (model loads in ~10s). In the MCP default `daemon` mode,
+the embed daemon spawns, loads the model (holding ~2 GB GPU), and is
+`connectable`, yet `_ensure_daemon_available()` raises `SemanticDaemonError:
+semantic daemon request returned no result during availability check`, so docgraph
+falls back to lexical. The GPU was not out of memory (4 GB free, one daemon).
+
+Two compounding problems:
+
+- The daemon's availability handshake returns an empty result that the client
+  treats as failure — consistent with the "empty connections are no-ops"
+  readiness-probe behavior on the daemon side not matching what the client's
+  availability check expects.
+- `status` reports `embeddings_available=false` / `backend=lexical` from a
+  read-only process whose lazy `EMBED_AVAILABLE` flag has never been flipped, so
+  the operator cannot tell "semantic genuinely failed" from "this process just
+  hasn't loaded the model." The actual daemon error is swallowed.
+- Multi-worktree/multi-install layouts register many daemon sockets keyed by
+  source path/revision (8+ observed here), so the "single shared model" guarantee
+  does not hold across worktrees.
+
+**Impact:** Semantic retrieval silently degrades to lexical with no actionable
+signal; operators conclude "semantic is off / not installed" when it is installed
+and working in-process.
+
+**Proposed fix:**
+
+- Make the daemon availability handshake return an explicit ready/not-ready
+  result; never let an empty no-op read masquerade as failure (or success).
+- Surface the underlying `SemanticDaemonError` in `status`/`reindex` output
+  (e.g. `semantic_error: "..."`) instead of only a bare `embeddings_available`
+  boolean; distinguish "unavailable: not installed" from "unavailable: daemon
+  handshake failed" from "lexical by design (read-only path)".
+- Document/support `DOCGRAPH_SEMANTIC_MODE=inproc` as the supported fallback when
+  the daemon misbehaves (verified working here), and consider auto-falling back to
+  inproc on repeated daemon-handshake failure.
+
 ## Minor observations (non-blocking)
 
 - `reindex` node count includes top-level markdown (e.g. `README.md`), which can
