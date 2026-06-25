@@ -1,0 +1,155 @@
+---
+name: doc-retirer
+description: >
+  Use for documentation retirement, deletion, tombstones, supersession,
+  abandoned-doc closure, and "what do we keep" decisions. Owns the kind=spec
+  policy profile formerly handled by spec-retirer.
+---
+
+# doc-retirer
+
+Use this skill whenever the task changes a document's lifecycle meaning or
+decides whether content should be kept. This includes retirement, deletion,
+tombstone creation, supersession, abandoned-doc closure, and "what do we keep"
+work.
+
+Use `doc-cleanup` instead only when the task is purely mechanical cleanup.
+
+## Preconditions
+
+1. Use an isolated worktree for any write retirement. If the user explicitly
+   insists on the current checkout, run in read-only planning mode: inspect and
+   emit a retention plan, but do not edit, retire, delete, or tombstone docs.
+2. Run `git status --porcelain` before touching files. Refuse to modify dirty
+   files that were not created or explicitly touched by this retirement.
+3. Read `DOCGRAPH.md`, the target document, inbound references, and the relevant
+   process docs: `docs/process/spec-lifecycle.md` and
+   `docs/process/context-curation.md`.
+4. Use `docgraph neighbors <path>` or MCP `doc_neighbors` for link-impact
+   analysis. Do not guess inbound references.
+5. Use `docgraph check` or MCP `list_issues_tool` as the source of truth for
+   lifecycle issues such as `legacy_unverified`, stale docs, missing metadata,
+   missing sections, and dangling references.
+
+## Routing
+
+Route to this skill for:
+
+- "retire this doc", "delete this doc", "write a tombstone", "archive or
+  remove", "what do we keep", "is this still authoritative", "close this
+  superseded plan", or equivalent retention decisions.
+- Specs that are fully implemented or superseded.
+- Plans or process docs whose status must change after a spec decision.
+- Existing `docs/superpowers/**` material when deciding whether it should be
+  kept, migrated, retired, or deleted. Do not scaffold new superpowers folders.
+
+Route away from this skill only when the task is format-only or otherwise
+mechanical. That belongs to `doc-cleanup`.
+
+## Policy Profiles
+
+### kind=spec
+
+This profile owns the former spec-retirer policy.
+
+Refuse to retire a spec unless both are true:
+
+1. The target spec has a YAML/HTML metadata block with Status, Owner, Created,
+   and Last verified or equivalent docgraph fields.
+2. The target spec has an `## Adversarial Review` section. The adversarial
+   quality gate must be recorded before the spec becomes retrievable truth.
+
+If either prerequisite is missing, stop and report the gap. Do not proceed with
+retirement, deletion, or tombstone work.
+
+For fully implemented specs:
+
+1. Read the target spec, associated plan if referenced, relevant code/tests, and
+   the architecture doc that will become current truth.
+2. Promote built behavior into `docs/architecture/<topic>.md` or an existing
+   architecture doc. Describe present-tense behavior only.
+3. Add an evidence block near the promoted content:
+
+   ```markdown
+   ## Evidence
+   - Code: <path(s) to implementation>
+   - Tests: <path(s) to test file(s), with test names>
+   - Artifacts: <build artifacts, if any>
+   - Verified: <date + tool used to verify>
+   ```
+
+4. Extract residual intent into `docs/context/intent-map.md` as deferred or
+   blocked work. Append durable decisions to `docs/context/decisions.md` with
+   rationale and evidence.
+5. Run the link-impact / doc_neighbors check. Update inbound references so they
+   point to the architecture doc or tombstone and do not become dangling.
+6. Run `docgraph reindex` and `docgraph check --strict`; fix dangling references
+   before proceeding.
+7. Set spec status to `retired`, set associated plan status only when evidence
+   proves the outcome, delete the spec by default, and write a tombstone entry
+   to `docs/context/decisions.md`.
+
+Archive is a last resort. Preserve a retired doc outside the live path only when
+durable rationale cannot be fully captured in architecture, decisions, or
+intent-map entries.
+
+### kind=plan
+
+Plans are supporting evidence, not independent sources of built truth.
+
+- Retire or complete a plan only after the associated spec, runbook, ledger, or
+  owner decision proves the outcome.
+- Do not promote plan prose to architecture unless the plan cites implemented
+  behavior that is also verified by code/tests or owner-approved evidence.
+- Keep unresolved plan work in `docs/context/intent-map.md`; do not leave it
+  hidden in a retired plan.
+
+### kind=architecture, process, context, or unknown
+
+- Do not delete current architecture, process, or context docs until replacement
+  truth is written and inbound references are updated.
+- For unknown-kind docs, classify from explicit metadata or owner/runbook
+  evidence before changing status.
+- If no evidence proves the outcome, record a needs-owner-decision item instead
+  of retiring the document.
+
+## Tombstone Format
+
+Append tombstones to `docs/context/decisions.md` unless the repo has a stricter
+runbook:
+
+```markdown
+### [DATE] Retired: <doc title>
+- Old path: <original path>
+- Outcome: <implemented / superseded / abandoned / deleted as duplicate>
+- Superseded by: <current doc path or N/A>
+- Removal commit: (fill after commit)
+- Rationale kept: <where durable rationale now lives>
+- Remaining work: <list or "none">
+```
+
+## Manifest
+
+Emit:
+
+```text
+RETIREMENT MANIFEST
+  Worktree:              <path or branch>
+  Git range:             <base..HEAD or N/A>
+  Document:              <path>
+  Kind profile:          <kind=spec|kind=plan|kind=architecture|kind=process|kind=context|kind=unknown>
+  Decision:              <retired|deleted|superseded|abandoned|kept|needs-owner-decision>
+  Superseding doc:       <path or N/A>
+  Evidence inspected:    <list>
+  Link-impact result:    <doc_neighbors/docgraph neighbors summary>
+  Tombstone:             <path or N/A>
+  Retained files:        <list>
+  Deleted files:         <list>
+  Remaining work:        <summary or "none">
+  Checker result:        <docgraph check --strict exit code + issue count>
+```
+
+## Process reference
+
+See `docs/process/spec-lifecycle.md` for lifecycle policy and
+`docs/process/context-curation.md` for authored context updates.

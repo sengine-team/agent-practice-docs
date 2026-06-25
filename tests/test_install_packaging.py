@@ -440,8 +440,11 @@ def test_build_plugin_generates_codex_local_marketplace(tmp_path: Path) -> None:
     assert not (plugin_root / ".mcp.json").exists()
     assert (plugin_root / "skills" / "using-docgraph" / "SKILL.md").exists()
     assert (plugin_root / "skills" / "context-curator" / "SKILL.md").exists()
+    assert (plugin_root / "skills" / "doc-cleanup" / "SKILL.md").exists()
+    assert (plugin_root / "skills" / "doc-retirer" / "SKILL.md").exists()
     assert (plugin_root / "skills" / "doc-migrator" / "SKILL.md").exists()
     assert (plugin_root / "skills" / "doc-migrator" / "agents" / "openai.yaml").exists()
+    assert not (plugin_root / "skills" / "spec-retirer" / "SKILL.md").exists()
 
     mcp_servers = json_object(manifest["mcpServers"])
     server = json_object(mcp_servers["docgraph"])
@@ -491,9 +494,11 @@ def test_build_plugin_generates_claude_repo_pinned_marketplace(tmp_path: Path) -
     author = json_object(manifest["author"])
     assert author["name"] == "sengine-team"
     assert (plugin_root / "skills" / "using-docgraph" / "SKILL.md").exists()
-    assert (plugin_root / "skills" / "spec-retirer" / "SKILL.md").exists()
+    assert (plugin_root / "skills" / "doc-cleanup" / "SKILL.md").exists()
+    assert (plugin_root / "skills" / "doc-retirer" / "SKILL.md").exists()
     assert (plugin_root / "skills" / "doc-migrator" / "SKILL.md").exists()
     assert (plugin_root / "skills" / "doc-migrator" / "agents" / "openai.yaml").exists()
+    assert not (plugin_root / "skills" / "spec-retirer" / "SKILL.md").exists()
 
     mcp_servers = json_object(manifest["mcpServers"])
     server = json_object(mcp_servers["docgraph"])

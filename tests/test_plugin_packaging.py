@@ -28,7 +28,9 @@ PROCESS_DOCS = ("docs/process/context-curation.md", "docs/process/spec-lifecycle
 PROCESS_DOC_REF_RE = re.compile(r"`(docs/process/[A-Za-z0-9._/-]+\.md)`")
 WORKFLOW_SKILLS = (
     "skills/context-curator/SKILL.md",
-    "skills/spec-retirer/SKILL.md",
+    "skills/doc-cleanup/SKILL.md",
+    "skills/doc-retirer/SKILL.md",
+    "skills/doc-migrator/SKILL.md",
     "skills/superpowers-adapter/SKILL.md",
 )
 ENTRYPOINT_SKILL = "skills/using-docgraph/SKILL.md"
@@ -76,6 +78,8 @@ def test_docgraph_plugin_includes_using_docgraph_entrypoint_skill() -> None:
     assert "name: using-docgraph" in text
     assert "Use when starting work in a repo containing DOCGRAPH.md or docgraph.toml" in text
     assert "Read `DOCGRAPH.md`" in text
+    assert "doc-retirer" in text
+    assert "doc-cleanup" in text
     assert "docgraph check" in text
 
 
@@ -141,6 +145,7 @@ def test_plugin_includes_process_docs_referenced_by_skills(tmp_path: Path, mode:
             )
 
         assert (plugin_root / ENTRYPOINT_SKILL).is_file()
+        assert not (plugin_root / "skills" / "spec-retirer" / "SKILL.md").exists()
 
 
 def test_validate_skill_payload_rejects_missing_process_docs(tmp_path: Path) -> None:
@@ -173,6 +178,40 @@ def test_validate_skill_payload_rejects_missing_process_docs(tmp_path: Path) -> 
     assert any(
         "missing required skill process doc docs/process/context-curation.md" in error
         for error in errors
+    )
+
+
+def test_validate_skill_payload_requires_new_public_skills_and_rejects_spec_retire(
+    tmp_path: Path,
+) -> None:
+    plugin_root = tmp_path / "plugin"
+    process_dir = plugin_root / "docs" / "process"
+    process_dir.mkdir(parents=True)
+    for process_doc in PROCESS_DOCS:
+        (plugin_root / process_doc).write_text("# Process\n", encoding="utf-8")
+
+    for skill_file in validate_plugin_artifacts.REQUIRED_SKILL_FILES:
+        path = plugin_root / skill_file
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("# Skill\n", encoding="utf-8")
+
+    assert "skills/using-docgraph/SKILL.md" in validate_plugin_artifacts.REQUIRED_SKILL_FILES
+    assert "skills/doc-cleanup/SKILL.md" in validate_plugin_artifacts.REQUIRED_SKILL_FILES
+    assert "skills/doc-retirer/SKILL.md" in validate_plugin_artifacts.REQUIRED_SKILL_FILES
+    assert "skills/spec-retirer/SKILL.md" not in validate_plugin_artifacts.REQUIRED_SKILL_FILES
+
+    errors: list[str] = []
+    validate_plugin_artifacts.validate_skill_payload(plugin_root, errors)
+    assert not errors
+
+    spec_retirer = plugin_root / "skills" / "spec-retirer" / "SKILL.md"
+    spec_retirer.parent.mkdir(parents=True)
+    spec_retirer.write_text("# Old public skill\n", encoding="utf-8")
+
+    errors = []
+    validate_plugin_artifacts.validate_skill_payload(plugin_root, errors)
+    assert any(
+        "forbidden public skill payload skills/spec-retirer/SKILL.md" in error for error in errors
     )
 
 

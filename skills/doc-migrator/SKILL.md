@@ -9,8 +9,10 @@ description: >
 
 # doc-migrator
 
-Use this skill as the top-level migration coordinator. Delegate retirement
-details to `spec-retirer` and context write-back details to `context-curator`.
+Use this skill as the top-level migration coordinator. Delegate retirement,
+deletion, tombstone, and "what do we keep" decisions to `doc-retirer`;
+delegate only mechanical cleanup to `doc-cleanup`; and delegate context
+write-back details to `context-curator`.
 
 ## Preconditions
 
@@ -66,8 +68,8 @@ decision entry, architecture doc, implementation path, test, or superseding doc.
 ### Step 3 - Retire superseded or implemented docs
 
 For specs that are fully implemented or superseded:
-- Use `spec-retirer` for the retirement procedure.
-- Respect `spec-retirer` refusal rules: no retirement without a metadata block,
+- Use `doc-retirer` with the kind=spec profile for the retirement procedure.
+- Respect `doc-retirer` refusal rules: no retirement without a metadata block,
   an `## Adversarial Review` record, a clean isolated worktree, and link-impact
   checks.
 - Promote durable built behavior into architecture docs before removing a spec.
@@ -77,11 +79,15 @@ For specs that are fully implemented or superseded:
 For plans:
 - Set plan status only when the associated spec retirement or ledger evidence
   proves the outcome.
-- Do not send standalone plans through `spec-retirer`; update or retire them as
+- Do not send standalone plans through the kind=spec profile; update or retire them as
   supporting docs after the spec decision is resolved.
 
 For non-spec docs, apply the same evidence discipline: do not delete content
 until durable truth is captured elsewhere and inbound references are handled.
+
+Use `doc-cleanup` only for mechanical cleanup discovered during the migration.
+If cleanup requires deciding whether content should be kept, reroute to
+`doc-retirer`.
 
 ### Step 4 - Re-derive authored context
 
@@ -135,3 +141,8 @@ MIGRATION MANIFEST
 If `docgraph check --strict` fails, stop with the issue list. If targeted
 advisories or warnings remain, report them explicitly as incomplete migration
 work rather than presenting the migration as complete.
+
+## Process reference
+
+Read `docs/process/spec-lifecycle.md` for retirement boundaries and
+`docs/process/context-curation.md` for authored context write-back policy.

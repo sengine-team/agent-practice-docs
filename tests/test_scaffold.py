@@ -31,6 +31,9 @@ def test_context_init_delegates_agent_files_to_docgraph_rules(tmp_path: Path):
     assert "## Retrieval — fallback ladder" in docgraph_text
     assert "## Lifecycle semantics" in docgraph_text
     assert "## Write-safety rules" in docgraph_text
+    assert "doc-retirer" in docgraph_text
+    assert "doc-cleanup" in docgraph_text
+    assert "spec-retirer" not in docgraph_text
 
     for name in ("AGENTS.md", "CLAUDE.md", "CODEX.md"):
         text = (tmp_path / name).read_text()

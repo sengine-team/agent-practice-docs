@@ -15,11 +15,13 @@ PROCESS_DOC_REFERENCE_RE = re.compile(r"`?((?:\./)?docs/process/[A-Za-z0-9._/-]+
 REQUIRED_SKILL_FILES = (
     "skills/using-docgraph/SKILL.md",
     "skills/context-curator/SKILL.md",
-    "skills/spec-retirer/SKILL.md",
+    "skills/doc-cleanup/SKILL.md",
+    "skills/doc-retirer/SKILL.md",
     "skills/superpowers-adapter/SKILL.md",
     "skills/doc-migrator/SKILL.md",
     "skills/doc-migrator/agents/openai.yaml",
 )
+FORBIDDEN_PUBLIC_SKILL_FILES = ("skills/spec-retirer/SKILL.md",)
 
 
 def main() -> int:
@@ -161,6 +163,12 @@ def _validate_skill_payload(plugin_root: Path, errors: list[str]) -> None:
         _expect(
             (plugin_root / relative_path).is_file(),
             f"{plugin_root} missing required skill payload {relative_path}",
+            errors,
+        )
+    for relative_path in FORBIDDEN_PUBLIC_SKILL_FILES:
+        _expect(
+            not (plugin_root / relative_path).is_file(),
+            f"{plugin_root} forbidden public skill payload {relative_path}",
             errors,
         )
     for relative_path in required_process_docs:
