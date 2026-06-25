@@ -256,6 +256,36 @@ def test_missing_replacement_defers_destructive_retirement(tmp_path: Path) -> No
     assert "replacement_missing" in item.blockers
 
 
+def test_delete_without_replacement_or_retained_evidence_is_refused(tmp_path: Path) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/architecture/old.md": _doc(
+                "Old Architecture",
+                kind="architecture",
+                status="superseded",
+            ),
+        },
+    )
+
+    item = (
+        _service(repo)
+        .plan(
+            candidates=[
+                _request(
+                    "docs/architecture/old.md",
+                    target_status="superseded",
+                    replacement=None,
+                )
+            ]
+        )
+        .items[0]
+    )
+
+    assert item.action is RetentionAction.DEFER
+    assert "missing_retained_evidence" in item.blockers
+
+
 def test_inbound_reference_blocks_deletion_until_rewrite_target_exists(
     tmp_path: Path,
 ) -> None:
@@ -331,6 +361,42 @@ def test_config_hidden_inbound_reference_blocks_deletion(tmp_path: Path) -> None
     assert "unrewritable_references" in item.blockers
     assert [reference.source_path for reference in item.inbound_references] == [
         "docs/_archive/governance.md"
+    ]
+
+
+def test_nested_tracked_markdown_inbound_reference_blocks_deletion(tmp_path: Path) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/architecture/old.md": _doc(
+                "Old Architecture",
+                kind="architecture",
+                status="superseded",
+            ),
+            "packages/service/README.md": (
+                "# Service\n\nSee [old architecture](../../docs/architecture/old.md).\n"
+            ),
+        },
+    )
+
+    item = (
+        _service(repo)
+        .plan(
+            candidates=[
+                _request(
+                    "docs/architecture/old.md",
+                    target_status="superseded",
+                    replacement=None,
+                )
+            ]
+        )
+        .items[0]
+    )
+
+    assert item.action is RetentionAction.DEFER
+    assert "unrewritable_references" in item.blockers
+    assert [reference.source_path for reference in item.inbound_references] == [
+        "packages/service/README.md"
     ]
 
 
@@ -440,6 +506,46 @@ def test_delete_after_retirement_applies_under_default_git_mode(tmp_path: Path) 
     assert (repo / "docs" / "context" / "decisions.md").is_file()
 
 
+def test_apply_rejects_stale_plan_when_governance_ref_is_added_after_review(
+    tmp_path: Path,
+) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "DOCGRAPH.md": "# Governance\n\nNo retirement references yet.\n",
+            "docs/architecture/old.md": _doc(
+                "Old Architecture",
+                kind="architecture",
+                status="superseded",
+            ),
+            "docs/architecture/new.md": _doc(
+                "New Architecture",
+                kind="architecture",
+                status="built",
+            ),
+        },
+    )
+    service = _service(repo)
+    plan = service.plan(
+        candidates=[
+            _request(
+                "docs/architecture/old.md",
+                target_status="superseded",
+                replacement="docs/architecture/new.md",
+            )
+        ]
+    )
+    (repo / "DOCGRAPH.md").write_text(
+        "# Governance\n\nNew ref to [old architecture](docs/architecture/old.md).\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(PlanChangedError, match="current_plan"):
+        service.apply(plan, apply=True, confirm=True, reviewed_plan_id=plan.plan_id)
+
+    assert (repo / "docs" / "architecture" / "old.md").is_file()
+
+
 def test_move_only_applies_under_default_git_mode(tmp_path: Path) -> None:
     repo = _repo(
         tmp_path,
@@ -470,6 +576,66 @@ def test_move_only_applies_under_default_git_mode(tmp_path: Path) -> None:
     paths = _indexed_paths(repo)
     assert "docs/notes/source.md" not in paths
     assert "docs/notes/moved.md" in paths
+
+
+def test_reference_rewrite_uses_atomic_replace_not_direct_write_text(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/context/current-state.md": (
+                "# Current State\n\nSee [old architecture](../architecture/old.md).\n"
+            ),
+            "docs/architecture/old.md": _doc(
+                "Old Architecture",
+                kind="architecture",
+                status="superseded",
+            ),
+            "docs/architecture/new.md": _doc(
+                "New Architecture",
+                kind="architecture",
+                status="built",
+            ),
+        },
+    )
+    plan = _service(
+        repo,
+        reindex_fn=lambda _repo, _db: None,
+        strict_check_fn=lambda _repo: None,
+    ).plan(
+        candidates=[
+            _request(
+                "docs/architecture/old.md",
+                target_status="superseded",
+                replacement="docs/architecture/new.md",
+            )
+        ]
+    )
+    rewritten_path = repo / "docs" / "context" / "current-state.md"
+    original_write_text = Path.write_text
+
+    def reject_direct_rewrite(
+        path: Path,
+        data: str,
+        encoding: str | None = None,
+        errors: str | None = None,
+        newline: str | None = None,
+    ) -> int:
+        if path == rewritten_path:
+            raise AssertionError("rewritten markdown must use atomic replace")
+        return original_write_text(path, data, encoding=encoding, errors=errors, newline=newline)
+
+    monkeypatch.setattr(Path, "write_text", reject_direct_rewrite)
+
+    _service(
+        repo,
+        reindex_fn=lambda _repo, _db: None,
+        strict_check_fn=lambda _repo: None,
+    ).apply(plan, apply=True, confirm=True, reviewed_plan_id=plan.plan_id)
+
+    assert "../architecture/new.md" in rewritten_path.read_text(encoding="utf-8")
 
 
 def test_default_health_uses_index_health_without_rebuilding(
@@ -584,6 +750,44 @@ def test_apply_refuses_when_plan_identity_inputs_change(
             confirm=True,
             reviewed_plan_id=plan.plan_id,
         )
+
+
+def test_apply_refuses_dirty_write_set_for_non_spec_retirement(tmp_path: Path) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/architecture/old.md": _doc(
+                "Old Architecture",
+                kind="architecture",
+                status="superseded",
+            ),
+            "docs/architecture/new.md": _doc(
+                "New Architecture",
+                kind="architecture",
+                status="built",
+            ),
+        },
+    )
+    (repo / "docs" / "architecture" / "old.md").write_text(
+        _doc("Dirty Architecture", kind="architecture", status="superseded"),
+        encoding="utf-8",
+    )
+    service = _service(repo)
+    plan = service.plan(
+        candidates=[
+            _request(
+                "docs/architecture/old.md",
+                target_status="superseded",
+                replacement="docs/architecture/new.md",
+            )
+        ]
+    )
+    assert plan.items[0].action is RetentionAction.DELETE_AFTER_RETIREMENT
+
+    with pytest.raises(PlanChangedError, match="dirty_write_set"):
+        service.apply(plan, apply=True, confirm=True, reviewed_plan_id=plan.plan_id)
+
+    assert (repo / "docs" / "architecture" / "old.md").is_file()
 
 
 def test_apply_requires_apply_confirm_and_reviewed_plan_id(tmp_path: Path) -> None:

@@ -45,7 +45,7 @@ from docgraph.type_defs import JsonObject
 
 _DEAD_STATUSES = {"retired", "superseded", "abandoned", "obsolete-or-exploratory"}
 _RETIREMENT_SIGNALS = _DEAD_STATUSES | {"implemented"}
-_BROAD_REFERENCE_INCLUDE = ["*.md", "docs/**/*.md"]
+_BROAD_REFERENCE_INCLUDE = ["*.md", "**/*.md"]
 _STATUS_ROW_RE = re.compile(
     r"^(?P<prefix>[ \t]*[-*][ \t]+\*\*Status:\*\*[ \t]*)(?P<status>.+?)(?P<suffix>[ \t]*)$",
     re.IGNORECASE | re.MULTILINE,
@@ -221,9 +221,7 @@ class _FileTransaction:
 
     def write_text(self, rel_path: str, text: str, *, action: str) -> None:
         self._snapshot(rel_path, action=action)
-        destination = validate_destination_path(self._repo_root, rel_path)
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        destination.write_text(text, encoding="utf-8")
+        _atomic_write_bytes(self._repo_root, rel_path, text.encode("utf-8"))
 
     def delete(self, rel_path: str) -> None:
         self._snapshot(rel_path, action="delete")
@@ -247,8 +245,7 @@ class _FileTransaction:
             if backup.existed:
                 if backup.data is None:
                     raise DocRetireError(f"missing rollback data for {backup.rel_path}")
-                destination.parent.mkdir(parents=True, exist_ok=True)
-                destination.write_bytes(backup.data)
+                _atomic_write_bytes(self._repo_root, backup.rel_path, backup.data)
             elif destination.exists():
                 destination.unlink()
 
@@ -274,11 +271,11 @@ class _FileTransaction:
         rollback_result: str | None = None,
     ) -> OperationTransactionManifest:
         manifest = self.manifest(phase, rollback_result=rollback_result)
-        self._tx_dir.mkdir(parents=True, exist_ok=True)
-        manifest_path = self._tx_dir / "manifest.json"
-        manifest_path.write_text(
-            json.dumps(manifest.to_dict(), indent=2, sort_keys=True),
-            encoding="utf-8",
+        manifest_rel = f".docgraph/operations/{self._transaction_id}/manifest.json"
+        _atomic_write_bytes(
+            self._repo_root,
+            manifest_rel,
+            json.dumps(manifest.to_dict(), indent=2, sort_keys=True).encode("utf-8"),
         )
         return manifest
 
@@ -299,9 +296,7 @@ class _FileTransaction:
         backup_rel: str | None = None
         if data is not None:
             backup_rel = f".docgraph/operations/{self._transaction_id}/{normalized}"
-            backup_path = validate_destination_path(self._repo_root, backup_rel)
-            backup_path.parent.mkdir(parents=True, exist_ok=True)
-            backup_path.write_bytes(data)
+            _atomic_write_bytes(self._repo_root, backup_rel, data)
 
         self._manifest_operations.append(
             capture_manifest_operation(
@@ -565,6 +560,8 @@ class DocRetireService:
 
         if _replacement_missing(self.repo_root, request, snapshot):
             blockers.append("replacement_missing")
+        if _deletion_lacks_retained_evidence(request, snapshot):
+            blockers.append("missing_retained_evidence")
 
         if snapshot.status == "stale" and request.target_status == "stale":
             owner_reasons.append("stale_requires_owner_review")
@@ -656,20 +653,48 @@ class DocRetireService:
             item.to_json() for item in plan.write_set
         ):
             reasons.append("write_set")
+        current_items = self._current_items_for_requests(
+            requests=tuple(item.request for item in plan.items),
+            config=config,
+        )
+        current_operations = _plan_operations(current_items)
+        current_destinations = _plan_destinations(current_items)
+        current_write_set_paths = _plan_write_set_paths(current_items)
         current_plan_id = compute_plan_id(
             repo_root=self.repo_root,
             config=config,
             db_baseline=db_baseline,
             candidate_filters=plan.candidate_filters,
-            operations=plan.operations,
-            destinations=plan.destinations,
-            write_set_paths=plan.write_set_paths,
+            operations=current_operations,
+            destinations=current_destinations,
+            write_set_paths=current_write_set_paths,
             git_head=self._git_head_fn(self.repo_root),
         )
         if current_plan_id != plan.plan_id:
-            reasons.append("plan_id")
+            reasons.append("current_plan")
+        if _dirty_write_set(self.repo_root, current_write_set_paths):
+            reasons.append("dirty_write_set")
         if reasons:
             raise PlanChangedError(tuple(dict.fromkeys(reasons)))
+
+    def _current_items_for_requests(
+        self,
+        *,
+        requests: Sequence[RetirementRequest],
+        config: Config,
+    ) -> tuple[PlanItem, ...]:
+        docs = self._read_docs(config)
+        reference_source_paths = self._reference_source_paths(config)
+        worktree = self._worktree_state_fn(self.repo_root)
+        return tuple(
+            self._plan_item(
+                request=request,
+                docs=docs,
+                reference_source_paths=reference_source_paths,
+                worktree=worktree,
+            )
+            for request in requests
+        )
 
     def _apply_reference_updates(self, tx: _FileTransaction, item: PlanItem) -> None:
         by_source: dict[str, list[InboundReference]] = {}
@@ -785,8 +810,45 @@ def _replacement_missing(
     return not validate_destination_path(repo_root, request.replacement).is_file()
 
 
+def _deletion_lacks_retained_evidence(
+    request: RetirementRequest,
+    snapshot: _DocSnapshot,
+) -> bool:
+    if not request.delete or not _is_retirement_signal(request, snapshot):
+        return False
+    if request.replacement is not None:
+        return False
+    return not (snapshot.evidence_paths or request.residual_intent or request.decision)
+
+
 def _post_apply_config(config: Config) -> Config:
     return config.model_copy(update={"mode": "filesystem"})
+
+
+def _atomic_write_bytes(repo_root: Path, rel_path: str, data: bytes) -> None:
+    destination = validate_destination_path(repo_root, rel_path)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temp_path = destination.with_name(f".{destination.name}.tmp-{uuid.uuid4().hex}")
+    try:
+        with temp_path.open("wb") as handle:
+            handle.write(data)
+        temp_path.replace(destination)
+    except Exception:
+        if temp_path.exists() or temp_path.is_symlink():
+            temp_path.unlink()
+        raise
+
+
+def _dirty_write_set(repo_root: Path, write_set_paths: Sequence[str]) -> tuple[str, ...]:
+    if not write_set_paths:
+        return ()
+    result = subprocess.run(
+        ["git", "-C", str(repo_root), "status", "--porcelain", "--", *write_set_paths],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return tuple(line for line in result.stdout.splitlines() if line.strip())
 
 
 def _normalize_db_path(repo_root: Path, db_path: Path | None) -> Path:
