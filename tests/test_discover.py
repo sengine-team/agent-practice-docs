@@ -8,6 +8,7 @@ from docgraph.config import Config
 from docgraph.discover import DEFAULT_EXCLUDES, discover_docs
 from docgraph.indexer import build_index, current_mtimes
 from tests.conftest import git_run as _git
+from tests.conftest import make_git_repo
 
 
 def test_git_mode_excludes_worktrees_and_untracked(tmp_path: Path):
@@ -218,6 +219,7 @@ def test_build_index_and_current_mtimes_use_posix_keys(
         include=["*.md", "docs/**/*.md"],
         mode="git",
         exclude=["docs/_archive/**"],
+        reference_include=[],  # this unit mocks discover_docs over a non-git dir
     )
     idx = build_index(tmp_path, cfg, tmp_path / "idx.db")
     assert set(idx.graph.nodes) == {"docs/legacy.md"}
@@ -268,3 +270,49 @@ def test_default_excludes_present():
     assert ".worktrees" in DEFAULT_EXCLUDES
     assert ".venv" in DEFAULT_EXCLUDES
     assert "node_modules" in DEFAULT_EXCLUDES
+
+
+def test_reference_to_ignored_md_produces_no_edge(tmp_path: Path) -> None:
+    """A mention of a docgraph-ignored md doc yields no edge and no dangling."""
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/ignored.md": "<!-- docgraph: ignore -->\n# Ignored\n",
+            "src/x.py": "# Doc: docs/ignored.md\nx = 1\n",
+        },
+    )
+    idx = build_index(tmp_path, Config(), tmp_path / "idx.db")
+    assert "docs/ignored.md" not in idx.graph.nodes
+    assert not any(e.dst == "docs/ignored.md" for e in idx.graph.edges)
+    assert idx.graph.dangling() == []
+
+
+def test_reference_to_excluded_md_produces_no_dangling(tmp_path: Path) -> None:
+    """A mention of a config-excluded md doc yields no edge and no dangling."""
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/_archive/old.md": "# Old\n",
+            "src/x.py": "# Doc: docs/_archive/old.md\nx = 1\n",
+        },
+    )
+    idx = build_index(tmp_path, Config(exclude=["docs/_archive/**"]), tmp_path / "idx.db")
+    assert "docs/_archive/old.md" not in idx.graph.nodes
+    assert not any(e.dst == "docs/_archive/old.md" for e in idx.graph.edges)
+    assert idx.graph.dangling() == []
+
+
+def test_non_md_source_not_in_find_docs(tmp_path: Path) -> None:
+    from docgraph.server import build_tools
+
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/a.md": "# A\n\nsearchable doc body\n",
+            "src/x.py": "# Doc: docs/a.md\n# zzqqx distinctive token\n",
+        },
+    )
+    tools = build_tools(tmp_path)
+    hits = tools.find_docs("zzqqx distinctive token")
+    assert all(h["path"] != "src/x.py" for h in hits)
+    assert "src/x.py" not in tools.index.graph.nodes

@@ -334,6 +334,37 @@ def build_index(repo_root: Path, config: Config, db_path: Path, *, semantic: boo
                 node = node_map[rel]
                 edges.extend(_convention_edges(rel, block, node, known, heading_index, repo_root))
 
+    # Build refers_to edges from non-md reference sources (repo-wide discovery).
+    # A non-md source becomes an edge endpoint, never a graph node. We only emit a
+    # resolved edge (dst is an indexed doc and any anchor resolves to a heading);
+    # non-md mentions therefore never produce unresolved/dangling edges.
+    from docgraph import references as _references
+
+    for ref_path in _references.discover_reference_sources(
+        repo_root, config.mode, config.reference_include, config.reference_exclude
+    ):
+        ref_rel = ref_path.as_posix()
+        if ref_rel in known:
+            continue  # markdown docs are indexed as nodes, not scanned as sources
+        for mention in _references.scan_reference_source(repo_root, ref_rel):
+            dst = mention.dst
+            if dst not in known:
+                continue
+            if mention.anchor is not None and mention.anchor not in heading_index.get(dst, set()):
+                continue
+            edges.append(
+                Edge(
+                    src=ref_rel,
+                    dst=dst,
+                    kind=EdgeKind.refers_to,
+                    source_line=mention.source_line,
+                    raw_target=mention.raw_target,
+                    anchor=mention.anchor,
+                    resolved=True,
+                    external=True,
+                )
+            )
+
     # Select backend: HybridBackend when semantic is requested AND available, else FTS only
     if semantic:
         from docgraph import embed as _embed

@@ -226,6 +226,62 @@ def test_evidence_bare_token_collision_prefers_repo_root(tmp_path: Path) -> None
     assert evid[0].resolved is True
 
 
+def test_non_md_reference_creates_resolved_edge_and_referred_by(tmp_path: Path) -> None:
+    """A code file's `# Doc:` mention becomes a resolved refers_to + referred_by."""
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/a.md": "# A\n\n## Data flow\n",
+            "src/x.py": "# Doc: docs/a.md\nx = 1\n",
+        },
+    )
+    idx = build_index(tmp_path, Config(), tmp_path / "idx.db")
+
+    fwd = [
+        e
+        for e in idx.graph.edges
+        if e.kind is EdgeKind.refers_to and e.src == "src/x.py" and e.dst == "docs/a.md"
+    ]
+    assert len(fwd) == 1
+    assert fwd[0].resolved is True
+    assert fwd[0].source_line == 1
+
+    # The non-md source is an edge endpoint, never a graph node.
+    assert "src/x.py" not in idx.graph.nodes
+
+    referred = idx.graph.neighbors("docs/a.md", edge_kinds=[EdgeKind.referred_by], direction="in")
+    assert any(e.dst == "src/x.py" for e in referred)
+
+
+def test_non_md_reference_resolves_valid_anchor(tmp_path: Path) -> None:
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/a.md": "# A\n\n## Data flow\n",
+            "src/x.py": "# Doc: docs/a.md#data-flow\n",
+        },
+    )
+    idx = build_index(tmp_path, Config(), tmp_path / "idx.db")
+    fwd = [e for e in idx.graph.edges if e.src == "src/x.py" and e.dst == "docs/a.md"]
+    assert len(fwd) == 1
+    assert fwd[0].anchor == "data-flow"
+    assert fwd[0].resolved is True
+
+
+def test_non_md_reference_bad_anchor_produces_no_edge(tmp_path: Path) -> None:
+    """A known doc with an unknown anchor must NOT produce an unresolved edge."""
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/a.md": "# A\n",  # no 'missing' heading
+            "src/x.py": "# Doc: docs/a.md#missing\nx = 1\n",
+        },
+    )
+    idx = build_index(tmp_path, Config(), tmp_path / "idx.db")
+    assert not any(e.src == "src/x.py" for e in idx.graph.edges)
+    assert idx.graph.dangling() == []
+
+
 def test_build_index_reraises_semantic_daemon_error_in_forced_mode(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
