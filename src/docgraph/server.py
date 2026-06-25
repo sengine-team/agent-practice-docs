@@ -34,7 +34,7 @@ from docgraph.model import EdgeKind
 from docgraph.path_safety import validate_destination_path, validate_repo_relative_path
 from docgraph.repo import resolve_repo
 from docgraph.safety import resolve_within
-from docgraph.search import search_docs
+from docgraph.search import build_search_rows, search_docs
 
 type McpObject = dict[str, object]
 
@@ -166,16 +166,23 @@ class Tools:
         kinds: list[str] | None = None,
         levels: list[str] | None = None,
         statuses: list[str] | None = None,
+        view: str = "snippet",
+        max_snippet_chars: int = 160,
     ) -> list[McpObject]:
         self._ensure_fresh(semantic=True)
         with self._lock:
             stamp = self.index.reindexed_at
-            return [
-                {**vars(h), "reindexed_at": stamp}
-                for h in search_docs(
-                    self.index, query, kinds=kinds, levels=levels, statuses=statuses, limit=limit
-                )
-            ]
+            hits = search_docs(
+                self.index,
+                query,
+                kinds=kinds,
+                levels=levels,
+                statuses=statuses,
+                limit=limit,
+                view=view,
+                max_snippet_chars=max_snippet_chars,
+            )
+            return build_search_rows(hits, view, stamp)
 
     def doc_neighbors(
         self,
@@ -406,11 +413,24 @@ def build_server(repo: Path) -> FastMCP:
         kinds: list[str] | None = None,
         levels: list[str] | None = None,
         statuses: list[str] | None = None,
+        view: str = "snippet",
+        max_snippet_chars: int = 160,
         repo: str | None = None,
     ) -> list[McpObject]:
-        """Lifecycle-aware search over the repo's markdown."""
+        """Lifecycle-aware search over the repo's markdown.
+
+        ``view``: ``snippet`` (default) | ``compact`` (no snippet) |
+        ``agent_index`` (adds the Agent Index map + headings, no prose body).
+        ``max_snippet_chars`` caps the snippet window (snippet view only; 0 = unlimited).
+        """
         return lazy_tools.get(repo).find_docs(
-            query, limit, kinds=kinds, levels=levels, statuses=statuses
+            query,
+            limit,
+            kinds=kinds,
+            levels=levels,
+            statuses=statuses,
+            view=view,
+            max_snippet_chars=max_snippet_chars,
         )
 
     @mcp.tool()

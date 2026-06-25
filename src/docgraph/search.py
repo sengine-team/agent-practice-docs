@@ -54,6 +54,62 @@ def _heading_row(heading: ParsedHeading) -> dict[str, object]:
     return {"slug": heading.slug, "text": heading.text, "line": heading.line}
 
 
+def _compact_row(hit: SearchHit, reindexed_at: str) -> dict[str, object]:
+    # Fields shared by compact and agent_index rows (no snippet, no provenance).
+    return {
+        "path": hit.path,
+        "title": hit.title,
+        "kind": hit.kind,
+        "level": hit.level,
+        "status": hit.status,
+        "score": hit.score,
+        "stale_since": hit.stale_since,
+        "excluded_reason": hit.excluded_reason,
+        "caution": hit.caution,
+        "reindexed_at": reindexed_at,
+    }
+
+
+def build_search_rows(
+    hits: list[SearchHit], view: str, reindexed_at: str
+) -> list[dict[str, object]]:
+    """Shape ranked hits into per-view row dicts (shared by MCP tools + CLI).
+
+    ``snippet`` reproduces the legacy row exactly (metadata + snippet); ``compact``
+    drops snippet and provenance; ``agent_index`` adds the Agent Index map and a
+    headings list. ``reindexed_at`` is attached to every row.
+    """
+    if view not in VIEWS:
+        raise ValueError(f"view must be one of {VIEWS}; got {view!r}")
+    rows: list[dict[str, object]] = []
+    for hit in hits:
+        if view == "snippet":
+            rows.append(
+                {
+                    "path": hit.path,
+                    "title": hit.title,
+                    "kind": hit.kind,
+                    "level": hit.level,
+                    "status": hit.status,
+                    "provenance": hit.provenance,
+                    "score": hit.score,
+                    "snippet": hit.snippet,
+                    "stale_since": hit.stale_since,
+                    "excluded_reason": hit.excluded_reason,
+                    "caution": hit.caution,
+                    "reindexed_at": reindexed_at,
+                }
+            )
+        elif view == "compact":
+            rows.append(_compact_row(hit, reindexed_at))
+        else:  # agent_index
+            row = _compact_row(hit, reindexed_at)
+            row["agent_index"] = hit.agent_index
+            row["headings"] = hit.headings
+            rows.append(row)
+    return rows
+
+
 def search_docs(
     index: Index,
     query: str,

@@ -240,6 +240,126 @@ def test_find_docs_caution_surfaced(tmp_path: Path) -> None:
     )
 
 
+_SNIPPET_ROW_KEYS = {
+    "path",
+    "title",
+    "kind",
+    "level",
+    "status",
+    "provenance",
+    "score",
+    "snippet",
+    "stale_since",
+    "excluded_reason",
+    "caution",
+    "reindexed_at",
+}
+_COMPACT_ROW_KEYS = {
+    "path",
+    "title",
+    "kind",
+    "level",
+    "status",
+    "score",
+    "stale_since",
+    "excluded_reason",
+    "caution",
+    "reindexed_at",
+}
+
+
+def test_find_docs_default_view_matches_legacy_row_shape(tmp_path: Path) -> None:
+    tools = build_tools(_repo(tmp_path))
+    rows = tools.find_docs("reader state")
+    assert rows
+    for row in rows:
+        assert set(row) == _SNIPPET_ROW_KEYS  # no agent_index/headings clutter by default
+
+
+def test_find_docs_compact_view_drops_snippet_and_provenance(tmp_path: Path) -> None:
+    tools = build_tools(_repo(tmp_path))
+    rows = tools.find_docs("reader state", view="compact")
+    assert rows
+    for row in rows:
+        assert "snippet" not in row
+        assert "provenance" not in row  # spec 4.1 compact schema
+        assert "agent_index" not in row and "headings" not in row
+        assert set(row) == _COMPACT_ROW_KEYS
+
+
+def test_find_docs_agent_index_view_carries_index_and_headings(tmp_path: Path) -> None:
+    repo = make_git_repo(
+        tmp_path,
+        {
+            "docs/rich.md": (
+                "# Rich\n\n"
+                "## Agent Index\n\n"
+                "- **Kind:** spec\n"
+                "- **Status:** active\n\n"
+                "## Body\n\nreader state body text\n"
+            ),
+        },
+    )
+    tools = build_tools(repo)
+    rows = tools.find_docs("reader state body", view="agent_index")
+    rich = next(r for r in rows if r["path"] == "docs/rich.md")
+    assert "snippet" not in rich
+    assert "agent_index" in rich and "headings" in rich
+    agent_index = json_object(rich["agent_index"])
+    assert json_string(agent_index["kind"]) == "spec"
+    headings = json_list(rich["headings"])
+    slugs = {json_string(json_object(h)["slug"]) for h in headings}
+    assert {"rich", "body"} <= slugs
+
+
+def test_find_docs_max_snippet_chars_caps_snippet(tmp_path: Path) -> None:
+    repo = make_git_repo(
+        tmp_path,
+        {"docs/long.md": "# Long\n\nalpha " + ("filler " * 80) + "reader state\n"},
+    )
+    tools = build_tools(repo)
+    rows = tools.find_docs("alpha", view="snippet", max_snippet_chars=20)
+    long_row = next(r for r in rows if r["path"] == "docs/long.md")
+    assert len(json_string(long_row["snippet"])) <= 20
+
+
+def test_docgraph_search_unknown_view_surfaces_validation_error(tmp_path: Path) -> None:
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = _repo(tmp_path)
+    mcp = build_server(repo)
+    with pytest.raises(ToolError):
+        asyncio.run(
+            mcp.call_tool(
+                "docgraph_search",
+                {"repo": str(repo), "query": "reader", "view": "bogus"},
+            )
+        )
+
+
+def test_docgraph_search_compact_view_through_tool(tmp_path: Path) -> None:
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = _repo(tmp_path)
+    mcp = build_server(repo)
+    raw = asyncio.run(
+        mcp.call_tool(
+            "docgraph_search",
+            {"repo": str(repo), "query": "reader state", "view": "compact"},
+        )
+    )
+    rows = json_list(_mcp_result(raw))
+    assert rows
+    for row in rows:
+        obj = json_object(row)
+        assert "snippet" not in obj
+        assert "reindexed_at" in obj
+
+
 def test_ensure_fresh_lock_limits_rebuilds(tmp_path: Path) -> None:
     """Concurrent calls after a file change should trigger ≤1 build_index (D-2)."""
     import docgraph.server as _srv
