@@ -25,7 +25,9 @@ Level: I1
 - **Docgraph dogfood hardening** (`draft`, 2026-06-25) — fix the three engine
   defects this migration surfaced (field-parse scope, evidence-edge path
   resolution, doc-retirer reference-rewriting safety). See
-  [the hardening spec](../specs/2026-06-25-docgraph-dogfood-hardening-design.md).
+  [the hardening spec](../specs/2026-06-25-docgraph-dogfood-hardening-design.md);
+  execution across all open specs is sequenced as parallel worktree tracks in the
+  [specs execution plan](../plans/2026-06-25-docgraph-specs-execution.md).
 - **Doc-migrator subagent fan-out** (`draft`, 2026-06-25) — spec the analyzer +
   migrator fan-out execution model (modeled on subagent-driven-development) and
   fold the session's process learnings into the migration process; not yet
