@@ -1,4 +1,5 @@
 import os
+import sqlite3
 import subprocess
 import sys
 import textwrap
@@ -19,10 +20,55 @@ from docgraph.server import build_tools
 from tests.conftest import json_list, json_object, json_string, make_git_repo
 
 ROOT_SRC = Path(__file__).resolve().parents[1] / "src"
+CANONICAL_MCP_TOOLS = {
+    "docgraph_search",
+    "docgraph_neighbors",
+    "docgraph_show",
+    "docgraph_graph",
+    "docgraph_status",
+    "docgraph_context_init",
+    "docgraph_reindex",
+    "docgraph_check",
+    "docgraph_migrate_plan",
+    "docgraph_index_health",
+    "docgraph_cleanup",
+    "docgraph_doc_retirer_plan",
+    "docgraph_doc_retirer_apply",
+    "docgraph_semantic_daemon_status",
+    "docgraph_semantic_daemon_stop",
+    "docgraph_semantic_daemon_kill",
+}
 
 
 def _repo(tmp_path: Path) -> Path:
     return make_git_repo(tmp_path, {"docs/a.md": "# Alpha\n\nrolling reader state\n"})
+
+
+def _mcp_result(raw: object) -> object:
+    structured = cast(tuple[object, dict[str, object]], raw)
+    payload = json_object(structured[1])
+    return payload["result"]
+
+
+def _mcp_object(raw: object) -> dict[str, object]:
+    return cast(dict[str, object], json_object(_mcp_result(raw)))
+
+
+def _docs_db(path: Path, rows: list[str]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(path)
+    try:
+        con.execute(
+            "CREATE VIRTUAL TABLE docs "
+            "USING fts5(path UNINDEXED, status UNINDEXED, title, terms, body)"
+        )
+        con.executemany(
+            "INSERT INTO docs(path, status, title, terms, body) VALUES (?, '', '', '', '')",
+            [(row,) for row in rows],
+        )
+        con.commit()
+    finally:
+        con.close()
 
 
 def test_find_and_get_doc(tmp_path: Path) -> None:
@@ -299,17 +345,14 @@ def test_mcp_tools_accept_explicit_repo_when_server_cwd_is_not_git(
     monkeypatch.chdir(host)
 
     mcp = _srv.build_server(Path("."))
-    status_result = asyncio.run(mcp.call_tool("status", {"repo": str(repo)}))
-    issues_result = asyncio.run(mcp.call_tool("list_issues_tool", {"repo": str(repo)}))
+    status_result = asyncio.run(mcp.call_tool("docgraph_status", {"repo": str(repo)}))
+    issues_result = asyncio.run(mcp.call_tool("docgraph_check", {"repo": str(repo)}))
 
-    status_structured = cast(tuple[object, dict[str, object]], status_result)
-    status_payload = json_object(status_structured[1])
-    status = json_object(status_payload.get("result"))
+    status = _mcp_object(status_result)
     assert status["node_count"] == 2
 
-    issues_structured = cast(tuple[object, dict[str, object]], issues_result)
-    issues_payload = json_object(issues_structured[1])
-    assert isinstance(issues_payload.get("result"), list)
+    issues = _mcp_object(issues_result)
+    assert isinstance(issues.get("issues"), list)
 
 
 def test_mcp_tools_use_env_repo_when_no_explicit_repo_is_provided(
@@ -335,11 +378,9 @@ def test_mcp_tools_use_env_repo_when_no_explicit_repo_is_provided(
     monkeypatch.setenv("DOCGRAPH_REPO", str(repo))
 
     mcp = _srv.build_server(Path("."))
-    status_result = asyncio.run(mcp.call_tool("status", {}))
+    status_result = asyncio.run(mcp.call_tool("docgraph_status", {}))
 
-    status_structured = cast(tuple[object, dict[str, object]], status_result)
-    status_payload = json_object(status_structured[1])
-    status = json_object(status_payload.get("result"))
+    status = _mcp_object(status_result)
     assert status["node_count"] == 1
 
 
@@ -389,7 +430,7 @@ def test_mcp_tools_fail_when_no_repo_can_be_resolved(
     mcp = _srv.build_server(Path("."))
 
     with pytest.raises(ToolError, match="could not resolve git repository root"):
-        asyncio.run(mcp.call_tool("status", {}))
+        asyncio.run(mcp.call_tool("docgraph_status", {}))
 
 
 def test_resolve_repo_raises_when_no_git_repo_is_available(
@@ -428,17 +469,295 @@ def test_build_server_registers_tools(tmp_path: Path) -> None:
 
     mcp = build_server(_repo(tmp_path))
     names = {t.name for t in asyncio.run(mcp.list_tools())}
-    assert names == {
-        "find_docs",
-        "doc_neighbors",
-        "get_doc",
-        "list_issues_tool",
-        "reindex",
-        "status",
-        "docgraph_semantic_daemon_status",
-        "docgraph_semantic_daemon_stop",
-        "docgraph_semantic_daemon_kill",
-    }
+    assert names == CANONICAL_MCP_TOOLS
+
+
+def test_docgraph_index_health_uses_db_baseline_before_building_index(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    import docgraph.server as _srv
+
+    repo = make_git_repo(
+        tmp_path,
+        {
+            "docs/missing.md": "# Missing\n",
+            "docs/present.md": "# Present\n",
+        },
+    )
+    subprocess.run(
+        ["git", "rm", "-q", "docs/missing.md"], cwd=repo, check=True, capture_output=True
+    )
+    subprocess.run(
+        ["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-m", "remove"],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+    )
+    _docs_db(repo / ".docgraph" / "index.db", ["docs/missing.md", "docs/present.md"])
+
+    monkeypatch.setattr(
+        _srv,
+        "build_index",
+        mock.Mock(side_effect=AssertionError("build_index must not run before health")),
+    )
+
+    mcp = _srv.build_server(repo)
+    report = _mcp_object(asyncio.run(mcp.call_tool("docgraph_index_health", {"repo": str(repo)})))
+
+    assert json_object(report["counts"])["missing_from_files"] == 1
+
+
+def test_docgraph_reindex_health_captures_baseline_before_rebuild(tmp_path: Path) -> None:
+    import asyncio
+
+    import docgraph.server as _srv
+
+    repo = make_git_repo(
+        tmp_path,
+        {
+            "docs/missing.md": "# Missing\n",
+            "docs/present.md": "# Present\n",
+        },
+    )
+    subprocess.run(
+        ["git", "rm", "-q", "docs/missing.md"], cwd=repo, check=True, capture_output=True
+    )
+    subprocess.run(
+        ["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-m", "remove"],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+    )
+    db_path = repo / ".docgraph" / "index.db"
+    _docs_db(db_path, ["docs/missing.md", "docs/present.md"])
+
+    original = _srv.build_index
+    baseline_seen_by_build: list[bool] = []
+
+    def wrapped_build_index(
+        repo_root: Path, config: Config, db: Path, *, semantic: bool = True
+    ) -> Index:
+        con = sqlite3.connect(db)
+        try:
+            paths = {row[0] for row in con.execute("SELECT path FROM docs")}
+        finally:
+            con.close()
+        baseline_seen_by_build.append("docs/missing.md" in paths)
+        return original(repo_root, config, db, semantic=semantic)
+
+    with mock.patch.object(_srv, "build_index", wrapped_build_index):
+        mcp = _srv.build_server(repo)
+        result = _mcp_object(
+            asyncio.run(mcp.call_tool("docgraph_reindex", {"repo": str(repo), "health": True}))
+        )
+
+    health = json_object(result["health"])
+    assert json_object(health["counts"])["missing_from_files"] == 1
+    assert baseline_seen_by_build[0] is True
+
+
+def test_docgraph_reindex_is_lexical_by_default(tmp_path: Path) -> None:
+    import asyncio
+
+    import docgraph.server as _srv
+
+    repo = _repo(tmp_path)
+    calls: list[bool] = []
+    original = _srv.build_index
+
+    def wrapped_build_index(
+        repo_root: Path, config: Config, db_path: Path, *, semantic: bool = True
+    ) -> Index:
+        calls.append(semantic)
+        return original(repo_root, config, db_path, semantic=semantic)
+
+    with mock.patch.object(_srv, "build_index", wrapped_build_index):
+        mcp = _srv.build_server(repo)
+        asyncio.run(mcp.call_tool("docgraph_reindex", {"repo": str(repo)}))
+
+    assert calls == [False, False]
+
+
+def test_docgraph_status_stays_lexical_after_semantic_reindex(tmp_path: Path) -> None:
+    import asyncio
+
+    import docgraph.server as _srv
+
+    repo = _repo(tmp_path)
+    calls: list[bool] = []
+    original = _srv.build_index
+
+    def wrapped_build_index(
+        repo_root: Path, config: Config, db_path: Path, *, semantic: bool = True
+    ) -> Index:
+        calls.append(semantic)
+        return original(repo_root, config, db_path, semantic=semantic)
+
+    with mock.patch.object(_srv, "build_index", wrapped_build_index):
+        mcp = _srv.build_server(repo)
+        asyncio.run(mcp.call_tool("docgraph_reindex", {"repo": str(repo), "semantic": True}))
+        status = _mcp_object(asyncio.run(mcp.call_tool("docgraph_status", {"repo": str(repo)})))
+
+    assert status["backend"] == "lexical"
+    assert calls[-1] is False
+
+
+def test_docgraph_graph_json_returns_structured_payload(tmp_path: Path) -> None:
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = make_git_repo(
+        tmp_path,
+        {
+            "docs/a.md": "# Alpha\n",
+            "docs/b.md": "# Beta\n\n[alpha](a.md)\n",
+        },
+    )
+    mcp = build_server(repo)
+    graph = _mcp_object(
+        asyncio.run(mcp.call_tool("docgraph_graph", {"repo": str(repo), "format": "json"}))
+    )
+
+    assert isinstance(graph["nodes"], list)
+    assert isinstance(graph["edges"], list)
+    nodes = json_list(cast(object, graph["nodes"]))
+    assert any(json_object(node)["path"] == "docs/a.md" for node in nodes)
+
+
+def test_docgraph_context_init_is_dry_run_until_confirmed(tmp_path: Path) -> None:
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = make_git_repo(tmp_path, {"docs/a.md": "# Alpha\n"})
+    mcp = build_server(repo)
+
+    dry_run = _mcp_object(asyncio.run(mcp.call_tool("docgraph_context_init", {"repo": str(repo)})))
+    assert dry_run["applied"] is False
+    assert not (repo / "DOCGRAPH.md").exists()
+
+    with pytest.raises(ToolError, match="confirm=True"):
+        asyncio.run(mcp.call_tool("docgraph_context_init", {"repo": str(repo), "apply": True}))
+
+    applied = _mcp_object(
+        asyncio.run(
+            mcp.call_tool(
+                "docgraph_context_init",
+                {"repo": str(repo), "apply": True, "confirm": True},
+            )
+        )
+    )
+    assert applied["applied"] is True
+    assert (repo / "DOCGRAPH.md").exists()
+
+
+def test_docgraph_cleanup_apply_requires_confirmed_current_plan_id(tmp_path: Path) -> None:
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = make_git_repo(tmp_path, {"docs/a.md": "# Alpha\n"})
+    mcp = build_server(repo)
+
+    plan = _mcp_object(asyncio.run(mcp.call_tool("docgraph_cleanup", {"repo": str(repo)})))
+    assert plan["applied"] is False
+    plan_id = json_string(plan["plan_id"])
+
+    with pytest.raises(ToolError, match="confirm=True"):
+        asyncio.run(
+            mcp.call_tool(
+                "docgraph_cleanup",
+                {"repo": str(repo), "apply": True, "plan_id": plan_id},
+            )
+        )
+
+    with pytest.raises(ToolError, match="plan id"):
+        asyncio.run(
+            mcp.call_tool(
+                "docgraph_cleanup",
+                {
+                    "repo": str(repo),
+                    "apply": True,
+                    "confirm": True,
+                    "plan_id": "not-the-current-plan",
+                },
+            )
+        )
+
+
+def test_docgraph_doc_retirer_apply_requires_confirmed_current_plan_id(tmp_path: Path) -> None:
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = make_git_repo(tmp_path, {"docs/a.md": "# Alpha\n"})
+    mcp = build_server(repo)
+
+    plan = _mcp_object(asyncio.run(mcp.call_tool("docgraph_doc_retirer_plan", {"repo": str(repo)})))
+    plan_id = json_string(plan["plan_id"])
+
+    with pytest.raises(ToolError, match="confirm=True"):
+        asyncio.run(
+            mcp.call_tool(
+                "docgraph_doc_retirer_apply",
+                {"repo": str(repo), "apply": True, "plan_id": plan_id},
+            )
+        )
+
+    with pytest.raises(ToolError, match="plan_id"):
+        asyncio.run(
+            mcp.call_tool(
+                "docgraph_doc_retirer_apply",
+                {
+                    "repo": str(repo),
+                    "apply": True,
+                    "confirm": True,
+                    "plan_id": "not-the-current-plan",
+                },
+            )
+        )
+
+
+def test_docgraph_check_baseline_update_is_limited_to_docgraph_dir(tmp_path: Path) -> None:
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = _repo(tmp_path)
+    mcp = build_server(repo)
+
+    with pytest.raises(ToolError, match=r"\.docgraph/"):
+        asyncio.run(
+            mcp.call_tool(
+                "docgraph_check",
+                {
+                    "repo": str(repo),
+                    "baseline": "baseline.json",
+                    "apply": True,
+                    "confirm": True,
+                },
+            )
+        )
+
+    result = _mcp_object(
+        asyncio.run(
+            mcp.call_tool(
+                "docgraph_check",
+                {
+                    "repo": str(repo),
+                    "baseline": ".docgraph/check-baseline.json",
+                    "apply": True,
+                    "confirm": True,
+                    "summary": True,
+                },
+            )
+        )
+    )
+    assert json_object(result["baseline"])["updated"] is True
+    assert (repo / ".docgraph" / "check-baseline.json").exists()
 
 
 def test_mcp_daemon_lifecycle_tools_delegate_without_repo_index(
@@ -521,7 +840,7 @@ def test_build_server_lists_tools_without_building_index(tmp_path: Path) -> None
         mcp = _srv.build_server(_repo(tmp_path))
         names = {t.name for t in asyncio.run(mcp.list_tools())}
 
-    assert "find_docs" in names
+    assert "docgraph_search" in names
 
 
 def test_build_server_list_tools_does_not_import_embed_in_fresh_process(tmp_path: Path) -> None:
@@ -629,8 +948,8 @@ def test_build_server_initializes_tools_once_on_first_call(tmp_path: Path) -> No
         mcp = _srv.build_server(repo)
         assert build_count["n"] == 0
 
-        asyncio.run(mcp.call_tool("status", {}))
-        asyncio.run(mcp.call_tool("status", {}))
+        asyncio.run(mcp.call_tool("docgraph_status", {}))
+        asyncio.run(mcp.call_tool("docgraph_status", {}))
 
     assert build_count["n"] == 1
 
@@ -660,7 +979,7 @@ def test_build_server_concurrent_first_calls_initialize_tools_once(tmp_path: Pat
         def worker() -> None:
             try:
                 barrier.wait()
-                asyncio.run(mcp.call_tool("status", {}))
+                asyncio.run(mcp.call_tool("docgraph_status", {}))
             except BaseException as exc:
                 errors.append(exc)
 

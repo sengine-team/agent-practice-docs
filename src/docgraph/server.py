@@ -1,22 +1,120 @@
 from __future__ import annotations
 
 import argparse
+import json
 import threading
-from dataclasses import dataclass, field
-from datetime import datetime
+from collections.abc import Mapping, Sequence
+from dataclasses import asdict, dataclass, field, is_dataclass
+from datetime import date, datetime
+from enum import Enum
 from pathlib import Path
+from typing import cast
 
 from mcp.server.fastmcp import FastMCP
+from pydantic import BaseModel
 
+from docgraph import scaffold
 from docgraph.checks import list_issues
-from docgraph.config import load_config
+from docgraph.cleanup import apply_cleanup_plan, build_cleanup_plan
+from docgraph.config import Config, load_config
+from docgraph.doc_retire import DocRetireService, RetirementRequest
+from docgraph.export import to_dot, to_json, to_mermaid
+from docgraph.index_health import build_index_health
 from docgraph.indexer import Index, build_index, current_mtimes
+from docgraph.issues import (
+    classify_baseline,
+    issue_to_json,
+    load_baseline,
+    make_issue_id,
+    summarize_issues,
+    write_baseline,
+)
+from docgraph.migrate import build_migration_plan
 from docgraph.model import EdgeKind
+from docgraph.path_safety import validate_destination_path, validate_repo_relative_path
 from docgraph.repo import resolve_repo
 from docgraph.safety import resolve_within
 from docgraph.search import search_docs
 
 type McpObject = dict[str, object]
+
+
+def _default_db_path(repo: Path) -> Path:
+    db = repo / ".docgraph" / "index.db"
+    db.parent.mkdir(exist_ok=True)
+    return db
+
+
+def _repo_parts(repo: str | Path | None, *, default: Path | None) -> tuple[Path, Config, Path]:
+    resolved_repo = resolve_repo(repo, default=default)
+    cfg = load_config(resolved_repo)
+    return resolved_repo, cfg, _default_db_path(resolved_repo)
+
+
+def _jsonify(value: object) -> object:
+    if isinstance(value, BaseModel):
+        return _jsonify(value.model_dump(mode="json"))
+    if is_dataclass(value) and not isinstance(value, type):
+        return _jsonify(asdict(value))  # type: ignore[arg-type]
+    if isinstance(value, Enum):
+        return value.value
+    if isinstance(value, datetime | date):
+        return value.isoformat()
+    if isinstance(value, Path):
+        return str(value)
+    if isinstance(value, Mapping):
+        mapping = cast(Mapping[object, object], value)
+        return {str(key): _jsonify(item) for key, item in mapping.items()}
+    if isinstance(value, Sequence) and not isinstance(value, str | bytes | bytearray):
+        sequence = cast(Sequence[object], value)
+        return [_jsonify(item) for item in sequence]
+    return value
+
+
+def _as_mcp_object(value: object) -> McpObject:
+    data = _jsonify(value)
+    if not isinstance(data, dict):
+        raise TypeError("expected structured object result")
+    return cast(McpObject, data)
+
+
+def _baseline_path(repo: Path, baseline: str | Path) -> Path:
+    rel = validate_repo_relative_path(baseline)
+    if rel == ".docgraph" or not rel.startswith(".docgraph/"):
+        raise ValueError("baseline updates must use a repo-relative path under .docgraph/")
+    return validate_destination_path(repo, rel)
+
+
+def _retirement_requests(candidates: list[dict[str, object]] | None) -> list[RetirementRequest]:
+    if candidates is None:
+        return []
+    return [_retirement_request(candidate) for candidate in candidates]
+
+
+def _optional_str(value: object) -> str | None:
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise TypeError("retirement request values must be strings")
+    return value
+
+
+def _retirement_request(raw: dict[str, object]) -> RetirementRequest:
+    path = raw.get("path")
+    if not isinstance(path, str) or not path:
+        raise ValueError("retirement request requires path")
+    delete = raw.get("delete", False)
+    if not isinstance(delete, bool):
+        raise TypeError("retirement request delete must be boolean")
+    return RetirementRequest(
+        path=path,
+        target_status=_optional_str(raw.get("target_status")),
+        replacement=_optional_str(raw.get("replacement")),
+        delete=delete,
+        move_to=_optional_str(raw.get("move_to")),
+        decision=_optional_str(raw.get("decision")),
+        residual_intent=_optional_str(raw.get("residual_intent")),
+    )
 
 
 @dataclass
@@ -109,41 +207,119 @@ class Tools:
             return result
 
     def status(self) -> McpObject:
-        """Health summary: node/edge/issue counts, backend type, embedding availability."""
-        self._ensure_fresh()
+        """Lexical health summary without importing semantic dependencies."""
         with self._lock:
-            backend_name = (
-                "hybrid" if self.index.backend.__class__.__name__ == "HybridBackend" else "lexical"
-            )
+            self.index = build_index(self.repo, self.index.config, self.db, semantic=False)
+            self.semantic = False
             issue_count = len(list_issues(self.index))
-            device: str | None = None
-            embeddings_available = False
-            if backend_name == "hybrid":
-                from docgraph import embed as _embed
-
-                embeddings_available = _embed.is_available()
-                if embeddings_available:
-                    device = _embed.model_device()
             return {
                 "node_count": len(self.index.graph.nodes),
                 "edge_count": len(self.index.graph.edges),
                 "issue_count": issue_count,
                 "reindexed_at": self.index.reindexed_at,
-                "backend": backend_name,
-                "embeddings_available": embeddings_available,
-                "device": device,
+                "backend": "lexical",
+                "embeddings_available": False,
+                "device": None,
             }
+
+    def graph(self, *, format: str = "json") -> McpObject:
+        self._ensure_fresh()
+        with self._lock:
+            if format == "json":
+                return cast(McpObject, json.loads(to_json(self.index.graph)))
+            if format == "dot":
+                return {"format": "dot", "text": to_dot(self.index.graph)}
+            if format == "mermaid":
+                return {"format": "mermaid", "text": to_mermaid(self.index.graph)}
+            raise ValueError("format must be one of: json, dot, mermaid")
 
     def list_issues_tool(self, types: list[str] | None = None) -> list[McpObject]:
         self._ensure_fresh()
         with self._lock:
             return [vars(i) for i in list_issues(self.index, types=types)]
 
-    def reindex(self) -> McpObject:
+    def check(
+        self,
+        *,
+        strict: bool = False,
+        advisory: bool = False,
+        summary: bool = False,
+        types: list[str] | None = None,
+        limit: int | None = None,
+        baseline: str | None = None,
+        apply: bool = False,
+        confirm: bool = False,
+    ) -> McpObject:
+        if apply and not confirm:
+            raise ValueError("baseline update requires confirm=True")
+        if confirm and not apply:
+            raise ValueError("baseline update requires apply=True")
+
+        self._ensure_fresh()
+        with self._lock:
+            issues = list_issues(self.index, types=types)
+            issue_data: list[McpObject] = [
+                cast(McpObject, issue_to_json(issue)) for issue in issues
+            ]
+            report_summary = summarize_issues(issues)
+            baseline_payload: McpObject | None = None
+            known_ids: set[str] = set()
+            baseline_data = {}
+
+            if baseline is not None:
+                path = _baseline_path(self.repo, baseline)
+                if apply:
+                    write_baseline(path, issues)
+                    baseline_payload = {
+                        "updated": True,
+                        "path": path.relative_to(self.repo).as_posix(),
+                    }
+                else:
+                    baseline_data = load_baseline(path)
+                    diff = classify_baseline(issues, baseline_data)
+                    report_summary["baseline"] = {
+                        "known": len(diff.known),
+                        "new": len(diff.new),
+                        "resolved": len(diff.resolved),
+                    }
+                    known_ids = {make_issue_id(issue) for issue in diff.known}
+                    baseline_payload = {
+                        "updated": False,
+                        "path": path.relative_to(self.repo).as_posix(),
+                        "known": [issue_to_json(issue) for issue in diff.known],
+                        "new": [issue_to_json(issue) for issue in diff.new],
+                        "resolved": [_as_mcp_object(issue) for issue in diff.resolved],
+                    }
+
+            for issue in issue_data:
+                issue_id = str(issue["id"])
+                baseline_issue = baseline_data.get(issue_id)
+                known_blocking = baseline_issue is not None and baseline_issue.severity == "error"
+                issue["known"] = issue_id in known_ids if baseline is not None else False
+                issue["blocking_in_strict"] = issue["severity"] == "error"
+                issue["blocking_in_this_run"] = (
+                    issue["blocking_in_strict"] and strict and not advisory and not known_blocking
+                )
+
+            display_issues = issue_data[:limit] if limit is not None else issue_data
+            blocking = any(bool(issue["blocking_in_this_run"]) for issue in issue_data)
+            result: McpObject = {
+                "ok": not blocking,
+                "strict": strict,
+                "advisory": advisory,
+                "summary_only": summary,
+                "issues": display_issues,
+                "summary": report_summary,
+            }
+            if baseline_payload is not None:
+                result["baseline"] = baseline_payload
+            return result
+
+    def reindex(self, *, semantic: bool = False) -> McpObject:
         with self._lock:
             start = datetime.now()
-            self.index = build_index(self.repo, self.index.config, self.db, semantic=True)
-            self.semantic = True
+            self.index = build_index(self.repo, self.index.config, self.db, semantic=semantic)
+            self.semantic = semantic
             return {
                 "nodes": len(self.index.graph.nodes),
                 "edges": len(self.index.graph.edges),
@@ -170,8 +346,7 @@ class Tools:
 
 def build_tools(repo: Path, *, semantic: bool = False) -> Tools:
     cfg = load_config(repo)
-    db = repo / ".docgraph" / "index.db"
-    db.parent.mkdir(exist_ok=True)
+    db = _default_db_path(repo)
     return Tools(
         index=build_index(repo, cfg, db, semantic=semantic), repo=repo, db=db, semantic=semantic
     )
@@ -201,7 +376,7 @@ def build_server(repo: Path) -> FastMCP:
     lazy_tools = LazyTools(repo)
 
     @mcp.tool()
-    def find_docs(
+    def docgraph_search(
         query: str,
         limit: int = 10,
         kinds: list[str] | None = None,
@@ -209,13 +384,13 @@ def build_server(repo: Path) -> FastMCP:
         statuses: list[str] | None = None,
         repo: str | None = None,
     ) -> list[McpObject]:
-        """Lexical, lifecycle-aware search over the repo's markdown."""
+        """Lifecycle-aware search over the repo's markdown."""
         return lazy_tools.get(repo).find_docs(
             query, limit, kinds=kinds, levels=levels, statuses=statuses
         )
 
     @mcp.tool()
-    def doc_neighbors(
+    def docgraph_neighbors(
         path: str,
         depth: int = 1,
         edge_kinds: list[str] | None = None,
@@ -228,27 +403,171 @@ def build_server(repo: Path) -> FastMCP:
         )
 
     @mcp.tool()
-    def get_doc(path: str, include_body: bool = False, repo: str | None = None) -> McpObject:
+    def docgraph_show(path: str, include_body: bool = False, repo: str | None = None) -> McpObject:
         """Fetch a doc's attributes and optionally its body."""
         return lazy_tools.get(repo).get_doc(path, include_body)
 
     @mcp.tool()
-    def list_issues_tool(
+    def docgraph_graph(format: str = "json", repo: str | None = None) -> McpObject:
+        """Return the doc graph; JSON format returns structured nodes/edges."""
+        return lazy_tools.get(repo).graph(format=format)
+
+    @mcp.tool()
+    def docgraph_status(repo: str | None = None) -> McpObject:
+        """Lexical health summary: node/edge/issue counts."""
+        return lazy_tools.get(repo).status()
+
+    @mcp.tool()
+    def docgraph_context_init(
+        repo: str | None = None,
+        apply: bool = False,
+        confirm: bool = False,
+    ) -> McpObject:
+        """Dry-run or create docgraph bootstrap files."""
+        resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
+        if apply and not confirm:
+            raise ValueError("context-init apply requires confirm=True")
+        directories: list[McpObject] = []
+        files: list[McpObject] = []
+        for name in scaffold.directories():
+            path = resolved_repo / name
+            existed = path.exists()
+            if apply:
+                path.mkdir(parents=True, exist_ok=True)
+            directories.append({"path": name, "exists": existed, "created": apply and not existed})
+        for name, content in scaffold.files().items():
+            path = resolved_repo / name
+            existed = path.exists()
+            if apply and not existed:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(content, encoding="utf-8")
+            files.append({"path": name, "exists": existed, "created": apply and not existed})
+        return {
+            "ok": True,
+            "applied": apply,
+            "repo": str(resolved_repo),
+            "directories": directories,
+            "files": files,
+        }
+
+    @mcp.tool()
+    def docgraph_reindex(
+        repo: str | None = None,
+        semantic: bool = False,
+        health: bool = False,
+    ) -> McpObject:
+        """Rebuild the index from disk; lexical unless semantic=True."""
+        resolved_repo, cfg, db = _repo_parts(repo, default=lazy_tools.repo)
+        health_report = build_index_health(resolved_repo, cfg, db).to_json() if health else None
+        result = lazy_tools.get(resolved_repo).reindex(semantic=semantic)
+        if health_report is not None:
+            result["health"] = health_report
+        return result
+
+    @mcp.tool()
+    def docgraph_check(
+        strict: bool = False,
+        advisory: bool = False,
+        summary: bool = False,
+        types: list[str] | None = None,
+        limit: int | None = None,
+        baseline: str | None = None,
+        apply: bool = False,
+        confirm: bool = False,
+        repo: str | None = None,
+    ) -> McpObject:
+        """Lifecycle/link issues with optional .docgraph baseline handling."""
+        return lazy_tools.get(repo).check(
+            strict=strict,
+            advisory=advisory,
+            summary=summary,
+            types=types,
+            limit=limit,
+            baseline=baseline,
+            apply=apply,
+            confirm=confirm,
+        )
+
+    @mcp.tool()
+    def docgraph_migrate_plan(
+        ledger: str,
         types: list[str] | None = None,
         repo: str | None = None,
-    ) -> list[McpObject]:
-        """Lifecycle/link issues (dangling, stale, cycle, level, skew)."""
-        return lazy_tools.get(repo).list_issues_tool(types)
+    ) -> McpObject:
+        """Build a structured migration plan from a lifecycle ledger."""
+        resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
+        return _as_mcp_object(
+            build_migration_plan(repo=resolved_repo, ledger=Path(ledger), issue_types=types)
+        )
 
     @mcp.tool()
-    def reindex(repo: str | None = None) -> McpObject:
-        """Rebuild the index from disk."""
-        return lazy_tools.get(repo).reindex()
+    def docgraph_index_health(repo: str | None = None) -> McpObject:
+        """Compare DB baseline to current discovery without rebuilding first."""
+        resolved_repo, cfg, db = _repo_parts(repo, default=lazy_tools.repo)
+        return cast(McpObject, build_index_health(resolved_repo, cfg, db).to_json())
 
     @mcp.tool()
-    def status(repo: str | None = None) -> McpObject:
-        """Health summary: node/edge/issue counts, backend, embeddings availability."""
-        return lazy_tools.get(repo).status()
+    def docgraph_cleanup(
+        repo: str | None = None,
+        apply: bool = False,
+        confirm: bool = False,
+        plan_id: str | None = None,
+        only: list[str] | None = None,
+        types: list[str] | None = None,
+    ) -> McpObject:
+        """Dry-run cleanup plan or apply a confirmed current plan."""
+        resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
+        plan = build_cleanup_plan(resolved_repo, only=only, types=types)
+        if not apply:
+            return _as_mcp_object(plan)
+        if not confirm:
+            raise ValueError("cleanup apply requires confirm=True")
+        if plan_id is None:
+            raise ValueError("cleanup apply requires a plan id")
+        result = apply_cleanup_plan(
+            resolved_repo,
+            plan=plan,
+            plan_id=plan_id,
+            confirm=True,
+        )
+        return _as_mcp_object(result)
+
+    @mcp.tool()
+    def docgraph_doc_retirer_plan(
+        repo: str | None = None,
+        candidates: list[dict[str, object]] | None = None,
+        include_stale: bool = False,
+    ) -> McpObject:
+        """Build a read-only document retirement plan."""
+        resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
+        service = DocRetireService(repo_root=resolved_repo)
+        return _as_mcp_object(
+            service.plan(
+                candidates=_retirement_requests(candidates),
+                include_stale=include_stale,
+            )
+        )
+
+    @mcp.tool()
+    def docgraph_doc_retirer_apply(
+        repo: str | None = None,
+        apply: bool = False,
+        confirm: bool = False,
+        plan_id: str | None = None,
+        candidates: list[dict[str, object]] | None = None,
+        include_stale: bool = False,
+    ) -> McpObject:
+        """Apply a recomputed current document retirement plan after confirmation."""
+        if plan_id is None:
+            raise ValueError("doc-retirer apply requires plan_id")
+        resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
+        service = DocRetireService(repo_root=resolved_repo)
+        plan = service.plan(
+            candidates=_retirement_requests(candidates),
+            include_stale=include_stale,
+        )
+        result = service.apply(plan, apply=apply, confirm=confirm, reviewed_plan_id=plan_id)
+        return _as_mcp_object(result)
 
     @mcp.tool()
     def docgraph_semantic_daemon_status() -> McpObject:
@@ -274,12 +593,19 @@ def build_server(repo: Path) -> FastMCP:
     if not all(
         callable(tool)
         for tool in (
-            find_docs,
-            doc_neighbors,
-            get_doc,
-            list_issues_tool,
-            reindex,
-            status,
+            docgraph_search,
+            docgraph_neighbors,
+            docgraph_show,
+            docgraph_graph,
+            docgraph_status,
+            docgraph_context_init,
+            docgraph_reindex,
+            docgraph_check,
+            docgraph_migrate_plan,
+            docgraph_index_health,
+            docgraph_cleanup,
+            docgraph_doc_retirer_plan,
+            docgraph_doc_retirer_apply,
             docgraph_semantic_daemon_status,
             docgraph_semantic_daemon_stop,
             docgraph_semantic_daemon_kill,
