@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import date
 from enum import Enum
 from pathlib import Path, PurePosixPath
+from typing import cast
 
 from docgraph.checks import has_blocking, list_issues
 from docgraph.config import Config, load_config
@@ -41,7 +42,7 @@ from docgraph.plan_identity import (
     fingerprint_write_set,
 )
 from docgraph.refactor_refs import scan_references
-from docgraph.type_defs import JsonObject
+from docgraph.type_defs import JsonObject, JsonValue
 
 _DEAD_STATUSES = {"retired", "superseded", "abandoned", "obsolete-or-exploratory"}
 _RETIREMENT_SIGNALS = _DEAD_STATUSES | {"implemented"}
@@ -349,7 +350,8 @@ class DocRetireService:
         reference_source_paths = self._reference_source_paths(config)
         worktree = self._worktree_state_fn(self.repo_root)
         report_only: list[ReportOnlyDoc] = []
-        requests = [_normalize_request(request) for request in candidates or ()]
+        requested_candidates = tuple(_normalize_request(request) for request in candidates or ())
+        requests = list(requested_candidates)
         requested_paths = {request.path for request in requests}
 
         stale_paths = sorted(
@@ -377,10 +379,11 @@ class DocRetireService:
         operations = _plan_operations(items)
         destinations = _plan_destinations(items)
         write_set_paths = _plan_write_set_paths(items)
-        candidate_filters: JsonObject = {
-            "include_stale": include_stale,
-            "candidate_paths": [request.path for request in requests],
-        }
+        candidate_filters = _candidate_filters_payload(
+            include_stale=include_stale,
+            requested_candidates=requested_candidates,
+            expanded_candidates=requests,
+        )
         head = self._git_head_fn(self.repo_root)
         write_set = fingerprint_write_set(self.repo_root, write_set_paths)
         plan_id = compute_plan_id(
@@ -442,6 +445,7 @@ class DocRetireService:
                 if item.action not in _APPLYABLE_ACTIONS:
                     continue
                 if item.action is RetentionAction.MOVE_ONLY:
+                    self._apply_reference_updates(tx, item)
                     self._apply_move(tx, item)
                     continue
                 self._apply_reference_updates(tx, item)
@@ -543,7 +547,7 @@ class DocRetireService:
                 inbound_references=self._scan_inbound_references(
                     reference_source_paths,
                     target_path=request.path,
-                    replacement=request.replacement,
+                    replacement=_reference_rewrite_target(request, None),
                 ),
                 blockers=("source_missing",),
                 owner_decision_reasons=(),
@@ -553,7 +557,7 @@ class DocRetireService:
         inbound = self._scan_inbound_references(
             reference_source_paths,
             target_path=request.path,
-            replacement=request.replacement,
+            replacement=_reference_rewrite_target(request, snapshot),
         )
         blockers = list(_reference_blockers(request, inbound))
         owner_reasons: list[str] = []
@@ -637,12 +641,38 @@ class DocRetireService:
         expected_operations = _plan_operations(plan.items)
         expected_destinations = _plan_destinations(plan.items)
         expected_write_set_paths = _plan_write_set_paths(plan.items)
+        current_write_set_paths = expected_write_set_paths
+        requested_candidates: tuple[RetirementRequest, ...] = ()
+        include_stale = False
+        try:
+            include_stale, requested_candidates = _candidate_filters_inputs(plan.candidate_filters)
+            expected_candidate_filters = _candidate_filters_payload(
+                include_stale=include_stale,
+                requested_candidates=requested_candidates,
+                expanded_candidates=tuple(item.request for item in plan.items),
+            )
+            if expected_candidate_filters != plan.candidate_filters:
+                reasons.append("plan_payload")
+        except ValueError:
+            reasons.append("plan_payload")
         if (
             expected_operations != plan.operations
             or expected_destinations != plan.destinations
             or expected_write_set_paths != plan.write_set_paths
         ):
             reasons.append("plan_payload")
+        submitted_plan_id = compute_plan_id(
+            repo_root=self.repo_root,
+            config=config,
+            db_baseline=plan.db_baseline,
+            candidate_filters=plan.candidate_filters,
+            operations=plan.operations,
+            destinations=plan.destinations,
+            write_set_paths=plan.write_set_paths,
+            git_head=plan.git_head,
+        )
+        if submitted_plan_id != plan.plan_id:
+            reasons.append("plan_id")
         if self._git_head_fn(self.repo_root) != plan.git_head:
             reasons.append("git_head")
         if compute_config_fingerprint(config) != plan.config_fingerprint:
@@ -653,25 +683,14 @@ class DocRetireService:
             item.to_json() for item in plan.write_set
         ):
             reasons.append("write_set")
-        current_items = self._current_items_for_requests(
-            requests=tuple(item.request for item in plan.items),
-            config=config,
-        )
-        current_operations = _plan_operations(current_items)
-        current_destinations = _plan_destinations(current_items)
-        current_write_set_paths = _plan_write_set_paths(current_items)
-        current_plan_id = compute_plan_id(
-            repo_root=self.repo_root,
-            config=config,
-            db_baseline=db_baseline,
-            candidate_filters=plan.candidate_filters,
-            operations=current_operations,
-            destinations=current_destinations,
-            write_set_paths=current_write_set_paths,
-            git_head=self._git_head_fn(self.repo_root),
-        )
-        if current_plan_id != plan.plan_id:
-            reasons.append("current_plan")
+        if requested_candidates or include_stale:
+            current_plan = self.plan(
+                candidates=requested_candidates,
+                include_stale=include_stale,
+            )
+            current_write_set_paths = current_plan.write_set_paths
+            if current_plan.plan_id != plan.plan_id:
+                reasons.append("current_plan")
         if _dirty_write_set(self.repo_root, current_write_set_paths):
             reasons.append("dirty_write_set")
         if reasons:
@@ -794,6 +813,93 @@ def _normalize_request(request: RetirementRequest) -> RetirementRequest:
         decision=request.decision,
         residual_intent=request.residual_intent,
     )
+
+
+def _candidate_filters_payload(
+    *,
+    include_stale: bool,
+    requested_candidates: Sequence[RetirementRequest],
+    expanded_candidates: Sequence[RetirementRequest],
+) -> JsonObject:
+    return {
+        "include_stale": include_stale,
+        "requested_candidates": cast(
+            JsonValue,
+            [_request_payload(request) for request in requested_candidates],
+        ),
+        "candidate_paths": cast(
+            JsonValue,
+            [request.path for request in expanded_candidates],
+        ),
+    }
+
+
+def _candidate_filters_inputs(
+    candidate_filters: JsonObject,
+) -> tuple[bool, tuple[RetirementRequest, ...]]:
+    include_stale = candidate_filters.get("include_stale")
+    if not isinstance(include_stale, bool):
+        raise ValueError("candidate_filters.include_stale must be a boolean")
+
+    requested_candidates = candidate_filters.get("requested_candidates")
+    if not isinstance(requested_candidates, list):
+        raise ValueError("candidate_filters.requested_candidates must be a list")
+    return include_stale, tuple(
+        _request_from_payload(candidate) for candidate in requested_candidates
+    )
+
+
+def _request_payload(request: RetirementRequest) -> JsonObject:
+    return {
+        "path": request.path,
+        "target_status": request.target_status,
+        "replacement": request.replacement,
+        "delete": request.delete,
+        "move_to": request.move_to,
+        "decision": request.decision,
+        "residual_intent": request.residual_intent,
+    }
+
+
+def _request_from_payload(payload: JsonValue) -> RetirementRequest:
+    if not isinstance(payload, dict):
+        raise ValueError("candidate request must be an object")
+    raw = cast(dict[str, JsonValue], payload)
+    path = raw.get("path")
+    delete = raw.get("delete")
+    if not isinstance(path, str):
+        raise ValueError("candidate request path must be a string")
+    if not isinstance(delete, bool):
+        raise ValueError("candidate request delete must be a boolean")
+    return _normalize_request(
+        RetirementRequest(
+            path=path,
+            target_status=_optional_string(raw, "target_status"),
+            replacement=_optional_string(raw, "replacement"),
+            delete=delete,
+            move_to=_optional_string(raw, "move_to"),
+            decision=_optional_string(raw, "decision"),
+            residual_intent=_optional_string(raw, "residual_intent"),
+        )
+    )
+
+
+def _optional_string(payload: Mapping[str, JsonValue], key: str) -> str | None:
+    value = payload.get(key)
+    if value is None or isinstance(value, str):
+        return value
+    raise ValueError(f"candidate request {key} must be a string or null")
+
+
+def _reference_rewrite_target(
+    request: RetirementRequest,
+    snapshot: _DocSnapshot | None,
+) -> str | None:
+    if request.move_to is not None and (
+        snapshot is None or not _is_retirement_signal(request, snapshot)
+    ):
+        return request.move_to
+    return request.replacement
 
 
 def _replacement_missing(
@@ -1138,8 +1244,8 @@ def _plan_operations(items: Sequence[PlanItem]) -> tuple[JsonObject, ...]:
             "replacement": item.request.replacement,
             "delete": item.request.delete,
             "move_to": item.request.move_to,
-            "decision": item.request.decision is not None,
-            "residual_intent": item.request.residual_intent is not None,
+            "decision": item.request.decision,
+            "residual_intent": item.request.residual_intent,
             "blockers": list(item.blockers),
             "owner_decision_reasons": list(item.owner_decision_reasons),
         }

@@ -578,6 +578,48 @@ def test_move_only_applies_under_default_git_mode(tmp_path: Path) -> None:
     assert "docs/notes/moved.md" in paths
 
 
+def test_move_only_rewrites_inbound_markdown_reference_before_move(tmp_path: Path) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/context/current-state.md": (
+                "# Current State\n\nSee [source note](../notes/source.md).\n"
+            ),
+            "docs/notes/source.md": _doc(
+                "Source",
+                kind="process",
+                status="active",
+            ),
+        },
+    )
+    service = _service(
+        repo,
+        reindex_fn=lambda _repo, _db: None,
+        strict_check_fn=lambda _repo: None,
+    )
+    plan = service.plan(
+        candidates=[
+            RetirementRequest(
+                path="docs/notes/source.md",
+                target_status="active",
+                move_to="docs/notes/moved.md",
+            )
+        ]
+    )
+    item = plan.items[0]
+    assert item.action is RetentionAction.MOVE_ONLY
+    assert item.inbound_references[0].source_path == "docs/context/current-state.md"
+    assert item.inbound_references[0].replacement_text == "../notes/moved.md"
+
+    service.apply(plan, apply=True, confirm=True, reviewed_plan_id=plan.plan_id)
+
+    current_state = (repo / "docs" / "context" / "current-state.md").read_text(encoding="utf-8")
+    assert "../notes/source.md" not in current_state
+    assert "../notes/moved.md" in current_state
+    assert not (repo / "docs" / "notes" / "source.md").exists()
+    assert (repo / "docs" / "notes" / "moved.md").is_file()
+
+
 def test_reference_rewrite_uses_atomic_replace_not_direct_write_text(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -860,6 +902,75 @@ def test_apply_rejects_tampered_plan_items_under_old_plan_id(tmp_path: Path) -> 
             confirm=True,
             reviewed_plan_id=plan.plan_id,
         )
+
+
+def test_apply_rejects_tampered_request_content_under_old_plan_id(tmp_path: Path) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/architecture/old.md": _doc(
+                "Old Architecture",
+                kind="architecture",
+                status="superseded",
+            ),
+        },
+    )
+    service = _service(
+        repo,
+        reindex_fn=lambda _repo, _db: None,
+        strict_check_fn=lambda _repo: None,
+    )
+    plan = service.plan(
+        candidates=[
+            RetirementRequest(
+                path="docs/architecture/old.md",
+                target_status="superseded",
+                delete=False,
+                decision="Reviewed decision.",
+                residual_intent="Preserve original rollout note.",
+            )
+        ]
+    )
+    assert plan.items[0].action is RetentionAction.RETIRE_WITH_DECISION
+    tampered_request = replace(
+        plan.items[0].request,
+        decision="Tampered decision.",
+    )
+    tampered_item = replace(plan.items[0], request=tampered_request)
+    tampered = replace(plan, items=(tampered_item,))
+
+    with pytest.raises(PlanChangedError, match="plan_payload|plan_id"):
+        service.apply(
+            tampered,
+            apply=True,
+            confirm=True,
+            reviewed_plan_id=plan.plan_id,
+        )
+
+    assert not (repo / "docs" / "context" / "decisions.md").exists()
+
+
+def test_include_stale_plan_rejects_new_stale_candidate_after_review(
+    tmp_path: Path,
+) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docgraph.toml": 'mode = "filesystem"\n',
+            "docs/stale-a.md": _doc("Stale A", kind="process", status="stale"),
+        },
+    )
+    service = _service(repo)
+    plan = service.plan(include_stale=True)
+    assert [item.path for item in plan.items] == ["docs/stale-a.md"]
+
+    (repo / "docs" / "stale-b.md").write_text(
+        _doc("Stale B", kind="process", status="stale"),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(PlanChangedError, match="current_plan"):
+        service.apply(plan, apply=True, confirm=True, reviewed_plan_id=plan.plan_id)
 
 
 def test_strict_check_failure_rolls_back_tombstone_decision_and_reference_writes(
