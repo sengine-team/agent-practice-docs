@@ -11,8 +11,9 @@ description: >
 # context-curator
 
 **When to invoke:** as part of the `superpowers-adapter` postflight (after
-`spec-retirer` if applicable, before `docgraph check --strict`), or any time
-the per-repo context docs may be out of date after significant work.
+`doc-retirer` with the kind=spec profile if applicable, before
+`docgraph check --strict`), or any time the per-repo context docs may be out of
+date after significant work.
 
 ## Steps
 

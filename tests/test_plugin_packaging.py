@@ -143,6 +143,10 @@ def test_plugin_includes_process_docs_referenced_by_skills(tmp_path: Path, mode:
                 match.group(1).startswith("docs/process/")
                 for match in PROCESS_DOC_REF_RE.finditer(skill_text)
             )
+            if skill_file == "skills/context-curator/SKILL.md":
+                assert "spec-retirer" not in skill_text
+                assert "doc-retirer" in skill_text
+                assert "kind=spec" in skill_text
 
         assert (plugin_root / ENTRYPOINT_SKILL).is_file()
         assert not (plugin_root / "skills" / "spec-retirer" / "SKILL.md").exists()

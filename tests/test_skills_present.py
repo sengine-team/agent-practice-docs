@@ -4,7 +4,8 @@ from pathlib import Path
 
 
 def test_skills_present_and_substantive():
-    skills = Path(__file__).resolve().parent.parent / "skills"
+    root = Path(__file__).resolve().parent.parent
+    skills = root / "skills"
 
     assert not (skills / "spec-retirer" / "SKILL.md").exists()
 
@@ -23,6 +24,8 @@ def test_skills_present_and_substantive():
 
     cc = (skills / "context-curator" / "SKILL.md").read_text().lower()
     assert "dirty" in cc and "docgraph" in cc  # dirty-state check + docgraph-driven detection
+    assert "spec-retirer" not in cc
+    assert "doc-retirer" in cc and "kind=spec" in cc
 
     ad = (skills / "superpowers-adapter" / "SKILL.md").read_text().lower()
     assert "preflight" in ad and "postflight" in ad
@@ -45,3 +48,7 @@ def test_skills_present_and_substantive():
     assert "docgraph.md" in ud
     assert "docgraph.toml" in ud
     assert "mcp" in ud and "docgraph check" in ud
+
+    root_docgraph = (root / "DOCGRAPH.md").read_text().lower()
+    assert "spec-retirer" not in root_docgraph
+    assert "doc-retirer" in root_docgraph
