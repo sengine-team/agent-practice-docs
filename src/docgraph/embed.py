@@ -102,10 +102,16 @@ _load_attempted = False
 # this reason. The latch is reset only in tests via monkeypatch.
 _inproc_fallback_active: bool = False
 
-# Default longer-than-cold-load budget for the daemon availability/embedding path so a
-# slow first load WAITS on the daemon's one shared model instead of being misreported.
-# 90s comfortably covers a cold bge-m3 load while bounding how long status/check block
-# on a wedged loader. Override with DOCGRAPH_EMBED_LOAD_TIMEOUT_SEC.
+# Per-CLIENT budget for how long ONE availability/embedding probe WAITS on the daemon's
+# one shared model before reporting unavailable. It bounds a single caller's wait (and a
+# wedged/non-progressing loader); it does NOT kill the load — the daemon's background
+# loader keeps going. So a cold FIRST load (model download) that exceeds this budget is
+# safe and self-heals: this caller falls back to lexical, but the next invocation re-probes
+# and finds the model ready. 90s is NOT guaranteed to cover a cold download; raise
+# DOCGRAPH_EMBED_LOAD_TIMEOUT_SEC for cold CI that must finish loading in one invocation.
+# Distinct from embed_daemon.EMBED_LOADER_WAIT_SEC (the server-side wait an embed op gives
+# the loader, > a cold load): that budget governs the daemon answering an embed request,
+# this one governs how long a client polls availability.
 _EMBED_LOAD_TIMEOUT_DEFAULT_SEC: float = 90.0
 _DAEMON_POLL_INTERVAL_SEC: float = 0.05
 

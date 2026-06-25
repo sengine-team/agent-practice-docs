@@ -838,9 +838,47 @@ def test_embed_load_timeout_default_is_90_seconds(
     monkeypatch.delenv("DOCGRAPH_EMBED_LOAD_TIMEOUT_SEC", raising=False)
     assert m._EMBED_LOAD_TIMEOUT_DEFAULT_SEC == 90.0
     assert m._embed_load_timeout_sec() == 90.0
-    # An explicit override is still honored.
+    # An explicit override is still honored (raise it for cold CI where the first
+    # model download must complete within a single invocation).
     monkeypatch.setenv("DOCGRAPH_EMBED_LOAD_TIMEOUT_SEC", "12.5")
     assert m._embed_load_timeout_sec() == 12.5
+
+
+def test_budget_bounds_one_client_then_self_heals_on_reprobe(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The 90s budget bounds ONE client's wait, not the daemon's load.
+
+    A cold first load that exceeds the budget reports unavailable for that client
+    WITHOUT raising and WITHOUT killing the daemon — the loader keeps going, so the
+    next invocation re-probes and finds the model ready (self-heal). This is why the
+    90s default can be shorter than a cold download yet remain safe.
+    """
+    import docgraph.embed as m
+    from docgraph import embed_daemon
+
+    _enter_daemon_mode(monkeypatch)
+    monkeypatch.setattr(m, "_DAEMON_POLL_INTERVAL_SEC", 0.01, raising=False)
+
+    # The daemon keeps reporting "loading" for the whole (zero-budget) first probe,
+    # then becomes "ready" before the second probe.
+    state_box: list[dict[str, object]] = [{"state": "loading", "available": False}]
+
+    def fake_request(_op: str, _payload: dict[str, object]) -> object:
+        return state_box[0]
+
+    monkeypatch.setattr(embed_daemon, "request", fake_request)
+
+    # First client: budget exhausted while still loading -> unavailable, no raise.
+    monkeypatch.setenv("DOCGRAPH_EMBED_LOAD_TIMEOUT_SEC", "0")
+    assert m.is_available(load=True) is False
+    assert m.last_semantic_error() == "semantic model still loading"
+
+    # The daemon's background loader has since finished; a re-probe self-heals.
+    state_box[0] = {"state": "ready", "available": True, "model_revision": "rev-warm"}
+    assert m.is_available(load=True) is True
+    assert m.model_revision() == "rev-warm"
+    assert m.last_semantic_error() is None
 
 
 def test_inproc_fallback_flips_mode_when_daemon_unstartable(

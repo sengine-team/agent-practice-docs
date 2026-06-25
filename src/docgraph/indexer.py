@@ -234,8 +234,10 @@ def _convention_edges(
             if is_evidence:
                 # Shape-based resolution:
                 #   - A leading-/ token is REPO-ROOT-relative: strip the / and
-                #     resolve under repo_root (joining "/x.md" through _norm_join
-                #     would yield a malformed "//x.md" that never resolves).
+                #     NORMALIZE under repo_root (clamping internal ".." at root)
+                #     so a "/../../etc/passwd" token cannot escape the repo, and
+                #     a raw join (which would yield a malformed "//x.md") never
+                #     leaks through.
                 #   - A ./ or ../ token is SOURCE-relative — it cannot be
                 #     repo-root, since repo_root/../ would escape the repo.
                 #   - A BARE token resolves repo-root-first (evidence may target
@@ -243,7 +245,7 @@ def _convention_edges(
                 #     source-relative.
                 # Existence is checked either way.
                 if path_part.startswith("/"):
-                    dst = path_part.lstrip("/")
+                    dst = _norm_join(".", path_part.lstrip("/"))
                     resolved = (repo_root / dst).exists()
                 elif path_part.startswith(("./", "../")):
                     dst = _norm_join(rel, path_part)
