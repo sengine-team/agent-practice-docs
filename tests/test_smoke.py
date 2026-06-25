@@ -2,4 +2,4 @@ import docgraph
 
 
 def test_package_imports():
-    assert docgraph.__version__ == "0.2.3"
+    assert docgraph.__version__ == "0.3.0"
