@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from docgraph.config import Config
 from docgraph.graph import Graph
 from docgraph.indexer import Index, build_index
@@ -45,6 +47,82 @@ def test_snippet_comes_from_body(tmp_path: Path):
     idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
     live = next(h for h in search_docs(idx, "rolling") if h.path == "docs/live.md")
     assert "rolling" in live.snippet.lower()  # body-derived, not title-only
+
+
+def test_compact_view_carries_no_snippet_or_body(tmp_path: Path):
+    repo = _repo(tmp_path)
+    idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
+    hits = search_docs(idx, "reader state", view="compact")
+    assert hits
+    assert all(h.snippet == "" for h in hits)
+    assert all(h.agent_index is None and h.headings is None for h in hits)
+
+
+def test_agent_index_view_returns_index_and_headings(tmp_path: Path):
+    repo = make_git_repo(
+        tmp_path,
+        {
+            "docs/rich.md": (
+                "# Rich Doc\n\n"
+                "## Agent Index\n\n"
+                "- **Kind:** spec\n"
+                "- **Status:** active\n\n"
+                "## Details\n\nreader state details here\n"
+            ),
+        },
+    )
+    idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
+    hit = next(
+        h
+        for h in search_docs(idx, "reader state details", view="agent_index")
+        if h.path == "docs/rich.md"
+    )
+    assert hit.snippet == ""  # no prose body
+    assert hit.agent_index is not None
+    assert hit.agent_index.get("kind") == "spec"
+    assert hit.headings is not None
+    slugs = {h["slug"] for h in hit.headings}
+    assert {"rich-doc", "details"} <= slugs
+    assert set(hit.headings[0]) >= {"slug", "text", "line"}
+
+
+def test_max_snippet_chars_caps_and_zero_is_unlimited(tmp_path: Path):
+    body = "# Long\n\nalpha " + ("filler " * 80) + "reader state\n"
+    repo = make_git_repo(tmp_path, {"docs/long.md": body})
+    idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
+
+    capped = next(
+        h
+        for h in search_docs(idx, "alpha", view="snippet", max_snippet_chars=20)
+        if h.path == "docs/long.md"
+    )
+    assert len(capped.snippet) <= 20
+
+    uncapped = next(
+        h
+        for h in search_docs(idx, "alpha", view="snippet", max_snippet_chars=0)
+        if h.path == "docs/long.md"
+    )
+    assert len(uncapped.snippet) > 160  # unlimited reaches past the default window
+
+    default = next(h for h in search_docs(idx, "alpha") if h.path == "docs/long.md")
+    assert len(default.snippet) <= 160  # default 160 matches today's window
+
+
+def test_unknown_view_raises(tmp_path: Path):
+    repo = _repo(tmp_path)
+    idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
+    with pytest.raises(ValueError):
+        search_docs(idx, "reader state", view="bogus")
+
+
+def test_views_share_hits_and_order(tmp_path: Path):
+    repo = _repo(tmp_path)
+    idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
+    base = [h.path for h in search_docs(idx, "reader state")]
+    assert base
+    for view in ("compact", "agent_index"):
+        assert [h.path for h in search_docs(idx, "reader state", view=view)] == base
 
 
 class _ScoredBackend:
