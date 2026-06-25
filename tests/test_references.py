@@ -1,0 +1,144 @@
+from pathlib import Path
+
+from docgraph.references import (
+    ReferenceMention,
+    discover_reference_sources,
+    scan_file,
+    scan_reference_source,
+)
+from tests.conftest import make_git_repo
+
+
+def test_scan_file_matches_doc_prefix() -> None:
+    mentions = scan_file("src/x.py", "# Doc: docs/architecture/indexer.md\nx = 1\n")
+    assert mentions == [
+        ReferenceMention(
+            src="src/x.py",
+            dst="docs/architecture/indexer.md",
+            raw_target="docs/architecture/indexer.md",
+            anchor=None,
+            source_line=1,
+        )
+    ]
+
+
+def test_scan_file_matches_spec_prefix_with_anchor() -> None:
+    mentions = scan_file("src/x.py", "x = 1\n# Spec: docs/specs/r.md#data-flow\n")
+    assert (
+        ReferenceMention(
+            src="src/x.py",
+            dst="docs/specs/r.md",
+            raw_target="docs/specs/r.md#data-flow",
+            anchor="data-flow",
+            source_line=2,
+        )
+        in mentions
+    )
+
+
+def test_scan_file_matches_markdown_link() -> None:
+    mentions = scan_file(
+        "src/x.ts", "// [Indexer design](docs/architecture/indexer.md#data-flow)\n"
+    )
+    assert any(
+        m.dst == "docs/architecture/indexer.md" and m.anchor == "data-flow" for m in mentions
+    )
+
+
+def test_scan_file_matches_bare_md_token() -> None:
+    mentions = scan_file("conf.toml", 'changelog = "CHANGELOG.md"\n')
+    assert any(m.dst == "CHANGELOG.md" and m.anchor is None for m in mentions)
+
+
+def test_scan_file_rejects_urls() -> None:
+    assert scan_file("src/x.py", "# see https://example.com/page.md for details\n") == []
+    assert scan_file("src/x.ts", "// [docs](https://example.com/a.md)\n") == []
+
+
+def test_scan_file_rejects_glob_magic_token() -> None:
+    # The explicit glob guard rejects labeled tokens carrying glob magic, and a
+    # docgraph.toml include = ["*.md", "docs/**/*.md"] never becomes a mention.
+    assert scan_file("src/x.py", "# Doc: docs/*.md\n") == []
+    assert scan_file("docgraph.toml", 'include = ["*.md", "docs/**/*.md"]\n') == []
+
+
+def test_scan_file_dedupes_overlapping_forms() -> None:
+    # The labeled and bare-token forms both match docs/a.md on one line.
+    mentions = scan_file("src/x.py", "# Doc: docs/a.md\n")
+    assert mentions == [
+        ReferenceMention(
+            src="src/x.py",
+            dst="docs/a.md",
+            raw_target="docs/a.md",
+            anchor=None,
+            source_line=1,
+        )
+    ]
+
+
+def test_scan_file_caps_long_lines() -> None:
+    long_line = "# Doc: docs/a.md " + "x" * 5000
+    assert scan_file("src/x.py", long_line + "\n") == []
+
+
+def test_scan_file_skips_oversize_text() -> None:
+    big = "# Doc: docs/a.md\n" + ("x = 1\n" * 200_000)
+    assert scan_file("src/x.py", big) == []
+
+
+def test_scan_file_rejects_binary_content() -> None:
+    assert scan_file("x.bin", "\x00 docs/a.md is here\n") == []
+
+
+def test_scan_reference_source_decodes_with_errors_replace(tmp_path: Path) -> None:
+    make_git_repo(tmp_path, {"docs/a.md": "# A\n"})
+    # Invalid UTF-8 bytes around a valid token; errors=replace must not crash.
+    (tmp_path / "src.py").write_bytes(b"\xff\xfe# Doc: docs/a.md\n")
+    mentions = scan_reference_source(tmp_path, "src.py")
+    assert any(m.dst == "docs/a.md" for m in mentions)
+
+
+def test_scan_reference_source_rejects_binary(tmp_path: Path) -> None:
+    make_git_repo(tmp_path, {"docs/a.md": "# A\n"})
+    (tmp_path / "blob.bin").write_bytes(b"\x00\x01# Doc: docs/a.md\x00more.md")
+    assert scan_reference_source(tmp_path, "blob.bin") == []
+
+
+def test_scan_reference_source_skips_oversize_file(tmp_path: Path) -> None:
+    make_git_repo(tmp_path, {"docs/a.md": "# A\n"})
+    (tmp_path / "big.py").write_text("# Doc: docs/a.md\n" + ("x = 1\n" * 200_000))
+    assert scan_reference_source(tmp_path, "big.py") == []
+
+
+def test_scan_reference_source_skips_unreadable_file(tmp_path: Path) -> None:
+    make_git_repo(tmp_path, {"docs/a.md": "# A\n"})
+    assert scan_reference_source(tmp_path, "does-not-exist.py") == []
+
+
+def test_discover_reference_sources_include_exclude_and_hard_excludes(tmp_path: Path) -> None:
+    make_git_repo(
+        tmp_path,
+        {
+            "src/x.py": "x = 1\n",
+            "src/y.ts": "y\n",
+            "vendor/z.py": "z\n",
+            "docs/a.md": "# A\n",
+            ".venv/lib/q.py": "q\n",
+            "notes.txt": "t\n",
+        },
+    )
+    found = {
+        p.as_posix()
+        for p in discover_reference_sources(tmp_path, "git", ["**/*.py", "**/*.ts"], ["vendor/**"])
+    }
+    assert "src/x.py" in found
+    assert "src/y.ts" in found
+    assert "vendor/z.py" not in found  # excluded by reference_exclude pattern
+    assert "docs/a.md" not in found  # not in reference_include
+    assert "notes.txt" not in found  # not in reference_include
+    assert not any(".venv" in f for f in found)  # dot-dir hard-exclude
+
+
+def test_discover_reference_sources_empty_include_returns_empty(tmp_path: Path) -> None:
+    make_git_repo(tmp_path, {"src/x.py": "x = 1\n"})
+    assert discover_reference_sources(tmp_path, "git", [], ["vendor/**"]) == []
