@@ -495,8 +495,16 @@ def test_hybrid_fusion_four_doc_ranking(tmp_path: Path) -> None:
     be = HybridBackend(tmp_path / "idx.db")
 
     nodes = [
-        Node(path="strong_both.md", title="Document Staleness and Freshness Tracker", status=Status.active),
-        Node(path="bm25_only.md", title="Grocery Staleness Freshness Expiry Tracker", status=Status.active),
+        Node(
+            path="strong_both.md",
+            title="Document Staleness and Freshness Tracker",
+            status=Status.active,
+        ),
+        Node(
+            path="bm25_only.md",
+            title="Grocery Staleness Freshness Expiry Tracker",
+            status=Status.active,
+        ),
         Node(path="vec_only.md", title="Content Currency Policy", status=Status.active),
         Node(path="weak.md", title="Build Infrastructure CI", status=Status.active),
     ]
@@ -545,9 +553,7 @@ def test_hybrid_fusion_four_doc_ranking(tmp_path: Path) -> None:
 
     # 1. All scores must be non-negative (normalization correctness)
     for path, score in results:
-        assert score >= 0.0, (
-            f"Fused score for {path!r} is negative: {score}"
-        )
+        assert score >= 0.0, f"Fused score for {path!r} is negative: {score}"
 
     # 2. strong_both must be in results
     assert "strong_both.md" in scores, (
@@ -556,8 +562,7 @@ def test_hybrid_fusion_four_doc_ranking(tmp_path: Path) -> None:
 
     # 3. strong_both must be ranked first (hits both channels with all query tokens)
     assert ordered_paths[0] == "strong_both.md", (
-        f"strong_both.md must be top-ranked; actual ranking: {ordered_paths} "
-        f"with scores {scores}"
+        f"strong_both.md must be top-ranked; actual ranking: {ordered_paths} with scores {scores}"
     )
 
     # 4. strong_both must outrank weak (if weak appears at all)
