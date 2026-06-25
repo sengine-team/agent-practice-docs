@@ -26,6 +26,11 @@ Level: I1
   defects this migration surfaced (field-parse scope, evidence-edge path
   resolution, doc-retirer reference-rewriting safety). See
   [the hardening spec](../specs/2026-06-25-docgraph-dogfood-hardening-design.md).
+- **Doc-migrator subagent fan-out** (`draft`, 2026-06-25) — spec the analyzer +
+  migrator fan-out execution model (modeled on subagent-driven-development) and
+  fold the session's process learnings into the migration process; not yet
+  implemented in the skill. See
+  [the fan-out spec](../specs/2026-06-25-doc-migrator-fanout-design.md).
 - **Token-efficient summary mode** (`draft`, owner CT) — design at
   `docs/specs/2026-06-24-token-efficient-summary-mode-design.md` *(untracked in
   main checkout, not in this branch)*. Compact `find_docs` payloads,
