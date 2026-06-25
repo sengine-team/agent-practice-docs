@@ -85,7 +85,11 @@ def test_install_script_supports_dry_run_for_repo_and_local_modes() -> None:
     assert script.exists()
     assert script.stat().st_mode & stat.S_IXUSR
 
-    env = {**os.environ, "DOCGRAPH_REPO_REF": "v9.9.9"}
+    env = {
+        **os.environ,
+        "DOCGRAPH_REPO_URL": "https://github.com/sengine-team/docgraph-mcp",
+        "DOCGRAPH_REPO_REF": "v9.9.9",
+    }
     result = subprocess.run(
         [str(script), "repo", "--host", "codex", "--dry-run", "--skip-ref-check"],
         cwd=ROOT,
