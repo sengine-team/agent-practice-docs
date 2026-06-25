@@ -22,6 +22,10 @@ Level: I1
 
 ## Active bets
 
+- **Doc-retirer promotes plans, not only specs** (`draft`, 2026-06-25) — extend
+  the promotion-to-architecture-then-retire profile to implemented plans (promote
+  plan-unique durable content, exclude checklist scaffolding). See
+  [the design spec](../specs/2026-06-25-doc-retirer-promote-plans-design.md).
 - **Docgraph dogfood hardening** (`draft`, 2026-06-25) — fix the three engine
   defects this migration surfaced (field-parse scope, evidence-edge path
   resolution, doc-retirer reference-rewriting safety). See
