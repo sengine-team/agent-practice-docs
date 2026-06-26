@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-25
-Last verified: 2026-06-25
+Last verified: 2026-06-26
 Kind: architecture
 Level: C1
 ---
@@ -14,15 +14,18 @@ Level: C1
 - **Kind:** architecture
 - **Status:** active
 - **Level:** C1
-- **Last verified:** 2026-06-25
+- **Last verified:** 2026-06-26
 - **Read when:** you need the durable, current-truth description of how docgraph
-  retrieval, the semantic daemon, and the governance/lifecycle engines work.
+  retrieval, the semantic daemon, repo-wide discovery, the token-efficient read
+  surface, and the governance/lifecycle engines work.
 - **Search terms:** docgraph architecture, hybrid retrieval, embedding daemon,
-  index health, cleanup, doc-retirer, MCP CLI parity, lifecycle model.
+  repo-wide discovery, summary mode, body modes, index health, cleanup,
+  doc-retirer, MCP CLI parity, lifecycle model.
 
-This is the current-truth home for behavior that was designed in two now-retired
-specs (see § Historical sources). The retired specs remain as tombstoned record;
-this doc is what to read for how the engine works today.
+This is the current-truth home for the docgraph engine. The design specs and
+implementation plans that produced this behavior have been promoted here and
+retired; see § Historical sources and the retirement tombstones in
+[decisions](../context/decisions.md).
 
 ## Retrieval & semantic stack
 
@@ -45,18 +48,69 @@ this doc is what to read for how the engine works today.
   honestly to lexical with `embeddings_available=false`. **Read-only commands
   stay lexical** (proven by `tests/test_cli.py`, `tests/test_server.py`).
 
+## Token-efficient read surface
+
+The read tools expose graduated views so agents load only what a decision needs,
+instead of whole bodies. This is one expanded surface (params, not new tools),
+with MCP and CLI at parity.
+
+- **`find_docs` / `docgraph_search` views.** `view = snippet` (default) |
+  `compact` (path/title/kind/level/status/score/caution, **no** snippet) |
+  `agent_index` (adds the Agent Index map + headings, no prose body).
+  `max_snippet_chars` caps the snippet window. `src/docgraph/search.py` owns the
+  shared view builders.
+- **`get_doc` / `docgraph_show` body modes.** `body_mode = none | agent_index |
+  headings | agent_index+headings | section` (with `heading`) | `range` (with
+  `start_line`/`end_line`) | `full`. The parser gains a **heading substrate** so
+  sections are addressable by slug; the Agent Index is re-parsed on demand, not
+  persisted on the node.
+- **Truncation metadata.** Section/range bodies honor `max_chars` and return
+  `returned_chars`/`total_chars`/`truncated` so a caller knows when output was
+  capped. The default view stays `snippet`; skills own the budget ladder.
+
+## Repo-wide discovery & indexing
+
+- **What is indexed.** Discovery (`src/docgraph/discover.py`) walks the configured
+  `roots`/`include` globs under the `git`/`fs` mode set in `docgraph.toml`. The
+  default convention is `agent-index`; `freshness_days` drives staleness.
+- **Per-file opt-out.** Build-consumption markdown (templates, generated
+  fragments, fixtures) is excluded from the index via a `docgraph.toml` `exclude`
+  glob or a top-of-file `<!-- docgraph: ignore -->` marker, so it never becomes
+  an unverified node.
+- **Non-markdown reference edges.** A repo-wide scanner resolves references to
+  indexed docs from non-`.md` sources (e.g. code/config) as **resolved-only
+  `refers_to` edges** (shape-based evidence resolution and the non-md scanner
+  landed together). This is reference evidence only — it does not change the
+  doc-search contract, and a future `find_code` tool can reuse the same scanner.
+- **MCP read boundary.** Body fetches run node-gating and path-escape safety
+  before any body work, so a read cannot escape the configured roots.
+
 ## Governance & lifecycle engines
 
 - **Index health** (`src/docgraph/index_health.py`) compares the DB baseline to
-  current discovery **without rebuilding first**; non-mutating.
+  current discovery **without rebuilding first**; non-mutating. Lifecycle
+  candidates are docs whose parsed status is `implemented`/`retired`/`superseded`/
+  `abandoned`.
 - **Cleanup** (`src/docgraph/cleanup.py`) does mechanical-only tidy-up and
   **cannot delete** — destructive lifecycle changes route to doc-retirer.
 - **Doc-retirer** (`src/docgraph/doc_retire.py`) performs retirement with a
   read-only plan → confirmed apply. It captures `retained_knowledge`, writes an
   in-place tombstone (`<!-- docgraph-retired ... replacement: ... -->`) or moves
-  to archive, appends a `decisions.md` entry, and **requires a clean worktree**;
-  apply self-reindexes, runs a strict check, and rolls back on failure. Specs use
-  a stricter `kind=spec` profile.
+  to archive, appends a `decisions.md` entry, and **requires a clean isolated
+  worktree**; apply self-reindexes, runs a strict check, and rolls back on
+  failure. Reference rewriting uses atomic span replacement, excludes append-only
+  logs and self-links, and blocks unrewritable references. Both a `kind=spec`
+  profile (stricter: requires an `## Adversarial Review` section) and a
+  `kind=plan` profile (promote plan-unique durable content, never checklist
+  scaffolding) are supported.
+- **Parsing & resolution hardening.** Field parsing is scoped to the Agent Index
+  block; field-edge targets (`evidence`/`supersedes`/`promotes`) resolve so that
+  both `../`-relative and repo-root-relative forms reach the same node; semantic
+  availability is reported honestly rather than silently downgraded.
+- **Bulk migration.** The `doc-migrator` skill fans out **read-only** analyzer
+  subagents (one per doc/batch) for classification; all writes stay single-writer
+  (one worktree, one index DB, the inter-wave reindex barrier, and the
+  `intent-map`/`decisions` writes) to protect shared state.
 - **Migration & checks** (`src/docgraph/migrate.py`, `checks.py`, `issues.py`)
   provide structured issue output, baselines, and shared repo-root resolution.
 - **MCP/CLI parity** is the tested release contract: both surfaces share repo
@@ -69,9 +123,27 @@ Nodes carry `status` (`active → draft → partial → built → implemented �
 retired → superseded → abandoned`) and `provenance` (`declared` vs `inferred`).
 A doc with no metadata block gets an inferred-live status and is flagged
 `legacy_unverified` until a human declares status. `retired`, `superseded`, and
-`abandoned` are the dead set — not current truth.
+`abandoned` are the dead set — not current truth. Status is read with precedence
+Agent Index block → frontmatter → inferred; keep the two in sync, since a stale
+Agent Index status bullet currently overrides frontmatter without a warning.
 
 ## Historical sources (retired)
 
-- Single Semantic Model Daemon Design — the daemon broker design (retired; this doc supersedes it).
-- Doc Cleanup, Index Health, Doc-Retirer, and MCP Parity — the governance engines design (retired; this doc supersedes it).
+The design specs and implementation plans that produced this engine have been
+promoted into this document and retired. Their tombstones — old path, outcome,
+and replacement — are recorded in
+[decisions](../context/decisions.md) under the dated "Doc Retirement" entries.
+This doc is what to read for how the engine works today.
+
+## Evidence
+
+- Code: `src/docgraph/` — `hybrid.py`, `chunk.py`, `embed.py`, `embed_daemon.py`
+  (retrieval & daemon); `search.py`, `server.py`, `cli.py` (token-efficient read
+  surface + MCP/CLI parity); `discover.py`, `config.py` (repo-wide discovery);
+  `index_health.py`, `cleanup.py`, `doc_retire.py`, `migrate.py`, `checks.py`,
+  `issues.py`, `indexer.py` (governance & lifecycle).
+- Tests: `tests/test_hybrid.py`, `test_embed_daemon.py`, `test_search.py`,
+  `test_server.py`, `test_cli.py`, `test_parse.py`, `test_discover.py`,
+  `test_config.py`, `test_index_health.py`, `test_cleanup.py`,
+  `test_doc_retire.py`, `test_checks.py`, `test_indexer.py`.
+- Verified: 2026-06-26 via `docgraph check --strict` (clean) on this repo.

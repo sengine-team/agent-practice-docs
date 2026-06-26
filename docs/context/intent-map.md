@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-25
-Last verified: 2026-06-25
+Last verified: 2026-06-26
 Kind: process
 Level: I1
 ---
@@ -14,34 +14,21 @@ Level: I1
 - **Kind:** process
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-06-25
+- **Last verified:** 2026-06-26
 - **Read when:** deciding what to build next, or checking whether a direction is
   active, deferred, rejected, blocked, or needs an owner decision.
 - **Search terms:** intent map, active bets, deferred work, rejected directions,
-  needs owner decision, do-not-build, legacy-unverified sweep.
+  needs owner decision, do-not-build, status conflict.
 
 ## Active bets
 
-- **Doc-retirer promotes plans, not only specs** (`draft`, 2026-06-25) — extend
-  the promotion-to-architecture-then-retire profile to implemented plans (promote
-  plan-unique durable content, exclude checklist scaffolding). See
-  [the design spec](../specs/2026-06-25-doc-retirer-promote-plans-design.md).
-- **Docgraph dogfood hardening** (`draft`, 2026-06-25) — fix the three engine
-  defects this migration surfaced (field-parse scope, evidence-edge path
-  resolution, doc-retirer reference-rewriting safety). See
-  [the hardening spec](../specs/2026-06-25-docgraph-dogfood-hardening-design.md);
-  execution across all open specs is sequenced as parallel worktree tracks in the
-  [specs execution plan](../plans/2026-06-25-docgraph-specs-execution.md).
-- **Doc-migrator subagent fan-out** (`draft`, 2026-06-25) — spec the analyzer +
-  migrator fan-out execution model (modeled on subagent-driven-development) and
-  fold the session's process learnings into the migration process; not yet
-  implemented in the skill. See
-  [the fan-out spec](../specs/2026-06-25-doc-migrator-fanout-design.md).
-- **Token-efficient summary mode** (`implemented`, 2026-06-26) — compact
-  `find_docs` views, `get_doc` body-modes (section/range/headings/agent_index)
-  with truncation metadata, and CLI↔MCP parity via shared builders. See
-  [the design spec](../specs/2026-06-24-token-efficient-summary-mode-design.md)
-  and [the implementation plan](../plans/2026-06-25-token-efficient-summary-mode.md).
+- **Warn on conflicting status declarations** (`proposed`, 2026-06-26) — the
+  indexer resolves `status` with precedence Agent Index block → frontmatter and
+  emits no warning when the two disagree, so a stale Agent Index bullet silently
+  overrode a frontmatter `implemented` and hid two shipped docs from the
+  lifecycle sweep. Add a `parse_warning` (or a `status_conflict` check finding)
+  when declared status sources conflict. See [decisions](decisions.md) § "Why
+  token-efficient + 2 execution plans escaped lifecycle detection".
 - **Docgraph-provided durable memory surface** (`active`, proposed 2026-06-25) —
   a repo-committed, docgraph-governed memory store that agents write durable
   insights to, instead of per-machine harness memory files that are not
@@ -50,27 +37,27 @@ Level: I1
   a first-class API ideally). Likely warrants its own spec. See
   [decisions](decisions.md) and the
   [agent-memory-systems research](../research/2026-06-25-agent-memory-systems-and-docgraph-extension.md).
+- **Git-backed document history** (`proposed`, 2026-06-26) — a separate
+  historical-retrieval subsystem that indexes Git object history (commits, trees,
+  blobs, diff hunks) so agents can search how docs changed over time, kept
+  strictly distinct from current-truth retrieval (separate tables, tools, UI
+  labels). Research-level only; recommended *if* doc-evolution reasoning becomes a
+  product goal. See
+  [the git-backed doc-history research](../research/2026-06-26-git-backed-doc-history-research.md).
 
 ## Deferred work
 
-- **Full tombstone-retirement of the two implemented specs**
-  (the daemon-design and doc-cleanup/parity specs) —
-  **resolved 2026-06-25:** retired in place this session. Durable behavior was
-  promoted to [docgraph engine architecture](../architecture/docgraph-engine.md);
-  `doc-retirer apply` ran on the committed clean tree (the engine had earlier
-  returned `defer`/`worktree_not_clean`). See [decisions](decisions.md).
-- **Non-markdown reverse-referrals** from
-  [repo-wide doc discovery](../specs/2026-06-24-repo-wide-doc-discovery-design.md)
-  (now `partial`). Markdown discovery shipped; scanning non-md files for
-  references to indexed docs remains future work per that spec's Adversarial
-  Review.
+- **Cross-worktree daemon sharing** — residual risk recorded when the dogfood-
+  hardening work shipped: the embedding daemon is keyed per user/device/model, but
+  concurrent worktrees on one host can still contend for the shared model.
+  Deferred until it bites; the honest lexical fallback bounds the blast radius.
 
 ## Rejected directions
 
 - **RRF (k=60) fusion for hybrid retrieval** — rejected in favor of
   normalized-weighted fusion (`score = α·bm25_norm + (1-α)·vec_norm`, α=0.5).
-  Evidence: [hybrid-retrieval plan](../plans/2026-06-23-hybrid-retrieval.md)
-  Global Constraints ("Fusion: normalized-weighted, NOT RRF-k=60").
+  See [architecture](../architecture/docgraph-engine.md) § Retrieval & semantic
+  stack ("deliberately **not** RRF").
 
 ## Blocked (waiting on)
 
@@ -78,23 +65,11 @@ Level: I1
 
 ## Needs owner decision
 
-- ~~Retire vs. retain the two implemented specs~~ — **decided 2026-06-25:**
-  retire, promoted to [architecture](../architecture/docgraph-engine.md).
-- **Commit CT's untracked token-efficient draft?** It lives only in the main
-  checkout and is excluded from this migration branch (write-safety: not authored
-  here). Owner decides whether to track it.
-- ~~Stop the Superpowers adapter emitting into `docs/superpowers/`?~~ —
-  **decided 2026-06-26:** Superpowers writes to canonical `docs/specs`,
-  `docs/plans`, and `docs/<kind>` for any other doc kind; never
-  `docs/superpowers/`. The superpowers-adapter path override now generalizes the
-  rule (strip the `superpowers/` segment). See [decisions](decisions.md).
-
-## Legacy-unverified sweep (first-sweep classifications)
-
-All three formerly `legacy_unverified` plans classified `still-active` →
-declared `implemented` this session (metadata block added; evidence in
-[decisions](decisions.md)):
-
-- [hybrid-retrieval](../plans/2026-06-23-hybrid-retrieval.md) — `implemented`
-- [docgraph migration engine hardening](../plans/2026-06-24-docgraph-migration-engine-hardening.md) — `implemented`
-- [semantic daemon release hardening v3](../plans/2026-06-24-semantic-daemon-release-hardening-v3.md) — `implemented`
+- None open. Resolved this session:
+  - Retire vs. retain the implemented specs/plans → **bulk-retired 2026-06-26**;
+    durable behavior promoted to [architecture](../architecture/docgraph-engine.md).
+    See [decisions](decisions.md).
+  - Superpowers output location → canonical `docs/<kind>/`, never
+    `docs/superpowers/` (2026-06-26).
+  - Token-efficient summary mode → implemented and shipped in v0.4.0, then
+    retired into the architecture doc.

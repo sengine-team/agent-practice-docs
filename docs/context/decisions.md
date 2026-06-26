@@ -100,3 +100,44 @@ Level: I1
 - **Rationale:** Prevents regression of the misplacement the migration fixed, and one rule covers any future Superpowers doc kind.
 - **Evidence:** `skills/superpowers-adapter/SKILL.md` Path override (generalized row `docs/superpowers/<kind>/<file>` → `docs/<kind>/<file>`).
 - **Remaining work:** None.
+
+### 2026-06-26 — Why token-efficient + 2 execution plans escaped lifecycle detection
+- **Context:** A dogfood retirement sweep found `index_health` flagged 11 implemented/retired docs but missed 4 that were also done: the token-efficient summary-mode spec + plan, and the `docgraph-specs-execution` and `doc-cleanup-index-health-doc-retirer-mcp-parity` execution plans.
+- **Decision:** Treat this as two distinct causes. (1) The token-efficient spec+plan declared `Status: implemented` in YAML frontmatter but kept a stale Agent Index `- **Status:** draft`/`active`; the indexer resolves status with precedence Agent Index → frontmatter and emits no conflict warning, so docgraph classified them live and lifecycle detection (implemented/dead only) skipped them. (2) The 2 execution plans were genuinely `active` in both places — their work shipped but status was never bumped.
+- **Rationale:** The miss was a silent status-source conflict plus an authoring lag, not randomness. Record it so the engine gap is not rediscovered.
+- **Evidence:** `src/docgraph/indexer.py` `_first_key` (Agent Index block resolved before frontmatter); `src/docgraph/index_health.py` `_LIFECYCLE_CANDIDATE_STATUSES`.
+- **Remaining work:** Engine hardening — warn on conflicting status declarations (tracked in `docs/context/intent-map.md` § Active bets).
+
+### 2026-06-26 — Bulk-retire all implemented specs and plans into the architecture doc
+- **Context:** After the v0.4.0 release every design spec and implementation plan that produced the engine was implemented (or, for two execution plans, fully shipped). They lingered as non-current-truth clutter with live inbound links.
+- **Decision:** Promote all plan/spec-unique durable behavior into `docs/architecture/docgraph-engine.md` (skill-specific behavior stays in the `doc-migrator`/`doc-retirer` skills), repoint every inbound link at the architecture doc, then `git rm` 15 docs — leaving `docs/specs/0001-self.md` the only spec and `docs/plans/` empty.
+- **Rationale:** Implemented specs/plans are not current truth; the architecture doc + skills + these tombstones hold the durable knowledge. A single source removes drift (this sweep also corrected stale `partial`/`draft`/`deferred` framing in the context docs).
+- **Evidence:** `docs/architecture/docgraph-engine.md` (promotion target with its own Evidence block); the per-doc tombstones below; implementing code under `src/docgraph/` and tests under `tests/`.
+- **Remaining work:** None; residual risks tracked in `docs/context/intent-map.md`.
+
+## 2026-06-26 Doc Retirement (bulk: implemented specs & plans)
+
+All entries: outcome `implemented` (durable content promoted), superseded by
+`docs/architecture/docgraph-engine.md` (skill-design specs also by their skill);
+removal on branch `retire/implemented-docs-2026-06-26`.
+
+Plans retired + removed:
+- `docs/plans/2026-06-23-hybrid-retrieval.md` — arch § Retrieval & semantic stack.
+- `docs/plans/2026-06-24-single-semantic-model-daemon.md` — arch § Retrieval & semantic stack.
+- `docs/plans/2026-06-24-embed-daemon-red-team-hardening.md` — arch § Retrieval & semantic stack.
+- `docs/plans/2026-06-24-semantic-daemon-release-hardening-v3.md` — arch § Retrieval & semantic stack.
+- `docs/plans/2026-06-24-docgraph-migration-engine-hardening.md` — arch § Governance & lifecycle engines.
+- `docs/plans/2026-06-25-token-efficient-summary-mode.md` — arch § Token-efficient read surface.
+- `docs/plans/2026-06-25-doc-cleanup-index-health-doc-retirer-mcp-parity.md` — execution plan, no unique durable content; arch § Governance & lifecycle engines.
+- `docs/plans/2026-06-25-docgraph-specs-execution.md` — execution plan, no unique durable content; all sequenced specs implemented.
+
+Specs retired + removed:
+- `docs/specs/2026-06-24-repo-wide-doc-discovery-design.md` — arch § Repo-wide discovery & indexing.
+- `docs/specs/2026-06-24-token-efficient-summary-mode-design.md` — arch § Token-efficient read surface.
+- `docs/specs/2026-06-24-single-semantic-model-daemon-design.md` — arch § Retrieval & semantic stack (was already retired in place).
+- `docs/specs/2026-06-25-doc-cleanup-index-health-mcp-parity.md` — arch § Governance & lifecycle engines (was already retired in place).
+- `docs/specs/2026-06-25-docgraph-dogfood-hardening-design.md` — arch § Governance & lifecycle engines (Parsing & resolution hardening).
+- `docs/specs/2026-06-25-doc-migrator-fanout-design.md` — durable home `skills/doc-migrator/SKILL.md`; summary in arch § Governance (Bulk migration).
+- `docs/specs/2026-06-25-doc-retirer-promote-plans-design.md` — durable home `skills/doc-retirer/SKILL.md` (kind=plan profile); summary in arch § Governance.
+
+Remaining work: none.
