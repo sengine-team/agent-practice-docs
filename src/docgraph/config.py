@@ -68,6 +68,16 @@ _DEFAULT_INFER: InferMap = {
 CheckSeverity = IssueSeverity | Literal["ignore"]
 
 
+class AbandonmentConfig(BaseModel):
+    enabled: bool = True
+    commit_floor: int = 30
+    commit_budget: int = 50
+    velocity_window_days: int = 90
+    min_age_days: int = 30
+    max_age_days: int = 365
+    subject_paths: list[str] = Field(default_factory=list)
+
+
 class CheckConfig(BaseModel):
     required_section_exclude: list[str] = Field(default_factory=lambda: ["docs/_archive/**"])
     required_section_dead_status_severity: CheckSeverity = "advisory"
@@ -87,6 +97,7 @@ class WorkflowConfig(BaseModel):
     frontmatter_base: str = "main"
     required_sections: dict[str, list[str]] = Field(default_factory=dict)
     legacy_unverified: bool = False
+    abandonment: AbandonmentConfig = Field(default_factory=AbandonmentConfig)
 
 
 class Config(BaseModel):

@@ -3,6 +3,19 @@ from pathlib import Path
 from docgraph.config import SCHEMA_VERSION, load_config
 
 
+def test_workflow_abandonment_config_parses(tmp_path):
+    from docgraph.config import load_config
+
+    (tmp_path / "docgraph.toml").write_text(
+        "[workflow.abandonment]\nenabled = true\ncommit_floor = 40\nmax_age_days = 200\n"
+    )
+    cfg = load_config(tmp_path)
+    assert cfg.workflow.abandonment.enabled is True
+    assert cfg.workflow.abandonment.commit_floor == 40
+    assert cfg.workflow.abandonment.max_age_days == 200
+    assert cfg.workflow.abandonment.commit_budget == 50  # default preserved
+
+
 def test_workflow_config_defaults_off(tmp_path: Path):
     from docgraph.config import load_config
 
