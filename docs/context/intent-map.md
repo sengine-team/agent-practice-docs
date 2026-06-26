@@ -50,16 +50,19 @@ Level: I1
 - **Field-conflict `last_verified` fix** (`draft`, 2026-06-26) — same-instant-
   different-format (`2026-06-26` vs `...T00:00:00`) no longer flagged as a conflict
   (datetime parse fallback) + the `abandoned`/same-date tests. See
-  [the spec](../specs/2026-06-26-field-conflict-last-verified-fix-design.md).
+  [the spec](../specs/2026-06-26-field-conflict-last-verified-fix-design.md) and
+  [the plan](../plans/2026-06-26-field-conflict-last-verified-fix.md).
 - **Abandonment detection** (`draft`, 2026-06-26) — **subject-area** git-churn
   metric (non-merge commits to code since the doc's `last_verified`, velocity-scaled
   age with `min_age ≥ freshness`, dead/lifecycle statuses excluded) → advisory
   `abandonment_candidate`; triage folded into `doc-retirer` (no new skill). See
-  [the spec](../specs/2026-06-26-abandonment-detection-design.md).
+  [the spec](../specs/2026-06-26-abandonment-detection-design.md) and
+  [the plan](../plans/2026-06-26-abandonment-detection.md).
 - **Completion-verification docgraph gate** (`draft`, 2026-06-26) — SessionStart +
   Stop plugin hooks that, when `.md` changed (incl. committed), reindex + check
   new-vs-session-baseline: a new `dangling` blocks the completion claim, advisories
-  are surfaced. See [the spec](../specs/2026-06-26-completion-gate-design.md).
+  are surfaced. See [the spec](../specs/2026-06-26-completion-gate-design.md) and
+  [the plan](../plans/2026-06-26-completion-gate.md).
 
 ## Deferred work
 
