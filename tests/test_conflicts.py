@@ -97,3 +97,23 @@ def test_multiple_conflicts_returned_in_field_order():
         {"status": "draft", "kind": "spec"}, {"status": "implemented", "kind": "plan"}
     )
     assert [c.field for c in out] == ["status", "kind"]
+
+
+from pathlib import Path
+
+from docgraph.config import Config
+from docgraph.indexer import build_index
+from tests.conftest import make_git_repo
+
+_CONFLICT_DOC = (
+    "---\nStatus: implemented\n---\n\n"
+    "# A\n\n## Agent Index\n\n- **Status:** draft\n"
+)
+
+
+def test_indexer_populates_field_conflicts(tmp_path: Path):
+    repo = make_git_repo(tmp_path, {"docs/a.md": _CONFLICT_DOC})
+    idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
+    node = idx.graph.nodes["docs/a.md"]
+    assert [c.field for c in node.field_conflicts] == ["status"]
+    assert any(w.startswith("conflict:status") for w in node.parse_warnings)

@@ -9,6 +9,7 @@ from pathlib import Path
 
 from docgraph.backend import IndexBackend, SqliteFtsBackend
 from docgraph.config import Config
+from docgraph.conflicts import detect_field_conflicts
 from docgraph.discover import discover_docs
 from docgraph.graph import Graph
 from docgraph.infer import git_mtime, infer_attrs
@@ -126,6 +127,13 @@ def _node_from(rel: str, parsed: ParsedDoc, repo_root: Path, cfg: Config) -> Nod
     owner = _first_key("owner", block, metadata, inferred)
     search_terms = _split_search_terms(_first_key("search_terms", block, metadata, inferred))
 
+    field_conflicts = detect_field_conflicts(block, metadata)
+    for conflict in field_conflicts:
+        warnings.append(
+            f"conflict:{conflict.field} "
+            f"agent_index={conflict.agent_index} frontmatter={conflict.frontmatter}"
+        )
+
     return Node(
         path=rel,
         title=parsed.title,
@@ -143,6 +151,7 @@ def _node_from(rel: str, parsed: ParsedDoc, repo_root: Path, cfg: Config) -> Nod
         headings=parsed.heading_slugs,
         external_refs=[link.target for link in parsed.links if link.is_external],
         parse_warnings=warnings,
+        field_conflicts=field_conflicts,
         caution=caution,
     )
 
