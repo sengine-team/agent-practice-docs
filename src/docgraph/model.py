@@ -54,6 +54,12 @@ class Provenance(str, Enum):
     inferred = "inferred"
 
 
+class FieldConflict(BaseModel):
+    field: str
+    agent_index: str
+    frontmatter: str
+
+
 class Node(BaseModel):
     path: str
     title: str | None = None
@@ -71,6 +77,7 @@ class Node(BaseModel):
     external_refs: list[str] = Field(default_factory=list)
     headings: list[str] = Field(default_factory=list)
     parse_warnings: list[str] = Field(default_factory=list)
+    field_conflicts: list[FieldConflict] = Field(default_factory=list)
     caution: str | None = None
 
 
