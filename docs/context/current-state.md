@@ -39,8 +39,10 @@ Level: I1
   DB-derived torch-free status truth, a non-destructive `status`, surfaced
   serving fallbacks (`semantic_error`/`semantic_warning`), a scoped embed-daemon
   reaper (no more idle-TTL zombie), and the `chunk_doc` empty-section fix. Existing
-  poisoned indexes self-heal on the first reindex after upgrade. See
-  [the design spec](../specs/2026-06-26-semantic-serving-diagnosability-fix-design.md).
+  poisoned indexes self-heal on the first reindex after upgrade. The durable
+  behavior now lives in
+  [docgraph engine architecture](../architecture/docgraph-engine.md) § Retrieval &
+  semantic stack.
 - **v0.5.3** was the cold-start fix, made honest: `install.sh` pre-warms the
   plugin's `uvx [semantic]` env (torch) **and** downloads the bge-m3 model at
   install time via `docgraph warm`, streaming the download live and reporting from

@@ -17,9 +17,9 @@ Level: I1
 - **Last verified:** 2026-06-26
 - **Resolution:** Resolved on branch `fix/semantic-serving-diagnosability` — root
   cause was empty-chunk embedding poisoning KNN (not lexical fallback); fixed in
-  `chunk.py` (`12cde98`) plus the diagnosability fixes. See
-  [design spec](../specs/2026-06-26-semantic-serving-diagnosability-fix-design.md)
-  § Resolution.
+  `chunk.py` (`12cde98`) plus the diagnosability fixes. The durable behavior is in
+  [docgraph engine architecture](../architecture/docgraph-engine.md) § Retrieval &
+  semantic stack.
 - **Severity:** High (primary feature dead) — fails silently
 - **Affected version:** `docgraph-mcp 0.5.3` (git tag `v0.5.3`)
 - **Read when:** investigating why `docgraph_search` returns lexical-only
@@ -192,16 +192,15 @@ The break is entirely in the **runtime consumption** of an index that is correct
 
 ## Resolution
 
-_Open — design + plan written, implementation pending._
-
-- **Design:** [semantic-serving-diagnosability-fix-design](../specs/2026-06-26-semantic-serving-diagnosability-fix-design.md)
-  — reframes the root cause (the `embeddings_available:false` / "served lexically"
-  signal is substantially a hardcoded-blind, self-tearing-down `docgraph_status`;
-  the flat-`0.5` tie points at a degenerate `embed_query` vector, confirmed at
-  runtime before any ranking change).
-- **Plan:** [semantic-serving-diagnosability-fix](../plans/2026-06-26-semantic-serving-diagnosability-fix.md)
-  — observability-first staging with adversarial review gates and a hard
-  runtime-confirmation gate.
+_Resolved — shipped in v0.5.4 (commit `897dbdd`)._ The root cause was reframed
+during diagnosis (the `embeddings_available:false` / "served lexically" signal was
+substantially a hardcoded-blind, self-tearing-down `docgraph_status`; the flat-`0.5`
+tie was runtime-confirmed to be empty-chunk embedding poisoning vector KNN, not a
+degenerate query vector). The design spec and plan that drove the fix were promoted
+and retired; the durable, present-tense behavior now lives in
+[docgraph engine architecture](../architecture/docgraph-engine.md) § Retrieval &
+semantic stack, and the retirement tombstone is in
+[decisions](../context/decisions.md).
 
 When implemented: set frontmatter + Agent Index `Status: retired`, record the
 runtime verdict + resolving commit here, and route the retirement through
@@ -256,5 +255,7 @@ symlinks into an evicted shared-ai uv cache archive (`…/archive-v0/Vmo7wWrjvgZ
 so `embed_query()` returned `None` in both inproc and daemon modes until torch was
 relinked from uv's wheel cache (`uv pip install --reinstall-package torch
 torch==2.12.1 --offline`; no network, no product-code change). bge-m3 weights were
-already cached locally. Full numbers in the
-[design doc Resolution](../specs/2026-06-26-semantic-serving-diagnosability-fix-design.md).
+already cached locally. The runtime verdict and full numbers were recorded in the
+design spec's Resolution before it was retired; the durable behavior is in
+[docgraph engine architecture](../architecture/docgraph-engine.md) § Retrieval &
+semantic stack.

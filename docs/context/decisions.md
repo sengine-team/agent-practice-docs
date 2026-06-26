@@ -141,3 +141,32 @@ Specs retired + removed:
 - `docs/specs/2026-06-25-doc-retirer-promote-plans-design.md` — durable home `skills/doc-retirer/SKILL.md` (kind=plan profile); summary in arch § Governance.
 
 Remaining work: none.
+
+### 2026-06-26 — Bulk-retire the v0.5.0/v0.5.4 governance & semantic-serving specs and plans
+- **Context:** The second wave of dated specs/plans — status-conflict detection, the `field_conflict` `last_verified` fix, abandonment detection, the completion-verification gate (shipped in v0.5.0), and the semantic-serving diagnosability + empty-chunk fix (shipped in v0.5.4, commit `897dbdd`) — were all `implemented` with `draft` plans and lingered as non-current-truth with live inbound links. The v0.5.4 set was independently verified green before this pass.
+- **Decision:** Promote each spec/plan's durable, present-tense behavior into `docs/architecture/docgraph-engine.md` (status-conflict was already covered; field-conflict got a temporal-comparison refinement; abandonment, completion-gate, and the semantic-serving truths/inertness/fallbacks/reaper were added), repoint every inbound link at the architecture doc, then `git rm` all 10 docs. `docs/specs/0001-self.md` remains the only spec; `docs/plans/` is left empty.
+- **Rationale:** `implemented` means "built; awaiting formal retirement via doc-retirer" (`docs/process/spec-lifecycle.md`). The architecture doc + skills + these tombstones now hold the durable knowledge; one source removes drift. Every spec carried an `## Adversarial Review` section, satisfying the `kind=spec` retirement prerequisite.
+- **Evidence:** `docs/architecture/docgraph-engine.md` (promotion target + its Evidence block); implementing code under `src/docgraph/` (`abandonment.py`, `conflicts.py`, `db_health.py`, `chunk.py`, `embed.py`, `hybrid.py`, `embed_daemon.py`, `server.py`, `index_health.py`) and `scripts/completion_gate.py` + `hooks/hooks.json`; tests under `tests/` (`test_abandonment.py`, `test_conflicts.py`, `test_db_health.py`, `test_chunk.py`, `test_completion_gate.py`, `test_server.py`, `test_hybrid.py`, `test_embed_daemon.py`); the per-doc tombstones below.
+- **Remaining work:** None; residual forward-looking intent tracked in `docs/context/intent-map.md` § Deferred work.
+
+## 2026-06-26 Doc Retirement (bulk: v0.5.0/v0.5.4 governance & semantic specs/plans)
+
+All entries: outcome `implemented` (durable content promoted), superseded by
+`docs/architecture/docgraph-engine.md`; removal on branch
+`docs/retire-implemented-specs`.
+
+Plans retired + removed:
+- `docs/plans/2026-06-26-status-conflict-detection.md` — arch § Governance & lifecycle engines (Field-conflict detection).
+- `docs/plans/2026-06-26-field-conflict-last-verified-fix.md` — arch § Governance & lifecycle engines (Field-conflict detection).
+- `docs/plans/2026-06-26-abandonment-detection.md` — arch § Governance & lifecycle engines (Abandonment detection).
+- `docs/plans/2026-06-26-completion-gate.md` — arch § Governance & lifecycle engines (Completion-verification gate).
+- `docs/plans/2026-06-26-semantic-serving-diagnosability-fix.md` — arch § Retrieval & semantic stack.
+
+Specs retired + removed:
+- `docs/specs/2026-06-26-status-conflict-detection-design.md` — arch § Governance & lifecycle engines (already covered; no new prose needed).
+- `docs/specs/2026-06-26-field-conflict-last-verified-fix-design.md` — arch § Governance & lifecycle engines (Field-conflict bullet, temporal `last_verified` comparison).
+- `docs/specs/2026-06-26-abandonment-detection-design.md` — arch § Governance & lifecycle engines (Abandonment detection).
+- `docs/specs/2026-06-26-completion-gate-design.md` — arch § Governance & lifecycle engines (Completion-verification gate).
+- `docs/specs/2026-06-26-semantic-serving-diagnosability-fix-design.md` — arch § Retrieval & semantic stack (no-empty-chunk, truthful/inert status, surfaced serving fallbacks, daemon reaper).
+
+Remaining work: none.

@@ -22,16 +22,6 @@ Level: I1
 
 ## Active bets
 
-- **Warn on conflicting status declarations** (`implemented`, 2026-06-26, shipped @ `e1c2b12`) — the
-  indexer resolves `status` with precedence Agent Index block → frontmatter and
-  emits no warning when the two disagree, so a stale Agent Index bullet silently
-  overrode a frontmatter `implemented` and hid two shipped docs from the
-  lifecycle sweep. Add a `parse_warning` (or a `status_conflict` check finding)
-  when declared status sources conflict, plus an LLM `status-reconciler` skill.
-  See [the design spec](../specs/2026-06-26-status-conflict-detection-design.md),
-  [the implementation plan](../plans/2026-06-26-status-conflict-detection.md), and
-  [decisions](decisions.md) § "Why token-efficient + 2 execution plans escaped
-  lifecycle detection".
 - **Docgraph-provided durable memory surface** (`active`, proposed 2026-06-25) —
   a repo-committed, docgraph-governed memory store that agents write durable
   insights to, instead of per-machine harness memory files that are not
@@ -47,22 +37,12 @@ Level: I1
   labels). Research-level only; recommended *if* doc-evolution reasoning becomes a
   product goal. See
   [the git-backed doc-history research](../research/2026-06-26-git-backed-doc-history-research.md).
-- **Field-conflict `last_verified` fix** (`draft`, 2026-06-26) — same-instant-
-  different-format (`2026-06-26` vs `...T00:00:00`) no longer flagged as a conflict
-  (datetime parse fallback) + the `abandoned`/same-date tests. See
-  [the spec](../specs/2026-06-26-field-conflict-last-verified-fix-design.md) and
-  [the plan](../plans/2026-06-26-field-conflict-last-verified-fix.md).
-- **Abandonment detection** (`draft`, 2026-06-26) — **subject-area** git-churn
-  metric (non-merge commits to code since the doc's `last_verified`, velocity-scaled
-  age with `min_age ≥ freshness`, dead/lifecycle statuses excluded) → advisory
-  `abandonment_candidate`; triage folded into `doc-retirer` (no new skill). See
-  [the spec](../specs/2026-06-26-abandonment-detection-design.md) and
-  [the plan](../plans/2026-06-26-abandonment-detection.md).
-- **Completion-verification docgraph gate** (`draft`, 2026-06-26) — SessionStart +
-  Stop plugin hooks that, when `.md` changed (incl. committed), reindex + check
-  new-vs-session-baseline: a new `dangling` blocks the completion claim, advisories
-  are surfaced. See [the spec](../specs/2026-06-26-completion-gate-design.md) and
-  [the plan](../plans/2026-06-26-completion-gate.md).
+
+> Status-conflict detection, the `field_conflict` `last_verified` fix,
+> abandonment detection, and the completion-verification gate shipped (v0.5.0) and
+> were retired into [architecture](../architecture/docgraph-engine.md) § Governance
+> & lifecycle engines on 2026-06-26; their forward-looking residue is in Deferred
+> work below.
 
 ## Deferred work
 
@@ -70,6 +50,24 @@ Level: I1
   hardening work shipped: the embedding daemon is keyed per user/device/model, but
   concurrent worktrees on one host can still contend for the shared model.
   Deferred until it bites; the honest lexical fallback bounds the blast radius.
+- **Abandonment per-doc subject mapping** — the shipped `subject_pathspec` is
+  coarse (repo-minus-docs), so unrelated churn in the same subject tree can flag a
+  spec. Config-narrowable `subject_paths` + advisory, human-gated triage mitigate
+  it; a narrower per-doc subject map is unbuilt. (From the retired abandonment-
+  detection spec's Adversarial Review.)
+- **Completion-gate uvx pin + live hook smoke test** — `scripts/completion_gate.py`
+  shells PATH `docgraph` and degrades to non-blocking on uvx-only installs where
+  it is not on PATH (the `uvx --from <plugin pin> docgraph` runner is still a
+  `TODO`); and the plugin hook has not been verified with one live SessionStart/Stop
+  fire on a real install (only the standalone script + packaging are unit-tested).
+- **Zero-window daemon reaper** — the shipped reaper waits the recorded pid with
+  `WNOHANG`, leaving a brief zombie between idle-TTL self-exit and the next
+  `status`/`daemon_status`/`ensure_daemon` call (accepted; idempotent; bounded by
+  the normal health/serve cadence). A double-fork / reparent-to-init reaper would
+  close the window but is rejected for now — it makes the live daemon a grandchild
+  with a different pid, breaking `daemon_status`/`stop_daemon`/`kill_daemon` (which
+  validate `command_matches` against the recorded pid) and needs a full nonce+pid
+  handoff redesign. Revisit only if that handoff is fully designed.
 
 ## Rejected directions
 
@@ -88,10 +86,11 @@ Level: I1
   (`retired` / Resolved in **v0.5.4**, was High, 2026-06-26) — found under
   `docgraph-mcp 0.5.3`. Root cause was empty-chunk embedding poisoning vector KNN
   (not a lexical fallback), masked by a blind/destructive `docgraph_status`. Fixed
-  on branch `fix/semantic-serving-diagnosability`. See
+  on branch `fix/semantic-serving-diagnosability` and shipped in v0.5.4. See
   [the issue report](../issues/2026-06-26-semantic-search-falls-back-to-lexical.md)
-  (per the [issues folder convention](../issues/README.md)) and
-  [the design spec](../specs/2026-06-26-semantic-serving-diagnosability-fix-design.md).
+  (per the [issues folder convention](../issues/README.md)); the durable behavior
+  now lives in [architecture](../architecture/docgraph-engine.md) § Retrieval &
+  semantic stack.
 
 ## Blocked (waiting on)
 

@@ -46,7 +46,43 @@ retired; see § Historical sources and the retirement tombstones in
   indexing/search; idle TTL unloads the model; readiness probes are no-ops;
   startup is lock-guarded with stale-socket/metadata recovery. Failures degrade
   honestly to lexical with `embeddings_available=false`. **Read-only commands
-  stay lexical** (proven by `tests/test_cli.py`, `tests/test_server.py`).
+  stay lexical** (proven by `tests/test_cli.py`, `tests/test_server.py`). The
+  daemon is reaped by recorded pid: a best-effort `os.waitpid(recorded_pid,
+  WNOHANG)` (`_reap_recorded_daemon`) — never `-1`, so it cannot steal the
+  children asyncio's own SIGCHLD watcher owns — runs from `ensure_daemon`
+  (socket-dead path), `daemon_status`, and `docgraph_status`; no-op on non-POSIX
+  and for a living pid, so an idle-TTL self-exit no longer leaves a lingering
+  zombie past the next health/serve call.
+- **No empty-chunk embeddings.** `chunk_doc` (`src/docgraph/chunk.py`) never emits
+  a section whose body is empty after strip: heading-only sections are dropped and
+  a wholly-empty body yields no sections, so the indexer never embeds `""`. This
+  prevents a block of identical `embed("")` vectors from collapsing vector-KNN
+  top-k and driving hybrid fusion to a constant score; an index built before this
+  fix self-heals on the next semantic reindex (changed chunk counts re-embed the
+  affected docs).
+- **Truthful, inert status.** `docgraph_status` reports two independent truths:
+  the **bound** backend (`"hybrid"` | `"lexical"` from the live backend type —
+  honestly `"lexical"` on a cold server that hasn't searched yet) and **on-disk
+  embedding availability** from `read_semantic_index_health` (`src/docgraph/db_health.py`),
+  which reads the regular `vec_meta`/`chunk_meta` tables over a short-lived
+  read-only connection — no `sqlite_vec` extension, no torch. A stale-model index
+  (`model_id` ≠ `embed.MODEL_ID`) or any DB error reads unavailable; vectors on
+  disk always read `available:true` even while the bound backend is lexical.
+  Status is inert: it never imports torch, never calls `is_available(load=True)`,
+  never spawns/polls the daemon, and never rebuilds or downgrades the backend on an
+  unchanged corpus (`_ensure_graph_fresh` rebuilds lexical only on an actual mtime
+  change, preserving a live `HybridBackend`). `device` is a best-effort torch-free
+  marker, often `None`, explicitly non-load-bearing.
+- **Surfaced serving fallbacks.** Server-process semantic fallbacks are not
+  silent. `HybridBackend._search_locked` clears a process-local latch at entry
+  (`embed.record_serving_fallback(None)`) and records the reason on every swallowed
+  exception / empty-result branch; `_index_locked` records invalid-embedding skips.
+  `docgraph_status.semantic_error` reports the first of {in-process serving
+  fallback, daemon marker}, preferring the in-process channel because the daemon
+  marker self-heals after idle-TTL. `reindex` adds `semantic_backend` (selected
+  backend type) and `semantic_warning` (the recorded reason or null) and clears the
+  latch, so a degraded build is visible and a stale search error cannot leak into a
+  clean rebuild.
 
 ## Token-efficient read surface
 
@@ -118,11 +154,46 @@ with MCP and CLI at parity.
   (`src/docgraph/server.py`, `src/docgraph/cli.py`).
 - **Field-conflict detection.** `src/docgraph/conflicts.py` `detect_field_conflicts`
   flags when the Agent Index and frontmatter disagree on `status`/`kind`/`level`/
-  `last_verified` (normalized raw comparison; dead statuses excluded). Surfaced as
+  `last_verified`. Most fields compare by normalized raw value (dead statuses
+  excluded); `last_verified` compares by parsed calendar date with a
+  `date`→`datetime` ISO fallback (`_parse_temporal`), so the same instant in two
+  formats (`2026-06-26` vs `2026-06-26T00:00:00`) is not a conflict while
+  genuinely different or unparseable dates still surface. Surfaced as
   a node `parse_warning` and an advisory `field_conflict` finding in `check` and
   `index_health`. Lifecycle-candidate detection is conflict-aware: any *declared*
   lifecycle status makes a doc a candidate, so a stale Agent Index status cannot
   hide it. The `status-reconciler` skill resolves conflicts behind a human gate.
+- **Abandonment detection.** `index_health` emits an advisory
+  `abandonment_candidate` finding for a live `spec`/`plan` whose *subject area*
+  moved on while the doc sat unverified. `src/docgraph/abandonment.py` counts
+  non-merge commits to the subject pathspec (the repo minus the docs roots) since
+  the doc's anchor (declared `last_verified`, else `git_mtime`) and derives a
+  velocity-scaled age threshold `X_days = clamp(commit_budget / velocity,
+  min_age, max_age)`. A doc is flagged only when its status is not already a
+  lifecycle candidate (so `abandonment_candidate` and `lifecycle_candidate` never
+  co-fire), `subject_churn` exceeds `commit_floor`, and `age_days > X_days`; the
+  effective `min_age_days` is `max(config, freshness_days)`, so abandonment is
+  never looser than `stale`. The path is git-aware and degrades safely (no git /
+  no history / shallow clone → not a candidate); `check` stays git-free and never
+  emits it. Configuration lives under `[workflow.abandonment]` (`AbandonmentConfig`).
+  Triage is folded into the `doc-retirer` skill: per candidate, read-only evidence
+  then still-active (refresh `last_verified` in both sources), implemented/superseded
+  (promote-then-retire), abandoned (tombstone), or uncertain (needs-owner-decision).
+- **Completion-verification gate.** A docgraph plugin SessionStart+Stop hook pair
+  (`hooks/hooks.json` driving `scripts/completion_gate.py`) keeps the index honest
+  before "done" is claimed, but only for sessions that touched docs. At
+  SessionStart, `--snapshot` records `git rev-parse HEAD` and the known-issue
+  baseline under gitignored `.docgraph/` scratch. At Stop, `--gate` computes the
+  changed-markdown set as the union of `git diff <start-sha>..HEAD` (committed) and
+  `git status --porcelain` (working tree); if no `.md` changed it exits 0 silently,
+  so code-only work is unaffected. When docs changed it reindexes, runs `docgraph
+  check` against the session baseline, and blocks the stop (exit 2) only on a
+  **newly introduced** `dangling`, surfacing new `field_conflict`/`orphan`/
+  `legacy_unverified` advisories on stderr without blocking — pre-existing debt
+  never blocks. It honors `stop_hook_active` to avoid loops and degrades to
+  non-blocking on any missing-snapshot/git/docgraph error. The script is
+  stdlib-only; `scripts/build_plugin.py` (`_copy_hooks`) packages both files into
+  the plugin artifact.
 
 ## Lifecycle model
 
@@ -146,13 +217,18 @@ This doc is what to read for how the engine works today.
 
 ## Evidence
 
-- Code: `src/docgraph/` — `hybrid.py`, `chunk.py`, `embed.py`, `embed_daemon.py`
-  (retrieval & daemon); `search.py`, `server.py`, `cli.py` (token-efficient read
-  surface + MCP/CLI parity); `discover.py`, `config.py` (repo-wide discovery);
-  `index_health.py`, `cleanup.py`, `doc_retire.py`, `migrate.py`, `checks.py`,
-  `issues.py`, `indexer.py` (governance & lifecycle).
-- Tests: `tests/test_hybrid.py`, `test_embed_daemon.py`, `test_search.py`,
-  `test_server.py`, `test_cli.py`, `test_parse.py`, `test_discover.py`,
-  `test_config.py`, `test_index_health.py`, `test_cleanup.py`,
-  `test_doc_retire.py`, `test_checks.py`, `test_indexer.py`.
-- Verified: 2026-06-26 via `docgraph check --strict` (clean) on this repo.
+- Code: `src/docgraph/` — `hybrid.py`, `chunk.py`, `embed.py`, `embed_daemon.py`,
+  `db_health.py` (retrieval, daemon, DB-derived health); `search.py`, `server.py`,
+  `cli.py` (token-efficient read surface + MCP/CLI parity); `discover.py`,
+  `config.py` (repo-wide discovery + `AbandonmentConfig`); `index_health.py`,
+  `abandonment.py`, `conflicts.py`, `cleanup.py`, `doc_retire.py`, `migrate.py`,
+  `checks.py`, `issues.py`, `indexer.py` (governance & lifecycle);
+  `scripts/completion_gate.py`, `hooks/hooks.json` (completion-verification gate).
+- Tests: `tests/test_hybrid.py`, `test_embed_daemon.py`, `test_db_health.py`,
+  `test_chunk.py`, `test_search.py`, `test_server.py`, `test_cli.py`,
+  `test_parse.py`, `test_discover.py`, `test_config.py`, `test_index_health.py`,
+  `test_abandonment.py`, `test_conflicts.py`, `test_cleanup.py`,
+  `test_doc_retire.py`, `test_checks.py`, `test_indexer.py`,
+  `test_completion_gate.py`.
+- Verified: 2026-06-26 via `docgraph check --strict` (clean) on this repo; the
+  v0.5.4 semantic-serving fixes independently verified green at commit `897dbdd`.
