@@ -396,3 +396,15 @@ def test_index_health_emits_field_conflict_with_recommended_skill(tmp_path: Path
     assert {f.path for f in findings} == {"docs/a.md"}
     assert findings[0].recommended_skill == "status-reconciler"
     assert report.counts["field_conflicts"] == 1
+
+
+def test_unreconciled_conflict_doc_is_lifecycle_candidate(tmp_path: Path):
+    # frontmatter=implemented but stale Agent Index=draft (the original bug).
+    # draft wins resolution, but the doc must STILL be a lifecycle candidate.
+    repo = _repo(tmp_path, {"docs/a.md": _CONFLICT_FM_AI})
+    report = build_index_health(repo, Config(roots=["docs"]), tmp_path / "index.db")
+    candidates = _finding_paths("lifecycle_candidate", report.findings)
+    assert "docs/a.md" in candidates
+    lc = _findings_of_type("lifecycle_candidate", report.findings)[0]
+    assert lc.status == "implemented"
+    assert "conflict" in lc.detail

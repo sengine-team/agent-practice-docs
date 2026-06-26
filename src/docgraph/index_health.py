@@ -226,16 +226,20 @@ def build_index_health(repo: Path, config: Config, db_path: Path) -> IndexHealth
         )
 
     for path, doc in docs.items():
-        if doc.status in _LIFECYCLE_CANDIDATE_STATUSES:
+        candidate_status = _lifecycle_candidate_status(doc, config)
+        if candidate_status is not None:
             action_targets.add(path)
+            detail = f"{candidate_status} lifecycle candidate"
+            if any(c.field == "status" for c in doc.field_conflicts):
+                detail += " (status conflict — reconcile before acting)"
             findings.append(
                 IndexHealthFinding(
                     type="lifecycle_candidate",
                     path=path,
-                    detail=f"{doc.status} lifecycle candidate",
+                    detail=detail,
                     recommended_tool="docgraph_doc_retirer_plan",
                     requires_confirmation=True,
-                    status=doc.status,
+                    status=candidate_status,
                 )
             )
         if doc.stale_since is not None:
@@ -487,6 +491,20 @@ def _last_verified(
             return None
     if _first_declared_key("last_verified", agent_index, metadata) is None:
         return git_mtime(repo_root, path)
+    return None
+
+
+def _lifecycle_candidate_status(doc: _DocHealth, config: Config) -> str | None:
+    block = doc.parsed.agent_index if config.convention == "agent-index" else None
+    declared = []
+    for source in (block, doc.parsed.metadata):
+        if source is not None and "status" in source:
+            coerced = _coerce_status(source.get("status"))
+            if coerced is not None:
+                declared.append(coerced)
+    for candidate in (doc.status, *declared):
+        if candidate in _LIFECYCLE_CANDIDATE_STATUSES:
+            return candidate
     return None
 
 
