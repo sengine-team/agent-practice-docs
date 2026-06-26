@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from datetime import date
+from datetime import date, datetime
 
 from docgraph.model import FieldConflict
 from docgraph.type_defs import AgentAttrs
@@ -23,11 +23,15 @@ def _status_is_dead(raw: str) -> bool:
     return any(token.lower() in _DEAD_STATUS_VALUES for token in _TOKEN_RE.findall(raw))
 
 
-def _try_date(raw: str) -> date | None:
+def _parse_temporal(raw: str) -> date | None:
+    s = raw.strip()
     try:
-        return date.fromisoformat(raw.strip())
+        return date.fromisoformat(s)
     except ValueError:
-        return None
+        try:
+            return datetime.fromisoformat(s).date()
+        except ValueError:
+            return None
 
 
 def _values_conflict(field: str, agent_index: str, frontmatter: str) -> bool:
@@ -36,7 +40,7 @@ def _values_conflict(field: str, agent_index: str, frontmatter: str) -> bool:
     if field == "last_verified":
         if _norm_scalar(agent_index) == _norm_scalar(frontmatter):
             return False
-        a, b = _try_date(agent_index), _try_date(frontmatter)
+        a, b = _parse_temporal(agent_index), _parse_temporal(frontmatter)
         if a is not None and b is not None:
             return a != b
         return True

@@ -55,6 +55,11 @@ def test_dead_status_pair_is_suppressed():
     assert detect_field_conflicts({"status": "implemented"}, {"status": "superseded"}) == []
 
 
+def test_abandoned_status_pair_is_suppressed():
+    assert detect_field_conflicts({"status": "abandoned"}, {"status": "implemented"}) == []
+    assert detect_field_conflicts({"status": "implemented"}, {"status": "abandoned"}) == []
+
+
 def test_both_unparseable_but_different_still_flagged():
     assert _fields(detect_field_conflicts({"status": "wip"}, {"status": "in-progress"})) == {"status"}
 
@@ -77,6 +82,13 @@ def test_kind_conflict():
 
 def test_last_verified_same_date_no_conflict():
     assert detect_field_conflicts({"last_verified": "2026-06-26"}, {"last_verified": "2026-06-26"}) == []
+
+
+def test_last_verified_same_date_different_format_no_conflict():
+    out = detect_field_conflicts(
+        {"last_verified": "2026-06-26"}, {"last_verified": "2026-06-26T00:00:00"}
+    )
+    assert out == []
 
 
 def test_last_verified_date_vs_datetime_conflicts():
