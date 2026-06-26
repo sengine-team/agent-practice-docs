@@ -30,6 +30,14 @@ Level: I1
   a conformance validator (reuses `missing_section` + new advisory `missing_audience`),
   and an incremental, human-gated conformance-migration skill. Phased P1–P4. See
   [the design spec](../specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md).
+- **Async semantic via background daemon** (`draft`, 2026-06-26) — pin the MCP
+  server to a light `[vec]` extra (fast install → tools register immediately;
+  lexical now) and move all torch-heavy semantic (deps install + bge-m3 download)
+  into a background daemon launched via its own `uvx[semantic]`. Semantic tools
+  become non-blocking, returning a `preparing` status (stage/started_at/elapsed)
+  until ready, then full hybrid. Fixes the Claude "connected but no tools" cold-
+  start AND the blocking model download, while keeping semantic. See
+  [the design spec](../specs/2026-06-26-async-semantic-daemon-design.md).
 - **Docgraph-provided durable memory surface** (`active`, proposed 2026-06-25) —
   a repo-committed, docgraph-governed memory store that agents write durable
   insights to, instead of per-machine harness memory files that are not
