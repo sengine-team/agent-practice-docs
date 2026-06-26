@@ -53,6 +53,24 @@ def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
                 continue
             out.append(Issue("orphan", path, "no inbound links", None, "advisory"))
 
+    if want("field_conflict"):
+        for path, node in g.nodes.items():
+            for conflict in node.field_conflicts:
+                out.append(
+                    Issue(
+                        "field_conflict",
+                        path,
+                        (
+                            f"{conflict.field}: agent_index={conflict.agent_index!r} "
+                            f"vs frontmatter={conflict.frontmatter!r}"
+                        ),
+                        None,
+                        "advisory",
+                        target=conflict.field,
+                        rule="convention.field_conflict",
+                    )
+                )
+
     if want("cycle"):
         for cyc in g.cycles([EdgeKind.supersedes, EdgeKind.feeds]):
             out.append(

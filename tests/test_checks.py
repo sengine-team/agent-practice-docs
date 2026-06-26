@@ -196,3 +196,56 @@ def test_orphan_exemptions_suppress_context_noise(tmp_path: Path) -> None:
     assert "docs/specs/a.md" in orphan_paths
     assert "docs/context/current-state.md" not in orphan_paths
     assert "docs/runbooks/a.md" not in orphan_paths
+
+
+_FM = "---\nStatus: implemented\nKind: spec\n---\n"
+_AI = "\n# A\n\n## Agent Index\n\n- **Status:** draft\n- **Kind:** plan\n"
+
+
+def test_field_conflict_issue_emitted_advisory_with_target(tmp_path: Path):
+    repo = _repo(tmp_path, {"docs/a.md": _FM + _AI})
+    idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
+    issues = list_issues(idx, types=["field_conflict"])
+    fields = sorted(i.target for i in issues)
+    assert fields == ["kind", "status"]
+    assert all(i.severity == "advisory" for i in issues)
+    assert all(i.rule == "convention.field_conflict" for i in issues)
+
+
+def test_field_conflict_issue_ids_unique_per_field(tmp_path: Path):
+    repo = _repo(tmp_path, {"docs/a.md": _FM + _AI})
+    idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
+    issues = list_issues(idx, types=["field_conflict"])
+    ids = {make_issue_id(i) for i in issues}
+    assert len(ids) == len(issues) == 2
+
+
+def test_field_conflict_does_not_block_strict(tmp_path: Path):
+    repo = _repo(tmp_path, {"docs/a.md": _FM + _AI})
+    idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
+    issues = list_issues(idx, types=["field_conflict"])
+    assert has_blocking(issues) is False
+
+
+def test_field_conflict_surfaces_in_cli(tmp_path: Path):
+    # CLI parity (spec §Testing). CliRunner pattern per tests/test_dogfood.py.
+    from typer.testing import CliRunner
+
+    from docgraph.cli import app
+
+    repo = _repo(tmp_path, {"docs/a.md": _FM + _AI})
+    result = CliRunner().invoke(app, ["check", "--types", "field_conflict", "--repo", str(repo)])
+    assert result.exit_code == 0, result.stdout  # advisory => non-blocking
+    assert "field_conflict" in result.stdout
+
+
+def test_field_conflict_surfaces_in_mcp(tmp_path: Path):
+    # MCP parity (spec §Testing). build_tools(repo) uses load_config from docgraph.toml.
+    # Tools.check returns {"issues": [issue_to_json(...)], ...} (server.py:301-305).
+    # build_tools signature: build_tools(repo: Path, *, semantic: bool = False).
+    from docgraph.server import build_tools
+
+    repo = _repo(tmp_path, {"docs/a.md": _FM + _AI, "docgraph.toml": 'roots = ["docs"]\n'})
+    tools = build_tools(repo)
+    result = tools.check(types=["field_conflict"])
+    assert any(issue["type"] == "field_conflict" for issue in result["issues"])
