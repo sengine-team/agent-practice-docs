@@ -478,13 +478,11 @@ def _coerce_status(raw: str | None) -> str | None:
 
 
 def _misplaced_superpowers_proposal(path: str) -> str | None:
-    plan_prefix = "docs/superpowers/plans/"
-    spec_prefix = "docs/superpowers/specs/"
-    if path.startswith(plan_prefix):
-        return f"docs/plans/{path.removeprefix(plan_prefix)}"
-    if path.startswith(spec_prefix):
-        return f"docs/specs/{path.removeprefix(spec_prefix)}"
-    return None
+    prefix = "docs/superpowers/"
+    if not path.startswith(prefix):
+        return None
+    suffix = path.removeprefix(prefix)
+    return f"docs/{suffix}" if suffix else None
 
 
 def _is_legacy_unverified(doc: _DocHealth, config: Config) -> bool:

@@ -35,8 +35,7 @@ from docgraph.plan_identity import compute_plan_id
 from docgraph.refactor_refs import ReferenceOccurrence, scan_references
 from docgraph.type_defs import JsonObject
 
-_SUPERPOWERS_PLANS = "docs/superpowers/plans/"
-_SUPERPOWERS_SPECS = "docs/superpowers/specs/"
+_SUPERPOWERS_PREFIX = "docs/superpowers/"
 _LIFECYCLE_STATUSES = frozenset({"implemented", "retired", "superseded", "abandoned"})
 _MOVE_TYPES = frozenset({"move", "misplaced_superpowers_doc"})
 _RETIREMENT_TYPES = frozenset({"doc_retirer_required", "lifecycle", "lifecycle_candidate"})
@@ -376,13 +375,10 @@ def _move_candidates(
 
 
 def _cleanup_destination(path: str) -> str | None:
-    if path.startswith(_SUPERPOWERS_PLANS):
-        suffix = path.removeprefix(_SUPERPOWERS_PLANS)
-        return f"docs/plans/{suffix}" if suffix else None
-    if path.startswith(_SUPERPOWERS_SPECS):
-        suffix = path.removeprefix(_SUPERPOWERS_SPECS)
-        return f"docs/specs/{suffix}" if suffix else None
-    return None
+    if not path.startswith(_SUPERPOWERS_PREFIX):
+        return None
+    suffix = path.removeprefix(_SUPERPOWERS_PREFIX)
+    return f"docs/{suffix}" if suffix else None
 
 
 def _lifecycle_statuses(repo_root: Path, cfg: Config) -> dict[str, str]:
@@ -546,7 +542,7 @@ def _candidate_filters_payload(
         "only": list(only_paths),
         "types": list(type_filters),
         "candidate_paths": list(candidate_paths),
-        "cleanup_roots": [_SUPERPOWERS_PLANS.rstrip("/"), _SUPERPOWERS_SPECS.rstrip("/")],
+        "cleanup_roots": [_SUPERPOWERS_PREFIX.rstrip("/")],
     }
 
 

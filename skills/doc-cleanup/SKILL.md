@@ -21,6 +21,13 @@ git history and must not decide whether a document remains authoritative.
   identical content, cache outputs, or abandoned local build products.
 - Normalize frontmatter fields when the intended value is already explicit in
   the same document or in a named runbook.
+- Relocate `docs/superpowers/**` files into the canonical `docs/<kind>/`
+  layout by stripping the `superpowers/` segment
+  (`docs/superpowers/<kind>/<file>` -> `docs/<kind>/<file>`). This is a
+  mechanical move for any doc kind (plans, specs, research, notes, and so on),
+  including a file directly under `docs/superpowers/`; it never decides whether
+  the doc stays authoritative. `docgraph cleanup` rewrites inbound references as
+  part of the move.
 - Move cleanup-only findings into a manifest for a migration owner.
 
 ## Do not route here

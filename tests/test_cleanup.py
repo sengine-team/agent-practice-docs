@@ -35,13 +35,15 @@ def _indexed_paths(repo: Path) -> list[str]:
     return [row[0] for row in rows]
 
 
-def test_dry_run_proposes_only_superpowers_plan_and_spec_moves(tmp_path: Path) -> None:
+def test_dry_run_proposes_moves_for_all_superpowers_subtree_kinds(tmp_path: Path) -> None:
     repo = _repo(
         tmp_path,
         {
             "docs/superpowers/plans/a.md": "# Plan A\n",
             "docs/superpowers/specs/b.md": "# Spec B\n",
             "docs/superpowers/notes/c.md": "# Note C\n",
+            "docs/superpowers/research/2026/deep.md": "# Deep Research\n",
+            "docs/superpowers/readme.md": "# Readme\n",
             "docs/plans/keep.md": "# Keep\n",
         },
     )
@@ -52,10 +54,36 @@ def test_dry_run_proposes_only_superpowers_plan_and_spec_moves(tmp_path: Path) -
     assert moves == {
         ("docs/superpowers/plans/a.md", "docs/plans/a.md"),
         ("docs/superpowers/specs/b.md", "docs/specs/b.md"),
+        ("docs/superpowers/notes/c.md", "docs/notes/c.md"),
+        ("docs/superpowers/research/2026/deep.md", "docs/research/2026/deep.md"),
+        ("docs/superpowers/readme.md", "docs/readme.md"),
     }
     assert plan.queued_doc_retirements == []
     assert plan.blocking_reasons == []
     assert plan.applied is False
+
+
+def test_apply_rewrites_references_to_moved_non_plan_spec_doc(tmp_path: Path) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/superpowers/notes/c.md": "# Note C\n",
+            "docs/topics/ref.md": "See [C](../superpowers/notes/c.md).\n",
+        },
+    )
+    plan = build_cleanup_plan(repo)
+
+    result = apply_cleanup_plan(repo, plan=plan, plan_id=plan.plan_id, confirm=True)
+
+    assert result.applied is True
+    assert not (repo / "docs/superpowers/notes/c.md").exists()
+    assert (repo / "docs/notes/c.md").read_text(encoding="utf-8") == "# Note C\n"
+    assert (repo / "docs/topics/ref.md").read_text(encoding="utf-8") == (
+        "See [C](../notes/c.md).\n"
+    )
+    assert [(item.path, item.replacements) for item in result.references_updated] == [
+        ("docs/topics/ref.md", 1)
+    ]
 
 
 def test_cleanup_queues_lifecycle_candidates_without_move(tmp_path: Path) -> None:

@@ -272,6 +272,37 @@ def test_reports_new_misplaced_lifecycle_stale_inbound_and_legacy_findings(
     }
 
 
+def test_misplaced_superpowers_flags_any_kind_not_just_plans_and_specs(
+    tmp_path: Path,
+) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/superpowers/plans/a.md": "# Plan\n",
+            "docs/superpowers/specs/b.md": "# Spec\n",
+            "docs/superpowers/research/2026/r.md": "# Research\n",
+            "docs/superpowers/readme.md": "# Readme\n",
+        },
+    )
+    db_path = tmp_path / "index.db"
+    _docs_db(db_path, [])
+
+    report = build_index_health(repo, Config(roots=["docs"]), db_path)
+
+    misplaced = {
+        (finding.path, finding.proposed_path)
+        for finding in report.findings
+        if finding.type == "misplaced_superpowers_doc"
+    }
+    assert misplaced == {
+        ("docs/superpowers/plans/a.md", "docs/plans/a.md"),
+        ("docs/superpowers/specs/b.md", "docs/specs/b.md"),
+        ("docs/superpowers/research/2026/r.md", "docs/research/2026/r.md"),
+        ("docs/superpowers/readme.md", "docs/readme.md"),
+    }
+    assert report.counts["misplaced"] == 4
+
+
 def test_root_markdown_outside_roots_is_scanned_for_inbound_references(
     tmp_path: Path,
 ) -> None:
