@@ -1,5 +1,5 @@
 ---
-Status: draft
+Status: implemented
 Owner: docgraph
 Created: 2026-06-26
 Last verified: 2026-06-26
@@ -12,7 +12,7 @@ Level: C1
 ## Agent Index
 
 - **Kind:** spec
-- **Status:** draft
+- **Status:** implemented
 - **Level:** C1
 - **Last verified:** 2026-06-26
 - **Read when:** implementing detection of frontmatter-vs-Agent-Index field
@@ -251,4 +251,8 @@ is); it reduces the manual edit.
 
 ## Resolution
 
-_To be completed when implemented._
+Implemented 2026-06-26. Detector `src/docgraph/conflicts.py`; surfaced via
+`checks.py` + `index_health.py`; conflict-aware lifecycle detection added;
+`status-reconciler` skill authored and wired into doc-retirer/doc-migrator/
+superpowers-adapter. Tests: `tests/test_conflicts.py`, plus additions to
+`tests/test_checks.py` and `tests/test_index_health.py`.

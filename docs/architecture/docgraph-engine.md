@@ -116,6 +116,13 @@ with MCP and CLI at parity.
 - **MCP/CLI parity** is the tested release contract: both surfaces share repo
   resolution, issue shape, and the canonical tool/command set
   (`src/docgraph/server.py`, `src/docgraph/cli.py`).
+- **Field-conflict detection.** `src/docgraph/conflicts.py` `detect_field_conflicts`
+  flags when the Agent Index and frontmatter disagree on `status`/`kind`/`level`/
+  `last_verified` (normalized raw comparison; dead statuses excluded). Surfaced as
+  a node `parse_warning` and an advisory `field_conflict` finding in `check` and
+  `index_health`. Lifecycle-candidate detection is conflict-aware: any *declared*
+  lifecycle status makes a doc a candidate, so a stale Agent Index status cannot
+  hide it. The `status-reconciler` skill resolves conflicts behind a human gate.
 
 ## Lifecycle model
 
@@ -124,8 +131,10 @@ retired → superseded → abandoned`) and `provenance` (`declared` vs `inferred
 A doc with no metadata block gets an inferred-live status and is flagged
 `legacy_unverified` until a human declares status. `retired`, `superseded`, and
 `abandoned` are the dead set — not current truth. Status is read with precedence
-Agent Index block → frontmatter → inferred; keep the two in sync, since a stale
-Agent Index status bullet currently overrides frontmatter without a warning.
+Agent Index block → frontmatter → inferred; keep the two in sync. When both
+sources declare a value and they disagree, `detect_field_conflicts` surfaces an
+advisory `field_conflict` finding in `check` and `index_health` so the
+discrepancy is visible rather than silently swallowed.
 
 ## Historical sources (retired)
 

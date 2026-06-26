@@ -70,9 +70,10 @@ legacy-unverified; require human-verified status.
 - Use `doc-cleanup` only for mechanical cleanup: formatting, metadata
   normalization, generated detritus, empty folders, or exact duplicates.
 - A `field_conflict` finding (frontmatter vs Agent Index disagree) routes to `status-reconciler`.
-- After any Superpowers verification step: run doc-retirer if a spec was
-  implemented, then context-curator, then `docgraph check --strict`, then emit a
-  postflight manifest.
+- After any Superpowers verification step: run status-reconciler (if
+  `field_conflict` findings exist), then doc-retirer if a spec was implemented,
+  then context-curator, then `docgraph check --strict`, then emit a postflight
+  manifest.
 
 ## Authoring docs (indexable by default)
 
