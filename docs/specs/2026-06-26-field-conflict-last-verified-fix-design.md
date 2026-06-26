@@ -1,5 +1,5 @@
 ---
-Status: draft
+Status: implemented
 Owner: docgraph
 Created: 2026-06-26
 Last verified: 2026-06-26
@@ -12,7 +12,7 @@ Level: I2
 ## Agent Index
 
 - **Kind:** spec
-- **Status:** draft
+- **Status:** implemented
 - **Level:** I2
 - **Read when:** fixing the `last_verified` false positive in `detect_field_conflicts`.
 - **Last verified:** 2026-06-26
@@ -105,4 +105,7 @@ Add to `tests/test_conflicts.py`:
 
 ## Resolution
 
-_To be completed when implemented._
+Implemented 2026-06-26. `_parse_temporal` (date→datetime fallback) in
+`src/docgraph/conflicts.py`; tests in `tests/test_conflicts.py`
+(same-instant-different-format → no conflict; `abandoned` suppression
+characterization).

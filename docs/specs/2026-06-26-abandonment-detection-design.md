@@ -1,5 +1,5 @@
 ---
-Status: draft
+Status: implemented
 Owner: docgraph
 Created: 2026-06-26
 Last verified: 2026-06-26
@@ -12,7 +12,7 @@ Level: C1
 ## Agent Index
 
 - **Kind:** spec
-- **Status:** draft
+- **Status:** implemented
 - **Level:** C1
 - **Read when:** implementing git-velocity abandonment detection for specs/plans
   or the doc-retirer abandonment-triage outcome.
@@ -61,9 +61,12 @@ Definitions, per candidate doc:
 - `subject_pathspec` = the repo minus the docs roots, e.g. git pathspec
   `. :(exclude)<docs_root>` for each configured docs root (config override:
   `subject_paths`). This is "the area the doc documents," not the docs tree.
-- `doc_anchor = max(declared last_verified, git_mtime(doc))` (day-granular).
-  **Anchor the churn window on this date, not on the doc's last-commit SHA** —
-  so a typo/lint/rename commit to the doc itself does not reset the signal.
+- `doc_anchor` = the declared `last_verified` if present, else `git_mtime(doc)`
+  (day-granular). Anchoring on the **declared** date (not the doc's last-commit
+  SHA/date) means a typo/lint/rename commit to the doc itself does not reset the
+  signal. (Implementation note: the literal `max(declared, git_mtime)` was
+  rejected during implementation — `git_mtime` IS the doc's last-commit date, so
+  `max` would reset the anchor on any touch, contradicting this rationale.)
 - `subject_churn = git rev-list --count --no-merges --since=<doc_anchor> HEAD -- <subject_pathspec>`
   — non-merge commits to the subject area since the doc was last verified.
 - `subject_velocity = (git rev-list --count --no-merges --since="<velocity_window_days> days ago" HEAD -- <subject_pathspec>) / min(velocity_window_days, repo_age_days)`
@@ -123,9 +126,9 @@ Human-gated, isolated worktree (already doc-retirer's model). Update
 - Add `AbandonmentConfig` to `config.py` (Pydantic silently drops unmodeled
   sub-tables, so this is required) + a round-trip `test_config.py` test.
 - Add `"abandonment_candidates": 0` to `_empty_counts` and the `_count_type` line.
-- `doc_anchor` needs `git_mtime` even when a declared `last_verified` exists
-  (the existing `_last_verified` returns declared without the `max`); compute the
-  `max` in `abandonment.py` (one git call per candidate; specs/plans only).
+- `doc_anchor` = declared `last_verified` if present, else `git_mtime(doc)`
+  (`_DocHealth.last_verified` already encodes this fallback; the per-candidate
+  `git_mtime` call covers the no-declared-date path; specs/plans only).
 
 ## Error handling
 
@@ -172,4 +175,11 @@ Human-gated, isolated worktree (already doc-retirer's model). Update
 
 ## Resolution
 
-_To be completed when implemented._
+Implemented 2026-06-26. `src/docgraph/abandonment.py` (subject-scoped metric +
+git wrappers); `AbandonmentConfig` in `config.py`; `_DocHealth.kind`; advisory
+`abandonment_candidate` emitted by `index_health` (gated by `workflow.enabled AND
+abandonment.enabled AND not is_shallow`, status/kind filtered, velocity computed
+once); triage folded into `doc-retirer`. `doc_anchor` ships as
+declared-`last_verified`-else-`git_mtime` (see § Subject-scoped metric). Tests:
+`tests/test_abandonment.py` + additions to `test_index_health.py`,
+`test_config.py`, `test_skills_present.py`.

@@ -1,5 +1,5 @@
 ---
-Status: draft
+Status: implemented
 Owner: docgraph
 Created: 2026-06-26
 Last verified: 2026-06-26
@@ -12,7 +12,7 @@ Level: C1
 ## Agent Index
 
 - **Kind:** spec
-- **Status:** draft
+- **Status:** implemented
 - **Level:** C1
 - **Read when:** implementing the SessionStart/Stop docgraph completion hooks or
   the superpowers-adapter completion clause.
@@ -153,4 +153,13 @@ explicitly the weaker layer; the hook is primary.)
 
 ## Resolution
 
-_To be completed when implemented._
+Implemented 2026-06-26. `scripts/completion_gate.py` (`--snapshot`/`--gate`,
+injected docgraph runner reading the real `baseline_issues.new` schema,
+OSError-degrade-safe); plugin `hooks/hooks.json` (SessionStart+Stop, exec form,
+`${CLAUDE_PLUGIN_ROOT}`, Stop exit-2; schema confirmed against current Claude
+Code docs); packaged via `scripts/build_plugin.py` `_copy_hooks` + validated;
+superpowers-adapter/DOCGRAPH.md clause. Tests: `tests/test_completion_gate.py`,
+`tests/test_plugin_packaging.py`. **Follow-up:** wire the uvx pin in
+`_uvx_docgraph` for uvx-only installs (currently PATH `docgraph` + OSError
+degrade), and verify the plugin hook with one live SessionStart/Stop fire on a
+real plugin install.
