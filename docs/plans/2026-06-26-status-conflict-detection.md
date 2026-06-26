@@ -442,7 +442,32 @@ def test_field_conflict_does_not_block_strict(tmp_path: Path):
     idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
     issues = list_issues(idx, types=["field_conflict"])
     assert has_blocking(issues) is False
+
+
+def test_field_conflict_surfaces_in_cli(tmp_path: Path):
+    # CLI parity (spec §Testing). CliRunner pattern per tests/test_dogfood.py.
+    from typer.testing import CliRunner
+
+    from docgraph.cli import app
+
+    repo = _repo(tmp_path, {"docs/a.md": _FM + _AI})
+    result = CliRunner().invoke(app, ["check", "--types", "field_conflict", "--repo", str(repo)])
+    assert result.exit_code == 0, result.stdout  # advisory => non-blocking
+    assert "field_conflict" in result.stdout
+
+
+def test_field_conflict_surfaces_in_mcp(tmp_path: Path):
+    # MCP parity (spec §Testing). build_tools(...) setup per tests/test_server.py;
+    # Tools.check returns {"issues": [issue_to_json(...)], ...} (server.py:301-305).
+    from docgraph.server import build_tools
+
+    repo = _repo(tmp_path, {"docs/a.md": _FM + _AI})
+    tools = build_tools(repo, Config(roots=["docs"]), tmp_path / "idx.db")
+    result = tools.check(types=["field_conflict"])
+    assert any(issue["type"] == "field_conflict" for issue in result["issues"])
 ```
+
+(If `build_tools`'s exact constructor differs, mirror the instantiation in `tests/test_server.py` — the assertion on `result["issues"]` is stable.)
 
 - [ ] **Step 2: Run tests to verify they fail**
 
@@ -522,7 +547,7 @@ def test_index_health_emits_field_conflict_with_recommended_skill(tmp_path: Path
 - [ ] **Step 2: Run test to verify it fails**
 
 Run: `uv run pytest tests/test_index_health.py::test_index_health_emits_field_conflict_with_recommended_skill -v`
-Expected: FAIL (`AttributeError: ... 'recommended_skill'` or no finding).
+Expected: FAIL — no `field_conflict` findings exist pre-implementation (AssertionError on the path-set assertion).
 
 - [ ] **Step 3: Implement**
 
@@ -587,7 +612,6 @@ and add `field_conflicts=field_conflicts,` to the `_DocHealth(` constructor.
                     ),
                     severity="advisory",
                     recommended_skill="status-reconciler",
-                    status=conflict.field,
                 )
             )
 ```
@@ -734,16 +758,17 @@ Claude-Session: https://session.example.invalid/redacted"
 - Consumes: `field_conflict` findings from `docgraph check` / `index_health`; `doc-retirer`, `context-curator` skills.
 - Produces: a packaged skill the plugin build includes.
 
-- [ ] **Step 1: Write the failing presence test**
+- [ ] **Step 1: Write the failing substantive test**
 
-In `tests/test_skills_present.py`, add `"status-reconciler"` to the expected-skills assertion (match the existing list/loop; if the test iterates a set `EXPECTED_SKILLS`, add the entry; if it asserts each `skills/<name>/SKILL.md` exists, add a case for `status-reconciler`).
+`tests/test_skills_present.py` is a single `test_skills_present_and_substantive()` with per-skill substring assertions (no `EXPECTED_SKILLS` set or loop). Add a `status-reconciler` block to that function, mirroring the existing `doc-retirer`/`doc-migrator` style:
 
 ```python
-def test_status_reconciler_skill_present():
-    from pathlib import Path
-
-    root = Path(__file__).resolve().parents[1]
-    assert (root / "skills" / "status-reconciler" / "SKILL.md").is_file()
+    sr = (skills / "status-reconciler" / "SKILL.md").read_text().lower()
+    assert "field_conflict" in sr
+    assert "resolved_value" in sr  # constrained to declared values or null
+    assert "needs-owner-decision" in sr  # non-status routing
+    assert "decisions.md" in sr  # originals preserved on every resolution
+    assert "isolated worktree" in sr  # write-safety
 ```
 
 - [ ] **Step 2: Run test to verify it fails**
@@ -815,17 +840,21 @@ resolved value (or null), evidence, files changed, checker result.
   `needs-owner-decision` entry to `intent-map.md`; leave the doc untouched.
 ```
 
-- [ ] **Step 4: Run test + plugin packaging check**
+- [ ] **Step 4: Register the skill in the packaging guards**
 
-Run: `uv run pytest tests/test_skills_present.py -v`
+So the skill is guaranteed to keep shipping, add `"skills/status-reconciler/SKILL.md"` to `REQUIRED_SKILL_FILES` in `scripts/validate_plugin_artifacts.py`, and add `status-reconciler` to `WORKFLOW_SKILLS` in `tests/test_plugin_packaging.py` (match each file's existing collection shape).
+
+- [ ] **Step 5: Run tests + plugin packaging check**
+
+Run: `uv run pytest tests/test_skills_present.py tests/test_plugin_packaging.py -v`
 Expected: PASS.
 Run: `make plugin-check`
-Expected: exit 0 (plugin artifacts build + validate with the new skill).
+Expected: exit 0 (plugin artifacts build + validate with the new skill). The repo's own validators use allowlists, not a closed skill set, so the new skill passes; the deeper skill quality bar is a `superpowers:writing-skills` baseline+application eval, run separately.
 
-- [ ] **Step 5: Commit**
+- [ ] **Step 6: Commit**
 
 ```bash
-git add skills/status-reconciler/SKILL.md tests/test_skills_present.py
+git add skills/status-reconciler/SKILL.md tests/test_skills_present.py scripts/validate_plugin_artifacts.py tests/test_plugin_packaging.py
 git commit -m "feat(skill): add status-reconciler
 
 Co-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>
@@ -863,17 +892,25 @@ In `skills/superpowers-adapter/SKILL.md`, in the governance postflight sequence 
   so retirement decisions use reconciled statuses.
 ```
 
-- [ ] **Step 3: Validate packaging + governance**
+- [ ] **Step 3: Point the entrypoints at the skill (discoverability)**
+
+In `skills/using-docgraph/SKILL.md` (and `DOCGRAPH.md` § Workflow skill routing), add a one-line route so an agent that sees the finding knows where to go:
+
+```markdown
+- A `field_conflict` finding (frontmatter vs Agent Index disagree) routes to `status-reconciler`.
+```
+
+- [ ] **Step 4: Validate packaging + governance**
 
 Run: `make plugin-check`
 Expected: exit 0.
 Run: `uv run docgraph check --strict` (from repo root)
 Expected: 0 blocking issues.
 
-- [ ] **Step 4: Commit**
+- [ ] **Step 5: Commit**
 
 ```bash
-git add skills/doc-retirer/SKILL.md skills/doc-migrator/SKILL.md skills/superpowers-adapter/SKILL.md
+git add skills/doc-retirer/SKILL.md skills/doc-migrator/SKILL.md skills/superpowers-adapter/SKILL.md skills/using-docgraph/SKILL.md DOCGRAPH.md
 git commit -m "feat(skills): consult field_conflict before retire/migrate
 
 Co-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>
@@ -928,8 +965,12 @@ feature detects).
 Run: `uv run pytest -q`
 Expected: all pass.
 Run: `uv run docgraph reindex && uv run docgraph check --strict`
-Expected: 0 blocking issues. (A `field_conflict` advisory must NOT appear for the
-spec/plan docs, since their two status sources agree.)
+Expected: 0 blocking issues.
+Run: `uv run docgraph check --types field_conflict --repo .`
+Expected: **no `field_conflict` issues listed** — a hard guard that this feature's
+own spec/plan docs did not introduce a self-conflict (their frontmatter and Agent
+Index status must agree). If any appear, fix the offending doc so its two status
+sources match before committing.
 
 - [ ] **Step 4: Commit**
 
@@ -945,6 +986,7 @@ Claude-Session: https://session.example.invalid/redacted"
 
 ## Self-Review
 
-- **Spec coverage:** shared detector (T2) ✓; both call sites — indexer (T3) + index_health (T5) ✓; normalized-raw comparison + dead-status exclusion (T2) ✓; in-memory `field_conflicts` (T1) ✓; advisory finding in check (T4) + index_health (T5) ✓; per-field unique issue id (T4) ✓; `recommended_skill` (T5) ✓; conflict-aware lifecycle + regression (T6) ✓; field scope status/kind/level/last_verified (T2) ✓; reconciler skill with value-constraint/human-gate/null-routing (T7) ✓; trigger wiring (T8) ✓; architecture promotion + spec Resolution (T9) ✓.
+- **Spec coverage:** shared detector (T2) ✓; both call sites — indexer (T3) + index_health (T5) ✓; normalized-raw comparison + dead-status exclusion (T2) ✓; in-memory `field_conflicts` (T1) ✓; advisory finding in check (T4) + index_health (T5) ✓; per-field unique issue id (T4) ✓; CLI + MCP parity tests (T4) ✓; `show` surfacing via `payload["node"]` = `node.model_dump` (serialization tested T1; `build_doc_payload` returns it) ✓; `recommended_skill` (T5) ✓; conflict-aware lifecycle + regression (T6) ✓; field scope status/kind/level/last_verified (T2) ✓; reconciler skill with value-constraint/human-gate/null-routing + substantive test + packaging guard (T7) ✓; trigger wiring + entrypoint discoverability (T8) ✓; architecture promotion + spec Resolution + self-conflict guard (T9) ✓.
+- **Red-team applied (2026-06-26):** dropped the misleading `status=conflict.field` finding field; added the spec-mandated CLI/MCP parity tests; corrected Task 7's test to substantive assertions + packaging-guard registration; added the Task 9 self-conflict guard and entrypoint discoverability. No blockers were found; the parser lowercases keys (`_normalize_key`), so the fixtures parse as assumed.
 - **Placeholder scan:** every code step has concrete code; commands have expected output.
 - **Type consistency:** `detect_field_conflicts(block, metadata) -> list[FieldConflict]` used identically in T3/T5; `FieldConflict(field, agent_index, frontmatter)` consistent T1→T9; `field_conflict` issue/finding type string consistent T4/T5/T6/T8.
