@@ -415,3 +415,56 @@ def test_doc_health_resolves_kind(tmp_path: Path):
     parsed = parse_markdown("---\nKind: spec\nStatus: draft\n---\n# A\n")
     dh = _doc_health("docs/specs/a.md", parsed, tmp_path, Config(roots=["docs"]))
     assert dh.kind == "spec"
+
+
+def test_abandonment_candidate_for_churned_old_spec(tmp_path: Path) -> None:
+    from docgraph.config import Config, WorkflowConfig
+    from docgraph.index_health import build_index_health
+
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/specs/old.md": "---\nKind: spec\nStatus: active\nLast verified: 2024-01-01\n---\n# Old\n",
+            "src/seed.py": "x = 1\n",
+        },
+    )
+    # churn the subject area well past the floor, after the spec's last_verified
+    for i in range(35):
+        (repo / "src" / f"f{i}.py").write_text("y = 1\n")
+        subprocess.run(["git", "add", "-A"], cwd=repo, check=True, capture_output=True)
+        subprocess.run(
+            ["git", "commit", "-q", "-m", f"code {i}"], cwd=repo, check=True, capture_output=True
+        )
+
+    report = build_index_health(
+        repo,
+        Config(roots=["docs"], workflow=WorkflowConfig(enabled=True)),
+        tmp_path / "index.db",
+    )
+    assert "docs/specs/old.md" in _finding_paths("abandonment_candidate", report.findings)
+    assert report.counts["abandonment_candidates"] == 1
+
+
+def test_implemented_doc_not_abandonment_candidate(tmp_path: Path) -> None:
+    from docgraph.config import Config, WorkflowConfig
+    from docgraph.index_health import build_index_health
+
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/specs/done.md": "---\nKind: spec\nStatus: implemented\nLast verified: 2024-01-01\n---\n# Done\n",
+            "src/seed.py": "x = 1\n",
+        },
+    )
+    for i in range(35):
+        (repo / "src" / f"f{i}.py").write_text("y = 1\n")
+        subprocess.run(["git", "add", "-A"], cwd=repo, check=True, capture_output=True)
+        subprocess.run(
+            ["git", "commit", "-q", "-m", f"c{i}"], cwd=repo, check=True, capture_output=True
+        )
+    report = build_index_health(
+        repo,
+        Config(roots=["docs"], workflow=WorkflowConfig(enabled=True)),
+        tmp_path / "index.db",
+    )
+    assert "docs/specs/done.md" not in _finding_paths("abandonment_candidate", report.findings)

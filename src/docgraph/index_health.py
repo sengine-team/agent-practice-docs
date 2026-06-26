@@ -7,6 +7,13 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Literal, cast
 
+from docgraph.abandonment import (
+    compute_abandonment,
+    is_shallow,
+    repo_age_days,
+    subject_commits_since,
+    subject_pathspec,
+)
 from docgraph.config import Config
 from docgraph.conflicts import detect_field_conflicts
 from docgraph.db_baseline import DbBaseline, read_db_baseline
@@ -210,6 +217,18 @@ def build_index_health(repo: Path, config: Config, db_path: Path) -> IndexHealth
     docs, load_findings = _load_docs(repo_root, discovered, config)
     findings.extend(load_findings)
 
+    ab_cfg = config.workflow.abandonment
+    ab_enabled = config.workflow.enabled and ab_cfg.enabled and not is_shallow(repo_root)
+    ab_velocity = 0.0
+    ab_pathspec = subject_pathspec(config.roots)
+    if ab_enabled:
+        today = date.today()
+        window_start = today - timedelta(days=ab_cfg.velocity_window_days)
+        age = repo_age_days(repo_root, today)
+        window_commits = subject_commits_since(repo_root, window_start, ab_pathspec)
+        divisor = min(ab_cfg.velocity_window_days, age) if age and age > 0 else ab_cfg.velocity_window_days
+        ab_velocity = window_commits / max(divisor, 1)
+
     for path in discovered:
         proposed_path = _misplaced_superpowers_proposal(path)
         if proposed_path is None:
@@ -277,6 +296,39 @@ def build_index_health(repo: Path, config: Config, db_path: Path) -> IndexHealth
                     recommended_skill="status-reconciler",
                 )
             )
+        if (
+            ab_enabled
+            and (doc.kind or "").lower() in ("spec", "plan")
+            and doc.status is not None
+            and doc.status not in _LIFECYCLE_CANDIDATE_STATUSES
+        ):
+            anchor = doc.last_verified
+            if anchor is None:
+                anchor = git_mtime(repo_root, path)
+            if anchor is not None:
+                churn = subject_commits_since(repo_root, anchor, ab_pathspec)
+                metric = compute_abandonment(
+                    doc_anchor=anchor,
+                    age_days=(date.today() - anchor).days,
+                    subject_churn=churn,
+                    subject_velocity=ab_velocity,
+                    cfg=ab_cfg,
+                    freshness_days=config.freshness_days,
+                )
+                if metric.candidate:
+                    findings.append(
+                        IndexHealthFinding(
+                            type="abandonment_candidate",
+                            path=path,
+                            detail=(
+                                f"subject_churn={metric.subject_churn} (floor {ab_cfg.commit_floor}); "
+                                f"age={metric.age_days}d > X={metric.x_days}d at {metric.velocity:.2f}/day"
+                            ),
+                            severity="advisory",
+                            recommended_skill="doc-retirer",
+                            status=doc.status,
+                        )
+                    )
 
     reference_discovery = _safe_discover_docs(
         repo_root,
@@ -301,6 +353,7 @@ def build_index_health(repo: Path, config: Config, db_path: Path) -> IndexHealth
     counts["unsafe_markdown_sources"] = _count_type(findings, "unsafe_markdown_source")
     counts["blocked"] = sum(1 for finding in findings if finding.blocking_reasons)
     counts["field_conflicts"] = _count_type(findings, "field_conflict")
+    counts["abandonment_candidates"] = _count_type(findings, "abandonment_candidate")
 
     return IndexHealthReport(
         ok=True,
@@ -324,6 +377,7 @@ def _empty_counts() -> dict[str, int]:
         "unsafe_markdown_sources": 0,
         "blocked": 0,
         "field_conflicts": 0,
+        "abandonment_candidates": 0,
     }
 
 
