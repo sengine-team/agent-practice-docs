@@ -23,6 +23,10 @@ REQUIRED_SKILL_FILES = (
     "skills/status-reconciler/SKILL.md",
 )
 FORBIDDEN_PUBLIC_SKILL_FILES = ("skills/spec-retirer/SKILL.md",)
+REQUIRED_HOOK_FILES = (
+    "hooks/hooks.json",
+    "hooks/completion_gate.py",
+)
 
 
 def main() -> int:
@@ -89,6 +93,7 @@ def _validate_staged_marketplace(*, host: str, mode: str, errors: list[str]) -> 
             expect_skills=False,
             errors=errors,
         )
+    _validate_hook_payload(plugin_root, errors)
 
 
 def _validate_codex_marketplace(
@@ -182,6 +187,15 @@ def _validate_skill_payload(plugin_root: Path, errors: list[str]) -> None:
 
 def validate_skill_payload(plugin_root: Path, errors: list[str]) -> None:
     _validate_skill_payload(plugin_root, errors)
+
+
+def _validate_hook_payload(plugin_root: Path, errors: list[str]) -> None:
+    for relative_path in REQUIRED_HOOK_FILES:
+        _expect(
+            (plugin_root / relative_path).is_file(),
+            f"{plugin_root} missing required hook file {relative_path}",
+            errors,
+        )
 
 
 def extract_skill_process_docs(plugin_root: Path, errors: list[str]) -> set[str]:

@@ -244,6 +244,29 @@ def test_process_doc_reference_extraction_accepts_markdown_links(tmp_path: Path)
     assert references == set(PROCESS_DOCS)
 
 
+@pytest.mark.parametrize("mode", ["local", "repo"])
+def test_plugin_bundles_completion_gate_hook(tmp_path: Path, mode: str) -> None:
+    for host in ("codex", "claude"):
+        target = tmp_path / f"{host}-{mode}"
+        build_plugin.build_plugin(
+            host=host,
+            mode=mode,
+            target=target,
+            local_source=ROOT,
+            repo_url="https://github.com/sengine-team/docgraph-mcp",
+            repo_ref="v0.2.3",
+            cachebuster=None,
+        )
+        plugin_root = target / "plugins" / "docgraph"
+
+        assert (plugin_root / "hooks" / "hooks.json").is_file(), (
+            f"{host}/{mode} plugin missing hooks/hooks.json"
+        )
+        assert (plugin_root / "hooks" / "completion_gate.py").is_file(), (
+            f"{host}/{mode} plugin missing hooks/completion_gate.py"
+        )
+
+
 def _skill_process_references(plugin_root: Path) -> set[str]:
     references: set[str] = set()
     for path in WORKFLOW_SKILLS:

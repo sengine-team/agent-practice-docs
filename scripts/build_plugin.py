@@ -72,6 +72,7 @@ def build_plugin(
     plugin_root.mkdir(parents=True)
     _copy_skills(plugin_root)
     _copy_process_docs(plugin_root)
+    _copy_hooks(plugin_root)
 
     if host == "codex":
         _stage_codex(
@@ -270,6 +271,13 @@ def _copy_process_docs(plugin_root: Path) -> None:
         plugin_root / "docs" / "process",
         dirs_exist_ok=True,
     )
+
+
+def _copy_hooks(plugin_root: Path) -> None:
+    hooks_dir = plugin_root / "hooks"
+    hooks_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(ROOT / "hooks" / "hooks.json", hooks_dir / "hooks.json")
+    shutil.copy2(ROOT / "scripts" / "completion_gate.py", hooks_dir / "completion_gate.py")
 
 
 def _prepare_target(target: Path) -> None:
