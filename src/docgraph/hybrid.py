@@ -226,6 +226,7 @@ class HybridBackend:
                     "hybrid document embedding invalid (%s); skipping vector inserts",
                     validation_error,
                 )
+                _embed.record_serving_fallback(validation_error)
                 vecs = None
 
         # 1. FTS5 (always)
@@ -300,6 +301,7 @@ class HybridBackend:
     def _search_locked(
         self, query: str, statuses: list[str] | None, limit: int
     ) -> list[tuple[str, float]]:
+        _embed.record_serving_fallback(None)
         # --- BM25 (always) ---
         sql = (
             "SELECT path, bm25(docs, 0.0, 0.0, 10.0, 5.0, 1.0) AS rank FROM docs WHERE docs MATCH ?"
@@ -330,9 +332,11 @@ class HybridBackend:
             if _embed.daemon_mode_forced():
                 raise
             logger.warning("hybrid vector search failed (%s); returning BM25 results", exc)
+            _embed.record_serving_fallback(str(exc))
             return bm25_raw[:limit]
         except Exception as exc:
             logger.warning("hybrid vector search failed (%s); returning BM25 results", exc)
+            _embed.record_serving_fallback(str(exc))
             return bm25_raw[:limit]
 
         if qvec is None:
@@ -342,6 +346,7 @@ class HybridBackend:
             if _embed.daemon_mode_forced():
                 raise _embed.SemanticDaemonError(msg)
             logger.warning("hybrid query embedding invalid (%s); returning BM25 results", msg)
+            _embed.record_serving_fallback(msg)
             return bm25_raw[:limit]
 
         try:
@@ -351,6 +356,7 @@ class HybridBackend:
             ).fetchall()
         except Exception as exc:
             logger.warning("hybrid vector search failed (%s); returning BM25 results", exc)
+            _embed.record_serving_fallback(str(exc))
             return bm25_raw[:limit]
 
         # Map chunk_id → doc_path, keep best (min distance = max similarity) per doc

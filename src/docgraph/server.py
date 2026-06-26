@@ -248,7 +248,7 @@ class Tools:
         from docgraph import embed, embed_daemon
         from docgraph.db_health import read_semantic_index_health
 
-        serving_error = None  # TODO(Task 3): wire embed.last_serving_fallback()
+        serving_error = embed.last_serving_fallback()
         marker_error = embed_daemon.read_semantic_error()
         semantic_error = serving_error or marker_error
         self._ensure_graph_fresh()
@@ -364,6 +364,8 @@ class Tools:
             return result
 
     def reindex(self, *, semantic: bool = False) -> McpObject:
+        from docgraph import embed
+
         with self._lock:
             start = datetime.now()
             self.index = build_index(self.repo, self.index.config, self.db, semantic=semantic)
@@ -374,6 +376,8 @@ class Tools:
                 "duration_ms": int((datetime.now() - start).total_seconds() * 1000),
                 "warnings": sum(len(n.parse_warnings) for n in self.index.graph.nodes.values()),
                 "reindexed_at": self.index.reindexed_at,
+                "semantic_backend": "hybrid" if type(self.index.backend).__name__ == "HybridBackend" else "lexical",
+                "semantic_warning": embed.last_serving_fallback(),
             }
 
     def docgraph_semantic_daemon_status(self) -> McpObject:
@@ -500,7 +504,7 @@ def build_server(repo: Path) -> FastMCP:
 
     @mcp.tool()
     def docgraph_status(repo: str | None = None) -> McpObject:
-        """Lexical health summary: node/edge/issue counts."""
+        """Health summary: node/edge/issue counts + backend, embeddings availability, and any semantic error."""
         return lazy_tools.get(repo).status()
 
     @mcp.tool()

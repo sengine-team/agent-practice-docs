@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import os
 import sqlite3
 import subprocess
@@ -6,6 +8,7 @@ import textwrap
 import threading
 import time
 import unittest.mock as mock
+from collections.abc import Generator
 from pathlib import Path
 from typing import cast
 
@@ -38,6 +41,13 @@ CANONICAL_MCP_TOOLS = {
     "docgraph_semantic_daemon_stop",
     "docgraph_semantic_daemon_kill",
 }
+
+
+@pytest.fixture(autouse=True)
+def reset_serving_fallback() -> Generator[None, None, None]:
+    embed.record_serving_fallback(None)
+    yield
+    embed.record_serving_fallback(None)
 
 
 def _repo(tmp_path: Path) -> Path:
@@ -1540,3 +1550,10 @@ def test_semantic_reindex_pinned_disabled_does_not_import_torch(tmp_path: Path) 
     assert lines[0] == "False", result.stdout
     assert lines[1] == "False"
     assert not import_marker.exists()
+
+
+def test_reindex_reports_selected_backend(tmp_path: Path) -> None:
+    tools = build_tools(_repo(tmp_path))
+    out = json_object(tools.reindex(semantic=False))
+    assert out["semantic_backend"] == "lexical"
+    assert out["semantic_warning"] is None

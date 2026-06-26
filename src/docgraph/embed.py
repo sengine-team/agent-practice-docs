@@ -197,6 +197,20 @@ def _set_last_semantic_error(value: str | None) -> None:
     _STATE.last_error = value
 
 
+_serving_fallback: str | None = None
+
+
+def record_serving_fallback(message: str | None) -> None:
+    """Record or clear the most recent server-side serving fallback reason."""
+    global _serving_fallback
+    _serving_fallback = message
+
+
+def last_serving_fallback() -> str | None:
+    """Most recent server-side serving fallback reason, or None when serving is healthy."""
+    return _serving_fallback
+
+
 def _embed_load_timeout_sec() -> float:
     raw = os.environ.get("DOCGRAPH_EMBED_LOAD_TIMEOUT_SEC")
     if raw is None:
