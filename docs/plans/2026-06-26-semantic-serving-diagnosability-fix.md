@@ -465,21 +465,102 @@ git commit -m "fix(status): surface swallowed server-side semantic fallbacks in 
 
 ## Stage C — Serving fix + daemon reaper (behind Gate 2)
 
-### Task 5: Fix the confirmed serving defect (branch chosen by Task 4)
+### Task 5: Stop embedding empty chunks (CONFIRMED cause — Task 4 verdict 2026-06-26)
 
-> Written **after** Task 4. The branch is evidence-selected, not guessed; each branch begins with a failing-first regression test for the confirmed cause. Only one branch is implemented.
+> **Stage B verdict (D-REFUTED, neither original branch):** `embed_query` is healthy
+> (unit-norm, distinct; cosine 0.34 between the two test queries) and the fusion
+> math/backend selection are correct. The real defect is **empty-chunk embedding at
+> index time**: `chunk_doc` emits heading-only sections with `text=""`, the indexer
+> embeds them, and `embed("")` returns ONE identical unit-norm vector — **27 such
+> chunks** (body_hash `e3b0c442…` = SHA-256("")) collapse to a single KNN point.
+> With empty BM25, the nearest-k ties at one distance and fusion yields the constant
+> `0.4999999989…`. Full per-query distance distribution is well spread (min 0.5373 /
+> median 0.6354 / max 0.7676) — only the empty-chunk cluster ties. Evidence: spec
+> Resolution § "D4 runtime verdict".
 
-**Task 5a (if D-CONFIRMED — degenerate `embed_query`):**
-- **Files:** `src/docgraph/embed.py` and/or `src/docgraph/embed_daemon.py` (the `embed_query`/daemon `embed_query` op); Test: `tests/test_embed.py` or `tests/test_embed_daemon.py`.
-- [ ] Failing test: assert `embed_query("graveyard decommission sunset mothball discarded paperwork")` returns a finite, unit-norm, **non-constant** 1024-vector that differs from `embed_query("rolling reader state")` beyond `_EPS` (distinguishes a real embedding from a degenerate/constant one). Run; confirm it fails for the cause Task 4 found (e.g. fp16 collapse, missing normalization, a daemon op returning a stub).
-- [ ] Implement the minimal fix at the source Task 4 identified (e.g. correct dtype/normalization in the daemon `embed_query`, or fix the daemon response coercion). Re-run.
+**Root location:** `src/docgraph/chunk.py` `chunk_doc` — the heading path
+(`chunk.py:112-113`) appends `(heading, "")` when a heading has no body, while the
+no-heading path (`chunk.py:103`) already filters `if c.strip()`. The fix makes the
+heading path consistent: **never emit a section whose text is empty after strip.**
+This is the most fundamental fix — it corrects all three `_index_locked`
+derivation points (`hybrid.py:188,195,214`) and the change-detection `len(sections)`
+comparison atomically, with no risk of a count mismatch.
 
-**Task 5b (if D-REFUTED — hybrid not selected at serve):**
-- **Files:** `src/docgraph/indexer.py` (backend selection ~387-408) and/or `src/docgraph/server.py` (`_ensure_fresh(semantic=True)` latch); Test: `tests/test_indexer.py` / `tests/test_server.py`.
-- [ ] Failing test: with semantic available, `find_docs` must bind a `HybridBackend` and a zero-lexical-overlap query must return doc-distinct (non-tied) scores. Run; confirm it fails.
-- [ ] Implement the minimal selection/latching fix Task 4 identified. Re-run.
+**Files:**
+- Modify: `src/docgraph/chunk.py` (`chunk_doc`, ~112-113 and the ~120 fallback)
+- Test: `tests/test_chunk.py` (unit), `tests/test_hybrid.py` (integration regression)
 
-- [ ] **Common:** `make lint-check && make typecheck && make test`; commit `fix(semantic): <confirmed cause> — restore distinct vector ranking`.
+- [ ] **Step 1: Failing tests.**
+
+```python
+# tests/test_chunk.py (addition)
+def test_heading_only_section_is_not_emitted_as_empty() -> None:
+    # Two adjacent headings: the first has no body. chunk_doc must NOT emit ("A","").
+    body = "# A\n\n## B\n\nreal content here\n"
+    sections = chunk_doc(body)
+    assert all(text.strip() for _heading, text in sections)
+    assert ("A", "") not in sections
+
+
+def test_wholly_empty_body_emits_no_sections() -> None:
+    assert chunk_doc("   \n\n  ") == []
+```
+
+```python
+# tests/test_hybrid.py (addition — real embedding path)
+def test_index_does_not_store_duplicate_empty_chunk_vectors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _skip_if_no_semantic()
+    be = HybridBackend(tmp_path / "idx.db")
+    nodes = [
+        Node(path="a.md", title="A", status=Status.active),
+        Node(path="b.md", title="B", status=Status.active),
+    ]
+    # Heading-only sections (empty bodies) historically embedded as identical embed("").
+    bodies = {
+        "a.md": "# Heading One\n\n## Heading Two\n\nrolling reader state design\n",
+        "b.md": "# Solo\n\n## Empty\n\n## Also Empty\n\nunrelated content\n",
+    }
+    be.index(nodes, bodies)
+    # No chunk_meta row may carry the SHA-256("") body_hash (hashlib.sha256(b"")[:16]).
+    empty_hash = __import__("hashlib").sha256(b"").hexdigest()[:16]
+    n_empty = be.con.execute(
+        "SELECT COUNT(*) FROM chunk_meta WHERE body_hash=?", (empty_hash,)
+    ).fetchone()[0]
+    assert n_empty == 0
+```
+
+- [ ] **Step 2: Run to verify failure.**
+
+Run: `make test-single TEST='tests/test_chunk.py -k empty'` (fails: empty section emitted) and `'tests/test_hybrid.py -k duplicate_empty'` (fails on GPU env: empty-chunk rows present). Expected RED for the right reason.
+
+- [ ] **Step 3: Implement** in `src/docgraph/chunk.py`:
+
+```python
+        # heading path (~112): only emit when the section body is non-empty
+        if not section_body:
+            continue
+        if _estimate_tokens(section_body) <= max_tokens:
+            sections.append((heading_text, section_body))
+        else:
+            ...
+```
+
+and the final fallback (~120):
+
+```python
+    if sections:
+        return sections
+    tail = body.strip()
+    return [(None, tail)] if tail else []
+```
+
+(`_split_paragraphs`/sub-chunk path already guards `if chunk.strip()`.)
+
+- [ ] **Step 4: Run to verify pass** — both nodes green; then `make lint-check && make typecheck && make test` (full suite, since `chunk_doc`'s output shape change could ripple into `tests/test_chunk.py` and the hybrid incremental tests).
+
+- [ ] **Step 5: Commit** `fix(chunk): drop empty heading-only sections so empty-chunk embeddings stop poisoning vector KNN`.
 
 ### Task 6: Reap the embed daemon (scoped, no asyncio race)
 

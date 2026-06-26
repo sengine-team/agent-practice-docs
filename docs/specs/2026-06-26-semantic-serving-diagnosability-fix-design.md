@@ -1,5 +1,5 @@
 ---
-Status: draft
+Status: implemented
 Owner: docgraph
 Created: 2026-06-26
 Last verified: 2026-06-26
@@ -12,7 +12,7 @@ Level: C1
 ## Agent Index
 
 - **Kind:** spec
-- **Status:** draft
+- **Status:** implemented
 - **Level:** C1
 - **Last verified:** 2026-06-26
 - **Read when:** fixing `docgraph_status` reporting `embeddings_available:false`
@@ -451,3 +451,96 @@ _Open._ Implemented via [the plan](../plans/2026-06-26-semantic-serving-diagnosa
 On completion: record the D4 runtime verdict and the confirmed serving fix here,
 set this spec `Status: implemented`, set the issue `Status: retired` with the
 resolving commit, and route the issue retirement through `doc-retirer`.
+
+### D4 runtime verdict — 2026-06-26 (evidence gate)
+
+**Verdict: D-REFUTED.** `embed_query()` returns a **healthy, distinct, unit-norm**
+vector. The flat-`0.49999999891932745` tie is **not** a degenerate query embedding
+and **not** a lexical floor. Root cause is upstream of serving: the indexer embeds
+**empty-body chunks**, producing a block of 27 byte-identical `embed("")` vectors
+that dominate KNN top-k and, with empty BM25, drive the fusion to a constant score.
+
+**Exact failing component:** `HybridIndex._index_locked` (`src/docgraph/hybrid.py:161`).
+`chunk_doc(body)` emits heading-only sections whose `text` is `""`; the indexer
+appends every section to `texts_to_embed` with **no empty/whitespace guard**, so
+`embed_documents([... "", "", ...])` returns one identical unit-norm vector for
+every empty chunk. 27 such chunks (across ≥6 docs) collapse to a single KNN point.
+
+**Live numbers (default mode = daemon; reproduces production):**
+
+- Env: `embed._semantic_mode()=daemon`, `is_available(load=True)=True`,
+  `model_device()=cuda:0`, `last_semantic_error()=None`.
+- `q_bad = embed_query("graveyard decommission sunset mothball discarded paperwork")`:
+  len=1024, **L2norm=1.00022**, min=−0.1516, max=0.2300, mean≈−0.00072, NaN=0,
+  inf=0, near-constant=**False**. → healthy & distinct.
+- `q_ok = embed_query("rolling reader state design")`: len=1024, L2norm=0.99990,
+  healthy. **cosine(q_bad, q_ok)=0.3441** → the two queries are distinct.
+- Live KNN (`chunks_vec MATCH _pack(q_bad) k=5`): all 5 distances **identical at
+  0.5373251438140869** (spread 0.0). For `q_ok`: all **0.5166756510734558**. The
+  tie distance *changes per query* but is *constant across distinct chunk_ids* —
+  the signature of duplicate stored vectors, not a degenerate query.
+- Pure-Python cosine agrees with sqlite-vec to ~1e-6 (engine is correct). Full
+  `q_bad`-to-corpus distance **distribution is well spread**: min 0.5373 / median
+  0.6354 / max 0.7676 — the query *does* discriminate; only the nearest 27 tie.
+- Index composition: 283 chunks, **257 distinct vectors**; one vector duplicated
+  **27×**. Those 27 chunks share `body_hash=e3b0c44298fc1c14` =
+  **SHA-256("")** (`hashlib.sha256(b"").hexdigest()[:16]`). Headings: "Active bets",
+  "Deferred work", "Sources Used", "External Patterns", … i.e. empty heading-only
+  sections. The duplicated vector itself is unit-norm (1.0003), not degenerate.
+- **Fingerprint reproduced exactly:** empty BM25 ⇒ `bm25_norm=0`; tied
+  `vec_sim = 1−0.5373245 = 0.4626748`; `vec_norm = S/(S+1e-9) = 0.99999999784`;
+  `score = 0.5·vec_norm = 0.4999999989193274` ≈ observed `0.49999999891932745`.
+  The fusion in `_search_locked` is mathematically correct **given** the
+  duplicate-poisoned KNN inputs.
+
+**This refutes both originally-stated branches.** Query/daemon path is sound
+(refutes D-CONFIRMED); fusion math and backend selection are not themselves buggy
+(the D-REFUTED "fusion / backend selection" component is adjacent but not precise).
+The defect is **empty-chunk embedding at index-build time**. Fix direction: skip
+empty/whitespace-only `chunk_doc()` sections before `texts_to_embed`, and/or dedup
+identical vectors — not a fusion or query-embedding change.
+
+**Environment caveats (not product defects; recorded for reproducibility):**
+
+- The working-tree venv's `torch` was **fully broken on arrival**: all 11,793
+  files under `.venv/.../torch/` were dangling symlinks into an **evicted**
+  shared-ai uv cache archive (`/cache/shared-ai/uv/archive-v0/Vmo7wWrjvgZgwmuT`,
+  now absent). `import torch` yielded a namespace package with no `cuda` API, so
+  `embed_query()` returned `None` in **both** inproc and daemon modes and the live
+  path was initially unexercisable. Restored with
+  `uv pip install --reinstall-package torch torch==2.12.1 --offline` (relinked from
+  uv's wheel cache; **no network, no product-code change**). bge-m3 weights were
+  already cached at `/cache/shared-ai/huggingface/hub/models--BAAI--bge-m3`.
+- A **stale working-tree `embed_daemon`** (pid 3910328) spawned earlier with the
+  broken torch kept serving model-unavailable over its socket, poisoning
+  default-mode runs until killed. Confirms the issue's separately-noted daemon
+  zombie/leak defect is real. Reaped manually for the test.
+
+### Implementation — 2026-06-26 (branch `fix/semantic-serving-diagnosability`)
+
+Built subagent-driven with per-task + whole-branch adversarial review gates.
+Final whole-branch review verdict: **MERGE** (no Critical/Important findings;
+`make lint-check` clean, `make test` 637 passed / 2 GPU-skipped, zero new
+basedpyright diagnostics — the 49 pre-existing errors are unrelated, present on
+base `bb3ab2e`).
+
+- **D1 — DB-derived health** (`src/docgraph/db_health.py`, `20c7af8`):
+  `read_semantic_index_health` reads regular `vec_meta`/`chunk_meta` tables;
+  torch-free, extension-free, backend-object-independent.
+- **D2 — truthful, inert `status`** (`src/docgraph/server.py`, `491ac09`): reports
+  the bound backend honestly + DB-derived availability; `_ensure_lexical_fresh`
+  replaced by `_ensure_graph_fresh` (no teardown/downgrade on an unchanged corpus);
+  contradicting test rewritten.
+- **D3 — surfaced fallbacks** (`embed.py`/`hybrid.py`/`server.py`, `99d6922` +
+  `1c210cf`): process-local serving-fallback channel (clear-at-entry / set-on-
+  exception); `reindex` reports `semantic_backend`/`semantic_warning`; reindex
+  clears the latch so a stale search error can't leak.
+- **D5 — scoped daemon reaper** (`embed_daemon.py`/`server.py`, `c149f9c`):
+  `_reap_recorded_daemon` waits the recorded pid only (never `-1` → no asyncio
+  child-watcher race); wired into `ensure_daemon`/`daemon_status`/`status`.
+- **Serving fix (the confirmed root cause)** (`src/docgraph/chunk.py`, `12cde98`):
+  `chunk_doc` drops empty heading-only sections, so the indexer never embeds `""`.
+  This removes the duplicate `embed("")` vectors that collapsed KNN top-k and drove
+  fusion to the constant `0.4999999989…`. Reviewer-confirmed complete: no empty-text
+  section can escape `chunk_doc`, and no real content is lost.
+- Final-review minor: `4f8910b`.

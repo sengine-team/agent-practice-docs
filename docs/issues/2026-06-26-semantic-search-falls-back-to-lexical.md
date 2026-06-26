@@ -1,5 +1,5 @@
 ---
-Status: active
+Status: retired
 Owner: docgraph
 Created: 2026-06-26
 Last verified: 2026-06-26
@@ -12,10 +12,14 @@ Level: I1
 ## Agent Index
 
 - **Kind:** issue
-- **Status:** active
+- **Status:** retired
 - **Level:** I1
 - **Last verified:** 2026-06-26
-- **Resolution:** Open / unresolved
+- **Resolution:** Resolved on branch `fix/semantic-serving-diagnosability` — root
+  cause was empty-chunk embedding poisoning KNN (not lexical fallback); fixed in
+  `chunk.py` (`12cde98`) plus the diagnosability fixes. See
+  [design spec](../specs/2026-06-26-semantic-serving-diagnosability-fix-design.md)
+  § Resolution.
 - **Severity:** High (primary feature dead) — fails silently
 - **Affected version:** `docgraph-mcp 0.5.3` (git tag `v0.5.3`)
 - **Read when:** investigating why `docgraph_search` returns lexical-only
@@ -202,3 +206,55 @@ _Open — design + plan written, implementation pending._
 When implemented: set frontmatter + Agent Index `Status: retired`, record the
 runtime verdict + resolving commit here, and route the retirement through
 `doc-retirer`.
+
+### Runtime verdict — 2026-06-26 (D4 evidence gate): **D-REFUTED**
+
+The live embedding path was exercised against this exact index in **default
+(daemon) mode**. Findings **overturn this issue's "core finding."** The `~0.5`
+tie is **not a lexical floor** and **not a degenerate query embedding** — it is the
+**semantic/hybrid fusion path** producing a constant score from a
+**duplicate-poisoned index**:
+
+- **`embed_query()` is healthy.** `q_bad` ("graveyard decommission sunset mothball
+  discarded paperwork"): 1024-dim, L2norm **1.00022**, no NaN/inf, not constant.
+  `q_ok` ("rolling reader state design"): L2norm 0.99990. **cosine(q_bad,q_ok)=0.3441**
+  → distinct, well-formed vectors. The query/daemon path works once the model loads.
+- **The KNN engine is correct.** Pure-Python cosine and sqlite-vec agree to ~1e-6.
+  The full `q_bad`→corpus distance distribution is well spread
+  (min 0.5373 / median 0.6354 / max 0.7676) — the query *does* discriminate.
+- **Root cause — duplicate empty-chunk embeddings.** The index has 283 chunks but
+  only **257 distinct vectors**; **one vector is duplicated 27×**. All 27 share
+  `body_hash=e3b0c44298fc1c14` = **SHA-256 of the empty string**. They are
+  empty heading-only sections ("Active bets", "Deferred work", "Sources Used",
+  "External Patterns", …) across ≥6 docs. The indexer
+  (`HybridIndex._index_locked`, `src/docgraph/hybrid.py:161`) appends every
+  `chunk_doc()` section to `texts_to_embed` **with no empty-text guard**, so
+  `embed("")` returns one identical unit-norm vector for all 27. They dominate
+  KNN top-k and **tie at exactly the same distance** (0.5373251438140869 for
+  `q_bad`; 0.5166756510734558 for `q_ok`).
+- **Fingerprint reproduced exactly.** Empty BM25 ⇒ `bm25_norm=0`; tied cosine
+  `S=0.4626748` ⇒ `vec_norm=S/(S+1e-9)=0.99999999784` ⇒
+  `score=0.5·vec_norm=0.4999999989193274` ≈ the reported `0.49999999891932745`.
+
+**Implications for this issue's "Defects to fix" / hypotheses:**
+
+- Hypotheses #1 (sqlite-vec not loaded) and #2 (daemon unhealthy) are **not** the
+  cause of the `~0.5` tie. sqlite-vec loads fine; the daemon serves healthy vectors
+  once torch loads. The `embeddings_available:false` / `backend:"lexical"` *status*
+  signal is a separate diagnosability defect (per the design doc), but the **search
+  result tie is the semantic path**, not lexical.
+- **The real product fix** is index-build hygiene: skip empty/whitespace-only
+  `chunk_doc()` sections before embedding (and/or dedup identical vectors), so
+  empty chunks never enter `chunks_vec`. This is a **separate gated step** (no
+  product code was changed in this gate).
+- The daemon **zombie/leak** noted above is corroborated: a stale working-tree
+  `embed_daemon` (pid 3910328) kept serving model-unavailable over its socket until
+  manually reaped.
+
+**Environment caveat:** the venv's `torch` arrived fully broken — 11,793 dangling
+symlinks into an evicted shared-ai uv cache archive (`…/archive-v0/Vmo7wWrjvgZgwmuT`),
+so `embed_query()` returned `None` in both inproc and daemon modes until torch was
+relinked from uv's wheel cache (`uv pip install --reinstall-package torch
+torch==2.12.1 --offline`; no network, no product-code change). bge-m3 weights were
+already cached locally. Full numbers in the
+[design doc Resolution](../specs/2026-06-26-semantic-serving-diagnosability-fix-design.md).
