@@ -5,7 +5,8 @@
 - **Status:** active
 - **Last verified:** 2026-06-26
 - **Read when:** starting docgraph work, retrieving repo docs, checking doc
-  lifecycle state, or updating docgraph-managed context.
+  lifecycle state, updating docgraph-managed context, or before creating or
+  editing any `.md` file.
 - **Search terms:** docgraph rules, retrieval ladder, lifecycle semantics,
   context bootstrap, write safety.
 

@@ -1,11 +1,17 @@
 ---
 name: using-docgraph
-description: Use when starting work in a repo containing DOCGRAPH.md or docgraph.toml, when the user mentions docgraph or docgraph-mcp, or when doing docs/specs/plans/context/retrieval/governance work.
+description: Use when starting work in a repo containing DOCGRAPH.md or docgraph.toml, when the user mentions docgraph or docgraph-mcp, when doing docs/specs/plans/context/retrieval/governance work, or before creating or editing any Markdown (.md) file.
 ---
 
 # using-docgraph
 
 Use this as the docgraph entrypoint.
+
+**Before creating or editing any `.md` file**, apply `DOCGRAPH.md`'s "Authoring
+docs (indexable by default)" rule — give the file a metadata block, link it, and
+stage it so it indexes cleanly — unless it is build-consumption markdown
+(templates, generated fragments), which you exclude via `docgraph.toml` or a
+top-of-file `<!-- docgraph: ignore -->` marker.
 
 Before task actions:
 
