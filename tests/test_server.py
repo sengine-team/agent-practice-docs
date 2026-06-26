@@ -71,6 +71,21 @@ def _docs_db(path: Path, rows: list[str]) -> None:
         con.close()
 
 
+def _seed_vectors(db_path: Path, count: int) -> None:
+    con = sqlite3.connect(str(db_path))
+    con.execute("CREATE TABLE IF NOT EXISTS vec_meta (model_id TEXT, revision TEXT, dim INTEGER)")
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS chunk_meta ("
+        " chunk_id INTEGER PRIMARY KEY AUTOINCREMENT, doc_path TEXT NOT NULL,"
+        " heading TEXT, body_hash TEXT NOT NULL)"
+    )
+    con.execute("INSERT INTO vec_meta(model_id, revision, dim) VALUES (?,?,?)", (embed.MODEL_ID, "r", 1024))
+    for i in range(count):
+        con.execute("INSERT INTO chunk_meta(doc_path, heading, body_hash) VALUES (?,?,?)", (f"d{i}.md", None, "h"))
+    con.commit()
+    con.close()
+
+
 def test_find_and_get_doc(tmp_path: Path) -> None:
     tools = build_tools(_repo(tmp_path))
     hits = tools.find_docs("reader state")
@@ -921,6 +936,7 @@ def test_docgraph_reindex_is_lexical_by_default(tmp_path: Path) -> None:
 
 
 def test_docgraph_status_stays_lexical_after_semantic_reindex(tmp_path: Path) -> None:
+    """After reindex(semantic=True) then status() on an unchanged corpus, no trailing rebuild."""
     import asyncio
 
     import docgraph.server as _srv
@@ -938,11 +954,13 @@ def test_docgraph_status_stays_lexical_after_semantic_reindex(tmp_path: Path) ->
     with mock.patch.object(_srv, "build_index", wrapped_build_index):
         mcp = _srv.build_server(repo)
         asyncio.run(mcp.call_tool("docgraph_reindex", {"repo": str(repo), "semantic": True}))
+        count_after_reindex = len(calls)
         status = _mcp_object(asyncio.run(mcp.call_tool("docgraph_status", {"repo": str(repo)})))
 
-    assert status["backend"] == "lexical"
+    # status() on an unchanged corpus must not trigger another build_index call
+    assert len(calls) == count_after_reindex
+    # semantic_error key is always present in the status payload
     assert "semantic_error" in status
-    assert calls[-1] is False
 
 
 def test_repeated_docgraph_status_calls_do_not_rebuild_unchanged_repo(tmp_path: Path) -> None:
@@ -966,6 +984,51 @@ def test_repeated_docgraph_status_calls_do_not_rebuild_unchanged_repo(tmp_path: 
         asyncio.run(mcp.call_tool("docgraph_status", {"repo": str(repo)}))
 
     assert calls == [False]
+
+
+def test_status_does_not_tear_down_hybrid_on_unchanged_corpus(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import docgraph.server as build_index_module
+
+    pytest.importorskip("sqlite_vec")
+    from docgraph.hybrid import HybridBackend
+
+    tools = build_tools(_repo(tmp_path))
+    tools.index.backend = HybridBackend(tools.db)
+    tools.semantic = True
+    bound = tools.index.backend
+    calls: list[bool] = []
+    real_build = build_index_module.build_index
+
+    def spy_build(
+        repo_root: Path, config: Config, db_path: Path, *, semantic: bool = False
+    ) -> Index:
+        calls.append(True)
+        return real_build(repo_root, config, db_path, semantic=semantic)
+
+    monkeypatch.setattr("docgraph.server.build_index", spy_build)
+    out = json_object(tools.status())
+    assert tools.index.backend is bound             # not rebuilt
+    assert tools.semantic is True                   # not downgraded
+    assert calls == []                              # build_index never called
+    assert out["backend"] == "hybrid"
+
+
+def test_status_reports_disk_embeddings_even_when_backend_is_lexical(tmp_path: Path) -> None:
+    tools = build_tools(_repo(tmp_path))            # cold = lexical
+    _seed_vectors(tools.db, 283)
+    out = json_object(tools.status())
+    assert out["backend"] == "lexical"
+    assert out["embeddings_available"] is True
+    assert out["vector_count"] == 283
+
+
+def test_status_is_torch_free(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sys.modules, "torch", None)  # any `import torch` now raises
+    tools = build_tools(_repo(tmp_path))
+    out = json_object(tools.status())                # must not raise
+    assert set(out) >= {"backend", "embeddings_available", "vector_count", "semantic_error"}
 
 
 def test_docgraph_graph_json_returns_structured_payload(tmp_path: Path) -> None:

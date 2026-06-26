@@ -147,11 +147,11 @@ class Tools:
                 self.index = build_index(self.repo, self.index.config, self.db, semantic=semantic)
                 self.semantic = semantic
 
-    def _ensure_lexical_fresh(self) -> None:
-        if not self.semantic and current_mtimes(self.repo, self.index.config) == self.index.mtimes:
+    def _ensure_graph_fresh(self) -> None:
+        if current_mtimes(self.repo, self.index.config) == self.index.mtimes:
             return
         with self._lock:
-            if self.semantic or current_mtimes(self.repo, self.index.config) != self.index.mtimes:
+            if current_mtimes(self.repo, self.index.config) != self.index.mtimes:
                 self.index = build_index(self.repo, self.index.config, self.db, semantic=False)
                 self.semantic = False
 
@@ -239,27 +239,34 @@ class Tools:
             )
 
     def status(self) -> McpObject:
-        """Lexical health summary without importing semantic dependencies.
+        """Health summary: DB-derived semantic state, honest backend type, no torch import.
 
-        Surfaces an optional ``semantic_error`` read from the daemon's persisted marker
-        (no torch import, no daemon spawn), so the lexical backend invariant is preserved.
+        Reads semantic index health from plain sqlite3 tables (no sqlite_vec, no torch).
+        Does not spawn or poll the daemon. Preserves a live hybrid backend when the
+        corpus is unchanged.
         """
-        # embed_daemon imports docgraph.embed but not torch; read_semantic_error only reads
-        # a marker file, so the no-torch invariant holds.
-        from docgraph import embed_daemon
+        from docgraph import embed, embed_daemon
+        from docgraph.db_health import read_semantic_index_health
 
-        semantic_error = embed_daemon.read_semantic_error()
-        self._ensure_lexical_fresh()
+        serving_error = None  # TODO(Task 3): wire embed.last_serving_fallback()
+        marker_error = embed_daemon.read_semantic_error()
+        semantic_error = serving_error or marker_error
+        self._ensure_graph_fresh()
         with self._lock:
+            health = read_semantic_index_health(self.db)
+            backend = "hybrid" if type(self.index.backend).__name__ == "HybridBackend" else "lexical"
             issue_count = len(list_issues(self.index))
             return {
                 "node_count": len(self.index.graph.nodes),
                 "edge_count": len(self.index.graph.edges),
                 "issue_count": issue_count,
                 "reindexed_at": self.index.reindexed_at,
-                "backend": "lexical",
-                "embeddings_available": False,
-                "device": None,
+                "backend": backend,
+                "embeddings_available": health.embeddings_available,
+                "vector_count": health.vector_count,
+                "model_id": health.model_id,
+                "revision": health.revision,
+                "device": embed.model_device(),
                 "semantic_error": semantic_error,
             }
 
