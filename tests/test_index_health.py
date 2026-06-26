@@ -10,7 +10,8 @@ from pathlib import Path
 import pytest
 
 from docgraph.config import Config, WorkflowConfig
-from docgraph.index_health import IndexHealthFinding, build_index_health
+from docgraph.index_health import IndexHealthFinding, build_index_health, _doc_health  # type: ignore[attr-defined]
+from docgraph.parse import parse_markdown
 from tests.conftest import make_git_repo
 
 ROOT_SRC = Path(__file__).resolve().parents[1] / "src"
@@ -408,3 +409,9 @@ def test_unreconciled_conflict_doc_is_lifecycle_candidate(tmp_path: Path):
     lc = _findings_of_type("lifecycle_candidate", report.findings)[0]
     assert lc.status == "implemented"
     assert "conflict" in lc.detail
+
+
+def test_doc_health_resolves_kind(tmp_path: Path):
+    parsed = parse_markdown("---\nKind: spec\nStatus: draft\n---\n# A\n")
+    dh = _doc_health("docs/specs/a.md", parsed, tmp_path, Config(roots=["docs"]))
+    assert dh.kind == "spec"

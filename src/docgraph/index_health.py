@@ -142,6 +142,7 @@ class _DocHealth:
     provenance: Literal["declared", "inferred"]
     last_verified: date | None
     stale_since: date | None
+    kind: str | None = None
     field_conflicts: tuple[FieldConflict, ...] = ()
 
 
@@ -433,6 +434,7 @@ def _doc_health(path: str, parsed: ParsedDoc, repo_root: Path, config: Config) -
         and date.today() - last_verified > timedelta(days=config.freshness_days)
         else None
     )
+    kind = _first_key("kind", block, metadata, inferred)
     field_conflicts = tuple(detect_field_conflicts(block, metadata))
     return _DocHealth(
         path=path,
@@ -441,6 +443,7 @@ def _doc_health(path: str, parsed: ParsedDoc, repo_root: Path, config: Config) -
         provenance=provenance,
         last_verified=last_verified,
         stale_since=stale_since,
+        kind=kind,
         field_conflicts=field_conflicts,
     )
 
