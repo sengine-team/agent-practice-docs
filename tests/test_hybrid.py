@@ -589,6 +589,31 @@ def test_hybrid_fusion_four_doc_ranking(tmp_path: Path) -> None:
         )
 
 
+def test_index_does_not_store_duplicate_empty_chunk_vectors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _skip_if_no_semantic()
+    be = HybridBackend(tmp_path / "idx.db")
+    nodes = [
+        Node(path="a.md", title="A", status=Status.active),
+        Node(path="b.md", title="B", status=Status.active),
+    ]
+    # Heading-only sections (empty bodies) historically embedded as identical embed("").
+    bodies = {
+        "a.md": "# Heading One\n\n## Heading Two\n\nrolling reader state design\n",
+        "b.md": "# Solo\n\n## Empty\n\n## Also Empty\n\nunrelated content\n",
+    }
+    be.index(nodes, bodies)
+    # No chunk_meta row may carry the SHA-256("") body_hash (hashlib.sha256(b"")[:16]).
+    import hashlib
+
+    empty_hash = hashlib.sha256(b"").hexdigest()[:16]
+    n_empty = be.con.execute(
+        "SELECT COUNT(*) FROM chunk_meta WHERE body_hash=?", (empty_hash,)
+    ).fetchone()[0]
+    assert n_empty == 0
+
+
 # --- serving fallback channel ---
 
 

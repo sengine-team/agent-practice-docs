@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from docgraph.chunk import chunk_doc
 
 
@@ -54,6 +56,18 @@ def test_headingless_short_doc_single_section():
     assert len(sections) == 1
     assert sections[0][0] is None
     assert "short document" in sections[0][1]
+
+
+def test_heading_only_section_is_not_emitted_as_empty() -> None:
+    # Two adjacent headings: the first has no body. chunk_doc must NOT emit ("A","").
+    body = "# A\n\n## B\n\nreal content here\n"
+    sections = chunk_doc(body)
+    assert all(text.strip() for _heading, text in sections)
+    assert ("A", "") not in sections
+
+
+def test_wholly_empty_body_emits_no_sections() -> None:
+    assert chunk_doc("   \n\n  ") == []
 
 
 def test_single_oversized_paragraph_without_blank_lines_splits() -> None:
