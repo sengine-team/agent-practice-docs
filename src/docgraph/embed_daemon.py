@@ -200,9 +200,17 @@ def ensure_daemon(path: Path | None = None) -> None:
         try:
             if _can_connect(target):
                 return
+            # Capture the recorded pid before stale cleanup may remove the metadata file.
+            _pid_to_reap: int | None = None
+            try:
+                _pid_to_reap = _read_metadata(target).pid
+            except Exception:
+                pass
             if _lstat(target) is None:
                 _remove_stale_metadata_or_raise(target)
             _remove_stale_socket_or_raise(target)
+            # Reap any zombie left by the previous daemon before spawning a replacement.
+            _reap_recorded_daemon(_pid_to_reap)
             nonce = secrets.token_urlsafe(32)
             env = dict(os.environ)
             env["DOCGRAPH_EMBED_DAEMON"] = "1"
@@ -295,6 +303,7 @@ def daemon_status(path: Path | None = None) -> JsonObject:
         return status
     status["has_nonce"] = metadata.nonce is not None
     status["pid"] = metadata.pid
+    _reap_recorded_daemon(metadata.pid)
     binding_error = _metadata_binding_error(metadata, target) if metadata_stat is not None else None
     if binding_error is not None:
         status["metadata_binding_error"] = binding_error
@@ -502,6 +511,20 @@ def kill_daemon(
     if cleanup_error is not None:
         response["cleanup_error"] = cleanup_error
     return response
+
+
+def reap_recorded_daemon_if_any() -> None:
+    """Read the recorded daemon pid from metadata and reap it if it is a zombie.
+
+    Torch-free, never spawns the daemon. Intended for periodic health callers (e.g.
+    ``docgraph_status``) so an idle-TTL exit does not leave a zombie until the next
+    ``ensure_daemon`` or ``daemon_status`` call.
+    """
+    try:
+        pid = _read_metadata(socket_path()).pid
+    except Exception:
+        return
+    _reap_recorded_daemon(pid)
 
 
 def serve(
@@ -879,6 +902,23 @@ def _pid_is_alive(pid: int) -> bool:
     except PermissionError:
         return True
     return True
+
+
+def _reap_recorded_daemon(pid: int | None) -> None:
+    """Best-effort reap of the recorded daemon pid only.
+
+    Uses WNOHANG so it never blocks. Targets the specific recorded pid only — never -1 —
+    so it cannot steal children that asyncio's child watcher owns in the FastMCP server.
+    No-op when: pid is None or <= 0, on non-POSIX (no os.waitpid/os.WNOHANG), on a
+    still-living pid (WNOHANG returns (0, 0)), or when the pid was already reaped/not
+    ours (swallows ChildProcessError/OSError).
+    """
+    if pid is None or pid <= 0 or not hasattr(os, "waitpid") or not hasattr(os, "WNOHANG"):
+        return
+    try:
+        os.waitpid(pid, os.WNOHANG)
+    except (ChildProcessError, OSError):
+        pass
 
 
 def _process_command(pid: int) -> list[str] | None:

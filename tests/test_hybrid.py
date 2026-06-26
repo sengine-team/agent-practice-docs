@@ -5,6 +5,8 @@ Semantic test MUST exercise real GPU path (RTX 3070 Ti available).
 
 from __future__ import annotations
 
+import hashlib
+from collections.abc import Generator
 from pathlib import Path
 from typing import cast
 
@@ -12,6 +14,15 @@ import pytest
 
 from docgraph.hybrid import HybridBackend
 from docgraph.model import Node, Status
+
+
+@pytest.fixture(autouse=True)
+def reset_serving_fallback() -> Generator[None, None, None]:
+    from docgraph import embed
+
+    embed.record_serving_fallback(None)
+    yield
+    embed.record_serving_fallback(None)
 
 
 def _small_hybrid_backend(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> HybridBackend:
@@ -577,3 +588,55 @@ def test_hybrid_fusion_four_doc_ranking(tmp_path: Path) -> None:
         assert scores["vec_only.md"] >= 0.0, (
             f"vec_only must not get a negative fused score, got {scores['vec_only.md']}"
         )
+
+
+def test_index_does_not_store_duplicate_empty_chunk_vectors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _skip_if_no_semantic()
+    be = HybridBackend(tmp_path / "idx.db")
+    nodes = [
+        Node(path="a.md", title="A", status=Status.active),
+        Node(path="b.md", title="B", status=Status.active),
+    ]
+    # Heading-only sections (empty bodies) historically embedded as identical embed("").
+    bodies = {
+        "a.md": "# Heading One\n\n## Heading Two\n\nrolling reader state design\n",
+        "b.md": "# Solo\n\n## Empty\n\n## Also Empty\n\nunrelated content\n",
+    }
+    be.index(nodes, bodies)
+    # No chunk_meta row may carry the SHA-256("") body_hash (hashlib.sha256(b"")[:16]).
+    empty_hash = hashlib.sha256(b"").hexdigest()[:16]
+    n_empty = be.con.execute(
+        "SELECT COUNT(*) FROM chunk_meta WHERE body_hash=?", (empty_hash,)
+    ).fetchone()[0]
+    assert n_empty == 0
+
+
+# --- serving fallback channel ---
+
+
+def test_search_fallback_records_serving_reason(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from docgraph import embed
+
+    be = _small_hybrid_backend(tmp_path, monkeypatch)
+
+    def boom(_text: str) -> list[float]:
+        raise RuntimeError("vec0 exploded")
+
+    monkeypatch.setattr(embed, "embed_query", boom)
+    be.search("anything", statuses=None, limit=3)  # swallows → BM25 fallback
+    assert "vec0 exploded" in (embed.last_serving_fallback() or "")
+
+
+def test_clean_serve_clears_prior_fallback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from docgraph import embed
+
+    embed.record_serving_fallback("stale reason")
+    be = _small_hybrid_backend(tmp_path, monkeypatch)
+    be.search("rolling reader state", statuses=None, limit=3)  # no exception → clears at entry
+    assert embed.last_serving_fallback() is None

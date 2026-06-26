@@ -109,6 +109,8 @@ def chunk_doc(
         end = matches[idx + 1].start() if idx + 1 < len(matches) else len(body)
         section_body = body[start:end].strip()
 
+        if not section_body:
+            continue
         if _estimate_tokens(section_body) <= max_tokens:
             sections.append((heading_text, section_body))
         else:
@@ -117,4 +119,7 @@ def chunk_doc(
                 if chunk.strip():
                     sections.append((heading_text, chunk))
 
-    return sections if sections else [(None, body.strip())]
+    if sections:
+        return sections
+    tail = body.strip()
+    return [(None, tail)] if tail else []
