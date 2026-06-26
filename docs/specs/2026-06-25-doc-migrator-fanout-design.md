@@ -140,9 +140,10 @@ as live guidance.
   (`./`/`../` source-relative, like markdown links). A `../`-relative `evidence`
   path from a doc in `docs/context/` to an existing doc resolves and is **not**
   dangling, so the prior "evidence paths must be repo-root-relative code spans,
-  never `../`" rule is **wrong** post-F2 and must be dropped. Residual caveat
-  only: a leading-`/` evidence token still yields a malformed `//` dst — treat a
-  leading `/` as repo-root, not a code-span requirement on all evidence.
+  never `../`" rule is **wrong** post-F2 and must be dropped. The residuals track
+  also fixed leading-`/`: a `/`-prefixed evidence token now resolves repo-root-
+  relative (clamped, no malformed `//`), so no code-span requirement remains on
+  evidence paths.
 - **Stage newly written docs before reindex (still required)** under
   `mode = "git"`; an untracked new doc is not discovered until staged, so links
   to it dangle. (F1, `29cb8d9`, fixed body-bullet field parsing, which is
