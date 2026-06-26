@@ -18,3 +18,82 @@ def test_node_field_conflicts_defaults_empty_and_serializes():
 
 def c_status() -> FieldConflict:
     return FieldConflict(field="status", agent_index="draft", frontmatter="implemented")
+
+
+from docgraph.conflicts import CONFLICT_FIELDS, detect_field_conflicts
+
+
+def _fields(conflicts):
+    return {c.field for c in conflicts}
+
+
+def test_status_conflict_detected_case_insensitive():
+    # stale capitalized Agent Index vs frontmatter — must still conflict
+    assert _fields(detect_field_conflicts({"status": "Draft"}, {"status": "implemented"})) == {"status"}
+
+
+def test_status_same_value_differing_case_is_not_a_conflict():
+    assert detect_field_conflicts({"status": "Draft"}, {"status": "draft"}) == []
+
+
+def test_no_conflict_when_field_declared_on_one_side_only():
+    assert detect_field_conflicts({"status": "draft"}, {}) == []
+    assert detect_field_conflicts({}, {"status": "draft"}) == []
+
+
+def test_none_inputs_yield_no_conflicts():
+    assert detect_field_conflicts(None, {"status": "draft"}) == []
+    assert detect_field_conflicts({"status": "draft"}, None) == []
+
+
+def test_dead_status_pair_is_suppressed():
+    # retirement writer leaves frontmatter stale on purpose
+    assert detect_field_conflicts({"status": "retired"}, {"status": "implemented"}) == []
+    assert detect_field_conflicts({"status": "implemented"}, {"status": "superseded"}) == []
+
+
+def test_both_unparseable_but_different_still_flagged():
+    assert _fields(detect_field_conflicts({"status": "wip"}, {"status": "in-progress"})) == {"status"}
+
+
+def test_level_range_equals_comma_form_no_conflict():
+    assert detect_field_conflicts({"level": "C1-C2"}, {"level": "C1, C2"}) == []
+
+
+def test_level_inverted_range_no_conflict():
+    assert detect_field_conflicts({"level": "C2-C1"}, {"level": "C1-C2"}) == []
+
+
+def test_level_different_sets_conflict():
+    assert _fields(detect_field_conflicts({"level": "C1"}, {"level": "C1-C2"})) == {"level"}
+
+
+def test_kind_conflict():
+    assert _fields(detect_field_conflicts({"kind": "spec"}, {"kind": "plan"})) == {"kind"}
+
+
+def test_last_verified_same_date_no_conflict():
+    assert detect_field_conflicts({"last_verified": "2026-06-26"}, {"last_verified": "2026-06-26"}) == []
+
+
+def test_last_verified_date_vs_datetime_conflicts():
+    out = detect_field_conflicts(
+        {"last_verified": "2026-06-26"}, {"last_verified": "2027-01-01T00:00:00"}
+    )
+    assert _fields(out) == {"last_verified"}
+
+
+def test_owner_and_search_terms_are_not_detected():
+    out = detect_field_conflicts(
+        {"owner": "alice", "search_terms": "a, b"},
+        {"owner": "bob", "search_terms": "x, y"},
+    )
+    assert out == []
+    assert "owner" not in CONFLICT_FIELDS and "search_terms" not in CONFLICT_FIELDS
+
+
+def test_multiple_conflicts_returned_in_field_order():
+    out = detect_field_conflicts(
+        {"status": "draft", "kind": "spec"}, {"status": "implemented", "kind": "plan"}
+    )
+    assert [c.field for c in out] == ["status", "kind"]
