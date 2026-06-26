@@ -95,12 +95,22 @@ intent-map entries.
 
 ### kind=plan
 
-Plans are supporting evidence, not independent sources of built truth.
+A fully-implemented plan retires through the same promote-to-architecture-then-
+tombstone profile as a spec (see kind=spec), with these plan-specific rules:
 
-- Retire or complete a plan only after the associated spec, runbook, ledger, or
-  owner decision proves the outcome.
-- Do not promote plan prose to architecture unless the plan cites implemented
-  behavior that is also verified by code/tests or owner-approved evidence.
+- Only an evidence-backed implemented plan is a promotion candidate. Retire or
+  complete a plan only after the associated spec, runbook, ledger, code/tests, or
+  owner decision proves the outcome. Leave partial or active plans untouched.
+- Plans do NOT require an `## Adversarial Review` section to retire (specs do).
+  All other prerequisites still apply: a metadata block, a clean isolated
+  worktree, a link-impact check, and an existing replacement architecture doc.
+- Promote the plan's durable design/constraint prose — the realized decisions,
+  deviations, and "what actually shipped" — into the replacement architecture
+  doc. Do NOT promote checklist scaffolding: the `- [ ]` TDD steps and command
+  transcripts are disposable and must never land in the architecture doc.
+- If the plan has no unique durable content (it is wholly covered by its spec's
+  architecture doc), retire it with a tombstone pointing at that arch doc rather
+  than authoring a redundant one.
 - Keep unresolved plan work in `docs/context/intent-map.md`; do not leave it
   hidden in a retired plan.
 

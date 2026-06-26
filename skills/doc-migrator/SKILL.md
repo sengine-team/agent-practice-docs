@@ -119,10 +119,24 @@ For specs that are fully implemented or superseded:
 - Update inbound links or leave tombstones so no dangling references remain.
 
 For plans:
-- Set plan status only when the associated spec retirement or ledger evidence
-  proves the outcome.
-- Do not send standalone plans through the kind=spec profile; update or retire them as
-  supporting docs after the spec decision is resolved.
+- A plan is a first-class retirement candidate. Route an evidence-backed
+  implemented plan through `doc-retirer`'s promote-to-architecture-then-retire
+  profile (the same profile as specs, with a replacement), not merely "mark
+  implemented in place." Promote the plan's durable design/constraint prose into
+  the replacement architecture doc, then tombstone the plan with that
+  replacement.
+- Unlike a spec, a plan does NOT require an `## Adversarial Review` section to
+  retire. All other `doc-retirer` refusal rules still apply (metadata block,
+  clean isolated worktree, link-impact check, replacement exists).
+- Do not promote checklist scaffolding: a plan's `- [ ]` TDD steps and command
+  transcripts are disposable and must not land in the architecture doc. Promote
+  durable prose only.
+- If a plan's durable content is wholly covered by its spec's architecture doc,
+  retire it with a tombstone pointing at that arch doc rather than authoring a
+  redundant one.
+- Only an evidence-backed implemented plan is a promotion candidate. Set plan
+  status from the associated spec retirement, ledger, or owner evidence; leave
+  partial or active plans untouched.
 
 For non-spec docs, apply the same evidence discipline: do not delete content
 until durable truth is captured elsewhere and inbound references are handled.

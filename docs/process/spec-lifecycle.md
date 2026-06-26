@@ -86,9 +86,31 @@ The `doc-retirer` skill refuses to retire a spec without this section.
 If the section is absent, the retiring agent must either add it (by running the
 adversarial review) or record an explicit `not-applicable` marker with a reason.
 
+Plans are exempt: a `kind: plan` doc does NOT require an `## Adversarial Review`
+section to retire. A plan is an execution projection of a spec, and its
+adversarial review lives on the spec. `doc-retirer` enforces the metadata,
+clean-isolated-worktree, link-impact, and replacement-exists prerequisites for
+plans, but never the adversarial-review prerequisite.
+
 ## Retirement Procedure
 
 Full procedure: `skills/doc-retirer/SKILL.md` with the kind=spec profile.
+
+Promotion-to-architecture-then-retire applies to implemented **plans** as well
+as specs. A fully-implemented, evidence-backed plan is a first-class retirement
+candidate: promote its durable content into a replacement architecture doc, then
+tombstone the plan with that replacement — the same path specs take. Only an
+evidence-backed implemented plan qualifies; partial or active plans are left
+untouched. Plans skip the adversarial-review prerequisite (see above).
+
+A plan's **durable content** is the realized design decisions, constraints, and
+"what actually shipped" (including deviations from the spec) that a reader needs
+after the plan is done. Promote only this prose. A plan's **disposable
+scaffolding** — the `- [ ]` TDD checklist steps and command transcripts — is
+never promoted: it must not pollute the architecture doc. If a plan has no unique
+durable content (its design is wholly covered by the spec's architecture doc),
+retire it with a tombstone pointing at that arch doc rather than authoring a
+redundant one.
 
 Downstream migration gate: dogfood lifecycle checks on `docgraph-mcp` before
 running them on downstream repos. Do not retire downstream specs until CLI JSON
@@ -97,8 +119,9 @@ repos with `docgraph check --json --summary` and an optional baseline before any
 destructive retirement.
 
 Summary:
-1. Confirm metadata block + adversarial review record exist.
-2. Promote built behavior → `docs/architecture/` with evidence block.
+1. Confirm metadata block exists (and, for a spec, an adversarial review record).
+2. Promote durable built behavior → `docs/architecture/` with evidence block
+   (for a plan, promote durable prose only — never `- [ ]` scaffolding).
 3. Extract residual intent → `intent-map.md`; durable decisions → `decisions.md`.
 4. Link-impact check: `docgraph neighbors <spec>`.
 5. `docgraph reindex`; confirm zero dangling refs.
