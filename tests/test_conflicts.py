@@ -1,6 +1,20 @@
 from __future__ import annotations
 
+from pathlib import Path
+
+from docgraph.config import Config
+from docgraph.conflicts import CONFLICT_FIELDS, detect_field_conflicts
+from docgraph.indexer import build_index
 from docgraph.model import FieldConflict, Node
+from tests.conftest import make_git_repo
+
+
+def c_status() -> FieldConflict:
+    return FieldConflict(field="status", agent_index="draft", frontmatter="implemented")
+
+
+def _fields(conflicts):
+    return {c.field for c in conflicts}
 
 
 def test_field_conflict_model_fields():
@@ -14,17 +28,6 @@ def test_node_field_conflicts_defaults_empty_and_serializes():
     node2 = Node(path="docs/a.md", field_conflicts=[c_status()])
     dumped = node2.model_dump(mode="json")
     assert dumped["field_conflicts"][0]["field"] == "status"
-
-
-def c_status() -> FieldConflict:
-    return FieldConflict(field="status", agent_index="draft", frontmatter="implemented")
-
-
-from docgraph.conflicts import CONFLICT_FIELDS, detect_field_conflicts
-
-
-def _fields(conflicts):
-    return {c.field for c in conflicts}
 
 
 def test_status_conflict_detected_case_insensitive():
@@ -98,12 +101,6 @@ def test_multiple_conflicts_returned_in_field_order():
     )
     assert [c.field for c in out] == ["status", "kind"]
 
-
-from pathlib import Path
-
-from docgraph.config import Config
-from docgraph.indexer import build_index
-from tests.conftest import make_git_repo
 
 _CONFLICT_DOC = (
     "---\nStatus: implemented\n---\n\n"
