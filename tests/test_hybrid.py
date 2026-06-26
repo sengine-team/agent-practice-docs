@@ -640,3 +640,27 @@ def test_clean_serve_clears_prior_fallback(
     be = _small_hybrid_backend(tmp_path, monkeypatch)
     be.search("rolling reader state", statuses=None, limit=3)  # no exception → clears at entry
     assert embed.last_serving_fallback() is None
+
+
+def test_search_fallback_records_serving_reason_when_embed_query_returns_none(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """embed_query returning None (not raising) must still record a serving fallback.
+
+    This is distinct from test_search_fallback_records_serving_reason which tests
+    the exception (raise) path. This tests the silent-None return path that was
+    previously invisible in docgraph_status.semantic_error.
+    """
+    from docgraph import embed
+
+    be = _small_hybrid_backend(tmp_path, monkeypatch)
+
+    def returns_none(_text: str) -> list[float] | None:
+        return None
+
+    monkeypatch.setattr(embed, "embed_query", returns_none)
+    be.search("anything", statuses=None, limit=3)
+    reason = embed.last_serving_fallback()
+    assert reason is not None and len(reason) > 0, (
+        "embed_query returning None must record a non-empty serving fallback reason"
+    )
