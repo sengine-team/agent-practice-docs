@@ -123,6 +123,178 @@ def test_get_doc_excludes_body_for_safe_non_indexed_file(tmp_path: Path) -> None
     assert result["reindexed_at"]
 
 
+_SECTIONED_DOC = (
+    "# Title\n\n"
+    "## Agent Index\n\n"
+    "- **Kind:** spec\n"
+    "- **Status:** active\n\n"
+    "## Open Questions\n\n"
+    "Q1 content\n"
+    "Q2 content\n\n"
+    "## Next Steps\n\n"
+    "do things\n"
+)
+
+
+def _sectioned_repo(tmp_path: Path) -> Path:
+    return make_git_repo(tmp_path, {"docs/doc.md": _SECTIONED_DOC})
+
+
+def test_get_doc_agent_index_plus_headings_has_no_body(tmp_path: Path) -> None:
+    tools = build_tools(_sectioned_repo(tmp_path))
+    result = tools.get_doc("docs/doc.md", body_mode="agent_index+headings")
+    assert "body" not in result
+    assert result["body_mode"] == "agent_index+headings"
+    agent_index = json_object(result["agent_index"])
+    assert json_string(agent_index["kind"]) == "spec"
+    headings = json_list(result["headings"])
+    texts = {json_string(json_object(h)["text"]) for h in headings}
+    assert {"Title", "Agent Index", "Open Questions", "Next Steps"} == texts
+    first = json_object(headings[0])
+    assert {"text", "slug", "level", "line", "end_line"} <= set(first)
+
+
+def test_get_doc_section_returns_only_that_section(tmp_path: Path) -> None:
+    tools = build_tools(_sectioned_repo(tmp_path))
+    # Case-insensitive slug match: "OPEN questions" -> open-questions.
+    result = tools.get_doc("docs/doc.md", body_mode="section", heading="OPEN questions")
+    body = json_string(result["body"])
+    assert "Q1 content" in body and "Q2 content" in body
+    assert "do things" not in body  # next section excluded
+    assert "**Kind:**" not in body  # earlier section excluded
+    assert result["heading"] == "open-questions"
+    assert result["heading_text"] == "Open Questions"
+    assert result["start_line"] == 8
+    assert result["end_line"] == 13
+    assert result["truncated"] is False
+
+
+def test_get_doc_section_missing_heading_lists_available(tmp_path: Path) -> None:
+    tools = build_tools(_sectioned_repo(tmp_path))
+    result = tools.get_doc("docs/doc.md", body_mode="section", heading="Nonexistent")
+    assert "body" not in result
+    assert result["error"] == "heading_not_found"
+    assert result["requested_heading"] == "Nonexistent"
+    available = json_list(result["available_headings"])
+    slugs = {json_string(json_object(h)["slug"]) for h in available}
+    assert "open-questions" in slugs
+
+
+def test_get_doc_range_returns_exact_slice(tmp_path: Path) -> None:
+    tools = build_tools(_sectioned_repo(tmp_path))
+    result = tools.get_doc("docs/doc.md", body_mode="range", start_line=10, end_line=11)
+    assert json_string(result["body"]) == "Q1 content\nQ2 content"
+    assert result["start_line"] == 10
+    assert result["end_line"] == 11
+    assert result["truncated"] is False
+    assert result["returned_chars"] == result["total_chars"]
+
+
+@pytest.mark.parametrize(
+    ("start_line", "end_line"),
+    [(0, 5), (5, 2), (1, 9999)],
+)
+def test_get_doc_range_invalid_raises(tmp_path: Path, start_line: int, end_line: int) -> None:
+    tools = build_tools(_sectioned_repo(tmp_path))
+    with pytest.raises(ValueError):
+        tools.get_doc("docs/doc.md", body_mode="range", start_line=start_line, end_line=end_line)
+
+
+def test_get_doc_max_chars_truncates_and_reports(tmp_path: Path) -> None:
+    tools = build_tools(_sectioned_repo(tmp_path))
+    result = tools.get_doc(
+        "docs/doc.md", body_mode="section", heading="Open Questions", max_chars=10
+    )
+    assert result["truncated"] is True
+    assert result["returned_chars"] == 10
+    assert len(json_string(result["body"])) == 10
+    total = result["total_chars"]
+    assert isinstance(total, int) and total > 10
+    # The slice line span is still reported so a narrower range can follow.
+    assert result["start_line"] == 8 and result["end_line"] == 13
+
+
+def test_get_doc_negative_max_chars_raises(tmp_path: Path) -> None:
+    tools = build_tools(_sectioned_repo(tmp_path))
+    with pytest.raises(ValueError):
+        tools.get_doc("docs/doc.md", body_mode="range", start_line=1, end_line=2, max_chars=-1)
+
+
+def test_get_doc_unknown_body_mode_raises(tmp_path: Path) -> None:
+    tools = build_tools(_sectioned_repo(tmp_path))
+    with pytest.raises(ValueError):
+        tools.get_doc("docs/doc.md", body_mode="bogus")
+
+
+def test_get_doc_body_modes_read_in_memory_body_not_disk(tmp_path: Path) -> None:
+    """F2: every body mode reads index.bodies[rel], never a fresh disk read."""
+    repo = make_git_repo(tmp_path, {"docs/a.md": "# A\n\nline two\nline three\nline four\n"})
+    tools = build_tools(repo)
+    rel = "docs/a.md"
+    # Mutate the in-memory body only; disk + mtimes untouched so no rebuild fires.
+    tools.index.bodies[rel] = "# A\n\nINJECTED two\nINJECTED three\nINJECTED four\n"
+    result = tools.get_doc(rel, body_mode="range", start_line=3, end_line=4)
+    body = json_string(result["body"])
+    assert "INJECTED two" in body and "INJECTED three" in body
+    assert "line two" not in body  # proves no stray disk read
+
+
+def test_get_doc_node_gating_holds_for_every_body_mode(tmp_path: Path) -> None:
+    repo = make_git_repo(
+        tmp_path,
+        {
+            "docs/visible.md": "# Visible\n\nvisible body\n",
+            "docs/_archive/legacy.md": "# Legacy\n\narchive body\n",
+        },
+    )
+    (repo / "docgraph.toml").write_text(
+        """
+        roots = ["."]
+        mode = "git"
+        include = ["*.md", "docs/**/*.md"]
+        exclude = ["docs/_archive/**"]
+        """
+    )
+    tools = build_tools(repo)
+    for mode in (
+        "none",
+        "agent_index",
+        "headings",
+        "agent_index+headings",
+        "full",
+    ):
+        result = tools.get_doc("docs/_archive/legacy.md", body_mode=mode)
+        assert result["node"] is None, mode
+        for key in ("body", "agent_index", "headings"):
+            assert key not in result, (mode, key)
+        assert result["reindexed_at"]
+
+
+def test_get_doc_body_mode_escape_raises(tmp_path: Path) -> None:
+    tools = build_tools(_repo(tmp_path))
+    with pytest.raises(ValueError):
+        tools.get_doc("../../etc/passwd", body_mode="full")
+
+
+def test_get_doc_full_equals_include_body(tmp_path: Path) -> None:
+    tools = build_tools(_sectioned_repo(tmp_path))
+    full = tools.get_doc("docs/doc.md", body_mode="full")
+    legacy = tools.get_doc("docs/doc.md", include_body=True)
+    assert full["body"] == legacy["body"]
+    assert json_string(full["body"]) == _SECTIONED_DOC
+    assert full["truncated"] is False
+    # full ignores max_chars (matches include_body=true).
+    capped = tools.get_doc("docs/doc.md", body_mode="full", max_chars=5)
+    assert capped["body"] == full["body"]
+    assert capped["truncated"] is False
+
+
+def test_get_doc_include_body_still_returns_full_body(tmp_path: Path) -> None:
+    tools = build_tools(_repo(tmp_path))
+    doc = tools.get_doc("docs/a.md", include_body=True)
+    assert "rolling reader state" in json_string(doc["body"])
+
+
 def test_read_only_mcp_tools_do_not_request_semantic_index(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

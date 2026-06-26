@@ -33,8 +33,7 @@ from docgraph.migrate import build_migration_plan
 from docgraph.model import EdgeKind
 from docgraph.path_safety import validate_destination_path, validate_repo_relative_path
 from docgraph.repo import resolve_repo
-from docgraph.safety import resolve_within
-from docgraph.search import build_search_rows, search_docs
+from docgraph.search import build_doc_payload, build_search_rows, search_docs
 
 type McpObject = dict[str, object]
 
@@ -213,20 +212,31 @@ class Tools:
                 "reindexed_at": self.index.reindexed_at,
             }
 
-    def get_doc(self, path: str, include_body: bool = False) -> McpObject:
+    def get_doc(
+        self,
+        path: str,
+        include_body: bool = False,
+        *,
+        body_mode: str = "none",
+        heading: str | None = None,
+        start_line: int | None = None,
+        end_line: int | None = None,
+        max_chars: int = 0,
+    ) -> McpObject:
         self._ensure_fresh()
         with self._lock:
-            # Safety check always runs, regardless of include_body
-            safe = resolve_within(self.index.repo_root, self.index.config.roots, path)
-            rel = safe.relative_to(self.index.repo_root).as_posix()
-            node = self.index.graph.nodes.get(rel)
-            result: McpObject = {
-                "node": node.model_dump(mode="json") if node else None,
-                "reindexed_at": self.index.reindexed_at,
-            }
-            if include_body and node is not None:
-                result["body"] = safe.read_text(encoding="utf-8", errors="replace")
-            return result
+            # resolve_within + node-gating run inside build_doc_payload; the body
+            # for every mode is read from index.bodies (in-memory), not disk (F2).
+            return build_doc_payload(
+                self.index,
+                path,
+                body_mode=body_mode,
+                heading=heading,
+                start_line=start_line,
+                end_line=end_line,
+                max_chars=max_chars,
+                include_body=include_body,
+            )
 
     def status(self) -> McpObject:
         """Lexical health summary without importing semantic dependencies.
@@ -447,9 +457,34 @@ def build_server(repo: Path) -> FastMCP:
         )
 
     @mcp.tool()
-    def docgraph_show(path: str, include_body: bool = False, repo: str | None = None) -> McpObject:
-        """Fetch a doc's attributes and optionally its body."""
-        return lazy_tools.get(repo).get_doc(path, include_body)
+    def docgraph_show(
+        path: str,
+        body_mode: str = "none",
+        heading: str | None = None,
+        start_line: int | None = None,
+        end_line: int | None = None,
+        max_chars: int = 0,
+        include_body: bool = False,
+        repo: str | None = None,
+    ) -> McpObject:
+        """Fetch a doc's attributes and optionally a body view.
+
+        ``body_mode``: ``none`` | ``agent_index`` | ``headings`` |
+        ``agent_index+headings`` | ``section`` (with ``heading``) | ``range``
+        (with ``start_line``/``end_line``, 1-indexed inclusive) | ``full``.
+        ``max_chars`` caps section/range bodies (0 = unlimited; negative is rejected).
+        ``include_body=True`` is equivalent to ``body_mode="full"`` (back-compat).
+        Node-gating + path-escape safety run before any body work.
+        """
+        return lazy_tools.get(repo).get_doc(
+            path,
+            include_body,
+            body_mode=body_mode,
+            heading=heading,
+            start_line=start_line,
+            end_line=end_line,
+            max_chars=max_chars,
+        )
 
     @mcp.tool()
     def docgraph_graph(format: str = "json", repo: str | None = None) -> McpObject:

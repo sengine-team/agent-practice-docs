@@ -5,9 +5,20 @@ from dataclasses import dataclass
 from docgraph.indexer import Index
 from docgraph.model import Node
 from docgraph.parse import ParsedHeading, parse_markdown
+from docgraph.safety import resolve_within
+from docgraph.slug import github_slug
 from docgraph.type_defs import AgentAttrs
 
 VIEWS = ("snippet", "compact", "agent_index")
+BODY_MODES = (
+    "none",
+    "agent_index",
+    "headings",
+    "agent_index+headings",
+    "section",
+    "range",
+    "full",
+)
 
 
 @dataclass
@@ -170,3 +181,125 @@ def search_docs(
         )
     hits.sort(key=lambda h: (h.excluded_reason is not None, -h.score))
     return hits[:limit]
+
+
+def _full_heading_row(heading: ParsedHeading) -> dict[str, object]:
+    return {
+        "text": heading.text,
+        "slug": heading.slug,
+        "level": heading.level,
+        "line": heading.line,
+        "end_line": heading.end_line,
+    }
+
+
+def _cap_body(text: str, max_chars: int) -> tuple[str, int, int, bool]:
+    """Apply a positive char cap; return (body, returned_chars, total_chars, truncated)."""
+    total = len(text)
+    if max_chars > 0 and total > max_chars:
+        return text[:max_chars], max_chars, total, True
+    return text, total, total, False
+
+
+def build_doc_payload(
+    index: Index,
+    path: str,
+    *,
+    body_mode: str = "none",
+    heading: str | None = None,
+    start_line: int | None = None,
+    end_line: int | None = None,
+    max_chars: int = 0,
+    include_body: bool = False,
+) -> dict[str, object]:
+    """Build the get_doc / docgraph_show envelope (shared by MCP tools + CLI).
+
+    ``resolve_within`` runs first on every call (path-escape safety). Body-bearing
+    keys are populated only when the path resolves to an indexed doc node
+    (node-gating). Every body mode reads the in-memory ``index.bodies[rel]``, never
+    a fresh disk read, so heading line numbers and range/section slices cannot
+    desync (F2).
+    """
+    # Safety check always runs first, regardless of mode (node-gating invariant).
+    safe = resolve_within(index.repo_root, index.config.roots, path)
+    if body_mode not in BODY_MODES:
+        raise ValueError(f"body_mode must be one of {BODY_MODES}; got {body_mode!r}")
+    if max_chars < 0:
+        raise ValueError("max_chars must be >= 0 (0 = unlimited)")
+
+    # Precedence: body_mode wins unless "none", else fall back to include_body.
+    effective = body_mode if body_mode != "none" else ("full" if include_body else "none")
+
+    rel = safe.relative_to(index.repo_root).as_posix()
+    node = index.graph.nodes.get(rel)
+    payload: dict[str, object] = {
+        "node": node.model_dump(mode="json") if node else None,
+        "reindexed_at": index.reindexed_at,
+        "body_mode": effective,
+    }
+    if node is None or effective == "none":
+        return payload
+
+    body = index.bodies.get(rel, "")
+
+    if effective in ("agent_index", "headings", "agent_index+headings"):
+        parsed = parse_markdown(body)
+        if effective in ("agent_index", "agent_index+headings"):
+            payload["agent_index"] = parsed.agent_index
+        if effective in ("headings", "agent_index+headings"):
+            payload["headings"] = [_full_heading_row(h) for h in parsed.headings]
+            payload["line_count"] = parsed.line_count
+            payload["word_count"] = parsed.word_count
+            payload["parse_warnings"] = parsed.warnings
+        return payload
+
+    if effective == "full":
+        payload["body"] = body
+        payload["returned_chars"] = len(body)
+        payload["total_chars"] = len(body)
+        payload["truncated"] = False
+        return payload
+
+    lines = body.splitlines()
+    if effective == "section":
+        parsed = parse_markdown(body)
+        wanted = github_slug(heading or "")
+        match = next((h for h in parsed.headings if h.slug == wanted), None)
+        if match is None:
+            payload["error"] = "heading_not_found"
+            payload["requested_heading"] = heading
+            payload["available_headings"] = [_heading_row(h) for h in parsed.headings]
+            return payload
+        section_text = "\n".join(lines[match.line - 1 : match.end_line - 1])
+        sliced, returned, total, truncated = _cap_body(section_text, max_chars)
+        payload["heading"] = match.slug
+        payload["heading_text"] = match.text
+        payload["start_line"] = match.line
+        payload["end_line"] = match.end_line
+        payload["body"] = sliced
+        payload["returned_chars"] = returned
+        payload["total_chars"] = total
+        payload["truncated"] = truncated
+        return payload
+
+    # effective == "range"
+    n = len(lines)
+    if (
+        start_line is None
+        or end_line is None
+        or start_line < 1
+        or start_line > end_line
+        or end_line > n
+    ):
+        raise ValueError(
+            f"invalid range: start_line={start_line}, end_line={end_line}, line_count={n}"
+        )
+    range_text = "\n".join(lines[start_line - 1 : end_line])
+    sliced, returned, total, truncated = _cap_body(range_text, max_chars)
+    payload["start_line"] = start_line
+    payload["end_line"] = end_line
+    payload["body"] = sliced
+    payload["returned_chars"] = returned
+    payload["total_chars"] = total
+    payload["truncated"] = truncated
+    return payload
