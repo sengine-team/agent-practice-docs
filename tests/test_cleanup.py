@@ -63,6 +63,25 @@ def test_dry_run_proposes_moves_for_all_superpowers_subtree_kinds(tmp_path: Path
     assert plan.applied is False
 
 
+def test_dry_run_strips_nested_superpowers_segments_in_one_pass(tmp_path: Path) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/superpowers/superpowers/x.md": "# Nested\n",
+            "docs/superpowers/superpowers/superpowers/y.md": "# Deeply Nested\n",
+        },
+    )
+
+    plan = build_cleanup_plan(repo)
+
+    moves = {(operation.from_path, operation.to_path) for operation in plan.proposed_operations}
+    assert moves == {
+        ("docs/superpowers/superpowers/x.md", "docs/x.md"),
+        ("docs/superpowers/superpowers/superpowers/y.md", "docs/y.md"),
+    }
+    assert plan.blocking_reasons == []
+
+
 def test_apply_rewrites_references_to_moved_non_plan_spec_doc(tmp_path: Path) -> None:
     repo = _repo(
         tmp_path,

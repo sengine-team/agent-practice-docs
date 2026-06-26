@@ -482,6 +482,8 @@ def _misplaced_superpowers_proposal(path: str) -> str | None:
     if not path.startswith(prefix):
         return None
     suffix = path.removeprefix(prefix)
+    while suffix.startswith("superpowers/"):
+        suffix = suffix.removeprefix("superpowers/")
     return f"docs/{suffix}" if suffix else None
 
 

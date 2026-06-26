@@ -303,6 +303,32 @@ def test_misplaced_superpowers_flags_any_kind_not_just_plans_and_specs(
     assert report.counts["misplaced"] == 4
 
 
+def test_misplaced_superpowers_strips_nested_segments_in_one_pass(
+    tmp_path: Path,
+) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/superpowers/superpowers/x.md": "# Nested\n",
+            "docs/superpowers/superpowers/superpowers/y.md": "# Deeply Nested\n",
+        },
+    )
+    db_path = tmp_path / "index.db"
+    _docs_db(db_path, [])
+
+    report = build_index_health(repo, Config(roots=["docs"]), db_path)
+
+    misplaced = {
+        (finding.path, finding.proposed_path)
+        for finding in report.findings
+        if finding.type == "misplaced_superpowers_doc"
+    }
+    assert misplaced == {
+        ("docs/superpowers/superpowers/x.md", "docs/x.md"),
+        ("docs/superpowers/superpowers/superpowers/y.md", "docs/y.md"),
+    }
+
+
 def test_root_markdown_outside_roots_is_scanned_for_inbound_references(
     tmp_path: Path,
 ) -> None:

@@ -378,6 +378,8 @@ def _cleanup_destination(path: str) -> str | None:
     if not path.startswith(_SUPERPOWERS_PREFIX):
         return None
     suffix = path.removeprefix(_SUPERPOWERS_PREFIX)
+    while suffix.startswith("superpowers/"):
+        suffix = suffix.removeprefix("superpowers/")
     return f"docs/{suffix}" if suffix else None
 
 
