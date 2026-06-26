@@ -52,3 +52,26 @@ def test_skills_present_and_substantive():
     root_docgraph = (root / "DOCGRAPH.md").read_text().lower()
     assert "spec-retirer" not in root_docgraph
     assert "doc-retirer" in root_docgraph
+
+
+def test_context_budget_discipline_guidance_present():
+    """Token-efficient summary mode guidance ships in the relevant skills + DOCGRAPH.md."""
+    root = Path(__file__).resolve().parent.parent
+    skills = root / "skills"
+
+    ad = (skills / "superpowers-adapter" / "SKILL.md").read_text().lower()
+    ud = (skills / "using-docgraph" / "SKILL.md").read_text().lower()
+    docgraph_md = (root / "DOCGRAPH.md").read_text().lower()
+
+    for text in (ad, ud, docgraph_md):
+        assert "context budget" in text
+        assert 'view="compact"' in text
+        assert "limit=3" in text
+        assert 'body_mode="agent_index+headings"' in text
+        assert 'body_mode="section"' in text
+        assert "max_chars" in text
+
+    # The adapter must keep mandatory governance reads intact alongside the budget.
+    assert "current-state.md" in ad
+    # A skill MAY widen the limit for inherently broad sweeps (D4).
+    assert "widen" in ad or "broad" in ad

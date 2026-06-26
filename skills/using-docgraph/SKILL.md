@@ -18,3 +18,20 @@ Before task actions:
 7. Route only mechanical cleanup (formatting, metadata normalization, generated detritus, empty folders, exact duplicates) to `doc-cleanup`.
 
 If `DOCGRAPH.md` is absent but `docgraph.toml` exists, use `docgraph context-init --repo <repo>` only when the user asked to bootstrap or repair repo context files.
+
+## Context budget discipline
+
+Prefer compact docgraph output by default; load full bodies only when the
+decision or edit needs them. Default ladder:
+
+1. `find_docs(limit=3, view="compact")` — one targeted query; read
+   path/title/status/score/caution first. `limit=3` is the shared default; widen
+   only for inherently broad sweeps.
+2. `get_doc(body_mode="agent_index+headings")` — inspect the Agent Index and
+   section map with no prose body.
+3. `get_doc(body_mode="section", heading=..., max_chars=4000)` — pull one named
+   section under a char cap (or `rg -n` / `sed -n` once the file is known).
+4. `get_doc(body_mode="full")` only when sectioned context is insufficient.
+
+Reindex same-turn after editing docgraph-indexed docs. Token-saving guidance
+changes how context is fetched, never whether required context is considered.

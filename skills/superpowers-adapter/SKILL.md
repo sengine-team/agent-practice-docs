@@ -55,6 +55,32 @@ proceeding.
 
 No bulk history reading. The preflight is scoped to the task.
 
+## Context budget discipline
+
+Keep the retrieval path compact — retrieve enough to act safely, then widen only
+when evidence says the task needs it. Default ladder (low output first):
+
+1. `find_docs(limit=3, view="compact")` — one targeted query; inspect
+   path/title/status/score/caution before reading any body. `limit=3` is the
+   shared default; a skill MAY widen it for inherently broad sweeps (migration or
+   curation). Prefer one broad query over several overlapping ones.
+2. `get_doc(body_mode="agent_index+headings")` — orient on the Agent Index and
+   section map without loading prose.
+3. `get_doc(body_mode="section", heading=..., max_chars=4000)` — read one named
+   section under a char cap (or use a local `rg -n` / `sed -n` once the file is
+   known).
+4. `get_doc(body_mode="full")` only when sectioned context is insufficient.
+
+Read whole bodies only when the whole body is needed for the decision or edit.
+After editing docgraph-indexed docs, reindex once same-turn before handback;
+avoid repeated reindexes inside one turn unless a later edit invalidated an
+earlier one.
+
+This budget never overrides mandatory governance reads: still read
+`docs/context/current-state.md` for every task and `docs/context/intent-map.md`
+when direction or priority is involved, and never ignore explicit warnings,
+active blockers, rejected directions, or relevant needs-owner-decision entries.
+
 ## Postflight (run AFTER Superpowers verification steps complete)
 
 The postflight writes back the updated context. Run these steps in order:

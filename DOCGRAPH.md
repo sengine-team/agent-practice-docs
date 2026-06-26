@@ -3,7 +3,7 @@
 ## Agent Index
 - **Kind:** process
 - **Status:** active
-- **Last verified:** 2026-06-25
+- **Last verified:** 2026-06-26
 - **Read when:** starting docgraph work, retrieving repo docs, checking doc
   lifecycle state, or updating docgraph-managed context.
 - **Search terms:** docgraph rules, retrieval ladder, lifecycle semantics,
@@ -20,6 +20,23 @@ Use in order; stop when results are found:
 Empty-result rule: an empty `find_docs` result is not proof of absence.
 Broaden with `rg` before concluding no doc exists. A truly empty index is a
 build failure; check `docgraph status`.
+
+## Context budget discipline
+
+Keep tool output compact; load full bodies only when the decision or edit needs
+them. Default ladder:
+
+1. `find_docs(limit=3, view="compact")` — one targeted query; read
+   path/title/status/score/caution before any body. `limit=3` is the shared
+   default; widen only for inherently broad sweeps.
+2. `get_doc(body_mode="agent_index+headings")` — orient on the Agent Index and
+   section map with no prose body.
+3. `get_doc(body_mode="section", heading=..., max_chars=4000)` — one named
+   section under a char cap (or `rg -n` / `sed -n` once the file is known).
+4. `get_doc(body_mode="full")` only when sectioned context is insufficient.
+
+Reindex same-turn after editing indexed docs. This budget never overrides
+required current-state, intent, or governance reads.
 
 ## Lifecycle semantics
 
