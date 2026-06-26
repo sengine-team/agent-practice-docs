@@ -382,3 +382,17 @@ def test_report_to_json_includes_db_baseline_identity(tmp_path: Path) -> None:
     assert isinstance(db_baseline, dict)
     assert db_baseline["db_identity"] is not None
     assert db_baseline["missing_detection"] == "available"
+
+
+_CONFLICT_FM_AI = (
+    "---\nStatus: implemented\n---\n\n# A\n\n## Agent Index\n\n- **Status:** draft\n"
+)
+
+
+def test_index_health_emits_field_conflict_with_recommended_skill(tmp_path: Path):
+    repo = _repo(tmp_path, {"docs/a.md": _CONFLICT_FM_AI})
+    report = build_index_health(repo, Config(roots=["docs"]), tmp_path / "index.db")
+    findings = _findings_of_type("field_conflict", report.findings)
+    assert {f.path for f in findings} == {"docs/a.md"}
+    assert findings[0].recommended_skill == "status-reconciler"
+    assert report.counts["field_conflicts"] == 1

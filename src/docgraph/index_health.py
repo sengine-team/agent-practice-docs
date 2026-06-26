@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Literal, cast
 
 from docgraph.config import Config
+from docgraph.conflicts import detect_field_conflicts
 from docgraph.db_baseline import DbBaseline, read_db_baseline
 from docgraph.discover import (  # type: ignore[reportPrivateUsage]
     IGNORE_MARKER,
@@ -19,6 +20,7 @@ from docgraph.discover import (  # type: ignore[reportPrivateUsage]
 )
 from docgraph.infer import git_mtime, infer_attrs
 from docgraph.issues import IssueSeverity
+from docgraph.model import FieldConflict
 from docgraph.parse import ParsedDoc, parse_markdown
 from docgraph.path_safety import PathSafetyError, validate_repo_relative_path, validate_source_path
 from docgraph.refactor_refs import scan_references
@@ -77,6 +79,7 @@ class IndexHealthFinding:
     severity: IssueSeverity = "advisory"
     proposed_path: str | None = None
     recommended_tool: str | None = None
+    recommended_skill: str | None = None
     requires_confirmation: bool = False
     blocking_reasons: tuple[str, ...] = ()
     source_path: str | None = None
@@ -97,6 +100,8 @@ class IndexHealthFinding:
             data["proposed_path"] = self.proposed_path
         if self.recommended_tool is not None:
             data["recommended_tool"] = self.recommended_tool
+        if self.recommended_skill is not None:
+            data["recommended_skill"] = self.recommended_skill
         if self.source_path is not None:
             data["source_path"] = self.source_path
         if self.raw_target is not None:
@@ -137,6 +142,7 @@ class _DocHealth:
     provenance: Literal["declared", "inferred"]
     last_verified: date | None
     stale_since: date | None
+    field_conflicts: tuple[FieldConflict, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -253,6 +259,19 @@ def build_index_health(repo: Path, config: Config, db_path: Path) -> IndexHealth
                     status=doc.status,
                 )
             )
+        for conflict in doc.field_conflicts:
+            findings.append(
+                IndexHealthFinding(
+                    type="field_conflict",
+                    path=path,
+                    detail=(
+                        f"{conflict.field}: agent_index={conflict.agent_index!r} "
+                        f"vs frontmatter={conflict.frontmatter!r}"
+                    ),
+                    severity="advisory",
+                    recommended_skill="status-reconciler",
+                )
+            )
 
     reference_discovery = _safe_discover_docs(
         repo_root,
@@ -276,6 +295,7 @@ def build_index_health(repo: Path, config: Config, db_path: Path) -> IndexHealth
     counts["legacy_unverified"] = _count_type(findings, "legacy_unverified")
     counts["unsafe_markdown_sources"] = _count_type(findings, "unsafe_markdown_source")
     counts["blocked"] = sum(1 for finding in findings if finding.blocking_reasons)
+    counts["field_conflicts"] = _count_type(findings, "field_conflict")
 
     return IndexHealthReport(
         ok=True,
@@ -298,6 +318,7 @@ def _empty_counts() -> dict[str, int]:
         "legacy_unverified": 0,
         "unsafe_markdown_sources": 0,
         "blocked": 0,
+        "field_conflicts": 0,
     }
 
 
@@ -408,6 +429,7 @@ def _doc_health(path: str, parsed: ParsedDoc, repo_root: Path, config: Config) -
         and date.today() - last_verified > timedelta(days=config.freshness_days)
         else None
     )
+    field_conflicts = tuple(detect_field_conflicts(block, metadata))
     return _DocHealth(
         path=path,
         parsed=parsed,
@@ -415,6 +437,7 @@ def _doc_health(path: str, parsed: ParsedDoc, repo_root: Path, config: Config) -
         provenance=provenance,
         last_verified=last_verified,
         stale_since=stale_since,
+        field_conflicts=field_conflicts,
     )
 
 
