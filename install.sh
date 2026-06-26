@@ -187,13 +187,24 @@ prewarm_plugin_env() {
     return
   fi
   echo "Pre-warming docgraph: installing [semantic] deps and downloading the bge-m3"
-  echo "model (~5GB on a cold cache; one time) so tool registration AND the first"
-  echo "semantic query are instant ..."
-  if DOCGRAPH_SEMANTIC_MODE=inproc uvx --from "$prewarm_spec" docgraph warm >/dev/null 2>&1; then
+  echo "model (~5GB on a cold cache; one time). This BLOCKS until the download finishes"
+  echo "(progress streamed below) so tool registration AND the first semantic query are"
+  echo "instant ..."
+  # Stream the download live (visible, blocking) AND capture it so we can report from
+  # the actual `semantic_ready` result rather than the exit code (which is always 0).
+  warm_log="$(mktemp)"
+  DOCGRAPH_SEMANTIC_MODE=inproc uvx --from "$prewarm_spec" docgraph warm 2>&1 | tee "$warm_log"
+  warm_rc="${PIPESTATUS[0]}"
+  if grep -q '"semantic_ready": true' "$warm_log"; then
     echo "Pre-warm complete: [semantic] deps + bge-m3 model cached."
-  else
+  elif [ "$warm_rc" -ne 0 ]; then
     echo "Pre-warm skipped (uvx unavailable or offline); the first session installs on demand." >&2
+  else
+    echo "WARNING: deps installed but the semantic model did NOT warm (see output above)." >&2
+    echo "         docgraph still works lexically and its tools register; semantic stays" >&2
+    echo "         disabled until the cause is resolved (e.g. a broken torch install)." >&2
   fi
+  rm -f "$warm_log"
 }
 
 install_codex_plugin() {
