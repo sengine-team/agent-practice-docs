@@ -1,6 +1,6 @@
 {
   "name": "docgraph",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Queryable graph plus semantic search over a repo's markdown, with document workflow skills.",
   "author": {
     "name": "sengine-team",
@@ -11,7 +11,7 @@
       "command": "uvx",
       "args": [
         "--from",
-        "docgraph-mcp[semantic] @ git+https://github.com/sengine-team/docgraph-mcp@v0.3.0",
+        "docgraph-mcp[semantic] @ git+https://github.com/sengine-team/docgraph-mcp@v0.4.0",
         "docgraph-mcp"
       ],
       "startup_timeout_sec": 180,

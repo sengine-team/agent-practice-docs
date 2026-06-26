@@ -25,8 +25,10 @@ Level: I1
 - **Architecture:** how the engine works today lives in
   [docgraph engine architecture](../architecture/docgraph-engine.md) — retrieval,
   semantic daemon, governance engines, lifecycle model.
-- **v0.3.0 is released** (`a58b088`); HEAD `05903ee` adds a deterministic
-  four-doc fusion ranking test on top.
+- **v0.4.0 is the current release** — token-efficient summary mode, engine
+  hardening (parse scope, evidence-edge resolution, retirement safety, honest
+  semantic-daemon status), non-md reverse-referral, doc-retirer plan promotion,
+  and generalized `docs/superpowers/` relocation. (v0.3.0 `a58b088` was prior.)
 - The **canonical docgraph MCP toolset + CLI parity** is the tested release
   contract (`docgraph_search/check/status/reindex/...`, plus the governance
   tools). Both surfaces share repo-root resolution and issue shape — see
