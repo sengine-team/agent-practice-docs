@@ -13,18 +13,18 @@ make install
 
 Repo-pinned installs are for refs that already exist on the remote. The
 installer validates the ref before installing so it cannot install a plugin
-that points at an unpublished tag. The `v0.5.2` examples below are release
+that points at an unpublished tag. The `v0.5.3` examples below are release
 examples; run the ref check before using them:
 
 ```bash
-make install-repo DOCGRAPH_REPO_REF=v0.5.2
+make install-repo DOCGRAPH_REPO_REF=v0.5.3
 ```
 
 Before publishing docs or manifests for a new pinned ref, publish the tag and
 verify it without installing anything:
 
 ```bash
-make repo-ref-check DOCGRAPH_REPO_REF=v0.5.2
+make repo-ref-check DOCGRAPH_REPO_REF=v0.5.3
 ```
 
 Both targets delegate to `./install.sh`. The shell installer defaults to the
@@ -39,8 +39,8 @@ Use `DOCGRAPH_REPO_REF` to pin a different published semver tag or full
 40-character commit SHA:
 
 ```bash
-make install-repo DOCGRAPH_REPO_REF=v0.5.2
-./install.sh repo --ref v0.5.2
+make install-repo DOCGRAPH_REPO_REF=v0.5.3
+./install.sh repo --ref v0.5.3
 ```
 
 Use `./install.sh repo --dry-run --skip-ref-check` only for offline command
@@ -50,19 +50,19 @@ Use host-specific targets when you do not want auto-detection:
 
 ```bash
 make install-codex-plugin-local
-make install-claude-plugin-repo DOCGRAPH_REPO_REF=v0.5.2
+make install-claude-plugin-repo DOCGRAPH_REPO_REF=v0.5.3
 ```
 
 For one-off execution without installing a tool:
 
 ```bash
-uvx --from "docgraph-mcp[semantic] @ git+https://github.com/sengine-team/docgraph-mcp@v0.5.2" docgraph --help
+uvx --from "docgraph-mcp[semantic] @ git+https://github.com/sengine-team/docgraph-mcp@v0.5.3" docgraph --help
 ```
 
 The MCP server entry point is installed the same way:
 
 ```bash
-uvx --from "docgraph-mcp[semantic] @ git+https://github.com/sengine-team/docgraph-mcp@v0.5.2" docgraph-mcp
+uvx --from "docgraph-mcp[semantic] @ git+https://github.com/sengine-team/docgraph-mcp@v0.5.3" docgraph-mcp
 ```
 
 The root Codex and Claude manifests both declare the semantic MCP server. Local
@@ -204,7 +204,7 @@ Install the `[semantic]` extra to enable BM25 + dense-vector fusion:
 ```bash
 uv sync --extra semantic
 # or for end users:
-uvx --from "docgraph-mcp[semantic] @ git+https://github.com/sengine-team/docgraph-mcp@v0.5.2" docgraph search "graph indexer"
+uvx --from "docgraph-mcp[semantic] @ git+https://github.com/sengine-team/docgraph-mcp@v0.5.3" docgraph search "graph indexer"
 ```
 
 When the extra is present, `docgraph` automatically uses `HybridBackend`:

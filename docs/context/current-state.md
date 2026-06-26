@@ -28,15 +28,17 @@ Level: I1
   [docgraph engine architecture](../architecture/docgraph-engine.md). The design
   specs and implementation plans that produced it have been promoted there and
   retired (see [decisions](decisions.md) § Doc Retirement).
-- **v0.5.2 is the current release** — the real cold-start fix. `install.sh`
-  pre-warms the plugin's `uvx [semantic]` env (torch) **and** downloads the
-  bge-m3 model at install time via the new `docgraph warm` command, so neither
-  the cold dependency install nor the model download lands inside a session's
-  MCP startup window. Root cause: Claude gates MCP startup on `MCP_TIMEOUT`
-  (~30s default); a cold `[semantic]` install is ~43s/5GB, so tools were dropped
-  ("connected but no tools"). NOTE: v0.5.1's `startup_timeout_sec` 180→600 is
-  honored by **Codex** but **ignored by Claude**, so it did not fix the Claude
-  case — pre-warm does. v0.5.0 (`3a4bcd4`) shipped status/field-conflict
+- **v0.5.3 is the current release** — the cold-start fix, made honest. `install.sh`
+  pre-warms the plugin's `uvx [semantic]` env (torch) **and** downloads the bge-m3
+  model at install time via `docgraph warm`, so neither the cold dependency
+  install nor the model download lands inside a session's MCP startup window.
+  v0.5.3 makes the pre-warm **stream its download live (visibly blocking)** and
+  report from the real `semantic_ready` result instead of the always-0 exit code,
+  so a failed warm no longer prints a false "complete". Root cause of the original
+  bug: Claude gates MCP startup on `MCP_TIMEOUT` (~30s default); a cold
+  `[semantic]` install is ~43s/5GB, so tools were dropped ("connected but no
+  tools"). NOTE: v0.5.1's `startup_timeout_sec` 180→600 is honored by **Codex**
+  but **ignored by Claude**. v0.5.0 (`3a4bcd4`) shipped status/field-conflict
   detection, conflict-aware lifecycle, the `last_verified` fix, abandonment
   detection, and the completion-verification gate.
 - The **canonical docgraph MCP toolset + CLI parity** is the tested release
