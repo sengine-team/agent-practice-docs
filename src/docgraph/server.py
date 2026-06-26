@@ -368,6 +368,7 @@ class Tools:
 
         with self._lock:
             start = datetime.now()
+            embed.record_serving_fallback(None)
             self.index = build_index(self.repo, self.index.config, self.db, semantic=semantic)
             self.semantic = semantic
             return {

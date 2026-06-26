@@ -1557,3 +1557,12 @@ def test_reindex_reports_selected_backend(tmp_path: Path) -> None:
     out = json_object(tools.reindex(semantic=False))
     assert out["semantic_backend"] == "lexical"
     assert out["semantic_warning"] is None
+
+
+def test_reindex_clears_stale_serving_fallback(tmp_path: Path) -> None:
+    from docgraph import embed as _embed
+
+    tools = build_tools(_repo(tmp_path))
+    _embed.record_serving_fallback("prior search failure")  # stale from an earlier search
+    out = json_object(tools.reindex(semantic=False))
+    assert out["semantic_warning"] is None  # this build had no semantic issue
