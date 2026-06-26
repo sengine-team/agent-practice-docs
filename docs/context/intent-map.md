@@ -78,6 +78,21 @@ Level: I1
   See [architecture](../architecture/docgraph-engine.md) § Retrieval & semantic
   stack ("deliberately **not** RRF").
 
+## Open issues
+
+- None currently open.
+
+### Recently resolved
+
+- **Semantic search falls back to lexical despite a built embedding index**
+  (`retired` / Resolved in **v0.5.4**, was High, 2026-06-26) — found under
+  `docgraph-mcp 0.5.3`. Root cause was empty-chunk embedding poisoning vector KNN
+  (not a lexical fallback), masked by a blind/destructive `docgraph_status`. Fixed
+  on branch `fix/semantic-serving-diagnosability`. See
+  [the issue report](../issues/2026-06-26-semantic-search-falls-back-to-lexical.md)
+  (per the [issues folder convention](../issues/README.md)) and
+  [the design spec](../specs/2026-06-26-semantic-serving-diagnosability-fix-design.md).
+
 ## Blocked (waiting on)
 
 - None.
