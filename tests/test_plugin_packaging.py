@@ -22,7 +22,7 @@ SEMANTIC_UVX_FROM = (
     f"docgraph-mcp[semantic] @ git+https://github.com/sengine-team/docgraph-mcp@v{PLUGIN_VERSION}"
 )
 SEMANTIC_MCP_ARGS = ["--from", SEMANTIC_UVX_FROM, "docgraph-mcp"]
-MCP_STARTUP_TIMEOUT_SEC = 180
+MCP_STARTUP_TIMEOUT_SEC = 600
 MCP_TOOL_TIMEOUT_SEC = 600
 PROCESS_DOCS = ("docs/process/context-curation.md", "docs/process/spec-lifecycle.md")
 PROCESS_DOC_REF_RE = re.compile(r"`(docs/process/[A-Za-z0-9._/-]+\.md)`")

@@ -9,7 +9,7 @@ from docgraph.type_defs import JsonObject, JsonValue, is_json_object
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN_NAME = "docgraph"
-MCP_STARTUP_TIMEOUT_SEC = 180
+MCP_STARTUP_TIMEOUT_SEC = 600
 MCP_TOOL_TIMEOUT_SEC = 600
 PROCESS_DOC_REFERENCE_RE = re.compile(r"`?((?:\./)?docs/process/[A-Za-z0-9._/-]+\.md)`?")
 REQUIRED_SKILL_FILES = (

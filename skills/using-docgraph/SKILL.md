@@ -17,7 +17,7 @@ Before task actions:
 
 1. Find the repo root. Read `DOCGRAPH.md` when it exists.
 2. Treat `DOCGRAPH.md` as the shared source of docgraph workflow rules. Host files such as `AGENTS.md`, `CLAUDE.md`, and `CODEX.md` may delegate to it.
-3. Prefer the docgraph MCP tools for retrieval and inspection. If MCP is unavailable, use the `docgraph` CLI. If neither is available, fall back to `rg` over the configured docs roots.
+3. Prefer the docgraph MCP tools for retrieval and inspection (registered as `docgraph_search`, `docgraph_show`, `docgraph_neighbors`, `docgraph_check`, … — this guide also refers to the first three as `find_docs`/`get_doc`/`doc_neighbors`). If MCP is unavailable, use the `docgraph` CLI. If neither is available, fall back to `rg` over the configured docs roots.
 4. Treat `docgraph check` output as source of truth for docgraph health and lifecycle issues.
 5. Do not rely on retired, superseded, abandoned, or stale/legacy-unverified docs as current truth unless the task is explicitly about investigating them.
 6. Route retirement, deletion, tombstones, supersession, and "what do we keep" decisions to `doc-retirer`.
@@ -42,3 +42,16 @@ decision or edit needs them. Default ladder:
 
 Reindex same-turn after editing docgraph-indexed docs. Token-saving guidance
 changes how context is fetched, never whether required context is considered.
+
+## Troubleshooting: MCP tools missing from the session
+
+If the `docgraph_*` MCP tools aren't available in the session (the `docgraph` CLI
+still works, and `claude mcp list` shows the server ✔ Connected): the plugin's
+first-ever start on a new version cold-installs the semantic stack, which can
+exceed the MCP startup window, so its tools miss the session's tool-catalog
+build. A mid-session `/reload-plugins` does **not** add them — the model-facing
+tool catalog is built once at session start. Fix: start a fresh session once the
+install is cached (the plugin's `startup_timeout_sec` is set generously to let the
+cold install finish), or just use the `docgraph` CLI — same engine, same index,
+every command (`search --json`, `show`, `neighbors`, `check`, `migrate-docs`,
+`doc-retirer`, `cleanup`).

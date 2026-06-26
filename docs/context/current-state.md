@@ -28,12 +28,13 @@ Level: I1
   [docgraph engine architecture](../architecture/docgraph-engine.md). The design
   specs and implementation plans that produced it have been promoted there and
   retired (see [decisions](decisions.md) § Doc Retirement).
-- **v0.5.0 is the current release** — status/field-conflict detection +
-  conflict-aware lifecycle candidates, `last_verified` same-instant-format fix,
-  git-velocity **abandonment detection** for specs/plans (advisory
-  `abandonment_candidate`, triage in doc-retirer), and a completion-verification
-  docgraph gate (SessionStart/Stop plugin hooks; reindex + new-vs-baseline check).
-  (v0.4.0 `8a1e731` — token-efficient summary mode + engine hardening — was prior.)
+- **v0.5.1 is the current release** — plugin reliability fix: raise the MCP
+  `startup_timeout_sec` 180→600 so a new tag's cold `[semantic]` install doesn't
+  exceed the startup window and drop docgraph's tools from the session catalog
+  (the "connected-but-no-tools" failure). v0.5.0 (`3a4bcd4`) shipped
+  status/field-conflict detection + conflict-aware lifecycle, the `last_verified`
+  fix, git-velocity abandonment detection (advisory `abandonment_candidate` +
+  doc-retirer triage), and the completion-verification gate.
 - The **canonical docgraph MCP toolset + CLI parity** is the tested release
   contract (`docgraph_search/check/status/reindex/show/...` plus the governance
   tools); both surfaces share repo-root resolution and issue shape — see the

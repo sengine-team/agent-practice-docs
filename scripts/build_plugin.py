@@ -19,7 +19,7 @@ PLUGIN_NAME = "docgraph"
 PACKAGE_NAME = "docgraph-mcp"
 DEFAULT_REPO_URL = "https://github.com/sengine-team/docgraph-mcp"
 BUILD_MARKER = ".docgraph-plugin-build"
-MCP_STARTUP_TIMEOUT_SEC = 180
+MCP_STARTUP_TIMEOUT_SEC = 600
 MCP_TOOL_TIMEOUT_SEC = 600
 
 
