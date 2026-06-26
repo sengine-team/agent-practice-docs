@@ -65,6 +65,19 @@ def test_search_json_parity_with_mcp_tool(tmp_path: Path):
     assert _strip_stamp(cli_rows) == _strip_stamp(mcp_rows)
 
 
+def test_search_json_parity_default_snippet_view(tmp_path: Path):
+    from docgraph.server import build_tools
+
+    repo = _repo(tmp_path, _PARITY_FILES)
+    result = runner.invoke(app, ["search", "reader state", "--json", "--repo", str(repo)])
+    assert result.exit_code == 0, result.output
+    cli_rows = json.loads(result.output)
+
+    mcp_rows = build_tools(repo).find_docs("reader state")  # default snippet view
+
+    assert _strip_stamp(cli_rows) == _strip_stamp(mcp_rows)
+
+
 def test_show_json_parity_with_mcp_tool(tmp_path: Path):
     from docgraph.server import build_tools
 
@@ -77,6 +90,21 @@ def test_show_json_parity_with_mcp_tool(tmp_path: Path):
     mcp_payload = build_tools(repo).get_doc(
         "docs/a.md", body_mode="section", heading="Open Questions", max_chars=12
     )
+
+    assert _strip_stamp(cli_payload) == _strip_stamp(mcp_payload)
+
+
+def test_show_json_parity_full_body(tmp_path: Path):
+    from docgraph.server import build_tools
+
+    repo = _repo(tmp_path, _PARITY_FILES)
+    result = runner.invoke(
+        app, ["show", "docs/a.md", "--body-mode", "full", "--json", "--repo", str(repo)]
+    )
+    assert result.exit_code == 0, result.output
+    cli_payload = json.loads(result.output)
+
+    mcp_payload = build_tools(repo).get_doc("docs/a.md", body_mode="full")
 
     assert _strip_stamp(cli_payload) == _strip_stamp(mcp_payload)
 

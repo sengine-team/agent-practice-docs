@@ -200,6 +200,27 @@ def test_get_doc_range_invalid_raises(tmp_path: Path, start_line: int, end_line:
         tools.get_doc("docs/doc.md", body_mode="range", start_line=start_line, end_line=end_line)
 
 
+def test_get_doc_line_count_is_consistent_with_range_bounds(tmp_path: Path) -> None:
+    """NIT-1: range 1:<reported line_count> must be valid (doc ends in newline)."""
+    body = "# Title\n\n## Last\n\nlast line\n"  # trailing newline -> count vs splitlines differ
+    repo = make_git_repo(tmp_path, {"docs/doc.md": body})
+    tools = build_tools(repo)
+
+    headings_payload = tools.get_doc("docs/doc.md", body_mode="headings")
+    line_count = headings_payload["line_count"]
+    assert isinstance(line_count, int)
+
+    # The line_count the headings view reports must be a usable range bound.
+    full_range = tools.get_doc("docs/doc.md", body_mode="range", start_line=1, end_line=line_count)
+    assert full_range["start_line"] == 1
+    assert full_range["end_line"] == line_count
+
+    # The last heading's section span is coherent with that line_count (EOF-exclusive).
+    last = tools.get_doc("docs/doc.md", body_mode="section", heading="Last")
+    assert "last line" in json_string(last["body"])
+    assert last["end_line"] == line_count + 1
+
+
 def test_get_doc_max_chars_truncates_and_reports(tmp_path: Path) -> None:
     tools = build_tools(_sectioned_repo(tmp_path))
     result = tools.get_doc(
@@ -261,11 +282,13 @@ def test_get_doc_node_gating_holds_for_every_body_mode(tmp_path: Path) -> None:
         "agent_index",
         "headings",
         "agent_index+headings",
+        "section",
+        "range",
         "full",
     ):
         result = tools.get_doc("docs/_archive/legacy.md", body_mode=mode)
         assert result["node"] is None, mode
-        for key in ("body", "agent_index", "headings"):
+        for key in ("body", "agent_index", "headings", "error"):
             assert key not in result, (mode, key)
         assert result["reindexed_at"]
 

@@ -282,17 +282,19 @@ def build_doc_payload(
         payload["truncated"] = truncated
         return payload
 
-    # effective == "range"
-    n = len(lines)
+    # effective == "range". EOF is the same line_count the headings view reports
+    # (body.count("\n") + 1), so range 1:<reported line_count> is always valid even
+    # when the body ends in a trailing newline (NIT-1 consistency).
+    line_count = body.count("\n") + 1
     if (
         start_line is None
         or end_line is None
         or start_line < 1
         or start_line > end_line
-        or end_line > n
+        or end_line > line_count
     ):
         raise ValueError(
-            f"invalid range: start_line={start_line}, end_line={end_line}, line_count={n}"
+            f"invalid range: start_line={start_line}, end_line={end_line}, line_count={line_count}"
         )
     range_text = "\n".join(lines[start_line - 1 : end_line])
     sliced, returned, total, truncated = _cap_body(range_text, max_chars)
