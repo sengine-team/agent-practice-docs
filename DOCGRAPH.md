@@ -74,6 +74,9 @@ legacy-unverified; require human-verified status.
   `field_conflict` findings exist), then doc-retirer if a spec was implemented,
   then context-curator, then `docgraph check --strict`, then emit a postflight
   manifest.
+- Completion verification: reindex + `docgraph check` (new-vs-session-baseline)
+  after any `.md` change; a new `dangling` blocks completion. The docgraph plugin
+  hooks enforce this; see the completion-gate spec.
 
 ## Authoring docs (indexable by default)
 

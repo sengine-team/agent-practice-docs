@@ -130,6 +130,15 @@ POSTFLIGHT MANIFEST
 No-impact changes (no spec retired, no durable context change, checker clean)
 emit a one-line manifest naming the files considered.
 
+### Postflight Step 6 — Completion verification
+
+- Completion verification: after any `.md` change, reindex same-turn and run
+  `docgraph check --baseline <session snapshot>`; a newly introduced `dangling`
+  blocks the completion claim, new advisories (field_conflict, orphan,
+  legacy_unverified) must be surfaced and acknowledged. The docgraph plugin
+  SessionStart/Stop hooks enforce this automatically; this clause is the manual
+  fallback when not running under the plugin.
+
 ## Notes
 
 - This skill enforces the write-back loop (§5 of the workflow design spec).
