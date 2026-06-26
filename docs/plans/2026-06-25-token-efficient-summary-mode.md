@@ -1,8 +1,8 @@
 ---
-Status: active
+Status: implemented
 Owner: CT
 Created: 2026-06-25
-Last verified: 2026-06-25
+Last verified: 2026-06-26
 Kind: plan
 Level: I2
 Supersedes: N/A
@@ -11,6 +11,16 @@ Disposition: TDD implementation plan for docgraph token-efficient summary mode (
 ---
 
 # Token-Efficient Docgraph Summary Mode - Implementation Plan
+
+> **Status: implemented (2026-06-26, branch `track-te`).** All six tasks landed
+> TDD (failing test → red → minimal code → green → commit per task): Task 1
+> parser substrate + `front_matter_plugin` (`mdit-py-plugins` added); Task 2
+> `search.py` views + `max_snippet_chars`; Task 3 `docgraph_search` wiring;
+> Task 4 `docgraph_show` body modes + truncation (`build_doc_payload`,
+> `index.bodies`, node-gating preserved); Task 5 CLI parity via the shared
+> builders + dict-equality parity test; Task 6 context-budget skill guidance +
+> plugin artifacts. Full gate green (pytest, ruff I + format, basedpyright,
+> mcp-startup-smoke, plugin-check, `docgraph check --strict`).
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use
 > superpowers:subagent-driven-development (recommended) or

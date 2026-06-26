@@ -1,8 +1,8 @@
 ---
-Status: draft
+Status: implemented
 Owner: CT
 Created: 2026-06-24
-Last verified: 2026-06-25
+Last verified: 2026-06-26
 Kind: spec
 Level: I2
 Supersedes: N/A
@@ -419,6 +419,18 @@ Add tests for:
   equal - the first parity test forcing CLI through the shared envelope builder.
 
 ## 8. Migration Plan
+
+**Status: implemented (2026-06-26).** All six plan tasks landed on branch
+`track-te`, TDD per task: parser heading substrate + `front_matter_plugin`
+(`mdit-py-plugins` added to `pyproject.toml`/`uv.lock`); `search.py`
+compact/`agent_index` views + `max_snippet_chars`; `server.py`
+`find_docs`/`docgraph_search` view wiring; `server.py`
+`get_doc`/`docgraph_show` body modes + truncation (shared `build_doc_payload`
+reading `index.bodies`, node-gating + `resolve_within` preserved);
+`cli.py` parity via the shared row/envelope builders with a dict-equality
+parity test; and the context-budget skill guidance + plugin artifacts.
+`heading_slugs` dropping the junk frontmatter entry was corpus-verified to keep
+`docgraph check --strict`, `missing_section`, and anchor resolution green.
 
 The concrete TDD task breakdown lives in
 `docs/plans/2026-06-25-token-efficient-summary-mode.md`. Summary:
