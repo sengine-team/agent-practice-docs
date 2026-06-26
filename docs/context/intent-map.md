@@ -22,7 +22,7 @@ Level: I1
 
 ## Active bets
 
-- **Warn on conflicting status declarations** (`proposed`, 2026-06-26) — the
+- **Warn on conflicting status declarations** (`implemented`, 2026-06-26, shipped @ `e1c2b12`) — the
   indexer resolves `status` with precedence Agent Index block → frontmatter and
   emits no warning when the two disagree, so a stale Agent Index bullet silently
   overrode a frontmatter `implemented` and hid two shipped docs from the
@@ -47,6 +47,13 @@ Level: I1
   labels). Research-level only; recommended *if* doc-evolution reasoning becomes a
   product goal. See
   [the git-backed doc-history research](../research/2026-06-26-git-backed-doc-history-research.md).
+- **Doc lifecycle hygiene** (`draft`, 2026-06-26) — git-velocity abandonment
+  detection for specs/plans (`commits_since` + velocity-scaled age) surfaced as an
+  advisory `abandonment_candidate`, a `verify-not-abandoned` skill, the
+  field-conflict `last_verified` follow-ups, and a completion-verification docgraph
+  gate (reindex + new-vs-baseline check) wired via superpowers-adapter and a
+  `.md`-gated plugin Stop hook. See
+  [the design spec](../specs/2026-06-26-doc-lifecycle-hygiene-design.md).
 
 ## Deferred work
 
