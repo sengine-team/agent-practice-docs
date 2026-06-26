@@ -36,7 +36,7 @@ from docgraph.issues import (
 )
 from docgraph.migrate import MigrationPlan, build_migration_plan
 from docgraph.path_safety import PathSafetyError
-from docgraph.search import search_docs
+from docgraph.search import build_doc_payload, build_search_rows, search_docs
 from docgraph.type_defs import JsonValue
 
 
@@ -195,10 +195,31 @@ def search(
     kind: list[str] = typer.Option(None),
     level: list[str] = typer.Option(None),
     status: list[str] = typer.Option(None),
+    view: str = typer.Option("snippet", "--view"),
+    max_snippet_chars: int = typer.Option(160, "--max-snippet-chars"),
+    json_output: bool = typer.Option(False, "--json"),
 ) -> None:
-    for hit in search_docs(
-        _load(repo), query, kinds=kind, levels=level, statuses=status, limit=limit
-    ):
+    """Lifecycle-aware search. --json emits the same rows as the docgraph_search tool."""
+    idx = _load(repo)
+    try:
+        hits = search_docs(
+            idx,
+            query,
+            kinds=kind,
+            levels=level,
+            statuses=status,
+            limit=limit,
+            view=view,
+            max_snippet_chars=max_snippet_chars,
+        )
+    except ValueError as exc:
+        _fail(str(exc), code=2)
+
+    if json_output:
+        # Route through the SAME shared row builder the MCP tool uses (F3 parity).
+        _echo_json(build_search_rows(hits, view, idx.reindexed_at))
+        return
+    for hit in hits:
         flag = f"  [{hit.excluded_reason}]" if hit.excluded_reason else ""
         typer.echo(f"{hit.path}  ({hit.status}){flag}")
 
@@ -210,10 +231,73 @@ def neighbors(path: str, repo: Path = Path("."), depth: int = 1) -> None:
         typer.echo(f"{e.kind.value}: {e.src} -> {e.dst}")
 
 
+def _parse_range(spec: str) -> tuple[int, int]:
+    parts = spec.split(":")
+    if len(parts) != 2:
+        _fail("--range must be START:END (1-indexed, inclusive)", code=2)
+    try:
+        return int(parts[0]), int(parts[1])
+    except ValueError:
+        _fail("--range bounds must be integers", code=2)
+
+
 @app.command()
-def show(path: str, repo: Path = Path(".")) -> None:
-    node = _load(repo, semantic=False).graph.nodes.get(path)
-    typer.echo(node.model_dump_json(indent=2) if node else "not found")
+def show(
+    path: str,
+    repo: Path = Path("."),
+    body_mode: str = typer.Option("none", "--body-mode"),
+    section: str | None = typer.Option(None, "--section"),
+    range_spec: str | None = typer.Option(None, "--range"),
+    max_chars: int = typer.Option(0, "--max-chars"),
+    include_body: bool = typer.Option(False, "--include-body"),
+    json_output: bool = typer.Option(False, "--json"),
+) -> None:
+    """Fetch a doc's metadata and optionally a body view.
+
+    --section NAME maps to body_mode=section; --range A:B maps to body_mode=range.
+    --json emits the same envelope as the docgraph_show tool (shared builder, F3).
+    """
+    if sum([section is not None, range_spec is not None, body_mode != "none"]) > 1:
+        _fail("use at most one of --section, --range, --body-mode", code=2)
+
+    heading: str | None = None
+    start_line: int | None = None
+    end_line: int | None = None
+    if section is not None:
+        body_mode = "section"
+        heading = section
+    elif range_spec is not None:
+        body_mode = "range"
+        start_line, end_line = _parse_range(range_spec)
+
+    idx = _load(repo, semantic=False)
+    try:
+        payload = build_doc_payload(
+            idx,
+            path,
+            body_mode=body_mode,
+            heading=heading,
+            start_line=start_line,
+            end_line=end_line,
+            max_chars=max_chars,
+            include_body=include_body,
+        )
+    except ValueError as exc:
+        _fail(str(exc), code=2)
+
+    if json_output:
+        _echo_json(payload)
+        return
+    if payload.get("error") == "heading_not_found":
+        _fail(f"heading not found: {payload.get('requested_heading')!r}", code=1)
+    if "body" in payload:
+        typer.echo(str(payload["body"]))
+        return
+    if "agent_index" in payload or "headings" in payload:
+        _echo_json(payload)
+        return
+    node = payload.get("node")
+    typer.echo("not found" if node is None else _json.dumps(_jsonable(node), indent=2))
 
 
 @app.command()

@@ -4,6 +4,7 @@ import subprocess
 import sys
 import textwrap
 from pathlib import Path
+from typing import cast
 
 import pytest
 from typer.testing import CliRunner
@@ -20,6 +21,114 @@ ROOT_SRC = Path(__file__).resolve().parents[1] / "src"
 
 def _repo(tmp_path: Path, files: dict[str, str]) -> Path:
     return make_git_repo(tmp_path, files)
+
+
+_PARITY_FILES = {
+    "docs/a.md": (
+        "# Alpha\n\n"
+        "## Agent Index\n\n"
+        "- **Kind:** spec\n"
+        "- **Status:** active\n\n"
+        "## Open Questions\n\n"
+        "Q1 reader state\n"
+        "Q2 reader state\n\n"
+        "## Next Steps\n\n"
+        "do things\n"
+    ),
+    "docs/b.md": "# Beta\n\nreader state body\n",
+}
+
+
+def _strip_stamp(rows: object) -> object:
+    """Drop the build-time reindexed_at so structural parity can be asserted."""
+    if isinstance(rows, list):
+        return [_strip_stamp(r) for r in cast(list[object], rows)]
+    if isinstance(rows, dict):
+        out = {k: v for k, v in cast(dict[str, object], rows).items() if k != "reindexed_at"}
+        assert "reindexed_at" in cast(dict[str, object], rows)
+        return out
+    return rows
+
+
+def test_search_json_parity_with_mcp_tool(tmp_path: Path):
+    from docgraph.server import build_tools
+
+    repo = _repo(tmp_path, _PARITY_FILES)
+    result = runner.invoke(
+        app, ["search", "reader state", "--json", "--view", "compact", "--repo", str(repo)]
+    )
+    assert result.exit_code == 0, result.output
+    cli_rows = json.loads(result.output)
+
+    mcp_rows = build_tools(repo).find_docs("reader state", view="compact")
+
+    assert _strip_stamp(cli_rows) == _strip_stamp(mcp_rows)
+
+
+def test_show_json_parity_with_mcp_tool(tmp_path: Path):
+    from docgraph.server import build_tools
+
+    repo = _repo(tmp_path, _PARITY_FILES)
+    args = ["docs/a.md", "--section", "Open Questions", "--max-chars", "12"]
+    result = runner.invoke(app, ["show", *args, "--json", "--repo", str(repo)])
+    assert result.exit_code == 0, result.output
+    cli_payload = json.loads(result.output)
+
+    mcp_payload = build_tools(repo).get_doc(
+        "docs/a.md", body_mode="section", heading="Open Questions", max_chars=12
+    )
+
+    assert _strip_stamp(cli_payload) == _strip_stamp(mcp_payload)
+
+
+def test_show_body_mode_full_emits_body(tmp_path: Path):
+    repo = _repo(tmp_path, {"docs/a.md": "# A\n\nthe body text here\n"})
+    result = runner.invoke(app, ["show", "docs/a.md", "--body-mode", "full", "--repo", str(repo)])
+    assert result.exit_code == 0, result.output
+    assert "the body text here" in result.output  # body now emitted (gap closed)
+
+
+def test_show_section_missing_lists_available_headings(tmp_path: Path):
+    repo = _repo(tmp_path, {"docs/a.md": "# A\n\n## Real Section\n\nx\n"})
+    result = runner.invoke(
+        app, ["show", "docs/a.md", "--section", "Nope", "--json", "--repo", str(repo)]
+    )
+    assert result.exit_code == 0, result.output
+    payload = json.loads(result.output)
+    assert payload["error"] == "heading_not_found"
+    slugs = {h["slug"] for h in payload["available_headings"]}
+    assert "real-section" in slugs
+    assert "body" not in payload
+
+
+def test_show_range_with_max_chars_json(tmp_path: Path):
+    repo = _repo(tmp_path, {"docs/a.md": "# A\n\nline three here\nline four here\n"})
+    result = runner.invoke(
+        app,
+        ["show", "docs/a.md", "--range", "3:4", "--max-chars", "5", "--json", "--repo", str(repo)],
+    )
+    assert result.exit_code == 0, result.output
+    payload = json.loads(result.output)
+    assert payload["truncated"] is True
+    assert payload["returned_chars"] == 5
+    assert payload["start_line"] == 3 and payload["end_line"] == 4
+    assert len(payload["body"]) == 5
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["show", "docs/a.md", "--range", "5:2"],  # invalid range (start > end)
+        ["show", "docs/a.md", "--range", "1:2", "--max-chars", "-1"],  # negative max-chars
+        ["show", "docs/a.md", "--body-mode", "bogus"],  # unknown body-mode
+        ["show", "docs/a.md", "--section", "X", "--range", "1:2"],  # conflicting selectors
+        ["search", "q", "--view", "bogus"],  # unknown view
+    ],
+)
+def test_summary_mode_bad_flags_exit_nonzero(tmp_path: Path, args: list[str]):
+    repo = _repo(tmp_path, {"docs/a.md": "# A\n\nbody\n"})
+    result = runner.invoke(app, [*args, "--repo", str(repo)])
+    assert result.exit_code != 0, result.output
 
 
 def test_check_strict_fails_on_dangling(tmp_path: Path):
