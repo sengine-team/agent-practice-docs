@@ -344,6 +344,29 @@ def status(repo: Path = Path(".")) -> None:
     typer.echo(_json.dumps(info, indent=2))
 
 
+@app.command()
+def warm() -> None:
+    """Pre-download and load the semantic embedding model (bge-m3) into the cache.
+
+    Run once at install time so the first semantic query in a fresh session is
+    instant — no cold model download on the request path. Reports JSON and always
+    exits 0 (best-effort warming; a disabled/unavailable backend is not an error).
+    """
+    from docgraph import embed
+
+    ready = embed.ensure_loaded()
+    typer.echo(
+        _json.dumps(
+            {
+                "semantic_ready": ready,
+                "model": embed.MODEL_ID,
+                "revision": embed.model_revision(),
+            },
+            indent=2,
+        )
+    )
+
+
 @embed_daemon_app.command("status")
 def embed_daemon_status() -> None:
     """Report semantic daemon process/socket state without spawning it."""

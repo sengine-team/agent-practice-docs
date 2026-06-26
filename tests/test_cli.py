@@ -236,6 +236,35 @@ def test_embed_daemon_status_command_reports_json(monkeypatch: pytest.MonkeyPatc
     assert payload["socket"] == "/tmp/docgraph.sock"
 
 
+def test_warm_reports_semantic_ready(monkeypatch: pytest.MonkeyPatch) -> None:
+    from docgraph import embed
+
+    monkeypatch.setattr(embed, "ensure_loaded", lambda: True)
+    monkeypatch.setattr(embed, "model_revision", lambda: "rev-abc")
+
+    result = runner.invoke(app, ["warm"])
+
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output) == {
+        "semantic_ready": True,
+        "model": embed.MODEL_ID,
+        "revision": "rev-abc",
+    }
+
+
+def test_warm_degrades_gracefully_when_semantic_unavailable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from docgraph import embed
+
+    monkeypatch.setattr(embed, "ensure_loaded", lambda: False)
+
+    result = runner.invoke(app, ["warm"])
+
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output)["semantic_ready"] is False
+
+
 def test_embed_daemon_status_command_does_not_spawn_or_load_model(tmp_path: Path) -> None:
     socket_dir = tmp_path / "runtime"
     fake_modules = tmp_path / "fake_modules"

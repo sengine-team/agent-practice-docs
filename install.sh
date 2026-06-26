@@ -178,13 +178,19 @@ prewarm_plugin_env() {
   fi
   repo_url="${DOCGRAPH_REPO_URL#git+}"
   prewarm_spec="docgraph-mcp[semantic] @ git+${repo_url}@${DOCGRAPH_REPO_REF}"
-  print_cmd uvx --from "$prewarm_spec" docgraph --help
+  # `docgraph warm` builds the uvx env (Layer 1: torch/deps -> fast tool
+  # registration) AND downloads the bge-m3 embedding model (Layer 2: instant
+  # first semantic query). inproc mode loads the model in-process and exits,
+  # so no daemon is left running after install.
+  print_cmd env DOCGRAPH_SEMANTIC_MODE=inproc uvx --from "$prewarm_spec" docgraph warm
   if [ "$DRY_RUN" -eq 1 ]; then
     return
   fi
-  echo "Pre-warming docgraph MCP env (one-time [semantic] install; minutes on a cold cache) ..."
-  if uvx --from "$prewarm_spec" docgraph --help >/dev/null 2>&1; then
-    echo "Pre-warm complete: the plugin's MCP server starts fast on the first session."
+  echo "Pre-warming docgraph: installing [semantic] deps and downloading the bge-m3"
+  echo "model (~5GB on a cold cache; one time) so tool registration AND the first"
+  echo "semantic query are instant ..."
+  if DOCGRAPH_SEMANTIC_MODE=inproc uvx --from "$prewarm_spec" docgraph warm >/dev/null 2>&1; then
+    echo "Pre-warm complete: [semantic] deps + bge-m3 model cached."
   else
     echo "Pre-warm skipped (uvx unavailable or offline); the first session installs on demand." >&2
   fi
