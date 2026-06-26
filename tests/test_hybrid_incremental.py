@@ -52,7 +52,10 @@ def test_required_semantic_build_uses_hybrid_when_requested(tmp_path: Path) -> N
     from docgraph.hybrid import HybridBackend
     from docgraph.indexer import build_index
 
-    assert is_available()
+    # load=True so the assertion is deterministic in isolation: is_available()
+    # without a load only reflects the lazy per-process flag, which makes this
+    # test order-dependent (it passed only after a prior test loaded the model).
+    assert is_available(load=True)
     repo = _make_repo(tmp_path)
     idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
     assert isinstance(idx.backend, HybridBackend), (
