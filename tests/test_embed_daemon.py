@@ -1565,3 +1565,30 @@ def test_build_index_semantic_recovers_via_daemon_shared_model(
         )
     finally:
         embed_daemon.kill_daemon(force=True)
+
+
+@pytest.mark.skipif(not hasattr(os, "fork"), reason="POSIX only")
+def test_reaper_reaps_recorded_exited_daemon() -> None:
+    """Reaping an already-exited child removes the zombie; a second waitpid raises ChildProcessError."""
+    pid = os.fork()
+    if pid == 0:
+        os._exit(0)
+    # os._exit(0) is nearly instant; 100 ms is conservative enough to guarantee a zombie.
+    time.sleep(0.1)
+    embed_daemon._reap_recorded_daemon(pid)
+    with pytest.raises(ChildProcessError):
+        os.waitpid(pid, os.WNOHANG)
+
+
+@pytest.mark.skipif(not hasattr(os, "fork"), reason="POSIX only")
+def test_reaper_is_noop_for_living_pid() -> None:
+    """Reaping a living pid is a safe no-op: it must not raise and must not kill the child."""
+    pid = os.fork()
+    if pid == 0:
+        time.sleep(5)
+        os._exit(0)
+    try:
+        embed_daemon._reap_recorded_daemon(pid)  # living child → WNOHANG returns (0, 0)
+    finally:
+        os.kill(pid, signal.SIGKILL)
+        os.waitpid(pid, 0)  # reap for cleanup

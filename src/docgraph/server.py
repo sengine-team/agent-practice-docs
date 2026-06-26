@@ -250,6 +250,7 @@ class Tools:
 
         serving_error = embed.last_serving_fallback()
         marker_error = embed_daemon.read_semantic_error()
+        embed_daemon.reap_recorded_daemon_if_any()
         semantic_error = serving_error or marker_error
         self._ensure_graph_fresh()
         with self._lock:
