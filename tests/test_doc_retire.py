@@ -1172,3 +1172,258 @@ def test_retire_keeps_decisions_log_byte_identical(tmp_path: Path) -> None:
     service.apply(plan, apply=True, confirm=True, reviewed_plan_id=plan.plan_id)
 
     assert decisions_path.read_bytes() == original_decisions
+
+
+# --- Plan promotion profile (kind=plan retires through promote-to-architecture) ---
+
+PLAN_WITH_DURABLE_PROSE = """\
+# Token Budget Plan
+
+## Agent Index
+- **Kind:** plan
+- **Status:** implemented
+- **Evidence:** [Evidence](../architecture/built.md)
+
+## Design
+
+The retirement service promotes durable plan prose into the architecture doc.
+Summaries are capped at a fixed character budget so context stays bounded.
+
+## TDD Steps
+
+- [ ] Write the failing test for the budget cap
+  with a nested continuation that is still scaffolding
+- [ ] Implement the cap
+- [x] Run the full gate
+
+## Verification
+
+```bash
+uv run pytest -q
+uv run docgraph check --strict
+```
+"""
+
+PLAN_SCAFFOLDING_ONLY = """\
+# Redundant Plan
+
+## Agent Index
+- **Kind:** plan
+- **Status:** implemented
+- **Evidence:** [Evidence](../architecture/spec-built.md)
+
+## TDD Steps
+
+- [ ] Write the failing test
+- [ ] Implement the change
+- [x] Run the gate
+"""
+
+
+def test_implemented_plan_promotes_durable_prose_without_checklist_scaffolding(
+    tmp_path: Path,
+) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/plans/token-budget.md": PLAN_WITH_DURABLE_PROSE,
+            "docs/architecture/built.md": _doc(
+                "Built Architecture",
+                kind="architecture",
+                status="built",
+            ),
+        },
+    )
+    service = _service(
+        repo,
+        reindex_fn=lambda _repo, _db: None,
+        strict_check_fn=lambda _repo: None,
+    )
+    plan = service.plan(
+        candidates=[
+            _request(
+                "docs/plans/token-budget.md",
+                target_status="implemented",
+                replacement="docs/architecture/built.md",
+                delete=False,
+            )
+        ]
+    )
+    item = plan.items[0]
+
+    # A plan is a first-class promotion candidate, and unlike a spec it does NOT
+    # require an `## Adversarial Review` section to retire.
+    assert item.action is RetentionAction.RETIRE_KEEP_FILE
+    assert "missing_adversarial_review" not in item.blockers
+    assert item.blockers == ()
+
+    durable = item.retained_knowledge.durable_content
+    assert durable is not None
+    # Durable design prose is promoted ...
+    assert "promotes durable plan prose" in durable
+    assert "context stays bounded" in durable
+    # ... but the `- [ ]` checklist scaffolding and command transcript are not.
+    assert "- [ ]" not in durable
+    assert "- [x]" not in durable
+    assert "nested continuation" not in durable
+    assert "uv run pytest" not in durable
+
+    service.apply(plan, apply=True, confirm=True, reviewed_plan_id=plan.plan_id)
+
+    retired = (repo / "docs" / "plans" / "token-budget.md").read_text(encoding="utf-8")
+    assert "<!-- docgraph-retired" in retired
+    tombstone = retired[retired.index("<!-- docgraph-retired") :]
+    assert "replacement: docs/architecture/built.md" in tombstone
+    # The tombstone block carries the replacement pointer, never the step list.
+    assert "- [ ]" not in tombstone
+    assert "- **Status:** retired" in retired
+
+
+def test_spec_retirement_durable_content_unchanged_regression(tmp_path: Path) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/specs/feature.md": _doc(
+                "Feature Spec",
+                kind="spec",
+                status="implemented",
+                review=True,
+            ),
+            "docs/architecture/built.md": _doc(
+                "Built Architecture",
+                kind="architecture",
+                status="built",
+            ),
+        },
+    )
+    service = _service(
+        repo,
+        reindex_fn=lambda _repo, _db: None,
+        strict_check_fn=lambda _repo: None,
+    )
+    plan = service.plan(
+        candidates=[
+            _request(
+                "docs/specs/feature.md",
+                target_status="implemented",
+                replacement="docs/architecture/built.md",
+                delete=False,
+            )
+        ]
+    )
+    item = plan.items[0]
+
+    assert item.action is RetentionAction.RETIRE_KEEP_FILE
+    # Spec capture is byte-compatible: the spec path never populates the
+    # plan-only durable_content field, and still captures Adversarial Review.
+    assert item.retained_knowledge.durable_content is None
+    assert item.retained_knowledge.sections == {
+        "adversarial_review": "Reviewed against implementation."
+    }
+
+
+def test_plan_without_unique_durable_content_retires_pointing_at_spec_arch_doc(
+    tmp_path: Path,
+) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/plans/redundant.md": PLAN_SCAFFOLDING_ONLY,
+            "docs/architecture/spec-built.md": _doc(
+                "Spec Architecture",
+                kind="architecture",
+                status="built",
+            ),
+        },
+    )
+    service = _service(
+        repo,
+        reindex_fn=lambda _repo, _db: None,
+        strict_check_fn=lambda _repo: None,
+    )
+    plan = service.plan(
+        candidates=[
+            _request(
+                "docs/plans/redundant.md",
+                target_status="implemented",
+                replacement="docs/architecture/spec-built.md",
+                delete=False,
+            )
+        ]
+    )
+    item = plan.items[0]
+
+    assert item.action is RetentionAction.RETIRE_KEEP_FILE
+    # Nothing unique to promote: the plan is wholly scaffolding, so the profile
+    # captures no durable content and points the tombstone at the spec's arch doc.
+    assert item.retained_knowledge.durable_content is None
+
+    arch_docs_before = sorted(p.name for p in (repo / "docs" / "architecture").glob("*.md"))
+    service.apply(plan, apply=True, confirm=True, reviewed_plan_id=plan.plan_id)
+    arch_docs_after = sorted(p.name for p in (repo / "docs" / "architecture").glob("*.md"))
+
+    # No redundant architecture doc is authored.
+    assert arch_docs_before == arch_docs_after == ["spec-built.md"]
+    retired = (repo / "docs" / "plans" / "redundant.md").read_text(encoding="utf-8")
+    tombstone = retired[retired.index("<!-- docgraph-retired") :]
+    assert "replacement: docs/architecture/spec-built.md" in tombstone
+
+
+def test_implemented_plan_without_replacement_or_evidence_requires_owner_decision(
+    tmp_path: Path,
+) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/plans/loose.md": _doc(
+                "Loose Plan",
+                kind="plan",
+                status="implemented",
+            ),
+        },
+    )
+    item = (
+        _service(repo)
+        .plan(
+            candidates=[
+                _request(
+                    "docs/plans/loose.md",
+                    target_status="implemented",
+                    replacement=None,
+                    delete=False,
+                )
+            ]
+        )
+        .items[0]
+    )
+
+    assert item.action is RetentionAction.REQUIRES_OWNER_DECISION
+    assert "missing_replacement_evidence" in item.owner_decision_reasons
+
+
+def test_active_plan_is_untouched(tmp_path: Path) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/plans/active.md": _doc(
+                "Active Plan",
+                kind="plan",
+                status="active",
+            ),
+        },
+    )
+    item = (
+        _service(repo)
+        .plan(
+            candidates=[
+                RetirementRequest(
+                    path="docs/plans/active.md",
+                    target_status=None,
+                )
+            ]
+        )
+        .items[0]
+    )
+
+    assert item.action is RetentionAction.KEEP_CURRENT
+    assert item.blockers == ()
