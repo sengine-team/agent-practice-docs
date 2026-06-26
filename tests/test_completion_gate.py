@@ -51,16 +51,20 @@ def _check_json(new_types: list[str]) -> str:
 def test_gate_blocks_on_new_dangling(tmp_path: Path):
     repo, start = _repo(tmp_path)
     (repo / "a.md").write_text("# a")
+    bl = tmp_path / "bl.json"
+    bl.write_text("{}")  # baseline must exist for gate to run
     def runner(args): return (1, _check_json(["dangling"]))  # --strict exits 1 on new error
-    res = run_gate(repo, tmp_path / "bl.json", start, False, runner)
+    res = run_gate(repo, bl, start, False, runner)
     assert isinstance(res, GateResult) and res.block is True
 
 
 def test_gate_surfaces_advisory_without_block(tmp_path: Path):
     repo, start = _repo(tmp_path)
     (repo / "a.md").write_text("# a")
+    bl = tmp_path / "bl.json"
+    bl.write_text("{}")  # baseline must exist for gate to run
     def runner(args): return (0, _check_json(["field_conflict"]))
-    res = run_gate(repo, tmp_path / "bl.json", start, False, runner)
+    res = run_gate(repo, bl, start, False, runner)
     assert res.block is False
     assert any("field_conflict" in s for s in res.new_advisories)
 
@@ -84,4 +88,12 @@ def test_gate_degrades_on_stop_hook_active(tmp_path: Path):
     (repo / "a.md").write_text("# a")
     def runner(args): return (1, _check_json(["dangling"]))
     res = run_gate(repo, tmp_path / "bl.json", start, True, runner)  # re-entry
+    assert res.block is False
+
+
+def test_gate_noop_when_baseline_missing(tmp_path: Path):
+    repo, start = _repo(tmp_path)
+    (repo / "a.md").write_text("# a")
+    def runner(args): return (1, _check_json(["dangling"]))
+    res = run_gate(repo, tmp_path / "missing-bl.json", start, False, runner)  # baseline path does not exist
     assert res.block is False

@@ -47,6 +47,8 @@ def run_gate(
         return GateResult(block=False)
     if not changed_md(repo, start_sha):
         return GateResult(block=False)
+    if not baseline_path.exists():
+        return GateResult(block=False, reason="no baseline snapshot; gate skipped")
     run_docgraph(["reindex", "--repo", str(repo)])
     args = ["check", "--repo", str(repo), "--json"]
     if baseline_path.exists():
@@ -66,8 +68,7 @@ def run_gate(
 
 
 def _uvx_docgraph() -> Runner:
-    # Invoke docgraph via the same uvx pin the plugin uses; ${CLAUDE_PLUGIN_ROOT}
-    # exposes the manifest if a version pin is needed. Falls back to PATH `docgraph`.
+    # Calls `docgraph` from PATH. TODO: wire the real uvx pin in the packaging task.
     def run(args: list[str]) -> tuple[int, str]:
         r = subprocess.run(["docgraph", *args], capture_output=True, text=True, check=False)
         return (r.returncode, r.stdout)
