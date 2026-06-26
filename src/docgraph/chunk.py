@@ -122,4 +122,6 @@ def chunk_doc(
     if sections:
         return sections
     tail = body.strip()
-    return [(None, tail)] if tail else []
+    if not tail:
+        return []
+    return [(None, c) for c in _split_paragraphs(tail, max_tokens, overlap_tokens) if c.strip()]

@@ -70,6 +70,26 @@ def test_wholly_empty_body_emits_no_sections() -> None:
     assert chunk_doc("   \n\n  ") == []
 
 
+def test_all_headings_doc_oversized_fallback_is_split() -> None:
+    """An all-headings document (every section has no body) whose fallback tail
+    exceeds max_tokens must yield multiple chunks, not one oversized blob.
+
+    Previously chunk_doc fell through to ``[(None, tail)]`` which bypassed the
+    token splitter — the exact oversized-fallback class this fix closes.
+    """
+    body = "".join(f"# Heading {i}\n\n" for i in range(400))
+    max_tokens = 64
+    sections = chunk_doc(body, max_tokens=max_tokens, overlap_tokens=8)
+    assert len(sections) > 1, (
+        f"Expected multiple chunks from a 400-heading all-headings doc, got {len(sections)}"
+    )
+    for _heading, text in sections:
+        est = int(len(text.split()) * 1.3)
+        assert est <= max_tokens * 1.5, (
+            f"Chunk still oversized: ~{est} estimated tokens"
+        )
+
+
 def test_single_oversized_paragraph_without_blank_lines_splits() -> None:
     """A single dense paragraph (no blank lines) exceeding max_tokens must produce
     multiple in-bound chunks, not one giant oversized chunk.

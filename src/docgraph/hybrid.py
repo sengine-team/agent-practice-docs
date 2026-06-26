@@ -340,6 +340,7 @@ class HybridBackend:
             return bm25_raw[:limit]
 
         if qvec is None:
+            _embed.record_serving_fallback("embed_query returned no result")
             return bm25_raw[:limit]
         if len(qvec) != _embed.DIM:
             msg = f"query embedding has dimension {len(qvec)}, expected {_embed.DIM}"
