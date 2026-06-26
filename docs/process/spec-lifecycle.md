@@ -98,10 +98,12 @@ Full procedure: `skills/doc-retirer/SKILL.md` with the kind=spec profile.
 
 Promotion-to-architecture-then-retire applies to implemented **plans** as well
 as specs. A fully-implemented, evidence-backed plan is a first-class retirement
-candidate: promote its durable content into a replacement architecture doc, then
-tombstone the plan with that replacement — the same path specs take. Only an
-evidence-backed implemented plan qualifies; partial or active plans are left
-untouched. Plans skip the adversarial-review prerequisite (see above).
+candidate: the retiring agent authors the promotion — writing the plan's durable
+content into a replacement architecture doc — then retires the plan against that
+replacement with a tombstone, the same path specs take. Promotion is a human
+judgment, not an automated extraction. Only an evidence-backed implemented plan
+qualifies; partial or active plans are left untouched. Plans skip the
+adversarial-review prerequisite (see above).
 
 A plan's **durable content** is the realized design decisions, constraints, and
 "what actually shipped" (including deviations from the spec) that a reader needs

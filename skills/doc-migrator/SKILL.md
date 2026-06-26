@@ -121,16 +121,18 @@ For specs that are fully implemented or superseded:
 For plans:
 - A plan is a first-class retirement candidate. Route an evidence-backed
   implemented plan through `doc-retirer`'s promote-to-architecture-then-retire
-  profile (the same profile as specs, with a replacement), not merely "mark
-  implemented in place." Promote the plan's durable design/constraint prose into
-  the replacement architecture doc, then tombstone the plan with that
-  replacement.
-- Unlike a spec, a plan does NOT require an `## Adversarial Review` section to
-  retire. All other `doc-retirer` refusal rules still apply (metadata block,
-  clean isolated worktree, link-impact check, replacement exists).
+  profile (the same profile as specs), not merely "mark implemented in place."
+  You author the promotion: pre-write the plan's durable design decisions,
+  constraints, and "what actually shipped" into a replacement architecture doc,
+  then retire the plan against that replacement with a tombstone. The engine does
+  not auto-extract a plan's prose — promotion is a human judgment, like specs.
 - Do not promote checklist scaffolding: a plan's `- [ ]` TDD steps and command
   transcripts are disposable and must not land in the architecture doc. Promote
   durable prose only.
+- Unlike a spec, a plan does NOT require an `## Adversarial Review` section to
+  retire. The other `doc-retirer` refusal rules still apply (metadata block,
+  clean isolated worktree, link-impact check, and — when you name a replacement —
+  that replacement architecture doc must already exist).
 - If a plan's durable content is wholly covered by its spec's architecture doc,
   retire it with a tombstone pointing at that arch doc rather than authoring a
   redundant one.

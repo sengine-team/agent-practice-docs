@@ -105,23 +105,33 @@ needs after the plan is done) should land in an architecture doc with a tombston
 
 Implemented on `track-drp` (2026-06-26). `doc-retirer` now retires a `kind=plan`
 doc through the same promote-to-architecture-then-tombstone profile as a spec.
-The former `kind=spec` retention profile was generalized to a
-`kind in {spec, plan}` promotion profile in `src/docgraph/doc_retire.py`:
+Promotion of a plan's durable content into the replacement architecture doc is
+**human-authored**, exactly as it is for specs: the retiring agent reads the plan
+and writes the durable design decisions, constraints, and "what actually
+shipped" into a replacement architecture doc, which must pre-exist before
+retirement. The engine does **not** auto-extract or rewrite a plan's prose — a
+regex cannot make the spec's own "plan-UNIQUE durable content" judgment, so that
+stays a human decision (the auto-extraction explored in the design sketch was cut
+as inert and fragile during adversarial review).
+
+The engine change in `src/docgraph/doc_retire.py` is the profile gating only:
+the former `kind=spec` retention profile was generalized to a
+`kind in {spec, plan}` promotion profile via `_PROMOTION_KINDS`.
 `_promotion_blockers` (formerly `_spec_blockers`) gates both kinds on the
 metadata and clean-isolated-worktree prerequisites but requires an
 `## Adversarial Review` section for specs only; `_replacement_missing` now
-requires a present replacement architecture doc for keep-file plan retirements;
-and `_retained_knowledge` captures a plan's durable prose via the new
-`_promotable_prose`, which excludes `- [ ]` checklist scaffolding and fenced
-command transcripts. The spec branch stays byte-compatible — `durable_content`
-remains `None` for specs and the existing blocker ordering is unchanged.
+applies to a keep-file plan retirement, so a *named* replacement architecture
+doc must exist or the item DEFERs; and the implemented evidence discipline
+(active → keep, implemented-with-neither-replacement-nor-evidence → owner
+decision) extends to plans. The spec branch is byte-compatible — the existing
+blocker ordering and retained-knowledge capture are unchanged.
 
 The behavior is locked by tests in `tests/test_doc_retire.py`:
-`test_implemented_plan_promotes_durable_prose_without_checklist_scaffolding`
-(durable prose promoted, scaffolding excluded, tombstone carries the
-replacement), `test_plan_without_unique_durable_content_retires_pointing_at_spec_arch_doc`
-(no redundant doc authored), `test_implemented_plan_without_replacement_or_evidence_requires_owner_decision`
+`test_implemented_plan_retires_through_promotion_profile` (plan retires through
+the profile, no adversarial-review block, tombstone carries the replacement),
+`test_plan_retires_with_tombstone_pointing_at_spec_arch_doc` (no redundant doc
+authored), `test_implemented_plan_without_replacement_or_evidence_requires_owner_decision`
 and `test_active_plan_is_untouched` (evidence discipline), plus the regression
-`test_spec_retirement_durable_content_unchanged_regression`. The `doc-migrator`
-Step 3 routing, the `doc-retirer` `kind=plan` profile, and
+`test_spec_retirement_capture_unchanged_regression`. The `doc-migrator` Step 3
+routing, the `doc-retirer` `kind=plan` profile, and
 `docs/process/spec-lifecycle.md` were updated to document the policy.

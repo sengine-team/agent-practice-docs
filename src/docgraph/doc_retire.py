@@ -57,11 +57,6 @@ _STATUS_ROW_RE = re.compile(
     re.IGNORECASE | re.MULTILINE,
 )
 _HEADING_RE = re.compile(r"^(?P<marks>#{1,6})[ \t]+(?P<title>.+?)[ \t]*#*[ \t]*$")
-_CHECKLIST_RE = re.compile(r"^(?P<indent>[ \t]*)[-*][ \t]+\[[ xX]\]")
-_FENCE_RE = re.compile(r"^[ \t]*(?P<fence>```+|~~~+)")
-# Sections that are never durable design content to promote: the metadata block
-# and the (spec-only) review record, which is captured separately.
-_NON_DURABLE_SECTIONS = frozenset({"agent index", "adversarial review"})
 _LINK_TARGET_RE = re.compile(r"\[[^\]]+\]\((?P<target>[^)\s]+)(?:\s+['\"][^)]*['\"])?\)")
 _EXTERNAL_RE = re.compile(r"^[a-z][a-z0-9+.\-]*:", re.IGNORECASE)
 
@@ -159,10 +154,6 @@ class RetainedKnowledge:
     residual_intent: str | None
     sections: Mapping[str, str]
     headings: tuple[str, ...]
-    # Durable design/constraint prose promoted for a plan (kind=plan), with
-    # checklist scaffolding and command transcripts excluded. ``None`` for specs
-    # and for plans that carry no unique durable content.
-    durable_content: str | None = None
 
 
 @dataclass(frozen=True)
@@ -1200,9 +1191,6 @@ def _retained_knowledge(snapshot: _DocSnapshot, request: RetirementRequest) -> R
     evidence = list(snapshot.evidence_paths)
     if request.replacement is not None and request.replacement not in evidence:
         evidence.append(request.replacement)
-    # Plans promote durable design prose into an architecture doc; capture it with
-    # checklist scaffolding excluded. Specs keep their existing capture untouched.
-    durable_content = _promotable_prose(snapshot.text) if snapshot.kind == "plan" else None
     return RetainedKnowledge(
         title=snapshot.title,
         kind=snapshot.kind,
@@ -1214,83 +1202,7 @@ def _retained_knowledge(snapshot: _DocSnapshot, request: RetirementRequest) -> R
         residual_intent=request.residual_intent,
         sections=sections,
         headings=tuple(snapshot.parsed.heading_slugs),
-        durable_content=durable_content,
     )
-
-
-def _strip_frontmatter(text: str) -> str:
-    if not text.startswith("---"):
-        return text
-    end = text.find("\n---", 3)
-    if end == -1:
-        return text
-    newline = text.find("\n", end + 1)
-    return text[newline + 1 :] if newline != -1 else ""
-
-
-def _promotable_prose(text: str) -> str | None:
-    """Return a plan's durable design/constraint prose, or ``None`` if it has none.
-
-    Excludes the YAML frontmatter, the H1 title, the metadata and Adversarial
-    Review sections, ``- [ ]`` / ``- [x]`` checklist task items (with their
-    indented continuations), and fenced code blocks (command transcripts). What
-    remains is the durable prose a reader needs after the plan is done; a plan
-    that is wholly checklist scaffolding yields ``None`` so it can be retired
-    against the spec's architecture doc rather than authoring a redundant one.
-    """
-    kept: list[str] = []
-    in_fence = False
-    fence: str | None = None
-    skip_section_level: int | None = None
-    checklist_indent: int | None = None
-    for line in _strip_frontmatter(text).splitlines():
-        fence_match = _FENCE_RE.match(line)
-        if in_fence:
-            if fence_match and fence is not None and fence_match.group("fence")[0] == fence[0]:
-                in_fence = False
-                fence = None
-            continue
-        if fence_match:
-            in_fence = True
-            fence = fence_match.group("fence")
-            continue
-
-        heading = _HEADING_RE.match(line)
-        if heading is not None:
-            checklist_indent = None
-            level = len(heading.group("marks"))
-            if skip_section_level is not None and level > skip_section_level:
-                continue
-            skip_section_level = None
-            if level == 1:
-                continue
-            if _normalize_heading(heading.group("title")) in _NON_DURABLE_SECTIONS:
-                skip_section_level = level
-                continue
-            kept.append(line)
-            continue
-
-        if skip_section_level is not None:
-            continue
-
-        checklist = _CHECKLIST_RE.match(line)
-        if checklist is not None:
-            checklist_indent = len(checklist.group("indent").expandtabs())
-            continue
-        if checklist_indent is not None:
-            if line.strip() == "":
-                checklist_indent = None
-            elif len(line) - len(line.lstrip()) > checklist_indent:
-                continue
-            else:
-                checklist_indent = None
-
-        kept.append(line)
-
-    has_prose = any(line.strip() and _HEADING_RE.match(line) is None for line in kept)
-    if not has_prose:
-        return None
-    return "\n".join(kept).strip()
 
 
 def _extract_section(text: str, heading_title: str) -> str | None:
