@@ -32,6 +32,7 @@ WORKFLOW_SKILLS = (
     "skills/doc-retirer/SKILL.md",
     "skills/doc-migrator/SKILL.md",
     "skills/superpowers-adapter/SKILL.md",
+    "skills/status-reconciler/SKILL.md",
 )
 ENTRYPOINT_SKILL = "skills/using-docgraph/SKILL.md"
 

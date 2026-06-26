@@ -49,6 +49,13 @@ def test_skills_present_and_substantive():
     assert "analyzer" in dm and "fan out" in dm
     assert "subagent-driven-development" in dm
 
+    sr = (skills / "status-reconciler" / "SKILL.md").read_text().lower()
+    assert "field_conflict" in sr
+    assert "resolved_value" in sr  # constrained to declared values or null
+    assert "needs-owner-decision" in sr  # non-status routing
+    assert "decisions.md" in sr  # originals preserved on every resolution
+    assert "isolated worktree" in sr  # write-safety
+
     ud = (skills / "using-docgraph" / "SKILL.md").read_text().lower()
     assert "docgraph.md" in ud
     assert "docgraph.toml" in ud

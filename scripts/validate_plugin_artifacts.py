@@ -20,6 +20,7 @@ REQUIRED_SKILL_FILES = (
     "skills/superpowers-adapter/SKILL.md",
     "skills/doc-migrator/SKILL.md",
     "skills/doc-migrator/agents/openai.yaml",
+    "skills/status-reconciler/SKILL.md",
 )
 FORBIDDEN_PUBLIC_SKILL_FILES = ("skills/spec-retirer/SKILL.md",)
 

@@ -1,0 +1,59 @@
+---
+name: status-reconciler
+description: Use to resolve docgraph field_conflict findings — a doc whose frontmatter and Agent Index disagree on status (or kind/level/last_verified). Adjudicates the authoritative status from evidence and writes it to both sources behind a human gate. Routes non-status conflicts to needs-owner-decision.
+---
+
+# status-reconciler
+
+Use when `docgraph check` / `index_health` report `field_conflict` findings, or a
+lifecycle candidate is flagged "status conflict — reconcile before acting".
+
+## Preconditions
+
+1. Isolated worktree for any write. `git status --porcelain` must be clean;
+   refuse to modify dirty files not created by this task.
+2. Read `DOCGRAPH.md`, the target doc, and its evidence. Consult
+   `docs/process/spec-lifecycle.md` for lifecycle policy and
+   `docs/process/context-curation.md` for authored context updates.
+3. Use `docgraph check` / `index_health` as the source of truth for conflicts —
+   never hand-list them.
+
+## Scope
+
+- The LLM adjudicates **`status`** only (it has code/tests/git evidence).
+- `kind` / `level` / `last_verified` conflicts are routed to
+  `docs/context/intent-map.md` § Needs owner decision via `context-curator` —
+  not LLM-guessed.
+
+## Flow
+
+1. Collect `field_conflict` findings.
+2. For each status-conflicted doc, dispatch one **read-only** analyzer subagent.
+   It reads the doc body, both metadata sources, linked code/tests, the doc's own
+   status prose, and `git log -- <path>`, and returns
+   `{path, resolved_value, rationale, evidence}` where
+   **`resolved_value` is one of the two declared values, or `null`**. It returns
+   `null` whenever the signals conflict or are silent.
+3. Emit a proposal manifest (per doc: both declared values, proposed value,
+   evidence). **Write nothing until a human approves** — the post-write
+   `docgraph check` is green by construction and is NOT the correctness gate.
+4. On approval, write the resolved value to BOTH the YAML frontmatter line and the
+   Agent Index `- **Status:**` bullet at the parser-identified positions (assert
+   exactly one match outside fenced blocks; verify it round-trips through
+   `parse_markdown`). Record the resolution AND the losing value in
+   `docs/context/decisions.md` for every doc. Reindex; re-check with a bounded
+   loop (max 3 iterations) whose success condition is that both sources normalize
+   to the same non-null value.
+5. Hand retire-eligible docs to `doc-retirer` as a SEPARATE serial wave after all
+   reconciliation writes settle. Do not re-run reconciliation during retirement.
+
+## Manifest
+
+Emit per doc: path, field, declared agent_index value, declared frontmatter value,
+resolved value (or null), evidence, files changed, checker result.
+
+## Routing
+
+- Status conflicts → adjudicate here.
+- Non-status conflicts, or `resolved_value=null` → `context-curator` adds a
+  `needs-owner-decision` entry to `intent-map.md`; leave the doc untouched.
