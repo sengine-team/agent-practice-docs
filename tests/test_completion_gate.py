@@ -43,9 +43,9 @@ def test_changed_md_empty_for_code_only(tmp_path: Path):
 
 
 def _check_json(new_types: list[str]) -> str:
-    issues = [{"type": t} for t in new_types]
-    return json.dumps({"summary": {"baseline": {"new": len(issues)}}, "issues": issues,
-                       "baseline_new": [{"type": t} for t in new_types]})
+    new = [{"type": t} for t in new_types]
+    return json.dumps({"baseline_issues": {"known": [], "new": new, "resolved": []},
+                       "issues": new, "summary": {}})
 
 
 def test_gate_blocks_on_new_dangling(tmp_path: Path):
@@ -96,4 +96,15 @@ def test_gate_noop_when_baseline_missing(tmp_path: Path):
     (repo / "a.md").write_text("# a")
     def runner(args): return (1, _check_json(["dangling"]))
     res = run_gate(repo, tmp_path / "missing-bl.json", start, False, runner)  # baseline path does not exist
+    assert res.block is False
+
+
+def test_gate_degrades_when_docgraph_binary_absent(tmp_path: Path):
+    """Runner returning (127, "") simulates OSError degrade — gate must not block."""
+    repo, start = _repo(tmp_path)
+    (repo / "a.md").write_text("# a")
+    bl = tmp_path / "bl.json"
+    bl.write_text("{}")
+    def runner(args): return (127, "")  # simulates OSError / binary not on PATH
+    res = run_gate(repo, bl, start, False, runner)
     assert res.block is False

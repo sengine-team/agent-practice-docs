@@ -23,7 +23,7 @@ def test_candidate_when_both_conditions_hold():
     m = _m()
     assert isinstance(m, AbandonmentMetric)
     assert m.candidate is True
-    assert m.x_days == 14 or m.x_days >= 30  # clamped; see floor test below
+    assert m.x_days == 30  # commit_budget/velocity=50/10=5, clamped up to max(min_age=14, freshness=30)
 
 
 def test_not_candidate_when_churn_below_floor():

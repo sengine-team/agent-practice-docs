@@ -50,15 +50,13 @@ def run_gate(
     if not baseline_path.exists():
         return GateResult(block=False, reason="no baseline snapshot; gate skipped")
     run_docgraph(["reindex", "--repo", str(repo)])
-    args = ["check", "--repo", str(repo), "--json"]
-    if baseline_path.exists():
-        args += ["--baseline", str(baseline_path)]
-    rc, out = run_docgraph(args)
+    args = ["check", "--repo", str(repo), "--json", "--baseline", str(baseline_path)]
+    _, out = run_docgraph(args)
     try:
         payload = json.loads(out or "{}")
     except json.JSONDecodeError:
         return GateResult(block=False, reason="docgraph check produced no JSON; gate skipped")
-    new_issues = payload.get("baseline_new") or payload.get("issues") or []
+    new_issues = payload.get("baseline_issues", {}).get("new", [])
     new_types = [i.get("type", "") for i in new_issues]
     blocking = [t for t in new_types if t in _BLOCKING_TYPES]
     advisories = [t for t in new_types if t not in _BLOCKING_TYPES]
@@ -68,10 +66,15 @@ def run_gate(
 
 
 def _uvx_docgraph() -> Runner:
-    # Calls `docgraph` from PATH. TODO: wire the real uvx pin in the packaging task.
+    # Calls `docgraph` from PATH. On OSError (binary absent in uvx-only installs),
+    # returns (127, "") so the gate degrades safely instead of crashing.
+    # TODO: wire the real uvx pin (`uvx --from <plugin manifest pin> docgraph`) in the packaging task.
     def run(args: list[str]) -> tuple[int, str]:
-        r = subprocess.run(["docgraph", *args], capture_output=True, text=True, check=False)
-        return (r.returncode, r.stdout)
+        try:
+            r = subprocess.run(["docgraph", *args], capture_output=True, text=True, check=False)
+            return (r.returncode, r.stdout)
+        except OSError:
+            return (127, "")
 
     return run
 
