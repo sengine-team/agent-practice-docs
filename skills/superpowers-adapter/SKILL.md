@@ -3,8 +3,8 @@ name: superpowers-adapter
 description: >
   Adapter skill that wires the Superpowers skill suite into the docgraph
   workflow. Enforces path overrides, runs a context preflight before task
-  actions, and runs a governance postflight (doc-retirer + context-curator +
-  docgraph check) after Superpowers verification steps complete.
+  actions, and runs a governance postflight (status-reconciler + doc-retirer +
+  context-curator + docgraph check) after Superpowers verification steps complete.
 ---
 
 # superpowers-adapter
@@ -89,7 +89,13 @@ active blockers, rejected directions, or relevant needs-owner-decision entries.
 
 The postflight writes back the updated context. Run these steps in order:
 
-### Postflight Step 1 — doc-retirer (if a spec was implemented)
+### Postflight Step 1 — status-reconciler (if field_conflict findings exist)
+- Run `status-reconciler` if `field_conflict` findings exist, before doc-retirer,
+  so retirement decisions use reconciled statuses.
+
+If no `field_conflict` findings are reported by `docgraph check`, skip this step.
+
+### Postflight Step 2 — doc-retirer (if a spec was implemented)
 If the task implemented a spec (i.e., Superpowers verification passed for a
 spec-backed feature), invoke the `doc-retirer` skill with the kind=spec profile
 on that spec. Follow all doc-retirer prerequisites (adversarial review record
@@ -97,18 +103,18 @@ must exist; run in isolated worktree).
 
 If no spec was implemented, skip this step.
 
-### Postflight Step 2 — context-curator
+### Postflight Step 3 — context-curator
 Invoke the `context-curator` skill. The curator will detect what changed via
 `docgraph check` / `list_issues_tool` and update the authored context docs
 (`current-state.md`, `intent-map.md`, `decisions.md`) where durable truth
 changed.
 
-### Postflight Step 3 — docgraph check --strict (+ reindex)
+### Postflight Step 4 — docgraph check --strict (+ reindex)
 Run `docgraph check --strict`. This is the integrity gate — the write is not
 durable until this passes (zero blocking issues). If issues are found, fix
 them before proceeding.
 
-### Postflight Step 4 — Emit a postflight manifest
+### Postflight Step 5 — Emit a postflight manifest
 Output a postflight manifest:
 ```
 POSTFLIGHT MANIFEST

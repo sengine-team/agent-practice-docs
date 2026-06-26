@@ -30,6 +30,9 @@ Use `doc-cleanup` instead only when the task is purely mechanical cleanup.
 5. Use `docgraph check` or MCP `list_issues_tool` as the source of truth for
    lifecycle issues such as `legacy_unverified`, stale docs, missing metadata,
    missing sections, and dangling references.
+6. If `index_health`/`docgraph check` reports a `field_conflict` on `status` for a
+   candidate doc, do NOT classify or retire it. Run `status-reconciler` first; a
+   status-conflicted doc's resolved status is unreliable.
 
 ## Routing
 

@@ -22,6 +22,7 @@ Before task actions:
 5. Do not rely on retired, superseded, abandoned, or stale/legacy-unverified docs as current truth unless the task is explicitly about investigating them.
 6. Route retirement, deletion, tombstones, supersession, and "what do we keep" decisions to `doc-retirer`.
 7. Route only mechanical cleanup (formatting, metadata normalization, generated detritus, empty folders, exact duplicates) to `doc-cleanup`.
+8. A `field_conflict` finding (frontmatter vs Agent Index disagree) routes to `status-reconciler`.
 
 If `DOCGRAPH.md` is absent but `docgraph.toml` exists, use `docgraph context-init --repo <repo>` only when the user asked to bootstrap or repair repo context files.
 

@@ -72,6 +72,9 @@ serial loop over docs, stop and fan out the analyzer.
 5. Inspect `docgraph.toml`. If `[workflow]` is absent or disabled, do not claim
    a legacy migration is complete; either add the workflow config under the
    runbook's authorization or emit the required config changes in the plan.
+6. If `index_health`/`docgraph check` reports a `field_conflict` on `status` for a
+   candidate doc, do NOT classify or retire it. Run `status-reconciler` first; a
+   status-conflicted doc's resolved status is unreliable.
 
 ## Workflow
 
