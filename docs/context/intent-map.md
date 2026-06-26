@@ -37,18 +37,19 @@ Level: I1
   fold the session's process learnings into the migration process; not yet
   implemented in the skill. See
   [the fan-out spec](../specs/2026-06-25-doc-migrator-fanout-design.md).
-- **Token-efficient summary mode** (`draft`, owner CT) — design at
-  `docs/specs/2026-06-24-token-efficient-summary-mode-design.md` *(untracked in
-  main checkout, not in this branch)*. Compact `find_docs` payloads,
-  section/agent-index reads,
-  and skill guidance to keep retrieval context small. No code yet.
+- **Token-efficient summary mode** (`implemented`, 2026-06-26) — compact
+  `find_docs` views, `get_doc` body-modes (section/range/headings/agent_index)
+  with truncation metadata, and CLI↔MCP parity via shared builders. See
+  [the design spec](../specs/2026-06-24-token-efficient-summary-mode-design.md)
+  and [the implementation plan](../plans/2026-06-25-token-efficient-summary-mode.md).
 - **Docgraph-provided durable memory surface** (`active`, proposed 2026-06-25) —
   a repo-committed, docgraph-governed memory store that agents write durable
   insights to, instead of per-machine harness memory files that are not
   version-controlled and do not travel with the repo. Rationale: durable
   cross-session truth belongs in the graph (`decisions.md`/`intent-map.md` today;
   a first-class API ideally). Likely warrants its own spec. See
-  [decisions](decisions.md).
+  [decisions](decisions.md) and the
+  [agent-memory-systems research](../research/2026-06-25-agent-memory-systems-and-docgraph-extension.md).
 
 ## Deferred work
 
