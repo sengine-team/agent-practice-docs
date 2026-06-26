@@ -166,6 +166,30 @@ build_plugin() {
     --repo-ref "$DOCGRAPH_REPO_REF"
 }
 
+prewarm_plugin_env() {
+  # Build the exact uvx tool-run environment the plugin's MCP server uses, so the
+  # one-time heavy [semantic] (torch) install lands here at install time rather
+  # than inside a session's MCP tool-enumeration window — the cold-install that
+  # can leave docgraph "connected but no tools". Best-effort: never fail the
+  # install. Local mode reuses the editable install that install_cli already
+  # warmed, so there is nothing extra to pre-warm.
+  if [ "$MODE" = "local" ]; then
+    return
+  fi
+  repo_url="${DOCGRAPH_REPO_URL#git+}"
+  prewarm_spec="docgraph-mcp[semantic] @ git+${repo_url}@${DOCGRAPH_REPO_REF}"
+  print_cmd uvx --from "$prewarm_spec" docgraph --help
+  if [ "$DRY_RUN" -eq 1 ]; then
+    return
+  fi
+  echo "Pre-warming docgraph MCP env (one-time [semantic] install; minutes on a cold cache) ..."
+  if uvx --from "$prewarm_spec" docgraph --help >/dev/null 2>&1; then
+    echo "Pre-warm complete: the plugin's MCP server starts fast on the first session."
+  else
+    echo "Pre-warm skipped (uvx unavailable or offline); the first session installs on demand." >&2
+  fi
+}
+
 install_codex_plugin() {
   marketplace="docgraph-${MODE}"
   target="$ROOT/dist/codex-${MODE}"
@@ -176,6 +200,7 @@ install_codex_plugin() {
   run_ignore codex plugin marketplace remove docgraph-repo
   run_cmd codex plugin marketplace add "$target"
   run_cmd codex plugin add "docgraph@${marketplace}"
+  prewarm_plugin_env
 }
 
 install_claude_plugin() {
@@ -189,6 +214,7 @@ install_claude_plugin() {
   run_ignore claude plugin marketplace remove docgraph-repo
   run_cmd claude plugin marketplace add "$target" --scope user
   run_cmd claude plugin install --scope user "docgraph@${marketplace}"
+  prewarm_plugin_env
 }
 
 host_available() {
