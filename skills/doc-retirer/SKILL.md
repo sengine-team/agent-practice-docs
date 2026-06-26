@@ -120,6 +120,26 @@ tombstone profile as a spec (see kind=spec), with these plan-specific rules:
 - Keep unresolved plan work in `docs/context/intent-map.md`; do not leave it
   hidden in a retired plan.
 
+## Abandonment triage (kind=abandonment_candidate)
+
+Triggered by `abandonment_candidate` findings from `index_health` (the subject
+area moved on while a live spec/plan sat unverified). Findings are the source of
+truth — never hand-list. For each candidate, gather read-only evidence (the doc,
+`git log -- <path>`, the subject churn, the relevant code/specs), then choose one
+outcome, behind the standard isolated-worktree + clean-tree preconditions:
+
+- **still-active** — the doc is still correct: refresh `last_verified` to today in
+  BOTH the YAML frontmatter AND the Agent Index bullet (same date in both, so no
+  `field_conflict` is created). No status change.
+- **implemented / superseded** — route to the existing promote-then-retire profile.
+- **abandoned** — set status `abandoned` and write a tombstone (existing dead-doc
+  closure).
+- **uncertain** — record a needs-owner-decision entry in `docs/context/intent-map.md`
+  via `context-curator`; leave the doc untouched.
+
+Deletion and tombstones remain this skill's existing machinery; only the triage
+decision is new.
+
 ### kind=architecture, process, context, or unknown
 
 - Do not delete current architecture, process, or context docs until replacement

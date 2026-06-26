@@ -16,6 +16,9 @@ def test_skills_present_and_substantive():
     assert "doc_neighbors" in dr or "link-impact" in dr  # inbound-ref check before delete
     assert "evidence" in dr  # architecture promotion cites evidence
     assert "what do we keep" in dr
+    assert "abandonment_candidate" in dr
+    assert "refresh" in dr and "last_verified" in dr  # still-active outcome
+    assert "needs-owner-decision" in dr  # uncertain routing
 
     dc = (skills / "doc-cleanup" / "SKILL.md").read_text().lower()
     assert "mechanical cleanup" in dc
