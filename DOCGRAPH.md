@@ -72,6 +72,24 @@ legacy-unverified; require human-verified status.
   implemented, then context-curator, then `docgraph check --strict`, then emit a
   postflight manifest.
 
+## Authoring docs (indexable by default)
+
+Every `docs/**` or `.md` file you author is documentation and MUST be indexable
+the moment you write it — do this as you write, not after `docgraph check` flags it:
+
+- **Metadata block:** give it YAML frontmatter or an `## Agent Index` carrying at
+  least `status` and `last verified`, so it is `declared`, not `legacy_unverified`.
+- **Link it:** reference it from an existing governed doc (its parent spec/plan, or
+  `current-state.md` / `intent-map.md`) so it is not an `orphan`.
+- **Stage it:** `git add` before reindexing — under `mode = "git"` an untracked new
+  doc is not discovered, so links to it `dangle` until staged.
+
+**Exception — build-consumption markdown:** `.md` written solely to be consumed by
+a build/render step (templates, generated fragments, fixtures) — not as repo
+documentation — must be kept OUT of the index, via a `docgraph.toml` `exclude` glob
+or a top-of-file `<!-- docgraph: ignore -->` marker. If it is not authored
+documentation, mark it ignored; never leave it as an unverified node.
+
 ## Write-safety rules
 
 - Preserve user changes. Never move or delete files you did not author this

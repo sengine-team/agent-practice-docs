@@ -86,3 +86,10 @@ Level: I1
 - Replacement: `docs/architecture/docgraph-engine.md`
 - Decision: Fully implemented; durable behavior promoted to docs/architecture/docgraph-engine.md.
 - Retained evidence: `docs/architecture/docgraph-engine.md`
+
+### 2026-06-26 — Authored docs are indexable by default
+- **Context:** New docs repeatedly landed as `orphan`/`dangling`/untracked until linked + staged, costing strict-check churn across this session.
+- **Decision:** Any `docs/**`/`.md` authored as documentation must be made indexable AS it is written — a metadata block (`status` + `last verified`), a link from a governed doc, and `git add` before reindex. Build-consumption markdown (templates, generated fragments, fixtures) is kept OUT of the index via a `docgraph.toml` `exclude` glob or `<!-- docgraph: ignore -->`.
+- **Rationale:** Frontloading the rule prevents the orphan/dangling/untracked friction instead of discovering it at `docgraph check`.
+- **Evidence:** `DOCGRAPH.md` "Authoring docs (indexable by default)" section; the recurring orphan/dangling fixes this session.
+- **Remaining work:** None for guidance; existing checks (`legacy_unverified`, `orphan`, `missing_frontmatter`, `dangling`) already surface violations.
