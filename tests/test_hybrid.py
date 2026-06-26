@@ -5,6 +5,7 @@ Semantic test MUST exercise real GPU path (RTX 3070 Ti available).
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Generator
 from pathlib import Path
 from typing import cast
@@ -605,8 +606,6 @@ def test_index_does_not_store_duplicate_empty_chunk_vectors(
     }
     be.index(nodes, bodies)
     # No chunk_meta row may carry the SHA-256("") body_hash (hashlib.sha256(b"")[:16]).
-    import hashlib
-
     empty_hash = hashlib.sha256(b"").hexdigest()[:16]
     n_empty = be.con.execute(
         "SELECT COUNT(*) FROM chunk_meta WHERE body_hash=?", (empty_hash,)
