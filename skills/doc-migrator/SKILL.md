@@ -14,6 +14,48 @@ deletion, tombstone, and "what do we keep" decisions to `doc-retirer`;
 delegate only mechanical cleanup to `doc-cleanup`; and delegate context
 write-back details to `context-curator`.
 
+## Execution model: analyzer fans out, writes stay serial
+
+Run as a controller over workers. The controller does only the cross-doc work —
+build the work-list, curate each worker's inputs, merge returned records, run the
+serialized gates. Per-doc classification is fanned out; per-doc writes are not.
+
+**REQUIRED PATTERN:** Use superpowers:subagent-driven-development for the
+controller/worker mechanics — fresh subagent per unit, inputs curated precisely,
+records handed back as files, model chosen per role.
+
+**Analyzer fan-out (Steps 1–2, read-only, parallel).** Once Step 1 has assembled
+the in-scope doc set with each path's `docgraph check` issues attached, dispatch
+one read-only analyzer subagent per doc (or small batch), concurrently. Each
+returns exactly this record and nothing else:
+
+```text
+{ path, kind, current_status, recommended_status, evidence, retire_candidate, rationale }
+```
+
+Evidence is concrete (commit shas, source/test paths, ledger rows); "no
+implementation found" is a valid evidence finding. The controller merges the
+records, resolves supersession, and hands the merged set to `context-curator`,
+which stays the single owner of the legacy-unverified first sweep into
+`intent-map.md`. The analyzer gathers evidence; it does not write the sweep.
+
+**Writes stay serial (single-writer worktree + index).** The per-doc WRITE edits
+do NOT fan out — one git worktree and one single-writer index DB admit exactly one
+writer. Apply in this serial order, reindexing and settling between waves so later
+reads see consistent edges:
+
+1. Per-doc status declarations and link fixes.
+2. Retirement via `doc-retirer` (whose internal reindex also writes the index).
+3. `context-curator` write-back to `intent-map.md` / `decisions.md`.
+4. The final reindex + `docgraph check --strict`.
+
+### Red flag: STOP if you are classifying serially
+
+Classifying every doc yourself, one after another, in the controller's own
+context is the failure this model exists to prevent: on the 2026-06-25 dogfood run
+that took ~244s for 13 docs and gated the whole migration. If Step 2 has become a
+serial loop over docs, stop and fan out the analyzer.
+
 ## Preconditions
 
 1. Use an isolated worktree for any write migration. If the user explicitly

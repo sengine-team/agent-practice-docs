@@ -43,6 +43,11 @@ def test_skills_present_and_substantive():
     assert "respect `doc-retirer` refusal rules" in dm
     assert "final issue count" in dm
     assert "incomplete migration" in dm
+    # Fan-out execution model (2026-06-25 doc-migrator-fanout-design): the
+    # read-only analyzer fans out per doc; writes stay serial; cross-references
+    # subagent-driven-development.
+    assert "analyzer" in dm and "fan out" in dm
+    assert "subagent-driven-development" in dm
 
     ud = (skills / "using-docgraph" / "SKILL.md").read_text().lower()
     assert "docgraph.md" in ud
