@@ -83,10 +83,11 @@ Level: I1
 - **Commit CT's untracked token-efficient draft?** It lives only in the main
   checkout and is excluded from this migration branch (write-safety: not authored
   here). Owner decides whether to track it.
-- **Stop the Superpowers adapter emitting into `docs/superpowers/`?** This
-  migration moved 7 misplaced docs into canonical folders; without an adapter fix
-  the misplacement can regress. See
-  [decisions](decisions.md).
+- ~~Stop the Superpowers adapter emitting into `docs/superpowers/`?~~ —
+  **decided 2026-06-26:** Superpowers writes to canonical `docs/specs`,
+  `docs/plans`, and `docs/<kind>` for any other doc kind; never
+  `docs/superpowers/`. The superpowers-adapter path override now generalizes the
+  rule (strip the `superpowers/` segment). See [decisions](decisions.md).
 
 ## Legacy-unverified sweep (first-sweep classifications)
 

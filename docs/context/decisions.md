@@ -93,3 +93,10 @@ Level: I1
 - **Rationale:** Frontloading the rule prevents the orphan/dangling/untracked friction instead of discovering it at `docgraph check`.
 - **Evidence:** `DOCGRAPH.md` "Authoring docs (indexable by default)" section; the recurring orphan/dangling fixes this session.
 - **Remaining work:** None for guidance; existing checks (`legacy_unverified`, `orphan`, `missing_frontmatter`, `dangling`) already surface violations.
+
+### 2026-06-26 — Superpowers writes to canonical doc folders, not docs/superpowers/
+- **Context:** Resolves the standing needs-owner-decision. Superpowers skills default to `docs/superpowers/<kind>/`, the non-canonical location the migration had to clean up.
+- **Decision:** Superpowers output goes to canonical `docs/specs`, `docs/plans`, and `docs/<kind>` for any other doc kind it emits — never `docs/superpowers/`. The `superpowers-adapter` path override generalizes from a fixed specs/plans table to "strip the `superpowers/` segment for every kind."
+- **Rationale:** Prevents regression of the misplacement the migration fixed, and one rule covers any future Superpowers doc kind.
+- **Evidence:** `skills/superpowers-adapter/SKILL.md` Path override (generalized row `docs/superpowers/<kind>/<file>` → `docs/<kind>/<file>`).
+- **Remaining work:** None.

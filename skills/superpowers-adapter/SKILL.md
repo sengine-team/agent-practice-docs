@@ -18,15 +18,19 @@ This skill does NOT replace Superpowers skills — it runs before and after them
 
 ## Path override
 
-When Superpowers skills reference output paths, apply these overrides:
+Superpowers skills default to a `docs/superpowers/<kind>/` subtree. This repo
+keeps docs in canonical top-level kind folders, so **strip the `superpowers/`
+segment**: route every `docs/superpowers/<kind>/<file>` to `docs/<kind>/<file>`.
 
 | Superpowers default                    | Repo canonical path             |
 |----------------------------------------|---------------------------------|
 | `docs/superpowers/specs/<file>`        | `docs/specs/<file>`             |
 | `docs/superpowers/plans/<file>`        | `docs/plans/<file>`             |
+| `docs/superpowers/<kind>/<file>`       | `docs/<kind>/<file>`            |
 
-All other Superpowers paths are used as-is. Communicate these overrides to
-the Superpowers skill when invoking it.
+Never write under `docs/superpowers/` — it is a non-canonical location. Apply
+this to ANY doc kind a Superpowers skill emits (specs, plans, and any others).
+Communicate these overrides to the Superpowers skill when invoking it.
 
 ## Preflight (run BEFORE task actions and before invoking any Superpowers skill)
 
