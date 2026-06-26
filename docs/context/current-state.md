@@ -28,11 +28,12 @@ Level: I1
   [docgraph engine architecture](../architecture/docgraph-engine.md). The design
   specs and implementation plans that produced it have been promoted there and
   retired (see [decisions](decisions.md) § Doc Retirement).
-- **v0.4.0 is the current release** — token-efficient summary mode, engine
-  hardening (parse-scope, evidence-edge resolution, retirement safety, honest
-  semantic-daemon status), non-md reverse-referral edges, doc-retirer plan
-  promotion, and generalized `docs/superpowers/` relocation. (v0.3.0 `a58b088`
-  was prior.)
+- **v0.5.0 is the current release** — status/field-conflict detection +
+  conflict-aware lifecycle candidates, `last_verified` same-instant-format fix,
+  git-velocity **abandonment detection** for specs/plans (advisory
+  `abandonment_candidate`, triage in doc-retirer), and a completion-verification
+  docgraph gate (SessionStart/Stop plugin hooks; reindex + new-vs-baseline check).
+  (v0.4.0 `8a1e731` — token-efficient summary mode + engine hardening — was prior.)
 - The **canonical docgraph MCP toolset + CLI parity** is the tested release
   contract (`docgraph_search/check/status/reindex/show/...` plus the governance
   tools); both surfaces share repo-root resolution and issue shape — see the
