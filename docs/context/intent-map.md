@@ -28,9 +28,10 @@ Level: I1
   overrode a frontmatter `implemented` and hid two shipped docs from the
   lifecycle sweep. Add a `parse_warning` (or a `status_conflict` check finding)
   when declared status sources conflict, plus an LLM `status-reconciler` skill.
-  See [the design spec](../specs/2026-06-26-status-conflict-detection-design.md)
-  and [decisions](decisions.md) § "Why token-efficient + 2 execution plans
-  escaped lifecycle detection".
+  See [the design spec](../specs/2026-06-26-status-conflict-detection-design.md),
+  [the implementation plan](../plans/2026-06-26-status-conflict-detection.md), and
+  [decisions](decisions.md) § "Why token-efficient + 2 execution plans escaped
+  lifecycle detection".
 - **Docgraph-provided durable memory surface** (`active`, proposed 2026-06-25) —
   a repo-committed, docgraph-governed memory store that agents write durable
   insights to, instead of per-machine harness memory files that are not
