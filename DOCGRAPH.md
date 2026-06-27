@@ -39,6 +39,33 @@ them. Default ladder:
 Reindex same-turn after editing indexed docs. This budget never overrides
 required current-state, intent, or governance reads.
 
+## Running checks in orchestrated / large repos
+
+`docgraph check` rebuilds the index on every CLI run (no cross-invocation cache),
+so in a large repo it costs seconds — not milliseconds. When you orchestrate review
+subagents, keep the loop cheap:
+
+- **Run `check` once from the controller, not per subagent.** Run it once, then hand
+  the result to review subagents as evidence; a subagent inspects the diff/content
+  and re-runs `check` only with a stated reason. Re-running the full check per
+  fan-out multiplies the fixed cost and was the dominant cost in practice — not the
+  command itself.
+- **Adopt a baseline.** `docgraph check --update-baseline .docgraph/baseline.json`
+  once, then `--baseline …` thereafter, so only *new* issues surface (the completion
+  gate already works this way). Advisories block no gate; a baseline keeps them from
+  burying regressions.
+- **Shrink work and payload.** `--summary` for a digest; `--types dangling` (or the
+  types you care about) to skip irrelevant findings; narrow `--repo`/roots to the
+  edited subtree; tighten `reference_exclude` so the repo-wide source scan does not
+  re-read vendored/generated files. (`--limit` only truncates *display*, not compute.)
+- **Advisories are signal-to-noise, not failure.** Only `error` blocks `--strict`,
+  and only a *new* `dangling` blocks the completion gate. Clear real metadata debt
+  (`legacy_unverified`/`field_conflict`/`orphan`) incrementally via the
+  curator/reconciler/migrator skills rather than letting the baseline ossify.
+
+Background and the underlying defect are in
+[the check-cost issue](docs/issues/2026-06-27-docgraph-check-fixed-cost-and-advisory-noise.md).
+
 ## Lifecycle semantics
 
 Nodes carry `status` (draft → active → implemented → retired) and
