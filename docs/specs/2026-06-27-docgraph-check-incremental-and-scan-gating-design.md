@@ -264,8 +264,9 @@ full-build output is order-deterministic (so "byte-identical" is well-posed).
 
 ## Resolution
 
-_Open._ The spec flips `draft → active` once accepted; P1 and P2 get their own
-plans (P1 first — it carries the real gate/orchestrator win at low risk). On
+_Open._ The spec flips `draft → active` once accepted. P1 is detailed in
+[the P1 plan](../plans/2026-06-27-check-perf-p1.md) (it carries the real
+gate/orchestrator win at low risk); P2 gets its own plan. On
 completion: promote the durable behavior (reference-scan gating + the incremental
 CLI cache) into [docgraph engine architecture](../architecture/docgraph-engine.md)
 § Repo-wide discovery & indexing, set `Status: implemented`, and retire via
