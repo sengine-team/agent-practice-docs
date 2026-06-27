@@ -33,6 +33,7 @@ Shapes covered (Task 1 brief, verbatim):
   mtime_backward
   doc_gains_frontmatter  · doc_loses_frontmatter
   over_budget_cache_hit  · dangling_source_line_cache_hit
+  invalid_utf8_body
 """
 
 from __future__ import annotations
@@ -84,6 +85,7 @@ _SHAPES: list[str] = [
     "doc_loses_frontmatter",
     "over_budget_cache_hit",
     "dangling_source_line_cache_hit",
+    "invalid_utf8_body",
 ]
 
 # FTS (query, statuses, limit) tuples applied to both warm and full backends.
@@ -398,6 +400,16 @@ def test_warm_equals_full(
         )
         cfg_cold = cfg_warm = Config(roots=["docs"])
 
+    elif shape == "invalid_utf8_body":
+        # Cold build with valid UTF-8; warm/full builds with invalid UTF-8 bytes
+        # in the body.  The incremental path must decode with the same errors=
+        # mode as the full-build path so bodies[rel] is byte-identical.
+        repo = make_git_repo(
+            tmp_path,
+            {"docs/a.md": "# Alpha\n\nalpha content\n"},
+        )
+        cfg_cold = cfg_warm = Config(roots=["docs"])
+
     else:
         raise AssertionError(f"unhandled shape: {shape!r}")
 
@@ -526,6 +538,14 @@ def test_warm_equals_full(
         new_b = repo / "docs/b.md"
         new_b.write_text("# Beta\n\nbeta content\n")
         git_run(repo, "add", "docs/b.md")
+
+    elif shape == "invalid_utf8_body":
+        # Overwrite a.md with raw bytes containing invalid UTF-8 (0xFF bytes).
+        # write_bytes is required because Path.write_text cannot emit invalid UTF-8.
+        # The frontmatter keeps the file indexable as a node; only the body is invalid.
+        (repo / "docs/a.md").write_bytes(
+            b"---\nStatus: active\n---\n# Alpha\n\n\xff\xff invalid utf-8 body\n"
+        )
 
     # -----------------------------------------------------------------------
     # STEP 4 & 5 — Warm build (cache=True) and full build (cache=False)

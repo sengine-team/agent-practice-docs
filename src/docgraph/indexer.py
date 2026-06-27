@@ -381,8 +381,8 @@ def build_index(
             signal = st.st_mtime + st.st_size
             # Read every file — required to compute a stable content hash
             # that closes same-size/same-second edit collisions.
-            text = fpath.read_text(encoding="utf-8", errors="surrogatepass")
-            content_hash = hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
+            text = fpath.read_text(encoding="utf-8", errors="replace")
+            content_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()
 
             if view is not None:
                 cached = view.parse_for(rel, signal, content_hash)
