@@ -154,24 +154,36 @@ with MCP and CLI at parity.
   (`src/docgraph/server.py`, `src/docgraph/cli.py`).
 - **Field-conflict detection.** `src/docgraph/conflicts.py` `detect_field_conflicts`
   flags when the Agent Index and frontmatter disagree on `status`/`kind`/`level`/
-  `last_verified`. Most fields compare by normalized raw value (dead statuses
-  excluded); `last_verified` compares by parsed calendar date with a
-  `date`→`datetime` ISO fallback (`_parse_temporal`), so the same instant in two
-  formats (`2026-06-26` vs `2026-06-26T00:00:00`) is not a conflict while
-  genuinely different or unparseable dates still surface. Surfaced as
-  a node `parse_warning` and an advisory `field_conflict` finding in `check` and
-  `index_health`. Lifecycle-candidate detection is conflict-aware: any *declared*
-  lifecycle status makes a doc a candidate, so a stale Agent Index status cannot
-  hide it. The `status-reconciler` skill resolves conflicts behind a human gate.
+  `last_verified`. `status`/`kind` compare by normalized scalar; `level` compares
+  as a token **set** (`_level_set`), so `C1-C2` == `C1, C2` and an inverted
+  `C2-C1` == `C1-C2` are not conflicts; `last_verified` compares by parsed calendar
+  date with a `date`→`datetime` ISO fallback (`_parse_temporal`), so the same
+  instant in two formats (`2026-06-26` vs `2026-06-26T00:00:00`) is not a conflict
+  while genuinely different or unparseable dates still surface. Dead `status`
+  values (`retired`/`superseded`/`abandoned`) are excluded, because the retirement
+  writer rewrites only the Agent Index status row and intentionally leaves
+  frontmatter stale — without the exclusion every retired doc would emit a
+  perpetual, meaningless conflict. Surfaced as a node `parse_warning` and an
+  advisory `field_conflict` finding in `check` and `index_health`; the finding's
+  `target` carries the field name so per-`(path, field)` baseline issue-ids stay
+  unique, and `Node.field_conflicts` is computed in-memory only (not a DB column,
+  which would break `db_identity`/baseline reads). Lifecycle-candidate detection is
+  conflict-aware: any *declared* lifecycle status makes a doc a candidate, so a
+  stale Agent Index status cannot hide it. The `status-reconciler` skill resolves
+  conflicts behind a human gate.
 - **Abandonment detection.** `index_health` emits an advisory
   `abandonment_candidate` finding for a live `spec`/`plan` whose *subject area*
   moved on while the doc sat unverified. `src/docgraph/abandonment.py` counts
   non-merge commits to the subject pathspec (the repo minus the docs roots) since
-  the doc's anchor (declared `last_verified`, else `git_mtime`) and derives a
+  the doc's anchor (declared `last_verified`, else `git_mtime` — deliberately
+  *not* `max()` of the two, because `git_mtime` is itself the doc's last-commit
+  date, so `max` would reset the anchor on every touch) and derives a
   velocity-scaled age threshold `X_days = clamp(commit_budget / velocity,
-  min_age, max_age)`. A doc is flagged only when its status is not already a
-  lifecycle candidate (so `abandonment_candidate` and `lifecycle_candidate` never
-  co-fire), `subject_churn` exceeds `commit_floor`, and `age_days > X_days`; the
+  min_age, max_age)`. A doc is flagged only when its *resolved* status is not
+  already a lifecycle candidate, `subject_churn` exceeds `commit_floor`, and
+  `age_days > X_days` (so the two findings do not co-fire on a doc whose resolved
+  status is dead/implemented — though a status *field-conflict*, where the resolved
+  status is live but a declared status is a lifecycle one, can surface both); the
   effective `min_age_days` is `max(config, freshness_days)`, so abandonment is
   never looser than `stale`. The path is git-aware and degrades safely (no git /
   no history / shallow clone → not a candidate); `check` stays git-free and never

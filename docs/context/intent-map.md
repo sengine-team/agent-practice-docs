@@ -55,6 +55,11 @@ Level: I1
   spec. Config-narrowable `subject_paths` + advisory, human-gated triage mitigate
   it; a narrower per-doc subject map is unbuilt. (From the retired abandonment-
   detection spec's Adversarial Review.)
+- **`last_verified` non-zero-padded-date false-positive** — `_parse_temporal`
+  parses only ISO dates, so a non-zero-padded value (`2026-6-26`) falls back to raw
+  scalar comparison and can false-positive a `field_conflict` against `2026-06-26`.
+  Accepted (YAGNI) when the temporal fix shipped; revisit only if such dates appear
+  in practice.
 - **Completion-gate uvx pin + live hook smoke test** — `scripts/completion_gate.py`
   shells PATH `docgraph` and degrades to non-blocking on uvx-only installs where
   it is not on PATH (the `uvx --from <plugin pin> docgraph` runner is still a
