@@ -22,6 +22,14 @@ Level: I1
 
 ## Active bets
 
+- **Agent doc templates, taxonomy & conformance** (`draft`, 2026-06-27) — close the
+  authoring-scaffold gap a cited research run surfaced (`tasks/wyncyj98f.output`):
+  per-kind fill-in templates (research/spec/plan/runbook/decision), a reader-need
+  `Audience` taxonomy axis (Diátaxis-style, orthogonal to `Kind`/`Level`),
+  first-class `issue`/`decision` kinds, a `docgraph new <kind> <slug>` scaffolder,
+  a conformance validator (reuses `missing_section` + new advisory `missing_audience`),
+  and an incremental, human-gated conformance-migration skill. Phased P1–P4. See
+  [the design spec](../specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md).
 - **Docgraph-provided durable memory surface** (`active`, proposed 2026-06-25) —
   a repo-committed, docgraph-governed memory store that agents write durable
   insights to, instead of per-machine harness memory files that are not
