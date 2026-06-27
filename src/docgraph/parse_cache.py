@@ -275,7 +275,11 @@ def _doc_from_json(text: str) -> ParsedDoc:
     links_v = d.get("links", [])
     if not isinstance(links_v, list):
         raise ValueError("parse_cache: 'links' must be a list")
-    links = [_link_from_dict(cast(dict[str, object], item)) for item in cast(list[object], links_v)]
+    links: list[ParsedLink] = []
+    for item in cast(list[object], links_v):
+        if not isinstance(item, dict):
+            raise ValueError("parse_cache: each link must be a JSON object")
+        links.append(_link_from_dict(cast(dict[str, object], item)))
 
     slugs_v = d.get("heading_slugs", [])
     if not isinstance(slugs_v, list):
@@ -285,9 +289,11 @@ def _doc_from_json(text: str) -> ParsedDoc:
     headings_v = d.get("headings", [])
     if not isinstance(headings_v, list):
         raise ValueError("parse_cache: 'headings' must be a list")
-    headings = [
-        _heading_from_dict(cast(dict[str, object], item)) for item in cast(list[object], headings_v)
-    ]
+    headings: list[ParsedHeading] = []
+    for item in cast(list[object], headings_v):
+        if not isinstance(item, dict):
+            raise ValueError("parse_cache: each heading must be a JSON object")
+        headings.append(_heading_from_dict(cast(dict[str, object], item)))
 
     agent_index = _coerce_str_dict(d.get("agent_index"))
     metadata = _coerce_str_dict(d.get("metadata"))
@@ -353,7 +359,12 @@ def _mentions_from_json(text: str) -> list[ReferenceMention]:
     raw: object = json.loads(text)
     if not isinstance(raw, list):
         raise ValueError("parse_cache: expected JSON array for ReferenceMention list")
-    return [_mention_from_dict(cast(dict[str, object], item)) for item in cast(list[object], raw)]
+    result: list[ReferenceMention] = []
+    for item in cast(list[object], raw):
+        if not isinstance(item, dict):
+            raise ValueError("parse_cache: each mention must be a JSON object")
+        result.append(_mention_from_dict(cast(dict[str, object], item)))
+    return result
 
 
 def _mention_from_dict(d: dict[str, object]) -> ReferenceMention:

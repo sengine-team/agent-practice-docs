@@ -6,8 +6,11 @@ once src/docgraph/parse_cache.py is implemented.
 
 from __future__ import annotations
 
+import sqlite3
 from datetime import date
 from pathlib import Path
+
+import pytest
 
 from docgraph.backend import SqliteFtsBackend
 from docgraph.model import Node, Status
@@ -251,6 +254,50 @@ def test_additive_coexistence(tmp_path: Path) -> None:
     assert view is not None
     result = view.parse_for(_PATH, _SIGNAL, _HASH)
     assert result == _FULL_DOC
+
+
+# ---------------------------------------------------------------------------
+# Malformed JSON rows in a valid SQLite DB
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("table", "pk_col", "pk_val", "bad_json", "label"),
+    [
+        # parse_cache: 'links' value is not a list
+        ("parse_cache", "path", _PATH, '{"links": 42}', "links-not-a-list"),
+        # parse_cache: 'links' element is not a dict
+        ("parse_cache", "path", _PATH, '{"links": [42]}', "link-elem-not-dict"),
+        # ref_mentions: outer JSON is not a list
+        ("ref_mentions", "src", _SRC, '"not_a_list"', "mentions-not-a-list"),
+        # ref_mentions: a mention element is not a dict
+        ("ref_mentions", "src", _SRC, "[42]", "mention-elem-not-dict"),
+    ],
+)
+def test_malformed_json_row_returns_none(
+    tmp_path: Path,
+    table: str,
+    pk_col: str,
+    pk_val: str,
+    bad_json: str,
+    label: str,
+) -> None:
+    """A structurally-malformed JSON row in a valid SQLite DB must return None, not raise."""
+    db_path = tmp_path / "index.db"
+    _write_one(db_path)
+
+    con = sqlite3.connect(str(db_path))
+    try:
+        con.execute(
+            "UPDATE " + table + " SET data = ? WHERE " + pk_col + " = ?",
+            (bad_json, pk_val),
+        )
+        con.commit()
+    finally:
+        con.close()
+
+    result = load_cache(db_path, current_version_key())
+    assert result is None, f"Expected None for case '{label}' but got {result!r}"
 
 
 # ---------------------------------------------------------------------------
