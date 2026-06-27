@@ -305,7 +305,9 @@ def build_index(
     *,
     semantic: bool = True,
     reference_edges: bool = True,
+    cache: bool = False,
 ) -> Index:
+    # P2: cache=True selects the incremental build (wired in a later task); today it is a full build.
     rels = [
         _as_posix_path(p)
         for p in discover_docs(
