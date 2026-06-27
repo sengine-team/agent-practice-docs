@@ -29,7 +29,7 @@ class Index:
     bodies: dict[str, str]
     mtimes: dict[str, float]
     reindexed_at: str
-    reference_edges: bool
+    reference_edges: bool = True
 
 
 _LEVEL_ORDER = list(Level)

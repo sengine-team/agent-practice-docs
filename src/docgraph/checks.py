@@ -242,6 +242,34 @@ def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
     return out
 
 
+def blocking_capable_types() -> frozenset[str]:
+    """Return the complete set of check types that can emit severity="error".
+
+    This is the authoritative source for ``--blocking-only`` mode.  Every type
+    that can produce an ``Issue`` with ``severity="error"`` must be listed here.
+    A drift-guard test in ``tests/test_checks.py`` verifies this by scanning
+    ``checks.py`` with the ``ast`` module and asserting the two sets match; a
+    future new error-check that omits an update here will cause an immediate
+    test failure.
+
+    Advisory / warning-only types (``orphan``, ``field_conflict``,
+    ``legacy_unverified``, ``stale``, ``over_budget``, ``contradiction``,
+    ``workflow_config``) are intentionally excluded — their absence is what
+    allows the reference scan to be skipped when ``--blocking-only`` is active.
+    """
+    return frozenset(
+        {
+            "dangling",
+            "cycle",
+            "level_violation",
+            "kind_level_mismatch",
+            "schema_skew",
+            "missing_section",
+            "missing_frontmatter",
+        }
+    )
+
+
 def has_blocking(issues: list[Issue]) -> bool:
     return any(i.severity == "error" for i in issues)
 

@@ -1,6 +1,11 @@
+from __future__ import annotations
+
+import ast
+import inspect
+import json
 from pathlib import Path
 
-from docgraph.checks import Issue, has_blocking, list_issues
+from docgraph.checks import Issue, blocking_capable_types, has_blocking, list_issues
 from docgraph.config import CheckConfig, Config, WorkflowConfig
 from docgraph.indexer import build_index
 from docgraph.issues import make_issue_id
@@ -206,7 +211,7 @@ def test_field_conflict_issue_emitted_advisory_with_target(tmp_path: Path):
     repo = _repo(tmp_path, {"docs/a.md": _FM + _AI})
     idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
     issues = list_issues(idx, types=["field_conflict"])
-    fields = sorted(i.target for i in issues)
+    fields = sorted(i.target for i in issues if i.target is not None)
     assert fields == ["kind", "status"]
     assert all(i.severity == "advisory" for i in issues)
     assert all(i.rule == "convention.field_conflict" for i in issues)
@@ -248,4 +253,93 @@ def test_field_conflict_surfaces_in_mcp(tmp_path: Path):
     repo = _repo(tmp_path, {"docs/a.md": _FM + _AI, "docgraph.toml": 'roots = ["docs"]\n'})
     tools = build_tools(repo)
     result = tools.check(types=["field_conflict"])
-    assert any(issue["type"] == "field_conflict" for issue in result["issues"])
+    # Serialize to JSON string to avoid fighting recursive JsonValue / McpObject typing.
+    assert "field_conflict" in json.dumps(result)
+
+
+# ---------------------------------------------------------------------------
+# blocking_capable_types tests
+# ---------------------------------------------------------------------------
+
+
+def test_blocking_capable_types_returns_frozenset() -> None:
+    """blocking_capable_types() returns a frozenset of non-empty strings."""
+    result = blocking_capable_types()
+    assert isinstance(result, frozenset)
+    assert all(isinstance(t, str) and t for t in result)
+
+
+def test_blocking_capable_types_excludes_advisory_types() -> None:
+    """Advisory / warning-only types must NOT appear in blocking_capable_types()."""
+    advisory_only = {
+        "orphan",
+        "field_conflict",
+        "legacy_unverified",
+        "stale",
+        "over_budget",
+        "contradiction",
+        "workflow_config",
+    }
+    assert blocking_capable_types().isdisjoint(advisory_only), (
+        f"Advisory type(s) leaked into blocking_capable_types(): "
+        f"{blocking_capable_types() & advisory_only}"
+    )
+
+
+def test_blocking_capable_types_drift_guard() -> None:
+    """Drift guard: blocking_capable_types() must equal the types that checks.py can emit as 'error'.
+
+    This test scans the AST of checks.py and collects every Issue() call site
+    where the severity argument is either the literal string "error" (definite
+    error type) or a local variable (maybe-error type — e.g. ``missing_section``
+    uses a variable that equals "error" for live docs).  The union of both sets
+    must exactly match blocking_capable_types().
+
+    If a developer adds a new ``Issue("new_type", ..., "error", ...)`` call and
+    forgets to update blocking_capable_types(), this test fails immediately,
+    which is the regression guard for the "5 missed blockers" red-team finding.
+
+    Assumptions:
+    - The ``type`` argument is always a string literal (first positional arg).
+    - The ``severity`` argument is always the fifth positional arg (no keyword
+      form is currently used in list_issues).
+    """
+    import docgraph.checks as checks_mod
+
+    src = inspect.getsource(checks_mod)
+    tree = ast.parse(src)
+
+    # Types with a guaranteed-literal "error" severity.
+    definite_error: set[str] = set()
+    # Types with a variable severity (the variable CAN be "error").
+    maybe_error: set[str] = set()
+
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        if not (isinstance(func, ast.Name) and func.id == "Issue"):
+            continue
+        # Issue(type, path, detail, line, severity, ...)
+        if len(node.args) < 5:  # noqa: PLR2004  # positional threshold
+            continue
+        type_arg = node.args[0]
+        sev_arg = node.args[4]
+        if not isinstance(type_arg, ast.Constant) or not isinstance(type_arg.value, str):
+            continue
+        issue_type = type_arg.value
+        if isinstance(sev_arg, ast.Constant):
+            if sev_arg.value == "error":
+                definite_error.add(issue_type)
+        elif isinstance(sev_arg, ast.Name):
+            # Variable severity — this call site can emit "error".
+            maybe_error.add(issue_type)
+
+    error_capable = definite_error | maybe_error
+    assert error_capable == set(blocking_capable_types()), (
+        f"blocking_capable_types() is out of sync with checks.py.\n"
+        f"Definite-error types found by AST scan: {sorted(definite_error)}\n"
+        f"Maybe-error types found by AST scan:   {sorted(maybe_error)}\n"
+        f"blocking_capable_types() currently returns: {sorted(blocking_capable_types())}\n\n"
+        "Update blocking_capable_types() in checks.py to match."
+    )

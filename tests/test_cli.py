@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import json
 import os
 import subprocess
@@ -172,9 +174,18 @@ def test_read_only_graph_commands_do_not_request_semantic_index(
     calls: list[bool] = []
     original = cli.build_index
 
-    def wrapped(repo_root: Path, config: Config, db_path: Path, *, semantic: bool = True) -> Index:
+    def wrapped(
+        repo_root: Path,
+        config: Config,
+        db_path: Path,
+        *,
+        semantic: bool = True,
+        reference_edges: bool = True,
+    ) -> Index:
         calls.append(semantic)
-        return original(repo_root, config, db_path, semantic=semantic)
+        return original(
+            repo_root, config, db_path, semantic=semantic, reference_edges=reference_edges
+        )
 
     monkeypatch.setattr(cli, "build_index", wrapped)
 
@@ -198,7 +209,12 @@ def test_search_is_semantic_capable_by_default(
     calls: list[bool] = []
 
     def fake_build_index(
-        repo_root: Path, config: Config, db_path: Path, *, semantic: bool = True
+        repo_root: Path,
+        config: Config,
+        db_path: Path,
+        *,
+        semantic: bool = True,
+        reference_edges: bool = True,
     ) -> Index:
         calls.append(semantic)
         return Index(
@@ -209,6 +225,7 @@ def test_search_is_semantic_capable_by_default(
             bodies={},
             mtimes={},
             reindexed_at="test",
+            reference_edges=reference_edges,
         )
 
     monkeypatch.setattr(cli, "build_index", fake_build_index)
@@ -1005,9 +1022,16 @@ def test_check_uses_lexical_backend_not_embedder(tmp_path: Path):
     captured: list[tuple[bool, object]] = []
 
     def _patched_build_index(
-        repo_root: Path, config: Config, db_path: Path, *, semantic: bool = True
+        repo_root: Path,
+        config: Config,
+        db_path: Path,
+        *,
+        semantic: bool = True,
+        reference_edges: bool = True,
     ) -> Index:
-        idx = build_index(repo_root, config, db_path, semantic=semantic)
+        idx = build_index(
+            repo_root, config, db_path, semantic=semantic, reference_edges=reference_edges
+        )
         captured.append((semantic, idx.backend))
         return idx
 
@@ -1199,3 +1223,104 @@ def test_reindex_command_pinned_disabled_does_not_import_torch(tmp_path: Path) -
     assert lines[1] == "False"
     assert lines[2] == "False"
     assert not import_marker.exists()
+
+
+# ---------------------------------------------------------------------------
+# --blocking-only: reference-scan spy tests
+# ---------------------------------------------------------------------------
+# All spy tests monkeypatch ``docgraph.references.discover_reference_sources``
+# — the module-level attribute the indexer calls via
+# ``_references.discover_reference_sources(…)`` — so the spy captures calls
+# regardless of whether the function returns an empty list (default config has
+# no reference_include patterns, so the real function exits immediately).
+# ---------------------------------------------------------------------------
+
+
+def _make_spy(
+    monkeypatch: pytest.MonkeyPatch,
+) -> tuple[list[bool], None]:
+    """Patch discover_reference_sources with a spy; return the call-log list."""
+    import docgraph.references as _refs
+
+    calls: list[bool] = []
+    original = _refs.discover_reference_sources
+
+    def spy(
+        repo_root: Path,
+        mode: str,
+        reference_include: list[str],
+        reference_exclude: list[str],
+    ) -> list[Path]:
+        calls.append(True)
+        return original(repo_root, mode, reference_include, reference_exclude)
+
+    monkeypatch.setattr(_refs, "discover_reference_sources", spy)
+    return calls, None
+
+
+def test_check_bare_runs_reference_scan(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A bare ``docgraph check`` (no --types / --blocking-only) calls the scan.
+
+    ``want_orphan`` is True when types is None, so ``reference_edges=True`` is
+    passed to build_index and ``discover_reference_sources`` is invoked.
+    """
+    calls, _ = _make_spy(monkeypatch)
+    repo = _repo(tmp_path, {"docs/a.md": "# A\n\nbody\n"})
+    result = runner.invoke(app, ["check", "--repo", str(repo)])
+    assert result.exit_code == 0, result.output
+    assert calls, "discover_reference_sources must have been called for a bare check"
+
+
+def test_check_blocking_only_skips_reference_scan_and_finds_dangling(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``--blocking-only`` must NOT call the reference scan and must still find dangling links.
+
+    ``orphan`` is excluded from blocking_capable_types(), so ``want_orphan=False``
+    and ``reference_edges=False`` is passed to build_index.  The dangling check is
+    in blocking_capable_types(), so it still runs and surfaces the issue.
+    """
+    calls, _ = _make_spy(monkeypatch)
+    repo = _repo(tmp_path, {"docs/a.md": "# A\n\n[x](missing.md)\n"})
+    result = runner.invoke(app, ["check", "--blocking-only", "--repo", str(repo)])
+    assert result.exit_code == 0, result.output
+    assert not calls, "discover_reference_sources must NOT be called with --blocking-only"
+    assert "dangling" in result.output, "dangling issue must still be reported"
+
+
+def test_check_types_dangling_skips_reference_scan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``--types dangling`` does not include orphan, so the reference scan is skipped."""
+    calls, _ = _make_spy(monkeypatch)
+    repo = _repo(tmp_path, {"docs/a.md": "# A\n\n[x](missing.md)\n"})
+    result = runner.invoke(app, ["check", "--types", "dangling", "--repo", str(repo)])
+    assert result.exit_code == 0, result.output
+    assert not calls, "discover_reference_sources must NOT be called for --types dangling"
+
+
+def test_check_types_orphan_runs_reference_scan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``--types orphan`` includes orphan, so the reference scan must run."""
+    calls, _ = _make_spy(monkeypatch)
+    repo = _repo(tmp_path, {"docs/a.md": "# A\n\nbody\n"})
+    result = runner.invoke(app, ["check", "--types", "orphan", "--repo", str(repo)])
+    assert result.exit_code == 0, result.output
+    assert calls, "discover_reference_sources must be called for --types orphan"
+
+
+def test_check_blocking_only_rejected_with_types(tmp_path: Path) -> None:
+    """``--blocking-only --types dangling`` must be rejected (BadParameter)."""
+    repo = _repo(tmp_path, {"docs/a.md": "# A\n\nbody\n"})
+    result = runner.invoke(
+        app, ["check", "--blocking-only", "--types", "dangling", "--repo", str(repo)]
+    )
+    assert result.exit_code != 0, "expected rejection of --blocking-only --types"
+
+
+def test_check_blocking_only_rejected_with_advisory(tmp_path: Path) -> None:
+    """``--blocking-only --advisory`` must be rejected (BadParameter)."""
+    repo = _repo(tmp_path, {"docs/a.md": "# A\n\nbody\n"})
+    result = runner.invoke(app, ["check", "--blocking-only", "--advisory", "--repo", str(repo)])
+    assert result.exit_code != 0, "expected rejection of --blocking-only --advisory"

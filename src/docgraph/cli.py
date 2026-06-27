@@ -10,7 +10,7 @@ from typing import NoReturn, cast
 
 import typer
 
-from docgraph.checks import list_issues
+from docgraph.checks import blocking_capable_types, list_issues
 from docgraph.cleanup import CleanupApplyError, apply_cleanup_plan, build_cleanup_plan
 from docgraph.config import load_config
 from docgraph.doc_retire import (
@@ -55,11 +55,11 @@ app.add_typer(embed_daemon_app, name="embed-daemon")
 app.add_typer(doc_retirer_app, name="doc-retirer")
 
 
-def _load(repo: Path, *, semantic: bool = True) -> Index:
+def _load(repo: Path, *, semantic: bool = True, reference_edges: bool = True) -> Index:
     cfg = load_config(repo)
     db = repo / ".docgraph" / "index.db"
     db.parent.mkdir(exist_ok=True)
-    return build_index(repo, cfg, db, semantic=semantic)
+    return build_index(repo, cfg, db, semantic=semantic, reference_edges=reference_edges)
 
 
 def _resolve_repo(repo: Path) -> Path:
@@ -679,11 +679,31 @@ def check(
     limit: int | None = typer.Option(None, "--limit"),
     baseline: Path | None = typer.Option(None, "--baseline"),
     update_baseline: Path | None = typer.Option(None, "--update-baseline"),
+    blocking_only: bool = typer.Option(False, "--blocking-only"),
 ) -> None:
     if baseline is not None and update_baseline is not None:
         raise typer.BadParameter("cannot use --baseline and --update-baseline together")
+    if blocking_only and types:
+        raise typer.BadParameter("cannot use --blocking-only with explicit --types")
+    if blocking_only and advisory:
+        raise typer.BadParameter("cannot use --blocking-only with --advisory")
 
-    issues = list_issues(_load(repo, semantic=False), types=types)
+    # Compute the effective type filter and whether the reference scan is needed.
+    # ``orphan`` is the sole consumer of the reference scan, so want_orphan=False
+    # lets build_index skip that scan entirely (reference_edges=False).
+    effective_types: list[str] | None
+    if blocking_only:
+        effective_types = sorted(blocking_capable_types())
+    elif types:
+        effective_types = types
+    else:
+        effective_types = None
+
+    want_orphan = effective_types is None or "orphan" in effective_types
+    issues = list_issues(
+        _load(repo, semantic=False, reference_edges=want_orphan),
+        types=effective_types,
+    )
     issue_data = [issue_to_json(i) for i in issues]
     report_summary = summarize_issues(issues)
 
