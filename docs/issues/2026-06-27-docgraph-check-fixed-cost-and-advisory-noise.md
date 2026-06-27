@@ -185,7 +185,9 @@ controller's evidence.
 _Open._ Root cause confirmed by profiling (see § Evidence). Interim mitigation
 (baseline + reference_exclude/roots + orchestrator run-once-pass-evidence) ships as
 guidance immediately. The code fixes (gate the reference scan for error-only runs;
-mtime-gated incremental CLI build) warrant their own spec/plan. On fix: set
+mtime-gated incremental CLI build) are designed in
+[the incremental-and-scan-gating spec](../specs/2026-06-27-docgraph-check-incremental-and-scan-gating-design.md).
+On fix: set
 frontmatter + Agent Index `Status: retired`, link the resolving commit/spec here,
 move the intent-map pointer to "Resolved", and route retirement through
 `doc-retirer`.
