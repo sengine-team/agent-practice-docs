@@ -91,7 +91,14 @@ Level: I1
 
 ## Open issues
 
-- None currently open.
+- **`docgraph check` fixed cost + advisory noise** (`active` / **Open**, Medium,
+  2026-06-27) — `check` rebuilds the whole index every CLI run (no cache; mtime-gating
+  lives only in the server), so a 400+-doc repo pays ~7–8s, dominated by per-doc
+  parse + a repo-wide source scan — not the ~677 advisories (which block no gate).
+  Interim mitigation shipped as orchestrator guidance (run-once-pass-evidence +
+  baseline + `reference_exclude`); code fixes (gate the reference scan for error-only
+  runs; mtime-gated incremental build) want a follow-up spec. See
+  [the issue report](../issues/2026-06-27-docgraph-check-fixed-cost-and-advisory-noise.md).
 
 ### Recently resolved
 
