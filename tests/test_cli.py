@@ -1238,7 +1238,7 @@ def test_reindex_command_pinned_disabled_does_not_import_torch(tmp_path: Path) -
 
 def _make_spy(
     monkeypatch: pytest.MonkeyPatch,
-) -> tuple[list[bool], None]:
+) -> list[bool]:
     """Patch discover_reference_sources with a spy; return the call-log list."""
     import docgraph.references as _refs
 
@@ -1255,7 +1255,7 @@ def _make_spy(
         return original(repo_root, mode, reference_include, reference_exclude)
 
     monkeypatch.setattr(_refs, "discover_reference_sources", spy)
-    return calls, None
+    return calls
 
 
 def test_check_bare_runs_reference_scan(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1264,7 +1264,7 @@ def test_check_bare_runs_reference_scan(tmp_path: Path, monkeypatch: pytest.Monk
     ``want_orphan`` is True when types is None, so ``reference_edges=True`` is
     passed to build_index and ``discover_reference_sources`` is invoked.
     """
-    calls, _ = _make_spy(monkeypatch)
+    calls = _make_spy(monkeypatch)
     repo = _repo(tmp_path, {"docs/a.md": "# A\n\nbody\n"})
     result = runner.invoke(app, ["check", "--repo", str(repo)])
     assert result.exit_code == 0, result.output
@@ -1280,7 +1280,7 @@ def test_check_blocking_only_skips_reference_scan_and_finds_dangling(
     and ``reference_edges=False`` is passed to build_index.  The dangling check is
     in blocking_capable_types(), so it still runs and surfaces the issue.
     """
-    calls, _ = _make_spy(monkeypatch)
+    calls = _make_spy(monkeypatch)
     repo = _repo(tmp_path, {"docs/a.md": "# A\n\n[x](missing.md)\n"})
     result = runner.invoke(app, ["check", "--blocking-only", "--repo", str(repo)])
     assert result.exit_code == 0, result.output
@@ -1292,7 +1292,7 @@ def test_check_types_dangling_skips_reference_scan(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """``--types dangling`` does not include orphan, so the reference scan is skipped."""
-    calls, _ = _make_spy(monkeypatch)
+    calls = _make_spy(monkeypatch)
     repo = _repo(tmp_path, {"docs/a.md": "# A\n\n[x](missing.md)\n"})
     result = runner.invoke(app, ["check", "--types", "dangling", "--repo", str(repo)])
     assert result.exit_code == 0, result.output
@@ -1303,7 +1303,7 @@ def test_check_types_orphan_runs_reference_scan(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """``--types orphan`` includes orphan, so the reference scan must run."""
-    calls, _ = _make_spy(monkeypatch)
+    calls = _make_spy(monkeypatch)
     repo = _repo(tmp_path, {"docs/a.md": "# A\n\nbody\n"})
     result = runner.invoke(app, ["check", "--types", "orphan", "--repo", str(repo)])
     assert result.exit_code == 0, result.output

@@ -11,6 +11,10 @@ from docgraph.indexer import build_index
 from docgraph.issues import make_issue_id
 from tests.conftest import make_git_repo
 
+# Positional index of the severity argument in Issue() call sites — used by the
+# AST drift-guard test below.
+_SEVERITY_ARG_POS = 5
+
 
 def _repo(tmp_path: Path, files: dict[str, str]) -> Path:
     return make_git_repo(tmp_path, files)
@@ -321,7 +325,7 @@ def test_blocking_capable_types_drift_guard() -> None:
         if not (isinstance(func, ast.Name) and func.id == "Issue"):
             continue
         # Issue(type, path, detail, line, severity, ...)
-        if len(node.args) < 5:  # noqa: PLR2004  # positional threshold
+        if len(node.args) < _SEVERITY_ARG_POS:
             continue
         type_arg = node.args[0]
         sev_arg = node.args[4]
