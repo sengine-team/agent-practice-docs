@@ -371,3 +371,92 @@ def test_build_index_non_forced_hybrid_failure_falls_back_to_fts(
     idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db", semantic=True)
 
     assert isinstance(idx.backend, SqliteFtsBackend)
+
+
+# ---------------------------------------------------------------------------
+# reference_edges flag
+# ---------------------------------------------------------------------------
+
+
+def test_reference_edges_false_omits_non_md_edges(tmp_path: Path) -> None:
+    """With reference_edges=False, no refers_to edges from code sources are built."""
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/a.md": "# A\n",
+            "docs/b.md": "# B\n\nSee [A](a.md).\n",
+            "src/x.py": "# Doc: docs/a.md\nx = 1\n",
+        },
+    )
+    idx = build_index(tmp_path, Config(), tmp_path / "idx.db", reference_edges=False)
+
+    # No edge whose src is the code file
+    code_edges = [e for e in idx.graph.edges if e.src == "src/x.py"]
+    assert code_edges == [], f"Expected no code-source edges; got {code_edges}"
+
+
+def test_reference_edges_false_preserves_markdown_link_edges(tmp_path: Path) -> None:
+    """Markdown refers_to edges are unaffected by reference_edges=False."""
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/a.md": "# A\n",
+            "docs/b.md": "# B\n\nSee [A](a.md).\n",
+            "src/x.py": "# Doc: docs/a.md\nx = 1\n",
+        },
+    )
+    idx = build_index(tmp_path, Config(), tmp_path / "idx.db", reference_edges=False)
+
+    md_edges = [
+        e
+        for e in idx.graph.edges
+        if e.kind is EdgeKind.refers_to and e.src == "docs/b.md" and e.dst == "docs/a.md"
+    ]
+    assert len(md_edges) == 1, f"Expected one markdown refers_to edge; got {md_edges}"
+    assert md_edges[0].resolved is True
+
+
+def test_reference_edges_false_code_only_doc_is_orphan(tmp_path: Path) -> None:
+    """A doc referenced only from code becomes an orphan when reference_edges=False."""
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/a.md": "# A\n",  # only mentioned from code, no markdown link
+            "src/x.py": "# Doc: docs/a.md\nx = 1\n",
+        },
+    )
+    idx = build_index(tmp_path, Config(), tmp_path / "idx.db", reference_edges=False)
+
+    orphans = idx.graph.orphans(exempt=set())
+    assert "docs/a.md" in orphans, f"Expected docs/a.md to be an orphan; orphans={orphans}"
+
+
+def test_reference_edges_recorded_on_index(tmp_path: Path) -> None:
+    """Index.reference_edges records the value passed to build_index."""
+    make_git_repo(tmp_path, {"docs/a.md": "# A\n"})
+
+    idx_false = build_index(tmp_path, Config(), tmp_path / "false.db", reference_edges=False)
+    idx_true = build_index(tmp_path, Config(), tmp_path / "true.db", reference_edges=True)
+
+    assert idx_false.reference_edges is False
+    assert idx_true.reference_edges is True
+
+
+def test_reference_edges_default_true_unchanged(tmp_path: Path) -> None:
+    """The default (reference_edges=True) preserves existing behaviour: code edges are built."""
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/a.md": "# A\n",
+            "src/x.py": "# Doc: docs/a.md\nx = 1\n",
+        },
+    )
+    idx = build_index(tmp_path, Config(), tmp_path / "idx.db")
+
+    code_edges = [
+        e
+        for e in idx.graph.edges
+        if e.kind is EdgeKind.refers_to and e.src == "src/x.py" and e.dst == "docs/a.md"
+    ]
+    assert len(code_edges) == 1, f"Expected one code-source edge with default; got {code_edges}"
+    assert idx.reference_edges is True
