@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """docgraph completion-verification gate (SessionStart --snapshot / Stop --gate)."""
+
 from __future__ import annotations
 
 import json
@@ -40,6 +41,18 @@ def changed_md(repo: Path, start_sha: str) -> list[str]:
 _BLOCKING_TYPES = {"dangling"}
 
 
+def run_snapshot(repo: Path, baseline_path: Path, run_docgraph: Runner) -> None:
+    """Record a blocking-only baseline for the current HEAD.
+
+    Uses ``--blocking-only`` so the baseline and the gate use the same type set
+    (symmetry — otherwise baseline-only advisories would re-appear as absent and
+    falsely land in the ``resolved`` bucket on the next gate run).
+    """
+    run_docgraph(
+        ["check", "--repo", str(repo), "--update-baseline", str(baseline_path), "--blocking-only"]
+    )
+
+
 def run_gate(
     repo: Path, baseline_path: Path, start_sha: str, stop_hook_active: bool, run_docgraph: Runner
 ) -> GateResult:
@@ -50,7 +63,21 @@ def run_gate(
     if not baseline_path.exists():
         return GateResult(block=False, reason="no baseline snapshot; gate skipped")
     run_docgraph(["reindex", "--repo", str(repo)])
-    args = ["check", "--repo", str(repo), "--json", "--baseline", str(baseline_path)]
+    # --blocking-only skips the repo-wide reference scan (orphan computation), making
+    # the gate fast.  Advisory findings (orphan/field_conflict/legacy_unverified) are
+    # no longer surfaced per-stop — that is a deliberate tradeoff accepted in P1.
+    # NOTE: _BLOCKING_TYPES={"dangling"} is narrower than blocking_capable_types() (the
+    # full error set).  The gate therefore blocks on a subset of true strict-blockers;
+    # broadening _BLOCKING_TYPES to match is out of P1 scope.
+    args = [
+        "check",
+        "--repo",
+        str(repo),
+        "--json",
+        "--baseline",
+        str(baseline_path),
+        "--blocking-only",
+    ]
     _, out = run_docgraph(args)
     try:
         payload = json.loads(out or "{}")
@@ -61,7 +88,9 @@ def run_gate(
     blocking = [t for t in new_types if t in _BLOCKING_TYPES]
     advisories = [t for t in new_types if t not in _BLOCKING_TYPES]
     if blocking:
-        return GateResult(block=True, reason=f"new dangling reference(s): {blocking}", new_advisories=advisories)
+        return GateResult(
+            block=True, reason=f"new dangling reference(s): {blocking}", new_advisories=advisories
+        )
     return GateResult(block=False, new_advisories=advisories)
 
 
@@ -91,16 +120,19 @@ def main(argv: list[str]) -> int:
     if "--snapshot" in argv:
         baseline_path.parent.mkdir(parents=True, exist_ok=True)
         sha_path.write_text(_git(repo, "rev-parse", "HEAD").strip())
-        run(["check", "--repo", str(repo), "--update-baseline", str(baseline_path)])
+        run_snapshot(repo, baseline_path, run)
         return 0
     if "--gate" in argv:
         stdin = sys.stdin.read() if not sys.stdin.isatty() else "{}"
+        hook_input: dict[str, object]
         try:
             hook_input = json.loads(stdin or "{}")
         except json.JSONDecodeError:
             hook_input = {}
         start_sha = sha_path.read_text().strip() if sha_path.exists() else ""
-        res = run_gate(repo, baseline_path, start_sha, bool(hook_input.get("stop_hook_active")), run)
+        res = run_gate(
+            repo, baseline_path, start_sha, bool(hook_input.get("stop_hook_active")), run
+        )
         for adv in res.new_advisories:
             print(f"docgraph: new advisory: {adv}", file=sys.stderr)
         if res.block:
