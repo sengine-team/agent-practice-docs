@@ -326,8 +326,8 @@ draft).
 ## Resolution
 
 _Open._ Provenance is recorded in
-[the gap research](../research/2026-06-27-agent-doc-context-management-gaps.md).
-Next step: write the P1 implementation plan (templates + `docgraph new` + routing).
+[the gap research](../research/2026-06-27-agent-doc-context-management-gaps.md);
+P1 is detailed in [the P1 implementation plan](../plans/2026-06-27-doc-templates-p1.md).
 The spec flips `draft → active` once the design is accepted. On completion: promote durable behavior into
 [docgraph engine architecture](../architecture/docgraph-engine.md) § Governance &
 lifecycle engines, set `Status: implemented`, then retire via `doc-retirer`.
