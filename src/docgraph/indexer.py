@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import hashlib
 import logging
 import re
+import subprocess
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from enum import Enum
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from docgraph.backend import IndexBackend, SqliteFtsBackend
 from docgraph.config import Config
@@ -16,6 +19,11 @@ from docgraph.infer import git_mtime, infer_attrs
 from docgraph.model import Edge, EdgeKind, Kind, Level, Node, Provenance, Status
 from docgraph.parse import ParsedDoc, parse_markdown
 from docgraph.type_defs import AgentAttrs
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from docgraph.parse_cache import CacheView, GitMtimeRow, ParseRow
 
 logger = logging.getLogger(__name__)
 
@@ -75,7 +83,13 @@ def _as_posix_path(rel: Path) -> str:
     return rel.as_posix()
 
 
-def _node_from(rel: str, parsed: ParsedDoc, repo_root: Path, cfg: Config) -> Node:
+def _node_from(
+    rel: str,
+    parsed: ParsedDoc,
+    repo_root: Path,
+    cfg: Config,
+    git_mtime_fn: Callable[[Path, str], date | None] = git_mtime,
+) -> Node:
     block = parsed.agent_index if cfg.convention == "agent-index" else None
     metadata = parsed.metadata
     inferred = infer_attrs(rel, cfg.infer_map)
@@ -113,7 +127,7 @@ def _node_from(rel: str, parsed: ParsedDoc, repo_root: Path, cfg: Config) -> Nod
         except ValueError:
             last_verified = None
     if last_verified is None and _first_declared_key("last_verified", block, metadata) is None:
-        last_verified = git_mtime(repo_root, rel)
+        last_verified = git_mtime_fn(repo_root, rel)
 
     stale_since = None
     if last_verified and date.today() - last_verified > timedelta(days=cfg.freshness_days):
@@ -298,6 +312,22 @@ def _convention_edges(
     return result
 
 
+def _git_head(repo_root: Path) -> str:
+    """Return the current git HEAD commit hash, or '' on any failure."""
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=repo_root,
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode == 0:
+            return result.stdout.strip()
+    except Exception:
+        pass
+    return ""
+
+
 def build_index(
     repo_root: Path,
     config: Config,
@@ -307,7 +337,6 @@ def build_index(
     reference_edges: bool = True,
     cache: bool = False,
 ) -> Index:
-    # P2: cache=True selects the incremental build (wired in a later task); today it is a full build.
     rels = [
         _as_posix_path(p)
         for p in discover_docs(
@@ -322,15 +351,81 @@ def build_index(
     parsed_map: dict[str, ParsedDoc] = {}
     bodies: dict[str, str] = {}
     mtimes: dict[str, float] = {}
-    for rel in rels:
-        fpath = repo_root / rel
-        text = fpath.read_text(encoding="utf-8", errors="replace")
-        parsed_map[rel] = parse_markdown(text)
-        bodies[rel] = text
-        st = fpath.stat()
-        mtimes[rel] = st.st_mtime + st.st_size  # cheap change signal
 
-    nodes = [_node_from(rel, parsed_map[rel], repo_root, config) for rel in rels]
+    # Cache rows accumulated during the cache=True path and written after FTS.
+    _parse_rows: list[ParseRow] = []
+    _git_mtime_rows: list[GitMtimeRow] = []
+    _do_write_cache = False
+
+    if cache:
+        # ----------------------------------------------------------------
+        # Incremental path: reuse raw ParsedDoc from cache on hash match.
+        # Always runs discover_docs (adds/removes are seen immediately).
+        # Falls back to parsing every doc when the cache is cold/corrupt.
+        # parse_cache is imported lazily to avoid the circular chain:
+        #   indexer → parse_cache → references → indexer._MD_LINK_RE
+        # ----------------------------------------------------------------
+        from docgraph.parse_cache import (  # lazy: avoids circular import
+            GitMtimeRow,
+            ParseRow,
+            current_version_key,
+            load_cache,
+        )
+
+        view: CacheView | None = load_cache(db_path, current_version_key())
+        head = _git_head(repo_root)
+
+        for rel in rels:
+            fpath = repo_root / rel
+            st = fpath.stat()
+            signal = st.st_mtime + st.st_size
+            # Read every file — required to compute a stable content hash
+            # that closes same-size/same-second edit collisions.
+            text = fpath.read_text(encoding="utf-8", errors="surrogatepass")
+            content_hash = hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
+
+            if view is not None:
+                cached = view.parse_for(rel, signal, content_hash)
+                parsed = cached if cached is not None else parse_markdown(text)
+            else:
+                parsed = parse_markdown(text)
+
+            parsed_map[rel] = parsed
+            bodies[rel] = text
+            mtimes[rel] = signal
+            _parse_rows.append(
+                ParseRow(path=rel, signal=signal, content_hash=content_hash, doc=parsed)
+            )
+
+        def _resolve_git_mtime(root: Path, r: str) -> date | None:
+            if view is not None:
+                hit = view.git_mtime_for(r, head)
+                if hit is not None:
+                    return hit
+            result = git_mtime(root, r)
+            if result is not None:
+                _git_mtime_rows.append(GitMtimeRow(path=r, head=head, mtime=result))
+            return result
+
+        git_mtime_fn = _resolve_git_mtime
+        _do_write_cache = True
+
+    else:
+        # ----------------------------------------------------------------
+        # Full build (cache=False): parse every file, no cache reads/writes.
+        # ----------------------------------------------------------------
+        for rel in rels:
+            fpath = repo_root / rel
+            text = fpath.read_text(encoding="utf-8", errors="replace")
+            parsed_map[rel] = parse_markdown(text)
+            bodies[rel] = text
+            st = fpath.stat()
+            mtimes[rel] = st.st_mtime + st.st_size
+
+        def git_mtime_fn(root: Path, r: str) -> date | None:
+            return git_mtime(root, r)
+
+    nodes = [_node_from(rel, parsed_map[rel], repo_root, config, git_mtime_fn) for rel in rels]
     node_map = {n.path: n for n in nodes}
     heading_index = {rel: set(parsed_map[rel].heading_slugs) for rel in rels}
 
@@ -420,6 +515,16 @@ def build_index(
     else:
         backend = SqliteFtsBackend(db_path)
         backend.index(nodes, bodies)
+
+    # Write parse and git-mtime cache AFTER the FTS commit so there is no
+    # lock contention (the backend's index() call commits before returning).
+    # Second lazy import: safe because _do_write_cache is only True when the
+    # first lazy import (inside if cache:) already ran and cached the module.
+    if _do_write_cache:
+        from docgraph.parse_cache import current_version_key, write_cache  # lazy: see above
+
+        write_cache(db_path, current_version_key(), _parse_rows, _git_mtime_rows, [])
+
     return Index(
         graph=Graph(nodes, edges),
         backend=backend,

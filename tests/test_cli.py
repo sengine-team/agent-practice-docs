@@ -181,10 +181,16 @@ def test_read_only_graph_commands_do_not_request_semantic_index(
         *,
         semantic: bool = True,
         reference_edges: bool = True,
+        cache: bool = False,
     ) -> Index:
         calls.append(semantic)
         return original(
-            repo_root, config, db_path, semantic=semantic, reference_edges=reference_edges
+            repo_root,
+            config,
+            db_path,
+            semantic=semantic,
+            reference_edges=reference_edges,
+            cache=cache,
         )
 
     monkeypatch.setattr(cli, "build_index", wrapped)
@@ -215,7 +221,9 @@ def test_search_is_semantic_capable_by_default(
         *,
         semantic: bool = True,
         reference_edges: bool = True,
+        cache: bool = False,
     ) -> Index:
+        del cache  # accepted for interface compatibility; not used in this stub
         calls.append(semantic)
         return Index(
             graph=Graph([], []),
@@ -1028,9 +1036,15 @@ def test_check_uses_lexical_backend_not_embedder(tmp_path: Path):
         *,
         semantic: bool = True,
         reference_edges: bool = True,
+        cache: bool = False,
     ) -> Index:
         idx = build_index(
-            repo_root, config, db_path, semantic=semantic, reference_edges=reference_edges
+            repo_root,
+            config,
+            db_path,
+            semantic=semantic,
+            reference_edges=reference_edges,
+            cache=cache,
         )
         captured.append((semantic, idx.backend))
         return idx

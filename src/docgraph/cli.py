@@ -55,11 +55,15 @@ app.add_typer(embed_daemon_app, name="embed-daemon")
 app.add_typer(doc_retirer_app, name="doc-retirer")
 
 
-def _load(repo: Path, *, semantic: bool = True, reference_edges: bool = True) -> Index:
+def _load(
+    repo: Path, *, semantic: bool = True, reference_edges: bool = True, cache: bool = False
+) -> Index:
     cfg = load_config(repo)
     db = repo / ".docgraph" / "index.db"
     db.parent.mkdir(exist_ok=True)
-    return build_index(repo, cfg, db, semantic=semantic, reference_edges=reference_edges)
+    return build_index(
+        repo, cfg, db, semantic=semantic, reference_edges=reference_edges, cache=cache
+    )
 
 
 def _resolve_repo(repo: Path) -> Path:
@@ -701,7 +705,7 @@ def check(
 
     want_orphan = effective_types is None or "orphan" in effective_types
     issues = list_issues(
-        _load(repo, semantic=False, reference_edges=want_orphan),
+        _load(repo, semantic=False, reference_edges=want_orphan, cache=True),
         types=effective_types,
     )
     issue_data = [issue_to_json(i) for i in issues]
