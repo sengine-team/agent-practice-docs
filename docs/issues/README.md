@@ -74,6 +74,10 @@ can scope the fix without re-deriving it. See `TEMPLATE.md` (in this folder).
   (`active` / **Open**, High) — `[semantic]` index is fully built on disk (283
   bge-m3 vectors) but the server serves lexical-only with `embeddings_available:
   false` and `semantic_error: null`. Distinct from the working v0.5.3 cold-start fix.
+- [2026-06-27 — `using-docgraph` has no fallback when `DOCGRAPH.md` is absent](2026-06-27-using-docgraph-no-fallback-when-docgraph-md-absent.md)
+  (`active` / **Open**, Medium) — the skill's rule-loading steps key on `DOCGRAPH.md`,
+  which this repo lacks; they silently no-op with no redirect to the real rule source
+  (`docgraph.toml` + `AGENTS.md`/`CLAUDE.md` + issues README/TEMPLATE).
 
 ## Resolved issues
 
