@@ -62,19 +62,22 @@ Level: I1
 
 ## In-flight work
 
-- **Implemented-docs retirement** — branch `retire/implemented-docs-2026-06-26`:
-  promoted all implemented specs/plans into the architecture doc and `git rm`'d
-  15 of them, leaving `docs/plans/` empty. See [decisions](decisions.md) and
-  [intent-map](intent-map.md).
+- **None.** Two retirement sweeps have promoted every implemented spec/plan into
+  the architecture doc and removed them: the first (15 docs) and a second this
+  session (the v0.5.0 governance + v0.5.4 semantic-serving sets, 10 docs).
+  `docs/plans/` is empty and `docs/specs/0001-self.md` is the only spec. See
+  [decisions](decisions.md) § Doc Retirement and [intent-map](intent-map.md).
 
 ## Tests / risk
 
 - Test suite lives under `tests/` (e.g. `test_hybrid.py`, `test_embed_daemon.py`,
   `test_doc_retire.py`, `test_search.py`, `test_cli.py`, `test_server.py`).
   **Not re-run this session** — no green/red claim made here.
-- **Engine gap (open):** docgraph resolves a status declared in both frontmatter
-  and the Agent Index by trusting the Agent Index bullet, with no warning on
-  conflict — a stale bullet hid two implemented docs from this retirement sweep.
-  Tracked in [intent-map](intent-map.md) § Active bets.
+- **Engine gap (resolved, v0.5.0):** the status-source conflict that let a stale
+  Agent Index bullet silently override frontmatter and hide implemented docs is
+  fixed — `detect_field_conflicts` emits an advisory `field_conflict` and
+  lifecycle-candidate detection is now conflict-aware (any declared lifecycle
+  status flags the doc). See [architecture](../architecture/docgraph-engine.md)
+  § Governance & lifecycle engines.
 - **Legacy location removed:** `docs/superpowers/**` no longer exists; remaining
   docs live under `docs/{architecture,context,process,research,specs}/`.
