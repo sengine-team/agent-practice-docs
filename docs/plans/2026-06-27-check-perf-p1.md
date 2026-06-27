@@ -98,43 +98,58 @@ Python 3.12, Typer (existing). No new dependencies. Tests via pytest.
 - tested: `tests/test_checks.py`, `tests/test_cli.py`
 
 **Interfaces:**
-- in: `docgraph check --blocking-only` (mutually exclusive with explicit
-  `--types`); else `want_orphan = (types is None) or ("orphan" in types)`.
+- in: `docgraph check --blocking-only` (mutually exclusive with explicit `--types`
+  **and** with `--advisory`); else `want_orphan = (types is None) or ("orphan" in
+  types)`.
 - out: `check` calls `_load(..., reference_edges=want_orphan)`; `--blocking-only`
-  restricts `list_issues(types=...)` to the error-capable set (excludes `orphan`
-  and other advisory-only types), so the scan is skipped.
+  restricts `list_issues(types=...)` to `blocking_capable_types()`, which excludes
+  `orphan` (so the scan is skipped) while including **every** error-severity-capable
+  type (so `--strict` cannot miss a blocker).
 
 **Steps:**
 - [ ] Failing tests: a bare `docgraph check` (`types=None`) **runs** the scan and
   reports orphans (guards the `None → True` footgun); `--blocking-only` does **not**
-  run the scan (spy on `discover_reference_sources`) and still reports `dangling`;
-  `--types dangling` skips the scan; `--types orphan` runs it.
-- [ ] Define the error-capable type set in `checks.py` (must include `dangling` +
-  `missing_section`; must exclude `orphan`); a test asserts `orphan` is excluded.
-- [ ] Wire `cli.py check`: reject `--blocking-only` + `--types` together; compute
-  `want_orphan`; pass `reference_edges=want_orphan` to `_load`/`build_index`.
+  run the scan (spy `docgraph.references.discover_reference_sources` — the module
+  attribute the indexer calls, not a name imported into `indexer`) and still reports
+  `dangling`; `--types dangling` skips the scan; `--types orphan` runs it;
+  `--blocking-only --types …` and `--blocking-only --advisory` are rejected.
+- [ ] **`blocking_capable_types()` must be the COMPLETE error set, not a hand-list.**
+  Every check that can emit `severity="error"` must be in it: today
+  `{dangling, cycle, level_violation, kind_level_mismatch, schema_skew,
+  missing_section, missing_frontmatter}` (verified: 7 `"error"` sites in
+  `checks.py:37,82,100,118,155,191,237`). `orphan`/`field_conflict`/
+  `legacy_unverified`/`stale`/`over_budget`/`contradiction`/`workflow_config` are
+  excluded (advisory/warning). **Drift guard (required test):** over a repo that
+  triggers every check, assert every `Issue` with `severity=="error"` has a `type`
+  in `blocking_capable_types()` — so a future new error check can't silently fall
+  out of the set (this is the regression for the "5 missed blockers" red-team find).
+- [ ] Wire `cli.py check`: reject the bad flag combos; compute `want_orphan`; pass
+  `reference_edges=want_orphan` to `_load`/`build_index`.
 - [ ] writing-python gate.
 
-## Task 3 — No-poisoning guard for shared/long-lived indexes
+## Task 3 — No-poisoning guard (optional hardening)
+
+**Scope note:** red-team confirmed there is **no live poisoning path** today — the
+server never passes `reference_edges=False` (all `server.py` `build_index` calls
+omit it → default `True`, `server.py:147,155,373,405`), and `.docgraph/index.db`
+persists only FTS/embedding bodies, **not** the in-memory graph, so a fresh-process
+CLI `--blocking-only` run cannot deflate the server's `edge_count`/orphan set. This
+task is therefore **future-regression hardening, not a correctness requirement** for
+P1. Keep the cheap `Index.reference_edges` field (Task 1; P2's cache header reuses
+it); treat the server-side force-rebuild guard as optional.
 
 **Files:**
-- modified: `src/docgraph/server.py` (ensure the MCP path always builds with
-  `reference_edges=True`; if an `Index` with `reference_edges=False` is ever bound,
-  an `orphan`/edge consumer forces a rebuild)
-- tested: `tests/test_server.py`
-
-**Interfaces:**
-- out: `status`/`graph`/`neighbors`/`list_issues_tool`/`docgraph_check` over the
-  server never observe a reference-less index.
+- modified (optional): `src/docgraph/server.py` (a guard so a future caller can't
+  bind a `reference_edges=False` index for an orphan/edge consumer)
+- tested (optional): `tests/test_server.py`
 
 **Steps:**
-- [ ] Failing test: a server whose bound index was (hypothetically) built
-  `reference_edges=False` does not return orphan/edge results from it — it rebuilds
-  with the full scan first (assert via the `Index.reference_edges` guard).
-- [ ] Confirm/operate: all `server.py` `build_index` calls pass `reference_edges=True`
-  (they already omit it → default True); add the guard so a future regression can't
-  silently serve a reference-less index to an orphan consumer.
-- [ ] writing-python gate.
+- [ ] Confirm (test): all `server.py` `build_index` calls build with reference edges
+  (default `True`); `status`/`graph`/`neighbors`/`list_issues_tool`/`docgraph_check`
+  never observe a reference-less index today.
+- [ ] (Optional) add the `Index.reference_edges` guard that forces a rebuild if an
+  orphan/edge consumer is ever handed a reference-less index, so a future regression
+  is caught. writing-python gate if implemented.
 
 ## Task 4 — Switch the completion gate to `--blocking-only`
 
@@ -143,16 +158,37 @@ Python 3.12, Typer (existing). No new dependencies. Tests via pytest.
   check so it skips the scan; it already blocks only on new `dangling`)
 - tested: `tests/test_completion_gate.py`
 
+**Deliberate tradeoff (red-team finding — state it, don't hide it).** Today the gate
+runs an all-types `check --baseline` and prints *every* new advisory
+(orphan/field_conflict/legacy_unverified) on stderr (`completion_gate.py:62,104-105`),
+blocking only on new `dangling`. Switching to `--blocking-only` means the gate **no
+longer computes or surfaces new advisory findings** — it keeps its hard contract
+(block on new `dangling`, plus now the full error set via `blocking_capable_types()`)
+but trades away per-stop advisory surfacing for speed. This is **acceptable and
+on-theme** (the source issue is literally about advisory noise): advisory debt is
+handled by periodic curation (`status-reconciler`/`context-curator`), not the
+per-stop gate. The owner can opt back into full surfacing by reverting this one line.
+
+**Files:**
+- modified: `scripts/completion_gate.py` (`--gate` uses `--blocking-only`; `--snapshot`
+  also goes blocking-only for baseline symmetry so absent advisories don't land in
+  `resolved`)
+- tested: `tests/test_completion_gate.py`
+
 **Interfaces:**
-- out: the Stop-hook gate runs the blocking-only check (faster), still blocking on a
-  newly-introduced `dangling` and surfacing other new advisories it still computes.
+- out: the Stop-hook gate runs the blocking-only check (faster, no scan), still
+  blocking on new `dangling`; it no longer surfaces new advisory findings (documented
+  tradeoff above).
 
 **Steps:**
-- [ ] Failing test: the gate invocation uses the blocking-only path and still blocks
-  on a new `dangling` (existing behavior preserved); the reference scan is not run.
-- [ ] Update `_BLOCKING_TYPES`/the gate's check command to `--blocking-only`.
-- [ ] Confirm the snapshot/baseline classification still works (advisories surfaced,
-  only new `dangling` blocks).
+- [ ] Failing test: the gate still blocks on a new `dangling` (and any new
+  error-type) and does **not** run the reference scan; assert a new `orphan` no
+  longer appears on stderr (the documented behavior change), and `--snapshot` uses
+  the same type set so baseline classification stays symmetric.
+- [ ] Switch `--gate` (and `--snapshot`) to `--blocking-only`; note that
+  `_BLOCKING_TYPES={"dangling"}` is narrower than the full error set, so the gate
+  blocks on a subset of true strict-blockers — leave that semantics unchanged here
+  (out of P1 scope) but record it.
 - [ ] writing-python gate.
 
 ## Task 5 — Verify & gate
@@ -162,9 +198,11 @@ Python 3.12, Typer (existing). No new dependencies. Tests via pytest.
 **Steps:**
 - [ ] `make test` green (new tests included).
 - [ ] `uv run ruff check .` clean; basedpyright no new diagnostics on touched files.
-- [ ] Parity check: on this repo, `docgraph check --json` issue set == before this
-  change; `docgraph check --blocking-only` returns the same `dangling`/error set as a
-  full check filtered to those types, and (timed) skips the scan.
+- [ ] Parity check (non-circular): on this repo, `docgraph check --json` issue set ==
+  before this change; and `docgraph check --blocking-only` returns **exactly the set
+  of `severity=="error"` findings from an unfiltered full `check`** (NOT a same-type
+  filter — that would be tautological and miss an incomplete `blocking_capable_types()`).
+  Timed: `--blocking-only` skips the scan.
 - [ ] `docgraph check --strict` on this repo stays 0; `make plugin-check`/`make build`
   pass if dist changed.
 - [ ] Note for the executor: on completion, promote P1 behavior into
@@ -173,22 +211,30 @@ Python 3.12, Typer (existing). No new dependencies. Tests via pytest.
 
 ## Adversarial Review
 
-- **"Skipping the scan changes more than orphan."** Verified (red-team, full
-  enumeration): `orphan` is the sole consumer of reference-source edges; IDs are
-  content hashes so no order/baseline drift. The gate fires only when `orphan` is
-  absent. A parity test guards it.
-- **"Shared-index poisoning."** Task 3 keeps the MCP/server on `reference_edges=True`
-  and guards reuse via `Index.reference_edges`; only the fresh-process CLI opts into
-  `False`.
-- **"`--blocking-only` excludes a type that can block `--strict`."** The error-capable
-  set must include every error-severity-capable type (`dangling`, `missing_section`);
-  a test asserts the set excludes `orphan` (for the scan-skip) but includes the
-  blockers, so `--blocking-only --strict` cannot miss a real blocker.
-- **"Default `docgraph check` regression."** The `types=None → want_orphan=True`
-  mapping keeps the bare command running the scan; a dedicated test guards this
-  footgun.
-- **"Gate behavior change."** The gate still blocks only on new `dangling`; switching
-  to `--blocking-only` changes speed, not the block condition (test-pinned).
+**Stage:** plan, post independent red-team (one agent over the P1 plan + spec + code).
+Accepted findings folded in:
+- **CRITICAL — `--blocking-only` would miss 5 blocker types.** The first draft said
+  the error set was "`dangling` + `missing_section`"; there are **7** error-severity
+  sites (`checks.py:37,82,100,118,155,191,237` → dangling, cycle, level_violation,
+  kind_level_mismatch, schema_skew, missing_section, missing_frontmatter). Fixed:
+  `blocking_capable_types()` is the complete set with a **drift-guard test** asserting
+  it equals every type that can emit `severity=="error"` (Task 2).
+- **CRITICAL — circular parity test.** A "full check filtered to the same types"
+  comparison is tautological. Fixed: parity compares `--blocking-only` against all
+  `error` findings of an *unfiltered* check (Task 5).
+- **IMPORTANT — gate silently dropped advisory surfacing.** Fixed: Task 4 states the
+  tradeoff explicitly (gate stops surfacing new advisories for speed; hard contract
+  unchanged) and makes `--snapshot` symmetric.
+- **MINOR — Task 3 guarded an impossible case.** Re-labeled as optional
+  future-regression hardening (no live poisoning path; the index DB doesn't persist
+  the graph). The cheap `Index.reference_edges` field is kept (P2 reuses it).
+- **MINOR — spy target / flag combos.** Tests patch the module attribute
+  `docgraph.references.discover_reference_sources`; `--blocking-only` is rejected with
+  both `--types` and `--advisory`.
+
+**Residual:** `_BLOCKING_TYPES={"dangling"}` in the gate is narrower than the true
+error set (a pre-existing gate semantics, left unchanged in P1 and recorded for a
+later decision).
 
 ## Resolution
 
