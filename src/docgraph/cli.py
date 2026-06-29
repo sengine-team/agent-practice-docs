@@ -5,8 +5,11 @@ import enum
 import json as _json
 import sys
 from collections.abc import Sequence
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import NoReturn, cast
+
+from docgraph import handoff as _ho
 
 import typer
 
@@ -50,9 +53,11 @@ app = typer.Typer(help="Queryable graph + lexical search over a repo's markdown.
 migrate_app = typer.Typer(help="Docgraph migration planning workflows.")
 embed_daemon_app = typer.Typer(help="Manage the singleton semantic embedding daemon.")
 doc_retirer_app = typer.Typer(help="Plan and apply document retirement workflows.")
+handoff_app = typer.Typer(help="Session-continuity handoff docs (docs/handoff/).")
 app.add_typer(migrate_app, name="migrate-docs")
 app.add_typer(embed_daemon_app, name="embed-daemon")
 app.add_typer(doc_retirer_app, name="doc-retirer")
+app.add_typer(handoff_app, name="handoff")
 
 
 def _load(
@@ -803,3 +808,55 @@ def check(
         for issue in issue_data:
             if issue["blocking_in_this_run"]:
                 raise typer.Exit(code=1)
+
+
+@handoff_app.command("name")
+def _ho_name(slug: str) -> None:
+    print(_ho.handoff_filename(slug, datetime.now(timezone.utc)))
+
+
+@handoff_app.command("active")
+def _ho_active(dir: str = "docs/handoff", json: bool = False) -> None:
+    res = _ho.select_active(Path(dir))
+    if json:
+        print(_json.dumps({
+            "selected": res.selected.as_posix() if res.selected else None,
+            "others": [p.as_posix() for p in res.others],
+            "malformed": [p.as_posix() for p in res.malformed],
+        }))
+    elif res.selected:
+        print(res.selected.as_posix())
+    if res.malformed:
+        raise typer.Exit(3)
+    if len(res.others) >= 1:
+        raise typer.Exit(2)  # >1 active: skill must --force
+
+
+@handoff_app.command("check-pointers")
+def _ho_check_pointers(file: str, root: str = ".") -> None:
+    missing = _ho.missing_pointers(_ho.extract_pointers(Path(file).read_text()), Path(root))
+    for m in missing:
+        print(f"MISSING {m}")
+    if missing:
+        raise typer.Exit(1)
+
+
+@handoff_app.command("scan")
+def _ho_scan(file: str) -> None:
+    hits = _ho.scan_secrets(Path(file).read_text())
+    for h in hits:
+        print(f"{h.line_no}: {h.label}: {h.snippet}")
+    if hits:
+        raise typer.Exit(1)
+
+
+@handoff_app.command("retire")
+def _ho_retire(predecessor: str, successor: str, archive_dir: str = "docs/_archive/handoff") -> None:
+    out = _ho.retire_handoff(Path(predecessor), successor, Path(archive_dir), datetime.now(timezone.utc))
+    print(out.as_posix())
+
+
+@handoff_app.command("prune")
+def _ho_prune(archive_dir: str = "docs/_archive/handoff", keep: int = 20) -> None:
+    for p in _ho.prune_archive(Path(archive_dir), keep):
+        print(f"PRUNED {p.as_posix()}")
