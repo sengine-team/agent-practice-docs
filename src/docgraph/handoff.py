@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import dataclasses
 import re
-import shutil
 from datetime import datetime
 from pathlib import Path
 
@@ -72,7 +71,8 @@ def extract_pointers(text: str) -> list[str]:
     in_section = False
     for line in text.splitlines():
         if line.startswith("## "):
-            in_section = line.strip().lower() == "## pointers"
+            # I1: prefix match so "## Pointers (key files)" still works
+            in_section = line.strip().lower().startswith("## pointers")
             continue
         if in_section:
             out.extend(m for m in _BACKTICK.findall(line) if _is_pointer(m))
@@ -87,9 +87,13 @@ _SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("aws-access-key", re.compile(r"AKIA[0-9A-Z]{16}")),
     ("bearer-token", re.compile(r"(?i)authorization:\s*bearer\s+\S+")),
     ("anthropic-key", re.compile(r"sk-ant-[A-Za-z0-9-]{8,}")),
-    ("openai-key", re.compile(r"sk-[A-Za-z0-9]{20,}")),
+    # m1: allow - and _ in key body so sk-proj-... is caught; no backtracking risk
+    ("openai-key", re.compile(r"sk-[A-Za-z0-9_-]{20,}")),
     ("private-key", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")),
-    ("generic-secret", re.compile(r"(?i)(api[_-]?key|secret|token|password)\s*[:=]\s*['\"]?[A-Za-z0-9/+_-]{16,}")),
+    (
+        "generic-secret",
+        re.compile(r"(?i)(api[_-]?key|secret|token|password)\s*[:=]\s*['\"]?[A-Za-z0-9/+_-]{16,}"),
+    ),
 ]
 
 
@@ -104,18 +108,28 @@ def scan_secrets(text: str) -> list[SecretHit]:
     hits: list[SecretHit] = []
     for i, line in enumerate(text.splitlines(), start=1):
         for label, pat in _SECRET_PATTERNS:
-            if pat.search(line):
-                hits.append(SecretHit(i, label, line.strip()[:80]))
+            m = pat.search(line)
+            if m:
+                # m3: mask the matched secret span with *** so snippets never
+                # carry the raw secret value
+                masked = line[: m.start()] + "***" + line[m.end() :]
+                hits.append(SecretHit(i, label, masked.strip()[:80]))
     return hits
 
 
-def retire_handoff(predecessor: Path, successor_name: str, archive_dir: Path, now: datetime) -> Path:
+def retire_handoff(
+    predecessor: Path, successor_name: str, archive_dir: Path, now: datetime
+) -> Path:
     archive_dir.mkdir(parents=True, exist_ok=True)
     dest = archive_dir / predecessor.name
     if not predecessor.exists():
         return dest  # idempotent: already archived (or nothing to do)
     body = predecessor.read_text()
-    fm = read_frontmatter(body)  # preserve the predecessor's own owner/level/created (portability, m5)
+    # m5: catch HandoffError from read_frontmatter and re-raise naming the file
+    try:
+        fm = read_frontmatter(body)
+    except HandoffError as exc:
+        raise HandoffError(f"{predecessor}: {exc}") from exc
     end = body.find("\n---", 4)
     after = body[end + 4 :] if body.startswith("---\n") and end != -1 else "\n" + body
     today = now.strftime("%Y-%m-%d")
@@ -136,7 +150,11 @@ def prune_archive(archive_dir: Path, keep: int) -> list[Path]:
     if not archive_dir.exists():
         return []
     files = sorted(archive_dir.glob("*.md"))  # oldest first
-    to_delete = files[:-keep] if keep > 0 else files
+    # m2: negative (or zero) keep means keep-all — delete nothing
+    if keep <= 0:
+        to_delete: list[Path] = []
+    else:
+        to_delete = files[:-keep] if len(files) > keep else []
     for p in to_delete:
         p.unlink()
     return to_delete

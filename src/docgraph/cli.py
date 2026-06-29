@@ -9,10 +9,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import NoReturn, cast
 
-from docgraph import handoff as _ho
-
 import typer
 
+from docgraph import handoff as _ho
 from docgraph.checks import blocking_capable_types, list_issues
 from docgraph.cleanup import CleanupApplyError, apply_cleanup_plan, build_cleanup_plan
 from docgraph.config import load_config
@@ -811,19 +810,23 @@ def check(
 
 
 @handoff_app.command("name")
-def _ho_name(slug: str) -> None:
+def handoff_name(slug: str) -> None:
     print(_ho.handoff_filename(slug, datetime.now(timezone.utc)))
 
 
 @handoff_app.command("active")
-def _ho_active(dir: str = "docs/handoff", json: bool = False) -> None:
+def handoff_active(dir: str = "docs/handoff", json: bool = False) -> None:
     res = _ho.select_active(Path(dir))
     if json:
-        print(_json.dumps({
-            "selected": res.selected.as_posix() if res.selected else None,
-            "others": [p.as_posix() for p in res.others],
-            "malformed": [p.as_posix() for p in res.malformed],
-        }))
+        print(
+            _json.dumps(
+                {
+                    "selected": res.selected.as_posix() if res.selected else None,
+                    "others": [p.as_posix() for p in res.others],
+                    "malformed": [p.as_posix() for p in res.malformed],
+                }
+            )
+        )
     elif res.selected:
         print(res.selected.as_posix())
     if res.malformed:
@@ -833,7 +836,7 @@ def _ho_active(dir: str = "docs/handoff", json: bool = False) -> None:
 
 
 @handoff_app.command("check-pointers")
-def _ho_check_pointers(file: str, root: str = ".") -> None:
+def handoff_check_pointers(file: str, root: str = ".") -> None:
     missing = _ho.missing_pointers(_ho.extract_pointers(Path(file).read_text()), Path(root))
     for m in missing:
         print(f"MISSING {m}")
@@ -842,7 +845,7 @@ def _ho_check_pointers(file: str, root: str = ".") -> None:
 
 
 @handoff_app.command("scan")
-def _ho_scan(file: str) -> None:
+def handoff_scan(file: str) -> None:
     hits = _ho.scan_secrets(Path(file).read_text())
     for h in hits:
         print(f"{h.line_no}: {h.label}: {h.snippet}")
@@ -851,12 +854,16 @@ def _ho_scan(file: str) -> None:
 
 
 @handoff_app.command("retire")
-def _ho_retire(predecessor: str, successor: str, archive_dir: str = "docs/_archive/handoff") -> None:
-    out = _ho.retire_handoff(Path(predecessor), successor, Path(archive_dir), datetime.now(timezone.utc))
+def handoff_retire(
+    predecessor: str, successor: str, archive_dir: str = "docs/_archive/handoff"
+) -> None:
+    out = _ho.retire_handoff(
+        Path(predecessor), successor, Path(archive_dir), datetime.now(timezone.utc)
+    )
     print(out.as_posix())
 
 
 @handoff_app.command("prune")
-def _ho_prune(archive_dir: str = "docs/_archive/handoff", keep: int = 20) -> None:
+def handoff_prune(archive_dir: str = "docs/_archive/handoff", keep: int = 20) -> None:
     for p in _ho.prune_archive(Path(archive_dir), keep):
         print(f"PRUNED {p.as_posix()}")

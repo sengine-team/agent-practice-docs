@@ -1,12 +1,14 @@
 from __future__ import annotations
+
 from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
+from typer.testing import CliRunner
+
+from docgraph.cli import app
 from docgraph.handoff import (
     HandoffError,
-    SelectResult,
-    SecretHit,
     extract_pointers,
     handoff_filename,
     missing_pointers,
@@ -17,10 +19,13 @@ from docgraph.handoff import (
     select_active,
 )
 
+runner = CliRunner()
+
 
 # ---------------------------------------------------------------------------
 # Task 1: Timestamped filename + frontmatter reader
 # ---------------------------------------------------------------------------
+
 
 def test_handoff_filename_is_utc_sortable():
     now = datetime(2026, 6, 29, 14, 30, 5, tzinfo=timezone.utc)
@@ -41,6 +46,7 @@ def test_read_frontmatter_loud_on_malformed():
 # ---------------------------------------------------------------------------
 # Task 2: Select the active handoff
 # ---------------------------------------------------------------------------
+
 
 def _w(p: Path, status: str):
     p.write_text(f'---\nkind: handoff\nstatus: "{status}"\n---\n\n# H\n')
@@ -87,6 +93,12 @@ def test_extract_pointers_ignores_dotted_non_paths():
     assert extract_pointers(doc) == ["docs/x.md"]  # version string excluded
 
 
+def test_extract_pointers_heading_with_suffix():
+    """I1: heading '## Pointers (key files)' still extracts pointers correctly."""
+    doc = "## Pointers (key files)\n- `docs/foo.md`\n- `src/bar.py`\n"
+    assert extract_pointers(doc) == ["docs/foo.md", "src/bar.py"]
+
+
 def test_missing_pointers(tmp_path):
     (tmp_path / "exists.py").write_text("x")
     assert missing_pointers(["exists.py", "gone.py"], tmp_path) == ["gone.py"]
@@ -95,6 +107,7 @@ def test_missing_pointers(tmp_path):
 # ---------------------------------------------------------------------------
 # Task 4: Secret scan gate
 # ---------------------------------------------------------------------------
+
 
 def test_scan_secrets_flags_common_tokens():
     text = (
@@ -112,55 +125,134 @@ def test_scan_secrets_clean():
     assert scan_secrets("just prose and `code/paths.py`\n") == []
 
 
+def test_scan_secrets_snippet_is_masked():
+    """m3: snippet must not contain the raw secret value."""
+    text = "ANTHROPIC_API_KEY=sk-ant-api03-supersecretXYZ\n"
+    hits = scan_secrets(text)
+    assert hits
+    for h in hits:
+        assert "sk-ant-api03-supersecretXYZ" not in h.snippet
+        assert "***" in h.snippet
+
+
 # ---------------------------------------------------------------------------
 # Task 5: Retire predecessor + prune archive
 # ---------------------------------------------------------------------------
 
+
 def test_retire_rewrites_to_archive_kind(tmp_path):
     src = tmp_path / "2026-06-29-100000-a.md"
-    src.write_text('---\nkind: handoff\nstatus: "active"\nlevel: "I2"\nowner: "DOCS"\ncreated: "2026-06-28"\n---\n\n# Handoff — A\nbody\n')
+    src.write_text(
+        '---\nkind: handoff\nstatus: "active"\nlevel: "I2"\nowner: "DOCS"\ncreated: "2026-06-28"\n---\n\n# Handoff — A\nbody\n'
+    )
     arch = tmp_path / "_archive"
-    out = retire_handoff(src, "2026-06-29-110000-b.md", arch, datetime(2026,6,29,11,0,0,tzinfo=timezone.utc))
+    out = retire_handoff(
+        src,
+        "2026-06-29-110000-b.md",
+        arch,
+        datetime(2026, 6, 29, 11, 0, 0, tzinfo=timezone.utc),
+    )
     assert out.parent == arch and not src.exists()
     fm = read_frontmatter(out.read_text())
     assert fm["kind"] == "archive" and fm["status"] == "retired"
-    assert fm["owner"] == "DOCS" and fm["level"] == "I2" and fm["created"] == "2026-06-28"  # preserved
+    assert (
+        fm["owner"] == "DOCS" and fm["level"] == "I2" and fm["created"] == "2026-06-28"
+    )  # preserved
     assert "superseded by" in out.read_text() and "2026-06-29-110000-b.md" in out.read_text()
 
 
 def test_retire_idempotent_if_already_archived(tmp_path):
-    arch = tmp_path / "_archive"; arch.mkdir()
-    already = arch / "2026-06-29-100000-a.md"; already.write_text("x")
+    arch = tmp_path / "_archive"
+    arch.mkdir()
+    already = arch / "2026-06-29-100000-a.md"
+    already.write_text("x")
     missing = tmp_path / "2026-06-29-100000-a.md"  # not in live dir
-    assert retire_handoff(missing, "succ.md", arch, datetime(2026,6,29,tzinfo=timezone.utc)) == already
+    assert (
+        retire_handoff(missing, "succ.md", arch, datetime(2026, 6, 29, tzinfo=timezone.utc))
+        == already
+    )
+
+
+def test_retire_malformed_predecessor_raises(tmp_path):
+    """m5: malformed predecessor frontmatter raises HandoffError naming the file."""
+    src = tmp_path / "2026-06-29-100000-bad.md"
+    src.write_text("no frontmatter here\n")
+    arch = tmp_path / "_archive"
+    with pytest.raises(HandoffError, match="2026-06-29-100000-bad.md"):
+        retire_handoff(src, "successor.md", arch, datetime(2026, 6, 29, tzinfo=timezone.utc))
 
 
 def test_prune_keeps_newest_n(tmp_path):
-    arch = tmp_path / "_archive"; arch.mkdir()
+    arch = tmp_path / "_archive"
+    arch.mkdir()
     for h in ("08", "09", "10"):
         (arch / f"2026-06-29-{h}0000-x.md").write_text("x")
     deleted = prune_archive(arch, keep=2)
     assert [p.name for p in deleted] == ["2026-06-29-080000-x.md"]
-    assert sorted(p.name for p in arch.glob("*.md")) == ["2026-06-29-090000-x.md","2026-06-29-100000-x.md"]
+    assert sorted(p.name for p in arch.glob("*.md")) == [
+        "2026-06-29-090000-x.md",
+        "2026-06-29-100000-x.md",
+    ]
+
+
+def test_prune_negative_keep_deletes_nothing(tmp_path):
+    """m2: negative keep should delete nothing (keep all)."""
+    arch = tmp_path / "_archive"
+    arch.mkdir()
+    for h in ("08", "09", "10"):
+        (arch / f"2026-06-29-{h}0000-x.md").write_text("x")
+    deleted = prune_archive(arch, keep=-1)
+    assert deleted == []
+    assert len(list(arch.glob("*.md"))) == 3
 
 
 # ---------------------------------------------------------------------------
 # Task 6: CLI tests
 # ---------------------------------------------------------------------------
 
-from typer.testing import CliRunner
-from docgraph.cli import app
-
-runner = CliRunner()
-
 
 def test_cli_handoff_active_json(tmp_path):
-    (tmp_path / "2026-06-29-100000-a.md").write_text('---\nkind: handoff\nstatus: "active"\n---\n# H\n')
+    (tmp_path / "2026-06-29-100000-a.md").write_text(
+        '---\nkind: handoff\nstatus: "active"\n---\n# H\n'
+    )
     r = runner.invoke(app, ["handoff", "active", "--dir", str(tmp_path), "--json"])
     assert r.exit_code == 0 and "2026-06-29-100000-a.md" in r.stdout
 
 
 def test_cli_handoff_scan_nonzero_on_secret(tmp_path):
-    f = tmp_path / "h.md"; f.write_text("Authorization: Bearer sk-ant-api03-XXXXXXXX\n")
+    f = tmp_path / "h.md"
+    f.write_text("Authorization: Bearer sk-ant-api03-XXXXXXXX\n")
     r = runner.invoke(app, ["handoff", "scan", str(f)])
     assert r.exit_code == 1 and "bearer-token" in r.stdout
+
+
+def test_cli_active_exit2_when_multiple_active(tmp_path):
+    """I2: active exits with code 2 when more than 1 active handoff exists."""
+    _w(tmp_path / "2026-06-29-100000-a.md", "active")
+    _w(tmp_path / "2026-06-29-110000-b.md", "active")
+    r = runner.invoke(app, ["handoff", "active", "--dir", str(tmp_path)])
+    assert r.exit_code == 2
+
+
+def test_cli_active_exit3_when_malformed(tmp_path):
+    """I2: active exits with code 3 when a handoff has malformed frontmatter."""
+    (tmp_path / "2026-06-29-100000-bad.md").write_text("no frontmatter\n")
+    r = runner.invoke(app, ["handoff", "active", "--dir", str(tmp_path)])
+    assert r.exit_code == 3
+
+
+def test_cli_check_pointers_exit1_on_missing(tmp_path):
+    """I2: check-pointers exits with code 1 when a Pointers path is missing."""
+    doc = tmp_path / "h.md"
+    doc.write_text("## Pointers\n- `gone.py`\n")
+    r = runner.invoke(app, ["handoff", "check-pointers", str(doc), "--root", str(tmp_path)])
+    assert r.exit_code == 1
+
+
+def test_cli_check_pointers_exit0_all_exist(tmp_path):
+    """I2: check-pointers exits with code 0 when all paths exist."""
+    (tmp_path / "exists.py").write_text("x")
+    doc = tmp_path / "h.md"
+    doc.write_text("## Pointers\n- `exists.py`\n")
+    r = runner.invoke(app, ["handoff", "check-pointers", str(doc), "--root", str(tmp_path)])
+    assert r.exit_code == 0
