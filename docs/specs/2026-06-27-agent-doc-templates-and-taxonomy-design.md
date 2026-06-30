@@ -7,7 +7,7 @@ Kind: spec
 Level: C1
 Supersedes: N/A
 Promotes to: docs/architecture/docgraph-engine.md
-Disposition: Active — P1 templates, `docgraph new`, and authoring routing shipped 2026-06-30 and are promoted to architecture; P2 first-class issue/decision kinds, P3 advisory-capable conformance, P4 migration, and the provisional Audience field remain active.
+Disposition: Active — P1 templates, `docgraph new`, and authoring routing shipped 2026-06-30 and are promoted to architecture; P2 first-class issue/decision kinds shipped 2026-06-30; P3 advisory-capable conformance, P4 migration, and the provisional Audience field remain active.
 ---
 
 # Agent Document Templates, Taxonomy & Conformance — Design
@@ -60,10 +60,11 @@ literature treats as standard:
    Goal→Method→Evidence→Conclusions→Next-Steps).
 2. **Taxonomy is artifact-type only.** Kinds say what *produced* a doc, never what
    *reader need* it serves (Diátaxis: reference/how-to/explanation/tutorial).
-3. **`issue` and `decision` are conventions, not kinds.** `docs/issues/` and the
-   `decisions.md` log are governed and retrieved, but `model.py` `Kind` omits both,
-   so a doc declaring `Kind: issue` today coerces to `None` with a parse warning
-   (`indexer.py` `_coerce_enum`) and cannot carry per-kind templates or validation.
+3. **`issue` and `decision` began as conventions, not kinds.** `docs/issues/` and
+   the `decisions.md` log were governed and retrieved before P2, but `model.py`
+   `Kind` omitted both, so a doc declaring `Kind: issue` coerced to `None` with a
+   parse warning (`indexer.py` `_coerce_enum`) and could not carry per-kind
+   templates or validation. P2 shipped first-class `issue` and `decision` kinds.
 
 Compounding all three: **agents have no programmatic way to know which template to
 use or to instantiate one.** The user's framing — "how do agents know what to use
@@ -188,7 +189,7 @@ for `--strict`. `decision` becomes available as a first-class kind for future
 governed docs, while the append-only `docs/context/decisions.md` log remains a
 `process` doc because it declares that kind explicitly.
 
-Implementation plan: [P2 first-class kinds](../plans/2026-06-30-doc-templates-p2-first-class-kinds.md).
+Shipped 2026-06-30 via [P2 first-class kinds](../plans/2026-06-30-doc-templates-p2-first-class-kinds.md).
 
 ### D5 — Advisory-capable conformance validator
 
@@ -234,8 +235,10 @@ is explicitly **provisional**: if corpus use shows `Audience` never diverges fro
 - **P1 — templates + scaffolder + routing** (D1, D2, D3). Shipped 2026-06-30:
   templates are `docgraph: ignore`; the command and routing are additive. No
   config/schema change. Verified-safe: strict stays 0.
-- **P2 — first-class kinds** (D4). Clears the `Kind: issue` parse-warning; adds no
-  required sections. Strict stays 0 (warnings only decrease).
+- **P2 — first-class kinds** (D4). Shipped 2026-06-30: clears the `Kind: issue`
+  parse-warning, adds `issue`/`decision` to `Kind`, and adds default path
+  inference for `docs/issues/**` and `docs/decisions/**`. Adds no required
+  sections; strict stays 0.
 - **P3 — severity knob, then advisory `required_sections`** (D5). Conformance
   becomes *visible* but advisory; strict stays 0 because new findings are advisory.
 - **P4 — conformance-migration profile** (D6), then optional per-repo opt-in to
@@ -331,7 +334,9 @@ _Active._ Provenance is recorded in
 [the gap research](../research/2026-06-27-agent-doc-context-management-gaps.md).
 P1 shipped on 2026-06-30 and its durable behavior is promoted into
 [docgraph engine architecture](../architecture/docgraph-engine.md) § Governance &
-lifecycle engines. The remaining active phases are P2 (first-class
-`issue`/`decision` kinds), P3 (advisory-capable conformance), P4 (migration), and
-the provisional `Audience` field. When all phases are implemented: set `Status:
-implemented`, then retire via `doc-retirer`.
+lifecycle engines. P2 shipped on 2026-06-30: `issue` and `decision` are
+first-class `Kind` values, default inference covers `docs/issues/**` and
+`docs/decisions/**`, and no required sections or `docgraph new issue/decision`
+support were added. The remaining active phases are P3 (advisory-capable
+conformance), P4 (migration), and the provisional `Audience` field. When all
+phases are implemented: set `Status: implemented`, then retire via `doc-retirer`.

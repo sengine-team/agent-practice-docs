@@ -37,8 +37,14 @@ lives in [completion-gate](completion-gate.md).
   (`research`/`runbook` active, `spec`/`plan` draft), strips the
   `docgraph: ignore` template marker, substitutes metadata tokens, refuses
   overwrites, supports `--dry-run`, and can append a best-effort inbound link.
-  `decision` has a template but is not accepted by `docgraph new` until the
-  first-class kind lands.
+  `issue` and `decision` are first-class `Kind` values, but `docgraph new`
+  remains limited to the P1 tokenized templates; the `decision` template is
+  available to copy manually until tokenized template support expands.
+- **Kind and path inference** (`src/docgraph/model.py`, `src/docgraph/config.py`,
+  `src/docgraph/scaffold.py`) treats `issue` and `decision` as first-class kinds.
+  Default inference maps `docs/issues/**` to `kind=issue,status=active` and
+  `docs/decisions/**` to `kind=decision,status=active`, and generated
+  `docgraph.toml` carries the same defaults for new repos.
 - **Index health** (`src/docgraph/index_health.py`) compares the DB baseline to
   current discovery **without rebuilding first**; non-mutating. Lifecycle
   candidates are docs whose parsed status is `implemented`/`retired`/`superseded`/
@@ -126,11 +132,14 @@ discrepancy is visible rather than silently swallowed.
 
 - Code: `src/docgraph/scaffold_doc.py`, `cli.py`; `src/docgraph/index_health.py`,
   `abandonment.py`, `conflicts.py`, `cleanup.py`, `doc_retire.py`, `migrate.py`,
-  `checks.py`, `issues.py`, `indexer.py`.
+  `checks.py`, `issues.py`, `indexer.py`; `src/docgraph/model.py` (`issue` and
+  `decision` `Kind` values), `config.py` and `scaffold.py` (default
+  `issues/**`/`decisions/**` inference).
 - Tests: `tests/test_scaffold_doc.py`, `test_index_health.py`,
   `test_abandonment.py`, `test_conflicts.py`, `test_cleanup.py`,
-  `test_doc_retire.py`, `test_checks.py`, `test_migrate.py`.
-- Artifacts: `docs/{research,specs,plans,runbooks,decisions}/TEMPLATE.md`
+  `test_doc_retire.py`, `test_checks.py`, `test_migrate.py`, `test_model.py`,
+  `test_infer.py`, `test_indexer.py`, `test_scaffold.py`.
+- Artifacts: `docs/{research,specs,plans,runbooks,issues,decisions}/TEMPLATE.md`
   authoring templates, each excluded from indexing by `<!-- docgraph: ignore -->`.
-- Verified: 2026-06-30 via `make test` (802 passed / 2 skipped) and
+- Verified: 2026-06-30 via `make test` (808 passed / 2 skipped) and
   `docgraph check --strict` (clean) on this repo.

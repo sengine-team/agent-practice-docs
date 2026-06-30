@@ -72,19 +72,21 @@ Level: I1
   `docgraph check` reference-scan-gating spec + its P1/P2 plans, 4 docs) alongside
   decomposing the architecture monolith. See [decisions](decisions.md)
   § Doc Retirement.
-- **Doc-templates P1 shipped and was promoted** (2026-06-30).
+- **Doc-templates P1/P2 shipped and P1 was promoted** (2026-06-30).
   Delivered: five per-kind authoring templates (`docs/{research,specs,plans,runbooks,decisions}/TEMPLATE.md`,
   each `docgraph: ignore`-marked); the `docgraph new <kind> <slug>` scaffolder
   (`src/docgraph/scaffold_doc.py` + CLI wired in `cli.py`), valid kinds
   `{research, spec, plan, runbook}`; and an "Authoring by kind" routing table in
-  `DOCGRAPH.md` + `skills/using-docgraph/SKILL.md`. Full suite 802 passed / 2
-  skipped; `docgraph check --strict` → 0 issues. Durable behavior lives in
-  [lifecycle-engines](../architecture/lifecycle-engines.md) § Engines. The P1
-  implementation plan was retired after promotion; the design spec
+  `DOCGRAPH.md` + `skills/using-docgraph/SKILL.md`. P2 shipped first-class
+  `issue`/`decision` `Kind` values plus default inference for `docs/issues/**`
+  and `docs/decisions/**`; `docgraph new issue/decision` remains out of scope.
+  Full suite 808 passed / 2 skipped; `docgraph check --strict` → 0 issues.
+  Durable behavior lives in [lifecycle-engines](../architecture/lifecycle-engines.md)
+  § Engines. The P1 implementation plan was retired after promotion; the design spec
   ([docs/specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md](../specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md))
-  is active for later phases: **P2** first-class `issue`/`decision` kinds; **P3**
-  the advisory-capable conformance validator (`required_section_live_status_severity`);
-  **P4** the conformance-migration profile and the provisional `Audience` field.
+  is active for later phases: **P3** the advisory-capable conformance validator
+  (`required_section_live_status_severity`); **P4** the conformance-migration
+  profile and the provisional `Audience` field.
   Tracked in [intent-map](intent-map.md) § Active bets.
 
 ## Tests / risk

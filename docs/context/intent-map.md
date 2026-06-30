@@ -27,8 +27,9 @@ Level: I1
   [the gap research](../research/2026-06-27-agent-doc-context-management-gaps.md).
   P1 shipped on 2026-06-30: per-kind fill-in templates, `docgraph new <kind>
   <slug>` for `research`/`spec`/`plan`/`runbook`, and passive authoring routing.
-  Remaining active phases: P2 first-class `issue`/`decision` kinds, P3
-  advisory-capable conformance (`required_section_live_status_severity` +
+  P2 shipped on 2026-06-30: first-class `issue`/`decision` kinds and default
+  inference for `docs/issues/**` and `docs/decisions/**`. Remaining active phases:
+  P3 advisory-capable conformance (`required_section_live_status_severity` +
   advisory `missing_section` findings), P4 incremental human-gated conformance
   migration, and the provisional optional `Audience` retrieval field. See
   [the design spec](../specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md).
