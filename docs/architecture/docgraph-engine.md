@@ -222,6 +222,50 @@ with MCP and CLI at parity.
   stdlib-only; `scripts/build_plugin.py` (`_copy_hooks`) packages both files into
   the plugin artifact.
 
+## Session-continuity handoffs
+
+A handoff is a plain-markdown document the next agent session reads to resume work
+without re-deriving context. The convention and its two skills (`create-handoff`,
+`pickup-handoff`) ship in the docgraph plugin and work in any docgraph repo; the
+deterministic mechanics live in unit-tested pure functions
+(`src/docgraph/handoff.py`) wrapped by both the `docgraph handoff` CLI group and
+the `docgraph_handoff_*` MCP tools (see § Governance & lifecycle engines).
+
+- **Document & filename.** A handoff lives at
+  `docs/handoff/<YYYY-MM-DD-HHMMSS>-<slug>.md`. The UTC, second-precision timestamp
+  prefix is the **single sort key** (lexical sort = chronological); the slug is
+  descriptive and never used for ordering. Frontmatter is quoted and carries a
+  `base_commit` (the `git HEAD` at write time — the anchor a resume uses to compute
+  drift) and `supersedes` (the prior handoff filename, or empty). The body is a
+  fixed H2 template — Goal / Done / Not yet done / Failed approaches / Key decisions
+  / Current state / Pointers / Resume steps / Setup & warnings — where "failed
+  approaches" and "pointers, not duplication" carry the most value.
+- **Pointers are backtick code-spans, never markdown links.** This keeps a handoff
+  from emitting a graph edge (so it can never produce a `dangling` strict-CI error)
+  and reads cleanly in any agent. The tradeoff — backticks opt out of link
+  validation, so a moved pointer rots silently — is mitigated by `pickup-handoff`
+  existence-checking every `## Pointers` path at resume, not by docgraph.
+- **Lifecycle & indexing.** A handoff is born `active`; when a successor names it in
+  `supersedes:`, only that named predecessor flips `active → retired` (a parallel
+  session's active handoff is never clobbered) and is moved to
+  `docs/_archive/handoff/`, rewritten with the **valid** enums `kind: archive` /
+  `status: retired`. The live `docs/handoff/**` dir is **docgraph-excluded** in the
+  consuming repo, so its descriptive `kind: handoff` is never parsed and a stray
+  link cannot break `--strict`; the archive is **not** excluded, so retired handoffs
+  stay searchable history. The archive is pruned to the newest N (default 20); git
+  history retains the rest. A deliberately dropped handoff is set `abandoned`.
+- **The two skills.** `create-handoff` writes the new handoff, runs a secret-scan
+  gate (refuses to commit a detected key/token/PEM), retires the named predecessor,
+  prunes the archive, and lands everything with a scoped
+  `git add docs/handoff/ docs/_archive/handoff/` (never `git add -A`, so a contested
+  primary tree stays safe and the predecessor's deletion is staged alongside the new
+  file). `pickup-handoff` selects the newest `active` handoff (loud on malformed
+  frontmatter, warns on >1 active), reads it, then drift-checks: `git log`/`diff`
+  `<base_commit>..HEAD` for commits (skipped with a warning when the anchor is
+  unreachable after a rebase/squash/shallow clone) and an existence check of every
+  pointer. It never flips status — the handoff stays `active` until a successor
+  captures its state.
+
 ## Lifecycle model
 
 Nodes carry `status` (`active → draft → partial → built → implemented → stale →
@@ -249,13 +293,17 @@ This doc is what to read for how the engine works today.
   `cli.py` (token-efficient read surface + MCP/CLI parity); `discover.py`,
   `config.py` (repo-wide discovery + `AbandonmentConfig`); `index_health.py`,
   `abandonment.py`, `conflicts.py`, `cleanup.py`, `doc_retire.py`, `migrate.py`,
-  `checks.py`, `issues.py`, `indexer.py` (governance & lifecycle);
-  `scripts/completion_gate.py`, `hooks/hooks.json` (completion-verification gate).
+  `checks.py`, `issues.py`, `indexer.py`, `handoff.py` (governance & lifecycle;
+  `handoff.py` + `skills/create-handoff`, `skills/pickup-handoff` for
+  session-continuity handoffs); `scripts/completion_gate.py`, `hooks/hooks.json`
+  (completion-verification gate).
 - Tests: `tests/test_hybrid.py`, `test_embed_daemon.py`, `test_db_health.py`,
   `test_chunk.py`, `test_search.py`, `test_server.py`, `test_cli.py`,
   `test_parse.py`, `test_discover.py`, `test_config.py`, `test_index_health.py`,
   `test_abandonment.py`, `test_conflicts.py`, `test_cleanup.py`,
   `test_doc_retire.py`, `test_checks.py`, `test_indexer.py`,
-  `test_completion_gate.py`.
+  `test_completion_gate.py`, `test_handoff.py`, `test_server.py` (handoff CLI +
+  MCP tools).
 - Verified: 2026-06-26 via `docgraph check --strict` (clean) on this repo; the
-  v0.5.4 semantic-serving fixes independently verified green at commit `897dbdd`.
+  v0.5.4 semantic-serving fixes independently verified green at commit `897dbdd`;
+  the session-continuity handoff convention promoted + verified 2026-06-30.

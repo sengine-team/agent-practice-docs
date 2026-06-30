@@ -9,7 +9,8 @@ description: >
 
 # pickup-handoff
 
-Resume per `docs/specs/2026-06-29-handoff-skills-design.md` (§6).
+Resume per the convention in `docs/architecture/docgraph-engine.md`
+(§ Session-continuity handoffs). The steps below are the operational algorithm.
 
 **Precondition:** run from the repo root — `docs/handoff/...` paths are repo-root-relative.
 

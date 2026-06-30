@@ -192,3 +192,34 @@ Plans retired + removed:
 - `docs/plans/2026-06-30-mcp-cli-parity.md` — arch § Governance & lifecycle engines (MCP/CLI parity bullet: handoff lifecycle tools, `list_issues`, confirm-gating, structured fields vs CLI exit codes, prefer-MCP steering).
 
 Remaining work: none (one deferred security item tracked in intent-map § Deferred work).
+
+### 2026-06-30 — Retire the implemented handoff-skills spec + plan
+
+`docs/specs/2026-06-29-handoff-skills-design.md` (the handoff session-continuity
+DESIGN) and `docs/plans/2026-06-29-handoff-skills.md` (its TDD implementation plan)
+shipped in full: the `docs/handoff/` convention, the `docgraph handoff` CLI group +
+`docgraph_handoff_*` MCP tools (`src/docgraph/handoff.py`, `src/docgraph/server.py`),
+and the `create-handoff` / `pickup-handoff` skills. The spec sat at a stale
+`Status: draft` despite being built (an authoring-lag, not a field-conflict — both
+sources read `draft`); the implementation evidence governs. Durable design promoted
+into [architecture](../architecture/docgraph-engine.md) § Session-continuity
+handoffs (new section; the implementing tools were already in § Governance &
+lifecycle engines, MCP/CLI parity bullet). The two skills' authority lines were
+repointed from the dead spec `§2/§5/§6` to that architecture section. The plan
+carried no durable design beyond the spec (TDD scaffolding + a plan-execution
+red-team whose lessons are embodied in the shipped code/skills), so it is tombstoned
+against the same architecture home. kind=plan needs no `## Adversarial Review`; the
+spec had one, satisfying the kind=spec prerequisite. Both deleted.
+
+## 2026-06-30 Doc Retirement
+
+Outcome `implemented` (durable content promoted), superseded by
+`docs/architecture/docgraph-engine.md`; removal on branch `main`.
+
+Specs retired + removed:
+- `docs/specs/2026-06-29-handoff-skills-design.md` — arch § Session-continuity handoffs (handoff document/lifecycle/skills design); implementing tools in § Governance & lifecycle engines.
+
+Plans retired + removed:
+- `docs/plans/2026-06-29-handoff-skills.md` — execution plan, no unique durable content; arch § Session-continuity handoffs.
+
+Remaining work: none.

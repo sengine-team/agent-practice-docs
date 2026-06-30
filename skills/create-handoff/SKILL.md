@@ -9,7 +9,9 @@ description: >
 
 # create-handoff
 
-Write a handoff per `docs/specs/2026-06-29-handoff-skills-design.md` (§2 template, §5 algorithm).
+Write a handoff per the convention in `docs/architecture/docgraph-engine.md`
+(§ Session-continuity handoffs) — document template, secret-scan gate, retire/prune,
+scoped-`git add` landing. The steps below are the operational algorithm.
 
 **Precondition:** run from the repo root — all `docs/handoff/...` paths are repo-root-relative.
 
