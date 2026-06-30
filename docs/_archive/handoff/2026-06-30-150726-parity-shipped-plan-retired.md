@@ -1,13 +1,13 @@
 ---
-kind: handoff
-status: "active"
+kind: archive
+status: retired
+owner: "CT"
 created: "2026-06-30"
-created_at: "2026-06-30T15:07:26Z"
-owner: CT
-branch: main
-base_commit: "b469412f2154f607fb98bf7eccbeb652a5c90dd0"
-supersedes: "2026-06-30-123655-mcp-cli-parity.md"
+last_verified: "2026-06-30"
 ---
+
+> **Retired — superseded by `docs/handoff/2026-06-30-153540-backlog-cleared-retire-and-security.md`.**
+
 
 ## Goal
 
