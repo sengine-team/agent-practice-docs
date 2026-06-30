@@ -5,7 +5,7 @@ import json
 import threading
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field, is_dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from enum import Enum
 from pathlib import Path
 from typing import cast
@@ -13,6 +13,7 @@ from typing import cast
 from mcp.server.fastmcp import FastMCP
 from pydantic import BaseModel
 
+from docgraph import handoff
 from docgraph import scaffold
 from docgraph.checks import list_issues
 from docgraph.cleanup import apply_cleanup_plan, build_cleanup_plan
@@ -255,7 +256,9 @@ class Tools:
         self._ensure_graph_fresh()
         with self._lock:
             health = read_semantic_index_health(self.db)
-            backend = "hybrid" if type(self.index.backend).__name__ == "HybridBackend" else "lexical"
+            backend = (
+                "hybrid" if type(self.index.backend).__name__ == "HybridBackend" else "lexical"
+            )
             issue_count = len(list_issues(self.index))
             return {
                 "node_count": len(self.index.graph.nodes),
@@ -378,7 +381,9 @@ class Tools:
                 "duration_ms": int((datetime.now() - start).total_seconds() * 1000),
                 "warnings": sum(len(n.parse_warnings) for n in self.index.graph.nodes.values()),
                 "reindexed_at": self.index.reindexed_at,
-                "semantic_backend": "hybrid" if type(self.index.backend).__name__ == "HybridBackend" else "lexical",
+                "semantic_backend": "hybrid"
+                if type(self.index.backend).__name__ == "HybridBackend"
+                else "lexical",
                 "semantic_warning": embed.last_serving_fallback(),
             }
 
@@ -682,6 +687,53 @@ def build_server(repo: Path) -> FastMCP:
 
         return embed_daemon.kill_daemon(force=force)
 
+    @mcp.tool()
+    def docgraph_handoff_name(slug: str, repo: str | None = None) -> McpObject:
+        """Compute the timestamped handoff filename for a slug."""
+        resolve_repo(repo, default=lazy_tools.repo)
+        return {"filename": handoff.handoff_filename(slug, datetime.now(timezone.utc))}
+
+    @mcp.tool()
+    def docgraph_handoff_active(
+        handoff_dir: str = "docs/handoff", repo: str | None = None
+    ) -> McpObject:
+        """Select the active handoff; returns selected/others/malformed as fields."""
+        resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
+        res = handoff.select_active(resolved_repo / handoff_dir)
+        return {
+            "selected": res.selected.relative_to(resolved_repo).as_posix()
+            if res.selected
+            else None,
+            "others": [p.relative_to(resolved_repo).as_posix() for p in res.others],
+            "malformed": [p.relative_to(resolved_repo).as_posix() for p in res.malformed],
+        }
+
+    @mcp.tool()
+    def docgraph_handoff_check_pointers(
+        file: str, root: str = ".", repo: str | None = None
+    ) -> McpObject:
+        """Report ## Pointers targets that no longer exist under root."""
+        resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
+        text = (resolved_repo / file).read_text()
+        missing = handoff.missing_pointers(handoff.extract_pointers(text), resolved_repo / root)
+        return {"missing": missing}
+
+    @mcp.tool()
+    def docgraph_handoff_scan(file: str, repo: str | None = None) -> list[McpObject]:
+        """Scan a handoff for secret-looking spans; snippets are masked.
+
+        At most one hit is reported per line (the first / most specific match).
+        """
+        resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
+        text = (resolved_repo / file).read_text()
+        seen: set[int] = set()
+        hits: list[McpObject] = []
+        for h in handoff.scan_secrets(text):
+            if h.line_no not in seen:
+                seen.add(h.line_no)
+                hits.append({"line_no": h.line_no, "label": h.label, "snippet": h.snippet})
+        return hits
+
     if not all(
         callable(tool)
         for tool in (
@@ -701,6 +753,10 @@ def build_server(repo: Path) -> FastMCP:
             docgraph_semantic_daemon_status,
             docgraph_semantic_daemon_stop,
             docgraph_semantic_daemon_kill,
+            docgraph_handoff_name,
+            docgraph_handoff_active,
+            docgraph_handoff_check_pointers,
+            docgraph_handoff_scan,
         )
     ):
         raise RuntimeError("MCP tool registration failed")

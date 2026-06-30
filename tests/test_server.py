@@ -89,9 +89,14 @@ def _seed_vectors(db_path: Path, count: int) -> None:
         " chunk_id INTEGER PRIMARY KEY AUTOINCREMENT, doc_path TEXT NOT NULL,"
         " heading TEXT, body_hash TEXT NOT NULL)"
     )
-    con.execute("INSERT INTO vec_meta(model_id, revision, dim) VALUES (?,?,?)", (embed.MODEL_ID, "r", 1024))
+    con.execute(
+        "INSERT INTO vec_meta(model_id, revision, dim) VALUES (?,?,?)", (embed.MODEL_ID, "r", 1024)
+    )
     for i in range(count):
-        con.execute("INSERT INTO chunk_meta(doc_path, heading, body_hash) VALUES (?,?,?)", (f"d{i}.md", None, "h"))
+        con.execute(
+            "INSERT INTO chunk_meta(doc_path, heading, body_hash) VALUES (?,?,?)",
+            (f"d{i}.md", None, "h"),
+        )
     con.commit()
     con.close()
 
@@ -1019,14 +1024,14 @@ def test_status_does_not_tear_down_hybrid_on_unchanged_corpus(
 
     monkeypatch.setattr("docgraph.server.build_index", spy_build)
     out = json_object(tools.status())
-    assert tools.index.backend is bound             # not rebuilt
-    assert tools.semantic is True                   # not downgraded
-    assert calls == []                              # build_index never called
+    assert tools.index.backend is bound  # not rebuilt
+    assert tools.semantic is True  # not downgraded
+    assert calls == []  # build_index never called
     assert out["backend"] == "hybrid"
 
 
 def test_status_reports_disk_embeddings_even_when_backend_is_lexical(tmp_path: Path) -> None:
-    tools = build_tools(_repo(tmp_path))            # cold = lexical
+    tools = build_tools(_repo(tmp_path))  # cold = lexical
     _seed_vectors(tools.db, 283)
     out = json_object(tools.status())
     assert out["backend"] == "lexical"
@@ -1037,7 +1042,7 @@ def test_status_reports_disk_embeddings_even_when_backend_is_lexical(tmp_path: P
 def test_status_is_torch_free(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(sys.modules, "torch", None)  # any `import torch` now raises
     tools = build_tools(_repo(tmp_path))
-    out = json_object(tools.status())                # must not raise
+    out = json_object(tools.status())  # must not raise
     assert set(out) >= {"backend", "embeddings_available", "vector_count", "semantic_error"}
 
 
@@ -1566,3 +1571,86 @@ def test_reindex_clears_stale_serving_fallback(tmp_path: Path) -> None:
     _embed.record_serving_fallback("prior search failure")  # stale from an earlier search
     out = json_object(tools.reindex(semantic=False))
     assert out["semantic_warning"] is None  # this build had no semantic issue
+
+
+def test_docgraph_handoff_active_returns_structured_fields(tmp_path: Path) -> None:
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = _repo(tmp_path)
+    hdir = repo / "docs" / "handoff"
+    hdir.mkdir(parents=True)
+    (hdir / "2026-06-30-000000-old.md").write_text("---\nstatus: retired\n---\n\nold\n")
+    (hdir / "2026-06-30-010000-now.md").write_text("---\nstatus: active\n---\n\nnow\n")
+    mcp = build_server(repo)
+    raw = asyncio.run(mcp.call_tool("docgraph_handoff_active", {"repo": str(repo)}))
+    obj = _mcp_object(raw)
+    assert obj["selected"] == "docs/handoff/2026-06-30-010000-now.md"
+    assert obj["others"] == []
+    assert obj["malformed"] == []
+
+
+def test_docgraph_handoff_active_empty_dir_selected_is_none(tmp_path: Path) -> None:
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = _repo(tmp_path)
+    (repo / "docs" / "handoff").mkdir(parents=True)
+    mcp = build_server(repo)
+    raw = asyncio.run(mcp.call_tool("docgraph_handoff_active", {"repo": str(repo)}))
+    obj = _mcp_object(raw)
+    assert obj["selected"] is None
+
+
+def test_docgraph_handoff_check_pointers_reports_missing(tmp_path: Path) -> None:
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = _repo(tmp_path)
+    f = repo / "docs" / "handoff" / "h.md"
+    f.parent.mkdir(parents=True)
+    f.write_text("## Pointers\n\n- `docs/gone.md` is missing\n- `docs/a.md` exists\n")
+    mcp = build_server(repo)
+    raw = asyncio.run(
+        mcp.call_tool(
+            "docgraph_handoff_check_pointers",
+            {"repo": str(repo), "file": str(f), "root": str(repo)},
+        )
+    )
+    obj = _mcp_object(raw)
+    assert obj["missing"] == ["docs/gone.md"]
+
+
+def test_docgraph_handoff_scan_masks_secrets(tmp_path: Path) -> None:
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = _repo(tmp_path)
+    f = repo / "docs" / "handoff" / "h.md"
+    f.parent.mkdir(parents=True)
+    f.write_text("token: AKIAIOSFODNN7EXAMPLE\nplain line\n")
+    mcp = build_server(repo)
+    raw = asyncio.run(mcp.call_tool("docgraph_handoff_scan", {"repo": str(repo), "file": str(f)}))
+    hits = json_list(_mcp_result(raw))
+    assert len(hits) == 1
+    hit = json_object(hits[0])
+    assert hit["line_no"] == 1
+    assert "AKIA" not in str(hit["snippet"])
+
+
+def test_docgraph_handoff_name_uses_slug(tmp_path: Path) -> None:
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = _repo(tmp_path)
+    mcp = build_server(repo)
+    raw = asyncio.run(
+        mcp.call_tool("docgraph_handoff_name", {"repo": str(repo), "slug": "My Topic"})
+    )
+    obj = _mcp_object(raw)
+    assert str(obj["filename"]).endswith("-my-topic.md")
