@@ -13,6 +13,8 @@ class Kind(str, Enum):
     process = "process"
     research = "research"
     runbook = "runbook"
+    issue = "issue"
+    decision = "decision"
     archive = "archive"
 
 

@@ -67,6 +67,48 @@ def test_annotated_agent_index_coerces(tmp_path: Path):
     assert n.parse_warnings == []
 
 
+def test_issue_kind_coerces_without_warning(tmp_path: Path) -> None:
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/issues/a.md": (
+                "# Issue\n\n## Agent Index\n\n"
+                "- **Kind:** issue\n"
+                "- **Status:** active\n"
+                "- **Level:** I1\n"
+            ),
+        },
+    )
+
+    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
+    node = idx.graph.nodes["docs/issues/a.md"]
+
+    assert node.kind is not None
+    assert node.kind.value == "issue"
+    assert not any("kind:" in warning for warning in node.parse_warnings)
+
+
+def test_decision_kind_coerces_without_warning(tmp_path: Path) -> None:
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/decisions/a.md": (
+                "# Decision\n\n## Agent Index\n\n"
+                "- **Kind:** decision\n"
+                "- **Status:** active\n"
+                "- **Level:** I1\n"
+            ),
+        },
+    )
+
+    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
+    node = idx.graph.nodes["docs/decisions/a.md"]
+
+    assert node.kind is not None
+    assert node.kind.value == "decision"
+    assert not any("kind:" in warning for warning in node.parse_warnings)
+
+
 def test_inverted_level_range_emits_warning(tmp_path: Path):
     """A node with Level: I2-I0 (inverted range) should get a parse_warning (cleanup C3)."""
     make_git_repo(

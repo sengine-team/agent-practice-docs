@@ -1,6 +1,13 @@
+from __future__ import annotations
+
 from datetime import date
 
 from docgraph.model import Edge, EdgeKind, Kind, Level, Node, Provenance, Status
+
+
+def test_kind_includes_issue_and_decision() -> None:
+    assert Kind.issue.value == "issue"
+    assert Kind.decision.value == "decision"
 
 
 def test_node_defaults_and_enums():
