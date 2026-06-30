@@ -1624,7 +1624,7 @@ def test_docgraph_handoff_check_pointers_reports_missing(tmp_path: Path) -> None
     raw = asyncio.run(
         mcp.call_tool(
             "docgraph_handoff_check_pointers",
-            {"repo": str(repo), "file": str(f), "root": str(repo)},
+            {"repo": str(repo), "file": "docs/handoff/h.md", "root": "."},
         )
     )
     obj = _mcp_object(raw)
@@ -1641,7 +1641,9 @@ def test_docgraph_handoff_scan_masks_secrets(tmp_path: Path) -> None:
     f.parent.mkdir(parents=True)
     f.write_text("token: AKIAIOSFODNN7EXAMPLE\nplain line\n")
     mcp = build_server(repo)
-    raw = asyncio.run(mcp.call_tool("docgraph_handoff_scan", {"repo": str(repo), "file": str(f)}))
+    raw = asyncio.run(
+        mcp.call_tool("docgraph_handoff_scan", {"repo": str(repo), "file": "docs/handoff/h.md"})
+    )
     hits = json_list(_mcp_result(raw))
     assert len(hits) == 1
     hit = json_object(hits[0])
@@ -1677,7 +1679,7 @@ def test_docgraph_handoff_retire_requires_confirm(tmp_path: Path) -> None:
         asyncio.run(
             mcp.call_tool(
                 "docgraph_handoff_retire",
-                {"repo": str(repo), "predecessor": str(pred), "successor": "new.md"},
+                {"repo": str(repo), "predecessor": "docs/handoff/old.md", "successor": "new.md"},
             )
         )
     assert pred.exists()  # not mutated without confirm
@@ -1698,7 +1700,7 @@ def test_docgraph_handoff_retire_archives_with_confirm(tmp_path: Path) -> None:
             "docgraph_handoff_retire",
             {
                 "repo": str(repo),
-                "predecessor": str(pred),
+                "predecessor": "docs/handoff/old.md",
                 "successor": "new.md",
                 "confirm": True,
             },
@@ -1756,10 +1758,318 @@ def test_docgraph_list_issues_returns_issue_rows(tmp_path: Path) -> None:
 
     from docgraph.server import build_server
 
-    repo = make_git_repo(
-        tmp_path, {"docs/orphan.md": "---\nkind: note\n---\n\n# Orphan\n\nbody\n"}
-    )
+    repo = make_git_repo(tmp_path, {"docs/orphan.md": "---\nkind: note\n---\n\n# Orphan\n\nbody\n"})
     mcp = build_server(repo)
     raw = asyncio.run(mcp.call_tool("docgraph_list_issues", {"repo": str(repo)}))
     rows = json_list(_mcp_result(raw))
     assert isinstance(rows, list)
+
+
+# ---------------------------------------------------------------------------
+# Path-traversal guard tests
+# ---------------------------------------------------------------------------
+
+
+def test_docgraph_handoff_active_rejects_absolute_handoff_dir(tmp_path: Path) -> None:
+    """Absolute handoff_dir must be rejected before any filesystem access."""
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = _repo(tmp_path)
+    mcp = build_server(repo)
+    with pytest.raises(ToolError):
+        asyncio.run(
+            mcp.call_tool(
+                "docgraph_handoff_active",
+                {"repo": str(repo), "handoff_dir": "/etc"},
+            )
+        )
+
+
+def test_docgraph_handoff_active_rejects_traversal_handoff_dir(tmp_path: Path) -> None:
+    """`..`-laden handoff_dir must be rejected."""
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = _repo(tmp_path)
+    mcp = build_server(repo)
+    with pytest.raises(ToolError):
+        asyncio.run(
+            mcp.call_tool(
+                "docgraph_handoff_active",
+                {"repo": str(repo), "handoff_dir": "../../etc"},
+            )
+        )
+
+
+def test_docgraph_handoff_check_pointers_rejects_absolute_file(tmp_path: Path) -> None:
+    """Absolute file arg must be rejected BEFORE the file is read."""
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = _repo(tmp_path)
+    mcp = build_server(repo)
+    with pytest.raises(ToolError):
+        asyncio.run(
+            mcp.call_tool(
+                "docgraph_handoff_check_pointers",
+                {"repo": str(repo), "file": "/etc/passwd"},
+            )
+        )
+
+
+def test_docgraph_handoff_check_pointers_rejects_traversal_file(tmp_path: Path) -> None:
+    """Traversal file arg must be rejected BEFORE the file is read."""
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = _repo(tmp_path)
+    mcp = build_server(repo)
+    with pytest.raises(ToolError):
+        asyncio.run(
+            mcp.call_tool(
+                "docgraph_handoff_check_pointers",
+                {"repo": str(repo), "file": "../../etc/passwd"},
+            )
+        )
+
+
+def test_docgraph_handoff_check_pointers_rejects_absolute_root(tmp_path: Path) -> None:
+    """Absolute root arg must be rejected."""
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = _repo(tmp_path)
+    hdir = repo / "docs" / "handoff"
+    hdir.mkdir(parents=True)
+    (hdir / "h.md").write_text("## Pointers\n\n- `docs/a.md` exists\n")
+    mcp = build_server(repo)
+    with pytest.raises(ToolError):
+        asyncio.run(
+            mcp.call_tool(
+                "docgraph_handoff_check_pointers",
+                {"repo": str(repo), "file": "docs/handoff/h.md", "root": "/tmp"},
+            )
+        )
+
+
+def test_docgraph_handoff_check_pointers_rejects_traversal_root(tmp_path: Path) -> None:
+    """Traversal root arg must be rejected."""
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = _repo(tmp_path)
+    hdir = repo / "docs" / "handoff"
+    hdir.mkdir(parents=True)
+    (hdir / "h.md").write_text("## Pointers\n\n- `docs/a.md` exists\n")
+    mcp = build_server(repo)
+    with pytest.raises(ToolError):
+        asyncio.run(
+            mcp.call_tool(
+                "docgraph_handoff_check_pointers",
+                {"repo": str(repo), "file": "docs/handoff/h.md", "root": "../../etc"},
+            )
+        )
+
+
+def test_docgraph_handoff_check_pointers_default_root_still_works(tmp_path: Path) -> None:
+    """Default root='.' must not be rejected by the base-dir guard (regression)."""
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = _repo(tmp_path)
+    hdir = repo / "docs" / "handoff"
+    hdir.mkdir(parents=True)
+    (hdir / "h.md").write_text("## Pointers\n\n- `docs/a.md` exists\n")
+    mcp = build_server(repo)
+    raw = asyncio.run(
+        mcp.call_tool(
+            "docgraph_handoff_check_pointers",
+            {"repo": str(repo), "file": "docs/handoff/h.md"},
+        )
+    )
+    obj = _mcp_object(raw)
+    assert obj["missing"] == []
+
+
+def test_docgraph_handoff_scan_rejects_absolute_file(tmp_path: Path) -> None:
+    """Absolute file path must be rejected BEFORE read_text is called."""
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = _repo(tmp_path)
+    mcp = build_server(repo)
+    with pytest.raises(ToolError):
+        asyncio.run(
+            mcp.call_tool(
+                "docgraph_handoff_scan",
+                {"repo": str(repo), "file": "/etc/passwd"},
+            )
+        )
+
+
+def test_docgraph_handoff_scan_rejects_traversal_file(tmp_path: Path) -> None:
+    """Traversal file path must be rejected BEFORE read_text is called."""
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = _repo(tmp_path)
+    mcp = build_server(repo)
+    with pytest.raises(ToolError):
+        asyncio.run(
+            mcp.call_tool(
+                "docgraph_handoff_scan",
+                {"repo": str(repo), "file": "../../etc/passwd"},
+            )
+        )
+
+
+def test_docgraph_handoff_retire_rejects_absolute_predecessor(tmp_path: Path) -> None:
+    """Absolute predecessor path must be rejected even without confirm."""
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = _repo(tmp_path)
+    mcp = build_server(repo)
+    with pytest.raises(ToolError):
+        asyncio.run(
+            mcp.call_tool(
+                "docgraph_handoff_retire",
+                {
+                    "repo": str(repo),
+                    "predecessor": "/etc/passwd",
+                    "successor": "new.md",
+                    "confirm": True,
+                },
+            )
+        )
+
+
+def test_docgraph_handoff_retire_rejects_traversal_predecessor(tmp_path: Path) -> None:
+    """Traversal predecessor path must be rejected even without confirm."""
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = _repo(tmp_path)
+    mcp = build_server(repo)
+    with pytest.raises(ToolError):
+        asyncio.run(
+            mcp.call_tool(
+                "docgraph_handoff_retire",
+                {
+                    "repo": str(repo),
+                    "predecessor": "../../etc/passwd",
+                    "successor": "new.md",
+                    "confirm": True,
+                },
+            )
+        )
+
+
+def test_docgraph_handoff_retire_rejects_absolute_archive_dir(tmp_path: Path) -> None:
+    """Absolute archive_dir must be rejected before any file move."""
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = _repo(tmp_path)
+    pred = repo / "docs" / "handoff" / "old.md"
+    pred.parent.mkdir(parents=True)
+    pred.write_text("---\nstatus: active\n---\n\nold\n")
+    mcp = build_server(repo)
+    with pytest.raises(ToolError):
+        asyncio.run(
+            mcp.call_tool(
+                "docgraph_handoff_retire",
+                {
+                    "repo": str(repo),
+                    "predecessor": "docs/handoff/old.md",
+                    "successor": "new.md",
+                    "archive_dir": "/tmp/evil",
+                    "confirm": True,
+                },
+            )
+        )
+    assert pred.exists()  # no mutation happened
+
+
+def test_docgraph_handoff_retire_rejects_traversal_archive_dir(tmp_path: Path) -> None:
+    """Traversal archive_dir must be rejected before any file move."""
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = _repo(tmp_path)
+    pred = repo / "docs" / "handoff" / "old.md"
+    pred.parent.mkdir(parents=True)
+    pred.write_text("---\nstatus: active\n---\n\nold\n")
+    mcp = build_server(repo)
+    with pytest.raises(ToolError):
+        asyncio.run(
+            mcp.call_tool(
+                "docgraph_handoff_retire",
+                {
+                    "repo": str(repo),
+                    "predecessor": "docs/handoff/old.md",
+                    "successor": "new.md",
+                    "archive_dir": "../../outside",
+                    "confirm": True,
+                },
+            )
+        )
+    assert pred.exists()  # no mutation happened
+
+
+def test_docgraph_handoff_prune_rejects_absolute_archive_dir(tmp_path: Path) -> None:
+    """Absolute archive_dir must be rejected BEFORE any unlink (even with confirm)."""
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = _repo(tmp_path)
+    evil = tmp_path / "outside"
+    evil.mkdir()
+    for name in ("a.md", "b.md", "c.md"):
+        (evil / name).write_text("x")
+    mcp = build_server(repo)
+    with pytest.raises(ToolError):
+        asyncio.run(
+            mcp.call_tool(
+                "docgraph_handoff_prune",
+                {"repo": str(repo), "archive_dir": str(evil), "keep": 1, "confirm": True},
+            )
+        )
+    assert len(list(evil.glob("*.md"))) == 3  # nothing was deleted
+
+
+def test_docgraph_handoff_prune_rejects_traversal_archive_dir(tmp_path: Path) -> None:
+    """Traversal archive_dir must be rejected BEFORE any unlink."""
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = _repo(tmp_path)
+    mcp = build_server(repo)
+    with pytest.raises(ToolError):
+        asyncio.run(
+            mcp.call_tool(
+                "docgraph_handoff_prune",
+                {
+                    "repo": str(repo),
+                    "archive_dir": "../../outside",
+                    "keep": 0,
+                    "confirm": True,
+                },
+            )
+        )

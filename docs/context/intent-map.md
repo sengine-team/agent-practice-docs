@@ -89,15 +89,6 @@ Level: I1
   with a different pid, breaking `daemon_status`/`stop_daemon`/`kill_daemon` (which
   validate `command_matches` against the recorded pid) and needs a full nonce+pid
   handoff redesign. Revisit only if that handoff is fully designed.
-- **No path-traversal guard on handoff MCP path args** — `docgraph_handoff_retire`/
-  `_prune`/`_scan`/`_check_pointers` resolve `resolved_repo / <arg>`, so an absolute
-  path arg escapes the repo root (identical to the existing read-only handoff tools;
-  `validate_*` is not applied). Accepted when MCP/CLI parity shipped: these are local
-  tools at the caller's own privilege with trusted skill-supplied args, and
-  `dest.relative_to(resolved_repo)` raises on an out-of-repo predecessor rather than
-  silently traversing. Revisit in a dedicated handoff-tools security pass if the args
-  ever become untrusted input.
-
 ## Rejected directions
 
 - **RRF (k=60) fusion for hybrid retrieval** — rejected in favor of

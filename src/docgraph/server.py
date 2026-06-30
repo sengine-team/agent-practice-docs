@@ -32,7 +32,11 @@ from docgraph.issues import (
 )
 from docgraph.migrate import build_migration_plan
 from docgraph.model import EdgeKind
-from docgraph.path_safety import validate_destination_path, validate_repo_relative_path
+from docgraph.path_safety import (
+    validate_destination_path,
+    validate_repo_relative_base,
+    validate_repo_relative_path,
+)
 from docgraph.repo import resolve_repo
 from docgraph.search import build_doc_payload, build_search_rows, search_docs
 
@@ -699,7 +703,8 @@ def build_server(repo: Path) -> FastMCP:
     ) -> McpObject:
         """Select the active handoff; returns selected/others/malformed as fields."""
         resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
-        res = handoff.select_active(resolved_repo / handoff_dir)
+        dir_rel = validate_repo_relative_base(handoff_dir)
+        res = handoff.select_active(resolved_repo / dir_rel)
         return {
             "selected": res.selected.relative_to(resolved_repo).as_posix()
             if res.selected
@@ -714,8 +719,10 @@ def build_server(repo: Path) -> FastMCP:
     ) -> McpObject:
         """Report ## Pointers targets that no longer exist under root."""
         resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
-        text = (resolved_repo / file).read_text()
-        missing = handoff.missing_pointers(handoff.extract_pointers(text), resolved_repo / root)
+        file_rel = validate_repo_relative_path(file)
+        root_rel = validate_repo_relative_base(root)
+        text = (resolved_repo / file_rel).read_text()
+        missing = handoff.missing_pointers(handoff.extract_pointers(text), resolved_repo / root_rel)
         return {"missing": missing}
 
     @mcp.tool()
@@ -725,7 +732,8 @@ def build_server(repo: Path) -> FastMCP:
         At most one hit is reported per line (the first / most specific match).
         """
         resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
-        text = (resolved_repo / file).read_text()
+        file_rel = validate_repo_relative_path(file)
+        text = (resolved_repo / file_rel).read_text()
         seen: set[int] = set()
         hits: list[McpObject] = []
         for h in handoff.scan_secrets(text):
@@ -744,12 +752,14 @@ def build_server(repo: Path) -> FastMCP:
     ) -> McpObject:
         """Archive the predecessor handoff under archive_dir; requires confirm=True."""
         resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
+        pred_rel = validate_repo_relative_path(predecessor)
+        arch_rel = validate_repo_relative_base(archive_dir)
         if not confirm:
             raise ValueError("handoff retire requires confirm=True")
         dest = handoff.retire_handoff(
-            resolved_repo / predecessor,
+            resolved_repo / pred_rel,
             successor,
-            resolved_repo / archive_dir,
+            resolved_repo / arch_rel,
             datetime.now(timezone.utc),
         )
         return {"archived": dest.relative_to(resolved_repo).as_posix()}
@@ -763,9 +773,10 @@ def build_server(repo: Path) -> FastMCP:
     ) -> McpObject:
         """Delete all but the newest `keep` archived handoffs; requires confirm=True."""
         resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
+        arch_rel = validate_repo_relative_base(archive_dir)
         if not confirm:
             raise ValueError("handoff prune requires confirm=True")
-        pruned = handoff.prune_archive(resolved_repo / archive_dir, keep)
+        pruned = handoff.prune_archive(resolved_repo / arch_rel, keep)
         return {"pruned": [p.relative_to(resolved_repo).as_posix() for p in pruned]}
 
     @mcp.tool()

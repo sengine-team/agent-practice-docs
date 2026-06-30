@@ -7,19 +7,47 @@ class PathSafetyError(ValueError):
     pass
 
 
-def validate_repo_relative_path(path: str | Path) -> str:
-    raw = str(path)
+def _check_absolute_and_traversal(raw: str) -> str:
+    """Shared lexical guard: rejects absolute paths, Windows drives, and ``..``.
+
+    Returns the POSIX-normalised string (``"."`` for empty or dot input).
+    Performs no filesystem calls.
+    """
     windows_path = PureWindowsPath(raw)
     if Path(raw).is_absolute() or windows_path.is_absolute() or windows_path.drive:
         raise PathSafetyError(f"repo-relative path must not be absolute: {raw!r}")
-
     normalized = raw.replace("\\", "/")
     posix_path = PurePosixPath(normalized)
-    if posix_path.as_posix() in {"", "."}:
-        raise PathSafetyError("repo-relative path must name a file or directory")
     if any(part == ".." for part in posix_path.parts):
         raise PathSafetyError(f"repo-relative path must not contain '..': {raw!r}")
     return posix_path.as_posix()
+
+
+def validate_repo_relative_path(path: str | Path) -> str:
+    """Validate a repo-relative file/directory path.
+
+    Raises :class:`PathSafetyError` for absolute paths, Windows drives, ``..``
+    traversal, and for empty or ``"."`` (which name the root, not a specific
+    file/directory).  Returns the POSIX-normalised string on success.
+    """
+    raw = str(path)
+    normalized = _check_absolute_and_traversal(raw)
+    if normalized == ".":
+        raise PathSafetyError("repo-relative path must name a file or directory")
+    return normalized
+
+
+def validate_repo_relative_base(path: str | Path) -> str:
+    """Like :func:`validate_repo_relative_path` but permits ``""`` and ``"."`` (repo root).
+
+    Use this for directory-base arguments that legitimately default to the repo
+    root (e.g. ``root="."`` in handoff tools).  Returns ``"."`` when the
+    normalised value is the root; otherwise returns the POSIX-normalised string.
+    Performs no filesystem calls.
+    """
+    raw = str(path)
+    normalized = _check_absolute_and_traversal(raw)
+    return "." if normalized == "." else normalized
 
 
 def validate_source_path(repo_root: Path, source: str | Path) -> Path:

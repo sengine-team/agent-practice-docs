@@ -223,3 +223,29 @@ Plans retired + removed:
 - `docs/plans/2026-06-29-handoff-skills.md` — execution plan, no unique durable content; arch § Session-continuity handoffs.
 
 Remaining work: none.
+
+### 2026-06-30 — Close the handoff MCP tools' path-traversal gap
+
+Closes the accepted-risk deferred item recorded when MCP/CLI parity shipped (was
+`docs/context/intent-map.md` § Deferred work, "No path-traversal guard on handoff
+MCP path args"). Every path-typed arg of `docgraph_handoff_active`/`_check_pointers`/
+`_scan`/`_retire`/`_prune` is now validated repo-relative BEFORE the
+`resolved_repo / <arg>` join, reusing the canonical `path_safety` guard
+(`validate_repo_relative_path`) that `doc_retire`/`refactor_refs`/`plan_identity`/
+`cleanup` already use. Directory-base args that legitimately default to the repo
+root (`check_pointers root="."`, the `archive_dir`/`handoff_dir` defaults) use a new
+sibling helper `validate_repo_relative_base`, which applies the same
+absolute/drive/`..` rejection but permits `""`/`"."`. The shared lexical logic is
+factored into a private `_check_absolute_and_traversal` (no copy-paste). Guards run
+before any `read_text`/`prune_archive` and before the `confirm` check, so an
+arbitrary-file read or arbitrary-dir delete is rejected unconditionally. The CLI
+`docgraph handoff` group is intentionally left unguarded: it runs at the caller's own
+shell privilege, whereas the MCP surface is the one a less-trusted agent drives.
+- **Rationale:** the deferred note flagged "revisit if the args ever become untrusted
+  input"; the MCP tools ARE the untrusted-agent surface, so the guard belongs there.
+- **Evidence:** `src/docgraph/path_safety.py` (`validate_repo_relative_base`, shared
+  `_check_absolute_and_traversal`); `src/docgraph/server.py` (handoff tool guards);
+  `tests/test_path_safety.py` (5 base-validator tests) + `tests/test_server.py`
+  (17 guard tests, 4 existing handoff tests repointed to repo-relative paths); full
+  suite 756 passed / 2 skipped, ruff + basedpyright clean, 2026-06-30.
+- **Remaining work:** none.

@@ -157,7 +157,13 @@ with MCP and CLI at parity.
   pure functions (`src/docgraph/handoff.py`, `Tools.list_issues_tool`) the CLI
   calls; the mutating handoff tools (`_retire`/`_prune`) are `confirm=True`-gated
   like `docgraph_cleanup` and `docgraph_doc_retirer_apply` (raise before any
-  filesystem mutation). Where the CLI smuggled state through exit codes, the MCP
+  filesystem mutation). Every handoff tool validates its path args repo-relative via
+  `path_safety` (`validate_repo_relative_path` for file args;
+  `validate_repo_relative_base` for directory-base args that default to the repo
+  root) before the `resolved_repo / <arg>` join, so no absolute or `..` arg can
+  escape the repo root — the guard runs before any read or filesystem mutation. The
+  CLI handoff group is intentionally left at the caller's own shell privilege. Where
+  the CLI smuggled state through exit codes, the MCP
   tool exposes it as data: `docgraph_handoff_active` returns
   `{selected, others, malformed}` as fields (CLI exit 2/3) and
   `docgraph_handoff_scan` returns a list of masked hits, one per flagged line,

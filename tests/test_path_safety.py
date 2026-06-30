@@ -8,6 +8,7 @@ from docgraph.path_safety import (
     PathSafetyError,
     validate_destination_path,
     validate_operations_dir,
+    validate_repo_relative_base,
     validate_repo_relative_path,
     validate_source_path,
 )
@@ -59,3 +60,35 @@ def test_validate_operations_dir_rejects_symlinked_docgraph_operations(tmp_path:
 
     with pytest.raises(PathSafetyError, match="operations"):
         validate_operations_dir(tmp_path)
+
+
+# ---------------------------------------------------------------------------
+# validate_repo_relative_base
+# ---------------------------------------------------------------------------
+
+
+def test_validate_repo_relative_base_accepts_dot_and_empty() -> None:
+    assert validate_repo_relative_base(".") == "."
+    assert validate_repo_relative_base("") == "."
+
+
+def test_validate_repo_relative_base_accepts_repo_relative_dirs() -> None:
+    assert validate_repo_relative_base("docs/handoff") == "docs/handoff"
+    assert validate_repo_relative_base("docs/_archive/handoff") == "docs/_archive/handoff"
+
+
+def test_validate_repo_relative_base_rejects_absolute_path() -> None:
+    with pytest.raises(PathSafetyError, match="absolute"):
+        validate_repo_relative_base("/abs/path")
+
+
+def test_validate_repo_relative_base_rejects_traversal() -> None:
+    with pytest.raises(PathSafetyError, match=r"\.\."):
+        validate_repo_relative_base("../x")
+    with pytest.raises(PathSafetyError, match=r"\.\."):
+        validate_repo_relative_base("docs/../../etc")
+
+
+def test_validate_repo_relative_base_rejects_windows_drive() -> None:
+    with pytest.raises(PathSafetyError, match="absolute"):
+        validate_repo_relative_base("C:\\Users\\x")
