@@ -255,9 +255,13 @@ the `docgraph_handoff_*` MCP tools (see § Governance & lifecycle engines).
   `supersedes:`, only that named predecessor flips `active → retired` (a parallel
   session's active handoff is never clobbered) and is moved to
   `docs/_archive/handoff/`, rewritten with the **valid** enums `kind: archive` /
-  `status: retired`. The live `docs/handoff/**` dir is **docgraph-excluded** in the
-  consuming repo, so its descriptive `kind: handoff` is never parsed and a stray
-  link cannot break `--strict`; the archive is **not** excluded, so retired handoffs
+  `status: retired`. The live `docs/handoff/**` dir is excluded from discovery by a
+  **hard engine built-in** (`discover.HARD_EXCLUDE_GLOBS`, applied unconditionally in
+  `_excluded` regardless of a repo's `docgraph.toml` `exclude`), so its descriptive
+  `kind: handoff` is never parsed and a stray link cannot break `--strict` — and no
+  per-repo config is needed (the prior opt-in `exclude = ["docs/handoff/**"]` rule was
+  a footgun repos forgot). The built-in is scoped to the live dir only:
+  `docs/_archive/handoff/` is a different path, **not** matched, so retired handoffs
   stay searchable history. The archive is pruned to the newest N (default 20); git
   history retains the rest. A deliberately dropped handoff is set `abandoned`.
 - **The two skills.** `create-handoff` writes the new handoff, runs a secret-scan

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import glob
 from pathlib import Path, PureWindowsPath
 from typing import cast
@@ -5,7 +7,7 @@ from typing import cast
 import pytest
 
 from docgraph.config import Config
-from docgraph.discover import DEFAULT_EXCLUDES, discover_docs
+from docgraph.discover import DEFAULT_EXCLUDES, HARD_EXCLUDE_GLOBS, discover_docs
 from docgraph.indexer import build_index, current_mtimes
 from tests.conftest import git_run as _git
 from tests.conftest import make_git_repo
@@ -316,3 +318,80 @@ def test_non_md_source_not_in_find_docs(tmp_path: Path) -> None:
     hits = tools.find_docs("zzqqx distinctive token")
     assert all(h["path"] != "src/x.py" for h in hits)
     assert "src/x.py" not in tools.index.graph.nodes
+
+
+# ---------------------------------------------------------------------------
+# Hard built-in handoff exclusion
+# ---------------------------------------------------------------------------
+
+
+def test_hard_exclude_live_handoff_no_user_config(tmp_path: Path) -> None:
+    """Live handoff is excluded even when no user exclude config is provided."""
+    (tmp_path / "docs" / "handoff").mkdir(parents=True)
+    (tmp_path / "docs" / "handoff" / "2026-01-01-000000-x.md").write_text("# Handoff\n")
+    (tmp_path / "docs" / "spec.md").write_text("# Spec\n")
+
+    found = discover_docs(tmp_path, roots=["."], mode="filesystem")
+    rels = {str(p) for p in found}
+    assert "docs/handoff/2026-01-01-000000-x.md" not in rels
+    assert "docs/spec.md" in rels  # non-vacuous: discovery still works
+
+
+def test_hard_exclude_live_handoff_survives_custom_user_exclude(tmp_path: Path) -> None:
+    """Hard built-in is not replaced when caller passes its own exclude list.
+
+    This is the core regression the change prevents: setting exclude=["tmp/**"]
+    must not silently drop the handoff exclusion.
+    """
+    (tmp_path / "docs" / "handoff").mkdir(parents=True)
+    (tmp_path / "docs" / "handoff" / "2026-01-01-000000-x.md").write_text("# Handoff\n")
+    (tmp_path / "tmp").mkdir()
+    (tmp_path / "tmp" / "noise.md").write_text("# Noise\n")
+    (tmp_path / "docs" / "spec.md").write_text("# Spec\n")
+
+    found = discover_docs(tmp_path, roots=["."], mode="filesystem", exclude=["tmp/**"])
+    rels = {str(p) for p in found}
+    assert "docs/handoff/2026-01-01-000000-x.md" not in rels  # hard built-in still applied
+    assert "tmp/noise.md" not in rels  # user exclude also applied
+    assert "docs/spec.md" in rels  # normal docs unaffected
+
+
+def test_hard_exclude_live_handoff_nested(tmp_path: Path) -> None:
+    """Files nested deeper inside docs/handoff/ are also hard-excluded."""
+    (tmp_path / "docs" / "handoff" / "sub").mkdir(parents=True)
+    (tmp_path / "docs" / "handoff" / "sub" / "x.md").write_text("# Nested\n")
+    (tmp_path / "docs" / "spec.md").write_text("# Spec\n")
+
+    found = discover_docs(tmp_path, roots=["."], mode="filesystem")
+    rels = {str(p) for p in found}
+    assert "docs/handoff/sub/x.md" not in rels
+    assert "docs/spec.md" in rels
+
+
+def test_hard_exclude_archive_handoff_is_discoverable(tmp_path: Path) -> None:
+    """The archive at docs/_archive/handoff/ is NOT hard-excluded and stays indexed."""
+    (tmp_path / "docs" / "_archive" / "handoff").mkdir(parents=True)
+    (tmp_path / "docs" / "_archive" / "handoff" / "2026-01-01-000000-x.md").write_text(
+        "# Retired\n"
+    )
+
+    found = discover_docs(tmp_path, roots=["."], mode="filesystem")
+    rels = {str(p) for p in found}
+    assert "docs/_archive/handoff/2026-01-01-000000-x.md" in rels
+
+
+def test_hard_exclude_does_not_overmatch_normal_docs(tmp_path: Path) -> None:
+    """Hard built-in exclusion does not bleed into unrelated doc paths."""
+    (tmp_path / "docs" / "specs").mkdir(parents=True)
+    (tmp_path / "docs" / "specs" / "x.md").write_text("# Spec\n")
+
+    found = discover_docs(tmp_path, roots=["."], mode="filesystem")
+    rels = {str(p) for p in found}
+    assert "docs/specs/x.md" in rels
+
+
+def test_hard_exclude_globs_constant_covers_live_dir() -> None:
+    """HARD_EXCLUDE_GLOBS exports the live handoff glob and excludes only that dir."""
+    assert "docs/handoff/**" in HARD_EXCLUDE_GLOBS
+    # Archive is intentionally absent so it stays indexable.
+    assert not any("_archive" in g for g in HARD_EXCLUDE_GLOBS)

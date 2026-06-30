@@ -249,3 +249,32 @@ shell privilege, whereas the MCP surface is the one a less-trusted agent drives.
   (17 guard tests, 4 existing handoff tests repointed to repo-relative paths); full
   suite 756 passed / 2 skipped, ruff + basedpyright clean, 2026-06-30.
 - **Remaining work:** none.
+
+### 2026-06-30 — Exclude the live handoff dir by a hard engine built-in (not per-repo config)
+
+- **Context:** The handoff convention requires the live `docs/handoff/` dir to be
+  docgraph-excluded (live handoffs use `kind: handoff`/`status: active`, not valid
+  enums — harmless only because unindexed). This was opt-in per repo via
+  `docgraph.toml` `exclude = ["docs/handoff/**"]`. The footgun already misfired in 2 of
+  3 docgraph repos here — `detailed-notes` and `docgraph-mcp` itself (its live handoff
+  surfaced as a perpetual advisory `orphan` in every `check`). Because the `exclude`
+  config field REPLACES the default list when a repo sets it, listing any other exclude
+  silently dropped the handoff one.
+- **Decision:** Make live-handoff exclusion a **hard engine built-in**
+  (`discover.HARD_EXCLUDE_GLOBS = ("docs/handoff/**",)`), applied unconditionally in
+  `discover._excluded` independent of user `exclude` config — mirroring the existing
+  always-on `DEFAULT_EXCLUDES` dir-name set. Scoped to the live dir only:
+  `docs/_archive/handoff/` is a different path, NOT matched, so retired handoffs stay
+  indexed/searchable. No change to `config.DEFAULT_EXCLUDE` (the built-in covers all
+  repos regardless of config; duplicating it there would be redundant). Shipped in v0.5.7.
+- **Rationale:** Exclusion is a *correctness requirement* of a docgraph-shipped feature,
+  not a per-repo preference — so it belongs in the engine, not in every consumer's config.
+  One built-in fixes all current and future repos with zero per-repo edits (verified: this
+  repo's `check --strict` went from a standing advisory orphan to 0 issues after reindex,
+  with no `docgraph.toml` change). Redundant `exclude = ["docs/handoff/**"]` entries left
+  in consumer tomls (e.g. agentic-docs-maintainer) are harmless no-ops.
+- **Evidence:** `src/docgraph/discover.py` (`HARD_EXCLUDE_GLOBS` + the unconditional check
+  in `_excluded`); `tests/test_discover.py` (6 new tests, incl. the survives-custom-user-
+  exclude regression + archive-stays-discoverable); full suite 762 passed / 2 skipped,
+  ruff + basedpyright clean; live `docgraph check --strict` → 0 issues on this repo, 2026-06-30.
+- **Remaining work:** none.

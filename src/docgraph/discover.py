@@ -7,6 +7,13 @@ from collections.abc import Iterable
 from pathlib import Path, PurePosixPath
 
 DEFAULT_EXCLUDES = {".git", ".venv", "node_modules", ".worktrees"}
+
+# Live session-continuity handoffs live here and use kind/status values that are
+# NOT valid docgraph frontmatter enums.  Always exclude regardless of user config.
+# The archive at docs/_archive/handoff/ is intentionally NOT matched and remains
+# indexable (retired handoffs are normal docs once stripped of their active status).
+HARD_EXCLUDE_GLOBS: tuple[str, ...] = ("docs/handoff/**",)
+
 IGNORE_MARKER = "<!-- docgraph: ignore -->"
 
 _PATH_SEP = "/"
@@ -84,6 +91,11 @@ def _matches_any(path: str, patterns: Iterable[str]) -> bool:
 
 def _excluded(rel: Path, extra: set[str]) -> bool:
     rel_posix = rel.as_posix()
+    # Hard built-in: always exclude the live handoff directory, independent of
+    # user config.  A repo that sets its own exclude list cannot accidentally
+    # drop this rule (user config replaces, not extends, the extra set).
+    if _matches_any(rel_posix, HARD_EXCLUDE_GLOBS):
+        return True
     rel_path = PurePosixPath(rel_posix)
     if _matches_any(rel_posix, extra):
         return True
