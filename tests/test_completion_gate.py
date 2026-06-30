@@ -4,7 +4,13 @@ import json
 import subprocess
 from pathlib import Path
 
-from scripts.completion_gate import GateResult, changed_md, run_gate, run_snapshot
+from scripts.completion_gate import (
+    GateResult,
+    changed_md,
+    docgraph_command_from_plugin,
+    run_gate,
+    run_snapshot,
+)
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -202,3 +208,82 @@ def test_gate_degrades_when_docgraph_binary_absent(tmp_path: Path) -> None:
 
     res = run_gate(repo, bl, start, False, runner)
     assert res.block is False
+
+
+def test_gate_degrades_when_docgraph_json_is_not_object(tmp_path: Path) -> None:
+    """Unexpected JSON shape from docgraph must not crash the hook process."""
+    repo, start = _repo(tmp_path)
+    (repo / "a.md").write_text("# a")
+    bl = tmp_path / "bl.json"
+    bl.write_text("{}")
+
+    def runner(args: list[str]) -> tuple[int, str]:
+        return (0, "[]")
+
+    res = run_gate(repo, bl, start, False, runner)
+    assert res.block is False
+    assert "JSON object" in res.reason
+
+
+def test_docgraph_command_uses_local_plugin_mcp_project(tmp_path: Path) -> None:
+    plugin_root = tmp_path / "plugin"
+    manifest_dir = plugin_root / ".codex-plugin"
+    manifest_dir.mkdir(parents=True)
+    manifest_dir.joinpath("plugin.json").write_text(
+        json.dumps(
+            {
+                "mcpServers": {
+                    "docgraph": {
+                        "command": "uv",
+                        "args": [
+                            "run",
+                            "--project",
+                            "/tmp/docgraph-mcp",
+                            "--extra",
+                            "semantic",
+                            "docgraph-mcp",
+                        ],
+                    }
+                }
+            }
+        )
+    )
+
+    assert docgraph_command_from_plugin(plugin_root) == [
+        "uv",
+        "run",
+        "--project",
+        "/tmp/docgraph-mcp",
+        "--extra",
+        "semantic",
+        "docgraph",
+    ]
+
+
+def test_docgraph_command_uses_repo_plugin_uvx_from(tmp_path: Path) -> None:
+    plugin_root = tmp_path / "plugin"
+    manifest_dir = plugin_root / ".claude-plugin"
+    manifest_dir.mkdir(parents=True)
+    manifest_dir.joinpath("plugin.json").write_text(
+        json.dumps(
+            {
+                "mcpServers": {
+                    "docgraph": {
+                        "command": "uvx",
+                        "args": [
+                            "--from",
+                            "docgraph-mcp[semantic] @ git+https://example.test/repo@v1",
+                            "docgraph-mcp",
+                        ],
+                    }
+                }
+            }
+        )
+    )
+
+    assert docgraph_command_from_plugin(plugin_root) == [
+        "uvx",
+        "--from",
+        "docgraph-mcp[semantic] @ git+https://example.test/repo@v1",
+        "docgraph",
+    ]

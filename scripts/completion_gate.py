@@ -8,9 +8,15 @@ import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable
+from typing import Callable, cast
 
 Runner = Callable[[list[str]], "tuple[int, str]"]
+_PACKAGE_COMMAND = "docgraph-mcp"
+_CLI_COMMAND = "docgraph"
+_PLUGIN_MANIFESTS = (
+    Path(".codex-plugin") / "plugin.json",
+    Path(".claude-plugin") / "plugin.json",
+)
 
 
 @dataclass
@@ -36,6 +42,65 @@ def changed_md(repo: Path, start_sha: str) -> list[str]:
         if name.endswith(".md"):
             out.add(name)
     return sorted(out)
+
+
+def _string_keyed_dict(value: object) -> dict[str, object] | None:
+    if not isinstance(value, dict):
+        return None
+    result: dict[str, object] = {}
+    for key, item in cast("dict[object, object]", value).items():
+        if not isinstance(key, str):
+            return None
+        result[key] = item
+    return result
+
+
+def _string_list(value: object) -> list[str] | None:
+    if not isinstance(value, list):
+        return None
+    result: list[str] = []
+    for item in cast("list[object]", value):
+        if not isinstance(item, str):
+            return None
+        result.append(item)
+    return result
+
+
+def _json_object(path: Path) -> dict[str, object] | None:
+    try:
+        raw: object = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    return _string_keyed_dict(raw)
+
+
+def _docgraph_cli_command(command: str, args: list[str]) -> list[str] | None:
+    if command not in {"uv", "uvx"}:
+        return None
+    if not args or args[-1] != _PACKAGE_COMMAND:
+        return None
+    return [command, *args[:-1], _CLI_COMMAND]
+
+
+def docgraph_command_from_plugin(plugin_root: Path) -> list[str] | None:
+    for manifest_relpath in _PLUGIN_MANIFESTS:
+        manifest = _json_object(plugin_root / manifest_relpath)
+        if manifest is None:
+            continue
+        mcp_servers = _string_keyed_dict(manifest.get("mcpServers"))
+        if mcp_servers is None:
+            continue
+        server = _string_keyed_dict(mcp_servers.get("docgraph"))
+        if server is None:
+            continue
+        command = server.get("command")
+        args = _string_list(server.get("args"))
+        if not isinstance(command, str) or args is None:
+            continue
+        cli_command = _docgraph_cli_command(command, args)
+        if cli_command is not None:
+            return cli_command
+    return None
 
 
 _BLOCKING_TYPES = {"dangling"}
@@ -80,11 +145,25 @@ def run_gate(
     ]
     _, out = run_docgraph(args)
     try:
-        payload = json.loads(out or "{}")
+        raw_payload: object = json.loads(out or "{}")
     except json.JSONDecodeError:
         return GateResult(block=False, reason="docgraph check produced no JSON; gate skipped")
-    new_issues = payload.get("baseline_issues", {}).get("new", [])
-    new_types = [i.get("type", "") for i in new_issues]
+    payload = _string_keyed_dict(raw_payload)
+    if payload is None:
+        return GateResult(
+            block=False, reason="docgraph check JSON was not a JSON object; gate skipped"
+        )
+    baseline_issues = _string_keyed_dict(payload.get("baseline_issues")) or {}
+    new_issues_raw = baseline_issues.get("new")
+    new_issues = cast("list[object]", new_issues_raw) if isinstance(new_issues_raw, list) else []
+    new_types: list[str] = []
+    for issue_raw in new_issues:
+        issue = _string_keyed_dict(issue_raw)
+        if issue is None:
+            continue
+        issue_type = issue.get("type")
+        if isinstance(issue_type, str):
+            new_types.append(issue_type)
     blocking = [t for t in new_types if t in _BLOCKING_TYPES]
     advisories = [t for t in new_types if t not in _BLOCKING_TYPES]
     if blocking:
@@ -94,16 +173,30 @@ def run_gate(
     return GateResult(block=False, new_advisories=advisories)
 
 
+def _plugin_root() -> Path:
+    return Path(__file__).resolve().parents[1]
+
+
+def _docgraph_commands(plugin_root: Path) -> list[list[str]]:
+    commands: list[list[str]] = []
+    plugin_command = docgraph_command_from_plugin(plugin_root)
+    if plugin_command is not None:
+        commands.append(plugin_command)
+    commands.append([_CLI_COMMAND])
+    return commands
+
+
 def _uvx_docgraph() -> Runner:
-    # Calls `docgraph` from PATH. On OSError (binary absent in uvx-only installs),
-    # returns (127, "") so the gate degrades safely instead of crashing.
-    # TODO: wire the real uvx pin (`uvx --from <plugin manifest pin> docgraph`) in the packaging task.
+    commands = _docgraph_commands(_plugin_root())
+
     def run(args: list[str]) -> tuple[int, str]:
-        try:
-            r = subprocess.run(["docgraph", *args], capture_output=True, text=True, check=False)
+        for command in commands:
+            try:
+                r = subprocess.run([*command, *args], capture_output=True, text=True, check=False)
+            except OSError:
+                continue
             return (r.returncode, r.stdout)
-        except OSError:
-            return (127, "")
+        return (127, "")
 
     return run
 
