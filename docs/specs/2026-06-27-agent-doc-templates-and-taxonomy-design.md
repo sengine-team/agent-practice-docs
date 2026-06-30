@@ -180,13 +180,15 @@ authoring rule" hook.
 
 Add `issue` and `decision` to `model.py` `Kind`; add `config.py` default path-rules
 (`issues/** → issue`, `decisions/** → decision`) and matching `scaffold.py`
-defaults. Effect on existing docs: the sole `Kind: issue` doc
-(`docs/issues/2026-06-26-…`, currently `Status: retired`) stops emitting its
-coerce-to-`None` parse warning and becomes a first-class `issue` node; because it is
-dead-status it could only ever surface an *advisory* `missing_section` even after
-D5. **No required sections are added for these kinds in this phase** — so promotion
-is inert for `--strict`. (Verified: no *live* `issue`/`decision` docs exist that
-would be retroactively flagged.)
+defaults. Effect on existing docs: every `Kind: issue` doc under `docs/issues/`
+stops emitting its coerce-to-`None` parse warning and becomes a first-class `issue`
+node. Existing issue docs include both active and retired statuses, but **no
+required sections are added for these kinds in this phase**, so promotion is inert
+for `--strict`. `decision` becomes available as a first-class kind for future
+governed docs, while the append-only `docs/context/decisions.md` log remains a
+`process` doc because it declares that kind explicitly.
+
+Implementation plan: [P2 first-class kinds](../plans/2026-06-30-doc-templates-p2-first-class-kinds.md).
 
 ### D5 — Advisory-capable conformance validator
 
