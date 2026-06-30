@@ -82,7 +82,7 @@ Level: I1
   and `docs/decisions/**`; `docgraph new issue/decision` remains out of scope.
   Full suite 808 passed / 2 skipped; `docgraph check --strict` → 0 issues.
   Durable behavior lives in [lifecycle-engines](../architecture/lifecycle-engines.md)
-  § Engines. The P1 implementation plan was retired after promotion; the design spec
+  § Engines. The P1/P2 implementation plans were retired after promotion; the design spec
   ([docs/specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md](../specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md))
   is active for later phases: **P3** the advisory-capable conformance validator
   (`required_section_live_status_severity`); **P4** the conformance-migration

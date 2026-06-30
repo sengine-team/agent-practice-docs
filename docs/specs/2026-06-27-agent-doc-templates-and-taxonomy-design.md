@@ -189,7 +189,9 @@ for `--strict`. `decision` becomes available as a first-class kind for future
 governed docs, while the append-only `docs/context/decisions.md` log remains a
 `process` doc because it declares that kind explicitly.
 
-Shipped 2026-06-30 via [P2 first-class kinds](../plans/2026-06-30-doc-templates-p2-first-class-kinds.md).
+Shipped 2026-06-30; durable behavior is promoted to
+[lifecycle architecture](../architecture/lifecycle-engines.md) § Engines and the
+implementation plan is retired in [decisions](../context/decisions.md).
 
 ### D5 — Advisory-capable conformance validator
 
