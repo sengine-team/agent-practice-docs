@@ -123,6 +123,21 @@ documentation — must be kept OUT of the index, via a `docgraph.toml` `exclude`
 or a top-of-file `<!-- docgraph: ignore -->` marker. If it is not authored
 documentation, mark it ignored; never leave it as an unverified node.
 
+### Authoring by kind
+
+For each governed doc kind there is a canonical folder, a template to copy (or a
+`docgraph new` one-liner that copies and fills it automatically), and a set of
+prescribed `##` sections. Start from the template — do not invent structure.
+
+| Kind | Folder | Template | Prescribed sections | `docgraph new` |
+|---|---|---|---|---|
+| `research` | `docs/research/` | `docs/research/TEMPLATE.md` | Goal · Method · Evidence · Conclusions · Next steps · What this does NOT establish | `docgraph new research <slug>` |
+| `spec` | `docs/specs/` | `docs/specs/TEMPLATE.md` | Problem · Goals · Non-goals · Design · Error handling · Testing · Adversarial Review · Resolution | `docgraph new spec <slug>` |
+| `plan` | `docs/plans/` | `docs/plans/TEMPLATE.md` | Goal · Architecture · Tech Stack · Global Constraints + per-task: Files / Interfaces / Steps | `docgraph new plan <slug>` |
+| `runbook` | `docs/runbooks/` | `docs/runbooks/TEMPLATE.md` | Trigger · Preconditions · Steps · Verification · Rollback | `docgraph new runbook <slug>` |
+| `decision` | `docs/decisions/` | `docs/decisions/TEMPLATE.md` | Context · Decision · Consequences · Supersedes / Superseded-by | copy the template (no `new` until P2) |
+| `issue` | `docs/issues/` | `docs/issues/TEMPLATE.md` | Summary · Impact · Environment / versions · Evidence · Root-cause hypotheses · Defects to fix · Next steps · Resolution | copy the template |
+
 ## Write-safety rules
 
 - Preserve user changes. Never move or delete files you did not author this

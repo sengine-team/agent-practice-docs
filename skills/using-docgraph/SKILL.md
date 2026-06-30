@@ -11,7 +11,10 @@ Use this as the docgraph entrypoint.
 docs (indexable by default)" rule — give the file a metadata block, link it, and
 stage it so it indexes cleanly — unless it is build-consumption markdown
 (templates, generated fragments), which you exclude via `docgraph.toml` or a
-top-of-file `<!-- docgraph: ignore -->` marker.
+top-of-file `<!-- docgraph: ignore -->` marker. When authoring a new governed doc,
+first route by kind to its canonical template (see `DOCGRAPH.md` § Authoring by
+kind); for `research`, `spec`, `plan`, and `runbook` kinds you can run
+`docgraph new <kind> <slug>` instead of copying the template manually.
 
 ## Tool access: prefer MCP
 
