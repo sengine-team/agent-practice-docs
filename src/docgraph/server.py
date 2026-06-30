@@ -768,6 +768,13 @@ def build_server(repo: Path) -> FastMCP:
         pruned = handoff.prune_archive(resolved_repo / archive_dir, keep)
         return {"pruned": [p.relative_to(resolved_repo).as_posix() for p in pruned]}
 
+    @mcp.tool()
+    def docgraph_list_issues(
+        types: list[str] | None = None, repo: str | None = None
+    ) -> list[McpObject]:
+        """List docgraph issues, optionally filtered by issue type."""
+        return lazy_tools.get(repo).list_issues_tool(types=types)
+
     if not all(
         callable(tool)
         for tool in (
@@ -793,6 +800,7 @@ def build_server(repo: Path) -> FastMCP:
             docgraph_handoff_scan,
             docgraph_handoff_retire,
             docgraph_handoff_prune,
+            docgraph_list_issues,
         )
     ):
         raise RuntimeError("MCP tool registration failed")

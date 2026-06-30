@@ -46,6 +46,7 @@ CANONICAL_MCP_TOOLS = {
     "docgraph_handoff_scan",
     "docgraph_handoff_retire",
     "docgraph_handoff_prune",
+    "docgraph_list_issues",
 }
 
 
@@ -1748,3 +1749,17 @@ def test_docgraph_handoff_prune_deletes_with_confirm(tmp_path: Path) -> None:
         "docs/_archive/handoff/a1.md",
     ]
     assert len(list(adir.glob("*.md"))) == 1
+
+
+def test_docgraph_list_issues_returns_issue_rows(tmp_path: Path) -> None:
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = make_git_repo(
+        tmp_path, {"docs/orphan.md": "---\nkind: note\n---\n\n# Orphan\n\nbody\n"}
+    )
+    mcp = build_server(repo)
+    raw = asyncio.run(mcp.call_tool("docgraph_list_issues", {"repo": str(repo)}))
+    rows = json_list(_mcp_result(raw))
+    assert isinstance(rows, list)
