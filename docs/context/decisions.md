@@ -354,7 +354,7 @@ shell privilege, whereas the MCP surface is the one a less-trusted agent drives.
 - Superseded by: `docs/architecture/lifecycle-engines.md` § Engines
 - Removal commit: branch `docs/post-merge-lifecycle`
 - Rationale kept: `docs/architecture/lifecycle-engines.md` § Engines (authoring scaffolds) + Evidence; active remaining phases stay in `docs/specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md`
-- Remaining work: P2 first-class `issue`/`decision` kinds; P3 advisory-capable conformance; P4 conformance migration; provisional `Audience` retrieval field
+- Remaining work: P3 advisory-capable conformance; P4 conformance migration; provisional `Audience` retrieval field
 
 ### 2026-06-30 Retired: Doc Templates P2 First-Class Kinds Implementation Plan
 - Old path: `docs/plans/2026-06-30-doc-templates-p2-first-class-kinds.md`
