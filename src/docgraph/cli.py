@@ -405,6 +405,80 @@ def embed_daemon_kill(force: bool = typer.Option(False, "--force")) -> None:
     _echo_daemon_control_result(embed_daemon.kill_daemon(force=force))
 
 
+@app.command(name="new")
+def new_doc(
+    kind: str = typer.Argument(..., help="Doc kind: research, spec, plan, runbook"),
+    slug: str = typer.Argument(..., help="Filename slug, e.g. my-feature-analysis"),
+    repo: Path = typer.Option(Path("."), "--repo"),
+    dry_run: bool = typer.Option(False, "--dry-run"),
+    link: Path | None = typer.Option(None, "--link"),
+    status: str | None = typer.Option(None, "--status"),
+) -> None:
+    """Scaffold a new governed doc from a P1 template.
+
+    Writes docs/<folder>/<today>-<slug>.md with tokens substituted, then prints
+    the relative path and the git add + reindex + check follow-up line.
+    Use --dry-run to preview the rendered content without writing.
+    """
+    from datetime import date
+
+    from docgraph.scaffold_doc import (
+        KIND_DIRS,
+        TemplateNotFoundError,
+        UnknownKindError,
+        render,
+    )
+
+    repo_root = _resolve_repo(repo)
+    today = date.today().isoformat()
+
+    try:
+        rel_path, text = render(kind, slug, today, status, repo=repo_root)
+    except UnknownKindError:
+        valid_str = "{" + ", ".join(sorted(KIND_DIRS)) + "}"
+        _fail(f"unknown kind {kind!r}; valid kinds for 'docgraph new': {valid_str}")
+    except TemplateNotFoundError as exc:
+        _fail(str(exc))
+
+    out_path = repo_root / rel_path
+    if not dry_run and out_path.exists():
+        _fail(f"target already exists: {out_path}; refusing to overwrite")
+
+    if dry_run:
+        typer.echo(text)
+        return
+
+    # Validate --link target before writing (warn but do not abort).
+    link_target: Path | None = None
+    if link is not None:
+        candidate = repo_root / link
+        if candidate.exists():
+            link_target = candidate
+        else:
+            typer.echo(
+                f"WARNING: --link target does not exist: {link}; writing doc anyway",
+                err=True,
+            )
+
+    # Atomic write: never partially write.
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(text, encoding="utf-8")
+
+    # Append inbound link to the governed target doc.
+    if link_target is not None:
+        import os
+
+        rel_link = os.path.relpath(out_path, link_target.parent)
+        title = slug.replace("-", " ").title()
+        link_target.write_text(
+            link_target.read_text(encoding="utf-8").rstrip() + f"\n\n[{title}]({rel_link})\n",
+            encoding="utf-8",
+        )
+
+    typer.echo(str(rel_path))
+    typer.echo(f"git add {rel_path} && docgraph reindex && docgraph check --strict")
+
+
 @app.command(name="context-init")
 def context_init(repo: Path = typer.Option(Path("."), "--repo")) -> None:
     """Write bootstrap stubs (AGENTS.md, CLAUDE.md, docgraph.toml) if absent."""

@@ -1,0 +1,364 @@
+"""TDD tests for the `docgraph new <kind> <slug>` scaffolder command.
+
+Inject a fixed FIXED_TODAY so tests never depend on real dates.
+Typer's CliRunner exposes both ``result.stdout`` (stdout only) and
+``result.stderr`` (stderr only), so warnings and error messages can be checked
+independently from the normal output even when ``result.output`` is mixed.
+"""
+
+from __future__ import annotations
+
+import shutil
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+from docgraph.cli import app
+from docgraph.scaffold_doc import (
+    KIND_DIRS,
+    KIND_STATUS_DEFAULT,
+    TemplateNotFoundError,
+    UnknownKindError,
+    render,
+)
+
+REAL_REPO = Path(__file__).resolve().parents[1]
+FIXED_TODAY = "2024-06-15"
+
+runner = CliRunner()
+
+
+# ─── Fixture ──────────────────────────────────────────────────────────────────
+
+
+@pytest.fixture()
+def template_repo(tmp_path: Path) -> Path:
+    """Minimal directory containing P1 TEMPLATE.md files at expected paths."""
+    for folder in KIND_DIRS.values():
+        src = REAL_REPO / folder / "TEMPLATE.md"
+        dst = tmp_path / folder / "TEMPLATE.md"
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, dst)
+    return tmp_path
+
+
+# ─── Unknown kind ─────────────────────────────────────────────────────────────
+
+
+def test_unknown_kind_decision_raises(template_repo: Path) -> None:
+    with pytest.raises(UnknownKindError):
+        render("decision", "my-doc", FIXED_TODAY, None, repo=template_repo)
+
+
+def test_unknown_kind_architecture_raises(template_repo: Path) -> None:
+    """architecture IS a real model.Kind but has no P1 template — not a valid `new` target."""
+    with pytest.raises(UnknownKindError):
+        render("architecture", "my-doc", FIXED_TODAY, None, repo=template_repo)
+
+
+def test_unknown_kind_frob_raises(template_repo: Path) -> None:
+    with pytest.raises(UnknownKindError):
+        render("frob", "my-doc", FIXED_TODAY, None, repo=template_repo)
+
+
+def test_unknown_kind_decision_cli_exit_nonzero(template_repo: Path) -> None:
+    result = runner.invoke(app, ["new", "decision", "my-doc", "--repo", str(template_repo)])
+    assert result.exit_code != 0
+
+
+def test_unknown_kind_cli_lists_valid_kinds(template_repo: Path) -> None:
+    result = runner.invoke(app, ["new", "frob", "my-doc", "--repo", str(template_repo)])
+    assert result.exit_code != 0
+    # All four P1 kinds must appear in the error message (stderr)
+    for k in ("research", "spec", "plan", "runbook"):
+        assert k in result.stderr
+
+
+def test_unknown_kind_decision_not_in_valid_list(template_repo: Path) -> None:
+    """decision has a TEMPLATE.md but is NOT a P1 `new` target — must not appear in valid list."""
+    result = runner.invoke(app, ["new", "frob", "my-doc", "--repo", str(template_repo)])
+    assert result.exit_code != 0
+    assert "decision" not in result.stderr
+
+
+def test_unknown_kind_no_file_written(template_repo: Path) -> None:
+    runner.invoke(app, ["new", "frob", "my-doc", "--repo", str(template_repo)])
+    for f in template_repo.rglob("*.md"):
+        assert f.name == "TEMPLATE.md", f"unexpected file created: {f}"
+
+
+# ─── Folder-map regression ────────────────────────────────────────────────────
+
+
+def test_runbook_maps_to_plural_runbooks_folder(template_repo: Path) -> None:
+    path, _ = render("runbook", "x", FIXED_TODAY, None, repo=template_repo)
+    assert str(path) == f"docs/runbooks/{FIXED_TODAY}-x.md"
+
+
+def test_spec_maps_to_plural_specs_folder(template_repo: Path) -> None:
+    path, _ = render("spec", "x", FIXED_TODAY, None, repo=template_repo)
+    assert str(path) == f"docs/specs/{FIXED_TODAY}-x.md"
+
+
+def test_plan_maps_to_plural_plans_folder(template_repo: Path) -> None:
+    path, _ = render("plan", "x", FIXED_TODAY, None, repo=template_repo)
+    assert str(path) == f"docs/plans/{FIXED_TODAY}-x.md"
+
+
+def test_research_maps_to_research_folder(template_repo: Path) -> None:
+    path, _ = render("research", "x", FIXED_TODAY, None, repo=template_repo)
+    assert str(path) == f"docs/research/{FIXED_TODAY}-x.md"
+
+
+# ─── Status defaults per kind ─────────────────────────────────────────────────
+
+
+def test_spec_default_status_is_draft(template_repo: Path) -> None:
+    _, text = render("spec", "my-spec", FIXED_TODAY, None, repo=template_repo)
+    assert "Status: draft" in text
+
+
+def test_plan_default_status_is_draft(template_repo: Path) -> None:
+    _, text = render("plan", "my-plan", FIXED_TODAY, None, repo=template_repo)
+    assert "Status: draft" in text
+
+
+def test_research_default_status_is_active(template_repo: Path) -> None:
+    _, text = render("research", "my-research", FIXED_TODAY, None, repo=template_repo)
+    assert "Status: active" in text
+
+
+def test_runbook_default_status_is_active(template_repo: Path) -> None:
+    _, text = render("runbook", "my-runbook", FIXED_TODAY, None, repo=template_repo)
+    assert "Status: active" in text
+
+
+def test_status_override_replaces_default(template_repo: Path) -> None:
+    _, text = render("spec", "my-spec", FIXED_TODAY, "accepted", repo=template_repo)
+    assert "Status: accepted" in text
+    assert "Status: draft" not in text
+
+
+def test_kind_status_default_map_completeness() -> None:
+    """KIND_STATUS_DEFAULT must have an entry for every key in KIND_DIRS."""
+    assert set(KIND_STATUS_DEFAULT) == set(KIND_DIRS)
+
+
+# ─── Existing target refused ──────────────────────────────────────────────────
+
+
+def test_existing_target_refused_on_second_invoke(template_repo: Path) -> None:
+    result1 = runner.invoke(app, ["new", "spec", "my-spec", "--repo", str(template_repo)])
+    assert result1.exit_code == 0, result1.output
+    path_line = result1.stdout.splitlines()[0].strip()
+    out_file = template_repo / path_line
+    assert out_file.exists()
+
+    result2 = runner.invoke(app, ["new", "spec", "my-spec", "--repo", str(template_repo)])
+    assert result2.exit_code != 0
+
+
+def test_existing_target_content_not_overwritten(template_repo: Path) -> None:
+    from datetime import date
+
+    today = date.today().isoformat()
+    out = template_repo / "docs" / "specs"
+    out.mkdir(parents=True, exist_ok=True)
+    out_file = out / f"{today}-my-spec.md"
+    out_file.write_text("ORIGINAL CONTENT")
+
+    result = runner.invoke(app, ["new", "spec", "my-spec", "--repo", str(template_repo)])
+    assert result.exit_code != 0
+    assert out_file.read_text() == "ORIGINAL CONTENT"
+
+
+# ─── Dry-run ──────────────────────────────────────────────────────────────────
+
+
+def test_dry_run_writes_no_file(template_repo: Path) -> None:
+    result = runner.invoke(
+        app, ["new", "spec", "my-spec", "--repo", str(template_repo), "--dry-run"]
+    )
+    assert result.exit_code == 0
+    for f in template_repo.rglob("*.md"):
+        assert f.name == "TEMPLATE.md", f"unexpected file created: {f}"
+
+
+def test_dry_run_prints_rendered_content(template_repo: Path) -> None:
+    result = runner.invoke(
+        app, ["new", "plan", "my-plan", "--repo", str(template_repo), "--dry-run"]
+    )
+    assert result.exit_code == 0
+    # Frontmatter delimiter present
+    assert "---" in result.stdout
+    # All tokens substituted
+    assert "{{" not in result.stdout
+
+
+# ─── Happy path ───────────────────────────────────────────────────────────────
+
+
+def test_happy_path_file_written(template_repo: Path) -> None:
+    result = runner.invoke(app, ["new", "research", "my-study", "--repo", str(template_repo)])
+    assert result.exit_code == 0, result.output
+    path_line = result.stdout.splitlines()[0].strip()
+    out_file = template_repo / path_line
+    assert out_file.exists()
+
+
+def test_happy_path_date_in_created_and_last_verified(template_repo: Path) -> None:
+    _, text = render("research", "my-study", FIXED_TODAY, None, repo=template_repo)
+    assert f"Created: {FIXED_TODAY}" in text
+    assert f"Last verified: {FIXED_TODAY}" in text
+
+
+def test_happy_path_kind_in_frontmatter(template_repo: Path) -> None:
+    _, text = render("spec", "my-spec", FIXED_TODAY, None, repo=template_repo)
+    assert "Kind: spec" in text
+
+
+def test_happy_path_h1_title_from_slug(template_repo: Path) -> None:
+    _, text = render("plan", "my-cool-plan", FIXED_TODAY, None, repo=template_repo)
+    assert "# My Cool Plan" in text
+
+
+def test_happy_path_no_raw_tokens_remain(template_repo: Path) -> None:
+    for kind in KIND_DIRS:
+        _, text = render(kind, "test-slug", FIXED_TODAY, None, repo=template_repo)
+        assert "{{" not in text, f"unreplaced token in {kind!r} template"
+
+
+def test_happy_path_ignore_marker_stripped(template_repo: Path) -> None:
+    for kind in KIND_DIRS:
+        _, text = render(kind, "test-slug", FIXED_TODAY, None, repo=template_repo)
+        assert "<!-- docgraph: ignore -->" not in text, (
+            f"ignore marker not stripped in {kind!r} template"
+        )
+
+
+def test_happy_path_copy_comment_stripped(template_repo: Path) -> None:
+    for kind in KIND_DIRS:
+        _, text = render(kind, "test-slug", FIXED_TODAY, None, repo=template_repo)
+        # The word "TEMPLATE" appears only in the copy-instruction comment header
+        assert "TEMPLATE" not in text, f"copy-instruction comment not stripped in {kind!r} template"
+
+
+def test_happy_path_rendered_starts_with_frontmatter(template_repo: Path) -> None:
+    for kind in KIND_DIRS:
+        _, text = render(kind, "test-slug", FIXED_TODAY, None, repo=template_repo)
+        assert text.startswith("---"), f"{kind!r} rendered text does not start with frontmatter"
+
+
+def test_happy_path_frontmatter_status_matches_agent_index(template_repo: Path) -> None:
+    """Invariant: no field_conflict — frontmatter Status == Agent Index Status."""
+    for kind in KIND_DIRS:
+        _, text = render(kind, "test-slug", FIXED_TODAY, None, repo=template_repo)
+        default_status = KIND_STATUS_DEFAULT[kind]
+        assert f"Status: {default_status}" in text
+        assert f"**Status:** {default_status}" in text
+
+
+def test_happy_path_frontmatter_kind_matches_agent_index(template_repo: Path) -> None:
+    """Invariant: no field_conflict — frontmatter Kind == Agent Index Kind."""
+    for kind in KIND_DIRS:
+        _, text = render(kind, "test-slug", FIXED_TODAY, None, repo=template_repo)
+        assert f"Kind: {kind}" in text
+        assert f"**Kind:** {kind}" in text
+
+
+def test_happy_path_agent_index_last_verified_matches_date(template_repo: Path) -> None:
+    for kind in KIND_DIRS:
+        _, text = render(kind, "test-slug", FIXED_TODAY, None, repo=template_repo)
+        assert f"**Last verified:** {FIXED_TODAY}" in text
+
+
+def test_happy_path_cli_prints_path_then_followup(template_repo: Path) -> None:
+    result = runner.invoke(app, ["new", "spec", "test-spec", "--repo", str(template_repo)])
+    assert result.exit_code == 0, result.output
+    lines = [ln for ln in result.stdout.splitlines() if ln.strip()]
+    assert len(lines) >= 2, "expected at least 2 stdout lines (path + followup)"
+    path_line = lines[0]
+    followup = lines[1]
+    assert "git add" in followup
+    assert path_line in followup
+    assert "docgraph reindex" in followup
+    assert "docgraph check --strict" in followup
+
+
+# ─── Missing template ─────────────────────────────────────────────────────────
+
+
+def test_missing_template_raises(tmp_path: Path) -> None:
+    """render() must raise TemplateNotFoundError when TEMPLATE.md is absent."""
+    with pytest.raises(TemplateNotFoundError):
+        render("spec", "my-spec", FIXED_TODAY, None, repo=tmp_path)
+
+
+def test_missing_template_cli_exit_nonzero(tmp_path: Path) -> None:
+    """CLI must exit non-zero and not write anything when template is missing."""
+    result = runner.invoke(app, ["new", "spec", "my-spec", "--repo", str(tmp_path)])
+    assert result.exit_code != 0
+    assert not any(tmp_path.rglob("*.md"))
+
+
+# ─── --link behaviour ─────────────────────────────────────────────────────────
+
+
+def test_link_missing_target_warns_on_stderr(template_repo: Path) -> None:
+    result = runner.invoke(
+        app,
+        ["new", "spec", "my-spec", "--repo", str(template_repo), "--link", "docs/plans/missing.md"],
+    )
+    assert result.exit_code == 0, result.output
+    # Warning must appear on stderr; Typer's CliRunner exposes result.stderr separately
+    warn = result.stderr.lower()
+    assert "warn" in warn or "not exist" in warn or "missing" in warn or "cannot" in warn
+
+
+def test_link_missing_target_still_writes_doc(template_repo: Path) -> None:
+    result = runner.invoke(
+        app,
+        ["new", "spec", "my-spec", "--repo", str(template_repo), "--link", "docs/plans/missing.md"],
+    )
+    assert result.exit_code == 0, result.output
+    # result.stdout has only the path + followup (warning is on stderr)
+    path_line = result.stdout.splitlines()[0].strip()
+    assert (template_repo / path_line).exists()
+
+
+def test_link_existing_target_appended(template_repo: Path) -> None:
+    governed = template_repo / "docs" / "plans" / "2024-01-01-my-plan.md"
+    governed.parent.mkdir(parents=True, exist_ok=True)
+    governed.write_text("# My Plan\n\n## Agent Index\n\n- **Kind:** plan\n")
+
+    result = runner.invoke(
+        app,
+        [
+            "new",
+            "spec",
+            "my-spec",
+            "--repo",
+            str(template_repo),
+            "--link",
+            "docs/plans/2024-01-01-my-plan.md",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    governed_text = governed.read_text()
+    assert "my-spec" in governed_text
+
+
+# ─── Structural invariants (round-trip) ──────────────────────────────────────
+
+
+def test_render_has_agent_index_section(template_repo: Path) -> None:
+    for kind in KIND_DIRS:
+        _, text = render(kind, "test-slug", FIXED_TODAY, None, repo=template_repo)
+        assert "## Agent Index" in text, f"{kind!r} missing Agent Index section"
+
+
+def test_spec_render_has_adversarial_review_section(template_repo: Path) -> None:
+    """spec templates require 'Adversarial Review' section (workflow.required_sections)."""
+    _, text = render("spec", "test-slug", FIXED_TODAY, None, repo=template_repo)
+    assert "## Adversarial Review" in text
