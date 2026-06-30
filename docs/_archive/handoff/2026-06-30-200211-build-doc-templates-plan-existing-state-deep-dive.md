@@ -1,13 +1,13 @@
 ---
-kind: handoff
-status: "active"
+kind: archive
+status: retired
+owner: "CT"
 created: "2026-06-30"
-created_at: "2026-06-30T20:02:11Z"
-owner: CT
-branch: main
-base_commit: "6b1aa875d14d00e76215114e7df3e6e1dc91e4ad"
-supersedes: "2026-06-30-163413-releases-v056-v057-handoff-default-exclude.md"
+last_verified: "2026-06-30"
 ---
+
+> **Retired — superseded by `docs/handoff/2026-06-30-222036-doc-templates-p1-shipped-merged.md`.**
+
 
 # Handoff — build the implementation plan for "Agent doc templates, taxonomy & conformance" (with existing-state deep dive)
 
