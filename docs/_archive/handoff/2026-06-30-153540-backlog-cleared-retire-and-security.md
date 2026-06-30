@@ -1,13 +1,13 @@
 ---
-kind: handoff
-status: "active"
+kind: archive
+status: retired
+owner: "CT"
 created: "2026-06-30"
-created_at: "2026-06-30T15:35:41Z"
-owner: CT
-branch: main
-base_commit: "aa81e87ec62b12c69655c4951e992220897d5cae"
-supersedes: "2026-06-30-150726-parity-shipped-plan-retired.md"
+last_verified: "2026-06-30"
 ---
+
+> **Retired — superseded by `docs/handoff/2026-06-30-163413-releases-v056-v057-handoff-default-exclude.md`.**
+
 
 # Handoff — Parity backlog cleared (retire + security pass)
 
