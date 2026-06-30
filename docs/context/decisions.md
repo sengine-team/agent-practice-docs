@@ -170,3 +170,25 @@ Specs retired + removed:
 - `docs/specs/2026-06-26-semantic-serving-diagnosability-fix-design.md` — arch § Retrieval & semantic stack (no-empty-chunk, truthful/inert status, surfaced serving fallbacks, daemon reaper).
 
 Remaining work: none.
+
+### 2026-06-30 — Retire the implemented MCP/CLI parity plan
+
+`docs/plans/2026-06-30-mcp-cli-parity.md` shipped in full: the handoff MCP tools
+(`name`/`active`/`check-pointers`/`scan`/`retire`/`prune`), `docgraph_list_issues`,
+and the prefer-MCP-with-CLI-fallback skill steering. Evidence-backed (commits
+`202b7f0`..`c642f15`, 736 passing tests, whole-repo basedpyright clean). Durable
+design promoted into [architecture](../architecture/docgraph-engine.md)
+§ Governance & lifecycle engines (the MCP/CLI parity bullet); plan deleted with the
+tombstone below. kind=plan needs no `## Adversarial Review`. One residual security
+item (no path-traversal guard on handoff path args, consistent with the existing
+read-only handoff tools) recorded in [intent-map](intent-map.md) § Deferred work.
+
+## 2026-06-30 Doc Retirement
+
+Outcome `implemented` (durable content promoted), superseded by
+`docs/architecture/docgraph-engine.md`; removal on branch `main`.
+
+Plans retired + removed:
+- `docs/plans/2026-06-30-mcp-cli-parity.md` — arch § Governance & lifecycle engines (MCP/CLI parity bullet: handoff lifecycle tools, `list_issues`, confirm-gating, structured fields vs CLI exit codes, prefer-MCP steering).
+
+Remaining work: none (one deferred security item tracked in intent-map § Deferred work).

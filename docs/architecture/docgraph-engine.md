@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-25
-Last verified: 2026-06-26
+Last verified: 2026-06-30
 Kind: architecture
 Level: C1
 ---
@@ -14,7 +14,7 @@ Level: C1
 - **Kind:** architecture
 - **Status:** active
 - **Level:** C1
-- **Last verified:** 2026-06-26
+- **Last verified:** 2026-06-30
 - **Read when:** you need the durable, current-truth description of how docgraph
   retrieval, the semantic daemon, repo-wide discovery, the token-efficient read
   surface, and the governance/lifecycle engines work.
@@ -151,7 +151,22 @@ with MCP and CLI at parity.
   provide structured issue output, baselines, and shared repo-root resolution.
 - **MCP/CLI parity** is the tested release contract: both surfaces share repo
   resolution, issue shape, and the canonical tool/command set
-  (`src/docgraph/server.py`, `src/docgraph/cli.py`).
+  (`src/docgraph/server.py`, `src/docgraph/cli.py`). The MCP surface covers the
+  full handoff lifecycle — `docgraph_handoff_name`/`_active`/`_check_pointers`/
+  `_scan`/`_retire`/`_prune` — plus `docgraph_list_issues`, each wrapping the same
+  pure functions (`src/docgraph/handoff.py`, `Tools.list_issues_tool`) the CLI
+  calls; the mutating handoff tools (`_retire`/`_prune`) are `confirm=True`-gated
+  like `docgraph_cleanup` and `docgraph_doc_retirer_apply` (raise before any
+  filesystem mutation). Where the CLI smuggled state through exit codes, the MCP
+  tool exposes it as data: `docgraph_handoff_active` returns
+  `{selected, others, malformed}` as fields (CLI exit 2/3) and
+  `docgraph_handoff_scan` returns a list of masked hits, one per flagged line,
+  non-empty meaning a secret (CLI non-zero exit). Every registered tool is
+  asserted in `build_server` and pinned by the `CANONICAL_MCP_TOOLS` test set.
+  Skills prefer the MCP tools and keep the CLI as a documented fallback for the
+  two contexts that lack MCP — Bash-only subagents (the doc-migrator analyzer
+  fan-out) and a disconnected/absent server; `docgraph warm` is CLI-only (no MCP
+  equivalent).
 - **Field-conflict detection.** `src/docgraph/conflicts.py` `detect_field_conflicts`
   flags when the Agent Index and frontmatter disagree on `status`/`kind`/`level`/
   `last_verified`. `status`/`kind` compare by normalized scalar; `level` compares
