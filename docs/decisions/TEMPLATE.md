@@ -5,13 +5,12 @@
   create is a real governed node, so keep its frontmatter + Agent Index and link it
   from a governed doc (e.g. the relevant spec or architecture doc).
 
-  IMPORTANT: the `decision` kind does not exist in the docgraph engine until P2.
-  Until then it is treated as an unrecognised kind by the validator; do not expect
-  kind-specific section enforcement. This template ships for authoring convenience
-  only and is NOT wired into `docgraph new` in P1.
+  IMPORTANT: `decision` is a first-class docgraph kind, but this template is not
+  wired into `docgraph new` yet. Copy the template and fill the tokens manually
+  until active scaffolding expands beyond the P1 kinds.
 
-  Auto-filled by `docgraph new decision <slug>` (P2+):
-    Status, Kind, Created, Last verified — replaced by tokens before rendering.
+  When copied manually, replace the renderer tokens yourself:
+    {{STATUS}}, {{KIND}}, {{DATE}}, and {{TITLE}}.
   Author fills by hand: Owner, title, and all angle-bracket placeholders.
 
   Conventions:
