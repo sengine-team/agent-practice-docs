@@ -1,0 +1,122 @@
+---
+Status: active
+Owner: docgraph
+Created: 2026-06-30
+Last verified: 2026-06-30
+Kind: architecture
+Level: C1
+---
+
+# Governance & Lifecycle Engines
+
+## Agent Index
+
+- **Kind:** architecture
+- **Status:** active
+- **Level:** C1
+- **Last verified:** 2026-06-30
+- **Read when:** you need how index-health, cleanup, doc-retirer, migration,
+  field-conflict detection, and abandonment detection work, plus the node
+  lifecycle model and status-precedence rules.
+- **Search terms:** index health, cleanup, doc-retirer, tombstone, bulk
+  migration, field_conflict, abandonment_candidate, lifecycle model, status
+  precedence, provenance.
+
+Part of the [docgraph engine architecture](docgraph-engine.md); see the overview
+for the subsystem map. The MCP/CLI parity contract (including the handoff tools)
+lives in [mcp-cli-parity](mcp-cli-parity.md); the completion-verification gate
+lives in [completion-gate](completion-gate.md).
+
+## Engines
+
+- **Index health** (`src/docgraph/index_health.py`) compares the DB baseline to
+  current discovery **without rebuilding first**; non-mutating. Lifecycle
+  candidates are docs whose parsed status is `implemented`/`retired`/`superseded`/
+  `abandoned`.
+- **Cleanup** (`src/docgraph/cleanup.py`) does mechanical-only tidy-up and
+  **cannot delete** — destructive lifecycle changes route to doc-retirer.
+- **Doc-retirer** (`src/docgraph/doc_retire.py`) performs retirement with a
+  read-only plan → confirmed apply. It captures `retained_knowledge`, writes an
+  in-place tombstone (`<!-- docgraph-retired ... replacement: ... -->`) or moves
+  to archive, appends a `decisions.md` entry, and **requires a clean isolated
+  worktree**; apply self-reindexes, runs a strict check, and rolls back on
+  failure. Reference rewriting uses atomic span replacement, excludes append-only
+  logs and self-links, and blocks unrewritable references. Both a `kind=spec`
+  profile (stricter: requires an `## Adversarial Review` section) and a
+  `kind=plan` profile (promote plan-unique durable content, never checklist
+  scaffolding) are supported.
+- **Parsing & resolution hardening.** Field parsing is scoped to the Agent Index
+  block; field-edge targets (`evidence`/`supersedes`/`promotes`) resolve so that
+  both `../`-relative and repo-root-relative forms reach the same node; semantic
+  availability is reported honestly rather than silently downgraded.
+- **Bulk migration.** The `doc-migrator` skill fans out **read-only** analyzer
+  subagents (one per doc/batch) for classification; all writes stay single-writer
+  (one worktree, one index DB, the inter-wave reindex barrier, and the
+  `intent-map`/`decisions` writes) to protect shared state.
+- **Migration & checks** (`src/docgraph/migrate.py`, `checks.py`, `issues.py`)
+  provide structured issue output, baselines, and shared repo-root resolution.
+
+## Field-conflict detection
+
+`src/docgraph/conflicts.py` `detect_field_conflicts` flags when the Agent Index
+and frontmatter disagree on `status`/`kind`/`level`/`last_verified`.
+`status`/`kind` compare by normalized scalar; `level` compares as a token **set**
+(`_level_set`), so `C1-C2` == `C1, C2` and an inverted `C2-C1` == `C1-C2` are not
+conflicts; `last_verified` compares by parsed calendar date with a
+`date`→`datetime` ISO fallback (`_parse_temporal`), so the same instant in two
+formats (`2026-06-26` vs `2026-06-26T00:00:00`) is not a conflict while genuinely
+different or unparseable dates still surface. Dead `status` values
+(`retired`/`superseded`/`abandoned`) are excluded, because the retirement writer
+rewrites only the Agent Index status row and intentionally leaves frontmatter
+stale — without the exclusion every retired doc would emit a perpetual,
+meaningless conflict. Surfaced as a node `parse_warning` and an advisory
+`field_conflict` finding in `check` and `index_health`; the finding's `target`
+carries the field name so per-`(path, field)` baseline issue-ids stay unique, and
+`Node.field_conflicts` is computed in-memory only (not a DB column, which would
+break `db_identity`/baseline reads). Lifecycle-candidate detection is
+conflict-aware: any *declared* lifecycle status makes a doc a candidate, so a
+stale Agent Index status cannot hide it. The `status-reconciler` skill resolves
+conflicts behind a human gate.
+
+## Abandonment detection
+
+`index_health` emits an advisory `abandonment_candidate` finding for a live
+`spec`/`plan` whose *subject area* moved on while the doc sat unverified.
+`src/docgraph/abandonment.py` counts non-merge commits to the subject pathspec
+(the repo minus the docs roots) since the doc's anchor (declared `last_verified`,
+else `git_mtime` — deliberately *not* `max()` of the two, because `git_mtime` is
+itself the doc's last-commit date, so `max` would reset the anchor on every touch)
+and derives a velocity-scaled age threshold `X_days = clamp(commit_budget /
+velocity, min_age, max_age)`. A doc is flagged only when its *resolved* status is
+not already a lifecycle candidate, `subject_churn` exceeds `commit_floor`, and
+`age_days > X_days` (so the two findings do not co-fire on a doc whose resolved
+status is dead/implemented — though a status *field-conflict*, where the resolved
+status is live but a declared status is a lifecycle one, can surface both); the
+effective `min_age_days` is `max(config, freshness_days)`, so abandonment is never
+looser than `stale`. The path is git-aware and degrades safely (no git / no
+history / shallow clone → not a candidate); `check` stays git-free and never emits
+it. Configuration lives under `[workflow.abandonment]` (`AbandonmentConfig`).
+Triage is folded into the `doc-retirer` skill: per candidate, read-only evidence
+then still-active (refresh `last_verified` in both sources), implemented/superseded
+(promote-then-retire), abandoned (tombstone), or uncertain (needs-owner-decision).
+
+## Lifecycle model
+
+Nodes carry `status` (`active → draft → partial → built → implemented → stale →
+retired → superseded → abandoned`) and `provenance` (`declared` vs `inferred`).
+A doc with no metadata block gets an inferred-live status and is flagged
+`legacy_unverified` until a human declares status. `retired`, `superseded`, and
+`abandoned` are the dead set — not current truth. Status is read with precedence
+Agent Index block → frontmatter → inferred; keep the two in sync. When both
+sources declare a value and they disagree, `detect_field_conflicts` surfaces an
+advisory `field_conflict` finding in `check` and `index_health` so the
+discrepancy is visible rather than silently swallowed.
+
+## Evidence
+
+- Code: `src/docgraph/index_health.py`, `abandonment.py`, `conflicts.py`,
+  `cleanup.py`, `doc_retire.py`, `migrate.py`, `checks.py`, `issues.py`,
+  `indexer.py`.
+- Tests: `tests/test_index_health.py`, `test_abandonment.py`, `test_conflicts.py`,
+  `test_cleanup.py`, `test_doc_retire.py`, `test_checks.py`, `test_migrate.py`.
+- Verified: 2026-06-30 via `docgraph check --strict` (clean) on this repo.
