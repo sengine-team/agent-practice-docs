@@ -48,7 +48,7 @@ def test_read_frontmatter_loud_on_malformed():
 # ---------------------------------------------------------------------------
 
 
-def _w(p: Path, status: str):
+def _w(p: Path, status: str) -> None:
     p.write_text(f'---\nkind: handoff\nstatus: "{status}"\n---\n\n# H\n')
 
 
@@ -57,6 +57,7 @@ def test_select_active_picks_newest_by_filename(tmp_path: Path):
     _w(tmp_path / "2026-06-29-110000-b.md", "active")
     _w(tmp_path / "2026-06-29-090000-c.md", "retired")
     res = select_active(tmp_path)
+    assert res.selected is not None
     assert res.selected.name == "2026-06-29-110000-b.md"
     assert [p.name for p in res.others] == ["2026-06-29-100000-a.md"]
 
@@ -99,7 +100,7 @@ def test_extract_pointers_heading_with_suffix():
     assert extract_pointers(doc) == ["docs/foo.md", "src/bar.py"]
 
 
-def test_missing_pointers(tmp_path):
+def test_missing_pointers(tmp_path: Path):
     (tmp_path / "exists.py").write_text("x")
     assert missing_pointers(["exists.py", "gone.py"], tmp_path) == ["gone.py"]
 
@@ -140,7 +141,7 @@ def test_scan_secrets_snippet_is_masked():
 # ---------------------------------------------------------------------------
 
 
-def test_retire_rewrites_to_archive_kind(tmp_path):
+def test_retire_rewrites_to_archive_kind(tmp_path: Path):
     src = tmp_path / "2026-06-29-100000-a.md"
     src.write_text(
         '---\nkind: handoff\nstatus: "active"\nlevel: "I2"\nowner: "DOCS"\ncreated: "2026-06-28"\n---\n\n# Handoff — A\nbody\n'
@@ -161,7 +162,7 @@ def test_retire_rewrites_to_archive_kind(tmp_path):
     assert "superseded by" in out.read_text() and "2026-06-29-110000-b.md" in out.read_text()
 
 
-def test_retire_idempotent_if_already_archived(tmp_path):
+def test_retire_idempotent_if_already_archived(tmp_path: Path):
     arch = tmp_path / "_archive"
     arch.mkdir()
     already = arch / "2026-06-29-100000-a.md"
@@ -173,7 +174,7 @@ def test_retire_idempotent_if_already_archived(tmp_path):
     )
 
 
-def test_retire_malformed_predecessor_raises(tmp_path):
+def test_retire_malformed_predecessor_raises(tmp_path: Path):
     """m5: malformed predecessor frontmatter raises HandoffError naming the file."""
     src = tmp_path / "2026-06-29-100000-bad.md"
     src.write_text("no frontmatter here\n")
@@ -182,7 +183,7 @@ def test_retire_malformed_predecessor_raises(tmp_path):
         retire_handoff(src, "successor.md", arch, datetime(2026, 6, 29, tzinfo=timezone.utc))
 
 
-def test_prune_keeps_newest_n(tmp_path):
+def test_prune_keeps_newest_n(tmp_path: Path):
     arch = tmp_path / "_archive"
     arch.mkdir()
     for h in ("08", "09", "10"):
@@ -195,7 +196,7 @@ def test_prune_keeps_newest_n(tmp_path):
     ]
 
 
-def test_prune_negative_keep_deletes_nothing(tmp_path):
+def test_prune_negative_keep_deletes_nothing(tmp_path: Path):
     """m2: negative keep should delete nothing (keep all)."""
     arch = tmp_path / "_archive"
     arch.mkdir()
@@ -211,7 +212,7 @@ def test_prune_negative_keep_deletes_nothing(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def test_cli_handoff_active_json(tmp_path):
+def test_cli_handoff_active_json(tmp_path: Path):
     (tmp_path / "2026-06-29-100000-a.md").write_text(
         '---\nkind: handoff\nstatus: "active"\n---\n# H\n'
     )
@@ -219,14 +220,14 @@ def test_cli_handoff_active_json(tmp_path):
     assert r.exit_code == 0 and "2026-06-29-100000-a.md" in r.stdout
 
 
-def test_cli_handoff_scan_nonzero_on_secret(tmp_path):
+def test_cli_handoff_scan_nonzero_on_secret(tmp_path: Path):
     f = tmp_path / "h.md"
     f.write_text("Authorization: Bearer sk-ant-api03-XXXXXXXX\n")
     r = runner.invoke(app, ["handoff", "scan", str(f)])
     assert r.exit_code == 1 and "bearer-token" in r.stdout
 
 
-def test_cli_active_exit2_when_multiple_active(tmp_path):
+def test_cli_active_exit2_when_multiple_active(tmp_path: Path):
     """I2: active exits with code 2 when more than 1 active handoff exists."""
     _w(tmp_path / "2026-06-29-100000-a.md", "active")
     _w(tmp_path / "2026-06-29-110000-b.md", "active")
@@ -234,14 +235,14 @@ def test_cli_active_exit2_when_multiple_active(tmp_path):
     assert r.exit_code == 2
 
 
-def test_cli_active_exit3_when_malformed(tmp_path):
+def test_cli_active_exit3_when_malformed(tmp_path: Path):
     """I2: active exits with code 3 when a handoff has malformed frontmatter."""
     (tmp_path / "2026-06-29-100000-bad.md").write_text("no frontmatter\n")
     r = runner.invoke(app, ["handoff", "active", "--dir", str(tmp_path)])
     assert r.exit_code == 3
 
 
-def test_cli_check_pointers_exit1_on_missing(tmp_path):
+def test_cli_check_pointers_exit1_on_missing(tmp_path: Path):
     """I2: check-pointers exits with code 1 when a Pointers path is missing."""
     doc = tmp_path / "h.md"
     doc.write_text("## Pointers\n- `gone.py`\n")
@@ -249,7 +250,7 @@ def test_cli_check_pointers_exit1_on_missing(tmp_path):
     assert r.exit_code == 1
 
 
-def test_cli_check_pointers_exit0_all_exist(tmp_path):
+def test_cli_check_pointers_exit0_all_exist(tmp_path: Path):
     """I2: check-pointers exits with code 0 when all paths exist."""
     (tmp_path / "exists.py").write_text("x")
     doc = tmp_path / "h.md"
