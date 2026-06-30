@@ -40,6 +40,10 @@ CANONICAL_MCP_TOOLS = {
     "docgraph_semantic_daemon_status",
     "docgraph_semantic_daemon_stop",
     "docgraph_semantic_daemon_kill",
+    "docgraph_handoff_name",
+    "docgraph_handoff_active",
+    "docgraph_handoff_check_pointers",
+    "docgraph_handoff_scan",
 }
 
 
