@@ -21,7 +21,8 @@ Level: C1
   detailed doc for each.
 - **Search terms:** docgraph architecture, hybrid retrieval, embedding daemon,
   repo-wide discovery, summary mode, body modes, index health, cleanup,
-  doc-retirer, MCP CLI parity, completion gate, handoffs, lifecycle model.
+  doc-retirer, docgraph new, authoring scaffolds, MCP CLI parity, completion gate,
+  handoffs, lifecycle model.
 
 This is the current-truth **overview** of the docgraph engine. It is a map: each
 subsystem has a one-paragraph summary here and a dedicated detail doc linked
@@ -68,10 +69,11 @@ body fetches are path-escape-safe; and the CLI `check` gates the reference scan
 
 ## Governance & lifecycle engines
 
-Index-health (non-mutating baseline-vs-discovery), cleanup (mechanical-only, cannot
-delete), doc-retirer (plan→apply with tombstones, worktree-isolated), bulk
-migration, field-conflict detection, abandonment detection, and the node lifecycle
-model with status precedence. Detail: [lifecycle-engines.md](lifecycle-engines.md).
+Authoring scaffolds (`docgraph new`), index-health (non-mutating
+baseline-vs-discovery), cleanup (mechanical-only, cannot delete), doc-retirer
+(plan→apply with tombstones, worktree-isolated), bulk migration, field-conflict
+detection, abandonment detection, and the node lifecycle model with status
+precedence. Detail: [lifecycle-engines.md](lifecycle-engines.md).
 The release-contract surface that keeps the MCP tools and the `docgraph` CLI at
 parity — including the handoff tools and their path-arg guards — is in
 [mcp-cli-parity.md](mcp-cli-parity.md). The SessionStart+Stop completion gate is in

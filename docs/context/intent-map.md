@@ -22,13 +22,15 @@ Level: I1
 
 ## Active bets
 
-- **Agent doc templates, taxonomy & conformance** (`draft`, 2026-06-27) — close the
-  authoring-scaffold gap a cited research run surfaced (`tasks/wyncyj98f.output`):
-  per-kind fill-in templates (research/spec/plan/runbook/decision), a reader-need
-  `Audience` taxonomy axis (Diátaxis-style, orthogonal to `Kind`/`Level`),
-  first-class `issue`/`decision` kinds, a `docgraph new <kind> <slug>` scaffolder,
-  a conformance validator (reuses `missing_section` + new advisory `missing_audience`),
-  and an incremental, human-gated conformance-migration skill. Phased P1–P4. See
+- **Agent doc templates, taxonomy & conformance** (`active`, 2026-06-27) — close
+  the authoring-scaffold gap surfaced by
+  [the gap research](../research/2026-06-27-agent-doc-context-management-gaps.md).
+  P1 shipped on 2026-06-30: per-kind fill-in templates, `docgraph new <kind>
+  <slug>` for `research`/`spec`/`plan`/`runbook`, and passive authoring routing.
+  Remaining active phases: P2 first-class `issue`/`decision` kinds, P3
+  advisory-capable conformance (`required_section_live_status_severity` +
+  advisory `missing_section` findings), P4 incremental human-gated conformance
+  migration, and the provisional optional `Audience` retrieval field. See
   [the design spec](../specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md).
 - **Docgraph-provided durable memory surface** (`active`, proposed 2026-06-25) —
   a repo-committed, docgraph-governed memory store that agents write durable

@@ -1,13 +1,13 @@
 ---
-Status: draft
+Status: active
 Owner: docgraph
 Created: 2026-06-27
-Last verified: 2026-06-27
+Last verified: 2026-06-30
 Kind: spec
 Level: C1
 Supersedes: N/A
 Promotes to: docs/architecture/docgraph-engine.md
-Disposition: Open — design for per-kind authoring templates, a `docgraph new` scaffolder, first-class issue/decision kinds, an advisory-capable conformance validator, an optional reader-need taxonomy field, and an incremental conformance-migration profile.
+Disposition: Active — P1 templates, `docgraph new`, and authoring routing shipped 2026-06-30 and are promoted to architecture; P2 first-class issue/decision kinds, P3 advisory-capable conformance, P4 migration, and the provisional Audience field remain active.
 ---
 
 # Agent Document Templates, Taxonomy & Conformance — Design
@@ -15,9 +15,9 @@ Disposition: Open — design for per-kind authoring templates, a `docgraph new` 
 ## Agent Index
 
 - **Kind:** spec
-- **Status:** draft
+- **Status:** active
 - **Level:** C1
-- **Last verified:** 2026-06-27
+- **Last verified:** 2026-06-30
 - **Read when:** adding or changing doc templates/scaffolds, building `docgraph
   new`, promoting `issue`/`decision` to first-class kinds, designing the
   advisory-capable conformance validator, the optional `Audience` retrieval field,
@@ -229,9 +229,9 @@ is explicitly **provisional**: if corpus use shows `Audience` never diverges fro
 
 ### Phasing (each phase keeps `docgraph check --strict` at 0)
 
-- **P1 — templates + scaffolder + routing** (D1, D2, D3). Templates are
-  `docgraph: ignore`; the command and routing are additive. No config/schema change.
-  Verified-safe: strict stays 0.
+- **P1 — templates + scaffolder + routing** (D1, D2, D3). Shipped 2026-06-30:
+  templates are `docgraph: ignore`; the command and routing are additive. No
+  config/schema change. Verified-safe: strict stays 0.
 - **P2 — first-class kinds** (D4). Clears the `Kind: issue` parse-warning; adds no
   required sections. Strict stays 0 (warnings only decrease).
 - **P3 — severity knob, then advisory `required_sections`** (D5). Conformance
@@ -325,9 +325,11 @@ draft).
 
 ## Resolution
 
-_Open._ Provenance is recorded in
-[the gap research](../research/2026-06-27-agent-doc-context-management-gaps.md);
-P1 is detailed in [the P1 implementation plan](../plans/2026-06-27-doc-templates-p1.md).
-The spec flips `draft → active` once the design is accepted. On completion: promote durable behavior into
+_Active._ Provenance is recorded in
+[the gap research](../research/2026-06-27-agent-doc-context-management-gaps.md).
+P1 shipped on 2026-06-30 and its durable behavior is promoted into
 [docgraph engine architecture](../architecture/docgraph-engine.md) § Governance &
-lifecycle engines, set `Status: implemented`, then retire via `doc-retirer`.
+lifecycle engines. The remaining active phases are P2 (first-class
+`issue`/`decision` kinds), P3 (advisory-capable conformance), P4 (migration), and
+the provisional `Audience` field. When all phases are implemented: set `Status:
+implemented`, then retire via `doc-retirer`.

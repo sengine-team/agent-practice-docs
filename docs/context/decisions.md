@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-25
-Last verified: 2026-06-25
+Last verified: 2026-06-30
 Kind: process
 Level: I1
 ---
@@ -14,7 +14,7 @@ Level: I1
 - **Kind:** process
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-06-25
+- **Last verified:** 2026-06-30
 - **Read when:** you need the durable rationale behind a past decision before
   changing related behavior.
 - **Search terms:** decisions log, rationale, durable decisions, append-only,
@@ -347,3 +347,11 @@ shell privilege, whereas the MCP surface is the one a less-trusted agent drives.
 - Removal commit: branch `chore/retire-implemented-arch-source` (merged to `main`)
 - Rationale kept: `docs/architecture/discovery-indexing.md` § Check performance (no plan-unique durable content beyond the spec)
 - Remaining work: none
+
+### 2026-06-30 Retired: P1 — Doc Templates, `docgraph new` & Routing — Implementation Plan
+- Old path: `docs/plans/2026-06-27-doc-templates-p1.md`
+- Outcome: implemented
+- Superseded by: `docs/architecture/lifecycle-engines.md` § Engines
+- Removal commit: branch `docs/post-merge-lifecycle`
+- Rationale kept: `docs/architecture/lifecycle-engines.md` § Engines (authoring scaffolds) + Evidence; active remaining phases stay in `docs/specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md`
+- Remaining work: P2 first-class `issue`/`decision` kinds; P3 advisory-capable conformance; P4 conformance migration; provisional `Audience` retrieval field

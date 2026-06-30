@@ -29,6 +29,16 @@ lives in [completion-gate](completion-gate.md).
 
 ## Engines
 
+- **Authoring scaffolds** (`src/docgraph/scaffold_doc.py`, `src/docgraph/cli.py`)
+  provide `docgraph new <kind> <slug>` for the P1 authored kinds `research`,
+  `spec`, `plan`, and `runbook`. The renderer owns the explicit irregular
+  kind-to-folder map (`research` → `docs/research`, `spec` → `docs/specs`,
+  `plan` → `docs/plans`, `runbook` → `docs/runbooks`) and status defaults
+  (`research`/`runbook` active, `spec`/`plan` draft), strips the
+  `docgraph: ignore` template marker, substitutes metadata tokens, refuses
+  overwrites, supports `--dry-run`, and can append a best-effort inbound link.
+  `decision` has a template but is not accepted by `docgraph new` until the
+  first-class kind lands.
 - **Index health** (`src/docgraph/index_health.py`) compares the DB baseline to
   current discovery **without rebuilding first**; non-mutating. Lifecycle
   candidates are docs whose parsed status is `implemented`/`retired`/`superseded`/
@@ -114,9 +124,13 @@ discrepancy is visible rather than silently swallowed.
 
 ## Evidence
 
-- Code: `src/docgraph/index_health.py`, `abandonment.py`, `conflicts.py`,
-  `cleanup.py`, `doc_retire.py`, `migrate.py`, `checks.py`, `issues.py`,
-  `indexer.py`.
-- Tests: `tests/test_index_health.py`, `test_abandonment.py`, `test_conflicts.py`,
-  `test_cleanup.py`, `test_doc_retire.py`, `test_checks.py`, `test_migrate.py`.
-- Verified: 2026-06-30 via `docgraph check --strict` (clean) on this repo.
+- Code: `src/docgraph/scaffold_doc.py`, `cli.py`; `src/docgraph/index_health.py`,
+  `abandonment.py`, `conflicts.py`, `cleanup.py`, `doc_retire.py`, `migrate.py`,
+  `checks.py`, `issues.py`, `indexer.py`.
+- Tests: `tests/test_scaffold_doc.py`, `test_index_health.py`,
+  `test_abandonment.py`, `test_conflicts.py`, `test_cleanup.py`,
+  `test_doc_retire.py`, `test_checks.py`, `test_migrate.py`.
+- Artifacts: `docs/{research,specs,plans,runbooks,decisions}/TEMPLATE.md`
+  authoring templates, each excluded from indexing by `<!-- docgraph: ignore -->`.
+- Verified: 2026-06-30 via `make test` (802 passed / 2 skipped) and
+  `docgraph check --strict` (clean) on this repo.

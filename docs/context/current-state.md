@@ -72,19 +72,18 @@ Level: I1
   `docgraph check` reference-scan-gating spec + its P1/P2 plans, 4 docs) alongside
   decomposing the architecture monolith. See [decisions](decisions.md)
   § Doc Retirement.
-- **Doc-templates P1 shipped** on branch `feat/doc-templates-p1` (2026-06-30).
+- **Doc-templates P1 shipped and was promoted** (2026-06-30).
   Delivered: five per-kind authoring templates (`docs/{research,specs,plans,runbooks,decisions}/TEMPLATE.md`,
   each `docgraph: ignore`-marked); the `docgraph new <kind> <slug>` scaffolder
   (`src/docgraph/scaffold_doc.py` + CLI wired in `cli.py`), valid kinds
   `{research, spec, plan, runbook}`; and an "Authoring by kind" routing table in
   `DOCGRAPH.md` + `skills/using-docgraph/SKILL.md`. Full suite 802 passed / 2
-  skipped; `docgraph check --strict` → 0 issues. The plan
-  ([docs/plans/2026-06-27-doc-templates-p1.md](../plans/2026-06-27-doc-templates-p1.md))
-  and design spec
+  skipped; `docgraph check --strict` → 0 issues. Durable behavior lives in
+  [lifecycle-engines](../architecture/lifecycle-engines.md) § Engines. The P1
+  implementation plan was retired after promotion; the design spec
   ([docs/specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md](../specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md))
-  remain `active`/`draft` pending a doc-retirer/spec-lifecycle sweep post-merge.
-  Deferred to later phases: **P2** first-class `issue`/`decision` kinds; **P3** the
-  advisory-capable conformance validator (`required_section_live_status_severity`);
+  is active for later phases: **P2** first-class `issue`/`decision` kinds; **P3**
+  the advisory-capable conformance validator (`required_section_live_status_severity`);
   **P4** the conformance-migration profile and the provisional `Audience` field.
   Tracked in [intent-map](intent-map.md) § Active bets.
 
@@ -92,8 +91,8 @@ Level: I1
 
 - Test suite lives under `tests/` (e.g. `test_hybrid.py`, `test_embed_daemon.py`,
   `test_doc_retire.py`, `test_search.py`, `test_cli.py`, `test_server.py`,
-  `test_scaffold_doc.py`). **802 passed / 2 skipped** on `feat/doc-templates-p1`
-  (40 new scaffold tests added; 2 skips are semantic-env-gated).
+  `test_scaffold_doc.py`). **802 passed / 2 skipped** at the P1 merge (40 new
+  scaffold tests added; 2 skips are semantic-env-gated).
 - **Engine gap (resolved, v0.5.0):** the status-source conflict that let a stale
   Agent Index bullet silently override frontmatter and hide implemented docs is
   fixed — `detect_field_conflicts` emits an advisory `field_conflict` and
