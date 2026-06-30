@@ -47,8 +47,9 @@ semantic lifecycle decision.
 
 1. Run `git status --porcelain` and identify dirty files before edits.
 2. Read `DOCGRAPH.md` and the relevant `docgraph.toml` roots/excludes.
-3. Use `docgraph check` or MCP `list_issues_tool` when cleanup responds to
-   docgraph findings. Do not recreate issue lists manually.
+3. Call the `docgraph_check` (or `docgraph_list_issues`) MCP tool when cleanup
+   responds to docgraph findings (CLI fallback: `docgraph check`). Do not recreate
+   issue lists manually.
 4. If a cleanup candidate may require retirement or retention judgment, stop
    and reroute to `doc-retirer`.
 
@@ -76,8 +77,8 @@ rewrites, lifecycle declarations, or context updates into cleanup.
 
 Run the narrow check that proves the cleanup did not change meaning:
 
-- `docgraph check --advisory` or `docgraph check --strict` for docgraph-managed
-  docs.
+- Call the `docgraph_check` MCP tool (`advisory=true` or `strict=true`) for
+  docgraph-managed docs — CLI fallback: `docgraph check --advisory` / `--strict`.
 - Targeted tests or packaging validation when plugin artifacts changed.
 - `git diff --check` for whitespace cleanup.
 

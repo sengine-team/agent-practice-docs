@@ -13,6 +13,20 @@ stage it so it indexes cleanly — unless it is build-consumption markdown
 (templates, generated fragments), which you exclude via `docgraph.toml` or a
 top-of-file `<!-- docgraph: ignore -->` marker.
 
+## Tool access: prefer MCP
+
+When the docgraph MCP server is connected, call the `docgraph_*` MCP tools rather
+than shelling out to the `docgraph` CLI — the tools return structured objects (no
+exit-code parsing) and avoid a subprocess. Use the CLI only when:
+
+- you are a Bash-only subagent without MCP tools, or
+- the MCP server is not connected / docgraph is not installed, or
+- the command has no MCP equivalent (`docgraph warm`).
+
+CLI exit codes map to MCP fields: a non-zero `docgraph check` ⇄ the
+`docgraph_check` object reporting blocking issues; `handoff active` exit 2/3 ⇄ the
+`others` / `malformed` fields of `docgraph_handoff_active`.
+
 Before task actions:
 
 1. Find the repo root. Read `DOCGRAPH.md` when it exists.

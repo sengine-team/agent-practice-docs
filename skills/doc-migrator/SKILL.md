@@ -24,6 +24,12 @@ serialized gates. Per-doc classification is fanned out; per-doc writes are not.
 controller/worker mechanics — fresh subagent per unit, inputs curated precisely,
 records handed back as files, model chosen per role.
 
+**Tool access:** the controller runs in the main loop and prefers the `docgraph_*`
+MCP tools (see using-docgraph § Tool access). The fanned-out analyzer subagents are
+Bash-only and lack MCP tools, so any docgraph call inside a subagent prompt uses the
+`docgraph` CLI — the controller still attaches each path's `docgraph_check` issues to
+the work-list itself, so analyzers normally need no docgraph call at all.
+
 **Analyzer fan-out (Steps 1–2, read-only, parallel).** Once Step 1 has assembled
 the in-scope doc set with each path's `docgraph check` issues attached, dispatch
 one read-only analyzer subagent per doc (or small batch), concurrently. Each
@@ -65,10 +71,11 @@ serial loop over docs, stop and fan out the analyzer.
    were not created or explicitly touched by the migration.
 3. Read the migration runbook if the user names one. If no runbook is named,
    use this skill plus `docgraph check` as the migration plan.
-4. Use `docgraph check` or MCP `list_issues_tool` as the source of truth for
-   `dangling`, `stale`, `contradiction`, `legacy_unverified`,
-   `missing_frontmatter`, `missing_section`, `schema_skew`, and
-   `workflow_config` findings. Do not recreate those issue lists manually.
+4. From the controller, call the `docgraph_check` (or `docgraph_list_issues`) MCP
+   tool as the source of truth for `dangling`, `stale`, `contradiction`,
+   `legacy_unverified`, `missing_frontmatter`, `missing_section`, `schema_skew`,
+   and `workflow_config` findings (CLI fallback: `docgraph check`). Do not recreate
+   those issue lists manually.
 5. Inspect `docgraph.toml`. If `[workflow]` is absent or disabled, do not claim
    a legacy migration is complete; either add the workflow config under the
    runbook's authorization or emit the required config changes in the plan.
@@ -83,7 +90,7 @@ serial loop over docs, stop and fan out the analyzer.
 Collect:
 - Git base/range for the migration branch or worktree.
 - Configured doc roots from `docgraph.toml`.
-- Current `docgraph check` output.
+- Current `docgraph_check` output (MCP tool; CLI fallback: `docgraph check`).
 - Any ledger, decision log, or runbook named by the user.
 
 Emit the initial counts before editing: indexed docs, legacy-unverified docs,
@@ -174,9 +181,9 @@ Each remaining item must include:
 
 ### Step 6 - Verify and emit manifest
 
-Run:
-- `docgraph reindex` or MCP `reindex`
-- `docgraph check --strict`
+Run (from the controller, preferring MCP):
+- the `docgraph_reindex` MCP tool (CLI fallback: `docgraph reindex`)
+- the `docgraph_check` MCP tool with `strict=true` (CLI fallback: `docgraph check --strict`)
 - A parsed final issue count for migration-relevant non-error issues:
   `legacy_unverified`, `stale`, `contradiction`, `missing_frontmatter`,
   `missing_section`, and `workflow_config`

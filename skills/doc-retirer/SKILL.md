@@ -25,11 +25,12 @@ Use `doc-cleanup` instead only when the task is purely mechanical cleanup.
 3. Read `DOCGRAPH.md`, the target document, inbound references, and the relevant
    process docs: `docs/process/spec-lifecycle.md` and
    `docs/process/context-curation.md`.
-4. Use `docgraph neighbors <path>` or MCP `doc_neighbors` for link-impact
-   analysis. Do not guess inbound references.
-5. Use `docgraph check` or MCP `list_issues_tool` as the source of truth for
-   lifecycle issues such as `legacy_unverified`, stale docs, missing metadata,
-   missing sections, and dangling references.
+4. Call the `docgraph_neighbors` MCP tool for link-impact analysis (CLI fallback:
+   `docgraph neighbors <path>`). Do not guess inbound references.
+5. Call the `docgraph_check` (or `docgraph_list_issues`) MCP tool as the source of
+   truth for lifecycle issues such as `legacy_unverified`, stale docs, missing
+   metadata, missing sections, and dangling references (CLI fallback:
+   `docgraph check`).
 6. If `index_health`/`docgraph check` reports a `field_conflict` on `status` for a
    candidate doc, do NOT classify or retire it. Run `status-reconciler` first; a
    status-conflicted doc's resolved status is unreliable.
@@ -84,10 +85,11 @@ For fully implemented specs:
 4. Extract residual intent into `docs/context/intent-map.md` as deferred or
    blocked work. Append durable decisions to `docs/context/decisions.md` with
    rationale and evidence.
-5. Run the link-impact / doc_neighbors check. Update inbound references so they
+5. Run the link-impact check (the `docgraph_neighbors` MCP tool). Update inbound references so they
    point to the architecture doc or tombstone and do not become dangling.
-6. Run `docgraph reindex` and `docgraph check --strict`; fix dangling references
-   before proceeding.
+6. Call the `docgraph_reindex` then `docgraph_check` (`strict=true`) MCP tools
+   (CLI fallback: `docgraph reindex` and `docgraph check --strict`); fix dangling
+   references before proceeding.
 7. Set spec status to `retired`, set associated plan status only when evidence
    proves the outcome, delete the spec by default, and write a tombstone entry
    to `docs/context/decisions.md`.

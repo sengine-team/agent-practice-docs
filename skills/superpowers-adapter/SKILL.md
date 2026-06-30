@@ -105,12 +105,13 @@ If no spec was implemented, skip this step.
 
 ### Postflight Step 3 — context-curator
 Invoke the `context-curator` skill. The curator will detect what changed via
-`docgraph check` / `list_issues_tool` and update the authored context docs
+the `docgraph_check` / `docgraph_list_issues` MCP tools and update the authored context docs
 (`current-state.md`, `intent-map.md`, `decisions.md`) where durable truth
 changed.
 
-### Postflight Step 4 — docgraph check --strict (+ reindex)
-Run `docgraph check --strict`. This is the integrity gate — the write is not
+### Postflight Step 4 — docgraph_check strict (+ reindex)
+Call the `docgraph_check` MCP tool with `strict=true` (CLI fallback:
+`docgraph check --strict`). This is the integrity gate — the write is not
 durable until this passes (zero blocking issues). If issues are found, fix
 them before proceeding.
 
@@ -132,8 +133,10 @@ emit a one-line manifest naming the files considered.
 
 ### Postflight Step 6 — Completion verification
 
-- Completion verification: after any `.md` change, reindex same-turn and run
-  `docgraph check --baseline <session snapshot>`; a newly introduced `dangling`
+- Completion verification: after any `.md` change, reindex same-turn (the
+  `docgraph_reindex` MCP tool) and call `docgraph_check` with `baseline=<session
+  snapshot>` (CLI fallback: `docgraph check --baseline <session snapshot>`); a
+  newly introduced `dangling`
   blocks the completion claim, new advisories (field_conflict, orphan,
   legacy_unverified) must be surfaced and acknowledged. The docgraph plugin
   SessionStart/Stop hooks enforce this automatically; this clause is the manual

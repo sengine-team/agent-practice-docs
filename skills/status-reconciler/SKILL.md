@@ -15,8 +15,9 @@ lifecycle candidate is flagged "status conflict — reconcile before acting".
 2. Read `DOCGRAPH.md`, the target doc, and its evidence. Consult
    `docs/process/spec-lifecycle.md` for lifecycle policy and
    `docs/process/context-curation.md` for authored context updates.
-3. Use `docgraph check` / `index_health` as the source of truth for conflicts —
-   never hand-list them.
+3. Call the `docgraph_check` / `docgraph_index_health` MCP tools as the source of
+   truth for conflicts (CLI fallback: `docgraph check` / `index_health`) — never
+   hand-list them.
 
 ## Scope
 
