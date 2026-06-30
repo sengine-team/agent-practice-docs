@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-25
-Last verified: 2026-06-26
+Last verified: 2026-06-30
 Kind: process
 Level: I1
 ---
@@ -14,7 +14,7 @@ Level: I1
 - **Kind:** process
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-06-26
+- **Last verified:** 2026-06-30
 - **Read when:** deciding what to build next, or checking whether a direction is
   active, deferred, rejected, blocked, or needs an owner decision.
 - **Search terms:** intent map, active bets, deferred work, rejected directions,
@@ -30,14 +30,6 @@ Level: I1
   a conformance validator (reuses `missing_section` + new advisory `missing_audience`),
   and an incremental, human-gated conformance-migration skill. Phased P1–P4. See
   [the design spec](../specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md).
-- **Async semantic via background daemon** (`draft`, 2026-06-26) — pin the MCP
-  server to a light `[vec]` extra (fast install → tools register immediately;
-  lexical now) and move all torch-heavy semantic (deps install + bge-m3 download)
-  into a background daemon launched via its own `uvx[semantic]`. Semantic tools
-  become non-blocking, returning a `preparing` status (stage/started_at/elapsed)
-  until ready, then full hybrid. Fixes the Claude "connected but no tools" cold-
-  start AND the blocking model download, while keeping semantic. See
-  [the design spec](../specs/2026-06-26-async-semantic-daemon-design.md).
 - **Docgraph-provided durable memory surface** (`active`, proposed 2026-06-25) —
   a repo-committed, docgraph-governed memory store that agents write durable
   insights to, instead of per-machine harness memory files that are not
@@ -59,6 +51,13 @@ Level: I1
 > were retired into [architecture](../architecture/docgraph-engine.md) § Governance
 > & lifecycle engines on 2026-06-26; their forward-looking residue is in Deferred
 > work below.
+>
+> The **async semantic daemon** and the **`docgraph check` reference-scan gating +
+> incremental CLI build** both shipped and were retired into architecture on
+> 2026-06-30 — the daemon into
+> [retrieval-semantic](../architecture/retrieval-semantic.md), the check-perf work
+> into [discovery-indexing](../architecture/discovery-indexing.md) § Check
+> performance.
 
 ## Deferred work
 
@@ -98,16 +97,17 @@ Level: I1
 
 ## Open issues
 
-- **`docgraph check` fixed cost + advisory noise** (`active` / **Open**, Medium,
-  2026-06-27) — `check` rebuilds the whole index every CLI run (no cache; mtime-gating
-  lives only in the server), so a 400+-doc repo pays ~7–8s, dominated by per-doc
-  parse + a repo-wide source scan — not the ~677 advisories (which block no gate).
-  Interim mitigation shipped as orchestrator guidance (run-once-pass-evidence +
-  baseline + `reference_exclude`); code fixes (gate the reference scan for error-only
-  runs; mtime-gated incremental build) want a follow-up spec. See
-  [the issue report](../issues/2026-06-27-docgraph-check-fixed-cost-and-advisory-noise.md).
+- None open.
 
 ### Recently resolved
+
+- **`docgraph check` fixed cost + advisory noise** (`retired` / Resolved, was
+  Medium, 2026-06-27) — `check` rebuilt the whole index every CLI run and ran a
+  repo-wide reference scan as dead work for error-only runs. Resolved by the
+  reference-scan gate (`reference_edges`/`--blocking-only`) and the incremental
+  parse-cache CLI build; durable behavior now lives in
+  [discovery-indexing](../architecture/discovery-indexing.md) § Check performance.
+  See [the issue report](../issues/2026-06-27-docgraph-check-fixed-cost-and-advisory-noise.md).
 
 - **Semantic search falls back to lexical despite a built embedding index**
   (`retired` / Resolved in **v0.5.4**, was High, 2026-06-26) — found under

@@ -39,10 +39,39 @@ for the subsystem map.
 - **MCP read boundary.** Body fetches run node-gating and path-escape safety
   before any body work, so a read cannot escape the configured roots.
 
+## Check performance: reference-scan gating & incremental build
+
+`docgraph check` rebuilds in a fresh CLI process (no cross-invocation server
+cache), so in a large repo the dominant costs are per-doc parse and the repo-wide
+reference scan. Two mechanisms keep that cheap without changing results.
+
+- **Reference-scan gating.** The repo-wide non-`.md` reference scan exists only to
+  resolve `orphan` (no-inbound-link) findings, so `build_index` takes a
+  `reference_edges` flag (`src/docgraph/indexer.py`) that skips the scan entirely
+  when no consumer needs it. The CLI derives `want_orphan` from the requested
+  check types and passes `reference_edges=want_orphan`; an error-only or
+  `--blocking-only` run skips the scan as dead work.
+- **`--blocking-only` check mode.** `docgraph check --blocking-only` restricts the
+  run to the blocking-capable types (`checks.py` `blocking_capable_types()` is the
+  authoritative set), which both shrinks the work and lets the reference scan be
+  skipped. It is mutually exclusive with explicit `--types` and `--advisory`.
+- **Incremental CLI build.** The fresh-process build caches the raw per-doc parse
+  (`src/docgraph/parse_cache.py`) and re-derives everything else
+  (`src/docgraph/db_baseline.py`), so an unchanged corpus reparses nothing while
+  staying behaviorally identical to a cold build. The `check` command runs with
+  `cache=True`; invalidation falls back to a full build on any mismatch. A
+  property test pins byte-for-byte equivalence between incremental and cold builds.
+
 ## Evidence
 
-- Code: `src/docgraph/discover.py`, `config.py`, `references.py`, `indexer.py`,
-  `path_safety.py`.
+- Code: `src/docgraph/discover.py`, `config.py`, `references.py`, `indexer.py`
+  (`reference_edges` gate), `path_safety.py`; `checks.py`
+  (`blocking_capable_types`), `cli.py` (`--blocking-only`, `cache=True`),
+  `parse_cache.py`, `db_baseline.py` (incremental build).
 - Tests: `tests/test_discover.py`, `test_config.py`, `test_references.py`,
-  `test_indexer.py`, `test_path_safety.py`.
-- Verified: 2026-06-30 via `docgraph check --strict` (clean) on this repo.
+  `test_indexer.py`, `test_path_safety.py`; `test_checks.py`,
+  `test_parse_cache.py`, `test_db_baseline.py`,
+  `test_incremental_equivalence.py`, `test_hybrid_incremental.py` (equivalence +
+  incremental build).
+- Verified: 2026-06-30 via `docgraph check --strict` (clean) on this repo; full
+  suite 762 passed / 2 skipped at commit `08b96ea`.

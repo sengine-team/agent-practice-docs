@@ -62,7 +62,8 @@ Detail: [read-surface.md](read-surface.md).
 Discovery walks configured roots/include globs under git/fs mode; build-consumption
 markdown opts out via `exclude` glob or a `<!-- docgraph: ignore -->` marker; a
 repo-wide scanner resolves non-markdown `refers_to` edges as reference evidence;
-body fetches are path-escape-safe. Detail:
+body fetches are path-escape-safe; and the CLI `check` gates the reference scan
+(`--blocking-only`) and runs an incremental parse-cache build for speed. Detail:
 [discovery-indexing.md](discovery-indexing.md).
 
 ## Governance & lifecycle engines

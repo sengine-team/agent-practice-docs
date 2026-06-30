@@ -1,8 +1,8 @@
 ---
-Status: active
+Status: retired
 Owner: docgraph
 Created: 2026-06-27
-Last verified: 2026-06-27
+Last verified: 2026-06-30
 Kind: issue
 Level: I1
 ---
@@ -12,9 +12,9 @@ Level: I1
 ## Agent Index
 
 - **Kind:** issue
-- **Status:** active
+- **Status:** retired
 - **Level:** I1
-- **Resolution:** Open
+- **Resolution:** Resolved (2026-06-30)
 - **Severity:** Medium — no correctness/gate failure; fixed cost + signal-to-noise
   in subagent-orchestrated workflows.
 - **Affected version:** `docgraph-mcp` current (post-`v0.5.4`), measured via
@@ -182,12 +182,14 @@ controller's evidence.
 
 ## Resolution
 
-_Open._ Root cause confirmed by profiling (see § Evidence). Interim mitigation
-(baseline + reference_exclude/roots + orchestrator run-once-pass-evidence) ships as
-guidance immediately. The code fixes (gate the reference scan for error-only runs;
-mtime-gated incremental CLI build) are designed in
-[the incremental-and-scan-gating spec](../specs/2026-06-27-docgraph-check-incremental-and-scan-gating-design.md).
-On fix: set
-frontmatter + Agent Index `Status: retired`, link the resolving commit/spec here,
-move the intent-map pointer to "Resolved", and route retirement through
-`doc-retirer`.
+**Resolved (2026-06-30).** Root cause confirmed by profiling (see § Evidence). The
+interim mitigation (baseline + reference_exclude/roots + orchestrator
+run-once-pass-evidence) shipped as guidance; the code fixes then landed: the
+repo-wide reference scan is now gated (`reference_edges` flag /
+`docgraph check --blocking-only` skip it for error-only runs) and the CLI build is
+incremental (raw-parse cache + full re-derivation, equivalence-tested). The
+durable behavior now lives in
+[docgraph engine architecture](../architecture/discovery-indexing.md)
+§ Check performance: reference-scan gating & incremental build. The design spec and
+P1/P2 plans that produced it were promoted there and retired (see
+[decisions](../context/decisions.md) § Doc Retirement).

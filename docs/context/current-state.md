@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-25
-Last verified: 2026-06-26
+Last verified: 2026-06-30
 Kind: process
 Level: I1
 ---
@@ -14,7 +14,7 @@ Level: I1
 - **Kind:** process
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-06-26
+- **Last verified:** 2026-06-30
 - **Read when:** starting any session in this repo, to learn what matters now,
   what is in flight, and where the risk is.
 - **Search terms:** current state, operational digest, in-flight work, release
@@ -24,25 +24,29 @@ Level: I1
 
 - **Architecture is the single source of truth.** How the engine works today —
   retrieval, semantic daemon, repo-wide discovery, the token-efficient read
-  surface, governance/lifecycle engines, and the lifecycle model — lives in
-  [docgraph engine architecture](../architecture/docgraph-engine.md). The design
-  specs and implementation plans that produced it have been promoted there and
-  retired (see [decisions](decisions.md) § Doc Retirement).
-- **v0.5.4 is the current release** — fixes semantic search silently serving
-  lexical-only despite a fully-built embedding index. Root cause (confirmed by
-  live runtime evidence): `chunk_doc` emitted empty heading-only sections that the
-  indexer embedded as identical `embed("")` vectors; 27 such duplicates poisoned
-  vector KNN so fusion collapsed to a constant ~0.5 score. Compounding it, the
-  health surface was blind: `docgraph_status` returned hardcoded
-  `backend:"lexical"`/`embeddings_available:false`, actively tore down the live
-  hybrid backend on every call, and swallowed serving errors. v0.5.4 ships:
-  DB-derived torch-free status truth, a non-destructive `status`, surfaced
-  serving fallbacks (`semantic_error`/`semantic_warning`), a scoped embed-daemon
-  reaper (no more idle-TTL zombie), and the `chunk_doc` empty-section fix. Existing
-  poisoned indexes self-heal on the first reindex after upgrade. The durable
-  behavior now lives in
-  [docgraph engine architecture](../architecture/docgraph-engine.md) § Retrieval &
-  semantic stack.
+  surface, governance/lifecycle engines, and the lifecycle model — lives under
+  [docs/architecture/](../architecture/docgraph-engine.md). As of 2026-06-30 it is
+  a C1 **overview/map** (`docgraph-engine.md`) plus seven focused subsystem docs
+  (retrieval-semantic, read-surface, discovery-indexing, lifecycle-engines,
+  mcp-cli-parity, completion-gate, handoffs), each with its own Agent Index and
+  Evidence block. The design specs and implementation plans that produced it have
+  been promoted there and retired (see [decisions](decisions.md) § Doc Retirement).
+- **v0.5.7 is the current release.** The recent line of work (v0.5.5–v0.5.7)
+  delivered the MCP/CLI handoff parity surface and hardened it: v0.5.5 added the
+  `docgraph_handoff_*` MCP tools + `docgraph_list_issues`; **v0.5.6** added
+  path-traversal guards (`validate_repo_relative_path`/`_base`) on every handoff
+  MCP tool arg; **v0.5.7** made live-handoff-dir exclusion a hard engine built-in
+  (`discover.HARD_EXCLUDE_GLOBS`), replacing the per-repo `exclude` footgun. The
+  plugin is installed at v0.5.7 on the Claude + Codex hosts. Full suite 762 passed
+  / 2 skipped at `08b96ea`; `docgraph check --strict` → 0 issues.
+- **v0.5.4** fixed semantic search silently serving lexical-only despite a
+  fully-built embedding index: `chunk_doc` emitted empty heading-only sections the
+  indexer embedded as identical `embed("")` vectors, poisoning vector KNN so
+  fusion collapsed to a constant score; the health surface was also blind and
+  destructive. v0.5.4 shipped DB-derived torch-free status truth, a non-destructive
+  `status`, surfaced serving fallbacks, a scoped embed-daemon reaper, and the
+  empty-section fix. Durable behavior lives in
+  [retrieval-semantic](../architecture/retrieval-semantic.md).
 - **v0.5.3** was the cold-start fix, made honest: `install.sh` pre-warms the
   plugin's `uvx [semantic]` env (torch) **and** downloads the bge-m3 model at
   install time via `docgraph warm`, streaming the download live and reporting from
@@ -57,16 +61,23 @@ Level: I1
   tools); both surfaces share repo-root resolution and issue shape — see the
   [architecture doc](../architecture/docgraph-engine.md).
 - The repo's interim self-spec is [docs/specs/0001-self.md](../specs/0001-self.md)
-  — a deliberate placeholder until a full architecture spec replaces it. It is
-  now the only doc under `docs/specs/`.
+  — a deliberate placeholder until a full architecture spec replaces it.
 
 ## In-flight work
 
-- **None.** Two retirement sweeps have promoted every implemented spec/plan into
-  the architecture doc and removed them: the first (15 docs) and a second this
-  session (the v0.5.0 governance + v0.5.4 semantic-serving sets, 10 docs).
-  `docs/plans/` is empty and `docs/specs/0001-self.md` is the only spec. See
-  [decisions](decisions.md) § Doc Retirement and [intent-map](intent-map.md).
+- **No implemented spec/plan is left un-retired.** Three retirement sweeps have
+  promoted every shipped spec/plan into the architecture docs and removed them: the
+  first (15 docs), a second (the v0.5.0 governance + v0.5.4 semantic-serving sets,
+  10 docs), and a third on 2026-06-30 (the async-semantic-daemon spec and the
+  `docgraph check` reference-scan-gating spec + its P1/P2 plans, 4 docs) alongside
+  decomposing the architecture monolith. See [decisions](decisions.md)
+  § Doc Retirement.
+- **One active design remains unbuilt** (not retired, intentionally): **Agent doc
+  templates, taxonomy & conformance** — [the design spec](../specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md)
+  and its [P1 plan](../plans/2026-06-27-doc-templates-p1.md). Only `docs/issues/TEMPLATE.md`
+  exists; `docgraph new`, the first-class `issue`/`decision` kinds, the per-kind
+  template set, and the conformance validator are not implemented. Tracked in
+  [intent-map](intent-map.md) § Active bets.
 
 ## Tests / risk
 

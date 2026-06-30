@@ -278,3 +278,72 @@ shell privilege, whereas the MCP surface is the one a less-trusted agent drives.
   exclude regression + archive-stays-discoverable); full suite 762 passed / 2 skipped,
   ruff + basedpyright clean; live `docgraph check --strict` → 0 issues on this repo, 2026-06-30.
 - **Remaining work:** none.
+
+### 2026-06-30 — Decompose the architecture monolith + retire the third implemented spec/plan set
+
+- **Context:** `docs/architecture/docgraph-engine.md` had grown to a ~320-line
+  monolith covering six unevenly-sized subsystems, and three `draft` specs/plans
+  still sat in `docs/specs/`/`docs/plans/` describing behavior whose code had since
+  shipped — contradicting the architecture's own "historical sources retired" claim
+  and a stale `current-state.md` (which asserted v0.5.4 + empty plans).
+- **Decision:** (1) Decompose `docgraph-engine.md` into a C1 overview/map plus seven
+  subsystem docs (retrieval-semantic, read-surface, discovery-indexing,
+  lifecycle-engines, mcp-cli-parity, completion-gate, handoffs), content-preserving,
+  each with its own Agent Index + Evidence; the overview keeps the original H2
+  heading names so existing `§` references still resolve. (2) Verify implementation
+  per cluster against code/tests, then promote-and-retire only the genuinely shipped
+  set: the async-semantic-daemon spec (covered by `retrieval-semantic.md`) and the
+  `docgraph check` reference-scan-gating spec + its P1/P2 plans (promoted into
+  `discovery-indexing.md` § Check performance, newly authored from their durable
+  content). (3) Mark the `docgraph check` fixed-cost issue `retired`/Resolved.
+  (4) Leave the **Agent doc templates / taxonomy** spec + its P1 plan ACTIVE — only
+  `docs/issues/TEMPLATE.md` exists; `docgraph new`, first-class `issue`/`decision`
+  kinds, the per-kind template set, and the conformance validator are unbuilt
+  (`scaffold.py` serves `context-init`, not this feature). Tracked in intent-map.
+- **Rationale:** Smaller, well-bounded docs are easier to read and maintain, and the
+  per-doc Evidence keeps each subsystem independently verifiable. Retiring only
+  evidence-backed implemented docs (not the unbuilt design) follows the doc-retirer
+  policy; leaving the templates work active prevents losing real deferred intent.
+- **Evidence:** `docs/architecture/{docgraph-engine,retrieval-semantic,read-surface,discovery-indexing,lifecycle-engines,mcp-cli-parity,completion-gate,handoffs}.md`;
+  implementing code under `src/docgraph/` (`embed_daemon.py`; `indexer.py`
+  `reference_edges`, `cli.py` `--blocking-only`/`cache=True`, `checks.py`
+  `blocking_capable_types`, `parse_cache.py`, `db_baseline.py`) + tests
+  (`test_embed_daemon.py`, `test_checks.py`, `test_parse_cache.py`,
+  `test_db_baseline.py`, `test_incremental_equivalence.py`, `test_hybrid_incremental.py`);
+  the per-doc tombstones below.
+- **Remaining work:** Agent doc templates / taxonomy (P1–P4) remains unbuilt; see
+  intent-map § Active bets.
+
+#### Doc Retirement (tombstones)
+
+### 2026-06-30 Retired: Async Semantic via Background Daemon — Design
+- Old path: `docs/specs/2026-06-26-async-semantic-daemon-design.md`
+- Outcome: implemented (daemon shipped; `embed_daemon.py`, `DOCGRAPH_SEMANTIC_MODE`, split extras)
+- Superseded by: `docs/architecture/retrieval-semantic.md`
+- Removal commit: branch `chore/retire-implemented-arch-source` (merged to `main`)
+- Rationale kept: `docs/architecture/retrieval-semantic.md` (§ Single shared embedding daemon) + its Evidence block
+- Remaining work: none (residual risks already in intent-map § Deferred work)
+
+### 2026-06-30 Retired: Faster `docgraph check` — Reference-Scan Gating & Incremental CLI Build — Design
+- Old path: `docs/specs/2026-06-27-docgraph-check-incremental-and-scan-gating-design.md`
+- Outcome: implemented (reference_edges gate, `--blocking-only`, incremental parse-cache build)
+- Superseded by: `docs/architecture/discovery-indexing.md` § Check performance
+- Removal commit: branch `chore/retire-implemented-arch-source` (merged to `main`)
+- Rationale kept: `docs/architecture/discovery-indexing.md` § Check performance + its Evidence block
+- Remaining work: none
+
+### 2026-06-30 Retired: P1 — Reference-Scan Gating & `--blocking-only` — Implementation Plan
+- Old path: `docs/plans/2026-06-27-check-perf-p1.md`
+- Outcome: implemented
+- Superseded by: `docs/architecture/discovery-indexing.md` § Check performance
+- Removal commit: branch `chore/retire-implemented-arch-source` (merged to `main`)
+- Rationale kept: `docs/architecture/discovery-indexing.md` § Check performance (no plan-unique durable content beyond the spec)
+- Remaining work: none
+
+### 2026-06-30 Retired: P2 — Incremental CLI Build (Raw-Parse Cache) — Implementation Plan
+- Old path: `docs/plans/2026-06-27-check-perf-p2.md`
+- Outcome: implemented
+- Superseded by: `docs/architecture/discovery-indexing.md` § Check performance
+- Removal commit: branch `chore/retire-implemented-arch-source` (merged to `main`)
+- Rationale kept: `docs/architecture/discovery-indexing.md` § Check performance (no plan-unique durable content beyond the spec)
+- Remaining work: none
