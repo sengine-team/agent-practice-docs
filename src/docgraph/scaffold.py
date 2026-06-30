@@ -151,6 +151,11 @@ reference_exclude = {DEFAULT_REFERENCE_EXCLUDE}
 "specs/**" = {{ kind = "spec", status = "active" }}
 "plans/**" = {{ kind = "plan", status = "active" }}
 "architecture/**" = {{ kind = "architecture", status = "built" }}
+"process/**" = {{ kind = "process", status = "active" }}
+"research/**" = {{ kind = "research", status = "active" }}
+"runbooks/**" = {{ kind = "runbook", status = "active" }}
+"issues/**" = {{ kind = "issue", status = "active" }}
+"decisions/**" = {{ kind = "decision", status = "active" }}
 
 # rules are ON; run `make`/CI with `docgraph check --advisory` until the baseline is clean, then drop --advisory.
 [workflow]

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from docgraph.config import Config
 from docgraph.infer import infer_attrs
 
@@ -15,6 +17,22 @@ def test_infer_archive():
     got = infer_attrs("docs/archive/old.md", cfg.infer_map)
     assert got["kind"] == "archive"
     assert got["status"] == "retired"
+
+
+def test_infer_issue_from_path() -> None:
+    cfg = Config()
+    got = infer_attrs("docs/issues/open.md", cfg.infer_map)
+    assert got["kind"] == "issue"
+    assert got["status"] == "active"
+    assert got["provenance"] == "inferred"
+
+
+def test_infer_decision_from_path() -> None:
+    cfg = Config()
+    got = infer_attrs("docs/decisions/adr.md", cfg.infer_map)
+    assert got["kind"] == "decision"
+    assert got["status"] == "active"
+    assert got["provenance"] == "inferred"
 
 
 def test_infer_unmatched_returns_provenance_only():

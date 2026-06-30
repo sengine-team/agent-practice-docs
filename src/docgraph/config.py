@@ -61,6 +61,9 @@ _DEFAULT_INFER: InferMap = {
     "architecture/**": {"kind": "architecture", "status": "built"},
     "process/**": {"kind": "process", "status": "active"},
     "research/**": {"kind": "research", "status": "active"},
+    "runbooks/**": {"kind": "runbook", "status": "active"},
+    "issues/**": {"kind": "issue", "status": "active"},
+    "decisions/**": {"kind": "decision", "status": "active"},
     "archive/**": {"kind": "archive", "status": "retired"},
 }
 

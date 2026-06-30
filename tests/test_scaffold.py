@@ -1,11 +1,16 @@
 """TDD tests for the context-init scaffold command."""
 
-from pathlib import Path
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 from typer.testing import CliRunner
 
 from docgraph.cli import app
 from docgraph.config import load_config
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 runner = CliRunner()
 
@@ -69,7 +74,7 @@ def test_context_init_never_overwrites(tmp_path: Path):
     assert (tmp_path / "docgraph.toml").read_text() == "schema_version = 1\nroots = ['docs']\n"
 
 
-def test_context_init_omits_archive_conventions(tmp_path: Path):
+def test_context_init_omits_archive_conventions(tmp_path: Path) -> None:
     res = runner.invoke(app, ["context-init", "--repo", str(tmp_path)])
     assert res.exit_code == 0, res.output
 
@@ -79,6 +84,14 @@ def test_context_init_omits_archive_conventions(tmp_path: Path):
     assert "docs/_archive" not in docgraph_text
     assert "docs/_archive" not in toml_text
     assert "archive/**" not in toml_text
+
+    cfg = load_config(tmp_path)
+    assert "issues/**" in cfg.infer_map
+    assert cfg.infer_map["issues/**"]["kind"] == "issue"
+    assert cfg.infer_map["issues/**"]["status"] == "active"
+    assert "decisions/**" in cfg.infer_map
+    assert cfg.infer_map["decisions/**"]["kind"] == "decision"
+    assert cfg.infer_map["decisions/**"]["status"] == "active"
 
 
 def test_scaffold_toml_roundtrips_through_load_config(tmp_path: Path):

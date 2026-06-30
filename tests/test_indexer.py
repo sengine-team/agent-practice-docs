@@ -109,6 +109,29 @@ def test_decision_kind_coerces_without_warning(tmp_path: Path) -> None:
     assert not any("kind:" in warning for warning in node.parse_warnings)
 
 
+def test_issue_and_decision_paths_infer_first_class_kinds(tmp_path: Path) -> None:
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/issues/open.md": "# Open issue\n",
+            "docs/decisions/adr.md": "# Decision record\n",
+        },
+    )
+
+    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
+
+    issue = idx.graph.nodes["docs/issues/open.md"]
+    decision = idx.graph.nodes["docs/decisions/adr.md"]
+    assert issue.kind is not None
+    assert issue.kind.value == "issue"
+    assert issue.status is not None
+    assert issue.status.value == "active"
+    assert decision.kind is not None
+    assert decision.kind.value == "decision"
+    assert decision.status is not None
+    assert decision.status.value == "active"
+
+
 def test_inverted_level_range_emits_warning(tmp_path: Path):
     """A node with Level: I2-I0 (inverted range) should get a parse_warning (cleanup C3)."""
     make_git_repo(
