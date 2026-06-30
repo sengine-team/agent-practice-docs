@@ -734,6 +734,40 @@ def build_server(repo: Path) -> FastMCP:
                 hits.append({"line_no": h.line_no, "label": h.label, "snippet": h.snippet})
         return hits
 
+    @mcp.tool()
+    def docgraph_handoff_retire(
+        predecessor: str,
+        successor: str,
+        archive_dir: str = "docs/_archive/handoff",
+        confirm: bool = False,
+        repo: str | None = None,
+    ) -> McpObject:
+        """Archive the predecessor handoff under archive_dir; requires confirm=True."""
+        resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
+        if not confirm:
+            raise ValueError("handoff retire requires confirm=True")
+        dest = handoff.retire_handoff(
+            resolved_repo / predecessor,
+            successor,
+            resolved_repo / archive_dir,
+            datetime.now(timezone.utc),
+        )
+        return {"archived": dest.relative_to(resolved_repo).as_posix()}
+
+    @mcp.tool()
+    def docgraph_handoff_prune(
+        archive_dir: str = "docs/_archive/handoff",
+        keep: int = 20,
+        confirm: bool = False,
+        repo: str | None = None,
+    ) -> McpObject:
+        """Delete all but the newest `keep` archived handoffs; requires confirm=True."""
+        resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
+        if not confirm:
+            raise ValueError("handoff prune requires confirm=True")
+        pruned = handoff.prune_archive(resolved_repo / archive_dir, keep)
+        return {"pruned": [p.relative_to(resolved_repo).as_posix() for p in pruned]}
+
     if not all(
         callable(tool)
         for tool in (
@@ -757,6 +791,8 @@ def build_server(repo: Path) -> FastMCP:
             docgraph_handoff_active,
             docgraph_handoff_check_pointers,
             docgraph_handoff_scan,
+            docgraph_handoff_retire,
+            docgraph_handoff_prune,
         )
     ):
         raise RuntimeError("MCP tool registration failed")

@@ -44,6 +44,8 @@ CANONICAL_MCP_TOOLS = {
     "docgraph_handoff_active",
     "docgraph_handoff_check_pointers",
     "docgraph_handoff_scan",
+    "docgraph_handoff_retire",
+    "docgraph_handoff_prune",
 }
 
 
@@ -1658,3 +1660,91 @@ def test_docgraph_handoff_name_uses_slug(tmp_path: Path) -> None:
     )
     obj = _mcp_object(raw)
     assert str(obj["filename"]).endswith("-my-topic.md")
+
+
+def test_docgraph_handoff_retire_requires_confirm(tmp_path: Path) -> None:
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = _repo(tmp_path)
+    pred = repo / "docs" / "handoff" / "old.md"
+    pred.parent.mkdir(parents=True)
+    pred.write_text("---\nstatus: active\n---\n\nold\n")
+    mcp = build_server(repo)
+    with pytest.raises(ToolError, match="confirm=True"):
+        asyncio.run(
+            mcp.call_tool(
+                "docgraph_handoff_retire",
+                {"repo": str(repo), "predecessor": str(pred), "successor": "new.md"},
+            )
+        )
+    assert pred.exists()  # not mutated without confirm
+
+
+def test_docgraph_handoff_retire_archives_with_confirm(tmp_path: Path) -> None:
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = _repo(tmp_path)
+    pred = repo / "docs" / "handoff" / "old.md"
+    pred.parent.mkdir(parents=True)
+    pred.write_text("---\nstatus: active\n---\n\nold\n")
+    mcp = build_server(repo)
+    raw = asyncio.run(
+        mcp.call_tool(
+            "docgraph_handoff_retire",
+            {
+                "repo": str(repo),
+                "predecessor": str(pred),
+                "successor": "new.md",
+                "confirm": True,
+            },
+        )
+    )
+    obj = _mcp_object(raw)
+    assert obj["archived"] == "docs/_archive/handoff/old.md"
+    assert not pred.exists()
+    assert (repo / "docs/_archive/handoff/old.md").exists()
+
+
+def test_docgraph_handoff_prune_requires_confirm(tmp_path: Path) -> None:
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = _repo(tmp_path)
+    adir = repo / "docs" / "_archive" / "handoff"
+    adir.mkdir(parents=True)
+    for i in range(3):
+        (adir / f"a{i}.md").write_text("x")
+    mcp = build_server(repo)
+    with pytest.raises(ToolError, match="confirm=True"):
+        asyncio.run(mcp.call_tool("docgraph_handoff_prune", {"repo": str(repo), "keep": 1}))
+    assert len(list(adir.glob("*.md"))) == 3
+
+
+def test_docgraph_handoff_prune_deletes_with_confirm(tmp_path: Path) -> None:
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = _repo(tmp_path)
+    adir = repo / "docs" / "_archive" / "handoff"
+    adir.mkdir(parents=True)
+    for name in ("a0.md", "a1.md", "a2.md"):
+        (adir / name).write_text("x")
+    mcp = build_server(repo)
+    raw = asyncio.run(
+        mcp.call_tool(
+            "docgraph_handoff_prune",
+            {"repo": str(repo), "keep": 1, "confirm": True},
+        )
+    )
+    obj = _mcp_object(raw)
+    assert obj["pruned"] == [
+        "docs/_archive/handoff/a0.md",
+        "docs/_archive/handoff/a1.md",
+    ]
+    assert len(list(adir.glob("*.md"))) == 1
