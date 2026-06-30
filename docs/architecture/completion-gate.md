@@ -36,12 +36,17 @@ blocks the stop (exit 2) only on a **newly introduced** `dangling`, surfacing ne
 `field_conflict`/`orphan`/`legacy_unverified` advisories on stderr without
 blocking — pre-existing debt never blocks. It honors `stop_hook_active` to avoid
 loops and degrades to non-blocking on any missing-snapshot/git/docgraph error. The
-script is stdlib-only; `scripts/build_plugin.py` (`_copy_hooks`) packages both
-files into the plugin artifact.
+hook derives the docgraph CLI runner from the installed plugin manifest, translating
+the `docgraph-mcp` MCP server entry point to the `docgraph` CLI entry point, so
+local plugin installs use `uv run --project <checkout> ... docgraph` and
+repo-pinned installs use `uvx --from <pin> docgraph`. The script is stdlib-only;
+`scripts/build_plugin.py` (`_copy_hooks`) packages both files into the plugin
+artifact.
 
 ## Evidence
 
 - Code: `scripts/completion_gate.py`, `hooks/hooks.json`, `scripts/build_plugin.py`
   (`_copy_hooks`).
 - Tests: `tests/test_completion_gate.py`.
-- Verified: 2026-06-30 via `docgraph check --strict` (clean) on this repo.
+- Verified: 2026-06-30 via `docgraph check --strict` (clean) on this repo and
+  installed Codex hook `--snapshot` / `--gate` smoke tests.

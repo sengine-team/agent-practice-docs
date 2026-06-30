@@ -78,11 +78,6 @@ Level: I1
   scalar comparison and can false-positive a `field_conflict` against `2026-06-26`.
   Accepted (YAGNI) when the temporal fix shipped; revisit only if such dates appear
   in practice.
-- **Completion-gate uvx pin + live hook smoke test** — `scripts/completion_gate.py`
-  shells PATH `docgraph` and degrades to non-blocking on uvx-only installs where
-  it is not on PATH (the `uvx --from <plugin pin> docgraph` runner is still a
-  `TODO`); and the plugin hook has not been verified with one live SessionStart/Stop
-  fire on a real install (only the standalone script + packaging are unit-tested).
 - **Zero-window daemon reaper** — the shipped reaper waits the recorded pid with
   `WNOHANG`, leaving a brief zombie between idle-TTL self-exit and the next
   `status`/`daemon_status`/`ensure_daemon` call (accepted; idempotent; bounded by
@@ -111,6 +106,14 @@ Level: I1
   parse-cache CLI build; durable behavior now lives in
   [discovery-indexing](../architecture/discovery-indexing.md) § Check performance.
   See [the issue report](../issues/2026-06-27-docgraph-check-fixed-cost-and-advisory-noise.md).
+
+- **Completion-gate uvx pin + live hook smoke test** (`retired` / Resolved in
+  **v0.5.8**, was Deferred, 2026-06-30) — `scripts/completion_gate.py` now derives
+  the docgraph CLI runner from the installed plugin MCP manifest, translating the
+  `docgraph-mcp` server entry point to the `docgraph` CLI entry point for both
+  local `uv run --project ...` and repo-pinned `uvx --from ...` installs. The
+  installed Codex Stop hook was smoke-tested with `--snapshot` and `--gate`
+  exiting 0.
 
 - **Semantic search falls back to lexical despite a built embedding index**
   (`retired` / Resolved in **v0.5.4**, was High, 2026-06-26) — found under

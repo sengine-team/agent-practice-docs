@@ -31,14 +31,16 @@ Level: I1
   mcp-cli-parity, completion-gate, handoffs), each with its own Agent Index and
   Evidence block. The design specs and implementation plans that produced it have
   been promoted there and retired (see [decisions](decisions.md) § Doc Retirement).
-- **v0.5.7 is the current release.** The recent line of work (v0.5.5–v0.5.7)
-  delivered the MCP/CLI handoff parity surface and hardened it: v0.5.5 added the
-  `docgraph_handoff_*` MCP tools + `docgraph_list_issues`; **v0.5.6** added
-  path-traversal guards (`validate_repo_relative_path`/`_base`) on every handoff
-  MCP tool arg; **v0.5.7** made live-handoff-dir exclusion a hard engine built-in
-  (`discover.HARD_EXCLUDE_GLOBS`), replacing the per-repo `exclude` footgun. The
-  plugin is installed at v0.5.7 on the Claude + Codex hosts. Full suite 762 passed
-  / 2 skipped at `08b96ea`; `docgraph check --strict` → 0 issues.
+- **v0.5.8 is the current release.** It carries the post-v0.5.7 doc-template
+  P1/P2 work and fixes the completion gate to run the plugin-pinned docgraph
+  command instead of relying on `docgraph` from `PATH`. The prior release line
+  (v0.5.5–v0.5.7) delivered the MCP/CLI handoff parity surface and hardened it:
+  v0.5.5 added the `docgraph_handoff_*` MCP tools + `docgraph_list_issues`;
+  **v0.5.6** added path-traversal guards (`validate_repo_relative_path`/`_base`)
+  on every handoff MCP tool arg; **v0.5.7** made live-handoff-dir exclusion a
+  hard engine built-in (`discover.HARD_EXCLUDE_GLOBS`), replacing the per-repo
+  `exclude` footgun. The plugin is installed at v0.5.8 on the Claude + Codex
+  hosts. Full suite 811 passed / 2 skipped; `docgraph check --strict` -> 0 issues.
 - **v0.5.4** fixed semantic search silently serving lexical-only despite a
   fully-built embedding index: `chunk_doc` emitted empty heading-only sections the
   indexer embedded as identical `embed("")` vectors, poisoning vector KNN so
@@ -93,8 +95,8 @@ Level: I1
 
 - Test suite lives under `tests/` (e.g. `test_hybrid.py`, `test_embed_daemon.py`,
   `test_doc_retire.py`, `test_search.py`, `test_cli.py`, `test_server.py`,
-  `test_scaffold_doc.py`). **802 passed / 2 skipped** at the P1 merge (40 new
-  scaffold tests added; 2 skips are semantic-env-gated).
+  `test_scaffold_doc.py`). **811 passed / 2 skipped** before the v0.5.8 release
+  tag; 2 skips are semantic-env-gated.
 - **Engine gap (resolved, v0.5.0):** the status-source conflict that let a stale
   Agent Index bullet silently override frontmatter and hide implemented docs is
   fixed — `detect_field_conflicts` emits an advisory `field_conflict` and
