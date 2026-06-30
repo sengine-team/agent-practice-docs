@@ -4,3 +4,4 @@ __pycache__/
 .docgraph/
 dist/
 .claude/
+.worktrees/
