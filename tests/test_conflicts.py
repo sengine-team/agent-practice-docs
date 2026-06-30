@@ -13,7 +13,7 @@ def c_status() -> FieldConflict:
     return FieldConflict(field="status", agent_index="draft", frontmatter="implemented")
 
 
-def _fields(conflicts):
+def _fields(conflicts: list[FieldConflict]) -> set[str]:
     return {c.field for c in conflicts}
 
 

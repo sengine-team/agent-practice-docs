@@ -1,9 +1,11 @@
+from __future__ import annotations
+
 from pathlib import Path
 
 from docgraph.config import SCHEMA_VERSION, load_config
 
 
-def test_workflow_abandonment_config_parses(tmp_path):
+def test_workflow_abandonment_config_parses(tmp_path: Path):
     from docgraph.config import load_config
 
     (tmp_path / "docgraph.toml").write_text(

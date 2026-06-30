@@ -6,17 +6,23 @@ from docgraph.abandonment import AbandonmentMetric, compute_abandonment, subject
 from docgraph.config import AbandonmentConfig
 
 
-def _m(**kw):
-    base = dict(
-        doc_anchor=date(2026, 1, 1),
-        age_days=400,
-        subject_churn=100,
-        subject_velocity=10.0,
-        cfg=AbandonmentConfig(),
-        freshness_days=30,
+def _m(
+    *,
+    doc_anchor: date = date(2026, 1, 1),
+    age_days: int = 400,
+    subject_churn: int = 100,
+    subject_velocity: float = 10.0,
+    cfg: AbandonmentConfig | None = None,
+    freshness_days: int = 30,
+) -> AbandonmentMetric:
+    return compute_abandonment(
+        doc_anchor=doc_anchor,
+        age_days=age_days,
+        subject_churn=subject_churn,
+        subject_velocity=subject_velocity,
+        cfg=cfg if cfg is not None else AbandonmentConfig(),
+        freshness_days=freshness_days,
     )
-    base.update(kw)
-    return compute_abandonment(**base)
 
 
 def test_candidate_when_both_conditions_hold():
