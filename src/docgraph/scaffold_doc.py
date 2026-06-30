@@ -14,7 +14,7 @@ from pathlib import Path
 # ─── Public maps ──────────────────────────────────────────────────────────────
 
 #: Maps P1 kind → target folder. Folders are irregularly pluralised; never
-#: derive from kind name directly (e.g. "runbook" → "runbooks", not "runbooks").
+#: derive from kind name directly (e.g. "runbook" → "docs/runbooks", not "docs/runbook").
 KIND_DIRS: dict[str, str] = {
     "research": "docs/research",
     "spec": "docs/specs",

@@ -3,6 +3,7 @@ from __future__ import annotations
 import dataclasses
 import enum
 import json as _json
+import os
 import sys
 from collections.abc import Sequence
 from datetime import datetime, timezone
@@ -466,8 +467,6 @@ def new_doc(
 
     # Append inbound link to the governed target doc.
     if link_target is not None:
-        import os
-
         rel_link = os.path.relpath(out_path, link_target.parent)
         title = slug.replace("-", " ").title()
         link_target.write_text(
