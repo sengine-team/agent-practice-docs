@@ -1,13 +1,13 @@
 ---
-kind: handoff
-status: "active"
+kind: archive
+status: retired
+owner: "CT"
 created: "2026-06-30"
-created_at: "2026-06-30T16:34:15Z"
-owner: CT
-branch: main
-base_commit: "08b96ead940f289fca216ec45d587163e2f93a84"
-supersedes: "2026-06-30-153540-backlog-cleared-retire-and-security.md"
+last_verified: "2026-06-30"
 ---
+
+> **Retired — superseded by `docs/handoff/2026-06-30-200211-build-doc-templates-plan-existing-state-deep-dive.md`.**
+
 
 # Handoff — v0.5.6 + v0.5.7 shipped; handoffs now excluded by engine default
 
