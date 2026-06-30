@@ -553,7 +553,7 @@ def _last_verified(
 
 def _lifecycle_candidate_status(doc: _DocHealth, config: Config) -> str | None:
     block = doc.parsed.agent_index if config.convention == "agent-index" else None
-    declared = []
+    declared: list[str] = []
     for source in (block, doc.parsed.metadata):
         if source is not None and "status" in source:
             coerced = _coerce_status(source.get("status"))
