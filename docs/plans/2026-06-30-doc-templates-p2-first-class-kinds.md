@@ -245,7 +245,8 @@ P2 deliberately does not modify `[workflow.required_sections]`, `checks.py`, or 
 
 - [ ] **Step 3: Add failing context-init scaffold assertions**
 
-  In `tests/test_scaffold.py`, extend the existing `[infer] section` assertions:
+  In `tests/test_scaffold.py`, extend the existing `[infer] section` assertions in
+  `test_context_init_omits_archive_conventions`:
 
   ```python
   assert "issues/**" in cfg.infer_map
@@ -261,7 +262,7 @@ P2 deliberately does not modify `[workflow.required_sections]`, `checks.py`, or 
   Run:
 
   ```bash
-  uv run pytest -q tests/test_infer.py::test_infer_issue_from_path tests/test_infer.py::test_infer_decision_from_path tests/test_indexer.py::test_issue_and_decision_paths_infer_first_class_kinds tests/test_scaffold.py::test_context_init_writes_docgraph_toml
+  uv run pytest -q tests/test_infer.py::test_infer_issue_from_path tests/test_infer.py::test_infer_decision_from_path tests/test_indexer.py::test_issue_and_decision_paths_infer_first_class_kinds tests/test_scaffold.py::test_context_init_omits_archive_conventions
   ```
 
   Expected: inference/scaffold assertions fail until defaults are added.
