@@ -1,13 +1,13 @@
 ---
-kind: handoff
-status: "active"
+kind: archive
+status: retired
+owner: "CT"
 created: "2026-06-30"
-created_at: "2026-06-30T22:20:38Z"
-owner: CT
-branch: main
-base_commit: "876afa38cff46e050785b93e474e3c7e375d5877"
-supersedes: "2026-06-30-200211-build-doc-templates-plan-existing-state-deep-dive.md"
+last_verified: "2026-06-30"
 ---
+
+> **Retired — superseded by `docs/handoff/2026-06-30-233827-doc-templates-p2-shipped-next-p3.md`.**
+
 
 # Handoff — doc-templates P1 shipped & merged; next: post-merge status flip + P2
 
