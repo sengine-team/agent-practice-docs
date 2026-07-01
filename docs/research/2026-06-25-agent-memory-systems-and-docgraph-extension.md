@@ -25,6 +25,14 @@ Level: I1
   Cline Memory Bank, user memory, repo memory, cross-container memory,
   promote memory to doc.
 
+## Goal
+
+Determine whether and how docgraph-mcp should add a second memory layer for
+agent/session memory alongside its existing repo-doc retrieval, and how to
+separate cross-repo user-preference memory from repo-bound memory. This research
+is intended to unblock the design of a docgraph memory extension; the full
+framing is in Research Question below.
+
 ## Research Question
 
 docgraph-mcp already owns repo documentation retrieval and governance:
@@ -42,6 +50,16 @@ The proposed extension is a second memory layer for agent/session memory:
 The main design pressure is scope separation: user preference memory should
 travel across repos and containers, while repo memory should stay bound to the
 repo unless explicitly promoted into governed documentation.
+
+## Method
+
+The research inspected the current docgraph-mcp source (embedding, chunking,
+hybrid retrieval, indexer, and config modules) to establish the reusable
+semantic core, and observed a local Claude Code auto-memory directory for shape.
+It then surveyed the public documentation of external memory and agent systems,
+including Claude Code, Codex, memsearch, MemPalace, Basic Memory, Mem0, Zep,
+Letta, LangGraph, and Cline, for reusable patterns. These findings are recorded
+in Local docgraph Facts, Current Memory Inputs, and External Patterns.
 
 ## Local docgraph Facts
 
@@ -87,6 +105,13 @@ GPU features to CPU", "owner gates design forks in prose", and
 "workflow-first", are examples of cross-repo user preference memory. They are
 included here as design inputs, not as a new standing instruction layer for
 this repo.
+
+## Evidence
+
+The evidence for this research is the local code inspection recorded in Local
+docgraph Facts and Current Memory Inputs, together with the external-system
+survey in External Patterns below. Each External Patterns subsection carries
+source links to the documentation it draws from.
 
 ## External Patterns
 
@@ -564,6 +589,14 @@ Default mapping:
 - architecture claims: require code, tests, existing docs, or explicit owner
   decision evidence.
 
+## Conclusions
+
+The research concludes that docgraph should build memory as a scoped recall
+layer over its existing semantic core, sharing the embedding daemon and chunking
+but using separate, scope-filtered memory tables rather than a flat memory pile
+or a second graph engine. It identifies promotion as the only path from raw
+memory into governed docs. The full synthesis is stated in Recommendation.
+
 ## Proposed docgraph V1
 
 V1 should be small and sharp:
@@ -594,6 +627,16 @@ MCP equivalents should be named explicitly, e.g. `docgraph_memory_search`,
 `docgraph_memory_show`, `docgraph_memory_wakeup`,
 `docgraph_memory_promote_plan`, and `docgraph_memory_promote_apply`.
 
+## Next steps
+
+The proposed V1 (see Proposed docgraph V1) is to index existing Claude Code and
+Codex memory files as read-only sources, expose memory
+status/reindex/search/show/wakeup plus promotion plan/apply, and reuse the
+existing embedding, chunking, and FTS code. V1 explicitly excludes automatic
+conversation capture, a second graph engine, and any automatic writes to memory
+outside explicit commands. Open Questions below lists the design decisions still
+to be resolved.
+
 ## Open Questions
 
 - Should V1 import Codex generated memory files directly, or treat Codex memory
@@ -606,6 +649,15 @@ MCP equivalents should be named explicitly, e.g. `docgraph_memory_search`,
   cross-container persistence?
 - How much evidence is enough to promote a memory to `active` process docs
   versus `draft` research/context?
+
+## What this does NOT establish
+
+This document is a design survey and recommendation; it does not deliver an
+implementation, benchmarks, or a committed decision, and the choices flagged in
+Open Questions remain unresolved. The indexed memory content it describes is
+treated as recall hints rather than verified repo truth, and nothing here
+establishes architecture or policy without the evidence-based promotion flow it
+proposes.
 
 ## Recommendation
 

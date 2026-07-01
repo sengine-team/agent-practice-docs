@@ -79,7 +79,7 @@ Repo under test: /workspaces/agentic-docs-maintainer/docgraph-mcp
 The server claims no embeddings are available; the index it points at contains a
 complete, valid embedding set. **The data is fine; the runtime serving path is broken.**
 
-## Evidence — reproduction & diagnosis
+## Evidence
 
 ### 1. Search is lexical-only (decisive discrimination test)
 A query with **zero lexical overlap** with the corpus but a clear semantic target:
@@ -121,7 +121,7 @@ extension is loaded into the connection.**
 - Later inspection of that pid: `State: Z (zombie)`, `PPid: 3811810` (the MCP
   server). The daemon exited (idle-TTL or crash) and the parent **never reaped it**.
 
-## Root-cause hypotheses (ranked)
+## Root-cause hypotheses
 
 Both produce identical symptoms; **server stderr is needed to confirm** (see Next steps).
 
@@ -149,7 +149,7 @@ exception is reduced to a silent lexical fallback with `semantic_error: null`.
 4. **`docgraph_reindex(semantic=true)` is a no-op** — 258 ms, builds/exposes nothing, raises nothing.
 5. **Embed daemon zombie leak** — the server does not reap the daemon after idle-TTL exit.
 
-## Recommended next steps
+## Next steps
 
 1. Capture the MCP server's **stderr/log** during a `docgraph_search` and a
    `docgraph_reindex(semantic=true)` — the swallowed exception (likely

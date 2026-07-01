@@ -56,7 +56,7 @@ DOCGRAPH.md: ABSENT at repo root
 skill: skills/using-docgraph/SKILL.md
 ```
 
-## Evidence — reproduction & diagnosis
+## Evidence
 
 ### 1. The skill depends on `DOCGRAPH.md`; the repo has none
 ```
@@ -85,7 +85,7 @@ source repo predates (or skipped) that scaffold and instead delegates rules via
 `AGENTS.md`/`CLAUDE.md` + `docgraph.toml`, so the skill's `DOCGRAPH.md` path was
 never satisfied here.
 
-## Root-cause hypotheses (ranked)
+## Root-cause hypotheses
 
 1. **(Most likely) Skill assumes `DOCGRAPH.md` always exists; absent-case path is
    under-specified.** Line 28 handles only the "user asked to bootstrap" case, not
@@ -105,7 +105,7 @@ never satisfied here.
 2. **The docgraph-mcp repo lacks a root `DOCGRAPH.md`** despite shipping a scaffold
    that generates one.
 
-## Recommended next steps
+## Next steps
 
 1. Decide the fix shape (skill-level vs repo-level — they are not mutually
    exclusive): amend `skills/using-docgraph/SKILL.md` so steps 1–2 and the line-10

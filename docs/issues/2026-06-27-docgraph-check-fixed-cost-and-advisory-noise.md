@@ -69,7 +69,7 @@ measured:         docgraph check --advisory --json --limit 2000  → ~6.9s
 profiled on this repo (16 docs): full CLI ~0.40s; build_index ~232ms
 ```
 
-## Evidence — reproduction & diagnosis
+## Evidence
 
 ### 1. CONFIRMED: `check` reindexes from scratch every run; no CLI cache
 
@@ -134,6 +134,14 @@ The session-level "slow" perception was a **third, dominant cause outside docgra
 review subagents re-running the full `check` instead of being handed the
 controller's evidence.
 
+## Root-cause hypotheses
+
+The causes are confirmed rather than open hypotheses (see § Root cause above):
+two co-primary, independent causes — no incremental CLI check (a full
+`build_index` every run) and advisory baseline noise — plus a dominant
+session-level cause outside docgraph, review subagents re-running the full
+`check`. All three were verified by profiling.
+
 ## Defects to fix
 
 1. **No mtime-gated incremental CLI build** — add cache reuse of `.docgraph/index.db`
@@ -149,7 +157,7 @@ controller's evidence.
    of consuming the controller's evidence (the dominant real-world cost). Fixed by
    guidance, not engine code (DOCGRAPH.md + `using-docgraph`).
 
-## Recommended next steps
+## Next steps
 
 1. **Today, zero code:** tighten `reference_exclude` / narrow `roots` in
    `docgraph.toml` (the repo-wide source scan is the dominant non-doc cost); use

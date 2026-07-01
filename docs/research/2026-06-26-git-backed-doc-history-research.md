@@ -43,6 +43,15 @@ ask questions such as:
 - "Find older docs that mentioned an API or operational rule that current docs
   no longer mention."
 
+## Goal
+
+Determine how docgraph-mcp should model and expose a future Git-backed
+document-history extension that lets an agent search documentation claims which
+may no longer be current, without eroding docgraph's role as a current-truth
+index. The research aims to unblock a design decision on whether and how to
+build such a historical retrieval subsystem, as elaborated in the Research
+Question above.
+
 ## Summary
 
 Doc history should be a separate index and search mode, not a new default
@@ -73,6 +82,16 @@ tables and tools:
 
 This preserves docgraph's current "what is true now?" surface while adding a
 clearly labeled "what did the docs say then?" surface.
+
+## Method
+
+The research was conducted by inspecting the current docgraph codebase and docs
+(README, the docgraph-engine architecture doc, and the indexer, hybrid, search,
+gitdiff, server, and cli modules) and by reviewing external primary Git
+documentation for reflog, gc, log, pretty-formats, diff, ls-tree, cat-file, and
+rev-list, all enumerated under Sources Used. It is a design and
+source-inspection study; no implementation, migration, or benchmarking was
+performed.
 
 ## Local docgraph Context
 
@@ -116,6 +135,15 @@ daemonized embeddings, repo resolution, path safety, and MCP/CLI patterns. The
 future extension should reuse these where they remain semantically correct, but
 not insert old snapshots into the existing `docs` current-truth table or current
 `Node` graph without a clear historical namespace.
+
+## Evidence
+
+The evidence base is the survey of existing docgraph retrieval primitives above
+(Local docgraph Context) together with the Git source model, proposed data
+model, retrieval-mode, and boundary analyses in the sections that follow, all
+grounded in the local repo modules and external Git documentation listed under
+Sources Used. The findings are analytical and design-level rather than
+experimental measurements.
 
 ## Why History Must Be a Separate Search Mode
 
@@ -803,6 +831,15 @@ Mitigations:
 Open question: should MCP clients require an explicit `history_intent=true` or
 similar parameter before returning historical body snippets?
 
+## Next steps
+
+Resolve the open design questions raised in Risks and Open Questions before any
+implementation — notably the default ref scope, whether a first version indexes
+full per-commit presence or only changed snapshots, how to bound index and
+embedding cost, how to handle unreachable or force-pushed commits and garbage
+collection, and how to handle privacy for deleted content. These are open items
+that this research does not yet decide.
+
 ## Research Position
 
 Docgraph should pursue Git-backed document history as a separate historical
@@ -821,6 +858,16 @@ as an optional local supplement with explicit caveats. Blob and chunk dedupe are
 central to keeping the index practical. Diff hunk indexing is important because
 many user questions are about when claims were introduced or removed, not just
 which old snapshot contained them.
+
+## Conclusions
+
+The research concludes that docgraph should pursue Git-backed document history
+as a separate historical retrieval subsystem, with authority separation
+(distinct tables, result types, commands, MCP tools, and labels) as the
+non-negotiable constraint, a Git object-history backbone, reflog only as an
+optional local supplement, and blob/chunk dedupe plus diff-hunk indexing as
+central concerns. This position is stated in full in Research Position above and
+remains conceptual rather than an implementation commitment.
 
 ## Sources Used
 
@@ -870,3 +917,12 @@ which old snapshot contained them.
   retrieving repository object contents and metadata.
 - [Git rev-list documentation](https://git-scm.com/docs/git-rev-list) - commit
   object listing by reachability and parent traversal.
+## What this does NOT establish
+
+This research does not provide an implementation plan or a committed schema —
+the proposed tables, commands, and MCP tools are explicitly conceptual — and it
+does not decide that the feature will be built, nor does it benchmark its index
+or embedding cost. It also does not cover a Series Engine Librarian
+artifact-history feature, which is scoped here as intentionally broader and
+separate from this docgraph extension.
+
