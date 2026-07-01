@@ -88,11 +88,11 @@ keep guidance in a separate HTML comment.
   `_first_key("audience", block, metadata, inferred)`
 
 **Steps:**
-- [ ] Tests: parse captures `- **Audience:** how-to` and frontmatter
+- [x] Tests: parse captures `- **Audience:** how-to` and frontmatter
       `Audience:` (normalized key `audience`); node default is `None`;
       indexer promotes agent_index over frontmatter; absent field stays `None`
       with no warning or finding.
-- [ ] Add `audience` to `Node`; promote in `_node_from`.
+- [x] Add `audience` to `Node`; promote in `_node_from`.
 
 ---
 
@@ -108,9 +108,9 @@ keep guidance in a separate HTML comment.
   (casefold scalar compare); nothing when equal or single-sourced
 
 **Steps:**
-- [ ] Tests: mismatch yields the conflict; case-only difference does not;
+- [x] Tests: mismatch yields the conflict; case-only difference does not;
       `"audience" in CONFLICT_FIELDS`.
-- [ ] Append `"audience"` to `CONFLICT_FIELDS`.
+- [x] Append `"audience"` to `CONFLICT_FIELDS`.
 
 ---
 
@@ -129,10 +129,10 @@ keep guidance in a separate HTML comment.
   `Tools.find_docs` → MCP `docgraph_search` → CLI `--audience`
 
 **Steps:**
-- [ ] Tests: compact and agent_index rows carry `audience` (null when unset);
+- [x] Tests: compact and agent_index rows carry `audience` (null when unset);
       `audiences=[…]` filters exactly like `kinds` (docs without the field are
       excluded when the filter is set); server tool and CLI flag thread it.
-- [ ] Add `SearchHit.audience`, `_compact_row`/snippet-row key, filter branch,
+- [x] Add `SearchHit.audience`, `_compact_row`/snippet-row key, filter branch,
       and the three signature threads.
 
 ---
@@ -152,8 +152,8 @@ keep guidance in a separate HTML comment.
   after the value
 
 **Steps:**
-- [ ] Uncomment all five lines; keep `# optional; values: …` guidance out of
+- [x] Uncomment all five lines; keep `# optional; values: …` guidance out of
       the parsed value.
-- [ ] Verify a doc scaffolded via `docgraph new plan tmp-probe --dry-run`-less
+- [x] Verify a doc scaffolded via `docgraph new plan tmp-probe --dry-run`-less
       run parses with `audience` set and strict check stays 0 (then remove the
       probe).
