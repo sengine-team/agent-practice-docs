@@ -67,6 +67,30 @@ def test_search_json_parity_with_mcp_tool(tmp_path: Path):
     assert _strip_stamp(cli_rows) == _strip_stamp(mcp_rows)
 
 
+def test_search_audience_flag_filters(tmp_path: Path):
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/a.md": (
+                "# Alpha\n\n## Agent Index\n\n"
+                "- **Kind:** spec\n- **Audience:** reference\n\nreader state\n"
+            ),
+            "docs/b.md": (
+                "# Beta\n\n## Agent Index\n\n"
+                "- **Kind:** spec\n- **Audience:** how-to\n\nreader state\n"
+            ),
+        },
+    )
+    result = runner.invoke(
+        app,
+        ["search", "reader state", "--audience", "reference", "--json", "--repo", str(repo)],
+    )
+    assert result.exit_code == 0, result.output
+    rows = json.loads(result.output)
+    paths = {row["path"] for row in rows}
+    assert paths == {"docs/a.md"}
+
+
 def test_search_json_parity_default_snippet_view(tmp_path: Path):
     from docgraph.server import build_tools
 
