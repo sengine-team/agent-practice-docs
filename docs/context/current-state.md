@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-25
-Last verified: 2026-06-30
+Last verified: 2026-07-01
 Kind: process
 Level: I1
 ---
@@ -14,7 +14,7 @@ Level: I1
 - **Kind:** process
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-06-30
+- **Last verified:** 2026-07-01
 - **Read when:** starting any session in this repo, to learn what matters now,
   what is in flight, and where the risk is.
 - **Search terms:** current state, operational digest, in-flight work, release
@@ -99,10 +99,14 @@ Level: I1
   missing required sections block `docgraph check --strict`. Generated-scaffold
   defaults for new repos stay advisory.
   Durable behavior lives in [lifecycle-engines](../architecture/lifecycle-engines.md)
-  § Engines. The P1/P2/P3/P4 implementation plans were retired after promotion; the design spec
+  § Engines. D7 shipped on 2026-07-01: the optional unvalidated `Audience`
+  reader-need field (parse from both sources, advisory `field_conflict` only,
+  surfaced + filterable in `find_docs`/CLI, template lines live) — durable
+  behavior in [read-surface](../architecture/read-surface.md). All phases are
+  complete; the implementation plans and the design spec
   ([docs/specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md](../specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md))
-  is active for one remaining phase: the provisional `Audience` field (D7).
-  Tracked in [intent-map](intent-map.md) § Active bets.
+  are retired in place with tombstones.
+  The bet is closed in [intent-map](intent-map.md).
 
 ## Tests / risk
 

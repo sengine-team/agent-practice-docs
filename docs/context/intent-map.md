@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-25
-Last verified: 2026-06-30
+Last verified: 2026-07-01
 Kind: process
 Level: I1
 ---
@@ -14,7 +14,7 @@ Level: I1
 - **Kind:** process
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-06-30
+- **Last verified:** 2026-07-01
 - **Read when:** deciding what to build next, or checking whether a direction is
   active, deferred, rejected, blocked, or needs an owner decision.
 - **Search terms:** intent map, active bets, deferred work, rejected directions,
@@ -22,7 +22,7 @@ Level: I1
 
 ## Active bets
 
-- **Agent doc templates, taxonomy & conformance** (`active`, 2026-06-27) — close
+- **Agent doc templates, taxonomy & conformance** (`done`, 2026-06-27 → 2026-07-01) — close
   the authoring-scaffold gap surfaced by
   [the gap research](../research/2026-06-27-agent-doc-context-management-gaps.md).
   P1 shipped on 2026-06-30: per-kind fill-in templates, `docgraph new <kind>
@@ -40,10 +40,14 @@ Level: I1
   flipped `required_section_live_status_severity` to `"error"` (see
   [decisions](decisions.md) § 2026-07-01 Conformance Migration). The D7 call
   went to BUILD on 2026-07-01 (owner go; agentic-docs-maintainer corpus shows
-  kind-vs-need divergence): the optional `Audience` retrieval field is in
-  flight per the [audience-field plan](../plans/2026-07-01-audience-field.md).
-  See
-  [the design spec](../specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md).
+  kind-vs-need divergence) and D7 shipped the same day: the optional
+  `Audience` retrieval field is live (plan:
+  [audience-field plan](../plans/2026-07-01-audience-field.md), retired after
+  promotion to [read-surface](../architecture/read-surface.md)). The
+  [design spec](../specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md)
+  is fully implemented and retired in place. Residual watch item: `Audience`
+  stays provisional in use — cut the field later if corpus use shows it never
+  diverges from `Kind`.
 - **Docgraph-provided durable memory surface** (`active`, proposed 2026-06-25) —
   a repo-committed, docgraph-governed memory store that agents write durable
   insights to, instead of per-machine harness memory files that are not
@@ -106,7 +110,12 @@ Level: I1
 
 ## Open issues
 
-- None open.
+- **doc-retirer apply defects** (`active` / Open, Medium, 2026-07-01) — the
+  retirement apply corrupts same-file spliced lines (stale byte offsets),
+  half-flips status (Agent Index bullet only), rejects bare requests that
+  planned clean, and rewrites archive/provenance links on keep-in-place
+  retirement. See
+  [the issue report](../issues/2026-07-01-doc-retirer-apply-defects.md).
 
 ### Recently resolved
 

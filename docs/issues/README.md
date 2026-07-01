@@ -75,6 +75,12 @@ can scope the fix without re-deriving it. See `TEMPLATE.md` (in this folder).
 
 ## Open issues
 
+- [2026-07-01 — doc-retirer apply corrupts spliced lines and half-flips status](2026-07-01-doc-retirer-apply-defects.md)
+  (`active` / **Open**, Medium) — keep-in-place retirement apply corrupted a
+  retained doc's Agent Index via stale byte offsets, flipped status in the
+  Agent Index bullet only (manufacturing a `field_conflict`), errored on
+  bare no-replacement requests that planned clean, and rewrote archive/
+  provenance links that never dangled. Hand-corrected in `b9186dc`.
 - [2026-06-26 — Semantic search silently falls back to lexical](2026-06-26-semantic-search-falls-back-to-lexical.md)
   (`active` / **Open**, High) — `[semantic]` index is fully built on disk (283
   bge-m3 vectors) but the server serves lexical-only with `embeddings_available:

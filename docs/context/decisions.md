@@ -425,3 +425,36 @@ shell privilege, whereas the MCP surface is the one a less-trusted agent drives.
 - Decision: implemented
 - Residual intent: Audience stays provisional in use: cut the field later if corpus use shows it never diverges from Kind.
 - Retained evidence: `docs/architecture/docgraph-engine.md`
+
+
+## 2026-07-01 D7 Audience Field Shipped
+
+- **Decision:** Build (not cut) the provisional D7 `Audience` reader-need
+  field, per the owner's go and the spec's own trigger: the agentic-docs-maintainer
+  corpus organizes docs by reader need where `Kind` doesn't reach
+  (`docs/manual/`, `docs/reference/`, `docs/walkthroughs/`, reference-used
+  research packets).
+- **What shipped:** optional UNVALIDATED string on the node (mirrors `owner`):
+  parsed from Agent Index or frontmatter (Agent Index wins), `"audience"` in
+  `CONFLICT_FIELDS` (advisory-only by construction), surfaced in every
+  `find_docs` row and filterable via `audiences` (MCP) / `--audience` (CLI),
+  five kind templates offer a suggested value with parse-safe guidance
+  comments. No conformance finding, no default-injection, no inference.
+- **Evidence:** `src/docgraph/{model,indexer,conflicts,search,server,cli}.py`;
+  16 new tests across `tests/test_{parse,model,indexer,conflicts,search,server,cli}.py`;
+  merge `c8b0efd`; full suite 846 passed / 2 skipped; `docgraph check --strict` 0.
+  Durable behavior: `docs/architecture/read-surface.md`.
+- **Residual:** the field stays provisional in use — cut it later if corpus
+  use shows it never diverges from `Kind`.
+- **Engine defects found during the retirement apply** (doc-retirer, plan
+  `920e5977`, all hand-corrected in merge `b9186dc`; tracked in
+  `docs/issues/2026-07-01-doc-retirer-apply-defects.md`):
+  1. reference-rewrite byte offsets go stale after the same file's
+     status-bullet edit, corrupting the spliced line;
+  2. the status flip writes only the Agent Index bullet, not frontmatter,
+     manufacturing a `status` `field_conflict`;
+  3. a bare request (no replacement) plans clean (`retire_keep_file`, no
+     blockers) but apply errors with "reference cannot be rewritten";
+  4. rewrites also target `docs/_archive/**` history and provenance links
+     whose prose then reads false — arguably rewrites should not fire at all
+     for keep-in-place retirement.
