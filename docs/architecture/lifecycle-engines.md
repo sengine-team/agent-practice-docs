@@ -45,6 +45,18 @@ lives in [completion-gate](completion-gate.md).
   Default inference maps `docs/issues/**` to `kind=issue,status=active` and
   `docs/decisions/**` to `kind=decision,status=active`, and generated
   `docgraph.toml` carries the same defaults for new repos.
+- **Required-section conformance** (`src/docgraph/config.py`,
+  `src/docgraph/checks.py`, `src/docgraph/scaffold.py`) validates configured
+  section headings per `node.kind`. Live-doc missing-section severity is controlled
+  by `CheckConfig.required_section_live_status_severity` (default `error`,
+  preserving legacy behavior); dead statuses continue to use
+  `required_section_dead_status_severity` (default `advisory`), and
+  `required_section_exclude` suppresses configured paths. This repo and generated
+  `docgraph.toml` opt into `required_section_live_status_severity = "advisory"`
+  before requiring sections for `research`, `plan`, `runbook`, `decision`, and
+  `issue`, so existing legacy-shaped docs surface as advisory `missing_section`
+  findings and `docgraph check --strict` remains non-blocking. Those advisories are
+  the work-list for the future conformance-migration profile.
 - **Index health** (`src/docgraph/index_health.py`) compares the DB baseline to
   current discovery **without rebuilding first**; non-mutating. Lifecycle
   candidates are docs whose parsed status is `implemented`/`retired`/`superseded`/
@@ -134,12 +146,17 @@ discrepancy is visible rather than silently swallowed.
   `abandonment.py`, `conflicts.py`, `cleanup.py`, `doc_retire.py`, `migrate.py`,
   `checks.py`, `issues.py`, `indexer.py`; `src/docgraph/model.py` (`issue` and
   `decision` `Kind` values), `config.py` and `scaffold.py` (default
-  `issues/**`/`decisions/**` inference).
+  `issues/**`/`decisions/**` inference, advisory live required-section severity,
+  and required-section defaults for authored kinds).
 - Tests: `tests/test_scaffold_doc.py`, `test_index_health.py`,
   `test_abandonment.py`, `test_conflicts.py`, `test_cleanup.py`,
   `test_doc_retire.py`, `test_checks.py`, `test_migrate.py`, `test_model.py`,
-  `test_infer.py`, `test_indexer.py`, `test_scaffold.py`.
+  `test_infer.py`, `test_indexer.py`, `test_config.py`,
+  `test_workflow_checks.py`, `test_scaffold.py`.
 - Artifacts: `docs/{research,specs,plans,runbooks,issues,decisions}/TEMPLATE.md`
   authoring templates, each excluded from indexing by `<!-- docgraph: ignore -->`.
 - Verified: 2026-06-30 via `make test` (808 passed / 2 skipped) and
   `docgraph check --strict` (clean) on this repo.
+- Verified P3: 2026-07-01 via `make test` (787 passed / 35 skipped) and
+  `docgraph check --strict --json` (`total=26`, all `advisory`,
+  `would_block_strict=false`) on this repo.

@@ -28,10 +28,11 @@ Level: I1
   P1 shipped on 2026-06-30: per-kind fill-in templates, `docgraph new <kind>
   <slug>` for `research`/`spec`/`plan`/`runbook`, and passive authoring routing.
   P2 shipped on 2026-06-30: first-class `issue`/`decision` kinds and default
-  inference for `docs/issues/**` and `docs/decisions/**`. Remaining active phases:
-  P3 advisory-capable conformance (`required_section_live_status_severity` +
-  advisory `missing_section` findings), P4 incremental human-gated conformance
-  migration, and the provisional optional `Audience` retrieval field. See
+  inference for `docs/issues/**` and `docs/decisions/**`. P3 shipped on
+  2026-07-01: live required-section severity is configurable and broad
+  required-section conformance is advisory/non-blocking, producing the D6
+  `missing_section` work-list. Remaining active phases: P4 incremental human-gated
+  conformance migration and the provisional optional `Audience` retrieval field. See
   [the design spec](../specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md).
 - **Docgraph-provided durable memory surface** (`active`, proposed 2026-06-25) —
   a repo-committed, docgraph-governed memory store that agents write durable

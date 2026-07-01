@@ -7,7 +7,7 @@ Kind: spec
 Level: C1
 Supersedes: N/A
 Promotes to: docs/architecture/docgraph-engine.md
-Disposition: Active — P1 templates, `docgraph new`, and authoring routing shipped 2026-06-30 and are promoted to architecture; P2 first-class issue/decision kinds shipped 2026-06-30; P3 advisory-capable conformance, P4 migration, and the provisional Audience field remain active.
+Disposition: Active — P1 templates, `docgraph new`, and authoring routing shipped 2026-06-30 and are promoted to architecture; P2 first-class issue/decision kinds shipped 2026-06-30; P3 advisory-capable conformance shipped 2026-07-01; P4 migration and the provisional Audience field remain active.
 ---
 
 # Agent Document Templates, Taxonomy & Conformance — Design
@@ -208,6 +208,10 @@ implementation plan is retired in [decisions](../context/decisions.md).
    machinery (`checks.py:176-204`, already keyed per `node.kind.value`, already
    excludable via `required_section_exclude`).
 
+Shipped 2026-07-01; durable behavior is promoted to
+[lifecycle architecture](../architecture/lifecycle-engines.md) § Engines and the
+implementation plan is retired in [decisions](../context/decisions.md).
+
 ### D6 — Incremental conformance-migration profile
 
 A new **`doc-migrator` profile** (not a new skill — mirrors how `doc-retirer` added
@@ -241,10 +245,10 @@ is explicitly **provisional**: if corpus use shows `Audience` never diverges fro
   parse-warning, adds `issue`/`decision` to `Kind`, and adds default path
   inference for `docs/issues/**` and `docs/decisions/**`. Adds no required
   sections; strict stays 0.
-- **P3 — severity knob, then advisory `required_sections`** (D5). Conformance
-  becomes *visible* but advisory; strict exits 0 because new findings are
-  non-blocking. Normal summaries may show advisory `missing_section` findings; the
-  strict invariant is `would_block_strict == false`.
+- **P3 — severity knob, then advisory `required_sections`** (D5). Shipped
+  2026-07-01: conformance is *visible* but advisory; strict exits 0 because new
+  findings are non-blocking. Normal summaries may show advisory `missing_section`
+  findings; the strict invariant is `would_block_strict == false`.
 - **P4 — conformance-migration profile** (D6), then optional per-repo opt-in to
   `error` severity. Debt is closed before it can block.
 - **`Audience` (D7)** rides P1/P2 as a pure optional field; provisional.
@@ -342,8 +346,8 @@ P1 shipped on 2026-06-30 and its durable behavior is promoted into
 lifecycle engines. P2 shipped on 2026-06-30: `issue` and `decision` are
 first-class `Kind` values, default inference covers `docs/issues/**` and
 `docs/decisions/**`, and no required sections or `docgraph new issue/decision`
-support were added. The remaining active phases are P3 (advisory-capable
-conformance, tracked by
-[the P3 implementation plan](../plans/2026-07-01-doc-templates-p3-advisory-conformance.md)),
-P4 (migration), and the provisional `Audience` field. When all phases are
-implemented: set `Status: implemented`, then retire via `doc-retirer`.
+support were added. P3 shipped on 2026-07-01: live required-section severity is
+configurable and repo/scaffold required-section defaults are advisory. The
+remaining active phases are P4 (migration) and the provisional `Audience` field.
+When all phases are implemented: set `Status: implemented`, then retire via
+`doc-retirer`.
