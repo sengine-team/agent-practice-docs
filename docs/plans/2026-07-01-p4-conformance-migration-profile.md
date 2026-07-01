@@ -1,5 +1,5 @@
 ---
-Status: active
+Status: implemented
 Owner: CT
 Created: 2026-07-01
 Last verified: 2026-07-01
@@ -17,7 +17,7 @@ Level: I1
 ## Agent Index
 
 - **Kind:** plan
-- **Status:** active
+- **Status:** implemented
 - **Level:** I1
 - **Last verified:** 2026-07-01
 - **Read when:** implementing or reviewing the D6 conformance-migration profile
