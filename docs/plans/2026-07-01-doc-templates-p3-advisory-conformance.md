@@ -43,7 +43,8 @@ The load-bearing invariant is phase order: tests and implementation first prove 
 - Do not create a new finding type; reuse `missing_section`.
 - Do not start P4 migration work in this plan.
 - Use test-first implementation for every behavior change.
-- Keep this repo's strict docgraph check at `total=0` after the advisory defaults land.
+- Keep this repo's strict docgraph check non-blocking after the advisory defaults
+  land; normal summaries may show advisory `missing_section` findings.
 - Do not modify or revert unrelated dirty plugin-packaging changes in the main checkout.
 
 ---
@@ -311,7 +312,8 @@ uv run docgraph reindex --repo "$(pwd -P)"
 uv run docgraph check --repo "$(pwd -P)" --strict --summary
 ```
 
-Expected: `total=0`.
+Expected: exit code 0. If advisory `missing_section` findings are present, confirm
+JSON summary reports `"would_block_strict": false`.
 
 ---
 
@@ -343,4 +345,6 @@ make test
 uv run docgraph check --repo "$(pwd -P)" --strict --summary
 ```
 
-Expected: full test suite passes and strict docgraph check reports `total=0`.
+Expected: full test suite passes and strict docgraph check exits 0. Advisory
+`missing_section` findings may remain as the D6 migration work-list; they must not
+block strict.

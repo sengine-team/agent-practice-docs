@@ -242,7 +242,9 @@ is explicitly **provisional**: if corpus use shows `Audience` never diverges fro
   inference for `docs/issues/**` and `docs/decisions/**`. Adds no required
   sections; strict stays 0.
 - **P3 — severity knob, then advisory `required_sections`** (D5). Conformance
-  becomes *visible* but advisory; strict stays 0 because new findings are advisory.
+  becomes *visible* but advisory; strict exits 0 because new findings are
+  non-blocking. Normal summaries may show advisory `missing_section` findings; the
+  strict invariant is `would_block_strict == false`.
 - **P4 — conformance-migration profile** (D6), then optional per-repo opt-in to
   `error` severity. Debt is closed before it can block.
 - **`Audience` (D7)** rides P1/P2 as a pure optional field; provisional.
@@ -274,10 +276,11 @@ is explicitly **provisional**: if corpus use shows `Audience` never diverges fro
   `missing_section` on `--strict`** (no required sections added yet).
 - **D5:** with `required_section_live_status_severity = "error"` (default) a live
   doc missing a required section is a **blocking** finding (locks today's behavior);
-  with `"advisory"` the same doc is non-blocking and `--strict` stays 0;
-  dead-status and excluded paths behave as before. **Regression for the verified
-  flaw:** populating `required_sections[research]` under `"advisory"` leaves
-  `--strict` at 0 on this repo's two live research docs; under `"error"` it blocks —
+  with `"advisory"` the same doc is non-blocking and `--strict` exits 0, while
+  normal summaries still show the advisory findings; dead-status and excluded paths
+  behave as before. **Regression for the verified flaw:** populating
+  `required_sections[research]` under `"advisory"` leaves this repo's live research
+  docs non-blocking (`would_block_strict == false`); under `"error"` they block —
   proving the knob is load-bearing.
 - **D6:** the profile consumes findings (not a hand-list); proposed edits are
   minimal and human-gated; a batch run leaves the index strict-clean; flipping to
