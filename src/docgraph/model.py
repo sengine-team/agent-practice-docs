@@ -71,6 +71,7 @@ class Node(BaseModel):
     status: Status | None = None
     search_terms: list[str] = Field(default_factory=list)
     owner: str | None = None
+    audience: str | None = None
     last_verified: date | None = None
     stale_since: date | None = None
     provenance: Provenance = Provenance.declared

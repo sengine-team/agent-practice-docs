@@ -190,6 +190,38 @@ def test_metadata_owner_and_search_terms_flow_to_node(tmp_path: Path):
     assert node.search_terms == ["migration", "docgraph hardening"]
 
 
+def test_agent_index_audience_promotes_to_node(tmp_path: Path):
+    make_git_repo(
+        tmp_path,
+        {"docs/a.md": ("# A\n\n## Agent Index\n- **Audience:** how-to\n")},
+    )
+    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
+    node = idx.graph.nodes["docs/a.md"]
+    assert node.audience == "how-to"
+
+
+def test_agent_index_audience_overrides_frontmatter(tmp_path: Path):
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/a.md": (
+                "---\nAudience: reference\n---\n# A\n\n## Agent Index\n- **Audience:** how-to\n"
+            )
+        },
+    )
+    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
+    node = idx.graph.nodes["docs/a.md"]
+    assert node.audience == "how-to"
+
+
+def test_absent_audience_is_none_with_no_parse_warning(tmp_path: Path):
+    make_git_repo(tmp_path, {"docs/a.md": "# A\n\nplain doc, no agent index\n"})
+    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
+    node = idx.graph.nodes["docs/a.md"]
+    assert node.audience is None
+    assert not any("audience" in w for w in node.parse_warnings)
+
+
 def test_declared_status_without_last_verified_uses_git_date(tmp_path: Path):
     make_git_repo(
         tmp_path,
