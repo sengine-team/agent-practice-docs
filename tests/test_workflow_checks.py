@@ -62,7 +62,7 @@ def test_required_section_missing(tmp_path: Path):
     )
 
 
-def test_missing_section_live_advisory_is_not_blocking(tmp_path: Path):
+def test_missing_section_live_advisory_is_not_blocking(tmp_path: Path) -> None:
     repo = make_git_repo(
         tmp_path,
         {
