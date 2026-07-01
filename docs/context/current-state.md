@@ -87,11 +87,18 @@ Level: I1
   `missing_section` severity, and this repo/generated configs set broad
   `research`/`plan`/`runbook`/`decision`/`issue` required sections to advisory so
   `docgraph check --strict` exits 0 while surfacing D6's migration work-list.
+  P4 shipped on 2026-07-01: the conformance-migration profile lives in
+  `skills/doc-migrator/SKILL.md` § Profiles (queue = `missing_section` findings,
+  read-only analyzer fan-out, single-writer human-gated batches, optional
+  per-repo `error`-severity lock-in with `required_section_exclude` carve-outs),
+  locked by tests in `tests/test_workflow_checks.py` and
+  `tests/test_skills_present.py`. The 26 advisory findings on this repo are the
+  ready-to-run migration queue; running the batches and any severity flip remain
+  owner-gated.
   Durable behavior lives in [lifecycle-engines](../architecture/lifecycle-engines.md)
-  § Engines. The P1/P2/P3 implementation plans were retired after promotion; the design spec
+  § Engines. The P1/P2/P3/P4 implementation plans were retired after promotion; the design spec
   ([docs/specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md](../specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md))
-  is active for later phases: **P4** the conformance-migration profile and the
-  provisional `Audience` field.
+  is active for one remaining phase: the provisional `Audience` field (D7).
   Tracked in [intent-map](intent-map.md) § Active bets.
 
 ## Tests / risk

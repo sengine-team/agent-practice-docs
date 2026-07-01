@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-30
-Last verified: 2026-06-30
+Last verified: 2026-07-01
 Kind: architecture
 Level: C1
 ---
@@ -14,7 +14,7 @@ Level: C1
 - **Kind:** architecture
 - **Status:** active
 - **Level:** C1
-- **Last verified:** 2026-06-30
+- **Last verified:** 2026-07-01
 - **Read when:** you need how index-health, cleanup, doc-retirer, migration,
   field-conflict detection, and abandonment detection work, plus the node
   lifecycle model and status-precedence rules.
@@ -56,10 +56,25 @@ lives in [completion-gate](completion-gate.md).
   before requiring sections for `research`, `plan`, `runbook`, `decision`, and
   `issue`, so existing legacy-shaped docs surface as advisory `missing_section`
   findings and `docgraph check --strict` remains non-blocking. Those advisories are
-  the work-list for the future conformance-migration profile. The default exclude
-  list suppresses `docs/feature-requests/**` because feature requests are an
-  `issue` subtype with a different section contract; subtype-aware conformance is
-  deferred.
+  the work-list for the conformance-migration profile (next bullet). The default
+  exclude list suppresses `docs/feature-requests/**` because feature requests are
+  an `issue` subtype with a different section contract; subtype-aware conformance
+  is deferred.
+- **Conformance-migration profile** (`skills/doc-migrator/SKILL.md` § Profiles).
+  Closing advisory `missing_section` debt is a `doc-migrator` profile, not an
+  engine feature. The queue is always re-derived from `missing_section` findings
+  (`types=["missing_section"]`), grouped by path, one queue row per finding
+  `target` — never a hand-list. Read-only analyzers fan out one per doc and
+  propose the minimal conforming edit: a stub per missing section with truthful
+  content only; unanswerable sections route to needs-owner-decision or
+  `doc-retirer` instead of past the gate. Writes apply single-writer in one
+  isolated worktree, human-gated per batch, with a reindex + check barrier
+  confirming the finding count shrank and `would_block_strict` stayed false.
+  Lock-in is per-repo and optional: flip
+  `required_section_live_status_severity` to `"error"` globally, or
+  incrementally with `required_section_exclude` carve-outs for the remaining
+  debt; a flip that would block strict is reverted, and the flip decision is
+  recorded in `docs/context/decisions.md`.
 - **Index health** (`src/docgraph/index_health.py`) compares the DB baseline to
   current discovery **without rebuilding first**; non-mutating. Lifecycle
   candidates are docs whose parsed status is `implemented`/`retired`/`superseded`/
@@ -163,3 +178,7 @@ discrepancy is visible rather than silently swallowed.
 - Verified P3: 2026-07-01 via `make test` (787 passed / 35 skipped) and
   `docgraph check --strict --json` (`total=26`, all `advisory`,
   `would_block_strict=false`) on this repo.
+- Verified P4: 2026-07-01 via `tests/test_workflow_checks.py`
+  (`test_conformance_migration_batch_then_error_flip_stays_clean`,
+  `test_conformance_lock_in_carve_outs_keep_partial_debt_nonblocking`) and
+  `tests/test_skills_present.py` (`test_conformance_migration_profile_present`).
