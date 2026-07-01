@@ -373,3 +373,83 @@ def test_unresolvable_frontmatter_base_emits_advisory_not_missing_frontmatter(tm
     assert "does not resolve" in advisory[0].detail
     # must NOT emit missing_frontmatter (the enforcement is skipped)
     assert not any(i.type == "missing_frontmatter" for i in issues)
+
+
+def test_conformance_migration_batch_then_error_flip_stays_clean(tmp_path: Path) -> None:
+    """D6 arc: stub the missing sections, then flipping to "error" stays clean."""
+    nonconforming = (
+        "# A\n\n## Agent Index\n- **Kind:** plan\n- **Status:** active\n\n## Goal\ntext\n"
+    )
+    repo = make_git_repo(tmp_path, {"docs/plans/a.md": nonconforming})
+    workflow = WorkflowConfig(
+        enabled=True,
+        required_sections={"plan": ["Goal", "Architecture"]},
+    )
+    advisory = Config(
+        roots=["docs"],
+        workflow=workflow,
+        checks=CheckConfig(required_section_live_status_severity="advisory"),
+    )
+    idx = build_index(repo, advisory, repo / "i.db", semantic=False)
+    issues = list_issues(idx, types=["missing_section"])
+    assert [i for i in issues if i.severity == "advisory" and i.target == "Architecture"]
+    assert not has_blocking(issues)
+
+    # The batch apply: add the missing section stub (the profile's edit shape).
+    (repo / "docs/plans/a.md").write_text(nonconforming + "\n## Architecture\nstub\n")
+    idx = build_index(repo, advisory, repo / "i.db", semantic=False)
+    assert not list_issues(idx, types=["missing_section"])
+
+    # The lock-in flip: severity "error" on a conforming corpus emits nothing.
+    locked = Config(
+        roots=["docs"],
+        workflow=workflow,
+        checks=CheckConfig(required_section_live_status_severity="error"),
+    )
+    idx = build_index(repo, locked, repo / "i.db", semantic=False)
+    issues = list_issues(idx, types=["missing_section"])
+    assert not issues
+    assert not has_blocking(issues)
+
+
+def test_conformance_lock_in_carve_outs_keep_partial_debt_nonblocking(tmp_path: Path) -> None:
+    """D6 incremental lock-in: "error" + exclude carve-outs for remaining debt."""
+    repo = make_git_repo(
+        tmp_path,
+        {
+            "docs/plans/done.md": (
+                "# Done\n\n## Agent Index\n- **Kind:** plan\n- **Status:** active\n"
+                "\n## Goal\nt\n\n## Architecture\nt\n"
+            ),
+            "docs/plans/debt.md": (
+                "# Debt\n\n## Agent Index\n- **Kind:** plan\n- **Status:** active\n\n## Goal\nt\n"
+            ),
+        },
+    )
+    workflow = WorkflowConfig(
+        enabled=True,
+        required_sections={"plan": ["Goal", "Architecture"]},
+    )
+
+    # Without a carve-out the remaining debt blocks under "error"...
+    locked = Config(
+        roots=["docs"],
+        workflow=workflow,
+        checks=CheckConfig(required_section_live_status_severity="error"),
+    )
+    idx = build_index(repo, locked, repo / "i.db", semantic=False)
+    issues = list_issues(idx, types=["missing_section"])
+    assert has_blocking(issues)
+    assert {i.path for i in issues if i.severity == "error"} == {"docs/plans/debt.md"}
+
+    # ...and the carve-out keeps the flip safe while the batch is worked off.
+    carved = Config(
+        roots=["docs"],
+        workflow=workflow,
+        checks=CheckConfig(
+            required_section_live_status_severity="error",
+            required_section_exclude=["docs/plans/debt.md"],
+        ),
+    )
+    idx = build_index(repo, carved, repo / "i.db", semantic=False)
+    assert not list_issues(idx, types=["missing_section"])
