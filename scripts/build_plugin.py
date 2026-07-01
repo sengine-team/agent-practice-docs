@@ -72,7 +72,7 @@ def build_plugin(
     plugin_root.mkdir(parents=True)
     _copy_skills(plugin_root)
     _copy_process_docs(plugin_root)
-    _copy_hooks(plugin_root)
+    _copy_hooks(plugin_root, host=host)
 
     if host == "codex":
         _stage_codex(
@@ -273,11 +273,54 @@ def _copy_process_docs(plugin_root: Path) -> None:
     )
 
 
-def _copy_hooks(plugin_root: Path) -> None:
+def _copy_hooks(plugin_root: Path, *, host: str) -> None:
     hooks_dir = plugin_root / "hooks"
     hooks_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(ROOT / "hooks" / "hooks.json", hooks_dir / "hooks.json")
+    _write_json(hooks_dir / "hooks.json", _hook_config(host, plugin_root=plugin_root))
     shutil.copy2(ROOT / "scripts" / "completion_gate.py", hooks_dir / "completion_gate.py")
+
+
+def _hook_config(host: str, *, plugin_root: Path) -> JsonObject:
+    if host == "codex":
+        command = "python3"
+        hook_script = str((plugin_root / "hooks" / "completion_gate.py").resolve())
+        snapshot_args = [hook_script, "--snapshot"]
+        gate_args = [hook_script, "--gate"]
+    elif host == "claude":
+        command = "python3"
+        snapshot_args = ["${CLAUDE_PLUGIN_ROOT}/hooks/completion_gate.py", "--snapshot"]
+        gate_args = ["${CLAUDE_PLUGIN_ROOT}/hooks/completion_gate.py", "--gate"]
+    else:
+        raise ValueError(f"unsupported host: {host}")
+    return cast(
+        JsonObject,
+        {
+            "hooks": {
+                "SessionStart": [
+                    {
+                        "hooks": [
+                            {
+                                "type": "command",
+                                "command": command,
+                                "args": snapshot_args,
+                            }
+                        ]
+                    }
+                ],
+                "Stop": [
+                    {
+                        "hooks": [
+                            {
+                                "type": "command",
+                                "command": command,
+                                "args": gate_args,
+                            }
+                        ]
+                    }
+                ],
+            }
+        },
+    )
 
 
 def _prepare_target(target: Path) -> None:

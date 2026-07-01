@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 from scripts.completion_gate import (
@@ -224,6 +225,55 @@ def test_gate_degrades_when_docgraph_json_is_not_object(tmp_path: Path) -> None:
     res = run_gate(repo, bl, start, False, runner)
     assert res.block is False
     assert "JSON object" in res.reason
+
+
+def test_gate_main_degrades_when_hook_input_is_not_object(tmp_path: Path) -> None:
+    repo, _ = _repo(tmp_path)
+    script = Path(__file__).parents[1] / "scripts" / "completion_gate.py"
+
+    result = subprocess.run(
+        [sys.executable, str(script), "--gate"],
+        input="[]",
+        text=True,
+        cwd=repo,
+        capture_output=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr
+
+
+def test_gate_main_degrades_when_start_sha_path_is_directory(tmp_path: Path) -> None:
+    repo, _ = _repo(tmp_path)
+    script = Path(__file__).parents[1] / "scripts" / "completion_gate.py"
+    repo.joinpath(".docgraph", "session-start-sha").mkdir(parents=True)
+
+    result = subprocess.run(
+        [sys.executable, str(script), "--gate"],
+        input="{}",
+        text=True,
+        cwd=repo,
+        capture_output=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr
+
+
+def test_snapshot_main_degrades_when_docgraph_path_is_file(tmp_path: Path) -> None:
+    repo, _ = _repo(tmp_path)
+    script = Path(__file__).parents[1] / "scripts" / "completion_gate.py"
+    repo.joinpath(".docgraph").write_text("not a directory", encoding="utf-8")
+
+    result = subprocess.run(
+        [sys.executable, str(script), "--snapshot"],
+        text=True,
+        cwd=repo,
+        capture_output=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr
 
 
 def test_docgraph_command_uses_local_plugin_mcp_project(tmp_path: Path) -> None:

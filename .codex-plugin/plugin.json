@@ -20,7 +20,7 @@
       "command": "uvx",
       "args": [
         "--from",
-        "docgraph-mcp[semantic] @ git+https://github.com/sengine-team/docgraph-mcp@v0.5.8",
+        "docgraph-mcp[semantic] @ git+https://github.com/sengine-team/docgraph-mcp@v0.5.9",
         "docgraph-mcp"
       ],
       "startup_timeout_sec": 600,

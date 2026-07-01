@@ -267,6 +267,44 @@ def test_plugin_bundles_completion_gate_hook(tmp_path: Path, mode: str) -> None:
         )
 
 
+@pytest.mark.parametrize("mode", ["local", "repo"])
+def test_codex_completion_gate_hook_command_runs_from_session_cwd(
+    tmp_path: Path, mode: str
+) -> None:
+    target = tmp_path / f"codex-{mode}"
+    build_plugin.build_plugin(
+        host="codex",
+        mode=mode,
+        target=target,
+        local_source=ROOT,
+        repo_url="https://github.com/sengine-team/docgraph-mcp",
+        repo_ref="v0.2.3",
+        cachebuster=None,
+    )
+    hooks = json.loads(
+        (target / "plugins" / "docgraph" / "hooks" / "hooks.json").read_text(encoding="utf-8")
+    )
+    session_repo = tmp_path / "session-repo"
+    session_repo.mkdir()
+
+    for event in ("SessionStart", "Stop"):
+        hook = hooks["hooks"][event][0]["hooks"][0]
+        assert hook["command"] == "python3"
+        assert Path(hook["args"][0]).is_absolute()
+        assert "${CLAUDE_PLUGIN_ROOT}" not in json.dumps(hook)
+
+    stop_hook = hooks["hooks"]["Stop"][0]["hooks"][0]
+    result = subprocess.run(
+        [stop_hook["command"], *stop_hook["args"]],
+        input='{"stop_hook_active":true}',
+        text=True,
+        cwd=session_repo,
+        capture_output=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+
+
 def _skill_process_references(plugin_root: Path) -> set[str]:
     references: set[str] = set()
     for path in WORKFLOW_SKILLS:

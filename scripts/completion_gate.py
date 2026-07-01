@@ -220,23 +220,40 @@ def _scratch(repo: Path) -> tuple[Path, Path]:
     return d / "session-baseline.json", d / "session-start-sha"
 
 
+def _read_start_sha(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+def _write_snapshot_scratch(repo: Path, baseline_path: Path, sha_path: Path) -> bool:
+    try:
+        baseline_path.parent.mkdir(parents=True, exist_ok=True)
+        sha_path.write_text(_git(repo, "rev-parse", "HEAD").strip(), encoding="utf-8")
+    except OSError:
+        return False
+    return True
+
+
 def main(argv: list[str]) -> int:
     repo = Path.cwd()
     baseline_path, sha_path = _scratch(repo)
     run = _uvx_docgraph()
     if "--snapshot" in argv:
-        baseline_path.parent.mkdir(parents=True, exist_ok=True)
-        sha_path.write_text(_git(repo, "rev-parse", "HEAD").strip())
+        if not _write_snapshot_scratch(repo, baseline_path, sha_path):
+            return 0
         run_snapshot(repo, baseline_path, run)
         return 0
     if "--gate" in argv:
         stdin = sys.stdin.read() if not sys.stdin.isatty() else "{}"
-        hook_input: dict[str, object]
         try:
-            hook_input = json.loads(stdin or "{}")
+            raw_hook_input: object = json.loads(stdin or "{}")
         except json.JSONDecodeError:
             hook_input = {}
-        start_sha = sha_path.read_text().strip() if sha_path.exists() else ""
+        else:
+            hook_input = _string_keyed_dict(raw_hook_input) or {}
+        start_sha = _read_start_sha(sha_path)
         res = run_gate(
             repo, baseline_path, start_sha, bool(hook_input.get("stop_hook_active")), run
         )
