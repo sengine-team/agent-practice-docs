@@ -292,6 +292,48 @@ def test_required_section_exclude_suppresses_archive_docs(tmp_path: Path):
     assert not any(i.type == "missing_section" for i in list_issues(idx, types=["missing_section"]))
 
 
+def test_required_section_exclude_suppresses_feature_request_issue_subtype(
+    tmp_path: Path,
+) -> None:
+    repo = make_git_repo(
+        tmp_path,
+        {
+            "docs/feature-requests/request.md": (
+                "# Request\n\n"
+                "## Agent Index\n"
+                "- **Kind:** issue\n"
+                "- **Status:** active\n\n"
+                "## Summary\n\n"
+                "## User Need / Problem\n\n"
+                "## Proposed Behavior\n\n"
+                "## Acceptance Criteria\n\n"
+                "## Resolution\n"
+            ),
+        },
+    )
+    cfg = Config(
+        roots=["docs"],
+        workflow=WorkflowConfig(
+            enabled=True,
+            required_sections={
+                "issue": [
+                    "Summary",
+                    "Impact",
+                    "Environment / versions",
+                    "Evidence",
+                    "Root-cause hypotheses",
+                    "Defects to fix",
+                    "Next steps",
+                    "Resolution",
+                ],
+            },
+        ),
+        checks=CheckConfig(required_section_live_status_severity="advisory"),
+    )
+    idx = build_index(repo, cfg, repo / "i.db", semantic=False)
+    assert not any(i.type == "missing_section" for i in list_issues(idx, types=["missing_section"]))
+
+
 def test_advisory_dead_missing_section_is_not_blocking(tmp_path: Path):
     repo = make_git_repo(
         tmp_path,

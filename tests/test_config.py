@@ -37,7 +37,10 @@ def test_workflow_config_parsed(tmp_path: Path):
     assert cfg.workflow.enabled is True
     assert cfg.workflow.enforce_frontmatter_on_touched is True
     assert cfg.workflow.required_sections == {"spec": ["Adversarial Review"]}
-    assert cfg.checks.required_section_exclude == ["docs/_archive/**"]
+    assert cfg.checks.required_section_exclude == [
+        "docs/_archive/**",
+        "docs/feature-requests/**",
+    ]
     assert cfg.checks.required_section_dead_status_severity == "advisory"
     assert cfg.checks.orphan_exclude == [
         "README.md",
@@ -64,7 +67,10 @@ def test_defaults_when_absent(tmp_path: Path):
         ".cursor/**",
         ".docgraph/**",
     ]
-    assert cfg.checks.required_section_exclude == ["docs/_archive/**"]
+    assert cfg.checks.required_section_exclude == [
+        "docs/_archive/**",
+        "docs/feature-requests/**",
+    ]
     assert cfg.checks.required_section_dead_status_severity == "advisory"
     assert "retired" in cfg.deprioritize
 

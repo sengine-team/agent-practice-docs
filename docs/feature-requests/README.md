@@ -29,7 +29,8 @@ plan, direct patch, or rejected/deferred item.
 
 Feature requests use `Kind: issue` because they are triage records in the same
 lifecycle family as bugs and investigations. Distinguish them with the Agent Index
-field `Request type: Feature request`.
+field `Request type: Feature request`. They are excluded from bug-report
+required-section enforcement until docgraph has subtype-aware conformance.
 
 ## Convention
 

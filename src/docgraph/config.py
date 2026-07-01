@@ -82,7 +82,9 @@ class AbandonmentConfig(BaseModel):
 
 
 class CheckConfig(BaseModel):
-    required_section_exclude: list[str] = Field(default_factory=lambda: ["docs/_archive/**"])
+    required_section_exclude: list[str] = Field(
+        default_factory=lambda: ["docs/_archive/**", "docs/feature-requests/**"]
+    )
     required_section_dead_status_severity: CheckSeverity = "advisory"
     required_section_live_status_severity: CheckSeverity = "error"
     orphan_exclude: list[str] = Field(

@@ -72,18 +72,19 @@ and look for" — makes discovery a first-class requirement.
 
 ### The constraint that shapes the phasing (verified)
 
-`missing_section` is a **hard `error` for any live (non-dead-status) doc**
-(`checks.py:191`: `severity = dead_section_severity if is_dead else "error"`); only
-*dead* statuses (`retired`/`superseded`/`abandoned`) downgrade to the advisory
-`required_section_dead_status_severity`. There is **no** knob today to make
-conformance advisory for a *live* doc. The repo's two existing research docs are
-`Status: active` and use headings (`Research Question`, `Summary`, `Open
-Questions`) that do **not** match any proposed mandated research section. Therefore
-**naively populating `[workflow.required_sections]` for an existing kind
-immediately turns `docgraph check --strict` from 0 to a wall of blocking errors on
-legacy docs.** Making conformance *safely* adoptable — advisory first, error only
-after a repo opts in — is the load-bearing design problem, and it dictates the
-phase order below.
+Before P3, `missing_section` was a **hard `error` for any live (non-dead-status)
+doc** (`checks.py`: `severity = dead_section_severity if is_dead else "error"`);
+only *dead* statuses (`retired`/`superseded`/`abandoned`) downgraded to the
+advisory `required_section_dead_status_severity`. P3 shipped the live-doc knob
+(`required_section_live_status_severity`) so conformance can be advisory for live
+docs. The repo's existing research docs are `Status: active` and use headings
+(`Research Question`, `Summary`, `Open Questions`) that do **not** match any
+proposed mandated research section. Therefore **naively populating
+`[workflow.required_sections]` for an existing kind under live `error` severity
+turns `docgraph check --strict` from 0 to a wall of blocking errors on legacy
+docs.** Making conformance *safely* adoptable — advisory first, error only after a
+repo opts in — is the load-bearing design problem, and it dictates the phase order
+below.
 
 ## Goals
 

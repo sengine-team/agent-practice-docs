@@ -56,7 +56,10 @@ lives in [completion-gate](completion-gate.md).
   before requiring sections for `research`, `plan`, `runbook`, `decision`, and
   `issue`, so existing legacy-shaped docs surface as advisory `missing_section`
   findings and `docgraph check --strict` remains non-blocking. Those advisories are
-  the work-list for the future conformance-migration profile.
+  the work-list for the future conformance-migration profile. The default exclude
+  list suppresses `docs/feature-requests/**` because feature requests are an
+  `issue` subtype with a different section contract; subtype-aware conformance is
+  deferred.
 - **Index health** (`src/docgraph/index_health.py`) compares the DB baseline to
   current discovery **without rebuilding first**; non-mutating. Lifecycle
   candidates are docs whose parsed status is `implemented`/`retired`/`superseded`/
