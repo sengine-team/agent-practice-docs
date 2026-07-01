@@ -38,9 +38,11 @@ Level: I1
   The conformance migration ran on 2026-07-01: all 26 advisory `missing_section`
   findings closed in two owner-approved batches, and the owner-approved lock-in
   flipped `required_section_live_status_severity` to `"error"` (see
-  [decisions](decisions.md) § 2026-07-01 Conformance Migration). Remaining
-  active work: decide build-vs-defer for the provisional optional `Audience`
-  retrieval field (D7). See
+  [decisions](decisions.md) § 2026-07-01 Conformance Migration). The D7 call
+  went to BUILD on 2026-07-01 (owner go; agentic-docs-maintainer corpus shows
+  kind-vs-need divergence): the optional `Audience` retrieval field is in
+  flight per the [audience-field plan](../plans/2026-07-01-audience-field.md).
+  See
   [the design spec](../specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md).
 - **Docgraph-provided durable memory surface** (`active`, proposed 2026-06-25) —
   a repo-committed, docgraph-governed memory store that agents write durable
