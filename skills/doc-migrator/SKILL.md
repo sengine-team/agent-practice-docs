@@ -210,6 +210,55 @@ If `docgraph check --strict` fails, stop with the issue list. If targeted
 advisories or warnings remain, report them explicitly as incomplete migration
 work rather than presenting the migration as complete.
 
+## Profiles
+
+### Conformance migration (missing_section)
+
+Use this profile when the migration goal is closing advisory
+`missing_section` debt surfaced by the required-section validator — the P4
+phase of the templates & taxonomy design. It reuses this skill's execution
+model end-to-end; only the queue and the edit shape are specific.
+
+**Queue (findings, never a hand-list).** From the controller, call the
+`docgraph_check` or `docgraph_list_issues` MCP tool with
+`types=["missing_section"]` (CLI fallback: `docgraph check --types
+missing_section --json`) and group findings by `path`. Each finding's
+`target` names one missing section, so a doc with three gaps is three queue
+rows. The queue is re-derived from findings at the start of every batch —
+never carried over, never hand-listed, never edited by hand.
+
+**Analyzer fan-out (read-only).** Dispatch one read-only analyzer subagent
+per queued doc, concurrently, with the doc body and its finding targets
+attached. Each analyzer proposes the minimal conforming edit: for every
+missing section, a section stub — the required heading plus 1–3 sentences of
+truthful content derived from the doc itself (its purpose, evidence already
+present, or an honest "not yet established" statement). Do not invent facts,
+results, or decisions to satisfy a heading. If a section cannot be truthfully
+filled from the doc or its neighbors, the analyzer returns
+`needs-owner-decision` for that doc instead of a stub; a doc whose kind's
+required sections are unanswerable may be a retirement candidate — route it
+to `doc-retirer`, not past the gate.
+
+**Writes (single-writer, human-gated per batch).** Batch the proposals —
+default one batch per kind, smallest debt first. Present each batch to the
+owner as `{path, missing sections, proposed stub text}` and apply only on
+approval. Apply serially in one isolated worktree with the reindex barrier
+between batches (single-writer worktree + index, as above); after each batch
+run the `docgraph_reindex` then `docgraph_check` MCP tools and confirm the
+`missing_section` count shrank by exactly the batch size and
+`would_block_strict` stayed `false`.
+
+**Lock-in (per-repo, optional).** When a kind's docs are fully conforming,
+the repo MAY set `required_section_live_status_severity = "error"` in
+`docgraph.toml` to lock conformance in — either globally once all kinds
+conform, or incrementally by keeping the severity `"error"` and listing the
+still-nonconforming paths in `required_section_exclude` carve-outs, shrinking
+the carve-out list batch by batch. Before committing a flip, run `docgraph
+check --strict` and require `would_block_strict == false`; if the flip would
+block, the debt is not closed — revert the flip, do not widen excludes to
+hide live debt the owner has not seen. Record the flip (or the decision to
+stay advisory) in `docs/context/decisions.md`.
+
 ## Process reference
 
 Read `docs/process/spec-lifecycle.md` for retirement boundaries and
