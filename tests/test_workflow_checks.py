@@ -62,6 +62,29 @@ def test_required_section_missing(tmp_path: Path):
     )
 
 
+def test_missing_section_live_advisory_is_not_blocking(tmp_path: Path):
+    repo = make_git_repo(
+        tmp_path,
+        {
+            "docs/specs/a.md": (
+                "# A\n\n## Agent Index\n- **Kind:** spec\n- **Status:** active\n\n## Body\n"
+            ),
+        },
+    )
+    cfg = Config(
+        roots=["docs"],
+        workflow=WorkflowConfig(enabled=True, required_sections={"spec": ["Adversarial Review"]}),
+        checks=CheckConfig(required_section_live_status_severity="advisory"),
+    )
+    idx = build_index(repo, cfg, repo / "i.db", semantic=False)
+    issues = list_issues(idx, types=["missing_section"])
+    assert any(
+        i.type == "missing_section" and i.path == "docs/specs/a.md" and i.severity == "advisory"
+        for i in issues
+    )
+    assert not has_blocking(issues)
+
+
 def test_missing_frontmatter_on_touched(tmp_path: Path):
     # make_git_repo already creates+commits the given files
     repo = make_git_repo(

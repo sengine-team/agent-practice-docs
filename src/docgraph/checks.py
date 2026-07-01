@@ -178,6 +178,7 @@ def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
             cfg.checks.required_section_exclude, "required_section_exclude"
         )
         dead_section_severity = cfg.checks.required_section_dead_status_severity
+        live_section_severity = cfg.checks.required_section_live_status_severity
         from docgraph.slug import github_slug
 
         for path, node in g.nodes.items():
@@ -188,7 +189,7 @@ def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
             required = cfg.workflow.required_sections.get(node.kind.value, [])
             have = set(node.headings)
             is_dead = node.status is not None and node.status.value in _DEAD
-            severity = dead_section_severity if is_dead else "error"
+            severity = dead_section_severity if is_dead else live_section_severity
             if severity == "ignore":
                 continue
             for title in required:

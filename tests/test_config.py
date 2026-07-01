@@ -110,13 +110,16 @@ def test_reference_config_roundtrips_through_toml(tmp_path: Path):
 
 def test_checks_config_parsed_from_toml(tmp_path: Path):
     (tmp_path / "docgraph.toml").write_text(
-        '[checks]\nrequired_section_exclude = ["docs/tmp/**"]\n'
+        "[checks]\n"
+        'required_section_exclude = ["docs/tmp/**"]\n'
         'required_section_dead_status_severity = "ignore"\n'
+        'required_section_live_status_severity = "advisory"\n'
         'orphan_exclude = ["README.md", "docs/context/**"]\n'
     )
     cfg = load_config(tmp_path)
     assert cfg.checks.required_section_exclude == ["docs/tmp/**"]
     assert cfg.checks.required_section_dead_status_severity == "ignore"
+    assert cfg.checks.required_section_live_status_severity == "advisory"
     assert cfg.checks.orphan_exclude == ["README.md", "docs/context/**"]
 
 
