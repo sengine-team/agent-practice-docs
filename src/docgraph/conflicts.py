@@ -6,7 +6,7 @@ from datetime import date, datetime
 from docgraph.model import FieldConflict
 from docgraph.type_defs import AgentAttrs
 
-CONFLICT_FIELDS: tuple[str, ...] = ("status", "kind", "level", "last_verified")
+CONFLICT_FIELDS: tuple[str, ...] = ("status", "kind", "level", "last_verified", "audience")
 _DEAD_STATUS_VALUES = {"retired", "superseded", "abandoned"}
 _TOKEN_RE = re.compile(r"[A-Za-z0-9]+")
 
