@@ -69,6 +69,30 @@ def test_skills_present_and_substantive():
     assert "doc-retirer" in root_docgraph
 
 
+def test_conformance_migration_profile_present():
+    """D6 conformance-migration profile ships inside doc-migrator (spec P4)."""
+    root = Path(__file__).resolve().parent.parent
+    dm = (root / "skills" / "doc-migrator" / "SKILL.md").read_text().lower()
+
+    assert "### conformance migration (missing_section)" in dm
+    # Findings are the queue; hand-lists are forbidden.
+    assert "missing_section" in dm and "never a hand-list" in dm
+    assert 'types=["missing_section"]' in dm
+    # Analyzer fan-out proposes minimal stubs; writes stay serial + gated.
+    assert "minimal conforming edit" in dm
+    assert "section stub" in dm
+    assert "single-writer" in dm
+    assert "human-gated per batch" in dm
+    assert "reindex barrier" in dm
+    # Truthfulness rule: no invented content to satisfy a heading.
+    assert "do not invent" in dm
+    # Lock-in: per-repo opt-in to error severity with carve-outs.
+    assert "required_section_live_status_severity" in dm
+    assert "required_section_exclude" in dm
+    assert "carve-out" in dm
+    assert "would_block_strict" in dm
+
+
 def test_context_budget_discipline_guidance_present():
     """Token-efficient summary mode guidance ships in the relevant skills + DOCGRAPH.md."""
     root = Path(__file__).resolve().parent.parent
