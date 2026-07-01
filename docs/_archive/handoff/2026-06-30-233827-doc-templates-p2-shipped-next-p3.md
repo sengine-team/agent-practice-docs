@@ -1,13 +1,13 @@
 ---
-kind: handoff
-status: "active"
+kind: archive
+status: retired
+owner: "CT"
 created: "2026-06-30"
-created_at: "2026-06-30T23:38:27Z"
-owner: CT
-branch: main
-base_commit: "10fa9603dfb75de68c3c66c4fb5ea6ea26bcaac9"
-supersedes: "2026-06-30-222036-doc-templates-p1-shipped-merged.md"
+last_verified: "2026-07-01"
 ---
+
+> **Retired — superseded by `docs/handoff/2026-07-01-105105-finish-remaining-spec-plan-builds.md`.**
+
 
 # Handoff — doc-templates P1/P2 shipped; next: push + P3 advisory conformance
 
