@@ -40,7 +40,8 @@ Supersedes: <N/A or link to superseded spec>
 - **Status:** {{STATUS}}
 - **Level:** C1
 - **Last verified:** {{DATE}}
-<!-- - **Audience:** reference   # optional; values: reference|how-to|explanation|investigation|decision-record -->
+- **Audience:** reference
+<!-- optional; values: reference|how-to|explanation|investigation|decision-record -->
 - **Read when:** <when a future agent should pull this up>
 - **Search terms:** <comma-separated keywords, component names, feature names>
 - **Relates to:** [<governed doc>](<relative/path.md>)

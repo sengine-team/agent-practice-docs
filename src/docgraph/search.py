@@ -34,6 +34,7 @@ class SearchHit:
     stale_since: str | None
     excluded_reason: str | None
     caution: str | None = None
+    audience: str | None = None
     agent_index: AgentAttrs | None = None
     headings: list[dict[str, object]] | None = None
 
@@ -77,6 +78,7 @@ def _compact_row(hit: SearchHit, reindexed_at: str) -> dict[str, object]:
         "stale_since": hit.stale_since,
         "excluded_reason": hit.excluded_reason,
         "caution": hit.caution,
+        "audience": hit.audience,
         "reindexed_at": reindexed_at,
     }
 
@@ -108,6 +110,7 @@ def build_search_rows(
                     "stale_since": hit.stale_since,
                     "excluded_reason": hit.excluded_reason,
                     "caution": hit.caution,
+                    "audience": hit.audience,
                     "reindexed_at": reindexed_at,
                 }
             )
@@ -127,6 +130,7 @@ def search_docs(
     kinds: list[str] | None = None,
     levels: list[str] | None = None,
     statuses: list[str] | None = None,
+    audiences: list[str] | None = None,
     include_stale: bool = True,
     limit: int = 10,
     view: str = "snippet",
@@ -144,6 +148,8 @@ def search_docs(
         if kinds and (not node.kind or node.kind.value not in kinds):
             continue
         if levels and (not node.level or node.level.value not in levels):
+            continue
+        if audiences and node.audience not in audiences:
             continue
         reason = _excluded_reason(node, deprioritize)
         if reason and not include_stale:
@@ -175,6 +181,7 @@ def search_docs(
                 stale_since=node.stale_since.isoformat() if node.stale_since else None,
                 excluded_reason=reason,
                 caution=node.caution,
+                audience=node.audience,
                 agent_index=agent_index,
                 headings=headings,
             )

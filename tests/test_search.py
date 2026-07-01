@@ -6,7 +6,7 @@ from docgraph.config import Config
 from docgraph.graph import Graph
 from docgraph.indexer import Index, build_index
 from docgraph.model import Node, Status
-from docgraph.search import search_docs
+from docgraph.search import build_search_rows, search_docs
 from tests.conftest import make_git_repo
 
 
@@ -107,6 +107,68 @@ def test_max_snippet_chars_caps_and_zero_is_unlimited(tmp_path: Path):
 
     default = next(h for h in search_docs(idx, "alpha") if h.path == "docs/long.md")
     assert len(default.snippet) <= 160  # default 160 matches today's window
+
+
+def test_compact_and_agent_index_rows_carry_audience(tmp_path: Path):
+    repo = make_git_repo(
+        tmp_path,
+        {
+            "docs/a.md": (
+                "# A\n\n## Agent Index\n- **Kind:** spec\n- **Audience:** reference\n\n"
+                "reader state\n"
+            ),
+            "docs/b.md": "# B\n\nreader state\n",
+        },
+    )
+    idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
+    for view in ("compact", "agent_index"):
+        hits = search_docs(idx, "reader state", view=view)
+        a = next(h for h in hits if h.path == "docs/a.md")
+        b = next(h for h in hits if h.path == "docs/b.md")
+        assert a.audience == "reference"
+        assert b.audience is None
+        rows = build_search_rows(hits, view, idx.reindexed_at)
+        row_a = next(r for r in rows if r["path"] == "docs/a.md")
+        row_b = next(r for r in rows if r["path"] == "docs/b.md")
+        assert row_a["audience"] == "reference"
+        assert row_b["audience"] is None
+
+
+def test_snippet_row_carries_audience_for_parity(tmp_path: Path):
+    repo = make_git_repo(
+        tmp_path,
+        {
+            "docs/a.md": (
+                "# A\n\n## Agent Index\n- **Kind:** spec\n- **Audience:** reference\n\n"
+                "reader state\n"
+            ),
+        },
+    )
+    idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
+    hits = search_docs(idx, "reader state", view="snippet")
+    rows = build_search_rows(hits, "snippet", idx.reindexed_at)
+    row = next(r for r in rows if r["path"] == "docs/a.md")
+    assert row["audience"] == "reference"
+
+
+def test_audiences_filter_includes_matching_and_excludes_unset(tmp_path: Path):
+    repo = make_git_repo(
+        tmp_path,
+        {
+            "docs/a.md": (
+                "# A\n\n## Agent Index\n- **Kind:** spec\n- **Audience:** reference\n\n"
+                "reader state\n"
+            ),
+            "docs/b.md": (
+                "# B\n\n## Agent Index\n- **Kind:** spec\n- **Audience:** how-to\n\nreader state\n"
+            ),
+            "docs/c.md": "# C\n\nreader state\n",
+        },
+    )
+    idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
+    hits = search_docs(idx, "reader state", audiences=["reference"])
+    paths = {h.path for h in hits}
+    assert paths == {"docs/a.md"}
 
 
 def test_unknown_view_raises(tmp_path: Path):

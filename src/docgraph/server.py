@@ -169,6 +169,7 @@ class Tools:
         kinds: list[str] | None = None,
         levels: list[str] | None = None,
         statuses: list[str] | None = None,
+        audiences: list[str] | None = None,
         view: str = "snippet",
         max_snippet_chars: int = 160,
     ) -> list[McpObject]:
@@ -181,6 +182,7 @@ class Tools:
                 kinds=kinds,
                 levels=levels,
                 statuses=statuses,
+                audiences=audiences,
                 limit=limit,
                 view=view,
                 max_snippet_chars=max_snippet_chars,
@@ -444,6 +446,7 @@ def build_server(repo: Path) -> FastMCP:
         kinds: list[str] | None = None,
         levels: list[str] | None = None,
         statuses: list[str] | None = None,
+        audiences: list[str] | None = None,
         view: str = "snippet",
         max_snippet_chars: int = 160,
         repo: str | None = None,
@@ -460,6 +463,7 @@ def build_server(repo: Path) -> FastMCP:
             kinds=kinds,
             levels=levels,
             statuses=statuses,
+            audiences=audiences,
             view=view,
             max_snippet_chars=max_snippet_chars,
         )

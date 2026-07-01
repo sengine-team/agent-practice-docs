@@ -484,6 +484,7 @@ _SNIPPET_ROW_KEYS = {
     "stale_since",
     "excluded_reason",
     "caution",
+    "audience",
     "reindexed_at",
 }
 _COMPACT_ROW_KEYS = {
@@ -496,6 +497,7 @@ _COMPACT_ROW_KEYS = {
     "stale_since",
     "excluded_reason",
     "caution",
+    "audience",
     "reindexed_at",
 }
 
@@ -506,6 +508,25 @@ def test_find_docs_default_view_matches_legacy_row_shape(tmp_path: Path) -> None
     assert rows
     for row in rows:
         assert set(row) == _SNIPPET_ROW_KEYS  # no agent_index/headings clutter by default
+
+
+def test_find_docs_audiences_filter_threads_through(tmp_path: Path) -> None:
+    repo = make_git_repo(
+        tmp_path,
+        {
+            "docs/a.md": (
+                "# A\n\n## Agent Index\n- **Kind:** spec\n- **Audience:** reference\n\n"
+                "reader state\n"
+            ),
+            "docs/b.md": (
+                "# B\n\n## Agent Index\n- **Kind:** spec\n- **Audience:** how-to\n\nreader state\n"
+            ),
+        },
+    )
+    tools = build_tools(repo)
+    rows = tools.find_docs("reader state", audiences=["reference"])
+    paths = {json_string(r["path"]) for r in rows}
+    assert paths == {"docs/a.md"}
 
 
 def test_find_docs_compact_view_drops_snippet_and_provenance(tmp_path: Path) -> None:
@@ -590,6 +611,35 @@ def test_docgraph_search_compact_view_through_tool(tmp_path: Path) -> None:
         obj = json_object(row)
         assert "snippet" not in obj
         assert "reindexed_at" in obj
+
+
+def test_docgraph_search_audiences_filter_through_tool(tmp_path: Path) -> None:
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = make_git_repo(
+        tmp_path,
+        {
+            "docs/a.md": (
+                "# A\n\n## Agent Index\n- **Kind:** spec\n- **Audience:** reference\n\n"
+                "reader state\n"
+            ),
+            "docs/b.md": (
+                "# B\n\n## Agent Index\n- **Kind:** spec\n- **Audience:** how-to\n\nreader state\n"
+            ),
+        },
+    )
+    mcp = build_server(repo)
+    raw = asyncio.run(
+        mcp.call_tool(
+            "docgraph_search",
+            {"repo": str(repo), "query": "reader state", "audiences": ["reference"]},
+        )
+    )
+    rows = json_list(_mcp_result(raw))
+    paths = {json_string(json_object(row)["path"]) for row in rows}
+    assert paths == {"docs/a.md"}
 
 
 def test_ensure_fresh_lock_limits_rebuilds(tmp_path: Path) -> None:

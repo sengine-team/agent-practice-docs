@@ -140,6 +140,7 @@ def _node_from(
             caution = str(raw_caution).strip()
 
     owner = _first_key("owner", block, metadata, inferred)
+    audience = _first_key("audience", block, metadata, inferred)
     search_terms = _split_search_terms(_first_key("search_terms", block, metadata, inferred))
 
     field_conflicts = detect_field_conflicts(block, metadata)
@@ -158,6 +159,7 @@ def _node_from(
         status=status,
         search_terms=search_terms,
         owner=owner,
+        audience=audience,
         last_verified=last_verified,
         stale_since=stale_since,
         provenance=provenance,

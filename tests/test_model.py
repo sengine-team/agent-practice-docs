@@ -24,6 +24,13 @@ def test_node_accepts_inferred_provenance_and_dates():
     assert n.last_verified == date(2026, 1, 1)
 
 
+def test_node_audience_defaults_to_none_and_accepts_a_value():
+    n = Node(path="docs/a.md")
+    assert n.audience is None
+    n2 = Node(path="docs/a.md", audience="how-to")
+    assert n2.audience == "how-to"
+
+
 def test_edge_refers_to_round_trip():
     e = Edge(src="docs/a.md", dst="docs/b.md", kind=EdgeKind.refers_to, source_line=12)
     assert e.resolved is True

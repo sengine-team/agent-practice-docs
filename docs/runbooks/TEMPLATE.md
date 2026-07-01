@@ -32,7 +32,8 @@ Level: I1
 - **Status:** {{STATUS}}
 - **Level:** I1
 - **Last verified:** {{DATE}}
-<!-- - **Audience:** how-to   # optional; values: reference|how-to|explanation|investigation|decision-record -->
+- **Audience:** how-to
+<!-- optional; values: reference|how-to|explanation|investigation|decision-record -->
 - **Read when:** <when to run this runbook — e.g. "reindexing after bulk doc migration">
 - **Search terms:** <comma-separated procedure names, system names, error triggers>
 - **Relates to:** [<governed doc>](<relative/path.md>)

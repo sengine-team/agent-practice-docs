@@ -172,6 +172,44 @@ def test_heading_text_preserves_inline_content_and_slug_matches_github_slug():
     assert [h.slug for h in d.headings] == d.heading_slugs
 
 
+def test_agent_index_audience_field_captured():
+    d = parse_markdown(
+        """# Doc
+
+## Agent Index
+
+- **Kind:** plan
+- **Audience:** how-to
+"""
+    )
+    assert d.agent_index is not None
+    assert d.agent_index.get("audience") == "how-to"
+
+
+def test_frontmatter_audience_field_captured():
+    d = parse_markdown("---\nStatus: active\nAudience: reference\n---\n# A\n")
+    assert d.metadata is not None
+    assert d.metadata.get("audience") == "reference"
+
+
+def test_agent_index_audience_not_joined_with_adjacent_html_comment():
+    # Template layout (Task 4): a non-indented HTML comment directly below the
+    # field must NOT be swallowed into the value by continuation-line joining.
+    d = parse_markdown(
+        """# Plan
+
+## Agent Index
+
+- **Kind:** plan
+- **Audience:** how-to
+<!-- optional; values: reference|how-to|explanation|investigation|decision-record -->
+- **Status:** active
+"""
+    )
+    assert d.agent_index is not None
+    assert d.agent_index.get("audience") == "how-to"
+
+
 def test_agent_index_wrapped_field_value_joins_continuation_lines():
     d = parse_markdown(
         """# Plan

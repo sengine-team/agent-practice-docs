@@ -114,6 +114,20 @@ def test_owner_and_search_terms_are_not_detected():
     assert "owner" not in CONFLICT_FIELDS and "search_terms" not in CONFLICT_FIELDS
 
 
+def test_audience_is_a_conflict_field():
+    assert "audience" in CONFLICT_FIELDS
+
+
+def test_audience_conflict_detected():
+    assert _fields(detect_field_conflicts({"audience": "how-to"}, {"audience": "reference"})) == {
+        "audience"
+    }
+
+
+def test_audience_same_value_differing_case_is_not_a_conflict():
+    assert detect_field_conflicts({"audience": "How-To"}, {"audience": "how-to"}) == []
+
+
 def test_multiple_conflicts_returned_in_field_order():
     out = detect_field_conflicts(
         {"status": "draft", "kind": "spec"}, {"status": "implemented", "kind": "plan"}

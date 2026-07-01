@@ -32,7 +32,8 @@ Level: I1
 - **Status:** {{STATUS}}
 - **Level:** I1
 - **Last verified:** {{DATE}}
-<!-- - **Audience:** investigation   # optional; values: reference|how-to|explanation|investigation|decision-record -->
+- **Audience:** investigation
+<!-- optional; values: reference|how-to|explanation|investigation|decision-record -->
 - **Read when:** <when a future agent should pull this up>
 - **Search terms:** <comma-separated keywords, error strings, component names>
 - **Relates to:** [<governed doc>](<relative/path.md>)
