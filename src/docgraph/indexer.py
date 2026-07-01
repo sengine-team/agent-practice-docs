@@ -256,30 +256,7 @@ def _convention_edges(
             anchor = anchor_part or None if sep else None
 
             if is_evidence:
-                # Shape-based resolution:
-                #   - A leading-/ token is REPO-ROOT-relative: strip the / and
-                #     NORMALIZE under repo_root (clamping internal ".." at root)
-                #     so a "/../../etc/passwd" token cannot escape the repo, and
-                #     a raw join (which would yield a malformed "//x.md") never
-                #     leaks through.
-                #   - A ./ or ../ token is SOURCE-relative — it cannot be
-                #     repo-root, since repo_root/../ would escape the repo.
-                #   - A BARE token resolves repo-root-first (evidence may target
-                #     non-doc source like src/x.py), then falls back to
-                #     source-relative.
-                # Existence is checked either way.
-                if path_part.startswith("/"):
-                    dst = _norm_join(".", path_part.lstrip("/"))
-                    resolved = (repo_root / dst).exists()
-                elif path_part.startswith(("./", "../")):
-                    dst = _norm_join(rel, path_part)
-                    resolved = (repo_root / dst).exists()
-                elif (repo_root / path_part).exists():
-                    dst = path_part
-                    resolved = True
-                else:
-                    dst = _norm_join(rel, path_part)
-                    resolved = (repo_root / dst).exists()
+                dst, resolved = resolve_evidence_target(repo_root, rel, path_part)
                 result.append(
                     Edge(
                         src=rel,
@@ -547,6 +524,34 @@ def current_mtimes(repo_root: Path, config: Config) -> dict[str, float]:
         st = (repo_root / rel).stat()
         out[rel] = st.st_mtime + st.st_size
     return out
+
+
+def resolve_evidence_target(repo_root: Path, source_rel: str, path_part: str) -> tuple[str, bool]:
+    """Shape-based resolution for an ``evidence`` field-edge path token.
+
+    - A leading-``/`` token is REPO-ROOT-relative: strip the ``/`` and
+      normalize under *repo_root* (clamping internal ``..`` at root) so a
+      ``/../../etc/passwd`` token cannot escape the repo, and a raw join
+      (which would yield a malformed ``//x.md``) never leaks through.
+    - A ``./`` or ``../`` token is SOURCE-relative -- it cannot be repo-root,
+      since ``repo_root/../`` would escape the repo.
+    - A BARE token resolves repo-root-first (evidence may target non-doc
+      source like ``src/x.py``), then falls back to source-relative.
+
+    Returns ``(dst, resolved)``: *dst* is the repo-relative destination path
+    and *resolved* reports whether that destination exists on disk (existence
+    is checked either way).
+    """
+    if path_part.startswith("/"):
+        dst = _norm_join(".", path_part.lstrip("/"))
+        return dst, (repo_root / dst).exists()
+    if path_part.startswith(("./", "../")):
+        dst = _norm_join(source_rel, path_part)
+        return dst, (repo_root / dst).exists()
+    if (repo_root / path_part).exists():
+        return path_part, True
+    dst = _norm_join(source_rel, path_part)
+    return dst, (repo_root / dst).exists()
 
 
 def _norm_join(src_rel: str, target: str) -> str:

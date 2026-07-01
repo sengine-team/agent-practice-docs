@@ -1246,6 +1246,66 @@ def test_implemented_plan_retires_through_promotion_profile(tmp_path: Path) -> N
     assert "- **Status:** retired" in retired
 
 
+def test_retained_evidence_records_repo_root_relative_bare_token(tmp_path: Path) -> None:
+    """A bare Evidence token that exists only at the repo root (not under the
+    retiring doc's own directory) must be recorded repo-root-relative in both
+    the tombstone `evidence:` line and the decisions.md "Retained evidence:"
+    line -- matching the indexer's shape-based evidence resolution -- rather
+    than doc-dir-joined into a nonexistent path like
+    `docs/plans/src/pkg/mod.py`.
+    """
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/plans/token-budget.md": _doc(
+                "Token Budget Plan",
+                kind="plan",
+                status="implemented",
+                evidence="src/pkg/mod.py",
+            ),
+            "docs/architecture/built.md": _doc(
+                "Built Architecture",
+                kind="architecture",
+                status="built",
+            ),
+            "src/pkg/mod.py": "value = 1\n",
+        },
+    )
+    service = _service(
+        repo,
+        reindex_fn=lambda _repo, _db: None,
+        strict_check_fn=lambda _repo: None,
+    )
+    plan = service.plan(
+        candidates=[
+            _request(
+                "docs/plans/token-budget.md",
+                target_status="implemented",
+                replacement="docs/architecture/built.md",
+                delete=False,
+                decision="Promoted; no unique durable content beyond the promotion.",
+            )
+        ]
+    )
+    item = plan.items[0]
+    assert item.action is RetentionAction.RETIRE_WITH_DECISION
+    assert item.retained_knowledge.evidence_paths == (
+        "src/pkg/mod.py",
+        "docs/architecture/built.md",
+    )
+
+    service.apply(plan, apply=True, confirm=True, reviewed_plan_id=plan.plan_id)
+
+    retired = (repo / "docs" / "plans" / "token-budget.md").read_text(encoding="utf-8")
+    tombstone = retired[retired.index("<!-- docgraph-retired") :]
+    assert "evidence: src/pkg/mod.py, docs/architecture/built.md" in tombstone
+    assert "docs/plans/src/pkg/mod.py" not in tombstone
+
+    decisions = (repo / "docs" / "context" / "decisions.md").read_text(encoding="utf-8")
+    assert "Retained evidence: `src/pkg/mod.py`, `docs/architecture/built.md`" in decisions
+    assert "docs/plans/src/pkg/mod.py" not in decisions
+
+
 def test_spec_retirement_capture_unchanged_regression(tmp_path: Path) -> None:
     repo = _repo(
         tmp_path,
