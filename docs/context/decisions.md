@@ -382,3 +382,24 @@ shell privilege, whereas the MCP surface is the one a less-trusted agent drives.
 - Decision: P4 conformance-migration profile shipped 2026-07-01; durable behavior promoted to docs/architecture/lifecycle-engines.md § Engines (Conformance-migration profile bullet) and locked by tests in tests/test_workflow_checks.py and tests/test_skills_present.py. Plan had no unique durable content beyond the promotion.
 - Residual intent: Run the conformance-migration batches over this repo's 26 advisory missing_section findings (owner-gated per batch); decide build-vs-defer for the provisional Audience field (D7).
 - Retained evidence: `docs/plans/skills/doc-migrator/SKILL.md`, `docs/plans/src/docgraph/checks.py`, `docs/architecture/lifecycle-engines.md`
+
+## 2026-07-01 Conformance Migration & Severity Lock-in
+
+- Ran the `doc-migrator` conformance-migration profile over the 26 advisory
+  `missing_section` findings (queue re-derived from findings per batch; 6
+  read-only analyzer subagents, one per doc; writes single-writer in the
+  `conformance-migration` worktree; owner approved each batch).
+- Batch 1 (kind=issue, 9 findings): canonical-title heading renames in the three
+  issue docs (`Evidence — reproduction & diagnosis` → `Evidence`,
+  `Root-cause hypotheses (ranked)` → `Root-cause hypotheses`,
+  `Recommended next steps` → `Next steps`) plus one truthful
+  `Root-cause hypotheses` stub where the existing section records confirmed
+  causes. No inbound anchors referenced the old headings.
+- Batch 2 (kind=research, 17 findings): additive 1–3-sentence stub sections
+  (`Goal`/`Method`/`Evidence`/`Conclusions`/`Next steps`/`What this does NOT
+  establish` as missing) summarizing what each research doc already establishes.
+- Lock-in (owner-approved): flipped `required_section_live_status_severity` from
+  `"advisory"` to `"error"` in `docgraph.toml`; verified `docgraph check
+  --strict` reports 0 issues and `would_block_strict=false` after the flip. New
+  live docs missing required sections now block strict. Generated-scaffold
+  defaults for new repos stay advisory.

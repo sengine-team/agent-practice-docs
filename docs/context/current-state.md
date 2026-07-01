@@ -92,9 +92,12 @@ Level: I1
   read-only analyzer fan-out, single-writer human-gated batches, optional
   per-repo `error`-severity lock-in with `required_section_exclude` carve-outs),
   locked by tests in `tests/test_workflow_checks.py` and
-  `tests/test_skills_present.py`. The 26 advisory findings on this repo are the
-  ready-to-run migration queue; running the batches and any severity flip remain
-  owner-gated.
+  `tests/test_skills_present.py`. The migration ran on 2026-07-01: all 26
+  advisory findings closed in two owner-approved batches (issue-doc heading
+  renames + research-doc stub sections), and this repo's
+  `required_section_live_status_severity` is now `"error"` — new live docs
+  missing required sections block `docgraph check --strict`. Generated-scaffold
+  defaults for new repos stay advisory.
   Durable behavior lives in [lifecycle-engines](../architecture/lifecycle-engines.md)
   § Engines. The P1/P2/P3/P4 implementation plans were retired after promotion; the design spec
   ([docs/specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md](../specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md))

@@ -35,10 +35,12 @@ Level: I1
   profile in `skills/doc-migrator/SKILL.md` § Profiles (plan:
   [P4 plan](../plans/2026-07-01-p4-conformance-migration-profile.md), retired after
   promotion to [lifecycle-engines](../architecture/lifecycle-engines.md) § Engines).
-  Remaining active work: (1) run the conformance-migration batches over this
-  repo's 26 advisory `missing_section` findings — owner-gated per batch, with any
-  later `error`-severity flip also owner-gated; (2) decide build-vs-defer for the
-  provisional optional `Audience` retrieval field (D7). See
+  The conformance migration ran on 2026-07-01: all 26 advisory `missing_section`
+  findings closed in two owner-approved batches, and the owner-approved lock-in
+  flipped `required_section_live_status_severity` to `"error"` (see
+  [decisions](decisions.md) § 2026-07-01 Conformance Migration). Remaining
+  active work: decide build-vs-defer for the provisional optional `Audience`
+  retrieval field (D7). See
   [the design spec](../specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md).
 - **Docgraph-provided durable memory surface** (`active`, proposed 2026-06-25) —
   a repo-committed, docgraph-governed memory store that agents write durable
