@@ -352,6 +352,42 @@ def test_evidence_leading_slash_token_cannot_escape_repo(tmp_path: Path) -> None
     assert evid[0].resolved is False  # no such file inside the repo
 
 
+def test_evidence_wrapped_multi_target_backtick_list_extracts_all_paths(
+    tmp_path: Path,
+) -> None:
+    """A wrapped, semicolon-separated, backtick-quoted Evidence list resolves every
+    path-shaped backtick span and ignores non-path backtick spans (symbol/rule
+    names) even when they carry a trailing parenthetical annotation."""
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/specs/a.md": (
+                "# A\n\n"
+                "## Agent Index\n"
+                "- **Kind:** spec\n"
+                "- **Status:** active\n"
+                "- **Evidence:** `src/docgraph/model.py` (`Kind`/`Level` enums);\n"
+                "  `src/docgraph/checks.py` (`missing_section` finding, 176-204);\n"
+                "  `src/docgraph/conflicts.py` (`CONFLICT_FIELDS`).\n"
+            ),
+            "src/docgraph/model.py": "x = 1\n",
+            "src/docgraph/checks.py": "x = 1\n",
+            "src/docgraph/conflicts.py": "x = 1\n",
+        },
+    )
+    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
+    node = idx.graph.nodes["docs/specs/a.md"]
+    assert node.parse_warnings == []
+    evid = {
+        e.dst for e in idx.graph.edges if e.kind is EdgeKind.evidence and e.src == "docs/specs/a.md"
+    }
+    assert evid == {
+        "src/docgraph/model.py",
+        "src/docgraph/checks.py",
+        "src/docgraph/conflicts.py",
+    }
+
+
 def test_non_md_reference_creates_resolved_edge_and_referred_by(tmp_path: Path) -> None:
     """A code file's `# Doc:` mention becomes a resolved refers_to + referred_by."""
     make_git_repo(
