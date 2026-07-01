@@ -403,3 +403,25 @@ shell privilege, whereas the MCP surface is the one a less-trusted agent drives.
   --strict` reports 0 issues and `would_block_strict=false` after the flip. New
   live docs missing required sections now block strict. Generated-scaffold
   defaults for new repos stay advisory.
+
+
+## 2026-07-01 Doc Retirement
+
+- Plan ID: `920e597716ba922f0b768c42b6eaa97bd80271299c0dfd14d5bfae4a3621fb7a`
+- Retired: `docs/plans/2026-07-01-audience-field.md`
+- Action: `retire_with_decision`
+- Replacement: `docs/architecture/read-surface.md`
+- Decision: implemented
+- Residual intent: Audience stays provisional in use: cut the field later if corpus use shows it never diverges from Kind.
+- Retained evidence: `docs/architecture/read-surface.md`
+
+
+## 2026-07-01 Doc Retirement
+
+- Plan ID: `920e597716ba922f0b768c42b6eaa97bd80271299c0dfd14d5bfae4a3621fb7a`
+- Retired: `docs/specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md`
+- Action: `retire_with_decision`
+- Replacement: `docs/architecture/docgraph-engine.md`
+- Decision: implemented
+- Residual intent: Audience stays provisional in use: cut the field later if corpus use shows it never diverges from Kind.
+- Retained evidence: `docs/architecture/docgraph-engine.md`
