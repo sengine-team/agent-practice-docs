@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-30
-Last verified: 2026-06-30
+Last verified: 2026-07-01
 Kind: architecture
 Level: C1
 ---
@@ -14,7 +14,7 @@ Level: C1
 - **Kind:** architecture
 - **Status:** active
 - **Level:** C1
-- **Last verified:** 2026-06-30
+- **Last verified:** 2026-07-01
 - **Read when:** you need the graduated read views (`find_docs` views, `get_doc`
   body modes) that let an agent load only what a decision needs, and how MCP and
   CLI stay at parity on that surface.
@@ -41,12 +41,27 @@ with MCP and CLI at parity.
 - **Truncation metadata.** Section/range bodies honor `max_chars` and return
   `returned_chars`/`total_chars`/`truncated` so a caller knows when output was
   capped. The default view stays `snippet`; skills own the budget ladder.
+- **`Audience` reader-need field.** An optional, unvalidated string on the node
+  (`reference | how-to | explanation | investigation | decision-record` by
+  convention) — a reader-need axis distinct from `Kind` (what produced the doc).
+  Parsed from the Agent Index or frontmatter (Agent Index wins; a both-sources
+  mismatch is an advisory `field_conflict` only, via `CONFLICT_FIELDS`).
+  Absence is a no-op: no default-injection, no inference, and no conformance
+  finding ever fires for it. Surfaced in every `find_docs` row
+  (snippet/compact/agent_index) and filterable via `audiences` on
+  `search_docs`/`find_docs`/`docgraph_search` and `--audience` on the CLI —
+  docs without the field are excluded when the filter is set, mirroring the
+  `kinds` filter. Kind templates offer a suggested value. Provisional per the
+  design spec: cut it if corpus use shows it never diverges from `Kind`.
 
 ## Evidence
 
 - Code: `src/docgraph/search.py` (shared view builders), `parse.py` (heading
   substrate + on-demand Agent Index parse), `server.py`, `cli.py` (MCP/CLI parity
-  on the read surface).
+  on the read surface); `model.py`/`indexer.py`/`conflicts.py` (`Audience`
+  node field, promotion, advisory conflict membership).
 - Tests: `tests/test_search.py`, `test_parse.py`, `test_server.py`,
-  `test_cli.py`.
-- Verified: 2026-06-30 via `docgraph check --strict` (clean) on this repo.
+  `test_cli.py`; `test_model.py`, `test_indexer.py`, `test_conflicts.py`
+  (`Audience` field).
+- Verified: 2026-07-01 via `docgraph check --strict` (clean) and the full test
+  suite (846 passed) on this repo.

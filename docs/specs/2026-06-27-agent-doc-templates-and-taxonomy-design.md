@@ -1,5 +1,5 @@
 ---
-Status: active
+Status: implemented
 Owner: docgraph
 Created: 2026-06-27
 Last verified: 2026-07-01
@@ -7,7 +7,7 @@ Kind: spec
 Level: C1
 Supersedes: N/A
 Promotes to: docs/architecture/docgraph-engine.md
-Disposition: Active — P1 templates, `docgraph new`, and authoring routing shipped 2026-06-30 and are promoted to architecture; P2 first-class issue/decision kinds shipped 2026-06-30; P3 advisory-capable conformance shipped 2026-07-01; P4 conformance-migration profile shipped 2026-07-01; only the provisional Audience field remains active.
+Disposition: Implemented — P1 templates, `docgraph new`, and authoring routing shipped 2026-06-30 and are promoted to architecture; P2 first-class issue/decision kinds shipped 2026-06-30; P3 advisory-capable conformance shipped 2026-07-01; P4 conformance-migration profile shipped 2026-07-01; D7 optional Audience field shipped 2026-07-01 (promoted to read-surface architecture). All phases complete.
 ---
 
 # Agent Document Templates, Taxonomy & Conformance — Design
@@ -15,7 +15,7 @@ Disposition: Active — P1 templates, `docgraph new`, and authoring routing ship
 ## Agent Index
 
 - **Kind:** spec
-- **Status:** active
+- **Status:** implemented
 - **Level:** C1
 - **Last verified:** 2026-07-01
 - **Read when:** adding or changing doc templates/scaffolds, building `docgraph
@@ -340,7 +340,7 @@ draft).
 
 ## Resolution
 
-_Active._ Provenance is recorded in
+_Implemented._ Provenance is recorded in
 [the gap research](../research/2026-06-27-agent-doc-context-management-gaps.md).
 P1 shipped on 2026-06-30 and its durable behavior is promoted into
 [docgraph engine architecture](../architecture/docgraph-engine.md) § Governance &
@@ -353,7 +353,13 @@ shipped on 2026-07-01: the conformance-migration profile lives in
 `skills/doc-migrator/SKILL.md` § Profiles, with the batch-then-flip and
 carve-out invariants locked by tests
 ([lifecycle engines](../architecture/lifecycle-engines.md) § Engines holds the
-durable behavior); per-repo severity flips remain owner-gated. The only
-remaining active phase is the provisional `Audience` field (D7).
-When all phases are implemented: set `Status: implemented`, then retire via
-`doc-retirer`.
+durable behavior); per-repo severity flips remain owner-gated. D7 shipped on
+2026-07-01 after the owner's build go (agentic-docs-maintainer corpus showed
+kind-vs-need divergence, the trigger this spec set): the optional unvalidated
+`Audience` field is parsed from both sources, advisory-only in
+`CONFLICT_FIELDS`, surfaced + filterable across MCP/CLI, and the five template
+lines are live (plan:
+[audience-field plan](../plans/2026-07-01-audience-field.md); durable behavior
+promoted to [read surface](../architecture/read-surface.md)). The field stays
+provisional in use: cut it later if corpus use shows it never diverges from
+`Kind`. All phases are implemented; this spec is retired via `doc-retirer`.
