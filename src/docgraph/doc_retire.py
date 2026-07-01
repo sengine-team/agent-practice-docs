@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import posixpath
 import re
 import shutil
 import subprocess
@@ -10,7 +9,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from enum import Enum
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import cast
 
 from docgraph.checks import has_blocking, list_issues
@@ -18,7 +17,7 @@ from docgraph.config import Config, load_config
 from docgraph.db_baseline import DbBaseline
 from docgraph.discover import discover_docs
 from docgraph.index_health import build_index_health
-from docgraph.indexer import build_index
+from docgraph.indexer import build_index, resolve_evidence_target
 from docgraph.infer import infer_attrs
 from docgraph.operation_txn import (
     InverseOperation,
@@ -1168,15 +1167,15 @@ def _resolve_doc_reference(repo_root: Path, source_path: str, target: str) -> st
     path_part = raw.split("#", 1)[0].split("?", 1)[0]
     if not path_part:
         return None
-    if path_part.startswith("/"):
-        candidate = PurePosixPath(path_part.lstrip("/"))
-    else:
-        candidate = PurePosixPath(source_path).parent / path_part
-    normalized = posixpath.normpath(candidate.as_posix())
-    if normalized == "." or normalized.startswith("../"):
+    # Reuse the indexer's shape-based evidence resolution so a bare token
+    # (e.g. "src/pkg/mod.py") resolves repo-root-first, matching the
+    # `evidence`/`supersedes`/`promotes` field-edge invariant: both `../`
+    # relative and repo-root-relative forms must reach the same node.
+    dst, resolved = resolve_evidence_target(repo_root, source_path, path_part)
+    if not resolved:
         return None
     try:
-        rel = validate_repo_relative_path(normalized)
+        rel = validate_repo_relative_path(dst)
     except ValueError:
         return None
     validate_destination_path(repo_root, rel)
