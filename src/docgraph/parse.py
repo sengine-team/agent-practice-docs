@@ -16,6 +16,7 @@ _BLOCK_TERMINATOR = re.compile(r"^\s{0,3}#{2,6}\s+")
 _FENCE = re.compile(r"^\s{0,3}(```|~~~)")
 _KEY_NORMALIZE = re.compile(r"[^0-9a-z]+")
 _YAML_ROW = re.compile(r"^(?P<key>[^:#\n][^:]*)\s*:\s*(?P<val>.*)$")
+_BULLET_START = re.compile(r"^[-*]\s")
 
 
 @dataclass
@@ -138,14 +139,19 @@ def _parse_agent_index(text: str) -> AgentAttrs | None:
     out: AgentAttrs = {}
     in_block = False
     in_fence = False
-    for line in lines:
+    i = 0
+    while i < len(lines):
+        line = lines[i]
         if _FENCE.match(line):
             in_fence = not in_fence
+            i += 1
             continue
         if in_fence:
+            i += 1
             continue
         if _AGENT_INDEX_HEADING.match(line):
             in_block = True
+            i += 1
             continue
         if in_block:
             if _BLOCK_TERMINATOR.match(line):
@@ -153,9 +159,33 @@ def _parse_agent_index(text: str) -> AgentAttrs | None:
             m = _INDEX_ROW.match(line.strip())
             if m:
                 key = _normalize_key(m.group("key"))
+                value_parts = [m.group("val").strip()]
+                i += 1
+                while i < len(lines) and _is_continuation_line(lines[i]):
+                    value_parts.append(lines[i].strip())
+                    i += 1
                 if key:
-                    out[key] = m.group("val").strip()
+                    out[key] = " ".join(value_parts)
+                continue
+        i += 1
     return out or None
+
+
+def _is_continuation_line(line: str) -> bool:
+    """True for an indented line that wraps the previous bullet's value.
+
+    A continuation line: is non-blank, carries leading indentation (so it is
+    visually attached to the bullet above it), and does not itself start a
+    new bullet, a fence, or a heading (which would terminate the block).
+    """
+    stripped = line.strip()
+    if not stripped:
+        return False
+    if line == line.lstrip():
+        return False
+    if _FENCE.match(line) or _BLOCK_TERMINATOR.match(line):
+        return False
+    return not _BULLET_START.match(stripped)
 
 
 def _normalize_key(key: str) -> str:

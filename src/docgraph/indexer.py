@@ -218,6 +218,19 @@ _CONVENTION_KIND_MAP: dict[str, EdgeKind] = {
 }
 
 _MD_LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+_BACKTICK_SPAN_RE = re.compile(r"`([^`]+)`")
+
+
+def _extract_backtick_path_targets(value: str) -> list[str]:
+    """Pull path-shaped backtick spans out of a multi-target Evidence value.
+
+    Evidence values may list several ``; ``-separated backtick-quoted paths,
+    each optionally followed by a parenthetical symbol/line annotation (e.g.
+    ``\\`src/x.py\\` (\\`Foo\\` class)``). A backtick span is path-shaped if it
+    contains a ``/`` and no internal whitespace; annotation spans (bare
+    symbol/rule names) are excluded.
+    """
+    return [span for span in _BACKTICK_SPAN_RE.findall(value) if "/" in span and " " not in span]
 
 
 def _convention_edges(
@@ -235,9 +248,15 @@ def _convention_edges(
         if not value:
             continue
         value = str(value).strip()
+        is_evidence = edge_kind == EdgeKind.evidence
 
         # Extract targets from markdown links first
         targets = _MD_LINK_RE.findall(value)
+
+        # Evidence values may list several backtick-quoted paths instead of
+        # markdown links (optionally annotated with a parenthetical).
+        if not targets and is_evidence:
+            targets = _extract_backtick_path_targets(value)
 
         # Fall back: bare path token (no spaces, contains / or ends with .md)
         if not targets:
@@ -249,7 +268,6 @@ def _convention_edges(
             node.parse_warnings.append(f"{key}: could not extract target from {value!r}")
             continue
 
-        is_evidence = edge_kind == EdgeKind.evidence
         for raw_target in targets:
             # Strip anchor from target path (like refers_to does)
             path_part, sep, anchor_part = raw_target.partition("#")

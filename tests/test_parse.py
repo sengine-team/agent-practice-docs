@@ -172,6 +172,60 @@ def test_heading_text_preserves_inline_content_and_slug_matches_github_slug():
     assert [h.slug for h in d.headings] == d.heading_slugs
 
 
+def test_agent_index_wrapped_field_value_joins_continuation_lines():
+    d = parse_markdown(
+        """# Plan
+
+## Agent Index
+
+- **Kind:** plan
+- **Status:** active
+- **Read when:** implementing or reviewing the D6 conformance-migration profile
+  for `doc-migrator`; deciding when a repo may flip
+  `required_section_live_status_severity` to `"error"`
+- **Evidence:** `skills/doc-migrator/SKILL.md`; `src/docgraph/checks.py`
+  (`workflow.missing_section` rule); `src/docgraph/config.py`
+  (`required_section_live_status_severity`, `required_section_exclude`);
+  `tests/test_workflow_checks.py`; `tests/test_skills_present.py`
+"""
+    )
+    assert d.agent_index is not None
+    assert d.agent_index.get("read_when") == (
+        "implementing or reviewing the D6 conformance-migration profile "
+        "for `doc-migrator`; deciding when a repo may flip "
+        '`required_section_live_status_severity` to `"error"`'
+    )
+    evidence = d.agent_index.get("evidence")
+    assert evidence is not None
+    assert "`skills/doc-migrator/SKILL.md`" in evidence
+    assert "`src/docgraph/config.py`" in evidence
+    assert "`tests/test_workflow_checks.py`" in evidence
+    assert "`tests/test_skills_present.py`" in evidence
+
+
+def test_agent_index_single_line_fields_unaffected_by_wrapping_fix():
+    d = parse_markdown(DOC)
+    assert d.agent_index == {"kind": "spec", "status": "active", "level": "I1"}
+
+
+def test_agent_index_wrapped_field_stops_at_next_bullet_and_blank_line():
+    d = parse_markdown(
+        """# Plan
+
+## Agent Index
+
+- **Evidence:** `a/b.py`
+  continues here
+- **Kind:** plan
+
+Some prose after a blank line, not part of Agent Index.
+"""
+    )
+    assert d.agent_index is not None
+    assert d.agent_index.get("evidence") == "`a/b.py` continues here"
+    assert d.agent_index.get("kind") == "plan"
+
+
 def test_agent_index_stops_at_subsection_heading():
     d = parse_markdown(
         """# Decisions
