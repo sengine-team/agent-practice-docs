@@ -129,6 +129,13 @@ def test_advisory_required_sections_for_authored_kinds_do_not_block(tmp_path: Pa
     idx = build_index(repo, cfg, repo / "i.db", semantic=False)
     issues = list_issues(idx, types=["missing_section"])
     assert issues
+    assert {i.path for i in issues} == {
+        "docs/research/a.md",
+        "docs/plans/a.md",
+        "docs/runbooks/a.md",
+        "docs/decisions/a.md",
+        "docs/issues/a.md",
+    }
     assert {i.severity for i in issues} == {"advisory"}
     assert not has_blocking(issues)
 
