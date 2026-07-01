@@ -7,7 +7,7 @@ Kind: spec
 Level: C1
 Supersedes: N/A
 Promotes to: docs/architecture/docgraph-engine.md
-Disposition: Active — P1 templates, `docgraph new`, and authoring routing shipped 2026-06-30 and are promoted to architecture; P2 first-class issue/decision kinds shipped 2026-06-30; P3 advisory-capable conformance, P4 migration, and the provisional Audience field remain active.
+Disposition: Active — P1 templates, `docgraph new`, and authoring routing shipped 2026-06-30 and are promoted to architecture; P2 first-class issue/decision kinds shipped 2026-06-30; P3 advisory-capable conformance shipped 2026-07-01; P4 migration and the provisional Audience field remain active.
 ---
 
 # Agent Document Templates, Taxonomy & Conformance — Design
@@ -72,18 +72,19 @@ and look for" — makes discovery a first-class requirement.
 
 ### The constraint that shapes the phasing (verified)
 
-`missing_section` is a **hard `error` for any live (non-dead-status) doc**
-(`checks.py:191`: `severity = dead_section_severity if is_dead else "error"`); only
-*dead* statuses (`retired`/`superseded`/`abandoned`) downgrade to the advisory
-`required_section_dead_status_severity`. There is **no** knob today to make
-conformance advisory for a *live* doc. The repo's two existing research docs are
-`Status: active` and use headings (`Research Question`, `Summary`, `Open
-Questions`) that do **not** match any proposed mandated research section. Therefore
-**naively populating `[workflow.required_sections]` for an existing kind
-immediately turns `docgraph check --strict` from 0 to a wall of blocking errors on
-legacy docs.** Making conformance *safely* adoptable — advisory first, error only
-after a repo opts in — is the load-bearing design problem, and it dictates the
-phase order below.
+Before P3, `missing_section` was a **hard `error` for any live (non-dead-status)
+doc** (`checks.py`: `severity = dead_section_severity if is_dead else "error"`);
+only *dead* statuses (`retired`/`superseded`/`abandoned`) downgraded to the
+advisory `required_section_dead_status_severity`. P3 shipped the live-doc knob
+(`required_section_live_status_severity`) so conformance can be advisory for live
+docs. The repo's existing research docs are `Status: active` and use headings
+(`Research Question`, `Summary`, `Open Questions`) that do **not** match any
+proposed mandated research section. Therefore **naively populating
+`[workflow.required_sections]` for an existing kind under live `error` severity
+turns `docgraph check --strict` from 0 to a wall of blocking errors on legacy
+docs.** Making conformance *safely* adoptable — advisory first, error only after a
+repo opts in — is the load-bearing design problem, and it dictates the phase order
+below.
 
 ## Goals
 
@@ -208,6 +209,10 @@ implementation plan is retired in [decisions](../context/decisions.md).
    machinery (`checks.py:176-204`, already keyed per `node.kind.value`, already
    excludable via `required_section_exclude`).
 
+Shipped 2026-07-01; durable behavior is promoted to
+[lifecycle architecture](../architecture/lifecycle-engines.md) § Engines and the
+implementation plan is retired in [decisions](../context/decisions.md).
+
 ### D6 — Incremental conformance-migration profile
 
 A new **`doc-migrator` profile** (not a new skill — mirrors how `doc-retirer` added
@@ -241,8 +246,10 @@ is explicitly **provisional**: if corpus use shows `Audience` never diverges fro
   parse-warning, adds `issue`/`decision` to `Kind`, and adds default path
   inference for `docs/issues/**` and `docs/decisions/**`. Adds no required
   sections; strict stays 0.
-- **P3 — severity knob, then advisory `required_sections`** (D5). Conformance
-  becomes *visible* but advisory; strict stays 0 because new findings are advisory.
+- **P3 — severity knob, then advisory `required_sections`** (D5). Shipped
+  2026-07-01: conformance is *visible* but advisory; strict exits 0 because new
+  findings are non-blocking. Normal summaries may show advisory `missing_section`
+  findings; the strict invariant is `would_block_strict == false`.
 - **P4 — conformance-migration profile** (D6), then optional per-repo opt-in to
   `error` severity. Debt is closed before it can block.
 - **`Audience` (D7)** rides P1/P2 as a pure optional field; provisional.
@@ -274,10 +281,11 @@ is explicitly **provisional**: if corpus use shows `Audience` never diverges fro
   `missing_section` on `--strict`** (no required sections added yet).
 - **D5:** with `required_section_live_status_severity = "error"` (default) a live
   doc missing a required section is a **blocking** finding (locks today's behavior);
-  with `"advisory"` the same doc is non-blocking and `--strict` stays 0;
-  dead-status and excluded paths behave as before. **Regression for the verified
-  flaw:** populating `required_sections[research]` under `"advisory"` leaves
-  `--strict` at 0 on this repo's two live research docs; under `"error"` it blocks —
+  with `"advisory"` the same doc is non-blocking and `--strict` exits 0, while
+  normal summaries still show the advisory findings; dead-status and excluded paths
+  behave as before. **Regression for the verified flaw:** populating
+  `required_sections[research]` under `"advisory"` leaves this repo's live research
+  docs non-blocking (`would_block_strict == false`); under `"error"` they block —
   proving the knob is load-bearing.
 - **D6:** the profile consumes findings (not a hand-list); proposed edits are
   minimal and human-gated; a batch run leaves the index strict-clean; flipping to
@@ -339,6 +347,8 @@ P1 shipped on 2026-06-30 and its durable behavior is promoted into
 lifecycle engines. P2 shipped on 2026-06-30: `issue` and `decision` are
 first-class `Kind` values, default inference covers `docs/issues/**` and
 `docs/decisions/**`, and no required sections or `docgraph new issue/decision`
-support were added. The remaining active phases are P3 (advisory-capable
-conformance), P4 (migration), and the provisional `Audience` field. When all
-phases are implemented: set `Status: implemented`, then retire via `doc-retirer`.
+support were added. P3 shipped on 2026-07-01: live required-section severity is
+configurable and repo/scaffold required-section defaults are advisory. The
+remaining active phases are P4 (migration) and the provisional `Audience` field.
+When all phases are implemented: set `Status: implemented`, then retire via
+`doc-retirer`.

@@ -37,7 +37,10 @@ def test_workflow_config_parsed(tmp_path: Path):
     assert cfg.workflow.enabled is True
     assert cfg.workflow.enforce_frontmatter_on_touched is True
     assert cfg.workflow.required_sections == {"spec": ["Adversarial Review"]}
-    assert cfg.checks.required_section_exclude == ["docs/_archive/**"]
+    assert cfg.checks.required_section_exclude == [
+        "docs/_archive/**",
+        "docs/feature-requests/**",
+    ]
     assert cfg.checks.required_section_dead_status_severity == "advisory"
     assert cfg.checks.orphan_exclude == [
         "README.md",
@@ -64,7 +67,10 @@ def test_defaults_when_absent(tmp_path: Path):
         ".cursor/**",
         ".docgraph/**",
     ]
-    assert cfg.checks.required_section_exclude == ["docs/_archive/**"]
+    assert cfg.checks.required_section_exclude == [
+        "docs/_archive/**",
+        "docs/feature-requests/**",
+    ]
     assert cfg.checks.required_section_dead_status_severity == "advisory"
     assert "retired" in cfg.deprioritize
 
@@ -110,13 +116,16 @@ def test_reference_config_roundtrips_through_toml(tmp_path: Path):
 
 def test_checks_config_parsed_from_toml(tmp_path: Path):
     (tmp_path / "docgraph.toml").write_text(
-        '[checks]\nrequired_section_exclude = ["docs/tmp/**"]\n'
+        "[checks]\n"
+        'required_section_exclude = ["docs/tmp/**"]\n'
         'required_section_dead_status_severity = "ignore"\n'
+        'required_section_live_status_severity = "advisory"\n'
         'orphan_exclude = ["README.md", "docs/context/**"]\n'
     )
     cfg = load_config(tmp_path)
     assert cfg.checks.required_section_exclude == ["docs/tmp/**"]
     assert cfg.checks.required_section_dead_status_severity == "ignore"
+    assert cfg.checks.required_section_live_status_severity == "advisory"
     assert cfg.checks.orphan_exclude == ["README.md", "docs/context/**"]
 
 

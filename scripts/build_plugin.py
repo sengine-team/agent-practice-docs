@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -282,14 +283,26 @@ def _copy_hooks(plugin_root: Path, *, host: str) -> None:
 
 def _hook_config(host: str, *, plugin_root: Path) -> JsonObject:
     if host == "codex":
-        command = "python3"
         hook_script = str((plugin_root / "hooks" / "completion_gate.py").resolve())
-        snapshot_args = [hook_script, "--snapshot"]
-        gate_args = [hook_script, "--gate"]
+        snapshot_hook: JsonObject = {
+            "type": "command",
+            "command": f"python3 {shlex.quote(hook_script)} --snapshot",
+        }
+        gate_hook: JsonObject = {
+            "type": "command",
+            "command": f"python3 {shlex.quote(hook_script)} --gate",
+        }
     elif host == "claude":
-        command = "python3"
-        snapshot_args = ["${CLAUDE_PLUGIN_ROOT}/hooks/completion_gate.py", "--snapshot"]
-        gate_args = ["${CLAUDE_PLUGIN_ROOT}/hooks/completion_gate.py", "--gate"]
+        snapshot_hook = {
+            "type": "command",
+            "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/completion_gate.py", "--snapshot"],
+        }
+        gate_hook = {
+            "type": "command",
+            "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/completion_gate.py", "--gate"],
+        }
     else:
         raise ValueError(f"unsupported host: {host}")
     return cast(
@@ -298,24 +311,12 @@ def _hook_config(host: str, *, plugin_root: Path) -> JsonObject:
             "hooks": {
                 "SessionStart": [
                     {
-                        "hooks": [
-                            {
-                                "type": "command",
-                                "command": command,
-                                "args": snapshot_args,
-                            }
-                        ]
+                        "hooks": [snapshot_hook]
                     }
                 ],
                 "Stop": [
                     {
-                        "hooks": [
-                            {
-                                "type": "command",
-                                "command": command,
-                                "args": gate_args,
-                            }
-                        ]
+                        "hooks": [gate_hook]
                     }
                 ],
             }

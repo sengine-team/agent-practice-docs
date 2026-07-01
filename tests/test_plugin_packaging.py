@@ -289,17 +289,21 @@ def test_codex_completion_gate_hook_command_runs_from_session_cwd(
 
     for event in ("SessionStart", "Stop"):
         hook = hooks["hooks"][event][0]["hooks"][0]
-        assert hook["command"] == "python3"
-        assert Path(hook["args"][0]).is_absolute()
+        assert "args" not in hook
+        assert hook["command"].startswith("python3 ")
+        assert str(target / "plugins" / "docgraph" / "hooks" / "completion_gate.py") in hook[
+            "command"
+        ]
         assert "${CLAUDE_PLUGIN_ROOT}" not in json.dumps(hook)
 
     stop_hook = hooks["hooks"]["Stop"][0]["hooks"][0]
     result = subprocess.run(
-        [stop_hook["command"], *stop_hook["args"]],
+        stop_hook["command"],
         input='{"stop_hook_active":true}',
         text=True,
         cwd=session_repo,
         capture_output=True,
+        shell=True,
         check=False,
     )
     assert result.returncode == 0, result.stderr

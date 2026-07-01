@@ -8,6 +8,7 @@ from pathlib import Path
 from docgraph.checks import has_blocking, list_issues
 from docgraph.config import CheckConfig, Config, WorkflowConfig
 from docgraph.indexer import build_index
+from docgraph.issues import make_issue_id
 from tests.conftest import make_git_repo  # a HELPER fn (root, files), NOT a pytest fixture
 
 
@@ -60,6 +61,104 @@ def test_required_section_missing(tmp_path: Path):
         i.type == "missing_section" and "docs/specs/a.md" == i.path and i.severity == "error"
         for i in issues
     )
+
+
+def test_missing_section_live_advisory_is_not_blocking(tmp_path: Path) -> None:
+    repo = make_git_repo(
+        tmp_path,
+        {
+            "docs/specs/a.md": (
+                "# A\n\n## Agent Index\n- **Kind:** spec\n- **Status:** active\n\n## Body\n"
+            ),
+        },
+    )
+    cfg = Config(
+        roots=["docs"],
+        workflow=WorkflowConfig(enabled=True, required_sections={"spec": ["Adversarial Review"]}),
+        checks=CheckConfig(required_section_live_status_severity="advisory"),
+    )
+    idx = build_index(repo, cfg, repo / "i.db", semantic=False)
+    issues = list_issues(idx, types=["missing_section"])
+    assert any(
+        i.type == "missing_section" and i.path == "docs/specs/a.md" and i.severity == "advisory"
+        for i in issues
+    )
+    assert not has_blocking(issues)
+
+
+def test_advisory_required_sections_for_authored_kinds_do_not_block(tmp_path: Path) -> None:
+    repo = make_git_repo(
+        tmp_path,
+        {
+            "docs/research/a.md": "# A\n\n## Agent Index\n- **Kind:** research\n- **Status:** active\n\n## Summary\n",
+            "docs/plans/a.md": "# A\n\n## Agent Index\n- **Kind:** plan\n- **Status:** active\n\n## Goal\n",
+            "docs/runbooks/a.md": "# A\n\n## Agent Index\n- **Kind:** runbook\n- **Status:** active\n\n## Steps\n",
+            "docs/decisions/a.md": "# A\n\n## Agent Index\n- **Kind:** decision\n- **Status:** active\n\n## Context\n",
+            "docs/issues/a.md": "# A\n\n## Agent Index\n- **Kind:** issue\n- **Status:** active\n\n## Summary\n",
+        },
+    )
+    cfg = Config(
+        roots=["docs"],
+        workflow=WorkflowConfig(
+            enabled=True,
+            required_sections={
+                "research": [
+                    "Goal",
+                    "Method",
+                    "Evidence",
+                    "Conclusions",
+                    "Next steps",
+                    "What this does NOT establish",
+                ],
+                "plan": ["Goal", "Architecture", "Tech Stack", "Global Constraints"],
+                "runbook": ["Trigger", "Preconditions", "Steps", "Verification", "Rollback"],
+                "decision": ["Context", "Decision", "Consequences", "Supersedes / Superseded-by"],
+                "issue": [
+                    "Summary",
+                    "Impact",
+                    "Environment / versions",
+                    "Evidence",
+                    "Root-cause hypotheses",
+                    "Defects to fix",
+                    "Next steps",
+                    "Resolution",
+                ],
+            },
+        ),
+        checks=CheckConfig(required_section_live_status_severity="advisory"),
+    )
+    idx = build_index(repo, cfg, repo / "i.db", semantic=False)
+    issues = list_issues(idx, types=["missing_section"])
+    assert issues
+    assert {i.path for i in issues} == {
+        "docs/research/a.md",
+        "docs/plans/a.md",
+        "docs/runbooks/a.md",
+        "docs/decisions/a.md",
+        "docs/issues/a.md",
+    }
+    assert {i.severity for i in issues} == {"advisory"}
+    assert not has_blocking(issues)
+
+
+def test_missing_section_ids_are_unique_per_required_heading(tmp_path: Path) -> None:
+    repo = make_git_repo(
+        tmp_path,
+        {
+            "docs/specs/a.md": "# A\n\n## Agent Index\n- **Kind:** spec\n- **Status:** active\n",
+        },
+    )
+    cfg = Config(
+        roots=["docs"],
+        workflow=WorkflowConfig(
+            enabled=True,
+            required_sections={"spec": ["Adversarial Review", "Resolution"]},
+        ),
+    )
+    idx = build_index(repo, cfg, repo / "i.db", semantic=False)
+    issues = list_issues(idx, types=["missing_section"])
+    assert {i.target for i in issues} == {"Adversarial Review", "Resolution"}
+    assert len({make_issue_id(i) for i in issues}) == len(issues)
 
 
 def test_missing_frontmatter_on_touched(tmp_path: Path):
@@ -188,6 +287,48 @@ def test_required_section_exclude_suppresses_archive_docs(tmp_path: Path):
         roots=["docs"],
         exclude=[],
         workflow=WorkflowConfig(enabled=True, required_sections={"spec": ["Adversarial Review"]}),
+    )
+    idx = build_index(repo, cfg, repo / "i.db", semantic=False)
+    assert not any(i.type == "missing_section" for i in list_issues(idx, types=["missing_section"]))
+
+
+def test_required_section_exclude_suppresses_feature_request_issue_subtype(
+    tmp_path: Path,
+) -> None:
+    repo = make_git_repo(
+        tmp_path,
+        {
+            "docs/feature-requests/request.md": (
+                "# Request\n\n"
+                "## Agent Index\n"
+                "- **Kind:** issue\n"
+                "- **Status:** active\n\n"
+                "## Summary\n\n"
+                "## User Need / Problem\n\n"
+                "## Proposed Behavior\n\n"
+                "## Acceptance Criteria\n\n"
+                "## Resolution\n"
+            ),
+        },
+    )
+    cfg = Config(
+        roots=["docs"],
+        workflow=WorkflowConfig(
+            enabled=True,
+            required_sections={
+                "issue": [
+                    "Summary",
+                    "Impact",
+                    "Environment / versions",
+                    "Evidence",
+                    "Root-cause hypotheses",
+                    "Defects to fix",
+                    "Next steps",
+                    "Resolution",
+                ],
+            },
+        ),
+        checks=CheckConfig(required_section_live_status_severity="advisory"),
     )
     idx = build_index(repo, cfg, repo / "i.db", semantic=False)
     assert not any(i.type == "missing_section" for i in list_issues(idx, types=["missing_section"]))

@@ -1,6 +1,6 @@
 {
   "name": "docgraph",
-  "version": "0.5.8",
+  "version": "0.5.9",
   "description": "Queryable graph plus semantic search over a repo's markdown, with document workflow skills.",
   "author": {
     "name": "sengine-team",

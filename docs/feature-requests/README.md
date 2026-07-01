@@ -1,0 +1,61 @@
+---
+Status: active
+Owner: docgraph
+Created: 2026-07-01
+Last verified: 2026-07-01
+Kind: process
+Level: I1
+---
+
+# Feature Requests
+
+## Agent Index
+
+- **Kind:** process
+- **Status:** active
+- **Level:** I1
+- **Last verified:** 2026-07-01
+- **Read when:** filing or migrating a requested capability that is not yet a bug, spec, or implementation plan.
+- **Search terms:** feature request, capability request, product request, issue subtype, request template.
+- **Relates to:** [issues convention](../issues/README.md); [authoring by kind](../../DOCGRAPH.md)
+
+## Purpose
+
+`docs/feature-requests/` holds governed requests for new or changed capabilities.
+These are not defect reports and they are not implementation specs yet. They
+capture the user need, proposed behavior, acceptance criteria, constraints, and
+open questions so maintainers can decide whether the request should become a spec,
+plan, direct patch, or rejected/deferred item.
+
+Feature requests use `Kind: issue` because they are triage records in the same
+lifecycle family as bugs and investigations. Distinguish them with the Agent Index
+field `Request type: Feature request`. They are excluded from bug-report
+required-section enforcement until docgraph has subtype-aware conformance.
+
+## Convention
+
+- **Location:** `docs/feature-requests/`
+- **Template:** copy `docs/feature-requests/TEMPLATE.md`.
+- **Filename:** `YYYY-MM-DD-short-slug.md`.
+- **Metadata:** use `Kind: issue`, matching frontmatter and Agent Index `Status`,
+  and `Request type: Feature request`.
+- **Request state:** track request workflow separately from docgraph lifecycle:
+  `Proposed`, `Accepted`, `Deferred`, `Shipped`, `Rejected`, or `Duplicate`.
+- **Lifecycle mapping:** `Proposed`, `Accepted`, and `Deferred` stay
+  `Status: active`; `Shipped`, `Rejected`, and `Duplicate` become
+  `Status: retired` via `doc-retirer`.
+- **Link it:** reference every new feature request from a governed doc such as
+  [`../context/intent-map.md`](../context/intent-map.md),
+  [`../context/current-state.md`](../context/current-state.md), or the accepting
+  spec/plan.
+- **Stage + reindex:** stage the new request, then run `docgraph reindex` and
+  `docgraph check --strict` in the same turn.
+
+## Recommended Structure
+
+Summary · User Need / Problem · Proposed Behavior · Acceptance Criteria ·
+Non-goals · Constraints / Compatibility · Evidence / Examples · Alternatives
+Considered · Open Questions · Handoff Target · Resolution.
+
+Keep the request small enough to decide. If it starts describing architecture,
+split that into a spec and link it from `Handoff Target`.
