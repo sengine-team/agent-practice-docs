@@ -28,6 +28,11 @@ failures, regressions, and investigations that need a durable, citable record
 retrievable (`docgraph_search`), linkable from specs/plans/context, and carried in
 the repo rather than in per-machine harness memory.
 
+For requested capabilities that are not defects, use the sibling
+[feature request convention](../feature-requests/README.md) instead. Feature
+requests still use `Kind: issue`, but their template centers user need,
+acceptance criteria, constraints, and handoff into a spec or plan.
+
 This is a **repo-agnostic convention**: it does not depend on docgraph itself and
 can be copied into any docgraph-governed repo (e.g. `agentic-docs-maintainer`). The
 `TEMPLATE.md` in this folder is the example to copy.

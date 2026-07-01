@@ -138,6 +138,11 @@ prescribed `##` sections. Start from the template — do not invent structure.
 | `decision` | `docs/decisions/` | `docs/decisions/TEMPLATE.md` | Context · Decision · Consequences · Supersedes / Superseded-by | copy the template (`docgraph new` not wired yet) |
 | `issue` | `docs/issues/` | `docs/issues/TEMPLATE.md` | Summary · Impact · Environment / versions · Evidence · Root-cause hypotheses · Defects to fix · Next steps · Resolution | copy the template |
 
+Feature requests are an `issue` subtype, not a separate kind. For requested
+capabilities that are not defects, copy `docs/feature-requests/TEMPLATE.md` and
+set `Request type: Feature request`; use `docs/issues/TEMPLATE.md` for bugs,
+regressions, and investigations.
+
 ## Write-safety rules
 
 - Preserve user changes. Never move or delete files you did not author this
