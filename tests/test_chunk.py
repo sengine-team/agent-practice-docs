@@ -85,9 +85,7 @@ def test_all_headings_doc_oversized_fallback_is_split() -> None:
     )
     for _heading, text in sections:
         est = int(len(text.split()) * 1.3)
-        assert est <= max_tokens * 1.5, (
-            f"Chunk still oversized: ~{est} estimated tokens"
-        )
+        assert est <= max_tokens * 1.5, f"Chunk still oversized: ~{est} estimated tokens"
 
 
 def test_single_oversized_paragraph_without_blank_lines_splits() -> None:

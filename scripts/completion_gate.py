@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Callable, cast
 
 Runner = Callable[[list[str]], "tuple[int, str]"]
+CommandRunner = Callable[[list[str]], "tuple[int, str]"]
 _PACKAGE_COMMAND = "docgraph-mcp"
 _CLI_COMMAND = "docgraph"
 _PLUGIN_MANIFESTS = (
@@ -186,19 +187,32 @@ def _docgraph_commands(plugin_root: Path) -> list[list[str]]:
     return commands
 
 
-def _uvx_docgraph() -> Runner:
-    commands = _docgraph_commands(_plugin_root())
+def _run_command(argv: list[str]) -> tuple[int, str]:
+    r = subprocess.run(argv, capture_output=True, text=True, check=False)
+    return (r.returncode, r.stdout)
 
+
+def docgraph_runner_from_commands(
+    commands: list[list[str]], run_command: CommandRunner = _run_command
+) -> Runner:
     def run(args: list[str]) -> tuple[int, str]:
+        last_result: tuple[int, str] | None = None
         for command in commands:
             try:
-                r = subprocess.run([*command, *args], capture_output=True, text=True, check=False)
+                result = run_command([*command, *args])
             except OSError:
                 continue
-            return (r.returncode, r.stdout)
-        return (127, "")
+            last_result = result
+            returncode, stdout = result
+            if returncode == 0 or stdout:
+                return result
+        return last_result or (127, "")
 
     return run
+
+
+def _uvx_docgraph() -> Runner:
+    return docgraph_runner_from_commands(_docgraph_commands(_plugin_root()))
 
 
 def _scratch(repo: Path) -> tuple[Path, Path]:

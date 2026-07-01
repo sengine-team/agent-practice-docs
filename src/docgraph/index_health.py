@@ -226,7 +226,11 @@ def build_index_health(repo: Path, config: Config, db_path: Path) -> IndexHealth
         window_start = today - timedelta(days=ab_cfg.velocity_window_days)
         age = repo_age_days(repo_root, today)
         window_commits = subject_commits_since(repo_root, window_start, ab_pathspec)
-        divisor = min(ab_cfg.velocity_window_days, age) if age and age > 0 else ab_cfg.velocity_window_days
+        divisor = (
+            min(ab_cfg.velocity_window_days, age)
+            if age and age > 0
+            else ab_cfg.velocity_window_days
+        )
         ab_velocity = window_commits / max(divisor, 1)
 
     for path in discovered:

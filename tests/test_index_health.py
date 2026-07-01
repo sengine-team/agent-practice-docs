@@ -9,8 +9,9 @@ from pathlib import Path
 
 import pytest
 
+from docgraph import index_health
 from docgraph.config import Config, WorkflowConfig
-from docgraph.index_health import IndexHealthFinding, build_index_health, _doc_health  # type: ignore[attr-defined]
+from docgraph.index_health import IndexHealthFinding, build_index_health
 from docgraph.parse import parse_markdown
 from tests.conftest import make_git_repo
 
@@ -385,9 +386,7 @@ def test_report_to_json_includes_db_baseline_identity(tmp_path: Path) -> None:
     assert db_baseline["missing_detection"] == "available"
 
 
-_CONFLICT_FM_AI = (
-    "---\nStatus: implemented\n---\n\n# A\n\n## Agent Index\n\n- **Status:** draft\n"
-)
+_CONFLICT_FM_AI = "---\nStatus: implemented\n---\n\n# A\n\n## Agent Index\n\n- **Status:** draft\n"
 
 
 def test_index_health_emits_field_conflict_with_recommended_skill(tmp_path: Path):
@@ -413,7 +412,9 @@ def test_unreconciled_conflict_doc_is_lifecycle_candidate(tmp_path: Path):
 
 def test_doc_health_resolves_kind(tmp_path: Path):
     parsed = parse_markdown("---\nKind: spec\nStatus: draft\n---\n# A\n")
-    dh = _doc_health("docs/specs/a.md", parsed, tmp_path, Config(roots=["docs"]))
+    dh = index_health._doc_health(  # pyright: ignore[reportPrivateUsage] - private helper unit test
+        "docs/specs/a.md", parsed, tmp_path, Config(roots=["docs"])
+    )
     assert dh.kind == "spec"
 
 

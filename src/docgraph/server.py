@@ -13,8 +13,7 @@ from typing import cast
 from mcp.server.fastmcp import FastMCP
 from pydantic import BaseModel
 
-from docgraph import handoff
-from docgraph import scaffold
+from docgraph import handoff, scaffold
 from docgraph.checks import list_issues
 from docgraph.cleanup import apply_cleanup_plan, build_cleanup_plan
 from docgraph.config import Config, load_config

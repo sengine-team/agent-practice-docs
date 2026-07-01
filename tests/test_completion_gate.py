@@ -8,6 +8,7 @@ from scripts.completion_gate import (
     GateResult,
     changed_md,
     docgraph_command_from_plugin,
+    docgraph_runner_from_commands,
     run_gate,
     run_snapshot,
 )
@@ -287,3 +288,31 @@ def test_docgraph_command_uses_repo_plugin_uvx_from(tmp_path: Path) -> None:
         "docgraph-mcp[semantic] @ git+https://example.test/repo@v1",
         "docgraph",
     ]
+
+
+def test_docgraph_runner_falls_back_when_command_fails_without_stdout() -> None:
+    calls: list[list[str]] = []
+
+    def run_command(argv: list[str]) -> tuple[int, str]:
+        calls.append(argv)
+        if argv[0] == "uv":
+            return (2, "")
+        return (0, '{"ok": true}')
+
+    runner = docgraph_runner_from_commands([["uv", "run", "docgraph"], ["docgraph"]], run_command)
+
+    assert runner(["check"]) == (0, '{"ok": true}')
+    assert calls == [["uv", "run", "docgraph", "check"], ["docgraph", "check"]]
+
+
+def test_docgraph_runner_keeps_nonzero_json_result() -> None:
+    calls: list[list[str]] = []
+
+    def run_command(argv: list[str]) -> tuple[int, str]:
+        calls.append(argv)
+        return (1, '{"baseline_issues": {"new": [{"type": "dangling"}]}}')
+
+    runner = docgraph_runner_from_commands([["uv", "run", "docgraph"], ["docgraph"]], run_command)
+
+    assert runner(["check"]) == (1, '{"baseline_issues": {"new": [{"type": "dangling"}]}}')
+    assert calls == [["uv", "run", "docgraph", "check"]]

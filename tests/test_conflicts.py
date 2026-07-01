@@ -32,7 +32,9 @@ def test_node_field_conflicts_defaults_empty_and_serializes():
 
 def test_status_conflict_detected_case_insensitive():
     # stale capitalized Agent Index vs frontmatter — must still conflict
-    assert _fields(detect_field_conflicts({"status": "Draft"}, {"status": "implemented"})) == {"status"}
+    assert _fields(detect_field_conflicts({"status": "Draft"}, {"status": "implemented"})) == {
+        "status"
+    }
 
 
 def test_status_same_value_differing_case_is_not_a_conflict():
@@ -61,7 +63,9 @@ def test_abandoned_status_pair_is_suppressed():
 
 
 def test_both_unparseable_but_different_still_flagged():
-    assert _fields(detect_field_conflicts({"status": "wip"}, {"status": "in-progress"})) == {"status"}
+    assert _fields(detect_field_conflicts({"status": "wip"}, {"status": "in-progress"})) == {
+        "status"
+    }
 
 
 def test_level_range_equals_comma_form_no_conflict():
@@ -81,7 +85,10 @@ def test_kind_conflict():
 
 
 def test_last_verified_same_date_no_conflict():
-    assert detect_field_conflicts({"last_verified": "2026-06-26"}, {"last_verified": "2026-06-26"}) == []
+    assert (
+        detect_field_conflicts({"last_verified": "2026-06-26"}, {"last_verified": "2026-06-26"})
+        == []
+    )
 
 
 def test_last_verified_same_date_different_format_no_conflict():
@@ -114,10 +121,7 @@ def test_multiple_conflicts_returned_in_field_order():
     assert [c.field for c in out] == ["status", "kind"]
 
 
-_CONFLICT_DOC = (
-    "---\nStatus: implemented\n---\n\n"
-    "# A\n\n## Agent Index\n\n- **Status:** draft\n"
-)
+_CONFLICT_DOC = "---\nStatus: implemented\n---\n\n# A\n\n## Agent Index\n\n- **Status:** draft\n"
 
 
 def test_indexer_populates_field_conflicts(tmp_path: Path):

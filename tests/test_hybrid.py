@@ -631,9 +631,7 @@ def test_search_fallback_records_serving_reason(
     assert "vec0 exploded" in (embed.last_serving_fallback() or "")
 
 
-def test_clean_serve_clears_prior_fallback(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_clean_serve_clears_prior_fallback(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from docgraph import embed
 
     embed.record_serving_fallback("stale reason")

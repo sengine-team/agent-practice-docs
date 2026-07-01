@@ -66,7 +66,15 @@ def repo_age_days(repo_root: Path, today: date) -> int | None:
 def subject_commits_since(repo_root: Path, since: date, pathspec: list[str]) -> int:
     out = _git(
         repo_root,
-        ["rev-list", "--count", "--no-merges", f"--since={since.isoformat()}", "HEAD", "--", *pathspec],
+        [
+            "rev-list",
+            "--count",
+            "--no-merges",
+            f"--since={since.isoformat()}",
+            "HEAD",
+            "--",
+            *pathspec,
+        ],
     )
     try:
         return int(out.strip() or "0")

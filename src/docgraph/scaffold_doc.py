@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-
 # ─── Public maps ──────────────────────────────────────────────────────────────
 
 #: Maps P1 kind → target folder. Folders are irregularly pluralised; never
