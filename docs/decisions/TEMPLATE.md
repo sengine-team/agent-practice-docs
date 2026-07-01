@@ -36,7 +36,8 @@ Level: I1
 - **Status:** {{STATUS}}
 - **Level:** I1
 - **Last verified:** {{DATE}}
-<!-- - **Audience:** decision-record   # optional; values: reference|how-to|explanation|investigation|decision-record -->
+- **Audience:** decision-record
+<!-- optional; values: reference|how-to|explanation|investigation|decision-record -->
 - **Read when:** <when future agents should pull this up — e.g. revisiting this
   decision or designing downstream systems that depend on it>
 - **Search terms:** <comma-separated decision topic, system names, alternatives considered>
