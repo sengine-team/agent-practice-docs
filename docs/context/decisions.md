@@ -371,3 +371,14 @@ shell privilege, whereas the MCP surface is the one a less-trusted agent drives.
 - Removal commit: branch `feat/doc-templates-p3`
 - Rationale kept: `docs/architecture/lifecycle-engines.md` § Engines (required-section conformance, live advisory severity, repo/scaffold defaults) + Evidence; active remaining phases stay in `docs/specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md`
 - Remaining work: P4 conformance migration; provisional `Audience` retrieval field
+
+
+## 2026-07-01 Doc Retirement
+
+- Plan ID: `a81e06037187da79b324c1fc244c87be315e5104c8165d7a2056b9c7928c5b36`
+- Retired: `docs/plans/2026-07-01-p4-conformance-migration-profile.md`
+- Action: `retire_with_decision`
+- Replacement: `docs/architecture/lifecycle-engines.md`
+- Decision: P4 conformance-migration profile shipped 2026-07-01; durable behavior promoted to docs/architecture/lifecycle-engines.md § Engines (Conformance-migration profile bullet) and locked by tests in tests/test_workflow_checks.py and tests/test_skills_present.py. Plan had no unique durable content beyond the promotion.
+- Residual intent: Run the conformance-migration batches over this repo's 26 advisory missing_section findings (owner-gated per batch); decide build-vs-defer for the provisional Audience field (D7).
+- Retained evidence: `docs/plans/skills/doc-migrator/SKILL.md`, `docs/plans/src/docgraph/checks.py`, `docs/architecture/lifecycle-engines.md`

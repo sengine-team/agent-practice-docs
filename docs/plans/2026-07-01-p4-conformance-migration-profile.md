@@ -17,7 +17,7 @@ Level: I1
 ## Agent Index
 
 - **Kind:** plan
-- **Status:** implemented
+- **Status:** retired
 - **Level:** I1
 - **Last verified:** 2026-07-01
 - **Read when:** implementing or reviewing the D6 conformance-migration profile
@@ -517,3 +517,12 @@ git -C /workspaces/agentic-docs-maintainer/docgraph-mcp push origin main
 - [ ] **Step 5: Post-merge sanity in the main checkout.**
   Run: `cd /workspaces/agentic-docs-maintainer/docgraph-mcp && make test 2>&1 | tail -2`
   Expected: same pass counts as Step 2.
+
+<!-- docgraph-retired
+plan_id: a81e06037187da79b324c1fc244c87be315e5104c8165d7a2056b9c7928c5b36
+path: docs/plans/2026-07-01-p4-conformance-migration-profile.md
+action: retire_with_decision
+replacement: docs/architecture/lifecycle-engines.md
+residual_intent: Run the conformance-migration batches over this repo's 26 advisory missing_section findings (owner-gated per batch); decide build-vs-defer for the provisional Audience field (D7).
+evidence: docs/plans/skills/doc-migrator/SKILL.md, docs/plans/src/docgraph/checks.py, docs/architecture/lifecycle-engines.md
+-->
