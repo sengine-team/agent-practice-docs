@@ -340,5 +340,7 @@ lifecycle engines. P2 shipped on 2026-06-30: `issue` and `decision` are
 first-class `Kind` values, default inference covers `docs/issues/**` and
 `docs/decisions/**`, and no required sections or `docgraph new issue/decision`
 support were added. The remaining active phases are P3 (advisory-capable
-conformance), P4 (migration), and the provisional `Audience` field. When all
-phases are implemented: set `Status: implemented`, then retire via `doc-retirer`.
+conformance, tracked by
+[the P3 implementation plan](../plans/2026-07-01-doc-templates-p3-advisory-conformance.md)),
+P4 (migration), and the provisional `Audience` field. When all phases are
+implemented: set `Status: implemented`, then retire via `doc-retirer`.
