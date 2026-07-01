@@ -85,6 +85,54 @@ def test_missing_section_live_advisory_is_not_blocking(tmp_path: Path) -> None:
     assert not has_blocking(issues)
 
 
+def test_advisory_required_sections_for_authored_kinds_do_not_block(tmp_path: Path) -> None:
+    repo = make_git_repo(
+        tmp_path,
+        {
+            "docs/research/a.md": "# A\n\n## Agent Index\n- **Kind:** research\n- **Status:** active\n\n## Summary\n",
+            "docs/plans/a.md": "# A\n\n## Agent Index\n- **Kind:** plan\n- **Status:** active\n\n## Goal\n",
+            "docs/runbooks/a.md": "# A\n\n## Agent Index\n- **Kind:** runbook\n- **Status:** active\n\n## Steps\n",
+            "docs/decisions/a.md": "# A\n\n## Agent Index\n- **Kind:** decision\n- **Status:** active\n\n## Context\n",
+            "docs/issues/a.md": "# A\n\n## Agent Index\n- **Kind:** issue\n- **Status:** active\n\n## Summary\n",
+        },
+    )
+    cfg = Config(
+        roots=["docs"],
+        workflow=WorkflowConfig(
+            enabled=True,
+            required_sections={
+                "research": [
+                    "Goal",
+                    "Method",
+                    "Evidence",
+                    "Conclusions",
+                    "Next steps",
+                    "What this does NOT establish",
+                ],
+                "plan": ["Goal", "Architecture", "Tech Stack", "Global Constraints"],
+                "runbook": ["Trigger", "Preconditions", "Steps", "Verification", "Rollback"],
+                "decision": ["Context", "Decision", "Consequences", "Supersedes / Superseded-by"],
+                "issue": [
+                    "Summary",
+                    "Impact",
+                    "Environment / versions",
+                    "Evidence",
+                    "Root-cause hypotheses",
+                    "Defects to fix",
+                    "Next steps",
+                    "Resolution",
+                ],
+            },
+        ),
+        checks=CheckConfig(required_section_live_status_severity="advisory"),
+    )
+    idx = build_index(repo, cfg, repo / "i.db", semantic=False)
+    issues = list_issues(idx, types=["missing_section"])
+    assert issues
+    assert {i.severity for i in issues} == {"advisory"}
+    assert not has_blocking(issues)
+
+
 def test_missing_frontmatter_on_touched(tmp_path: Path):
     # make_git_repo already creates+commits the given files
     repo = make_git_repo(

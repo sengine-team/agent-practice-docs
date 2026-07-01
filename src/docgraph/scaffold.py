@@ -164,8 +164,16 @@ enforce_frontmatter_on_touched = true
 frontmatter_base = "main"
 legacy_unverified = true
 
+[checks]
+required_section_live_status_severity = "advisory"
+
 [workflow.required_sections]
 spec = ["Adversarial Review"]
+research = ["Goal", "Method", "Evidence", "Conclusions", "Next steps", "What this does NOT establish"]
+plan = ["Goal", "Architecture", "Tech Stack", "Global Constraints"]
+runbook = ["Trigger", "Preconditions", "Steps", "Verification", "Rollback"]
+decision = ["Context", "Decision", "Consequences", "Supersedes / Superseded-by"]
+issue = ["Summary", "Impact", "Environment / versions", "Evidence", "Root-cause hypotheses", "Defects to fix", "Next steps", "Resolution"]
 
 [search]
 # semantic = true   # enable when sentence-transformers is installed

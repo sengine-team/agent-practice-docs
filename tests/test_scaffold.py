@@ -150,4 +150,28 @@ def test_scaffold_toml_roundtrips_through_load_config(tmp_path: Path):
     assert cfg.workflow.enforce_frontmatter_on_touched is True
     assert cfg.workflow.frontmatter_base == "main"
     assert cfg.workflow.legacy_unverified is True
-    assert cfg.workflow.required_sections == {"spec": ["Adversarial Review"]}
+    assert cfg.checks.required_section_live_status_severity == "advisory"
+    assert cfg.workflow.required_sections == {
+        "spec": ["Adversarial Review"],
+        "research": [
+            "Goal",
+            "Method",
+            "Evidence",
+            "Conclusions",
+            "Next steps",
+            "What this does NOT establish",
+        ],
+        "plan": ["Goal", "Architecture", "Tech Stack", "Global Constraints"],
+        "runbook": ["Trigger", "Preconditions", "Steps", "Verification", "Rollback"],
+        "decision": ["Context", "Decision", "Consequences", "Supersedes / Superseded-by"],
+        "issue": [
+            "Summary",
+            "Impact",
+            "Environment / versions",
+            "Evidence",
+            "Root-cause hypotheses",
+            "Defects to fix",
+            "Next steps",
+            "Resolution",
+        ],
+    }
