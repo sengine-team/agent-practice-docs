@@ -62,10 +62,12 @@ Disposition: <one-line summary of the doc's outcome>
 ## Adversarial Review Requirement
 
 Every `kind: spec` doc MUST have an `## Adversarial Review` section before it
-can be retired (enforced by `[workflow] required_sections`). For active/same-stage
-docs this remains a hard error; for retired/superseded/abandoned docs the severity is
-configurable by `[checks].required_section_dead_status_severity` and defaults to
-`advisory`:
+can be retired (enforced by `[workflow] required_sections`). For live docs, the
+severity is configurable by `[checks].required_section_live_status_severity` and
+defaults to `error` in the engine; this repo's generated/default config sets it to
+`advisory` during conformance migration. For retired/superseded/abandoned docs the
+severity is configurable by `[checks].required_section_dead_status_severity` and
+defaults to `advisory`:
 
 - `error` (hard block)
 - `warning`

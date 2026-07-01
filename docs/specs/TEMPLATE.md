@@ -15,10 +15,12 @@
     - Keep frontmatter Status: == Agent Index Status: (mismatch -> field_conflict)
     - draft while being written ; accepted when approved ; retired when superseded
 
-  Validator note: "Adversarial Review" is the only required-section-enforced
+  Validator note: "Adversarial Review" is the spec-specific required-section
   heading today (docgraph.toml [workflow.required_sections] spec). A spec missing
-  it will trigger a blocking missing_section finding. All other sections below are
-  conventional but not mechanically checked in P1.
+  it emits a missing_section finding; whether that finding blocks depends on
+  [checks].required_section_live_status_severity. This repo and new scaffolded
+  configs set live missing sections to advisory while migration is in progress.
+  All other sections below are conventional but not mechanically checked for specs.
 -->
 ---
 Status: {{STATUS}}

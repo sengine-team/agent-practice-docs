@@ -8,6 +8,7 @@ from pathlib import Path
 from docgraph.checks import has_blocking, list_issues
 from docgraph.config import CheckConfig, Config, WorkflowConfig
 from docgraph.indexer import build_index
+from docgraph.issues import make_issue_id
 from tests.conftest import make_git_repo  # a HELPER fn (root, files), NOT a pytest fixture
 
 
@@ -138,6 +139,26 @@ def test_advisory_required_sections_for_authored_kinds_do_not_block(tmp_path: Pa
     }
     assert {i.severity for i in issues} == {"advisory"}
     assert not has_blocking(issues)
+
+
+def test_missing_section_ids_are_unique_per_required_heading(tmp_path: Path) -> None:
+    repo = make_git_repo(
+        tmp_path,
+        {
+            "docs/specs/a.md": "# A\n\n## Agent Index\n- **Kind:** spec\n- **Status:** active\n",
+        },
+    )
+    cfg = Config(
+        roots=["docs"],
+        workflow=WorkflowConfig(
+            enabled=True,
+            required_sections={"spec": ["Adversarial Review", "Resolution"]},
+        ),
+    )
+    idx = build_index(repo, cfg, repo / "i.db", semantic=False)
+    issues = list_issues(idx, types=["missing_section"])
+    assert {i.target for i in issues} == {"Adversarial Review", "Resolution"}
+    assert len({make_issue_id(i) for i in issues}) == len(issues)
 
 
 def test_missing_frontmatter_on_touched(tmp_path: Path):

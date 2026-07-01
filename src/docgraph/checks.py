@@ -201,6 +201,8 @@ def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
                             f"missing required section '{title}'",
                             None,
                             severity,
+                            target=title,
+                            rule="workflow.missing_section",
                         )
                     )
 
