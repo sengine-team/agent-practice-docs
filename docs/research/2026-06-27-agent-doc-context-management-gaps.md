@@ -36,6 +36,14 @@ practice in context management / context engineering for agentic systems —
 especially around (a) issue templates, (b) research-doc templates, and (c)
 taxonomies?
 
+## Goal
+
+Identify where docgraph-mcp's recommended document templates, taxonomies, and
+authoring conventions have gaps versus current context-engineering best practice
+for AI coding agents — focusing on (a) issue templates, (b) research-doc
+templates, and (c) taxonomies. The finding grounds the
+[doc-templates-and-taxonomy design spec](../specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md).
+
 ## Method
 
 A fan-out research pass over five angles (canonical doc taxonomies & templates;
@@ -45,6 +53,15 @@ claims extracted; the top 25 adversarially verified by a 3-vote refute panel (a
 claim is killed on ≥2 refutes). 21 confirmed, 4 killed. The docgraph baseline (five
 doc kinds, issue-only `TEMPLATE.md`, the Agent Index block, decisions/intent-map
 context docs) was supplied as the comparison anchor and confirmed against the repo.
+
+## Evidence
+
+The evidence base is a five-angle deep-research run: 22 sources fetched, 101
+candidate claims extracted, and the top 25 adversarially verified by a 3-vote
+refute panel (21 confirmed, 4 killed). The confirmed gaps, on-par items, and
+refuted claims are enumerated in § Findings, and the 22 source URLs (including
+primary sources Diátaxis, Context Engineering 2.0, arXiv 2602.05447, GitHub
+issue-forms docs, and the superpowers skills) are listed in § Sources.
 
 ## Findings
 
@@ -122,6 +139,17 @@ primary/canonical source.
 - **"Taxonomy is load-bearing at scale" is weak** — the one scale-empirical claim
   was refuted (1-2). Lead the taxonomy case with *reader-need* framing, not scale.
 
+## Conclusions
+
+The evidence establishes that docgraph's principal gap is the
+authoring-scaffold layer, not governance: `research` is a first-class kind with
+no scaffold, most kinds lack fill-in templates, and there is no reader-need
+taxonomy axis, whereas docgraph's governance discipline (append-only decisions
+log, `Read when`/`Search terms` fields) is on par with or ahead of the
+literature. It also confirms that serialization format barely moves agent
+accuracy and that no canonical rigid ADR field schema exists — so the win is
+enforced structure, not YAML syntax.
+
 ## Open Questions
 
 - YAML-schema (machine-parseable) vs fixed-section Markdown for issue/research docs?
@@ -147,6 +175,17 @@ or gate the **reader-need taxonomy** on evidence it diverges from `Kind`. Do **n
 convert to YAML or invent a rigid ADR schema. This is specced in
 [the doc-templates-and-taxonomy design](../specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md).
 
+## Next steps
+
+1. Ship a `research` template (the starkest gap) plus
+   `spec`/`plan`/`runbook`/`decision` scaffolds.
+2. Add active and passive template discovery (a `docgraph new` command +
+   routing) and make conformance advisory-capable before enforcing it.
+3. Defer or gate the reader-need taxonomy on evidence it diverges from `Kind`;
+   do not convert templates to YAML or invent a rigid ADR schema. This is
+   specified in the
+   [doc-templates-and-taxonomy design](../specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md).
+
 ## Sources
 
 - Diátaxis — <https://diataxis.fr/> [primary]
@@ -162,3 +201,15 @@ convert to YAML or invent a rigid ADR schema. This is specced in
 - superpowers writing-skills — <https://github.com/obra/superpowers/blob/main/skills/writing-skills/SKILL.md> [primary]
 - Next.js AGENTS.md — <https://nextjs.org/docs/app/guides/ai-agents> [primary]
 - Claude Code overview (CLAUDE.md) — <https://code.claude.com/docs/en/overview> [primary]
+## What this does NOT establish
+
+- It does not settle the Markdown-vs-YAML tradeoff for git-backed,
+  FTS5/vector-indexed docs (evidence supports "structured" but format barely
+  moves accuracy).
+- It does not establish a canonical rigid ADR/RFC field schema — four field-set
+  claims were refuted — and it did not benchmark the empirical
+  retrieval/grounding benefit of fixed-section scaffolds for agents
+  specifically.
+- It does not confirm that taxonomy is load-bearing at scale; the one
+  scale-empirical claim was refuted.
+
