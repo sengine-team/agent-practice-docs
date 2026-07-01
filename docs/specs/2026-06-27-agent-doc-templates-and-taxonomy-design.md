@@ -2,12 +2,12 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-27
-Last verified: 2026-06-30
+Last verified: 2026-07-01
 Kind: spec
 Level: C1
 Supersedes: N/A
 Promotes to: docs/architecture/docgraph-engine.md
-Disposition: Active — P1 templates, `docgraph new`, and authoring routing shipped 2026-06-30 and are promoted to architecture; P2 first-class issue/decision kinds shipped 2026-06-30; P3 advisory-capable conformance shipped 2026-07-01; P4 migration and the provisional Audience field remain active.
+Disposition: Active — P1 templates, `docgraph new`, and authoring routing shipped 2026-06-30 and are promoted to architecture; P2 first-class issue/decision kinds shipped 2026-06-30; P3 advisory-capable conformance shipped 2026-07-01; P4 conformance-migration profile shipped 2026-07-01; only the provisional Audience field remains active.
 ---
 
 # Agent Document Templates, Taxonomy & Conformance — Design
@@ -17,7 +17,7 @@ Disposition: Active — P1 templates, `docgraph new`, and authoring routing ship
 - **Kind:** spec
 - **Status:** active
 - **Level:** C1
-- **Last verified:** 2026-06-30
+- **Last verified:** 2026-07-01
 - **Read when:** adding or changing doc templates/scaffolds, building `docgraph
   new`, promoting `issue`/`decision` to first-class kinds, designing the
   advisory-capable conformance validator, the optional `Audience` retrieval field,
@@ -348,7 +348,12 @@ lifecycle engines. P2 shipped on 2026-06-30: `issue` and `decision` are
 first-class `Kind` values, default inference covers `docs/issues/**` and
 `docs/decisions/**`, and no required sections or `docgraph new issue/decision`
 support were added. P3 shipped on 2026-07-01: live required-section severity is
-configurable and repo/scaffold required-section defaults are advisory. The
-remaining active phases are P4 (migration) and the provisional `Audience` field.
+configurable and repo/scaffold required-section defaults are advisory. P4
+shipped on 2026-07-01: the conformance-migration profile lives in
+`skills/doc-migrator/SKILL.md` § Profiles, with the batch-then-flip and
+carve-out invariants locked by tests
+([lifecycle engines](../architecture/lifecycle-engines.md) § Engines holds the
+durable behavior); per-repo severity flips remain owner-gated. The only
+remaining active phase is the provisional `Audience` field (D7).
 When all phases are implemented: set `Status: implemented`, then retire via
 `doc-retirer`.

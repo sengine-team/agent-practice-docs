@@ -31,8 +31,14 @@ Level: I1
   inference for `docs/issues/**` and `docs/decisions/**`. P3 shipped on
   2026-07-01: live required-section severity is configurable and broad
   required-section conformance is advisory/non-blocking, producing the D6
-  `missing_section` work-list. Remaining active phases: P4 incremental human-gated
-  conformance migration and the provisional optional `Audience` retrieval field. See
+  `missing_section` work-list. P4 shipped on 2026-07-01: the conformance-migration
+  profile in `skills/doc-migrator/SKILL.md` § Profiles (plan:
+  [P4 plan](../plans/2026-07-01-p4-conformance-migration-profile.md), retired after
+  promotion to [lifecycle-engines](../architecture/lifecycle-engines.md) § Engines).
+  Remaining active work: (1) run the conformance-migration batches over this
+  repo's 26 advisory `missing_section` findings — owner-gated per batch, with any
+  later `error`-severity flip also owner-gated; (2) decide build-vs-defer for the
+  provisional optional `Audience` retrieval field (D7). See
   [the design spec](../specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md).
 - **Docgraph-provided durable memory surface** (`active`, proposed 2026-06-25) —
   a repo-committed, docgraph-governed memory store that agents write durable
