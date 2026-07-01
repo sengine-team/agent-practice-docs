@@ -1,5 +1,5 @@
 ---
-Status: implemented
+Status: retired
 Owner: docgraph
 Created: 2026-07-01
 Last verified: 2026-07-01
@@ -12,7 +12,7 @@ Level: I1
 ## Agent Index
 
 - **Kind:** plan
-- **Status:** implemented
+- **Status:** retired
 - **Level:** I1
 - **Last verified:** 2026-07-01
 - **Audience:** how-to
@@ -157,3 +157,12 @@ keep guidance in a separate HTML comment.
 - [x] Verify a doc scaffolded via `docgraph new plan tmp-probe --dry-run`-less
       run parses with `audience` set and strict check stays 0 (then remove the
       probe).
+
+<!-- docgraph-retired
+plan_id: 920e597716ba922f0b768c42b6eaa97bd80271299c0dfd14d5bfae4a3621fb7a
+path: docs/plans/2026-07-01-audience-field.md
+action: retire_with_decision
+replacement: docs/architecture/read-surface.md
+residual_intent: Audience stays provisional in use: cut the field later if corpus use shows it never diverges from Kind.
+evidence: docs/architecture/read-surface.md
+-->

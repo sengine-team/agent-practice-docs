@@ -1,5 +1,5 @@
 ---
-Status: implemented
+Status: retired
 Owner: docgraph
 Created: 2026-06-27
 Last verified: 2026-07-01
@@ -15,7 +15,7 @@ Disposition: Implemented — P1 templates, `docgraph new`, and authoring routing
 ## Agent Index
 
 - **Kind:** spec
-- **Status:** implemented
+- **Status:** retired
 - **Level:** C1
 - **Last verified:** 2026-07-01
 - **Read when:** adding or changing doc templates/scaffolds, building `docgraph
@@ -363,3 +363,12 @@ lines are live (plan:
 promoted to [read surface](../architecture/read-surface.md)). The field stays
 provisional in use: cut it later if corpus use shows it never diverges from
 `Kind`. All phases are implemented; this spec is retired via `doc-retirer`.
+
+<!-- docgraph-retired
+plan_id: 920e597716ba922f0b768c42b6eaa97bd80271299c0dfd14d5bfae4a3621fb7a
+path: docs/specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md
+action: retire_with_decision
+replacement: docs/architecture/docgraph-engine.md
+residual_intent: Audience stays provisional in use: cut the field later if corpus use shows it never diverges from Kind.
+evidence: docs/architecture/docgraph-engine.md
+-->
