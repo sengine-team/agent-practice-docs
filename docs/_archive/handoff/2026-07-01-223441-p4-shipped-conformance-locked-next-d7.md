@@ -1,13 +1,13 @@
 ---
-kind: handoff
-status: "active"
+kind: archive
+status: retired
+owner: "CT"
 created: "2026-07-01"
-created_at: "2026-07-01T22:34:42Z"
-owner: CT
-branch: main
-base_commit: "0e1c0628a5cef73024e8a91176f39b9878df6b19"
-supersedes: "2026-07-01-105105-finish-remaining-spec-plan-builds.md"
+last_verified: "2026-07-02"
 ---
+
+> **Retired — superseded by `docs/handoff/2026-07-02-102336-d7-shipped-and-closed-next-agentic-docs-maintainer-feature-request-migration.md`.**
+
 
 # Handoff - P4 shipped, conformance locked to error; next: build D7 Audience
 
