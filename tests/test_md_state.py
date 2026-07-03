@@ -68,7 +68,7 @@ def test_tracked_missing_reports_exact_action(tmp_path: Path) -> None:
     assert finding.path == "docs/missing.md"
     assert finding.severity == "error"
     assert finding.blocks_indexing is True
-    assert finding.actions[0].argv == ["git", "add", "-u", "--", "docs/missing.md"]
+    assert finding.actions[0].argv == ("git", "add", "-u", "--", "docs/missing.md")
     assert finding.actions[0].mutates == "git_index"
 
 
@@ -86,9 +86,9 @@ def test_untracked_markdown_is_advisory_and_does_not_block(tmp_path: Path) -> No
     assert finding.path == "docs/new.md"
     assert finding.severity == "advisory"
     assert finding.blocks_indexing is False
-    assert [action.argv for action in finding.actions] == [
-        ["git", "add", "--", "docs/new.md"],
-        [],
+    assert [tuple(action.argv) for action in finding.actions] == [
+        ("git", "add", "--", "docs/new.md"),
+        (),
     ]
 
 
@@ -118,13 +118,13 @@ def test_misplaced_superpowers_doc_reports_canonical_target(tmp_path: Path) -> N
     assert finding.proposed_path == "docs/plans/foo.md"
     assert finding.severity == "error"
     assert finding.blocks_indexing is False
-    assert finding.actions[0].argv == [
+    assert finding.actions[0].argv == (
         "git",
         "mv",
         "--",
         "docs/superpowers/superpowers/plans/foo.md",
         "docs/plans/foo.md",
-    ]
+    )
     assert finding.actions[0].mutates == "git_index_and_filesystem"
 
 
@@ -137,7 +137,7 @@ def test_filesystem_mode_skips_git_specific_findings(tmp_path: Path) -> None:
 
     assert report.ok is True
     assert report.indexing_ok is True
-    assert report.findings == []
+    assert report.findings == ()
 
 
 def test_ignored_excluded_and_handoff_markdown_do_not_block(tmp_path: Path) -> None:
@@ -158,7 +158,7 @@ def test_ignored_excluded_and_handoff_markdown_do_not_block(tmp_path: Path) -> N
 
     assert report.ok is True
     assert report.indexing_ok is True
-    assert report.findings == []
+    assert report.findings == ()
 
 
 def test_untracked_misplaced_superpowers_doc_does_not_block_indexing(
@@ -177,3 +177,85 @@ def test_untracked_misplaced_superpowers_doc_does_not_block_indexing(
         "untracked_markdown_not_indexed",
         "misplaced_superpowers_doc",
     }
+
+    misplaced = next(_findings_of_type(report, "misplaced_superpowers_doc"))
+    action = misplaced.actions[0]
+    assert action.mutates != "git_index_and_filesystem"
+    assert tuple(action.argv[0:2]) != ("git", "mv")
+
+
+def test_report_to_json_runs_without_type_checking_imports(tmp_path: Path) -> None:
+    repo = _repo(tmp_path, {"docs/missing.md": "# Missing\n"})
+    (repo / "docs" / "missing.md").unlink()
+
+    report = _inspect(repo, Config(roots=["docs"], mode="git"))
+
+    payload = report.to_json()
+
+    assert payload["ok"] is False
+    assert payload["findings"] == [
+        {
+            "type": "tracked_missing_from_worktree",
+            "path": "docs/missing.md",
+            "severity": "error",
+            "detail": (
+                "tracked in Git but missing from the worktree; "
+                "stage the deletion before docgraph indexes"
+            ),
+            "blocks_indexing": True,
+            "actions": [
+                {
+                    "label": "Stage this deletion",
+                    "argv": ["git", "add", "-u", "--", "docs/missing.md"],
+                    "mutates": "git_index",
+                    "requires_confirmation": True,
+                }
+            ],
+        }
+    ]
+
+
+def test_frozen_report_copies_mutable_constructor_inputs() -> None:
+    from docgraph.md_state import (
+        MarkdownStateAction,
+        MarkdownStateFinding,
+        MarkdownStateReport,
+    )
+
+    argv = ["git", "add", "--", "docs/a.md"]
+    action = MarkdownStateAction(
+        label="Stage",
+        argv=argv,
+        mutates="git_index",
+        requires_confirmation=True,
+    )
+    actions = [action]
+    finding = MarkdownStateFinding(
+        type="untracked_markdown_not_indexed",
+        path="docs/a.md",
+        severity="advisory",
+        detail="detail",
+        blocks_indexing=False,
+        actions=actions,
+    )
+    counts = {"untracked_markdown_not_indexed": 1}
+    findings = [finding]
+    report = MarkdownStateReport(
+        ok=True,
+        indexing_ok=True,
+        repo="/repo",
+        mode="git",
+        counts=counts,
+        findings=findings,
+    )
+
+    argv.append("docs/b.md")
+    actions.clear()
+    counts["untracked_markdown_not_indexed"] = 99
+    findings.clear()
+
+    assert action.argv == ("git", "add", "--", "docs/a.md")
+    assert finding.actions == (action,)
+    assert report.counts == {"untracked_markdown_not_indexed": 1}
+    assert report.findings == (finding,)
+    assert report.to_json()["counts"] == {"untracked_markdown_not_indexed": 1}

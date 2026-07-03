@@ -4,15 +4,16 @@ import subprocess
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, cast
+from types import MappingProxyType
+from typing import TYPE_CHECKING, Literal
 
 from docgraph.discover import classify_doc_candidate
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Mapping, Sequence
 
     from docgraph.config import Config
-    from docgraph.type_defs import JsonObject
+    from docgraph.type_defs import JsonObject, JsonValue
 
 MarkdownStateSeverity = Literal["error", "warning", "advisory"]
 MarkdownStateMutation = Literal["git_index", "filesystem", "git_index_and_filesystem", "none"]
@@ -21,20 +22,21 @@ MarkdownStateMutation = Literal["git_index", "filesystem", "git_index_and_filesy
 @dataclass(frozen=True)
 class MarkdownStateAction:
     label: str
-    argv: list[str]
+    argv: Sequence[str]
     mutates: MarkdownStateMutation
     requires_confirmation: bool
 
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "argv", tuple(self.argv))
+
     def to_json(self) -> JsonObject:
-        return cast(
-            JsonObject,
-            {
-                "label": self.label,
-                "argv": list(self.argv),
-                "mutates": self.mutates,
-                "requires_confirmation": self.requires_confirmation,
-            },
-        )
+        payload: JsonObject = {
+            "label": self.label,
+            "argv": _json_string_list(self.argv),
+            "mutates": self.mutates,
+            "requires_confirmation": self.requires_confirmation,
+        }
+        return payload
 
 
 @dataclass(frozen=True)
@@ -44,21 +46,22 @@ class MarkdownStateFinding:
     severity: MarkdownStateSeverity
     detail: str
     blocks_indexing: bool
-    actions: list[MarkdownStateAction] = field(default_factory=list)
+    actions: Sequence[MarkdownStateAction] = field(default_factory=tuple)
     proposed_path: str | None = None
 
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "actions", tuple(self.actions))
+
     def to_json(self) -> JsonObject:
-        payload = cast(
-            JsonObject,
-            {
-                "type": self.type,
-                "path": self.path,
-                "severity": self.severity,
-                "detail": self.detail,
-                "blocks_indexing": self.blocks_indexing,
-                "actions": [action.to_json() for action in self.actions],
-            },
-        )
+        actions: list[JsonValue] = [action.to_json() for action in self.actions]
+        payload: JsonObject = {
+            "type": self.type,
+            "path": self.path,
+            "severity": self.severity,
+            "detail": self.detail,
+            "blocks_indexing": self.blocks_indexing,
+            "actions": actions,
+        }
         if self.proposed_path is not None:
             payload["proposed_path"] = self.proposed_path
         return payload
@@ -70,21 +73,27 @@ class MarkdownStateReport:
     indexing_ok: bool
     repo: str
     mode: str
-    counts: dict[str, int]
-    findings: list[MarkdownStateFinding]
+    counts: Mapping[str, int]
+    findings: Sequence[MarkdownStateFinding]
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "counts", MappingProxyType(dict(self.counts)))
+        object.__setattr__(self, "findings", tuple(self.findings))
 
     def to_json(self) -> JsonObject:
-        return cast(
-            JsonObject,
-            {
-                "ok": self.ok,
-                "indexing_ok": self.indexing_ok,
-                "repo": self.repo,
-                "mode": self.mode,
-                "counts": dict(self.counts),
-                "findings": [finding.to_json() for finding in self.findings],
-            },
-        )
+        counts: dict[str, JsonValue] = {
+            finding_type: count for finding_type, count in self.counts.items()
+        }
+        findings: list[JsonValue] = [finding.to_json() for finding in self.findings]
+        payload: JsonObject = {
+            "ok": self.ok,
+            "indexing_ok": self.indexing_ok,
+            "repo": self.repo,
+            "mode": self.mode,
+            "counts": counts,
+            "findings": findings,
+        }
+        return payload
 
     def indexing_blockers(self) -> list[MarkdownStateFinding]:
         return [finding for finding in self.findings if finding.blocks_indexing]
@@ -179,6 +188,11 @@ def _misplaced_superpowers_findings(repo_root: Path, config: Config) -> list[Mar
         return []
 
     findings: list[MarkdownStateFinding] = []
+    tracked_paths: set[Path] = set()
+    if config.mode == "git":
+        tracked_paths = set(
+            _git_lines(repo_root, ["ls-files", "--cached", "--", "docs/superpowers"])
+        )
     for path in sorted(base.rglob("*.md")):
         rel_path = path.relative_to(repo_root)
         classification = classify_doc_candidate(
@@ -195,6 +209,11 @@ def _misplaced_superpowers_findings(repo_root: Path, config: Config) -> list[Mar
         proposed = _misplaced_superpowers_proposal(rel)
         if proposed is None:
             continue
+        move_action = _move_to_canonical_action(
+            rel,
+            proposed,
+            is_tracked=rel_path in tracked_paths,
+        )
         findings.append(
             MarkdownStateFinding(
                 type="misplaced_superpowers_doc",
@@ -202,7 +221,7 @@ def _misplaced_superpowers_findings(repo_root: Path, config: Config) -> list[Mar
                 severity="error",
                 detail=f"non-canonical docs/superpowers path; move to {proposed}",
                 blocks_indexing=False,
-                actions=[_move_to_canonical_action(rel, proposed)],
+                actions=[move_action],
                 proposed_path=proposed,
             )
         )
@@ -252,13 +271,26 @@ def _ignore_generated_action() -> MarkdownStateAction:
     )
 
 
-def _move_to_canonical_action(path: str, proposed_path: str) -> MarkdownStateAction:
+def _move_to_canonical_action(
+    path: str, proposed_path: str, *, is_tracked: bool
+) -> MarkdownStateAction:
+    if not is_tracked:
+        return MarkdownStateAction(
+            label="Move file to canonical docs folder",
+            argv=["mv", "--", path, proposed_path],
+            mutates="filesystem",
+            requires_confirmation=True,
+        )
     return MarkdownStateAction(
         label="Move to canonical docs folder",
         argv=["git", "mv", "--", path, proposed_path],
         mutates="git_index_and_filesystem",
         requires_confirmation=True,
     )
+
+
+def _json_string_list(values: Sequence[str]) -> list[JsonValue]:
+    return [value for value in values]
 
 
 def _misplaced_superpowers_proposal(path: str) -> str | None:
