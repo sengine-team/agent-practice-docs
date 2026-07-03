@@ -322,7 +322,7 @@ def search(
 ) -> None:
     """Lifecycle-aware search. --json emits the same rows as the docgraph_search tool."""
     repo_root = _resolve_repo(repo)
-    _markdown_preflight(repo_root)
+    _markdown_preflight(repo_root, json_output=json_output)
     idx = _load(repo_root)
     try:
         hits = search_docs(
@@ -397,7 +397,7 @@ def show(
         start_line, end_line = _parse_range(range_spec)
 
     repo_root = _resolve_repo(repo)
-    _markdown_preflight(repo_root)
+    _markdown_preflight(repo_root, json_output=json_output)
     idx = _load(repo_root, semantic=False)
     try:
         payload = build_doc_payload(
@@ -431,7 +431,7 @@ def show(
 @app.command()
 def graph(repo: Path = Path("."), format: GraphFormat = GraphFormat.json) -> None:
     repo_root = _resolve_repo(repo)
-    _markdown_preflight(repo_root)
+    _markdown_preflight(repo_root, json_output=format == GraphFormat.json)
     g = _load(repo_root, semantic=False).graph
     emit = {GraphFormat.json: to_json, GraphFormat.dot: to_dot, GraphFormat.mermaid: to_mermaid}[
         format
@@ -443,7 +443,7 @@ def graph(repo: Path = Path("."), format: GraphFormat = GraphFormat.json) -> Non
 def status(repo: Path = Path(".")) -> None:
     """Health summary: node/edge/issue counts, backend, embeddings."""
     repo_root = _resolve_repo(repo)
-    _markdown_preflight(repo_root)
+    _markdown_preflight(repo_root, json_output=True)
     try:
         db = repo_root / ".docgraph" / "index.db"
         db.parent.mkdir(exist_ok=True)
@@ -629,8 +629,7 @@ def reindex(
 ) -> None:
     """Force a fresh index build and print a JSON summary {nodes, edges, reindexed_at}."""
     repo_root = _resolve_repo(repo)
-    if not health:
-        _markdown_preflight(repo_root)
+    _markdown_preflight(repo_root, json_output=True)
     try:
         pre_reindex_health: IndexHealthReport | None = None
         if health:

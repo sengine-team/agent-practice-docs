@@ -640,6 +640,95 @@ def test_check_json_output_writes_markdown_state_envelope(tmp_path: Path) -> Non
     assert state["counts"] == {"tracked_missing_from_worktree": 1}
 
 
+def _tracked_missing_markdown_repo(tmp_path: Path) -> Path:
+    repo = _repo(tmp_path, {"docs/missing.md": "# Missing\n"})
+    (repo / "docs" / "missing.md").unlink()
+    return repo
+
+
+def _assert_markdown_state_blocked_stdout(output: str) -> None:
+    data = json_object(json.loads(output))
+    assert data["ok"] is False
+    assert data["error"] == "markdown_state_blocked"
+    assert "docs/missing.md" in str(data["message"])
+    state = json_object(data["markdown_state"])
+    assert state["ok"] is False
+    assert state["indexing_ok"] is False
+    assert state["counts"] == {"tracked_missing_from_worktree": 1}
+    findings = state["findings"]
+    assert isinstance(findings, list)
+    assert [json_object(finding)["type"] for finding in findings] == [
+        "tracked_missing_from_worktree"
+    ]
+
+
+def test_search_json_tracked_missing_markdown_returns_envelope(tmp_path: Path) -> None:
+    repo = _tracked_missing_markdown_repo(tmp_path)
+
+    result = runner.invoke(app, ["search", "Missing", "--json", "--repo", str(repo)])
+
+    assert result.exit_code == 1
+    _assert_markdown_state_blocked_stdout(result.output)
+    assert result.stderr == ""
+
+
+def test_show_json_tracked_missing_markdown_returns_envelope(tmp_path: Path) -> None:
+    repo = _tracked_missing_markdown_repo(tmp_path)
+
+    result = runner.invoke(app, ["show", "docs/missing.md", "--json", "--repo", str(repo)])
+
+    assert result.exit_code == 1
+    _assert_markdown_state_blocked_stdout(result.output)
+    assert result.stderr == ""
+
+
+def test_graph_default_json_tracked_missing_markdown_returns_envelope(
+    tmp_path: Path,
+) -> None:
+    repo = _tracked_missing_markdown_repo(tmp_path)
+
+    result = runner.invoke(app, ["graph", "--repo", str(repo)])
+
+    assert result.exit_code == 1
+    _assert_markdown_state_blocked_stdout(result.output)
+    assert result.stderr == ""
+
+
+def test_status_tracked_missing_markdown_returns_envelope(tmp_path: Path) -> None:
+    repo = _tracked_missing_markdown_repo(tmp_path)
+
+    result = runner.invoke(app, ["status", "--repo", str(repo)])
+
+    assert result.exit_code == 1
+    _assert_markdown_state_blocked_stdout(result.output)
+    assert result.stderr == ""
+
+
+def test_reindex_tracked_missing_markdown_returns_envelope(tmp_path: Path) -> None:
+    repo = _tracked_missing_markdown_repo(tmp_path)
+
+    result = runner.invoke(app, ["reindex", "--repo", str(repo)])
+
+    assert result.exit_code == 1
+    _assert_markdown_state_blocked_stdout(result.output)
+    assert result.stderr == ""
+
+
+def test_reindex_health_tracked_missing_markdown_returns_envelope_without_health(
+    tmp_path: Path,
+) -> None:
+    repo = _tracked_missing_markdown_repo(tmp_path)
+
+    result = runner.invoke(app, ["reindex", "--health", "--repo", str(repo)])
+
+    assert result.exit_code == 1
+    _assert_markdown_state_blocked_stdout(result.output)
+    data = json_object(json.loads(result.output))
+    assert "pre_reindex_health" not in data
+    assert "reindex" not in data
+    assert result.stderr == ""
+
+
 def test_search_markdown_preflight_reports_error_without_traceback(tmp_path: Path) -> None:
     repo = _repo(tmp_path, {"docs/missing.md": "# Missing\n"})
     (repo / "docs" / "missing.md").unlink()
@@ -890,6 +979,7 @@ def test_reindex_health_reports_pre_reindex_missing_and_final_current_disk(
     assert isinstance(idx.backend, SqliteFtsBackend)
     idx.backend.con.close()
     (tmp_path / "docs/deleted.md").unlink()
+    subprocess.run(["git", "-C", str(tmp_path), "add", "-u"], check=True)
 
     result = runner.invoke(app, ["reindex", "--health", "--repo", str(tmp_path)])
 
