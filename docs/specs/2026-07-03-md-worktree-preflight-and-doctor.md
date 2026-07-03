@@ -54,6 +54,8 @@ agent from the wrong location.
   rules that normal docgraph discovery uses.
 - Provide structured output with actionable, exact pathspecs for agents and
   concise text output for humans.
+- Update shipped architecture and workflow documentation in the same
+  implementation branch as the behavior change.
 - Keep default behavior read-only; no automatic staging or deletion in this
   design.
 
@@ -67,6 +69,9 @@ agent from the wrong location.
 - No replacement for existing doc authoring rules, templates, or `docgraph new`.
 - No broad cache invalidation redesign; the failure is diagnosed before cache or
   parse-cache behavior matters.
+- No aspirational architecture rewrite before implementation is verified. The
+  spec and plan can describe intended behavior; architecture docs should describe
+  shipped behavior.
 
 ## Design
 
@@ -271,6 +276,26 @@ answer. It should say: if this is authored documentation, stage it; if it is
 generated or scratch Markdown, add `<!-- docgraph: ignore -->` near the top or
 exclude it in `docgraph.toml`.
 
+### Architecture and Workflow Docs
+
+The implementation plan must include documentation tasks in the same branch as
+the code:
+
+- Update [discovery-indexing](../architecture/discovery-indexing.md) after the
+  existence-safe classifier, Markdown state inspection, and `doctor md` behavior
+  are implemented and tested.
+- Update [mcp-cli-parity](../architecture/mcp-cli-parity.md) if MCP/server
+  surfaces expose `doctor md` or return structured Markdown-state errors.
+- Update [completion-gate](../architecture/completion-gate.md) only if the
+  implementation changes SessionStart/Stop hook behavior or completion-gate
+  blocking rules.
+- Update `DOCGRAPH.md` or `skills/using-docgraph/SKILL.md` only for durable
+  operator guidance, not for implementation-internal details.
+
+Architecture docs are updated late in the implementation sequence, after tests
+prove the behavior and before merge. The final verification gate is code + tests
++ architecture/workflow docs + `docgraph check --strict`.
+
 ### Data Flow
 
 For normal commands:
@@ -345,6 +370,8 @@ MCP/server callers should receive structured error objects with the same
 - Filesystem-mode/non-Git test showing Git-specific findings are skipped.
 - Regression test that configured excludes, `docs/handoff/**`, and
   `<!-- docgraph: ignore -->` files do not produce blocking findings.
+- Documentation verification that the implementation updates the relevant
+  architecture/workflow docs listed above and keeps them docgraph-clean.
 - Existing full suite remains green; repository `docgraph check --strict` remains
   clean after implementation.
 
@@ -390,9 +417,15 @@ logic. That is acceptable if the same classifier and move-target rule are reused
 it is not acceptable for `doctor md` to invent a different `docs/superpowers/**`
 policy.
 
+Architecture documentation can also drift if it is updated too early. The
+implementation plan should keep architecture edits near the end: once tests prove
+the CLI/MCP behavior, promote only the shipped behavior into architecture and
+leave unbuilt follow-ons in the spec, plan, or intent map.
+
 ## Resolution
 
-_Draft._ This spec is ready for red-team review. If accepted, set frontmatter and
+_Draft._ Red-team review completed; owner requested architecture-doc updates as
+part of the implementation definition of done. If accepted, set frontmatter and
 Agent Index `Status: accepted`, record the approval here, and create an
 implementation plan. When implemented and promoted to architecture, retire
 through the docgraph lifecycle.
