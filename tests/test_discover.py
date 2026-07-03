@@ -201,6 +201,13 @@ def test_discover_rejects_invalid_glob_pattern(tmp_path: Path) -> None:
         discover_docs(tmp_path, roots=["."], include=["**/[foo"])
 
 
+def test_discover_rejects_invalid_exclude_without_candidates(tmp_path: Path) -> None:
+    _git(tmp_path, "init")
+
+    with pytest.raises(ValueError, match="invalid glob pattern for exclude: 123"):
+        discover_docs(tmp_path, roots=["."], exclude=[123])  # type: ignore[list-item]
+
+
 def test_discover_globs_do_not_require_python_313_glob_translate(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

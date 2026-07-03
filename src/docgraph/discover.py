@@ -197,7 +197,10 @@ def discover_docs(
     include_untracked: bool = False,
     exclude: list[str] | None = None,
 ) -> list[Path]:
-    if include is not None and not _normalize_patterns(include, "include"):
+    include_patterns = _normalize_patterns(include, "include") if include is not None else None
+    _normalize_patterns(exclude or [], "exclude")
+
+    if include_patterns == []:
         return []
 
     if mode == "git":
