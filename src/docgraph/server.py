@@ -702,12 +702,15 @@ def build_server(repo: Path) -> FastMCP:
 
     @mcp.tool()
     def docgraph_handoff_active(
-        handoff_dir: str = "docs/handoff", repo: str | None = None
+        handoff_dir: str = "docs/handoff",
+        scope: str | None = None,
+        worktree: str | None = None,
+        repo: str | None = None,
     ) -> McpObject:
         """Select the active handoff; returns selected/others/malformed as fields."""
         resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
         dir_rel = validate_repo_relative_base(handoff_dir)
-        res = handoff.select_active(resolved_repo / dir_rel)
+        res = handoff.select_active(resolved_repo / dir_rel, scope=scope, worktree=worktree)
         return {
             "selected": res.selected.relative_to(resolved_repo).as_posix()
             if res.selected
@@ -715,6 +718,28 @@ def build_server(repo: Path) -> FastMCP:
             "others": [p.relative_to(resolved_repo).as_posix() for p in res.others],
             "malformed": [p.relative_to(resolved_repo).as_posix() for p in res.malformed],
         }
+
+    @mcp.tool()
+    def docgraph_handoff_list(
+        handoff_dir: str = "docs/handoff",
+        scope: str | None = None,
+        worktree: str | None = None,
+        repo: str | None = None,
+    ) -> list[McpObject]:
+        """List active handoffs with scope/worktree/branch metadata."""
+        resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
+        dir_rel = validate_repo_relative_base(handoff_dir)
+        return [
+            {
+                "path": record.path.relative_to(resolved_repo).as_posix(),
+                "scope": record.scope,
+                "worktree": record.worktree,
+                "branch": record.branch,
+            }
+            for record in handoff.list_active(
+                resolved_repo / dir_rel, scope=scope, worktree=worktree
+            )
+        ]
 
     @mcp.tool()
     def docgraph_handoff_check_pointers(
@@ -810,6 +835,7 @@ def build_server(repo: Path) -> FastMCP:
             docgraph_semantic_daemon_kill,
             docgraph_handoff_name,
             docgraph_handoff_active,
+            docgraph_handoff_list,
             docgraph_handoff_check_pointers,
             docgraph_handoff_scan,
             docgraph_handoff_retire,

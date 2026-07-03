@@ -42,6 +42,7 @@ CANONICAL_MCP_TOOLS = {
     "docgraph_semantic_daemon_kill",
     "docgraph_handoff_name",
     "docgraph_handoff_active",
+    "docgraph_handoff_list",
     "docgraph_handoff_check_pointers",
     "docgraph_handoff_scan",
     "docgraph_handoff_retire",
@@ -1659,6 +1660,70 @@ def test_docgraph_handoff_active_empty_dir_selected_is_none(tmp_path: Path) -> N
     raw = asyncio.run(mcp.call_tool("docgraph_handoff_active", {"repo": str(repo)}))
     obj = _mcp_object(raw)
     assert obj["selected"] is None
+
+
+def test_docgraph_handoff_active_filters_scope_and_worktree(tmp_path: Path) -> None:
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = _repo(tmp_path)
+    hdir = repo / "docs" / "handoff"
+    hdir.mkdir(parents=True)
+    (hdir / "2026-06-30-010000-docs-old.md").write_text(
+        '---\nstatus: active\nscope: "docs"\nworktree: "/worktrees/main"\n---\n\nold\n'
+    )
+    (hdir / "2026-06-30-020000-release.md").write_text(
+        '---\nstatus: active\nscope: "release"\nworktree: "/worktrees/main"\n---\n\nrelease\n'
+    )
+    (hdir / "2026-06-30-030000-docs-new.md").write_text(
+        '---\nstatus: active\nscope: "docs"\nworktree: "/worktrees/main"\n---\n\nnew\n'
+    )
+    mcp = build_server(repo)
+    raw = asyncio.run(
+        mcp.call_tool(
+            "docgraph_handoff_active",
+            {"repo": str(repo), "scope": "docs", "worktree": "/worktrees/main"},
+        )
+    )
+    obj = _mcp_object(raw)
+
+    assert obj["selected"] == "docs/handoff/2026-06-30-030000-docs-new.md"
+    assert obj["others"] == ["docs/handoff/2026-06-30-010000-docs-old.md"]
+
+
+def test_docgraph_handoff_list_returns_active_records(tmp_path: Path) -> None:
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = _repo(tmp_path)
+    hdir = repo / "docs" / "handoff"
+    hdir.mkdir(parents=True)
+    (hdir / "2026-06-30-010000-docs.md").write_text(
+        '---\nstatus: active\nscope: "docs"\nworktree: "/worktrees/main"\nbranch: "main"\n---\n\n# H\n'
+    )
+    (hdir / "2026-06-30-020000-release.md").write_text(
+        '---\nstatus: active\nscope: "release"\n---\n\n# H\n'
+    )
+    mcp = build_server(repo)
+    raw = asyncio.run(mcp.call_tool("docgraph_handoff_list", {"repo": str(repo)}))
+    records = json_list(_mcp_result(raw))
+
+    assert records == [
+        {
+            "path": "docs/handoff/2026-06-30-010000-docs.md",
+            "scope": "docs",
+            "worktree": "/worktrees/main",
+            "branch": "main",
+        },
+        {
+            "path": "docs/handoff/2026-06-30-020000-release.md",
+            "scope": "release",
+            "worktree": "",
+            "branch": "",
+        },
+    ]
 
 
 def test_docgraph_handoff_check_pointers_reports_missing(tmp_path: Path) -> None:

@@ -309,16 +309,8 @@ def _hook_config(host: str, *, plugin_root: Path) -> JsonObject:
         JsonObject,
         {
             "hooks": {
-                "SessionStart": [
-                    {
-                        "hooks": [snapshot_hook]
-                    }
-                ],
-                "Stop": [
-                    {
-                        "hooks": [gate_hook]
-                    }
-                ],
+                "SessionStart": [{"hooks": [snapshot_hook]}],
+                "Stop": [{"hooks": [gate_hook]}],
             }
         },
     )

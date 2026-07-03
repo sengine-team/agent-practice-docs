@@ -39,7 +39,23 @@ class SelectResult:
     malformed: list[Path]
 
 
-def select_active(handoff_dir: Path) -> SelectResult:
+@dataclasses.dataclass
+class HandoffRecord:
+    path: Path
+    scope: str
+    worktree: str
+    branch: str
+
+
+def _matches_scope(fm: dict[str, str], scope: str | None, worktree: str | None) -> bool:
+    if scope is not None and fm.get("scope", "") != scope:
+        return False
+    return not (worktree is not None and fm.get("worktree", "") != worktree)
+
+
+def select_active(
+    handoff_dir: Path, *, scope: str | None = None, worktree: str | None = None
+) -> SelectResult:
     active: list[Path] = []
     malformed: list[Path] = []
     for p in sorted(handoff_dir.glob("*.md")):  # filename = sort key
@@ -48,11 +64,33 @@ def select_active(handoff_dir: Path) -> SelectResult:
         except HandoffError:
             malformed.append(p)
             continue
-        if fm.get("status") == "active":
+        if fm.get("status") == "active" and _matches_scope(fm, scope, worktree):
             active.append(p)
     if not active:
         return SelectResult(None, [], malformed)
     return SelectResult(active[-1], active[:-1], malformed)  # newest last
+
+
+def list_active(
+    handoff_dir: Path, *, scope: str | None = None, worktree: str | None = None
+) -> list[HandoffRecord]:
+    out: list[HandoffRecord] = []
+    for p in sorted(handoff_dir.glob("*.md")):
+        try:
+            fm = read_frontmatter(p.read_text())
+        except HandoffError:
+            continue
+        if fm.get("status") != "active" or not _matches_scope(fm, scope, worktree):
+            continue
+        out.append(
+            HandoffRecord(
+                path=p,
+                scope=fm.get("scope", ""),
+                worktree=fm.get("worktree", ""),
+                branch=fm.get("branch", ""),
+            )
+        )
+    return out
 
 
 _BACKTICK = re.compile(r"`([^`]+)`")

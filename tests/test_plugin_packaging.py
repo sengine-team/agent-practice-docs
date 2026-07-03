@@ -291,9 +291,9 @@ def test_codex_completion_gate_hook_command_runs_from_session_cwd(
         hook = hooks["hooks"][event][0]["hooks"][0]
         assert "args" not in hook
         assert hook["command"].startswith("python3 ")
-        assert str(target / "plugins" / "docgraph" / "hooks" / "completion_gate.py") in hook[
-            "command"
-        ]
+        assert (
+            str(target / "plugins" / "docgraph" / "hooks" / "completion_gate.py") in hook["command"]
+        )
         assert "${CLAUDE_PLUGIN_ROOT}" not in json.dumps(hook)
 
     stop_hook = hooks["hooks"]["Stop"][0]["hooks"][0]

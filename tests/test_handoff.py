@@ -11,6 +11,7 @@ from docgraph.handoff import (
     HandoffError,
     extract_pointers,
     handoff_filename,
+    list_active,
     missing_pointers,
     prune_archive,
     read_frontmatter,
@@ -48,8 +49,15 @@ def test_read_frontmatter_loud_on_malformed():
 # ---------------------------------------------------------------------------
 
 
-def _w(p: Path, status: str) -> None:
-    p.write_text(f'---\nkind: handoff\nstatus: "{status}"\n---\n\n# H\n')
+def _w(p: Path, status: str, *, scope: str = "", worktree: str = "", branch: str = "") -> None:
+    extra = ""
+    if scope:
+        extra += f'scope: "{scope}"\n'
+    if worktree:
+        extra += f'worktree: "{worktree}"\n'
+    if branch:
+        extra += f'branch: "{branch}"\n'
+    p.write_text(f'---\nkind: handoff\nstatus: "{status}"\n{extra}---\n\n# H\n')
 
 
 def test_select_active_picks_newest_by_filename(tmp_path: Path):
@@ -71,6 +79,82 @@ def test_select_active_reports_malformed(tmp_path: Path):
 def test_select_active_empty_dir(tmp_path: Path):
     res = select_active(tmp_path)
     assert res.selected is None and res.others == [] and res.malformed == []
+
+
+def test_select_active_filters_by_scope(tmp_path: Path) -> None:
+    _w(tmp_path / "2026-06-29-100000-main-a.md", "active", scope="main-docs")
+    _w(tmp_path / "2026-06-29-110000-release.md", "active", scope="release")
+    _w(tmp_path / "2026-06-29-120000-main-b.md", "active", scope="main-docs")
+
+    res = select_active(tmp_path, scope="main-docs")
+
+    assert res.selected is not None
+    assert res.selected.name == "2026-06-29-120000-main-b.md"
+    assert [p.name for p in res.others] == ["2026-06-29-100000-main-a.md"]
+
+
+def test_select_active_filters_by_worktree(tmp_path: Path) -> None:
+    _w(
+        tmp_path / "2026-06-29-100000-alpha-old.md",
+        "active",
+        worktree="/worktrees/alpha",
+    )
+    _w(tmp_path / "2026-06-29-110000-beta.md", "active", worktree="/worktrees/beta")
+    _w(
+        tmp_path / "2026-06-29-120000-alpha-new.md",
+        "active",
+        worktree="/worktrees/alpha",
+    )
+
+    res = select_active(tmp_path, worktree="/worktrees/alpha")
+
+    assert res.selected is not None
+    assert res.selected.name == "2026-06-29-120000-alpha-new.md"
+    assert [p.name for p in res.others] == ["2026-06-29-100000-alpha-old.md"]
+
+
+def test_list_active_returns_scope_worktree_and_branch(tmp_path: Path) -> None:
+    _w(
+        tmp_path / "2026-06-29-100000-docs.md",
+        "active",
+        scope="main-docs",
+        worktree="/worktrees/main",
+        branch="main",
+    )
+    _w(tmp_path / "2026-06-29-110000-retired.md", "retired", scope="old")
+    _w(
+        tmp_path / "2026-06-29-120000-release.md",
+        "active",
+        scope="release",
+        worktree="/worktrees/release",
+        branch="release/next",
+    )
+
+    records = list_active(tmp_path)
+
+    assert [(r.path.name, r.scope, r.worktree, r.branch) for r in records] == [
+        ("2026-06-29-100000-docs.md", "main-docs", "/worktrees/main", "main"),
+        ("2026-06-29-120000-release.md", "release", "/worktrees/release", "release/next"),
+    ]
+
+
+def test_list_active_can_filter_scope_and_worktree(tmp_path: Path) -> None:
+    _w(
+        tmp_path / "2026-06-29-100000-alpha.md",
+        "active",
+        scope="docs",
+        worktree="/worktrees/alpha",
+    )
+    _w(
+        tmp_path / "2026-06-29-110000-beta.md",
+        "active",
+        scope="docs",
+        worktree="/worktrees/beta",
+    )
+
+    records = list_active(tmp_path, scope="docs", worktree="/worktrees/beta")
+
+    assert [r.path.name for r in records] == ["2026-06-29-110000-beta.md"]
 
 
 # ---------------------------------------------------------------------------
@@ -218,6 +302,38 @@ def test_cli_handoff_active_json(tmp_path: Path):
     )
     r = runner.invoke(app, ["handoff", "active", "--dir", str(tmp_path), "--json"])
     assert r.exit_code == 0 and "2026-06-29-100000-a.md" in r.stdout
+
+
+def test_cli_handoff_active_filters_scope_json(tmp_path: Path) -> None:
+    _w(tmp_path / "2026-06-29-100000-docs.md", "active", scope="docs")
+    _w(tmp_path / "2026-06-29-110000-release.md", "active", scope="release")
+
+    r = runner.invoke(
+        app,
+        ["handoff", "active", "--dir", str(tmp_path), "--scope", "docs", "--json"],
+    )
+
+    assert r.exit_code == 0
+    assert "2026-06-29-100000-docs.md" in r.stdout
+    assert "2026-06-29-110000-release.md" not in r.stdout
+
+
+def test_cli_handoff_list_json_groups_open_handoffs(tmp_path: Path) -> None:
+    _w(
+        tmp_path / "2026-06-29-100000-docs.md",
+        "active",
+        scope="docs",
+        worktree="/worktrees/main",
+        branch="main",
+    )
+    _w(tmp_path / "2026-06-29-110000-release.md", "active", scope="release")
+
+    r = runner.invoke(app, ["handoff", "list", "--dir", str(tmp_path), "--json"])
+
+    assert r.exit_code == 0
+    assert '"scope": "docs"' in r.stdout
+    assert '"worktree": "/worktrees/main"' in r.stdout
+    assert '"scope": "release"' in r.stdout
 
 
 def test_cli_handoff_scan_nonzero_on_secret(tmp_path: Path):

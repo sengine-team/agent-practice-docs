@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-30
-Last verified: 2026-06-30
+Last verified: 2026-07-03
 Kind: architecture
 Level: C1
 ---
@@ -14,13 +14,13 @@ Level: C1
 - **Kind:** architecture
 - **Status:** active
 - **Level:** C1
-- **Last verified:** 2026-06-30
+- **Last verified:** 2026-07-03
 - **Read when:** you need the handoff convention — the document & filename shape,
   why pointers are code-spans, the handoff lifecycle and discovery exclusion, and
   what the `create-handoff` / `pickup-handoff` skills do.
-- **Search terms:** handoff, session continuity, base_commit, supersedes,
-  pointers code-spans, HARD_EXCLUDE_GLOBS, archive prune, create-handoff,
-  pickup-handoff.
+- **Search terms:** handoff, session continuity, handoff scope, worktree,
+  base_commit, supersedes, pointers code-spans, HARD_EXCLUDE_GLOBS, archive
+  prune, create-handoff, pickup-handoff.
 
 Part of the [docgraph engine architecture](docgraph-engine.md); see the overview
 for the subsystem map. The deterministic mechanics are exposed as MCP tools and a
@@ -37,11 +37,19 @@ the `docgraph_handoff_*` MCP tools.
   `docs/handoff/<YYYY-MM-DD-HHMMSS>-<slug>.md`. The UTC, second-precision timestamp
   prefix is the **single sort key** (lexical sort = chronological); the slug is
   descriptive and never used for ordering. Frontmatter is quoted and carries a
-  `base_commit` (the `git HEAD` at write time — the anchor a resume uses to compute
-  drift) and `supersedes` (the prior handoff filename, or empty). The body is a
-  fixed H2 template — Goal / Done / Not yet done / Failed approaches / Key decisions
-  / Current state / Pointers / Resume steps / Setup & warnings — where "failed
+  stable `scope` label, `worktree` metadata, `branch`, `base_commit` (the `git HEAD`
+  at write time — the anchor a resume uses to compute drift), and `supersedes` (the
+  prior handoff filename in the same scope/worktree, or empty). The body is a fixed
+  H2 template — Goal / Done / Not yet done / Failed approaches / Key decisions /
+  Current state / Pointers / Resume steps / Setup & warnings — where "failed
   approaches" and "pointers, not duplication" carry the most value.
+- **Scope & worktrees.** `scope` is the durable human-chosen workstream identity
+  (`main-docs-cleanup`, `release-prep`, etc.); `worktree` is an exact-path filter and
+  audit hint, not the identity. This lets separate workstreams run in parallel across
+  worktrees and also permits multiple open handoffs on `main` as long as their
+  scopes differ. `docgraph handoff list` / `docgraph_handoff_list` list all active
+  handoffs with path, scope, worktree, and branch so agents can choose deliberately
+  instead of collapsing the repo to one global singleton.
 - **Pointers are backtick code-spans, never markdown links.** This keeps a handoff
   from emitting a graph edge (so it can never produce a `dangling` strict-CI error)
   and reads cleanly in any agent. The tradeoff — backticks opt out of link
@@ -60,17 +68,22 @@ the `docgraph_handoff_*` MCP tools.
   `docs/_archive/handoff/` is a different path, **not** matched, so retired handoffs
   stay searchable history. The archive is pruned to the newest N (default 20); git
   history retains the rest. A deliberately dropped handoff is set `abandoned`.
-- **The two skills.** `create-handoff` writes the new handoff, runs a secret-scan
-  gate (refuses to commit a detected key/token/PEM), retires the named predecessor,
-  prunes the archive, and lands everything with a scoped
+- **The two skills.** `create-handoff` selects or creates a scope, writes the new
+  handoff, runs a secret-scan gate (refuses to commit a detected key/token/PEM),
+  retires the named predecessor in that same scope/worktree, prunes the archive,
+  and lands everything with a scoped
   `git add docs/handoff/ docs/_archive/handoff/` (never `git add -A`, so a contested
   primary tree stays safe and the predecessor's deletion is staged alongside the new
-  file). `pickup-handoff` selects the newest `active` handoff (loud on malformed
-  frontmatter, warns on >1 active), reads it, then drift-checks: `git log`/`diff`
-  `<base_commit>..HEAD` for commits (skipped with a warning when the anchor is
-  unreachable after a rebase/squash/shallow clone) and an existence check of every
-  pointer. It never flips status — the handoff stays `active` until a successor
-  captures its state.
+  file). It finishes by printing the prompt to send after `/clear` in Claude or
+  Codex format. `pickup-handoff` selects the scoped active handoff (loud on malformed
+  frontmatter, lists/asks when scope is ambiguous, warns on >1 active in the same
+  scope/worktree), reads it, then drift-checks: it first lists changed files for
+  `<base_commit>..HEAD`, treats deltas touching only `docs/handoff/**` and
+  `docs/_archive/handoff/**` as non-actionable handoff-landing drift, and inspects
+  `git log`/`diff` only when non-handoff paths changed (skipped with a warning when
+  the anchor is unreachable after a rebase/squash/shallow clone). It also existence
+  checks every pointer. It never flips status — the handoff stays `active` until a
+  successor captures its state.
 
 ## Evidence
 
@@ -78,5 +91,6 @@ the `docgraph_handoff_*` MCP tools.
   `skills/create-handoff`, `skills/pickup-handoff`.
 - Tests: `tests/test_handoff.py`, `test_server.py` (handoff CLI + MCP tools),
   `test_discover.py` (hard-exclude built-in).
-- Verified: 2026-06-30; the session-continuity handoff convention promoted +
-  verified 2026-06-30.
+- Verified: 2026-07-03; scoped handoff selection/listing, actionable drift wording,
+  and post-`/clear` pickup prompts are covered by `tests/test_handoff.py` and
+  `tests/test_server.py`.

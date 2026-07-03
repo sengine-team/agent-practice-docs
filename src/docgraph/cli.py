@@ -890,8 +890,13 @@ def handoff_name(slug: str) -> None:
 
 
 @handoff_app.command("active")
-def handoff_active(dir: str = "docs/handoff", json: bool = False) -> None:
-    res = _ho.select_active(Path(dir))
+def handoff_active(
+    dir: str = "docs/handoff",
+    json: bool = False,
+    scope: str | None = None,
+    worktree: str | None = None,
+) -> None:
+    res = _ho.select_active(Path(dir), scope=scope, worktree=worktree)
     if json:
         print(
             _json.dumps(
@@ -908,6 +913,40 @@ def handoff_active(dir: str = "docs/handoff", json: bool = False) -> None:
         raise typer.Exit(3)
     if len(res.others) >= 1:
         raise typer.Exit(2)  # >1 active: skill must --force
+
+
+@handoff_app.command("list")
+def handoff_list(
+    dir: str = "docs/handoff",
+    json: bool = False,
+    scope: str | None = None,
+    worktree: str | None = None,
+) -> None:
+    records = _ho.list_active(Path(dir), scope=scope, worktree=worktree)
+    if json:
+        print(
+            _json.dumps(
+                [
+                    {
+                        "path": r.path.as_posix(),
+                        "scope": r.scope,
+                        "worktree": r.worktree,
+                        "branch": r.branch,
+                    }
+                    for r in records
+                ]
+            )
+        )
+        return
+    grouped: dict[str, list[_ho.HandoffRecord]] = {}
+    for record in records:
+        grouped.setdefault(record.worktree, []).append(record)
+    for group, items in grouped.items():
+        print(group or "(no worktree)")
+        for record in items:
+            scope_label = record.scope or "(no scope)"
+            branch_label = record.branch or "(no branch)"
+            print(f"  {record.path.as_posix()}  scope={scope_label}  branch={branch_label}")
 
 
 @handoff_app.command("check-pointers")

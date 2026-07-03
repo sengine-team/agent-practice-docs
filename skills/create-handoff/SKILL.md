@@ -3,8 +3,9 @@ name: create-handoff
 description: >
   Use at the END of a work session to write a session-continuity handoff for the
   next session — captures goal/done/not-done/failed-approaches/decisions/state/
-  pointers/resume-steps into docs/handoff/, retires the prior handoff, and prunes
-  old ones. Use when wrapping up, hitting a context limit, or switching agents.
+  pointers/resume-steps into a scoped docs/handoff/ file, retires the prior
+  handoff in the same scope, and prunes old ones. Use when wrapping up, hitting a
+  context limit, or switching agents.
 ---
 
 # create-handoff
@@ -14,20 +15,31 @@ Write a handoff per the convention in `docs/architecture/docgraph-engine.md`
 scoped-`git add` landing. The steps below are the operational algorithm.
 
 **Precondition:** run from the repo root — all `docs/handoff/...` paths are repo-root-relative.
+Each handoff has a stable `scope` label. Use one scope per resumable workstream;
+multiple handoffs on `main` are expected when their scopes differ. Record the
+current worktree path as metadata/filtering context, not as the identity.
 
 ## Steps
-1. **Guard:** call the `docgraph_handoff_active` MCP tool (args: `{}`). A non-empty `others`
-   list = more than one active handoff (parallel session) — STOP and ask the user before
-   continuing. `selected` (or null) names the predecessor for step 5. Fallback (MCP
-   unavailable): `docgraph handoff active --dir docs/handoff --json` — exit code 2 = >1 active.
+1. **Scope + guard:** compute `worktree=$(git rev-parse --show-toplevel)` and
+   `branch=$(git branch --show-current); if [ -z "$branch" ]; then branch=$(git rev-parse --short HEAD); fi`.
+   If the user did not name a scope, call `docgraph_handoff_list` (args:
+   `{"worktree": "<worktree>"}`). Choose the single matching scope; if no active
+   scope matches, create a short kebab-case scope from the workstream title; if
+   multiple active scopes match, list them and ask which scope this handoff should
+   continue or create. Then call `docgraph_handoff_active` (args:
+   `{"scope": "<scope>", "worktree": "<worktree>"}`). A non-empty `others` list
+   means more than one active handoff in the same scope/worktree — STOP and ask the
+   user before continuing. `selected` (or null) names the predecessor for step 5.
+   Fallback (MCP unavailable): `docgraph handoff list --worktree "$worktree" --json`,
+   then `docgraph handoff active --scope "$scope" --worktree "$worktree" --json`.
 2. **Compose** the handoff body using the §2.3 template. Rules: pointers are BACKTICK paths,
    never `](links)`; reference, don't duplicate; env var NAMES only, never values.
 3. **Name it:** call `docgraph_handoff_name` (args: `{"slug": "<short title>"}`) → returns
    `{filename}`; write the body to `docs/handoff/<filename>`. Fallback (MCP unavailable):
    `name=$(docgraph handoff name "<short title>")`. Frontmatter: `kind: handoff`,
    `status: "active"`, quoted `created`/`created_at` (UTC), `owner`, `branch`,
-   `base_commit=$(git rev-parse HEAD)`, `supersedes` = the prior active handoff filename
-   from step 1 (or "").
+   `scope`, `worktree`, `base_commit=$(git rev-parse HEAD)`, `supersedes` = the
+   prior active handoff filename from step 1 (or "").
 4. **Secret-scan gate:** call `docgraph_handoff_scan` (args: `{"file": "docs/handoff/<filename>"}`).
    It returns a LIST of hit objects (one per flagged line, each `{line_no, label, snippet}` with
    the snippet masked) — a NON-EMPTY list = a secret was detected. REDACT each reported line and
@@ -50,4 +62,7 @@ scoped-`git add` landing. The steps below are the operational algorithm.
    `git add docs/handoff/ docs/_archive/handoff/ && git commit -m "docs(handoff): <title>"`.
    Commit on the branch the next session checks out; push if it pulls. (Pickup is
    filesystem-based; an uncommitted handoff is visible only in the SAME tree, never across worktrees.)
-8. Report the new handoff path.
+8. Report the new handoff path AND a post-`/clear` pickup prompt. If the host is
+   known, print only that format; otherwise print both:
+   - Claude Code: after `/clear`, send `Use the docgraph:pickup-handoff skill for scope "<scope>" in worktree "<worktree>".`
+   - Codex: after `/clear`, send `Pick up the docgraph handoff for scope "<scope>" in worktree "<worktree>".`
