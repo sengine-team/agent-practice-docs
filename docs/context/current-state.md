@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-25
-Last verified: 2026-07-01
+Last verified: 2026-07-03
 Kind: process
 Level: I1
 ---
@@ -14,7 +14,7 @@ Level: I1
 - **Kind:** process
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-07-01
+- **Last verified:** 2026-07-03
 - **Read when:** starting any session in this repo, to learn what matters now,
   what is in flight, and where the risk is.
 - **Search terms:** current state, operational digest, in-flight work, release
@@ -31,7 +31,14 @@ Level: I1
   mcp-cli-parity, completion-gate, handoffs), each with its own Agent Index and
   Evidence block. The design specs and implementation plans that produced it have
   been promoted there and retired (see [decisions](decisions.md) § Doc Retirement).
-- **v0.5.8 is the current release.** It carries the post-v0.5.7 doc-template
+- **v0.5.13 is the current release candidate.** It adds Markdown/Git state
+  preflight for Git-mode index builds and a read-only `docgraph doctor md` so
+  agents get exact tracked-missing, untracked, ignored/excluded, and misplaced
+  `docs/superpowers/**` diagnostics instead of low-level indexing tracebacks.
+  Durable behavior lives in
+  [discovery-indexing](../architecture/discovery-indexing.md) and
+  [MCP/CLI parity](../architecture/mcp-cli-parity.md).
+- **v0.5.8 was the prior documented release baseline.** It carries the post-v0.5.7 doc-template
   P1/P2 work and fixes the completion gate to run the plugin-pinned docgraph
   command instead of relying on `docgraph` from `PATH`. The prior release line
   (v0.5.5–v0.5.7) delivered the MCP/CLI handoff parity surface and hardened it:
@@ -67,13 +74,14 @@ Level: I1
 
 ## In-flight work
 
-- **No implemented spec/plan is left un-retired.** Three retirement sweeps have
+- **No implemented spec/plan is left un-retired.** Retirement sweeps have
   promoted every shipped spec/plan into the architecture docs and removed them: the
   first (15 docs), a second (the v0.5.0 governance + v0.5.4 semantic-serving sets,
   10 docs), and a third on 2026-06-30 (the async-semantic-daemon spec and the
   `docgraph check` reference-scan-gating spec + its P1/P2 plans, 4 docs) alongside
   decomposing the architecture monolith. See [decisions](decisions.md)
-  § Doc Retirement.
+  § Doc Retirement; the 2026-07-03 Markdown preflight spec/plan was promoted and
+  retired into architecture on this branch.
 - **Doc-templates P1/P2 shipped and P1 was promoted** (2026-06-30).
   Delivered: five per-kind authoring templates (`docs/{research,specs,plans,runbooks,decisions}/TEMPLATE.md`,
   each `docgraph: ignore`-marked); the `docgraph new <kind> <slug>` scaffolder
@@ -113,7 +121,9 @@ Level: I1
 - Test suite lives under `tests/` (e.g. `test_hybrid.py`, `test_embed_daemon.py`,
   `test_doc_retire.py`, `test_search.py`, `test_cli.py`, `test_server.py`,
   `test_scaffold_doc.py`). **813 passed / 2 skipped** before the v0.5.8 release
-  tag; 2 skips are semantic-env-gated.
+  tag; 2 skips are semantic-env-gated. The Markdown preflight branch added
+  `tests/test_md_state.py` plus CLI/server/discovery/index-health coverage and
+  verified the full suite at 883 passed / 35 skipped before release prep.
 - **Engine gap (resolved, v0.5.0):** the status-source conflict that let a stale
   Agent Index bullet silently override frontmatter and hide implemented docs is
   fixed — `detect_field_conflicts` emits an advisory `field_conflict` and

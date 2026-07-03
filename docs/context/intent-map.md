@@ -29,12 +29,6 @@ Level: I1
   still require handoffs before stopping, agent switches, or material resume-state
   changes. See
   [the feature request](../feature-requests/2026-07-03-context-aware-handoff-timing.md).
-- **Markdown worktree preflight + doctor** (`draft`, proposed 2026-07-03) —
-  improve agent ergonomics when Markdown file state and the Git index diverge.
-  Normal `check`/`reindex`/`status` should fail cleanly on tracked-but-missing
-  Markdown before indexing, and a read-only `docgraph doctor md` command should
-  report blocking and advisory Markdown state. See
-  [the draft spec](../specs/2026-07-03-md-worktree-preflight-and-doctor.md).
 - **Agent doc templates, taxonomy & conformance** (`done`, 2026-06-27 → 2026-07-01) — close
   the authoring-scaffold gap surfaced by
   [the gap research](../research/2026-06-27-agent-doc-context-management-gaps.md).
@@ -131,6 +125,14 @@ Level: I1
   [the issue report](../issues/2026-07-01-doc-retirer-apply-defects.md).
 
 ### Recently resolved
+
+- **Markdown worktree preflight + doctor** (`retired` / Resolved in **v0.5.13**,
+  was Draft, 2026-07-03) — Git-mode index builds now preflight Markdown/Git state
+  before reading candidate files, `docgraph doctor md` reports blocking and
+  advisory Markdown state, and MCP/CLI surfaces return structured
+  `markdown_state_blocked` / `markdown_state_inspection_failed` payloads. Durable
+  behavior lives in [discovery-indexing](../architecture/discovery-indexing.md)
+  and [MCP/CLI parity](../architecture/mcp-cli-parity.md).
 
 - **`docgraph check` fixed cost + advisory noise** (`retired` / Resolved, was
   Medium, 2026-06-27) — `check` rebuilt the whole index every CLI run and ran a

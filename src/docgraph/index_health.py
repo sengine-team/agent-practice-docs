@@ -19,9 +19,9 @@ from docgraph.conflicts import detect_field_conflicts
 from docgraph.db_baseline import DbBaseline, read_db_baseline
 from docgraph.discover import (  # type: ignore[reportPrivateUsage]
     IGNORE_MARKER,
-    classify_doc_candidate,
     _git_listed,
     _normalize_patterns,
+    classify_doc_candidate,
 )
 from docgraph.infer import git_mtime, infer_attrs
 from docgraph.issues import IssueSeverity

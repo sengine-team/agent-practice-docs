@@ -925,4 +925,3 @@ does not decide that the feature will be built, nor does it benchmark its index
 or embedding cost. It also does not cover a Series Engine Librarian
 artifact-history feature, which is scoped here as intentionally broader and
 separate from this docgraph extension.
-

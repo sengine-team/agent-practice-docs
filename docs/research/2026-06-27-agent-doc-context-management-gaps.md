@@ -212,4 +212,3 @@ convert to YAML or invent a rigid ADR schema. This is specced in
   specifically.
 - It does not confirm that taxonomy is load-bearing at scale; the one
   scale-empirical claim was refuted.
-

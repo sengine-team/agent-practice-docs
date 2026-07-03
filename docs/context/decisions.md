@@ -458,3 +458,39 @@ shell privilege, whereas the MCP surface is the one a less-trusted agent drives.
   4. rewrites also target `docs/_archive/**` history and provenance links
      whose prose then reads false — arguably rewrites should not fire at all
      for keep-in-place retirement.
+
+### 2026-07-03 — Markdown worktree preflight and doctor shipped
+
+- **Context:** Agents diagnosing strict-check failures could mistake a
+  tracked-but-missing Markdown file for SQLite/cache corruption because
+  Git-mode discovery saw the path and indexing crashed on file read.
+- **Decision:** Ship a read-only Markdown state inspector, `docgraph doctor md`,
+  and CLI/MCP preflight gates for Git-mode index builds. Keep untracked Markdown
+  advisory-only, keep canonical-location findings from blocking normal indexing,
+  and make all suggested mutating actions exact per-path argv arrays.
+- **Rationale:** The tool can explain the actual Git/worktree problem before
+  indexing, while preserving the safety boundary that agents must explicitly
+  stage, move, ignore, or exclude files themselves.
+- **Evidence:** `src/docgraph/md_state.py`, `src/docgraph/discover.py`,
+  `src/docgraph/cli.py`, `src/docgraph/server.py`,
+  `docs/architecture/discovery-indexing.md`,
+  `docs/architecture/mcp-cli-parity.md`, `tests/test_md_state.py`,
+  `tests/test_discover.py`, `tests/test_cli.py`, `tests/test_server.py`.
+- **Remaining work:** None.
+
+## 2026-07-03 Doc Retirement
+
+Outcome `implemented` (durable behavior promoted), superseded by
+`docs/architecture/discovery-indexing.md` and
+`docs/architecture/mcp-cli-parity.md`; removal on branch `md-worktree-doctor`.
+
+Specs retired + removed:
+- `docs/specs/2026-07-03-md-worktree-preflight-and-doctor.md` — arch § Markdown
+  state preflight plus MCP/CLI structured error parity.
+
+Plans retired + removed:
+- `docs/plans/2026-07-03-md-worktree-preflight-and-doctor.md` — execution plan;
+  no unique durable content beyond the promoted architecture and the shipped
+  tests/code.
+
+Remaining work: none.

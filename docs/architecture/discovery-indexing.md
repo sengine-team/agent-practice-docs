@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-30
-Last verified: 2026-06-30
+Last verified: 2026-07-03
 Kind: architecture
 Level: C1
 ---
@@ -14,7 +14,7 @@ Level: C1
 - **Kind:** architecture
 - **Status:** active
 - **Level:** C1
-- **Last verified:** 2026-06-30
+- **Last verified:** 2026-07-03
 - **Read when:** you need what docgraph indexes, how build-consumption markdown
   opts out, how non-markdown reference edges are resolved, and the MCP read
   boundary.
@@ -76,14 +76,14 @@ reference scan. Two mechanisms keep that cheap without changing results.
 
 ## Evidence
 
-- Code: `src/docgraph/discover.py`, `md_state.py`, `config.py`, `references.py`,
+- Code: `src/docgraph/discover.py`, `src/docgraph/md_state.py`, `config.py`, `references.py`,
   `indexer.py` (`reference_edges` gate), `path_safety.py`; `checks.py`
   (`blocking_capable_types`), `cli.py` (`--blocking-only`, `cache=True`),
   `parse_cache.py`, `db_baseline.py` (incremental build).
-- Tests: `tests/test_discover.py`, `test_md_state.py`, `test_config.py`,
+- Tests: `tests/test_discover.py`, `tests/test_md_state.py`, `test_config.py`,
   `test_references.py`, `test_indexer.py`, `test_path_safety.py`; `test_checks.py`,
   `test_parse_cache.py`, `test_db_baseline.py`,
   `test_incremental_equivalence.py`, `test_hybrid_incremental.py` (equivalence +
   incremental build).
-- Verified: 2026-06-30 via `docgraph check --strict` (clean) on this repo; full
-  suite 762 passed / 2 skipped at commit `08b96ea`.
+- Verified: 2026-07-03 via `docgraph check --strict --summary --repo .` (clean)
+  and full-suite verification on the Markdown-state preflight branch.
