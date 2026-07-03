@@ -867,8 +867,9 @@ def doc_retire_apply(
     include_stale: bool = typer.Option(False, "--include-stale"),
 ) -> None:
     """Apply a currently matching document retirement plan."""
+    repo_root = _resolve_repo(repo)
+    _markdown_preflight(repo_root, json_output=json_output)
     try:
-        repo_root = _resolve_repo(repo)
         service = _doc_retire_service(repo_root)
         plan = service.plan(
             candidates=_retirement_requests(only),

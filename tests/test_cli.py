@@ -616,8 +616,7 @@ def test_doctor_md_text_renders_blocking_before_advisory_and_quotes_paths(
     assert "git add -- 'docs/new note.md'" in output
     assert "Move to canonical docs folder" in output
     assert (
-        "git mv -- 'docs/superpowers/superpowers/plans/foo bar.md' "
-        "'docs/plans/foo bar.md'"
+        "git mv -- 'docs/superpowers/superpowers/plans/foo bar.md' 'docs/plans/foo bar.md'"
     ) in output
 
 
@@ -1229,6 +1228,71 @@ def test_doc_retire_plan_json_tracked_missing_markdown_returns_envelope(
     assert data["error"] == "markdown_state_blocked"
     state = json_object(data["markdown_state"])
     assert state["counts"] == {"tracked_missing_from_worktree": 1}
+
+
+def test_doc_retire_apply_json_tracked_missing_markdown_returns_envelope_before_service_work(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/architecture/old.md": (
+                "# Old Architecture\n\n"
+                "## Agent Index\n"
+                "- **Kind:** architecture\n"
+                "- **Status:** superseded\n"
+            ),
+            "docs/missing.md": "# Missing\n",
+        },
+    )
+    planned = runner.invoke(
+        app,
+        [
+            "doc-retirer",
+            "plan",
+            "--only",
+            "docs/architecture/old.md",
+            "--json",
+            "--repo",
+            str(repo),
+        ],
+    )
+    assert planned.exit_code == 0, planned.output
+    plan = json_object(json.loads(planned.output))
+    (repo / "docs" / "missing.md").unlink()
+
+    def forbidden_doc_retire_service(_repo_root: Path) -> object:
+        raise AssertionError("doc-retirer apply reached service work")
+
+    monkeypatch.setattr(cli, "_doc_retire_service", forbidden_doc_retire_service)
+
+    result = runner.invoke(
+        app,
+        [
+            "doc-retirer",
+            "apply",
+            "--only",
+            "docs/architecture/old.md",
+            "--plan-id",
+            str(plan["plan_id"]),
+            "--yes",
+            "--json",
+            "--repo",
+            str(repo),
+        ],
+    )
+
+    assert result.exit_code == 1
+    data = json_object(json.loads(result.output))
+    assert data["error"] == "markdown_state_blocked"
+    state = json_object(data["markdown_state"])
+    assert state["counts"] == {"tracked_missing_from_worktree": 1}
+    assert "reindexed" not in data
+    assert result.stderr == ""
+    text = (repo / "docs/architecture/old.md").read_text(encoding="utf-8")
+    assert "- **Status:** superseded" in text
+    assert str(plan["plan_id"]) not in text
 
 
 def test_doc_retire_apply_without_yes_fails_non_interactive(tmp_path: Path) -> None:
