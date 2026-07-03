@@ -27,7 +27,7 @@ class _CountingPatterns(list[str]):
         return super().__iter__()
 
 
-def test_git_mode_excludes_worktrees_and_untracked(tmp_path: Path):
+def test_git_mode_excludes_worktrees_and_untracked(tmp_path: Path) -> None:
     _git(tmp_path, "init")
     (tmp_path / "docs").mkdir()
     (tmp_path / "docs" / "a.md").write_text("# A")
@@ -292,6 +292,7 @@ def test_build_index_and_current_mtimes_use_posix_keys(
         assert include == ["*.md", "docs/**/*.md"]
         assert include_untracked is False
         seen_excludes.append(exclude)
+        # Simulate a Windows-flavoured path crossing this mocked boundary.
         return [cast(Path, PureWindowsPath("docs/legacy.md"))]
 
     monkeypatch.setattr("docgraph.indexer.discover_docs", fake_discover_docs)
@@ -347,7 +348,7 @@ def test_current_mtimes_matches_build_index_paths(tmp_path: Path) -> None:
     assert set(idx.graph.nodes) == set(current_mtimes(tmp_path, cfg))
 
 
-def test_default_excludes_present():
+def test_default_excludes_present() -> None:
     assert ".worktrees" in DEFAULT_EXCLUDES
     assert ".venv" in DEFAULT_EXCLUDES
     assert "node_modules" in DEFAULT_EXCLUDES

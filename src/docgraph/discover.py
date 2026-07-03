@@ -8,7 +8,7 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Sequence
+    from collections.abc import Iterable, Sequence, Set
 
 DEFAULT_EXCLUDES = {".git", ".venv", "node_modules", ".worktrees"}
 
@@ -103,7 +103,7 @@ def _matches_any(path: str, patterns: Iterable[str]) -> bool:
     return any(_glob_match(path, pattern) for pattern in patterns)
 
 
-def _excluded(rel: Path, extra: frozenset[str]) -> bool:
+def _excluded(rel: Path, extra: Set[str]) -> bool:
     rel_posix = rel.as_posix()
     # Hard built-in: always exclude the live handoff directory, independent of
     # user config.  A repo that sets its own exclude list cannot accidentally
