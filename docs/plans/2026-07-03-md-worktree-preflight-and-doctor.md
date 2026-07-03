@@ -222,7 +222,7 @@ Replace the list comprehension in `discover_docs` with an explicit loop:
             exclude=exclude,
             check_ignore_marker=True,
         )
-        if classification.in_scope:
+        if classification.in_scope and classification.exists:
             out.append(rel)
     return sorted(out)
 ```
@@ -230,7 +230,8 @@ Replace the list comprehension in `discover_docs` with an explicit loop:
 Remove the local `include_patterns` and `extra` variables from `discover_docs`;
 the classifier owns pattern normalization for this slice. The explicit empty
 `include=[]` check preserves the current behavior where an empty include list
-indexes nothing.
+indexes nothing. Do not append missing paths here: `md_state` is the only caller
+that should use `classification.in_scope and not classification.exists`.
 
 - [ ] **Step 5: Run discovery tests**
 
@@ -272,9 +273,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from docgraph.config import Config
 from docgraph.md_state import inspect_markdown_state
-from tests.conftest import git_run, make_git_repo
+from tests.conftest import make_git_repo
 
 
 def _repo(tmp_path: Path, files: dict[str, str]) -> Path:
@@ -349,14 +349,18 @@ import subprocess
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal
+from typing import TYPE_CHECKING, Literal, cast
 
-from docgraph.config import Config
 from docgraph.discover import classify_doc_candidate
-from docgraph.type_defs import JsonObject, JsonValue
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from docgraph.config import Config
+    from docgraph.type_defs import JsonObject
 
 MarkdownStateSeverity = Literal["error", "warning", "advisory"]
-MarkdownStateMutation = Literal["git_index", "filesystem", "none"]
+MarkdownStateMutation = Literal["git_index", "filesystem", "git_index_and_filesystem", "none"]
 
 
 @dataclass(frozen=True)
@@ -367,12 +371,12 @@ class MarkdownStateAction:
     requires_confirmation: bool
 
     def to_json(self) -> JsonObject:
-        return {
+        return cast(JsonObject, {
             "label": self.label,
             "argv": list(self.argv),
             "mutates": self.mutates,
             "requires_confirmation": self.requires_confirmation,
-        }
+        })
 
 
 @dataclass(frozen=True)
@@ -381,17 +385,19 @@ class MarkdownStateFinding:
     path: str
     severity: MarkdownStateSeverity
     detail: str
+    blocks_indexing: bool
     actions: list[MarkdownStateAction] = field(default_factory=list)
     proposed_path: str | None = None
 
     def to_json(self) -> JsonObject:
-        payload: JsonObject = {
+        payload = cast(JsonObject, {
             "type": self.type,
             "path": self.path,
             "severity": self.severity,
             "detail": self.detail,
+            "blocks_indexing": self.blocks_indexing,
             "actions": [action.to_json() for action in self.actions],
-        }
+        })
         if self.proposed_path is not None:
             payload["proposed_path"] = self.proposed_path
         return payload
@@ -400,19 +406,24 @@ class MarkdownStateFinding:
 @dataclass(frozen=True)
 class MarkdownStateReport:
     ok: bool
+    indexing_ok: bool
     repo: str
     mode: str
     counts: dict[str, int]
     findings: list[MarkdownStateFinding]
 
     def to_json(self) -> JsonObject:
-        return {
+        return cast(JsonObject, {
             "ok": self.ok,
+            "indexing_ok": self.indexing_ok,
             "repo": self.repo,
             "mode": self.mode,
             "counts": dict(self.counts),
             "findings": [finding.to_json() for finding in self.findings],
-        }
+        })
+
+    def indexing_blockers(self) -> list[MarkdownStateFinding]:
+        return [finding for finding in self.findings if finding.blocks_indexing]
 ```
 
 - [ ] **Step 4: Implement Git listing and report construction**
@@ -424,7 +435,7 @@ class MarkdownStateInspectionError(RuntimeError):
     """Raised when Markdown state cannot be inspected reliably."""
 
 
-def _git_lines(repo_root: Path, args: list[str]) -> list[Path]:
+def _git_lines(repo_root: Path, args: Sequence[str]) -> list[Path]:
     result = subprocess.run(
         ["git", "-C", str(repo_root), *args],
         check=False,
@@ -488,6 +499,7 @@ def inspect_markdown_state(repo_root: Path, config: Config) -> MarkdownStateRepo
                         type="tracked_missing_from_worktree",
                         path=path,
                         severity="error",
+                        blocks_indexing=True,
                         detail=(
                             "tracked in Git but missing from the worktree; "
                             "stage the deletion before docgraph indexes"
@@ -511,9 +523,11 @@ def inspect_markdown_state(repo_root: Path, config: Config) -> MarkdownStateRepo
                         type="untracked_markdown_not_indexed",
                         path=path,
                         severity="advisory",
+                        blocks_indexing=False,
                         detail=(
                             "untracked Markdown is not indexed in git mode; "
-                            "stage it if authored, otherwise ignore or exclude it"
+                            "if this is authored documentation, stage it; "
+                            "otherwise ignore or exclude it"
                         ),
                         actions=[_stage_authored_action(path), _ignore_generated_action(path)],
                     )
@@ -521,8 +535,10 @@ def inspect_markdown_state(repo_root: Path, config: Config) -> MarkdownStateRepo
     findings.extend(_misplaced_superpowers_findings(repo_root, config))
     counts = Counter(finding.type for finding in findings)
     ok = not any(finding.severity == "error" for finding in findings)
+    indexing_ok = not any(finding.blocks_indexing for finding in findings)
     return MarkdownStateReport(
         ok=ok,
+        indexing_ok=indexing_ok,
         repo=str(repo_root),
         mode=config.mode,
         counts=dict(counts),
@@ -544,6 +560,7 @@ def test_misplaced_superpowers_doc_reports_canonical_target(tmp_path: Path) -> N
     assert finding.path == "docs/superpowers/plans/foo.md"
     assert finding.proposed_path == "docs/plans/foo.md"
     assert finding.severity == "error"
+    assert finding.blocks_indexing is False
     assert finding.actions[0].argv == [
         "git",
         "mv",
@@ -562,6 +579,41 @@ def test_filesystem_mode_skips_git_specific_findings(tmp_path: Path) -> None:
 
     assert report.ok is True
     assert report.findings == []
+
+
+def test_ignored_excluded_and_handoff_markdown_do_not_block(tmp_path: Path) -> None:
+    repo = _repo(tmp_path, {"docs/a.md": "# A\n"})
+    (repo / "docs" / "ignored.md").write_text(
+        "<!-- docgraph: ignore -->\n# Ignored\n", encoding="utf-8"
+    )
+    generated = repo / "docs" / "generated" / "out.md"
+    generated.parent.mkdir(parents=True)
+    generated.write_text("# Generated\n", encoding="utf-8")
+    handoff = repo / "docs" / "handoff" / "live.md"
+    handoff.parent.mkdir(parents=True)
+    handoff.write_text("# Live handoff\n", encoding="utf-8")
+
+    report = inspect_markdown_state(
+        repo, Config(roots=["docs"], exclude=["docs/generated/**"])
+    )
+
+    assert report.ok is True
+    assert report.indexing_ok is True
+    assert report.findings == []
+
+
+def test_untracked_misplaced_superpowers_doc_does_not_block_indexing(
+    tmp_path: Path,
+) -> None:
+    repo = _repo(tmp_path, {"docs/a.md": "# A\n"})
+    path = repo / "docs" / "superpowers" / "plans" / "new.md"
+    path.parent.mkdir(parents=True)
+    path.write_text("# New\n", encoding="utf-8")
+
+    report = inspect_markdown_state(repo, Config(roots=["docs"], mode="git"))
+
+    assert report.indexing_ok is True
+    assert all(not finding.blocks_indexing for finding in report.findings)
 ```
 
 Add helper:
@@ -576,7 +628,10 @@ def _misplaced_superpowers_findings(
         return findings
     for path in sorted(base.rglob("*.md")):
         rel = path.relative_to(repo_root).as_posix()
-        proposed = rel.replace("docs/superpowers/", "docs/", 1)
+        suffix = rel.removeprefix("docs/superpowers/")
+        while suffix.startswith("superpowers/"):
+            suffix = suffix.removeprefix("superpowers/")
+        proposed = f"docs/{suffix}"
         classification = classify_doc_candidate(
             repo_root,
             Path(rel),
@@ -592,13 +647,14 @@ def _misplaced_superpowers_findings(
                 type="misplaced_superpowers_doc",
                 path=rel,
                 severity="error",
+                blocks_indexing=False,
                 detail=f"non-canonical docs/superpowers path; move to {proposed}",
                 proposed_path=proposed,
                 actions=[
                     MarkdownStateAction(
                         label="Move to canonical docs folder",
                         argv=["git", "mv", "--", rel, proposed],
-                        mutates="filesystem",
+                        mutates="git_index_and_filesystem",
                         requires_confirmation=True,
                     )
                 ],
@@ -634,7 +690,7 @@ git commit -m "feat: inspect markdown worktree state"
 
 **Interfaces:**
 - in: `inspect_markdown_state`, `MarkdownStateReport`, `MarkdownStateInspectionError`
-- out: `docgraph doctor md`, blocked-preflight envelope for `check --json`, and clean CLI errors for `check`, `status`, `reindex`
+- out: `docgraph doctor md`, blocked-preflight envelope for JSON CLI paths, and clean CLI errors for every command that builds a Git-mode index
 
 **Steps:**
 
@@ -694,6 +750,33 @@ def test_doctor_md_advisory_only_exits_zero(tmp_path: Path) -> None:
     assert result.exit_code == 0
     assert "untracked Markdown is not indexed" in result.output
     assert "if this is authored documentation" in result.output
+
+
+def test_check_misplaced_superpowers_doc_does_not_block_indexing(tmp_path: Path) -> None:
+    repo = _repo(tmp_path, {"docs/superpowers/plans/foo.md": "# Foo\n"})
+
+    result = runner.invoke(app, ["check", "--strict", "--repo", str(repo)])
+
+    assert result.exit_code == 0
+    assert "markdown_state_blocked" not in result.output
+
+
+def test_doctor_md_text_renders_blocking_before_advisory_and_quotes_paths(
+    tmp_path: Path,
+) -> None:
+    repo = _repo(tmp_path, {"docs/a space.md": "# A\n"})
+    (repo / "docs" / "a space.md").unlink()
+    (repo / "docs" / "new note.md").write_text("# New\n", encoding="utf-8")
+
+    result = runner.invoke(app, ["doctor", "md", "--repo", str(repo)])
+
+    assert result.exit_code == 1
+    assert result.output.index("tracked_missing_from_worktree") < result.output.index(
+        "untracked_markdown_not_indexed"
+    )
+    assert "git add -u -- 'docs/a space.md'" in result.output
+    assert "Stage authored documentation" in result.output
+    assert "Ignore generated or scratch Markdown" in result.output
 ```
 
 - [ ] **Step 3: Run failing CLI tests**
@@ -718,6 +801,9 @@ app.add_typer(doctor_app, name="doctor")
 Import from `docgraph.md_state`:
 
 ```python
+import shlex
+
+from docgraph.config import Config
 from docgraph.md_state import (
     MarkdownStateInspectionError,
     MarkdownStateReport,
@@ -728,25 +814,43 @@ from docgraph.md_state import (
 Add helpers near `_echo_json`:
 
 ```python
+def _format_argv(argv: list[str]) -> str:
+    return shlex.join(argv)
+
+
+def _index_blocking_report(report: MarkdownStateReport) -> MarkdownStateReport:
+    blockers = report.indexing_blockers()
+    counts: dict[str, int] = {}
+    for finding in blockers:
+        counts[finding.type] = counts.get(finding.type, 0) + 1
+    return MarkdownStateReport(
+        ok=not blockers,
+        indexing_ok=not blockers,
+        repo=report.repo,
+        mode=report.mode,
+        counts=counts,
+        findings=blockers,
+    )
+
+
 def _markdown_state_blocked_payload(report: MarkdownStateReport) -> JsonObject:
+    blocked = _index_blocking_report(report)
     return {
         "ok": False,
         "error": "markdown_state_blocked",
         "message": "Markdown worktree state blocks docgraph indexing",
-        "markdown_state": report.to_json(),
+        "markdown_state": blocked.to_json(),
     }
 
 
 def _markdown_state_text(report: MarkdownStateReport) -> str:
     lines = ["Markdown worktree state blocks docgraph indexing", ""]
-    for finding in report.findings:
-        if finding.severity != "error":
-            continue
+    for finding in report.indexing_blockers():
         lines.append(f"{finding.path}: {finding.detail}")
         for action in finding.actions:
             if action.argv:
                 lines.append("Suggested next command:")
-                lines.append("  " + " ".join(action.argv))
+                lines.append("  " + _format_argv(action.argv))
         lines.append("")
     return "\n".join(lines).rstrip()
 ```
@@ -769,7 +873,7 @@ def _preflight_markdown_state(
         report = inspect_markdown_state(repo_root, cfg)
     except MarkdownStateInspectionError as exc:
         _fail(f"markdown state inspection failed: {exc}", code=2)
-    if report.ok:
+    if report.indexing_ok:
         return
     payload = _markdown_state_blocked_payload(report)
     if output is not None:
@@ -781,7 +885,14 @@ def _preflight_markdown_state(
     raise typer.Exit(code=1)
 ```
 
-- [ ] **Step 6: Call preflight from `check`, `status`, and Git-mode `reindex`**
+- [ ] **Step 6: Call preflight from every CLI Git-mode index build**
+
+Every command that calls `_load`, `_build_lexical_index`, or `build_index` with
+the repo's Git-mode config must run `_preflight_markdown_state` first. This
+includes `search`, `neighbors`, `show`, `graph`, `status`, `check`, and
+`reindex`. Add the preflight before broad `try/except Exception` blocks, or add
+`except typer.Exit: raise` before any broad exception handler so `typer.Exit`
+from the preflight is not rewritten as a generic `error: ...`.
 
 In `check`, resolve repo/config before `_load`:
 
@@ -800,21 +911,33 @@ Replace the issue-loading call with the resolved repo:
     )
 ```
 
-In `status`, load config once and call:
+In `status`, resolve the repo and run preflight before the broad exception
+handler rewrites failures:
 
 ```python
-        repo_root = _resolve_repo(repo)
-        cfg = _load_config(repo_root)
-        _preflight_markdown_state(repo_root, cfg, json_output=True)
+    repo_root = _resolve_repo(repo)
+    cfg = _load_config(repo_root)
+    _preflight_markdown_state(repo_root, cfg, json_output=True)
+    try:
         idx = _build_index(repo_root, cfg, db, semantic=False)
+    except typer.Exit:
+        raise
 ```
 
-In `reindex`, call preflight only when `health` is false, because `health=True` uses filesystem mode for the final build:
+In `reindex`, preflight before the normal Git-mode health baseline and before a
+normal Git-mode reindex. Skip only the final filesystem-mode build used by the
+`--health` current-disk view:
 
 ```python
-        cfg = load_config(repo_root)
-        if not health:
-            _preflight_markdown_state(repo_root, cfg, json_output=True)
+    cfg = load_config(repo_root)
+    _preflight_markdown_state(repo_root, cfg, json_output=True)
+    try:
+        pre_reindex_health: IndexHealthReport | None = None
+        if health:
+            pre_reindex_health = build_index_health(repo_root, cfg, _default_db(repo_root))
+        idx = _build_lexical_index(repo_root, filesystem=health)
+    except typer.Exit:
+        raise
 ```
 
 - [ ] **Step 7: Add doctor command**
@@ -837,11 +960,16 @@ def doctor_md(
         _echo_json(payload)
     else:
         if report.findings:
-            for finding in report.findings:
+            ordered = sorted(
+                report.findings,
+                key=lambda item: (not item.blocks_indexing, item.severity == "advisory", item.path),
+            )
+            for finding in ordered:
                 typer.echo(f"{finding.severity.upper()} {finding.type} {finding.path} {finding.detail}")
                 for action in finding.actions:
+                    typer.echo(f"  {action.label}")
                     if action.argv:
-                        typer.echo("  " + " ".join(action.argv))
+                        typer.echo("    " + _format_argv(action.argv))
         else:
             typer.echo("ok")
     if not report.ok:
@@ -905,8 +1033,8 @@ Add to `tests/test_server.py`:
 ```python
 def test_mcp_check_tracked_missing_markdown_returns_structured_error(tmp_path: Path) -> None:
     repo = make_git_repo(tmp_path, {"docs/a.md": "# A\n"})
+    tools = build_tools(repo)
     (repo / "docs" / "a.md").unlink()
-    tools = build_tools(repo, preflight=False)
 
     result = tools.check(strict=True)
 
@@ -929,7 +1057,7 @@ def test_mcp_reindex_tracked_missing_markdown_returns_structured_error(tmp_path:
 
 def test_mcp_doctor_md_reports_misplaced_superpowers_doc(tmp_path: Path) -> None:
     repo = make_git_repo(tmp_path, {"docs/superpowers/plans/foo.md": "# Foo\n"})
-    tools = build_tools(repo, preflight=False)
+    tools = build_tools(repo)
 
     result = tools.doctor_md()
 
@@ -939,9 +1067,25 @@ def test_mcp_doctor_md_reports_misplaced_superpowers_doc(tmp_path: Path) -> None
     assert finding["type"] == "misplaced_superpowers_doc"
     assert finding["path"] == "docs/superpowers/plans/foo.md"
     assert finding["proposed_path"] == "docs/plans/foo.md"
+
+
+def test_mcp_check_broken_before_tool_construction_returns_structured_error(
+    tmp_path: Path,
+) -> None:
+    repo = make_git_repo(tmp_path, {"docs/a.md": "# A\n"})
+    (repo / "docs" / "a.md").unlink()
+    mcp = build_server(repo)
+
+    raw = asyncio.run(mcp.call_tool("docgraph_check", {"repo": str(repo), "strict": True}))
+    result = _mcp_object(raw)
+
+    assert result["ok"] is False
+    assert result["error"] == "markdown_state_blocked"
 ```
 
-The `preflight=False` constructor flag does not exist yet; this test drives the smallest test seam for a server object that can be created before simulating the broken worktree.
+The direct `Tools` tests cover refresh after a healthy startup. The FastMCP
+`call_tool` test covers a repo that is already broken before `LazyTools` has a
+cached `Tools` object.
 
 - [ ] **Step 2: Run failing MCP tests**
 
@@ -984,29 +1128,22 @@ def _markdown_state_preflight(repo: Path, cfg: Config) -> McpObject | None:
             "error": "markdown_state_inspection_failed",
             "message": str(exc),
         }
-    if report.ok:
+    if report.indexing_ok:
         return None
     return _markdown_state_blocked_payload(report)
 ```
 
-- [ ] **Step 4: Add preflight to `build_tools`**
+- [ ] **Step 4: Keep `build_tools` construction exception-free**
 
-Change signature:
-
-```python
-def build_tools(repo: Path, *, semantic: bool = False, preflight: bool = True) -> Tools:
-```
-
-Before `build_index`, add:
+Do not raise JSON strings from `build_tools`. Leave the signature as:
 
 ```python
-    if preflight:
-        blocked = _markdown_state_preflight(repo, cfg)
-        if blocked is not None:
-            raise ValueError(json.dumps(blocked))
+def build_tools(repo: Path, *, semantic: bool = False) -> Tools:
 ```
 
-Keep `preflight=False` only for tests that need to instantiate a tool object before breaking the worktree.
+Object-returning MCP handlers must return structured preflight payloads before
+calling `lazy_tools.get(...)` when the repo is already blocked. Internal refresh
+paths on an existing `Tools` instance handle post-construction breakage.
 
 - [ ] **Step 5: Guard `Tools` refresh paths**
 
@@ -1025,7 +1162,12 @@ At the beginning of `status`, `check`, and `reindex`, call it and return the pay
             return blocked
 ```
 
-For `_ensure_fresh` and `_ensure_graph_fresh`, call `_markdown_state_preflight` before `build_index` and raise `RuntimeError(json.dumps(blocked))` if blocked. This avoids raw file-read tracebacks for search/show/graph refresh paths even though those tool return types are not all object-shaped.
+For `_ensure_fresh` and `_ensure_graph_fresh`, call `_markdown_state_preflight`
+before every `current_mtimes(...)` call and before every `build_index(...)` call,
+including the double-check inside the lock. If blocked on these non-object
+returning paths, raise `RuntimeError(json.dumps(blocked))`; the object-returning
+MCP wrappers below return payloads directly. This avoids raw file-read tracebacks
+from both `current_mtimes` and `build_index`.
 
 - [ ] **Step 6: Add MCP tool surface for doctor**
 
@@ -1045,6 +1187,13 @@ Register a `docgraph_doctor_md` MCP tool in `build_server`:
         return lazy_tools.get(repo).doctor_md()
 ```
 
+For `docgraph_check`, `docgraph_status`, `docgraph_reindex`, and
+`docgraph_doctor_md`, resolve repo/config first and return
+`_markdown_state_preflight(resolved_repo, cfg)` directly when it is not `None`,
+before calling `lazy_tools.get(...)`. Do not apply this wrapper preflight to
+search/show/graph because their return types are not object-shaped; their
+refresh paths are covered by `_ensure_fresh` / `_ensure_graph_fresh`.
+
 Add `"docgraph_doctor_md"` to `CANONICAL_MCP_TOOLS` in
 `tests/test_server.py` and to the callable assertion tuple in
 `src/docgraph/server.py`.
@@ -1054,7 +1203,7 @@ Add `"docgraph_doctor_md"` to `CANONICAL_MCP_TOOLS` in
 Run:
 
 ```bash
-uv run pytest tests/test_server.py -q -k 'tracked_missing_markdown_returns_structured_error or mcp_doctor_md or CANONICAL_MCP_TOOLS'
+uv run pytest tests/test_server.py -q -k 'tracked_missing_markdown_returns_structured_error or broken_before_tool_construction or mcp_doctor_md or CANONICAL_MCP_TOOLS'
 ```
 
 Expected: selected server tests pass.
@@ -1129,11 +1278,21 @@ classification = classify_doc_candidate(
     roots=config.roots,
     include=config.include,
     exclude=config.exclude,
-    check_ignore_marker=True,
+    check_ignore_marker=False,
 )
 if not classification.in_scope:
     continue
 ```
+
+Keep the existing index-health path-safety sequence intact: validate source
+paths with `validate_source_path` before reading files, and keep
+`_safe_has_ignore_marker` for ignore-marker reads. The shared classifier is used
+for roots/include/exclude/hard-exclude agreement only in index-health so this
+refactor does not drop `unsafe_markdown_source` findings.
+
+Add a regression test using the existing unsafe-source fixture pattern that
+proves a path-escaping symlink or unsafe Markdown source still reports
+`unsafe_markdown_source` after the classifier refactor.
 
 - [ ] **Step 4: Run index health tests**
 
@@ -1177,11 +1336,14 @@ In `docs/architecture/discovery-indexing.md`, add a short section after “What 
   Markdown state preflight before reading candidate files. The preflight uses the
   same roots/include/exclude/hard-exclude/ignore-marker classifier as normal
   discovery, but it can classify tracked paths that are missing from the worktree
-  without opening them. Blocking findings such as
-  `tracked_missing_from_worktree` return exact per-file Git actions; advisory
-  findings such as `untracked_markdown_not_indexed` explain why new authored docs
-  are not searchable until staged. `docgraph doctor md` exposes the same report
-  proactively and also flags non-canonical `docs/superpowers/**` Markdown.
+  without opening them. Indexing-blocking findings such as
+  `tracked_missing_from_worktree` return exact per-file Git actions and stop
+  Git-mode index builds before file reads. Advisory findings such as
+  `untracked_markdown_not_indexed` explain why new authored docs are not
+  searchable until staged. `docgraph doctor md` exposes the full report
+  proactively and also flags non-canonical `docs/superpowers/**` Markdown; those
+  doctor-only layout findings do not block normal indexing unless they also have
+  a separate indexing-blocking cause.
 ```
 
 Update the Evidence block to include `src/docgraph/md_state.py` and `tests/test_md_state.py`.
@@ -1193,10 +1355,11 @@ Update `docs/architecture/mcp-cli-parity.md` with:
 ```markdown
 Markdown-state failures use the same structured shape on CLI JSON paths and MCP
 object-returning tools: `{ok:false, error:"markdown_state_blocked", message,
-markdown_state}`. CLI text renders the exact same actions for humans. MCP check,
-status, reindex, and doctor-md return the structured object rather than
-surfacing raw file-read tracebacks when Git-tracked Markdown is missing from the
-worktree.
+markdown_state}`. CLI text renders the exact same actions for humans with
+shell-safe argv formatting. MCP check, status, reindex, and doctor-md return
+structured objects rather than surfacing raw file-read tracebacks when
+Git-tracked Markdown is missing from the worktree. MCP search/show/graph avoid
+raw file-read tracebacks through their shared refresh preflight.
 ```
 
 Update the Evidence block with the exact tests added in Task 4.
@@ -1316,5 +1479,5 @@ Expected: clean after all commits. If verification updated generated files or do
 ## Self-Review
 
 - **Spec coverage:** The plan covers existence-safe classification, tracked-missing preflight, `doctor md`, untracked advisories, misplaced `docs/superpowers/**`, exact structured actions, CLI JSON/text contracts, MCP/server parity, non-Git behavior, architecture docs, and final verification.
-- **Placeholder scan:** No placeholder values are intentionally left for implementers; optional docs are explicitly conditional on actual behavior.
+- **Placeholder scan:** No placeholder values are intentionally left for implementers; conditional docs are explicitly tied to actual behavior.
 - **Type consistency:** The plan uses `MarkdownStateAction`, `MarkdownStateFinding`, `MarkdownStateReport`, and `MarkdownStateInspectionError` consistently across module, CLI, and server tasks.
