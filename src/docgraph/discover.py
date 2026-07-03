@@ -4,6 +4,7 @@ import fnmatch
 import re
 import subprocess
 from collections.abc import Iterable
+from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 DEFAULT_EXCLUDES = {".git", ".venv", "node_modules", ".worktrees"}
@@ -18,6 +19,16 @@ IGNORE_MARKER = "<!-- docgraph: ignore -->"
 
 _PATH_SEP = "/"
 _NON_GLOB_MARKERS = ("*", "?", "[", "]")
+
+
+@dataclass(frozen=True)
+class DocCandidateClassification:
+    path: Path
+    in_scope: bool
+    exists: bool
+    included: bool
+    excluded: bool
+    ignored: bool
 
 
 def _validate_pattern(pattern: str) -> None:
@@ -147,6 +158,37 @@ def _has_ignore_marker(p: Path, *, max_nonblank_lines: int = 10) -> bool:
     return False
 
 
+def classify_doc_candidate(
+    repo_root: Path,
+    rel: Path,
+    *,
+    roots: list[str],
+    include: list[str] | None = None,
+    exclude: list[str] | None = None,
+    check_ignore_marker: bool = True,
+) -> DocCandidateClassification:
+    include_patterns = _normalize_patterns(
+        include if include is not None else ["**/*.md"], "include"
+    )
+    extra = set(_normalize_patterns(exclude or [], "exclude"))
+    rel_posix = rel.as_posix()
+    exists = (repo_root / rel).exists()
+    under_roots = _under_roots(rel, roots)
+    included = bool(include_patterns) and _matches_any(rel_posix, include_patterns)
+    excluded = _excluded(rel, extra)
+    ignored = False
+    if check_ignore_marker and exists and under_roots and included and not excluded:
+        ignored = _has_ignore_marker(repo_root / rel)
+    return DocCandidateClassification(
+        path=rel,
+        in_scope=under_roots and included and not excluded and not ignored,
+        exists=exists,
+        included=included,
+        excluded=excluded,
+        ignored=ignored,
+    )
+
+
 def discover_docs(
     repo_root: Path,
     roots: list[str],
@@ -155,26 +197,26 @@ def discover_docs(
     include_untracked: bool = False,
     exclude: list[str] | None = None,
 ) -> list[Path]:
-    include_patterns = _normalize_patterns(
-        include if include is not None else ["**/*.md"], "include"
-    )
-    if not include_patterns:
+    if include is not None and not _normalize_patterns(include, "include"):
         return []
 
-    extra = set(_normalize_patterns(exclude or [], "exclude"))
     if mode == "git":
         candidates = _git_listed(repo_root, include_untracked)
     else:
         candidates = [p.relative_to(repo_root) for p in repo_root.rglob("*") if p.is_file()]
 
-    out = [
-        rel
-        for rel in candidates
-        if _under_roots(rel, roots)
-        and _matches_any(rel.as_posix(), include_patterns)
-        and not _excluded(rel, extra)
-        and not _has_ignore_marker(repo_root / rel)
-    ]
+    out: list[Path] = []
+    for rel in candidates:
+        classification = classify_doc_candidate(
+            repo_root,
+            rel,
+            roots=roots,
+            include=include,
+            exclude=exclude,
+            check_ignore_marker=True,
+        )
+        if classification.in_scope and classification.exists:
+            out.append(rel)
     return sorted(out)
 
 

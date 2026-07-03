@@ -109,6 +109,42 @@ def test_discover_respects_docgraph_ignore_marker(tmp_path: Path) -> None:
     assert "docs/late_ignore.md" in rels
 
 
+def test_classify_doc_candidate_does_not_read_missing_included_file(tmp_path: Path) -> None:
+    from docgraph.discover import classify_doc_candidate
+
+    rel = Path("docs/missing.md")
+    result = classify_doc_candidate(
+        tmp_path,
+        rel,
+        roots=["."],
+        include=["*.md", "docs/**/*.md"],
+        exclude=[],
+        check_ignore_marker=True,
+    )
+
+    assert result.in_scope is True
+    assert result.exists is False
+    assert result.ignored is False
+    assert result.excluded is False
+
+
+def test_classify_doc_candidate_excludes_missing_archived_file(tmp_path: Path) -> None:
+    from docgraph.discover import classify_doc_candidate
+
+    result = classify_doc_candidate(
+        tmp_path,
+        Path("docs/_archive/old.md"),
+        roots=["."],
+        include=["*.md", "docs/**/*.md"],
+        exclude=["docs/_archive/**"],
+        check_ignore_marker=True,
+    )
+
+    assert result.in_scope is False
+    assert result.exists is False
+    assert result.excluded is True
+
+
 def test_discover_excludes_directory_patterns_without_glob(tmp_path: Path) -> None:
     _git(tmp_path, "init")
     (tmp_path / "README.md").write_text("# Root\n")
