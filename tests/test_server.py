@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import sqlite3
 import subprocess
@@ -8,7 +9,7 @@ import textwrap
 import threading
 import time
 import unittest.mock as mock
-from collections.abc import Generator
+from collections.abc import Generator, Mapping
 from pathlib import Path
 from typing import cast
 
@@ -19,7 +20,7 @@ from docgraph import embed
 from docgraph.config import Config
 from docgraph.indexer import Index
 from docgraph.repo import RepoResolutionError, resolve_repo
-from docgraph.server import build_tools
+from docgraph.server import Tools, build_tools
 from tests.conftest import json_list, json_object, json_string, make_git_repo
 
 ROOT_SRC = Path(__file__).resolve().parents[1] / "src"
@@ -29,6 +30,7 @@ CANONICAL_MCP_TOOLS = {
     "docgraph_show",
     "docgraph_graph",
     "docgraph_status",
+    "docgraph_doctor_md",
     "docgraph_context_init",
     "docgraph_reindex",
     "docgraph_check",
@@ -87,6 +89,33 @@ def _docs_db(path: Path, rows: list[str]) -> None:
         con.commit()
     finally:
         con.close()
+
+
+def _tracked_missing_markdown_repo(tmp_path: Path) -> Path:
+    repo = make_git_repo(tmp_path, {"docs/missing.md": "# Missing\n"})
+    (repo / "docs" / "missing.md").unlink()
+    return repo
+
+
+def _assert_markdown_state_blocked(payload: Mapping[str, object]) -> None:
+    assert payload["ok"] is False
+    assert payload["error"] == "markdown_state_blocked"
+    assert "docs/missing.md" in str(payload["message"])
+    state = json_object(payload["markdown_state"])
+    assert state["ok"] is False
+    assert state["indexing_ok"] is False
+    assert state["counts"] == {"tracked_missing_from_worktree": 1}
+    findings = json_list(state["findings"])
+    assert [json_object(finding)["type"] for finding in findings] == [
+        "tracked_missing_from_worktree"
+    ]
+
+
+def _healthy_then_missing_tools(tmp_path: Path) -> Tools:
+    repo = make_git_repo(tmp_path, {"docs/missing.md": "# Missing\n"})
+    tools = build_tools(repo)
+    (repo / "docs" / "missing.md").unlink()
+    return tools
 
 
 def _seed_vectors(db_path: Path, count: int) -> None:
@@ -446,6 +475,54 @@ def test_find_docs_autoreindexes_on_change(tmp_path: Path) -> None:
     hits = tools.find_docs("gamma")  # _ensure_fresh must rebuild from disk
     assert any(h["path"] == "docs/a.md" for h in hits)
     assert hits[0]["reindexed_at"]  # freshness stamp present
+
+
+@pytest.mark.parametrize("method_name", ["check", "status", "reindex"])
+def test_direct_tools_tracked_missing_markdown_returns_structured_error(
+    tmp_path: Path, method_name: str
+) -> None:
+    tools = _healthy_then_missing_tools(tmp_path)
+
+    if method_name == "check":
+        payload = tools.check()
+    elif method_name == "status":
+        payload = tools.status()
+    else:
+        payload = tools.reindex()
+
+    assert isinstance(payload, dict)
+    _assert_markdown_state_blocked(payload)
+
+
+def test_markdown_refresh_find_docs_tracked_missing_raises_structured_error(
+    tmp_path: Path,
+) -> None:
+    tools = _healthy_then_missing_tools(tmp_path)
+
+    with pytest.raises(RuntimeError) as exc_info:
+        tools.find_docs("Missing")
+
+    payload = json_object(json.loads(str(exc_info.value)))
+    _assert_markdown_state_blocked(payload)
+
+
+def test_direct_tools_doctor_md_reports_misplaced_superpowers_doc(tmp_path: Path) -> None:
+    repo = make_git_repo(
+        tmp_path,
+        {"docs/superpowers/superpowers/plans/foo.md": "# Foo\n"},
+    )
+    tools = build_tools(repo)
+
+    payload = tools.doctor_md()
+
+    assert payload["ok"] is False
+    assert payload["indexing_ok"] is True
+    findings = json_list(payload["findings"])
+    finding = json_object(findings[0])
+    assert finding["type"] == "misplaced_superpowers_doc"
+    assert finding["path"] == "docs/superpowers/superpowers/plans/foo.md"
+    assert finding["proposed_path"] == "docs/plans/foo.md"
+    assert finding["blocks_indexing"] is False
 
 
 def test_find_docs_caution_surfaced(tmp_path: Path) -> None:
@@ -836,6 +913,48 @@ def test_mcp_tools_fail_when_no_repo_can_be_resolved(
         asyncio.run(mcp.call_tool("docgraph_status", {}))
 
 
+@pytest.mark.parametrize("tool_name", ["docgraph_check", "docgraph_status", "docgraph_reindex"])
+def test_broken_before_tool_construction_returns_structured_error(
+    tmp_path: Path, tool_name: str
+) -> None:
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = _tracked_missing_markdown_repo(tmp_path)
+    mcp = build_server(repo)
+
+    payload = _mcp_object(asyncio.run(mcp.call_tool(tool_name, {"repo": str(repo)})))
+
+    _assert_markdown_state_blocked(payload)
+
+
+def test_mcp_doctor_md_returns_full_report(tmp_path: Path) -> None:
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = make_git_repo(
+        tmp_path,
+        {"docs/superpowers/superpowers/plans/foo.md": "# Foo\n"},
+    )
+    mcp = build_server(repo)
+
+    payload = _mcp_object(
+        asyncio.run(mcp.call_tool("docgraph_doctor_md", {"repo": str(repo)}))
+    )
+
+    assert payload["ok"] is False
+    assert payload["indexing_ok"] is True
+    findings = json_list(payload["findings"])
+    assert [json_object(finding)["type"] for finding in findings] == [
+        "misplaced_superpowers_doc"
+    ]
+    finding = json_object(findings[0])
+    assert finding["path"] == "docs/superpowers/superpowers/plans/foo.md"
+    assert finding["blocks_indexing"] is False
+
+
 def test_resolve_repo_raises_when_no_git_repo_is_available(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -865,7 +984,7 @@ def test_doc_neighbors_edge_kinds_filter(tmp_path: Path) -> None:
     assert kinds == {"referred_by"}, f"Expected only referred_by edges; got {kinds}"
 
 
-def test_build_server_registers_tools(tmp_path: Path) -> None:
+def test_build_server_registers_CANONICAL_MCP_TOOLS(tmp_path: Path) -> None:
     import asyncio
 
     from docgraph.server import build_server

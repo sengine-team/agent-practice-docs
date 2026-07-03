@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 import threading
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field, is_dataclass
 from datetime import date, datetime, timezone
@@ -28,6 +29,11 @@ from docgraph.issues import (
     make_issue_id,
     summarize_issues,
     write_baseline,
+)
+from docgraph.md_state import (
+    MarkdownStateInspectionError,
+    MarkdownStateReport,
+    inspect_markdown_state,
 )
 from docgraph.migrate import build_migration_plan
 from docgraph.model import EdgeKind
@@ -88,6 +94,68 @@ def _as_mcp_object(value: object) -> McpObject:
     return cast(McpObject, data)
 
 
+def _markdown_state_blocker_report(report: MarkdownStateReport) -> MarkdownStateReport:
+    blockers = report.indexing_blockers()
+    counts = Counter(finding.type for finding in blockers)
+    return MarkdownStateReport(
+        ok=not any(finding.severity == "error" for finding in blockers),
+        indexing_ok=not any(finding.blocks_indexing for finding in blockers),
+        repo=report.repo,
+        mode=report.mode,
+        counts=dict(counts),
+        findings=blockers,
+    )
+
+
+def _markdown_state_blocked_message(report: MarkdownStateReport) -> str:
+    blockers = report.indexing_blockers()
+    if not blockers:
+        return "Markdown state blocks indexing"
+    paths = ", ".join(finding.path for finding in blockers[:3])
+    remaining = len(blockers) - 3
+    if remaining > 0:
+        paths = f"{paths}, +{remaining} more"
+    return f"Markdown state blocks indexing: {paths}"
+
+
+def _markdown_state_blocked_payload(report: MarkdownStateReport) -> McpObject:
+    return {
+        "ok": False,
+        "error": "markdown_state_blocked",
+        "message": _markdown_state_blocked_message(report),
+        "markdown_state": _markdown_state_blocker_report(report).to_json(),
+    }
+
+
+def _inspect_markdown_state(repo: Path, cfg: Config) -> MarkdownStateReport:
+    try:
+        return inspect_markdown_state(repo, cfg)
+    except MarkdownStateInspectionError as exc:
+        raise RuntimeError(f"Markdown state inspection failed: {exc}") from exc
+
+
+def _markdown_state_blocked_preflight(repo: Path, cfg: Config) -> McpObject | None:
+    if cfg.mode != "git":
+        return None
+    try:
+        report = inspect_markdown_state(repo, cfg)
+    except MarkdownStateInspectionError:
+        return None
+    if report.indexing_ok:
+        return None
+    return _markdown_state_blocked_payload(report)
+
+
+def _raise_if_markdown_state_blocks_indexing(repo: Path, cfg: Config) -> None:
+    blocked = _markdown_state_blocked_preflight(repo, cfg)
+    if blocked is not None:
+        raise RuntimeError(json.dumps(blocked))
+
+
+def _doctor_markdown_state(repo: Path, cfg: Config) -> McpObject:
+    return _as_mcp_object(_inspect_markdown_state(repo, cfg).to_json())
+
+
 def _baseline_path(repo: Path, baseline: str | Path) -> Path:
     rel = validate_repo_relative_path(baseline)
     if rel == ".docgraph" or not rel.startswith(".docgraph/"):
@@ -141,21 +209,27 @@ class Tools:
         Double-checked locking: fast path avoids acquiring the lock when fresh;
         slow path re-checks inside the lock so concurrent callers trigger ≤1 rebuild.
         """
+        _raise_if_markdown_state_blocks_indexing(self.repo, self.index.config)
         needs_semantic = semantic and not self.semantic
         if not needs_semantic and current_mtimes(self.repo, self.index.config) == self.index.mtimes:
             return
         with self._lock:
             # Re-check after acquiring; another thread may have rebuilt already
+            _raise_if_markdown_state_blocks_indexing(self.repo, self.index.config)
             needs_semantic = semantic and not self.semantic
             if needs_semantic or current_mtimes(self.repo, self.index.config) != self.index.mtimes:
+                _raise_if_markdown_state_blocks_indexing(self.repo, self.index.config)
                 self.index = build_index(self.repo, self.index.config, self.db, semantic=semantic)
                 self.semantic = semantic
 
     def _ensure_graph_fresh(self) -> None:
+        _raise_if_markdown_state_blocks_indexing(self.repo, self.index.config)
         if current_mtimes(self.repo, self.index.config) == self.index.mtimes:
             return
         with self._lock:
+            _raise_if_markdown_state_blocks_indexing(self.repo, self.index.config)
             if current_mtimes(self.repo, self.index.config) != self.index.mtimes:
+                _raise_if_markdown_state_blocks_indexing(self.repo, self.index.config)
                 self.index = build_index(self.repo, self.index.config, self.db, semantic=False)
                 self.semantic = False
 
@@ -254,6 +328,10 @@ class Tools:
         from docgraph import embed, embed_daemon
         from docgraph.db_health import read_semantic_index_health
 
+        blocked = _markdown_state_blocked_preflight(self.repo, self.index.config)
+        if blocked is not None:
+            return blocked
+
         serving_error = embed.last_serving_fallback()
         marker_error = embed_daemon.read_semantic_error()
         embed_daemon.reap_recorded_daemon_if_any()
@@ -311,6 +389,10 @@ class Tools:
             raise ValueError("baseline update requires confirm=True")
         if confirm and not apply:
             raise ValueError("baseline update requires apply=True")
+
+        blocked = _markdown_state_blocked_preflight(self.repo, self.index.config)
+        if blocked is not None:
+            return blocked
 
         self._ensure_fresh()
         with self._lock:
@@ -376,8 +458,12 @@ class Tools:
         from docgraph import embed
 
         with self._lock:
+            blocked = _markdown_state_blocked_preflight(self.repo, self.index.config)
+            if blocked is not None:
+                return blocked
             start = datetime.now()
             embed.record_serving_fallback(None)
+            _raise_if_markdown_state_blocks_indexing(self.repo, self.index.config)
             self.index = build_index(self.repo, self.index.config, self.db, semantic=semantic)
             self.semantic = semantic
             return {
@@ -391,6 +477,9 @@ class Tools:
                 else "lexical",
                 "semantic_warning": embed.last_serving_fallback(),
             }
+
+    def doctor_md(self) -> McpObject:
+        return _doctor_markdown_state(self.repo, self.index.config)
 
     def docgraph_semantic_daemon_status(self) -> McpObject:
         from docgraph import embed_daemon
@@ -519,7 +608,19 @@ def build_server(repo: Path) -> FastMCP:
     @mcp.tool()
     def docgraph_status(repo: str | None = None) -> McpObject:
         """Health summary: node/edge/issue counts + backend, embeddings availability, and any semantic error."""
-        return lazy_tools.get(repo).status()
+        resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
+        cfg = load_config(resolved_repo)
+        blocked = _markdown_state_blocked_preflight(resolved_repo, cfg)
+        if blocked is not None:
+            return blocked
+        return lazy_tools.get(resolved_repo).status()
+
+    @mcp.tool()
+    def docgraph_doctor_md(repo: str | None = None) -> McpObject:
+        """Read-only Markdown state diagnostics for Git-mode indexing."""
+        resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
+        cfg = load_config(resolved_repo)
+        return _doctor_markdown_state(resolved_repo, cfg)
 
     @mcp.tool()
     def docgraph_context_init(
@@ -562,6 +663,9 @@ def build_server(repo: Path) -> FastMCP:
     ) -> McpObject:
         """Rebuild the index from disk; lexical unless semantic=True."""
         resolved_repo, cfg, db = _repo_parts(repo, default=lazy_tools.repo)
+        blocked = _markdown_state_blocked_preflight(resolved_repo, cfg)
+        if blocked is not None:
+            return blocked
         health_report = build_index_health(resolved_repo, cfg, db).to_json() if health else None
         result = lazy_tools.get(resolved_repo).reindex(semantic=semantic)
         if health_report is not None:
@@ -581,7 +685,12 @@ def build_server(repo: Path) -> FastMCP:
         repo: str | None = None,
     ) -> McpObject:
         """Lifecycle/link issues with optional .docgraph baseline handling."""
-        return lazy_tools.get(repo).check(
+        resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
+        cfg = load_config(resolved_repo)
+        blocked = _markdown_state_blocked_preflight(resolved_repo, cfg)
+        if blocked is not None:
+            return blocked
+        return lazy_tools.get(resolved_repo).check(
             strict=strict,
             advisory=advisory,
             summary=summary,
@@ -822,6 +931,7 @@ def build_server(repo: Path) -> FastMCP:
             docgraph_show,
             docgraph_graph,
             docgraph_status,
+            docgraph_doctor_md,
             docgraph_context_init,
             docgraph_reindex,
             docgraph_check,
