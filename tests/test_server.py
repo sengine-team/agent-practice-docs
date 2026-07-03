@@ -9,9 +9,8 @@ import textwrap
 import threading
 import time
 import unittest.mock as mock
-from collections.abc import Generator, Mapping
 from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 import pytest
 from mcp.server.fastmcp.exceptions import ToolError
@@ -19,9 +18,15 @@ from mcp.server.fastmcp.exceptions import ToolError
 from docgraph import embed
 from docgraph.config import Config
 from docgraph.indexer import Index
+from docgraph.md_state import MarkdownStateInspectionError
 from docgraph.repo import RepoResolutionError, resolve_repo
-from docgraph.server import Tools, build_tools
+from docgraph.server import build_tools
 from tests.conftest import json_list, json_object, json_string, make_git_repo
+
+if TYPE_CHECKING:
+    from collections.abc import Generator, Mapping
+
+    from docgraph.server import Tools
 
 ROOT_SRC = Path(__file__).resolve().parents[1] / "src"
 CANONICAL_MCP_TOOLS = {
@@ -109,6 +114,13 @@ def _assert_markdown_state_blocked(payload: Mapping[str, object]) -> None:
     assert [json_object(finding)["type"] for finding in findings] == [
         "tracked_missing_from_worktree"
     ]
+
+
+def _assert_markdown_state_inspection_failed(payload: Mapping[str, object]) -> None:
+    assert payload["ok"] is False
+    assert payload["error"] == "markdown_state_inspection_failed"
+    assert "inspection boom" in str(payload["message"])
+    assert "markdown_state" not in payload
 
 
 def _healthy_then_missing_tools(tmp_path: Path) -> Tools:
@@ -927,6 +939,58 @@ def test_broken_before_tool_construction_returns_structured_error(
     payload = _mcp_object(asyncio.run(mcp.call_tool(tool_name, {"repo": str(repo)})))
 
     _assert_markdown_state_blocked(payload)
+
+
+@pytest.mark.parametrize(
+    ("tool_name", "arguments"),
+    [
+        ("docgraph_search", {"query": "Missing"}),
+        ("docgraph_show", {"path": "docs/missing.md"}),
+        ("docgraph_graph", {"format": "json"}),
+        ("docgraph_neighbors", {"path": "docs/missing.md"}),
+        ("docgraph_list_issues", {}),
+    ],
+)
+def test_index_reading_mcp_tools_return_structured_error_when_markdown_is_blocked(
+    tmp_path: Path, tool_name: str, arguments: dict[str, object]
+) -> None:
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = make_git_repo(tmp_path, {"docs/missing.md": "# Missing\n"})
+    mcp = build_server(repo)
+    (repo / "docs" / "missing.md").unlink()
+
+    payload = _mcp_object(
+        asyncio.run(mcp.call_tool(tool_name, {"repo": str(repo), **arguments}))
+    )
+
+    _assert_markdown_state_blocked(payload)
+
+
+@pytest.mark.parametrize(
+    "tool_name",
+    ["docgraph_status", "docgraph_check", "docgraph_reindex", "docgraph_doctor_md"],
+)
+def test_markdown_inspection_failure_returns_structured_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tool_name: str
+) -> None:
+    import asyncio
+
+    import docgraph.server as _srv
+
+    repo = _repo(tmp_path)
+    mcp = _srv.build_server(repo)
+
+    def fail_inspection(_repo_root: Path, _config: Config) -> object:
+        raise MarkdownStateInspectionError("inspection boom")
+
+    monkeypatch.setattr(_srv, "inspect_markdown_state", fail_inspection)
+
+    payload = _mcp_object(asyncio.run(mcp.call_tool(tool_name, {"repo": str(repo)})))
+
+    _assert_markdown_state_inspection_failed(payload)
 
 
 def test_mcp_doctor_md_returns_full_report(tmp_path: Path) -> None:

@@ -127,16 +127,33 @@ def _markdown_state_blocked_payload(report: MarkdownStateReport) -> McpObject:
     }
 
 
-def _inspect_markdown_state(repo: Path, cfg: Config) -> MarkdownStateReport:
+def _markdown_state_inspection_failed_payload(exc: MarkdownStateInspectionError) -> McpObject:
+    return {
+        "ok": False,
+        "error": "markdown_state_inspection_failed",
+        "message": str(exc),
+    }
+
+
+class MarkdownStateMcpError(RuntimeError):
+    payload: McpObject
+
+    def __init__(self, payload: McpObject) -> None:
+        self.payload = payload
+        super().__init__(json.dumps(payload))
+
+
+def _markdown_state_preflight_payload(repo: Path, cfg: Config) -> McpObject | None:
     try:
-        return inspect_markdown_state(repo, cfg)
+        report = inspect_markdown_state(repo, cfg)
     except MarkdownStateInspectionError as exc:
-        raise RuntimeError(f"Markdown state inspection failed: {exc}") from exc
+        return _markdown_state_inspection_failed_payload(exc)
+    if report.indexing_ok:
+        return None
+    return _markdown_state_blocked_payload(report)
 
 
 def _markdown_state_blocked_preflight(repo: Path, cfg: Config) -> McpObject | None:
-    if cfg.mode != "git":
-        return None
     try:
         report = inspect_markdown_state(repo, cfg)
     except MarkdownStateInspectionError:
@@ -147,13 +164,16 @@ def _markdown_state_blocked_preflight(repo: Path, cfg: Config) -> McpObject | No
 
 
 def _raise_if_markdown_state_blocks_indexing(repo: Path, cfg: Config) -> None:
-    blocked = _markdown_state_blocked_preflight(repo, cfg)
-    if blocked is not None:
-        raise RuntimeError(json.dumps(blocked))
+    payload = _markdown_state_blocked_preflight(repo, cfg)
+    if payload is not None:
+        raise MarkdownStateMcpError(payload)
 
 
 def _doctor_markdown_state(repo: Path, cfg: Config) -> McpObject:
-    return _as_mcp_object(_inspect_markdown_state(repo, cfg).to_json())
+    try:
+        return _as_mcp_object(inspect_markdown_state(repo, cfg).to_json())
+    except MarkdownStateInspectionError as exc:
+        return _markdown_state_inspection_failed_payload(exc)
 
 
 def _baseline_path(repo: Path, baseline: str | Path) -> Path:
@@ -328,15 +348,17 @@ class Tools:
         from docgraph import embed, embed_daemon
         from docgraph.db_health import read_semantic_index_health
 
-        blocked = _markdown_state_blocked_preflight(self.repo, self.index.config)
-        if blocked is not None:
-            return blocked
-
         serving_error = embed.last_serving_fallback()
         marker_error = embed_daemon.read_semantic_error()
         embed_daemon.reap_recorded_daemon_if_any()
         semantic_error = serving_error or marker_error
-        self._ensure_graph_fresh()
+        preflight = _markdown_state_preflight_payload(self.repo, self.index.config)
+        if preflight is not None:
+            return preflight
+        try:
+            self._ensure_graph_fresh()
+        except MarkdownStateMcpError as exc:
+            return exc.payload
         with self._lock:
             health = read_semantic_index_health(self.db)
             backend = (
@@ -390,11 +412,13 @@ class Tools:
         if confirm and not apply:
             raise ValueError("baseline update requires apply=True")
 
-        blocked = _markdown_state_blocked_preflight(self.repo, self.index.config)
-        if blocked is not None:
-            return blocked
-
-        self._ensure_fresh()
+        preflight = _markdown_state_preflight_payload(self.repo, self.index.config)
+        if preflight is not None:
+            return preflight
+        try:
+            self._ensure_fresh()
+        except MarkdownStateMcpError as exc:
+            return exc.payload
         with self._lock:
             issues = list_issues(self.index, types=types)
             issue_data: list[McpObject] = [
@@ -458,12 +482,11 @@ class Tools:
         from docgraph import embed
 
         with self._lock:
-            blocked = _markdown_state_blocked_preflight(self.repo, self.index.config)
-            if blocked is not None:
-                return blocked
             start = datetime.now()
             embed.record_serving_fallback(None)
-            _raise_if_markdown_state_blocks_indexing(self.repo, self.index.config)
+            preflight = _markdown_state_preflight_payload(self.repo, self.index.config)
+            if preflight is not None:
+                return preflight
             self.index = build_index(self.repo, self.index.config, self.db, semantic=semantic)
             self.semantic = semantic
             return {
@@ -539,23 +562,26 @@ def build_server(repo: Path) -> FastMCP:
         view: str = "snippet",
         max_snippet_chars: int = 160,
         repo: str | None = None,
-    ) -> list[McpObject]:
+    ) -> list[McpObject] | McpObject:
         """Lifecycle-aware search over the repo's markdown.
 
         ``view``: ``snippet`` (default) | ``compact`` (no snippet) |
         ``agent_index`` (adds the Agent Index map + headings, no prose body).
         ``max_snippet_chars`` caps the snippet window (snippet view only; 0 = unlimited).
         """
-        return lazy_tools.get(repo).find_docs(
-            query,
-            limit,
-            kinds=kinds,
-            levels=levels,
-            statuses=statuses,
-            audiences=audiences,
-            view=view,
-            max_snippet_chars=max_snippet_chars,
-        )
+        try:
+            return lazy_tools.get(repo).find_docs(
+                query,
+                limit,
+                kinds=kinds,
+                levels=levels,
+                statuses=statuses,
+                audiences=audiences,
+                view=view,
+                max_snippet_chars=max_snippet_chars,
+            )
+        except MarkdownStateMcpError as exc:
+            return exc.payload
 
     @mcp.tool()
     def docgraph_neighbors(
@@ -566,9 +592,12 @@ def build_server(repo: Path) -> FastMCP:
         repo: str | None = None,
     ) -> McpObject:
         """Graph neighbors (links + backlinks + convention edges) of a doc."""
-        return lazy_tools.get(repo).doc_neighbors(
-            path, depth, edge_kinds=edge_kinds, direction=direction
-        )
+        try:
+            return lazy_tools.get(repo).doc_neighbors(
+                path, depth, edge_kinds=edge_kinds, direction=direction
+            )
+        except MarkdownStateMcpError as exc:
+            return exc.payload
 
     @mcp.tool()
     def docgraph_show(
@@ -590,30 +619,31 @@ def build_server(repo: Path) -> FastMCP:
         ``include_body=True`` is equivalent to ``body_mode="full"`` (back-compat).
         Node-gating + path-escape safety run before any body work.
         """
-        return lazy_tools.get(repo).get_doc(
-            path,
-            include_body,
-            body_mode=body_mode,
-            heading=heading,
-            start_line=start_line,
-            end_line=end_line,
-            max_chars=max_chars,
-        )
+        try:
+            return lazy_tools.get(repo).get_doc(
+                path,
+                include_body,
+                body_mode=body_mode,
+                heading=heading,
+                start_line=start_line,
+                end_line=end_line,
+                max_chars=max_chars,
+            )
+        except MarkdownStateMcpError as exc:
+            return exc.payload
 
     @mcp.tool()
     def docgraph_graph(format: str = "json", repo: str | None = None) -> McpObject:
         """Return the doc graph; JSON format returns structured nodes/edges."""
-        return lazy_tools.get(repo).graph(format=format)
+        try:
+            return lazy_tools.get(repo).graph(format=format)
+        except MarkdownStateMcpError as exc:
+            return exc.payload
 
     @mcp.tool()
     def docgraph_status(repo: str | None = None) -> McpObject:
         """Health summary: node/edge/issue counts + backend, embeddings availability, and any semantic error."""
-        resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
-        cfg = load_config(resolved_repo)
-        blocked = _markdown_state_blocked_preflight(resolved_repo, cfg)
-        if blocked is not None:
-            return blocked
-        return lazy_tools.get(resolved_repo).status()
+        return lazy_tools.get(repo).status()
 
     @mcp.tool()
     def docgraph_doctor_md(repo: str | None = None) -> McpObject:
@@ -663,9 +693,10 @@ def build_server(repo: Path) -> FastMCP:
     ) -> McpObject:
         """Rebuild the index from disk; lexical unless semantic=True."""
         resolved_repo, cfg, db = _repo_parts(repo, default=lazy_tools.repo)
-        blocked = _markdown_state_blocked_preflight(resolved_repo, cfg)
-        if blocked is not None:
-            return blocked
+        if health:
+            blocked = _markdown_state_preflight_payload(resolved_repo, cfg)
+            if blocked is not None:
+                return blocked
         health_report = build_index_health(resolved_repo, cfg, db).to_json() if health else None
         result = lazy_tools.get(resolved_repo).reindex(semantic=semantic)
         if health_report is not None:
@@ -685,12 +716,7 @@ def build_server(repo: Path) -> FastMCP:
         repo: str | None = None,
     ) -> McpObject:
         """Lifecycle/link issues with optional .docgraph baseline handling."""
-        resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
-        cfg = load_config(resolved_repo)
-        blocked = _markdown_state_blocked_preflight(resolved_repo, cfg)
-        if blocked is not None:
-            return blocked
-        return lazy_tools.get(resolved_repo).check(
+        return lazy_tools.get(repo).check(
             strict=strict,
             advisory=advisory,
             summary=summary,
@@ -919,9 +945,12 @@ def build_server(repo: Path) -> FastMCP:
     @mcp.tool()
     def docgraph_list_issues(
         types: list[str] | None = None, repo: str | None = None
-    ) -> list[McpObject]:
+    ) -> list[McpObject] | McpObject:
         """List docgraph issues, optionally filtered by issue type."""
-        return lazy_tools.get(repo).list_issues_tool(types=types)
+        try:
+            return lazy_tools.get(repo).list_issues_tool(types=types)
+        except MarkdownStateMcpError as exc:
+            return exc.payload
 
     if not all(
         callable(tool)
