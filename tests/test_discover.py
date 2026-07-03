@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import glob
 from pathlib import Path, PureWindowsPath
-from typing import cast
+from typing import TYPE_CHECKING, cast, override
 
 import pytest
 
@@ -11,6 +11,20 @@ from docgraph.discover import DEFAULT_EXCLUDES, HARD_EXCLUDE_GLOBS, discover_doc
 from docgraph.indexer import build_index, current_mtimes
 from tests.conftest import git_run as _git
 from tests.conftest import make_git_repo
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
+
+class _CountingPatterns(list[str]):
+    def __init__(self, values: list[str]) -> None:
+        super().__init__(values)
+        self.iterations = 0
+
+    @override
+    def __iter__(self) -> Iterator[str]:
+        self.iterations += 1
+        return super().__iter__()
 
 
 def test_git_mode_excludes_worktrees_and_untracked(tmp_path: Path):
@@ -206,6 +220,28 @@ def test_discover_rejects_invalid_exclude_without_candidates(tmp_path: Path) -> 
 
     with pytest.raises(ValueError, match="invalid glob pattern for exclude: 123"):
         discover_docs(tmp_path, roots=["."], exclude=[123])  # type: ignore[list-item]
+
+
+def test_discover_normalizes_include_and_exclude_once(tmp_path: Path) -> None:
+    _git(tmp_path, "init")
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "a.md").write_text("# A\n")
+    (tmp_path / "docs" / "b.md").write_text("# B\n")
+    _git(tmp_path, "add", "-A")
+
+    include = _CountingPatterns(["docs/*.md"])
+    exclude = _CountingPatterns(["docs/b.md"])
+
+    found = discover_docs(
+        tmp_path,
+        roots=["."],
+        include=include,
+        exclude=exclude,
+    )
+
+    assert {str(path) for path in found} == {"docs/a.md"}
+    assert include.iterations == 1
+    assert exclude.iterations == 1
 
 
 def test_discover_globs_do_not_require_python_313_glob_translate(

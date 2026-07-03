@@ -3,9 +3,12 @@ from __future__ import annotations
 import fnmatch
 import re
 import subprocess
-from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Sequence
 
 DEFAULT_EXCLUDES = {".git", ".venv", "node_modules", ".worktrees"}
 
@@ -100,7 +103,7 @@ def _matches_any(path: str, patterns: Iterable[str]) -> bool:
     return any(_glob_match(path, pattern) for pattern in patterns)
 
 
-def _excluded(rel: Path, extra: set[str]) -> bool:
+def _excluded(rel: Path, extra: frozenset[str]) -> bool:
     rel_posix = rel.as_posix()
     # Hard built-in: always exclude the live handoff directory, independent of
     # user config.  A repo that sets its own exclude list cannot accidentally
@@ -127,7 +130,7 @@ def _excluded(rel: Path, extra: set[str]) -> bool:
     return False
 
 
-def _under_roots(rel: Path, roots: list[str]) -> bool:
+def _under_roots(rel: Path, roots: Sequence[str]) -> bool:
     candidate = PurePosixPath(rel.as_posix())
     for raw_root in roots:
         root = PurePosixPath(raw_root).as_posix()
@@ -162,20 +165,39 @@ def classify_doc_candidate(
     repo_root: Path,
     rel: Path,
     *,
-    roots: list[str],
-    include: list[str] | None = None,
-    exclude: list[str] | None = None,
+    roots: Sequence[str],
+    include: Sequence[str] | None = None,
+    exclude: Sequence[str] | None = None,
     check_ignore_marker: bool = True,
 ) -> DocCandidateClassification:
     include_patterns = _normalize_patterns(
         include if include is not None else ["**/*.md"], "include"
     )
-    extra = set(_normalize_patterns(exclude or [], "exclude"))
+    extra = frozenset(_normalize_patterns(exclude or [], "exclude"))
+    return _classify_doc_candidate_normalized(
+        repo_root,
+        rel,
+        roots=roots,
+        include_patterns=include_patterns,
+        exclude_patterns=extra,
+        check_ignore_marker=check_ignore_marker,
+    )
+
+
+def _classify_doc_candidate_normalized(
+    repo_root: Path,
+    rel: Path,
+    *,
+    roots: Sequence[str],
+    include_patterns: Sequence[str],
+    exclude_patterns: frozenset[str],
+    check_ignore_marker: bool,
+) -> DocCandidateClassification:
     rel_posix = rel.as_posix()
     exists = (repo_root / rel).exists()
     under_roots = _under_roots(rel, roots)
     included = bool(include_patterns) and _matches_any(rel_posix, include_patterns)
-    excluded = _excluded(rel, extra)
+    excluded = _excluded(rel, exclude_patterns)
     ignored = False
     if check_ignore_marker and exists and under_roots and included and not excluded:
         ignored = _has_ignore_marker(repo_root / rel)
@@ -191,14 +213,16 @@ def classify_doc_candidate(
 
 def discover_docs(
     repo_root: Path,
-    roots: list[str],
+    roots: Sequence[str],
     mode: str = "git",
-    include: list[str] | None = None,
+    include: Sequence[str] | None = None,
     include_untracked: bool = False,
-    exclude: list[str] | None = None,
+    exclude: Sequence[str] | None = None,
 ) -> list[Path]:
-    include_patterns = _normalize_patterns(include, "include") if include is not None else None
-    _normalize_patterns(exclude or [], "exclude")
+    include_patterns = _normalize_patterns(
+        include if include is not None else ["**/*.md"], "include"
+    )
+    exclude_patterns = frozenset(_normalize_patterns(exclude or [], "exclude"))
 
     if include_patterns == []:
         return []
@@ -210,12 +234,12 @@ def discover_docs(
 
     out: list[Path] = []
     for rel in candidates:
-        classification = classify_doc_candidate(
+        classification = _classify_doc_candidate_normalized(
             repo_root,
             rel,
             roots=roots,
-            include=include,
-            exclude=exclude,
+            include_patterns=include_patterns,
+            exclude_patterns=exclude_patterns,
             check_ignore_marker=True,
         )
         if classification.in_scope and classification.exists:
