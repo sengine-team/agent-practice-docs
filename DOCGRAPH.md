@@ -89,6 +89,9 @@ legacy-unverified; require human-verified status.
 - `docgraph check [--advisory|--strict]` — integrity gate.
 - `docgraph status` — health: node/edge/issue counts.
 - `docgraph reindex` — rebuild after writes.
+- `docgraph doctor md --repo .` — read-only Markdown/Git state diagnostic to
+  run before manually diagnosing tracked-missing, untracked, ignored, excluded,
+  or non-canonical Markdown paths.
 
 ## Workflow skill routing
 

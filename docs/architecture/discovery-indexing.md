@@ -27,6 +27,18 @@ for the subsystem map.
 - **What is indexed.** Discovery (`src/docgraph/discover.py`) walks the configured
   `roots`/`include` globs under the `git`/`fs` mode set in `docgraph.toml`. The
   default convention is `agent-index`; `freshness_days` drives staleness.
+- **Markdown state preflight.** Git-mode index builds run an existence-safe
+  Markdown state preflight before reading candidate files. The preflight uses the
+  same roots/include/exclude/hard-exclude/ignore-marker classifier as normal
+  discovery, but it can classify tracked paths that are missing from the worktree
+  without opening them. Indexing-blocking findings such as
+  `tracked_missing_from_worktree` return exact per-file Git actions and stop
+  Git-mode index builds before file reads. Advisory findings such as
+  `untracked_markdown_not_indexed` explain why new authored docs are not
+  searchable until staged. `docgraph doctor md` exposes the full report
+  proactively and also flags non-canonical `docs/superpowers/**` Markdown; those
+  doctor-only layout findings do not block normal indexing unless they also have
+  a separate indexing-blocking cause.
 - **Per-file opt-out.** Build-consumption markdown (templates, generated
   fragments, fixtures) is excluded from the index via a `docgraph.toml` `exclude`
   glob or a top-of-file `<!-- docgraph: ignore -->` marker, so it never becomes
@@ -64,12 +76,12 @@ reference scan. Two mechanisms keep that cheap without changing results.
 
 ## Evidence
 
-- Code: `src/docgraph/discover.py`, `config.py`, `references.py`, `indexer.py`
-  (`reference_edges` gate), `path_safety.py`; `checks.py`
+- Code: `src/docgraph/discover.py`, `md_state.py`, `config.py`, `references.py`,
+  `indexer.py` (`reference_edges` gate), `path_safety.py`; `checks.py`
   (`blocking_capable_types`), `cli.py` (`--blocking-only`, `cache=True`),
   `parse_cache.py`, `db_baseline.py` (incremental build).
-- Tests: `tests/test_discover.py`, `test_config.py`, `test_references.py`,
-  `test_indexer.py`, `test_path_safety.py`; `test_checks.py`,
+- Tests: `tests/test_discover.py`, `test_md_state.py`, `test_config.py`,
+  `test_references.py`, `test_indexer.py`, `test_path_safety.py`; `test_checks.py`,
   `test_parse_cache.py`, `test_db_baseline.py`,
   `test_incremental_equivalence.py`, `test_hybrid_incremental.py` (equivalence +
   incremental build).

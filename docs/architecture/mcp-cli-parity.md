@@ -52,10 +52,20 @@ Skills prefer the MCP tools and keep the CLI as a documented fallback for the tw
 contexts that lack MCP — Bash-only subagents (the doc-migrator analyzer fan-out)
 and a disconnected/absent server; `docgraph warm` is CLI-only (no MCP equivalent).
 
+Markdown-state failures use the same structured shape on CLI JSON paths and MCP
+object-returning tools: `{ok:false, error:"markdown_state_blocked", message,
+markdown_state}`. CLI text renders the exact same actions for humans with
+shell-safe argv formatting. MCP check, status, reindex, doctor-md, and the
+index-reading tools return structured objects rather than surfacing raw file-read
+tracebacks when Git-tracked Markdown is missing from the worktree. MCP
+search/show/graph/neighbors/list-issues avoid FastMCP `ToolError` by converting
+blocked refresh state into the same structured payload. Inspection failures use
+`{ok:false, error:"markdown_state_inspection_failed", message}`.
+
 ## Evidence
 
 - Code: `src/docgraph/server.py`, `cli.py`, `handoff.py`, `path_safety.py`,
-  `issues.py`.
+  `issues.py`, `md_state.py`.
 - Tests: `tests/test_server.py` (handoff CLI + MCP tools; `CANONICAL_MCP_TOOLS`),
-  `test_cli.py`, `test_handoff.py`, `test_path_safety.py`.
+  `test_cli.py`, `test_md_state.py`, `test_handoff.py`, `test_path_safety.py`.
 - Verified: 2026-07-03 via targeted handoff CLI/MCP tests plus final docgraph check.
