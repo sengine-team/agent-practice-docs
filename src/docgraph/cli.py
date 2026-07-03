@@ -4,7 +4,10 @@ import dataclasses
 import enum
 import json as _json
 import os
+import shlex
+import subprocess
 import sys
+from collections import Counter
 from collections.abc import Sequence
 from datetime import datetime, timezone
 from pathlib import Path
@@ -37,6 +40,12 @@ from docgraph.issues import (
     summarize_issues,
     write_baseline,
 )
+from docgraph.md_state import (
+    MarkdownStateAction,
+    MarkdownStateFinding,
+    MarkdownStateReport,
+    inspect_markdown_state,
+)
 from docgraph.migrate import MigrationPlan, build_migration_plan
 from docgraph.path_safety import PathSafetyError
 from docgraph.search import build_doc_payload, build_search_rows, search_docs
@@ -54,10 +63,12 @@ migrate_app = typer.Typer(help="Docgraph migration planning workflows.")
 embed_daemon_app = typer.Typer(help="Manage the singleton semantic embedding daemon.")
 doc_retirer_app = typer.Typer(help="Plan and apply document retirement workflows.")
 handoff_app = typer.Typer(help="Session-continuity handoff docs (docs/handoff/).")
+doctor_app = typer.Typer(help="Read-only repository diagnostics.")
 app.add_typer(migrate_app, name="migrate-docs")
 app.add_typer(embed_daemon_app, name="embed-daemon")
 app.add_typer(doc_retirer_app, name="doc-retirer")
 app.add_typer(handoff_app, name="handoff")
+app.add_typer(doctor_app, name="doctor")
 
 
 def _load(
@@ -128,6 +139,106 @@ def _jsonable(value: object) -> JsonValue:
 
 def _echo_json(value: object) -> None:
     typer.echo(_json.dumps(_jsonable(value), indent=2))
+
+
+def _markdown_state_report(repo_root: Path) -> MarkdownStateReport:
+    return inspect_markdown_state(repo_root, load_config(repo_root))
+
+
+def _is_git_worktree(repo_root: Path) -> bool:
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(repo_root), "rev-parse", "--is-inside-work-tree"],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+    except OSError:
+        return False
+    return result.returncode == 0 and result.stdout.strip() == "true"
+
+
+def _markdown_state_blocker_report(report: MarkdownStateReport) -> MarkdownStateReport:
+    blockers = report.indexing_blockers()
+    counts = Counter(finding.type for finding in blockers)
+    return MarkdownStateReport(
+        ok=not any(finding.severity == "error" for finding in blockers),
+        indexing_ok=not any(finding.blocks_indexing for finding in blockers),
+        repo=report.repo,
+        mode=report.mode,
+        counts=dict(counts),
+        findings=blockers,
+    )
+
+
+def _markdown_state_blocked_message(report: MarkdownStateReport) -> str:
+    blockers = report.indexing_blockers()
+    if not blockers:
+        return "Markdown state blocks indexing"
+    paths = ", ".join(finding.path for finding in blockers[:3])
+    remaining = len(blockers) - 3
+    if remaining > 0:
+        paths = f"{paths}, +{remaining} more"
+    return f"Markdown state blocks indexing: {paths}"
+
+
+def _markdown_state_blocked_envelope(report: MarkdownStateReport) -> JsonObject:
+    return {
+        "ok": False,
+        "error": "markdown_state_blocked",
+        "message": _markdown_state_blocked_message(report),
+        "markdown_state": _markdown_state_blocker_report(report).to_json(),
+    }
+
+
+def _render_markdown_action(action: MarkdownStateAction) -> str:
+    if action.argv:
+        return f"  {action.label}: {shlex.join(action.argv)}"
+    return f"  {action.label}"
+
+
+def _markdown_finding_sort_key(finding: MarkdownStateFinding) -> tuple[int, str]:
+    if finding.blocks_indexing:
+        return (0, finding.path)
+    if finding.severity == "advisory":
+        return (1, finding.path)
+    return (2, finding.path)
+
+
+def _markdown_state_text(report: MarkdownStateReport) -> str:
+    lines = [
+        f"ok={str(report.ok).lower()}",
+        f"indexing_ok={str(report.indexing_ok).lower()}",
+        f"repo={report.repo}",
+        f"mode={report.mode}",
+    ]
+    for finding in sorted(report.findings, key=_markdown_finding_sort_key):
+        label = "BLOCKING" if finding.blocks_indexing else finding.severity.upper()
+        lines.append(f"{label} {finding.type} {finding.path}")
+        lines.append(f"  {finding.detail}")
+        for action in finding.actions:
+            lines.append(_render_markdown_action(action))
+    return "\n".join(lines)
+
+
+def _emit_markdown_preflight_error(report: MarkdownStateReport) -> None:
+    typer.echo("error: markdown_state_blocked", err=True)
+    typer.echo(_markdown_state_blocked_message(report), err=True)
+    for finding in sorted(report.indexing_blockers(), key=_markdown_finding_sort_key):
+        typer.echo(f"BLOCKING {finding.type} {finding.path}", err=True)
+        typer.echo(f"  {finding.detail}", err=True)
+        for action in finding.actions:
+            typer.echo(_render_markdown_action(action), err=True)
+
+
+def _markdown_preflight(repo_root: Path) -> None:
+    if not _is_git_worktree(repo_root):
+        return
+    report = _markdown_state_report(repo_root)
+    if report.indexing_ok:
+        return
+    _emit_markdown_preflight_error(report)
+    raise typer.Exit(code=1)
 
 
 def _fail(message: str, *, code: int = 1) -> NoReturn:
@@ -210,7 +321,9 @@ def search(
     json_output: bool = typer.Option(False, "--json"),
 ) -> None:
     """Lifecycle-aware search. --json emits the same rows as the docgraph_search tool."""
-    idx = _load(repo)
+    repo_root = _resolve_repo(repo)
+    _markdown_preflight(repo_root)
+    idx = _load(repo_root)
     try:
         hits = search_docs(
             idx,
@@ -237,7 +350,9 @@ def search(
 
 @app.command()
 def neighbors(path: str, repo: Path = Path("."), depth: int = 1) -> None:
-    idx = _load(repo, semantic=False)
+    repo_root = _resolve_repo(repo)
+    _markdown_preflight(repo_root)
+    idx = _load(repo_root, semantic=False)
     for e in idx.graph.neighbors(path, depth=depth):
         typer.echo(f"{e.kind.value}: {e.src} -> {e.dst}")
 
@@ -281,7 +396,9 @@ def show(
         body_mode = "range"
         start_line, end_line = _parse_range(range_spec)
 
-    idx = _load(repo, semantic=False)
+    repo_root = _resolve_repo(repo)
+    _markdown_preflight(repo_root)
+    idx = _load(repo_root, semantic=False)
     try:
         payload = build_doc_payload(
             idx,
@@ -313,7 +430,9 @@ def show(
 
 @app.command()
 def graph(repo: Path = Path("."), format: GraphFormat = GraphFormat.json) -> None:
-    g = _load(repo, semantic=False).graph
+    repo_root = _resolve_repo(repo)
+    _markdown_preflight(repo_root)
+    g = _load(repo_root, semantic=False).graph
     emit = {GraphFormat.json: to_json, GraphFormat.dot: to_dot, GraphFormat.mermaid: to_mermaid}[
         format
     ]
@@ -323,15 +442,17 @@ def graph(repo: Path = Path("."), format: GraphFormat = GraphFormat.json) -> Non
 @app.command()
 def status(repo: Path = Path(".")) -> None:
     """Health summary: node/edge/issue counts, backend, embeddings."""
+    repo_root = _resolve_repo(repo)
+    _markdown_preflight(repo_root)
     try:
-        db = repo / ".docgraph" / "index.db"
+        db = repo_root / ".docgraph" / "index.db"
         db.parent.mkdir(exist_ok=True)
         # Use lexical for speed
         from docgraph.config import load_config as _load_config
         from docgraph.indexer import build_index as _build_index
 
-        cfg = _load_config(repo)
-        idx = _build_index(repo, cfg, db, semantic=False)
+        cfg = _load_config(repo_root)
+        idx = _build_index(repo_root, cfg, db, semantic=False)
     except Exception as exc:
         typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(code=1) from exc
@@ -508,6 +629,8 @@ def reindex(
 ) -> None:
     """Force a fresh index build and print a JSON summary {nodes, edges, reindexed_at}."""
     repo_root = _resolve_repo(repo)
+    if not health:
+        _markdown_preflight(repo_root)
     try:
         pre_reindex_health: IndexHealthReport | None = None
         if health:
@@ -643,6 +766,22 @@ def _issue_lines(issues: Sequence[JsonObject], *, advisory: bool) -> str:
     return "\n".join(out)
 
 
+@doctor_app.command("md")
+def doctor_md(
+    repo: Path = typer.Option(Path("."), "--repo"),
+    json_output: bool = typer.Option(False, "--json"),
+) -> None:
+    """Read-only Markdown state diagnostics for Git-mode indexing."""
+    repo_root = _resolve_repo(repo)
+    report = _markdown_state_report(repo_root)
+    if json_output:
+        _echo_json(report.to_json())
+    else:
+        typer.echo(_markdown_state_text(report))
+    if not report.ok:
+        raise typer.Exit(code=1)
+
+
 def _migration_plan_text(plan: MigrationPlan) -> str:
     summary = plan.checker_summary
     by_type = cast(dict[str, object], summary["by_type"])
@@ -771,6 +910,19 @@ def check(
     if blocking_only and advisory:
         raise typer.BadParameter("cannot use --blocking-only with --advisory")
 
+    repo_root = _resolve_repo(repo)
+    markdown_state = _markdown_state_report(repo_root)
+    if not markdown_state.indexing_ok:
+        envelope = _markdown_state_blocked_envelope(markdown_state)
+        if json_output:
+            report_text = _json.dumps(_jsonable(envelope), indent=2)
+            if output is not None:
+                output.write_text(report_text, encoding="utf-8")
+            typer.echo(report_text)
+        else:
+            _emit_markdown_preflight_error(markdown_state)
+        raise typer.Exit(code=1)
+
     # Compute the effective type filter and whether the reference scan is needed.
     # ``orphan`` is the sole consumer of the reference scan, so want_orphan=False
     # lets build_index skip that scan entirely (reference_edges=False).
@@ -784,7 +936,7 @@ def check(
 
     want_orphan = effective_types is None or "orphan" in effective_types
     issues = list_issues(
-        _load(repo, semantic=False, reference_edges=want_orphan, cache=True),
+        _load(repo_root, semantic=False, reference_edges=want_orphan, cache=True),
         types=effective_types,
     )
     issue_data = [issue_to_json(i) for i in issues]
