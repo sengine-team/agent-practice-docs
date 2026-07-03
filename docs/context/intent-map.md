@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-25
-Last verified: 2026-07-01
+Last verified: 2026-07-03
 Kind: process
 Level: I1
 ---
@@ -14,7 +14,7 @@ Level: I1
 - **Kind:** process
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-07-01
+- **Last verified:** 2026-07-03
 - **Read when:** deciding what to build next, or checking whether a direction is
   active, deferred, rejected, blocked, or needs an owner decision.
 - **Search terms:** intent map, active bets, deferred work, rejected directions,
@@ -22,6 +22,13 @@ Level: I1
 
 ## Active bets
 
+- **Context-aware handoff timing policy** (`proposed`, 2026-07-03) — prevent
+  handoff churn by teaching agents that a commit alone does not require a
+  successor handoff. The policy should work in both Claude Code and Codex, prefer
+  continued work when the user asks for more passes and context is not low, and
+  still require handoffs before stopping, agent switches, or material resume-state
+  changes. See
+  [the feature request](../feature-requests/2026-07-03-context-aware-handoff-timing.md).
 - **Markdown worktree preflight + doctor** (`draft`, proposed 2026-07-03) —
   improve agent ergonomics when Markdown file state and the Git index diverge.
   Normal `check`/`reindex`/`status` should fail cleanly on tracked-but-missing
