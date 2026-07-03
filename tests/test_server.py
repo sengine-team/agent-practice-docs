@@ -433,9 +433,13 @@ def test_find_docs_requests_semantic_index_by_default(
     from docgraph.backend import SqliteFtsBackend
     from docgraph.graph import Graph
 
-    repo = tmp_path
-    (repo / "docgraph.toml").write_text('roots = ["docs"]\n')
-    (repo / "docs").mkdir()
+    repo = make_git_repo(
+        tmp_path,
+        {
+            "docgraph.toml": 'roots = ["docs"]\n',
+            "docs/a.md": "# Alpha\n",
+        },
+    )
     calls: list[bool] = []
 
     def fake_build_index(
@@ -991,6 +995,39 @@ def test_index_reading_mcp_tools_return_structured_error_when_markdown_is_blocke
 
 
 @pytest.mark.parametrize(
+    ("tool_name", "arguments"),
+    [
+        ("docgraph_search", {"query": "Alpha"}),
+        ("docgraph_show", {"path": "docs/a.md"}),
+        ("docgraph_graph", {"format": "json"}),
+        ("docgraph_neighbors", {"path": "docs/a.md"}),
+        ("docgraph_list_issues", {}),
+    ],
+)
+def test_index_reading_mcp_tools_return_structured_error_when_markdown_inspection_fails(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    tool_name: str,
+    arguments: dict[str, object],
+) -> None:
+    import asyncio
+
+    import docgraph.server as _srv
+
+    repo = _repo(tmp_path)
+    mcp = _srv.build_server(repo)
+
+    def fail_inspection(_repo_root: Path, _config: Config) -> object:
+        raise MarkdownStateInspectionError("inspection boom")
+
+    monkeypatch.setattr(_srv, "inspect_markdown_state", fail_inspection)
+
+    payload = _mcp_object(asyncio.run(mcp.call_tool(tool_name, {"repo": str(repo), **arguments})))
+
+    _assert_markdown_state_inspection_failed(payload)
+
+
+@pytest.mark.parametrize(
     "tool_name",
     ["docgraph_status", "docgraph_check", "docgraph_reindex", "docgraph_doctor_md"],
 )
@@ -1012,6 +1049,41 @@ def test_markdown_inspection_failure_returns_structured_error(
     payload = _mcp_object(asyncio.run(mcp.call_tool(tool_name, {"repo": str(repo)})))
 
     _assert_markdown_state_inspection_failed(payload)
+
+
+@pytest.mark.parametrize(
+    ("tool_name", "arguments", "patched_name"),
+    [
+        ("docgraph_migrate_plan", {"ledger": "docs/ledger.md"}, "build_migration_plan"),
+        ("docgraph_cleanup", {}, "build_cleanup_plan"),
+        ("docgraph_doc_retirer_plan", {}, "DocRetireService"),
+        (
+            "docgraph_doc_retirer_apply",
+            {"apply": True, "confirm": True, "plan_id": "reviewed-plan"},
+            "DocRetireService",
+        ),
+    ],
+)
+def test_maintenance_mcp_tools_preflight_markdown_state_before_service_work(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    tool_name: str,
+    arguments: dict[str, object],
+    patched_name: str,
+) -> None:
+    import asyncio
+
+    import docgraph.server as _srv
+
+    repo = _tracked_missing_markdown_repo(tmp_path)
+    service_mock = mock.Mock(side_effect=AssertionError("service work skipped"))
+    monkeypatch.setattr(_srv, patched_name, service_mock)
+    mcp = _srv.build_server(repo)
+
+    payload = _mcp_object(asyncio.run(mcp.call_tool(tool_name, {"repo": str(repo), **arguments})))
+
+    _assert_markdown_state_blocked(payload)
+    service_mock.assert_not_called()
 
 
 def test_mcp_doctor_md_returns_full_report(tmp_path: Path) -> None:

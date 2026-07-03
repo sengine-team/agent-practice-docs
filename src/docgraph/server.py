@@ -153,18 +153,8 @@ def _markdown_state_preflight_payload(repo: Path, cfg: Config) -> McpObject | No
     return _markdown_state_blocked_payload(report)
 
 
-def _markdown_state_blocked_preflight(repo: Path, cfg: Config) -> McpObject | None:
-    try:
-        report = inspect_markdown_state(repo, cfg)
-    except MarkdownStateInspectionError:
-        return None
-    if report.indexing_ok:
-        return None
-    return _markdown_state_blocked_payload(report)
-
-
 def _raise_if_markdown_state_blocks_indexing(repo: Path, cfg: Config) -> None:
-    payload = _markdown_state_blocked_preflight(repo, cfg)
+    payload = _markdown_state_preflight_payload(repo, cfg)
     if payload is not None:
         raise MarkdownStateMcpError(payload)
 
@@ -744,6 +734,10 @@ def build_server(repo: Path) -> FastMCP:
     ) -> McpObject:
         """Build a structured migration plan from a lifecycle ledger."""
         resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
+        cfg = load_config(resolved_repo)
+        blocked = _markdown_state_preflight_payload(resolved_repo, cfg)
+        if blocked is not None:
+            return blocked
         return _as_mcp_object(
             build_migration_plan(repo=resolved_repo, ledger=Path(ledger), issue_types=types)
         )
@@ -765,6 +759,10 @@ def build_server(repo: Path) -> FastMCP:
     ) -> McpObject:
         """Dry-run cleanup plan or apply a confirmed current plan."""
         resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
+        cfg = load_config(resolved_repo)
+        blocked = _markdown_state_preflight_payload(resolved_repo, cfg)
+        if blocked is not None:
+            return blocked
         plan = build_cleanup_plan(resolved_repo, only=only, types=types)
         if not apply:
             return _as_mcp_object(plan)
@@ -788,6 +786,10 @@ def build_server(repo: Path) -> FastMCP:
     ) -> McpObject:
         """Build a read-only document retirement plan."""
         resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
+        cfg = load_config(resolved_repo)
+        blocked = _markdown_state_preflight_payload(resolved_repo, cfg)
+        if blocked is not None:
+            return blocked
         service = DocRetireService(repo_root=resolved_repo)
         return _as_mcp_object(
             service.plan(
@@ -809,6 +811,10 @@ def build_server(repo: Path) -> FastMCP:
         if plan_id is None:
             raise ValueError("doc-retirer apply requires plan_id")
         resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
+        cfg = load_config(resolved_repo)
+        blocked = _markdown_state_preflight_payload(resolved_repo, cfg)
+        if blocked is not None:
+            return blocked
         service = DocRetireService(repo_root=resolved_repo)
         plan = service.plan(
             candidates=_retirement_requests(candidates),
