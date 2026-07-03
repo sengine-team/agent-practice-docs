@@ -425,7 +425,8 @@ leave unbuilt follow-ons in the spec, plan, or intent map.
 ## Resolution
 
 _Draft._ Red-team review completed; owner requested architecture-doc updates as
-part of the implementation definition of done. If accepted, set frontmatter and
-Agent Index `Status: accepted`, record the approval here, and create an
-implementation plan. When implemented and promoted to architecture, retire
-through the docgraph lifecycle.
+part of the implementation definition of done. Implementation plan:
+[Markdown Worktree Preflight And Doctor Implementation Plan](../plans/2026-07-03-md-worktree-preflight-and-doctor.md).
+If accepted, set frontmatter and Agent Index `Status: accepted`, record the
+approval here, and execute the implementation plan. When implemented and
+promoted to architecture, retire through the docgraph lifecycle.
