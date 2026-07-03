@@ -19,11 +19,9 @@ from docgraph.conflicts import detect_field_conflicts
 from docgraph.db_baseline import DbBaseline, read_db_baseline
 from docgraph.discover import (  # type: ignore[reportPrivateUsage]
     IGNORE_MARKER,
-    _excluded,
+    classify_doc_candidate,
     _git_listed,
-    _matches_any,
     _normalize_patterns,
-    _under_roots,
 )
 from docgraph.infer import git_mtime, infer_attrs
 from docgraph.issues import IssueSeverity
@@ -400,15 +398,21 @@ def _safe_discover_docs(
     if not include_patterns:
         return _DiscoveryResult(paths=())
 
-    extra = set(_normalize_patterns(exclude or [], "exclude"))
+    exclude_patterns = _normalize_patterns(exclude or [], "exclude")
     candidates = _safe_candidates(repo_root, mode, include_untracked)
     paths: set[str] = set()
     findings: list[IndexHealthFinding] = []
     for rel in candidates:
-        if not _under_roots(rel, roots):
-            continue
         rel_posix = rel.as_posix()
-        if not _matches_any(rel_posix, include_patterns) or _excluded(rel, extra):
+        classification = classify_doc_candidate(
+            repo_root,
+            rel,
+            roots=roots,
+            include=include_patterns,
+            exclude=exclude_patterns,
+            check_ignore_marker=False,
+        )
+        if not classification.in_scope:
             continue
         try:
             source = validate_source_path(repo_root, rel_posix)

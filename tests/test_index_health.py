@@ -6,6 +6,7 @@ import subprocess
 import sys
 import textwrap
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -14,6 +15,11 @@ from docgraph.config import Config, WorkflowConfig
 from docgraph.index_health import IndexHealthFinding, build_index_health
 from docgraph.parse import parse_markdown
 from tests.conftest import make_git_repo
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from docgraph.discover import DocCandidateClassification
 
 ROOT_SRC = Path(__file__).resolve().parents[1] / "src"
 
@@ -130,6 +136,71 @@ def test_tracked_symlink_markdown_source_reports_unsafe_finding(
     assert len(unsafe) == 1
     assert unsafe[0].path == "docs/link.md"
     assert "symlink" in unsafe[0].detail
+
+
+def test_index_health_uses_discovery_classifier_for_misplaced_superpowers_doc(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from docgraph.discover import classify_doc_candidate as real_classify_doc_candidate
+
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/superpowers/plans/move.md": "# Move\n",
+            "docs/handoff/live.md": "# Live handoff\n",
+        },
+    )
+    db_path = tmp_path / "index.db"
+    _docs_db(db_path, [])
+    calls: list[tuple[str, bool]] = []
+
+    def recording_classifier(
+        repo_root: Path,
+        rel: Path,
+        *,
+        roots: Sequence[str],
+        include: Sequence[str] | None = None,
+        exclude: Sequence[str] | None = None,
+        check_ignore_marker: bool = True,
+    ) -> DocCandidateClassification:
+        calls.append((rel.as_posix(), check_ignore_marker))
+        return real_classify_doc_candidate(
+            repo_root,
+            rel,
+            roots=roots,
+            include=include,
+            exclude=exclude,
+            check_ignore_marker=check_ignore_marker,
+        )
+
+    monkeypatch.setattr(index_health, "classify_doc_candidate", recording_classifier)
+
+    report = build_index_health(repo, Config(roots=["docs"]), db_path)
+
+    assert _finding_paths("misplaced_superpowers_doc", report.findings) == {
+        "docs/superpowers/plans/move.md"
+    }
+    assert "docs/handoff/live.md" not in {finding.path for finding in report.findings}
+    assert ("docs/superpowers/plans/move.md", False) in calls
+    assert ("docs/handoff/live.md", False) in calls
+
+
+def test_index_health_still_reports_unsafe_markdown_source_for_path_escaping_symlink(
+    tmp_path: Path,
+) -> None:
+    repo = _repo(tmp_path, {"docs/target.md": "# Target\n"})
+    outside = tmp_path.parent / f"{tmp_path.name}-unsafe-outside.md"
+    outside.write_text("# Outside\n", encoding="utf-8")
+    os.symlink(outside, repo / "docs" / "unsafe.md")
+    subprocess.run(["git", "add", "docs/unsafe.md"], cwd=repo, check=True, capture_output=True)
+    db_path = tmp_path / "index.db"
+    _docs_db(db_path, ["docs/target.md"])
+
+    report = build_index_health(repo, Config(roots=["docs"]), db_path)
+
+    unsafe = _findings_of_type("unsafe_markdown_source", report.findings)
+    assert {finding.path for finding in unsafe} == {"docs/unsafe.md"}
+    assert report.counts["unsafe_markdown_sources"] == 1
 
 
 def test_health_never_calls_build_index(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
