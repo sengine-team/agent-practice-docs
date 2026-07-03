@@ -22,6 +22,12 @@ Level: I1
 
 ## Active bets
 
+- **Markdown worktree preflight + doctor** (`draft`, proposed 2026-07-03) —
+  improve agent ergonomics when Markdown file state and the Git index diverge.
+  Normal `check`/`reindex`/`status` should fail cleanly on tracked-but-missing
+  Markdown before indexing, and a read-only `docgraph doctor md` command should
+  report blocking and advisory Markdown state. See
+  [the draft spec](../specs/2026-07-03-md-worktree-preflight-and-doctor.md).
 - **Agent doc templates, taxonomy & conformance** (`done`, 2026-06-27 → 2026-07-01) — close
   the authoring-scaffold gap surfaced by
   [the gap research](../research/2026-06-27-agent-doc-context-management-gaps.md).
