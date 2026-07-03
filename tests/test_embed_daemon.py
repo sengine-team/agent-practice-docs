@@ -686,7 +686,8 @@ def test_request_returns_none_for_oversized_daemon_response(
         sock.listen(1)
         ready.set()
         conn, _ = sock.accept()
-        with conn, sock:
+        sock.close()
+        with conn:
             conn.recv(4096)
             conn.sendall(b"x" * (embed_daemon.MAX_RESPONSE_BYTES + 1))
 
