@@ -927,18 +927,41 @@ def test_mcp_tools_fail_when_no_repo_can_be_resolved(
 
 @pytest.mark.parametrize("tool_name", ["docgraph_check", "docgraph_status", "docgraph_reindex"])
 def test_broken_before_tool_construction_returns_structured_error(
-    tmp_path: Path, tool_name: str
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tool_name: str
 ) -> None:
     import asyncio
 
-    from docgraph.server import build_server
+    import docgraph.server as _srv
 
     repo = _tracked_missing_markdown_repo(tmp_path)
-    mcp = build_server(repo)
+    build_tools_mock = mock.Mock(side_effect=AssertionError("tool construction skipped"))
+    monkeypatch.setattr(_srv, "build_tools", build_tools_mock)
+    mcp = _srv.build_server(repo)
 
     payload = _mcp_object(asyncio.run(mcp.call_tool(tool_name, {"repo": str(repo)})))
 
     _assert_markdown_state_blocked(payload)
+    build_tools_mock.assert_not_called()
+
+
+def test_blocked_reindex_health_skips_tool_construction(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    import docgraph.server as _srv
+
+    repo = _tracked_missing_markdown_repo(tmp_path)
+    build_tools_mock = mock.Mock(side_effect=AssertionError("tool construction skipped"))
+    monkeypatch.setattr(_srv, "build_tools", build_tools_mock)
+    mcp = _srv.build_server(repo)
+
+    payload = _mcp_object(
+        asyncio.run(mcp.call_tool("docgraph_reindex", {"repo": str(repo), "health": True}))
+    )
+
+    _assert_markdown_state_blocked(payload)
+    build_tools_mock.assert_not_called()
 
 
 @pytest.mark.parametrize(
@@ -962,9 +985,7 @@ def test_index_reading_mcp_tools_return_structured_error_when_markdown_is_blocke
     mcp = build_server(repo)
     (repo / "docs" / "missing.md").unlink()
 
-    payload = _mcp_object(
-        asyncio.run(mcp.call_tool(tool_name, {"repo": str(repo), **arguments}))
-    )
+    payload = _mcp_object(asyncio.run(mcp.call_tool(tool_name, {"repo": str(repo), **arguments})))
 
     _assert_markdown_state_blocked(payload)
 
@@ -1004,16 +1025,12 @@ def test_mcp_doctor_md_returns_full_report(tmp_path: Path) -> None:
     )
     mcp = build_server(repo)
 
-    payload = _mcp_object(
-        asyncio.run(mcp.call_tool("docgraph_doctor_md", {"repo": str(repo)}))
-    )
+    payload = _mcp_object(asyncio.run(mcp.call_tool("docgraph_doctor_md", {"repo": str(repo)})))
 
     assert payload["ok"] is False
     assert payload["indexing_ok"] is True
     findings = json_list(payload["findings"])
-    assert [json_object(finding)["type"] for finding in findings] == [
-        "misplaced_superpowers_doc"
-    ]
+    assert [json_object(finding)["type"] for finding in findings] == ["misplaced_superpowers_doc"]
     finding = json_object(findings[0])
     assert finding["path"] == "docs/superpowers/superpowers/plans/foo.md"
     assert finding["blocks_indexing"] is False

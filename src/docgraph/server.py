@@ -643,7 +643,12 @@ def build_server(repo: Path) -> FastMCP:
     @mcp.tool()
     def docgraph_status(repo: str | None = None) -> McpObject:
         """Health summary: node/edge/issue counts + backend, embeddings availability, and any semantic error."""
-        return lazy_tools.get(repo).status()
+        resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
+        cfg = load_config(resolved_repo)
+        blocked = _markdown_state_preflight_payload(resolved_repo, cfg)
+        if blocked is not None:
+            return blocked
+        return lazy_tools.get(resolved_repo).status()
 
     @mcp.tool()
     def docgraph_doctor_md(repo: str | None = None) -> McpObject:
@@ -693,10 +698,9 @@ def build_server(repo: Path) -> FastMCP:
     ) -> McpObject:
         """Rebuild the index from disk; lexical unless semantic=True."""
         resolved_repo, cfg, db = _repo_parts(repo, default=lazy_tools.repo)
-        if health:
-            blocked = _markdown_state_preflight_payload(resolved_repo, cfg)
-            if blocked is not None:
-                return blocked
+        blocked = _markdown_state_preflight_payload(resolved_repo, cfg)
+        if blocked is not None:
+            return blocked
         health_report = build_index_health(resolved_repo, cfg, db).to_json() if health else None
         result = lazy_tools.get(resolved_repo).reindex(semantic=semantic)
         if health_report is not None:
@@ -716,7 +720,12 @@ def build_server(repo: Path) -> FastMCP:
         repo: str | None = None,
     ) -> McpObject:
         """Lifecycle/link issues with optional .docgraph baseline handling."""
-        return lazy_tools.get(repo).check(
+        resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
+        cfg = load_config(resolved_repo)
+        blocked = _markdown_state_preflight_payload(resolved_repo, cfg)
+        if blocked is not None:
+            return blocked
+        return lazy_tools.get(resolved_repo).check(
             strict=strict,
             advisory=advisory,
             summary=summary,
