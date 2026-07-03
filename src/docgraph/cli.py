@@ -5,13 +5,12 @@ import enum
 import json as _json
 import os
 import shlex
-import subprocess
 import sys
 from collections import Counter
 from collections.abc import Sequence
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import NoReturn, cast
+from typing import TYPE_CHECKING, NoReturn, cast
 
 import typer
 
@@ -41,8 +40,7 @@ from docgraph.issues import (
     write_baseline,
 )
 from docgraph.md_state import (
-    MarkdownStateAction,
-    MarkdownStateFinding,
+    MarkdownStateInspectionError,
     MarkdownStateReport,
     inspect_markdown_state,
 )
@@ -50,6 +48,10 @@ from docgraph.migrate import MigrationPlan, build_migration_plan
 from docgraph.path_safety import PathSafetyError
 from docgraph.search import build_doc_payload, build_search_rows, search_docs
 from docgraph.type_defs import JsonValue
+
+if TYPE_CHECKING:
+    from docgraph.config import Config
+    from docgraph.md_state import MarkdownStateAction, MarkdownStateFinding
 
 
 class GraphFormat(str, enum.Enum):
@@ -141,21 +143,15 @@ def _echo_json(value: object) -> None:
     typer.echo(_json.dumps(_jsonable(value), indent=2))
 
 
-def _markdown_state_report(repo_root: Path) -> MarkdownStateReport:
-    return inspect_markdown_state(repo_root, load_config(repo_root))
-
-
-def _is_git_worktree(repo_root: Path) -> bool:
+def _inspect_markdown_state_or_fail(repo_root: Path, cfg: Config) -> MarkdownStateReport:
     try:
-        result = subprocess.run(
-            ["git", "-C", str(repo_root), "rev-parse", "--is-inside-work-tree"],
-            check=False,
-            capture_output=True,
-            text=True,
-        )
-    except OSError:
-        return False
-    return result.returncode == 0 and result.stdout.strip() == "true"
+        return inspect_markdown_state(repo_root, cfg)
+    except MarkdownStateInspectionError as exc:
+        _fail(str(exc), code=2)
+
+
+def _markdown_state_report(repo_root: Path) -> MarkdownStateReport:
+    return _inspect_markdown_state_or_fail(repo_root, load_config(repo_root))
 
 
 def _markdown_state_blocker_report(report: MarkdownStateReport) -> MarkdownStateReport:
@@ -231,13 +227,17 @@ def _emit_markdown_preflight_error(report: MarkdownStateReport) -> None:
             typer.echo(_render_markdown_action(action), err=True)
 
 
-def _markdown_preflight(repo_root: Path) -> None:
-    if not _is_git_worktree(repo_root):
+def _markdown_preflight(repo_root: Path, *, json_output: bool = False) -> None:
+    cfg = load_config(repo_root)
+    if cfg.mode != "git":
         return
-    report = _markdown_state_report(repo_root)
+    report = _inspect_markdown_state_or_fail(repo_root, cfg)
     if report.indexing_ok:
         return
-    _emit_markdown_preflight_error(report)
+    if json_output:
+        _echo_json(_markdown_state_blocked_envelope(report))
+    else:
+        _emit_markdown_preflight_error(report)
     raise typer.Exit(code=1)
 
 
@@ -810,7 +810,9 @@ def migrate_plan(
     json_output: bool = typer.Option(False, "--json"),
     types: list[str] = typer.Option(None, "--types"),
 ) -> None:
-    plan = build_migration_plan(repo=repo, ledger=ledger, issue_types=types)
+    repo_root = _resolve_repo(repo)
+    _markdown_preflight(repo_root, json_output=json_output)
+    plan = build_migration_plan(repo=repo_root, ledger=ledger, issue_types=types)
     if json_output:
         typer.echo(_json.dumps(plan.model_dump(mode="json"), indent=2))
         return
@@ -826,8 +828,9 @@ def doc_retire_plan(
     include_stale: bool = typer.Option(False, "--include-stale"),
 ) -> None:
     """Build a read-only document retirement plan."""
+    repo_root = _resolve_repo(repo)
+    _markdown_preflight(repo_root, json_output=json_output)
     try:
-        repo_root = _resolve_repo(repo)
         plan = _doc_retire_service(repo_root).plan(
             candidates=_retirement_requests(only),
             include_stale=include_stale,

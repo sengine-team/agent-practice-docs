@@ -262,7 +262,8 @@ def test_search_is_semantic_capable_by_default(
 
     monkeypatch.setattr(cli, "build_index", fake_build_index)
 
-    result = CliRunner().invoke(cli.app, ["search", "reader", "--repo", str(tmp_path)])
+    repo = _repo(tmp_path, {"docs/a.md": "# A\n\nreader\n"})
+    result = CliRunner().invoke(cli.app, ["search", "reader", "--repo", str(repo)])
 
     assert result.exit_code == 0, result.output
     assert calls == [True]
@@ -513,6 +514,32 @@ def test_check_json_tracked_missing_markdown_returns_envelope(tmp_path: Path) ->
         "tracked_missing_from_worktree"
     ]
     assert state["counts"] == {"tracked_missing_from_worktree": 1}
+
+
+def test_doctor_md_json_non_git_default_git_exits_cleanly(tmp_path: Path) -> None:
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "a.md").write_text("# A\n", encoding="utf-8")
+
+    result = runner.invoke(app, ["doctor", "md", "--json", "--repo", str(tmp_path)])
+
+    assert result.exit_code == 2
+    assert "error:" in result.stderr
+    assert "not a git repository" in result.stderr
+    assert "Traceback" not in result.output
+    assert "Traceback" not in result.stderr
+
+
+def test_check_json_non_git_default_git_exits_cleanly(tmp_path: Path) -> None:
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "a.md").write_text("# A\n", encoding="utf-8")
+
+    result = runner.invoke(app, ["check", "--json", "--repo", str(tmp_path)])
+
+    assert result.exit_code == 2
+    assert "error:" in result.stderr
+    assert "not a git repository" in result.stderr
+    assert "Traceback" not in result.output
+    assert "Traceback" not in result.stderr
 
 
 def test_doctor_md_json_reports_misplaced_superpowers_doc(tmp_path: Path) -> None:
@@ -1054,6 +1081,64 @@ def test_doc_retire_plan_json_and_apply_success(tmp_path: Path) -> None:
     text = (tmp_path / "docs/architecture/old.md").read_text(encoding="utf-8")
     assert "- **Status:** retired" in text
     assert plan["plan_id"] in text
+
+
+def test_migrate_plan_json_tracked_missing_markdown_returns_envelope(tmp_path: Path) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/missing.md": "# Missing\n",
+            "docs/ledger.md": (
+                "| subsystem | status | kind | date | doc | conf | open | superseded_by |\n"
+                "| --- | --- | --- | --- | --- | --- | --- | --- |\n"
+                "| migration | implemented | spec | 2026-06-23 | docs/missing.md | high | 0 | |\n"
+            ),
+        },
+    )
+    (repo / "docs" / "missing.md").unlink()
+
+    result = runner.invoke(
+        app,
+        [
+            "migrate-docs",
+            "plan",
+            "--repo",
+            str(repo),
+            "--ledger",
+            str(repo / "docs" / "ledger.md"),
+            "--json",
+        ],
+    )
+
+    assert result.exit_code == 1
+    data = json_object(json.loads(result.output))
+    assert data["error"] == "markdown_state_blocked"
+    state = json_object(data["markdown_state"])
+    assert state["counts"] == {"tracked_missing_from_worktree": 1}
+
+
+def test_doc_retire_plan_json_tracked_missing_markdown_returns_envelope(
+    tmp_path: Path,
+) -> None:
+    repo = _repo(tmp_path, {"docs/missing.md": "# Missing\n"})
+    (repo / "docs" / "missing.md").unlink()
+
+    result = runner.invoke(
+        app,
+        [
+            "doc-retirer",
+            "plan",
+            "--json",
+            "--repo",
+            str(repo),
+        ],
+    )
+
+    assert result.exit_code == 1
+    data = json_object(json.loads(result.output))
+    assert data["error"] == "markdown_state_blocked"
+    state = json_object(data["markdown_state"])
+    assert state["counts"] == {"tracked_missing_from_worktree": 1}
 
 
 def test_doc_retire_apply_without_yes_fails_non_interactive(tmp_path: Path) -> None:
