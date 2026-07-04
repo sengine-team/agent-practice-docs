@@ -1,0 +1,53 @@
+{
+  "name": "docgraph",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "hostRequirements": {
+    "gpu": "optional"
+  },
+  "runArgs": [
+    "-p",
+    "127.0.0.1:7696:7690"
+  ],
+  "mounts": [
+    "source=shared-ai-cache,target=/cache/shared-ai,type=volume",
+    "source=agentic-docs-maintainer-shared-gh,target=/home/local-contributor/.config/gh,type=volume",
+    "source=${localEnv:HOME}/workspaces/shared-devtools,target=/workspaces/shared-devtools,type=bind",
+    "source=docgraph-claude-config,target=/home/local-contributor/.claude,type=volume",
+    "source=docgraph-codex-config,target=/home/local-contributor/.codex,type=volume",
+    "source=docgraph-secrets,target=/run/secrets,type=volume"
+  ],
+  "containerEnv": {
+    "CONTAINER_PROFILE": "docgraph",
+    "XDG_CACHE_HOME": "/cache/shared-ai",
+    "CLAUDE_CODE_STATUSLINE_ACTION": "/clear",
+    "UV_CACHE_DIR": "/cache/shared-ai/uv",
+    "UV_LINK_MODE": "symlink",
+    "PIP_CACHE_DIR": "/cache/shared-ai/pip",
+    "PRE_COMMIT_HOME": "/cache/shared-ai/pre-commit",
+    "PLAYWRIGHT_BROWSERS_PATH": "/cache/shared-ai/ms-playwright",
+    "CODEX_REMOTE_HUB_PORT": "7690"
+  },
+  "features": {
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+  "remoteUser": "local-contributor",
+  "updateRemoteUserUID": true,
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+  "postStartCommand": "sudo mkdir -p /cache/shared-ai/uv /cache/shared-ai/pre-commit /cache/shared-ai/ms-playwright /cache/shared-ai/pip /home/local-contributor/.codex && sudo chown -R local-contributor:local-contributor /cache/shared-ai /home/local-contributor/.codex",
+  "customizations": {
+    "local-contributor": {
+      "extensions": [
+        "tamasfe.even-better-toml",
+        "ms-python.python",
+        "ms-python.local-contributor-pylance",
+        "ms-python.debugpy",
+        "charliermarsh.ruff",
+        "davidanson.local-contributor-markdownlint",
+        "eamodio.gitlens",
+        "github.copilot-chat"
+      ]
+    }
+  }
+}

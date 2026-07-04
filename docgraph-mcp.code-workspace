@@ -1,0 +1,45 @@
+{
+  "folders": [
+    {
+      "name": "docgraph-mcp",
+      "path": "/workspaces/docgraph-mcp"
+    },
+    {
+      "name": "shared-devtools",
+      "path": "/workspaces/shared-devtools"
+    },
+    {
+      "name": "home",
+      "path": "/home/local-contributor"
+    },
+    {
+      "name": "tmp",
+      "path": "/tmp"
+    }
+  ],
+  "settings": {
+    "workbench.editor.labelFormat": "medium",
+    "search.exclude": {
+      "**/.cache/**": true,
+      "**/.git/objects/**": true,
+      "**/.pytest_cache/**": true,
+      "**/.ruff_cache/**": true,
+      "**/.mypy_cache/**": true,
+      "**/.venv/**": true,
+      "**/__pycache__/**": true,
+      "**/dist/**": true,
+      "**/node_modules/**": true
+    },
+    "files.watcherExclude": {
+      "**/.cache/**": true,
+      "**/.git/objects/**": true,
+      "**/.pytest_cache/**": true,
+      "**/.ruff_cache/**": true,
+      "**/.mypy_cache/**": true,
+      "**/.venv/**": true,
+      "**/__pycache__/**": true,
+      "**/dist/**": true,
+      "**/node_modules/**": true
+    }
+  }
+}

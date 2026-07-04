@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+WORKSPACE="/workspaces/docgraph-mcp"
+
+configure_tmp_workspace_settings() {
+    mkdir -p /tmp/.local-contributor
+    cat > /tmp/.local-contributor/settings.json <<'JSON'
+{
+  "search.exclude": {
+    "**": true
+  },
+  "files.watcherExclude": {
+    "**": true
+  },
+  "files.exclude": {
+    "**/.local-contributor": true
+  }
+}
+JSON
+}
+
+configure_tmp_workspace_settings
+
+# Ensure cache directories exist before running installs.
+sudo mkdir -p /cache/shared-ai/uv /cache/shared-ai/pre-commit /cache/shared-ai/ms-playwright /cache/shared-ai/pip || true
+sudo chown -R local-contributor:local-contributor /cache/shared-ai || true
+
+# Per-profile auth/state volumes are root-owned on first creation. Fix ownership
+# so the Claude/Codex installers (running as local-contributor) can populate them.
+sudo chown -R local-contributor:local-contributor /home/local-contributor/.claude || true
+sudo chown -R local-contributor:local-contributor /home/local-contributor/.codex || true
+
+# ~/.config/gh is the shared agentic-docs-maintainer-shared-gh volume (agentic-docs-maintainer gh auth, which has
+# sengine-team org access). Self-heal ownership to local-contributor (= host 100999).
+# NOTE: this is the NAMED/agentic-docs-maintainer identity used only as the git push credential
+# for sengine-team/*. It is NOT the pseud (ConcaveTrillion) identity; docgraph
+# binds NO pseud-shared. Commit AUTHORSHIP is set to `agentic-docs-maintainer` below to keep
+# it isolated from the agentic-docs-maintainer name (matches the repo's existing history).
+sudo chown local-contributor:local-contributor /home/local-contributor/.config 2>/dev/null || true
+sudo chown -R local-contributor:local-contributor /home/local-contributor/.config/gh || true
+
+# Docker volume mounts under ~/.local create root-owned parents, which block the
+# Claude installer from creating ~/.local/share/claude.
+sudo chown local-contributor:local-contributor /home/local-contributor/.local /home/local-contributor/.local/share 2>/dev/null || true
+
+# The docgraph-secrets volume mounts /run/secrets root-owned on first creation;
+# make it local-contributor-owned + 700 so secrets can be written as local-contributor.
+sudo install -d -m 700 -o local-contributor -g local-contributor /run/secrets || true
+
+# Auto-restore ~/.claude.json from the newest auth-bearing backup (see se-books
+# setup.sh for the full rationale — the OAuth tokens live in the volume's
+# .credentials.json, but the oauthAccount metadata in ~/.claude.json is in the
+# container layer and lost on rebuild). Content-aware, so a no-op when healthy.
+restore_claude_json() {
+    local target="$HOME/.claude.json"
+    local backup_dir="$HOME/.claude/backups"
+    [ -d "$backup_dir" ] || return 0
+    if [ -f "$target" ] && grep -q '"oauthAccount"' "$target" 2>/dev/null; then
+        return 0
+    fi
+    local picked=""
+    while IFS= read -r f; do
+        if grep -q '"oauthAccount"' "$f" 2>/dev/null; then
+            picked="$f"
+            break
+        fi
+    done < <(ls -1 "$backup_dir"/.claude.json.backup.* 2>/dev/null | sort -r)
+    if [ -n "$picked" ]; then
+        cp "$picked" "$target"
+        chmod 600 "$target"
+        echo "Restored $target from $picked"
+    fi
+}
+
+restore_claude_json
+
+# Install Claude Code natively for the local-contributor user (~/.local/bin, self-updating).
+curl -fsSL https://claude.ai/install.sh | bash
+
+# Install Codex CLI natively for the local-contributor user (user-owned npm prefix).
+mkdir -p "$HOME/.local"
+/usr/bin/npm config set prefix "$HOME/.local"
+/usr/bin/npm install -g @openai/codex
+
+restore_claude_json
+
+# Seed the claude-config volume on first use (no settings.json = fresh volume).
+SEED_DIR="$(dirname "$0")/.claude-seed"
+if [ -f "$SEED_DIR/settings.json" ] && [ ! -f /home/local-contributor/.claude/settings.json ]; then
+    cp -r "$SEED_DIR"/. /home/local-contributor/.claude/
+    echo "Seeded ~/.claude from .claude-seed"
+fi
+
+# === ISOLATED sengine-team git identity ===
+# docgraph is fully isolated: NO pseud-shared, NO named agent memory. It uses the
+# agentic-docs-maintainer gh token (agentic-docs-maintainer-shared-gh) ONLY as the https push credential for
+# sengine-team/*, but commits are authored `agentic-docs-maintainer` to match the repo's
+# existing history and keep authorship off the agentic-docs-maintainer name. Written to git's XDG
+# global config (~/.config/git/config); this is a fresh per-profile config, NOT a
+# shared bind, so it stays isolated.
+mkdir -p /home/local-contributor/.config/git
+git config --file /home/local-contributor/.config/git/config user.name  "agentic-docs-maintainer"
+git config --file /home/local-contributor/.config/git/config user.email "agentic-docs-maintainer"
+git config --file /home/local-contributor/.config/git/config --replace-all safe.directory "*"
+# Route github https auth through the agentic-docs-maintainer gh token (agentic-docs-maintainer-shared-gh bind).
+git config --file /home/local-contributor/.config/git/config --replace-all \
+    credential.https://github.com.helper "!gh auth git-credential"
+
+# NOTE: no pseud plugin/codex bootstrap here (that is pseud-shared-specific and
+# docgraph is not a pseud profile). shared-devtools (sengine-team) is bound at
+# /workspaces/shared-devtools if you later want to wire its Claude/Codex plugins.
+
+# === docgraph workspace ===
+# Self-hosted profile: the docgraph-mcp product repo IS this workspace. Deps are
+# uv-managed; the default/primary path is the [semantic] extra (torch +
+# sentence-transformers + bge-m3). Run `uv sync --extra semantic` (or the repo's
+# install.sh / `make`) to materialize the venv + download the model on first use.
+
+# Statusline action: point the yellow/red replay-cost suggestion at /clear.
+ensure_line_in_rc() {
+    local line="$1" rc="$2"
+    [ -f "$rc" ] || return 0
+    grep -qxF "$line" "$rc" || printf '\n%s\n' "$line" >> "$rc"
+}
+ensure_line_in_rc 'export CLAUDE_CODE_STATUSLINE_ACTION=/clear' /home/local-contributor/.bashrc
+ensure_line_in_rc 'export CLAUDE_CODE_STATUSLINE_ACTION=/clear' /home/local-contributor/.zshrc
