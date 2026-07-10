@@ -13,7 +13,7 @@
   "mounts": [
     "source=shared-ai-cache,target=/cache/shared-ai,type=volume",
     "source=agentic-docs-maintainer-shared-gh,target=/home/local-contributor/.config/gh,type=volume",
-    "source=${localEnv:HOME}/workspaces/shared-devtools,target=/workspaces/shared-devtools,type=bind",
+    "source=/mnt/workspace/workspaces/shared-devtools,target=/workspaces/shared-devtools,type=bind",
     "source=docgraph-claude-config,target=/home/local-contributor/.claude,type=volume",
     "source=docgraph-codex-config,target=/home/local-contributor/.codex,type=volume",
     "source=docgraph-secrets,target=/run/secrets,type=volume"
