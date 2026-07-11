@@ -5,6 +5,7 @@ import enum
 import json as _json
 import os
 import shlex
+import subprocess
 import sys
 from collections import Counter
 from collections.abc import Sequence
@@ -26,6 +27,7 @@ from docgraph.doc_retire import (
     RetirementRequest,
 )
 from docgraph.export import to_dot, to_json, to_mermaid
+from docgraph.gitdiff import base_resolves, touched_md
 from docgraph.index_health import IndexHealthReport, build_index_health
 from docgraph.indexer import Index, build_index
 from docgraph.issues import (
@@ -48,6 +50,13 @@ from docgraph.migrate import MigrationPlan, build_migration_plan
 from docgraph.path_safety import PathSafetyError
 from docgraph.search import build_doc_payload, build_search_rows, search_docs
 from docgraph.type_defs import JsonValue
+from docgraph.writing.standard import (
+    FrozenRegion,
+    compute_frozen_regions,
+    load_communication_standard,
+    load_doc_addendum,
+    standard_version,
+)
 
 if TYPE_CHECKING:
     from docgraph.config import Config
@@ -66,11 +75,23 @@ embed_daemon_app = typer.Typer(help="Manage the singleton semantic embedding dae
 doc_retirer_app = typer.Typer(help="Plan and apply document retirement workflows.")
 handoff_app = typer.Typer(help="Session-continuity handoff docs (docs/handoff/).")
 doctor_app = typer.Typer(help="Read-only repository diagnostics.")
+writing_app = typer.Typer(help="Writing standard, freeze contract, and verification.")
 app.add_typer(migrate_app, name="migrate-docs")
 app.add_typer(embed_daemon_app, name="embed-daemon")
 app.add_typer(doc_retirer_app, name="doc-retirer")
 app.add_typer(handoff_app, name="handoff")
 app.add_typer(doctor_app, name="doctor")
+app.add_typer(writing_app, name="writing")
+
+
+class WritingScope(str, enum.Enum):
+    communication = "communication"
+    doc = "doc"
+
+
+class WritingFormat(str, enum.Enum):
+    text = "text"
+    json = "json"
 
 
 def _load(
@@ -1136,3 +1157,246 @@ def handoff_retire(
 def handoff_prune(archive_dir: str = "docs/_archive/handoff", keep: int = 20) -> None:
     for p in _ho.prune_archive(Path(archive_dir), keep):
         print(f"PRUNED {p.as_posix()}")
+
+
+def _writing_repo_root(repo: Path) -> Path | None:
+    """Return the enclosing git repo root, or ``None`` when there is none.
+
+    Uses the local :func:`_resolve_repo` for the initial resolution, then walks
+    ancestors for a ``.git`` marker so a non-repo path degrades gracefully rather
+    than raising (the ``doc`` scope must never hard-fail without a repo).
+    """
+    current = _resolve_repo(repo)
+    while True:
+        if (current / ".git").exists():
+            return current
+        if current == current.parent:
+            return None
+        current = current.parent
+
+
+def _active_region_kinds(cfg: Config) -> list[str]:
+    """Return the freeze-contract region kinds active under ``cfg``.
+
+    ``frontmatter`` is always active; ``agent_index`` when the repo uses the
+    agent-index convention; ``required_heading`` when the workflow is enabled and
+    declares required sections. ``linked_heading`` is deferred to the index-backed
+    surface (it needs the full graph) and is intentionally omitted here.
+    """
+    kinds = ["frontmatter"]
+    if cfg.convention == "agent-index":
+        kinds.append("agent_index")
+    if cfg.workflow.enabled and cfg.workflow.required_sections:
+        kinds.append("required_heading")
+    return kinds
+
+
+def _frozen_region_json(region: FrozenRegion) -> JsonObject:
+    return {
+        "kind": region.kind,
+        "line_start": region.line_start,
+        "line_end": region.line_end,
+        "slug": region.slug,
+        "reason": region.reason,
+    }
+
+
+def _region_text(text: str, region: FrozenRegion) -> str:
+    """Return the raw text slice a frozen region covers (1-based inclusive)."""
+    lines = text.splitlines()
+    return "\n".join(lines[region.line_start - 1 : region.line_end])
+
+
+def _git_show(repo_root: Path, ref: str, relpath: str) -> str | None:
+    """Return the text of ``relpath`` at ``ref``, or ``None`` when absent there."""
+    result = subprocess.run(
+        ["git", "-C", str(repo_root), "show", f"{ref}:{relpath}"],
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        return None
+    return result.stdout
+
+
+@writing_app.command("standard")
+def writing_standard(
+    scope: WritingScope = typer.Option(WritingScope.communication, "--scope"),
+    format: WritingFormat = typer.Option(WritingFormat.text, "--format"),
+) -> None:
+    """Emit the writing standard.
+
+    ``--scope communication`` (default) is the zero-config path: it reads only the
+    vendored package data and never resolves a repo, loads config, or touches the
+    index/git. ``--scope doc`` appends the doc-editing addendum and, when a repo
+    resolves, a short freeze-contract summary of the active region kinds.
+    """
+    body = load_communication_standard()
+    version = standard_version()
+
+    if scope is WritingScope.communication:
+        if format is WritingFormat.json:
+            _echo_json({"scope": "communication", "standard_version": version, "body": body})
+        else:
+            typer.echo(body)
+        return
+
+    addendum = load_doc_addendum()
+    doc_body = f"{body}\n\n{addendum}"
+    repo_root = _writing_repo_root(Path("."))
+    freeze_kinds: list[str] | None = None
+    note: str | None = None
+    if repo_root is not None:
+        freeze_kinds = _active_region_kinds(load_config(repo_root))
+    else:
+        note = "no docgraph repo resolved; freeze-contract summary omitted"
+
+    if format is WritingFormat.json:
+        payload: JsonObject = {
+            "scope": "doc",
+            "standard_version": version,
+            "body": doc_body,
+        }
+        if freeze_kinds is not None:
+            payload["freeze_contract"] = cast(JsonValue, freeze_kinds)
+        if note is not None:
+            payload["note"] = note
+        _echo_json(payload)
+        return
+
+    lines = [doc_body]
+    if freeze_kinds is not None:
+        lines.append("\nFreeze contract (active region kinds):")
+        lines.extend(f"  - {kind}" for kind in freeze_kinds)
+    if note is not None:
+        lines.append(f"\nnote: {note}")
+    typer.echo("\n".join(lines))
+
+
+@writing_app.command("frozen-regions")
+def writing_frozen_regions(
+    file: str | None = typer.Argument(None),
+    repo: Path = typer.Option(Path("."), "--repo"),
+    json_output: bool = typer.Option(False, "--json"),
+) -> None:
+    """Print the frozen regions of a doc, or the active contract shape.
+
+    With FILE, computes ``compute_frozen_regions`` on the current text under this
+    repo's config and prints the region list. With no FILE, prints the contract
+    SHAPE — the region kinds active under this repo's config, without spans.
+
+    Note: ``linked_heading`` freezing is deferred to the index-backed surface (it
+    needs the full graph), so ``inbound_slugs`` is left ``None`` here and
+    ``dangling`` remains the backstop for referenced headings.
+    """
+    repo_root = _resolve_repo(repo)
+    cfg = load_config(repo_root)
+
+    if file is None:
+        kinds = _active_region_kinds(cfg)
+        if json_output:
+            _echo_json({"repo": str(repo_root), "active_region_kinds": kinds})
+        else:
+            typer.echo("active region kinds:")
+            for kind in kinds:
+                typer.echo(f"  - {kind}")
+        return
+
+    candidate = Path(file)
+    if not candidate.exists():
+        candidate = repo_root / file
+    if not candidate.exists():
+        _fail(f"file not found: {file}", code=2)
+    text = candidate.read_text(encoding="utf-8")
+    regions = compute_frozen_regions(text, cfg)
+
+    if json_output:
+        _echo_json({"file": file, "regions": [_frozen_region_json(r) for r in regions]})
+        return
+    if not regions:
+        typer.echo("no frozen regions")
+        return
+    for region in regions:
+        slug = region.slug or "-"
+        typer.echo(f"{region.kind}\t{region.line_start}-{region.line_end}\t{slug}\t{region.reason}")
+
+
+@writing_app.command("verify")
+def writing_verify(
+    base: str | None = typer.Option(None, "--base"),
+    repo: Path = typer.Option(Path("."), "--repo"),
+    json_output: bool = typer.Option(False, "--json"),
+) -> None:
+    """Verify that no frozen region changed in docs touched since a base ref.
+
+    Regions are matched across the base and head versions by (kind, slug) — never
+    by line range, since prose edits shift line numbers — and each matched region's
+    text slice is byte-compared. Modified, added, and removed regions are reported;
+    any difference fails with a non-zero exit.
+
+    An explicit ``--base`` that does not resolve is a hard failure (an on-demand
+    gate must not silently pass). A base inherited from
+    ``workflow.frontmatter_base`` that does not resolve is advisory: verification is
+    skipped and the command exits 0, mirroring ``enforce_frontmatter_on_touched``.
+    """
+    repo_root = _resolve_repo(repo)
+    cfg = load_config(repo_root)
+    explicit = base is not None
+    effective_base = base if base is not None else cfg.workflow.frontmatter_base
+
+    if not base_resolves(repo_root, effective_base):
+        message = f"base ref '{effective_base}' does not resolve"
+        if explicit:
+            _fail(message, code=1)
+        if json_output:
+            _echo_json(
+                {
+                    "ok": True,
+                    "skipped": True,
+                    "reason": "workflow_config",
+                    "base": effective_base,
+                    "message": f"{message}; verification skipped",
+                }
+            )
+        else:
+            typer.echo(f"advisory: {message}; verification skipped")
+        return
+
+    checked: list[str] = []
+    failures: list[JsonObject] = []
+    for rel in sorted(touched_md(repo_root, effective_base)):
+        base_text = _git_show(repo_root, effective_base, rel)
+        if base_text is None:
+            continue  # new file: no frozen contract existed at the base
+        head_path = repo_root / rel
+        if not head_path.exists():
+            continue  # deleted file: nothing to compare against head
+        head_text = head_path.read_text(encoding="utf-8")
+        base_map = {(r.kind, r.slug): r for r in compute_frozen_regions(base_text, cfg)}
+        head_map = {(r.kind, r.slug): r for r in compute_frozen_regions(head_text, cfg)}
+        checked.append(rel)
+        for key in sorted(base_map.keys() | head_map.keys(), key=lambda k: (k[0], k[1] or "")):
+            kind, slug = key
+            base_region = base_map.get(key)
+            head_region = head_map.get(key)
+            if base_region is not None and head_region is not None:
+                if _region_text(base_text, base_region) != _region_text(head_text, head_region):
+                    failures.append({"path": rel, "kind": kind, "slug": slug, "status": "modified"})
+            elif base_region is not None:
+                failures.append({"path": rel, "kind": kind, "slug": slug, "status": "removed"})
+            else:
+                failures.append({"path": rel, "kind": kind, "slug": slug, "status": "added"})
+
+    ok = not failures
+    if json_output:
+        _echo_json({"ok": ok, "base": effective_base, "checked": checked, "failures": failures})
+    elif ok:
+        typer.echo(f"ok: {len(checked)} doc(s) checked, no frozen-region changes")
+    else:
+        for failure in failures:
+            slug_text = failure["slug"] or "-"
+            typer.echo(
+                f"FROZEN {failure['status']} {failure['kind']} {failure['path']} {slug_text}"
+            )
+    if not ok:
+        raise typer.Exit(code=1)
