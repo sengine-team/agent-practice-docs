@@ -22,6 +22,14 @@ Level: I1
 
 ## Active bets
 
+- **Native writing standard + freeze contract** (`draft`, 2026-07-11) — make
+  docgraph the source of truth for the writing standard: ship the standard as
+  package data, derive the machine-region freeze contract from parser spans +
+  config, and expose `communication` (zero-config) and `doc` scopes over CLI +
+  MCP. The docgraph side (Tasks 1–6) landed 2026-07-11; the writing-docs plugin
+  consumer step is pending (shared-devtools has unrelated work in flight). See
+  [the design spec](../specs/2026-07-11-writing-standard-integration-design.md)
+  and [the implementation plan](../plans/2026-07-11-writing-standard-integration-plan.md).
 - **Context-aware handoff timing policy** (`proposed`, 2026-07-03) — prevent
   handoff churn by teaching agents that a commit alone does not require a
   successor handoff. The policy should work in both Claude Code and Codex, prefer

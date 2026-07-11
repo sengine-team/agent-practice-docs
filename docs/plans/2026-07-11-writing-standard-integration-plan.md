@@ -65,8 +65,8 @@ Load-bearing invariants:
 - out: three go/no-go answers that shape Tasks 2–7
 
 **Steps:**
-- [ ] Confirm span extraction: prototype `metadata_span(text)` and `agent_index_span(text)` returning 1-based inclusive line ranges from the same scan `_parse_metadata`/`_parse_agent_index` already do. Verify against a doc with fenced look-alikes and a doc with frontmatter but no Agent Index.
-- [ ] Confirm hermetic MCP path: prototype a FastMCP tool that returns package data **without** calling `resolve_repo`; run it against a server built over a non-git dir and confirm no `RepoResolutionError`.
+- [x] Confirm span extraction: prototype `metadata_span(text)` and `agent_index_span(text)` returning 1-based inclusive line ranges from the same scan `_parse_metadata`/`_parse_agent_index` already do. Verify against a doc with fenced look-alikes and a doc with frontmatter but no Agent Index.
+- [x] Confirm hermetic MCP path: prototype a FastMCP tool that returns package data **without** calling `resolve_repo`; run it against a server built over a non-git dir and confirm no `RepoResolutionError`.
 - [ ] Wire the decided cross-repo model (runtime authority + pinned fallback, C4): confirm shared-devtools cannot see docgraph's tree at build time; stamp the vendored core with `standard_version` + sha256; add the drift test that fails when the pin is behind. No live fetch, no CI dependency on docgraph. Record in the spec's Resolution section.
 
 ---
@@ -82,10 +82,10 @@ Load-bearing invariants:
 - out: `metadata_span(text) -> tuple[int,int] | None`, `agent_index_span(text) -> tuple[int,int] | None` (1-based inclusive), plus reuse of `ParsedHeading.line/end_line`
 
 **Steps:**
-- [ ] Add span helpers that share the existing fence/terminator/heading logic; do not change `_parse_metadata`/`_parse_agent_index` signatures.
-- [ ] Frontmatter span = the `---` open line through the closing `---`; return `None` when unclosed.
-- [ ] Agent Index span = the `## Agent Index` heading line through the last bullet before the block terminator.
-- [ ] Tests: fenced `---` that is not frontmatter; Agent Index inside a code fence (must be ignored, matching `_parse_agent_index`); doc with neither.
+- [x] Add span helpers that share the existing fence/terminator/heading logic; do not change `_parse_metadata`/`_parse_agent_index` signatures.
+- [x] Frontmatter span = the `---` open line through the closing `---`; return `None` when unclosed.
+- [x] Agent Index span = the `## Agent Index` heading line through the last bullet before the block terminator.
+- [x] Tests: fenced `---` that is not frontmatter; Agent Index inside a code fence (must be ignored, matching `_parse_agent_index`); doc with neither.
 
 ---
 
@@ -101,11 +101,11 @@ Load-bearing invariants:
 - out: `load_communication_standard()`, `load_avoided_words()`, `load_doc_addendum()`, `standard_version()` — all via `importlib.resources.files("docgraph.writing.data")`
 
 **Steps:**
-- [ ] Extract the **communication core** from the plugin's `readability-rule.md`: the audience frame, the six criteria, fidelity — **excluding** plugin-operational sections (convention-file deferral, staging instructions, Provenance). Those stay in the plugin (R4).
-- [ ] Copy `avoided-words.md` verbatim as canonical; add `standard_version` frontmatter to both new canonical files.
-- [ ] Implement loaders with `importlib.resources`; surface `standard_version` from every loader.
-- [ ] Add a wheel-inclusion test (build or importlib check) proving `data/*.md` ships in the installed package.
-- [ ] Assert `src/docgraph/writing/data/*.md` is never picked up by docgraph's own index (discovery roots don't reach `src/`; add a regression assertion).
+- [x] Extract the **communication core** from the plugin's `readability-rule.md`: the audience frame, the six criteria, fidelity — **excluding** plugin-operational sections (convention-file deferral, staging instructions, Provenance). Those stay in the plugin (R4).
+- [x] Copy `avoided-words.md` verbatim as canonical; add `standard_version` frontmatter to both new canonical files.
+- [x] Implement loaders with `importlib.resources`; surface `standard_version` from every loader.
+- [x] Add a wheel-inclusion test (build or importlib check) proving `data/*.md` ships in the installed package.
+- [x] Assert `src/docgraph/writing/data/*.md` is never picked up by docgraph's own index (discovery roots don't reach `src/`; add a regression assertion).
 
 ---
 
@@ -120,11 +120,11 @@ Load-bearing invariants:
 - out: `FrozenRegion(kind, line_start, line_end, slug, reason)`
 
 **Steps:**
-- [ ] `frontmatter` region from `metadata_span`; present when the `---` fence opens.
-- [ ] `agent_index` region from `agent_index_span`; present when `cfg.convention == "agent-index"`.
-- [ ] `required_heading` regions from `cfg.workflow.required_sections.get(kind, [])` (**not** `cfg.required_sections`), gated on `cfg.workflow.enabled` — **decided: honor the gate** so the freeze set exactly mirrors what `missing_section` enforces and the two can never disagree (R6). Region spans the **heading line only** (R8).
-- [ ] `linked_heading` regions from heading slugs referenced by `#slug` elsewhere in the graph; best-effort, heading line only.
-- [ ] Tests: `Config()` defaults freeze frontmatter + Agent Index, empty required set; `workflow.required_sections={spec:[...]}` (with the gate decision applied) yields a `required_heading` region for a `kind: spec` doc; unparseable input still yields the frontmatter region when the fence is intact.
+- [x] `frontmatter` region from `metadata_span`; present when the `---` fence opens.
+- [x] `agent_index` region from `agent_index_span`; present when `cfg.convention == "agent-index"`.
+- [x] `required_heading` regions from `cfg.workflow.required_sections.get(kind, [])` (**not** `cfg.required_sections`), gated on `cfg.workflow.enabled` — **decided: honor the gate** so the freeze set exactly mirrors what `missing_section` enforces and the two can never disagree (R6). Region spans the **heading line only** (R8).
+- [x] `linked_heading` regions from heading slugs referenced by `#slug` elsewhere in the graph; best-effort, heading line only.
+- [x] Tests: `Config()` defaults freeze frontmatter + Agent Index, empty required set; `workflow.required_sections={spec:[...]}` (with the gate decision applied) yields a `required_heading` region for a `kind: spec` doc; unparseable input still yields the frontmatter region when the fence is intact.
 
 ---
 
@@ -139,11 +139,11 @@ Load-bearing invariants:
 - out: a new `writing_app` registered via `app.add_typer(writing_app, name="writing")`
 
 **Steps:**
-- [ ] Register `writing_app` alongside `migrate-docs`/`handoff`/`doctor`.
-- [ ] `standard --scope communication`: read package data only; **do not** call `_resolve_repo`/`load_config` (C2). `--scope doc` appends the addendum and, when a repo resolves, a freeze summary.
-- [ ] `frozen-regions FILE`: print `FrozenRegion` list (JSON) for one doc; no FILE prints the active region *kinds* under this repo's config.
-- [ ] `writing verify --base <ref>`: match regions by slug/kind across base and head (line numbers shift under edits — R8), byte-compare each matched region, fail on any diff. **Unresolvable-base behavior decided — split by intent (R5):** an explicit `--base` that does not resolve → hard-fail non-zero (it is an on-demand gate; a silent pass is a false green); a base inherited from the config default that does not resolve → advisory `workflow_config` + no-op, matching `enforce_frontmatter_on_touched`. Drop the spec's "matching `enforce_frontmatter_on_touched`" claim for the explicit case — it deliberately diverges.
-- [ ] Tests: `standard --scope communication` from a non-git temp dir returns body + `standard_version` (C2 guard); verify fails on an altered frozen region and passes when only prose changed.
+- [x] Register `writing_app` alongside `migrate-docs`/`handoff`/`doctor`.
+- [x] `standard --scope communication`: read package data only; **do not** call `_resolve_repo`/`load_config` (C2). `--scope doc` appends the addendum and, when a repo resolves, a freeze summary.
+- [x] `frozen-regions FILE`: print `FrozenRegion` list (JSON) for one doc; no FILE prints the active region *kinds* under this repo's config.
+- [x] `writing verify --base <ref>`: match regions by slug/kind across base and head (line numbers shift under edits — R8), byte-compare each matched region, fail on any diff. **Unresolvable-base behavior decided — split by intent (R5):** an explicit `--base` that does not resolve → hard-fail non-zero (it is an on-demand gate; a silent pass is a false green); a base inherited from the config default that does not resolve → advisory `workflow_config` + no-op, matching `enforce_frontmatter_on_touched`. Drop the spec's "matching `enforce_frontmatter_on_touched`" claim for the explicit case — it deliberately diverges.
+- [x] Tests: `standard --scope communication` from a non-git temp dir returns body + `standard_version` (C2 guard); verify fails on an altered frozen region and passes when only prose changed.
 
 ---
 
@@ -158,9 +158,9 @@ Load-bearing invariants:
 - out: tools `docgraph_writing_standard(scope, repo)`, `docgraph_writing_frozen_regions(file, repo)`; resources `docgraph://writing/communication-standard`, `docgraph://writing/avoided-words`, `docgraph://writing/frozen-regions`; prompt `communication-standard`
 
 **Steps:**
-- [ ] Register the `communication` tool/resource/prompt from static package data with **no `resolve_repo` call** on the communication path (R2, C2). Add them to the registration-callable guard block.
-- [ ] `doc`-scope / `frozen-regions` tools resolve a repo (via existing `resolve_repo`) and derive regions; on no repo, return the `communication` body + empty freeze list with a clear message rather than raising (spec error-handling).
-- [ ] Test: build a server over an empty/non-git dir and resolve the communication resource + tool + prompt without error (the MCP half of C2).
+- [x] Register the `communication` tool/resource/prompt from static package data with **no `resolve_repo` call** on the communication path (R2, C2). Add them to the registration-callable guard block.
+- [x] `doc`-scope / `frozen-regions` tools resolve a repo (via existing `resolve_repo`) and derive regions; on no repo, return the `communication` body + empty freeze list with a clear message rather than raising (spec error-handling).
+- [x] Test: build a server over an empty/non-git dir and resolve the communication resource + tool + prompt without error (the MCP half of C2).
 
 ---
 

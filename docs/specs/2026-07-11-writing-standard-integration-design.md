@@ -76,20 +76,20 @@ src/docgraph/writing/
     doc-editing-addendum.md      # freeze-contract explainer + fact-preservation ledger
 ```
 
-`communication-standard.md` and `avoided-words.md` are the canonical originals. The writing-docs plugin's `readability-rule.md` / `avoided-words.md` become **generated vendors** of these files, with a sync check in shared-devtools' dist pipeline (the same pattern the repo already uses to vendor `dist/claude-*`). Canonical lives in docgraph; the plugin carries a copy for standalone use and a test asserts they match.
+`communication-standard.md` and `avoided-words.md` are the canonical originals. The delivered cross-repo model is **runtime authority + pinned offline fallback** (as decided in the plan, R3/C4): there is *no* live byte-match between the two separate repos. Inside a docgraph repo the plugin queries `docgraph writing standard` at runtime — docgraph is the real single source when it is present. The plugin's vendored `readability-rule.md` / `avoided-words.md` are an **offline fallback only**, stamped with the canonical `standard_version` + a content hash (sha256). The sync/drift check lives in shared-devtools' pipeline as an **internal pin-consistency check** — it fails the plugin's build when the pinned `standard_version`/hash falls behind docgraph's canonical; it is *not* a live cross-repo fetch and adds no build-time dependency on a docgraph checkout. "Single source of truth" therefore means authoritative-when-present, pinned-when-absent.
 
 Each standard file carries a `standard_version` integer in its own frontmatter. `standard.py` reads it and every exposure surfaces it, so a consumer can detect a stale vendored copy.
 
 ### Layer 2 — The freeze contract, derived from config
 
-Add `compute_frozen_regions(text: str, cfg: Config) -> list[FrozenRegion]` to `standard.py`. It reports the regions a rewrite must leave byte-for-byte, computed from the parser and config — never hand-listed:
+Add `compute_frozen_regions(text: str, cfg: Config) -> list[FrozenRegion]` to `standard.py`. It reports the regions a rewrite must leave byte-for-byte, computed from the parser and config — never hand-listed. The block spans come from **new derivation helpers** added alongside the existing parsers (`parse._parse_metadata` / `_parse_agent_index` return attribute dicts with *no* line spans, so this is new code, not a read of existing output): `metadata_span(text)` and `agent_index_span(text)`, each returning a 1-based inclusive line range (or `None`) from the same scan the parsers already do. Heading regions reuse `ParsedHeading.line`.
 
 | Region | Source | Present when |
 |---|---|---|
-| YAML frontmatter block | `parse._parse_metadata` line span | Doc opens with a `---` fence |
-| `## Agent Index` heading + bullet block | `parse._parse_agent_index` span | `cfg.convention == "agent-index"` |
-| Required-section headings | `cfg.required_sections[kind]` | Doc's `kind` has required sections |
-| Inbound-linked headings | heading slugs referenced by `#slug` elsewhere in the graph | Best-effort; `dangling` is the backstop |
+| YAML frontmatter block | new `parse.metadata_span(text)` helper | Doc opens with a `---` fence that closes |
+| `## Agent Index` heading + bullet block | new `parse.agent_index_span(text)` helper | `cfg.convention == "agent-index"` |
+| Required-section headings | `ParsedHeading.line` for slugs in `cfg.workflow.required_sections[kind]` | `cfg.workflow.enabled` and doc's `kind` has required sections |
+| Inbound-linked headings | `ParsedHeading.line` for slugs referenced by `#slug` elsewhere in the graph | Best-effort; `dangling` is the backstop |
 
 ```python
 @dataclass
@@ -101,7 +101,7 @@ class FrozenRegion:
     reason: str        # human-readable why-frozen, for the editor's ledger
 ```
 
-Because `load_config` returns `Config()` when no `docgraph.toml` exists, the derivation runs with defaults (`convention = "agent-index"`, `required_sections = {}`): frontmatter and any Agent Index block are still frozen, required-heading freezing is simply empty. **No toml is required for a usable freeze contract.**
+Because `load_config` returns `Config()` when no `docgraph.toml` exists, the derivation runs with defaults (`convention = "agent-index"`, `workflow.enabled = False`, `workflow.required_sections = {}`): frontmatter and any Agent Index block are still frozen, required-heading freezing is simply empty. Required-heading freezing is gated on `cfg.workflow.enabled` (as decided in the plan's R6) so the freeze set mirrors exactly what the `missing_section` check enforces — the two can never disagree. **No toml is required for a usable freeze contract.**
 
 ### Layer 3 — Exposure over CLI and MCP
 
@@ -129,7 +129,7 @@ docgraph writing verify   [--base GITREF] [--repo PATH] [--json]
   - `docgraph://writing/frozen-regions` (repo-scoped)
 - Prompt: `communication-standard` — one-shot injection of the `communication` scope for a client that wants it as a system-level frame.
 
-The `communication` tool, resource, and prompt are served from **static package data and registered independently of `Tools.get`/the index**, so they resolve even when the repo has no docgraph index, no `docgraph.toml`, and no markdown. This is the MCP half of the zero-config requirement (G3): `build_server(repo)` registers the communication surfaces before, and without dependence on, the index-backed tools.
+The `communication` tool, resource, and prompt are served from **static package data and must not call `repo.resolve_repo`**, so they resolve even when the repo has no docgraph index, no `docgraph.toml`, and no `.git` ancestor. The actual zero-config blocker is `resolve_repo`: it *raises* `RepoResolutionError` whenever there is no `.git` ancestor, so any surface that touches it fails hard in a non-repo directory — that, not `Tools.get`, is what the `communication` path must bypass. This is the MCP half of the zero-config requirement (G3): `build_server(repo)` registers the communication surfaces from static data on a code path that never reaches `resolve_repo`, ahead of and independent of the index-backed tools (which do resolve a repo).
 
 ### The writing-docs plugin becomes a consumer
 
@@ -147,13 +147,15 @@ The two systems form a loop, not two disconnected tools:
 2. **Verify** — the pass *touched* the file, tripping `enforce_frontmatter_on_touched`; `missing_frontmatter` confirms metadata survived, `field_conflict` confirms frontmatter and Agent Index still agree, `dangling` confirms no heading rename orphaned an anchor, and `writing verify --base <ref>` confirms every frozen region is byte-identical.
 3. **Gate** — `docgraph check --strict` (plus `writing verify`) is the objective pass/fail on whether the editor honored the contract. The editor *preserves*; docgraph *proves* preservation. Neither trusts the other.
 
+**Precondition (R7):** the `missing_frontmatter` step (and the `enforce_frontmatter_on_touched` "touched" trip that drives it) fires *only* when both `cfg.workflow.enabled` **and** `cfg.workflow.enforce_frontmatter_on_touched` are on — both default to **off**, and this repo opts in via its `docgraph.toml`. For a consuming repo running defaults, that step is silent; the always-on backstops there are `dangling` and `field_conflict` (which need no workflow config) plus the new `writing verify`. Do not assume `missing_frontmatter` protection in a repo that has not opted in.
+
 ## Error handling
 
 - **No repo / no `docgraph.toml`, `communication` scope:** succeeds with defaults. Never errors on a missing config — that is the whole point of the scope.
 - **No repo, `doc` scope or `frozen-regions`:** emit a clear message that the freeze contract needs a repo, and still return the `communication` body plus an empty freeze list, rather than failing hard.
 - **Unparseable target file** (`frozen-regions FILE`): return the frontmatter freeze region if the `---` fence is intact; warn that heading/Agent-Index regions could not be located, so the editor errs toward freezing more, not less.
 - **Stale vendored plugin copy:** the `standard_version` mismatch surfaces in the plugin's output and fails the shared-devtools sync test; it never silently serves an old rule.
-- **`writing verify` with an unresolvable base ref:** exit non-zero with the resolution error, matching how `enforce_frontmatter_on_touched` already reports an unresolvable `frontmatter_base` via `workflow_config`.
+- **`writing verify` with an unresolvable base ref:** split by intent (decided in the plan, R5). An **explicit** `--base` that does not resolve → **hard-fail non-zero** with the resolution error: `verify` is an on-demand gate, so a silent pass would be a false green. A base **inherited from the config default** (`cfg.workflow.frontmatter_base`) that does not resolve → **advisory + exit 0** (no-op), which *is* the behavior `enforce_frontmatter_on_touched` already has (it emits an advisory `workflow_config` issue and does not compare). Note the deliberate divergence: the explicit case is the opposite of `enforce_frontmatter_on_touched`, which advisories-and-no-ops rather than hard-failing.
 - **MCP communication surface when the index is cold:** served from static data, so it returns normally; index errors are confined to the index-backed tools.
 
 ## Testing
@@ -162,17 +164,17 @@ The two systems form a loop, not two disconnected tools:
 - **Config-default derivation:** `compute_frozen_regions` on a frontmatter+Agent Index doc under `Config()` (no toml) freezes both blocks; required-heading set is empty.
 - **Config-driven derivation:** with `required_sections = {spec: ["Adversarial Review"]}`, that heading appears as a `required_heading` region for a `kind: spec` doc.
 - **Scope superset:** the `doc` body contains the `communication` body verbatim (guards against drift).
-- **Vendored-copy parity:** shared-devtools test asserts the plugin's `readability-rule.md` / `avoided-words.md` byte-match docgraph's canonical files (or the generated vendor of them).
+- **Pin consistency:** a shared-devtools test asserts the plugin's vendored copy carries the current canonical `standard_version` + content hash (an internal pin check, not a live fetch of docgraph's tree); it fails the build when the pin falls behind.
 - **Freeze survival:** `writing verify --base <ref>` fails when a frozen region is altered and passes when only prose changed — driven by a fixture with a before/after edit.
 - **MCP registration:** communication tool, resource, and prompt resolve on a server built over an empty/indexless repo.
 - **Round-trip regression:** the existing parse/indexer suite (72 tests) still passes; no parse-contract change.
 
 ## Adversarial Review
 
-- **Two sources of truth despite the goal.** The plugin lives in a different repo (shared-devtools), so a copy of the standard must exist there for standalone use. If the sync check is weak, the copies drift and the "single source of truth" claim is false in practice. Mitigation: canonical-in-docgraph + generated vendor + a byte-match test that fails the dist build; treat the plugin copy as build output, never hand-edited.
+- **Two sources of truth despite the goal.** The plugin lives in a different repo (shared-devtools), so a copy of the standard must exist there for standalone use. If the pin check is weak, the copies drift and the "single source of truth" claim is false in practice. Mitigation: runtime authority (the plugin queries `docgraph writing standard` live inside a docgraph repo) + a pinned offline fallback stamped with `standard_version` + sha256 + a pin-consistency test that fails the dist build when the pin falls behind; treat the plugin copy as pinned build output, never hand-edited.
 - **`frozen-regions` is only as good as the parser.** If the editor trusts the region list and the parser misses a machine region (a metadata dialect docgraph doesn't parse), the editor may rewrite something a *different* tool consumes. Mitigation: the list is advisory-to-freeze-more, never freeze-less; `dangling`/`field_conflict` remain independent backstops; document that the contract covers only what docgraph itself parses.
 - **Zero-config scope invites scope creep.** Once `communication` resolves anywhere, it is tempting to make docgraph a general "writing standard server" and accrete rules. Mitigation: the content is frozen to the readability rule's six criteria plus avoided-words; new rules require a `standard_version` bump and a spec, not an ad-hoc edit.
-- **MCP surface coupling.** Registering resources/prompts is new for this server (all-tools today). If the communication surface accidentally depends on `Tools.get`, the zero-config guarantee silently breaks the first time someone points the server at an unindexed repo. Mitigation: an explicit test that builds a server over an empty dir and resolves the communication resource; keep registration ordered before index-backed tools.
+- **MCP surface coupling.** Registering resources/prompts is new for this server (all-tools today). If the communication surface accidentally calls `repo.resolve_repo` (directly or through an index-backed helper), the zero-config guarantee breaks *hard* — `resolve_repo` raises `RepoResolutionError` the first time someone points the server at a directory with no `.git` ancestor. Mitigation: keep the communication path free of `resolve_repo`; an explicit test that builds a server over an empty non-git dir and resolves the communication resource/tool/prompt; keep registration ordered before index-backed tools.
 - **Heading-rename residue.** `linked_heading` freezing is best-effort (it can't see links in repos docgraph doesn't index, e.g. a sibling codebase). A rename can still orphan an out-of-graph anchor. Mitigation: this is unchanged from today; `dangling` covers in-graph links and the editor's own grep covers the local file. We state the limit rather than claim total coverage.
 - **Precedence divergence resurfaces.** Because Agent Index still wins over frontmatter, a doc with both must have both frozen — the derivation already does this, but a future flip to frontmatter-wins must keep both on the freeze list. Mitigation: freeze both blocks regardless of precedence; note the coupling here so a precedence change doesn't silently narrow the freeze set.
 - **Rejected alternative — ship the editor in docgraph.** Considered making `docgraph writing edit` dispatch a rewrite. Rejected: it puts an LLM agent and a model dependency inside a deterministic graph tool, and duplicates the plugin's judgment layer. docgraph stays data + contract + verification.
@@ -180,4 +182,10 @@ The two systems form a loop, not two disconnected tools:
 
 ## Resolution
 
-_Draft._ When accepted: set frontmatter + Agent Index `Status: accepted`, record the approving session or PR here, and link this spec from the intent-map and an implementation plan under `docs/plans/`. When superseded: set `Status: retired` and route through `doc-retirer`.
+_Draft._
+
+- **Docgraph side landed 2026-07-11** (see the writing-standard commits on `main`): the standard ships as package data (`src/docgraph/writing/`), `compute_frozen_regions`/`FrozenRegion` derive the freeze contract from parser spans + config, the `writing` CLI group is live, and the MCP tools/resources/prompt are exposed. This corresponds to plan Tasks 1–6.
+- **Pending follow-up:** the writing-docs plugin consumer step (plan Task 7) is not yet done — the plugin repo (shared-devtools) has unrelated uncommitted work in flight, so the pinned-consumer inversion is deferred until that settles.
+- **Acceptance pending the plugin-consumer step.**
+
+When accepted: set frontmatter + Agent Index `Status: accepted`, record the approving session or PR here, and link this spec from the intent-map and an implementation plan under `docs/plans/`. When superseded: set `Status: retired` and route through `doc-retirer`.
