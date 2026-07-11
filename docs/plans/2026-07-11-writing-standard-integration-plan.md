@@ -67,7 +67,7 @@ Load-bearing invariants:
 **Steps:**
 - [x] Confirm span extraction: prototype `metadata_span(text)` and `agent_index_span(text)` returning 1-based inclusive line ranges from the same scan `_parse_metadata`/`_parse_agent_index` already do. Verify against a doc with fenced look-alikes and a doc with frontmatter but no Agent Index.
 - [x] Confirm hermetic MCP path: prototype a FastMCP tool that returns package data **without** calling `resolve_repo`; run it against a server built over a non-git dir and confirm no `RepoResolutionError`.
-- [ ] Wire the decided cross-repo model (runtime authority + pinned fallback, C4): confirm shared-devtools cannot see docgraph's tree at build time; stamp the vendored core with `standard_version` + sha256; add the drift test that fails when the pin is behind. No live fetch, no CI dependency on docgraph. Record in the spec's Resolution section.
+- [x] Wire the decided cross-repo model (runtime authority + pinned fallback, C4): confirm shared-devtools cannot see docgraph's tree at build time; stamp the vendored core with `standard_version` + sha256; add the drift test that fails when the pin is behind. No live fetch, no CI dependency on docgraph. Record in the spec's Resolution section.
 
 ---
 
@@ -175,9 +175,9 @@ Load-bearing invariants:
 - out: plugin rule assembled as `plugin-header + shared-core`; skill queries docgraph when inside a docgraph repo
 
 **Steps:**
-- [ ] Reshape `readability-rule.md` as plugin-header (staging, convention deferral, Provenance) over the shared communication core; stamp the core with the pinned `standard_version` + sha256 (C4). Same for `avoided-words.md`.
-- [ ] In a docgraph repo: `edit-for-readability` calls `docgraph writing frozen-regions <file>` + `docgraph writing standard --scope doc` and passes the region list + standard to `readability-editor`. Outside a docgraph repo: fall back to the vendored copy (behavior unchanged).
-- [ ] Add the drift test: fail the shared-devtools build when the pinned `standard_version`/hash is behind docgraph's canonical. This is a **pin check**, not a live fetch — the mechanism chosen in Task 1 (C4).
+- [x] Reshape `readability-rule.md` as plugin-header (staging, convention deferral, Provenance) over the shared communication core; stamp the core with the pinned `standard_version` + sha256 (C4). Same for `avoided-words.md`.
+- [x] In a docgraph repo: `edit-for-readability` calls `docgraph writing frozen-regions <file>` + `docgraph writing standard --scope doc` and passes the region list + standard to `readability-editor`. Outside a docgraph repo: fall back to the vendored copy (behavior unchanged).
+- [x] Add the drift test: fail the shared-devtools build when the pinned `standard_version`/hash is behind docgraph's canonical. This is a **pin check**, not a live fetch — the mechanism chosen in Task 1 (C4).
 
 ---
 
@@ -187,6 +187,6 @@ Load-bearing invariants:
 - modified: `docs/specs/2026-07-11-writing-standard-integration-design.md`, intent-map (link this plan)
 
 **Steps:**
-- [ ] Fix the spec's verified inaccuracies from the red-team: parser has no spans (R1), `resolve_repo` raises (R2), cross-repo sync has no live path (R3), `cfg.workflow.required_sections` + `workflow.enabled` gate (R6), and the `writing verify` / `enforce_frontmatter_on_touched` error-handling mismatch (R5).
-- [ ] Note in the spec that the "closed verification loop" requires `workflow.enabled` + `enforce_frontmatter_on_touched` (both off by default; on in this repo) so `missing_frontmatter` only fires in opted-in repos (R7).
-- [ ] Run the full suite (72-test parse/indexer baseline stays green — C1); set the spec `Status: accepted` and record the approving session/PR.
+- [x] Fix the spec's verified inaccuracies from the red-team: parser has no spans (R1), `resolve_repo` raises (R2), cross-repo sync has no live path (R3), `cfg.workflow.required_sections` + `workflow.enabled` gate (R6), and the `writing verify` / `enforce_frontmatter_on_touched` error-handling mismatch (R5).
+- [x] Note in the spec that the "closed verification loop" requires `workflow.enabled` + `enforce_frontmatter_on_touched` (both off by default; on in this repo) so `missing_frontmatter` only fires in opted-in repos (R7).
+- [x] Run the full suite (72-test parse/indexer baseline stays green — C1); set the spec `Status: accepted` and record the approving session/PR.

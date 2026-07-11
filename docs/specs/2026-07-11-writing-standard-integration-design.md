@@ -1,5 +1,5 @@
 ---
-Status: draft
+Status: accepted
 Owner: agentic-docs-maintainer
 Created: 2026-07-11
 Last verified: 2026-07-11
@@ -13,7 +13,7 @@ Supersedes: N/A
 ## Agent Index
 
 - **Kind:** spec
-- **Status:** draft
+- **Status:** accepted
 - **Level:** C1
 - **Last verified:** 2026-07-11
 - **Audience:** decision-record
@@ -182,10 +182,10 @@ The two systems form a loop, not two disconnected tools:
 
 ## Resolution
 
-_Draft._
+_Accepted 2026-07-11 — implemented end-to-end via subagent-driven development across parallel worktrees, rebase-merged into `main`._
 
-- **Docgraph side landed 2026-07-11** (see the writing-standard commits on `main`): the standard ships as package data (`src/docgraph/writing/`), `compute_frozen_regions`/`FrozenRegion` derive the freeze contract from parser spans + config, the `writing` CLI group is live, and the MCP tools/resources/prompt are exposed. This corresponds to plan Tasks 1–6.
-- **Pending follow-up:** the writing-docs plugin consumer step (plan Task 7) is not yet done — the plugin repo (shared-devtools) has unrelated uncommitted work in flight, so the pinned-consumer inversion is deferred until that settles.
-- **Acceptance pending the plugin-consumer step.**
+- **Docgraph side (plan Tasks 1–6, 8):** the standard ships as package data (`src/docgraph/writing/`); `compute_frozen_regions`/`FrozenRegion` derive the freeze contract from the new `parse.metadata_span`/`agent_index_span` helpers + config; the `writing` CLI group (`standard`, `frozen-regions`, `verify`) is live with split-by-intent base handling; and the MCP tools/resources/prompt are exposed with the communication surface bypassing `resolve_repo` for zero config. `check --strict` is clean, 957 tests pass, basedpyright strict is clean with no baseline.
+- **Plugin side (plan Task 7, in shared-devtools):** the writing-docs plugin now consumes docgraph's standard — a vendored `communication-standard.vendored.md` pinned to `standard_version: 1` + sha256, byte-identical to docgraph's `load_communication_standard()` (verified cross-repo), with the SKILL wired to query `docgraph writing frozen-regions`/`standard --scope doc` at runtime and fall back to the vendored copy off-repo. An internal pin-consistency test guards drift.
+- **Linked** from `docs/context/intent-map.md` and the plan at `docs/plans/2026-07-11-writing-standard-integration-plan.md`.
 
-When accepted: set frontmatter + Agent Index `Status: accepted`, record the approving session or PR here, and link this spec from the intent-map and an implementation plan under `docs/plans/`. When superseded: set `Status: retired` and route through `doc-retirer`.
+When superseded: set `Status: retired` and route through `doc-retirer`.
