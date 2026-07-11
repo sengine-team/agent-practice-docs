@@ -82,6 +82,7 @@ class _EmbedState:
     model: _SentenceModel | None = None
     daemon_device: str | None = None
     last_error: str | None = None
+    degraded_reason: str | None = None
 
 
 _STATE = _EmbedState()
@@ -195,6 +196,50 @@ def last_semantic_error() -> str | None:
 
 def _set_last_semantic_error(value: str | None) -> None:
     _STATE.last_error = value
+
+
+def device_policy() -> str:
+    """Requested device policy from DOCGRAPH_EMBED_DEVICE ("auto"|"cuda"|"cpu", default "auto").
+
+    An unknown value degrades to "auto" with a logged warning (never raises).
+    """
+    raw = os.environ.get("DOCGRAPH_EMBED_DEVICE", "").strip().lower()
+    if raw == "":
+        return "auto"
+    if raw in {"auto", "cuda", "cpu"}:
+        return raw
+    logger.warning("embed: unknown DOCGRAPH_EMBED_DEVICE=%r — falling back to 'auto'", raw)
+    return "auto"
+
+
+def last_degraded_reason() -> str | None:
+    """Reason the loader degraded to CPU under the 'auto' policy, or None when not degraded."""
+    return _STATE.degraded_reason
+
+
+def unload() -> None:
+    """Drop the in-process model from the device and reset load state.
+
+    No-op when nothing is loaded. Resets ``_load_attempted`` so a later ``ensure_loaded()``
+    reloads cleanly, frees the device allocator via ``torch.cuda.empty_cache()`` when torch is
+    present, and clears the degraded-reason marker. Deliberately does NOT touch
+    ``last_semantic_error`` — an unload is not a load failure.
+    """
+    global _load_attempted
+    if _STATE.model is None:
+        # Already unloaded (or never loaded in-process): nothing to release.
+        return
+    _STATE.model = None
+    _set_available(False)
+    _set_model_revision("unknown")
+    _load_attempted = False
+    _STATE.degraded_reason = None
+    torch = _import_torch()
+    if torch is not None:
+        try:
+            torch.cuda.empty_cache()
+        except Exception as exc:  # pragma: no cover - defensive; empty_cache should not raise
+            logger.debug("embed: torch.cuda.empty_cache() during unload failed: %s", exc)
 
 
 _serving_fallback: str | None = None
@@ -452,12 +497,48 @@ def _configure_model_cache() -> Path | None:
     return cache
 
 
+def _construct_model(
+    sentence_transformer: Callable[..., object],
+    device: str,
+    cache_folder: Path | None,
+) -> _SentenceModel:
+    """Build (and type-guard) a SentenceTransformer instance on the given device."""
+    model_kwargs: dict[str, object] = {"torch_dtype": "float16"}
+    load_kwargs: dict[str, object] = {"device": device, "model_kwargs": model_kwargs}
+    if cache_folder is not None:
+        load_kwargs["cache_folder"] = str(cache_folder)
+    if _PINNED_REVISION is not None:
+        load_kwargs["revision"] = _PINNED_REVISION
+
+    model_candidate = sentence_transformer(MODEL_ID, **load_kwargs)
+    if not _is_sentence_model(model_candidate):
+        raise TypeError("SentenceTransformer instance does not expose the expected API")
+    return model_candidate
+
+
+def _select_device(policy: str, torch: _TorchModule) -> str | None:
+    """Resolve the initial load device from the requested policy.
+
+    Returns None when a hard requirement cannot be met (``cuda`` policy without CUDA); the
+    caller then records the error and skips the load. ``auto`` and ``cpu`` always resolve.
+    """
+    if policy == "cpu":
+        return "cpu"
+    if policy == "cuda":
+        if not torch.cuda.is_available():
+            return None
+        return "cuda"
+    # auto: prefer CUDA when visible, else CPU; CPU fallback on load failure is handled below.
+    return "cuda" if torch.cuda.is_available() else "cpu"
+
+
 def _load() -> bool:
     if os.environ.get("DOCGRAPH_DISABLE_SEMANTIC") == "1":
         logger.debug("embed: DOCGRAPH_DISABLE_SEMANTIC=1 — semantic disabled")
         _set_available(False)
         _set_model_revision("unknown")
         _STATE.model = None
+        _STATE.degraded_reason = None
         _set_last_semantic_error(None)
         return False
     try:
@@ -467,24 +548,46 @@ def _load() -> bool:
             logger.debug("embed: torch/sentence_transformers not installed — semantic disabled")
             _set_available(False)
             _STATE.model = None
+            _STATE.degraded_reason = None
             _set_last_semantic_error("semantic stack not installed (torch/sentence_transformers)")
             return False
 
         cache_folder = _configure_model_cache()
-        device = "cuda" if torch.cuda.is_available() else "cpu"
-        logger.info("embed: loading %s on %s (fp16, cache=%s)", MODEL_ID, device, cache_folder)
+        policy = device_policy()
+        device = _select_device(policy, torch)
+        if device is None:
+            # cuda policy with no CUDA: refuse to fall back (loud), no silent CPU path.
+            message = "DOCGRAPH_EMBED_DEVICE=cuda but CUDA is not available"
+            logger.warning("embed: %s — semantic disabled (no CPU fallback under cuda policy)", message)
+            _set_available(False)
+            _set_model_revision("unknown")
+            _STATE.model = None
+            _STATE.degraded_reason = None
+            _set_last_semantic_error(message)
+            return False
 
-        model_kwargs: dict[str, object] = {"torch_dtype": "float16"}
-        load_kwargs: dict[str, object] = {"device": device, "model_kwargs": model_kwargs}
-        if cache_folder is not None:
-            load_kwargs["cache_folder"] = str(cache_folder)
-        if _PINNED_REVISION is not None:
-            load_kwargs["revision"] = _PINNED_REVISION
+        logger.info(
+            "embed: loading %s on %s (policy=%s, fp16, cache=%s)",
+            MODEL_ID,
+            device,
+            policy,
+            cache_folder,
+        )
 
-        model_candidate = sentence_transformer(MODEL_ID, **load_kwargs)
-        if not _is_sentence_model(model_candidate):
-            raise TypeError("SentenceTransformer instance does not expose the expected API")
+        degraded_reason: str | None = None
+        try:
+            model_candidate = _construct_model(sentence_transformer, device, cache_folder)
+        except Exception as exc:
+            # Only 'auto' degrades to CPU; 'cuda' propagates to the error path (no silent CPU).
+            if policy != "auto" or device == "cpu":
+                raise
+            logger.warning("embed: cuda load failed (%s) — retrying on CPU", exc)
+            degraded_reason = f"cuda load failed: {exc}; running on CPU"
+            device = "cpu"
+            model_candidate = _construct_model(sentence_transformer, device, cache_folder)
+
         _STATE.model = model_candidate
+        _STATE.degraded_reason = degraded_reason
 
         # Resolve and record the actual revision from cache metadata.
         # Priority: (1) pinned revision we loaded with; (2) SHA in tokenizer path;
@@ -536,6 +639,7 @@ def _load() -> bool:
         _set_available(False)
         _set_model_revision("unknown")
         _STATE.model = None
+        _STATE.degraded_reason = None
         _set_last_semantic_error(f"model load failed: {exc}")
     return _STATE.available
 

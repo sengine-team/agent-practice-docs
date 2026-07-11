@@ -458,6 +458,103 @@ def test_embed_daemon_kill_command_exits_nonzero_on_failure(
     assert payload["reason"] == "recorded daemon command mismatch"
 
 
+def _ready_status() -> dict[str, object]:
+    return {
+        "state": "ready",
+        "resident": True,
+        "device": "cuda:0",
+        "device_policy": "auto",
+        "degraded_reason": None,
+        "error": None,
+    }
+
+
+def test_embed_daemon_up_echoes_status_and_exits_zero_when_ready(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from docgraph import embed_daemon
+
+    def _ensure_ready(wait: float, *, spawn: bool | None = None) -> dict[str, object]:
+        return _ready_status()
+
+    monkeypatch.setattr(embed_daemon, "ensure_ready", _ensure_ready, raising=False)
+
+    result = runner.invoke(app, ["embed-daemon", "up"])
+
+    assert result.exit_code == 0, result.output
+    payload = json.loads(result.output)
+    assert payload["state"] == "ready"
+    assert payload["resident"] is True
+
+
+@pytest.mark.parametrize("terminal_state", ["error", "unavailable"])
+def test_embed_daemon_up_exits_nonzero_on_terminal_state(
+    monkeypatch: pytest.MonkeyPatch, terminal_state: str
+) -> None:
+    from docgraph import embed_daemon
+
+    def _ensure_ready(wait: float, *, spawn: bool | None = None) -> dict[str, object]:
+        return {"state": terminal_state, "resident": False, "error": "boom"}
+
+    monkeypatch.setattr(embed_daemon, "ensure_ready", _ensure_ready, raising=False)
+
+    result = runner.invoke(app, ["embed-daemon", "up"])
+
+    assert result.exit_code == 1, result.output
+    assert json.loads(result.output)["state"] == terminal_state
+
+
+def test_embed_daemon_up_passes_wait_and_default_spawn(monkeypatch: pytest.MonkeyPatch) -> None:
+    from docgraph import embed_daemon
+
+    calls: list[tuple[float, object]] = []
+
+    def fake_ensure_ready(wait: float, *, spawn: object = None) -> dict[str, object]:
+        calls.append((wait, spawn))
+        return _ready_status()
+
+    monkeypatch.setattr(embed_daemon, "ensure_ready", fake_ensure_ready, raising=False)
+
+    result = runner.invoke(app, ["embed-daemon", "up", "--wait", "42"])
+
+    assert result.exit_code == 0, result.output
+    assert calls == [(42.0, None)]
+
+
+def test_embed_daemon_up_no_spawn_passes_spawn_false(monkeypatch: pytest.MonkeyPatch) -> None:
+    from docgraph import embed_daemon
+
+    calls: list[tuple[float, object]] = []
+
+    def fake_ensure_ready(wait: float, *, spawn: object = None) -> dict[str, object]:
+        calls.append((wait, spawn))
+        return _ready_status()
+
+    monkeypatch.setattr(embed_daemon, "ensure_ready", fake_ensure_ready, raising=False)
+
+    result = runner.invoke(app, ["embed-daemon", "up", "--no-spawn", "-w", "5"])
+
+    assert result.exit_code == 0, result.output
+    assert calls == [(5.0, False)]
+
+
+def test_embed_daemon_warm_waits_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    from docgraph import embed_daemon
+
+    calls: list[tuple[float, object]] = []
+
+    def fake_ensure_ready(wait: float, *, spawn: object = None) -> dict[str, object]:
+        calls.append((wait, spawn))
+        return _ready_status()
+
+    monkeypatch.setattr(embed_daemon, "ensure_ready", fake_ensure_ready, raising=False)
+
+    result = runner.invoke(app, ["embed-daemon", "warm"])
+
+    assert result.exit_code == 0, result.output
+    assert calls == [(300.0, None)]
+
+
 def test_check_advisory_passes(tmp_path: Path):
     _repo(tmp_path, {"docs/a.md": "# A\n\n[x](missing.md)\n"})
     result = runner.invoke(app, ["check", "--advisory", "--repo", str(tmp_path)])

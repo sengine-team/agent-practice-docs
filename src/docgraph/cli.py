@@ -550,6 +550,39 @@ def embed_daemon_kill(force: bool = typer.Option(False, "--force")) -> None:
     _echo_daemon_control_result(embed_daemon.kill_daemon(force=force))
 
 
+def _echo_daemon_ensure_result(payload: dict[str, object]) -> None:
+    typer.echo(_json.dumps(payload, indent=2))
+    if payload.get("state") in {"error", "unavailable"}:
+        raise typer.Exit(code=1)
+
+
+@embed_daemon_app.command("up")
+def embed_daemon_up(
+    wait: float = typer.Option(300.0, "--wait", "-w"),
+    no_spawn: bool = typer.Option(False, "--no-spawn"),
+) -> None:
+    """Bring the semantic daemon to a ready model and wait gracefully.
+
+    Blocks up to --wait seconds while the daemon loads, echoing the final status
+    JSON. With --no-spawn, connect to (and wait for) an existing daemon but never
+    start one. Exits non-zero when the final state is error or unavailable.
+    """
+    from docgraph import embed_daemon
+
+    payload = embed_daemon.ensure_ready(wait, spawn=False if no_spawn else None)
+    _echo_daemon_ensure_result(payload)
+
+
+@embed_daemon_app.command("warm")
+def embed_daemon_warm(wait: float = typer.Option(300.0, "--wait", "-w")) -> None:
+    """Bring the semantic daemon up and wait for it to become ready (alias for up).
+
+    Waits by default so a shared owner can be eagerly warmed at boot. Exits
+    non-zero when the final state is error or unavailable.
+    """
+    embed_daemon_up(wait=wait, no_spawn=False)
+
+
 @app.command(name="new")
 def new_doc(
     kind: str = typer.Argument(..., help="Doc kind: research, spec, plan, runbook"),

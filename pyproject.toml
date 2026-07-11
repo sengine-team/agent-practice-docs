@@ -1,9 +1,9 @@
 [project]
 name = "docgraph-mcp"
-version = "0.6.0"
+version = "0.7.0"
 description = "Queryable graph + lexical search over a repo's markdown, as a CLI and an MCP server."
 license = "MIT"
-requires-python = ">=3.12"
+requires-python = ">=3.13"
 dependencies = [
     "mcp>=1.27.2,<2",
     "markdown-it-py>=4.2,<5",
@@ -78,7 +78,7 @@ required-version = ">=0.11.16"
 
 [tool.ruff]
 line-length = 100
-target-version = "py312"
+target-version = "py313"
 extend-exclude = ["dist"]
 
 [tool.ruff.lint.isort]
@@ -87,7 +87,7 @@ known-first-party = ["docgraph"]
 [tool.basedpyright]
 include = ["src", "tests", "scripts"]
 exclude = ["**/__pycache__", ".venv", "dist"]
-pythonVersion = "3.12"
+pythonVersion = "3.13"
 typeCheckingMode = "strict"
 
 [tool.pytest.ini_options]

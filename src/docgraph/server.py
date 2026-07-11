@@ -507,6 +507,11 @@ class Tools:
 
         return embed_daemon.daemon_status()
 
+    def docgraph_semantic_daemon_ensure(self, *, timeout_sec: float = 300.0) -> McpObject:
+        from docgraph import embed_daemon
+
+        return embed_daemon.ensure_ready(timeout_sec)
+
     def docgraph_semantic_daemon_stop(self) -> McpObject:
         from docgraph import embed_daemon
 
@@ -839,6 +844,18 @@ def build_server(repo: Path) -> FastMCP:
         return embed_daemon.daemon_status()
 
     @mcp.tool()
+    def docgraph_semantic_daemon_ensure(timeout_sec: float = 300.0) -> McpObject:
+        """Bring the semantic daemon to a ready model, waiting gracefully.
+
+        Blocks up to timeout_sec while the daemon loads and returns the final
+        status object (state, resident, device, device_policy, degraded_reason,
+        error). Not on the lexical read path.
+        """
+        from docgraph import embed_daemon
+
+        return embed_daemon.ensure_ready(timeout_sec)
+
+    @mcp.tool()
     def docgraph_semantic_daemon_stop() -> McpObject:
         """Ask the running semantic daemon to shut down gracefully."""
         from docgraph import embed_daemon
@@ -1124,6 +1141,7 @@ def build_server(repo: Path) -> FastMCP:
             docgraph_doc_retirer_plan,
             docgraph_doc_retirer_apply,
             docgraph_semantic_daemon_status,
+            docgraph_semantic_daemon_ensure,
             docgraph_semantic_daemon_stop,
             docgraph_semantic_daemon_kill,
             docgraph_handoff_name,

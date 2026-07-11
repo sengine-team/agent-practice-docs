@@ -1,3 +1,5 @@
+<!-- docgraph: ignore -->
+
 # docgraph
 
 Queryable graph + lexical search over a repo's markdown, exposed as an MCP server and a CLI.
@@ -234,3 +236,61 @@ environment variable overrides them. Set `DOCGRAPH_MODEL_CACHE=/path/to/cache`
 to override the model cache explicitly, or
 `DOCGRAPH_SHARED_AI_CACHE=/path/to/shared-ai` to use the same shared-cache layout
 at a different mount point.
+
+### Shared daemon across containers
+
+Several containers on one host can share a single `BAAI/bge-m3` copy in GPU RAM:
+one **owner** container holds the model and serves embeddings over a bind-mounted
+Unix socket, and every **client** container connects to it holding zero model
+copies (no GPU, no torch). This is the intended configuration for the
+[cross-container embed daemon design](docs/specs/2026-07-11-cross-container-embed-daemon-sharing.md);
+the knobs below are the configuration reference.
+
+| Setting | Owner container | Client container |
+|---|---|---|
+| Install | `docgraph[semantic]` + torch, run with `--gpus` | base `docgraph` (no GPU, no torch) |
+| `DOCGRAPH_EMBED_SOCKET_DIR` | bind-mounted host dir (e.g. `/run/docgraph`) | same bind-mounted dir |
+| `DOCGRAPH_EMBED_SOCKET_ID` | shared token (e.g. `team-gpu`) | same token |
+| `DOCGRAPH_SEMANTIC_MODE` | (default) | `daemon` |
+| `DOCGRAPH_EMBED_IDLE_TTL_SEC` | `-1` (process never exits) | — |
+| `DOCGRAPH_EMBED_MODEL_IDLE_SEC` | `900` (default; free VRAM after 15 min idle) | — |
+| `DOCGRAPH_EMBED_DEVICE` | `auto` | `auto` (must match the owner) |
+| `DOCGRAPH_EMBED_CONNECT_ONLY` | — | `1` (never spawn a daemon) |
+| `DOCGRAPH_EMBED_CONNECT_WAIT_SEC` | — | `30` (wait for the owner to boot) |
+| Bring-up | `docgraph embed-daemon warm` | — |
+
+`DOCGRAPH_EMBED_MODEL_IDLE_SEC` defaults to `900` for every daemon, so an idle
+owner frees VRAM without exiting; set it to `0` to keep the model resident.
+
+For the containers to actually meet on one socket:
+
+- **Pin the rendezvous, or match install paths.** By default the socket filename
+  hashes the resolved `embed_daemon.py` path and `sys.executable`
+  (`_install_identity`), so mismatched install paths never rendezvous. Set the
+  same `DOCGRAPH_EMBED_SOCKET_ID` token on every container to pin the rendezvous
+  name explicitly and bypass that requirement — the recommended approach when
+  images differ.
+- **Same uid, default no-userns-remap.** `SO_PEERCRED` compares the peer uid, so
+  all sharers must run as the same uid and see host uids (no user-namespace
+  remapping); otherwise every connect fails closed as unavailable.
+- **Device policy.** Without a pinned `SOCKET_ID`, the socket digest keys on the
+  requested device policy, so all sharers must set the same `DOCGRAPH_EMBED_DEVICE`
+  (normally `auto`) or they land on different sockets. With a pinned `SOCKET_ID`,
+  the token subsumes device: all sharers rendezvous regardless, and a client whose
+  policy differs from the owner's is warned (and uses the shared daemon as-is)
+  rather than split off.
+
+Bring the owner up eagerly with `docgraph embed-daemon warm`; connect-only clients
+wait for it (up to `DOCGRAPH_EMBED_CONNECT_WAIT_SEC`) without ever spawning their
+own model. `warm` blocks until the model is `ready` or the wait budget elapses (default
+300s, so a cold first run that must download the model may return a non-ready status and
+exit non-zero — re-run once the download completes).
+
+**Daemon control is owner-only.** `docgraph embed-daemon stop`/`kill` manage the local
+daemon via its recorded pid, which is meaningful only in the owner's process/namespace. A
+connect-only client refuses these commands (it must not signal a pid that names an unrelated
+process in its own namespace) — stop or restart the shared daemon from the owner container.
+
+When the model is unloaded after `DOCGRAPH_EMBED_MODEL_IDLE_SEC` of idle, the daemon logs
+an INFO line, so the one-time cold-load stall on the next query is explainable rather than
+mysterious.

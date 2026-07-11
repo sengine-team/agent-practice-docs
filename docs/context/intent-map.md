@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-25
-Last verified: 2026-07-03
+Last verified: 2026-07-11
 Kind: process
 Level: I1
 ---
@@ -14,7 +14,7 @@ Level: I1
 - **Kind:** process
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-07-03
+- **Last verified:** 2026-07-11
 - **Read when:** deciding what to build next, or checking whether a direction is
   active, deferred, rejected, blocked, or needs an owner decision.
 - **Search terms:** intent map, active bets, deferred work, rejected directions,
@@ -22,6 +22,14 @@ Level: I1
 
 ## Active bets
 
+- **Cross-container embed daemon sharing** (`draft`, 2026-07-11) — let several
+  containers on one host share a single bge-m3 copy in GPU RAM: a two-tier daemon
+  lifecycle (a long-lived socket-owner process, model residency freed
+  independently on an idle timer), an honest `DOCGRAPH_EMBED_DEVICE` policy with
+  CPU fallback, connect-only clients that never spawn a rogue model, and an
+  explicit "bring it up and wait" surface. See
+  [the design spec](../specs/2026-07-11-cross-container-embed-daemon-sharing.md)
+  and [the implementation plan](../plans/2026-07-11-cross-container-embed-daemon-sharing.md).
 - **Native writing standard + freeze contract** (`draft`, 2026-07-11) — make
   docgraph the source of truth for the writing standard: ship the standard as
   package data, derive the machine-region freeze contract from parser spans +

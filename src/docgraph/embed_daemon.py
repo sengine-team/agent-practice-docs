@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import logging
 import os
 import secrets
 import signal
@@ -18,7 +19,12 @@ from typing import BinaryIO, cast
 
 from docgraph import embed
 
-PROTOCOL_VERSION = "1"
+logger = logging.getLogger(__name__)
+
+# Bumped to "2" when the socket-identity digest changed (normalized device policy + the
+# DOCGRAPH_EMBED_SOCKET_ID pin): a new client never rendezvous with a pre-bump daemon, so the
+# old daemon is left to idle-exit rather than serving under a stale identity.
+PROTOCOL_VERSION = "2"
 DEFAULT_IDLE_TTL_SEC = 300.0
 STARTUP_TIMEOUT_SEC = 30.0
 CLIENT_REQUEST_TIMEOUT_SEC = 30.0
@@ -46,10 +52,25 @@ class DaemonBusyError(RuntimeError):
 # The status op must NOT load the model inside the 30s-bounded request; instead the model
 # loads once in this background thread and status reports an explicit ready/loading/error
 # state without blocking.
+#
+# The loader is a five-state machine: idle -> loading -> ready, ready -> unloaded (model-idle
+# reaper), unloaded -> loading -> ready (re-armed on the next embed op or warm), and
+# loading -> error (terminal). ``_loader_thread`` is the one-shot latch: nulling it (on unload)
+# re-arms ``_start_loader`` so a fresh load can begin; a live thread keeps it idempotent while
+# loading, and a finished (dead) thread keeps ``ready``/``error`` sticky until an unload re-arms.
 _loader_lock = threading.Lock()
 _loader_thread: threading.Thread | None = None
-_loader_state = "idle"  # "idle" | "loading" | "ready" | "error"
+_loader_state = "idle"  # "idle" | "loading" | "ready" | "unloaded" | "error"
 _loader_error: str | None = None
+# Realized-load metadata recorded by ``_run_loader`` for the ``status`` op.
+_loader_degraded_reason: str | None = None
+
+# Model residency is a lifetime independent of the daemon process. ``_model_lock`` serializes
+# the load-or-encode span (embed handlers) against the model-idle reaper's unload, so an unload
+# can never race a request mid-encode. ``serve()`` is single-threaded for connections, so the
+# reaper is the only other contender for this lock.
+_model_lock = threading.Lock()
+_last_embed_monotonic: float | None = None
 
 
 def _loader_snapshot() -> tuple[str, str | None]:
@@ -57,11 +78,38 @@ def _loader_snapshot() -> tuple[str, str | None]:
         return _loader_state, _loader_error
 
 
+def _device_policy() -> str:
+    """Requested device policy (auto|cuda|cpu) from env — torch-free, safe when cold."""
+    raw = os.environ.get("DOCGRAPH_EMBED_DEVICE", "auto").strip().lower()
+    if raw in {"auto", "cuda", "cpu"}:
+        return raw
+    return "auto"
+
+
+def _safe_degraded_reason() -> str | None:
+    """Read ``embed.last_degraded_reason()`` defensively (contract may not be landed yet)."""
+    getter = getattr(embed, "last_degraded_reason", None)
+    if not callable(getter):
+        return None
+    try:
+        value = getter()
+    except Exception:  # pragma: no cover - defensive
+        return None
+    return value if isinstance(value, str) and value else None
+
+
+def _touch_last_embed() -> None:
+    """Refresh the last-successful-embed timestamp used by the model-idle reaper."""
+    global _last_embed_monotonic
+    _last_embed_monotonic = time.monotonic()
+
+
 def _start_loader() -> None:
-    """Start the one-shot background model load (idempotent, non-blocking)."""
+    """Start the background model load (non-blocking, re-armable, idempotent while loading)."""
     global _loader_thread, _loader_state
     with _loader_lock:
         if _loader_thread is not None:
+            # Live thread => still loading; dead thread => ready/error sticky until unload re-arms.
             return
         _loader_state = "loading"
         thread = threading.Thread(target=_run_loader, name="docgraph-embed-loader", daemon=True)
@@ -70,7 +118,7 @@ def _start_loader() -> None:
 
 
 def _run_loader() -> None:
-    global _loader_state, _loader_error
+    global _loader_state, _loader_error, _loader_degraded_reason
     try:
         available = embed.ensure_loaded()
     except Exception as exc:  # pragma: no cover - defensive; ensure_loaded swallows most errors
@@ -81,9 +129,13 @@ def _run_loader() -> None:
         _persist_semantic_error(error)
         return
     if available:
+        degraded = _safe_degraded_reason()
         with _loader_lock:
             _loader_state = "ready"
             _loader_error = None
+            _loader_degraded_reason = degraded
+        # A freshly loaded model counts as "just used" so the idle timer measures from load.
+        _touch_last_embed()
         _persist_semantic_error(None)
         return
     error = embed.last_semantic_error() or "semantic embeddings unavailable"
@@ -93,8 +145,24 @@ def _run_loader() -> None:
     _persist_semantic_error(error)
 
 
+def _mark_unloaded() -> None:
+    """Transition ready -> unloaded and re-arm the loader latch (caller holds ``_model_lock``)."""
+    global _loader_thread, _loader_state, _loader_error, _loader_degraded_reason
+    global _last_embed_monotonic
+    with _loader_lock:
+        _loader_state = "unloaded"
+        _loader_error = None
+        _loader_degraded_reason = None
+        _loader_thread = None  # re-arm: a later _start_loader() begins a fresh load
+    _last_embed_monotonic = None
+
+
 def _wait_for_loader(timeout_sec: float) -> tuple[str, str | None]:
-    """Block until the loader reaches a terminal state or the budget elapses."""
+    """Block until the loader reaches a terminal state or the budget elapses.
+
+    Treats ``unloaded`` like ``idle``: ``_start_loader`` re-arms a fresh load, so an embed op
+    arriving after a model-idle unload transparently reloads the one shared model.
+    """
     _start_loader()
     deadline = time.monotonic() + timeout_sec
     while True:
@@ -104,6 +172,79 @@ def _wait_for_loader(timeout_sec: float) -> tuple[str, str | None]:
         if time.monotonic() >= deadline:
             return state, error
         time.sleep(0.05)
+
+
+_DEFAULT_MODEL_IDLE_SEC = 900.0
+
+
+def _model_idle_sec() -> float:
+    """Idle budget (seconds) before the model is unloaded from the device.
+
+    Defaults to 900s (15 min) so an idle daemon frees VRAM without exiting; set
+    ``DOCGRAPH_EMBED_MODEL_IDLE_SEC=0`` to keep the model resident for the process lifetime.
+    """
+    raw = os.environ.get("DOCGRAPH_EMBED_MODEL_IDLE_SEC")
+    if raw is None:
+        return _DEFAULT_MODEL_IDLE_SEC
+    try:
+        return max(0.0, float(raw))
+    except ValueError:
+        logger.warning(
+            "embed daemon: unparseable DOCGRAPH_EMBED_MODEL_IDLE_SEC=%r — using default %.0fs "
+            "(set '0' to keep the model resident)",
+            raw,
+            _DEFAULT_MODEL_IDLE_SEC,
+        )
+        return _DEFAULT_MODEL_IDLE_SEC
+
+
+def _maybe_unload_idle_model(idle_sec: float) -> bool:
+    """Unload the model when ``ready`` and idle >= budget. Returns True when it unloaded.
+
+    Cheap pre-check outside the lock, then an authoritative re-check under ``_model_lock`` so an
+    in-flight embed op (which holds the lock for its load-or-encode span) is never unloaded
+    mid-call: the reaper blocks on the lock until the encode finishes, then re-evaluates idle.
+    """
+    if idle_sec <= 0:
+        return False
+    state, _error = _loader_snapshot()
+    if state != "ready":
+        return False
+    last = _last_embed_monotonic
+    if last is None or time.monotonic() - last < idle_sec:
+        return False
+    with _model_lock:
+        state, _error = _loader_snapshot()
+        if state != "ready":
+            return False
+        last = _last_embed_monotonic
+        if last is None or time.monotonic() - last < idle_sec:
+            return False
+        try:
+            embed.unload()
+        except Exception:  # pragma: no cover - defensive; keep the daemon alive, retry next cycle
+            return False
+        _mark_unloaded()
+    logger.info(
+        "embed daemon: unloaded idle model after %.0fs of inactivity — freeing VRAM; "
+        "the next embed reloads it (a one-time cold-load stall)",
+        idle_sec,
+    )
+    return True
+
+
+def _run_reaper(idle_sec: float, stop_event: threading.Event) -> None:
+    """Model-idle reaper loop: unload the resident model after ``idle_sec`` of embed inactivity.
+
+    A daemon thread that stops promptly when ``stop_event`` is set (serve shutdown / idle-TTL
+    exit), so it never makes torch calls during interpreter shutdown.
+    """
+    interval = min(1.0, max(0.05, idle_sec / 4.0))
+    while not stop_event.wait(interval):
+        try:
+            _maybe_unload_idle_model(idle_sec)
+        except Exception:  # pragma: no cover - defensive; a reaper crash must not kill the daemon
+            continue
 
 
 def _semantic_error_path(path: Path | None = None) -> Path:
@@ -171,25 +312,88 @@ def read_semantic_error(path: Path | None = None) -> str | None:
 
 def socket_path() -> Path:
     parent = _socket_dir()
+    # A pinned SOCKET_ID subsumes both the install identity and the device policy: every
+    # container with the same token rendezvous on one daemon regardless of install path OR
+    # requested device (the daemon serves whatever device it loaded; a client whose policy
+    # differs is warned, not split onto a separate socket). Model/revision/dim still partition,
+    # since those change the vectors themselves.
+    device_component = "pinned" if _socket_id_pinned() else _device_policy()
     key = "|".join(
         [
             str(_uid()),
-            os.environ.get("DOCGRAPH_EMBED_DEVICE", "auto"),
+            device_component,
             embed.MODEL_ID,
             embed.PINNED_REVISION or "latest",
             str(embed.DIM),
             PROTOCOL_VERSION,
-            _install_identity(),
+            _socket_identity(),
         ]
     )
     digest = hashlib.sha256(key.encode("utf-8")).hexdigest()[:24]
     return parent / f"embed-{digest}.sock"
 
 
+def _socket_id_pinned() -> bool:
+    return bool(os.environ.get("DOCGRAPH_EMBED_SOCKET_ID", "").strip())
+
+
+def _socket_identity() -> str:
+    """The per-install component of the socket digest.
+
+    Defaults to ``_install_identity()`` (source path + interpreter), which makes containers
+    with different install layouts land on different sockets. Set ``DOCGRAPH_EMBED_SOCKET_ID``
+    to an explicit shared token to pin the rendezvous name across containers regardless of
+    install path — every sharer sets the SAME value and the same uid.
+    """
+    explicit = os.environ.get("DOCGRAPH_EMBED_SOCKET_ID", "").strip()
+    return f"id:{explicit}" if explicit else _install_identity()
+
+
+def _connect_only() -> bool:
+    """Client role that never spawns a daemon: connect to a shared owner or degrade honestly."""
+    return os.environ.get("DOCGRAPH_EMBED_CONNECT_ONLY") == "1"
+
+
+def _connect_wait_sec() -> float:
+    """How long a connect-only client polls for a mid-boot owner socket; 0 = check once."""
+    raw = os.environ.get("DOCGRAPH_EMBED_CONNECT_WAIT_SEC")
+    if raw is None:
+        return 0.0
+    try:
+        return max(0.0, float(raw))
+    except ValueError:
+        return 0.0
+
+
+def _ensure_connect_only(target: Path) -> None:
+    """Connect-only rendezvous: wait for the shared socket, but NEVER spawn or mutate state.
+
+    Touches nothing pid-namespace-local (no ``/proc``, no reap, no metadata write, no spawn):
+    a connect-only client does not share the owner's PID namespace, so that machinery is
+    meaningless and unsafe here. Raises ``DaemonUnavailableError`` when the socket never appears.
+    """
+    if _can_connect(target):
+        return
+    wait = _connect_wait_sec()
+    if wait > 0:
+        deadline = time.monotonic() + wait
+        while time.monotonic() < deadline:
+            if _can_connect(target):
+                return
+            time.sleep(0.05)
+        if _can_connect(target):
+            return
+    raise DaemonUnavailableError("connect-only: daemon not reachable")
+
+
 def ensure_daemon(path: Path | None = None) -> None:
+    target = path or socket_path()
+    if _connect_only():
+        _ensure_connect_only(target)
+        return
+
     import fcntl
 
-    target = path or socket_path()
     _prepare_runtime_dir(target.parent)
     if _can_connect(target):
         return
@@ -278,6 +482,102 @@ def request(op: str, payload: JsonObject) -> object | None:
             return None
 
 
+_STATUS_POLL_INTERVAL_SEC = 0.05
+
+
+def _unavailable_status(reason: str) -> JsonObject:
+    """Synthesize a status dict for a daemon that could not be reached or started."""
+    return {
+        "state": "unavailable",
+        "available": False,
+        "resident": False,
+        "device_policy": _device_policy(),
+        "degraded_reason": None,
+        "device": None,
+        "error": reason,
+    }
+
+
+def _poll_status_to_terminal(target: Path, timeout_sec: float) -> JsonObject:
+    """Poll the daemon's ``status`` op to a terminal ready/error within budget.
+
+    Mirrors ``embed._ensure_daemon_available``: each poll is cheap (status never loads inside the
+    request), a still-``loading``/``unloaded`` daemon is waited on, and a busy daemon is treated
+    as transient. Returns the last observed status when the budget elapses, so a caller sees
+    ``loading``/degraded within a tight timeout rather than a hard failure.
+    """
+    deadline = time.monotonic() + timeout_sec
+    last: JsonObject = _unavailable_status("semantic daemon returned no status")
+    while True:
+        try:
+            result = request("status", {})
+        except DaemonUnavailableError as exc:
+            return _unavailable_status(str(exc))
+        except DaemonBusyError as exc:
+            if time.monotonic() < deadline:
+                time.sleep(_STATUS_POLL_INTERVAL_SEC)
+                continue
+            return _unavailable_status(f"semantic daemon busy: {exc}")
+        if isinstance(result, dict):
+            status = cast(JsonObject, result)
+            if status.get("state") in {"ready", "error"}:
+                return status
+            last = status
+        if time.monotonic() >= deadline:
+            return last
+        time.sleep(_STATUS_POLL_INTERVAL_SEC)
+
+
+def ensure_ready(timeout_sec: float, *, spawn: bool | None = None) -> JsonObject:
+    """Bring the daemon to a ready/error terminal state and return its final status dict.
+
+    ``spawn`` resolves from ``DOCGRAPH_EMBED_CONNECT_ONLY`` when ``None`` (connect-only => no
+    spawn). ``spawn=True`` starts the daemon if needed, then polls ``status`` to ready/error
+    within ``timeout_sec`` (kicking the background loader). ``spawn=False`` waits for the socket
+    per connect-only rules and polls, but never spawns. Returns the final status object (or a
+    synthesized ``{"state": "unavailable", ...}`` when the daemon cannot be reached).
+    """
+    if spawn is None:
+        spawn = not _connect_only()
+    target = socket_path()
+    if spawn:
+        try:
+            ensure_daemon(target)
+        except DaemonUnavailableError as exc:
+            return _unavailable_status(str(exc))
+        except Exception as exc:
+            return _unavailable_status(f"embedding daemon could not be started: {exc}")
+    else:
+        try:
+            _ensure_connect_only(target)
+        except DaemonUnavailableError as exc:
+            return _unavailable_status(str(exc))
+    status = _poll_status_to_terminal(target, timeout_sec)
+    _warn_on_policy_mismatch(status)
+    return status
+
+
+def _warn_on_policy_mismatch(status: JsonObject) -> None:
+    """Warn (but proceed) when the daemon's device policy differs from this caller's request.
+
+    Only reachable when a shared rendezvous is pinned via ``DOCGRAPH_EMBED_SOCKET_ID`` (otherwise
+    a differing policy lands on a different socket and never connects). The daemon serves correct
+    vectors regardless, so this surfaces a config smell without breaking a working share.
+    """
+    if status.get("state") not in {"ready", "loading"}:
+        return
+    daemon_policy = status.get("device_policy")
+    requested = _device_policy()
+    if isinstance(daemon_policy, str) and daemon_policy != requested:
+        logger.warning(
+            "embed daemon device policy %r differs from this client's requested %r; "
+            "using the shared daemon as-is (set DOCGRAPH_EMBED_DEVICE to match, or clear "
+            "DOCGRAPH_EMBED_SOCKET_ID to isolate)",
+            daemon_policy,
+            requested,
+        )
+
+
 def daemon_status(path: Path | None = None) -> JsonObject:
     target = path or socket_path()
     metadata_path = _metadata_path(target)
@@ -326,6 +626,14 @@ def stop_daemon(
     timeout_sec: float = DAEMON_CONTROL_TIMEOUT_SEC,
 ) -> JsonObject:
     target = path or socket_path()
+    if _connect_only():
+        # A connect-only client does not own the shared daemon and does not share its PID
+        # namespace; refuse before poking any recorded pid (see kill_daemon for the os.kill hazard).
+        return {
+            "ok": False,
+            "stopped": False,
+            "reason": "connect-only client: the shared daemon is owner-only (stop it in the owner)",
+        }
     before = daemon_status(target)
     if before.get("connectable") is not True:
         return {
@@ -417,6 +725,14 @@ def kill_daemon(
     timeout_sec: float = DAEMON_CONTROL_TIMEOUT_SEC,
 ) -> JsonObject:
     target = path or socket_path()
+    if _connect_only():
+        # Never signal a recorded pid from a connect-only client: that pid belongs to the owner's
+        # PID namespace and could name an unrelated local process here. Owner-only, refuse early.
+        return {
+            "ok": False,
+            "killed": False,
+            "reason": "connect-only client: the shared daemon is owner-only (kill it in the owner)",
+        }
     before = daemon_status(target)
     try:
         metadata = _read_metadata(target)
@@ -537,6 +853,20 @@ def serve(
     _remove_stale_socket_or_raise(path)
     server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     last_used = time.monotonic()
+    # Model-idle reaper: the ONLY new thread. It frees VRAM after inactivity while the process
+    # (and its socket) stay alive. Off by default (idle 0). Stopped cleanly in the finally below
+    # so it never makes torch calls during interpreter shutdown.
+    model_idle_sec = _model_idle_sec()
+    reaper_stop = threading.Event()
+    reaper: threading.Thread | None = None
+    if model_idle_sec > 0:
+        reaper = threading.Thread(
+            target=_run_reaper,
+            args=(model_idle_sec, reaper_stop),
+            name="docgraph-embed-reaper",
+            daemon=True,
+        )
+        reaper.start()
     try:
         old_umask = os.umask(0o177)
         try:
@@ -568,6 +898,9 @@ def serve(
             if result:
                 last_used = time.monotonic()
     finally:
+        reaper_stop.set()
+        if reaper is not None:
+            reaper.join(timeout=2.0)
         server.close()
         if path.exists():
             path.unlink()
@@ -1209,8 +1542,11 @@ def _handle_request(message: JsonObject) -> JsonObject:
         result: JsonObject = {
             "state": state,
             "available": available,
+            "resident": available,
             "model_revision": embed.model_revision() if available else "unknown",
             "device": embed.model_device() if available else None,
+            "device_policy": _device_policy(),
+            "degraded_reason": _loader_degraded_reason if available else None,
         }
         if error is not None:
             result["error"] = error
@@ -1219,8 +1555,13 @@ def _handle_request(message: JsonObject) -> JsonObject:
         text = message.get("text")
         if not isinstance(text, str):
             raise TypeError("embed_query text must be a string")
-        _wait_for_loader(EMBED_LOADER_WAIT_SEC)
-        result_value = embed.embed_query(text)
+        # Hold _model_lock for the whole load-or-encode span so the idle reaper can never unload
+        # the model mid-call; reload transparently from an idle-unload via _wait_for_loader.
+        with _model_lock:
+            _wait_for_loader(EMBED_LOADER_WAIT_SEC)
+            result_value = embed.embed_query(text)
+            if result_value is not None:
+                _touch_last_embed()
         return {"ok": result_value is not None, "result": result_value}
     if op == "embed_documents":
         raw_texts = message.get("texts")
@@ -1231,8 +1572,11 @@ def _handle_request(message: JsonObject) -> JsonObject:
             if not isinstance(item, str):
                 raise TypeError("embed_documents texts must be a string list")
             texts.append(item)
-        _wait_for_loader(EMBED_LOADER_WAIT_SEC)
-        documents_result = embed.embed_documents(texts)
+        with _model_lock:
+            _wait_for_loader(EMBED_LOADER_WAIT_SEC)
+            documents_result = embed.embed_documents(texts)
+            if documents_result is not None:
+                _touch_last_embed()
         return {"ok": documents_result is not None, "result": documents_result}
     if op == "shutdown":
         return {"ok": True, "result": {"stopping": True}}

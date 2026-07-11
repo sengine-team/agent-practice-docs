@@ -45,6 +45,7 @@ CANONICAL_MCP_TOOLS = {
     "docgraph_doc_retirer_plan",
     "docgraph_doc_retirer_apply",
     "docgraph_semantic_daemon_status",
+    "docgraph_semantic_daemon_ensure",
     "docgraph_semantic_daemon_stop",
     "docgraph_semantic_daemon_kill",
     "docgraph_handoff_name",
@@ -1603,6 +1604,75 @@ def test_mcp_daemon_lifecycle_registered_tools_do_not_build_repo_index(
     assert json_object(stop_payload["result"])["stopped"] is True
     assert json_object(kill_payload["result"])["signal"] == "SIGKILL"
     assert calls == ["status", "stop", "kill:True"]
+
+
+def test_mcp_daemon_ensure_returns_status_dict(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from docgraph import embed_daemon
+
+    tools = build_tools(_repo(tmp_path))
+    calls: list[float] = []
+
+    def fake_ensure_ready(timeout_sec: float, *, spawn: object = None) -> dict[str, object]:
+        calls.append(timeout_sec)
+        return {
+            "state": "ready",
+            "resident": True,
+            "device": "cuda:0",
+            "device_policy": "auto",
+            "degraded_reason": None,
+            "error": None,
+        }
+
+    monkeypatch.setattr(embed_daemon, "ensure_ready", fake_ensure_ready, raising=False)
+
+    payload = tools.docgraph_semantic_daemon_ensure()
+    assert payload["state"] == "ready"
+    assert payload["resident"] is True
+    assert calls == [300.0]
+
+
+def test_mcp_daemon_ensure_registered_tool_returns_status(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    import docgraph.server as _srv
+    from docgraph import embed_daemon
+
+    calls: list[float] = []
+
+    def fake_ensure_ready(timeout_sec: float, *, spawn: object = None) -> dict[str, object]:
+        calls.append(timeout_sec)
+        return {"state": "unavailable", "resident": False, "error": "no socket"}
+
+    monkeypatch.setattr(embed_daemon, "ensure_ready", fake_ensure_ready, raising=False)
+    monkeypatch.setattr(_srv, "build_tools", mock.Mock(side_effect=AssertionError("no index")))
+
+    mcp = _srv.build_server(_repo(tmp_path))
+    ensure_result = asyncio.run(
+        mcp.call_tool("docgraph_semantic_daemon_ensure", {"timeout_sec": 12.5})
+    )
+    ensure_payload = json_object(cast(tuple[object, dict[str, object]], ensure_result)[1])
+    assert json_object(ensure_payload["result"])["state"] == "unavailable"
+    assert calls == [12.5]
+
+
+def test_docgraph_status_does_not_invoke_ensure_ready(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from docgraph import embed_daemon
+
+    def forbidden_ensure_ready(*args: object, **kwargs: object) -> dict[str, object]:
+        raise AssertionError("status must not invoke ensure_ready")
+
+    monkeypatch.setattr(embed_daemon, "ensure_ready", forbidden_ensure_ready, raising=False)
+    monkeypatch.setitem(sys.modules, "torch", None)  # any `import torch` now raises
+
+    tools = build_tools(_repo(tmp_path))
+    out = json_object(tools.status())  # must not raise
+    assert set(out) >= {"backend", "embeddings_available", "vector_count", "semantic_error"}
 
 
 def test_build_server_lists_tools_without_building_index(tmp_path: Path) -> None:

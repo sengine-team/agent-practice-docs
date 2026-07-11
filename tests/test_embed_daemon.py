@@ -10,8 +10,9 @@ import subprocess
 import sys
 import threading
 import time
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -50,6 +51,34 @@ def test_socket_path_is_stable_and_keyed_by_device(
 
     monkeypatch.setenv("DOCGRAPH_EMBED_DEVICE", "cpu")
     assert embed_daemon.socket_path() != first
+
+
+def test_socket_id_pins_rendezvous_across_differing_installs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """DOCGRAPH_EMBED_SOCKET_ID makes the socket name stable even when install identity differs."""
+    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(tmp_path))
+    monkeypatch.setenv("DOCGRAPH_EMBED_DEVICE", "auto")
+
+    # Without a pinned id, a different install identity yields a different socket.
+    monkeypatch.setattr(embed_daemon, "_install_identity", lambda: "/opt/a:/usr/bin/python")
+    install_a = embed_daemon.socket_path()
+    monkeypatch.setattr(embed_daemon, "_install_identity", lambda: "/opt/b:/usr/local/bin/python")
+    assert embed_daemon.socket_path() != install_a
+
+    # With a pinned id, both installs rendezvous on the same socket.
+    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_ID", "shared-owner")
+    monkeypatch.setattr(embed_daemon, "_install_identity", lambda: "/opt/a:/usr/bin/python")
+    pinned_a = embed_daemon.socket_path()
+    monkeypatch.setattr(embed_daemon, "_install_identity", lambda: "/opt/b:/usr/local/bin/python")
+    assert embed_daemon.socket_path() == pinned_a
+    # A pinned id also subsumes the device policy: differing DEVICE still rendezvous (a client
+    # whose policy differs is warned, not split onto a separate socket).
+    monkeypatch.setenv("DOCGRAPH_EMBED_DEVICE", "cpu")
+    assert embed_daemon.socket_path() == pinned_a
+    # A different pinned id is a different rendezvous.
+    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_ID", "other-owner")
+    assert embed_daemon.socket_path() != pinned_a
 
 
 def test_socket_dir_creates_private_runtime_directory(
@@ -1568,28 +1597,539 @@ def test_build_index_semantic_recovers_via_daemon_shared_model(
         embed_daemon.kill_daemon(force=True)
 
 
-@pytest.mark.skipif(not hasattr(os, "fork"), reason="POSIX only")
+@pytest.mark.skipif(not hasattr(os, "WNOHANG"), reason="POSIX only")
 def test_reaper_reaps_recorded_exited_daemon() -> None:
     """Reaping an already-exited child removes the zombie; a second waitpid raises ChildProcessError."""
-    pid = os.fork()
-    if pid == 0:
-        os._exit(0)
-    # os._exit(0) is nearly instant; 100 ms is conservative enough to guarantee a zombie.
+    # A subprocess is a child of this process (reapable via os.waitpid) yet avoids fork() in a
+    # multi-threaded test process. `-c ""` exits almost immediately, leaving a zombie until waited.
+    proc = subprocess.Popen([sys.executable, "-c", ""])
+    pid = proc.pid
+    # The child exits nearly instantly; 100 ms is conservative enough to guarantee a zombie.
     time.sleep(0.1)
     embed_daemon._reap_recorded_daemon(pid)
     with pytest.raises(ChildProcessError):
         os.waitpid(pid, os.WNOHANG)
+    # The reaper already collected the child out from under Popen; record the exit so Popen's
+    # finalizer neither re-waits nor emits a spurious "still running" ResourceWarning.
+    proc.returncode = 0
 
 
-@pytest.mark.skipif(not hasattr(os, "fork"), reason="POSIX only")
+@pytest.mark.skipif(not hasattr(os, "WNOHANG"), reason="POSIX only")
 def test_reaper_is_noop_for_living_pid() -> None:
     """Reaping a living pid is a safe no-op: it must not raise and must not kill the child."""
-    pid = os.fork()
-    if pid == 0:
-        time.sleep(5)
-        os._exit(0)
+    proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(5)"])
+    pid = proc.pid
     try:
         embed_daemon._reap_recorded_daemon(pid)  # living child → WNOHANG returns (0, 0)
     finally:
-        os.kill(pid, signal.SIGKILL)
-        os.waitpid(pid, 0)  # reap for cleanup
+        proc.kill()
+        proc.wait()  # reap for cleanup
+
+
+# --- Task 2: five-state loader machine + model idle-unload ---
+
+
+@pytest.fixture
+def loader_reset() -> Iterator[None]:
+    """Reset the module-level loader/model state around a test that drives the state machine."""
+
+    def _reset() -> None:
+        embed_daemon._loader_thread = None
+        embed_daemon._loader_state = "idle"
+        embed_daemon._loader_error = None
+        embed_daemon._loader_degraded_reason = None
+        embed_daemon._last_embed_monotonic = None
+
+    _reset()
+    try:
+        yield
+    finally:
+        _reset()
+
+
+def _install_fake_loader(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    *,
+    available: bool = True,
+    device: str = "cpu",
+    degraded: str | None = None,
+    semantic_error: str | None = "semantic embeddings unavailable",
+) -> dict[str, list[object]]:
+    """Stub the embed contract so the daemon loader runs torch-free; return a call log."""
+    from docgraph import embed
+
+    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
+    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
+    calls: dict[str, list[object]] = {"load": [], "unload": []}
+
+    def fake_ensure_loaded() -> bool:
+        calls["load"].append(True)
+        return available
+
+    def fake_unload() -> None:
+        calls["unload"].append(True)
+
+    monkeypatch.setattr(embed, "ensure_loaded", fake_ensure_loaded)
+    monkeypatch.setattr(embed, "unload", fake_unload, raising=False)
+    monkeypatch.setattr(embed, "model_device", lambda: device)
+    monkeypatch.setattr(embed, "model_revision", lambda: "rev-fake")
+    monkeypatch.setattr(embed, "last_degraded_reason", lambda: degraded, raising=False)
+    monkeypatch.setattr(embed, "last_semantic_error", lambda: semantic_error)
+    return calls
+
+
+def test_loader_state_machine_full_cycle(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, loader_reset: None
+) -> None:
+    """idle -> loading -> ready -> unloaded -> loading -> ready with one shared model."""
+    calls = _install_fake_loader(monkeypatch, tmp_path, available=True, device="cpu")
+
+    assert embed_daemon._loader_snapshot()[0] == "idle"
+
+    state, error = embed_daemon._wait_for_loader(5.0)
+    assert state == "ready"
+    assert error is None
+    assert len(calls["load"]) == 1
+
+    # Model-idle unload: backdate the last embed so the idle budget is exceeded.
+    embed_daemon._last_embed_monotonic = time.monotonic() - 100.0
+    assert embed_daemon._maybe_unload_idle_model(1.0) is True
+    assert embed_daemon._loader_snapshot()[0] == "unloaded"
+    assert len(calls["unload"]) == 1
+
+    # Re-arm: the next embed op transparently reloads the shared model.
+    state, error = embed_daemon._wait_for_loader(5.0)
+    assert state == "ready"
+    assert len(calls["load"]) == 2
+
+
+def test_loader_state_machine_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, loader_reset: None
+) -> None:
+    """A load that reports unavailable lands in the terminal error state."""
+    _install_fake_loader(
+        monkeypatch, tmp_path, available=False, semantic_error="model load failed: boom"
+    )
+
+    state, error = embed_daemon._wait_for_loader(5.0)
+    assert state == "error"
+    assert error == "model load failed: boom"
+    # Error is terminal: a further loader kick does not re-arm.
+    embed_daemon._start_loader()
+    assert embed_daemon._loader_snapshot()[0] == "error"
+
+
+def test_reaper_unloads_after_short_idle(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, loader_reset: None
+) -> None:
+    """The model-idle reaper unloads a ready model once inactive past the budget."""
+    calls = _install_fake_loader(monkeypatch, tmp_path)
+
+    embed_daemon._wait_for_loader(5.0)
+    assert embed_daemon._loader_snapshot()[0] == "ready"
+
+    # A real reaper thread with a tiny idle budget should unload without any embed activity.
+    stop = threading.Event()
+    reaper = threading.Thread(
+        target=embed_daemon._run_reaper, args=(0.05, stop), daemon=True
+    )
+    reaper.start()
+    try:
+        deadline = time.monotonic() + 2.0
+        while embed_daemon._loader_snapshot()[0] != "unloaded":
+            assert time.monotonic() < deadline, "reaper did not unload the idle model"
+            time.sleep(0.02)
+    finally:
+        stop.set()
+        reaper.join(timeout=1.0)
+
+    assert calls["unload"] == [True]
+    assert embed_daemon._loader_snapshot()[0] == "unloaded"
+
+
+def test_in_flight_encode_is_never_unloaded(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, loader_reset: None
+) -> None:
+    """The reaper waits on _model_lock: an in-flight encode is never unloaded mid-call."""
+    calls = _install_fake_loader(monkeypatch, tmp_path)
+
+    embed_daemon._wait_for_loader(5.0)
+    assert embed_daemon._loader_snapshot()[0] == "ready"
+    embed_daemon._last_embed_monotonic = time.monotonic() - 100.0  # idle exceeded
+
+    unloaded_flag: list[bool] = []
+
+    def attempt_unload() -> None:
+        unloaded_flag.append(embed_daemon._maybe_unload_idle_model(0.01))
+
+    with embed_daemon._model_lock:
+        reaper = threading.Thread(target=attempt_unload, daemon=True)
+        reaper.start()
+        # While the encode holds the lock, the reaper cannot unload.
+        time.sleep(0.2)
+        assert calls["unload"] == []
+        assert embed_daemon._loader_snapshot()[0] == "ready"
+
+    reaper.join(timeout=1.0)
+    assert unloaded_flag == [True]
+    assert calls["unload"] == [True]
+    assert embed_daemon._loader_snapshot()[0] == "unloaded"
+
+
+def test_model_idle_sec_defaults_to_fifteen_minutes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Unset MODEL_IDLE_SEC frees VRAM after 15 min idle; an invalid value falls back to it."""
+    monkeypatch.delenv("DOCGRAPH_EMBED_MODEL_IDLE_SEC", raising=False)
+    assert embed_daemon._model_idle_sec() == 900.0
+    monkeypatch.setenv("DOCGRAPH_EMBED_MODEL_IDLE_SEC", "not-a-number")
+    assert embed_daemon._model_idle_sec() == 900.0
+
+
+def test_model_idle_sec_zero_never_unloads(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, loader_reset: None
+) -> None:
+    """Explicit idle 0 preserves the always-resident behavior for the process lifetime."""
+    monkeypatch.setenv("DOCGRAPH_EMBED_MODEL_IDLE_SEC", "0")
+    assert embed_daemon._model_idle_sec() == 0.0
+
+    calls = _install_fake_loader(monkeypatch, tmp_path)
+    embed_daemon._wait_for_loader(5.0)
+    embed_daemon._last_embed_monotonic = time.monotonic() - 1000.0
+
+    assert embed_daemon._maybe_unload_idle_model(0.0) is False
+    assert calls["unload"] == []
+    assert embed_daemon._loader_snapshot()[0] == "ready"
+
+
+def test_status_fields_present_at_each_state(
+    monkeypatch: pytest.MonkeyPatch, loader_reset: None
+) -> None:
+    """status carries state/resident/device_policy/degraded_reason/device at every edge."""
+    from docgraph import embed
+
+    monkeypatch.setenv("DOCGRAPH_EMBED_DEVICE", "auto")
+    monkeypatch.setattr(embed_daemon, "_start_loader", lambda: None)
+    monkeypatch.setattr(embed, "model_device", lambda: "cuda:0")
+    monkeypatch.setattr(embed, "model_revision", lambda: "rev-1")
+
+    def status_for(state: str, error: str | None) -> dict[str, object]:
+        monkeypatch.setattr(embed_daemon, "_loader_snapshot", lambda: (state, error))
+        response = embed_daemon._handle_request({"op": "status"})
+        result = response["result"]
+        assert isinstance(result, dict)
+        return cast("dict[str, object]", result)
+
+    idle = status_for("idle", None)
+    assert idle["state"] == "idle"
+    assert idle["resident"] is False
+    assert idle["device"] is None
+    assert idle["device_policy"] == "auto"
+    assert idle["degraded_reason"] is None
+    assert "error" not in idle
+
+    loading = status_for("loading", None)
+    assert loading["state"] == "loading"
+    assert loading["resident"] is False
+    assert loading["device"] is None
+
+    embed_daemon._loader_degraded_reason = "cuda load failed: oom; running on CPU"
+    ready = status_for("ready", None)
+    assert ready["state"] == "ready"
+    assert ready["resident"] is True
+    assert ready["available"] is True
+    assert ready["device"] == "cuda:0"
+    assert ready["device_policy"] == "auto"
+    assert ready["degraded_reason"] == "cuda load failed: oom; running on CPU"
+
+    unloaded = status_for("unloaded", None)
+    assert unloaded["state"] == "unloaded"
+    assert unloaded["resident"] is False
+    assert unloaded["device"] is None
+    assert unloaded["degraded_reason"] is None
+
+    errored = status_for("error", "model load failed: boom")
+    assert errored["state"] == "error"
+    assert errored["resident"] is False
+    assert errored["error"] == "model load failed: boom"
+
+
+# --- Task 3: connect-only (no-spawn) + ensure_ready ---
+
+
+def test_connect_only_ensure_daemon_never_spawns(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Connect-only never spawns, writes metadata, or touches pids when the owner is absent."""
+    path = tmp_path / "embed.sock"
+    monkeypatch.setenv("DOCGRAPH_EMBED_CONNECT_ONLY", "1")
+    monkeypatch.delenv("DOCGRAPH_EMBED_CONNECT_WAIT_SEC", raising=False)
+
+    class FailPopen:
+        def __init__(self, *_args: object, **_kwargs: object) -> None:
+            raise AssertionError("connect-only must never spawn a daemon")
+
+    monkeypatch.setattr(embed_daemon.subprocess, "Popen", FailPopen)
+
+    with pytest.raises(embed_daemon.DaemonUnavailableError, match="connect-only"):
+        embed_daemon.ensure_daemon(path)
+
+    assert not path.exists()
+    assert not embed_daemon._metadata_path(path).exists()
+
+
+def test_connect_wait_picks_up_socket_appearing_mid_wait(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A connect-only client waits up to CONNECT_WAIT_SEC for an owner socket that appears."""
+    path = tmp_path / "embed.sock"
+    monkeypatch.setenv("DOCGRAPH_EMBED_CONNECT_ONLY", "1")
+    monkeypatch.setenv("DOCGRAPH_EMBED_CONNECT_WAIT_SEC", "3")
+
+    class FailPopen:
+        def __init__(self, *_args: object, **_kwargs: object) -> None:
+            raise AssertionError("connect-only must never spawn a daemon")
+
+    monkeypatch.setattr(embed_daemon.subprocess, "Popen", FailPopen)
+
+    server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    started = threading.Event()
+
+    def bring_up_socket() -> None:
+        time.sleep(0.3)
+        server.bind(str(path))
+        os.chmod(path, 0o600)
+        server.listen(1)
+        started.set()
+
+    binder = threading.Thread(target=bring_up_socket, daemon=True)
+    binder.start()
+    try:
+        # Returns (does not raise) once the socket appears within the wait budget.
+        embed_daemon.ensure_daemon(path)
+        assert started.is_set()
+    finally:
+        binder.join(timeout=1.0)
+        server.close()
+        if path.exists():
+            path.unlink()
+
+
+def test_connect_only_absent_socket_raises_unavailable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With no owner and a short wait, connect-only raises DaemonUnavailableError."""
+    path = tmp_path / "embed.sock"
+    monkeypatch.setenv("DOCGRAPH_EMBED_CONNECT_ONLY", "1")
+    monkeypatch.setenv("DOCGRAPH_EMBED_CONNECT_WAIT_SEC", "0.2")
+
+    start = time.monotonic()
+    with pytest.raises(embed_daemon.DaemonUnavailableError, match="not reachable"):
+        embed_daemon.ensure_daemon(path)
+    assert time.monotonic() - start >= 0.15
+
+
+def test_ensure_ready_spawn_true_returns_ready(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ensure_ready(spawn=True) polls the loader to a ready terminal status."""
+    target = tmp_path / "embed.sock"
+    monkeypatch.setattr(embed_daemon, "socket_path", lambda: target)
+
+    def _no_ensure(_path: Path | None = None) -> None:
+        return None
+
+    monkeypatch.setattr(embed_daemon, "ensure_daemon", _no_ensure)
+
+    polls = {"n": 0}
+
+    def fake_request(op: str, _payload: dict[str, object]) -> object:
+        assert op == "status"
+        polls["n"] += 1
+        if polls["n"] < 2:
+            return {"state": "loading", "available": False, "resident": False}
+        return {
+            "state": "ready",
+            "available": True,
+            "resident": True,
+            "device": "cpu",
+            "device_policy": "auto",
+            "degraded_reason": None,
+        }
+
+    monkeypatch.setattr(embed_daemon, "request", fake_request)
+
+    result = embed_daemon.ensure_ready(5.0, spawn=True)
+    assert result["state"] == "ready"
+    assert result["resident"] is True
+    assert polls["n"] >= 2
+
+
+def test_ensure_ready_returns_loading_within_tight_timeout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A still-loading daemon returns its loading status when the tight budget elapses."""
+    target = tmp_path / "embed.sock"
+    monkeypatch.setattr(embed_daemon, "socket_path", lambda: target)
+
+    def _no_ensure(_path: Path | None = None) -> None:
+        return None
+
+    def _loading_request(_op: str, _payload: dict[str, object]) -> object:
+        return {"state": "loading", "available": False, "resident": False}
+
+    monkeypatch.setattr(embed_daemon, "ensure_daemon", _no_ensure)
+    monkeypatch.setattr(embed_daemon, "request", _loading_request)
+
+    start = time.monotonic()
+    result = embed_daemon.ensure_ready(0.15, spawn=True)
+    elapsed = time.monotonic() - start
+    assert result["state"] == "loading"
+    assert elapsed < 1.0
+
+
+def test_ensure_ready_connect_only_never_spawns_and_reports_unavailable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ensure_ready under connect-only resolves spawn=False and never spawns; reports unavailable."""
+    target = tmp_path / "embed.sock"
+    monkeypatch.setattr(embed_daemon, "socket_path", lambda: target)
+    monkeypatch.setenv("DOCGRAPH_EMBED_CONNECT_ONLY", "1")
+    monkeypatch.setenv("DOCGRAPH_EMBED_CONNECT_WAIT_SEC", "0")
+
+    class FailPopen:
+        def __init__(self, *_args: object, **_kwargs: object) -> None:
+            raise AssertionError("connect-only must never spawn a daemon")
+
+    monkeypatch.setattr(embed_daemon.subprocess, "Popen", FailPopen)
+
+    def fail_request(_op: str, _payload: dict[str, object]) -> object:
+        raise AssertionError("connect-only ensure_ready must not poll an absent daemon")
+
+    monkeypatch.setattr(embed_daemon, "request", fail_request)
+
+    result = embed_daemon.ensure_ready(0.2)
+    assert result["state"] == "unavailable"
+    assert result["resident"] is False
+    assert not target.exists()
+
+
+def test_ensure_ready_connect_only_polls_ready_when_socket_present(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ensure_ready(spawn=False) waits for the socket then polls to ready — without spawning."""
+    target = tmp_path / "embed.sock"
+    monkeypatch.setattr(embed_daemon, "socket_path", lambda: target)
+    def _no_connect_only(_target: Path) -> None:
+        return None
+
+    def _ready_request(_op: str, _payload: dict[str, object]) -> object:
+        return {"state": "ready", "available": True, "resident": True}
+
+    monkeypatch.setattr(embed_daemon, "_ensure_connect_only", _no_connect_only)
+    monkeypatch.setattr(embed_daemon, "request", _ready_request)
+
+    result = embed_daemon.ensure_ready(1.0, spawn=False)
+    assert result["state"] == "ready"
+    assert result["resident"] is True
+
+
+def test_ensure_ready_warns_on_device_policy_mismatch_but_proceeds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A shared daemon whose device policy differs from the client's request warns, then serves."""
+    target = tmp_path / "embed.sock"
+    monkeypatch.setattr(embed_daemon, "socket_path", lambda: target)
+    monkeypatch.setenv("DOCGRAPH_EMBED_DEVICE", "cpu")
+
+    def _no_ensure(_path: Path | None = None) -> None:
+        return None
+
+    def _cuda_status(_op: str, _payload: dict[str, object]) -> object:
+        return {"state": "ready", "resident": True, "device_policy": "cuda"}
+
+    monkeypatch.setattr(embed_daemon, "ensure_daemon", _no_ensure)
+    monkeypatch.setattr(embed_daemon, "request", _cuda_status)
+
+    with caplog.at_level("WARNING"):
+        result = embed_daemon.ensure_ready(1.0, spawn=True)
+
+    assert result["state"] == "ready"
+    assert any("device policy" in record.getMessage() for record in caplog.records)
+
+
+def test_ensure_ready_no_warning_when_device_policy_matches(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """No mismatch warning when the daemon's policy equals the client's requested policy."""
+    target = tmp_path / "embed.sock"
+    monkeypatch.setattr(embed_daemon, "socket_path", lambda: target)
+    monkeypatch.setenv("DOCGRAPH_EMBED_DEVICE", "auto")
+
+    def _no_ensure(_path: Path | None = None) -> None:
+        return None
+
+    def _auto_status(_op: str, _payload: dict[str, object]) -> object:
+        return {"state": "ready", "resident": True, "device_policy": "auto"}
+
+    monkeypatch.setattr(embed_daemon, "ensure_daemon", _no_ensure)
+    monkeypatch.setattr(embed_daemon, "request", _auto_status)
+
+    with caplog.at_level("WARNING"):
+        embed_daemon.ensure_ready(1.0, spawn=True)
+
+    assert not any("device policy" in record.getMessage() for record in caplog.records)
+
+
+def test_stop_daemon_refuses_in_connect_only_mode(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A connect-only client must refuse to control the shared owner's daemon, poking no pid."""
+    monkeypatch.setenv("DOCGRAPH_EMBED_CONNECT_ONLY", "1")
+    monkeypatch.setattr(embed_daemon, "socket_path", lambda: tmp_path / "shared.sock")
+
+    def _fail_status(_path: Path | None = None) -> dict[str, object]:
+        pytest.fail("connect-only stop must not call daemon_status / poke pids")
+
+    monkeypatch.setattr(embed_daemon, "daemon_status", _fail_status)
+
+    result = embed_daemon.stop_daemon()
+    assert result["ok"] is False
+    assert result["stopped"] is False
+    assert "owner-only" in str(result["reason"])
+
+
+def test_kill_daemon_refuses_in_connect_only_mode(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """kill from a connect-only client must never os.kill a foreign-namespace pid."""
+    monkeypatch.setenv("DOCGRAPH_EMBED_CONNECT_ONLY", "1")
+    monkeypatch.setattr(embed_daemon, "socket_path", lambda: tmp_path / "shared.sock")
+
+    def _boom(*_args: object, **_kwargs: object) -> None:
+        pytest.fail("connect-only kill must not signal any pid")
+
+    def _fail_status(_path: Path | None = None) -> dict[str, object]:
+        pytest.fail("connect-only kill must not call daemon_status / poke pids")
+
+    monkeypatch.setattr(embed_daemon.os, "kill", _boom)
+    monkeypatch.setattr(embed_daemon, "daemon_status", _fail_status)
+
+    result = embed_daemon.kill_daemon()
+    assert result["ok"] is False
+    assert result["killed"] is False
+    assert "owner-only" in str(result["reason"])
+
+
+def test_model_idle_sec_warns_on_unparseable_value(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """An unparseable MODEL_IDLE_SEC logs a warning and falls back to the default (not silent)."""
+    monkeypatch.setenv("DOCGRAPH_EMBED_MODEL_IDLE_SEC", "off")
+    with caplog.at_level("WARNING"):
+        assert embed_daemon._model_idle_sec() == 900.0
+    assert any("unparseable" in record.getMessage() for record in caplog.records)
+
+
+def test_protocol_version_bumped_for_socket_identity_change() -> None:
+    """The socket-identity digest change is marked by a protocol bump (clean upgrade cutover)."""
+    assert embed_daemon.PROTOCOL_VERSION == "2"
