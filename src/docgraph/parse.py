@@ -134,11 +134,22 @@ def parse_markdown(text: str) -> ParsedDoc:
     )
 
 
-def _parse_agent_index(text: str) -> AgentAttrs | None:
-    lines = text.splitlines()
+def _scan_agent_index(lines: list[str]) -> tuple[AgentAttrs, tuple[int, int]] | None:
+    """Scan the Agent Index block once, returning both its parsed fields and span.
+
+    Returns ``(attrs, (start_line, end_line))`` where the line numbers are 1-based
+    inclusive: ``start_line`` is the ``## Agent Index`` heading and ``end_line`` is
+    the last bullet (or continuation) line consumed as content, never the block
+    terminator. Returns ``None`` when there is no (non-fenced) Agent Index heading.
+
+    This is the single source of truth shared by :func:`_parse_agent_index` and
+    :func:`agent_index_span` so their scanning logic can never desync.
+    """
     out: AgentAttrs = {}
     in_block = False
     in_fence = False
+    heading_idx = -1
+    last_content_idx = -1
     i = 0
     while i < len(lines):
         line = lines[i]
@@ -151,6 +162,7 @@ def _parse_agent_index(text: str) -> AgentAttrs | None:
             continue
         if _AGENT_INDEX_HEADING.match(line):
             in_block = True
+            heading_idx = i
             i += 1
             continue
         if in_block:
@@ -160,15 +172,43 @@ def _parse_agent_index(text: str) -> AgentAttrs | None:
             if m:
                 key = _normalize_key(m.group("key"))
                 value_parts = [m.group("val").strip()]
+                last_content_idx = i
                 i += 1
                 while i < len(lines) and _is_continuation_line(lines[i]):
                     value_parts.append(lines[i].strip())
+                    last_content_idx = i
                     i += 1
                 if key:
                     out[key] = " ".join(value_parts)
                 continue
         i += 1
+    if heading_idx < 0:
+        return None
+    end_idx = last_content_idx if last_content_idx >= 0 else heading_idx
+    return out, (heading_idx + 1, end_idx + 1)
+
+
+def _parse_agent_index(text: str) -> AgentAttrs | None:
+    scanned = _scan_agent_index(text.splitlines())
+    if scanned is None:
+        return None
+    out, _ = scanned
     return out or None
+
+
+def agent_index_span(text: str) -> tuple[int, int] | None:
+    """1-based inclusive line span of the Agent Index block.
+
+    Runs from the ``## Agent Index`` heading line through the last bullet (or
+    continuation) line before the block terminator. Returns ``None`` when there
+    is no Agent Index block; a heading appearing inside a fenced code block is
+    ignored, exactly as :func:`_parse_agent_index` does.
+    """
+    scanned = _scan_agent_index(text.splitlines())
+    if scanned is None:
+        return None
+    _, span = scanned
+    return span
 
 
 def _is_continuation_line(line: str) -> bool:
@@ -192,22 +232,42 @@ def _normalize_key(key: str) -> str:
     return _KEY_NORMALIZE.sub("_", key.strip().lower()).strip("_")
 
 
-def _parse_metadata(text: str) -> AgentAttrs | None:
-    lines = text.splitlines()
+def _scan_metadata_span(lines: list[str]) -> tuple[int, int] | None:
+    """1-based inclusive span of the YAML frontmatter fence, or ``None``.
+
+    The opening fence exists only when the first line is exactly ``---``; the
+    close is the next ``---`` line. Returns ``None`` when the fence is absent or
+    never closed. Shared by :func:`_parse_metadata` and :func:`metadata_span`.
+    """
     if not lines or lines[0].strip() != "---":
         return None
+    for idx in range(1, len(lines)):
+        if lines[idx].strip() == "---":
+            return (1, idx + 1)
+    return None
+
+
+def metadata_span(text: str) -> tuple[int, int] | None:
+    """1-based inclusive line span of the YAML frontmatter block.
+
+    Covers the opening ``---`` (line 1) through the closing ``---`` line. Returns
+    ``None`` when there is no opening ``---`` on line 1 or the fence is unclosed.
+    """
+    return _scan_metadata_span(text.splitlines())
+
+
+def _parse_metadata(text: str) -> AgentAttrs | None:
+    lines = text.splitlines()
+    span = _scan_metadata_span(lines)
+    if span is None:
+        return None
+    _, close = span
     out: AgentAttrs = {}
-    closed = False
-    for line in lines[1:]:
-        if line.strip() == "---":
-            closed = True
-            break
+    for line in lines[1 : close - 1]:
         m = _YAML_ROW.match(line)
         if not m:
             continue
         key = _normalize_key(m.group("key"))
         if key:
             out[key] = m.group("val").strip()
-    if not closed:
-        return None
     return out or None
