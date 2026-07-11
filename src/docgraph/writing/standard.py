@@ -9,14 +9,20 @@ The ``load_*`` functions return the document body with its frontmatter stripped,
 so consumers receive readable prose only. Use :func:`standard_version` to read the
 version stamp.
 
-Freeze derivation (``compute_frozen_regions``) is intentionally not defined here;
-it lands in a later task.
+Freeze derivation (:func:`compute_frozen_regions`) also lives here: it maps
+parser spans plus config into the machine-region freeze contract used by the
+editor's ledger.
 """
 
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from importlib.resources import files
+
+from docgraph.config import Config
+from docgraph.parse import agent_index_span, metadata_span, parse_markdown
+from docgraph.slug import github_slug
 
 _DATA_PACKAGE = "docgraph.writing.data"
 
@@ -78,3 +84,126 @@ def standard_version() -> int:
         if match:
             return int(match.group("val"))
     raise ValueError("communication-standard.md is missing standard_version frontmatter")
+
+
+@dataclass
+class FrozenRegion:
+    """A machine-owned span the readability editor must not rewrite.
+
+    All line numbers are 1-based inclusive. ``kind`` is one of ``"frontmatter"``,
+    ``"agent_index"``, ``"required_heading"``, or ``"linked_heading"``. ``slug`` is
+    the GitHub heading slug for the two heading kinds and ``None`` for the block
+    kinds. ``reason`` is a human-readable justification for the editor's ledger.
+    """
+
+    kind: str
+    line_start: int
+    line_end: int
+    slug: str | None
+    reason: str
+
+
+def _doc_kind(text: str) -> str | None:
+    """Return the doc's declared ``kind``, Agent Index winning over frontmatter.
+
+    Mirrors the codebase precedence (Agent Index attributes take priority over
+    frontmatter — see ``index_health._first_key``). A plain
+    ``agent_index.get("kind") or metadata.get("kind")`` is sufficient here because
+    both attribute maps are ``dict[str, str]`` and an absent/empty value falls
+    through to the next source.
+    """
+    parsed = parse_markdown(text)
+    agent_index = parsed.agent_index or {}
+    metadata = parsed.metadata or {}
+    return agent_index.get("kind") or metadata.get("kind") or None
+
+
+def compute_frozen_regions(
+    text: str, cfg: Config, *, inbound_slugs: set[str] | None = None
+) -> list[FrozenRegion]:
+    """Derive the frozen-region list for ``text`` under ``cfg``.
+
+    Every region span is 1-based inclusive. The result is a superset-to-freeze:
+    it is advisory-to-freeze-more, and ``dangling``/``field_conflict`` remain the
+    independent backstops (Global Constraint C3).
+
+    Regions produced:
+
+    - ``frontmatter``: the YAML frontmatter fence, present whenever the ``---``
+      fence both opens and closes (``metadata_span``). ``slug`` is ``None``.
+    - ``agent_index``: the Agent Index block, present only when
+      ``cfg.convention == "agent-index"`` and the block exists
+      (``agent_index_span``). ``slug`` is ``None``.
+    - ``required_heading``: the heading line only (never the section body) for each
+      of this doc's required section titles, gated on ``cfg.workflow.enabled`` and
+      ``cfg.workflow.required_sections`` having entries for the doc's kind. Titles
+      without a matching heading are skipped (that is ``missing_section``'s job).
+    - ``linked_heading``: the heading line only for each parsed heading whose slug
+      is in ``inbound_slugs``. This function stays pure and graph-free: when
+      ``inbound_slugs`` is ``None`` (the default) no ``linked_heading`` regions are
+      emitted. Callers that have a graph index inject the referenced-slug set;
+      ``dangling`` is the backstop.
+    """
+    regions: list[FrozenRegion] = []
+
+    fm_span = metadata_span(text)
+    if fm_span is not None:
+        regions.append(
+            FrozenRegion(
+                kind="frontmatter",
+                line_start=fm_span[0],
+                line_end=fm_span[1],
+                slug=None,
+                reason="YAML frontmatter is machine-owned metadata",
+            )
+        )
+
+    if cfg.convention == "agent-index":
+        ai_span = agent_index_span(text)
+        if ai_span is not None:
+            regions.append(
+                FrozenRegion(
+                    kind="agent_index",
+                    line_start=ai_span[0],
+                    line_end=ai_span[1],
+                    slug=None,
+                    reason="Agent Index block is machine-owned metadata",
+                )
+            )
+
+    parsed = parse_markdown(text)
+
+    if cfg.workflow.enabled and cfg.workflow.required_sections:
+        kind = _doc_kind(text)
+        required = cfg.workflow.required_sections.get(kind, []) if kind else []
+        if required:
+            required_slugs = {github_slug(title) for title in required}
+            for heading in parsed.headings:
+                if heading.slug in required_slugs:
+                    regions.append(
+                        FrozenRegion(
+                            kind="required_heading",
+                            line_start=heading.line,
+                            line_end=heading.line,
+                            slug=heading.slug,
+                            reason=(
+                                f"required section heading for kind '{kind}' "
+                                "(workflow.missing_section)"
+                            ),
+                        )
+                    )
+
+    if inbound_slugs:
+        for heading in parsed.headings:
+            if heading.slug in inbound_slugs:
+                regions.append(
+                    FrozenRegion(
+                        kind="linked_heading",
+                        line_start=heading.line,
+                        line_end=heading.line,
+                        slug=heading.slug,
+                        reason="heading is referenced by an inbound #slug link",
+                    )
+                )
+
+    return regions
