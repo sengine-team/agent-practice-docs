@@ -1,5 +1,5 @@
 ---
-Status: draft
+Status: accepted
 Owner: agentic-docs-maintainer
 Created: 2026-07-11
 Last verified: 2026-07-11
@@ -13,7 +13,7 @@ Supersedes: N/A
 ## Agent Index
 
 - **Kind:** spec
-- **Status:** draft
+- **Status:** accepted
 - **Level:** C1
 - **Last verified:** 2026-07-11
 - **Audience:** decision-record

@@ -22,12 +22,13 @@ Level: I1
 
 ## Active bets
 
-- **Cross-container embed daemon sharing** (`draft`, 2026-07-11) — let several
+- **Cross-container embed daemon sharing** (`shipped 0.7.0`, 2026-07-11) — several
   containers on one host share a single bge-m3 copy in GPU RAM: a two-tier daemon
   lifecycle (a long-lived socket-owner process, model residency freed
   independently on an idle timer), an honest `DOCGRAPH_EMBED_DEVICE` policy with
-  CPU fallback, connect-only clients that never spawn a rogue model, and an
-  explicit "bring it up and wait" surface. See
+  CPU fallback, connect-only clients that never spawn a rogue model, an explicit
+  "bring it up and wait" surface, and a `DOCGRAPH_EMBED_SOCKET_ID` rendezvous pin.
+  Landed and released in 0.7.0. See
   [the design spec](../specs/2026-07-11-cross-container-embed-daemon-sharing.md)
   and [the implementation plan](../plans/2026-07-11-cross-container-embed-daemon-sharing.md).
 - **Native writing standard + freeze contract** (`draft`, 2026-07-11) — make

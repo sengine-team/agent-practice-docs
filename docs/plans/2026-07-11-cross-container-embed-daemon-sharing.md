@@ -1,5 +1,5 @@
 ---
-Status: draft
+Status: accepted
 Owner: agentic-docs-maintainer
 Created: 2026-07-11
 Last verified: 2026-07-11
@@ -12,7 +12,7 @@ Level: I1
 ## Agent Index
 
 - **Kind:** plan
-- **Status:** draft
+- **Status:** accepted
 - **Level:** I1
 - **Last verified:** 2026-07-11
 - **Audience:** how-to

@@ -48,15 +48,15 @@ for the subsystem map.
   (socket-dead path), `daemon_status`, and `docgraph_status`; no-op on non-POSIX
   and for a living pid, so an idle-TTL self-exit no longer leaves a lingering
   zombie past the next health/serve call.
-- **Cross-container sharing, two-tier lifecycle (design).** A companion design
+- **Cross-container sharing, two-tier lifecycle (shipped 0.7.0).** The daemon
   ([cross-container embed daemon](../specs/2026-07-11-cross-container-embed-daemon-sharing.md))
-  extends this daemon so several containers on one host share one bge-m3 copy in
-  GPU RAM. It splits two independent lifetimes: the daemon **process** owns the
-  Unix socket and stays the stable rendezvous point (`DOCGRAPH_EMBED_IDLE_TTL_SEC`,
-  set `-1` on a shared owner so the socket never disappears), while **model
-  residency** on the device is freed on its own timer after
-  `DOCGRAPH_EMBED_MODEL_IDLE_SEC` of embed inactivity — so VRAM is held only while
-  work flows plus a grace window, and the process (and socket) outlive it.
+  lets several containers on one host share one bge-m3 copy in GPU RAM. It splits
+  two independent lifetimes: the daemon **process** owns the Unix socket and stays
+  the stable rendezvous point (`DOCGRAPH_EMBED_IDLE_TTL_SEC`, set `-1` on a shared
+  owner so the socket never disappears), while **model residency** on the device is
+  freed on its own timer after `DOCGRAPH_EMBED_MODEL_IDLE_SEC` of embed inactivity
+  (default `900`; `0` keeps it resident) — so VRAM is held only while work flows
+  plus a grace window, and the process (and socket) outlive it.
   `DOCGRAPH_EMBED_DEVICE=auto|cuda|cpu` is honored by the loader: `auto` uses CUDA
   when present and falls back to CPU on any load failure (recording a degraded
   reason), `cuda` refuses to fall back (loud), `cpu` forces CPU. Client containers
@@ -65,8 +65,14 @@ for the subsystem map.
   lexical (or fail loudly in forced mode), never starting a rogue second model.
   `status` gains `state` (`idle|loading|ready|unloaded|error`), `resident`,
   `device_policy` (requested), and `degraded_reason`; `device` stays the realized
-  device string. The README "Shared daemon across containers" recipe covers the
-  owner/client env split and the same-install-path/same-uid requirements.
+  device string. `DOCGRAPH_EMBED_SOCKET_ID` pins the rendezvous name explicitly
+  (bypassing the install-identity digest and subsuming device policy) so containers
+  from differing images still share one daemon; a client whose device policy
+  differs is warned, then proceeds. Daemon control (`embed-daemon stop`/`kill`) is
+  owner-only — a connect-only client refuses rather than signal a pid from another
+  PID namespace. `PROTOCOL_VERSION` is `2` (the socket-identity digest changed).
+  The README "Shared daemon across containers" recipe covers the owner/client env
+  split, the `SOCKET_ID`/same-uid requirements, and the bring-up.
 - **No empty-chunk embeddings.** `chunk_doc` (`src/docgraph/chunk.py`) never emits
   a section whose body is empty after strip: heading-only sections are dropped and
   a wholly-empty body yields no sections, so the indexer never embeds `""`. This
