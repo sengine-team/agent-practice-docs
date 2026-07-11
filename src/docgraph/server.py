@@ -41,6 +41,7 @@ from docgraph.path_safety import (
     validate_destination_path,
     validate_repo_relative_base,
     validate_repo_relative_path,
+    validate_source_path,
 )
 from docgraph.repo import RepoResolutionError, resolve_repo
 from docgraph.search import build_doc_payload, build_search_rows, search_docs
@@ -1052,7 +1053,11 @@ def build_server(repo: Path) -> FastMCP:
                 "active_region_kinds": _active_region_kinds(cfg),
             }
         file_rel = validate_repo_relative_path(file)
-        text = (resolved_repo / file_rel).read_text(encoding="utf-8")
+        # validate_source_path rejects symlink components (no reading outside the
+        # repo) and raises a clean PathSafetyError for a missing/non-file path
+        # rather than leaking an absolute path via a raw OSError.
+        path = validate_source_path(resolved_repo, file)
+        text = path.read_text(encoding="utf-8", errors="surrogateescape")
         regions = compute_frozen_regions(text, cfg)
         return {
             "repo": str(resolved_repo),

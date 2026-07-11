@@ -1202,8 +1202,14 @@ def _frozen_region_json(region: FrozenRegion) -> JsonObject:
 
 
 def _region_text(text: str, region: FrozenRegion) -> str:
-    """Return the raw text slice a frozen region covers (1-based inclusive)."""
-    lines = text.splitlines()
+    """Return the raw text slice a frozen region covers (1-based inclusive).
+
+    Split on ``\\n`` (not ``str.splitlines()``) so slicing matches the parser's
+    ``\\n``-based line numbering. ``str.splitlines()`` also breaks on U+2028,
+    form-feed, etc., which would desync the slice from the region's line number
+    and false-fail a verify on a byte-identical region.
+    """
+    lines = text.split("\n")
     return "\n".join(lines[region.line_start - 1 : region.line_end])
 
 
@@ -1212,11 +1218,12 @@ def _git_show(repo_root: Path, ref: str, relpath: str) -> str | None:
     result = subprocess.run(
         ["git", "-C", str(repo_root), "show", f"{ref}:{relpath}"],
         capture_output=True,
-        text=True,
     )
     if result.returncode != 0:
         return None
-    return result.stdout
+    # Decode losslessly so a stray non-UTF-8 byte never crashes the gate; frozen
+    # regions are structured ASCII, and surrogateescape round-trips byte-for-byte.
+    return result.stdout.decode("utf-8", errors="surrogateescape")
 
 
 @writing_app.command("standard")
@@ -1303,11 +1310,11 @@ def writing_frozen_regions(
         return
 
     candidate = Path(file)
-    if not candidate.exists():
+    if not candidate.is_file():
         candidate = repo_root / file
-    if not candidate.exists():
+    if not candidate.is_file():
         _fail(f"file not found: {file}", code=2)
-    text = candidate.read_text(encoding="utf-8")
+    text = candidate.read_text(encoding="utf-8", errors="surrogateescape")
     regions = compute_frozen_regions(text, cfg)
 
     if json_output:
@@ -1331,8 +1338,10 @@ def writing_verify(
 
     Regions are matched across the base and head versions by (kind, slug) — never
     by line range, since prose edits shift line numbers — and each matched region's
-    text slice is byte-compared. Modified, added, and removed regions are reported;
-    any difference fails with a non-zero exit.
+    text slice is byte-compared. Modified and removed frozen regions fail the gate;
+    added regions are reported but do NOT fail — authoring a new frozen region (e.g.
+    a newly-added required section) is not a violation of preserving existing ones,
+    and failing it would conflict with the missing_section check.
 
     An explicit ``--base`` that does not resolve is a hard failure (an on-demand
     gate must not silently pass). A base inherited from
@@ -1364,6 +1373,7 @@ def writing_verify(
 
     checked: list[str] = []
     failures: list[JsonObject] = []
+    added: list[JsonObject] = []
     for rel in sorted(touched_md(repo_root, effective_base)):
         base_text = _git_show(repo_root, effective_base, rel)
         if base_text is None:
@@ -1371,7 +1381,7 @@ def writing_verify(
         head_path = repo_root / rel
         if not head_path.exists():
             continue  # deleted file: nothing to compare against head
-        head_text = head_path.read_text(encoding="utf-8")
+        head_text = head_path.read_text(encoding="utf-8", errors="surrogateescape")
         base_map = {(r.kind, r.slug): r for r in compute_frozen_regions(base_text, cfg)}
         head_map = {(r.kind, r.slug): r for r in compute_frozen_regions(head_text, cfg)}
         checked.append(rel)
@@ -1385,13 +1395,24 @@ def writing_verify(
             elif base_region is not None:
                 failures.append({"path": rel, "kind": kind, "slug": slug, "status": "removed"})
             else:
-                failures.append({"path": rel, "kind": kind, "slug": slug, "status": "added"})
+                added.append({"path": rel, "kind": kind, "slug": slug, "status": "added"})
 
     ok = not failures
     if json_output:
-        _echo_json({"ok": ok, "base": effective_base, "checked": checked, "failures": failures})
+        _echo_json(
+            {
+                "ok": ok,
+                "base": effective_base,
+                "checked": checked,
+                "failures": failures,
+                "added": added,
+            }
+        )
     elif ok:
         typer.echo(f"ok: {len(checked)} doc(s) checked, no frozen-region changes")
+        for entry in added:
+            slug_text = entry["slug"] or "-"
+            typer.echo(f"added {entry['kind']} {entry['path']} {slug_text} (new region, not a violation)")
     else:
         for failure in failures:
             slug_text = failure["slug"] or "-"

@@ -161,6 +161,11 @@ def _scan_agent_index(lines: list[str]) -> tuple[AgentAttrs, tuple[int, int]] | 
             i += 1
             continue
         if _AGENT_INDEX_HEADING.match(line):
+            if in_block:
+                # A second ``## Agent Index`` heading terminates the first block;
+                # the first block is authoritative for both attrs and span so the
+                # two can never describe different blocks.
+                break
             in_block = True
             heading_idx = i
             i += 1

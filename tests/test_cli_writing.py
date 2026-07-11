@@ -182,3 +182,88 @@ def _head(repo: Path) -> str:
         ["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True, check=True
     )
     return out.stdout.strip()
+
+
+def test_verify_passes_with_unicode_line_separator_in_prose(tmp_path: Path) -> None:
+    """A U+2028 in prose above a frozen heading must not false-fail verify.
+
+    str.splitlines() breaks on U+2028 and would desync the slice from the
+    parser's newline-based line numbering; _region_text uses split newline."""
+    doc = (
+        "---\nStatus: active\nKind: spec\n---\n"
+        "\n# Alpha\n"
+        "\nIntro prose above the frozen section.\n"
+        "\n## Body\n"
+        "\nBody prose.\n"
+    )
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "docgraph.toml").write_text(
+        '[workflow]\nenabled = true\n[workflow.required_sections]\nspec = ["Body"]\n',
+        encoding="utf-8",
+    )
+    _init_repo(repo, doc)
+    base = _head(repo)
+    # Rewrite the prose ABOVE "## Body" with a literal U+2028 inside it; the
+    # frozen "## Body" heading line stays byte-identical.
+    edited = doc.replace("Intro prose above the frozen section.", "Intro prose\u2028now rewritten.")
+    (repo / "docs" / "doc.md").write_text(edited, encoding="utf-8")
+    result = runner.invoke(
+        app, ["writing", "verify", "--base", base, "--repo", str(repo), "--json"]
+    )
+    assert result.exit_code == 0, result.output
+    payload = json_object(json.loads(result.output))
+    assert payload["ok"] is True, payload
+    assert payload["failures"] == []
+
+
+def test_verify_added_required_section_does_not_fail(tmp_path: Path) -> None:
+    """Adding a previously-missing required section is not a violation (exit 0)."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "docgraph.toml").write_text(
+        '[workflow]\nenabled = true\n[workflow.required_sections]\nspec = ["Body", "Decision"]\n',
+        encoding="utf-8",
+    )
+    _init_repo(repo, _FRONTMATTER_DOC)  # doc has Body but no Decision
+    base = _head(repo)
+    edited = _FRONTMATTER_DOC + "\n## Decision\n\nWe chose X.\n"
+    (repo / "docs" / "doc.md").write_text(edited, encoding="utf-8")
+
+    result = runner.invoke(
+        app, ["writing", "verify", "--base", base, "--repo", str(repo), "--json"]
+    )
+    assert result.exit_code == 0, result.output
+    payload = json_object(json.loads(result.output))
+    assert payload["ok"] is True
+    added_slugs = {a["slug"] for a in payload["added"]}  # type: ignore[index]
+    assert "decision" in added_slugs
+
+
+def test_verify_survives_non_utf8_byte(tmp_path: Path) -> None:
+    """A stray non-UTF-8 byte must not crash the gate (no traceback)."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _init_repo(repo, _FRONTMATTER_DOC)
+    base = _head(repo)
+    raw = _FRONTMATTER_DOC.encode("utf-8").replace(
+        b"Original prose here.", b"Original \xff prose here."
+    )
+    (repo / "docs" / "doc.md").write_bytes(raw)
+
+    result = runner.invoke(
+        app, ["writing", "verify", "--base", base, "--repo", str(repo), "--json"]
+    )
+    assert result.exit_code in (0, 1), result.output
+    assert "Traceback" not in result.output
+    payload = json_object(json.loads(result.output))
+    assert payload["ok"] is True  # only prose changed; frozen regions intact
+
+
+def test_frozen_regions_directory_is_clean_error(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _init_repo(repo, _FRONTMATTER_DOC)
+    result = runner.invoke(app, ["writing", "frozen-regions", "docs", "--repo", str(repo)])
+    assert result.exit_code == 2, result.output
+    assert "Traceback" not in result.output

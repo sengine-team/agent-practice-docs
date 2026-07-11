@@ -122,3 +122,21 @@ def test_frozen_regions_tool_reads_fixture_doc(tmp_path: Path) -> None:
         kinds.add(kind)
     assert "frontmatter" in kinds
     assert "agent_index" in kinds
+
+
+def test_frozen_regions_tool_rejects_symlink_escape(tmp_path: Path) -> None:
+    """A symlink under the repo pointing outside must not be followed (path safety)."""
+    secret = tmp_path / "secret.md"
+    secret.write_text("---\ntitle: secret\n---\n", encoding="utf-8")
+    repo_dir = tmp_path / "repo"
+    repo_dir.mkdir()
+    repo = make_git_repo(repo_dir, {"docs/keep.md": "# ok\n"})
+    (repo / "docs" / "link.md").symlink_to(secret)
+    mcp = build_server(repo)
+    with pytest.raises(Exception):
+        asyncio.run(
+            mcp.call_tool(
+                "docgraph_writing_frozen_regions",
+                {"repo": str(repo), "file": "docs/link.md"},
+            )
+        )

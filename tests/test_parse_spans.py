@@ -123,3 +123,19 @@ def test_agent_index_span_stops_at_subsection_terminator():
 """
     # Terminator is the ### heading; end is the last bullet before it (line 6).
     assert agent_index_span(doc) == (3, 6)
+
+
+def test_agent_index_span_two_headings_is_not_inverted() -> None:
+    """Two ## Agent Index headings: the first block is authoritative, span valid."""
+    doc = "## Agent Index\n- **Kind:** spec\n## Agent Index\n- **Status:** active\n"
+    span = agent_index_span(doc)
+    assert span is not None
+    start, end = span
+    assert start <= end, f"span inverted: {span}"
+    assert span == (1, 2)
+
+
+def test_agent_index_span_two_headings_second_empty() -> None:
+    doc = "## Agent Index\n- **Kind:** spec\n## Agent Index\n"
+    span = agent_index_span(doc)
+    assert span == (1, 2)
