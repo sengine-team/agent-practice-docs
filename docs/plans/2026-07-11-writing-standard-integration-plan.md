@@ -19,7 +19,7 @@ Level: I1
 - **Read when:** implementing the writing-standard spec — vendoring the standard as package data, deriving frozen regions from parser config, or exposing the `communication`/`doc` scopes over CLI + MCP
 - **Search terms:** writing standard, frozen regions, freeze contract, communication scope, zero-config, writing verify, package data, vendored standard, standard_version
 - **Relates to:** [writing-standard spec](../specs/2026-07-11-writing-standard-integration-design.md)
-- **Evidence:** `src/docgraph/parse.py`, `src/docgraph/config.py`, `src/docgraph/checks.py`, `src/docgraph/server.py`, `src/docgraph/cli.py`, `src/docgraph/repo.py`, `pyproject.toml`, `/workspaces/shared-devtools/marketplace/plugins/writing-docs`
+- **Evidence:** `src/docgraph/parse.py`, `src/docgraph/config.py`, `src/docgraph/checks.py`, `src/docgraph/server.py`, `src/docgraph/cli.py`, `src/docgraph/repo.py`, `pyproject.toml`, plus the writing-docs plugin (external, in the shared-devtools repo)
 
 ## Goal
 

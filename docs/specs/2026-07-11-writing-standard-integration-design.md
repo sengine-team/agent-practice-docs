@@ -20,7 +20,7 @@ Supersedes: N/A
 - **Read when:** wiring the writing-docs readability pass into docgraph, or exposing docgraph's communication standard to an agent in a repo that has no `docgraph.toml`
 - **Search terms:** writing standard, readability, communication standard, frozen regions, writing-docs plugin, freeze contract, avoided-words, zero-config
 - **Relates to:** [read surface](../architecture/read-surface.md)
-- **Evidence:** `src/docgraph/parse.py`, `src/docgraph/checks.py`, `src/docgraph/config.py`, `src/docgraph/server.py`, `/workspaces/shared-devtools/marketplace/plugins/writing-docs`
+- **Evidence:** `src/docgraph/parse.py`, `src/docgraph/checks.py`, `src/docgraph/config.py`, `src/docgraph/server.py`, plus the writing-docs plugin (external, in the shared-devtools repo)
 
 ## Problem
 
