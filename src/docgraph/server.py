@@ -42,8 +42,15 @@ from docgraph.path_safety import (
     validate_repo_relative_base,
     validate_repo_relative_path,
 )
-from docgraph.repo import resolve_repo
+from docgraph.repo import RepoResolutionError, resolve_repo
 from docgraph.search import build_doc_payload, build_search_rows, search_docs
+from docgraph.writing.standard import (
+    compute_frozen_regions,
+    load_avoided_words,
+    load_communication_standard,
+    load_doc_addendum,
+    standard_version,
+)
 
 type McpObject = dict[str, object]
 
@@ -967,9 +974,136 @@ def build_server(repo: Path) -> FastMCP:
         except MarkdownStateMcpError as exc:
             return exc.payload
 
+    def _communication_body() -> McpObject:
+        # Hermetic (C2/R2): reads vendored package data only — no resolve_repo,
+        # no load_config, no index. Safe to call from a non-git working dir.
+        return {
+            "scope": "communication",
+            "standard_version": standard_version(),
+            "body": load_communication_standard(),
+        }
+
+    def _active_region_kinds(cfg: Config) -> McpObject:
+        # The freeze-contract shape under ``cfg``: which FrozenRegion kinds are
+        # active. ``linked_heading`` is deferred (inbound-slug graph work); the
+        # ``dangling`` check remains the backstop for referenced headings.
+        return {
+            "frontmatter": True,
+            "agent_index": cfg.convention == "agent-index",
+            "required_heading": bool(
+                cfg.workflow.enabled and cfg.workflow.required_sections
+            ),
+            "linked_heading": False,
+        }
+
+    @mcp.tool()
+    def docgraph_writing_standard(
+        scope: str = "communication", repo: str | None = None
+    ) -> McpObject:
+        """Return the vendored writing standard for ``scope``.
+
+        ``scope="communication"`` (default) is hermetic (C2/R2): it returns
+        vendored package data (``standard_version`` + body) and never calls
+        ``resolve_repo``/``load_config`` — safe with no repo, index, or git.
+
+        ``scope="doc"`` appends the doc-editing addendum and, when a repo
+        resolves, an active-region-kinds summary from that repo's config. When
+        resolution fails (off-repo), it degrades gracefully: it returns the
+        communication body + addendum plus a ``note`` that the freeze contract
+        needs a repo, rather than raising ``RepoResolutionError``.
+        """
+        result = _communication_body()
+        if scope == "communication":
+            return result
+        if scope != "doc":
+            raise ValueError("scope must be 'communication' or 'doc'")
+        result["scope"] = "doc"
+        result["addendum"] = load_doc_addendum()
+        try:
+            resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
+        except RepoResolutionError:
+            result["note"] = (
+                "freeze contract needs a repo; could not resolve one off-repo, "
+                "returning the communication body and addendum only"
+            )
+            return result
+        cfg = load_config(resolved_repo)
+        result["repo"] = str(resolved_repo)
+        result["active_region_kinds"] = _active_region_kinds(cfg)
+        return result
+
+    @mcp.tool()
+    def docgraph_writing_frozen_regions(
+        file: str | None = None, repo: str | None = None
+    ) -> McpObject:
+        """Report the machine-owned frozen regions for a doc under a repo.
+
+        Resolves a repo + config. With ``file`` (repo-relative), reads the text
+        and returns the serialized ``compute_frozen_regions`` list. ``inbound_slugs``
+        is left ``None`` (``linked_heading`` derivation is deferred; the ``dangling``
+        check is the backstop for referenced headings). Without ``file``, returns
+        the active region-kind shape under this repo's config.
+        """
+        resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
+        cfg = load_config(resolved_repo)
+        if file is None:
+            return {
+                "repo": str(resolved_repo),
+                "active_region_kinds": _active_region_kinds(cfg),
+            }
+        file_rel = validate_repo_relative_path(file)
+        text = (resolved_repo / file_rel).read_text(encoding="utf-8")
+        regions = compute_frozen_regions(text, cfg)
+        return {
+            "repo": str(resolved_repo),
+            "file": file_rel,
+            "regions": [_as_mcp_object(region) for region in regions],
+        }
+
+    @mcp.resource("docgraph://writing/communication-standard")
+    def writing_communication_standard_resource() -> str:
+        """Communication standard body (static package data; no repo)."""
+        return load_communication_standard()
+
+    @mcp.resource("docgraph://writing/avoided-words")
+    def writing_avoided_words_resource() -> str:
+        """Avoided-words blocklist body (static package data; no repo)."""
+        return load_avoided_words()
+
+    @mcp.resource("docgraph://writing/frozen-regions")
+    def writing_frozen_regions_resource() -> McpObject:
+        """Active frozen-region kinds for the server's repo.
+
+        May resolve the server's ``repo``; if resolution fails off-repo it returns
+        a degraded contract (defaults, with a ``note``) rather than crashing.
+        """
+        try:
+            resolved_repo = resolve_repo(default=lazy_tools.repo)
+        except RepoResolutionError:
+            return {
+                "repo": None,
+                "active_region_kinds": _active_region_kinds(Config()),
+                "note": "no repo resolved; showing default active region kinds",
+            }
+        return {
+            "repo": str(resolved_repo),
+            "active_region_kinds": _active_region_kinds(load_config(resolved_repo)),
+        }
+
+    @mcp.prompt("communication-standard")
+    def communication_standard_prompt() -> str:
+        """One-shot communication standard body for a system frame (static data)."""
+        return load_communication_standard()
+
     if not all(
         callable(tool)
         for tool in (
+            docgraph_writing_standard,
+            docgraph_writing_frozen_regions,
+            writing_communication_standard_resource,
+            writing_avoided_words_resource,
+            writing_frozen_regions_resource,
+            communication_standard_prompt,
             docgraph_search,
             docgraph_neighbors,
             docgraph_show,

@@ -55,6 +55,8 @@ CANONICAL_MCP_TOOLS = {
     "docgraph_handoff_retire",
     "docgraph_handoff_prune",
     "docgraph_list_issues",
+    "docgraph_writing_standard",
+    "docgraph_writing_frozen_regions",
 }
 
 
