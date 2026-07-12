@@ -22,6 +22,17 @@ Level: I1
 
 ## Active bets
 
+- **Client hybrid search + pollable daemon status** (`accepted, plan draft`, 2026-07-12)
+  — one **0.8.0** release closing two co-dependent gaps: torch-free clients ran
+  lexical because the base wheel lacked `sqlite-vec` and the plugin never passed
+  the daemon-connect env; and polling the daemon `status` op loaded the model,
+  defeating idle-unload. Ships `sqlite-vec` as a base dependency, bakes the daemon
+  env into the client manifest, makes `status` side-effect-free, adds an `ensure`
+  load-trigger op and a daemon-written status file, and bumps `PROTOCOL_VERSION`
+  to `"3"` for a single clean socket cutover + fleet reinstall. See
+  [the sqlite-vec/env spec](../specs/2026-07-12-client-hybrid-search-sqlite-vec-and-daemon-env.md),
+  [the pollable-status spec](../specs/2026-07-12-daemon-pollable-status.md), and
+  [the combined implementation plan](../plans/2026-07-12-client-sqlite-vec-and-pollable-daemon-status.md).
 - **Cross-container embed daemon sharing** (`shipped 0.7.0`, 2026-07-11) — several
   containers on one host share a single bge-m3 copy in GPU RAM: a two-tier daemon
   lifecycle (a long-lived socket-owner process, model residency freed
