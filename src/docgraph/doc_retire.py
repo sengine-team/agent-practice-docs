@@ -526,6 +526,7 @@ class DocRetireService:
             config.roots,
             config.mode,
             include=config.include,
+            include_untracked=config.index_untracked,
             exclude=config.exclude,
         ):
             rel = rel_path.as_posix()

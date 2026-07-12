@@ -86,6 +86,11 @@ _loader_degraded_reason: str | None = None
 _model_lock = threading.Lock()
 _last_embed_monotonic: float | None = None
 
+# Set in ``serve()``'s teardown before the status file is unlinked, so a loader thread that
+# completes AFTER shutdown cannot resurrect the file (it would otherwise leave a stale
+# ``ready`` snapshot behind a clean exit). Checked at the top of ``_persist_status_file``.
+_status_shutdown = threading.Event()
+
 
 def _loader_snapshot() -> tuple[str, str | None]:
     with _loader_lock:
@@ -385,7 +390,12 @@ def _persist_status_file(path: Path | None = None) -> None:
 
     Failures swallow-AND-log-at-debug: a status-file hiccup must never crash the daemon or fail
     an in-flight op.
+
+    No-ops once ``serve()`` has begun teardown (``_status_shutdown`` set): a late loader-thread
+    write must not resurrect a file the shutdown path already unlinked.
     """
+    if _status_shutdown.is_set():
+        return
     try:
         socket_target = path or socket_path()
     except OSError as exc:  # pragma: no cover - defensive; socket_path rarely raises
@@ -1004,6 +1014,9 @@ def serve(
 ) -> int:
     _prepare_runtime_dir(path.parent)
     _remove_stale_socket_or_raise(path)
+    # Fresh teardown latch for this serve run (module-level; a prior serve in the same process
+    # may have left it set).
+    _status_shutdown.clear()
     server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     last_used = time.monotonic()
     # Model-idle reaper: the ONLY new thread. It frees VRAM after inactivity while the process
@@ -1065,6 +1078,9 @@ def serve(
             if result:
                 last_used = time.monotonic()
     finally:
+        # Suppress any further status-file writes BEFORE unlinking, so a loader thread that
+        # finishes during teardown cannot recreate the file after we remove it.
+        _status_shutdown.set()
         reaper_stop.set()
         if reaper is not None:
             reaper.join(timeout=2.0)

@@ -347,6 +347,7 @@ def _discover_doc_paths(repo_root: Path, cfg: Config) -> tuple[str, ...]:
             cfg.roots,
             cfg.mode,
             include=cfg.include,
+            include_untracked=cfg.index_untracked,
             exclude=cfg.exclude,
         )
     )

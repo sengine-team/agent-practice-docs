@@ -21,6 +21,20 @@ def _repo(tmp_path: Path, files: dict[str, str]) -> Path:
     return make_git_repo(tmp_path, files)
 
 
+def test_cleanup_discovery_includes_untracked_docs_like_the_index(tmp_path: Path) -> None:
+    """cleanup._discover_doc_paths must see the same doc set the index does (index_untracked),
+    or it would rewrite/flag references inconsistently for freshly authored, uncommitted docs."""
+    from docgraph.cleanup import _discover_doc_paths
+
+    repo = make_git_repo(tmp_path, {"docs/committed.md": "# Committed\n"})
+    (repo / "docs" / "untracked.md").write_text("# Untracked\n", encoding="utf-8")
+    cfg = load_config(repo)
+    assert cfg.index_untracked is True
+    paths = _discover_doc_paths(repo, cfg)
+    assert "docs/committed.md" in paths
+    assert "docs/untracked.md" in paths  # was excluded before the index_untracked consistency fix
+
+
 def _commit_all(repo: Path) -> None:
     git_run(repo, "add", "-A")
     git_run(repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-m", "update")

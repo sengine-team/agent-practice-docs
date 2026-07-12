@@ -1702,6 +1702,9 @@ def loader_reset() -> Iterator[None]:
         embed_daemon._loader_error = None
         embed_daemon._loader_degraded_reason = None
         embed_daemon._last_embed_monotonic = None
+        # A prior serve()'s teardown may have left the status-file shutdown latch set; clear it so
+        # a direct _persist_status_file() in this test is not silently suppressed.
+        embed_daemon._status_shutdown.clear()
 
     _reset()
     try:
@@ -2582,3 +2585,23 @@ def test_clean_shutdown_unlinks_status_file(
     assert not thread.is_alive()
     assert not status_path.exists()
     assert not path.exists()
+
+
+def test_status_file_not_resurrected_after_shutdown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, loader_reset: None
+) -> None:
+    """A loader thread completing during/after teardown must not recreate the status file once
+    serve() has begun shutdown — the _status_shutdown latch suppresses late writes (regression)."""
+    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
+    embed_daemon._persist_status_file()
+    status_path = embed_daemon._status_file_path()
+    assert status_path.exists()
+
+    # Teardown begins exactly as serve()'s finally does: latch first, then unlink.
+    embed_daemon._status_shutdown.set()
+    status_path.unlink()
+
+    # A loader thread finishing now (e.g. a blocked load that just completed) must NOT resurrect it.
+    embed_daemon._loader_state = "ready"
+    embed_daemon._persist_status_file()
+    assert not status_path.exists()
