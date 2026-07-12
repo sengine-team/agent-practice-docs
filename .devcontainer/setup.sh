@@ -117,6 +117,14 @@ git config --file /home/local-contributor/.config/git/config --replace-all \
 # sentence-transformers + bge-m3). Run `uv sync --extra semantic` (or the repo's
 # install.sh / `make`) to materialize the venv + download the model on first use.
 
+# Publish the base (torch-free) client wheel so CLIENT containers install docgraph
+# from it and share THIS owner's embedding daemon instead of each loading their own
+# bge-m3. Clients resolve it from DOCGRAPH_WHEEL_DIR via --find-links. Non-fatal.
+if command -v uv >/dev/null 2>&1; then
+    (cd "$WORKSPACE" && ./install.sh local --skip-cli --host none --publish-wheel) \
+        || echo "docgraph: client wheel publish skipped (build failed)" >&2
+fi
+
 # Statusline action: point the yellow/red replay-cost suggestion at /clear.
 ensure_line_in_rc() {
     local line="$1" rc="$2"
