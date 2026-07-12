@@ -113,6 +113,151 @@ def test_load_mcp_command_reads_startup_and_tool_timeouts(tmp_path: Path) -> Non
     assert command.tool_timeout_sec == 600
 
 
+def test_load_mcp_command_reads_manifest_env(tmp_path: Path) -> None:
+    manifest = tmp_path / "plugin.json"
+    manifest.write_text(
+        json.dumps(
+            {
+                "mcpServers": {
+                    "docgraph": {
+                        "command": "uvx",
+                        "args": ["docgraph-mcp"],
+                        "startup_timeout_sec": 180,
+                        "tool_timeout_sec": 600,
+                        "env": {
+                            "DOCGRAPH_SEMANTIC_MODE": "daemon",
+                            "DOCGRAPH_EMBED_CONNECT_ONLY": "1",
+                        },
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    command = mcp_startup_smoke.load_mcp_command(manifest)
+
+    assert command.env == {
+        "DOCGRAPH_SEMANTIC_MODE": "daemon",
+        "DOCGRAPH_EMBED_CONNECT_ONLY": "1",
+    }
+
+
+def test_load_mcp_command_defaults_env_to_empty_when_absent(tmp_path: Path) -> None:
+    manifest = tmp_path / "plugin.json"
+    manifest.write_text(
+        json.dumps(
+            {
+                "mcpServers": {
+                    "docgraph": {
+                        "command": "uvx",
+                        "args": ["docgraph-mcp"],
+                        "startup_timeout_sec": 180,
+                        "tool_timeout_sec": 600,
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    command = mcp_startup_smoke.load_mcp_command(manifest)
+
+    assert command.env == {}
+
+
+def test_load_mcp_command_rejects_non_string_env_values(tmp_path: Path) -> None:
+    manifest = tmp_path / "plugin.json"
+    manifest.write_text(
+        json.dumps(
+            {
+                "mcpServers": {
+                    "docgraph": {
+                        "command": "uvx",
+                        "args": ["docgraph-mcp"],
+                        "startup_timeout_sec": 180,
+                        "tool_timeout_sec": 600,
+                        "env": {"DOCGRAPH_EMBED_CONNECT_WAIT_SEC": 30},
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(TypeError, match="env must be a string"):
+        mcp_startup_smoke.load_mcp_command(manifest)
+
+
+def test_merge_env_layers_manifest_over_ambient_and_manifest_wins(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "local")
+    monkeypatch.setenv("AMBIENT_ONLY", "keep-me")
+
+    merged = mcp_startup_smoke.merge_env(
+        {"DOCGRAPH_SEMANTIC_MODE": "daemon", "DOCGRAPH_EMBED_CONNECT_ONLY": "1"},
+        disable_semantic=False,
+    )
+
+    # Ambient values survive when the manifest does not override them.
+    assert merged["AMBIENT_ONLY"] == "keep-me"
+    # Manifest values WIN over the ambient os.environ.
+    assert merged["DOCGRAPH_SEMANTIC_MODE"] == "daemon"
+    assert merged["DOCGRAPH_EMBED_CONNECT_ONLY"] == "1"
+    assert "DOCGRAPH_DISABLE_SEMANTIC" not in merged
+
+
+def test_merge_env_disable_semantic_overrides_manifest(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
+
+    merged = mcp_startup_smoke.merge_env(
+        {"DOCGRAPH_DISABLE_SEMANTIC": "0"},
+        disable_semantic=True,
+    )
+
+    assert merged["DOCGRAPH_DISABLE_SEMANTIC"] == "1"
+
+
+def test_manifest_env_reaches_built_stdio_server_parameters(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from mcp.client.stdio import StdioServerParameters
+
+    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "local")
+
+    command = mcp_startup_smoke.McpCommand(
+        command="uvx",
+        args=["docgraph-mcp"],
+        startup_timeout_sec=30,
+        tool_timeout_sec=30,
+        env={"DOCGRAPH_SEMANTIC_MODE": "daemon", "DOCGRAPH_EMBED_CONNECT_ONLY": "1"},
+    )
+
+    # Build the env the same way _smoke does, then hand it to StdioServerParameters.
+    env = mcp_startup_smoke.merge_env(command.env, disable_semantic=False)
+    params = StdioServerParameters(command=command.command, args=command.args, env=env)
+
+    assert params.env is not None
+    # Manifest env reaches the built server parameters and wins over os.environ.
+    assert params.env["DOCGRAPH_SEMANTIC_MODE"] == "daemon"
+    assert params.env["DOCGRAPH_EMBED_CONNECT_ONLY"] == "1"
+
+
+def test_status_backend_extracts_backend_and_embeddings_flag() -> None:
+    hybrid: dict[str, object] = {
+        "structuredContent": {"result": {"backend": "hybrid", "embeddings_available": True}}
+    }
+    lexical: dict[str, object] = {
+        "structuredContent": {"result": {"backend": "lexical", "embeddings_available": False}}
+    }
+
+    assert mcp_startup_smoke.status_backend(hybrid) == ("hybrid", True)
+    assert mcp_startup_smoke.status_backend(lexical) == ("lexical", False)
+
+
 def test_mcp_startup_smoke_accepts_repo_and_runs_in_non_git_cwd(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

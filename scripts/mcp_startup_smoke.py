@@ -7,7 +7,7 @@ import subprocess
 import sys
 import tempfile
 from contextlib import AsyncExitStack
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import cast
 
@@ -33,6 +33,7 @@ class McpCommand:
     args: list[str]
     startup_timeout_sec: float
     tool_timeout_sec: float
+    env: dict[str, str] = field(default_factory=dict)
 
 
 def main() -> int:
@@ -44,6 +45,7 @@ def main() -> int:
     find_query = cast(str | None, args.find_query)
     expected_paths = cast(list[str], args.expect_path or [])
     expected_backend = cast(str | None, args.expect_backend)
+    allow_lexical_fallback = bool(args.allow_lexical_fallback)
 
     if fixture_repo:
         find_query = find_query or FIXTURE_QUERY
@@ -75,6 +77,7 @@ def main() -> int:
                     _smoke,
                     mcp_command.command,
                     mcp_command.args,
+                    mcp_command.env,
                     cwd,
                     repo,
                     startup_timeout_sec,
@@ -82,6 +85,7 @@ def main() -> int:
                     find_query,
                     expected_paths,
                     expected_backend,
+                    allow_lexical_fallback,
                     disable_semantic,
                 )
         else:
@@ -89,6 +93,7 @@ def main() -> int:
                 _smoke,
                 mcp_command.command,
                 mcp_command.args,
+                mcp_command.env,
                 args.cwd,
                 repo,
                 startup_timeout_sec,
@@ -96,6 +101,7 @@ def main() -> int:
                 find_query if call_find_docs else None,
                 expected_paths,
                 expected_backend,
+                allow_lexical_fallback,
                 disable_semantic,
             )
     except TimeoutError:
@@ -168,6 +174,15 @@ def _parse_args() -> argparse.Namespace:
         default=None,
         help="Call status and require the reported backend. 'hybrid' also requires embeddings.",
     )
+    parser.add_argument(
+        "--allow-lexical-fallback",
+        action="store_true",
+        help=(
+            "Client-mode: when --expect-backend hybrid but no daemon is reachable "
+            "(server reports lexical), skip cleanly (exit 0) instead of failing. "
+            "Use for the owner-container run where the shared GPU daemon may be down."
+        ),
+    )
     return parser.parse_args()
 
 
@@ -191,12 +206,29 @@ def load_mcp_command(manifest_path: Path) -> McpCommand:
     tool_timeout = server.get("tool_timeout_sec")
     if not isinstance(tool_timeout, int | float):
         raise TypeError(f"{manifest_path} docgraph tool_timeout_sec must be numeric")
+    env = _load_env(server.get("env", {}), manifest_path)
     return McpCommand(
         command=command,
         args=cast(list[str], raw_arg_items),
         startup_timeout_sec=float(startup_timeout),
         tool_timeout_sec=float(tool_timeout),
+        env=env,
     )
+
+
+def _load_env(raw_env: object, manifest_path: Path) -> dict[str, str]:
+    # Absent `env` block preserves the prior behavior of launching with no manifest env.
+    if not raw_env:
+        return {}
+    if not isinstance(raw_env, dict):
+        raise TypeError(f"{manifest_path} docgraph env must be a JSON object")
+    raw_items = cast(dict[object, object], raw_env)
+    env: dict[str, str] = {}
+    for key, value in raw_items.items():
+        if not isinstance(key, str) or not isinstance(value, str):
+            raise TypeError(f"{manifest_path} docgraph env must be a string→string map")
+        env[key] = value
+    return env
 
 
 def find_docs_tool_args(query: str, limit: int, repo: Path | None) -> dict[str, object]:
@@ -212,9 +244,29 @@ def status_tool_args(repo: Path | None) -> dict[str, object]:
     return {"repo": str(repo)}
 
 
+def merge_env(manifest_env: dict[str, str], disable_semantic: bool) -> dict[str, str]:
+    # Precedence (lowest → highest): ambient os.environ, then the manifest `env`
+    # block (client-mode daemon-connect vars win over the harness process env),
+    # then the explicit --disable-semantic CLI override on top of both.
+    env = dict(os.environ)
+    env.update(manifest_env)
+    if disable_semantic:
+        env["DOCGRAPH_DISABLE_SEMANTIC"] = "1"
+    return env
+
+
+def status_backend(result: dict[str, object]) -> tuple[str | None, bool]:
+    structured = _json_object(result.get("structuredContent"), "status structuredContent")
+    status = _json_object(structured.get("result"), "status result")
+    backend = status.get("backend")
+    embeddings_available = status.get("embeddings_available") is True
+    return (backend if isinstance(backend, str) else None, embeddings_available)
+
+
 async def _smoke(
     command: str,
     command_args: list[str],
+    manifest_env: dict[str, str],
     cwd: Path,
     repo: Path | None,
     startup_timeout_sec: float,
@@ -222,11 +274,10 @@ async def _smoke(
     find_query: str | None,
     expected_paths: list[str],
     expected_backend: str | None,
+    allow_lexical_fallback: bool,
     disable_semantic: bool,
 ) -> None:
-    env = dict(os.environ)
-    if disable_semantic:
-        env["DOCGRAPH_DISABLE_SEMANTIC"] = "1"
+    env = merge_env(manifest_env, disable_semantic)
     command_args = list(command_args)
     if repo is not None:
         command_args.extend(["--repo", str(repo)])
@@ -255,7 +306,23 @@ async def _smoke(
         if expected_backend is not None:
             with anyio.fail_after(tool_timeout_sec):
                 status_result = await session.call_tool("docgraph_status", status_tool_args(repo))
-            assert_status(status_result.model_dump(), expected_backend)
+            status_payload = status_result.model_dump()
+            backend, embeddings_available = status_backend(status_payload)
+            # Client-mode: proving hybrid needs a live shared-GPU daemon. When it is
+            # down the server degrades to lexical; skip cleanly (exit 0) rather than
+            # hard-failing CI, which has no such daemon. This is why the hybrid proof
+            # gates the manual owner-container run, not CI.
+            if (
+                expected_backend == "hybrid"
+                and allow_lexical_fallback
+                and not (backend == "hybrid" and embeddings_available)
+            ):
+                print(
+                    "MCP startup smoke skipped: expected hybrid but no daemon reachable "
+                    f"(backend={backend!r}, embeddings_available={embeddings_available})"
+                )
+                return
+            assert_status(status_payload, expected_backend)
 
     print("MCP startup smoke passed: " + ", ".join(sorted(tool_names)))
 
