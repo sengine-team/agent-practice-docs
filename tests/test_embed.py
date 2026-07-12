@@ -794,6 +794,64 @@ def test_availability_waits_for_loading_daemon_then_reports_ready(
     assert m.model_device() == "cuda:0"
     assert m.last_semantic_error() is None
     assert len(calls) >= 3  # polled through the loading states
+    assert calls[0] == "ensure"  # the loader is armed before the first status poll
+
+
+def test_availability_cold_idle_daemon_loads_via_ensure_then_ready(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A cold/idle daemon (pure `status`) must be kicked by `ensure`, then poll to ready.
+
+    Mirrors the real Task-4a daemon: `status` never loads, so a cold daemon reports `idle`
+    until an `ensure` arms the loader; subsequent `status` polls then report loading -> ready.
+    Without the ensure kick this cold daemon would sit at `idle` forever and fall to lexical.
+    """
+    import docgraph.embed as m
+    from docgraph import embed_daemon
+
+    _enter_daemon_mode(monkeypatch)
+    monkeypatch.setenv("DOCGRAPH_EMBED_LOAD_TIMEOUT_SEC", "5")
+    monkeypatch.setattr(m, "_DAEMON_POLL_INTERVAL_SEC", 0.01, raising=False)
+
+    calls: list[str] = []
+    kicked = {"value": False}
+    after_kick = iter(
+        [
+            {"state": "loading", "available": False},
+            {"state": "loading", "available": False},
+            {
+                "state": "ready",
+                "available": True,
+                "model_revision": "rev-cold",
+                "device": "cuda:0",
+            },
+        ]
+    )
+    ready = {
+        "state": "ready",
+        "available": True,
+        "model_revision": "rev-cold",
+        "device": "cuda:0",
+    }
+
+    def fake_request(op: str, _payload: dict[str, object]) -> object:
+        calls.append(op)
+        if op == "ensure":
+            kicked["value"] = True  # arm the loader (non-blocking)
+            return {"state": "loading", "available": False}
+        # `status` is a pure read: a cold daemon is `idle` until the loader was armed.
+        if not kicked["value"]:
+            return {"state": "idle", "available": False}
+        return next(after_kick, ready)
+
+    monkeypatch.setattr(embed_daemon, "request", fake_request)
+
+    assert m.is_available(load=True) is True
+    assert m.model_revision() == "rev-cold"
+    assert m.model_device() == "cuda:0"
+    assert m.last_semantic_error() is None
+    assert calls[0] == "ensure"  # ensure kicks the load first
+    assert "status" in calls[1:]  # then the pure status poll drives to ready
 
 
 def test_availability_busy_daemon_is_not_collapsed_to_unavailable(

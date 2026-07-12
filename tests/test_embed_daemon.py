@@ -1575,7 +1575,7 @@ def test_embed_availability_uses_daemon_by_default(
     assert embed.is_available(load=True) is True
     assert embed.model_revision() == "test-rev"
     assert embed.model_device() == "cuda:0"
-    assert calls == [("status", {})]
+    assert calls == [("ensure", {}), ("status", {})]
 
 
 def test_embed_query_uses_daemon_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1622,16 +1622,6 @@ def _semantic_inproc_available() -> bool:
 @pytest.mark.skipif(
     not _semantic_inproc_available() and os.environ.get("DOCGRAPH_REQUIRE_SEMANTIC") != "1",
     reason="semantic extra not installed",
-)
-@pytest.mark.xfail(
-    strict=False,
-    reason=(
-        "Task 4a makes the daemon `status` op a pure read (no loader kick). The client "
-        "`embed._ensure_daemon_available` still polls only `status` and waits for a cold daemon "
-        "to reach `loading`, so it never kicks the load and falls to lexical. Task 5 migrates the "
-        "client to `ensure`-then-poll, which restores this end-to-end path (then this marker is "
-        "removed). See docs/plans/2026-07-12-*-pollable-daemon-status.md (Task 5) and C6."
-    ),
 )
 def test_build_index_semantic_recovers_via_daemon_shared_model(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch

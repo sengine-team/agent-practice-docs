@@ -335,17 +335,37 @@ def _handle_daemon_empty_result(action: str) -> None:
 
 
 def _ensure_daemon_available() -> bool:
-    """Poll the daemon's explicit ready/loading/error state within a longer load budget.
+    """Kick the daemon's loader, then poll its explicit ready/loading/error state within a budget.
 
-    The daemon's status op never loads the model inside the request, so each poll is cheap
-    and stays inside the per-request timeout; a slow first load reports "loading" and this
-    loop WAITS for the daemon's one shared model up to DOCGRAPH_EMBED_LOAD_TIMEOUT_SEC
-    instead of being misreported unavailable. A busy (alive-but-unresponsive) daemon raises
-    DaemonBusyError and is treated as transient, not collapsed to "no result".
+    Task 5: the daemon's ``status`` op is a pure read that NEVER loads the model, so a cold or
+    idle-unloaded daemon reports ``idle``/``unloaded`` and would sit there forever if we only
+    polled ``status``. We therefore send an ``ensure`` op FIRST to arm the one-shot background
+    load (non-blocking, idempotent), then poll the pure ``status`` op. Each poll is cheap and
+    stays inside the per-request timeout; a slow first load reports ``loading`` (and, transiently,
+    ``idle``/``unloaded`` right after the kick) and this loop WAITS for the daemon's one shared
+    model up to DOCGRAPH_EMBED_LOAD_TIMEOUT_SEC instead of being misreported unavailable. A busy
+    (alive-but-unresponsive) daemon raises DaemonBusyError and is treated as transient, not
+    collapsed to "no result".
     """
     from docgraph import embed_daemon
 
     deadline = time.monotonic() + _embed_load_timeout_sec()
+
+    # Arm the loader before polling. ``ensure`` returns the same snapshot as ``status`` but is a
+    # kick, not the source of truth: we ignore its result and read authoritative state from the
+    # ``status`` poll below (so a warm daemon still gets one confirming ``status`` read). A busy
+    # daemon is already loading, so swallow the transient and fall through to polling.
+    try:
+        embed_daemon.request("ensure", {})
+    except embed_daemon.DaemonUnavailableError as exc:
+        return _on_daemon_unavailable("availability check", exc)
+    except embed_daemon.DaemonBusyError:
+        pass
+    except Exception as exc:
+        _handle_daemon_failure("availability check", exc)
+        _record_daemon_unavailable(str(exc))
+        return False
+
     while True:
         try:
             result = embed_daemon.request("status", {})
@@ -374,7 +394,11 @@ def _ensure_daemon_available() -> bool:
         error = status.get("error")
         error_text = error if isinstance(error, str) else None
 
-        if state == "loading":
+        # NON-terminal after the ensure kick: ``loading`` (load underway) plus ``idle``/
+        # ``unloaded`` (the loader was just armed and will transition loading -> ready). Keep
+        # polling within the budget rather than collapsing to unavailable — that immediate
+        # give-up on idle/unloaded was the pre-Task-5 bug that stranded a cold daemon at lexical.
+        if state in ("loading", "idle", "unloaded"):
             if time.monotonic() < deadline:
                 time.sleep(_DAEMON_POLL_INTERVAL_SEC)
                 continue
@@ -558,7 +582,9 @@ def _load() -> bool:
         if device is None:
             # cuda policy with no CUDA: refuse to fall back (loud), no silent CPU path.
             message = "DOCGRAPH_EMBED_DEVICE=cuda but CUDA is not available"
-            logger.warning("embed: %s — semantic disabled (no CPU fallback under cuda policy)", message)
+            logger.warning(
+                "embed: %s — semantic disabled (no CPU fallback under cuda policy)", message
+            )
             _set_available(False)
             _set_model_revision("unknown")
             _STATE.model = None
