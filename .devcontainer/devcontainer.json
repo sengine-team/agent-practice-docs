@@ -12,6 +12,7 @@
   ],
   "mounts": [
     "source=shared-ai-cache,target=/cache/shared-ai,type=volume",
+    "source=/mnt/workspace/caches/uv,target=/cache/uv,type=bind",
     "source=agentic-docs-maintainer-shared-gh,target=/home/local-contributor/.config/gh,type=volume",
     "source=/mnt/workspace/workspaces/shared-devtools,target=/workspaces/shared-devtools,type=bind",
     "source=docgraph-claude-config,target=/home/local-contributor/.claude,type=volume",
@@ -22,7 +23,7 @@
     "CONTAINER_PROFILE": "docgraph",
     "XDG_CACHE_HOME": "/cache/shared-ai",
     "CLAUDE_CODE_STATUSLINE_ACTION": "/clear",
-    "UV_CACHE_DIR": "/cache/shared-ai/uv",
+    "UV_CACHE_DIR": "/cache/uv",
     "UV_LINK_MODE": "symlink",
     "PIP_CACHE_DIR": "/cache/shared-ai/pip",
     "PRE_COMMIT_HOME": "/cache/shared-ai/pre-commit",
