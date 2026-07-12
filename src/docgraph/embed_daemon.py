@@ -21,10 +21,13 @@ from docgraph import embed
 
 logger = logging.getLogger(__name__)
 
-# Bumped to "2" when the socket-identity digest changed (normalized device policy + the
-# DOCGRAPH_EMBED_SOCKET_ID pin): a new client never rendezvous with a pre-bump daemon, so the
-# old daemon is left to idle-exit rather than serving under a stale identity.
-PROTOCOL_VERSION = "2"
+# Bumped to "3" for the side-effect-free wire contract: ``status`` became a pure read (it no
+# longer loads the model) and the new ``ensure`` op is the sole loader kick. A pre-bump ("2")
+# client polled ``status`` expecting it to start the load, so the two must not rendezvous — the
+# digest partition leaves a stale-protocol daemon to idle-exit rather than serving a client that
+# would never see the model load. (The "2" bump was the socket-identity digest change: normalized
+# device policy + the DOCGRAPH_EMBED_SOCKET_ID pin.)
+PROTOCOL_VERSION = "3"
 DEFAULT_IDLE_TTL_SEC = 300.0
 STARTUP_TIMEOUT_SEC = 30.0
 CLIENT_REQUEST_TIMEOUT_SEC = 30.0
@@ -102,6 +105,49 @@ def _touch_last_embed() -> None:
     """Refresh the last-successful-embed timestamp used by the model-idle reaper."""
     global _last_embed_monotonic
     _last_embed_monotonic = time.monotonic()
+
+
+def _build_status_snapshot() -> JsonObject:
+    """Build the one status snapshot served by both the ``status``/``ensure`` ops (and, later,
+    the status file), so the wire and the file can never disagree.
+
+    Pure read: it NEVER loads the model. It imports torch only to read resident VRAM, and only
+    when the model is already CUDA-resident (state == ready + a cuda device), i.e. torch is
+    already imported anyway — every other state answers torch-free.
+
+    Lock discipline (load-bearing, non-reentrant): this self-locks via ``_loader_snapshot`` to
+    read ``(state, error)`` atomically, so it MUST NOT be called while holding ``_loader_lock``.
+    All request handlers call it without the lock; a future status-file writer must call it only
+    after releasing ``_loader_lock`` (mirroring ``_persist_semantic_error``'s post-``with``
+    placement).
+    """
+    state, error = _loader_snapshot()
+    resident = state == "ready"
+    last = _last_embed_monotonic
+    snapshot: JsonObject = {
+        "state": state,
+        "resident": resident,
+        # ``available`` is RETAINED as a derived alias of ``resident`` (back-compat): the client
+        # (embed.py) and existing tests still read it. Do not drop.
+        "available": resident,
+        "device": embed.model_device() if resident else None,
+        "device_policy": _device_policy(),
+        "model_revision": embed.model_revision() if resident else "unknown",
+        "last_embed_age_sec": (time.monotonic() - last) if last is not None else None,
+        "degraded_reason": _loader_degraded_reason if resident else None,
+    }
+    if resident:
+        device = snapshot["device"]
+        if isinstance(device, str) and device.startswith("cuda"):
+            try:
+                import torch  # local: only reachable when the model is already CUDA-resident
+
+                snapshot["resident_vram_bytes"] = int(torch.cuda.memory_allocated())
+            except Exception:  # pragma: no cover - defensive; never fail status over a VRAM read
+                pass
+    if state == "error":
+        snapshot["error"] = error
+    return snapshot
 
 
 def _start_loader() -> None:
@@ -499,18 +545,22 @@ def _unavailable_status(reason: str) -> JsonObject:
 
 
 def _poll_status_to_terminal(target: Path, timeout_sec: float) -> JsonObject:
-    """Poll the daemon's ``status`` op to a terminal ready/error within budget.
+    """Kick the loader once via ``ensure``, then poll the pure ``status`` op to a terminal state.
 
-    Mirrors ``embed._ensure_daemon_available``: each poll is cheap (status never loads inside the
-    request), a still-``loading``/``unloaded`` daemon is waited on, and a busy daemon is treated
-    as transient. Returns the last observed status when the budget elapses, so a caller sees
-    ``loading``/degraded within a tight timeout rather than a hard failure.
+    ``status`` is now a pure read (it never loads the model), so a cold/idle-unloaded daemon must
+    be kicked once via ``ensure`` to re-arm the background loader. The first op sent is therefore
+    ``ensure``; once it lands, subsequent polls use the cheap ``status`` read. A still-
+    ``loading``/``unloaded`` daemon is waited on, and a busy daemon is treated as transient.
+    Returns the last observed status when the budget elapses, so a caller sees ``loading``/
+    degraded within a tight timeout rather than a hard failure.
     """
     deadline = time.monotonic() + timeout_sec
     last: JsonObject = _unavailable_status("semantic daemon returned no status")
+    kicked = False
     while True:
+        op = "status" if kicked else "ensure"
         try:
-            result = request("status", {})
+            result = request(op, {})
         except DaemonUnavailableError as exc:
             return _unavailable_status(str(exc))
         except DaemonBusyError as exc:
@@ -518,6 +568,7 @@ def _poll_status_to_terminal(target: Path, timeout_sec: float) -> JsonObject:
                 time.sleep(_STATUS_POLL_INTERVAL_SEC)
                 continue
             return _unavailable_status(f"semantic daemon busy: {exc}")
+        kicked = True
         if isinstance(result, dict):
             status = cast(JsonObject, result)
             if status.get("state") in {"ready", "error"}:
@@ -1543,23 +1594,14 @@ def _peer_uid(conn: socket.socket) -> int | None:
 def _handle_request(message: JsonObject) -> JsonObject:
     op = message.get("op")
     if op == "status":
-        # Kick off the one-shot background load (non-blocking) and report explicit state.
-        # This MUST NOT load the model inside the request: a slow load reports "loading".
+        # Pure read: report explicit loader state WITHOUT loading the model or re-arming the
+        # loader. Safe at any poll rate — kicking the load is the ``ensure`` op's job.
+        return {"ok": True, "result": _build_status_snapshot()}
+    if op == "ensure":
+        # Kick the one-shot background load (non-blocking, re-armable, idempotent) and report the
+        # snapshot; a slow load reports "loading". Callers then poll the pure ``status`` op.
         _start_loader()
-        state, error = _loader_snapshot()
-        available = state == "ready"
-        result: JsonObject = {
-            "state": state,
-            "available": available,
-            "resident": available,
-            "model_revision": embed.model_revision() if available else "unknown",
-            "device": embed.model_device() if available else None,
-            "device_policy": _device_policy(),
-            "degraded_reason": _loader_degraded_reason if available else None,
-        }
-        if error is not None:
-            result["error"] = error
-        return {"ok": True, "result": result}
+        return {"ok": True, "result": _build_status_snapshot()}
     if op == "embed_query":
         text = message.get("text")
         if not isinstance(text, str):

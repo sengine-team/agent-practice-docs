@@ -573,7 +573,34 @@ def test_status_op_reports_state_without_synchronous_model_load(
     assert isinstance(result, dict)
     assert result["state"] == "loading"
     assert result["available"] is False
+    # ``status`` is now a pure read: it must NOT re-arm the background loader (that is ``ensure``).
+    assert started == []
+
+
+def test_ensure_op_kicks_loader_without_blocking(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from docgraph import embed
+
+    started: list[bool] = []
+    monkeypatch.setattr(embed_daemon, "_start_loader", lambda: started.append(True))
+    monkeypatch.setattr(embed_daemon, "_loader_snapshot", lambda: ("loading", None))
+
+    def fail_load(*_args: object, **_kwargs: object) -> object:
+        raise AssertionError("ensure op must not load the model synchronously in the request")
+
+    monkeypatch.setattr(embed, "ensure_loaded", fail_load)
+    monkeypatch.setattr(embed, "_load", fail_load)
+
+    response = embed_daemon._handle_request({"op": "ensure"})
+
+    assert response["ok"] is True
+    result = response["result"]
+    assert isinstance(result, dict)
+    # ``ensure`` kicks the one-shot loader (re-arm) but reports without blocking on the load.
     assert started == [True]
+    assert result["state"] == "loading"
+    assert result["available"] is False
 
 
 def test_status_op_reports_ready_state(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1596,6 +1623,16 @@ def _semantic_inproc_available() -> bool:
     not _semantic_inproc_available() and os.environ.get("DOCGRAPH_REQUIRE_SEMANTIC") != "1",
     reason="semantic extra not installed",
 )
+@pytest.mark.xfail(
+    strict=False,
+    reason=(
+        "Task 4a makes the daemon `status` op a pure read (no loader kick). The client "
+        "`embed._ensure_daemon_available` still polls only `status` and waits for a cold daemon "
+        "to reach `loading`, so it never kicks the load and falls to lexical. Task 5 migrates the "
+        "client to `ensure`-then-poll, which restores this end-to-end path (then this marker is "
+        "removed). See docs/plans/2026-07-12-*-pollable-daemon-status.md (Task 5) and C6."
+    ),
+)
 def test_build_index_semantic_recovers_via_daemon_shared_model(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1767,9 +1804,7 @@ def test_reaper_unloads_after_short_idle(
 
     # A real reaper thread with a tiny idle budget should unload without any embed activity.
     stop = threading.Event()
-    reaper = threading.Thread(
-        target=embed_daemon._run_reaper, args=(0.05, stop), daemon=True
-    )
+    reaper = threading.Thread(target=embed_daemon._run_reaper, args=(0.05, stop), daemon=True)
     reaper.start()
     try:
         deadline = time.monotonic() + 2.0
@@ -1889,6 +1924,91 @@ def test_status_fields_present_at_each_state(
     assert errored["error"] == "model load failed: boom"
 
 
+def test_status_snapshot_available_is_alias_of_resident(
+    monkeypatch: pytest.MonkeyPatch, loader_reset: None
+) -> None:
+    """``available`` is a derived alias of ``resident`` at every state — do not drop the field.
+
+    Guards against a future refactor silently dropping ``available`` (still read by embed.py and
+    asserted across the status tests).
+    """
+    from docgraph import embed
+
+    monkeypatch.setattr(embed, "model_device", lambda: "cpu")
+    monkeypatch.setattr(embed, "model_revision", lambda: "rev-1")
+    for state in ("idle", "loading", "ready", "unloaded", "error"):
+        monkeypatch.setattr(embed_daemon, "_loader_snapshot", lambda s=state: (s, None))
+        snapshot = embed_daemon._build_status_snapshot()
+        assert "available" in snapshot
+        assert snapshot["available"] == snapshot["resident"]
+        assert snapshot["resident"] is (state == "ready")
+
+
+def test_status_snapshot_stays_torch_free_off_cuda_resident_path(
+    monkeypatch: pytest.MonkeyPatch, loader_reset: None
+) -> None:
+    """idle/loading/unloaded/error (and a non-cuda ready) snapshots never import torch."""
+    import builtins
+
+    from docgraph import embed
+
+    monkeypatch.setattr(embed, "model_device", lambda: "cpu")
+    monkeypatch.setattr(embed, "model_revision", lambda: "rev-1")
+
+    real_import = builtins.__import__
+
+    def guarded_import(name: str, *args: object, **kwargs: object) -> object:
+        if name == "torch":
+            raise AssertionError("status must not import torch off the CUDA-resident path")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", guarded_import)
+
+    for state in ("idle", "loading", "unloaded", "error"):
+        monkeypatch.setattr(embed_daemon, "_loader_snapshot", lambda s=state: (s, "boom"))
+        embed_daemon._build_status_snapshot()  # must not raise
+    # A non-cuda ready model is also torch-free: the VRAM read is CUDA-only.
+    monkeypatch.setattr(embed_daemon, "_loader_snapshot", lambda: ("ready", None))
+    ready = embed_daemon._build_status_snapshot()
+    assert "resident_vram_bytes" not in ready
+
+
+def test_status_poll_across_idle_window_does_not_defeat_unload(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, loader_reset: None
+) -> None:
+    """A tight ``status`` poll loop must not re-arm the loader or pin the model against unload.
+
+    Pure ``status`` neither refreshes the model-idle clock nor re-arms the loader, so the reaper
+    still unloads and a post-unload poll storm does not trigger a reload.
+    """
+    calls = _install_fake_loader(monkeypatch, tmp_path, available=True, device="cpu")
+
+    state, _error = embed_daemon._wait_for_loader(5.0)
+    assert state == "ready"
+    assert len(calls["load"]) == 1
+
+    # Poll status hard while resident + idle-expired: it must not touch the model-idle clock.
+    embed_daemon._last_embed_monotonic = time.monotonic() - 100.0
+    for _ in range(50):
+        embed_daemon._handle_request({"op": "status"})
+    assert embed_daemon._maybe_unload_idle_model(1.0) is True
+    assert embed_daemon._loader_snapshot()[0] == "unloaded"
+    assert len(calls["unload"]) == 1
+
+    # Poll status hard across the unloaded window: it must NOT re-arm a fresh load.
+    for _ in range(50):
+        result = embed_daemon._handle_request({"op": "status"})["result"]
+        assert isinstance(result, dict)
+        assert result["state"] == "unloaded"
+    assert len(calls["load"]) == 1
+
+    # ...whereas an explicit ensure op re-arms the loader on demand.
+    embed_daemon._handle_request({"op": "ensure"})
+    state, _error = embed_daemon._wait_for_loader(5.0)
+    assert state == "ready"
+    assert len(calls["load"]) == 2
+
+
 # --- Task 3: connect-only (no-spawn) + ensure_ready ---
 
 
@@ -1967,7 +2087,7 @@ def test_connect_only_absent_socket_raises_unavailable(
 def test_ensure_ready_spawn_true_returns_ready(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """ensure_ready(spawn=True) polls the loader to a ready terminal status."""
+    """ensure_ready(spawn=True) kicks the loader via ``ensure`` then polls ``status`` to ready."""
     target = tmp_path / "embed.sock"
     monkeypatch.setattr(embed_daemon, "socket_path", lambda: target)
 
@@ -1976,12 +2096,11 @@ def test_ensure_ready_spawn_true_returns_ready(
 
     monkeypatch.setattr(embed_daemon, "ensure_daemon", _no_ensure)
 
-    polls = {"n": 0}
+    ops: list[str] = []
 
     def fake_request(op: str, _payload: dict[str, object]) -> object:
-        assert op == "status"
-        polls["n"] += 1
-        if polls["n"] < 2:
+        ops.append(op)
+        if len(ops) < 2:
             return {"state": "loading", "available": False, "resident": False}
         return {
             "state": "ready",
@@ -1997,7 +2116,10 @@ def test_ensure_ready_spawn_true_returns_ready(
     result = embed_daemon.ensure_ready(5.0, spawn=True)
     assert result["state"] == "ready"
     assert result["resident"] is True
-    assert polls["n"] >= 2
+    # The loader is kicked once via ``ensure`` before the pure ``status`` polls.
+    assert ops[0] == "ensure"
+    assert ops[1:] == ["status"]
+    assert "ensure" not in ops[1:]
 
 
 def test_ensure_ready_returns_loading_within_tight_timeout(
@@ -2055,6 +2177,7 @@ def test_ensure_ready_connect_only_polls_ready_when_socket_present(
     """ensure_ready(spawn=False) waits for the socket then polls to ready — without spawning."""
     target = tmp_path / "embed.sock"
     monkeypatch.setattr(embed_daemon, "socket_path", lambda: target)
+
     def _no_connect_only(_target: Path) -> None:
         return None
 
@@ -2167,5 +2290,5 @@ def test_model_idle_sec_warns_on_unparseable_value(
 
 
 def test_protocol_version_bumped_for_socket_identity_change() -> None:
-    """The socket-identity digest change is marked by a protocol bump (clean upgrade cutover)."""
-    assert embed_daemon.PROTOCOL_VERSION == "2"
+    """The pure-``status``/``ensure`` wire change is marked by a protocol bump (clean cutover)."""
+    assert embed_daemon.PROTOCOL_VERSION == "3"

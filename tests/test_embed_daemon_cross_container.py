@@ -180,7 +180,13 @@ def test_shared_daemon_idle_unload_then_reload_serves_vectors(
 def test_shared_daemon_status_reports_cpu_fallback(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, loader_reset: None
 ) -> None:
-    """Under auto policy, a CUDA-load failure that fell back to CPU is visible in status."""
+    """Under auto policy, a CUDA-load failure that fell back to CPU is visible in status.
+
+    Also exercises the protocol-3 wire shape end-to-end: ``ensure_ready`` kicks the loader with
+    an ``ensure`` op then polls the pure ``status`` op to ready over a real socket, and the
+    snapshot carries the full field set (``available`` alias, ``last_embed_age_sec``, and no
+    ``resident_vram_bytes`` off CUDA).
+    """
     monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
     monkeypatch.setenv("DOCGRAPH_EMBED_DEVICE", "auto")
     reason = "cuda load failed: out of memory; running on CPU"
@@ -192,8 +198,23 @@ def test_shared_daemon_status_reports_cpu_fallback(
         status = embed_daemon.ensure_ready(5.0, spawn=True)
         assert status["state"] == "ready"
         assert status["resident"] is True
+        # ``available`` is retained as a derived alias of ``resident``.
+        assert status["available"] is True
+        assert status["available"] == status["resident"]
         assert status["device"] == "cpu"
         assert status["device_policy"] == "auto"
+        assert status["model_revision"] == "rev-fake"
         assert status["degraded_reason"] == reason
+        # Resident model => a real (non-null) idle age; CPU device => no VRAM field.
+        age = status["last_embed_age_sec"]
+        assert isinstance(age, float)
+        assert age >= 0.0
+        assert "resident_vram_bytes" not in status
+
+        # A pure ``status`` poll round-trips the same snapshot without loading anything.
+        polled = embed_daemon.request("status", {})
+        assert isinstance(polled, dict)
+        assert polled["state"] == "ready"
+        assert polled["available"] is True
     finally:
         _shutdown(path, thread)
