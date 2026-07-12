@@ -28,12 +28,12 @@
     "PRE_COMMIT_HOME": "/cache/shared-ai/pre-commit",
     "PLAYWRIGHT_BROWSERS_PATH": "/cache/shared-ai/ms-playwright",
     "CODEX_REMOTE_HUB_PORT": "7690",
-    "//": "Shared embed daemon (OWNER): holds one bge-m3 on the GPU; the process never exits (-1) so clients always find the socket; the model unloads from VRAM after 900s idle. Publishes the client wheel to DOCGRAPH_WHEEL_DIR.",
+    "//": "Shared embed daemon (OWNER): holds one bge-m3 on the GPU; the process never exits (-1) so clients always find the socket; the model unloads from VRAM after 300s idle. Publishes the client wheel to DOCGRAPH_WHEEL_DIR.",
     "DOCGRAPH_EMBED_SOCKET_DIR": "/cache/shared-ai/embed-daemon",
     "DOCGRAPH_EMBED_SOCKET_ID": "shared-gpu",
     "DOCGRAPH_EMBED_DEVICE": "auto",
     "DOCGRAPH_EMBED_IDLE_TTL_SEC": "-1",
-    "DOCGRAPH_EMBED_MODEL_IDLE_SEC": "900",
+    "DOCGRAPH_EMBED_MODEL_IDLE_SEC": "300",
     "DOCGRAPH_WHEEL_DIR": "/cache/shared-ai/docgraph-dist"
   },
   "features": {
