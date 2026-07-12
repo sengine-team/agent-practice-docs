@@ -56,20 +56,23 @@ def discover_reference_sources(
     mode: str,
     reference_include: list[str],
     reference_exclude: list[str],
+    include_untracked: bool = False,
 ) -> list[Path]:
     """Repo-relative non-md source files to scan for doc references.
 
     Reuses discover's git listing and its DEFAULT_EXCLUDES/dot-dir hard-excludes,
     so heavy/generated dirs (``.git``, ``.venv``, ``node_modules``,
     ``.worktrees``, any dot-dir) are always skipped regardless of
-    ``reference_exclude``.
+    ``reference_exclude``. When ``include_untracked`` is set, working-tree source
+    files not yet committed (but not gitignored) are scanned too, so a new
+    untracked source's doc references are indexed without a ``git add`` first.
     """
     include_patterns = _normalize_patterns(reference_include, "reference_include")
     if not include_patterns:
         return []
     extra = set(_normalize_patterns(reference_exclude, "reference_exclude"))
     if mode == "git":
-        candidates = _git_listed(repo_root, include_untracked=False)
+        candidates = _git_listed(repo_root, include_untracked=include_untracked)
     else:
         candidates = [p.relative_to(repo_root) for p in repo_root.rglob("*") if p.is_file()]
     out = [

@@ -110,6 +110,13 @@ class Config(BaseModel):
     schema_version: int = SCHEMA_VERSION
     roots: list[str] = Field(default_factory=lambda: list(DEFAULT_ROOTS))
     mode: str = "git"
+    # In git mode, index working-tree docs that are not yet committed (untracked
+    # but not gitignored) as first-class nodes, so a freshly authored doc is
+    # visible to search/graph and valid as a link target without a `git add`
+    # first. `.gitignore`d paths (build artifacts, `.docgraph`, `.venv`) stay
+    # excluded via `--exclude-standard`. Set false for committed-state-only
+    # indexing. No effect in filesystem mode (which already walks the tree).
+    index_untracked: bool = True
     include: list[str] = Field(default_factory=lambda: list(DEFAULT_INCLUDE))
     exclude: list[str] = Field(default_factory=lambda: list(DEFAULT_EXCLUDE))
     reference_include: list[str] = Field(default_factory=lambda: list(DEFAULT_REFERENCE_INCLUDE))

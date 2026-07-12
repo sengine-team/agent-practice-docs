@@ -13,6 +13,7 @@ from docgraph.config import load_config
 from docgraph.indexer import Index, build_index
 from docgraph.issues import summarize_issues
 from docgraph.model import EdgeKind
+from docgraph.path_safety import ensure_docgraph_dir
 
 _ACCEPTED_STATUSES: frozenset[str] = frozenset(
     {
@@ -271,7 +272,7 @@ def build_migration_plan(
 ) -> MigrationPlan:
     cfg = load_config(repo)
     db = repo / ".docgraph" / "index.db"
-    db.parent.mkdir(exist_ok=True)
+    ensure_docgraph_dir(repo)
     index = build_index(repo, cfg, db, semantic=False)
 
     parsed_records = parse_ledger(ledger.read_text(encoding="utf-8"))
@@ -284,7 +285,7 @@ def build_migration_plan(
 
     unknown_ledger_paths = sorted(path for path in ledger_docs if path not in indexed_docs)
     indexed_docs_absent_from_ledger = sorted(
-        path for path in indexed_docs if path not in ledger_docs
+        path for path in indexed_docs if path not in ledger_docs and path != ledger_rel
     )
 
     issues = list_issues(index, types=issue_types)

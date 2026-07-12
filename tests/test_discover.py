@@ -43,6 +43,44 @@ def test_git_mode_excludes_worktrees_and_untracked(tmp_path: Path) -> None:
     assert "docs/untracked.md" not in rels  # untracked excluded by default
     assert not any(".worktrees" in r for r in rels)
 
+    # Opting in surfaces the untracked doc but never the gitignored worktree noise
+    # (--exclude-standard still applies).
+    opted = {
+        str(p) for p in discover_docs(tmp_path, roots=["docs"], mode="git", include_untracked=True)
+    }
+    assert "docs/untracked.md" in opted
+    assert not any(".worktrees" in r for r in opted)
+
+
+def test_build_index_sees_untracked_docs_by_default(tmp_path: Path) -> None:
+    """A freshly authored (untracked) doc is a node and a valid link target
+    without a `git add` first — config.index_untracked defaults True."""
+    _git(tmp_path, "init")
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "committed.md").write_text("# Committed\n\nSee [the new one](new.md).\n")
+    _git(tmp_path, "add", "docs/committed.md")
+    # Author a new doc but do NOT stage it, and gitignore a build artifact.
+    (tmp_path / "docs" / "new.md").write_text("# New\n")
+    (tmp_path / ".gitignore").write_text("docs/ignored.md\n")
+    (tmp_path / "docs" / "ignored.md").write_text("# Ignored\n")
+
+    cfg = Config(roots=["docs"], include=["docs/**/*.md"], mode="git", reference_include=[])
+    idx = build_index(tmp_path, cfg, tmp_path / "idx.db")
+    nodes = set(idx.graph.nodes)
+    assert "docs/new.md" in nodes  # untracked doc is a first-class node
+    assert "docs/ignored.md" not in nodes  # gitignored stays out
+    # The link committed.md -> new.md now resolves (no dangling edge).
+    link_edges = [
+        e for e in idx.graph.edges if e.src == "docs/committed.md" and e.dst == "docs/new.md"
+    ]
+    assert link_edges and all(e.resolved for e in link_edges)
+    assert "docs/new.md" in set(current_mtimes(tmp_path, cfg))
+
+    # Opt back out: committed-state-only indexing hides the untracked doc.
+    cfg_off = cfg.model_copy(update={"index_untracked": False})
+    idx_off = build_index(tmp_path, cfg_off, tmp_path / "idx_off.db")
+    assert "docs/new.md" not in set(idx_off.graph.nodes)
+
 
 def test_discover_respects_root_include_and_exclude_globs(tmp_path: Path) -> None:
     _git(tmp_path, "init")
@@ -290,7 +328,7 @@ def test_build_index_and_current_mtimes_use_posix_keys(
         exclude: list[str] | None = None,
     ) -> list[Path]:
         assert include == ["*.md", "docs/**/*.md"]
-        assert include_untracked is False
+        assert include_untracked is True  # build_index opts in via config.index_untracked (default)
         seen_excludes.append(exclude)
         # Simulate a Windows-flavoured path crossing this mocked boundary.
         return [cast(Path, PureWindowsPath("docs/legacy.md"))]

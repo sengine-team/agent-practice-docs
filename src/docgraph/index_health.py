@@ -167,6 +167,7 @@ def build_index_health(repo: Path, config: Config, db_path: Path) -> IndexHealth
         mode=config.mode,
         include=config.include,
         exclude=config.exclude,
+        include_untracked=config.index_untracked,
     )
     discovered = discovery.paths
     discovered_set = set(discovered)

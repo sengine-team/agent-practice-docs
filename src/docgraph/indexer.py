@@ -341,6 +341,7 @@ def build_index(
             config.roots,
             config.mode,
             include=config.include,
+            include_untracked=config.index_untracked,
             exclude=config.exclude,
         )
     ]
@@ -464,7 +465,11 @@ def build_index(
         from docgraph import references as _references
 
         for ref_path in _references.discover_reference_sources(
-            repo_root, config.mode, config.reference_include, config.reference_exclude
+            repo_root,
+            config.mode,
+            config.reference_include,
+            config.reference_exclude,
+            include_untracked=config.index_untracked,
         ):
             ref_rel = ref_path.as_posix()
             if ref_rel in known:
@@ -538,7 +543,12 @@ def current_mtimes(repo_root: Path, config: Config) -> dict[str, float]:
     """Cheap change-signal for on-read freshness checks (no parsing)."""
     out: dict[str, float] = {}
     for p in discover_docs(
-        repo_root, config.roots, config.mode, include=config.include, exclude=config.exclude
+        repo_root,
+        config.roots,
+        config.mode,
+        include=config.include,
+        include_untracked=config.index_untracked,
+        exclude=config.exclude,
     ):
         rel = _as_posix_path(p)
         st = (repo_root / rel).stat()

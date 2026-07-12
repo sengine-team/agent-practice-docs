@@ -1820,9 +1820,16 @@ def _make_spy(
         mode: str,
         reference_include: list[str],
         reference_exclude: list[str],
+        include_untracked: bool = False,
     ) -> list[Path]:
         calls.append(True)
-        return original(repo_root, mode, reference_include, reference_exclude)
+        return original(
+            repo_root,
+            mode,
+            reference_include,
+            reference_exclude,
+            include_untracked=include_untracked,
+        )
 
     monkeypatch.setattr(_refs, "discover_reference_sources", spy)
     return calls
