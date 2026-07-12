@@ -528,6 +528,26 @@ def embed_daemon_status() -> None:
     typer.echo(_json.dumps(embed_daemon.daemon_status(), indent=2))
 
 
+@embed_daemon_app.command("start")
+def embed_daemon_start() -> None:
+    """Bring the daemon process + socket up WITHOUT loading the model.
+
+    Spawns the daemon (owner) or, for a connect-only client, waits for one, then binds
+    the socket and returns. The model loads lazily on the first embed op, so VRAM stays
+    free until a real query arrives. Use this to warm the socket at boot (e.g. a host
+    timer) so clients never miss the owner. Reports process/socket state without querying
+    the loader. Exits non-zero when the daemon cannot be reached.
+    """
+    from docgraph import embed_daemon
+
+    try:
+        embed_daemon.ensure_daemon()
+    except embed_daemon.DaemonUnavailableError as exc:
+        typer.echo(_json.dumps({"ok": False, "error": str(exc)}, indent=2))
+        raise typer.Exit(code=1) from exc
+    typer.echo(_json.dumps(embed_daemon.daemon_status(), indent=2))
+
+
 def _echo_daemon_control_result(payload: dict[str, object]) -> None:
     typer.echo(_json.dumps(payload, indent=2))
     if payload.get("ok") is False:

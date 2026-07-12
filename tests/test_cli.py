@@ -286,6 +286,56 @@ def test_embed_daemon_status_command_reports_json(monkeypatch: pytest.MonkeyPatc
     assert payload["socket"] == "/tmp/docgraph.sock"
 
 
+def test_embed_daemon_start_spawns_socket_and_reports_without_loading(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`start` brings the socket up via ensure_daemon and reports status; it never loads
+    the model (no embed.ensure_loaded / no status op that kicks the loader)."""
+    from docgraph import embed, embed_daemon
+
+    calls = {"ensure": 0}
+
+    def fake_ensure(path: object = None) -> None:
+        calls["ensure"] += 1
+
+    def fail_load() -> bool:
+        raise AssertionError("start must not load the model")
+
+    monkeypatch.setattr(embed_daemon, "ensure_daemon", fake_ensure)
+    monkeypatch.setattr(embed, "ensure_loaded", fail_load)
+    monkeypatch.setattr(
+        embed_daemon,
+        "daemon_status",
+        lambda: {"running": True, "connectable": True, "socket": "/tmp/docgraph.sock"},
+    )
+
+    result = runner.invoke(app, ["embed-daemon", "start"])
+
+    assert result.exit_code == 0, result.output
+    assert calls["ensure"] == 1
+    payload = json.loads(result.output)
+    assert payload["running"] is True
+    assert payload["connectable"] is True
+
+
+def test_embed_daemon_start_exits_nonzero_when_unreachable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from docgraph import embed_daemon
+
+    def boom(path: object = None) -> None:
+        raise embed_daemon.DaemonUnavailableError("connect-only: daemon not reachable")
+
+    monkeypatch.setattr(embed_daemon, "ensure_daemon", boom)
+
+    result = runner.invoke(app, ["embed-daemon", "start"])
+
+    assert result.exit_code == 1, result.output
+    payload = json.loads(result.output)
+    assert payload["ok"] is False
+    assert "not reachable" in payload["error"]
+
+
 def test_warm_reports_semantic_ready(monkeypatch: pytest.MonkeyPatch) -> None:
     from docgraph import embed
 
