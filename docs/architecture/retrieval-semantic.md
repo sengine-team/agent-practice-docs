@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-30
-Last verified: 2026-07-11
+Last verified: 2026-07-12
 Kind: architecture
 Level: C1
 ---
@@ -14,12 +14,13 @@ Level: C1
 - **Kind:** architecture
 - **Status:** active
 - **Level:** C1
-- **Last verified:** 2026-07-11
+- **Last verified:** 2026-07-12
 - **Read when:** you need how docgraph retrieval ranks results, how the optional
   hybrid (lexical + vector) backend fuses scores, how the shared embedding daemon
   works, and how status reports embedding availability honestly.
 - **Search terms:** hybrid retrieval, BM25, sqlite-vec, bge-m3, embedding daemon,
-  normalized-weighted fusion, semantic fallback, embeddings_available.
+  normalized-weighted fusion, semantic fallback, embeddings_available, pure status
+  op, ensure op, status file, status.json, heartbeat, staleness, PROTOCOL_VERSION.
 
 Part of the [docgraph engine architecture](docgraph-engine.md); see the overview
 for the subsystem map.
@@ -70,9 +71,48 @@ for the subsystem map.
   from differing images still share one daemon; a client whose device policy
   differs is warned, then proceeds. Daemon control (`embed-daemon stop`/`kill`) is
   owner-only — a connect-only client refuses rather than signal a pid from another
-  PID namespace. `PROTOCOL_VERSION` is `2` (the socket-identity digest changed).
+  PID namespace. `PROTOCOL_VERSION` was `2` at 0.7.0 (the socket-identity digest
+  changed); 0.8.0 bumps it to `3` (see the pollable-status bullet below).
   The README "Shared daemon across containers" recipe covers the owner/client env
   split, the `SOCKET_ID`/same-uid requirements, and the bring-up.
+- **Side-effect-free pollable status + `ensure` load-trigger (shipped 0.8.0).**
+  Polling readiness no longer pins VRAM. The `status` op is a **pure read** built by
+  `_build_status_snapshot()` (`src/docgraph/embed_daemon.py`): it reports the loader
+  state but **never loads the model**, so an observer can poll it at any rate without
+  defeating idle-unload. Triggering a load is now the job of a separate **`ensure`**
+  op — it kicks the background loader non-blocking and returns `loading`. `ensure` is
+  the sole loader kick over the wire; `ensure_ready` (behind `docgraph embed-daemon
+  up`/`warm`) sends one `ensure`, then polls the pure `status` to a terminal
+  `ready`/`error`. Both ops serialize one snapshot, whose fields are: `state`
+  (`idle|loading|ready|unloaded|error`), `resident` (true only in `ready`),
+  `available` (retained back-compat alias of `resident`), `device` (realized device,
+  e.g. `cuda:0`, or `null` when not resident), `device_policy` (requested
+  `auto|cuda|cpu`), `model_revision` (`"unknown"` unless resident),
+  `last_embed_age_sec` (seconds since the last successful embed, `null` when
+  never/unloaded), `degraded_reason` (`null` unless resident), `resident_vram_bytes`
+  (present **only** when `ready` on a `cuda` device — the sole CUDA/torch touch, and
+  only when torch is already resident anyway), and `error` (present only in
+  `state == error`). `PROTOCOL_VERSION` is `3` so a pre-bump client that polled
+  `status` expecting it to start the load cannot rendezvous with the pure-`status`
+  daemon.
+- **Daemon-maintained status file for host-side observers.** The daemon also
+  publishes a lock-free, torch-free status file — `embed-<digest>.sock.status.json`,
+  a sibling of the socket in `DOCGRAPH_EMBED_SOCKET_DIR` — so a host-side tool (e.g. a
+  status tray on the other side of the mount) can read readiness/VRAM without
+  importing torch or scraping `nvidia-smi`. Built by `_status_file_body` /
+  `_persist_status_file`, it serializes the **same** `_build_status_snapshot()` dict
+  (so the wire op and the file can never disagree) plus liveness fields
+  `schema_version` (`1`), `pid`, `protocol` (`"3"`), `socket`, `written_at`
+  (wall-clock `time.time()`), and `written_at_iso` (UTC ISO-8601). Writes are atomic
+  (`mkstemp` → `fsync` → `os.replace`, `0o600`): the daemon writes an initial `idle`
+  snapshot at `listen()`, rewrites on every loader transition
+  (`loading`/`ready`/`error`/`unloaded`), and a **dedicated heartbeat thread**
+  (`_run_heartbeat`) refreshes `written_at` every `HEARTBEAT_INTERVAL_SEC` (`2.0`s)
+  in **all** modes — on its own thread that never takes `_model_lock`, so a
+  multi-second encode cannot stall it into false staleness. The file is unlinked on
+  clean shutdown. An observer treats `now - written_at > STATUS_STALE_SEC` (`6.0`s)
+  as "the daemon died"; `STATUS_STALE_SEC` has no daemon-side reader — it is purely
+  the observer's staleness window.
 - **No empty-chunk embeddings.** `chunk_doc` (`src/docgraph/chunk.py`) never emits
   a section whose body is empty after strip: heading-only sections are dropped and
   a wholly-empty body yields no sections, so the indexer never embeds `""`. This

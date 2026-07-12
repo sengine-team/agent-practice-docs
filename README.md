@@ -216,7 +216,16 @@ When the extra is present, `docgraph` automatically uses `HybridBackend`:
 - On CUDA OOM, encoding falls back to CPU automatically.
 - Incremental re-index: only changed chunks are re-embedded.
 
-Without the extra, `docgraph` falls back to pure BM25 (no behaviour change).
+Without the extra, `docgraph` falls back to pure BM25 (no behaviour change) — with
+one exception below.
+
+As of 0.8.0, `sqlite-vec` is a **base dependency** (no longer inside `[semantic]`),
+so the storage layer can read and write chunk vectors without torch. A torch-free
+client therefore gets **hybrid** search whenever a shared embedding daemon is
+reachable — it borrows the daemon's model for embedding and only degrades to pure
+BM25 when no daemon is up. The `[semantic]` extra (torch + `sentence-transformers`)
+is still required to *host* the model: to embed in-process, or to run the owner
+daemon.
 
 ### Shared model cache
 
@@ -294,3 +303,13 @@ process in its own namespace) — stop or restart the shared daemon from the own
 When the model is unloaded after `DOCGRAPH_EMBED_MODEL_IDLE_SEC` of idle, the daemon logs
 an INFO line, so the one-time cold-load stall on the next query is explainable rather than
 mysterious.
+
+**Status file for external observers.** Each daemon publishes
+`embed-<digest>.sock.status.json` next to its socket in `DOCGRAPH_EMBED_SOCKET_DIR` — an
+atomically-rewritten, torch-free JSON snapshot of the loader state (plus `pid`,
+`written_at`, and a `schema_version`) that a host-side tool can poll to show
+readiness/VRAM without importing torch or scraping `nvidia-smi`. Polling the daemon's
+`status` op (or reading this file) never loads the model; use `docgraph embed-daemon
+warm`/`up` to trigger a load. See
+[Retrieval & Semantic Stack](docs/architecture/retrieval-semantic.md) for the full field
+schema.
