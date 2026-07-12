@@ -678,6 +678,42 @@ def test_read_semantic_error_surfaces_fresh_marker_within_ttl(
     assert embed_daemon.read_semantic_error() == "model load failed: recent"
 
 
+def test_idle_ttl_negative_means_never_exit(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A negative idle TTL resolves to +inf, not 0.
+
+    The documented owner recipe sets DOCGRAPH_EMBED_IDLE_TTL_SEC=-1 to keep the daemon
+    process alive as a stable rendezvous. The old parser clamped -1 to 0.0, which
+    serve() reads as "exit after 0s idle" — the daemon died on startup. Guard against
+    that regression: -1 must mean never exit.
+    """
+    monkeypatch.setenv("DOCGRAPH_EMBED_IDLE_TTL_SEC", "-1")
+    assert embed_daemon._idle_ttl_sec() == float("inf")
+    # serve()'s idle-exit guard (idle_ttl_sec >= 0 and idle_for >= idle_ttl_sec) can
+    # never fire against +inf, so the process stays up.
+    monkeypatch.setenv("DOCGRAPH_EMBED_IDLE_TTL_SEC", "-0.5")
+    assert embed_daemon._idle_ttl_sec() == float("inf")
+
+
+def test_idle_ttl_never_exit_marker_is_not_stale(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Under a never-exit daemon, an old semantic-error marker still surfaces.
+
+    read_semantic_error() treats a marker older than the idle TTL as stale (the writing
+    daemon has since exited). A never-exit daemon has an infinite lifetime, so its errors
+    are never stale and must keep surfacing.
+    """
+    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
+    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.setenv("DOCGRAPH_EMBED_IDLE_TTL_SEC", "-1")
+
+    embed_daemon._persist_semantic_error("model load failed: persistent")
+    marker = embed_daemon._semantic_error_path()
+    ancient = time.time() - (embed_daemon.DEFAULT_IDLE_TTL_SEC * 1000.0)
+    os.utime(marker, (ancient, ancient))
+    assert embed_daemon.read_semantic_error() == "model load failed: persistent"
+
+
 def test_request_returns_none_for_invalid_metadata(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -113,6 +113,44 @@ def test_root_claude_marketplace_is_not_repo_root_source() -> None:
     assert not (ROOT / ".claude-plugin" / "marketplace.json").exists()
 
 
+def test_client_mode_plugin_uses_find_links_base_wheel(tmp_path: Path) -> None:
+    """Client mode wires the MCP server to the owner-published base wheel.
+
+    Isolated client containers cannot reach the private repo, so the command must
+    resolve docgraph-mcp from a shared --find-links dir (no git, no [semantic]/torch).
+    """
+    wheel_dir = "/cache/shared-ai/docgraph-dist"
+    for host in ("codex", "claude"):
+        target = tmp_path / f"{host}-client"
+        manifest_dir = ".codex-plugin" if host == "codex" else ".claude-plugin"
+        build_plugin.build_plugin(
+            host=host,
+            mode="client",
+            target=target,
+            local_source=ROOT,
+            repo_url="https://github.com/sengine-team/docgraph-mcp",
+            repo_ref=f"v{PLUGIN_VERSION}",
+            wheel_dir=wheel_dir,
+            cachebuster=None,
+        )
+        manifest = load_json_object(
+            target / "plugins" / "docgraph" / manifest_dir / "plugin.json"
+        )
+        server = json_object(json_object(manifest["mcpServers"])["docgraph"])
+        assert server["command"] == "uvx"
+        assert json_list(server["args"]) == [
+            "--find-links",
+            wheel_dir,
+            "--from",
+            "docgraph-mcp",
+            "docgraph-mcp",
+        ]
+        # No repo dependency and no torch extra in the client command.
+        joined = " ".join(json_string(arg) for arg in json_list(server["args"]))
+        assert "git+" not in joined
+        assert "[semantic]" not in joined
+
+
 @pytest.mark.parametrize("mode", ["local", "repo"])
 def test_plugin_includes_process_docs_referenced_by_skills(tmp_path: Path, mode: str) -> None:
     for host in ("codex", "claude"):

@@ -5,13 +5,16 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 usage() {
   cat <<'EOF'
-Usage: ./install.sh [local|repo] [options]
+Usage: ./install.sh [local|repo|client] [options]
 
 Install the docgraph CLI and, optionally, local Codex/Claude plugins.
 
 Modes:
   local                 Install from this checkout.
   repo                  Install from the pinned Git repo ref (default).
+  client                Install the base (torch-free) package from the owner-published
+                        wheel in --wheel-dir; the MCP server connects to the shared
+                        embedding daemon. Needs no repo access and no GPU.
 
 Options:
   --host auto|none|codex|claude|both
@@ -20,15 +23,19 @@ Options:
   --skip-cli            Only build/install host plugins.
   --ref REF             Repo semver tag or full commit SHA (default: v<pyproject version>).
   --repo-url URL        Repo URL for repo-pinned installs.
+  --wheel-dir DIR       Shared dir holding the published base wheel (client mode).
+  --publish-wheel       Build the base wheel into --wheel-dir (owner runs this so
+                        client containers can install from it). Composable with local mode.
   --dry-run             Print commands without running them.
   --skip-ref-check      Skip repo ref validation, useful for offline dry-runs.
   -h, --help            Show this help.
 
 Environment:
-  DOCGRAPH_INSTALL_MODE local|repo
+  DOCGRAPH_INSTALL_MODE local|repo|client
   DOCGRAPH_INSTALL_HOST auto|none|codex|claude|both
   DOCGRAPH_REPO_REF     Git semver tag or full commit SHA for repo-pinned installs.
   DOCGRAPH_REPO_URL     GitHub HTTPS URL or git+ URL.
+  DOCGRAPH_WHEEL_DIR    Shared dir for the published base wheel (client mode / --publish-wheel).
 EOF
 }
 
@@ -43,8 +50,10 @@ DRY_RUN=0
 SKIP_REF_CHECK=0
 DOCGRAPH_REPO_URL="${DOCGRAPH_REPO_URL:-https://github.com/sengine-team/docgraph-mcp}"
 DOCGRAPH_REPO_REF="${DOCGRAPH_REPO_REF:-v$(project_version)}"
+DOCGRAPH_WHEEL_DIR="${DOCGRAPH_WHEEL_DIR:-/cache/shared-ai/docgraph-dist}"
+PUBLISH_WHEEL=0
 
-if [ "${1:-}" = "local" ] || [ "${1:-}" = "repo" ]; then
+if [ "${1:-}" = "local" ] || [ "${1:-}" = "repo" ] || [ "${1:-}" = "client" ]; then
   MODE="$1"
   shift
 fi
@@ -67,6 +76,14 @@ while [ "$#" -gt 0 ]; do
       DOCGRAPH_REPO_URL="${2:?missing value for --repo-url}"
       shift 2
       ;;
+    --wheel-dir)
+      DOCGRAPH_WHEEL_DIR="${2:?missing value for --wheel-dir}"
+      shift 2
+      ;;
+    --publish-wheel)
+      PUBLISH_WHEEL=1
+      shift
+      ;;
     --dry-run)
       DRY_RUN=1
       shift
@@ -88,7 +105,7 @@ while [ "$#" -gt 0 ]; do
 done
 
 case "$MODE" in
-  local|repo) ;;
+  local|repo|client) ;;
   *)
     echo "Invalid mode: $MODE" >&2
     exit 2
@@ -150,9 +167,28 @@ install_cli() {
     return
   fi
 
+  if [ "$MODE" = "client" ]; then
+    # Base (torch-free) CLI from the owner-published wheel. --find-links resolves
+    # docgraph-mcp from the wheel; base deps come from the shared uv cache / PyPI.
+    run_cmd uv tool install --force --reinstall --find-links "$DOCGRAPH_WHEEL_DIR" docgraph-mcp
+    return
+  fi
+
   repo_url="${DOCGRAPH_REPO_URL#git+}"
   package="docgraph-mcp[semantic] @ git+${repo_url}@${DOCGRAPH_REPO_REF}"
   run_cmd uv tool install --force --reinstall "$package"
+}
+
+publish_wheel() {
+  # Owner action: build the base wheel into the shared dir so client containers can
+  # install docgraph-mcp without repo access. The wheel is torch-free; clients simply
+  # omit the [semantic] extra. Idempotent — a rebuild overwrites the same-versioned file.
+  run_cmd mkdir -p "$DOCGRAPH_WHEEL_DIR"
+  if [ "$DRY_RUN" -eq 1 ]; then
+    print_cd_cmd "$ROOT" uv build --wheel --out-dir "$DOCGRAPH_WHEEL_DIR"
+  else
+    (cd "$ROOT" && uv build --wheel --out-dir "$DOCGRAPH_WHEEL_DIR")
+  fi
 }
 
 build_plugin() {
@@ -163,7 +199,8 @@ build_plugin() {
     --mode "$MODE" \
     --target "$target" \
     --repo-url "$DOCGRAPH_REPO_URL" \
-    --repo-ref "$DOCGRAPH_REPO_REF"
+    --repo-ref "$DOCGRAPH_REPO_REF" \
+    --wheel-dir "$DOCGRAPH_WHEEL_DIR"
 }
 
 prewarm_plugin_env() {
@@ -172,8 +209,9 @@ prewarm_plugin_env() {
   # than inside a session's MCP tool-enumeration window — the cold-install that
   # can leave docgraph "connected but no tools". Best-effort: never fail the
   # install. Local mode reuses the editable install that install_cli already
-  # warmed, so there is nothing extra to pre-warm.
-  if [ "$MODE" = "local" ]; then
+  # warmed, so there is nothing extra to pre-warm. Client mode installs no torch
+  # and loads no model (it connects to the shared daemon), so there is nothing to warm.
+  if [ "$MODE" = "local" ] || [ "$MODE" = "client" ]; then
     return
   fi
   repo_url="${DOCGRAPH_REPO_URL#git+}"
@@ -213,8 +251,10 @@ install_codex_plugin() {
   build_plugin codex
   run_ignore codex plugin remove "docgraph@docgraph-local"
   run_ignore codex plugin remove "docgraph@docgraph-repo"
+  run_ignore codex plugin remove "docgraph@docgraph-client"
   run_ignore codex plugin marketplace remove docgraph-local
   run_ignore codex plugin marketplace remove docgraph-repo
+  run_ignore codex plugin marketplace remove docgraph-client
   run_cmd codex plugin marketplace add "$target"
   run_cmd codex plugin add "docgraph@${marketplace}"
   prewarm_plugin_env
@@ -226,9 +266,11 @@ install_claude_plugin() {
   build_plugin claude
   run_ignore claude plugin uninstall --scope user "docgraph@docgraph-local"
   run_ignore claude plugin uninstall --scope user "docgraph@docgraph-repo"
+  run_ignore claude plugin uninstall --scope user "docgraph@docgraph-client"
   run_ignore claude plugin uninstall --scope user docgraph
   run_ignore claude plugin marketplace remove docgraph-local
   run_ignore claude plugin marketplace remove docgraph-repo
+  run_ignore claude plugin marketplace remove docgraph-client
   run_cmd claude plugin marketplace add "$target" --scope user
   run_cmd claude plugin install --scope user "docgraph@${marketplace}"
   prewarm_plugin_env
@@ -324,6 +366,10 @@ validate_repo_ref() {
 reject_repo_url_userinfo
 preflight_explicit_hosts
 validate_repo_ref
+
+if [ "$PUBLISH_WHEEL" -eq 1 ]; then
+  publish_wheel
+fi
 
 if [ "$SKIP_CLI" -eq 0 ]; then
   install_cli

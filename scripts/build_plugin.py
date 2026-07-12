@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shlex
 import shutil
@@ -19,6 +20,11 @@ ROOT = Path(__file__).resolve().parents[1]
 PLUGIN_NAME = "docgraph"
 PACKAGE_NAME = "docgraph-mcp"
 DEFAULT_REPO_URL = "https://github.com/sengine-team/docgraph-mcp"
+# Where an owner container publishes the base (torch-free) wheel that client
+# containers install from. Client containers cannot reach the private repo, so
+# they resolve docgraph-mcp from this shared directory and its base deps from
+# the shared uv cache / PyPI. Override with --wheel-dir or DOCGRAPH_WHEEL_DIR.
+DEFAULT_WHEEL_DIR = "/cache/shared-ai/docgraph-dist"
 BUILD_MARKER = ".docgraph-plugin-build"
 MCP_STARTUP_TIMEOUT_SEC = 600
 MCP_TOOL_TIMEOUT_SEC = 600
@@ -27,11 +33,16 @@ MCP_TOOL_TIMEOUT_SEC = 600
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Stage docgraph host plugin artifacts.")
     parser.add_argument("--host", choices=("codex", "claude"), required=True)
-    parser.add_argument("--mode", choices=("local", "repo"), required=True)
+    parser.add_argument("--mode", choices=("local", "repo", "client"), required=True)
     parser.add_argument("--target", type=Path, default=None)
     parser.add_argument("--local-source", type=Path, default=ROOT)
     parser.add_argument("--repo-url", default=DEFAULT_REPO_URL)
     parser.add_argument("--repo-ref", default=None)
+    parser.add_argument(
+        "--wheel-dir",
+        default=os.environ.get("DOCGRAPH_WHEEL_DIR", DEFAULT_WHEEL_DIR),
+        help="Shared directory holding the published base wheel (client mode).",
+    )
     parser.add_argument("--cachebuster", default=None)
     args = parser.parse_args(argv)
 
@@ -44,6 +55,7 @@ def main(argv: list[str] | None = None) -> int:
         local_source=args.local_source,
         repo_url=args.repo_url,
         repo_ref=repo_ref,
+        wheel_dir=args.wheel_dir,
         cachebuster=args.cachebuster,
     )
     print(target)
@@ -58,6 +70,7 @@ def build_plugin(
     local_source: Path,
     repo_url: str,
     repo_ref: str,
+    wheel_dir: str = DEFAULT_WHEEL_DIR,
     cachebuster: str | None,
 ) -> None:
     version = _plugin_version(mode=mode, repo_ref=repo_ref, cachebuster=cachebuster)
@@ -66,6 +79,7 @@ def build_plugin(
         local_source=local_source,
         repo_url=repo_url,
         repo_ref=repo_ref,
+        wheel_dir=wheel_dir,
     )
 
     _prepare_target(target)
@@ -180,6 +194,7 @@ def _mcp_config(
     local_source: Path,
     repo_url: str,
     repo_ref: str,
+    wheel_dir: str = DEFAULT_WHEEL_DIR,
 ) -> JsonObject:
     if mode == "local":
         command = "uv"
@@ -191,6 +206,14 @@ def _mcp_config(
             "semantic",
             f"{PACKAGE_NAME}",
         ]
+    elif mode == "client":
+        # Base (torch-free) install from the owner-published wheel. No repo access,
+        # no GPU: the server connects to the shared daemon over the Unix socket set by
+        # the container's DOCGRAPH_EMBED_* env, and degrades to lexical when it is down.
+        # --find-links resolves docgraph-mcp from the wheel; base deps come from the
+        # shared uv cache / PyPI. No --no-index, or the base deps fail to resolve.
+        command = "uvx"
+        args = ["--find-links", wheel_dir, "--from", PACKAGE_NAME, f"{PACKAGE_NAME}"]
     else:
         command = "uvx"
         _validate_repo_ref_shape(repo_ref)
@@ -221,7 +244,8 @@ def _plugin_version(*, mode: str, repo_ref: str, cachebuster: str | None) -> str
             return match.group(1)
         return f"{base}+repo.{_version_token(repo_ref)}"
     token = cachebuster or _local_cachebuster()
-    return f"{base}+local.{token}"
+    label = "client" if mode == "client" else "local"
+    return f"{base}+{label}.{token}"
 
 
 def _project_version() -> str:
@@ -350,7 +374,9 @@ def _marketplace_name(mode: str) -> str:
 
 
 def _marketplace_display_name(mode: str) -> str:
-    label = "Local" if mode == "local" else "Repo Pinned"
+    label = {"local": "Local", "client": "Shared Client", "repo": "Repo Pinned"}.get(
+        mode, "Repo Pinned"
+    )
     return f"docgraph {label}"
 
 

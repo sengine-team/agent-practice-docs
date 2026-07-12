@@ -944,9 +944,18 @@ def _idle_ttl_sec() -> float:
     if raw is None:
         return DEFAULT_IDLE_TTL_SEC
     try:
-        return max(0.0, float(raw))
+        value = float(raw)
     except ValueError:
         return DEFAULT_IDLE_TTL_SEC
+    # A negative TTL means "never exit": the daemon stays alive as a stable rendezvous
+    # while the model unloads on its own timer (DOCGRAPH_EMBED_MODEL_IDLE_SEC). Represent
+    # it as +inf so the daemon never idles out (serve's idle check) AND a semantic-error
+    # marker written by a never-exit daemon is never judged stale (read_semantic_error).
+    # Clamping to 0.0 instead — the old behavior — made -1 mean "exit immediately", the
+    # exact opposite of the documented owner recipe.
+    if value < 0:
+        return float("inf")
+    return max(0.0, value)
 
 
 def _install_identity() -> str:
