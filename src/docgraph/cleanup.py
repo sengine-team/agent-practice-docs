@@ -26,6 +26,7 @@ from docgraph.operation_txn import (
 )
 from docgraph.path_safety import (
     PathSafetyError,
+    ensure_docgraph_dir,
     validate_destination_path,
     validate_operations_dir,
     validate_repo_relative_path,
@@ -612,6 +613,7 @@ def _prepare_manifest(
     plan: CleanupPlan,
     edits: Sequence[_ReferenceEdit],
 ) -> OperationTransactionManifest:
+    ensure_docgraph_dir(repo_root)
     operations_dir = validate_operations_dir(repo_root)
     operations_dir.mkdir(parents=True, exist_ok=True)
     validate_destination_path(repo_root, cleanup_manifest_relpath(plan.plan_id))
@@ -747,7 +749,7 @@ def _reindex_current_files(repo_root: Path, db_path: Path):
     cfg = load_config(repo_root)
     filesystem_cfg = cfg.model_copy(update={"mode": "filesystem"})
     validate_operations_dir(repo_root)
-    db_path.parent.mkdir(parents=True, exist_ok=True)
+    ensure_docgraph_dir(repo_root)
     return build_index(repo_root, filesystem_cfg, db_path, semantic=False)
 
 

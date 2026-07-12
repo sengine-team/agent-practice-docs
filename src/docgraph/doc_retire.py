@@ -28,6 +28,7 @@ from docgraph.operation_txn import (
 from docgraph.parse import ParsedDoc, parse_markdown
 from docgraph.path_safety import (
     PathSafetyError,
+    ensure_docgraph_dir,
     validate_destination_path,
     validate_operations_dir,
     validate_repo_relative_path,
@@ -242,6 +243,7 @@ class _FileTransaction:
     def __init__(self, repo_root: Path) -> None:
         self._repo_root = repo_root
         self._transaction_id = f"doc-retire-{uuid.uuid4().hex}"
+        ensure_docgraph_dir(repo_root)
         self._operations_dir = validate_operations_dir(repo_root)
         self._tx_dir = self._operations_dir / self._transaction_id
         self._backups: dict[str, _FileBackup] = {}

@@ -72,6 +72,25 @@ def validate_destination_path(repo_root: Path, destination: str | Path) -> Path:
     return path
 
 
+def ensure_docgraph_dir(repo_root: Path) -> Path:
+    """Create ``.docgraph`` and self-ignore it from git.
+
+    Writes a ``.gitignore`` containing ``*`` inside the directory so the entire
+    ``.docgraph`` tree (index, operations, baselines, and the ``.gitignore``
+    itself) is untracked without touching the user's root ``.gitignore``. The
+    write is idempotent and never clobbers a ``.gitignore`` the user has
+    customised.
+    """
+    docgraph_dir = repo_root / ".docgraph"
+    if docgraph_dir.is_symlink():
+        raise PathSafetyError(".docgraph must not be a symlink")
+    docgraph_dir.mkdir(parents=True, exist_ok=True)
+    gitignore = docgraph_dir / ".gitignore"
+    if not gitignore.exists():
+        gitignore.write_text("*\n", encoding="utf-8")
+    return docgraph_dir
+
+
 def validate_operations_dir(repo_root: Path) -> Path:
     root = repo_root.resolve()
     docgraph_dir = root / ".docgraph"

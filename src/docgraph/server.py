@@ -38,6 +38,7 @@ from docgraph.md_state import (
 from docgraph.migrate import build_migration_plan
 from docgraph.model import EdgeKind
 from docgraph.path_safety import (
+    ensure_docgraph_dir,
     validate_destination_path,
     validate_repo_relative_base,
     validate_repo_relative_path,
@@ -62,7 +63,7 @@ def _index_db_path(repo: Path) -> Path:
 
 def _default_db_path(repo: Path) -> Path:
     db = _index_db_path(repo)
-    db.parent.mkdir(exist_ok=True)
+    ensure_docgraph_dir(repo)
     return db
 
 

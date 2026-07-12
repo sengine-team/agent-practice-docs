@@ -47,7 +47,7 @@ from docgraph.md_state import (
     inspect_markdown_state,
 )
 from docgraph.migrate import MigrationPlan, build_migration_plan
-from docgraph.path_safety import PathSafetyError
+from docgraph.path_safety import PathSafetyError, ensure_docgraph_dir
 from docgraph.search import build_doc_payload, build_search_rows, search_docs
 from docgraph.type_defs import JsonValue
 from docgraph.writing.standard import (
@@ -99,7 +99,7 @@ def _load(
 ) -> Index:
     cfg = load_config(repo)
     db = repo / ".docgraph" / "index.db"
-    db.parent.mkdir(exist_ok=True)
+    ensure_docgraph_dir(repo)
     return build_index(
         repo, cfg, db, semantic=semantic, reference_edges=reference_edges, cache=cache
     )
@@ -124,7 +124,7 @@ def _build_lexical_index(repo_root: Path, *, filesystem: bool = False) -> Index:
     if filesystem:
         cfg = cfg.model_copy(update={"mode": "filesystem"})
     db = _default_db(repo_root)
-    db.parent.mkdir(parents=True, exist_ok=True)
+    ensure_docgraph_dir(repo_root)
     return build_index(repo_root, cfg, db, semantic=False)
 
 
@@ -467,7 +467,7 @@ def status(repo: Path = Path(".")) -> None:
     _markdown_preflight(repo_root, json_output=True)
     try:
         db = repo_root / ".docgraph" / "index.db"
-        db.parent.mkdir(exist_ok=True)
+        ensure_docgraph_dir(repo_root)
         # Use lexical for speed
         from docgraph.config import load_config as _load_config
         from docgraph.indexer import build_index as _build_index
