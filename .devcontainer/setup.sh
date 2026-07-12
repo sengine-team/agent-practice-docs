@@ -75,6 +75,24 @@ restore_claude_json() {
 
 restore_claude_json
 
+# Shared-devtools container wiring: install the Bash auto-venv startup block and
+# disable VS Code Python terminal auto-activation. Guarded by -x checks so a
+# missing shared-devtools mount cannot break container creation; non-fatal so a
+# transient failure does not abort the rest of setup.
+if [ -x /workspaces/shared-devtools/shell/install-bashrc.bash ]; then
+    bash /workspaces/shared-devtools/shell/install-bashrc.bash \
+        --scope container \
+        --mode copy \
+        --trust-marker required \
+        --no-backup || echo "warn: install-bashrc failed; rerun it manually"
+fi
+
+if [ -x /workspaces/shared-devtools/local-contributor/disable-python-auto-activation.bash ]; then
+    bash /workspaces/shared-devtools/local-contributor/disable-python-auto-activation.bash \
+        --scope container \
+        --no-backup || echo "warn: disable-python-auto-activation failed; rerun it manually"
+fi
+
 # Install Claude Code natively for the local-contributor user (~/.local/bin, self-updating).
 curl -fsSL https://claude.ai/install.sh | bash
 
