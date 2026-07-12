@@ -143,6 +143,16 @@ if command -v uv >/dev/null 2>&1; then
         || echo "docgraph: client wheel publish skipped (build failed)" >&2
 fi
 
+# Fleet plugin policy: install superpowers, writing-python, writing-docs, and the
+# pinned docgraph client plugin in both Claude and Codex. This runs after publishing
+# the client wheel so the plugin's MCP command resolves without a private model.
+PLUGIN_SETUP="/workspaces/shared-devtools/shell/setup-plugins.sh"
+if [ -x "$PLUGIN_SETUP" ]; then
+    "$PLUGIN_SETUP" || echo "warning: shared plugin bootstrap incomplete" >&2
+else
+    echo "warning: $PLUGIN_SETUP missing" >&2
+fi
+
 # Statusline action: point the yellow/red replay-cost suggestion at /clear.
 ensure_line_in_rc() {
     local line="$1" rc="$2"
