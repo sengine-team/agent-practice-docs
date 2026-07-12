@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import datetime
 import hashlib
 import json
 import logging
@@ -12,6 +13,7 @@ import stat
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -39,6 +41,15 @@ EMBED_LOADER_WAIT_SEC = 300.0
 MAX_REQUEST_BYTES = 1_048_576
 MAX_RESPONSE_BYTES = 67_108_864
 MAX_METADATA_BYTES = 16_384
+
+# Status-file heartbeat cadence and the observer-side staleness threshold. The daemon only
+# WRITES the status file (an initial ``idle`` at listen, every loader transition, and a dedicated
+# heartbeat thread that refreshes ``written_at`` every HEARTBEAT_INTERVAL_SEC in ALL modes).
+# STATUS_STALE_SEC has NO daemon-side reader — it is the window a host-side observer uses to judge
+# ``now - written_at`` as "the daemon died". Kept > a couple heartbeat intervals so a live daemon
+# actively encoding (which never blocks the lock-free heartbeat) never reads as stale.
+HEARTBEAT_INTERVAL_SEC = 2.0
+STATUS_STALE_SEC = 6.0
 
 type JsonObject = dict[str, object]
 
@@ -161,6 +172,8 @@ def _start_loader() -> None:
         thread = threading.Thread(target=_run_loader, name="docgraph-embed-loader", daemon=True)
         _loader_thread = thread
     thread.start()
+    # Publish the loading transition AFTER releasing _loader_lock (the snapshot builder self-locks).
+    _persist_status_file()
 
 
 def _run_loader() -> None:
@@ -173,6 +186,7 @@ def _run_loader() -> None:
             _loader_state = "error"
             _loader_error = error
         _persist_semantic_error(error)
+        _persist_status_file()
         return
     if available:
         degraded = _safe_degraded_reason()
@@ -183,12 +197,14 @@ def _run_loader() -> None:
         # A freshly loaded model counts as "just used" so the idle timer measures from load.
         _touch_last_embed()
         _persist_semantic_error(None)
+        _persist_status_file()
         return
     error = embed.last_semantic_error() or "semantic embeddings unavailable"
     with _loader_lock:
         _loader_state = "error"
         _loader_error = error
     _persist_semantic_error(error)
+    _persist_status_file()
 
 
 def _mark_unloaded() -> None:
@@ -201,6 +217,9 @@ def _mark_unloaded() -> None:
         _loader_degraded_reason = None
         _loader_thread = None  # re-arm: a later _start_loader() begins a fresh load
     _last_embed_monotonic = None
+    # Publish the unloaded transition after _loader_lock is released (snapshot builder self-locks).
+    # Safe under the caller's _model_lock: the snapshot builder never acquires _model_lock.
+    _persist_status_file()
 
 
 def _wait_for_loader(timeout_sec: float) -> tuple[str, str | None]:
@@ -325,6 +344,89 @@ def _persist_semantic_error(error: str | None) -> None:
         os.write(fd, error.encode("utf-8", errors="replace")[:MAX_METADATA_BYTES])
     finally:
         os.close(fd)
+
+
+def _status_file_path(path: Path | None = None) -> Path:
+    """Sibling of the socket, like ``.meta`` / ``.semantic-error`` (cf. ``_semantic_error_path``)."""
+    target = path or socket_path()
+    return target.with_name(f"{target.name}.status.json")
+
+
+def _status_file_body(socket_target: Path) -> JsonObject:
+    """The status-file payload: the ONE shared snapshot (C3) plus observer liveness fields.
+
+    Serializes ``_build_status_snapshot()`` — the same builder the ``status``/``ensure`` ops use,
+    so the wire and the file can never disagree — and stamps the liveness fields a host-side
+    observer needs to detect a dead/stale daemon (``written_at`` is wall-clock ``time.time()``).
+    """
+    now = time.time()
+    body = _build_status_snapshot()  # self-locks _loader_lock; never call under that lock
+    body["schema_version"] = 1
+    body["pid"] = os.getpid()
+    body["protocol"] = PROTOCOL_VERSION
+    body["socket"] = str(socket_target)
+    body["written_at"] = now
+    body["written_at_iso"] = datetime.datetime.fromtimestamp(now, datetime.timezone.utc).isoformat()
+    return body
+
+
+def _persist_status_file(path: Path | None = None) -> None:
+    """Atomically (re)write the daemon status file for lock-free host-side observers.
+
+    Atomic + concurrent-safe (C4): a UNIQUE temp file in the SAME directory -> ``fsync`` ->
+    ``os.replace`` onto the final path, so a reader never sees a partial file and two concurrent
+    writers cannot corrupt each other. The file is ``0o600``; ``mkstemp`` already opens O_EXCL +
+    O_NOFOLLOW with a non-inheritable (close-on-exec) fd, matching ``_persist_semantic_error``'s
+    defensiveness without its non-atomic in-place ``O_TRUNC`` write.
+
+    Lock discipline (load-bearing): ``_build_status_snapshot`` self-locks the non-reentrant
+    ``_loader_lock``, so this MUST be called only AFTER that lock is released (mirror the
+    post-``with`` placement of the existing ``_persist_semantic_error`` calls).
+
+    Failures swallow-AND-log-at-debug: a status-file hiccup must never crash the daemon or fail
+    an in-flight op.
+    """
+    try:
+        socket_target = path or socket_path()
+    except OSError as exc:  # pragma: no cover - defensive; socket_path rarely raises
+        logger.debug("embed daemon: could not resolve status file path: %s", exc)
+        return
+    status_path = _status_file_path(socket_target)
+    tmp_name: str | None = None
+    try:
+        data = json.dumps(_status_file_body(socket_target), sort_keys=True).encode("utf-8") + b"\n"
+        fd, tmp_name = tempfile.mkstemp(
+            dir=str(status_path.parent), prefix=f"{status_path.name}.", suffix=".tmp"
+        )
+        try:
+            os.fchmod(fd, 0o600)
+            os.write(fd, data)
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        os.replace(tmp_name, status_path)
+        tmp_name = None  # ownership transferred to the final path; nothing to clean up
+    except Exception as exc:  # noqa: BLE001 - never let a status-file write break the daemon
+        logger.debug("embed daemon: could not write status file %s: %s", status_path, exc)
+    finally:
+        if tmp_name is not None:
+            try:
+                os.unlink(tmp_name)
+            except OSError:  # pragma: no cover - defensive
+                pass
+
+
+def _run_heartbeat(path: Path, stop_event: threading.Event) -> None:
+    """Refresh the status file every HEARTBEAT_INTERVAL_SEC so observers can detect staleness.
+
+    Runs on its OWN thread in EVERY mode (never riding the reaper): it must NOT acquire
+    ``_model_lock``, so a multi-second encode holding that lock cannot stall the heartbeat into
+    false staleness (``_build_status_snapshot`` only ever takes the brief ``_loader_lock``). It
+    rewrites the file even when the loader state is unchanged, advancing ``written_at``. Stops
+    promptly when ``stop_event`` is set (serve shutdown / idle-TTL exit).
+    """
+    while not stop_event.wait(HEARTBEAT_INTERVAL_SEC):
+        _persist_status_file(path)
 
 
 def read_semantic_error(path: Path | None = None) -> str | None:
@@ -918,6 +1020,10 @@ def serve(
             daemon=True,
         )
         reaper.start()
+    # Dedicated status-file heartbeat: runs in ALL modes (even idle 0, when no reaper runs), on its
+    # own thread so it never blocks behind a _model_lock-holding encode. Started after bind below.
+    heartbeat_stop = threading.Event()
+    heartbeat: threading.Thread | None = None
     try:
         old_umask = os.umask(0o177)
         try:
@@ -926,6 +1032,16 @@ def serve(
             os.umask(old_umask)
         os.chmod(path, 0o600)
         server.listen(16)
+        # The socket is now live: publish the initial ``idle`` snapshot and start the heartbeat
+        # (both need the bound path, so they must come AFTER listen, not before the bind).
+        _persist_status_file(path)
+        heartbeat = threading.Thread(
+            target=_run_heartbeat,
+            args=(path, heartbeat_stop),
+            name="docgraph-embed-heartbeat",
+            daemon=True,
+        )
+        heartbeat.start()
         while True:
             now = time.monotonic()
             idle_for = now - last_used
@@ -952,9 +1068,19 @@ def serve(
         reaper_stop.set()
         if reaper is not None:
             reaper.join(timeout=2.0)
+        heartbeat_stop.set()
+        if heartbeat is not None:
+            heartbeat.join(timeout=2.0)
         server.close()
         if path.exists():
             path.unlink()
+        status_file = _status_file_path(path)
+        try:
+            status_file.unlink()
+        except FileNotFoundError:
+            pass
+        except OSError as exc:  # pragma: no cover - defensive; keep shutdown resilient
+            logger.debug("embed daemon: could not unlink status file %s: %s", status_file, exc)
 
 
 def main() -> int:
