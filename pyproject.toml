@@ -1,6 +1,6 @@
 [project]
 name = "docgraph-mcp"
-version = "0.7.2"
+version = "0.8.0"
 description = "Queryable graph + lexical search over a repo's markdown, as a CLI and an MCP server."
 license = "MIT"
 requires-python = ">=3.13"
@@ -8,12 +8,12 @@ dependencies = [
     "mcp>=1.27.2,<2",
     "markdown-it-py>=4.2,<5",
     "mdit-py-plugins>=0.6.1,<1",
+    "sqlite-vec>=0.1.9",
     "typer>=0.26,<1",
 ]
 
 [project.optional-dependencies]
 semantic = [
-    "sqlite-vec>=0.1.9",
     "sentence-transformers>=5.6.0",
     "torch>=2.0",
 ]

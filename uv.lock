@@ -280,19 +280,19 @@ wheels = [
 
 [[package]]
 name = "docgraph-mcp"
-version = "0.7.2"
+version = "0.8.0"
 source = { editable = "." }
 dependencies = [
     { name = "markdown-it-py" },
     { name = "mcp" },
     { name = "mdit-py-plugins" },
+    { name = "sqlite-vec" },
     { name = "typer" },
 ]
 
 [package.optional-dependencies]
 semantic = [
     { name = "sentence-transformers" },
-    { name = "sqlite-vec" },
     { name = "torch" },
 ]
 
@@ -330,7 +330,7 @@ requires-dist = [
     { name = "mcp", specifier = ">=1.27.2,<2" },
     { name = "mdit-py-plugins", specifier = ">=0.6.1,<1" },
     { name = "sentence-transformers", marker = "extra == 'semantic'", specifier = ">=5.6.0" },
-    { name = "sqlite-vec", marker = "extra == 'semantic'", specifier = ">=0.1.9" },
+    { name = "sqlite-vec", specifier = ">=0.1.9" },
     { name = "torch", marker = "extra == 'semantic'", specifier = ">=2.0" },
     { name = "typer", specifier = ">=0.26,<1" },
 ]
