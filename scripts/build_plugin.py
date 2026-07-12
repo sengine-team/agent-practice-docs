@@ -25,6 +25,15 @@ DEFAULT_REPO_URL = "https://github.com/sengine-team/docgraph-mcp"
 # they resolve docgraph-mcp from this shared directory and its base deps from
 # the shared uv cache / PyPI. Override with --wheel-dir or DOCGRAPH_WHEEL_DIR.
 DEFAULT_WHEEL_DIR = "/cache/shared-ai/docgraph-dist"
+# The shared embedding daemon a client-mode server connects to (the owner publishes
+# it on the same volume). These mirror shell/docgraph/install-docgraph.sh so the plugin
+# and the raw-stdio installer agree on one socket. They are baked into the client MCP
+# env below because a plugin-spawned MCP subprocess does not reliably inherit the
+# container's DOCGRAPH_EMBED_* vars (containerEnv reaches the daemon launcher, not the
+# Claude/Codex MCP child); without the env the server falls back to a private daemon in
+# the default socket dir and never finds the shared one.
+DAEMON_SOCKET_DIR = "/cache/shared-ai/embed-daemon"
+DAEMON_SOCKET_ID = "shared-gpu"
 BUILD_MARKER = ".docgraph-plugin-build"
 MCP_STARTUP_TIMEOUT_SEC = 600
 MCP_TOOL_TIMEOUT_SEC = 600
@@ -196,6 +205,7 @@ def _mcp_config(
     repo_ref: str,
     wheel_dir: str = DEFAULT_WHEEL_DIR,
 ) -> JsonObject:
+    env: dict[str, str] = {}
     if mode == "local":
         command = "uv"
         args = [
@@ -208,12 +218,23 @@ def _mcp_config(
         ]
     elif mode == "client":
         # Base (torch-free) install from the owner-published wheel. No repo access,
-        # no GPU: the server connects to the shared daemon over the Unix socket set by
-        # the container's DOCGRAPH_EMBED_* env, and degrades to lexical when it is down.
-        # --find-links resolves docgraph-mcp from the wheel; base deps come from the
-        # shared uv cache / PyPI. No --no-index, or the base deps fail to resolve.
+        # no GPU: the server connects to the shared embedding daemon over the Unix
+        # socket named below and degrades to lexical when the daemon is down. The
+        # daemon-connect env is set HERE, not left to the container's DOCGRAPH_EMBED_*
+        # vars, because a plugin-spawned MCP subprocess does not reliably inherit them;
+        # it mirrors shell/docgraph/install-docgraph.sh. --find-links resolves
+        # docgraph-mcp from the wheel; base deps come from the shared uv cache / PyPI.
+        # No --no-index, or the base deps fail to resolve.
         command = "uvx"
         args = ["--find-links", wheel_dir, "--from", PACKAGE_NAME, f"{PACKAGE_NAME}"]
+        env = {
+            "DOCGRAPH_EMBED_SOCKET_DIR": DAEMON_SOCKET_DIR,
+            "DOCGRAPH_EMBED_SOCKET_ID": DAEMON_SOCKET_ID,
+            "DOCGRAPH_EMBED_DEVICE": "auto",
+            "DOCGRAPH_SEMANTIC_MODE": "daemon",
+            "DOCGRAPH_EMBED_CONNECT_ONLY": "1",
+            "DOCGRAPH_EMBED_CONNECT_WAIT_SEC": "30",
+        }
     else:
         command = "uvx"
         _validate_repo_ref_shape(repo_ref)
@@ -221,19 +242,15 @@ def _mcp_config(
         git_url = repo_url if repo_url.startswith("git+") else f"git+{repo_url}"
         from_spec = f"{PACKAGE_NAME}[semantic] @ {git_url}@{repo_ref}"
         args = ["--from", from_spec, f"{PACKAGE_NAME}"]
-    return cast(
-        JsonObject,
-        {
-            "mcpServers": {
-                PLUGIN_NAME: {
-                    "command": command,
-                    "args": args,
-                    "startup_timeout_sec": MCP_STARTUP_TIMEOUT_SEC,
-                    "tool_timeout_sec": MCP_TOOL_TIMEOUT_SEC,
-                }
-            }
-        },
-    )
+    server: dict[str, object] = {
+        "command": command,
+        "args": args,
+        "startup_timeout_sec": MCP_STARTUP_TIMEOUT_SEC,
+        "tool_timeout_sec": MCP_TOOL_TIMEOUT_SEC,
+    }
+    if env:
+        server["env"] = env
+    return cast(JsonObject, {"mcpServers": {PLUGIN_NAME: server}})
 
 
 def _plugin_version(*, mode: str, repo_ref: str, cachebuster: str | None) -> str:

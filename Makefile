@@ -18,8 +18,8 @@ $(_goals):
 else
 
 .PHONY: help setup install install-local install-repo install-cli-local install-cli-repo \
-	install-claude install-claude-plugin-local install-claude-plugin-repo \
-	install-codex install-codex-plugin-local install-codex-plugin-repo \
+	install-claude install-claude-plugin-local install-claude-plugin-repo install-claude-plugin-client \
+	install-codex install-codex-plugin-local install-codex-plugin-repo install-codex-plugin-client \
 	build-plugins-local build-plugins-repo build-claude-plugin-local build-claude-plugin-repo \
 		build-codex-plugin-local build-codex-plugin-repo uninstall uninstall-claude-plugin \
 		uninstall-codex-plugin remove-venv reset upgrade-deps lint-check format typecheck \
@@ -67,6 +67,9 @@ install-claude-plugin-local: ## Build and install local Claude plugin
 install-claude-plugin-repo: ## Build and install repo-pinned Claude plugin
 	./install.sh repo --skip-cli --host claude
 
+install-claude-plugin-client: ## Build and install deployed Claude plugin (published wheel + shared daemon)
+	./install.sh client --skip-cli --host claude
+
 install-codex: install-codex-plugin-local ## Alias for local Codex plugin install
 
 install-codex-plugin-local: ## Build and install local Codex plugin
@@ -74,6 +77,9 @@ install-codex-plugin-local: ## Build and install local Codex plugin
 
 install-codex-plugin-repo: ## Build and install repo-pinned Codex plugin
 	./install.sh repo --skip-cli --host codex
+
+install-codex-plugin-client: ## Build and install deployed Codex plugin (published wheel + shared daemon)
+	./install.sh client --skip-cli --host codex
 
 build-plugins-local: build-claude-plugin-local build-codex-plugin-local ## Build local host plugin artifacts
 
