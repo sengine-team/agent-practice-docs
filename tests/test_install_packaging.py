@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import json
 import os
 import stat
 import subprocess
 import tarfile
 import tomllib
 from pathlib import Path
+
+import pytest
 
 from tests.conftest import json_list, json_object, json_string, load_json_object
 
@@ -509,12 +512,66 @@ def test_build_plugin_generates_claude_repo_pinned_marketplace(tmp_path: Path) -
     args = json_list(server["args"])
     assert server["command"] == "uvx"
     assert args == [
+        "--python",
+        "3.13",
         "--from",
         "docgraph-mcp[semantic] @ git+https://github.com/sengine-team/docgraph-mcp@v9.9.9",
         "docgraph-mcp",
     ]
     assert server["startup_timeout_sec"] == MCP_STARTUP_TIMEOUT_SEC
     assert server["tool_timeout_sec"] == MCP_TOOL_TIMEOUT_SEC
+
+
+@pytest.mark.parametrize("host", ["claude", "codex"])
+def test_build_plugin_generates_host_bridge_marketplace(tmp_path: Path, host: str) -> None:
+    target = tmp_path / f"{host}-bridge"
+    subprocess.run(
+        [
+            "uv",
+            "run",
+            "python",
+            "scripts/build_plugin.py",
+            "--host",
+            host,
+            "--mode",
+            "bridge",
+            "--target",
+            str(target),
+            "--bridge-command",
+            "/home/user/.local/bin/docgraph-host-bridge",
+            "--cachebuster",
+            "test",
+        ],
+        cwd=ROOT,
+        check=True,
+    )
+
+    manifest_dir = ".claude-plugin" if host == "claude" else ".codex-plugin"
+    plugin_root = target / "plugins" / "docgraph"
+    manifest = load_json_object(plugin_root / manifest_dir / "plugin.json")
+
+    # The bridge manifest launches the host wrapper, not uv/uvx/the package.
+    server = json_object(json_object(manifest["mcpServers"])["docgraph"])
+    assert server["command"] == "/home/user/.local/bin/docgraph-host-bridge"
+    assert json_list(server["args"]) == ["mcp"]
+    assert "env" not in server
+    assert server["startup_timeout_sec"] == MCP_STARTUP_TIMEOUT_SEC
+    assert server["tool_timeout_sec"] == MCP_TOOL_TIMEOUT_SEC
+    assert manifest["version"] == f"{PROJECT_VERSION}+bridge.test"
+
+    # The wrapper owns the runtime: no uv/uvx/[semantic]/shared-daemon env leaks in.
+    blob = json.dumps(manifest)
+    assert "uvx" not in blob
+    assert "--find-links" not in blob
+    assert "[semantic]" not in blob
+    assert "DOCGRAPH_EMBED" not in blob
+
+    # Skills, hooks, and process docs are preserved exactly as in the other modes.
+    assert (plugin_root / "skills" / "using-docgraph" / "SKILL.md").exists()
+    assert (plugin_root / "skills" / "doc-cleanup" / "SKILL.md").exists()
+    assert (plugin_root / "hooks" / "hooks.json").exists()
+    assert (plugin_root / "hooks" / "completion_gate.py").exists()
+    assert (plugin_root / "docs" / "process" / "context-curation.md").exists()
 
 
 def test_build_plugin_rejects_repo_url_userinfo(tmp_path: Path) -> None:

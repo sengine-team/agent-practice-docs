@@ -42,12 +42,17 @@ MCP_TOOL_TIMEOUT_SEC = 600
 # MCP server fail to start. Applies to both uvx-launched modes (client find-links and
 # repo git). Mirrors DOCGRAPH_PYTHON in shell/docgraph/install-docgraph.sh.
 UVX_PYTHON = "3.13"
+# Host bridge mode launches this wrapper instead of uv/uvx. The wrapper (installed by
+# machine-configuration) starts a short-lived read-only client container that connects
+# to the owner container's shared embedding daemon, so it owns the whole uv/uvx,
+# [semantic], and daemon-env runtime setup that the other modes bake into the manifest.
+DEFAULT_BRIDGE_COMMAND = "/home/user/.local/bin/docgraph-host-bridge"
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Stage docgraph host plugin artifacts.")
     parser.add_argument("--host", choices=("codex", "claude"), required=True)
-    parser.add_argument("--mode", choices=("local", "repo", "client"), required=True)
+    parser.add_argument("--mode", choices=("local", "repo", "client", "bridge"), required=True)
     parser.add_argument("--target", type=Path, default=None)
     parser.add_argument("--local-source", type=Path, default=ROOT)
     parser.add_argument("--repo-url", default=DEFAULT_REPO_URL)
@@ -56,6 +61,11 @@ def main(argv: list[str] | None = None) -> int:
         "--wheel-dir",
         default=os.environ.get("DOCGRAPH_WHEEL_DIR", DEFAULT_WHEEL_DIR),
         help="Shared directory holding the published base wheel (client mode).",
+    )
+    parser.add_argument(
+        "--bridge-command",
+        default=DEFAULT_BRIDGE_COMMAND,
+        help="Host wrapper the bridge-mode MCP manifest launches (bridge mode).",
     )
     parser.add_argument("--cachebuster", default=None)
     args = parser.parse_args(argv)
@@ -70,6 +80,7 @@ def main(argv: list[str] | None = None) -> int:
         repo_url=args.repo_url,
         repo_ref=repo_ref,
         wheel_dir=args.wheel_dir,
+        bridge_command=args.bridge_command,
         cachebuster=args.cachebuster,
     )
     print(target)
@@ -85,6 +96,7 @@ def build_plugin(
     repo_url: str,
     repo_ref: str,
     wheel_dir: str = DEFAULT_WHEEL_DIR,
+    bridge_command: str = DEFAULT_BRIDGE_COMMAND,
     cachebuster: str | None,
 ) -> None:
     version = _plugin_version(mode=mode, repo_ref=repo_ref, cachebuster=cachebuster)
@@ -94,6 +106,7 @@ def build_plugin(
         repo_url=repo_url,
         repo_ref=repo_ref,
         wheel_dir=wheel_dir,
+        bridge_command=bridge_command,
     )
 
     _prepare_target(target)
@@ -209,6 +222,7 @@ def _mcp_config(
     repo_url: str,
     repo_ref: str,
     wheel_dir: str = DEFAULT_WHEEL_DIR,
+    bridge_command: str = DEFAULT_BRIDGE_COMMAND,
 ) -> JsonObject:
     env: dict[str, str] = {}
     if mode == "local":
@@ -248,6 +262,13 @@ def _mcp_config(
             "DOCGRAPH_EMBED_CONNECT_ONLY": "1",
             "DOCGRAPH_EMBED_CONNECT_WAIT_SEC": "30",
         }
+    elif mode == "bridge":
+        # Host bridge: launch the wrapper, which starts a short-lived read-only client
+        # container connected to the owner's shared embedding daemon. The wrapper owns
+        # the uv/uvx, [semantic], and daemon-connect setup, so the manifest carries no
+        # runtime command or env of its own.
+        command = bridge_command
+        args = ["mcp"]
     else:
         command = "uvx"
         _validate_repo_ref_shape(repo_ref)
@@ -274,7 +295,7 @@ def _plugin_version(*, mode: str, repo_ref: str, cachebuster: str | None) -> str
             return match.group(1)
         return f"{base}+repo.{_version_token(repo_ref)}"
     token = cachebuster or _local_cachebuster()
-    label = "client" if mode == "client" else "local"
+    label = {"client": "client", "bridge": "bridge"}.get(mode, "local")
     return f"{base}+{label}.{token}"
 
 
@@ -404,9 +425,12 @@ def _marketplace_name(mode: str) -> str:
 
 
 def _marketplace_display_name(mode: str) -> str:
-    label = {"local": "Local", "client": "Shared Client", "repo": "Repo Pinned"}.get(
-        mode, "Repo Pinned"
-    )
+    label = {
+        "local": "Local",
+        "client": "Shared Client",
+        "repo": "Repo Pinned",
+        "bridge": "Host Bridge",
+    }.get(mode, "Repo Pinned")
     return f"docgraph {label}"
 
 
