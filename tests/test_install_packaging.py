@@ -410,6 +410,90 @@ def test_install_script_stops_when_claude_marketplace_add_fails(tmp_path: Path) 
     assert "plugin install --scope user docgraph@docgraph-local" not in log
 
 
+def test_install_script_bridge_dry_run_replaces_all_variants_for_both_hosts() -> None:
+    result = subprocess.run(
+        [str(ROOT / "install.sh"), "bridge", "--skip-cli", "--host", "both", "--dry-run"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 0, result.stderr
+    out = result.stdout
+    assert "--mode bridge" in out
+
+    # Both hosts remove every conflicting variant (local, repo, client, bridge) before
+    # adding the bridge plugin.
+    for variant in ("local", "repo", "client", "bridge"):
+        assert f"codex plugin remove docgraph@docgraph-{variant}" in out
+        assert f"codex plugin marketplace remove docgraph-{variant}" in out
+        assert f"claude plugin uninstall --scope user docgraph@docgraph-{variant}" in out
+        assert f"claude plugin marketplace remove docgraph-{variant}" in out
+
+    assert "codex plugin add docgraph@docgraph-bridge" in out
+    assert "claude plugin install --scope user docgraph@docgraph-bridge" in out
+
+
+def test_install_script_bridge_dry_run_skips_cli_and_model_prewarm() -> None:
+    # No --skip-cli here: bridge mode must skip CLI install and semantic prewarm on its own.
+    result = subprocess.run(
+        [str(ROOT / "install.sh"), "bridge", "--host", "codex", "--dry-run"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 0, result.stderr
+    out = result.stdout
+    assert "codex plugin add docgraph@docgraph-bridge" in out
+    assert "uv tool install" not in out
+    assert "docgraph warm" not in out
+
+
+def test_install_script_bridge_really_invokes_host_clis_and_builds_wrapper_manifests(
+    tmp_path: Path,
+) -> None:
+    # Real (non-dry-run) execution against fake host CLIs: proves the script actually
+    # runs the replace/add sequence and that the real build emits wrapper manifests,
+    # rather than only checking what --dry-run would print.
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    codex_log = tmp_path / "codex.log"
+    claude_log = tmp_path / "claude.log"
+    _fake_host_cli(bin_dir / "codex", codex_log, "no such fail command")
+    _fake_host_cli(bin_dir / "claude", claude_log, "no such fail command")
+    env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"}
+
+    result = subprocess.run(
+        [str(ROOT / "install.sh"), "bridge", "--host", "both"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 0, result.stderr
+    codex = codex_log.read_text(encoding="utf-8")
+    claude = claude_log.read_text(encoding="utf-8")
+    for variant in ("local", "repo", "client", "bridge"):
+        assert f"plugin remove docgraph@docgraph-{variant}" in codex
+        assert f"plugin marketplace remove docgraph-{variant}" in codex
+        assert f"plugin uninstall --scope user docgraph@docgraph-{variant}" in claude
+        assert f"plugin marketplace remove docgraph-{variant}" in claude
+    assert "plugin add docgraph@docgraph-bridge" in codex
+    assert "plugin install --scope user docgraph@docgraph-bridge" in claude
+
+    # The real build produced bridge manifests that launch the host wrapper.
+    for host, manifest_dir in (("codex", ".codex-plugin"), ("claude", ".claude-plugin")):
+        manifest = load_json_object(
+            ROOT / "dist" / f"{host}-bridge" / "plugins" / "docgraph" / manifest_dir / "plugin.json"
+        )
+        server = json_object(json_object(manifest["mcpServers"])["docgraph"])
+        assert server["command"] == "/home/user/.local/bin/docgraph-host-bridge"
+        assert json_list(server["args"]) == ["mcp"]
+        assert "env" not in server
+
+
 def test_build_plugin_generates_codex_local_marketplace(tmp_path: Path) -> None:
     target = tmp_path / "codex-local"
     subprocess.run(

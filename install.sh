@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 usage() {
   cat <<'EOF'
-Usage: ./install.sh [local|repo|client] [options]
+Usage: ./install.sh [local|repo|client|bridge] [options]
 
 Install the docgraph CLI and, optionally, local Codex/Claude plugins.
 
@@ -15,6 +15,10 @@ Modes:
   client                Install the base (torch-free) package from the owner-published
                         wheel in --wheel-dir; the MCP server connects to the shared
                         embedding daemon. Needs no repo access and no GPU.
+  bridge                Install the host-bridge plugin for Claude/Codex. Its MCP server
+                        launches the machine-configuration wrapper, which runs a
+                        short-lived read-only client container against the shared
+                        embedding daemon. Skips CLI install and model prewarm.
 
 Options:
   --host auto|none|codex|claude|both
@@ -31,7 +35,7 @@ Options:
   -h, --help            Show this help.
 
 Environment:
-  DOCGRAPH_INSTALL_MODE local|repo|client
+  DOCGRAPH_INSTALL_MODE local|repo|client|bridge
   DOCGRAPH_INSTALL_HOST auto|none|codex|claude|both
   DOCGRAPH_REPO_REF     Git semver tag or full commit SHA for repo-pinned installs.
   DOCGRAPH_REPO_URL     GitHub HTTPS URL or git+ URL.
@@ -53,7 +57,7 @@ DOCGRAPH_REPO_REF="${DOCGRAPH_REPO_REF:-v$(project_version)}"
 DOCGRAPH_WHEEL_DIR="${DOCGRAPH_WHEEL_DIR:-/cache/shared-ai/docgraph-dist}"
 PUBLISH_WHEEL=0
 
-if [ "${1:-}" = "local" ] || [ "${1:-}" = "repo" ] || [ "${1:-}" = "client" ]; then
+if [ "${1:-}" = "local" ] || [ "${1:-}" = "repo" ] || [ "${1:-}" = "client" ] || [ "${1:-}" = "bridge" ]; then
   MODE="$1"
   shift
 fi
@@ -105,12 +109,18 @@ while [ "$#" -gt 0 ]; do
 done
 
 case "$MODE" in
-  local|repo|client) ;;
+  local|repo|client|bridge) ;;
   *)
     echo "Invalid mode: $MODE" >&2
     exit 2
     ;;
 esac
+
+if [ "$MODE" = "bridge" ]; then
+  # The host wrapper owns the docgraph runtime: there is no host CLI to install and no
+  # local model to prewarm. Force both off regardless of flags.
+  SKIP_CLI=1
+fi
 
 case "$HOST" in
   auto|none|codex|claude|both) ;;
@@ -211,7 +221,9 @@ prewarm_plugin_env() {
   # install. Local mode reuses the editable install that install_cli already
   # warmed, so there is nothing extra to pre-warm. Client mode installs no torch
   # and loads no model (it connects to the shared daemon), so there is nothing to warm.
-  if [ "$MODE" = "local" ] || [ "$MODE" = "client" ]; then
+  # Bridge mode installs no host runtime at all — the wrapper container does — so it
+  # likewise has nothing to warm here.
+  if [ "$MODE" = "local" ] || [ "$MODE" = "client" ] || [ "$MODE" = "bridge" ]; then
     return
   fi
   repo_url="${DOCGRAPH_REPO_URL#git+}"
@@ -252,9 +264,11 @@ install_codex_plugin() {
   run_ignore codex plugin remove "docgraph@docgraph-local"
   run_ignore codex plugin remove "docgraph@docgraph-repo"
   run_ignore codex plugin remove "docgraph@docgraph-client"
+  run_ignore codex plugin remove "docgraph@docgraph-bridge"
   run_ignore codex plugin marketplace remove docgraph-local
   run_ignore codex plugin marketplace remove docgraph-repo
   run_ignore codex plugin marketplace remove docgraph-client
+  run_ignore codex plugin marketplace remove docgraph-bridge
   run_cmd codex plugin marketplace add "$target"
   run_cmd codex plugin add "docgraph@${marketplace}"
   prewarm_plugin_env
@@ -267,10 +281,12 @@ install_claude_plugin() {
   run_ignore claude plugin uninstall --scope user "docgraph@docgraph-local"
   run_ignore claude plugin uninstall --scope user "docgraph@docgraph-repo"
   run_ignore claude plugin uninstall --scope user "docgraph@docgraph-client"
+  run_ignore claude plugin uninstall --scope user "docgraph@docgraph-bridge"
   run_ignore claude plugin uninstall --scope user docgraph
   run_ignore claude plugin marketplace remove docgraph-local
   run_ignore claude plugin marketplace remove docgraph-repo
   run_ignore claude plugin marketplace remove docgraph-client
+  run_ignore claude plugin marketplace remove docgraph-bridge
   run_cmd claude plugin marketplace add "$target" --scope user
   run_cmd claude plugin install --scope user "docgraph@${marketplace}"
   prewarm_plugin_env
