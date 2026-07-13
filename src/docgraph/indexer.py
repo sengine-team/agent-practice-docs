@@ -235,6 +235,28 @@ def _extract_backtick_path_targets(value: str) -> list[str]:
     return [span for span in _BACKTICK_SPAN_RE.findall(value) if "/" in span and " " not in span]
 
 
+def _resolve_doc_link(
+    dst: str,
+    anchor: str | None,
+    known: set[str],
+    heading_index: dict[str, set[str]],
+    repo_root: Path,
+) -> bool:
+    """Resolve a refers_to/field/convention doc-link target.
+
+    If *dst* is an indexed markdown doc, it resolves iff *anchor* is ``None``
+    or is a known heading slug in that doc (unchanged behavior). Otherwise a
+    non-``.md`` target with no anchor resolves if it exists on disk -- this
+    mirrors the shape-based existence check ``resolve_evidence_target`` uses
+    for evidence edges, but only after ``dst`` has already been normalized
+    against the source doc. Links to unindexed ``.md`` docs, and anchors on
+    non-doc targets, stay dangling.
+    """
+    if dst in known:
+        return anchor is None or anchor in heading_index.get(dst, set())
+    return not dst.endswith(".md") and anchor is None and (repo_root / dst).exists()
+
+
 def _convention_edges(
     rel: str,
     block: AgentAttrs,
@@ -291,9 +313,7 @@ def _convention_edges(
                 )
             else:
                 dst = _norm_join(rel, path_part)
-                resolved = dst in known and (
-                    anchor is None or anchor in heading_index.get(dst, set())
-                )
+                resolved = _resolve_doc_link(dst, anchor, known, heading_index, repo_root)
                 result.append(
                     Edge(
                         src=rel,
@@ -433,9 +453,7 @@ def build_index(
             if link.is_external or link.is_image or not link.target:
                 continue
             dst = _norm_join(rel, link.target)
-            resolved = dst in known and (
-                link.anchor is None or link.anchor in heading_index.get(dst, set())
-            )
+            resolved = _resolve_doc_link(dst, link.anchor, known, heading_index, repo_root)
             edges.append(
                 Edge(
                     src=rel,

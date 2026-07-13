@@ -44,6 +44,68 @@ def test_unresolved_link_marked_dangling(tmp_path: Path):
     assert idx.graph.dangling()
 
 
+def test_body_link_to_existing_non_md_file_resolves(tmp_path: Path) -> None:
+    """A doc link to a non-markdown file that exists on disk is not dangling."""
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/a.md": "# A\n\nSee [setup](../shell/setup-plugins.sh).\n",
+            "shell/setup-plugins.sh": "#!/bin/sh\n",
+        },
+    )
+    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
+    out = idx.graph.neighbors("docs/a.md", edge_kinds=[EdgeKind.refers_to], direction="out")
+    edge = out[0]
+    assert edge.dst == "shell/setup-plugins.sh"
+    assert edge.resolved is True
+    assert idx.graph.dangling() == []
+
+
+def test_body_link_to_missing_non_md_file_is_dangling(tmp_path: Path) -> None:
+    """A doc link to a non-markdown file that does not exist stays dangling."""
+    make_git_repo(tmp_path, {"docs/a.md": "# A\n\nSee [setup](../shell/missing.sh).\n"})
+    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
+    out = idx.graph.neighbors("docs/a.md", edge_kinds=[EdgeKind.refers_to], direction="out")
+    edge = out[0]
+    assert edge.dst == "shell/missing.sh"
+    assert edge.resolved is False
+    assert idx.graph.dangling()
+
+
+def test_body_link_to_unindexed_md_file_is_dangling(tmp_path: Path) -> None:
+    """A doc link to a markdown file that exists but is not indexed stays dangling."""
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/a.md": "# A\n\nSee [other](../notes/b.md).\n",
+            "notes/b.md": "# B\n",
+        },
+    )
+    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
+    out = idx.graph.neighbors("docs/a.md", edge_kinds=[EdgeKind.refers_to], direction="out")
+    edge = out[0]
+    assert edge.dst == "notes/b.md"
+    assert edge.resolved is False
+    assert idx.graph.dangling()
+
+
+def test_body_link_to_existing_non_md_file_with_anchor_is_dangling(tmp_path: Path) -> None:
+    """An anchor on a non-doc target never resolves, even if the file exists."""
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/a.md": "# A\n\nSee [setup](../shell/setup-plugins.sh#install).\n",
+            "shell/setup-plugins.sh": "#!/bin/sh\n",
+        },
+    )
+    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
+    out = idx.graph.neighbors("docs/a.md", edge_kinds=[EdgeKind.refers_to], direction="out")
+    edge = out[0]
+    assert edge.dst == "shell/setup-plugins.sh"
+    assert edge.resolved is False
+    assert idx.graph.dangling()
+
+
 def test_annotated_agent_index_coerces(tmp_path: Path):
     make_git_repo(
         tmp_path,
