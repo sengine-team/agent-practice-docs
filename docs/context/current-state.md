@@ -74,6 +74,10 @@ Level: I1
 
 ## In-flight work
 
+- **Deferred MCP tool discovery is accepted for implementation.** Codex and Claude
+  must search their deferred tool catalogs before treating initially hidden
+  docgraph tools as unavailable or falling back to the CLI. See the
+  [design spec](../specs/2026-07-13-deferred-mcp-tool-discovery-design.md).
 - **No implemented spec/plan is left un-retired.** Retirement sweeps have
   promoted every shipped spec/plan into the architecture docs and removed them: the
   first (15 docs), a second (the v0.5.0 governance + v0.5.4 semantic-serving sets,
