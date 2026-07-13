@@ -19,6 +19,8 @@
     "docgraph": {
       "command": "uvx",
       "args": [
+        "--python",
+        "3.13",
         "--from",
         "docgraph-mcp[semantic] @ git+https://github.com/sengine-team/docgraph-mcp@v0.8.0",
         "docgraph-mcp"

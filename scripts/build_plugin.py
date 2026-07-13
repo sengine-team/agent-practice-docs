@@ -37,6 +37,11 @@ DAEMON_SOCKET_ID = "shared-gpu"
 BUILD_MARKER = ".docgraph-plugin-build"
 MCP_STARTUP_TIMEOUT_SEC = 600
 MCP_TOOL_TIMEOUT_SEC = 600
+# docgraph-mcp requires Python >=3.13. Pin the uvx interpreter so an ephemeral tool env
+# never lands on a stray uv-managed <3.13, which makes the wheel unsatisfiable and the
+# MCP server fail to start. Applies to both uvx-launched modes (client find-links and
+# repo git). Mirrors DOCGRAPH_PYTHON in shell/docgraph/install-docgraph.sh.
+UVX_PYTHON = "3.13"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -226,7 +231,15 @@ def _mcp_config(
         # docgraph-mcp from the wheel; base deps come from the shared uv cache / PyPI.
         # No --no-index, or the base deps fail to resolve.
         command = "uvx"
-        args = ["--find-links", wheel_dir, "--from", PACKAGE_NAME, f"{PACKAGE_NAME}"]
+        args = [
+            "--python",
+            UVX_PYTHON,
+            "--find-links",
+            wheel_dir,
+            "--from",
+            PACKAGE_NAME,
+            f"{PACKAGE_NAME}",
+        ]
         env = {
             "DOCGRAPH_EMBED_SOCKET_DIR": DAEMON_SOCKET_DIR,
             "DOCGRAPH_EMBED_SOCKET_ID": DAEMON_SOCKET_ID,
@@ -241,7 +254,7 @@ def _mcp_config(
         _reject_repo_url_userinfo(repo_url)
         git_url = repo_url if repo_url.startswith("git+") else f"git+{repo_url}"
         from_spec = f"{PACKAGE_NAME}[semantic] @ {git_url}@{repo_ref}"
-        args = ["--from", from_spec, f"{PACKAGE_NAME}"]
+        args = ["--python", UVX_PYTHON, "--from", from_spec, f"{PACKAGE_NAME}"]
     server: dict[str, object] = {
         "command": command,
         "args": args,

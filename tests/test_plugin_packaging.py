@@ -21,7 +21,7 @@ PLUGIN_VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf
 SEMANTIC_UVX_FROM = (
     f"docgraph-mcp[semantic] @ git+https://github.com/sengine-team/docgraph-mcp@v{PLUGIN_VERSION}"
 )
-SEMANTIC_MCP_ARGS = ["--from", SEMANTIC_UVX_FROM, "docgraph-mcp"]
+SEMANTIC_MCP_ARGS = ["--python", "3.13", "--from", SEMANTIC_UVX_FROM, "docgraph-mcp"]
 MCP_STARTUP_TIMEOUT_SEC = 600
 MCP_TOOL_TIMEOUT_SEC = 600
 PROCESS_DOCS = ("docs/process/context-curation.md", "docs/process/spec-lifecycle.md")
@@ -139,6 +139,8 @@ def test_client_mode_plugin_uses_find_links_base_wheel(tmp_path: Path) -> None:
         server = json_object(json_object(manifest["mcpServers"])["docgraph"])
         assert server["command"] == "uvx"
         assert json_list(server["args"]) == [
+            "--python",
+            "3.13",
             "--find-links",
             wheel_dir,
             "--from",
