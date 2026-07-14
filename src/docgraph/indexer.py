@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 from docgraph.backend import IndexBackend, SqliteFtsBackend
 from docgraph.config import Config
 from docgraph.conflicts import detect_field_conflicts
-from docgraph.discover import discover_docs
+from docgraph.discover import classify_doc_candidate, discover_docs
 from docgraph.graph import Graph
 from docgraph.infer import git_mtime, infer_attrs
 from docgraph.model import Edge, EdgeKind, Kind, Level, Node, Provenance, Status
@@ -241,20 +241,34 @@ def _resolve_doc_link(
     known: set[str],
     heading_index: dict[str, set[str]],
     repo_root: Path,
+    config: Config,
 ) -> bool:
     """Resolve a refers_to/field/convention doc-link target.
 
     If *dst* is an indexed markdown doc, it resolves iff *anchor* is ``None``
-    or is a known heading slug in that doc (unchanged behavior). Otherwise a
-    non-``.md`` target with no anchor resolves if it exists on disk -- this
-    mirrors the shape-based existence check ``resolve_evidence_target`` uses
-    for evidence edges, but only after ``dst`` has already been normalized
-    against the source doc. Links to unindexed ``.md`` docs, and anchors on
-    non-doc targets, stay dangling.
+    or is a known heading slug in that doc (unchanged behavior). Otherwise an
+    anchor-less target resolves if it exists on disk and the config would
+    never index it: any non-``.md`` file (mirroring the shape-based existence
+    check ``resolve_evidence_target`` uses for evidence edges), or a ``.md``
+    file that is out of indexing scope (outside ``roots``, not matching
+    ``include``, matching ``exclude``, or opted out via the ignore marker).
+    A ``.md`` target that is in indexing scope but missing from the index
+    (e.g. gitignored in git mode) stays dangling, as do anchors on any
+    unindexed target.
     """
     if dst in known:
         return anchor is None or anchor in heading_index.get(dst, set())
-    return not dst.endswith(".md") and anchor is None and (repo_root / dst).exists()
+    if anchor is not None or not (repo_root / dst).exists():
+        return False
+    if not dst.endswith(".md"):
+        return True
+    return not classify_doc_candidate(
+        repo_root,
+        Path(dst),
+        roots=config.roots,
+        include=config.include,
+        exclude=config.exclude,
+    ).in_scope
 
 
 def _convention_edges(
@@ -264,6 +278,7 @@ def _convention_edges(
     known: set[str],
     heading_index: dict[str, set[str]],
     repo_root: Path,
+    config: Config,
 ) -> list[Edge]:
     """Build typed convention edges from a doc's agent_index block."""
     result: list[Edge] = []
@@ -313,7 +328,7 @@ def _convention_edges(
                 )
             else:
                 dst = _norm_join(rel, path_part)
-                resolved = _resolve_doc_link(dst, anchor, known, heading_index, repo_root)
+                resolved = _resolve_doc_link(dst, anchor, known, heading_index, repo_root, config)
                 result.append(
                     Edge(
                         src=rel,
@@ -453,7 +468,7 @@ def build_index(
             if link.is_external or link.is_image or not link.target:
                 continue
             dst = _norm_join(rel, link.target)
-            resolved = _resolve_doc_link(dst, link.anchor, known, heading_index, repo_root)
+            resolved = _resolve_doc_link(dst, link.anchor, known, heading_index, repo_root, config)
             edges.append(
                 Edge(
                     src=rel,
@@ -472,7 +487,9 @@ def build_index(
             block = parsed_map[rel].agent_index
             if block:
                 node = node_map[rel]
-                edges.extend(_convention_edges(rel, block, node, known, heading_index, repo_root))
+                edges.extend(
+                    _convention_edges(rel, block, node, known, heading_index, repo_root, config)
+                )
 
     # Build refers_to edges from non-md reference sources (repo-wide discovery).
     # A non-md source becomes an edge endpoint, never a graph node. We only emit a

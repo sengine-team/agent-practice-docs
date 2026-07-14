@@ -72,8 +72,8 @@ def test_body_link_to_missing_non_md_file_is_dangling(tmp_path: Path) -> None:
     assert idx.graph.dangling()
 
 
-def test_body_link_to_unindexed_md_file_is_dangling(tmp_path: Path) -> None:
-    """A doc link to a markdown file that exists but is not indexed stays dangling."""
+def test_body_link_to_out_of_scope_md_file_resolves(tmp_path: Path) -> None:
+    """A doc link to an existing markdown file outside the indexing roots resolves."""
     make_git_repo(
         tmp_path,
         {
@@ -85,6 +85,94 @@ def test_body_link_to_unindexed_md_file_is_dangling(tmp_path: Path) -> None:
     out = idx.graph.neighbors("docs/a.md", edge_kinds=[EdgeKind.refers_to], direction="out")
     edge = out[0]
     assert edge.dst == "notes/b.md"
+    assert edge.resolved is True
+    assert idx.graph.dangling() == []
+
+
+def test_body_link_to_md_file_not_matching_include_resolves(tmp_path: Path) -> None:
+    """A link to an existing md file the include patterns never match resolves.
+
+    Mirrors the live case: a root README linking into a vendored tree that the
+    default include patterns (root ``*.md`` + ``docs/**/*.md``) do not cover.
+    """
+    make_git_repo(
+        tmp_path,
+        {
+            "README.md": "# Root\n\nSee [evals](marketplace/plugins/adv/evals/README.md).\n",
+            "marketplace/plugins/adv/evals/README.md": "# Evals\n",
+        },
+    )
+    idx = build_index(tmp_path, Config(), tmp_path / "idx.db")
+    out = idx.graph.neighbors("README.md", edge_kinds=[EdgeKind.refers_to], direction="out")
+    edge = out[0]
+    assert edge.dst == "marketplace/plugins/adv/evals/README.md"
+    assert edge.resolved is True
+    assert idx.graph.dangling() == []
+
+
+def test_body_link_to_in_scope_but_unindexed_md_file_is_dangling(tmp_path: Path) -> None:
+    """A link to an in-scope md file missing from the index stays dangling.
+
+    A gitignored file under the indexing roots matches the include patterns
+    but is never discovered in git mode; the link keeps flagging.
+    """
+    make_git_repo(
+        tmp_path,
+        {
+            ".gitignore": "docs/gen.md\n",
+            "docs/a.md": "# A\n\nSee [gen](gen.md).\n",
+            "docs/gen.md": "# Generated\n",
+        },
+    )
+    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
+    out = idx.graph.neighbors("docs/a.md", edge_kinds=[EdgeKind.refers_to], direction="out")
+    edge = out[0]
+    assert edge.dst == "docs/gen.md"
+    assert edge.resolved is False
+    assert idx.graph.dangling()
+
+
+def test_body_link_to_ignore_marker_md_file_resolves(tmp_path: Path) -> None:
+    """A link to an existing md file that opted out via the ignore marker resolves."""
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/a.md": "# A\n\nSee [scratch](scratch.md).\n",
+            "docs/scratch.md": "<!-- docgraph: ignore -->\n\nscratch notes\n",
+        },
+    )
+    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
+    out = idx.graph.neighbors("docs/a.md", edge_kinds=[EdgeKind.refers_to], direction="out")
+    edge = out[0]
+    assert edge.dst == "docs/scratch.md"
+    assert edge.resolved is True
+    assert idx.graph.dangling() == []
+
+
+def test_body_link_to_out_of_scope_md_file_with_anchor_is_dangling(tmp_path: Path) -> None:
+    """An anchor on an unindexed md target never resolves, even if the file exists."""
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/a.md": "# A\n\nSee [other](../notes/b.md#section).\n",
+            "notes/b.md": "# B\n\n## Section\n",
+        },
+    )
+    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
+    out = idx.graph.neighbors("docs/a.md", edge_kinds=[EdgeKind.refers_to], direction="out")
+    edge = out[0]
+    assert edge.dst == "notes/b.md"
+    assert edge.resolved is False
+    assert idx.graph.dangling()
+
+
+def test_body_link_to_missing_out_of_scope_md_file_is_dangling(tmp_path: Path) -> None:
+    """A link to a nonexistent md file outside the indexing roots stays dangling."""
+    make_git_repo(tmp_path, {"docs/a.md": "# A\n\nSee [other](../notes/missing.md).\n"})
+    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
+    out = idx.graph.neighbors("docs/a.md", edge_kinds=[EdgeKind.refers_to], direction="out")
+    edge = out[0]
+    assert edge.dst == "notes/missing.md"
     assert edge.resolved is False
     assert idx.graph.dangling()
 
