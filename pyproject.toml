@@ -1,6 +1,6 @@
 [project]
 name = "docgraph-mcp"
-version = "0.8.0"
+version = "0.9.0"
 description = "Queryable graph + lexical search over a repo's markdown, as a CLI and an MCP server."
 license = "MIT"
 requires-python = ">=3.13"
@@ -65,9 +65,18 @@ lint = [
     "pre-commit>=4.2.0",
     "ruff>=0.15.18",
 ]
+# Semantic search (the bge-m3 model / torch) is the main feature, so the workspace
+# dev environment installs it by default through the project's own `semantic` extra:
+# `uv run` and `uv sync` get torch without `--extra semantic`. The extra stays
+# optional in the published package, so the lean client/bridge base install remains
+# torch-free and connects to the shared embedding daemon instead of loading a model.
+semantic = [
+    "docgraph-mcp[semantic]",
+]
 dev = [
     { include-group = "test" },
     { include-group = "lint" },
+    { include-group = "semantic" },
 ]
 all-dev = [
     { include-group = "dev" },

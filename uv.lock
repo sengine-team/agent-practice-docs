@@ -280,7 +280,7 @@ wheels = [
 
 [[package]]
 name = "docgraph-mcp"
-version = "0.8.0"
+version = "0.9.0"
 source = { editable = "." }
 dependencies = [
     { name = "markdown-it-py" },
@@ -299,6 +299,7 @@ semantic = [
 [package.dev-dependencies]
 all-dev = [
     { name = "basedpyright" },
+    { name = "docgraph-mcp", extra = ["semantic"] },
     { name = "gitlint" },
     { name = "pre-commit" },
     { name = "pytest" },
@@ -307,6 +308,7 @@ all-dev = [
 ]
 dev = [
     { name = "basedpyright" },
+    { name = "docgraph-mcp", extra = ["semantic"] },
     { name = "gitlint" },
     { name = "pre-commit" },
     { name = "pytest" },
@@ -318,6 +320,9 @@ lint = [
     { name = "gitlint" },
     { name = "pre-commit" },
     { name = "ruff" },
+]
+semantic = [
+    { name = "docgraph-mcp", extra = ["semantic"] },
 ]
 test = [
     { name = "pytest" },
@@ -339,6 +344,7 @@ provides-extras = ["semantic"]
 [package.metadata.requires-dev]
 all-dev = [
     { name = "basedpyright", specifier = ">=1.39.8" },
+    { name = "docgraph-mcp", extras = ["semantic"] },
     { name = "gitlint", specifier = ">=0.19.1" },
     { name = "pre-commit", specifier = ">=4.2.0" },
     { name = "pytest", specifier = ">=8" },
@@ -347,6 +353,7 @@ all-dev = [
 ]
 dev = [
     { name = "basedpyright", specifier = ">=1.39.8" },
+    { name = "docgraph-mcp", extras = ["semantic"] },
     { name = "gitlint", specifier = ">=0.19.1" },
     { name = "pre-commit", specifier = ">=4.2.0" },
     { name = "pytest", specifier = ">=8" },
@@ -359,6 +366,7 @@ lint = [
     { name = "pre-commit", specifier = ">=4.2.0" },
     { name = "ruff", specifier = ">=0.15.18" },
 ]
+semantic = [{ name = "docgraph-mcp", extras = ["semantic"] }]
 test = [
     { name = "pytest", specifier = ">=8" },
     { name = "pytest-xdist", specifier = ">=3.8.0" },
