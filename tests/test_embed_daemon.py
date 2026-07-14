@@ -10,7 +10,7 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any, cast
 
@@ -1950,10 +1950,16 @@ def test_status_snapshot_stays_torch_free_off_cuda_resident_path(
 
     real_import = builtins.__import__
 
-    def guarded_import(name: str, *args: object, **kwargs: object) -> object:
+    def guarded_import(
+        name: str,
+        import_globals: Mapping[str, object] | None = None,
+        import_locals: Mapping[str, object] | None = None,
+        fromlist: Sequence[str] = (),
+        level: int = 0,
+    ) -> object:
         if name == "torch":
             raise AssertionError("status must not import torch off the CUDA-resident path")
-        return real_import(name, *args, **kwargs)
+        return real_import(name, import_globals, import_locals, fromlist, level)
 
     monkeypatch.setattr(builtins, "__import__", guarded_import)
 

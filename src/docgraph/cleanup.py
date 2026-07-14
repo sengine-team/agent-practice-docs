@@ -134,7 +134,7 @@ def build_cleanup_plan(
     db_baseline = read_db_baseline(index_db)
     only_paths = _normalize_only_paths(only)
     type_filters = tuple(sorted(types or ()))
-    docs = _discover_doc_paths(repo_root, cfg)
+    docs = discover_doc_paths(repo_root, cfg)
 
     for doc in docs:
         validate_source_path(repo_root, doc)
@@ -236,7 +236,7 @@ def apply_cleanup_plan(
     _ensure_clean_write_set(repo_root, current_plan)
 
     cfg = load_config(repo_root)
-    docs = _discover_doc_paths(repo_root, cfg)
+    docs = discover_doc_paths(repo_root, cfg)
     replacements = {
         operation.from_path: operation.to_path for operation in current_plan.proposed_operations
     }
@@ -339,7 +339,7 @@ def _default_db_path(repo_root: Path, db_path: Path | None) -> Path:
     return repo_root / rel_path
 
 
-def _discover_doc_paths(repo_root: Path, cfg: Config) -> tuple[str, ...]:
+def discover_doc_paths(repo_root: Path, cfg: Config) -> tuple[str, ...]:
     return tuple(
         path.as_posix()
         for path in discover_docs(
