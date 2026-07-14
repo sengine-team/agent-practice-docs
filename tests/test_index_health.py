@@ -505,7 +505,10 @@ def test_abandonment_candidate_for_churned_old_spec(tmp_path: Path) -> None:
         (repo / "src" / f"f{i}.py").write_text("y = 1\n")
         subprocess.run(["git", "add", "-A"], cwd=repo, check=True, capture_output=True)
         subprocess.run(
-            ["git", "commit", "-q", "-m", f"code {i}"], cwd=repo, check=True, capture_output=True
+            ["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", f"code {i}"],
+            cwd=repo,
+            check=True,
+            capture_output=True,
         )
 
     report = build_index_health(
@@ -532,7 +535,10 @@ def test_implemented_doc_not_abandonment_candidate(tmp_path: Path) -> None:
         (repo / "src" / f"f{i}.py").write_text("y = 1\n")
         subprocess.run(["git", "add", "-A"], cwd=repo, check=True, capture_output=True)
         subprocess.run(
-            ["git", "commit", "-q", "-m", f"c{i}"], cwd=repo, check=True, capture_output=True
+            ["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", f"c{i}"],
+            cwd=repo,
+            check=True,
+            capture_output=True,
         )
     report = build_index_health(
         repo,
