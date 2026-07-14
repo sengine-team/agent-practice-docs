@@ -94,12 +94,23 @@ if [ -x /workspaces/shared-devtools/local-contributor/disable-python-auto-activa
 fi
 
 # Install Claude Code natively for the local-contributor user (~/.local/bin, self-updating).
-curl -fsSL https://claude.ai/install.sh | bash
+# Non-fatal with a short retry: the network may not be up yet at postCreate, and a
+# claude.ai DNS/reachability hiccup must not abort the rest of setup (git identity,
+# the docgraph client-wheel publish below). Re-run this line later to install it.
+claude_installed=0
+for _try in 1 2 3; do
+    if curl -fsSL https://claude.ai/install.sh | bash; then claude_installed=1; break; fi
+    echo "warn: claude CLI install attempt $_try failed; retrying in 5s" >&2
+    sleep 5
+done
+[ "$claude_installed" = 1 ] || echo "warn: claude CLI install skipped (claude.ai unreachable?)" >&2
 
-# Install Codex CLI natively for the local-contributor user (user-owned npm prefix).
+# Install Codex CLI natively for the local-contributor user (user-owned npm prefix). Non-fatal:
+# a registry hiccup must not abort setup either.
 mkdir -p "$HOME/.local"
-/usr/bin/npm config set prefix "$HOME/.local"
-/usr/bin/npm install -g @openai/codex
+/usr/bin/npm config set prefix "$HOME/.local" || true
+/usr/bin/npm install -g @openai/codex \
+    || echo "warn: codex CLI install skipped (npm registry unreachable?)" >&2
 
 restore_claude_json
 
@@ -108,6 +119,12 @@ SEED_DIR="$(dirname "$0")/.claude-seed"
 if [ -f "$SEED_DIR/settings.json" ] && [ ! -f /home/local-contributor/.claude/settings.json ]; then
     cp -r "$SEED_DIR"/. /home/local-contributor/.claude/
     echo "Seeded ~/.claude from .claude-seed"
+fi
+
+# Forward container Claude/Codex lifecycle events to the host peon runtime.
+PEON_BRIDGE_INSTALL=/workspaces/shared-devtools/agent-notifications/peon/install_container.py
+if [ -x "$PEON_BRIDGE_INSTALL" ]; then
+    python3 "$PEON_BRIDGE_INSTALL" --profile docgraph || echo "warn: peon bridge hook install failed"
 fi
 
 # === ISOLATED sengine-team git identity ===
