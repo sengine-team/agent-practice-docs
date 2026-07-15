@@ -5,3 +5,6 @@ __pycache__/
 dist/
 .claude/
 .worktrees/
+
+# Codex project-level agent dir; agents are managed at ~/.codex by shared-devtools
+.codex/
