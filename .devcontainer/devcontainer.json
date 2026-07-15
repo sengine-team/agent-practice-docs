@@ -43,7 +43,7 @@
   "remoteUser": "local-contributor",
   "updateRemoteUserUID": true,
   "postCreateCommand": "bash .devcontainer/setup.sh",
-  "postStartCommand": "sudo mkdir -p /cache/shared-ai/uv /cache/shared-ai/pre-commit /cache/shared-ai/ms-playwright /cache/shared-ai/pip /home/local-contributor/.codex && sudo chown -R local-contributor:local-contributor /cache/shared-ai /home/local-contributor/.codex",
+  "postStartCommand": "sudo mkdir -p /cache/shared-ai/uv /cache/shared-ai/pre-commit /cache/shared-ai/ms-playwright /cache/shared-ai/pip /home/local-contributor/.codex /home/local-contributor/.claude && sudo chown -R local-contributor:local-contributor /cache/shared-ai /home/local-contributor/.codex /home/local-contributor/.claude",
   "customizations": {
     "local-contributor": {
       "extensions": [
