@@ -40,6 +40,8 @@ Environment:
   DOCGRAPH_REPO_REF     Git semver tag or full commit SHA for repo-pinned installs.
   DOCGRAPH_REPO_URL     GitHub HTTPS URL or git+ URL.
   DOCGRAPH_WHEEL_DIR    Shared dir for the published base wheel (client mode / --publish-wheel).
+  DOCGRAPH_BIN_DIR      Where bridge mode places the forwarding docgraph shim
+                        (default: ~/.local/bin).
 EOF
 }
 
@@ -257,6 +259,87 @@ prewarm_plugin_env() {
   rm -f "$warm_log"
 }
 
+# Bridge mode installs no host CLI, but repo docs (DOCGRAPH.md and generated
+# guidance) use bare `docgraph ...` commands. Install a forwarding shim so the
+# bare command keeps working: `docgraph <args>` -> `docgraph-host-bridge cli <args>`.
+# A foreign `docgraph` binary (e.g. a uv tool install from local/repo/client mode)
+# is never overwritten; the shim is marked so only our own file is ever replaced.
+install_bridge_shim() {
+  bin_dir="${DOCGRAPH_BIN_DIR:-$HOME/.local/bin}"
+  shim="$bin_dir/docgraph"
+  if [ "$DRY_RUN" -eq 1 ]; then
+    print_cmd install-bridge-shim "$shim"
+    return
+  fi
+  if ! command -v docgraph-host-bridge >/dev/null 2>&1; then
+    echo "docgraph-host-bridge is not on PATH; bridge mode needs it for both the MCP" >&2
+    echo "server and the docgraph shim. Install it first (machine-configuration/" >&2
+    echo "install-docgraph-host-bridge.sh) and re-run this installer." >&2
+    exit 1
+  fi
+  if [ -e "$shim" ] && ! grep -q "docgraph bridge shim" "$shim" 2>/dev/null; then
+    echo "WARNING: $shim exists and is not the bridge shim; keeping it." >&2
+    echo "         Bare 'docgraph' runs that binary, not the host bridge. Remove it and" >&2
+    echo "         re-run this installer if the bridge should own the command." >&2
+    return
+  fi
+  mkdir -p "$bin_dir"
+  tmp_shim="$(mktemp "$bin_dir/.docgraph.XXXXXX")"
+  {
+    echo '#!/usr/bin/env bash'
+    echo '# docgraph bridge shim (managed by docgraph-mcp install.sh bridge mode).'
+    echo '# Forwards the bare docgraph CLI to the read-only host bridge container.'
+    echo 'exec docgraph-host-bridge cli "$@"'
+  } >"$tmp_shim"
+  chmod 0755 "$tmp_shim"
+  mv -f "$tmp_shim" "$shim"
+  echo "Installed docgraph shim -> $shim (forwards to docgraph-host-bridge cli)"
+}
+
+# `codex plugin add` can report success while the registration never lands (or a
+# later config rewrite removes it) — a cached snapshot under ~/.codex/plugins/cache
+# is NOT an installation. Read the layers back and fail actionably when one is missing.
+verify_codex_plugin() {
+  if [ "$DRY_RUN" -eq 1 ]; then
+    return
+  fi
+  marketplace="docgraph-${MODE}"
+  plugins_out="$(codex plugin list 2>/dev/null || true)"
+  missing=""
+  case "$plugins_out" in
+    *"Marketplace \`${marketplace}\`"*) ;;
+    *) missing="marketplace '${marketplace}' is not registered" ;;
+  esac
+  if ! printf '%s\n' "$plugins_out" \
+    | grep -q "^docgraph@${marketplace}[[:space:]]\{1,\}installed, enabled"; then
+    missing="${missing:+$missing; }plugin docgraph@${marketplace} is not installed and enabled"
+  fi
+  if [ -n "$missing" ]; then
+    echo "ERROR: Codex registration verification failed: ${missing}." >&2
+    echo "       'codex plugin add' completed but 'codex plugin list' does not reflect it;" >&2
+    echo "       a cached snapshot under ~/.codex/plugins/cache is not an installation." >&2
+    echo "       Re-run: ./install.sh ${MODE} --skip-cli --host codex" >&2
+    exit 1
+  fi
+  echo "Verified Codex registration: marketplace '${marketplace}' present, docgraph@${marketplace} installed and enabled."
+}
+
+verify_claude_plugin() {
+  if [ "$DRY_RUN" -eq 1 ]; then
+    return
+  fi
+  marketplace="docgraph-${MODE}"
+  plugins_out="$(claude plugin list 2>/dev/null || true)"
+  if ! printf '%s\n' "$plugins_out" \
+    | grep -A4 "docgraph@${marketplace}" | grep -q "✔ enabled"; then
+    echo "ERROR: Claude registration verification failed: docgraph@${marketplace} is not" >&2
+    echo "       installed and enabled according to 'claude plugin list'." >&2
+    echo "       Re-run: ./install.sh ${MODE} --skip-cli --host claude" >&2
+    exit 1
+  fi
+  echo "Verified Claude registration: docgraph@${marketplace} installed and enabled."
+}
+
 install_codex_plugin() {
   marketplace="docgraph-${MODE}"
   target="$ROOT/dist/codex-${MODE}"
@@ -271,6 +354,7 @@ install_codex_plugin() {
   run_ignore codex plugin marketplace remove docgraph-bridge
   run_cmd codex plugin marketplace add "$target"
   run_cmd codex plugin add "docgraph@${marketplace}"
+  verify_codex_plugin
   prewarm_plugin_env
 }
 
@@ -289,6 +373,7 @@ install_claude_plugin() {
   run_ignore claude plugin marketplace remove docgraph-bridge
   run_cmd claude plugin marketplace add "$target" --scope user
   run_cmd claude plugin install --scope user "docgraph@${marketplace}"
+  verify_claude_plugin
   prewarm_plugin_env
 }
 
@@ -389,6 +474,10 @@ fi
 
 if [ "$SKIP_CLI" -eq 0 ]; then
   install_cli
+fi
+
+if [ "$MODE" = "bridge" ]; then
+  install_bridge_shim
 fi
 
 case "$HOST" in

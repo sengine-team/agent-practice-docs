@@ -460,9 +460,18 @@ def test_install_script_bridge_really_invokes_host_clis_and_builds_wrapper_manif
     bin_dir.mkdir()
     codex_log = tmp_path / "codex.log"
     claude_log = tmp_path / "claude.log"
-    _fake_host_cli(bin_dir / "codex", codex_log, "no such fail command")
-    _fake_host_cli(bin_dir / "claude", claude_log, "no such fail command")
-    env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"}
+    _fake_host_cli_with_plugin_list(
+        bin_dir / "codex", codex_log, CODEX_PLUGIN_LIST_TEMPLATE.format(mode="bridge")
+    )
+    _fake_host_cli_with_plugin_list(
+        bin_dir / "claude", claude_log, CLAUDE_PLUGIN_LIST_TEMPLATE.format(mode="bridge")
+    )
+    _fake_bridge_wrapper(bin_dir / "docgraph-host-bridge", tmp_path / "wrapper.log")
+    env = {
+        **os.environ,
+        "PATH": f"{bin_dir}:{os.environ['PATH']}",
+        "DOCGRAPH_BIN_DIR": str(tmp_path / "shim-bin"),
+    }
 
     result = subprocess.run(
         [str(ROOT / "install.sh"), "bridge", "--host", "both"],
@@ -492,6 +501,245 @@ def test_install_script_bridge_really_invokes_host_clis_and_builds_wrapper_manif
         assert server["command"] == "/home/user/.local/bin/docgraph-host-bridge"
         assert json_list(server["args"]) == ["mcp"]
         assert "env" not in server
+
+
+CODEX_PLUGIN_LIST_TEMPLATE = """Marketplace `docgraph-{mode}`
+/somewhere/.agents/plugins/marketplace.json
+
+PLUGIN                     STATUS              VERSION  PATH
+docgraph@docgraph-{mode}   installed, enabled  0.0.0    /somewhere/plugins/docgraph
+"""
+
+CLAUDE_PLUGIN_LIST_TEMPLATE = """Installed plugins:
+
+  ❯ docgraph@docgraph-{mode}
+    Version: 0.0.0
+    Scope: user
+    Status: ✔ enabled
+"""
+
+
+def _fake_host_cli_with_plugin_list(path: Path, log_path: Path, plugin_list: str) -> None:
+    list_file = path.parent / f"{path.name}-plugin-list.txt"
+    list_file.write_text(plugin_list, encoding="utf-8")
+    path.write_text(
+        "\n".join(
+            [
+                "#!/usr/bin/env sh",
+                f"printf '%s\\n' \"$*\" >> {str(log_path)!r}",
+                'if [ "$1 $2" = "plugin list" ]; then',
+                f"  cat {str(list_file)!r}",
+                "fi",
+                "exit 0",
+                "",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    path.chmod(0o755)
+
+
+def _fake_bridge_wrapper(path: Path, log_path: Path) -> None:
+    path.write_text(
+        "\n".join(
+            [
+                "#!/usr/bin/env sh",
+                f"printf '%s\\n' \"$*\" >> {str(log_path)!r}",
+                "exit 0",
+                "",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    path.chmod(0o755)
+
+
+def test_install_script_fails_when_codex_registration_missing_after_add(tmp_path: Path) -> None:
+    # `codex plugin add` exits 0 but the registration never lands in config.toml
+    # (the state this repo hit when an external config rewrite wiped it). The
+    # installer must fail actionably instead of claiming success off a stale cache.
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    log_path = tmp_path / "codex.log"
+    _fake_host_cli_with_plugin_list(bin_dir / "codex", log_path, "No plugins installed.\n")
+    env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"}
+
+    result = subprocess.run(
+        [str(ROOT / "install.sh"), "local", "--skip-cli", "--host", "codex"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 1
+    assert "plugin add docgraph@docgraph-local" in log_path.read_text(encoding="utf-8")
+    assert "Codex registration verification failed" in result.stderr
+    assert "cache" in result.stderr
+
+
+def test_install_script_verifies_codex_registration_after_add(tmp_path: Path) -> None:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    log_path = tmp_path / "codex.log"
+    _fake_host_cli_with_plugin_list(
+        bin_dir / "codex", log_path, CODEX_PLUGIN_LIST_TEMPLATE.format(mode="local")
+    )
+    env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"}
+
+    result = subprocess.run(
+        [str(ROOT / "install.sh"), "local", "--skip-cli", "--host", "codex"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "Verified Codex registration" in result.stdout
+
+
+def test_install_script_fails_when_claude_registration_missing_after_install(
+    tmp_path: Path,
+) -> None:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    log_path = tmp_path / "claude.log"
+    _fake_host_cli_with_plugin_list(bin_dir / "claude", log_path, "No plugins installed.\n")
+    env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"}
+
+    result = subprocess.run(
+        [str(ROOT / "install.sh"), "local", "--skip-cli", "--host", "claude"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 1
+    assert "Claude registration verification failed" in result.stderr
+
+
+def test_install_script_verifies_claude_registration_after_install(tmp_path: Path) -> None:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    log_path = tmp_path / "claude.log"
+    _fake_host_cli_with_plugin_list(
+        bin_dir / "claude", log_path, CLAUDE_PLUGIN_LIST_TEMPLATE.format(mode="local")
+    )
+    env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"}
+
+    result = subprocess.run(
+        [str(ROOT / "install.sh"), "local", "--skip-cli", "--host", "claude"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "Verified Claude registration" in result.stdout
+
+
+def test_install_script_bridge_installs_forwarding_docgraph_shim(tmp_path: Path) -> None:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    shim_dir = tmp_path / "shim-bin"
+    codex_log = tmp_path / "codex.log"
+    claude_log = tmp_path / "claude.log"
+    wrapper_log = tmp_path / "wrapper.log"
+    _fake_host_cli_with_plugin_list(
+        bin_dir / "codex", codex_log, CODEX_PLUGIN_LIST_TEMPLATE.format(mode="bridge")
+    )
+    _fake_host_cli_with_plugin_list(
+        bin_dir / "claude", claude_log, CLAUDE_PLUGIN_LIST_TEMPLATE.format(mode="bridge")
+    )
+    _fake_bridge_wrapper(bin_dir / "docgraph-host-bridge", wrapper_log)
+    env = {
+        **os.environ,
+        "PATH": f"{bin_dir}:{os.environ['PATH']}",
+        "DOCGRAPH_BIN_DIR": str(shim_dir),
+    }
+
+    result = subprocess.run(
+        [str(ROOT / "install.sh"), "bridge", "--host", "both"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 0, result.stderr
+    shim = shim_dir / "docgraph"
+    assert shim.exists()
+    assert shim.stat().st_mode & stat.S_IXUSR
+    assert "docgraph bridge shim" in shim.read_text(encoding="utf-8")
+
+    # The shim forwards bare `docgraph <args>` to `docgraph-host-bridge cli <args>`.
+    subprocess.run(
+        [str(shim), "status", "--json"],
+        env={**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"},
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert "cli status --json" in wrapper_log.read_text(encoding="utf-8")
+
+
+def test_install_script_bridge_fails_without_host_bridge_wrapper(tmp_path: Path) -> None:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    _fake_host_cli_with_plugin_list(
+        bin_dir / "codex", tmp_path / "codex.log", CODEX_PLUGIN_LIST_TEMPLATE.format(mode="bridge")
+    )
+    env = {
+        **os.environ,
+        "PATH": f"{bin_dir}:/usr/bin:/bin",
+        "DOCGRAPH_BIN_DIR": str(tmp_path / "shim-bin"),
+    }
+
+    result = subprocess.run(
+        [str(ROOT / "install.sh"), "bridge", "--host", "codex"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 1
+    assert "docgraph-host-bridge" in result.stderr
+    assert not (tmp_path / "shim-bin" / "docgraph").exists()
+
+
+def test_install_script_bridge_keeps_foreign_docgraph_binary(tmp_path: Path) -> None:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    shim_dir = tmp_path / "shim-bin"
+    shim_dir.mkdir()
+    foreign = shim_dir / "docgraph"
+    foreign.write_text("#!/usr/bin/env sh\necho real docgraph\n", encoding="utf-8")
+    foreign.chmod(0o755)
+    _fake_host_cli_with_plugin_list(
+        bin_dir / "codex", tmp_path / "codex.log", CODEX_PLUGIN_LIST_TEMPLATE.format(mode="bridge")
+    )
+    _fake_bridge_wrapper(bin_dir / "docgraph-host-bridge", tmp_path / "wrapper.log")
+    env = {
+        **os.environ,
+        "PATH": f"{bin_dir}:{os.environ['PATH']}",
+        "DOCGRAPH_BIN_DIR": str(shim_dir),
+    }
+
+    result = subprocess.run(
+        [str(ROOT / "install.sh"), "bridge", "--host", "codex"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert foreign.read_text(encoding="utf-8") == "#!/usr/bin/env sh\necho real docgraph\n"
+    assert "not the bridge shim" in result.stderr
 
 
 def test_build_plugin_generates_codex_local_marketplace(tmp_path: Path) -> None:
