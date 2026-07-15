@@ -27,9 +27,10 @@ sudo mkdir -p /cache/shared-ai/uv /cache/shared-ai/pre-commit /cache/shared-ai/m
 sudo chown -R local-contributor:local-contributor /cache/shared-ai || true
 
 # Per-profile auth/state volumes are root-owned on first creation. Fix ownership
-# so the Claude/Codex installers (running as local-contributor) can populate them.
+# so the Claude/Codex/Grok installers (running as local-contributor) can populate them.
 sudo chown -R local-contributor:local-contributor /home/local-contributor/.claude || true
 sudo chown -R local-contributor:local-contributor /home/local-contributor/.codex || true
+sudo chown -R local-contributor:local-contributor /home/local-contributor/.grok || true
 
 # ~/.config/gh is the shared agentic-docs-maintainer-shared-gh volume (agentic-docs-maintainer gh auth, which has
 # sengine-team org access). Self-heal ownership to local-contributor (= host 100999).
@@ -111,6 +112,9 @@ mkdir -p "$HOME/.local"
 /usr/bin/npm config set prefix "$HOME/.local" || true
 /usr/bin/npm install -g @openai/codex \
     || echo "warn: codex CLI install skipped (npm registry unreachable?)" >&2
+
+# Install Grok Build natively for the local-contributor user (~/.grok/bin + ~/.local/bin).
+curl -fsSL https://x.ai/cli/install.sh | bash
 
 restore_claude_json
 
