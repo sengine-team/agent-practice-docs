@@ -8,7 +8,17 @@
   },
   "runArgs": [
     "-p",
-    "127.0.0.1:7696:7690"
+    "127.0.0.1:7696:7690",
+    "--label",
+    "io.agentic-docs-maintainer.ai-cli-update=1",
+    "--label",
+    "io.agentic-docs-maintainer.ai-cli-update-user=local-contributor",
+    "--label",
+    "io.agentic-docs-maintainer.ai-cli-update-home=/home/local-contributor",
+    "--label",
+    "io.agentic-docs-maintainer.ai-cli-update-name=docgraph",
+    "--label",
+    "io.agentic-docs-maintainer.ai-cli-update-ready=/tmp/ai-cli-update-ready"
   ],
   "mounts": [
     "source=shared-ai-cache,target=/cache/shared-ai,type=volume",
@@ -43,7 +53,7 @@
   },
   "remoteUser": "local-contributor",
   "updateRemoteUserUID": true,
-  "postCreateCommand": "bash .devcontainer/setup.sh",
+  "postCreateCommand": "bash .devcontainer/setup.sh && touch /tmp/ai-cli-update-ready",
   "postStartCommand": "sudo mkdir -p /cache/shared-ai/uv /cache/shared-ai/pre-commit /cache/shared-ai/ms-playwright /cache/shared-ai/pip /home/local-contributor/.codex /home/local-contributor/.claude /home/local-contributor/.grok && sudo chown -R local-contributor:local-contributor /cache/shared-ai /home/local-contributor/.codex /home/local-contributor/.claude /home/local-contributor/.grok",
   "customizations": {
     "local-contributor": {
