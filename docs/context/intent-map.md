@@ -22,6 +22,11 @@ Level: I1
 
 ## Active bets
 
+- **Shared semantic daemon supervision** (`accepted`, 2026-07-18) — repair the
+  existing systemd user deployment so it selects the `_dc-docgraph-mcp` owner,
+  recreates or restarts that container without VS Code, warms only after daemon
+  failure, and preserves idle model unload. See the
+  [accepted design](../specs/2026-07-18-shared-semantic-daemon-supervision.md).
 - **Client hybrid search + pollable daemon status** (`accepted, plan draft`, 2026-07-12)
   — one **0.8.0** release closing two co-dependent gaps: torch-free clients ran
   lexical because the base wheel lacked `sqlite-vec` and the plugin never passed
