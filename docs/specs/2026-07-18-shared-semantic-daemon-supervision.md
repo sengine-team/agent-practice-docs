@@ -215,3 +215,10 @@ workspace and cannot recover after editor shutdown.
 
 Accepted by the owner on 2026-07-18. Implementation remains pending until the
 governed plan and verification are complete.
+
+Implementation is split at the repository boundary. First complete the
+[docgraph product plan](../plans/2026-07-18-shared-semantic-daemon-product-work.md).
+That phase adds and verifies the pure `embed-daemon loader-status` contract. Then
+complete `docgraph/SHARED-SEMANTIC-DAEMON-SUPERVISION-TODO.md` in the separate
+`machine-configuration` repository. The host phase must not begin until the owner
+container can run the product command.

@@ -74,6 +74,12 @@ Level: I1
 
 ## In-flight work
 
+- **Shared semantic daemon product prerequisite is planned.** The accepted
+  [supervision design](../specs/2026-07-18-shared-semantic-daemon-supervision.md)
+  is split into a product-first phase and a later host phase. The active
+  [product plan](../plans/2026-07-18-shared-semantic-daemon-product-work.md) adds
+  a pure `docgraph embed-daemon loader-status` command. The host supervisor stays
+  deferred in `machine-configuration` until that command passes its product gates.
 - **Deferred MCP tool discovery is accepted for implementation.** Codex and Claude
   must search their deferred tool catalogs before treating initially hidden
   docgraph tools as unavailable or falling back to the CLI. See the
