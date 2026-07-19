@@ -113,6 +113,24 @@ for the subsystem map.
   clean shutdown. An observer treats `now - written_at > STATUS_STALE_SEC` (`6.0`s)
   as "the daemon died"; `STATUS_STALE_SEC` has no daemon-side reader — it is purely
   the observer's staleness window.
+- **Supervisor-facing loader read (`loader-status`).** `docgraph embed-daemon
+  loader-status` exposes the existing daemon's loader snapshot to a host supervisor
+  that must decide whether to warm, restart, or stand down. It prints the snapshot as
+  JSON and separates "the daemon answered" from "the daemon is healthy": the five live
+  states — `idle`, `loading`, `ready`, `unloaded`, `error` — all exit `0`, and only the
+  synthesized `state=unavailable` exits `1`. A supervisor therefore branches on the
+  `state` field, treating `error` as a successful read of a failed load rather than a
+  failed read. Backed by `embed_daemon.loader_status()`
+  (`src/docgraph/embed_daemon.py`), which connects only when the socket is reachable
+  and then sends the pure `status` op with the metadata nonce.
+  The command is torch-free and safe to poll at any rate: it never spawns a daemon,
+  never loads the model, never removes stale sockets or metadata, and never kills
+  anything — so polling cannot defeat idle model unload or start a second model. It is
+  **not** a zero-filesystem-write read, and the docstring says so: resolving the default
+  path via `socket_path()` can create and `chmod` the runtime directory, and `_can_connect`
+  can `chmod` a non-private socket to `0o600`. It never raises; every failure — an
+  unconnectable socket, a metadata binding mismatch, a missing nonce, an unusable runtime
+  directory, or a non-dict reply — degrades to `_unavailable_status(...)`.
 - **No empty-chunk embeddings.** `chunk_doc` (`src/docgraph/chunk.py`) never emits
   a section whose body is empty after strip: heading-only sections are dropped and
   a wholly-empty body yields no sections, so the indexer never embeds `""`. This

@@ -213,12 +213,26 @@ workspace and cannot recover after editor shutdown.
 
 ## Resolution
 
-Accepted by the owner on 2026-07-18. Implementation remains pending until the
-governed plan and verification are complete.
+Accepted by the owner on 2026-07-18. The product phase is complete; the host phase
+is now unblocked and remains outstanding.
 
-Implementation is split at the repository boundary. First complete the
-[docgraph product plan](../plans/2026-07-18-shared-semantic-daemon-product-work.md).
-That phase adds and verifies the pure `embed-daemon loader-status` contract. Then
-complete `docgraph/SHARED-SEMANTIC-DAEMON-SUPERVISION-TODO.md` in the separate
-`machine-configuration` repository. The host phase must not begin until the owner
-container can run the product command.
+Implementation is split at the repository boundary. The
+[docgraph product plan](../plans/2026-07-18-shared-semantic-daemon-product-work.md)
+shipped on 2026-07-19: `docgraph embed-daemon loader-status` is implemented,
+tested, and documented. It behaves as this spec requires — the five live states
+(`idle`, `loading`, `ready`, `unloaded`, `error`) exit `0`, only `state=unavailable`
+exits `1`, and the read is torch-free, spawn-free, and cleanup-free. See
+[Retrieval and Semantic Stack](../architecture/retrieval-semantic.md) for the
+released contract.
+
+One caveat the host phase should not misread: `loader-status` is not a
+zero-filesystem-write read. Resolving the default socket path can create and `chmod`
+the runtime directory, and probing the connection can `chmod` a non-private socket
+to `0o600`. The guarantee is no spawn, no model load, no cleanup, and no kill — not
+no writes at all.
+
+The host phase is now the only remaining work. Complete
+`docgraph/SHARED-SEMANTIC-DAEMON-SUPERVISION-TODO.md` in the separate
+`machine-configuration` repository, which owns the systemd unit, the installer, and
+the reconciliation loop. This repository ships no supervision, Docker, devcontainer,
+or systemd behavior.

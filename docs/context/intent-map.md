@@ -28,8 +28,12 @@ Level: I1
   failure, and preserves idle model unload. See the
   [accepted design](../specs/2026-07-18-shared-semantic-daemon-supervision.md) and
   [product implementation plan](../plans/2026-07-18-shared-semantic-daemon-product-work.md).
-  Product work comes first; host supervision remains a separate
-  `machine-configuration` TODO until the pure loader-status command is verified.
+  The product phase shipped on 2026-07-19: `docgraph embed-daemon loader-status` is
+  implemented, tested, and documented, so the host phase is unblocked. Host
+  supervision stays an **active** bet and a separate `machine-configuration` TODO —
+  implementers continue at `docgraph/SHARED-SEMANTIC-DAEMON-SUPERVISION-TODO.md` in
+  that repository. Supervision, Docker, devcontainer, and systemd behavior stay out
+  of this repository by design.
 - **Client hybrid search + pollable daemon status** (`accepted, plan draft`, 2026-07-12)
   — one **0.8.0** release closing two co-dependent gaps: torch-free clients ran
   lexical because the base wheel lacked `sqlite-vec` and the plugin never passed

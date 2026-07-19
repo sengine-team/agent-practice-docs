@@ -74,12 +74,23 @@ Level: I1
 
 ## In-flight work
 
-- **Shared semantic daemon product prerequisite is planned.** The accepted
+- **Shared semantic daemon: product phase shipped, host phase outstanding.** The
   [supervision design](../specs/2026-07-18-shared-semantic-daemon-supervision.md)
-  is split into a product-first phase and a later host phase. The active
-  [product plan](../plans/2026-07-18-shared-semantic-daemon-product-work.md) adds
-  a pure `docgraph embed-daemon loader-status` command. The host supervisor stays
-  deferred in `machine-configuration` until that command passes its product gates.
+  splits into a product phase and a host phase. The
+  [product plan](../plans/2026-07-18-shared-semantic-daemon-product-work.md)
+  completed on 2026-07-19: `docgraph embed-daemon loader-status` ships as a
+  torch-free read of the existing daemon's loader state. The five live states
+  (`idle`, `loading`, `ready`, `unloaded`, `error`) exit `0`; only
+  `state=unavailable` exits `1`. It never spawns a daemon, loads the model, cleans
+  stale artifacts, or kills anything, so a supervisor can poll it freely. It is not
+  zero-write: the default socket path may create or `chmod` the runtime directory,
+  and the connect probe may `chmod` a non-private socket. The contract is documented
+  in the [README](../../README.md) and
+  [Retrieval and Semantic Stack](../architecture/retrieval-semantic.md).
+  Host supervision stays **active and outstanding** in the separate
+  `machine-configuration` repository — implementers pick it up at
+  `docgraph/SHARED-SEMANTIC-DAEMON-SUPERVISION-TODO.md` there. This repository adds
+  no supervision, Docker, devcontainer, or systemd behavior.
 - **Deferred MCP tool discovery is accepted for implementation.** Codex and Claude
   must search their deferred tool catalogs before treating initially hidden
   docgraph tools as unavailable or falling back to the CLI. See the

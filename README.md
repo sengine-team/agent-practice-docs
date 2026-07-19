@@ -313,3 +313,19 @@ readiness/VRAM without importing torch or scraping `nvidia-smi`. Polling the dae
 warm`/`up` to trigger a load. See
 [Retrieval & Semantic Stack](docs/architecture/retrieval-semantic.md) for the full field
 schema.
+
+**Reading loader state from a supervisor.** `docgraph embed-daemon loader-status` prints
+the existing daemon's loader snapshot as JSON, for a host supervisor deciding whether to
+warm, restart, or leave the daemon alone. It reports one of five live states — `idle`,
+`loading`, `ready`, `unloaded`, `error` — and exits `0` for every one of them. Only
+`state=unavailable`, meaning no reachable daemon answered, exits `1`. Read the state
+field rather than the exit code to tell a healthy daemon from a broken one: `error` is a
+successful read of a failed load, not a failed read.
+
+The command is torch-free and safe to poll at any rate. It never spawns a daemon, never
+loads the model, never cleans stale sockets or metadata, and never kills anything — so
+polling it cannot defeat idle model unload or start a second model. It is not a
+zero-write operation, though: resolving the default socket path can create and `chmod`
+the runtime directory, and probing the connection can `chmod` a non-private socket to
+`0o600`. Every failure along the way, including an unusable runtime directory, degrades
+to `state=unavailable` instead of raising.
