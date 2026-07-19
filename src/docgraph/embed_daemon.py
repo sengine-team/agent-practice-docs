@@ -783,6 +783,26 @@ def daemon_status(path: Path | None = None) -> JsonObject:
     return status
 
 
+def loader_status(path: Path | None = None) -> JsonObject:
+    """Read the existing daemon's loader state without spawning or loading it."""
+    target = path or socket_path()
+    if not _can_connect(target):
+        return _unavailable_status("embedding daemon socket is not connectable")
+    try:
+        metadata = _read_metadata(target)
+        binding_error = _metadata_binding_error(metadata, target)
+        if binding_error is not None:
+            return _unavailable_status(binding_error)
+        if metadata.nonce is None:
+            return _unavailable_status("embedding daemon metadata has no nonce")
+        result = _request_once(target, {"op": "status"}, nonce=metadata.nonce)
+    except (OSError, TypeError, UnicodeError, ValueError) as exc:
+        return _unavailable_status(f"embedding daemon status is unavailable: {exc}")
+    if not isinstance(result, dict):
+        return _unavailable_status("embedding daemon returned invalid status")
+    return cast(JsonObject, result)
+
+
 def stop_daemon(
     path: Path | None = None,
     *,
