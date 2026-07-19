@@ -427,6 +427,114 @@ def test_embed_daemon_status_command_does_not_spawn_or_load_model(tmp_path: Path
     assert not list(socket_dir.glob("*.meta"))
 
 
+@pytest.mark.parametrize("state", ["idle", "loading", "ready", "unloaded", "error"])
+def test_embed_daemon_loader_status_command_reports_observed_state(
+    monkeypatch: pytest.MonkeyPatch, state: str
+) -> None:
+    from docgraph import embed_daemon
+
+    payload = {
+        "state": state,
+        "resident": state == "ready",
+        "available": state == "ready",
+        "device": "cuda:0" if state == "ready" else None,
+        "device_policy": "auto",
+        "model_revision": "rev-abc" if state == "ready" else "unknown",
+        "last_embed_age_sec": None,
+        "degraded_reason": "boom" if state == "error" else None,
+    }
+    monkeypatch.setattr(embed_daemon, "loader_status", lambda: payload)
+
+    result = runner.invoke(app, ["embed-daemon", "loader-status"])
+
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output) == payload
+
+
+def test_embed_daemon_loader_status_command_exits_nonzero_when_unavailable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from docgraph import embed_daemon
+
+    payload = {
+        "state": "unavailable",
+        "available": False,
+        "resident": False,
+        "device_policy": "auto",
+        "degraded_reason": None,
+        "device": None,
+        "error": "embedding daemon socket is not connectable",
+    }
+    monkeypatch.setattr(embed_daemon, "loader_status", lambda: payload)
+
+    result = runner.invoke(app, ["embed-daemon", "loader-status"])
+
+    assert result.exit_code == 1, result.output
+    assert json.loads(result.output) == payload
+
+
+def test_embed_daemon_loader_status_command_does_not_spawn_or_load_model(
+    tmp_path: Path,
+) -> None:
+    socket_dir = tmp_path / "runtime"
+    fake_modules = tmp_path / "fake_modules"
+    fake_modules.mkdir()
+    import_marker = tmp_path / "embedding-import-marker.txt"
+    (fake_modules / "torch.py").write_text(
+        textwrap.dedent(
+            """
+            import os
+            with open(os.environ["DOCGRAPH_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
+                marker.write("torch\\n")
+            raise RuntimeError("torch should not import")
+            """
+        )
+    )
+    (fake_modules / "sentence_transformers.py").write_text(
+        textwrap.dedent(
+            """
+            import os
+            with open(os.environ["DOCGRAPH_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
+                marker.write("sentence_transformers\\n")
+            raise RuntimeError("sentence_transformers should not import")
+            """
+        )
+    )
+    code = textwrap.dedent(
+        """
+        import json
+        from typer.testing import CliRunner
+        from docgraph.cli import app
+
+        result = CliRunner().invoke(app, ["embed-daemon", "loader-status"])
+        print(result.exit_code)
+        print(result.output)
+        """
+    )
+    env = {
+        **os.environ,
+        "PYTHONPATH": f"{fake_modules}:{ROOT_SRC}",
+        "DOCGRAPH_EMBEDDING_IMPORT_MARKER": str(import_marker),
+        "DOCGRAPH_EMBED_SOCKET_DIR": str(socket_dir),
+    }
+
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    lines = result.stdout.splitlines()
+    assert lines[0].strip() == "1"
+    payload = json.loads("\n".join(lines[1:]))
+    assert payload["state"] == "unavailable"
+    assert not import_marker.exists()
+    assert not list(socket_dir.glob("*.sock"))
+    assert not list(socket_dir.glob("*.meta"))
+
+
 def test_embed_daemon_stop_command_reports_json(monkeypatch: pytest.MonkeyPatch) -> None:
     from docgraph import embed_daemon
 

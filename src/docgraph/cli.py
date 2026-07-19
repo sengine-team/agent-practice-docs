@@ -528,6 +528,17 @@ def embed_daemon_status() -> None:
     typer.echo(_json.dumps(embed_daemon.daemon_status(), indent=2))
 
 
+@embed_daemon_app.command("loader-status")
+def embed_daemon_loader_status() -> None:
+    """Report the existing daemon's loader state without spawning or loading it."""
+    from docgraph import embed_daemon
+
+    payload = embed_daemon.loader_status()
+    typer.echo(_json.dumps(payload, indent=2))
+    if payload.get("state") == "unavailable":
+        raise typer.Exit(code=1)
+
+
 @embed_daemon_app.command("start")
 def embed_daemon_start() -> None:
     """Bring the daemon process + socket up WITHOUT loading the model.
