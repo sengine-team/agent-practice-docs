@@ -133,9 +133,7 @@ def test_client_mode_plugin_uses_find_links_base_wheel(tmp_path: Path) -> None:
             wheel_dir=wheel_dir,
             cachebuster=None,
         )
-        manifest = load_json_object(
-            target / "plugins" / "docgraph" / manifest_dir / "plugin.json"
-        )
+        manifest = load_json_object(target / "plugins" / "docgraph" / manifest_dir / "plugin.json")
         server = json_object(json_object(manifest["mcpServers"])["docgraph"])
         assert server["command"] == "uvx"
         assert json_list(server["args"]) == [

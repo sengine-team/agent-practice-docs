@@ -1476,7 +1476,9 @@ def writing_verify(
         typer.echo(f"ok: {len(checked)} doc(s) checked, no frozen-region changes")
         for entry in added:
             slug_text = entry["slug"] or "-"
-            typer.echo(f"added {entry['kind']} {entry['path']} {slug_text} (new region, not a violation)")
+            typer.echo(
+                f"added {entry['kind']} {entry['path']} {slug_text} (new region, not a violation)"
+            )
     else:
         for failure in failures:
             slug_text = failure["slug"] or "-"

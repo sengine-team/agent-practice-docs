@@ -1009,9 +1009,7 @@ def build_server(repo: Path) -> FastMCP:
         return {
             "frontmatter": True,
             "agent_index": cfg.convention == "agent-index",
-            "required_heading": bool(
-                cfg.workflow.enabled and cfg.workflow.required_sections
-            ),
+            "required_heading": bool(cfg.workflow.enabled and cfg.workflow.required_sections),
             "linked_heading": False,
         }
 

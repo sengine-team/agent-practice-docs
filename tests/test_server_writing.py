@@ -40,9 +40,7 @@ def _read_resource_text(mcp: FastMCP, uri: str) -> str:
 def test_communication_tool_is_hermetic_off_repo(tmp_path: Path) -> None:
     # Build over an EMPTY, NON-git dir: the communication path must not raise.
     mcp = build_server(tmp_path)
-    result = _tool_object(
-        asyncio.run(mcp.call_tool("docgraph_writing_standard", {}))
-    )
+    result = _tool_object(asyncio.run(mcp.call_tool("docgraph_writing_standard", {})))
     assert result["scope"] == "communication"
     assert result["standard_version"] == standard_version()
     assert json_string(result["body"]).strip()
@@ -65,9 +63,7 @@ def test_prompt_returns_communication_body_off_repo(tmp_path: Path) -> None:
     assert content.text.strip()
 
 
-def test_doc_scope_degrades_off_repo(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_doc_scope_degrades_off_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # Force a truly off-repo resolution: chdir into the non-git tmp dir and clear
     # DOCGRAPH_REPO so resolve_repo has no git ancestor to fall back to.
     monkeypatch.delenv("DOCGRAPH_REPO", raising=False)

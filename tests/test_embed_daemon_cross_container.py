@@ -11,7 +11,6 @@ reload, and honest CPU-fallback reporting through ``status``.
 from __future__ import annotations
 
 # pyright: reportPrivateUsage=false
-
 import threading
 import time
 from collections.abc import Iterator
