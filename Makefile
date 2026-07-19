@@ -147,8 +147,19 @@ test-k: ## Run tests by pytest -k expression: make test-k K='pattern'
 	@if [ -z "$(K)" ]; then echo "Missing K parameter."; exit 2; fi
 	uv run pytest -q -k "$(K)"
 
-pre-commit-check: ## Run pre-commit on all files
+pre-commit-check: ## Run pre-commit on all files; fails if any hook modified a file
+	@if ! git diff --quiet || ! git diff --cached --quiet; then \
+		echo "pre-commit-check: working tree is dirty; commit or stash first."; \
+		echo "It cannot tell hook edits from yours."; \
+		exit 2; \
+	fi
 	uv run pre-commit run --all-files
+	@if ! git diff --quiet; then \
+		echo; \
+		echo "pre-commit-check: hooks modified files. Run 'make format', review, and commit."; \
+		git --no-pager diff --stat; \
+		exit 1; \
+	fi
 
 plugin-check: build-plugins-local build-plugins-repo ## Validate staged Codex and Claude plugin artifacts
 	uv run python scripts/validate_plugin_artifacts.py
