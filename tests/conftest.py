@@ -3,14 +3,30 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import cast
 
 import pytest
 
 from docgraph.type_defs import JsonObject, JsonValue, is_json_object, is_json_value
+
+
+@pytest.fixture(autouse=True)
+def isolate_embed_daemon_env(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Clear ambient ``DOCGRAPH_EMBED_*`` settings so tests observe documented defaults.
+
+    Deployments that share an embed daemon export these (notably
+    ``DOCGRAPH_EMBED_SOCKET_ID``, which by design subsumes the device policy and install
+    identity in the socket digest). Inheriting them makes socket-derivation tests assert
+    against the host's rendezvous pin rather than the branch under test. Tests that need a
+    value still set it explicitly via ``monkeypatch.setenv``.
+    """
+    for name in [key for key in os.environ if key.startswith("DOCGRAPH_EMBED_")]:
+        monkeypatch.delenv(name, raising=False)
+    yield
 
 
 def git_run(root: Path, *args: str) -> None:
