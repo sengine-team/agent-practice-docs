@@ -1604,6 +1604,10 @@ def test_loader_status_over_real_socket_surfaces_generic_error_for_not_ok_reply(
         sock.bind(str(path))
         os.chmod(path, 0o600)
         sock.listen(2)
+        # Bound wait: if loader_status bails out early (e.g. the _can_connect probe times
+        # out under load) the second accept() never arrives. Without this the thread blocks
+        # interpreter shutdown forever, turning a flaky assertion into a silent CI hang.
+        sock.settimeout(5)
         ready.set()
         # loader_status connects twice: first the _can_connect liveness probe (connects and
         # closes without sending anything), then the real status request.
@@ -1616,7 +1620,7 @@ def test_loader_status_over_real_socket_surfaces_generic_error_for_not_ok_reply(
                 json.dumps({"ok": False, "error": "model download failed"}).encode() + b"\n"
             )
 
-    thread = threading.Thread(target=server)
+    thread = threading.Thread(target=server, daemon=True)
     thread.start()
     assert ready.wait(timeout=1)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS)
