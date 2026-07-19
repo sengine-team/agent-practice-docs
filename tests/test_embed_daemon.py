@@ -43,6 +43,8 @@ def _guard_daemon_side_effects(monkeypatch: pytest.MonkeyPatch, *names: str) -> 
 _LOADER_SIDE_EFFECT_GUARDS = (
     "ensure_daemon",
     "_remove_stale_socket_or_raise",
+    "_remove_stale_metadata_or_raise",
+    "_unlink_removable_metadata",
     "stop_daemon",
     "kill_daemon",
     "_start_loader",
@@ -56,6 +58,26 @@ def _always_pid_alive(_pid: int) -> bool:
 
 def _daemon_command(_pid: int) -> list[str]:
     return ["daemon"]
+
+
+def _always_can_connect(_path: Path, *, timeout_sec: float = 0.05) -> bool:
+    return True
+
+
+def _loader_metadata(
+    path: Path,
+    *,
+    nonce: str | None = "secret",
+    pid: int | None = None,
+    command: list[str] | None = None,
+) -> embed_daemon._DaemonMetadata:
+    return embed_daemon._DaemonMetadata(
+        nonce=nonce,
+        pid=pid,
+        command=command,
+        socket_path=str(path),
+        source=str(Path(embed_daemon.__file__).resolve()),
+    )
 
 
 def test_socket_path_is_stable_and_keyed_by_device(
@@ -1262,17 +1284,8 @@ def test_loader_status_returns_daemon_response_unchanged(
     response: dict[str, object],
 ) -> None:
     path = tmp_path / "loader-state.sock"
-    metadata = embed_daemon._DaemonMetadata(
-        nonce="loader-nonce",
-        pid=None,
-        command=None,
-        socket_path=str(path),
-        source=str(Path(embed_daemon.__file__).resolve()),
-    )
+    metadata = _loader_metadata(path, nonce="loader-nonce")
     captured: list[tuple[Path, dict[str, object], str | None]] = []
-
-    def fake_can_connect(_path: Path, *, timeout_sec: float = 0.05) -> bool:
-        return True
 
     def fake_read_metadata(_path: Path) -> embed_daemon._DaemonMetadata:
         return metadata
@@ -1287,7 +1300,7 @@ def test_loader_status_returns_daemon_response_unchanged(
         captured.append((request_path, message, nonce))
         return response
 
-    monkeypatch.setattr(embed_daemon, "_can_connect", fake_can_connect)
+    monkeypatch.setattr(embed_daemon, "_can_connect", _always_can_connect)
     monkeypatch.setattr(embed_daemon, "_read_metadata", fake_read_metadata)
     monkeypatch.setattr(embed_daemon, "_request_once", fake_request_once)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS)
@@ -1303,13 +1316,10 @@ def test_loader_status_unreadable_metadata_reports_unavailable(
 ) -> None:
     path = tmp_path / "loader-unreadable.sock"
 
-    def fake_can_connect(_path: Path, *, timeout_sec: float = 0.05) -> bool:
-        return True
-
     def fake_read_metadata(_path: Path) -> embed_daemon._DaemonMetadata:
         raise PermissionError("embedding daemon metadata is not owned by this user")
 
-    monkeypatch.setattr(embed_daemon, "_can_connect", fake_can_connect)
+    monkeypatch.setattr(embed_daemon, "_can_connect", _always_can_connect)
     monkeypatch.setattr(embed_daemon, "_read_metadata", fake_read_metadata)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS, "_request_once")
 
@@ -1323,21 +1333,12 @@ def test_loader_status_missing_nonce_reports_unavailable(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = tmp_path / "loader-missing-nonce.sock"
-    metadata = embed_daemon._DaemonMetadata(
-        nonce=None,
-        pid=None,
-        command=None,
-        socket_path=str(path),
-        source=str(Path(embed_daemon.__file__).resolve()),
-    )
-
-    def fake_can_connect(_path: Path, *, timeout_sec: float = 0.05) -> bool:
-        return True
+    metadata = _loader_metadata(path, nonce=None)
 
     def fake_read_metadata(_path: Path) -> embed_daemon._DaemonMetadata:
         return metadata
 
-    monkeypatch.setattr(embed_daemon, "_can_connect", fake_can_connect)
+    monkeypatch.setattr(embed_daemon, "_can_connect", _always_can_connect)
     monkeypatch.setattr(embed_daemon, "_read_metadata", fake_read_metadata)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS, "_request_once")
 
@@ -1353,10 +1354,7 @@ def test_loader_status_empty_nonce_metadata_reports_unavailable(
     path = tmp_path / "loader-empty-nonce.sock"
     embed_daemon._write_metadata(path, nonce="", pid=None, command=None)
 
-    def fake_can_connect(_path: Path, *, timeout_sec: float = 0.05) -> bool:
-        return True
-
-    monkeypatch.setattr(embed_daemon, "_can_connect", fake_can_connect)
+    monkeypatch.setattr(embed_daemon, "_can_connect", _always_can_connect)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS, "_request_once")
 
     result = embed_daemon.loader_status(path)
@@ -1373,10 +1371,7 @@ def test_loader_status_metadata_bound_to_another_socket_reports_unavailable(
     embed_daemon._write_metadata(other_path, nonce="secret", pid=None, command=None)
     embed_daemon._metadata_path(other_path).replace(embed_daemon._metadata_path(path))
 
-    def fake_can_connect(_path: Path, *, timeout_sec: float = 0.05) -> bool:
-        return True
-
-    monkeypatch.setattr(embed_daemon, "_can_connect", fake_can_connect)
+    monkeypatch.setattr(embed_daemon, "_can_connect", _always_can_connect)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS, "_request_once")
 
     result = embed_daemon.loader_status(path)
@@ -1405,10 +1400,7 @@ def test_loader_status_metadata_bound_to_another_source_reports_unavailable(
     )
     os.chmod(metadata_path, 0o600)
 
-    def fake_can_connect(_path: Path, *, timeout_sec: float = 0.05) -> bool:
-        return True
-
-    monkeypatch.setattr(embed_daemon, "_can_connect", fake_can_connect)
+    monkeypatch.setattr(embed_daemon, "_can_connect", _always_can_connect)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS, "_request_once")
 
     result = embed_daemon.loader_status(path)
@@ -1421,17 +1413,8 @@ def test_loader_status_socket_request_failure_reports_unavailable_without_retry(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = tmp_path / "loader-request-fail.sock"
-    metadata = embed_daemon._DaemonMetadata(
-        nonce="secret",
-        pid=None,
-        command=None,
-        socket_path=str(path),
-        source=str(Path(embed_daemon.__file__).resolve()),
-    )
+    metadata = _loader_metadata(path)
     calls: list[Path] = []
-
-    def fake_can_connect(_path: Path, *, timeout_sec: float = 0.05) -> bool:
-        return True
 
     def fake_read_metadata(_path: Path) -> embed_daemon._DaemonMetadata:
         return metadata
@@ -1446,7 +1429,7 @@ def test_loader_status_socket_request_failure_reports_unavailable_without_retry(
         calls.append(request_path)
         raise ConnectionResetError("connection reset by peer")
 
-    monkeypatch.setattr(embed_daemon, "_can_connect", fake_can_connect)
+    monkeypatch.setattr(embed_daemon, "_can_connect", _always_can_connect)
     monkeypatch.setattr(embed_daemon, "_read_metadata", fake_read_metadata)
     monkeypatch.setattr(embed_daemon, "_request_once", fake_request_once)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS)
@@ -1462,16 +1445,7 @@ def test_loader_status_malformed_response_envelope_reports_unavailable(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = tmp_path / "loader-malformed.sock"
-    metadata = embed_daemon._DaemonMetadata(
-        nonce="secret",
-        pid=None,
-        command=None,
-        socket_path=str(path),
-        source=str(Path(embed_daemon.__file__).resolve()),
-    )
-
-    def fake_can_connect(_path: Path, *, timeout_sec: float = 0.05) -> bool:
-        return True
+    metadata = _loader_metadata(path)
 
     def fake_read_metadata(_path: Path) -> embed_daemon._DaemonMetadata:
         return metadata
@@ -1485,7 +1459,7 @@ def test_loader_status_malformed_response_envelope_reports_unavailable(
     ) -> object | None:
         raise json.JSONDecodeError("bad envelope", "{", 0)
 
-    monkeypatch.setattr(embed_daemon, "_can_connect", fake_can_connect)
+    monkeypatch.setattr(embed_daemon, "_can_connect", _always_can_connect)
     monkeypatch.setattr(embed_daemon, "_read_metadata", fake_read_metadata)
     monkeypatch.setattr(embed_daemon, "_request_once", fake_request_once)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS)
@@ -1501,16 +1475,7 @@ def test_loader_status_non_dict_reply_reports_unavailable(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reply: object
 ) -> None:
     path = tmp_path / "loader-non-dict.sock"
-    metadata = embed_daemon._DaemonMetadata(
-        nonce="secret",
-        pid=None,
-        command=None,
-        socket_path=str(path),
-        source=str(Path(embed_daemon.__file__).resolve()),
-    )
-
-    def fake_can_connect(_path: Path, *, timeout_sec: float = 0.05) -> bool:
-        return True
+    metadata = _loader_metadata(path)
 
     def fake_read_metadata(_path: Path) -> embed_daemon._DaemonMetadata:
         return metadata
@@ -1524,7 +1489,7 @@ def test_loader_status_non_dict_reply_reports_unavailable(
     ) -> object | None:
         return reply
 
-    monkeypatch.setattr(embed_daemon, "_can_connect", fake_can_connect)
+    monkeypatch.setattr(embed_daemon, "_can_connect", _always_can_connect)
     monkeypatch.setattr(embed_daemon, "_read_metadata", fake_read_metadata)
     monkeypatch.setattr(embed_daemon, "_request_once", fake_request_once)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS)
@@ -1555,6 +1520,114 @@ def test_loader_status_leaves_stale_socket_and_metadata_untouched(
     assert socket_after.st_ino == socket_before.st_ino
     assert stat.S_IMODE(socket_after.st_mode) == stat.S_IMODE(socket_before.st_mode)
     assert metadata_path.read_bytes() == metadata_before
+
+
+def test_loader_status_runtime_dir_permission_error_reports_unavailable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A runtime dir that ``_prepare_runtime_dir`` rejects must degrade, never raise.
+
+    ``socket_path()`` (the default-path resolution loader_status falls back to) routes
+    through ``_prepare_runtime_dir``, which raises ``PermissionError`` when the configured
+    runtime path exists but is not a directory. That resolution must happen inside
+    ``loader_status``'s guarded ``try`` so polling stays safe end to end.
+    """
+    blocked_dir = tmp_path / "not-a-directory"
+    blocked_dir.write_text("not a directory", encoding="utf-8")
+    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(blocked_dir))
+    _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS, "_request_once")
+
+    result = embed_daemon.loader_status()
+
+    assert result["state"] == "unavailable"
+    assert "not a directory" in str(result["error"])
+
+
+def test_loader_status_uses_socket_path_default_when_no_path_given(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "loader-default.sock"
+    metadata = _loader_metadata(path)
+    response: dict[str, object] = {
+        "state": "idle",
+        "resident": False,
+        "available": False,
+        "device": None,
+        "device_policy": "auto",
+        "model_revision": "unknown",
+        "last_embed_age_sec": None,
+        "degraded_reason": None,
+    }
+    captured: list[Path] = []
+
+    def fake_read_metadata(_path: Path) -> embed_daemon._DaemonMetadata:
+        return metadata
+
+    def fake_request_once(
+        request_path: Path,
+        _message: dict[str, object],
+        *,
+        nonce: str | None = None,
+        timeout_sec: float = embed_daemon.CLIENT_REQUEST_TIMEOUT_SEC,
+    ) -> object | None:
+        captured.append(request_path)
+        return response
+
+    monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
+    monkeypatch.setattr(embed_daemon, "_can_connect", _always_can_connect)
+    monkeypatch.setattr(embed_daemon, "_read_metadata", fake_read_metadata)
+    monkeypatch.setattr(embed_daemon, "_request_once", fake_request_once)
+    _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS)
+
+    result = embed_daemon.loader_status()
+
+    assert result == response
+    assert captured == [path]
+
+
+def test_loader_status_over_real_socket_surfaces_generic_error_for_not_ok_reply(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """End-to-end over a real Unix socket: a daemon ``{"ok": false, ...}`` reply.
+
+    ``_request_once`` returns ``None`` for a not-ok envelope, discarding the daemon's own
+    error text, so ``loader_status`` collapses this to its generic invalid-status message.
+    This test drives the real wire path (no mocked ``_request_once``) and pins that
+    collapsed text so the behavior stays documented.
+    """
+    path = tmp_path / "loader-real.sock"
+    embed_daemon._write_metadata(path, nonce="secret", pid=None, command=None)
+    ready = threading.Event()
+
+    def server() -> None:
+        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        sock.bind(str(path))
+        os.chmod(path, 0o600)
+        sock.listen(2)
+        ready.set()
+        # loader_status connects twice: first the _can_connect liveness probe (connects and
+        # closes without sending anything), then the real status request.
+        probe, _ = sock.accept()
+        probe.close()
+        conn, _ = sock.accept()
+        with conn, sock:
+            conn.makefile("rb").readline()
+            conn.sendall(
+                json.dumps({"ok": False, "error": "model download failed"}).encode() + b"\n"
+            )
+
+    thread = threading.Thread(target=server)
+    thread.start()
+    assert ready.wait(timeout=1)
+    _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS)
+
+    try:
+        result = embed_daemon.loader_status(path)
+    finally:
+        thread.join(timeout=1)
+
+    assert result["state"] == "unavailable"
+    assert result["error"] == "embedding daemon returned invalid status"
 
 
 def test_kill_daemon_signals_only_matching_recorded_process(

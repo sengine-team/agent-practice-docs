@@ -784,11 +784,19 @@ def daemon_status(path: Path | None = None) -> JsonObject:
 
 
 def loader_status(path: Path | None = None) -> JsonObject:
-    """Read the existing daemon's loader state without spawning or loading it."""
-    target = path or socket_path()
-    if not _can_connect(target):
-        return _unavailable_status("embedding daemon socket is not connectable")
+    """Read the existing daemon's loader state.
+
+    Never spawns the daemon, never loads the model, never removes stale sockets or
+    metadata, and never kills anything. It is not a zero-filesystem-write read: resolving
+    the default socket path can create/chmod the runtime directory, and probing the
+    connection can chmod a non-private socket to ``0o600``. Any failure along the way
+    (including a runtime directory the caller cannot use) degrades to an ``unavailable``
+    status instead of raising.
+    """
     try:
+        target = path or socket_path()
+        if not _can_connect(target):
+            return _unavailable_status("embedding daemon socket is not connectable")
         metadata = _read_metadata(target)
         binding_error = _metadata_binding_error(metadata, target)
         if binding_error is not None:
