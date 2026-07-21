@@ -144,6 +144,36 @@ def test_install_script_dry_run_does_not_require_explicit_host_cli(tmp_path: Pat
     assert "codex CLI not found" not in result.stderr
 
 
+def test_publish_wheel_builds_when_none_is_published(tmp_path: Path) -> None:
+    result = subprocess.run(
+        [str(ROOT / "install.sh"), "local", "--host", "none", "--dry-run", "--publish-wheel"],
+        cwd=ROOT,
+        env={**os.environ, "DOCGRAPH_WHEEL_DIR": str(tmp_path)},
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert "uv build --wheel --out-dir" in result.stdout
+    assert "already published" not in result.stderr
+
+
+def test_publish_wheel_skips_rebuild_when_same_version_exists(tmp_path: Path) -> None:
+    # `uv build` is not byte-reproducible, and host clients pin the wheel by SHA-256, so a
+    # rebuild that overwrites the same-version file would silently break every client. The
+    # owner action must keep the published wheel instead of rebuilding it.
+    (tmp_path / f"docgraph_mcp-{PROJECT_VERSION}-py3-none-any.whl").write_bytes(b"pinned")
+    result = subprocess.run(
+        [str(ROOT / "install.sh"), "local", "--host", "none", "--dry-run", "--publish-wheel"],
+        cwd=ROOT,
+        env={**os.environ, "DOCGRAPH_WHEEL_DIR": str(tmp_path)},
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert "uv build --wheel --out-dir" not in result.stdout
+    assert f"wheel {PROJECT_VERSION} already published" in result.stderr
+
+
 def test_install_script_dry_run_validates_repo_ref_by_default(tmp_path: Path) -> None:
     bare = tmp_path / "remote.git"
     subprocess.run(["git", "init", "--bare", str(bare)], check=True, capture_output=True)

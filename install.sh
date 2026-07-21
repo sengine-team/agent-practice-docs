@@ -194,8 +194,23 @@ install_cli() {
 publish_wheel() {
   # Owner action: build the base wheel into the shared dir so client containers can
   # install docgraph-mcp without repo access. The wheel is torch-free; clients simply
-  # omit the [semantic] extra. Idempotent — a rebuild overwrites the same-versioned file.
+  # omit the [semantic] extra.
+  #
+  # Skip the build when a wheel for this exact version already exists. `uv build` is not
+  # byte-reproducible, so rebuilding emits the same filename with a NEW hash every time.
+  # Host clients (docgraph-host-bridge) pin the wheel by SHA-256, so silently overwriting
+  # it breaks every client with "wheel hash mismatch, refusing to run" until its pin is
+  # updated. Bump the version, or delete the published wheel, to force a rebuild.
   run_cmd mkdir -p "$DOCGRAPH_WHEEL_DIR"
+  wheel_version="$(sed -n 's/^version = "\(.*\)"/\1/p' "$ROOT/pyproject.toml" | head -1)"
+  if [ -n "$wheel_version" ]; then
+    published="$DOCGRAPH_WHEEL_DIR/docgraph_mcp-${wheel_version}-py3-none-any.whl"
+    if [ -e "$published" ]; then
+      echo "docgraph: wheel $wheel_version already published; keeping it so the client hash pin stays valid" >&2
+      echo "         (delete $published or bump the version in pyproject.toml to force a rebuild)" >&2
+      return
+    fi
+  fi
   if [ "$DRY_RUN" -eq 1 ]; then
     print_cd_cmd "$ROOT" uv build --wheel --out-dir "$DOCGRAPH_WHEEL_DIR"
   else
