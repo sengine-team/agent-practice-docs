@@ -157,6 +157,14 @@ Level: I1
 
 ## Open issues
 
+- **Host bridge mounts the repository read-only** (`active` / Open, High,
+  2026-08-01) — `docgraph-host-bridge` bind-mounts the repo read-only, so every
+  mutating tool fails with a raw `Errno 30`: handoff retire and prune, cleanup,
+  doc-retirer apply, context init. The message names a path the caller can write
+  from their own shell, and the `create-handoff` skill cannot complete because
+  its retire step always fails. See
+  [the issue report](../issues/2026-08-01-host-bridge-read-only-mount-breaks-mutating-tools.md).
+
 - **doc-retirer apply defects** (`active` / Open, Medium, 2026-07-01) — the
   retirement apply corrupts same-file spliced lines (stale byte offsets),
   half-flips status (Agent Index bullet only), rejects bare requests that

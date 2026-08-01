@@ -1,0 +1,173 @@
+---
+Status: active
+Owner: docgraph
+Created: 2026-08-01
+Last verified: 2026-08-01
+Kind: issue
+Level: I1
+---
+
+# The host bridge mounts the repository read-only, so every mutating docgraph tool fails with a raw errno
+
+## Agent Index
+
+- **Kind:** issue
+- **Status:** active
+- **Level:** I1
+- **Last verified:** 2026-08-01
+- **Resolution:** Open
+- **Severity:** High — a whole class of tools is unusable, and the error points at a path the caller can write
+- **Affected version:** `docgraph-mcp 0.9.1`, host bridge `docgraph-host-bridge`
+- **Read when:** a docgraph command fails with `OSError: [Errno 30] Read-only file system`, or a handoff retire, prune, cleanup, or doc-retirer apply appears to do nothing
+- **Search terms:** Errno 30, EROFS, read-only file system, host bridge, handoff retire, handoff prune, doc_retirer_apply, cleanup, readonly mount, docgraph-host-bridge
+- **Relates to:** [docgraph engine architecture](../architecture/docgraph-engine.md) § Session-continuity handoffs
+
+## Summary
+
+`docgraph-host-bridge` runs the CLI and the MCP server in a container with the
+repository bind-mounted **read-only**. Every docgraph operation that writes
+inside the repository therefore fails, including `handoff retire`, `handoff
+prune`, `cleanup`, and `doc-retirer apply`.
+
+The failure is a raw `OSError: [Errno 30]` naming a path the caller can write
+perfectly well from their own shell, which makes it read like a filesystem fault
+rather than a sandbox boundary. Nothing in the tool output, the skill, or the
+provisioning notes says the mount is read-only.
+
+Found while running the `create-handoff` skill, whose step 5 is a retire. The
+skill cannot complete as written.
+
+## Impact
+
+- **A documented workflow cannot be completed by its own tooling.** The
+  `create-handoff` skill instructs `docgraph_handoff_retire`; it always fails.
+- **Silent-looking, not silent-but-close.** The MCP tool returns an error the
+  agent must interpret; the CLI prints a rich traceback. Neither says "the repo
+  is mounted read-only". A caller who verifies by hand finds the path writable,
+  which actively misleads.
+- The workaround is to bypass docgraph entirely and move files with `git mv`,
+  which skips whatever invariants the tool maintains.
+
+## Environment / versions
+
+```
+docgraph-mcp 0.9.1  (/mnt/workspace/workspaces/docgraph-mcp/pyproject.toml)
+docgraph            -> exec docgraph-host-bridge cli "$@"   (~/.local/bin/docgraph)
+host                Linux Mint 22.3, docker rootless
+repo under test     /mnt/workspace/workspaces/finances (git worktree, branch master)
+```
+
+## Evidence
+
+### 1. The bridge mounts the repository read-only
+
+`docgraph-host-bridge`, line 91:
+
+```
+--mount "type=bind,src=${repo},dst=${repo},readonly"
+```
+
+Line 93 mounts `${repo}/.docgraph` as a writable volume. So the index is
+writable and **everything else in the repository is not**. That is the whole
+cause; the rest of this issue is confirmation and consequence.
+
+### 2. The MCP tool fails, twice, on different paths
+
+```
+docgraph_handoff_retire(predecessor=..., successor=..., confirm=true)
+-> Error: [Errno 30] Read-only file system: '/mnt/workspace/workspaces/finances/docs/_archive'
+```
+
+Creating `docs/_archive/handoff/` by hand from the shell succeeded, and the tool
+then failed one level deeper:
+
+```
+-> Error: [Errno 30] Read-only file system:
+   '/mnt/workspace/workspaces/finances/docs/_archive/handoff/2026-07-26-151453-....md'
+```
+
+Proving the directory was never the problem.
+
+### 3. The CLI fails identically, so it is not an MCP-server problem
+
+```
+$ docgraph handoff retire docs/handoff/zz-probe-handoff.md zz-successor.md
+OSError: [Errno 30] Read-only file system: 'docs/_archive/handoff/zz-probe-handoff.md'
+$ echo $?
+1
+```
+
+The probe file was still in `docs/handoff/` afterwards — nothing moved.
+
+### 4. The caller can write the exact path the tool says is read-only
+
+```
+$ touch docs/_archive/handoff/zz-shell-write.md && echo OK
+OK
+```
+
+Same relative path, same working directory, same user, one second apart. This is
+what makes the message misleading: every check a caller would run says the path
+is fine.
+
+### 5. Read-only tools are unaffected
+
+`docgraph check --repo . --strict`, `docgraph_handoff_scan`,
+`docgraph_handoff_list` and `docgraph_handoff_name` all work normally. The split
+is exactly reads-succeed / writes-fail.
+
+## Root-cause hypotheses
+
+1. **(Confirmed, not a hypothesis) The read-only bind at line 91.** Evidence 1
+   states it; 2, 3, 4 and 5 are all consistent with it and with nothing else.
+   Evidence 4 in particular rules out a genuine filesystem fault.
+
+The open question is not the cause but the intent: whether the read-only mount is
+a deliberate safety boundary that the mutating tools were never meant to cross,
+or an oversight that predates them. That decides which fix below is right.
+
+## Defects to fix
+
+1. **Mutating tools are shipped behind a read-only mount.** (Primary) Pick one:
+   - mount the repository read-write and rely on git for safety;
+   - keep it read-only and run mutating operations on the host, outside the
+     bridge;
+   - keep it read-only and have mutating tools emit the exact host command the
+     caller should run instead.
+2. **The failure is a raw errno.** A mutating operation should check writability
+   before it starts and fail with a message naming the bridge and the read-only
+   mount, not an `OSError` on a path the caller can write.
+3. **The limitation is undocumented.** `docker/docgraph-provisioning.md`
+   describes read-only *tokens* at length and never mentions that the repository
+   itself is mounted read-only, nor what that costs.
+4. **The `create-handoff` skill cannot complete.** Its step 5 calls a tool that
+   always fails here. Until defect 1 is settled the skill needs a documented
+   fallback; its current fallback is the CLI, which fails the same way.
+
+## Next steps
+
+1. Decide the intent behind the read-only mount — that single answer picks the
+   fix in defect 1.
+2. Add the writability preflight from defect 2 regardless of that decision. It is
+   cheap, and it converts the most confusing possible failure into an actionable
+   one.
+3. Enumerate every mutating entry point and confirm which are affected. At least
+   `handoff retire`, `handoff prune`, `cleanup`, `doc-retirer apply` and
+   `context init` write outside `.docgraph`.
+
+## What is NOT broken (to scope the fix)
+
+- **The index.** `.docgraph` is a writable volume, so `reindex` and the semantic
+  daemon are unaffected.
+- **Every read path.** `check`, `search`, `graph`, `neighbors`, `show`, `status`,
+  `list-issues`, and the handoff `list`/`active`/`name`/`scan` tools all work.
+- **The host filesystem.** Evidence 4 is decisive: the workspace is read-write for
+  the user.
+- **Path resolution.** The tool computes the right paths; it simply cannot write
+  them.
+
+## Resolution
+
+_Open._ Worked around on 2026-08-01 in the `finances` repo by retiring a handoff
+manually — editing the frontmatter to `superseded` and moving the file with
+`git mv` — which reproduces the tool's effect but not any invariant it enforces.
