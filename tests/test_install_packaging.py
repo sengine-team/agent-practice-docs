@@ -817,16 +817,11 @@ def test_build_plugin_generates_codex_local_marketplace(tmp_path: Path) -> None:
 
     mcp_servers = json_object(manifest["mcpServers"])
     server = json_object(mcp_servers["docgraph"])
-    args = json_list(server["args"])
-    assert server["command"] == "uv"
-    assert args == [
-        "run",
-        "--project",
-        str(ROOT),
-        "--extra",
-        "semantic",
-        "docgraph-mcp",
-    ]
+    # Local mode names the checkout's own installed entry point directly instead of
+    # launching through `uv run`, so no uv process outlives the MCP server (and holds the
+    # shared uv cache lock). The `semantic` dev dependency group already populates it.
+    assert server["command"] == str(ROOT / ".venv" / "bin" / "docgraph-mcp")
+    assert json_list(server["args"]) == []
     assert server["startup_timeout_sec"] == MCP_STARTUP_TIMEOUT_SEC
     assert server["tool_timeout_sec"] == MCP_TOOL_TIMEOUT_SEC
 

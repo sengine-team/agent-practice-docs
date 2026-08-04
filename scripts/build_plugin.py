@@ -39,8 +39,10 @@ MCP_STARTUP_TIMEOUT_SEC = 600
 MCP_TOOL_TIMEOUT_SEC = 600
 # docgraph-mcp requires Python >=3.13. Pin the uvx interpreter so an ephemeral tool env
 # never lands on a stray uv-managed <3.13, which makes the wheel unsatisfiable and the
-# MCP server fail to start. Applies to both uvx-launched modes (client find-links and
-# repo git). Mirrors DOCGRAPH_PYTHON in shell/docgraph/install-docgraph.sh.
+# MCP server fail to start. Applies to repo mode's uvx launch. Client mode no longer
+# launches through uvx (see _mcp_config); its `uv tool install` runs ahead of time, outside
+# this script, pinned the same way. Mirrors DOCGRAPH_PYTHON in
+# shell/docgraph/docgraph-pins.sh:9, not install-docgraph.sh.
 UVX_PYTHON = "3.13"
 # Host bridge mode launches this wrapper instead of uv/uvx. The wrapper (installed by
 # machine-configuration) starts a short-lived read-only client container that connects
@@ -63,6 +65,22 @@ def main(argv: list[str] | None = None) -> int:
         help="Shared directory holding the published base wheel (client mode).",
     )
     parser.add_argument(
+        "--tool-bin-dir",
+        default=os.environ.get("DOCGRAPH_TOOL_BIN_DIR"),
+        help=(
+            "Directory holding the installed docgraph-mcp entry point (client mode). "
+            "Defaults to `uv tool dir --bin`."
+        ),
+    )
+    parser.add_argument(
+        "--local-bin-dir",
+        default=os.environ.get("DOCGRAPH_LOCAL_BIN_DIR"),
+        help=(
+            "Directory holding the checkout's installed docgraph-mcp entry point (local "
+            "mode). Defaults to the project venv's bin dir."
+        ),
+    )
+    parser.add_argument(
         "--bridge-command",
         default=DEFAULT_BRIDGE_COMMAND,
         help="Host wrapper the bridge-mode MCP manifest launches (bridge mode).",
@@ -80,6 +98,8 @@ def main(argv: list[str] | None = None) -> int:
         repo_url=args.repo_url,
         repo_ref=repo_ref,
         wheel_dir=args.wheel_dir,
+        tool_bin_dir=args.tool_bin_dir,
+        local_bin_dir=args.local_bin_dir,
         bridge_command=args.bridge_command,
         cachebuster=args.cachebuster,
     )
@@ -96,6 +116,8 @@ def build_plugin(
     repo_url: str,
     repo_ref: str,
     wheel_dir: str = DEFAULT_WHEEL_DIR,
+    tool_bin_dir: str | None = None,
+    local_bin_dir: str | None = None,
     bridge_command: str = DEFAULT_BRIDGE_COMMAND,
     cachebuster: str | None,
 ) -> None:
@@ -106,6 +128,8 @@ def build_plugin(
         repo_url=repo_url,
         repo_ref=repo_ref,
         wheel_dir=wheel_dir,
+        tool_bin_dir=tool_bin_dir,
+        local_bin_dir=local_bin_dir,
         bridge_command=bridge_command,
     )
 
@@ -222,38 +246,42 @@ def _mcp_config(
     repo_url: str,
     repo_ref: str,
     wheel_dir: str = DEFAULT_WHEEL_DIR,
+    tool_bin_dir: str | None = None,
+    local_bin_dir: str | None = None,
     bridge_command: str = DEFAULT_BRIDGE_COMMAND,
 ) -> JsonObject:
     env: dict[str, str] = {}
     if mode == "local":
-        command = "uv"
-        args = [
-            "run",
-            "--project",
-            str(local_source.resolve()),
-            "--extra",
-            "semantic",
-            f"{PACKAGE_NAME}",
-        ]
+        # Names the checkout's own installed entry point (.venv/bin/docgraph-mcp by
+        # default) instead of `uv run --project <checkout> --extra semantic`, so launching
+        # the local server no longer starts a uv process that holds the shared uv cache
+        # lock for the life of the MCP server. The `semantic` dependency group is part of
+        # uv's default `dev` group (pyproject.toml), so any `uv sync` or `uv run` already
+        # populates the entry point; no launch-time extra is needed.
+        resolved_local_source = local_source.resolve()
+        bin_dir = _resolve_local_bin_dir(local_bin_dir, resolved_local_source)
+        entry_point = _verify_entry_point(
+            bin_dir, install_command=f"uv sync --project {resolved_local_source}"
+        )
+        command = str(entry_point)
+        args: list[str] = []
     elif mode == "client":
-        # Base (torch-free) install from the owner-published wheel. No repo access,
-        # no GPU: the server connects to the shared embedding daemon over the Unix
-        # socket named below and degrades to lexical when the daemon is down. The
-        # daemon-connect env is set HERE, not left to the container's DOCGRAPH_EMBED_*
-        # vars, because a plugin-spawned MCP subprocess does not reliably inherit them;
-        # it mirrors shell/docgraph/install-docgraph.sh. --find-links resolves
-        # docgraph-mcp from the wheel; base deps come from the shared uv cache / PyPI.
-        # No --no-index, or the base deps fail to resolve.
-        command = "uvx"
-        args = [
-            "--python",
-            UVX_PYTHON,
-            "--find-links",
-            wheel_dir,
-            "--from",
-            PACKAGE_NAME,
-            f"{PACKAGE_NAME}",
-        ]
+        # Base (torch-free) install from the owner-published wheel, done ahead of time by
+        # `uv tool install --find-links <wheel-dir> docgraph-mcp` (shell/docgraph/
+        # install-docgraph.sh). The manifest names that already-installed entry point
+        # directly instead of launching through uvx, so no uv process stays alive for the
+        # life of the MCP server and the shared uv cache stays prunable. No repo access,
+        # no GPU: the server connects to the shared embedding daemon over the Unix socket
+        # named below and degrades to lexical when the daemon is down. The daemon-connect
+        # env is set HERE, not left to the container's DOCGRAPH_EMBED_* vars, because a
+        # plugin-spawned MCP subprocess does not reliably inherit them; it mirrors
+        # shell/docgraph/install-docgraph.sh.
+        bin_dir = _resolve_tool_bin_dir(tool_bin_dir)
+        entry_point = _verify_entry_point(
+            bin_dir, install_command=f"uv tool install {PACKAGE_NAME}"
+        )
+        command = str(entry_point)
+        args = []
         env = {
             "DOCGRAPH_EMBED_SOCKET_DIR": DAEMON_SOCKET_DIR,
             "DOCGRAPH_EMBED_SOCKET_ID": DAEMON_SOCKET_ID,
@@ -285,6 +313,55 @@ def _mcp_config(
     if env:
         server["env"] = env
     return cast(JsonObject, {"mcpServers": {PLUGIN_NAME: server}})
+
+
+def _resolve_tool_bin_dir(explicit: str | None) -> Path:
+    """Resolve the directory holding the client's installed docgraph-mcp entry point.
+
+    The manifest is always built in the container that will run it, so `uv tool dir --bin`
+    answers this locally when no explicit override is given.
+    """
+    if explicit:
+        return Path(explicit)
+    command = ["uv", "tool", "dir", "--bin"]
+    try:
+        result = subprocess.run(command, check=True, capture_output=True, text=True)
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise ValueError(
+            f"could not resolve the client tool bin dir: `{' '.join(command)}` failed or uv "
+            "is not installed; pass --tool-bin-dir explicitly"
+        ) from exc
+    return Path(result.stdout.strip())
+
+
+def _resolve_local_bin_dir(explicit: str | None, local_source: Path) -> Path:
+    """Resolve the directory holding the checkout's installed docgraph-mcp entry point."""
+    if explicit:
+        return Path(explicit)
+    env_value = os.environ.get("UV_PROJECT_ENVIRONMENT")
+    if env_value:
+        venv_dir = Path(env_value)
+        if not venv_dir.is_absolute():
+            # uv resolves a relative UV_PROJECT_ENVIRONMENT against the workspace root, and
+            # this project declares no [tool.uv.workspace], so workspace root is local_source.
+            venv_dir = local_source / venv_dir
+    else:
+        venv_dir = local_source / ".venv"
+    return venv_dir / "bin"
+
+
+def _verify_entry_point(bin_dir: Path, *, install_command: str) -> Path:
+    """Verify `<bin_dir>/docgraph-mcp` exists, or raise naming the path and the fix.
+
+    `Path.is_file()` follows the symlink that `uv tool install` places in the tool bin dir.
+    """
+    entry_point = bin_dir / PACKAGE_NAME
+    if not entry_point.is_file():
+        raise ValueError(
+            f"missing installed MCP entry point: {entry_point} does not exist; run "
+            f"`{install_command}` first"
+        )
+    return entry_point
 
 
 def _plugin_version(*, mode: str, repo_ref: str, cachebuster: str | None) -> str:
