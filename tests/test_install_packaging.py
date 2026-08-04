@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import stat
 import subprocess
 import tarfile
@@ -10,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from scripts import build_plugin
 from tests.conftest import json_list, json_object, json_string, load_json_object
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -60,10 +62,7 @@ def test_makefile_exposes_local_and_repo_pinned_install_targets() -> None:
     assert "--disable-semantic" in makefile
     assert "--call-find-docs" in makefile
     assert '--find-query "repo-wide doc discovery"' in makefile
-    assert (
-        "--expect-path docs/superpowers/specs/2026-06-24-repo-wide-doc-discovery-design.md"
-        in makefile
-    )
+    assert "--expect-path docs/architecture/discovery-indexing.md" in makefile
     assert "--expect-backend hybrid" in makefile
     assert "rm -f dist/*.tar.gz dist/*.whl" in makefile
     assert "git ls-files --error-unmatch" in makefile
@@ -142,6 +141,81 @@ def test_install_script_dry_run_does_not_require_explicit_host_cli(tmp_path: Pat
 
     assert "codex plugin add docgraph@docgraph-repo" in result.stdout
     assert "codex CLI not found" not in result.stderr
+
+
+def test_install_script_default_python_pin_matches_build_plugin_uvx_python() -> None:
+    # The two interpreter pins must never drift apart: build_plugin.py's uvx launch and
+    # install.sh's standalone client-mode `uv tool install` both need the same floor.
+    script = (ROOT / "install.sh").read_text(encoding="utf-8")
+    match = re.search(r'DOCGRAPH_PYTHON="\$\{DOCGRAPH_PYTHON:-([^}]+)\}"', script)
+    assert match is not None, "install.sh must define a DOCGRAPH_PYTHON default"
+    assert match.group(1) == build_plugin.UVX_PYTHON
+
+
+def test_install_script_client_uv_tool_install_pins_python_interpreter() -> None:
+    base_env = {k: v for k, v in os.environ.items() if k != "DOCGRAPH_PYTHON"}
+    default_result = subprocess.run(
+        [str(ROOT / "install.sh"), "client", "--host", "none", "--dry-run"],
+        cwd=ROOT,
+        env=base_env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert (
+        f"uv tool install --force --reinstall --python {build_plugin.UVX_PYTHON} --find-links"
+        in default_result.stdout
+    )
+
+    override_result = subprocess.run(
+        [str(ROOT / "install.sh"), "client", "--host", "none", "--dry-run"],
+        cwd=ROOT,
+        env={**base_env, "DOCGRAPH_PYTHON": "3.99"},
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert (
+        "uv tool install --force --reinstall --python 3.99 --find-links" in override_result.stdout
+    )
+
+
+def test_build_plugin_dry_run_forwards_tool_and_local_bin_dir_only_when_set(
+    tmp_path: Path,
+) -> None:
+    base_env = {
+        k: v
+        for k, v in os.environ.items()
+        if k not in ("DOCGRAPH_TOOL_BIN_DIR", "DOCGRAPH_LOCAL_BIN_DIR")
+    }
+
+    unset_result = subprocess.run(
+        [str(ROOT / "install.sh"), "local", "--skip-cli", "--host", "codex", "--dry-run"],
+        cwd=ROOT,
+        env=base_env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert "--tool-bin-dir" not in unset_result.stdout
+    assert "--local-bin-dir" not in unset_result.stdout
+
+    tool_bin = str(tmp_path / "tool-bin")
+    local_bin = str(tmp_path / "local-bin")
+    set_result = subprocess.run(
+        [str(ROOT / "install.sh"), "local", "--skip-cli", "--host", "codex", "--dry-run"],
+        cwd=ROOT,
+        env={
+            **base_env,
+            "DOCGRAPH_TOOL_BIN_DIR": tool_bin,
+            "DOCGRAPH_LOCAL_BIN_DIR": local_bin,
+        },
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert f"--tool-bin-dir {tool_bin}" in set_result.stdout
+    assert f"--local-bin-dir {local_bin}" in set_result.stdout
 
 
 def test_publish_wheel_builds_when_none_is_published(tmp_path: Path) -> None:
@@ -438,6 +512,37 @@ def test_install_script_stops_when_claude_marketplace_add_fails(tmp_path: Path) 
     log = log_path.read_text(encoding="utf-8")
     assert "plugin marketplace add" in log
     assert "plugin install --scope user docgraph@docgraph-local" not in log
+
+
+def test_install_script_surfaces_missing_entry_point_failure_comprehensibly(
+    tmp_path: Path,
+) -> None:
+    # C3: a manifest naming a missing entry point is a build failure, not a runtime
+    # mystery. build_plugin.py raises ValueError, uncaught, naming the exact missing path
+    # and the fix; install.sh's build_plugin() must not swallow or obscure that message.
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    _fake_executable(bin_dir / "codex")
+    empty_bin_dir = tmp_path / "empty-local-bin"
+    empty_bin_dir.mkdir()
+    env = {
+        **os.environ,
+        "PATH": f"{bin_dir}:{os.environ['PATH']}",
+        "DOCGRAPH_LOCAL_BIN_DIR": str(empty_bin_dir),
+    }
+
+    result = subprocess.run(
+        [str(ROOT / "install.sh"), "local", "--skip-cli", "--host", "codex"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode != 0
+    assert "missing installed MCP entry point" in result.stderr
+    assert str(empty_bin_dir / "docgraph-mcp") in result.stderr
+    assert "uv sync --project" in result.stderr
 
 
 def test_install_script_bridge_dry_run_replaces_all_variants_for_both_hosts() -> None:

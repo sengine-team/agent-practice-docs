@@ -24,7 +24,11 @@ Options:
   --host auto|none|codex|claude|both
                         Host plugin to install after CLI install (default: auto).
                         auto reinstalls into whichever host CLIs are on PATH.
-  --skip-cli            Only build/install host plugins.
+  --skip-cli            Only build/install host plugins. Required in a fleet container: the
+                        manifest now launches the installed docgraph-mcp entry point
+                        directly, and this script's client-mode --force --reinstall is
+                        unversioned, so skipping it is what keeps it from silently replacing
+                        shared-devtools' hash-verified pinned install of docgraph-mcp.
   --ref REF             Repo semver tag or full commit SHA (default: v<pyproject version>).
   --repo-url URL        Repo URL for repo-pinned installs.
   --wheel-dir DIR       Shared dir holding the published base wheel (client mode).
@@ -40,6 +44,13 @@ Environment:
   DOCGRAPH_REPO_REF     Git semver tag or full commit SHA for repo-pinned installs.
   DOCGRAPH_REPO_URL     GitHub HTTPS URL or git+ URL.
   DOCGRAPH_WHEEL_DIR    Shared dir for the published base wheel (client mode / --publish-wheel).
+  DOCGRAPH_TOOL_BIN_DIR Override the client-mode bin dir holding the installed docgraph-mcp
+                        entry point (default: resolved via `uv tool dir --bin`).
+  DOCGRAPH_LOCAL_BIN_DIR
+                        Override the local-mode bin dir holding the checkout's installed
+                        docgraph-mcp entry point (default: <checkout>/.venv/bin).
+  DOCGRAPH_PYTHON       Interpreter pin for the client-mode `uv tool install` (default:
+                        3.13; must match scripts/build_plugin.py's UVX_PYTHON).
   DOCGRAPH_BIN_DIR      Where bridge mode places the forwarding docgraph shim
                         (default: ~/.local/bin).
 EOF
@@ -57,6 +68,8 @@ SKIP_REF_CHECK=0
 DOCGRAPH_REPO_URL="${DOCGRAPH_REPO_URL:-https://github.com/sengine-team/docgraph-mcp}"
 DOCGRAPH_REPO_REF="${DOCGRAPH_REPO_REF:-v$(project_version)}"
 DOCGRAPH_WHEEL_DIR="${DOCGRAPH_WHEEL_DIR:-/cache/shared-ai/docgraph-dist}"
+# Mirrors scripts/build_plugin.py's UVX_PYTHON; a test asserts the two stay equal.
+DOCGRAPH_PYTHON="${DOCGRAPH_PYTHON:-3.13}"
 PUBLISH_WHEEL=0
 
 if [ "${1:-}" = "local" ] || [ "${1:-}" = "repo" ] || [ "${1:-}" = "client" ] || [ "${1:-}" = "bridge" ]; then
@@ -181,8 +194,19 @@ install_cli() {
 
   if [ "$MODE" = "client" ]; then
     # Base (torch-free) CLI from the owner-published wheel. --find-links resolves
-    # docgraph-mcp from the wheel; base deps come from the shared uv cache / PyPI.
-    run_cmd uv tool install --force --reinstall --find-links "$DOCGRAPH_WHEEL_DIR" docgraph-mcp
+    # docgraph-mcp from the wheel; base deps come from the shared uv cache / PyPI. --python
+    # pins the interpreter (DOCGRAPH_PYTHON default above) so the installed entry point
+    # never lands on a stray uv-managed <3.13, mirroring build_plugin.py's UVX_PYTHON.
+    #
+    # D8: on the fleet this branch must not run. setup-plugins.sh installs docgraph-mcp via
+    # shared-devtools' SHA-256-verified pinned install (shell/docgraph/install-docgraph.sh),
+    # and the manifest this script builds now launches that installed entry point directly.
+    # This --force --reinstall is unversioned, so running it here would silently replace the
+    # hash-verified install with an unpinned one. --skip-cli is what prevents that; it is
+    # required, not optional, whenever a fleet container's docgraph-mcp install must be
+    # left alone.
+    run_cmd uv tool install --force --reinstall --python "$DOCGRAPH_PYTHON" \
+      --find-links "$DOCGRAPH_WHEEL_DIR" docgraph-mcp
     return
   fi
 
@@ -221,13 +245,28 @@ publish_wheel() {
 build_plugin() {
   host="$1"
   target="$ROOT/dist/${host}-${MODE}"
-  run_cmd uv run python "$ROOT/scripts/build_plugin.py" \
-    --host "$host" \
+  # scripts/build_plugin.py raises ValueError, uncaught, naming the exact missing
+  # docgraph-mcp path and the install command that creates it when client/local mode's
+  # entry point is not installed yet (e.g. `make install-claude-plugin-client` on a machine
+  # that never ran `uv tool install docgraph-mcp`). That is the missing-entry-point
+  # verification working as intended, not a bug; this function does not swallow it, so the
+  # traceback's final line (the actual error) reaches this script's stderr unchanged.
+  set -- --host "$host" \
     --mode "$MODE" \
     --target "$target" \
     --repo-url "$DOCGRAPH_REPO_URL" \
     --repo-ref "$DOCGRAPH_REPO_REF" \
     --wheel-dir "$DOCGRAPH_WHEEL_DIR"
+  # --tool-bin-dir / --local-bin-dir are forwarded only when explicitly overridden; the
+  # default path lets build_plugin.py auto-resolve the tool bin dir (`uv tool dir --bin`)
+  # or the checkout venv bin dir itself. (D2)
+  if [ -n "${DOCGRAPH_TOOL_BIN_DIR:-}" ]; then
+    set -- "$@" --tool-bin-dir "$DOCGRAPH_TOOL_BIN_DIR"
+  fi
+  if [ -n "${DOCGRAPH_LOCAL_BIN_DIR:-}" ]; then
+    set -- "$@" --local-bin-dir "$DOCGRAPH_LOCAL_BIN_DIR"
+  fi
+  run_cmd uv run python "$ROOT/scripts/build_plugin.py" "$@"
 }
 
 prewarm_plugin_env() {
