@@ -74,6 +74,19 @@ Level: I1
 
 ## In-flight work
 
+- **Client and local MCP no longer hold the shared uv cache lock, but the cache is
+  still not prunable.** Client and local plugin manifests now name an installed
+  console script by absolute path instead of `uv run` / `uvx`, so no uv process
+  outlives the launch. See the
+  [spec](../specs/2026-08-03-mcp-launch-without-uv-cache-lock.md) and
+  [plan](../plans/2026-08-04-mcp-launch-without-uv-cache-lock.md). Two things still
+  block a clean `uv cache prune`. The agentic-docs-maintainer MCP server runs in the same
+  container and still launches through `uv run`; that side needs a matching change.
+  And existing fleet containers keep launching through `uvx` until their client
+  plugins are rebuilt — the plugin is rebuilt from a commit-pinned source cache, so
+  `DOCGRAPH_COMMIT` in `shared-devtools/shell/docgraph/docgraph-pins.sh` must bump
+  and `setup-plugins.sh` must rerun before the new manifest reaches them. Shipping
+  this change does not fix a running container.
 - **Shared semantic daemon: product phase shipped, host phase outstanding.** The
   [supervision design](../specs/2026-07-18-shared-semantic-daemon-supervision.md)
   splits into a product phase and a host phase. The

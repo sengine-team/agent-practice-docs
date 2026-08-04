@@ -74,9 +74,16 @@ targets, or `./install.sh`; those commands generate minimal `dist/claude-*` and
 development installs do not depend on a published tag or copy the whole repo.
 The MCP server initializes lazily after the host handshake, and generated plugin
 manifests include extended startup/tool timeouts for first semantic indexing work.
-Local plugin MCP entries run `uv run --project <checkout> --extra semantic
-docgraph-mcp` so Codex and Claude execute the checkout source directly instead
-of reusing an older cached wheel with the same project version.
+Local and client plugin MCP entries name an installed console script by absolute
+path — `<checkout>/.venv/bin/docgraph-mcp` for local, the uv tool bin directory
+for client — and pass no arguments. The checkout is still what executes, because
+`.venv` holds an editable install of it; the semantic stack comes from the
+`semantic` dependency group, which `dev` includes, so any `uv sync` or `uv run`
+already installs it. Naming the script rather than `uv run` keeps uv out of the
+running server: every live uv process holds a shared lock on the uv cache, which
+blocks `uv cache prune` for as long as the editor session stays open. Repo-pinned
+entries still launch through `uvx`, because that is where a consumer's version
+pin lives.
 
 To verify generated local MCP startup without a host reload:
 
