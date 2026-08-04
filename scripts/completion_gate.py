@@ -76,11 +76,14 @@ def _json_object(path: Path) -> dict[str, object] | None:
 
 
 def _docgraph_cli_command(command: str, args: list[str]) -> list[str] | None:
-    if command not in {"uv", "uvx"}:
-        return None
-    if not args or args[-1] != _PACKAGE_COMMAND:
-        return None
-    return [command, *args[:-1], _CLI_COMMAND]
+    if command in {"uv", "uvx"}:
+        if not args or args[-1] != _PACKAGE_COMMAND:
+            return None
+        return [command, *args[:-1], _CLI_COMMAND]
+    command_path = Path(command)
+    if command_path.is_absolute() and command_path.name == _PACKAGE_COMMAND and args == []:
+        return [str(command_path.with_name(_CLI_COMMAND))]
+    return None
 
 
 def docgraph_command_from_plugin(plugin_root: Path) -> list[str] | None:
