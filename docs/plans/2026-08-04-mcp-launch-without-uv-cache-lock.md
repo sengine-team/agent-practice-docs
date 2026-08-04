@@ -1,5 +1,5 @@
 ---
-Status: draft
+Status: active
 Owner: docgraph deployment
 Created: 2026-08-04
 Last verified: 2026-08-04
@@ -12,7 +12,7 @@ Level: I1
 ## Agent Index
 
 - **Kind:** plan
-- **Status:** draft
+- **Status:** active
 - **Level:** I1
 - **Last verified:** 2026-08-04
 - **Audience:** how-to
