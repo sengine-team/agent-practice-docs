@@ -22,6 +22,17 @@ Level: I1
 
 ## Active bets
 
+- **MCP launch without the shared uv cache lock** (`accepted`, 2026-08-03) — client
+  and local plugin manifests name an installed console script by absolute path
+  instead of `uvx` / `uv run`, so no uv process outlives the launch and the shared uv
+  cache stays prunable. See the
+  [accepted spec](../specs/2026-08-03-mcp-launch-without-uv-cache-lock.md) and
+  [implementation plan](../plans/2026-08-04-mcp-launch-without-uv-cache-lock.md).
+  Code landed on 2026-08-04 and every repo gate passes. The bet stays **active**
+  because rollout is not done: fleet containers keep the old `uvx` manifest until
+  `DOCGRAPH_COMMIT` in shared-devtools bumps, the agentic-docs-maintainer MCP server in the
+  same container still launches through `uv run`, and the spec's three host-side
+  checks (exclusive lock, cleanup worker, restart after prune) are unrun.
 - **Shared semantic daemon supervision** (`accepted`, 2026-07-18) — repair the
   existing systemd user deployment so it selects the `_dc-docgraph-mcp` owner,
   recreates or restarts that container without VS Code, warms only after daemon

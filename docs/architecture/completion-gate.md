@@ -37,9 +37,14 @@ blocks the stop (exit 2) only on a **newly introduced** `dangling`, surfacing ne
 blocking — pre-existing debt never blocks. It honors `stop_hook_active` to avoid
 loops and degrades to non-blocking on any missing-snapshot/git/docgraph error. The
 hook derives the docgraph CLI runner from the installed plugin manifest, translating
-the `docgraph-mcp` MCP server entry point to the `docgraph` CLI entry point, so
-local plugin installs use `uv run --project <checkout> ... docgraph` and
-repo-pinned installs use `uvx --from <pin> docgraph`. The script is stdlib-only;
+the `docgraph-mcp` MCP server entry point to the `docgraph` CLI entry point. Local
+and client installs name an installed console script by absolute path, so the hook
+uses the sibling `<same dir>/docgraph`; repo-pinned installs use
+`uvx --from <pin> docgraph`. The `uv run --project <checkout> ... docgraph`
+translation is kept for plugin caches still holding a pre-2026-08-04 manifest.
+Losing a translation is not a loud failure — the hook falls back to a bare
+`docgraph` on `PATH`, which is a silently wrong version where one exists and an
+empty gate payload where one does not. The script is stdlib-only;
 `scripts/build_plugin.py` (`_copy_hooks`) packages both files into the plugin
 artifact.
 

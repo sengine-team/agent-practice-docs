@@ -113,13 +113,19 @@ def test_root_claude_marketplace_is_not_repo_root_source() -> None:
     assert not (ROOT / ".claude-plugin" / "marketplace.json").exists()
 
 
-def test_client_mode_plugin_uses_find_links_base_wheel(tmp_path: Path) -> None:
-    """Client mode wires the MCP server to the owner-published base wheel.
+def test_client_mode_plugin_names_installed_entry_point(tmp_path: Path) -> None:
+    """Client mode wires the MCP server to an already-installed console script.
 
-    Isolated client containers cannot reach the private repo, so the command must
-    resolve docgraph-mcp from a shared --find-links dir (no git, no [semantic]/torch).
+    Isolated client containers cannot reach the private repo, and no uv process may
+    outlive the launch, so the command must be the absolute path to a `uv tool install`ed
+    `docgraph-mcp` entry point rather than a `uvx` invocation.
     """
-    wheel_dir = "/cache/shared-ai/docgraph-dist"
+    tool_bin_dir = tmp_path / "tool-bin"
+    tool_bin_dir.mkdir()
+    entry_point = tool_bin_dir / "docgraph-mcp"
+    entry_point.write_text("#!/usr/bin/env sh\necho docgraph-mcp\n", encoding="utf-8")
+    entry_point.chmod(0o755)
+
     for host in ("codex", "claude"):
         target = tmp_path / f"{host}-client"
         manifest_dir = ".codex-plugin" if host == "codex" else ".claude-plugin"
@@ -130,25 +136,98 @@ def test_client_mode_plugin_uses_find_links_base_wheel(tmp_path: Path) -> None:
             local_source=ROOT,
             repo_url="https://github.com/sengine-team/docgraph-mcp",
             repo_ref=f"v{PLUGIN_VERSION}",
-            wheel_dir=wheel_dir,
+            tool_bin_dir=str(tool_bin_dir),
             cachebuster=None,
         )
         manifest = load_json_object(target / "plugins" / "docgraph" / manifest_dir / "plugin.json")
         server = json_object(json_object(manifest["mcpServers"])["docgraph"])
-        assert server["command"] == "uvx"
-        assert json_list(server["args"]) == [
-            "--python",
-            "3.13",
-            "--find-links",
-            wheel_dir,
-            "--from",
-            "docgraph-mcp",
-            "docgraph-mcp",
-        ]
-        # No repo dependency and no torch extra in the client command.
-        joined = " ".join(json_string(arg) for arg in json_list(server["args"]))
-        assert "git+" not in joined
-        assert "[semantic]" not in joined
+        assert server["command"] == str(entry_point)
+        assert json_list(server["args"]) == []
+
+        env = json_object(server["env"])
+        assert env == {
+            "DOCGRAPH_EMBED_SOCKET_DIR": "/cache/shared-ai/embed-daemon",
+            "DOCGRAPH_EMBED_SOCKET_ID": "shared-gpu",
+            "DOCGRAPH_EMBED_DEVICE": "auto",
+            "DOCGRAPH_SEMANTIC_MODE": "daemon",
+            "DOCGRAPH_EMBED_CONNECT_ONLY": "1",
+            "DOCGRAPH_EMBED_CONNECT_WAIT_SEC": "30",
+        }
+
+        # No uv process is launched to serve the client-mode MCP server.
+        blob = json.dumps(manifest)
+        assert "uvx" not in blob
+        assert '"command": "uv"' not in blob
+        assert "git+" not in blob
+        assert "[semantic]" not in blob
+
+
+def test_client_mode_missing_entry_point_names_the_path_and_install_command(
+    tmp_path: Path,
+) -> None:
+    empty_bin_dir = tmp_path / "empty-tool-bin"
+    empty_bin_dir.mkdir()
+
+    with pytest.raises(ValueError, match=re.escape(str(empty_bin_dir / "docgraph-mcp"))) as excinfo:
+        build_plugin.build_plugin(
+            host="claude",
+            mode="client",
+            target=tmp_path / "claude-client",
+            local_source=ROOT,
+            repo_url="https://github.com/sengine-team/docgraph-mcp",
+            repo_ref=f"v{PLUGIN_VERSION}",
+            tool_bin_dir=str(empty_bin_dir),
+            cachebuster=None,
+        )
+    assert "uv tool install docgraph-mcp" in str(excinfo.value)
+
+
+def test_local_mode_missing_entry_point_names_the_path_and_install_command(
+    tmp_path: Path,
+) -> None:
+    empty_bin_dir = tmp_path / "empty-local-bin"
+    empty_bin_dir.mkdir()
+
+    with pytest.raises(ValueError, match=re.escape(str(empty_bin_dir / "docgraph-mcp"))) as excinfo:
+        build_plugin.build_plugin(
+            host="claude",
+            mode="local",
+            target=tmp_path / "claude-local",
+            local_source=ROOT,
+            repo_url="https://github.com/sengine-team/docgraph-mcp",
+            repo_ref="v0.2.3",
+            local_bin_dir=str(empty_bin_dir),
+            cachebuster=None,
+        )
+    assert "uv sync --project" in str(excinfo.value)
+
+
+@pytest.mark.parametrize("mode", ["local", "client"])
+def test_client_and_local_manifests_never_name_uv_or_uvx(tmp_path: Path, mode: str) -> None:
+    """Neither client nor local mode may launch through a uv process (spec Testing step 2)."""
+    tool_bin_dir: str | None = None
+    if mode == "client":
+        client_tool_bin_dir = tmp_path / "tool-bin"
+        client_tool_bin_dir.mkdir()
+        (client_tool_bin_dir / "docgraph-mcp").write_text("#!/usr/bin/env sh\n", encoding="utf-8")
+        tool_bin_dir = str(client_tool_bin_dir)
+
+    target = tmp_path / f"claude-{mode}"
+    build_plugin.build_plugin(
+        host="claude",
+        mode=mode,
+        target=target,
+        local_source=ROOT,
+        repo_url="https://github.com/sengine-team/docgraph-mcp",
+        repo_ref=f"v{PLUGIN_VERSION}",
+        tool_bin_dir=tool_bin_dir,
+        cachebuster=None,
+    )
+    manifest = load_json_object(target / "plugins" / "docgraph" / ".claude-plugin" / "plugin.json")
+    server = json_object(json_object(manifest["mcpServers"])["docgraph"])
+    assert server["command"] not in {"uv", "uvx"}
+    assert Path(json_string(server["command"])).is_absolute()
+    assert json_list(server["args"]) == []
 
 
 @pytest.mark.parametrize("mode", ["local", "repo"])

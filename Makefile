@@ -220,7 +220,7 @@ mcp-dogfood-codex-local: build-codex-plugin-local ## Dogfood generated local Cod
 		--cwd "$(CURDIR)" \
 		--call-find-docs \
 		--find-query "repo-wide doc discovery" \
-		--expect-path docs/superpowers/specs/2026-06-24-repo-wide-doc-discovery-design.md \
+		--expect-path docs/architecture/discovery-indexing.md \
 		--expect-backend hybrid
 
 mcp-dogfood-claude-local: build-claude-plugin-local ## Dogfood generated local Claude MCP against this repo
@@ -229,7 +229,7 @@ mcp-dogfood-claude-local: build-claude-plugin-local ## Dogfood generated local C
 		--cwd "$(CURDIR)" \
 		--call-find-docs \
 		--find-query "repo-wide doc discovery" \
-		--expect-path docs/superpowers/specs/2026-06-24-repo-wide-doc-discovery-design.md \
+		--expect-path docs/architecture/discovery-indexing.md \
 		--expect-backend hybrid
 
 build: ## Build Python distribution packages

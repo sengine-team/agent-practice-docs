@@ -276,7 +276,15 @@ def test_snapshot_main_degrades_when_docgraph_path_is_file(tmp_path: Path) -> No
     assert result.returncode == 0, result.stderr
 
 
-def test_docgraph_command_uses_local_plugin_mcp_project(tmp_path: Path) -> None:
+def test_docgraph_command_uses_legacy_uv_run_project_shape(tmp_path: Path) -> None:
+    """Coverage of the pre-entry-point local-mode manifest (``uv run --project ...``).
+
+    Renamed from ``test_docgraph_command_uses_local_plugin_mcp_project``: once the
+    builder emits the installed-entry-point shape for local mode (a later task), this
+    ``uv run --project`` shape is no longer what "local" produces — it is only a cached
+    older manifest that must still translate (Task 2 Decisions, legacy `uv`/`uvx`
+    branch).
+    """
     plugin_root = tmp_path / "plugin"
     manifest_dir = plugin_root / ".codex-plugin"
     manifest_dir.mkdir(parents=True)
@@ -308,6 +316,67 @@ def test_docgraph_command_uses_local_plugin_mcp_project(tmp_path: Path) -> None:
         "--extra",
         "semantic",
         "docgraph",
+    ]
+
+
+def test_docgraph_command_uses_client_entry_point_shape(tmp_path: Path) -> None:
+    """Client-mode manifest shape: an absolute tool-bin path, empty args.
+
+    Why this matters: without the entry-point branch in ``_docgraph_cli_command``,
+    ``docgraph_command_from_plugin`` returns ``None`` for this shape and
+    ``_docgraph_commands`` falls back to a bare ``docgraph`` on ``PATH``. In a fleet
+    client container that binary *does* exist — shared-devtools installs it beside
+    ``docgraph-mcp`` — so the fallback would silently run whatever version happens to be
+    on ``PATH`` instead of the manifest-pinned one, rather than crashing. In an
+    environment that lacks a bare ``docgraph`` on ``PATH`` at all, the fallback instead
+    hits ``FileNotFoundError`` -> ``(127, "")`` -> ``json.loads("{}")`` -> the gate
+    silently stops gating. Both outcomes are wrong; this test pins the derivation that
+    avoids both.
+    """
+    plugin_root = tmp_path / "plugin"
+    manifest_dir = plugin_root / ".claude-plugin"
+    manifest_dir.mkdir(parents=True)
+    manifest_dir.joinpath("plugin.json").write_text(
+        json.dumps(
+            {
+                "mcpServers": {
+                    "docgraph": {
+                        "command": "/home/local-contributor/.local/bin/docgraph-mcp",
+                        "args": [],
+                    }
+                }
+            }
+        )
+    )
+
+    assert docgraph_command_from_plugin(plugin_root) == ["/home/local-contributor/.local/bin/docgraph"]
+
+
+def test_docgraph_command_uses_local_entry_point_shape(tmp_path: Path) -> None:
+    """Local-mode manifest shape: an absolute ``.venv/bin`` path, empty args.
+
+    See ``test_docgraph_command_uses_client_entry_point_shape`` for why a missing
+    translation here is a silent problem, not a crash, when a bare ``docgraph`` happens
+    to be on ``PATH``.
+    """
+    plugin_root = tmp_path / "plugin"
+    manifest_dir = plugin_root / ".codex-plugin"
+    manifest_dir.mkdir(parents=True)
+    manifest_dir.joinpath("plugin.json").write_text(
+        json.dumps(
+            {
+                "mcpServers": {
+                    "docgraph": {
+                        "command": "/workspaces/docgraph-mcp/.venv/bin/docgraph-mcp",
+                        "args": [],
+                    }
+                }
+            }
+        )
+    )
+
+    assert docgraph_command_from_plugin(plugin_root) == [
+        "/workspaces/docgraph-mcp/.venv/bin/docgraph"
     ]
 
 

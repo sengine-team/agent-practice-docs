@@ -32,6 +32,9 @@ REQUIRED_HOOK_FILES = (
 def main() -> int:
     errors: list[str] = []
     _validate_source_plugins(errors)
+    # D9: client and bridge artifacts are intentionally not validated here. Validating a
+    # client build requires a real installed entry point in the build environment, which CI
+    # cannot assume.
     for host in ("codex", "claude"):
         for mode in ("local", "repo"):
             _validate_staged_marketplace(host=host, mode=mode, errors=errors)
@@ -55,12 +58,14 @@ def _validate_source_plugins(errors: list[str]) -> None:
         ROOT / ".codex-plugin" / "plugin.json",
         plugin_root=ROOT,
         expect_skills=True,
+        mode=None,
         errors=errors,
     )
     _validate_manifest(
         ROOT / ".claude-plugin" / "plugin.json",
         plugin_root=ROOT,
         expect_skills=False,
+        mode=None,
         errors=errors,
     )
 
@@ -82,6 +87,7 @@ def _validate_staged_marketplace(*, host: str, mode: str, errors: list[str]) -> 
             plugin_root / ".codex-plugin" / "plugin.json",
             plugin_root=plugin_root,
             expect_skills=True,
+            mode=mode,
             errors=errors,
         )
     else:
@@ -91,6 +97,7 @@ def _validate_staged_marketplace(*, host: str, mode: str, errors: list[str]) -> 
             plugin_root / ".claude-plugin" / "plugin.json",
             plugin_root=plugin_root,
             expect_skills=False,
+            mode=mode,
             errors=errors,
         )
     _validate_hook_payload(plugin_root, errors)
@@ -139,6 +146,7 @@ def _validate_manifest(
     *,
     plugin_root: Path,
     expect_skills: bool,
+    mode: str | None,
     errors: list[str],
 ) -> None:
     manifest = _read_json(path, errors)
@@ -160,7 +168,7 @@ def _validate_manifest(
     server = _json_object(mcp_servers.get(PLUGIN_NAME), f"{path} docgraph MCP server", errors)
     if server is None:
         return
-    _validate_mcp_server(server, path, errors)
+    _validate_mcp_server(server, path, mode, errors)
 
 
 def _validate_skill_payload(plugin_root: Path, errors: list[str]) -> None:
@@ -218,15 +226,15 @@ def extract_skill_process_docs(plugin_root: Path, errors: list[str]) -> set[str]
     return references
 
 
-def _validate_mcp_server(server: JsonObject, path: Path, errors: list[str]) -> None:
+def _validate_mcp_server(
+    server: JsonObject, path: Path, mode: str | None, errors: list[str]
+) -> None:
     command = server.get("command")
-    _expect(command in {"uv", "uvx"}, f"{path} MCP command must be uv or uvx", errors)
     args = _json_list(server.get("args"), f"{path} MCP args", errors)
     if args is None:
         return
     arg_strings = [item for item in args if isinstance(item, str)]
     _expect(len(arg_strings) == len(args), f"{path} MCP args must be strings", errors)
-    _expect(arg_strings[-1:] == ["docgraph-mcp"], f"{path} MCP args must run docgraph-mcp", errors)
     _expect(
         server.get("startup_timeout_sec") == MCP_STARTUP_TIMEOUT_SEC,
         f"{path} MCP startup_timeout_sec must be {MCP_STARTUP_TIMEOUT_SEC}",
@@ -238,9 +246,45 @@ def _validate_mcp_server(server: JsonObject, path: Path, errors: list[str]) -> N
         errors,
     )
     if command == "uv":
+        _expect(
+            arg_strings[-1:] == ["docgraph-mcp"], f"{path} MCP args must run docgraph-mcp", errors
+        )
         _validate_local_uv_args(arg_strings, path, errors)
     elif command == "uvx":
+        _expect(
+            arg_strings[-1:] == ["docgraph-mcp"], f"{path} MCP args must run docgraph-mcp", errors
+        )
         _validate_repo_uvx_args(arg_strings, path, errors)
+    else:
+        _validate_entry_point_command(command, arg_strings, mode, path, errors)
+
+
+def _validate_entry_point_command(
+    command: JsonValue | None,
+    arg_strings: list[str],
+    mode: str | None,
+    path: Path,
+    errors: list[str],
+) -> None:
+    if not isinstance(command, str):
+        errors.append(f"{path} MCP command must be uv, uvx, or an installed docgraph-mcp path")
+        return
+    command_path = Path(command)
+    _expect(command_path.is_absolute(), f"{path} MCP command must be an absolute path", errors)
+    _expect(
+        command_path.name == "docgraph-mcp",
+        f"{path} MCP command must be an installed docgraph-mcp entry point",
+        errors,
+    )
+    _expect(
+        arg_strings == [], f"{path} MCP args must be empty for an installed entry point", errors
+    )
+    if mode == "local":
+        _expect(
+            command_path.is_relative_to(ROOT),
+            f"{path} local MCP command must be under {ROOT}",
+            errors,
+        )
 
 
 def _validate_local_uv_args(arg_strings: list[str], path: Path, errors: list[str]) -> None:
