@@ -298,9 +298,16 @@ iterates local and repo only, so the mode this spec exists to change is the one 
 validator never inspects. Extending the loop needs a real installed entry point in the build
 environment, which CI cannot assume. Left as follow-up.
 
-**A second lock holder remains.** The agentic-docs-maintainer MCP server runs in the same container and
-launches through `uv run`. The cache still cannot be pruned until that side changes too. A matching
-spec in the agentic-docs-maintainer repo covers it, and neither change alone clears the lock.
+**A second lock holder remains, in a different container.** The agentic-docs-maintainer MCP server launches
+through `uv run`. The cache still cannot be pruned until that side changes too. A matching spec in
+the agentic-docs-maintainer repo covers it, and neither change alone clears the lock.
+
+The lock is host-wide rather than per-container, which is why a holder anywhere blocks the prune.
+`/cache/uv` is a bind mount of a single host directory that every devcontainer on the machine
+shares; verified on 2026-08-04 as `/caches/uv` on `/dev/md126p6`. The docgraph-mcp devcontainer
+runs no agentic-docs-maintainer process — checked the same day, where the only live uv process was this
+server in client mode. The agentic-docs-maintainer claim describes a separate container and is not
+verifiable from inside this one.
 
 **Bridge mode may make this moot for host clients.** Host-side Claude and Codex are moving to the
 container bridge, which already avoids uvx. This spec still matters for in-container clients,
