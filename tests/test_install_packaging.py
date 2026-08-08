@@ -630,12 +630,95 @@ def test_install_script_bridge_really_invokes_host_clis_and_builds_wrapper_manif
     # The real build produced bridge manifests that launch the host wrapper.
     for host, manifest_dir in (("codex", ".codex-plugin"), ("claude", ".claude-plugin")):
         manifest = load_json_object(
-            ROOT / "dist" / f"{host}-bridge" / "plugins" / "docgraph" / manifest_dir / "plugin.json"
+            Path(env["DOCGRAPH_DIST_DIR"])
+            / f"{host}-bridge"
+            / "plugins"
+            / "docgraph"
+            / manifest_dir
+            / "plugin.json"
         )
         server = json_object(json_object(manifest["mcpServers"])["docgraph"])
         assert server["command"] == "/home/user/.local/bin/docgraph-host-bridge"
         assert json_list(server["args"]) == ["mcp"]
         assert "env" not in server
+
+
+def _checkout_dist_snapshot() -> dict[str, tuple[int, int]]:
+    """Every file under the checkout's dist/, with size and mtime."""
+    dist = ROOT / "dist"
+    if not dist.is_dir():
+        return {}
+    return {
+        str(path.relative_to(dist)): (path.stat().st_size, path.stat().st_mtime_ns)
+        for path in sorted(dist.rglob("*"))
+        if path.is_file()
+    }
+
+
+def test_real_install_run_leaves_the_checkout_dist_untouched(tmp_path: Path) -> None:
+    """The suite must not rewrite the marketplace artifacts a live session is reading.
+
+    install.sh built into $ROOT/dist unconditionally and these real, non-dry-run
+    install tests run with cwd=ROOT, so `make test` rewrote dist/claude-bridge and
+    dist/codex-bridge in place. Those are the marketplace roots a running Claude or
+    Codex session loads the plugin from. Running the suite inside a container
+    therefore stamped container paths into the artifacts the host was using, which
+    is how a SessionStart hook ended up pointing at /workspaces/... on the host.
+    """
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    _fake_host_cli_with_plugin_list(
+        bin_dir / "codex", tmp_path / "codex.log", CODEX_PLUGIN_LIST_TEMPLATE.format(mode="bridge")
+    )
+    _fake_host_cli_with_plugin_list(
+        bin_dir / "claude",
+        tmp_path / "claude.log",
+        CLAUDE_PLUGIN_LIST_TEMPLATE.format(mode="bridge"),
+    )
+    _fake_bridge_wrapper(bin_dir / "docgraph-host-bridge", tmp_path / "wrapper.log")
+    env = {
+        **os.environ,
+        "PATH": f"{bin_dir}:{os.environ['PATH']}",
+        "DOCGRAPH_BIN_DIR": str(tmp_path / "shim-bin"),
+    }
+
+    before = _checkout_dist_snapshot()
+    result = subprocess.run(  # noqa: S603
+        [str(ROOT / "install.sh"), "bridge", "--host", "both"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+
+    assert _checkout_dist_snapshot() == before
+    built = Path(env["DOCGRAPH_DIST_DIR"])
+    assert (built / "codex-bridge" / "plugins" / "docgraph" / "hooks" / "hooks.json").is_file()
+    assert (built / "claude-bridge" / "plugins" / "docgraph" / "hooks" / "hooks.json").is_file()
+
+
+def test_make_plugin_build_leaves_the_checkout_dist_untouched() -> None:
+    """The Makefile build targets stage artifacts too, and hardcoded dist/ paths.
+
+    install.sh is not the only writer: `make build-plugins-local` and
+    `make build-plugins-repo` pass --target dist/<host>-<mode> literally, and a test
+    runs both from the checkout. One staging location has to answer to one setting,
+    or the next writer reintroduces this.
+    """
+    before = _checkout_dist_snapshot()
+    subprocess.run(  # noqa: S603
+        ["make", "build-plugins-local"],  # noqa: S607
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert _checkout_dist_snapshot() == before
+    built = Path(os.environ["DOCGRAPH_DIST_DIR"])
+    assert (built / "codex-local" / "plugins" / "docgraph" / "hooks" / "hooks.json").is_file()
+    assert (built / "claude-local" / "plugins" / "docgraph" / "hooks" / "hooks.json").is_file()
 
 
 CODEX_PLUGIN_LIST_TEMPLATE = """Marketplace `docgraph-{mode}`

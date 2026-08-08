@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -70,8 +71,18 @@ def _validate_source_plugins(errors: list[str]) -> None:
     )
 
 
+def _dist_dir() -> Path:
+    """Where the build targets staged their artifacts.
+
+    Reads the same DOCGRAPH_DIST_DIR that install.sh and the Makefile honour, so the
+    validator looks where the build actually wrote rather than assuming dist/.
+    """
+    override = os.environ.get("DOCGRAPH_DIST_DIR")
+    return Path(override) if override else ROOT / "dist"
+
+
 def _validate_staged_marketplace(*, host: str, mode: str, errors: list[str]) -> None:
-    target = ROOT / "dist" / f"{host}-{mode}"
+    target = _dist_dir() / f"{host}-{mode}"
     plugin_root = target / "plugins" / PLUGIN_NAME
     _expect((target / ".docgraph-plugin-build").is_file(), f"{target} missing build marker", errors)
     _expect(
