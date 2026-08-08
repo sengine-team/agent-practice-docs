@@ -4,7 +4,6 @@ import argparse
 import json
 import os
 import re
-import shlex
 import shutil
 import subprocess
 import sys
@@ -12,9 +11,10 @@ import time
 import tomllib
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
-from docgraph.type_defs import JsonObject
+if TYPE_CHECKING:
+    from docgraph.type_defs import JsonObject
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN_NAME = "docgraph"
@@ -312,7 +312,7 @@ def _mcp_config(
     }
     if env:
         server["env"] = env
-    return cast(JsonObject, {"mcpServers": {PLUGIN_NAME: server}})
+    return cast("JsonObject", {"mcpServers": {PLUGIN_NAME: server}})
 
 
 def _resolve_tool_bin_dir(explicit: str | None) -> Path:
@@ -429,20 +429,28 @@ def _copy_process_docs(plugin_root: Path) -> None:
 def _copy_hooks(plugin_root: Path, *, host: str) -> None:
     hooks_dir = plugin_root / "hooks"
     hooks_dir.mkdir(parents=True, exist_ok=True)
-    _write_json(hooks_dir / "hooks.json", _hook_config(host, plugin_root=plugin_root))
+    _write_json(hooks_dir / "hooks.json", _hook_config(host))
     shutil.copy2(ROOT / "scripts" / "completion_gate.py", hooks_dir / "completion_gate.py")
 
 
-def _hook_config(host: str, *, plugin_root: Path) -> JsonObject:
+def _hook_config(host: str) -> JsonObject:
     if host == "codex":
-        hook_script = str((plugin_root / "hooks" / "completion_gate.py").resolve())
+        # Resolved when the hook runs, not when it is built. One checkout is mounted
+        # at two paths here — containers see /workspaces/..., the host sees the same
+        # files at /mnt/workspace/workspaces/... — so a build-time absolute path works
+        # on exactly one side. A container build wrote /workspaces/... into this hook
+        # and every new Codex session on the host then died with exit 2, because
+        # python3 could not open the file. Codex sets CLAUDE_PLUGIN_ROOT itself, and
+        # runs the command through a shell, so the double quotes keep a path with
+        # spaces intact while still letting the variable expand.
+        hook_script = '"${CLAUDE_PLUGIN_ROOT}/hooks/completion_gate.py"'
         snapshot_hook: JsonObject = {
             "type": "command",
-            "command": f"python3 {shlex.quote(hook_script)} --snapshot",
+            "command": f"python3 {hook_script} --snapshot",
         }
         gate_hook: JsonObject = {
             "type": "command",
-            "command": f"python3 {shlex.quote(hook_script)} --gate",
+            "command": f"python3 {hook_script} --gate",
         }
     elif host == "claude":
         snapshot_hook = {
@@ -458,7 +466,7 @@ def _hook_config(host: str, *, plugin_root: Path) -> JsonObject:
     else:
         raise ValueError(f"unsupported host: {host}")
     return cast(
-        JsonObject,
+        "JsonObject",
         {
             "hooks": {
                 "SessionStart": [{"hooks": [snapshot_hook]}],
@@ -540,13 +548,24 @@ def _validate_repo_ref_shape(repo_ref: str) -> None:
     raise ValueError(f"repo-pinned ref must be a semver tag or full commit SHA: {repo_ref}")
 
 
-def _read_json(path: Path) -> JsonObject:
-    from docgraph.type_defs import is_json_object
+def _reject_json_constant(constant: str) -> object:
+    """json.loads calls this for NaN, Infinity and -Infinity, which are not JSON.
 
-    data: object = json.loads(path.read_text(encoding="utf-8"))
-    if not is_json_object(data):
+    Rejecting them here keeps the strictness the shared is_json_object TypeGuard
+    used to provide, without needing the docgraph package importable. Everything
+    else that guard checked is already guaranteed by json.loads: a parsed object
+    is a dict, its keys are str, and its values are JSON values.
+    """
+    raise TypeError(f"unsupported JSON constant: {constant}")
+
+
+def _read_json(path: Path) -> JsonObject:
+    data: object = json.loads(
+        path.read_text(encoding="utf-8"), parse_constant=_reject_json_constant
+    )
+    if not isinstance(data, dict):
         raise TypeError(f"{path} must contain a JSON object")
-    return data
+    return cast("JsonObject", data)
 
 
 def _write_json(path: Path, data: JsonObject) -> None:

@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
 import tomllib
@@ -404,14 +406,13 @@ def test_codex_completion_gate_hook_command_runs_from_session_cwd(
     session_repo = tmp_path / "session-repo"
     session_repo.mkdir()
 
+    plugin_root = target / "plugins" / "docgraph"
+
     for event in ("SessionStart", "Stop"):
         hook = hooks["hooks"][event][0]["hooks"][0]
         assert "args" not in hook
         assert hook["command"].startswith("python3 ")
-        assert (
-            str(target / "plugins" / "docgraph" / "hooks" / "completion_gate.py") in hook["command"]
-        )
-        assert "${CLAUDE_PLUGIN_ROOT}" not in json.dumps(hook)
+        assert "${CLAUDE_PLUGIN_ROOT}" in hook["command"]
 
     stop_hook = hooks["hooks"]["Stop"][0]["hooks"][0]
     result = subprocess.run(
@@ -422,8 +423,108 @@ def test_codex_completion_gate_hook_command_runs_from_session_cwd(
         capture_output=True,
         shell=True,
         check=False,
+        env={**os.environ, "CLAUDE_PLUGIN_ROOT": str(plugin_root)},
     )
     assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize("mode", ["local", "repo"])
+def test_codex_hook_command_carries_no_build_time_absolute_path(tmp_path: Path, mode: str) -> None:
+    """The Codex hook must not bake in the path the plugin was built at.
+
+    One directory is mounted at two paths here: containers see the checkout at
+    /workspaces/..., the host sees the same files at /mnt/workspace/workspaces/....
+    A build-time absolute path therefore works on exactly one side. A build inside
+    a container wrote /workspaces/... into the SessionStart hook, and on the host
+    python3 could not open that file and exited 2 on every new Codex session.
+    There is no build that satisfies both sides, so the path has to be resolved
+    when the hook runs rather than when it is built.
+    """
+    target = tmp_path / f"codex-{mode}"
+    build_plugin.build_plugin(
+        host="codex",
+        mode=mode,
+        target=target,
+        local_source=ROOT,
+        repo_url="https://github.com/sengine-team/docgraph-mcp",
+        repo_ref="v0.2.3",
+        cachebuster=None,
+    )
+    hooks = json.loads(
+        (target / "plugins" / "docgraph" / "hooks" / "hooks.json").read_text(encoding="utf-8")
+    )
+    for event in ("SessionStart", "Stop"):
+        command = hooks["hooks"][event][0]["hooks"][0]["command"]
+        assert str(target) not in command
+        assert str(tmp_path) not in command
+
+
+def test_codex_hook_still_runs_after_the_plugin_tree_moves(tmp_path: Path) -> None:
+    """The real failure, reduced: build in one place, run from another.
+
+    This is what crossing the host and container mount boundary looks like, and
+    what a build-time absolute path cannot survive.
+    """
+    target = tmp_path / "built-here"
+    build_plugin.build_plugin(
+        host="codex",
+        mode="local",
+        target=target,
+        local_source=ROOT,
+        repo_url="https://github.com/sengine-team/docgraph-mcp",
+        repo_ref="v0.2.3",
+        cachebuster=None,
+    )
+    moved = tmp_path / "running-there"
+    shutil.move(str(target), str(moved))
+    session_repo = tmp_path / "session-repo"
+    session_repo.mkdir()
+
+    stop_hook = json.loads(
+        (moved / "plugins" / "docgraph" / "hooks" / "hooks.json").read_text(encoding="utf-8")
+    )["hooks"]["Stop"][0]["hooks"][0]
+    result = subprocess.run(
+        stop_hook["command"],
+        input='{"stop_hook_active":true}',
+        text=True,
+        cwd=session_repo,
+        capture_output=True,
+        shell=True,
+        check=False,
+        env={**os.environ, "CLAUDE_PLUGIN_ROOT": str(moved / "plugins" / "docgraph")},
+    )
+    assert result.returncode == 0, result.stderr
+
+
+def test_build_plugin_runs_without_the_docgraph_package_installed(tmp_path: Path) -> None:
+    """The script that builds the distribution must not need it already installed.
+
+    The checkout's .venv sits inside the repo and is shared across the same two
+    mount paths, and docgraph is installed into it as an editable pointing at the
+    host path. Inside a container that path does not exist, so `import docgraph`
+    fails and the plugin install dies with ModuleNotFoundError before it builds
+    anything. Nothing in the builder needs the package at runtime.
+    """
+    target = tmp_path / "codex-local"
+    script = ROOT / "scripts" / "build_plugin.py"
+    program = "\n".join(
+        [
+            "import runpy, sys",
+            "sys.modules['docgraph'] = None",
+            "sys.modules['docgraph.type_defs'] = None",
+            "sys.argv = ['build_plugin.py', '--host', 'codex', '--mode', 'local',"
+            f" '--target', {str(target)!r}, '--local-source', {str(ROOT)!r}]",
+            f"runpy.run_path({str(script)!r}, run_name='__main__')",
+        ]
+    )
+    result = subprocess.run(  # noqa: S603
+        [sys.executable, "-c", program],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert (target / "plugins" / "docgraph" / "hooks" / "hooks.json").is_file()
 
 
 def _skill_process_references(plugin_root: Path) -> set[str]:
