@@ -1,5 +1,5 @@
 ---
-Status: accepted
+Status: implemented
 Owner: docgraph
 Created: 2026-08-09
 Last verified: 2026-08-09
@@ -13,7 +13,7 @@ Supersedes: N/A
 ## Agent Index
 
 - **Kind:** spec
-- **Status:** accepted
+- **Status:** implemented
 - **Level:** C1
 - **Last verified:** 2026-08-09
 - **Audience:** reference
@@ -180,6 +180,17 @@ Existing configuration warnings may still be logged.
 
 ## Adversarial Review
 
+- **Stage:** Design plus post-implementation.
+- **Source:** Owner clarification, two substantive plan reviewers, per-task
+  specification and quality reviewers, and two final whole-change reviewers.
+- **Accepted findings:** Expanded precedence, device, and daemon-state coverage;
+  added registered MCP tests; clarified that exactly the five configuration
+  fields are intent while `semantic_error` is runtime health; and used distinct
+  inert health fixtures.
+- **Residual risks:** A configured hybrid path can still fall back lexically at
+  runtime. Health tools remain authoritative for readiness. No new
+  implementation finding remains.
+
 The new configured backend could be mistaken for proof that a particular search
 completed semantically. The explicit `semantic_search_backend` name and the
 preserved actual `backend` field keep intent separate from observed process
@@ -200,3 +211,29 @@ fields and keeps their value types stable.
 
 Accepted by the owner on 2026-08-09 after written design review confirmed the
 field names, mapping, and no-side-effect boundary.
+
+Implementation evidence recorded on 2026-08-09:
+
+- Commits `06611d9` and `d27b245` added the typed helper and exposed it through
+  `src/docgraph/embed.py`, `src/docgraph/cli.py`, and `src/docgraph/server.py`.
+  Commits `5cf43cb` and `861fc93` clarified field meanings and strengthened the
+  runtime-health fixtures. Commit `42c400f` promoted the verified contract into
+  `docs/architecture/retrieval-semantic.md`.
+- The public intent contract contains exactly five fields:
+  `semantic_search_configured`, `semantic_search_backend`, `semantic_mode`,
+  `semantic_connect_only`, and `semantic_device_policy`. `semantic_error`
+  remains runtime-health evidence.
+- Focused tests in `tests/test_embed.py`, `tests/test_cli.py`, and
+  `tests/test_server.py` cover configuration precedence, device policy,
+  daemon-state independence, inert status behavior, CLI/MCP parity, registered
+  MCP invocation, and explicit disablement.
+- Ruff lint and format checks passed, and BasedPyright reported no errors. The
+  clean serial full suite recorded 1,121 passed and 3 skipped. The sole inherited
+  `tests/test_dogfood.py::test_dogfood_check_clean` failure came from the
+  unrelated MCP consolidation draft.
+- Live CLI and registered MCP status both returned
+  `true`/`hybrid`/`daemon`/`true`/`auto`. Explicitly disabled CLI status returned
+  `false`/`lexical`/`disabled`.
+- The final Python review reported no findings, and the final contract review
+  found the implementation spec compliant. The strict docgraph session-baseline
+  check reported no new issue.

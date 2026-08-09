@@ -1,5 +1,5 @@
 ---
-Status: active
+Status: implemented
 Owner: docgraph
 Created: 2026-08-09
 Last verified: 2026-08-09
@@ -26,7 +26,7 @@ and observed runtime state.
 ## Agent Index
 
 - **Kind:** plan
-- **Status:** active
+- **Status:** implemented
 - **Level:** I1
 - **Last verified:** 2026-08-09
 - **Audience:** how-to
@@ -728,3 +728,17 @@ Report changed files, red-green test evidence, full gate output, CLI/MCP live
 payloads, docgraph result, review disposition, and any uncommitted overlap. Do not
 push, release, or rebuild the fleet client image unless the owner requests that
 separate deployment work.
+
+### Completion record
+
+Tasks 1 through 4 were executed, and the verified status contract was promoted
+to the retrieval and semantic architecture document. Ruff lint and format
+checks passed, BasedPyright reported no errors, and the clean serial full suite
+recorded 1,121 passed and 3 skipped. The sole inherited
+`tests/test_dogfood.py::test_dogfood_check_clean` failure came from the unrelated
+MCP consolidation draft. Live CLI and registered MCP status returned the same
+`true`/`hybrid`/`daemon`/`true`/`auto` configuration, while explicitly disabled
+CLI status returned `false`/`lexical`/`disabled`. Final Python review reported no
+findings, final contract review found the implementation spec compliant, and
+the strict docgraph session-baseline check reported no new issue. This
+implemented plan is ready for the `doc-retirer` lifecycle step.
