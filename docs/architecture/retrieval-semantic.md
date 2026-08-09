@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-30
-Last verified: 2026-07-12
+Last verified: 2026-08-09
 Kind: architecture
 Level: C1
 ---
@@ -14,7 +14,7 @@ Level: C1
 - **Kind:** architecture
 - **Status:** active
 - **Level:** C1
-- **Last verified:** 2026-07-12
+- **Last verified:** 2026-08-09
 - **Read when:** you need how docgraph retrieval ranks results, how the optional
   hybrid (lexical + vector) backend fuses scores, how the shared embedding daemon
   works, and how status reports embedding availability honestly.
@@ -138,19 +138,44 @@ for the subsystem map.
   top-k and driving hybrid fusion to a constant score; an index built before this
   fix self-heals on the next semantic reindex (changed chunk counts re-embed the
   affected docs).
-- **Truthful, inert status.** `docgraph_status` reports two independent truths:
-  the **bound** backend (`"hybrid"` | `"lexical"` from the live backend type —
-  honestly `"lexical"` on a cold server that hasn't searched yet) and **on-disk
-  embedding availability** from `read_semantic_index_health` (`src/docgraph/db_health.py`),
-  which reads the regular `vec_meta`/`chunk_meta` tables over a short-lived
-  read-only connection — no `sqlite_vec` extension, no torch. A stale-model index
-  (`model_id` ≠ `embed.MODEL_ID`) or any DB error reads unavailable; vectors on
-  disk always read `available:true` even while the bound backend is lexical.
-  Status is inert: it never imports torch, never calls `is_available(load=True)`,
-  never spawns/polls the daemon, and never rebuilds or downgrades the backend on an
-  unchanged corpus (`_ensure_graph_fresh` rebuilds lexical only on an actual mtime
-  change, preserving a live `HybridBackend`). `device` is a best-effort torch-free
-  marker, often `None`, explicitly non-load-bearing.
+- **Truthful, inert status.** `docgraph_status` reports configured default-search
+  intent, the backend bound to the status process, and compatible semantic index data
+  on disk. `semantic_search_backend` reports configured default-search intent.
+  `backend` reports the backend currently bound to the status process (`"hybrid"` |
+  `"lexical"` from the live backend type). It honestly reports `"lexical"` on a cold
+  server that has not searched yet. `embeddings_available` reports compatible semantic
+  index data on disk.
+
+  `embeddings_available` comes from `read_semantic_index_health`
+  (`src/docgraph/db_health.py`). It reads the regular `vec_meta`/`chunk_meta` tables
+  over a short-lived read-only connection, with no `sqlite_vec` extension or torch. A
+  stale-model index (`model_id` ≠ `embed.MODEL_ID`) or any DB error reads unavailable.
+  Vectors on disk always read `available:true`, even while the bound backend is
+  lexical.
+
+  The public configuration fields are:
+
+  - `semantic_search_configured`: whether default search is configured to request
+    semantic retrieval. It is false only when semantic search is explicitly disabled.
+  - `semantic_search_backend`: `"hybrid"` when semantic search is configured and
+    `"lexical"` when it is explicitly disabled.
+  - `semantic_mode`: configured `"auto"`, `"daemon"`, `"inproc"`, or `"disabled"`
+    intent, rather than runtime state.
+  - `semantic_connect_only`: whether `DOCGRAPH_EMBED_CONNECT_ONLY=1`.
+  - `semantic_device_policy`: the normalized requested `"auto"`, `"cuda"`, or
+    `"cpu"` device policy.
+
+  Configuration reporting reads environment variables only. It never probes or loads
+  the daemon. Semantic configuration remains hybrid unless explicitly disabled. This
+  setting is independent of daemon health when it is absent, unloaded, loading, ready,
+  or in error. It is also independent of future runtime success. Existing
+  `semantic_error` remains runtime health, not configured intent.
+
+  Status is inert. It never imports torch, calls `is_available(load=True)`, or spawns
+  or polls the daemon. On an unchanged corpus, it never rebuilds or downgrades the
+  backend. `_ensure_graph_fresh` rebuilds lexical only on an actual mtime change,
+  preserving a live `HybridBackend`. `device` is a best-effort, torch-free marker. It
+  is often `None` and explicitly non-load-bearing.
 - **Surfaced serving fallbacks.** Server-process semantic fallbacks are not
   silent. `HybridBackend._search_locked` clears a process-local latch at entry
   (`embed.record_serving_fallback(None)`) and records the reason on every swallowed
