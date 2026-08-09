@@ -1830,6 +1830,13 @@ def test_status_command_stays_lexical_without_importing_semantic_dependencies(
         payload = json.loads(result.output)
         print(payload["backend"])
         print("semantic_error" in payload)
+        print(all(key in payload for key in (
+            "semantic_search_configured",
+            "semantic_search_backend",
+            "semantic_mode",
+            "semantic_connect_only",
+            "semantic_device_policy",
+        )))
         print("sentence_transformers" in sys.modules)
         print("torch" in sys.modules)
         if result.exit_code != 0:
@@ -1854,8 +1861,9 @@ def test_status_command_stays_lexical_without_importing_semantic_dependencies(
     assert lines[0] == "0", result.stdout
     assert lines[1] == "lexical"
     assert lines[2] == "True"  # status exposes a semantic_error field
-    assert lines[3] == "False"
+    assert lines[3] == "True"
     assert lines[4] == "False"
+    assert lines[5] == "False"
     assert not import_marker.exists()
 
 

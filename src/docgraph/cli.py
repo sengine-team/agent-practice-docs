@@ -462,7 +462,12 @@ def graph(repo: Path = Path("."), format: GraphFormat = GraphFormat.json) -> Non
 
 @app.command()
 def status(repo: Path = Path(".")) -> None:
-    """Health summary: node/edge/issue counts, backend, embeddings."""
+    """Health summary with the bound backend and configured search intent.
+
+    ``backend`` reports the backend bound to this status index. The ``semantic_*``
+    fields report default-search configuration, not daemon health or proof that a
+    search completed semantically.
+    """
     repo_root = _resolve_repo(repo)
     _markdown_preflight(repo_root, json_output=True)
     try:
@@ -480,7 +485,7 @@ def status(repo: Path = Path(".")) -> None:
 
     # embed_daemon imports docgraph.embed but not torch; read_semantic_error only reads a
     # marker file (no torch import, no daemon spawn), preserving the lexical invariant.
-    from docgraph import embed_daemon
+    from docgraph import embed, embed_daemon
     from docgraph.checks import list_issues as _list_issues
 
     issue_count = len(_list_issues(idx))
@@ -493,6 +498,7 @@ def status(repo: Path = Path(".")) -> None:
         "embeddings_available": False,
         "device": None,
         "semantic_error": embed_daemon.read_semantic_error(),
+        **embed.semantic_search_configuration(),
     }
     typer.echo(_json.dumps(info, indent=2))
 

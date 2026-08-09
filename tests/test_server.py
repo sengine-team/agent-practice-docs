@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 from mcp.server.fastmcp.exceptions import ToolError
+from typer.testing import CliRunner
 
 from docgraph import embed
 from docgraph.config import Config
@@ -1311,6 +1312,59 @@ def test_docgraph_status_stays_lexical_after_semantic_reindex(tmp_path: Path) ->
     assert "semantic_error" in status
 
 
+def test_cli_and_mcp_status_share_semantic_configuration(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    from docgraph.cli import app
+    from docgraph.server import build_server
+
+    repo = _repo(tmp_path)
+    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
+    monkeypatch.setenv("DOCGRAPH_EMBED_CONNECT_ONLY", "1")
+    monkeypatch.setenv("DOCGRAPH_EMBED_DEVICE", "auto")
+
+    cli_result = CliRunner().invoke(app, ["status", "--repo", str(repo)])
+    assert cli_result.exit_code == 0, cli_result.output
+    cli_status = json_object(json.loads(cli_result.output))
+
+    mcp = build_server(repo)
+    mcp_status = _mcp_object(asyncio.run(mcp.call_tool("docgraph_status", {"repo": str(repo)})))
+
+    expected = {
+        "semantic_search_configured": True,
+        "semantic_search_backend": "hybrid",
+        "semantic_mode": "daemon",
+        "semantic_connect_only": True,
+        "semantic_device_policy": "auto",
+    }
+    fields = set(expected)
+    assert {key: cli_status[key] for key in fields} == expected
+    assert {key: mcp_status[key] for key in fields} == expected
+
+
+def test_mcp_status_reports_configured_lexical_when_semantic_is_disabled(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = _repo(tmp_path)
+    monkeypatch.setenv("DOCGRAPH_DISABLE_SEMANTIC", "1")
+    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
+
+    status = _mcp_object(
+        asyncio.run(build_server(repo).call_tool("docgraph_status", {"repo": str(repo)}))
+    )
+
+    assert status["semantic_search_configured"] is False
+    assert status["semantic_search_backend"] == "lexical"
+    assert status["semantic_mode"] == "disabled"
+
+
 def test_repeated_docgraph_status_calls_do_not_rebuild_unchanged_repo(tmp_path: Path) -> None:
     import asyncio
 
@@ -1662,17 +1716,84 @@ def test_mcp_daemon_ensure_registered_tool_returns_status(
 def test_docgraph_status_does_not_invoke_ensure_ready(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from docgraph import embed_daemon
+    from docgraph import embed, embed_daemon
 
-    def forbidden_ensure_ready(*args: object, **kwargs: object) -> dict[str, object]:
-        raise AssertionError("status must not invoke ensure_ready")
+    def forbidden(*args: object, **kwargs: object) -> object:
+        raise AssertionError("status must not probe or load semantic runtime state")
 
-    monkeypatch.setattr(embed_daemon, "ensure_ready", forbidden_ensure_ready, raising=False)
+    monkeypatch.setattr(embed_daemon, "daemon_status", forbidden)
+    monkeypatch.setattr(embed_daemon, "loader_status", forbidden)
+    monkeypatch.setattr(embed_daemon, "ensure_ready", forbidden)
+    monkeypatch.setattr(embed, "ensure_loaded", forbidden)
+    monkeypatch.setattr(embed, "is_available", forbidden)
+    monkeypatch.setattr(embed, "_semantic_mode", forbidden)
     monkeypatch.setitem(sys.modules, "torch", None)  # any `import torch` now raises
 
     tools = build_tools(_repo(tmp_path))
     out = json_object(tools.status())  # must not raise
     assert set(out) >= {"backend", "embeddings_available", "vector_count", "semantic_error"}
+    assert out["semantic_search_backend"] == "hybrid"
+    assert out["semantic_device_policy"] == "auto"
+
+
+@pytest.mark.parametrize(
+    "marker_error",
+    [
+        pytest.param(None, id="absent"),
+        pytest.param(None, id="unloaded"),
+        pytest.param(None, id="loading"),
+        pytest.param(None, id="ready"),
+        pytest.param("semantic daemon failed", id="error"),
+    ],
+)
+def test_registered_mcp_status_configuration_ignores_runtime_health(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    marker_error: str | None,
+) -> None:
+    import asyncio
+
+    from docgraph import embed, embed_daemon
+    from docgraph.server import build_server
+
+    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
+    monkeypatch.setenv("DOCGRAPH_EMBED_CONNECT_ONLY", "1")
+    monkeypatch.setenv("DOCGRAPH_EMBED_DEVICE", "auto")
+
+    def forbidden(*args: object, **kwargs: object) -> object:
+        raise AssertionError("status must not probe or load semantic runtime state")
+
+    monkeypatch.setattr(embed_daemon, "read_semantic_error", lambda: marker_error)
+    monkeypatch.setattr(embed_daemon, "daemon_status", forbidden)
+    monkeypatch.setattr(embed_daemon, "loader_status", forbidden)
+    monkeypatch.setattr(embed_daemon, "ensure_ready", forbidden)
+    monkeypatch.setattr(embed, "ensure_loaded", forbidden)
+    monkeypatch.setattr(embed, "is_available", forbidden)
+    monkeypatch.setattr(embed, "_semantic_mode", forbidden)
+
+    repo = _repo(tmp_path)
+    status = _mcp_object(
+        asyncio.run(build_server(repo).call_tool("docgraph_status", {"repo": str(repo)}))
+    )
+
+    assert status["semantic_error"] == marker_error
+    assert {
+        key: status[key]
+        for key in (
+            "semantic_search_configured",
+            "semantic_search_backend",
+            "semantic_mode",
+            "semantic_connect_only",
+            "semantic_device_policy",
+        )
+    } == {
+        "semantic_search_configured": True,
+        "semantic_search_backend": "hybrid",
+        "semantic_mode": "daemon",
+        "semantic_connect_only": True,
+        "semantic_device_policy": "auto",
+    }
 
 
 def test_build_server_lists_tools_without_building_index(tmp_path: Path) -> None:
@@ -1744,6 +1865,13 @@ def test_status_does_not_load_embedder_for_lexical_backend(tmp_path: Path) -> No
         status = tools.status()
         print(status["backend"])
         print(status["embeddings_available"])
+        print(all(key in status for key in (
+            "semantic_search_configured",
+            "semantic_search_backend",
+            "semantic_mode",
+            "semantic_connect_only",
+            "semantic_device_policy",
+        )))
         print("sentence_transformers" in __import__("sys").modules)
         print("torch" in __import__("sys").modules)
         """
@@ -1762,11 +1890,12 @@ def test_status_does_not_load_embedder_for_lexical_backend(tmp_path: Path) -> No
         capture_output=True,
         text=True,
     )
-    backend, embeddings_available, had_st, had_torch = [
-        line.strip() for line in result.stdout.splitlines()[:4]
+    backend, embeddings_available, has_configuration, had_st, had_torch = [
+        line.strip() for line in result.stdout.splitlines()[:5]
     ]
     assert backend == "lexical"
     assert embeddings_available == "False"
+    assert has_configuration == "True"
     assert had_st == "False"
     assert had_torch == "False"
     assert not import_marker.exists()
@@ -1893,6 +2022,13 @@ def test_docgraph_status_stays_lexical_without_importing_semantic_deps(tmp_path:
         status = raw[1]["result"]
         print(status["backend"])
         print("semantic_error" in status)
+        print(all(key in status for key in (
+            "semantic_search_configured",
+            "semantic_search_backend",
+            "semantic_mode",
+            "semantic_connect_only",
+            "semantic_device_policy",
+        )))
         print("sentence_transformers" in sys.modules)
         print("torch" in sys.modules)
         """
@@ -1914,8 +2050,9 @@ def test_docgraph_status_stays_lexical_without_importing_semantic_deps(tmp_path:
     lines = [line.strip() for line in result.stdout.splitlines()]
     assert lines[0] == "lexical", result.stdout
     assert lines[1] == "True"  # docgraph_status exposes a semantic_error field
-    assert lines[2] == "False"
+    assert lines[2] == "True"
     assert lines[3] == "False"
+    assert lines[4] == "False"
     assert not import_marker.exists()
 
 

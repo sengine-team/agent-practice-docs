@@ -338,11 +338,13 @@ class Tools:
             )
 
     def status(self) -> McpObject:
-        """Health summary: DB-derived semantic state, honest backend type, no torch import.
+        """Health summary with bound backend and configured semantic-search intent.
 
         Reads semantic index health from plain sqlite3 tables (no sqlite_vec, no torch).
         Does not spawn or poll the daemon. Preserves a live hybrid backend when the
-        corpus is unchanged.
+        corpus is unchanged. ``backend`` is the runtime-bound index backend; the
+        ``semantic_*`` fields are configured intent, not daemon health or proof that
+        a search completed semantically.
         """
         from docgraph import embed, embed_daemon
         from docgraph.db_health import read_semantic_index_health
@@ -376,6 +378,7 @@ class Tools:
                 "revision": health.revision,
                 "device": embed.model_device(),
                 "semantic_error": semantic_error,
+                **embed.semantic_search_configuration(),
             }
 
     def graph(self, *, format: str = "json") -> McpObject:
@@ -646,7 +649,10 @@ def build_server(repo: Path) -> FastMCP:
 
     @mcp.tool()
     def docgraph_status(repo: str | None = None) -> McpObject:
-        """Health summary: node/edge/issue counts + backend, embeddings availability, and any semantic error."""
+        """Health summary with backend, embedding health, and configured search intent.
+
+        Configured intent is not daemon health or proof a search completed semantically.
+        """
         resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
         cfg = load_config(resolved_repo)
         blocked = _markdown_state_preflight_payload(resolved_repo, cfg)
