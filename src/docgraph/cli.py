@@ -464,9 +464,10 @@ def graph(repo: Path = Path("."), format: GraphFormat = GraphFormat.json) -> Non
 def status(repo: Path = Path(".")) -> None:
     """Health summary with the bound backend and configured search intent.
 
-    ``backend`` reports the backend bound to this status index. The ``semantic_*``
-    fields report default-search configuration, not daemon health or proof that a
-    search completed semantically.
+    ``backend`` reports the backend bound to this status index.
+    ``semantic_search_configured``, ``semantic_search_backend``, ``semantic_mode``,
+    ``semantic_connect_only``, and ``semantic_device_policy`` report default-search
+    configuration. ``semantic_error`` reports runtime health, not configured intent.
     """
     repo_root = _resolve_repo(repo)
     _markdown_preflight(repo_root, json_output=True)

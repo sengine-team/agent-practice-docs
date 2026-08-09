@@ -1733,6 +1733,7 @@ def test_docgraph_status_does_not_invoke_ensure_ready(
     out = json_object(tools.status())  # must not raise
     assert set(out) >= {"backend", "embeddings_available", "vector_count", "semantic_error"}
     assert out["semantic_search_backend"] == "hybrid"
+    assert out["semantic_mode"] == "auto"
     assert out["semantic_device_policy"] == "auto"
 
 

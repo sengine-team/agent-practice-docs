@@ -342,9 +342,10 @@ class Tools:
 
         Reads semantic index health from plain sqlite3 tables (no sqlite_vec, no torch).
         Does not spawn or poll the daemon. Preserves a live hybrid backend when the
-        corpus is unchanged. ``backend`` is the runtime-bound index backend; the
-        ``semantic_*`` fields are configured intent, not daemon health or proof that
-        a search completed semantically.
+        corpus is unchanged. ``backend`` is the runtime-bound index backend.
+        ``semantic_search_configured``, ``semantic_search_backend``, ``semantic_mode``,
+        ``semantic_connect_only``, and ``semantic_device_policy`` are configured intent.
+        ``semantic_error`` is runtime health, not configured intent.
         """
         from docgraph import embed, embed_daemon
         from docgraph.db_health import read_semantic_index_health
@@ -651,7 +652,10 @@ def build_server(repo: Path) -> FastMCP:
     def docgraph_status(repo: str | None = None) -> McpObject:
         """Health summary with backend, embedding health, and configured search intent.
 
-        Configured intent is not daemon health or proof a search completed semantically.
+        ``semantic_search_configured``, ``semantic_search_backend``, ``semantic_mode``,
+        ``semantic_connect_only``, and ``semantic_device_policy`` are configuration.
+        ``semantic_error`` is runtime health, not configured intent or proof a search
+        completed semantically.
         """
         resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
         cfg = load_config(resolved_repo)
