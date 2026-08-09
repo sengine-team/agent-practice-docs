@@ -105,6 +105,120 @@ def test_public_legacy_embed_flags_are_readable() -> None:
     assert result.stdout.strip() == "bool str"
 
 
+def _clear_semantic_configuration(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in (
+        "DOCGRAPH_DISABLE_SEMANTIC",
+        "DOCGRAPH_SEMANTIC_MODE",
+        "DOCGRAPH_EMBED_DAEMON",
+        "DOCGRAPH_EMBED_CONNECT_ONLY",
+        "DOCGRAPH_EMBED_DEVICE",
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+
+def test_semantic_search_configuration_defaults_to_hybrid_auto(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import docgraph.embed as m
+
+    _clear_semantic_configuration(monkeypatch)
+
+    assert m.semantic_search_configuration() == {
+        "semantic_search_configured": True,
+        "semantic_search_backend": "hybrid",
+        "semantic_mode": "auto",
+        "semantic_connect_only": False,
+        "semantic_device_policy": "auto",
+    }
+
+
+@pytest.mark.parametrize(
+    ("environment", "expected_mode", "expected_backend"),
+    [
+        (
+            {"DOCGRAPH_DISABLE_SEMANTIC": "1", "DOCGRAPH_SEMANTIC_MODE": "daemon"},
+            "disabled",
+            "lexical",
+        ),
+        ({"DOCGRAPH_SEMANTIC_MODE": "disabled"}, "disabled", "lexical"),
+        ({"DOCGRAPH_SEMANTIC_MODE": " DAEMON "}, "daemon", "hybrid"),
+        ({"DOCGRAPH_SEMANTIC_MODE": "INPROC"}, "inproc", "hybrid"),
+        ({"DOCGRAPH_SEMANTIC_MODE": "invalid"}, "auto", "hybrid"),
+        ({"DOCGRAPH_EMBED_DAEMON": "1"}, "inproc", "hybrid"),
+        (
+            {"DOCGRAPH_SEMANTIC_MODE": "auto", "DOCGRAPH_EMBED_DAEMON": "1"},
+            "inproc",
+            "hybrid",
+        ),
+        (
+            {"DOCGRAPH_SEMANTIC_MODE": "invalid", "DOCGRAPH_EMBED_DAEMON": "1"},
+            "inproc",
+            "hybrid",
+        ),
+    ],
+)
+def test_semantic_search_configuration_mode_precedence(
+    monkeypatch: pytest.MonkeyPatch,
+    environment: dict[str, str],
+    expected_mode: str,
+    expected_backend: str,
+) -> None:
+    import docgraph.embed as m
+
+    _clear_semantic_configuration(monkeypatch)
+    for name, value in environment.items():
+        monkeypatch.setenv(name, value)
+
+    result = m.semantic_search_configuration()
+
+    assert result["semantic_mode"] == expected_mode
+    assert result["semantic_search_backend"] == expected_backend
+    assert result["semantic_search_configured"] is (expected_backend == "hybrid")
+
+
+@pytest.mark.parametrize(
+    ("raw_policy", "expected_policy"),
+    [("AUTO", "auto"), ("CUDA", "cuda"), ("cpu", "cpu"), ("invalid", "auto")],
+)
+def test_semantic_search_configuration_reports_connect_only_and_device_policy(
+    monkeypatch: pytest.MonkeyPatch,
+    raw_policy: str,
+    expected_policy: str,
+) -> None:
+    import docgraph.embed as m
+
+    _clear_semantic_configuration(monkeypatch)
+    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "inproc")
+    monkeypatch.setenv("DOCGRAPH_EMBED_CONNECT_ONLY", "1")
+    monkeypatch.setenv("DOCGRAPH_EMBED_DEVICE", raw_policy)
+
+    result = m.semantic_search_configuration()
+
+    assert result["semantic_search_configured"] is True
+    assert result["semantic_search_backend"] == "hybrid"
+    assert result["semantic_connect_only"] is True
+    assert result["semantic_device_policy"] == expected_policy
+
+
+def test_semantic_search_configuration_ignores_runtime_state(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import docgraph.embed as m
+
+    _clear_semantic_configuration(monkeypatch)
+    monkeypatch.setattr(m, "_inproc_fallback_active", True)
+
+    def forbidden_ipc_probe() -> bool:
+        raise AssertionError("configuration must not inspect daemon IPC")
+
+    monkeypatch.setattr(m, "_daemon_ipc_supported", forbidden_ipc_probe)
+
+    assert m.semantic_search_configuration()["semantic_mode"] == "auto"
+
+    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
+    assert m.semantic_search_configuration()["semantic_mode"] == "daemon"
+
+
 def test_default_mode_falls_back_to_inproc_when_daemon_ipc_is_unsupported(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

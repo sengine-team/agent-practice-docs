@@ -20,7 +20,7 @@ import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal, Protocol, TypeGuard, cast, overload, runtime_checkable
+from typing import Literal, Protocol, TypedDict, TypeGuard, cast, overload, runtime_checkable
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +36,16 @@ MODEL_REVISION: str = "unknown"
 
 class SemanticDaemonError(RuntimeError):
     """Raised when forced semantic daemon mode cannot satisfy the embed contract."""
+
+
+class SemanticSearchConfiguration(TypedDict):
+    """Configured intent for the semantic component of default search."""
+
+    semantic_search_configured: bool
+    semantic_search_backend: Literal["hybrid", "lexical"]
+    semantic_mode: Literal["auto", "daemon", "inproc", "disabled"]
+    semantic_connect_only: bool
+    semantic_device_policy: str
 
 
 @runtime_checkable
@@ -210,6 +220,31 @@ def device_policy() -> str:
         return raw
     logger.warning("embed: unknown DOCGRAPH_EMBED_DEVICE=%r — falling back to 'auto'", raw)
     return "auto"
+
+
+def semantic_search_configuration() -> SemanticSearchConfiguration:
+    """Return configured default-search intent without touching semantic runtime state."""
+    raw_mode = os.environ.get("DOCGRAPH_SEMANTIC_MODE", "").strip().lower()
+    if os.environ.get("DOCGRAPH_DISABLE_SEMANTIC") == "1" or raw_mode == "disabled":
+        mode: Literal["auto", "daemon", "inproc", "disabled"] = "disabled"
+    elif raw_mode == "daemon":
+        mode = "daemon"
+    elif raw_mode == "inproc":
+        mode = "inproc"
+    elif os.environ.get("DOCGRAPH_EMBED_DAEMON") == "1":
+        mode = "inproc"
+    else:
+        mode = "auto"
+
+    configured = mode != "disabled"
+    backend: Literal["hybrid", "lexical"] = "hybrid" if configured else "lexical"
+    return {
+        "semantic_search_configured": configured,
+        "semantic_search_backend": backend,
+        "semantic_mode": mode,
+        "semantic_connect_only": os.environ.get("DOCGRAPH_EMBED_CONNECT_ONLY") == "1",
+        "semantic_device_policy": device_policy(),
+    }
 
 
 def last_degraded_reason() -> str | None:
