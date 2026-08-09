@@ -1738,18 +1738,19 @@ def test_docgraph_status_does_not_invoke_ensure_ready(
 
 
 @pytest.mark.parametrize(
-    "marker_error",
+    ("runtime_state", "marker_error"),
     [
-        pytest.param(None, id="absent"),
-        pytest.param(None, id="unloaded"),
-        pytest.param(None, id="loading"),
-        pytest.param(None, id="ready"),
-        pytest.param("semantic daemon failed", id="error"),
+        pytest.param(None, None, id="absent"),
+        pytest.param("unloaded", None, id="unloaded"),
+        pytest.param("loading", None, id="loading"),
+        pytest.param("ready", None, id="ready"),
+        pytest.param("error", "semantic daemon failed", id="error"),
     ],
 )
 def test_registered_mcp_status_configuration_ignores_runtime_health(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
+    runtime_state: str | None,
     marker_error: str | None,
 ) -> None:
     import asyncio
@@ -1761,6 +1762,10 @@ def test_registered_mcp_status_configuration_ignores_runtime_health(
     monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
     monkeypatch.setenv("DOCGRAPH_EMBED_CONNECT_ONLY", "1")
     monkeypatch.setenv("DOCGRAPH_EMBED_DEVICE", "auto")
+    if runtime_state is None:
+        monkeypatch.delattr(embed_daemon, "_loader_state", raising=False)
+    else:
+        monkeypatch.setattr(embed_daemon, "_loader_state", runtime_state)
 
     def forbidden(*args: object, **kwargs: object) -> object:
         raise AssertionError("status must not probe or load semantic runtime state")
