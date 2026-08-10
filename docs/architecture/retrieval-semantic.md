@@ -165,6 +165,14 @@ for the subsystem map.
   - `semantic_device_policy`: the normalized requested `"auto"`, `"cuda"`, or
     `"cpu"` device policy.
 
+  `semantic_mode` trims and lowercases `DOCGRAPH_SEMANTIC_MODE` before applying
+  this precedence. `DOCGRAPH_DISABLE_SEMANTIC=1` or mode `disabled` reports
+  `"disabled"`. Explicit `daemon` or `inproc` reports that mode. Empty, `auto`,
+  and unrecognized values report `"inproc"` when the legacy
+  `DOCGRAPH_EMBED_DAEMON=1` process marker is set; otherwise they report
+  `"auto"`. This configuration mapping does not inspect daemon IPC support or
+  the process-local in-process fallback latch.
+
   Configuration reporting reads environment variables only. It never probes or loads
   the daemon. Semantic configuration remains hybrid unless explicitly disabled. This
   setting is independent of daemon health when it is absent, unloaded, loading, ready,
@@ -190,8 +198,15 @@ for the subsystem map.
 ## Evidence
 
 - Code: `src/docgraph/hybrid.py`, `chunk.py`, `embed.py`, `embed_daemon.py`,
-  `db_health.py`, `indexer.py`.
+  `db_health.py`, `indexer.py`, `cli.py`, `server.py`.
 - Tests: `tests/test_hybrid.py`, `test_embed_daemon.py`, `test_db_health.py`,
-  `test_chunk.py`, `test_search.py`, `test_cli.py`, `test_server.py`.
-- Verified: 2026-06-30; the v0.5.4 semantic-serving fixes independently verified
-  green at commit `897dbdd`.
+  `test_chunk.py`, `test_search.py`, `test_cli.py`, `test_server.py`, including
+  `test_semantic_search_configuration_*`,
+  `test_cli_and_mcp_status_share_semantic_configuration`, and
+  `test_registered_mcp_status_configuration_ignores_runtime_health`.
+- Verified: 2026-08-09 with Ruff, BasedPyright, focused pytest, live CLI and
+  registered MCP calls, and the docgraph session-baseline check. The clean serial
+  suite had 1,121 passes and 3 skips; its sole failure was the inherited
+  `test_dogfood_check_clean` finding from the unrelated MCP consolidation draft.
+  The v0.5.4 semantic-serving fixes were independently verified at commit
+  `897dbdd`.

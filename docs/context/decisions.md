@@ -494,3 +494,42 @@ Plans retired + removed:
   tests/code.
 
 Remaining work: none.
+
+### 2026-08-09 — Report semantic-search configuration separately from runtime health
+
+- **Context:** CLI and MCP status could report a bound lexical backend even when
+  default search was configured to request hybrid retrieval, so clients could
+  mistake cold runtime state for explicit semantic disablement.
+- **Decision:** Add `semantic_search_configured`, `semantic_search_backend`,
+  `semantic_mode`, `semantic_connect_only`, and `semantic_device_policy` to
+  normal CLI and registered MCP status results. Derive them from environment
+  configuration only. Keep `backend`, `embeddings_available`, and
+  `semantic_error` as runtime or disk-health facts.
+- **Rationale:** Configuration answers what search will request. Daemon
+  reachability, model residency, and fallback answer whether that request can run
+  semantically now. Mixing those questions made an unloaded or disconnected
+  daemon look like semantic search was disabled.
+- **Evidence:** `src/docgraph/embed.py`, `src/docgraph/cli.py`,
+  `src/docgraph/server.py`, `tests/test_embed.py`, `tests/test_cli.py`,
+  `tests/test_server.py`, and `docs/architecture/retrieval-semantic.md`; focused
+  tests and live CLI/MCP mappings verified 2026-08-09.
+- **Remaining work:** Integrate `feat/configured-semantic-status`, release the
+  package/plugin, and reinstall clients before deployed status surfaces change.
+
+### 2026-08-09 Retired: Report Configured Semantic Search in Status
+
+- Old path: `docs/specs/2026-08-09-configured-semantic-search-status.md`
+- Outcome: implemented
+- Superseded by: `docs/architecture/retrieval-semantic.md`
+- Removal commit: branch `feat/configured-semantic-status` (pending integration)
+- Rationale kept: `docs/architecture/retrieval-semantic.md` and the decision above
+- Remaining work: integration, release, and client reinstall
+
+### 2026-08-09 Retired: Configured Semantic Search Status Implementation Plan
+
+- Old path: `docs/plans/2026-08-09-configured-semantic-search-status.md`
+- Outcome: implemented
+- Superseded by: `docs/architecture/retrieval-semantic.md`
+- Removal commit: branch `feat/configured-semantic-status` (pending integration)
+- Rationale kept: `docs/architecture/retrieval-semantic.md` and the decision above
+- Remaining work: integration, release, and client reinstall
