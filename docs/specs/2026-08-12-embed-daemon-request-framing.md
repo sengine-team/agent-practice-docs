@@ -20,6 +20,7 @@ Supersedes: N/A
 - **Read when:** changing embed-daemon request framing, document embedding batches, or oversized-frame handling.
 - **Search terms:** MAX_REQUEST_BYTES, embed_documents batching, oversized frame, BrokenPipeError, connection reset
 - **Relates to:** [Retrieval and Semantic Stack](../architecture/retrieval-semantic.md)
+- **Implementation plan:** [Embed Daemon Request Framing](../plans/2026-08-12-embed-daemon-request-framing.md)
 - **Evidence:** `src/docgraph/embed.py`, `src/docgraph/embed_daemon.py`, `src/docgraph/hybrid.py`, `tests/test_embed.py`, `tests/test_embed_daemon.py`, `tests/test_embed_daemon_cross_container.py`
 
 ## Problem
