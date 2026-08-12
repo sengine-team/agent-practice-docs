@@ -539,7 +539,7 @@ Remaining work: none.
 - **Old path:** `docs/plans/2026-08-12-embed-daemon-request-framing.md`
 - **Outcome:** implemented.
 - **Superseded by:** `docs/architecture/retrieval-semantic.md`.
-- **Removal commit:** pending.
+- **Removal commit:** `0d223be4ad792541f75cc4210530db53b94495d7`.
 - **Rationale kept:** `docs/architecture/retrieval-semantic.md` and
   `docs/specs/2026-08-12-embed-daemon-request-framing.md`.
 - **Evidence:** v0.9.4 commit `6dd9e1d285ff8817863b796a0d67555cd4ab57fb`;
