@@ -1017,6 +1017,79 @@ def test_serve_drops_oversized_requests(tmp_path: Path, monkeypatch: pytest.Monk
     assert not thread.is_alive()
 
 
+@pytest.mark.parametrize("_attempt", range(20))
+def test_serve_returns_error_after_draining_oversized_request(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    _attempt: int,
+) -> None:
+    path = tmp_path / f"oversized-{_attempt}.sock"
+    monkeypatch.setattr(embed_daemon, "MAX_REQUEST_BYTES", 32)
+    thread = threading.Thread(
+        target=lambda: embed_daemon.serve(path, idle_ttl_sec=0.05),
+    )
+    thread.start()
+    deadline = time.monotonic() + 1.0
+    while not embed_daemon._can_connect(path):
+        assert time.monotonic() < deadline
+        time.sleep(0.01)
+
+    client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        client.connect(str(path))
+        frame = b'{"op":"' + b"x" * 40 + b'"}\n'
+        client.settimeout(0.05)
+        client.sendall(frame[:33])
+        with pytest.raises(TimeoutError):
+            client.recv(4096)
+        client.settimeout(1.0)
+        client.sendall(frame[33:])
+        response = json.loads(client.recv(4096).decode("utf-8"))
+    finally:
+        client.close()
+    thread.join(timeout=1.0)
+
+    assert response["ok"] is False
+    assert "too large" in response["error"]
+    assert not thread.is_alive()
+
+
+def test_serve_bounds_oversized_request_without_newline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "oversized-without-newline.sock"
+    monkeypatch.setattr(embed_daemon, "MAX_REQUEST_BYTES", 32)
+    handled_requests: list[dict[str, object]] = []
+
+    def fake_handle(message: dict[str, object]) -> dict[str, object]:
+        handled_requests.append(message)
+        return {"ok": True}
+
+    monkeypatch.setattr(embed_daemon, "_handle_request", fake_handle)
+    thread = threading.Thread(
+        target=lambda: embed_daemon.serve(path, idle_ttl_sec=0.05),
+    )
+    thread.start()
+    deadline = time.monotonic() + 1.0
+    while not embed_daemon._can_connect(path):
+        assert time.monotonic() < deadline
+        time.sleep(0.01)
+
+    client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        client.connect(str(path))
+        client.sendall(b"x" * 65)
+        thread.join(timeout=1.0)
+        server_finished_while_peer_open = not thread.is_alive()
+    finally:
+        client.close()
+    thread.join(timeout=1.0)
+
+    assert handled_requests == []
+    assert server_finished_while_peer_open
+    assert not thread.is_alive()
+
+
 def test_request_once_times_out_when_daemon_does_not_respond(tmp_path: Path) -> None:
     path = tmp_path / "silent.sock"
     ready = threading.Event()

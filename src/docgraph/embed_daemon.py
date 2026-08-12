@@ -1678,6 +1678,7 @@ def _serve_connection(conn: socket.socket, *, expected_nonce: str | None = None)
             conn,
             max_bytes=MAX_REQUEST_BYTES,
             timeout_sec=SERVER_READ_TIMEOUT_SEC,
+            discard_after_limit=MAX_REQUEST_BYTES,
         )
     except TimeoutError:
         return False
@@ -1717,26 +1718,35 @@ def _read_line_limited(
     *,
     max_bytes: int,
     timeout_sec: float,
+    discard_after_limit: int = 0,
 ) -> bytes:
     deadline = time.monotonic() + timeout_sec
     chunks: list[bytes] = []
     total = 0
+    oversized = False
+    total_limit = max_bytes + discard_after_limit
     while True:
         remaining_timeout = deadline - time.monotonic()
         if remaining_timeout <= 0:
             raise TimeoutError("embedding daemon message read timed out")
         conn.settimeout(remaining_timeout)
-        remaining = max_bytes + 1 - total
+        remaining = total_limit - total
         if remaining <= 0:
             raise ValueError("embedding daemon message too large")
         chunk = conn.recv(min(4096, remaining))
         if not chunk:
+            if oversized:
+                raise ValueError("embedding daemon message too large")
             return b"".join(chunks)
-        chunks.append(chunk)
         total += len(chunk)
         if total > max_bytes:
-            raise ValueError("embedding daemon message too large")
+            oversized = True
+            chunks.clear()
+        if not oversized:
+            chunks.append(chunk)
         if b"\n" in chunk:
+            if oversized:
+                raise ValueError("embedding daemon message too large")
             line = b"".join(chunks)
             line, _separator, _rest = line.partition(b"\n")
             return line
