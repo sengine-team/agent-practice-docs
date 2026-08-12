@@ -22,6 +22,11 @@ Level: I1
 
 ## Active bets
 
+- **Bounded embed-daemon request framing** (`accepted`, 2026-08-12) — keep the
+  1 MiB daemon request boundary, split document embeddings by exact encoded frame
+  size, and drain rejected frames within fixed limits so the JSON error survives
+  connection close. See the
+  [accepted design](../specs/2026-08-12-embed-daemon-request-framing.md).
 - **Configured semantic-search status** (`included in 0.9.3, pending client rollout`,
   2026-08-12) — CLI and registered MCP status now report five configuration
   fields from one environment-only helper. The configured backend remains
