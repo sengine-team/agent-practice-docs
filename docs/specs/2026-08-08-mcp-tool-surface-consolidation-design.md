@@ -2,7 +2,7 @@
 Status: draft
 Owner: docgraph
 Created: 2026-08-08
-Last verified: 2026-08-08
+Last verified: 2026-08-12
 Kind: spec
 Level: C1
 Supersedes: N/A
@@ -17,14 +17,14 @@ Disposition: Stub. Proposes collapsing four same-shape tool families to cut the 
 - **Kind:** spec
 - **Status:** draft
 - **Level:** C1
-- **Last verified:** 2026-08-08
+- **Last verified:** 2026-08-12
 - **Audience:** reference
 - **Read when:** adding a `docgraph_*` MCP tool, or reducing the token cost of the tool catalog.
 - **Do not read when:** debugging tool behavior. This spec covers surface shape, not semantics.
 - **Primary paths:** `src/docgraph/server.py`
 - **Search terms:** tool surface, tool catalog, schema tokens, consolidation, action parameter
 - **Relates to:** [Deferred MCP Tool Discovery](2026-07-13-deferred-mcp-tool-discovery-design.md)
-- **Evidence:** Claude Code `/context` output, 2026-08-08, session on `machine-configuration`
+- **Evidence:** Claude Code context-usage output from a 2026-08-08 machine-configuration session
 
 ## Problem
 
@@ -157,6 +157,16 @@ better shape for a tool that can also report "nothing found".
   assert the new names.
 - Is a deprecation window needed, or can the old names go in one release? docgraph is
   at 0.9.1 and the consumers are known, so one release looks fine.
+
+## Adversarial Review
+
+- **Stage:** Design stub.
+- **Source:** Repository dogfood check and source-contract review on 2026-08-12.
+- **Accepted finding:** The Agent Index evidence entry presented a slash command as a
+  repository path. The entry now records the same provenance as plain prose.
+- **Residual risks:** The schema-token estimates remain unmeasured. The action dispatch,
+  handoff scan return shape, skill migrations, and deprecation policy require review
+  before this design can be accepted.
 
 ## Verification
 
