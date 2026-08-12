@@ -225,3 +225,7 @@ for the subsystem map.
   check. The full serial suite had 1,158 passes and 3 skips. The clean serial
   suite had no failures. The v0.5.4 semantic-serving fixes were independently
   verified at commit `897dbdd`.
+- Live rollout: v0.9.4 at commit `6dd9e1d` rebuilt the household repository
+  through the connect-only MCP bridge. `HybridBackend` stored 1,502
+  `chunk_meta` rows and 1,502 vectors for 113 documents. The shared owner
+  answered on `cuda:0`. The successful build reset its embed activity age.

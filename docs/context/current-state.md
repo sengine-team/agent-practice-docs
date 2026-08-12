@@ -22,14 +22,19 @@ Level: I1
 
 ## What matters now
 
-- **Version 0.9.4 is the current release candidate.** Its bounded request
+- **Version 0.9.4 is released and deployed.** Its bounded request
   framing implementation keeps the 1 MiB daemon limit, batches exact encoded
   document frames, allows one logical recovery, and bounds server reads at
   2 MiB under the original deadline. Focused tests, independent reviews, Ruff,
-  BasedPyright, and the full serial suite pass. Release publication and the live
-  large-repository hybrid proof remain in flight. See
+  BasedPyright, and the full serial suite pass. The released source, owner,
+  bridge, client image, and active container plugins all use v0.9.4.
+
+  The live household MCP proof rebuilt 113 documents into 1,502 chunks and
+  stored all 1,502 vectors. Its MCP server reported `HybridBackend` with
+  semantic data available. The shared owner moved from `unloaded` to `ready` on
+  `cuda:0`. It also reset its embed activity age. See
   [Retrieval and Semantic Stack](../architecture/retrieval-semantic.md) and the
-  [implementation plan](../plans/2026-08-12-embed-daemon-request-framing.md).
+  [accepted design](../specs/2026-08-12-embed-daemon-request-framing.md).
 - **CLI and MCP status now report configured semantic-search intent.** Normal
   `docgraph status` and registered `docgraph_status` results add
   `semantic_search_configured`, `semantic_search_backend`, `semantic_mode`,

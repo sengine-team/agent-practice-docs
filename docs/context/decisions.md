@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-25
-Last verified: 2026-06-30
+Last verified: 2026-08-12
 Kind: process
 Level: I1
 ---
@@ -14,7 +14,7 @@ Level: I1
 - **Kind:** process
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-06-30
+- **Last verified:** 2026-08-12
 - **Read when:** you need the durable rationale behind a past decision before
   changing related behavior.
 - **Search terms:** decisions log, rationale, durable decisions, append-only,
@@ -533,3 +533,16 @@ Remaining work: none.
 - Removal commit: branch `feat/configured-semantic-status` (pending integration)
 - Rationale kept: `docs/architecture/retrieval-semantic.md` and the decision above
 - Remaining work: integration, release, and client reinstall
+
+### 2026-08-12 Retired: Embed Daemon Request Framing Implementation Plan
+
+- **Old path:** `docs/plans/2026-08-12-embed-daemon-request-framing.md`
+- **Outcome:** implemented.
+- **Superseded by:** `docs/architecture/retrieval-semantic.md`.
+- **Removal commit:** pending.
+- **Rationale kept:** `docs/architecture/retrieval-semantic.md` and
+  `docs/specs/2026-08-12-embed-daemon-request-framing.md`.
+- **Evidence:** v0.9.4 commit `6dd9e1d285ff8817863b796a0d67555cd4ab57fb`;
+  1,158 tests passed and 3 skipped; the live household MCP build stored 1,502
+  vectors for 1,502 chunks and reported `HybridBackend`.
+- **Remaining work:** none.

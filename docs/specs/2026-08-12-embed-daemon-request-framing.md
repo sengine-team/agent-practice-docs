@@ -6,6 +6,8 @@ Last verified: 2026-08-12
 Kind: spec
 Level: C1
 Supersedes: N/A
+Promotes to: docs/architecture/retrieval-semantic.md
+Disposition: Implemented and released in v0.9.4; retained as the accepted design record.
 ---
 
 # Bound and Batch Embed Daemon Requests
@@ -20,7 +22,7 @@ Supersedes: N/A
 - **Read when:** changing embed-daemon request framing, document embedding batches, or oversized-frame handling.
 - **Search terms:** MAX_REQUEST_BYTES, embed_documents batching, oversized frame, BrokenPipeError, connection reset
 - **Relates to:** [Retrieval and Semantic Stack](../architecture/retrieval-semantic.md)
-- **Implementation plan:** [Embed Daemon Request Framing](../plans/2026-08-12-embed-daemon-request-framing.md)
+- **Current truth:** [Retrieval and Semantic Stack](../architecture/retrieval-semantic.md)
 - **Evidence:** `src/docgraph/embed.py`, `src/docgraph/embed_daemon.py`, `src/docgraph/hybrid.py`, `tests/test_embed.py`, `tests/test_embed_daemon.py`, `tests/test_embed_daemon_cross_container.py`
 
 ## Problem
@@ -174,5 +176,8 @@ the complete-result validation contract.
 Focused socket and hybrid tests pass. The full serial suite passes with 1,158
 tests and 3 expected semantic skips. Ruff and BasedPyright are clean.
 
-Release and live large-repository rollout proof remain tracked by the active
-implementation plan.
+Version 0.9.4 was released from commit
+`6dd9e1d285ff8817863b796a0d67555cd4ab57fb`. The live household MCP proof rebuilt
+113 documents into 1,502 chunks and stored all 1,502 vectors. The MCP server
+reported `HybridBackend` with semantic data available. The shared owner answered
+on `cuda:0`. Its embed activity age reset after the build.

@@ -22,15 +22,6 @@ Level: I1
 
 ## Active bets
 
-- **Bounded embed-daemon request framing** (`implemented, release pending`,
-  2026-08-12) — the client keeps the 1 MiB daemon request boundary and splits
-  document embeddings by exact encoded frame size. The server drains rejected
-  frames within fixed limits so a complete oversized frame receives its JSON
-  error. Code, focused tests, the 1,158-test serial suite, Ruff, BasedPyright,
-  and independent reviews pass. Version 0.9.4 release and the live large-repo
-  hybrid proof remain. See the
-  [accepted design](../specs/2026-08-12-embed-daemon-request-framing.md) and
-  [active rollout plan](../plans/2026-08-12-embed-daemon-request-framing.md).
 - **Configured semantic-search status** (`shipped in 0.9.3`, 2026-08-12) — CLI
   and registered MCP status report five configuration
   fields from one environment-only helper. The configured backend remains
