@@ -59,7 +59,7 @@ def _stub_embed(
     degraded: str | None = None,
 ) -> dict[str, list[object]]:
     """Stub the embed contract so the daemon serves deterministic vectors torch-free."""
-    calls: dict[str, list[object]] = {"load": [], "unload": []}
+    calls: dict[str, list[object]] = {"load": [], "unload": [], "documents": []}
     vector = [0.125] * embed.DIM
 
     def fake_ensure_loaded() -> bool:
@@ -73,6 +73,7 @@ def _stub_embed(
         return list(vector)
 
     def fake_embed_documents(texts: list[str]) -> list[list[float]]:
+        calls["documents"].append(list(texts))
         return [list(vector) for _ in texts]
 
     monkeypatch.setattr(embed, "ensure_loaded", fake_ensure_loaded)
@@ -138,9 +139,17 @@ def test_shared_daemon_single_load_across_owner_and_connect_only_client(
         client = embed_daemon.ensure_ready(5.0)
         assert client["state"] == "ready"
 
-        # Both routes serve real-shaped vectors from the one shared model.
+        # Both routes serve real-shaped vectors from the one shared model. The client request
+        # limit permits one text per frame but not the aggregate, so this proves the
+        # connect-only route frames document requests without starting another owner.
         _assert_vector(embed_daemon.request("embed_query", {"text": "hello"}))
-        _assert_vectors(embed_daemon.request("embed_documents", {"texts": ["a", "b"]}), 2)
+        texts = ["a" * 30, "b" * 30, "c" * 30]
+        one_text_frame = embed_daemon._encode_request(
+            {"op": "embed_documents", "texts": [texts[0]]}, nonce=NONCE
+        )
+        monkeypatch.setattr(embed_daemon, "MAX_REQUEST_BYTES", len(one_text_frame))
+        _assert_vectors(embed_daemon.request_document_embeddings(texts), len(texts))
+        assert calls["documents"] == [[text] for text in texts]
 
         # The point of the whole design: a single shared load, not one per client.
         assert len(calls["load"]) == 1

@@ -359,9 +359,11 @@ def _daemon_mode_explicitly_forced() -> bool:
 
 
 def _handle_daemon_failure(action: str, exc: Exception) -> None:
-    logger.warning("embed: daemon %s failed (%s)", action, exc)
+    message = f"semantic daemon request failed during {action}: {exc}"
+    logger.warning("embed: %s", message)
+    record_serving_fallback(message)
     if _daemon_mode_explicitly_forced():
-        raise SemanticDaemonError(f"semantic daemon request failed during {action}") from exc
+        raise SemanticDaemonError(message) from exc
 
 
 def _handle_daemon_empty_result(action: str) -> None:
@@ -723,7 +725,7 @@ def embed_documents(texts: list[str]) -> list[list[float]] | None:
         try:
             from docgraph import embed_daemon
 
-            result = embed_daemon.request("embed_documents", {"texts": texts})
+            result = embed_daemon.request_document_embeddings(texts)
         except Exception as exc:
             _handle_daemon_failure("document embedding", exc)
             return None

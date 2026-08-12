@@ -6,6 +6,9 @@ Semantic test MUST exercise real GPU path (RTX 3070 Ti available).
 from __future__ import annotations
 
 import hashlib
+import json
+import socket
+import threading
 from collections.abc import Generator
 from pathlib import Path
 from typing import cast
@@ -67,6 +70,112 @@ def _skip_if_no_semantic() -> None:
 
     if not is_available():
         pytest.skip("semantic extra not installed")
+
+
+def test_hybrid_index_keeps_all_vectors_across_batched_daemon_requests(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A bounded daemon transport still selects HybridBackend and stores every chunk vector."""
+    pytest.importorskip("sqlite_vec")
+
+    from docgraph import embed, embed_daemon
+    from docgraph.config import Config
+    from docgraph.indexer import build_index
+
+    socket_path = tmp_path / "embed.sock"
+    nonce = "hybrid-batched-nonce"
+    listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    listener.bind(str(socket_path))
+    listener.listen()
+    listener.settimeout(0.05)
+    document_frames: list[bytes] = []
+    stopped = threading.Event()
+
+    def serve_stub() -> None:
+        while not stopped.is_set():
+            try:
+                connection, _address = listener.accept()
+            except TimeoutError:
+                continue
+            except OSError:
+                return
+            with connection:
+                payload = bytearray()
+                while b"\n" not in payload:
+                    block = connection.recv(4096)
+                    if not block:
+                        break
+                    payload.extend(block)
+                frame = bytes(payload)
+                if not frame:
+                    continue
+                if b'"op": "embed_documents"' in frame:
+                    document_frames.append(frame)
+                    result: object = [[float(len(document_frames))] + [0.0] * (embed.DIM - 1)]
+                elif b'"op": "ensure"' in frame or b'"op": "status"' in frame:
+                    result = {
+                        "state": "ready",
+                        "available": True,
+                        "model_revision": "stubbed",
+                        "device": "cpu",
+                    }
+                else:
+                    continue
+                connection.sendall(json.dumps({"ok": True, "result": result}).encode() + b"\n")
+
+    thread = threading.Thread(target=serve_stub, daemon=True)
+    thread.start()
+    metadata_path = socket_path.with_name(f"{socket_path.name}.meta")
+    metadata_path.write_text(
+        json.dumps(
+            {
+                "command": None,
+                "nonce": nonce,
+                "pid": None,
+                "protocol": embed_daemon.PROTOCOL_VERSION,
+                "socket": str(socket_path),
+                "source": "test",
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    metadata_path.chmod(0o600)
+    chunks = ["alpha " * 10, "bravo " * 10, "charlie " * 10]
+    request_limit = max(
+        len(
+            json.dumps({"op": "embed_documents", "texts": [chunk], "nonce": nonce}).encode() + b"\n"
+        )
+        for chunk in chunks
+    )
+    repo = tmp_path / "repo"
+    docs = repo / "docs"
+    docs.mkdir(parents=True)
+    (docs / "chunks.md").write_text(
+        "# One\n" + chunks[0] + "\n# Two\n" + chunks[1] + "\n# Three\n" + chunks[2],
+        encoding="utf-8",
+    )
+    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
+    monkeypatch.setattr(embed, "_daemon_ipc_supported", lambda: True)
+    monkeypatch.setattr(embed_daemon, "socket_path", lambda: socket_path)
+    monkeypatch.setattr(embed_daemon, "MAX_REQUEST_BYTES", request_limit)
+
+    try:
+        index = build_index(
+            repo,
+            Config(roots=["docs"], mode="filesystem"),
+            tmp_path / "index.db",
+            semantic=True,
+        )
+    finally:
+        stopped.set()
+        listener.close()
+        thread.join(timeout=2.0)
+
+    assert isinstance(index.backend, HybridBackend)
+    assert len(document_frames) == len(chunks)
+    assert _vector_row_counts(index.backend) == (len(chunks), len(chunks))
 
 
 # --- lexical fallback (no embedding) ---

@@ -348,6 +348,30 @@ def test_embed_documents_empty_list_does_not_call_daemon(
     assert m.embed_documents([]) == []
 
 
+def test_daemon_embed_documents_uses_batched_transport(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import docgraph.embed as m
+    from docgraph import embed_daemon
+
+    _enter_daemon_mode(monkeypatch)
+    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
+
+    def fail_single_request(_op: str, _payload: dict[str, object]) -> object:
+        pytest.fail("single-frame request must not be used")
+
+    def batched_request(texts: list[str]) -> list[object]:
+        return [[float(index + 1)] * m.DIM for index, _text in enumerate(texts)]
+
+    monkeypatch.setattr(embed_daemon, "request", fail_single_request)
+    monkeypatch.setattr(embed_daemon, "request_document_embeddings", batched_request)
+
+    result = m.embed_documents(["first", "second"])
+
+    assert result is not None
+    assert [vector[0] for vector in result] == [1.0, 2.0]
+
+
 @pytest.mark.parametrize(
     "result",
     [
@@ -398,13 +422,44 @@ def test_forced_daemon_embed_documents_rejects_invalid_results(
     monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
     monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: True)
 
-    def invalid_request(_op: str, _payload: dict[str, object]) -> object:
+    def invalid_request(_texts: list[str]) -> object:
         return result
 
-    monkeypatch.setattr(embed_daemon, "request", invalid_request)
+    monkeypatch.setattr(embed_daemon, "request_document_embeddings", invalid_request)
 
     with pytest.raises(m.SemanticDaemonError):
         m.embed_documents(["hello", "world"])
+
+
+@pytest.mark.parametrize("forced", [False, True], ids=["automatic", "forced"])
+def test_daemon_embed_documents_reports_individually_oversized_text(
+    monkeypatch: pytest.MonkeyPatch,
+    forced: bool,
+) -> None:
+    import docgraph.embed as m
+    from docgraph import embed_daemon
+
+    _enter_daemon_mode(monkeypatch)
+    m.record_serving_fallback(None)
+    if forced:
+        monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
+
+    detail = "embedding daemon document at index 0 needs 123 bytes; maximum request is 122 bytes"
+
+    def individually_oversized(_texts: list[str]) -> list[object]:
+        raise embed_daemon.DaemonRequestTooLargeError(detail)
+
+    monkeypatch.setattr(embed_daemon, "request_document_embeddings", individually_oversized)
+    message = f"semantic daemon request failed during document embedding: {detail}"
+
+    if forced:
+        with pytest.raises(m.SemanticDaemonError) as error:
+            m.embed_documents(["x" * 123])
+        assert str(error.value) == message
+        return
+
+    assert m.embed_documents(["x" * 123]) is None
+    assert m.last_serving_fallback() == message
 
 
 def test_default_daemon_result_validation_propagates_unexpected_errors(
