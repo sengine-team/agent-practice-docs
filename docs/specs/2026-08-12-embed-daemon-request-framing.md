@@ -165,3 +165,14 @@ The design keeps protocol v3.
 Accepted by the owner on 2026-08-12. Keep the 1 MiB server boundary, batch exact
 encoded client frames below it, preserve protocol v3, and drain rejected frames
 only within fixed byte and time bounds.
+
+The implementation completed on 2026-08-12. `embed_daemon.py` now owns exact
+encoding, byte-aware document batching, one-call recovery, and bounded server
+draining. `embed.py` routes document indexing through that transport and keeps
+the complete-result validation contract.
+
+Focused socket and hybrid tests pass. The full serial suite passes with 1,158
+tests and 3 expected semantic skips. Ruff and BasedPyright are clean.
+
+Release and live large-repository rollout proof remain tracked by the active
+implementation plan.

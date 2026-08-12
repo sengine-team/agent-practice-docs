@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-30
-Last verified: 2026-08-09
+Last verified: 2026-08-12
 Kind: architecture
 Level: C1
 ---
@@ -14,7 +14,7 @@ Level: C1
 - **Kind:** architecture
 - **Status:** active
 - **Level:** C1
-- **Last verified:** 2026-08-09
+- **Last verified:** 2026-08-12
 - **Read when:** you need how docgraph retrieval ranks results, how the optional
   hybrid (lexical + vector) backend fuses scores, how the shared embedding daemon
   works, and how status reports embedding availability honestly.
@@ -49,6 +49,19 @@ for the subsystem map.
   (socket-dead path), `daemon_status`, and `docgraph_status`; no-op on non-POSIX
   and for a living pid, so an idle-TTL self-exit no longer leaves a lingering
   zombie past the next health/serve call.
+- **Bounded document request framing.** Protocol-v3 document embedding keeps the
+  1,048,576-byte request limit. The client measures the exact UTF-8 JSON frame,
+  including its nonce and trailing newline, and partitions ordered documents
+  into frames that fit. It returns vectors only when every batch succeeds. One
+  document that cannot fit fails before its embed frame opens a socket, with its
+  original zero-based input index and exact encoded size in the error. A dead
+  socket permits one recovery for the complete document call; the client reads
+  the replacement nonce and replans the uncompleted suffix without losing the
+  original indices. The server retains at most 1 MiB and discards at most one
+  additional 1 MiB under the original read deadline before rejecting an
+  oversized frame. This bounded drain lets a complete oversized frame receive a
+  JSON error without weakening the memory, byte, or time limits. Repeated
+  protocol-v3 operations preserve compatibility across rollout order.
 - **Cross-container sharing, two-tier lifecycle (shipped 0.7.0).** The daemon
   ([cross-container embed daemon](../specs/2026-07-11-cross-container-embed-daemon-sharing.md))
   lets several containers on one host share one bge-m3 copy in GPU RAM. It splits
@@ -203,10 +216,12 @@ for the subsystem map.
   `test_chunk.py`, `test_search.py`, `test_cli.py`, `test_server.py`, including
   `test_semantic_search_configuration_*`,
   `test_cli_and_mcp_status_share_semantic_configuration`, and
-  `test_registered_mcp_status_configuration_ignores_runtime_health`.
-- Verified: 2026-08-09 with Ruff, BasedPyright, focused pytest, live CLI and
-  registered MCP calls, and the docgraph session-baseline check. The clean serial
-  suite had 1,121 passes and 3 skips; its sole failure was the inherited
-  `test_dogfood_check_clean` finding from the unrelated MCP consolidation draft.
-  The v0.5.4 semantic-serving fixes were independently verified at commit
-  `897dbdd`.
+  `test_registered_mcp_status_configuration_ignores_runtime_health`, plus the
+  bounded framing, connect-only multi-frame, and complete hybrid-vector tests in
+  `tests/test_embed_daemon.py`, `tests/test_embed_daemon_cross_container.py`,
+  `tests/test_embed.py`, and `tests/test_hybrid.py`.
+- Verified: 2026-08-12 with Ruff, BasedPyright, focused pytest, the full serial
+  suite, live CLI and registered MCP calls, and the docgraph session-baseline
+  check. The full serial suite had 1,158 passes and 3 skips. The clean serial
+  suite had no failures. The v0.5.4 semantic-serving fixes were independently
+  verified at commit `897dbdd`.

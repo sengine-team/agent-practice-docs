@@ -22,6 +22,14 @@ Level: I1
 
 ## What matters now
 
+- **Version 0.9.4 is the current release candidate.** Its bounded request
+  framing implementation keeps the 1 MiB daemon limit, batches exact encoded
+  document frames, allows one logical recovery, and bounds server reads at
+  2 MiB under the original deadline. Focused tests, independent reviews, Ruff,
+  BasedPyright, and the full serial suite pass. Release publication and the live
+  large-repository hybrid proof remain in flight. See
+  [Retrieval and Semantic Stack](../architecture/retrieval-semantic.md) and the
+  [implementation plan](../plans/2026-08-12-embed-daemon-request-framing.md).
 - **CLI and MCP status now report configured semantic-search intent.** Normal
   `docgraph status` and registered `docgraph_status` results add
   `semantic_search_configured`, `semantic_search_backend`, `semantic_mode`,
@@ -29,7 +37,7 @@ Level: I1
   configured `hybrid` unless it is explicitly disabled. Daemon reachability,
   loader state, and runtime fallback remain separate health facts. The feature is
   implemented and verified on `feat/configured-semantic-status`. The `0.9.3`
-  source contains it. Deployed clients receive it after reinstall. See
+  source contains it, and the 0.9.3 client rollout completed. See
   [Retrieval and Semantic Stack](../architecture/retrieval-semantic.md).
 - **Architecture is the single source of truth.** How the engine works today —
   retrieval, semantic daemon, repo-wide discovery, the token-efficient read
@@ -40,7 +48,7 @@ Level: I1
   mcp-cli-parity, completion-gate, handoffs), each with its own Agent Index and
   Evidence block. The design specs and implementation plans that produced it have
   been promoted there and retired (see [decisions](decisions.md) § Doc Retirement).
-- **v0.5.13 is the current release candidate.** It adds Markdown/Git state
+- **v0.5.13 added Markdown/Git state preflight.** It added a read-only
   preflight for Git-mode index builds and a read-only `docgraph doctor md` so
   agents get exact tracked-missing, untracked, ignored/excluded, and misplaced
   `docs/superpowers/**` diagnostics instead of low-level indexing tracebacks.
@@ -105,7 +113,7 @@ Level: I1
   `shared-devtools/shell/docgraph/docgraph-pins.sh` must bump and
   `setup-plugins.sh` must rerun before the new manifest reaches them. Shipping this
   change does not fix a running container.
-- **Shared semantic daemon: product phase shipped, host phase outstanding.** The
+- **Shared semantic daemon supervision is deployed.** The
   [supervision design](../specs/2026-07-18-shared-semantic-daemon-supervision.md)
   splits into a product phase and a host phase. The
   [product plan](../plans/2026-07-18-shared-semantic-daemon-product-work.md)
@@ -118,10 +126,11 @@ Level: I1
   and the connect probe may `chmod` a non-private socket. The contract is documented
   in the [README](../../README.md) and
   [Retrieval and Semantic Stack](../architecture/retrieval-semantic.md).
-  Host supervision stays **active and outstanding** in the separate
-  `machine-configuration` repository — implementers pick it up at
-  `docgraph/SHARED-SEMANTIC-DAEMON-SUPERVISION-TODO.md` there. This repository adds
-  no supervision, Docker, devcontainer, or systemd behavior.
+  The separate `machine-configuration` host phase now runs as a user service. It
+  refuses ambiguous owners, preserves the single-owner and UID 1000 trust
+  boundaries, retains GPU and shared-cache mounts, and keeps the 300-second model
+  unload policy. This repository still adds no supervision, Docker,
+  devcontainer, or systemd behavior.
 - **Deferred MCP tool discovery is accepted for implementation.** Codex and Claude
   must search their deferred tool catalogs before treating initially hidden
   docgraph tools as unavailable or falling back to the CLI. See the

@@ -22,19 +22,22 @@ Level: I1
 
 ## Active bets
 
-- **Bounded embed-daemon request framing** (`accepted`, 2026-08-12) — keep the
-  1 MiB daemon request boundary, split document embeddings by exact encoded frame
-  size, and drain rejected frames within fixed limits so the JSON error survives
-  connection close. See the
-  [accepted design](../specs/2026-08-12-embed-daemon-request-framing.md).
-- **Configured semantic-search status** (`included in 0.9.3, pending client rollout`,
-  2026-08-12) — CLI and registered MCP status now report five configuration
+- **Bounded embed-daemon request framing** (`implemented, release pending`,
+  2026-08-12) — the client keeps the 1 MiB daemon request boundary and splits
+  document embeddings by exact encoded frame size. The server drains rejected
+  frames within fixed limits so a complete oversized frame receives its JSON
+  error. Code, focused tests, the 1,158-test serial suite, Ruff, BasedPyright,
+  and independent reviews pass. Version 0.9.4 release and the live large-repo
+  hybrid proof remain. See the
+  [accepted design](../specs/2026-08-12-embed-daemon-request-framing.md) and
+  [active rollout plan](../plans/2026-08-12-embed-daemon-request-framing.md).
+- **Configured semantic-search status** (`shipped in 0.9.3`, 2026-08-12) — CLI
+  and registered MCP status report five configuration
   fields from one environment-only helper. The configured backend remains
   `hybrid` unless semantic search is explicitly disabled, independent of daemon
   health or future runtime success. Code, tests, and architecture truth are
-  complete on `feat/configured-semantic-status`, and the `0.9.3` source contains
-  it. Deployed clients receive it after their plugins are reinstalled. Durable
-  behavior lives in
+  complete on `feat/configured-semantic-status`, the `0.9.3` source contains it,
+  and the 0.9.3 client rollout completed. Durable behavior lives in
   [Retrieval and Semantic Stack](../architecture/retrieval-semantic.md).
 - **MCP launch without the shared uv cache lock** (`accepted`, 2026-08-03) — client
   and local plugin manifests name an installed console script by absolute path
@@ -47,18 +50,19 @@ Level: I1
   `DOCGRAPH_COMMIT` in shared-devtools bumps, the agentic-docs-maintainer MCP server in the
   same container still launches through `uv run`, and the spec's three host-side
   checks (exclusive lock, cleanup worker, restart after prune) are unrun.
-- **Shared semantic daemon supervision** (`accepted`, 2026-07-18) — repair the
-  existing systemd user deployment so it selects the `_dc-docgraph-mcp` owner,
-  recreates or restarts that container without VS Code, warms only after daemon
-  failure, and preserves idle model unload. See the
+- **Shared semantic daemon supervision** (`shipped`, 2026-08-12) — the host
+  supervisor selects the single `_dc-docgraph-mcp` owner, recreates or restarts
+  that container without VS Code, warms only after daemon failure, and preserves
+  idle model unload. See the
   [accepted design](../specs/2026-07-18-shared-semantic-daemon-supervision.md) and
   [product implementation plan](../plans/2026-07-18-shared-semantic-daemon-product-work.md).
   The product phase shipped on 2026-07-19: `docgraph embed-daemon loader-status` is
-  implemented, tested, and documented, so the host phase is unblocked. Host
-  supervision stays an **active** bet and a separate `machine-configuration` TODO —
-  implementers continue at `docgraph/SHARED-SEMANTIC-DAEMON-SUPERVISION-TODO.md` in
-  that repository. Supervision, Docker, devcontainer, and systemd behavior stay out
-  of this repository by design.
+  implemented, tested, and documented. The separate `machine-configuration`
+  host phase is also deployed: the user service refuses ambiguous owners,
+  preserves UID 1000, GPU access, `shared-gpu`, `shared-ai-cache`, and the
+  300-second model unload policy, and warms the one owner through the product's
+  safe recovery path. Supervision, Docker, devcontainer, and systemd behavior
+  stay out of this repository by design.
 - **Client hybrid search + pollable daemon status** (`accepted, plan draft`, 2026-07-12)
   — one **0.8.0** release closing two co-dependent gaps: torch-free clients ran
   lexical because the base wheel lacked `sqlite-vec` and the plugin never passed
