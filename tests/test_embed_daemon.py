@@ -64,6 +64,33 @@ def _always_can_connect(_path: Path, *, timeout_sec: float = 0.05) -> bool:
     return True
 
 
+def _never_can_connect(_path: Path, *, timeout_sec: float = 0.05) -> bool:
+    return False
+
+
+def _no_ensure(_path: Path) -> None:
+    return None
+
+
+def _secret_metadata_reader(path: Path) -> Callable[[Path], embed_daemon._DaemonMetadata]:
+    def _read(_path: Path) -> embed_daemon._DaemonMetadata:
+        return _loader_metadata(path, nonce="secret")
+
+    return _read
+
+
+def _message_texts(message: dict[str, object]) -> list[str]:
+    raw_texts = message["texts"]
+    if not isinstance(raw_texts, list):
+        raise AssertionError("embed_documents request must contain a text list")
+    texts: list[str] = []
+    for raw_text in cast("list[object]", raw_texts):
+        if not isinstance(raw_text, str):
+            raise AssertionError("embed_documents request must contain only strings")
+        texts.append(raw_text)
+    return texts
+
+
 def _loader_metadata(
     path: Path,
     *,
@@ -594,6 +621,289 @@ def test_request_raises_busy_when_socket_alive_but_request_fails(
 
     with pytest.raises(embed_daemon.DaemonBusyError):
         embed_daemon.request("status", {})
+
+
+def test_encode_request_uses_exact_json_frame_with_nonce() -> None:
+    message: dict[str, object] = {"op": "embed_documents", "texts": ['quote"slash\\', "é"]}
+
+    frame = embed_daemon._encode_request(message, nonce="secret")
+
+    assert frame == json.dumps({**message, "nonce": "secret"}).encode("utf-8") + b"\n"
+
+
+def test_request_document_embeddings_splits_exact_encoded_frames(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "embed.sock"
+    frames: list[bytes] = []
+
+    def fake_request_once(
+        _path: Path,
+        message: dict[str, object],
+        *,
+        nonce: str | None = None,
+        timeout_sec: float = embed_daemon.CLIENT_REQUEST_TIMEOUT_SEC,
+    ) -> object:
+        del timeout_sec
+        frame = embed_daemon._encode_request(message, nonce=nonce)
+        frames.append(frame)
+        return [[float(ord(text[0]))] for text in _message_texts(message)]
+
+    monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
+    monkeypatch.setattr(embed_daemon, "ensure_daemon", _no_ensure)
+    monkeypatch.setattr(
+        embed_daemon,
+        "_read_metadata",
+        _secret_metadata_reader(path),
+    )
+    monkeypatch.setattr(embed_daemon, "MAX_REQUEST_BYTES", 110)
+    monkeypatch.setattr(embed_daemon, "_request_once", fake_request_once)
+
+    result = embed_daemon.request_document_embeddings(
+        ["plain" * 6, 'quote"slash\\', "é" * 8, "tail" * 6]
+    )
+
+    assert result == [[float(ord("p"))], [float(ord("q"))], [float(ord("é"))], [float(ord("t"))]]
+    assert len(frames) > 1
+    assert all(len(frame) <= embed_daemon.MAX_REQUEST_BYTES for frame in frames)
+
+
+def test_document_request_batches_accept_an_exact_frame_boundary(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    message: dict[str, object] = {"op": "embed_documents", "texts": ["boundary"]}
+    limit = len(embed_daemon._encode_request(message, nonce="secret"))
+    monkeypatch.setattr(embed_daemon, "MAX_REQUEST_BYTES", limit)
+
+    batches = embed_daemon._document_request_batches(["boundary"], nonce="secret")
+
+    assert batches == [["boundary"]]
+
+
+def test_request_once_rejects_oversized_frame_before_opening_socket(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    message: dict[str, object] = {"op": "embed_documents", "texts": ["too large"]}
+    frame_size = len(embed_daemon._encode_request(message, nonce="secret"))
+    monkeypatch.setattr(embed_daemon, "MAX_REQUEST_BYTES", frame_size - 1)
+    monkeypatch.setattr(embed_daemon.socket, "socket", _forbidden_call("socket"))
+
+    with pytest.raises(embed_daemon.DaemonRequestTooLargeError):
+        embed_daemon._request_once(tmp_path / "embed.sock", message, nonce="secret")
+
+
+def test_request_document_embeddings_reports_oversized_text_position_and_size(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "embed.sock"
+    text = "é" * 8
+    message: dict[str, object] = {"op": "embed_documents", "texts": [text]}
+    size = len(embed_daemon._encode_request(message, nonce="secret"))
+    monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
+    monkeypatch.setattr(embed_daemon, "ensure_daemon", _no_ensure)
+    monkeypatch.setattr(
+        embed_daemon,
+        "_read_metadata",
+        _secret_metadata_reader(path),
+    )
+    monkeypatch.setattr(embed_daemon, "MAX_REQUEST_BYTES", size - 1)
+
+    with pytest.raises(
+        embed_daemon.DaemonRequestTooLargeError,
+        match=rf"index 0 needs {size} bytes; maximum request is {size - 1} bytes",
+    ):
+        embed_daemon.request_document_embeddings([text])
+
+
+def test_document_request_batches_report_oversized_text_after_a_flushed_batch(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    nonce = "secret"
+    small_text = "fits"
+    oversized_text = "é" * 8
+    oversized_message: dict[str, object] = {
+        "op": "embed_documents",
+        "texts": [oversized_text],
+    }
+    oversized_size = len(embed_daemon._encode_request(oversized_message, nonce=nonce))
+    monkeypatch.setattr(embed_daemon, "MAX_REQUEST_BYTES", oversized_size - 1)
+
+    with pytest.raises(
+        embed_daemon.DaemonRequestTooLargeError,
+        match=rf"index 1 needs {oversized_size} bytes; maximum request is {oversized_size - 1} bytes",
+    ):
+        embed_daemon._document_request_batches([small_text, oversized_text], nonce=nonce)
+
+
+def test_request_document_embeddings_replans_remaining_texts_after_recovery(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "embed.sock"
+    nonces = iter(["old", "replacement-nonce"])
+    ensure_calls: list[Path] = []
+    attempts: list[tuple[str | None, list[str]]] = []
+
+    def fake_ensure(target: Path) -> None:
+        ensure_calls.append(target)
+
+    def fake_read_metadata(_path: Path) -> embed_daemon._DaemonMetadata:
+        return _loader_metadata(path, nonce=next(nonces))
+
+    def fake_request_once(
+        _path: Path,
+        message: dict[str, object],
+        *,
+        nonce: str | None = None,
+        timeout_sec: float = embed_daemon.CLIENT_REQUEST_TIMEOUT_SEC,
+    ) -> object:
+        del timeout_sec
+        request_texts = _message_texts(message)
+        attempts.append((nonce, request_texts))
+        if nonce == "old" and request_texts[0] == "c" * 10:
+            raise OSError("dead socket")
+        return [[float(ord(text[0]))] for text in request_texts]
+
+    monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
+    monkeypatch.setattr(embed_daemon, "ensure_daemon", fake_ensure)
+    monkeypatch.setattr(embed_daemon, "_read_metadata", fake_read_metadata)
+    monkeypatch.setattr(embed_daemon, "_request_once", fake_request_once)
+    monkeypatch.setattr(embed_daemon, "_can_connect", _never_can_connect)
+    monkeypatch.setattr(embed_daemon, "MAX_REQUEST_BYTES", 85)
+
+    result = embed_daemon.request_document_embeddings(["a" * 10, "b" * 10, "c" * 10, "d" * 10])
+
+    assert result == [[float(ord(letter))] for letter in "abcd"]
+    assert ensure_calls == [path, path]
+    assert attempts == [
+        ("old", ["a" * 10, "b" * 10]),
+        ("old", ["c" * 10, "d" * 10]),
+        ("replacement-nonce", ["c" * 10]),
+        ("replacement-nonce", ["d" * 10]),
+    ]
+
+
+def test_request_document_embeddings_keeps_original_index_after_recovery(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "embed.sock"
+    first_text = "a" * 30
+    failed_text = "b" * 30
+    oversized_text = "é" * 8
+    replacement_nonce = "replacement-nonce"
+    oversized_message: dict[str, object] = {
+        "op": "embed_documents",
+        "texts": [oversized_text],
+    }
+    oversized_size = len(embed_daemon._encode_request(oversized_message, nonce=replacement_nonce))
+    nonces = iter(["old", replacement_nonce])
+
+    def fake_read_metadata(_path: Path) -> embed_daemon._DaemonMetadata:
+        return _loader_metadata(path, nonce=next(nonces))
+
+    def fake_request_once(
+        _path: Path,
+        message: dict[str, object],
+        *,
+        nonce: str | None = None,
+        timeout_sec: float = embed_daemon.CLIENT_REQUEST_TIMEOUT_SEC,
+    ) -> object:
+        del timeout_sec
+        if nonce == "old" and _message_texts(message) == [failed_text]:
+            raise OSError("dead socket")
+        return [[1.0] for _text in _message_texts(message)]
+
+    monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
+    monkeypatch.setattr(embed_daemon, "ensure_daemon", _no_ensure)
+    monkeypatch.setattr(embed_daemon, "_read_metadata", fake_read_metadata)
+    monkeypatch.setattr(embed_daemon, "_request_once", fake_request_once)
+    monkeypatch.setattr(embed_daemon, "_can_connect", _never_can_connect)
+    monkeypatch.setattr(embed_daemon, "MAX_REQUEST_BYTES", oversized_size - 1)
+
+    with pytest.raises(
+        embed_daemon.DaemonRequestTooLargeError,
+        match=rf"index 2 needs {oversized_size} bytes; maximum request is {oversized_size - 1} bytes",
+    ):
+        embed_daemon.request_document_embeddings([first_text, failed_text, oversized_text])
+
+
+def test_request_document_embeddings_discards_completed_vectors_after_later_none(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "embed.sock"
+    results: list[object | None] = [[[1.0]], None]
+
+    def fake_request_once(
+        _path: Path,
+        _message: dict[str, object],
+        *,
+        nonce: str | None = None,
+        timeout_sec: float = embed_daemon.CLIENT_REQUEST_TIMEOUT_SEC,
+    ) -> object | None:
+        del nonce, timeout_sec
+        return results.pop(0)
+
+    monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
+    monkeypatch.setattr(embed_daemon, "ensure_daemon", _no_ensure)
+    monkeypatch.setattr(
+        embed_daemon,
+        "_read_metadata",
+        _secret_metadata_reader(path),
+    )
+    monkeypatch.setattr(embed_daemon, "_request_once", fake_request_once)
+    monkeypatch.setattr(embed_daemon, "MAX_REQUEST_BYTES", 75)
+
+    assert embed_daemon.request_document_embeddings(["a" * 10, "b" * 10]) is None
+
+
+def test_request_document_embeddings_raises_busy_for_a_live_failed_socket(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "embed.sock"
+
+    def fail_request_once(*_args: object, **_kwargs: object) -> object:
+        raise OSError("daemon busy")
+
+    monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
+    monkeypatch.setattr(embed_daemon, "ensure_daemon", _no_ensure)
+    monkeypatch.setattr(
+        embed_daemon,
+        "_read_metadata",
+        _secret_metadata_reader(path),
+    )
+    monkeypatch.setattr(embed_daemon, "_request_once", fail_request_once)
+    monkeypatch.setattr(embed_daemon, "_can_connect", _always_can_connect)
+
+    with pytest.raises(embed_daemon.DaemonBusyError, match="not responding"):
+        embed_daemon.request_document_embeddings(["one"])
+
+
+def test_request_document_embeddings_recovers_a_dead_socket_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "embed.sock"
+    ensure_calls: list[Path] = []
+    request_attempts: list[object] = []
+
+    def fake_ensure(target: Path) -> None:
+        ensure_calls.append(target)
+
+    def fail_request_once(*_args: object, **_kwargs: object) -> object:
+        request_attempts.append(object())
+        raise OSError("dead socket")
+
+    monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
+    monkeypatch.setattr(embed_daemon, "ensure_daemon", fake_ensure)
+    monkeypatch.setattr(
+        embed_daemon,
+        "_read_metadata",
+        _secret_metadata_reader(path),
+    )
+    monkeypatch.setattr(embed_daemon, "_request_once", fail_request_once)
+    monkeypatch.setattr(embed_daemon, "_can_connect", _never_can_connect)
+
+    assert embed_daemon.request_document_embeddings(["one"]) is None
+    assert ensure_calls == [path, path]
+    assert len(request_attempts) == 2
 
 
 def test_status_op_reports_state_without_synchronous_model_load(

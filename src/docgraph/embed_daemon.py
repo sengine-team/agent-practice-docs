@@ -17,9 +17,12 @@ import tempfile
 import threading
 import time
 from pathlib import Path
-from typing import BinaryIO, cast
+from typing import TYPE_CHECKING, BinaryIO, cast
 
 from docgraph import embed
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +63,10 @@ class DaemonUnavailableError(RuntimeError):
 
 class DaemonBusyError(RuntimeError):
     """The embedding daemon socket is alive but did not answer the request (busy)."""
+
+
+class DaemonRequestTooLargeError(ValueError):
+    """An outbound daemon frame cannot fit within the protocol request bound."""
 
 
 # --- background model loader (runs inside the daemon process only) ---
@@ -638,6 +645,120 @@ def request(op: str, payload: JsonObject) -> object | None:
             return _request_once(path, message, nonce=nonce)
         except (OSError, ValueError, json.JSONDecodeError):
             return None
+
+
+def _encode_request(message: JsonObject, *, nonce: str | None) -> bytes:
+    outbound = dict(message)
+    if nonce is not None:
+        outbound["nonce"] = nonce
+    return json.dumps(outbound).encode("utf-8") + b"\n"
+
+
+def _document_request_batches(
+    texts: Sequence[str], *, nonce: str | None, start_index: int = 0
+) -> list[list[str]]:
+    empty_message: JsonObject = {"op": "embed_documents", "texts": []}
+    empty_frame_size = len(_encode_request(empty_message, nonce=nonce))
+    list_separator_size = len(b", ")
+    batch_size = empty_frame_size
+    current_batch: list[str] = []
+    batches: list[list[str]] = []
+
+    for index, text in enumerate(texts, start=start_index):
+        encoded_text_size = len(json.dumps(text).encode("utf-8"))
+        separator_size = list_separator_size if current_batch else 0
+        candidate_size = batch_size + separator_size + encoded_text_size
+        if candidate_size > MAX_REQUEST_BYTES:
+            if not current_batch:
+                raise DaemonRequestTooLargeError(
+                    f"embedding daemon document at index {index} needs {candidate_size} bytes; "
+                    f"maximum request is {MAX_REQUEST_BYTES} bytes"
+                )
+            message: JsonObject = {"op": "embed_documents", "texts": current_batch}
+            if len(_encode_request(message, nonce=nonce)) > MAX_REQUEST_BYTES:
+                raise RuntimeError("embedding daemon document batch exceeds request bound")
+            batches.append(current_batch)
+            singleton_size = empty_frame_size + encoded_text_size
+            if singleton_size > MAX_REQUEST_BYTES:
+                raise DaemonRequestTooLargeError(
+                    f"embedding daemon document at index {index} needs {singleton_size} bytes; "
+                    f"maximum request is {MAX_REQUEST_BYTES} bytes"
+                )
+            current_batch = [text]
+            batch_size = singleton_size
+            continue
+        current_batch.append(text)
+        batch_size = candidate_size
+
+    if current_batch:
+        message = {"op": "embed_documents", "texts": current_batch}
+        if len(_encode_request(message, nonce=nonce)) > MAX_REQUEST_BYTES:
+            raise RuntimeError("embedding daemon document batch exceeds request bound")
+        batches.append(current_batch)
+    return batches
+
+
+def request_document_embeddings(texts: Sequence[str]) -> list[object] | None:
+    """Request ordered document vectors without ever returning a partial result."""
+    pending_texts = list(texts)
+    if not pending_texts:
+        return []
+
+    path = socket_path()
+    try:
+        ensure_daemon(path)
+    except Exception as exc:
+        raise DaemonUnavailableError(f"embedding daemon could not be started: {exc}") from exc
+    try:
+        nonce = _read_metadata(path).nonce
+    except Exception:
+        return None
+
+    completed: list[object] = []
+    pending_start_index = 0
+    recovered = False
+    while pending_texts:
+        batches = _document_request_batches(
+            pending_texts,
+            nonce=nonce,
+            start_index=pending_start_index,
+        )
+        consumed = 0
+        retry_with_replacement_nonce = False
+        for batch in batches:
+            message: JsonObject = {"op": "embed_documents", "texts": batch}
+            try:
+                result = _request_once(path, message, nonce=nonce)
+            except (OSError, ValueError, json.JSONDecodeError) as exc:
+                if _can_connect(path):
+                    raise DaemonBusyError(f"embedding daemon is not responding: {exc}") from exc
+                if recovered:
+                    return None
+                recovered = True
+                pending_texts = pending_texts[consumed:]
+                pending_start_index += consumed
+                try:
+                    ensure_daemon(path)
+                except Exception as recovery_exc:
+                    raise DaemonUnavailableError(
+                        f"embedding daemon could not be restarted: {recovery_exc}"
+                    ) from recovery_exc
+                try:
+                    nonce = _read_metadata(path).nonce
+                except Exception:
+                    return None
+                retry_with_replacement_nonce = True
+                break
+            if not isinstance(result, list):
+                return None
+            batch_result = cast(list[object], result)
+            if len(batch_result) != len(batch):
+                return None
+            completed.extend(batch_result)
+            consumed += len(batch)
+        if not retry_with_replacement_nonce:
+            return completed
+    return completed
 
 
 _STATUS_POLL_INTERVAL_SEC = 0.05
@@ -1646,15 +1767,18 @@ def _request_once(
     nonce: str | None = None,
     timeout_sec: float = CLIENT_REQUEST_TIMEOUT_SEC,
 ) -> object | None:
-    outbound = dict(message)
-    if nonce is not None:
-        outbound["nonce"] = nonce
+    outbound = _encode_request(message, nonce=nonce)
+    if len(outbound) > MAX_REQUEST_BYTES:
+        raise DaemonRequestTooLargeError(
+            f"embedding daemon request needs {len(outbound)} bytes; "
+            f"maximum request is {MAX_REQUEST_BYTES} bytes"
+        )
     client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     client.settimeout(timeout_sec)
     try:
         client.connect(str(path))
         _verify_peer_uid(client)
-        client.sendall(json.dumps(outbound).encode("utf-8") + b"\n")
+        client.sendall(outbound)
         line = _read_line_limited(
             client,
             max_bytes=MAX_RESPONSE_BYTES,
