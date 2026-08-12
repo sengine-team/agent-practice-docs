@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-25
-Last verified: 2026-08-09
+Last verified: 2026-08-12
 Kind: process
 Level: I1
 ---
@@ -14,7 +14,7 @@ Level: I1
 - **Kind:** process
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-08-09
+- **Last verified:** 2026-08-12
 - **Read when:** deciding what to build next, or checking whether a direction is
   active, deferred, rejected, blocked, or needs an owner decision.
 - **Search terms:** intent map, active bets, deferred work, rejected directions,
@@ -22,14 +22,15 @@ Level: I1
 
 ## Active bets
 
-- **Configured semantic-search status** (`implemented, pending integration`,
-  2026-08-09) — CLI and registered MCP status now report five configuration
+- **Configured semantic-search status** (`included in 0.9.3, pending client rollout`,
+  2026-08-12) — CLI and registered MCP status now report five configuration
   fields from one environment-only helper. The configured backend remains
   `hybrid` unless semantic search is explicitly disabled, independent of daemon
   health or future runtime success. Code, tests, and architecture truth are
-  complete on `feat/configured-semantic-status`. Remaining work is branch
-  integration, release, and reinstalling client plugins. Durable behavior lives
-  in [Retrieval and Semantic Stack](../architecture/retrieval-semantic.md).
+  complete on `feat/configured-semantic-status`, and the `0.9.3` source contains
+  it. Deployed clients receive it after their plugins are reinstalled. Durable
+  behavior lives in
+  [Retrieval and Semantic Stack](../architecture/retrieval-semantic.md).
 - **MCP launch without the shared uv cache lock** (`accepted`, 2026-08-03) — client
   and local plugin manifests name an installed console script by absolute path
   instead of `uvx` / `uv run`, so no uv process outlives the launch and the shared uv

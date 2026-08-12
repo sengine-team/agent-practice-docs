@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-25
-Last verified: 2026-08-09
+Last verified: 2026-08-12
 Kind: process
 Level: I1
 ---
@@ -14,7 +14,7 @@ Level: I1
 - **Kind:** process
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-08-09
+- **Last verified:** 2026-08-12
 - **Read when:** starting any session in this repo, to learn what matters now,
   what is in flight, and where the risk is.
 - **Search terms:** current state, operational digest, in-flight work, release
@@ -28,8 +28,8 @@ Level: I1
   `semantic_connect_only`, and `semantic_device_policy`. Semantic search reports
   configured `hybrid` unless it is explicitly disabled. Daemon reachability,
   loader state, and runtime fallback remain separate health facts. The feature is
-  implemented and verified on `feat/configured-semantic-status`; integration,
-  release, and client reinstall remain before deployed clients receive it. See
+  implemented and verified on `feat/configured-semantic-status`. The `0.9.3`
+  source contains it. Deployed clients receive it after reinstall. See
   [Retrieval and Semantic Stack](../architecture/retrieval-semantic.md).
 - **Architecture is the single source of truth.** How the engine works today —
   retrieval, semantic daemon, repo-wide discovery, the token-efficient read
