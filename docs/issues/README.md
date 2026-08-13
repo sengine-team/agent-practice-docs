@@ -75,6 +75,12 @@ can scope the fix without re-deriving it. See `TEMPLATE.md` (in this folder).
 
 ## Open issues
 
+- [2026-08-13 — Append-only decisions guidance contradicts the `decision` kind](2026-08-13-decisions-append-only-guidance-contradicts-decision-kind.md)
+  (`active` / **Open**, Medium) — `context-curator` and the `DOCGRAPH.md` scaffold
+  tell consuming repos that `docs/context/decisions.md` is append-only and must
+  never be edited, while this repo itself uses `docs/decisions/` with a
+  `Supersedes / Superseded-by` section. Agents consequently refuse to retire a
+  superseded decision.
 - [2026-07-01 — doc-retirer apply corrupts spliced lines and half-flips status](2026-07-01-doc-retirer-apply-defects.md)
   (`active` / **Open**, Medium) — keep-in-place retirement apply corrupted a
   retained doc's Agent Index via stale byte offsets, flipped status in the
