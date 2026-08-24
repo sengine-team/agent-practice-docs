@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-25
-Last verified: 2026-08-12
+Last verified: 2026-08-24
 Kind: process
 Level: I1
 ---
@@ -14,7 +14,7 @@ Level: I1
 - **Kind:** process
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-08-12
+- **Last verified:** 2026-08-24
 - **Read when:** starting any session in this repo, to learn what matters now,
   what is in flight, and where the risk is.
 - **Search terms:** current state, operational digest, in-flight work, release
@@ -22,6 +22,16 @@ Level: I1
 
 ## What matters now
 
+- **Version 0.9.5 fixes a stray private embedding daemon.** The completion gate
+  read `command` and `args` from the plugin manifest's docgraph MCP server entry
+  and ignored the `env` block beside them, so the shared-daemon pins never
+  reached the `docgraph` CLI it shells out to. The CLI fell back to its defaults
+  and loaded a second copy of the model on `/tmp/docgraph-<uid>`, which showed up
+  as a stray daemon holding GPU memory even in containers whose Claude, Codex and
+  Grok registrations were all correct. Command and env now travel together, a
+  malformed env block is skipped with a stderr warning, and
+  `scripts/validate_plugin_artifacts.py` checks the shape at build time. See
+  [Completion-Verification Gate](../architecture/completion-gate.md).
 - **Version 0.9.4 is released and deployed.** Its bounded request
   framing implementation keeps the 1 MiB daemon limit, batches exact encoded
   document frames, allows one logical recovery, and bounds server reads at
