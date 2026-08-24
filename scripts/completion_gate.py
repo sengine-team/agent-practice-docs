@@ -4,20 +4,34 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, cast
+from typing import Callable, NamedTuple, cast
 
 Runner = Callable[[list[str]], "tuple[int, str]"]
-CommandRunner = Callable[[list[str]], "tuple[int, str]"]
+CommandRunner = Callable[[list[str], Mapping[str, str]], "tuple[int, str]"]
 _PACKAGE_COMMAND = "docgraph-mcp"
 _CLI_COMMAND = "docgraph"
 _PLUGIN_MANIFESTS = (
     Path(".codex-plugin") / "plugin.json",
     Path(".claude-plugin") / "plugin.json",
 )
+
+
+class DocgraphInvocation(NamedTuple):
+    """One way to run the docgraph CLI: argv plus the env the manifest pins on it.
+
+    The MCP manifest carries the shared-daemon settings (socket dir, socket id,
+    connect-only). Dropping them makes the CLI spawn its own private model copy on the
+    default socket instead of joining the shared daemon, so argv and env travel together.
+    """
+
+    argv: list[str]
+    env: dict[str, str]
 
 
 @dataclass
@@ -67,6 +81,18 @@ def _string_list(value: object) -> list[str] | None:
     return result
 
 
+def _string_env(value: object) -> dict[str, str] | None:
+    mapping = _string_keyed_dict(value)
+    if mapping is None:
+        return None
+    result: dict[str, str] = {}
+    for key, item in mapping.items():
+        if not isinstance(item, str):
+            return None
+        result[key] = item
+    return result
+
+
 def _json_object(path: Path) -> dict[str, object] | None:
     try:
         raw: object = json.loads(path.read_text(encoding="utf-8"))
@@ -86,7 +112,16 @@ def _docgraph_cli_command(command: str, args: list[str]) -> list[str] | None:
     return None
 
 
-def docgraph_command_from_plugin(plugin_root: Path) -> list[str] | None:
+def docgraph_command_from_plugin(plugin_root: Path) -> DocgraphInvocation | None:
+    """Derive the CLI invocation from the manifest's docgraph MCP server entry.
+
+    A manifest whose ``env`` block is present but is not a string-to-string mapping is
+    skipped rather than run bare: the env block is what points the CLI at the shared
+    daemon, so running without it is worse than trying the next manifest. The skip is
+    announced on stderr, because when every manifest is malformed the caller falls back
+    to a bare ``docgraph`` on PATH with no env, which is the private-daemon spawn this
+    whole path exists to avoid.
+    """
     for manifest_relpath in _PLUGIN_MANIFESTS:
         manifest = _json_object(plugin_root / manifest_relpath)
         if manifest is None:
@@ -101,9 +136,18 @@ def docgraph_command_from_plugin(plugin_root: Path) -> list[str] | None:
         args = _string_list(server.get("args"))
         if not isinstance(command, str) or args is None:
             continue
+        raw_env = server.get("env")
+        env = {} if raw_env is None else _string_env(raw_env)
+        if env is None:
+            print(
+                f"docgraph gate: ignoring {manifest_relpath}: its docgraph env block is not a "
+                "string-to-string mapping; the shared-daemon settings cannot be applied",
+                file=sys.stderr,
+            )
+            continue
         cli_command = _docgraph_cli_command(command, args)
         if cli_command is not None:
-            return cli_command
+            return DocgraphInvocation(cli_command, env)
     return None
 
 
@@ -181,28 +225,36 @@ def _plugin_root() -> Path:
     return Path(__file__).resolve().parents[1]
 
 
-def _docgraph_commands(plugin_root: Path) -> list[list[str]]:
-    commands: list[list[str]] = []
-    plugin_command = docgraph_command_from_plugin(plugin_root)
-    if plugin_command is not None:
-        commands.append(plugin_command)
-    commands.append([_CLI_COMMAND])
+def docgraph_commands(plugin_root: Path) -> list[DocgraphInvocation]:
+    """The manifest-pinned invocation first, then a bare ``docgraph`` on PATH.
+
+    The fallback reuses the manifest env, because the env selects which daemon to talk
+    to, not which binary to run.
+    """
+    commands: list[DocgraphInvocation] = []
+    env: dict[str, str] = {}
+    plugin_invocation = docgraph_command_from_plugin(plugin_root)
+    if plugin_invocation is not None:
+        commands.append(plugin_invocation)
+        env = plugin_invocation.env
+    commands.append(DocgraphInvocation([_CLI_COMMAND], env))
     return commands
 
 
-def _run_command(argv: list[str]) -> tuple[int, str]:
-    r = subprocess.run(argv, capture_output=True, text=True, check=False)
+def run_docgraph_command(argv: list[str], env: Mapping[str, str]) -> tuple[int, str]:
+    child_env = {**os.environ, **env} if env else None
+    r = subprocess.run(argv, capture_output=True, text=True, check=False, env=child_env)
     return (r.returncode, r.stdout)
 
 
 def docgraph_runner_from_commands(
-    commands: list[list[str]], run_command: CommandRunner = _run_command
+    commands: Sequence[DocgraphInvocation], run_command: CommandRunner = run_docgraph_command
 ) -> Runner:
     def run(args: list[str]) -> tuple[int, str]:
         last_result: tuple[int, str] | None = None
         for command in commands:
             try:
-                result = run_command([*command, *args])
+                result = run_command([*command.argv, *args], command.env)
             except OSError:
                 continue
             last_result = result
@@ -215,7 +267,7 @@ def docgraph_runner_from_commands(
 
 
 def _uvx_docgraph() -> Runner:
-    return docgraph_runner_from_commands(_docgraph_commands(_plugin_root()))
+    return docgraph_runner_from_commands(docgraph_commands(_plugin_root()))
 
 
 def _scratch(repo: Path) -> tuple[Path, Path]:

@@ -235,6 +235,7 @@ def _validate_mcp_server(
         return
     arg_strings = [item for item in args if isinstance(item, str)]
     _expect(len(arg_strings) == len(args), f"{path} MCP args must be strings", errors)
+    _validate_mcp_env(server.get("env"), path, errors)
     _expect(
         server.get("startup_timeout_sec") == MCP_STARTUP_TIMEOUT_SEC,
         f"{path} MCP startup_timeout_sec must be {MCP_STARTUP_TIMEOUT_SEC}",
@@ -257,6 +258,26 @@ def _validate_mcp_server(
         _validate_repo_uvx_args(arg_strings, path, errors)
     else:
         _validate_entry_point_command(command, arg_strings, mode, path, errors)
+
+
+def _validate_mcp_env(value: JsonValue | None, path: Path, errors: list[str]) -> None:
+    """Check the env block the completion gate reads back out of this manifest.
+
+    scripts/completion_gate.py skips a manifest whose env is not a string-to-string
+    mapping, and a skipped manifest means the docgraph CLI runs without the shared
+    daemon settings and spawns its own embedding daemon. Catch the shape at build time.
+    """
+    if value is None:
+        return
+    env = _json_object(value, f"{path} MCP env", errors)
+    if env is None:
+        return
+    for key, item in env.items():
+        _expect(
+            isinstance(item, str),
+            f"{path} MCP env value for {key} must be a string",
+            errors,
+        )
 
 
 def _validate_entry_point_command(
