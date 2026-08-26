@@ -1156,7 +1156,15 @@ def reap_recorded_daemon_if_any() -> None:
     Torch-free, never spawns the daemon. Intended for periodic health callers (e.g.
     ``docgraph_status``) so an idle-TTL exit does not leave a zombie until the next
     ``ensure_daemon`` or ``daemon_status`` call.
+
+    No-op for a connect-only client. The recorded pid belongs to the owner's PID
+    namespace, so waiting on that number here could reap a real child this process
+    spawned, taking it from asyncio's SIGCHLD watcher. A client has no daemon child to
+    reap anyway: only the owner can leave one behind. ``daemon_status`` skips the same
+    pid work for the same reason.
     """
+    if _connect_only():
+        return
     try:
         pid = _read_metadata(socket_path()).pid
     except Exception:

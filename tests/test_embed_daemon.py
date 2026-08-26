@@ -3596,3 +3596,43 @@ def test_status_file_not_resurrected_after_shutdown(
     embed_daemon._loader_state = "ready"
     embed_daemon._persist_status_file()
     assert not status_path.exists()
+
+
+def test_reap_recorded_daemon_if_any_is_a_noop_for_a_connect_only_client(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The periodic health reaper must skip the recorded pid in connect-only mode.
+
+    ``docgraph_status`` calls this on every health check. The recorded pid belongs to
+    the owner's PID namespace, so waiting on that number here could reap a real child
+    this process spawned, taking it from asyncio's SIGCHLD watcher. A client never has
+    a daemon child to reap, so the whole call is skipped. This mirrors the guard in
+    ``daemon_status``.
+    """
+    path = tmp_path / "reaper-connect-only.sock"
+    embed_daemon._write_metadata(path, nonce="secret", pid=os.getpid(), command=None)
+    monkeypatch.setenv("DOCGRAPH_EMBED_CONNECT_ONLY", "1")
+    monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
+
+    def _fail_reap(_pid: int | None) -> NoReturn:
+        raise AssertionError("connect-only clients must not reap the recorded pid")
+
+    monkeypatch.setattr(embed_daemon, "_reap_recorded_daemon", _fail_reap)
+
+    embed_daemon.reap_recorded_daemon_if_any()
+
+
+def test_reap_recorded_daemon_if_any_still_reaps_for_the_owner(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The owner keeps reaping: it does share the namespace and can leave a zombie."""
+    path = tmp_path / "reaper-owner.sock"
+    embed_daemon._write_metadata(path, nonce="secret", pid=4321, command=None)
+    monkeypatch.delenv("DOCGRAPH_EMBED_CONNECT_ONLY", raising=False)
+    monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
+    reaped: list[int | None] = []
+    monkeypatch.setattr(embed_daemon, "_reap_recorded_daemon", reaped.append)
+
+    embed_daemon.reap_recorded_daemon_if_any()
+
+    assert reaped == [4321]

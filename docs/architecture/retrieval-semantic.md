@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-30
-Last verified: 2026-08-12
+Last verified: 2026-08-26
 Kind: architecture
 Level: C1
 ---
@@ -14,7 +14,7 @@ Level: C1
 - **Kind:** architecture
 - **Status:** active
 - **Level:** C1
-- **Last verified:** 2026-08-12
+- **Last verified:** 2026-08-26
 - **Read when:** you need how docgraph retrieval ranks results, how the optional
   hybrid (lexical + vector) backend fuses scores, how the shared embedding daemon
   works, and how status reports embedding availability honestly.
@@ -48,7 +48,12 @@ for the subsystem map.
   children asyncio's own SIGCHLD watcher owns — runs from `ensure_daemon`
   (socket-dead path), `daemon_status`, and `docgraph_status`; no-op on non-POSIX
   and for a living pid, so an idle-TTL self-exit no longer leaves a lingering
-  zombie past the next health/serve call.
+  zombie past the next health/serve call. **A connect-only client skips the reap
+  entirely**, in `daemon_status` and in `reap_recorded_daemon_if_any`: the
+  recorded pid is the owner's, so that number can name an unrelated local
+  process, and a client never has a daemon child to reap. For the same reason
+  `daemon_status` reports `pid_alive` and `command_matches` as `null` there and
+  takes `running` from socket connectability alone.
 - **Bounded document request framing.** Protocol-v3 document embedding keeps the
   1,048,576-byte request limit. The client measures the exact UTF-8 JSON frame,
   including its nonce and trailing newline, and partitions ordered documents
