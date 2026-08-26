@@ -1,8 +1,8 @@
 ---
-Status: draft
+Status: implemented
 Owner: agentic-docs-maintainer
 Created: 2026-07-12
-Last verified: 2026-07-12
+Last verified: 2026-08-26
 Kind: plan
 Level: I1
 ---
@@ -12,9 +12,9 @@ Level: I1
 ## Agent Index
 
 - **Kind:** plan
-- **Status:** draft
+- **Status:** implemented
 - **Level:** I1
-- **Last verified:** 2026-07-12
+- **Last verified:** 2026-08-26
 - **Audience:** how-to
 - **Read when:** implementing the 0.8.0 release — moving `sqlite-vec` into base deps, baking the daemon-connect env into the client plugin manifest, making the embed daemon's `status` op side-effect-free, adding the `ensure` op and the status file, or rolling the protocol-3 cutover across the fleet
 - **Search terms:** sqlite-vec, base dependency, hybrid search, daemon env, build_plugin, mcp_startup_smoke, pure status op, ensure op, status file, status.json, PROTOCOL_VERSION, protocol 3, heartbeat, staleness, idle unload, 0.8.0, fleet reinstall, DOCGRAPH_EMBED_MODEL_IDLE_SEC
@@ -101,10 +101,10 @@ Constants (Task 4 owns; Task 5 must not hardcode): `HEARTBEAT_INTERVAL_SEC = 2.0
 - out: a base wheel that ships `sqlite-vec`; version `0.8.0` across all three manifests
 
 **Steps** (this task's **version-bump lands last** — do not run it until Tasks 2–5 are green; see C6):
-- [ ] Move `sqlite-vec>=0.1.9` from `[project.optional-dependencies] semantic` into base `dependencies` (keep `sentence-transformers`+`torch` in `[semantic]`). The sqlite-vec move itself can land early; only the version bump is gated.
-- [ ] `version = "0.8.0"` in `pyproject.toml:3`; `"version": "0.8.0"` in both `plugin.json:3`.
-- [ ] Regenerate the lock (`uv lock`) and commit the churn — `sqlite-vec` moves off its `marker = "extra == 'semantic'"` pin (`uv.lock:333`). CI/`uv sync` fails on a stale lock, so this is required, not optional.
-- [ ] Verify: `uv sync` clean; `uv build` produces `docgraph_mcp-0.8.0-py3-none-any.whl`; confirm `import sqlite_vec` resolves from a base-only install (scratch venv installing only base deps, no `[semantic]`).
+- [x] Move `sqlite-vec>=0.1.9` from `[project.optional-dependencies] semantic` into base `dependencies` (keep `sentence-transformers`+`torch` in `[semantic]`). The sqlite-vec move itself can land early; only the version bump is gated.
+- [x] `version = "0.8.0"` in `pyproject.toml:3`; `"version": "0.8.0"` in both `plugin.json:3`.
+- [x] Regenerate the lock (`uv lock`) and commit the churn — `sqlite-vec` moves off its `marker = "extra == 'semantic'"` pin (`uv.lock:333`). CI/`uv sync` fails on a stale lock, so this is required, not optional.
+- [x] Verify: `uv sync` clean; `uv build` produces `docgraph_mcp-0.8.0-py3-none-any.whl`; confirm `import sqlite_vec` resolves from a base-only install (scratch venv installing only base deps, no `[semantic]`).
 
 ## Task 2 — Commit the client plugin env + Make targets
 
@@ -116,9 +116,9 @@ Constants (Task 4 owns; Task 5 must not hardcode): `HEARTBEAT_INTERVAL_SEC = 2.0
 - out: client-mode manifests carry the six daemon-connect vars; `install-{claude,codex}-plugin-client` targets exist
 
 **Steps:**
-- [ ] Confirm the client branch bakes exactly the six vars matching `install-docgraph.sh` (`DOCGRAPH_EMBED_SOCKET_DIR`, `DOCGRAPH_EMBED_SOCKET_ID`, `DOCGRAPH_EMBED_DEVICE=auto`, `DOCGRAPH_SEMANTIC_MODE=daemon`, `DOCGRAPH_EMBED_CONNECT_ONLY=1`, `DOCGRAPH_EMBED_CONNECT_WAIT_SEC=30`) and that `local`/`repo` modes emit no `env` key.
-- [ ] Confirm `.PHONY` + the two client targets are present and call `./install.sh client --skip-cli --host {claude,codex}`.
-- [ ] Verify: `ruff format --check`, `ruff check`, `basedpyright` clean on `build_plugin.py`; `local`/`repo` plugin builds still produce configs with no `env` key.
+- [x] Confirm the client branch bakes exactly the six vars matching `install-docgraph.sh` (`DOCGRAPH_EMBED_SOCKET_DIR`, `DOCGRAPH_EMBED_SOCKET_ID`, `DOCGRAPH_EMBED_DEVICE=auto`, `DOCGRAPH_SEMANTIC_MODE=daemon`, `DOCGRAPH_EMBED_CONNECT_ONLY=1`, `DOCGRAPH_EMBED_CONNECT_WAIT_SEC=30`) and that `local`/`repo` modes emit no `env` key.
+- [x] Confirm `.PHONY` + the two client targets are present and call `./install.sh client --skip-cli --host {claude,codex}`.
+- [x] Verify: `ruff format --check`, `ruff check`, `basedpyright` clean on `build_plugin.py`; `local`/`repo` plugin builds still produce configs with no `env` key.
 
 ## Task 3 — Smoke harness honors manifest `env` + client hybrid assertion (shared prerequisite)
 
@@ -130,10 +130,10 @@ Constants (Task 4 owns; Task 5 must not hardcode): `HEARTBEAT_INTERVAL_SEC = 2.0
 - out: a smoke run that launches the server with the manifest env and can assert `--expect-backend hybrid`
 
 **Steps:**
-- [ ] Add `env: dict[str, str]` to `McpCommand`; read `server.get("env", {})` in `load_mcp_command`.
-- [ ] In `_smoke`, layer manifest `env` **over** the ambient `os.environ` (manifest wins) before building `StdioServerParameters(..., env=...)`.
-- [ ] Add/extend a `client`-mode target that asserts `--expect-backend hybrid` against the live daemon. It **skips cleanly when no daemon is up**.
-- [ ] Verify: with the daemon down the client smoke reports lexical; with it up and `sqlite-vec` present, hybrid.
+- [x] Add `env: dict[str, str]` to `McpCommand`; read `server.get("env", {})` in `load_mcp_command`.
+- [x] In `_smoke`, layer manifest `env` **over** the ambient `os.environ` (manifest wins) before building `StdioServerParameters(..., env=...)`.
+- [x] Add/extend a `client`-mode target that asserts `--expect-backend hybrid` against the live daemon. It **skips cleanly when no daemon is up**.
+- [x] Verify: with the daemon down the client smoke reports lexical; with it up and `sqlite-vec` present, hybrid.
 
 **Gating note (do not overclaim):** because the hybrid assertion needs a live shared-GPU daemon that CI does not have, it **skips in CI** and therefore gates nothing automatically. The real proof is the manual owner-container run in Task 7. This task's value in CI is the *env-plumbing* regression (manifest `env` reaches the server); the hybrid proof is a blocking manual step, not an automated gate. Provide a CI daemon later if an automated gate is wanted.
 
@@ -147,11 +147,11 @@ Constants (Task 4 owns; Task 5 must not hardcode): `HEARTBEAT_INTERVAL_SEC = 2.0
 - out: the wire contract above (pure `status` + `ensure`, `available` alias); `PROTOCOL_VERSION = "3"`. This is what Task 5 codes against.
 
 **Steps:**
-- [ ] **Pure `status`:** delete the `_start_loader()` call from the `status` branch (`embed_daemon.py:1548`). Build the snapshot via one builder from `_loader_snapshot()` (`:76`) + `_last_embed_monotonic` (`:73`) + `_device_policy()` (`:81`) + `embed.model_device()`/`model_revision()` + `_loader_degraded_reason` (`:66`). Retain `available` in the response as a derived alias of `resident` (do not drop — consumed at `embed.py:386`, and asserted at `test_embed_daemon.py:591/606/1875`).
-- [ ] **`resident_vram_bytes`:** read `torch.cuda.memory_allocated()` **only** when `state == ready` and `device.startswith("cuda")`; omit otherwise. Never import torch to answer `status`.
-- [ ] **`ensure` op:** new `op == "ensure"` branch that calls `_start_loader()` (`:107`) and returns the same snapshot (non-blocking; reports `loading`). `ensure_ready()` (`:531`) via `_poll_status_to_terminal` (`:501`, sends the op at `:513`) sends one `ensure` then polls the pure `status`.
-- [ ] **`PROTOCOL_VERSION "2" → "3"`** (`:27`, and the doc comment at `:24-26`) — partitions old/new onto different socket digests (key list `:328`, digest `:332`) and is re-checked in `_read_metadata` (`:1140`) for a clean cutover.
-- [ ] **Tests (4a):**
+- [x] **Pure `status`:** delete the `_start_loader()` call from the `status` branch (`embed_daemon.py:1548`). Build the snapshot via one builder from `_loader_snapshot()` (`:76`) + `_last_embed_monotonic` (`:73`) + `_device_policy()` (`:81`) + `embed.model_device()`/`model_revision()` + `_loader_degraded_reason` (`:66`). Retain `available` in the response as a derived alias of `resident` (do not drop — consumed at `embed.py:386`, and asserted at `test_embed_daemon.py:591/606/1875`).
+- [x] **`resident_vram_bytes`:** read `torch.cuda.memory_allocated()` **only** when `state == ready` and `device.startswith("cuda")`; omit otherwise. Never import torch to answer `status`.
+- [x] **`ensure` op:** new `op == "ensure"` branch that calls `_start_loader()` (`:107`) and returns the same snapshot (non-blocking; reports `loading`). `ensure_ready()` (`:531`) via `_poll_status_to_terminal` (`:501`, sends the op at `:513`) sends one `ensure` then polls the pure `status`.
+- [x] **`PROTOCOL_VERSION "2" → "3"`** (`:27`, and the doc comment at `:24-26`) — partitions old/new onto different socket digests (key list `:328`, digest `:332`) and is re-checked in `_read_metadata` (`:1140`) for a clean cutover.
+- [x] **Tests (4a):**
   - Invert `test_status_op_reports_state_without_synchronous_model_load` (`:554` → assert `started == []`, i.e. `status` no longer kicks the loader).
   - **Update `test_embed_availability_uses_daemon_by_default` (`:1524`), whose `assert calls == [("status", {})]` (`:1551`) becomes `[("ensure", {}), ("status", {})]`** once Task 5's client sends `ensure` first. This test is in *this* file but is broken by Task 5's behavior — whichever of 4a/5 lands **second** owns this one-line edit (call it out in that PR).
   - **Flip `assert PROTOCOL_VERSION == "2"` → `"3"` (`:2171`).**
@@ -171,11 +171,11 @@ Constants (Task 4 owns; Task 5 must not hardcode): `HEARTBEAT_INTERVAL_SEC = 2.0
 - out: `embed-<digest>.sock.status.json`, refreshed atomically on transitions + heartbeat
 
 **Steps:**
-- [ ] **Status file path:** add `_status_file_path(path) = path.with_name(f"{path.name}.status.json")` (sibling idiom, cf. `_metadata_path` `:967`, `_semantic_error_path` `:250`).
-- [ ] **Atomic writes (C4):** `tempfile.mkstemp` (unique per write) → `fsync` → `os.replace`, with `0o600`. Write on each transition — initial `idle` after `server.listen()` (**~`:877`**, not `:852`, which is before the bind), `loading` (in `_start_loader`), `ready`/`error` (in `_run_loader`), `unloaded` (in `_mark_unloaded`, the state write is `:153`). **Each transition write fires only after `_loader_lock` is released** (the snapshot builder self-locks — calling it under the lock deadlocks; mirror the post-`with` placement of the existing `_persist_semantic_error` calls).
-- [ ] **Dedicated heartbeat thread (all modes):** a thread that wakes every `HEARTBEAT_INTERVAL_SEC` and rewrites the file (refreshing `written_at`) even when state is unchanged. It runs in **every** mode — NOT riding the reaper — because the reaper takes `_model_lock` and would stall the heartbeat behind a long encode (false staleness), and its wake interval is ~1.0s anyway (`:243`). Start it in `serve` after bind; stop it in the same `finally` as the reaper.
-- [ ] **Cleanup:** unlink the status file in `serve`'s `finally` next to the socket unlink (`:905-906`). Write failures swallow-**and-log-at-debug** (`_persist_semantic_error` is silent — add the debug log here).
-- [ ] **Tests (4b):** status-file transition/atomicity/`0o600` tests; heartbeat advances `written_at` while state is unchanged, in both idle-on and idle-off modes, and is NOT stalled by a long simulated encode holding `_model_lock`; staleness (kill → file stale within `STATUS_STALE_SEC`); clean shutdown unlinks.
+- [x] **Status file path:** add `_status_file_path(path) = path.with_name(f"{path.name}.status.json")` (sibling idiom, cf. `_metadata_path` `:967`, `_semantic_error_path` `:250`).
+- [x] **Atomic writes (C4):** `tempfile.mkstemp` (unique per write) → `fsync` → `os.replace`, with `0o600`. Write on each transition — initial `idle` after `server.listen()` (**~`:877`**, not `:852`, which is before the bind), `loading` (in `_start_loader`), `ready`/`error` (in `_run_loader`), `unloaded` (in `_mark_unloaded`, the state write is `:153`). **Each transition write fires only after `_loader_lock` is released** (the snapshot builder self-locks — calling it under the lock deadlocks; mirror the post-`with` placement of the existing `_persist_semantic_error` calls).
+- [x] **Dedicated heartbeat thread (all modes):** a thread that wakes every `HEARTBEAT_INTERVAL_SEC` and rewrites the file (refreshing `written_at`) even when state is unchanged. It runs in **every** mode — NOT riding the reaper — because the reaper takes `_model_lock` and would stall the heartbeat behind a long encode (false staleness), and its wake interval is ~1.0s anyway (`:243`). Start it in `serve` after bind; stop it in the same `finally` as the reaper.
+- [x] **Cleanup:** unlink the status file in `serve`'s `finally` next to the socket unlink (`:905-906`). Write failures swallow-**and-log-at-debug** (`_persist_semantic_error` is silent — add the debug log here).
+- [x] **Tests (4b):** status-file transition/atomicity/`0o600` tests; heartbeat advances `written_at` while state is unchanged, in both idle-on and idle-off modes, and is NOT stalled by a long simulated encode holding `_model_lock`; staleness (kill → file stale within `STATUS_STALE_SEC`); clean shutdown unlinks.
 
 ## Task 5 — Client status consumer: `ensure`-then-poll migration
 
@@ -187,11 +187,11 @@ Constants (Task 4 owns; Task 5 must not hardcode): `HEARTBEAT_INTERVAL_SEC = 2.0
 - out: daemon-mode availability that still loads a cold/idle-unloaded model under a pure `status`
 
 **Steps:**
-- [ ] In `_ensure_daemon_available` (`embed.py:337`, sends `status` at `:351`): send `ensure` first, then poll `status`; treat `idle` and `unloaded` as non-terminal (keep waiting) after the kick, not as immediate `return False` (`:397-399` today). This is the load-bearing fix — without it, the model-load gate at `cli.py:510` (`warm`) and the semantic-indexing gate at `indexer.py:502` (`_embed.is_available(load=True)`) silently stay lexical against a cold daemon.
-- [ ] Keep reading `available`/`state`/`error` compatibly with the retained alias (`:386-393`).
-- [ ] The `test_embed.py` daemon stub must answer `op == "ensure"` as well as `status`. Confirm `test_availability_waits_for_loading_daemon_then_reports_ready` (`:769`, uses `len(calls) >= 3`) survives the prepended `ensure`.
-- [ ] If Task 5 lands **after** Task 4a, this PR owns the `test_embed_daemon.py:1551` update (see 4a). If it lands first, 4a owns it.
-- [ ] Verify: a stubbed daemon that starts `idle` reaches `ready` via `ensure`+poll; `is_available(load=True)` returns True for a cold daemon; torch-free tests stay green.
+- [x] In `_ensure_daemon_available` (`embed.py:337`, sends `status` at `:351`): send `ensure` first, then poll `status`; treat `idle` and `unloaded` as non-terminal (keep waiting) after the kick, not as immediate `return False` (`:397-399` today). This is the load-bearing fix — without it, the model-load gate at `cli.py:510` (`warm`) and the semantic-indexing gate at `indexer.py:502` (`_embed.is_available(load=True)`) silently stay lexical against a cold daemon.
+- [x] Keep reading `available`/`state`/`error` compatibly with the retained alias (`:386-393`).
+- [x] The `test_embed.py` daemon stub must answer `op == "ensure"` as well as `status`. Confirm `test_availability_waits_for_loading_daemon_then_reports_ready` (`:769`, uses `len(calls) >= 3`) survives the prepended `ensure`.
+- [x] If Task 5 lands **after** Task 4a, this PR owns the `test_embed_daemon.py:1551` update (see 4a). If it lands first, 4a owns it.
+- [x] Verify: a stubbed daemon that starts `idle` reaches `ready` via `ensure`+poll; `is_available(load=True)` returns True for a cold daemon; torch-free tests stay green.
 
 ## Task 6 — Docs
 
@@ -203,12 +203,18 @@ Constants (Task 4 owns; Task 5 must not hardcode): `HEARTBEAT_INTERVAL_SEC = 2.0
 - out: discoverable docs; an Active-bet pointer
 
 **Steps:**
-- [ ] Add an Active-bets entry for the 0.8.0 release linking both specs and this plan.
-- [ ] Document the pure `status` op, the `ensure` op, and the status-file schema/location in `retrieval-semantic.md`.
-- [ ] Note in `README.md` that `sqlite-vec` is now a base dependency (clients get hybrid with the daemon up) and mention the status file for observers.
-- [ ] Run the doc gate: `uv run docgraph reindex && uv run docgraph check --strict`.
+- [x] Add an Active-bets entry for the 0.8.0 release linking both specs and this plan.
+- [x] Document the pure `status` op, the `ensure` op, and the status-file schema/location in `retrieval-semantic.md`.
+- [x] Note in `README.md` that `sqlite-vec` is now a base dependency (clients get hybrid with the daemon up) and mention the status file for observers.
+- [x] Run the doc gate: `uv run docgraph reindex && uv run docgraph check --strict`.
 
 ## Task 7 — Fleet rollout (runbook, no repo files)
+
+**Not tracked here — its boxes stay unticked.** This task owns no repo files, so this plan
+cannot verify it. The rollout is host and fleet work, tracked in
+[the host and shared-devtools work doc](../process/2026-08-26-host-and-shared-devtools-work.md).
+Its last step — migrating the host status tray to read the status file instead of scraping
+`nvidia-smi` and `pgrep` — was never done and lives in a separate repo.
 
 **Steps (ordered; obey C6 — do NOT publish until Tasks 2–5 are all landed and green):**
 - [ ] **Blocking pre-publish gate:** run the Task 3 client smoke against the live owner daemon and confirm `--expect-backend hybrid`. This manual run — not CI — is what proves the daemon-serves-a-client path; do not tag/publish without it.

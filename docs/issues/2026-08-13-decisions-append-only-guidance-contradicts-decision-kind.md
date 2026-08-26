@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-08-13
-Last verified: 2026-08-13
+Last verified: 2026-08-26
 Kind: issue
 Level: I1
 ---
@@ -14,8 +14,8 @@ Level: I1
 - **Kind:** issue
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-08-13
-- **Resolution:** Open
+- **Last verified:** 2026-08-26
+- **Resolution:** Open — two owner decisions outstanding
 - **Severity:** Medium — an agent following the skill will refuse to retire a superseded decision, and the log grows without a lifecycle
 - **Affected version:** docgraph 0.9.4; `skills/context-curator/SKILL.md` and `src/docgraph/scaffold.py` at commit `b99eb48`
 - **Read when:** a consuming repo's decision log has grown unmanageable, an agent declines to remove or supersede a decision, or you are deciding whether `context-init` should scaffold `docs/decisions/`.
@@ -101,8 +101,13 @@ decision = ["Context", "Decision", "Consequences", "Supersedes / Superseded-by"]
 ```
 
 `docs/decisions/` is the configured home for `kind: decision`, and the required
-sections include the supersession mechanism. There is no
-`docs/context/decisions.md` in this repo at all.
+sections include the supersession mechanism. It holds only `TEMPLATE.md`.
+
+> **Corrected 2026-08-26.** This section originally ended "There is no
+> `docs/context/decisions.md` in this repo at all." That is false. The file exists, is
+> 548 lines long, and carries `Kind: process`. So this repo runs the single-file log
+> *and* configures the per-decision kind, which is a sharper version of the same
+> inconsistency than the one first recorded.
 
 ### 4. The decision template documents a lifecycle the skill denies
 
@@ -155,33 +160,43 @@ is the same.
 
 1. **`skills/context-curator/SKILL.md:49-50` states an absolute rule that
    contradicts the `decision` kind.** (Primary) It should describe superseding a
-   decision rather than forbidding any edit.
+   decision rather than forbidding any edit. — **Fixed** in commit `5ee0c8b`.
 2. **`src/docgraph/scaffold.py:101-102` propagates the same rule to every
    scaffolded repo,** and never mentions `docs/decisions/` or the `decision`
-   kind.
+   kind. — **Fixed** in commit `5ee0c8b`.
 3. **`skills/doc-retirer/SKILL.md:86,95,156` routes durable decisions and
    tombstones to `docs/context/decisions.md`** without noting the per-decision
-   alternative.
+   alternative. — **Still open.** Those three lines are unchanged as of 2026-08-26.
 4. **`_APPEND_ONLY_CONTEXT_DOCS` in `src/docgraph/doc_retire.py:111-118` is
    misnamed** for `intent-map.md` and `current-state.md`, which the curator
    skill tells agents to update in place. The guard behaviour is correct; only
-   the name and comment assert something false.
+   the name and comment assert something false. — **In progress** as of 2026-08-26;
+   the rename is being made separately in `src/docgraph/doc_retire.py`.
 
 ## Next steps
 
-1. Decide the intended shape: is `docs/context/decisions.md` a legacy form kept
-   for existing repos, or still the recommendation for small repos? Everything
-   else follows from that answer.
-2. Reword `context-curator` so superseding is described, not forbidden. Keep a
-   prohibition on rewriting *history* — a decision's own text and date — while
-   allowing status changes and supersession links.
-3. Update the scaffold to name `docs/decisions/` and the `decision` kind, so new
-   repos start with the mechanism rather than discovering it late.
-4. Rename `_APPEND_ONLY_CONTEXT_DOCS` to describe the guard, for example
-   `_NO_AUTOMATED_REWRITE_CONTEXT_DOCS`, and fix the comment above it.
-5. Consider having `context-init` create `docs/decisions/TEMPLATE.md`, and
-   wiring `decision` into `docgraph new`, which the decision template notes is
-   not done yet.
+**This issue stays open on two owner decisions.** Neither is an implementation
+question, and nothing below them can be settled first.
+
+1. **Is `docs/context/decisions.md` legacy, or still the recommendation for small
+   repos?** The guidance now describes both forms and prefers the per-decision kind
+   at volume, but it does not say which form a new small repo should start with.
+2. **Should `docgraph new` scaffold `docs/decisions/`?** Today `context-init` creates
+   neither the folder nor its template, and `docgraph new` has no `decision`
+   subcommand, so a scaffolded repo meets the kind only by reading this repo's config.
+
+The remaining implementation steps, in order:
+
+3. ~~Reword `context-curator` so superseding is described, not forbidden.~~ **Done**
+   in `5ee0c8b`. It now allows status changes and supersession links while still
+   forbidding any rewrite of a prior entry's own text or date.
+4. ~~Update the scaffold to name `docs/decisions/` and the `decision` kind.~~ **Done**
+   in `5ee0c8b`, in the `DOCGRAPH_STUB` and in this repo's own `DOCGRAPH.md`.
+5. Update `skills/doc-retirer/SKILL.md:86,95,156` to note the per-decision
+   alternative alongside `docs/context/decisions.md` (defect 3).
+6. Rename `_APPEND_ONLY_CONTEXT_DOCS` to describe the guard, for example
+   `_NO_AUTOMATED_REWRITE_CONTEXT_DOCS`, and fix the comment above it (defect 4,
+   in progress).
 
 ## What is NOT broken (to scope the fix)
 
@@ -196,6 +211,18 @@ is the same.
 
 ## Resolution
 
-_Open._ When fixed: set frontmatter and Agent Index `Status: retired`, add the
-resolving commit or spec link here, move the README pointer to "Resolved", and
-route the retirement through `doc-retirer`.
+_Open._ Two of the four defects are fixed and one is in progress, but the two owner
+decisions under Next steps are unanswered, so the issue stays open.
+
+Fixed in commit `5ee0c8b` (2026-08-26): `skills/context-curator/SKILL.md`, the
+`DOCGRAPH_STUB` in `src/docgraph/scaffold.py`, and this repo's own `DOCGRAPH.md` now
+all say the same thing. Append new entries. Never rewrite a prior entry's own text or
+date. Mark a reversed decision superseded instead of deleting it. Prefer the
+per-decision `decision` kind once a repo has the volume for it.
+
+Still outstanding: defect 3 (`skills/doc-retirer/SKILL.md`) and defect 4 (the
+`_APPEND_ONLY_CONTEXT_DOCS` rename, in progress).
+
+When fully fixed and both questions are answered: set frontmatter and Agent Index
+`Status: retired`, add the resolving commit or spec link here, move the README pointer
+to "Resolved", and route the retirement through `doc-retirer`.

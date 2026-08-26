@@ -1,8 +1,8 @@
 ---
-Status: active
+Status: retired
 Owner: docgraph
 Created: 2026-07-14
-Last verified: 2026-07-14
+Last verified: 2026-08-26
 Kind: issue
 Level: I1
 ---
@@ -12,8 +12,10 @@ Level: I1
 ## Agent Index
 
 - **Kind:** issue
-- **Status:** active
+- **Status:** retired
 - **Level:** I1
+- **Last verified:** 2026-08-26
+- **Resolution:** Resolved
 - **Severity:** Low — no data loss or gate failure; a narrow misclassification plus a
   bounded out-of-repo existence probe.
 - **Affected version:** `docgraph-mcp` since `v0.9.0` (non-md branch); noted during the
@@ -78,4 +80,16 @@ directory targets should resolve, and pin whichever answer with a test.
 
 ## Resolution
 
-Open.
+_Resolved 2026-08-26 in commit `09fa7d8`._ Both defects are fixed.
+
+Defect 1 — the out-of-repo probe. `_norm_join` now treats a leading `/` as
+repo-root-relative and joins from `Path(".")`, mirroring `resolve_evidence_target`. A
+target like `/etc/passwd` normalizes to `etc/passwd`, so the disk check stays inside the
+repo.
+
+Defect 2 — directory targets. `_resolve_doc_link` now uses `.is_file()` instead of
+`.exists()`. A directory is not a document, so a link to one no longer resolves.
+
+Two tests in `tests/test_indexer.py` pin both answers:
+`test_body_link_absolute_target_does_not_probe_outside_repo` and
+`test_body_link_to_existing_directory_is_dangling`.

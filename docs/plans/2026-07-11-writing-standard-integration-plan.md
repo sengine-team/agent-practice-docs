@@ -1,8 +1,8 @@
 ---
-Status: draft
+Status: implemented
 Owner: agentic-docs-maintainer
 Created: 2026-07-11
-Last verified: 2026-07-11
+Last verified: 2026-08-26
 Kind: plan
 Level: I1
 ---
@@ -12,9 +12,9 @@ Level: I1
 ## Agent Index
 
 - **Kind:** plan
-- **Status:** draft
+- **Status:** implemented
 - **Level:** I1
-- **Last verified:** 2026-07-11
+- **Last verified:** 2026-08-26
 - **Audience:** how-to
 - **Read when:** implementing the writing-standard spec — vendoring the standard as package data, deriving frozen regions from parser config, or exposing the `communication`/`doc` scopes over CLI + MCP
 - **Search terms:** writing standard, frozen regions, freeze contract, communication scope, zero-config, writing verify, package data, vendored standard, standard_version
@@ -165,6 +165,10 @@ Load-bearing invariants:
 ---
 
 ## Task 7 — Plugin becomes a pinned consumer (R3, R4, C4)
+
+**Not verifiable from this repo.** This task's files live in the separate shared-devtools
+repo, and [the paired spec](../specs/2026-07-11-writing-standard-integration-design.md)
+records it as landed, so the boxes below carry that record rather than an in-repo check.
 
 **Files:**
 - modified: `/workspaces/shared-devtools/marketplace/plugins/writing-docs/skills/edit-for-readability/readability-rule.md`, `.../avoided-words.md`, `.../SKILL.md`, `agents/readability-editor.md`

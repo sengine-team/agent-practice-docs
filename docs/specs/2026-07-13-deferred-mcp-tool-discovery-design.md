@@ -1,8 +1,8 @@
 ---
-Status: accepted
+Status: implemented
 Owner: docgraph
 Created: 2026-07-13
-Last verified: 2026-07-13
+Last verified: 2026-08-26
 Kind: spec
 Level: C1
 Supersedes: N/A
@@ -13,14 +13,14 @@ Supersedes: N/A
 ## Agent Index
 
 - **Kind:** spec
-- **Status:** accepted
+- **Status:** implemented
 - **Level:** C1
-- **Last verified:** 2026-07-13
+- **Last verified:** 2026-08-26
 - **Audience:** reference
 - **Read when:** changing how docgraph skills select MCP tools or CLI fallbacks in Codex and Claude.
 - **Search terms:** deferred tools, MCP discovery, tool_search, ToolSearch, Codex, Claude, CLI fallback
 - **Relates to:** [Current State](../context/current-state.md)
-- **Evidence:** `skills/using-docgraph/SKILL.md`, `scripts/build_plugin.py`, `tests/test_plugin_packaging.py`
+- **Evidence:** `skills/using-docgraph/SKILL.md`, `scripts/build_plugin.py`, `tests/test_skills_present.py`, `tests/test_plugin_packaging.py`
 
 ## Problem
 
@@ -74,4 +74,14 @@ Changing manifests alone was rejected because manifests register the server but 
 
 ## Resolution
 
-Accepted by the user on 2026-07-13. Implementation planning begins after the user reviews this written spec.
+Implemented on 2026-08-26 in commit `5ee0c8b`, after the user accepted this spec on 2026-07-13.
+
+`skills/using-docgraph/SKILL.md` now carries the ordered access gate. It names `tool_search` for Codex and `ToolSearch` for Claude, and it states that absence from the initial catalog is not evidence that the MCP server is unavailable. The CLI fallback is permitted only after discovery returns no docgraph tools, discovery is unavailable, the server is disconnected, or the command has no MCP equivalent.
+
+The same commit rewrote the troubleshooting section. It previously conflated an empty initial catalog with an unavailable server — the exact mistake this spec exists to prevent. It now applies only after deferred discovery has run and found nothing.
+
+Two tests pin the contract. `test_using_docgraph_states_deferred_tool_discovery_gate` in `tests/test_skills_present.py` checks the source skill. `test_plugin_copies_using_docgraph_deferred_discovery_contract` in `tests/test_plugin_packaging.py` builds the Codex and Claude artifacts and asserts each copied skill preserves the same contract.
+
+No builder or manifest change was needed, as the design predicted.
+
+When superseded: set `Status: retired` and route through `doc-retirer`.

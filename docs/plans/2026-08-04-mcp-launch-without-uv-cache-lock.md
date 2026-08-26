@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph deployment
 Created: 2026-08-04
-Last verified: 2026-08-04
+Last verified: 2026-08-26
 Kind: plan
 Level: I1
 ---
@@ -14,7 +14,7 @@ Level: I1
 - **Kind:** plan
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-08-04
+- **Last verified:** 2026-08-26
 - **Audience:** how-to
 - **Read when:** implementing the uv-cache-lock spec, changing how `_mcp_config` builds
   manifest commands, or touching the completion gate's plugin-manifest translation
@@ -143,27 +143,27 @@ Additive: nothing emits the new shape yet, so the full suite must stay green.
 - out: a validator that accepts uvx, uv, and the entry-point shape
 
 **Steps:**
-- [ ] Thread `mode` into the manifest validators. `_validate_mcp_server` (line 221) and
+- [x] Thread `mode` into the manifest validators. `_validate_mcp_server` (line 221) and
       `_validate_manifest` (line 137) currently receive no mode; `mode` exists only in
       `_validate_staged_marketplace` (line 68). Add a `mode: str | None` parameter and
       update all four `_validate_manifest` call sites (lines 54, 60, 81, 90). The two
       root-source calls (54, 60) pass `None`.
-- [ ] In `_validate_mcp_server`, replace the `command in {"uv","uvx"}` check (line 223)
+- [x] In `_validate_mcp_server`, replace the `command in {"uv","uvx"}` check (line 223)
       with a three-way dispatch: `uv` → `_validate_local_uv_args` (kept for now), `uvx` →
       `_validate_repo_uvx_args` (unchanged), otherwise → a new
       `_validate_entry_point_command`.
-- [ ] `_validate_entry_point_command` asserts: the command is an absolute path; its
+- [x] `_validate_entry_point_command` asserts: the command is an absolute path; its
       basename is `docgraph-mcp`; `args == []`. When `mode == "local"`, additionally assert
       the path is under `ROOT` (line 10) — this replaces what `_validate_local_uv_args`
       protected once `--project` and `--extra semantic` stop appearing in the manifest.
-- [ ] Move the `arg_strings[-1:] == ["docgraph-mcp"]` check (line 229) into the uv and uvx
+- [x] Move the `arg_strings[-1:] == ["docgraph-mcp"]` check (line 229) into the uv and uvx
       branches only. `[][-1:]` is `[]`, so at line 229 it fails unconditionally on the new
       shape.
-- [ ] Keep the `startup_timeout_sec` / `tool_timeout_sec` assertions for every shape.
-- [ ] Add a comment at the mode loop (lines 35-37) recording D9: client and bridge
+- [x] Keep the `startup_timeout_sec` / `tool_timeout_sec` assertions for every shape.
+- [x] Add a comment at the mode loop (lines 35-37) recording D9: client and bridge
       artifacts are not validated here because a client build needs a real installed entry
       point.
-- [ ] Verify: `uv run pytest` green, `make plugin-check` green — both still exercising the
+- [x] Verify: `uv run pytest` green, `make plugin-check` green — both still exercising the
       old uv/uvx shapes only.
 
 ---
@@ -180,21 +180,21 @@ Additive, and independent of Task 1. Can run concurrently with it.
 - out: a `docgraph` CLI argv, never `None`, for all four modes
 
 **Steps:**
-- [ ] Extend `_docgraph_cli_command` (line 78): when `command` is an absolute path whose
+- [x] Extend `_docgraph_cli_command` (line 78): when `command` is an absolute path whose
       basename is `docgraph-mcp` and `args == []`, return
       `[str(Path(command).with_name(_CLI_COMMAND))]`. Both install shapes place `docgraph`
       as a sibling: `/home/local-contributor/.local/bin/docgraph` (symlink into the tool env) and
       `/workspaces/docgraph-mcp/.venv/bin/docgraph` (regular file). Confirm both before
       relying on it.
-- [ ] Keep the existing `uv`/`uvx` branch intact so repo mode, bridge mode, and any cached
+- [x] Keep the existing `uv`/`uvx` branch intact so repo mode, bridge mode, and any cached
       older manifest still translate.
-- [ ] Keep the module stdlib-only (C4); `pathlib` is already imported.
-- [ ] Add a regression test for the client shape (absolute tool-bin path) and one for the
+- [x] Keep the module stdlib-only (C4); `pathlib` is already imported.
+- [x] Add a regression test for the client shape (absolute tool-bin path) and one for the
       local shape (`.venv/bin`), each asserting the derived argv is the sibling `docgraph`.
       Keep `test_docgraph_command_uses_local_plugin_mcp_project` (line 279) and
       `test_docgraph_command_uses_repo_plugin_uvx_from` (line 314) as coverage of the
       legacy shapes; rename the local one if its name now misleads.
-- [ ] Record the correct rationale in the test module. Without this branch,
+- [x] Record the correct rationale in the test module. Without this branch,
       `docgraph_command_from_plugin` returns `None` and `_docgraph_commands` (line 181)
       falls back to a bare `docgraph` on `PATH`. In a fleet client container that binary
       *does* exist — `install-docgraph.sh` installs it beside `docgraph-mcp` — so the
@@ -218,51 +218,51 @@ Additive, and independent of Task 1. Can run concurrently with it.
   is `[]`, for client and local mode only
 
 **Steps:**
-- [ ] Add `--tool-bin-dir` (default `os.environ.get("DOCGRAPH_TOOL_BIN_DIR")`) and
+- [x] Add `--tool-bin-dir` (default `os.environ.get("DOCGRAPH_TOOL_BIN_DIR")`) and
       `--local-bin-dir` (default `os.environ.get("DOCGRAPH_LOCAL_BIN_DIR")`) to `main`'s
       parser, mirroring the `--wheel-dir` shape at lines 60-64. (D1)
-- [ ] Thread both through `main` (line 52) → `build_plugin` (line 90) → `_mcp_config`
+- [x] Thread both through `main` (line 52) → `build_plugin` (line 90) → `_mcp_config`
       (line 218). There is no `_build` function; the spec's name for this chain is wrong.
-- [ ] Add `_resolve_tool_bin_dir(explicit)`: return `explicit` when set; else run
+- [x] Add `_resolve_tool_bin_dir(explicit)`: return `explicit` when set; else run
       `uv tool dir --bin` and return its stripped stdout. Raise `ValueError` naming
       `uv tool dir --bin` when uv is absent or the command fails. (D2)
-- [ ] Add `_resolve_local_bin_dir(explicit, local_source)`: return `explicit` when set;
+- [x] Add `_resolve_local_bin_dir(explicit, local_source)`: return `explicit` when set;
       else `UV_PROJECT_ENVIRONMENT` resolved against `local_source` when set (uv resolves a
       relative value against the workspace root, and this project declares no
       `[tool.uv.workspace]`, so workspace root is `local_source`); else
       `local_source / ".venv"`. Append `bin`.
-- [ ] Add `_verify_entry_point(bin_dir)`: `<bin_dir>/docgraph-mcp` must be an existing file
+- [x] Add `_verify_entry_point(bin_dir)`: `<bin_dir>/docgraph-mcp` must be an existing file
       (`Path.is_file()` follows the symlink in the tool-env shape). Otherwise raise
       `ValueError` naming the exact missing path and the install command that creates it.
       (C3)
-- [ ] Client branch (lines 238-264): replace the `uvx` command and args with
+- [x] Client branch (lines 238-264): replace the `uvx` command and args with
       `command = str(entry_point)`, `args = []`. Keep the `env` dict byte-identical (C2).
-- [ ] Local branch (lines 228-237): replace `uv run --project … --extra semantic` with
+- [x] Local branch (lines 228-237): replace `uv run --project … --extra semantic` with
       `command = str(entry_point)`, `args = []`.
-- [ ] Leave the `repo` and `bridge` branches untouched (C1).
-- [ ] Update the `UVX_PYTHON` comment (lines 40-44): it now describes repo mode's uvx
+- [x] Leave the `repo` and `bridge` branches untouched (C1).
+- [x] Update the `UVX_PYTHON` comment (lines 40-44): it now describes repo mode's uvx
       launch and the client-mode `uv tool install`, not a client-mode uvx launch. While
       there, fix the pre-existing error on line 43 — `DOCGRAPH_PYTHON` is defined in
       `shell/docgraph/docgraph-pins.sh:9`, not in `install-docgraph.sh`. Rewrite the
       client-branch comment (lines 239-246) to explain the installed-entry-point shape and
       why no uv process may outlive the launch.
-- [ ] **Client-mode test must not depend on the ambient machine.** `tests/test_plugin_packaging.py:116`
+- [x] **Client-mode test must not depend on the ambient machine.** `tests/test_plugin_packaging.py:116`
       is the only client-mode build. It must pass an explicit `tool_bin_dir` pointing at a
       tmp dir and **create a real `docgraph-mcp` file there**, or C3's verification will
       fail in CI (`.github/workflows/ci.yml` runs `uv sync` and never
       `uv tool install docgraph-mcp`).
-- [ ] Rewrite `test_client_mode_plugin_uses_find_links_base_wheel` (line 116) for the new
+- [x] Rewrite `test_client_mode_plugin_uses_find_links_base_wheel` (line 116) for the new
       shape: command is `<tmp bin>/docgraph-mcp`, `args == []`, six env keys unchanged.
       Rename it to match what it now asserts.
-- [ ] Add a test that the builder raises when the entry point is missing, naming the path.
-- [ ] Add a test that neither the client nor the local manifest names `uv` or `uvx` as its
+- [x] Add a test that the builder raises when the entry point is missing, naming the path.
+- [x] Add a test that neither the client nor the local manifest names `uv` or `uvx` as its
       command (spec Testing step 2).
-- [ ] Leave the repo-mode tests at `tests/test_plugin_packaging.py:44-71` and `:96-109`
+- [x] Leave the repo-mode tests at `tests/test_plugin_packaging.py:44-71` and `:96-109`
       untouched; confirm they pass (C1).
-- [ ] Update `tests/test_install_packaging.py::test_build_plugin_generates_codex_local_marketplace`
+- [x] Update `tests/test_install_packaging.py::test_build_plugin_generates_codex_local_marketplace`
       (defined line 775; assertions 818-831) to the new shape. Leave the repo test
       (line 834) and both bridge tests (lines 483 and 888) untouched.
-- [ ] Verify: `uv run pytest`, `make plugin-check`, `make mcp-startup-smoke`,
+- [x] Verify: `uv run pytest`, `make plugin-check`, `make mcp-startup-smoke`,
       `make mcp-dogfood` all green.
 
 ### Ownership of `tests/test_install_packaging.py`
@@ -293,27 +293,27 @@ the cause is C3's verification, not the shape change.
 - out: a pinned standalone client install, and usage text covering the new behavior
 
 **Steps:**
-- [ ] Define `DOCGRAPH_PYTHON="${DOCGRAPH_PYTHON:-3.13}"` beside the other defaults near
+- [x] Define `DOCGRAPH_PYTHON="${DOCGRAPH_PYTHON:-3.13}"` beside the other defaults near
       line 57, and add `--python "$DOCGRAPH_PYTHON"` to the client `uv tool install` at
       line 185. (D7)
-- [ ] Bind the pin to the builder's: add a test asserting `install.sh`'s default
+- [x] Bind the pin to the builder's: add a test asserting `install.sh`'s default
       `DOCGRAPH_PYTHON` equals `build_plugin.UVX_PYTHON`, so the two do not drift. The repo
       already has precedent for asserting on script text
       (`tests/test_install_packaging.py:23-83` asserts Makefile substrings).
-- [ ] Extend `build_plugin()` (line 221) to forward `--tool-bin-dir` / `--local-bin-dir`
+- [x] Extend `build_plugin()` (line 221) to forward `--tool-bin-dir` / `--local-bin-dir`
       only when the corresponding environment variable is set, so the default path stays
       auto-resolution. (D2)
-- [ ] Document in `usage()` (Environment block, lines 37-44) the new `DOCGRAPH_TOOL_BIN_DIR`,
+- [x] Document in `usage()` (Environment block, lines 37-44) the new `DOCGRAPH_TOOL_BIN_DIR`,
       `DOCGRAPH_LOCAL_BIN_DIR`, and `DOCGRAPH_PYTHON` overrides, alongside the existing
       `DOCGRAPH_WHEEL_DIR` and `DOCGRAPH_BIN_DIR`.
-- [ ] Update the `--skip-cli` help text (line 27) and the client `install_cli` comment
+- [x] Update the `--skip-cli` help text (line 27) and the client `install_cli` comment
       (lines 183-185) to record D8: in a fleet container `--skip-cli` is required, because
       shared-devtools' hash-verified pinned install is the one the manifest now launches,
       and an unversioned `--force --reinstall` here would replace it.
-- [ ] Note that `make install-claude-plugin-client` / `install-codex-plugin-client`
+- [x] Note that `make install-claude-plugin-client` / `install-codex-plugin-client`
       (`Makefile:70-71`, `:81-82`) now fail loudly on a machine with no installed
       `docgraph-mcp`. That is C3 working as intended; make the failure message say so.
-- [ ] Do not add a `sync-semantic` make target (D6). The Makefile is unchanged by this task.
+- [x] Do not add a `sync-semantic` make target (D6). The Makefile is unchanged by this task.
 
 ---
 
@@ -323,18 +323,30 @@ the cause is C3's verification, not the shape change.
 - referenced: everything above
 
 **Steps:**
-- [ ] `uv run pytest` — full suite.
-- [ ] `uv run ruff check .` and `uv run ruff format --check .`
-- [ ] `uv run basedpyright`.
-- [ ] `make plugin-check`.
-- [ ] `make mcp-startup-smoke` and `make mcp-dogfood`. The second proves the local entry
+- [x] `uv run pytest` — full suite.
+- [x] `uv run ruff check .` and `uv run ruff format --check .`
+- [x] `uv run basedpyright`.
+- [x] `make plugin-check`.
+- [x] `make mcp-startup-smoke` and `make mcp-dogfood`. The second proves the local entry
       point starts and reports the `hybrid` backend.
-- [ ] Build a client manifest with an explicit `--tool-bin-dir` and confirm it names no uv
+- [x] Build a client manifest with an explicit `--tool-bin-dir` and confirm it names no uv
       command and keeps all six env keys.
 - [ ] Spec Testing step 5 (exclusive lock on the uv cache lock file), step 6 (host cleanup
       worker exits 0), step 7 (server restarts after a prune) are host-side. Attempt what is
       reachable from this container and **state plainly which ones could not run and why**
       rather than reporting them as passed.
+
+**Why this plan stays `active` (verified 2026-08-26).** Tasks 1, 2, 3, 4, 6 and 7 shipped, and
+so did every in-repo gate in Task 5. Three host verifications remain, and none of them can run
+inside a container:
+
+1. Spec Testing step 5 — hold an exclusive lock on the uv cache lock file while the MCP server
+   runs.
+2. Spec Testing step 6 — the host cleanup worker exits 0.
+3. Spec Testing step 7 — the server restarts after a real `uv cache prune`.
+
+They are tracked in
+[the host and shared-devtools work doc](../process/2026-08-26-host-and-shared-devtools-work.md).
 
 ---
 
@@ -345,22 +357,22 @@ the cause is C3's verification, not the shape change.
   `docs/context/current-state.md`
 
 **Steps:**
-- [ ] `README.md:77-79` claims local entries run `uv run --project <checkout> --extra
+- [x] `README.md:77-79` claims local entries run `uv run --project <checkout> --extra
       semantic docgraph-mcp` "so Codex and Claude execute the checkout source directly
       instead of reusing an older cached wheel". Rewrite: local entries name
       `<checkout>/.venv/bin/docgraph-mcp`; the checkout is still what executes because
       `.venv` holds an editable install of it; the semantic stack comes from the `semantic`
       dev dependency group, not from a launch-time extra (D6). Do not write "the build step
       guarantees the extra" — that was the plan's own error.
-- [ ] `docs/architecture/completion-gate.md:39-42`: rewrite the translation sentence to
+- [x] `docs/architecture/completion-gate.md:39-42`: rewrite the translation sentence to
       cover the entry-point shape alongside the uvx shape.
-- [ ] `docs/context/current-state.md`: record that client and local MCP launches no longer
+- [x] `docs/context/current-state.md`: record that client and local MCP launches no longer
       hold the shared uv cache lock; that the agentic-docs-maintainer server in the same container
       still launches through `uv run`, so the cache is not prunable until that side changes;
       and that existing fleet containers keep the old `uvx` manifest until `DOCGRAPH_COMMIT`
       in `shared-devtools/shell/docgraph/docgraph-pins.sh:5` is bumped and `setup-plugins.sh`
       reruns.
-- [ ] Leave `docs/context/intent-map.md:193-199` alone: that entry is `retired` and records
+- [x] Leave `docs/context/intent-map.md:193-199` alone: that entry is `retired` and records
       history.
 
 ---
@@ -372,25 +384,25 @@ the cause is C3's verification, not the shape change.
   `docs/context/intent-map.md`
 
 **Steps:**
-- [ ] Correct the factual errors: there is no `git` mode (D4); the env block is five
+- [x] Correct the factual errors: there is no `git` mode (D4); the env block is five
       `DOCGRAPH_EMBED_*` plus `DOCGRAPH_SEMANTIC_MODE`; the call chain is `main` →
       `build_plugin` → `_mcp_config`, not `_build`; `/opt/docgraph/bin` is the host-bridge
       image, not a client devcontainer (D5); `install.sh`'s foreign-binary warning is
       bridge-mode-only (`install.sh:280`, `:295-299`, gated at `:493`) and concerns the
       `docgraph` CLI, not `docgraph-mcp`.
-- [ ] Rewrite "Name the install trigger": the ordering it requires already holds on the
+- [x] Rewrite "Name the install trigger": the ordering it requires already holds on the
       fleet with no shared-devtools edit (D3), and the builder resolves the directory when
       the flag is absent so the two repos need not ship together (D2).
-- [ ] Correct the local-mode section: the `--extra semantic` it worried about losing is
+- [x] Correct the local-mode section: the `--extra semantic` it worried about losing is
       supplied by the `semantic` dev dependency group (D6).
-- [ ] Add the missed consumers to Testing: `validate_plugin_artifacts.py`,
+- [x] Add the missed consumers to Testing: `validate_plugin_artifacts.py`,
       `completion_gate.py`, and the `make` targets.
-- [ ] Add Adversarial Review entries for what the spec omitted: local-mode dependency
+- [x] Add Adversarial Review entries for what the spec omitted: local-mode dependency
       staleness (`uv run --project` re-synced on every launch; an entry point does not);
       `make remove-venv` (`Makefile:115-116`) now leaves an installed local plugin dead
       until a resync, where `uv run --project` used to recreate the venv; the collision in
       D8; and the missing client/bridge validator coverage in D9.
-- [ ] Set `Status: accepted` in both frontmatter and Agent Index, and fill in Resolution
+- [x] Set `Status: accepted` in both frontmatter and Agent Index, and fill in Resolution
       with the session and a pointer to this plan.
-- [ ] Link this plan from `docs/context/intent-map.md` so it is not an orphan, then
+- [x] Link this plan from `docs/context/intent-map.md` so it is not an orphan, then
       `docgraph reindex` and `docgraph check --strict`.

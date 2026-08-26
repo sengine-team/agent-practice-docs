@@ -3,7 +3,7 @@
 ## Agent Index
 - **Kind:** process
 - **Status:** active
-- **Last verified:** 2026-06-26
+- **Last verified:** 2026-08-26
 - **Read when:** starting docgraph work, retrieving repo docs, checking doc
   lifecycle state, updating docgraph-managed context, or before creating or
   editing any `.md` file.
