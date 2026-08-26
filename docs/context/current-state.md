@@ -22,12 +22,22 @@ Level: I1
 
 ## What matters now
 
-- **An unreleased branch clears the open issue backlog and lands two fixes that
-  sat unmerged for two weeks.** `chore/finish-open-work` carries eighteen commits
-  on top of v0.9.5, none of them released yet. Full serial suite: 1184 passed, 3
-  skipped. `docgraph check --strict` exits 0 with no dangling and no
-  `field_conflict`. Run this suite serially — `test_embed_daemon_multiprocess.py`
-  spawns real processes and fails under `pytest -n 4`.
+- **Version 0.9.6 clears the open issue backlog and lands two fixes that sat
+  unmerged for two weeks.** Full serial suite: 1188 passed, 3 skipped. `make ci`
+  passes, including both MCP startup smokes and the semantic smoke.
+  `docgraph check --strict` exits 0 with no dangling and no `field_conflict`.
+  Run this suite serially — `test_embed_daemon_multiprocess.py` spawns real
+  processes and fails under `pytest -n 4`.
+
+  **The release is tagged but not rolled out.** The fleet is still pinned to
+  v0.9.4 in `shared-devtools/shell/docgraph/docgraph-pins.sh`, so none of this
+  reaches a container until that pin moves. Two visible symptoms: every
+  container's Stop hook still spawns a private embedding daemon holding GPU
+  memory, which is what v0.9.5 fixed, and the MCP tools in a running session
+  still execute v0.9.4 code. The second was observed directly on 2026-08-26 —
+  a `docgraph_handoff_retire` call ran the old fixed allowlist and dropped four
+  frontmatter fields that this release preserves. Steps are in
+  [work this repository cannot finish](../process/2026-08-26-host-and-shared-devtools-work.md).
 
   Three defects were in the shared daemon read path. `daemon_status` and
   `loader_status` refused a healthy shared daemon whenever the metadata's
@@ -55,10 +65,16 @@ Level: I1
   implementation, and a real fallback when `DOCGRAPH.md` is absent. The
   append-only decisions guidance no longer contradicts the `decision` kind.
 
-  What this branch cannot finish is recorded in
+  It also wired `decision` into `docgraph new`, typed nine MCP tool parameters
+  as `Literal`, and shipped handoff timing guidance. Typing the parameters made
+  the tool surface 687 characters *larger*, not smaller, which is recorded in
+  [the consolidation spec](../specs/2026-08-08-mcp-tool-surface-consolidation-design.md);
+  it bought tool selection and three silent acceptances that now fail up front.
+
+  What this release cannot finish is recorded in
   [work this repository cannot finish](../process/2026-08-26-host-and-shared-devtools-work.md):
   seven items needing the host, the shared-devtools repo, the host bridge or
-  another container, and six questions needing an owner.
+  another container. All six owner questions are now decided.
 - **Version 0.9.5 fixes a stray private embedding daemon.** The completion gate
   read `command` and `args` from the plugin manifest's docgraph MCP server entry
   and ignored the `env` block beside them, so the shared-daemon pins never
