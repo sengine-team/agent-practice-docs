@@ -22,6 +22,23 @@ MCP_STARTUP_TIMEOUT_SEC = 600
 MCP_TOOL_TIMEOUT_SEC = 600
 
 
+def _expected_local_entry_point() -> Path:
+    """Mirror build_plugin.py's `_resolve_local_bin_dir` default resolution.
+
+    Deriving the path, rather than hardcoding `.venv/bin`, matters because uv honours
+    `UV_PROJECT_ENVIRONMENT` when it is set — this container sets it to
+    `.venv-container` — and the subprocess under test inherits the same environment.
+    """
+    override = os.environ.get("UV_PROJECT_ENVIRONMENT")
+    if override:
+        venv_dir = Path(override)
+        if not venv_dir.is_absolute():
+            venv_dir = ROOT / venv_dir
+    else:
+        venv_dir = ROOT / ".venv"
+    return venv_dir / "bin" / "docgraph-mcp"
+
+
 def test_makefile_exposes_local_and_repo_pinned_install_targets() -> None:
     makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
 
@@ -1008,7 +1025,11 @@ def test_build_plugin_generates_codex_local_marketplace(tmp_path: Path) -> None:
     # Local mode names the checkout's own installed entry point directly instead of
     # launching through `uv run`, so no uv process outlives the MCP server (and holds the
     # shared uv cache lock). The `semantic` dev dependency group already populates it.
-    assert server["command"] == str(ROOT / ".venv" / "bin" / "docgraph-mcp")
+    # The expected path is derived, not literal `.venv/bin`: build_plugin.py's
+    # _resolve_local_bin_dir honours UV_PROJECT_ENVIRONMENT when it is set (this
+    # container sets it to `.venv-container`), and the subprocess above inherits that
+    # same environment, so a hardcoded `.venv` would fail wherever that variable is set.
+    assert server["command"] == str(_expected_local_entry_point())
     assert json_list(server["args"]) == []
     assert server["startup_timeout_sec"] == MCP_STARTUP_TIMEOUT_SEC
     assert server["tool_timeout_sec"] == MCP_TOOL_TIMEOUT_SEC
