@@ -2,6 +2,11 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Where staged marketplace artifacts are written. Overridable because the real
+# (non-dry-run) install tests run this script from the checkout, and building into
+# the default dist/ would overwrite the marketplace roots a live Claude or Codex
+# session is loading its plugin from.
+DIST_DIR="${DOCGRAPH_DIST_DIR:-$ROOT/dist}"
 
 usage() {
   cat <<'EOF'
@@ -53,6 +58,9 @@ Environment:
                         3.13; must match scripts/build_plugin.py's UVX_PYTHON).
   DOCGRAPH_BIN_DIR      Where bridge mode places the forwarding docgraph shim
                         (default: ~/.local/bin).
+  DOCGRAPH_DIST_DIR     Where staged marketplace artifacts are built (default:
+                        <checkout>/dist). Point this elsewhere to build without
+                        overwriting the marketplace roots a live session is reading.
 EOF
 }
 
@@ -244,7 +252,7 @@ publish_wheel() {
 
 build_plugin() {
   host="$1"
-  target="$ROOT/dist/${host}-${MODE}"
+  target="$DIST_DIR/${host}-${MODE}"
   # scripts/build_plugin.py raises ValueError, uncaught, naming the exact missing
   # docgraph-mcp path and the install command that creates it when client/local mode's
   # entry point is not installed yet (e.g. `make install-claude-plugin-client` on a machine
@@ -396,7 +404,7 @@ verify_claude_plugin() {
 
 install_codex_plugin() {
   marketplace="docgraph-${MODE}"
-  target="$ROOT/dist/codex-${MODE}"
+  target="$DIST_DIR/codex-${MODE}"
   build_plugin codex
   run_ignore codex plugin remove "docgraph@docgraph-local"
   run_ignore codex plugin remove "docgraph@docgraph-repo"
@@ -414,7 +422,7 @@ install_codex_plugin() {
 
 install_claude_plugin() {
   marketplace="docgraph-${MODE}"
-  target="$ROOT/dist/claude-${MODE}"
+  target="$DIST_DIR/claude-${MODE}"
   build_plugin claude
   run_ignore claude plugin uninstall --scope user "docgraph@docgraph-local"
   run_ignore claude plugin uninstall --scope user "docgraph@docgraph-repo"

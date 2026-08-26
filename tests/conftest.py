@@ -15,6 +15,26 @@ from docgraph.type_defs import JsonObject, JsonValue, is_json_object, is_json_va
 
 
 @pytest.fixture(autouse=True)
+def isolate_install_dist_dir(
+    monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory
+) -> Iterator[None]:
+    """Send install.sh's staged artifacts to a temp dir instead of the checkout's dist/.
+
+    Several install tests run install.sh for real with cwd=ROOT. Without this the
+    build lands in <checkout>/dist, which holds the marketplace roots a running
+    Claude or Codex session loads the plugin from, so `make test` silently replaced
+    a live plugin. Running the suite inside a container also stamped container-only
+    paths into artifacts the host was reading.
+
+    Autouse and session-independent on purpose: every test builds its subprocess env
+    from os.environ, so no test has to remember to set this, and a new one cannot
+    reintroduce the problem by forgetting.
+    """
+    monkeypatch.setenv("DOCGRAPH_DIST_DIR", str(tmp_path_factory.mktemp("dist")))
+    yield
+
+
+@pytest.fixture(autouse=True)
 def isolate_embed_daemon_env(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """Clear ambient ``DOCGRAPH_EMBED_*`` settings so tests observe documented defaults.
 

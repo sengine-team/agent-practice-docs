@@ -3,8 +3,13 @@ LOG := .ci-ai.log
 VERSION := $(shell sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -1)
 DOCGRAPH_REPO_REF ?= v$(VERSION)
 DOCGRAPH_REPO_URL ?= https://github.com/sengine-team/docgraph-mcp
+# Where staged marketplace artifacts are written. One setting for install.sh, these
+# build targets and the validator, so a build never overwrites the marketplace root a
+# live Claude or Codex session is reading.
+DOCGRAPH_DIST_DIR ?= dist
 export DOCGRAPH_REPO_REF
 export DOCGRAPH_REPO_URL
+export DOCGRAPH_DIST_DIR
 
 ifdef AI
 _goals := $(or $(MAKECMDGOALS),ci)
@@ -86,16 +91,16 @@ build-plugins-local: build-claude-plugin-local build-codex-plugin-local ## Build
 build-plugins-repo: build-claude-plugin-repo build-codex-plugin-repo ## Build repo-pinned host plugin artifacts
 
 build-claude-plugin-local: ## Stage dist/claude-local marketplace from this checkout
-	uv run python scripts/build_plugin.py --host claude --mode local --target dist/claude-local
+	uv run python scripts/build_plugin.py --host claude --mode local --target "$$DOCGRAPH_DIST_DIR/claude-local"
 
 build-claude-plugin-repo: ## Stage dist/claude-repo marketplace pinned to DOCGRAPH_REPO_REF
-	uv run python scripts/build_plugin.py --host claude --mode repo --target dist/claude-repo --repo-url "$$DOCGRAPH_REPO_URL" --repo-ref "$$DOCGRAPH_REPO_REF"
+	uv run python scripts/build_plugin.py --host claude --mode repo --target "$$DOCGRAPH_DIST_DIR/claude-repo" --repo-url "$$DOCGRAPH_REPO_URL" --repo-ref "$$DOCGRAPH_REPO_REF"
 
 build-codex-plugin-local: ## Stage dist/codex-local marketplace from this checkout
-	uv run python scripts/build_plugin.py --host codex --mode local --target dist/codex-local
+	uv run python scripts/build_plugin.py --host codex --mode local --target "$$DOCGRAPH_DIST_DIR/codex-local"
 
 build-codex-plugin-repo: ## Stage dist/codex-repo marketplace pinned to DOCGRAPH_REPO_REF
-	uv run python scripts/build_plugin.py --host codex --mode repo --target dist/codex-repo --repo-url "$$DOCGRAPH_REPO_URL" --repo-ref "$$DOCGRAPH_REPO_REF"
+	uv run python scripts/build_plugin.py --host codex --mode repo --target "$$DOCGRAPH_DIST_DIR/codex-repo" --repo-url "$$DOCGRAPH_REPO_URL" --repo-ref "$$DOCGRAPH_REPO_REF"
 
 uninstall: uninstall-claude-plugin uninstall-codex-plugin ## Remove installed local/repo docgraph plugins from both hosts
 
