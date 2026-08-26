@@ -5,7 +5,8 @@ description: >
   next session — captures goal/done/not-done/failed-approaches/decisions/state/
   pointers/resume-steps into a scoped docs/handoff/ file, retires the prior
   handoff in the same scope, and prunes old ones. Use when wrapping up, hitting a
-  context limit, or switching agents.
+  context limit, or switching agents. A commit finishing is not, by itself, a
+  reason to use this skill.
 ---
 
 # create-handoff
@@ -18,6 +19,13 @@ scoped-`git add` landing. The steps below are the operational algorithm.
 Each handoff has a stable `scope` label. Use one scope per resumable workstream;
 multiple handoffs on `main` are expected when their scopes differ. Record the
 current worktree path as metadata/filtering context, not as the identity.
+
+**Timing:** a commit finishing is not, by itself, a reason to create a handoff.
+Create one when you are stopping the session, switching agents or worktrees,
+context is running low, the user asks for a handoff, or the active handoff no
+longer matches the current resume shape. Keep working without a new handoff
+when the user has asked for more passes, the next slice is small and local,
+and none of those stop signals apply — prefer continuing over handing off.
 
 ## Steps
 1. **Scope + guard:** compute `worktree=$(git rev-parse --show-toplevel)` and
@@ -39,7 +47,12 @@ current worktree path as metadata/filtering context, not as the identity.
    `name=$(docgraph handoff name "<short title>")`. Frontmatter: `kind: handoff`,
    `status: "active"`, quoted `created`/`created_at` (UTC), `owner`, `branch`,
    `scope`, `worktree`, `base_commit=$(git rev-parse HEAD)`, `supersedes` = the
-   prior active handoff filename from step 1 (or "").
+   prior active handoff filename from step 1 (or ""), `handoff_reason` = one of
+   `stopping`, `context_limit`, `agent_switch`, `user_requested`,
+   `material_resume_change` (pick whichever matches why you're writing this
+   handoff now), and `host` = the agent harness writing it (e.g. `claude-code`,
+   `codex`, or `unknown`). Both are self-reported by the writing agent; no host
+   support is required.
 4. **Secret-scan gate:** call `docgraph_handoff_scan` (args: `{"file": "docs/handoff/<filename>"}`).
    It returns a LIST of hit objects (one per flagged line, each `{line_no, label, snippet}` with
    the snippet masked) — a NON-EMPTY list = a secret was detected. REDACT each reported line and

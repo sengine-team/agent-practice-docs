@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-30
-Last verified: 2026-07-03
+Last verified: 2026-08-26
 Kind: architecture
 Level: C1
 ---
@@ -14,13 +14,13 @@ Level: C1
 - **Kind:** architecture
 - **Status:** active
 - **Level:** C1
-- **Last verified:** 2026-07-03
+- **Last verified:** 2026-08-26
 - **Read when:** you need the handoff convention — the document & filename shape,
-  why pointers are code-spans, the handoff lifecycle and discovery exclusion, and
-  what the `create-handoff` / `pickup-handoff` skills do.
+  why pointers are code-spans, the handoff lifecycle and discovery exclusion, when
+  to create one, and what the `create-handoff` / `pickup-handoff` skills do.
 - **Search terms:** handoff, session continuity, handoff scope, worktree,
   base_commit, supersedes, pointers code-spans, HARD_EXCLUDE_GLOBS, archive
-  prune, create-handoff, pickup-handoff.
+  prune, create-handoff, pickup-handoff, handoff timing, handoff_reason, host.
 
 Part of the [docgraph engine architecture](docgraph-engine.md); see the overview
 for the subsystem map. The deterministic mechanics are exposed as MCP tools and a
@@ -38,8 +38,12 @@ the `docgraph_handoff_*` MCP tools.
   prefix is the **single sort key** (lexical sort = chronological); the slug is
   descriptive and never used for ordering. Frontmatter is quoted and carries a
   stable `scope` label, `worktree` metadata, `branch`, `base_commit` (the `git HEAD`
-  at write time — the anchor a resume uses to compute drift), and `supersedes` (the
-  prior handoff filename in the same scope/worktree, or empty). The body is a fixed
+  at write time — the anchor a resume uses to compute drift), `supersedes` (the
+  prior handoff filename in the same scope/worktree, or empty), `handoff_reason`
+  (why this handoff was written — `stopping`, `context_limit`, `agent_switch`,
+  `user_requested`, or `material_resume_change`), and `host` (the agent harness
+  that wrote it, e.g. `claude-code` or `codex`). Both are self-reported by the
+  writing agent; no host integration is required. The body is a fixed
   H2 template — Goal / Done / Not yet done / Failed approaches / Key decisions /
   Current state / Pointers / Resume steps / Setup & warnings — where "failed
   approaches" and "pointers, not duplication" carry the most value.
@@ -68,6 +72,11 @@ the `docgraph_handoff_*` MCP tools.
   `docs/_archive/handoff/` is a different path, **not** matched, so retired handoffs
   stay searchable history. The archive is pruned to the newest N (default 20); git
   history retains the rest. A deliberately dropped handoff is set `abandoned`.
+- **Timing.** Create a handoff when stopping, switching agents or worktrees,
+  context is running low, the user asks for one, or the active handoff no longer
+  matches the current resume shape. A commit finishing is not itself a trigger: if
+  the user asks for more passes and none of those stop signals apply, keep working
+  instead of handing off after every commit.
 - **The two skills.** `create-handoff` selects or creates a scope, writes the new
   handoff, runs a secret-scan gate (refuses to commit a detected key/token/PEM),
   retires the named predecessor in that same scope/worktree, prunes the archive,
