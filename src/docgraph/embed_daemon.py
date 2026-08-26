@@ -887,10 +887,19 @@ def daemon_status(path: Path | None = None) -> JsonObject:
         return status
     status["has_nonce"] = metadata.nonce is not None
     status["pid"] = metadata.pid
-    _reap_recorded_daemon(metadata.pid)
     binding_error = _metadata_binding_error(metadata, target) if metadata_stat is not None else None
     if binding_error is not None:
         status["metadata_binding_error"] = binding_error
+    if _connect_only():
+        # The recorded pid names a process in the OWNER's PID namespace, not this one: it
+        # can coincidentally name an unrelated local process here. Never reap, signal, or
+        # read /proc for it, and never let a liveness/command claim we cannot honestly make
+        # feed `running` — connectability over the socket is the only fact this namespace
+        # can attest to. `None` (not `False`) marks pid_alive/command_matches as
+        # undetermined here, distinct from an owner-side check that came back negative.
+        status["pid_alive"] = None
+        return status
+    _reap_recorded_daemon(metadata.pid)
     if metadata.pid is None:
         return status
     pid_alive = _pid_is_alive(metadata.pid)
@@ -1635,9 +1644,10 @@ def _metadata_binding_error(metadata: _DaemonMetadata, path: Path) -> str | None
     connect to the daemon and read its state, so they never compare ``metadata.source``
     against this process's own ``__file__``. A connect-only client resolves the
     published wheel's path while the shared daemon it talks to runs from the owner's
-    project venv, so that comparison would never match by design (see
-    ``docgraph_supervisor/settings.py``: clients never gain the semantic extra or a
-    GPU) and is not a safety property for a read.
+    project venv, so that comparison would never match by design: the lean client/bridge
+    install stays torch-free and never gains the project's own ``semantic`` extra (see
+    ``pyproject.toml``'s ``[project.optional-dependencies] semantic`` and the ``semantic``
+    dependency group) or a GPU, and is not a safety property for a read.
     """
     if metadata.socket_path != str(path):
         return "daemon metadata does not match socket"

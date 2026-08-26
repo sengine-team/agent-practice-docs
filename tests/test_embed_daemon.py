@@ -1630,6 +1630,73 @@ def test_daemon_status_socket_mismatch_still_reports_binding_error(tmp_path: Pat
     assert "does not match socket" in str(status["metadata_binding_error"])
 
 
+def test_daemon_status_connect_only_never_reaps_or_probes_recorded_pid(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A connect-only client does not share the owner's PID namespace, so the recorded
+    pid can coincidentally name a real, alive, same-cmdline local process here (this test
+    uses ``os.getpid()`` itself as that stand-in). daemon_status must not reap, signal, or
+    read ``/proc`` for it, and ``running`` must come from ``connectable`` alone.
+    """
+    path = tmp_path / "connect-only-status.sock"
+    _bound_stale_socket(path)
+    command = embed_daemon._process_command(os.getpid())
+    assert command is not None
+    embed_daemon._write_metadata(path, nonce="secret", pid=os.getpid(), command=command)
+    monkeypatch.setenv("DOCGRAPH_EMBED_CONNECT_ONLY", "1")
+    monkeypatch.setattr(embed_daemon, "_can_connect", _always_can_connect)
+
+    def _fail(name: str) -> Callable[..., NoReturn]:
+        def _raise(*_args: object, **_kwargs: object) -> NoReturn:
+            raise AssertionError(f"connect-only daemon_status must not call {name}")
+
+        return _raise
+
+    monkeypatch.setattr(embed_daemon, "_reap_recorded_daemon", _fail("_reap_recorded_daemon"))
+    monkeypatch.setattr(embed_daemon, "_pid_is_alive", _fail("_pid_is_alive"))
+    monkeypatch.setattr(embed_daemon, "_process_command", _fail("_process_command"))
+
+    status = embed_daemon.daemon_status(path)
+
+    assert status["connectable"] is True
+    assert status["pid"] == os.getpid()
+    assert status["pid_alive"] is None
+    assert status["command_matches"] is None
+    assert status["running"] is True
+
+
+def test_daemon_status_connect_only_running_not_inferred_from_foreign_pid(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Even when the socket is unreachable, a connect-only client must not report
+    ``running`` True just because the recorded pid happens to match a locally alive,
+    same-cmdline process in this namespace — connectivity is the only fact this
+    namespace can honestly attest to.
+    """
+    path = tmp_path / "connect-only-unreachable.sock"
+    command = embed_daemon._process_command(os.getpid())
+    assert command is not None
+    embed_daemon._write_metadata(path, nonce="secret", pid=os.getpid(), command=command)
+    monkeypatch.setenv("DOCGRAPH_EMBED_CONNECT_ONLY", "1")
+
+    def _fail(name: str) -> Callable[..., NoReturn]:
+        def _raise(*_args: object, **_kwargs: object) -> NoReturn:
+            raise AssertionError(f"connect-only daemon_status must not call {name}")
+
+        return _raise
+
+    monkeypatch.setattr(embed_daemon, "_reap_recorded_daemon", _fail("_reap_recorded_daemon"))
+    monkeypatch.setattr(embed_daemon, "_pid_is_alive", _fail("_pid_is_alive"))
+    monkeypatch.setattr(embed_daemon, "_process_command", _fail("_process_command"))
+
+    status = embed_daemon.daemon_status(path)
+
+    assert status["connectable"] is False
+    assert status["running"] is False
+    assert status["pid_alive"] is None
+    assert status["command_matches"] is None
+
+
 def test_loader_status_missing_socket_never_touches_loader_or_daemon(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1806,9 +1873,10 @@ def test_loader_status_metadata_source_mismatch_is_not_a_binding_error(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A connect-only client's own ``__file__`` never matches the owner daemon's recorded
-    source (see docgraph_supervisor/settings.py: clients never gain the semantic extra).
-    loader_status only reads state over the socket, so a differing ``source`` must not
-    block it — only a differing ``socket`` (checked elsewhere) should.
+    source (see pyproject.toml's ``semantic`` extra/dependency group: the lean
+    client/bridge install never gains it). loader_status only reads state over the
+    socket, so a differing ``source`` must not block it — only a differing ``socket``
+    (checked elsewhere) should.
     """
     path = tmp_path / "loader-source.sock"
     metadata_path = embed_daemon._metadata_path(path)
