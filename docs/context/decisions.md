@@ -601,3 +601,26 @@ Remaining work: none.
   report a misleading `running` on the owner side. That is a diagnostic
   regression, not a new privilege.
 - **Evidence:** commit `5ea73b8`; independent correctness review, 2026-08-26.
+
+### 2026-08-26 Retired: the historical handoff archive
+
+- **Old path:** `docs/_archive/handoff/*.md` (nine files, 1,029 lines).
+- **Outcome:** superseded.
+- **Superseded by:** `docs/architecture/handoffs.md` for how handoffs work, and
+  this log plus [intent-map](intent-map.md) for what those sessions decided and
+  shipped. Every outcome the nine recorded — MCP/CLI parity, the doc-template
+  P1 through P4 phases, D7, the v0.5.6 and v0.5.7 releases — is already carried
+  in one of those two.
+- **Removal commit:** recorded below after commit.
+- **Rationale kept:** the durable rationale was promoted before this deletion,
+  and git history keeps the originals reachable.
+- **Note on the delay:** this was planned on 2026-07-15 on branch
+  `docs/retire-archive` and sat unmerged for six weeks. The deletion was applied
+  by hand on 2026-08-26 rather than by cherry-picking that commit, because
+  `decisions.md` had grown well past the line the old patch targeted.
+- **The directory stays a live destination.** `docs/_archive/handoff/` is where
+  `handoff retire` still moves a retired handoff. `skills/create-handoff`,
+  `skills/pickup-handoff`, and `docs/architecture/handoffs.md` all name that
+  path, and `docgraph.toml` still excludes it from the index. Emptying it does
+  not retire the path.
+- **Remaining work:** none.

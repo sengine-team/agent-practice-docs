@@ -155,10 +155,12 @@ verification gap, not a known defect.
 
 None of these is blocked on work. Each is a call someone has to make.
 
-1. **The `docs/retire-archive` branch.** Commit `c67de73`, from 2026-07-15, never
-   merged. It deletes nine retired handoff archive files and appends the matching
-   entries to `decisions.md`. `docs/_archive/handoff/` still exists on the default
-   branch. Merge it or drop it.
+1. ~~**The `docs/retire-archive` branch.**~~ **Decided 2026-08-26: merged, the
+   archive is deleted.** The nine retired handoffs are gone and the tombstone is
+   in [decisions](../context/decisions.md). The deletion was applied by hand
+   rather than by cherry-picking `c67de73`, which had drifted six weeks out of
+   date. `docs/_archive/handoff/` remains the destination `handoff retire` moves
+   a retired handoff to.
 2. **Is the single-file decisions log legacy?** `docs/context/decisions.md` and
    the per-decision `decision` kind in `docs/decisions/` now coexist, and the
    guidance no longer contradicts itself. It still does not say which one a new

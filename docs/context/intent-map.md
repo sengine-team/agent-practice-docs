@@ -277,11 +277,13 @@ Level: I1
 
 ## Needs owner decision
 
-Six open, all recorded with their evidence in
+Six were opened on 2026-08-26; one is decided. All are recorded with their evidence in
 [work this repository cannot finish](../process/2026-08-26-host-and-shared-devtools-work.md)
 § Six questions need an owner:
 
-1. Merge or drop the `docs/retire-archive` branch (`c67de73`, 2026-07-15).
+1. ~~Merge or drop the `docs/retire-archive` branch.~~ **Decided 2026-08-26:
+   merged.** The nine archived handoffs are deleted; see the tombstone in
+   [decisions](decisions.md).
 2. Is the single-file `decisions.md` log legacy, or still right for small repos?
 3. Should `docgraph new` scaffold `docs/decisions/`?
 4. Accept, revise, or drop the MCP tool-surface consolidation design.
