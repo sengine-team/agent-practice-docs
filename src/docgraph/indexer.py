@@ -247,10 +247,11 @@ def _resolve_doc_link(
 
     If *dst* is an indexed markdown doc, it resolves iff *anchor* is ``None``
     or is a known heading slug in that doc (unchanged behavior). Otherwise an
-    anchor-less target resolves if it exists on disk and the config would
-    never index it: any non-``.md`` file (mirroring the shape-based existence
-    check ``resolve_evidence_target`` uses for evidence edges), or a ``.md``
-    file that is out of indexing scope (outside ``roots``, not matching
+    anchor-less target resolves if it exists on disk as a file (a directory
+    target never resolves) and the config would never index it: any
+    non-``.md`` file (mirroring the shape-based existence check
+    ``resolve_evidence_target`` uses for evidence edges), or a ``.md`` file
+    that is out of indexing scope (outside ``roots``, not matching
     ``include``, matching ``exclude``, or opted out via the ignore marker).
     A ``.md`` target that is in indexing scope but missing from the index
     (e.g. gitignored in git mode) stays dangling, as do anchors on any
@@ -258,7 +259,8 @@ def _resolve_doc_link(
     """
     if dst in known:
         return anchor is None or anchor in heading_index.get(dst, set())
-    if anchor is not None or not (repo_root / dst).exists():
+    # is_file(), not exists(): a link to a directory is not a resolved document link.
+    if anchor is not None or not (repo_root / dst).is_file():
         return False
     if not dst.endswith(".md"):
         return True
@@ -620,7 +622,20 @@ def resolve_evidence_target(repo_root: Path, source_rel: str, path_part: str) ->
 
 
 def _norm_join(src_rel: str, target: str) -> str:
-    base = Path(src_rel).parent
+    """Join *target* onto the directory containing *src_rel*, clamped to the repo root.
+
+    A leading-``/`` *target* is REPO-ROOT-relative (mirrors the leading-``/`` handling
+    in ``resolve_evidence_target``): strip the ``/`` and join from the repo root
+    instead of from ``src_rel``'s directory. Joining an absolute-looking target like
+    ``/etc/passwd`` onto a relative base otherwise yields a malformed ``//etc/passwd``,
+    which a downstream ``repo_root / dst`` join would then resolve as an absolute path
+    outside the repo.
+    """
+    if target.startswith("/"):
+        base = Path(".")
+        target = target.lstrip("/")
+    else:
+        base = Path(src_rel).parent
     parts: list[str] = []
     for part in (base / target).parts:
         if part == "..":
