@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-25
-Last verified: 2026-08-24
+Last verified: 2026-08-26
 Kind: process
 Level: I1
 ---
@@ -14,7 +14,7 @@ Level: I1
 - **Kind:** process
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-08-24
+- **Last verified:** 2026-08-26
 - **Read when:** starting any session in this repo, to learn what matters now,
   what is in flight, and where the risk is.
 - **Search terms:** current state, operational digest, in-flight work, release
@@ -22,6 +22,43 @@ Level: I1
 
 ## What matters now
 
+- **An unreleased branch clears the open issue backlog and lands two fixes that
+  sat unmerged for two weeks.** `chore/finish-open-work` carries eighteen commits
+  on top of v0.9.5, none of them released yet. Full serial suite: 1184 passed, 3
+  skipped. `docgraph check --strict` exits 0 with no dangling and no
+  `field_conflict`. Run this suite serially — `test_embed_daemon_multiprocess.py`
+  spawns real processes and fails under `pytest -n 4`.
+
+  Three defects were in the shared daemon read path. `daemon_status` and
+  `loader_status` refused a healthy shared daemon whenever the metadata's
+  recorded `source` differed from the caller's own `__file__`, which for a
+  connect-only client is the normal case; the source check now applies only to
+  `stop_daemon` and `kill_daemon`, which signal the recorded pid. Relaxing it
+  exposed a second defect, so `daemon_status` no longer reaps or probes the
+  recorded pid in connect-only mode, where that pid belongs to the owner's
+  namespace and can name an unrelated local process. An independent review then
+  found the same hazard on `reap_recorded_daemon_if_any`, which `docgraph_status`
+  calls on every health check; it is guarded too.
+
+  Two fixes from 2026-08-08 had never reached `main`. The Codex SessionStart hook
+  stamped a container-only absolute path into the artifact and failed on the host
+  with exit 2; it now resolves the path when the hook runs. `make test` rewrote
+  `dist/claude-bridge` and `dist/codex-bridge` in place, which are the roots a
+  live session loads from; `DOCGRAPH_DIST_DIR` now names the staging location.
+  Both need a fleet reinstall before they take effect anywhere.
+
+  Four open issues closed. `doc-retirer` apply no longer splices at stale byte
+  offsets, no longer half-flips status into a `field_conflict`, and no longer
+  rewrites references to a document that is not moving. Link resolution no longer
+  probes outside the repository or resolves a directory. `using-docgraph` gained
+  the deferred tool discovery gate its accepted spec had specified with no
+  implementation, and a real fallback when `DOCGRAPH.md` is absent. The
+  append-only decisions guidance no longer contradicts the `decision` kind.
+
+  What this branch cannot finish is recorded in
+  [work this repository cannot finish](../process/2026-08-26-host-and-shared-devtools-work.md):
+  seven items needing the host, the shared-devtools repo, the host bridge or
+  another container, and six questions needing an owner.
 - **Version 0.9.5 fixes a stray private embedding daemon.** The completion gate
   read `command` and `args` from the plugin manifest's docgraph MCP server entry
   and ignored the `env` block beside them, so the shared-daemon pins never

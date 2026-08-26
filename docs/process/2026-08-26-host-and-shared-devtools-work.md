@@ -199,7 +199,7 @@ None of these is blocked on work. Each is a call someone has to make.
 - Status tray: `docs/plans/2026-07-12-client-sqlite-vec-and-pollable-daemon-status.md`
   Task 7, final bullet.
 - Consolidation design:
-  `docs/specs/2026-08-08-mcp-tool-surface-consolidation-design.md`.
+  [the consolidation design](../specs/2026-08-08-mcp-tool-surface-consolidation-design.md).
 - Handoff timing:
   `docs/feature-requests/2026-07-03-context-aware-handoff-timing.md`.
 - Verified: 2026-08-26 by reading each cited file and the local git and plugin

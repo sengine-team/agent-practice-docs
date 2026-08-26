@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-25
-Last verified: 2026-08-12
+Last verified: 2026-08-26
 Kind: process
 Level: I1
 ---
@@ -14,7 +14,7 @@ Level: I1
 - **Kind:** process
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-08-12
+- **Last verified:** 2026-08-26
 - **Read when:** deciding what to build next, or checking whether a direction is
   active, deferred, rejected, blocked, or needs an owner decision.
 - **Search terms:** intent map, active bets, deferred work, rejected directions,
@@ -54,7 +54,15 @@ Level: I1
   300-second model unload policy, and warms the one owner through the product's
   safe recovery path. Supervision, Docker, devcontainer, and systemd behavior
   stay out of this repository by design.
-- **Client hybrid search + pollable daemon status** (`accepted, plan draft`, 2026-07-12)
+- **Deferred MCP tool discovery** (`shipped`, 2026-07-13 → 2026-08-26) — an agent
+  must search its host's deferred tool catalog before treating a hidden
+  `docgraph_*` tool as unavailable. `skills/using-docgraph/SKILL.md` carries the
+  ordered gate, names `tool_search` on Codex and `ToolSearch` on Claude, and says
+  plainly that absence from the initial catalog is not evidence the server is
+  down. The troubleshooting section that made exactly that mistake is rewritten.
+  Two tests pin it, one on the source skill and one on the packaged copy. See
+  [the design spec](../specs/2026-07-13-deferred-mcp-tool-discovery-design.md).
+- **Client hybrid search + pollable daemon status** (`implemented in 0.8.0`, 2026-07-12)
   — one **0.8.0** release closing two co-dependent gaps: torch-free clients ran
   lexical because the base wheel lacked `sqlite-vec` and the plugin never passed
   the daemon-connect env; and polling the daemon `status` op loaded the model,
@@ -65,6 +73,11 @@ Level: I1
   [the sqlite-vec/env spec](../specs/2026-07-12-client-hybrid-search-sqlite-vec-and-daemon-env.md),
   [the pollable-status spec](../specs/2026-07-12-daemon-pollable-status.md), and
   [the combined implementation plan](../plans/2026-07-12-client-sqlite-vec-and-pollable-daemon-status.md).
+  Tasks 1 to 6 all shipped and released; the plan said `draft` with every box
+  unticked until 2026-08-26, when it was corrected to `implemented`. Task 7 is
+  fleet rollout with no repo files, and its host status-tray migration was never
+  done — see
+  [work this repository cannot finish](../process/2026-08-26-host-and-shared-devtools-work.md).
 - **Cross-container embed daemon sharing** (`shipped 0.7.0`, 2026-07-11) — several
   containers on one host share a single bge-m3 copy in GPU RAM: a two-tier daemon
   lifecycle (a long-lived socket-owner process, model residency freed
@@ -74,12 +87,17 @@ Level: I1
   Landed and released in 0.7.0. See
   [the design spec](../specs/2026-07-11-cross-container-embed-daemon-sharing.md)
   and [the implementation plan](../plans/2026-07-11-cross-container-embed-daemon-sharing.md).
-- **Native writing standard + freeze contract** (`draft`, 2026-07-11) — make
+- **Native writing standard + freeze contract** (`implemented`, 2026-07-11) — make
   docgraph the source of truth for the writing standard: ship the standard as
   package data, derive the machine-region freeze contract from parser spans +
   config, and expose `communication` (zero-config) and `doc` scopes over CLI +
-  MCP. The docgraph side (Tasks 1–6) landed 2026-07-11; the writing-docs plugin
-  consumer step is pending (shared-devtools has unrelated work in flight). See
+  MCP. The docgraph side (Tasks 1–6) landed 2026-07-11 and every box in the plan
+  is ticked; the plan itself said `draft` until 2026-08-26. Task 7, the
+  writing-docs plugin becoming a pinned consumer, lives in shared-devtools. The
+  spec records it as landed, but the plugin could not be located on that repo's
+  working tree as checked out here — see
+  [work this repository cannot finish](../process/2026-08-26-host-and-shared-devtools-work.md).
+  See
   [the design spec](../specs/2026-07-11-writing-standard-integration-design.md)
   and [the implementation plan](../plans/2026-07-11-writing-standard-integration-plan.md).
 - **Context-aware handoff timing policy** (`proposed`, 2026-07-03) — prevent
@@ -185,14 +203,39 @@ Level: I1
   its retire step always fails. See
   [the issue report](../issues/2026-08-01-host-bridge-read-only-mount-breaks-mutating-tools.md).
 
-- **doc-retirer apply defects** (`active` / Open, Medium, 2026-07-01) — the
-  retirement apply corrupts same-file spliced lines (stale byte offsets),
-  half-flips status (Agent Index bullet only), rejects bare requests that
-  planned clean, and rewrites archive/provenance links on keep-in-place
-  retirement. See
-  [the issue report](../issues/2026-07-01-doc-retirer-apply-defects.md).
+- **Decisions guidance contradicts the `decision` kind** (`active` / Open,
+  Medium, 2026-08-13) — three of the four reported defects are fixed, and the
+  issue stays open on two owner questions rather than on work. `context-curator`,
+  the scaffolded `DOCGRAPH_STUB`, `DOCGRAPH.md` and `doc-retirer` no longer call
+  the log strictly append-only or route every decision to it, and
+  `_APPEND_ONLY_CONTEXT_DOCS` is renamed. Still undecided: whether the
+  single-file log is legacy or still right for small repos, and whether
+  `docgraph new` should scaffold `docs/decisions/`. See
+  [the issue report](../issues/2026-08-13-decisions-append-only-guidance-contradicts-decision-kind.md).
 
 ### Recently resolved
+
+- **doc-retirer apply defects** (`retired` / Resolved, was Medium, 2026-07-01) —
+  all four fixed on 2026-08-26 in `b87b5b9`. Apply now rescans each source file
+  immediately before splicing instead of trusting plan-time byte offsets, writes
+  status to frontmatter as well as the Agent Index, and treats every inbound
+  reference to a keep-file item as report-only, because the target never moves.
+  Move and delete still rewrite but never under `docs/_archive/`. See
+  [the issue report](../issues/2026-07-01-doc-retirer-apply-defects.md).
+
+- **Link resolution probed outside the repo** (`retired` / Resolved, was Low,
+  2026-07-14) — fixed on 2026-08-26 in `09fa7d8`. `_norm_join` treats a leading
+  `/` as repo-root-relative, so a target like `/etc/passwd` no longer escapes the
+  repository, and `_resolve_doc_link` uses `is_file()` so a directory target no
+  longer resolves. See
+  [the issue report](../issues/2026-07-14-link-resolution-absolute-target-probe.md).
+
+- **`using-docgraph` had no absent-`DOCGRAPH.md` fallback** (`retired` /
+  Resolved, was Medium, 2026-06-27) — fixed on 2026-08-26 in `5ee0c8b`. The skill
+  now degrades to `docgraph.toml` plus whichever host file delegates to it, and
+  to the issues README and template for authoring shape. The issue's claim that
+  this repo has no root `DOCGRAPH.md` was false and is corrected in place. See
+  [the issue report](../issues/2026-06-27-using-docgraph-no-fallback-when-docgraph-md-absent.md).
 
 - **Markdown worktree preflight + doctor** (`retired` / Resolved in **v0.5.13**,
   was Draft, 2026-07-03) — Git-mode index builds now preflight Markdown/Git state
@@ -234,7 +277,18 @@ Level: I1
 
 ## Needs owner decision
 
-- None open. Resolved this session:
+Six open, all recorded with their evidence in
+[work this repository cannot finish](../process/2026-08-26-host-and-shared-devtools-work.md)
+§ Six questions need an owner:
+
+1. Merge or drop the `docs/retire-archive` branch (`c67de73`, 2026-07-15).
+2. Is the single-file `decisions.md` log legacy, or still right for small repos?
+3. Should `docgraph new` scaffold `docs/decisions/`?
+4. Accept, revise, or drop the MCP tool-surface consolidation design.
+5. Build or drop context-aware handoff timing.
+6. Drop `stash@{0}` and the three fully-merged worktrees.
+
+Resolved earlier:
   - Retire vs. retain the implemented specs/plans → **bulk-retired 2026-06-26**;
     durable behavior promoted to [architecture](../architecture/docgraph-engine.md).
     See [decisions](decisions.md).

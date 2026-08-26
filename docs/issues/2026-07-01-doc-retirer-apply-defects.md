@@ -1,8 +1,8 @@
 ---
-Status: active
+Status: retired
 Owner: docgraph
 Created: 2026-07-01
-Last verified: 2026-07-01
+Last verified: 2026-08-26
 Kind: issue
 Level: I1
 ---
@@ -12,10 +12,10 @@ Level: I1
 ## Agent Index
 
 - **Kind:** issue
-- **Status:** active
+- **Status:** retired
 - **Level:** I1
-- **Last verified:** 2026-07-01
-- **Resolution:** Open
+- **Last verified:** 2026-08-26
+- **Resolution:** Resolved
 - **Severity:** Medium — apply mutates docs incorrectly, but plan→apply gating and git review catch it
 - **Affected version:** docgraph-mcp 0.5.10, commit `7e5e023` (apply run in a clean worktree)
 - **Audience:** investigation
@@ -157,6 +157,40 @@ retirement.
 
 ## Resolution
 
-_Open._ When fixed: set frontmatter + Agent Index `Status: retired`, add the
-resolving commit/spec link here, move the README pointer to "Resolved", and route
-the retirement through `doc-retirer`.
+**Resolved on 2026-08-26** in commit `b87b5b9`. All four defects are fixed in
+`src/docgraph/doc_retire.py`, each with a test in `tests/test_doc_retire.py` that
+fails against the old code.
+
+Defect 1, stale byte offsets. `_apply_reference_updates` no longer splices at the
+offsets recorded during plan. It rescans each source file with `scan_references`
+immediately before splicing and applies one descending-offset pass per file, so
+every splice reads the bytes it is about to change and write order across items
+stops mattering. Test:
+`test_reference_rewrite_recomputes_offsets_after_same_file_status_edit`, which
+reproduced the exact mangled line recorded in the Evidence section above.
+
+Defect 2, half-flipped status. A new `_with_frontmatter_status` locates the
+frontmatter through `parse.metadata_span` and writes the same `retired` value the
+Agent Index bullet gets, so retirement no longer manufactures a `field_conflict`.
+Test: `test_retirement_flips_frontmatter_status_alongside_agent_index`.
+
+Defect 3, plan and apply disagreeing. The `reference cannot be rewritten` crash on
+a bare keep-in-place request is gone as a consequence of defect 4 rather than by
+adding a blocker: `replacement_text` is uniform across an item's references, so
+once keep-in-place rewrites nothing, a clean plan is what apply actually does.
+Test: `test_bare_keep_in_place_retirement_plans_clean_and_applies_without_crash`.
+
+Defect 4, rewrite policy. Resolved wider than this report asked. Every inbound
+reference to a keep-file item is now report-only, not just the archived ones,
+because the target stays resolvable at its original path forever and rewriting any
+reference to it only makes accurate prose read false. The evidence above bears
+this out: the wrongly rewritten links were in a research doc, an issue doc and a
+retired plan, none of them under `docs/_archive/`. Move and delete still rewrite,
+since those retire the path itself, but never under `docs/_archive/`. Test:
+`test_delete_after_retirement_never_rewrites_archived_history`.
+
+`_APPEND_ONLY_CONTEXT_DOCS` was renamed `_NO_AUTOMATED_REWRITE_CONTEXT_DOCS` in
+the same commit, closing item 4 of
+[the append-only guidance issue](2026-08-13-decisions-append-only-guidance-contradicts-decision-kind.md).
+Report-only references now carry a specific reason instead of one hardcoded
+string.

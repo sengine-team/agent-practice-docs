@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-25
-Last verified: 2026-08-12
+Last verified: 2026-08-26
 Kind: process
 Level: I1
 ---
@@ -14,7 +14,7 @@ Level: I1
 - **Kind:** process
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-08-12
+- **Last verified:** 2026-08-26
 - **Read when:** you need the durable rationale behind a past decision before
   changing related behavior.
 - **Search terms:** decisions log, rationale, durable decisions, append-only,
@@ -546,3 +546,58 @@ Remaining work: none.
   1,158 tests passed and 3 skipped; the live household MCP build stored 1,502
   vectors for 1,502 chunks and reported `HybridBackend`.
 - **Remaining work:** none.
+
+### 2026-08-26 Keep-in-place retirement rewrites no inbound references
+
+- **Decision:** when `doc-retirer` retires a document but leaves it at its
+  original path, every inbound reference to it is report-only. Not just the
+  archived ones — all of them.
+- **Rationale:** the target stays resolvable at that path forever, so no
+  reference to it can dangle. Rewriting one only makes accurate prose read
+  false, including historical prose that was correct when written. The evidence
+  in the defects issue bears this out: the wrongly rewritten links were in a
+  research doc, an issue doc and a retired plan, and none of them was under
+  `docs/_archive/`, so an archive-only carve-out would have missed all three.
+- **Consequence:** move and delete still rewrite, because those retire the path
+  itself, but never under `docs/_archive/`, which is frozen history. The
+  `reference cannot be rewritten` crash on a bare keep-in-place request
+  disappears as a consequence rather than through a new blocker.
+- **Evidence:** commit `b87b5b9`;
+  `docs/issues/2026-07-01-doc-retirer-apply-defects.md`;
+  `tests/test_doc_retire.py::test_delete_after_retirement_never_rewrites_archived_history`.
+
+### 2026-08-26 A connect-only client reports what it can attest to, and nothing else
+
+- **Decision:** in connect-only mode, `daemon_status` returns `pid_alive` and
+  `command_matches` as `null` rather than a boolean, takes `running` from socket
+  connectability alone, and neither reaps nor probes the recorded pid.
+  `reap_recorded_daemon_if_any` is a no-op there for the same reason.
+- **Rationale:** the recorded pid belongs to the owner's PID namespace. That
+  number can name an unrelated local process, so a liveness or command claim
+  about it is not a fact this namespace can make. `null` says undetermined,
+  which is true; `false` would say checked and negative, which is not.
+  `stop_daemon` and `kill_daemon` already refuse outright in this mode on
+  exactly this reasoning.
+- **Consequence:** waiting on a foreign pid could otherwise reap a real child of
+  the local FastMCP process, taking it from asyncio's SIGCHLD watcher. Owner-side
+  behaviour is unchanged. `pid_alive` gains `null` as a legitimate value; no
+  consumer reads it, so this reaches only JSON output.
+- **Evidence:** commits `5ea73b8`, `624983a`, `8ed19a4`;
+  `docs/architecture/retrieval-semantic.md` § shared embedding daemon.
+
+### 2026-08-26 The metadata source check guards signalling, not reading
+
+- **Decision:** `_metadata_binding_error` checks only that daemon metadata was
+  written for this socket path. The `source` check moved to
+  `_metadata_signal_binding_error`, used by `stop_daemon` and `kill_daemon`.
+- **Rationale:** a connect-only client resolves the published wheel's path while
+  the shared daemon runs from the owner's project venv, so the comparison never
+  matches by design and a healthy daemon reported a binding error. Refusing to
+  signal a pid recorded by a different installation is a real safety property;
+  refusing to read state from it is not. Writing that metadata already requires
+  local write access to a private, owner-checked runtime directory, and
+  `SO_PEERCRED` independently gates every socket op.
+- **Consequence:** stale or version-skewed metadata can now make `daemon_status`
+  report a misleading `running` on the owner side. That is a diagnostic
+  regression, not a new privilege.
+- **Evidence:** commit `5ea73b8`; independent correctness review, 2026-08-26.
