@@ -98,8 +98,12 @@ legacy-unverified; require human-verified status.
   in-flight work, risks.
 - `docs/context/intent-map.md` — active/deferred/rejected bets; "do not build
   yet" items.
-- `docs/context/decisions.md` — append-only durable decisions with rationale
-  (never overwrite).
+- `docs/context/decisions.md` — durable decisions with rationale. Append new
+  entries; never rewrite a prior entry's own text or date. A reversed decision
+  gets a new entry that marks the old one superseded and links to it, rather
+  than deleting it. For a repo with enough decisions to want one governed doc
+  per decision, use the `decision` kind instead (`docs/decisions/`, a
+  `Supersedes / Superseded-by` section per doc).
 
 ## Commands
 

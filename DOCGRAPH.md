@@ -79,8 +79,12 @@ legacy-unverified; require human-verified status.
   digest: what matters now, in-flight work, risks.
 - [docs/context/intent-map.md](docs/context/intent-map.md) — active/deferred/
   rejected bets; "do not build yet" items.
-- [docs/context/decisions.md](docs/context/decisions.md) — append-only durable
-  decisions with rationale (never overwrite).
+- [docs/context/decisions.md](docs/context/decisions.md) — durable decisions
+  with rationale. Append new entries; never rewrite a prior entry's own text or
+  date. A reversed decision gets a new entry that marks the old one superseded
+  and links to it, rather than deleting it. For a per-decision lifecycle with
+  a `Supersedes / Superseded-by` section, use the `decision` kind in
+  `docs/decisions/` instead (see § Authoring by kind below).
 
 ## Commands
 

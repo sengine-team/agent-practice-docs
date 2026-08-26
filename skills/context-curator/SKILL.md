@@ -46,8 +46,14 @@ For each session change that represents durable truth:
 - **`docs/context/intent-map.md`** — update items whose status changed:
   mark `deferred → active`, `active → done`, or add new `rejected` items for
   directions definitively closed this session. Include rationale.
-- **`docs/context/decisions.md`** — append new durable decisions (append-only;
-  never delete or edit prior entries). Each entry must have a date and rationale.
+- **`docs/context/decisions.md`** — append new durable decisions. Never rewrite
+  a prior entry's own text or date; that history is append-only. A decision that
+  is reversed or replaced gets a new entry linking back to the one it supersedes
+  — do not delete the superseded entry, but do mark it superseded so it stops
+  reading as live. If the repo also uses the `decision` kind (`docs/decisions/`,
+  one governed doc per decision with a `Supersedes / Superseded-by` section),
+  prefer that per-decision lifecycle over adding to the single-file log. Each
+  entry must have a date and rationale.
 - **Memory-index nodes:** set `status` on any docgraph node that the session's
   work made stale, superseded, or implemented.
 
