@@ -14,8 +14,9 @@ stage it so it indexes cleanly — unless it is build-consumption markdown
 top-of-file `<!-- docgraph: ignore -->` marker. When `DOCGRAPH.md` is absent,
 use the fallback rule sources in step 1 below instead. When authoring a new
 governed doc, first route by kind to its canonical template (see `DOCGRAPH.md`
-§ Authoring by kind); for `research`, `spec`, `plan`, and `runbook` kinds you
-can run `docgraph new <kind> <slug>` instead of copying the template manually.
+§ Authoring by kind); for `research`, `spec`, `plan`, `runbook`, and `decision`
+kinds you can run `docgraph new <kind> <slug>` instead of copying the template
+manually. `issue` is the one kind you still copy by hand.
 
 ## Tool access: ordered discovery gate
 

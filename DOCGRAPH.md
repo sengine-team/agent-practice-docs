@@ -142,7 +142,7 @@ prescribed `##` sections. Start from the template — do not invent structure.
 | `spec` | `docs/specs/` | `docs/specs/TEMPLATE.md` | Problem · Goals · Non-goals · Design · Error handling · Testing · Adversarial Review · Resolution | `docgraph new spec <slug>` |
 | `plan` | `docs/plans/` | `docs/plans/TEMPLATE.md` | Goal · Architecture · Tech Stack · Global Constraints + per-task: Files / Interfaces / Steps | `docgraph new plan <slug>` |
 | `runbook` | `docs/runbooks/` | `docs/runbooks/TEMPLATE.md` | Trigger · Preconditions · Steps · Verification · Rollback | `docgraph new runbook <slug>` |
-| `decision` | `docs/decisions/` | `docs/decisions/TEMPLATE.md` | Context · Decision · Consequences · Supersedes / Superseded-by | copy the template (`docgraph new` not wired yet) |
+| `decision` | `docs/decisions/` | `docs/decisions/TEMPLATE.md` | Context · Decision · Consequences · Supersedes / Superseded-by | `docgraph new decision <slug>` |
 | `issue` | `docs/issues/` | `docs/issues/TEMPLATE.md` | Summary · Impact · Environment / versions · Evidence · Root-cause hypotheses · Defects to fix · Next steps · Resolution | copy the template |
 
 Feature requests are an `issue` subtype, not a separate kind. For requested

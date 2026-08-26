@@ -220,7 +220,26 @@ contract, while the CLI keeps its `handoff` subcommand group unchanged. Collapsi
 seven tools into one breaks that documented name parity and forces
 `mcp-cli-parity.md` to be rewritten — a cost this spec never accounted for.
 
-**What actually shipped.** `Literal` typing on every enum-valued MCP tool parameter
-landed first, as its own change, independent of this spec. The family collapse is
-deferred pending a fresh decision scoped to the `handoff_*` family alone, the one
-family where the token count and the tool-selection argument both still hold up.
+**What actually shipped, and what it cost.** `Literal` typing on nine enum-valued MCP
+tool parameters across five tools landed first, as its own change, independent of this
+spec. It made the surface **larger, not smaller**: 13,159 characters to 13,846, a rise
+of 687. A JSON Schema enum block costs more than the compact docstring list it
+replaces, even though the docstrings shrank. Anyone reading this spec for a way to cut
+context should not reach for that change; it buys tool selection and correctness, and
+it charges bytes for them.
+
+What it bought was worth the bytes. Three silent acceptances no test had encoded now
+fail up front: `direction="bogus"` on `docgraph_neighbors` used to fall through both
+branches and behave like `"both"`, an unknown `kinds` value matched nothing and
+returned empty results, and unknown `edge_kinds` were swallowed by a `try`/`except`.
+Validation also moved ahead of the work, so a bad `format` on `docgraph_graph` no
+longer costs a possible index rebuild first.
+
+That result sharpens the case against Lever 1 rather than softening it. If exposing
+seven values in a schema costs bytes, then collapsing four families behind one
+`action` parameter has to expose those actions the same way to be usable at all — and
+the spec's ~2,440-token estimate assumed the opposite.
+
+The family collapse is deferred pending a fresh decision scoped to the `handoff_*`
+family alone, the one family where the token count and the tool-selection argument
+both still hold up.

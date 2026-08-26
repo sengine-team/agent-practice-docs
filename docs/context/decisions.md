@@ -624,3 +624,40 @@ Remaining work: none.
   path, and `docgraph.toml` still excludes it from the index. Emptying it does
   not retire the path.
 - **Remaining work:** none.
+
+### 2026-08-26 The decisions log is not legacy; supersession is what promotes a decision out of it
+
+- **Decision:** `docs/context/decisions.md` and the per-decision `decision` kind
+  in `docs/decisions/` both stay. Append to the log by default. Move a decision
+  into its own governed doc when it is superseded or otherwise needs a status of
+  its own.
+- **Rationale:** the log is the right default for a repo this size because it
+  costs no ceremony and a reader gets the whole history in one file. What it
+  cannot do is give one decision a lifecycle. It is a single node with a single
+  status, so a superseded entry has nowhere to carry `Superseded-by` and cannot
+  be retired on its own. Supersession is therefore the natural promotion
+  trigger, and it is the rule the shipped guidance already states.
+- **Measured:** 626 lines and 32 entries after two months, written across 23
+  commits. A search for the text of one entry returns the whole file as a single
+  node scoring 0.811, so reaching one decision needs `body_mode="section"`. That
+  is workable, and it is the cost the log carries.
+- **Consequence:** the log will keep growing. Revisit if reaching a single
+  decision through section mode stops being practical, which is a retrieval
+  problem, not a line count.
+- **Evidence:** `docgraph search` against this repo on 2026-08-26;
+  `docs/issues/2026-08-13-decisions-append-only-guidance-contradicts-decision-kind.md`.
+
+### 2026-08-26 `docgraph new` gains `decision`, and `issue` waits
+
+- **Decision:** wire `decision` into `docgraph new`. Leave `issue` out.
+- **Rationale:** everything `decision` needs already exists. Its template
+  carries exactly the four placeholder tokens the renderer substitutes, the kind
+  is first-class in `model.py`, and `config.py` already infers it for
+  `decisions/**`. The change is two map entries. `docs/issues/TEMPLATE.md`
+  carries no placeholder tokens at all, so wiring it would mean authoring the
+  template first, which is a separate piece of work with its own choices.
+- **Consequence:** filing an issue stays a copy-the-template job until someone
+  decides what the issue template's tokens should be.
+- **Evidence:** `src/docgraph/scaffold_doc.py` `KIND_DIRS` and
+  `KIND_STATUS_DEFAULT`; `docs/decisions/TEMPLATE.md` versus
+  `docs/issues/TEMPLATE.md`.

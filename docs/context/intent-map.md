@@ -277,18 +277,32 @@ Level: I1
 
 ## Needs owner decision
 
-Six were opened on 2026-08-26; one is decided. All are recorded with their evidence in
+Six were opened on 2026-08-26 and all six are now decided. All are recorded with their evidence in
 [work this repository cannot finish](../process/2026-08-26-host-and-shared-devtools-work.md)
 § Six questions need an owner:
 
 1. ~~Merge or drop the `docs/retire-archive` branch.~~ **Decided 2026-08-26:
    merged.** The nine archived handoffs are deleted; see the tombstone in
    [decisions](decisions.md).
-2. Is the single-file `decisions.md` log legacy, or still right for small repos?
-3. Should `docgraph new` scaffold `docs/decisions/`?
-4. Accept, revise, or drop the MCP tool-surface consolidation design.
-5. Build or drop context-aware handoff timing.
-6. Drop `stash@{0}` and the three fully-merged worktrees.
+2. ~~Is the single-file `decisions.md` log legacy?~~ **Decided 2026-08-26: no.**
+   Both mechanisms stay, and supersession is the trigger to promote a decision
+   out of the log into `docs/decisions/`. See [decisions](decisions.md).
+3. ~~Should `docgraph new` scaffold `docs/decisions/`?~~ **Decided 2026-08-26:
+   yes for `decision`, not yet for `issue`.** The decision template already
+   carries the four tokens the renderer substitutes; the issue template carries
+   none and needs authoring first.
+4. ~~Accept, revise, or drop the MCP tool-surface consolidation design.~~
+   **Decided 2026-08-26: revise, and do the cheap part first.** `Literal` typing
+   of the existing dispatch parameters ships on its own; the collapse is
+   deferred pending a fresh decision on the handoff family alone. The spec
+   records the measurements that changed the call.
+5. ~~Build or drop context-aware handoff timing.~~ **Decided 2026-08-26: build
+   it reduced.** Timing guidance plus self-reported `handoff_reason` and `host`
+   ship; `context_state` and the `should-create` helper are dropped.
+6. ~~Drop `stash@{0}` and the three fully-merged worktrees.~~ **Worktrees done
+   2026-08-26.** The stash is still there and is redundant: both documents it
+   holds were retired with tombstones in [decisions](decisions.md), and their
+   pre-retirement content is in git history at `e7c79e4`.
 
 Resolved earlier:
   - Retire vs. retain the implemented specs/plans → **bulk-retired 2026-06-26**;

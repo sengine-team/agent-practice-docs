@@ -1,13 +1,17 @@
 ---
-kind: handoff
-status: "active"
-created: "2026-07-02"
+kind: archive
+status: retired
 created_at: "2026-07-02T10:23:36Z"
-owner: CT
-branch: main
+owner: "CT"
+branch: "main"
 base_commit: "ca8a90916dea8dc46864d5adeec23cb51b306992"
 supersedes: "2026-07-01-223441-p4-shipped-conformance-locked-next-d7.md"
+created: "2026-07-02"
+last_verified: "2026-08-26"
 ---
+
+> **Retired — superseded by `docs/handoff/2026-08-26-213551-backlog-cleared-renamed-to-master-four-decisions-made.md`.**
+
 
 # Handoff - D7 shipped and closed; next: Series Engine feature-request migration
 
