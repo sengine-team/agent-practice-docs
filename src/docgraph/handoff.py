@@ -171,11 +171,18 @@ def retire_handoff(
     end = body.find("\n---", 4)
     after = body[end + 4 :] if body.startswith("---\n") and end != -1 else "\n" + body
     today = now.strftime("%Y-%m-%d")
-    level, owner = fm.get("level", ""), fm.get("owner", "")
+    # Preserve every original field, not a fixed allowlist: `kind`/`status` are
+    # forced to the archive values and `created`/`last_verified` are recomputed
+    # below, but everything else (scope, worktree, branch, handoff_reason, host,
+    # base_commit, supersedes, ...) must survive retirement unchanged, since this
+    # header is the permanent record of a retired handoff.
+    recomputed = {"kind", "status", "created", "last_verified"}
+    preserved = "".join(
+        f'{key}: "{val}"\n' for key, val in fm.items() if key not in recomputed and val
+    )
     header = (
         "---\nkind: archive\nstatus: retired\n"
-        + (f'level: "{level}"\n' if level else "")
-        + (f'owner: "{owner}"\n' if owner else "")
+        + preserved
         + f'created: "{fm.get("created", today)}"\nlast_verified: "{today}"\n---\n\n'
         f"> **Retired — superseded by `docs/handoff/{successor_name}`.**\n"
     )

@@ -246,6 +246,30 @@ def test_retire_rewrites_to_archive_kind(tmp_path: Path):
     assert "superseded by" in out.read_text() and "2026-06-29-110000-b.md" in out.read_text()
 
 
+def test_retire_preserves_fields_outside_the_fixed_allowlist(tmp_path: Path):
+    """The archive header must not silently drop caller-asserted fields (e.g.
+    handoff_reason/host/scope/worktree/branch) that aren't level/owner/created."""
+    src = tmp_path / "2026-06-29-100000-a.md"
+    src.write_text(
+        '---\nkind: handoff\nstatus: "active"\nscope: "main-docs"\n'
+        'worktree: "/worktrees/main"\nbranch: "main"\n'
+        'handoff_reason: "context_limit"\nhost: "claude-code"\n---\n\n# Handoff — A\nbody\n'
+    )
+    arch = tmp_path / "_archive"
+    out = retire_handoff(
+        src,
+        "2026-06-29-110000-b.md",
+        arch,
+        datetime(2026, 6, 29, 11, 0, 0, tzinfo=timezone.utc),
+    )
+    fm = read_frontmatter(out.read_text())
+    assert fm["scope"] == "main-docs"
+    assert fm["worktree"] == "/worktrees/main"
+    assert fm["branch"] == "main"
+    assert fm["handoff_reason"] == "context_limit"
+    assert fm["host"] == "claude-code"
+
+
 def test_retire_idempotent_if_already_archived(tmp_path: Path):
     arch = tmp_path / "_archive"
     arch.mkdir()

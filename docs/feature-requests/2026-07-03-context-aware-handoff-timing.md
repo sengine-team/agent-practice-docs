@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-07-03
-Last verified: 2026-07-03
+Last verified: 2026-08-26
 Kind: issue
 Level: I1
 ---
@@ -14,9 +14,9 @@ Level: I1
 - **Kind:** issue
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-07-03
+- **Last verified:** 2026-08-26
 - **Request type:** Feature request
-- **Request state:** Proposed
+- **Request state:** Accepted — reduced scope
 - **Priority:** Medium - reduce handoff churn without losing resumability
 - **Requester / source:** NW, agent workflow feedback from a StoryIR residual cleanup session
 - **Read when:** evaluating, triaging, designing, or implementing changes to `create-handoff`, `pickup-handoff`, or handoff lifecycle guidance.
@@ -81,19 +81,21 @@ skill guidance plus architecture docs that agents can apply consistently.
 ## Acceptance Criteria
 
 1. `create-handoff` guidance explicitly says not to create a successor handoff
-   merely because a commit was made.
+   merely because a commit was made. **Shipped.**
 2. The handoff timing policy works in both Claude Code and Codex without assuming
-   host-specific context APIs.
+   host-specific context APIs. **Shipped.**
 3. Handoffs can record portable fields such as `host`, `context_state`, and
    `handoff_reason`, with `unknown` allowed when a host does not expose context
-   state.
+   state. **Shipped in part:** `handoff_reason` and `host` only. `context_state`
+   was dropped — see Resolution.
 4. If context state is unknown and the user says to continue, agents prefer
    continuing unless the active handoff is stale, the next slice is high risk, or
-   the user asked for a handoff.
+   the user asked for a handoff. **Shipped.**
 5. Existing pickup behavior remains compatible: scoped active selection, drift
    checks, pointer checks, and Claude/Codex pickup prompt formats still work.
+   **Shipped** — unchanged by this work, and covered by the existing test suite.
 6. Any CLI/MCP helper added for this request returns portable fields only and has
-   parity between CLI and MCP surfaces.
+   parity between CLI and MCP surfaces. **Dropped** — see Resolution.
 
 ## Non-goals
 
@@ -158,7 +160,30 @@ and `src/docgraph/server.py`.
 
 ## Resolution
 
-_Proposed._ When accepted, set `Request state` to `Accepted` and link the spec or
-plan in `Handoff Target`. When shipped/rejected/duplicated, set frontmatter +
-Agent Index `Status: retired`, record the outcome here, and route retirement
-through `doc-retirer`.
+_Accepted, with reduced scope._ Criteria 1, 2, 4, and 5 shipped as prose guidance in
+`skills/create-handoff/SKILL.md` and `docs/architecture/handoffs.md`. Criterion 3
+shipped in part: handoffs now record self-reported `handoff_reason` and `host`
+frontmatter fields, and both survive retirement into the archive.
+
+Two pieces were dropped.
+
+`context_state` (the rest of criterion 3, and all of criterion 4's premise) was
+dropped because no host exposes context-window state to the agent. The only
+mentions of `context_state` anywhere in this repo or its installed plugins are
+inside this feature request itself, so the field would read `unknown` in every
+handoff — which reduces criterion 4 to "do what the user said," already covered
+by the timing guidance shipped for criteria 1 and 2.
+
+Criterion 6's `docgraph handoff should-create` helper was dropped because it
+cannot know anything the calling agent does not already tell it.
+`src/docgraph/handoff.py` imports no git and no subprocess, and drift detection
+deliberately lives in the `pickup-handoff` skill rather than the engine (see the
+lifecycle and pickup-handoff bullets in `docs/architecture/handoffs.md`). This
+request's own example payload shows a recommendation derived entirely from
+caller-asserted inputs, so a helper built from those same inputs would add a
+round trip without adding information.
+
+One more thing the review turned up: the churn this request was filed against
+ended on 2026-07-02, the date of the last handoff commit. No handoff has been
+created in the 141 commits since, so the live failure mode today is a stale
+handoff, not too many of them.
