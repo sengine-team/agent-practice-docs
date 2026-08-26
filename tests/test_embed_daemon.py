@@ -1591,6 +1591,45 @@ def test_daemon_status_does_not_report_running_from_mismatched_metadata(
     assert "does not match socket" in str(status["metadata_binding_error"])
 
 
+def test_daemon_status_source_mismatch_reports_no_binding_error(tmp_path: Path) -> None:
+    """The daemon's recorded ``source`` reflects wherever the owner process runs from
+    (e.g. the project venv), which never matches a connect-only client's own
+    ``__file__`` (the published wheel). daemon_status only reads state, so a differing
+    ``source`` alone must not surface as a metadata_binding_error.
+    """
+    path = tmp_path / "status-source.sock"
+    metadata_path = embed_daemon._metadata_path(path)
+    metadata_path.write_text(
+        json.dumps(
+            {
+                "command": None,
+                "nonce": "secret",
+                "pid": None,
+                "protocol": embed_daemon.PROTOCOL_VERSION,
+                "socket": str(path),
+                "source": "/tmp/other-docgraph/embed_daemon.py",
+            }
+        ),
+        encoding="utf-8",
+    )
+    os.chmod(metadata_path, 0o600)
+
+    status = embed_daemon.daemon_status(path)
+
+    assert "metadata_binding_error" not in status
+
+
+def test_daemon_status_socket_mismatch_still_reports_binding_error(tmp_path: Path) -> None:
+    path = tmp_path / "status-target.sock"
+    other_path = tmp_path / "status-other.sock"
+    embed_daemon._write_metadata(other_path, nonce="secret", pid=None, command=None)
+    embed_daemon._metadata_path(other_path).replace(embed_daemon._metadata_path(path))
+
+    status = embed_daemon.daemon_status(path)
+
+    assert "does not match socket" in str(status["metadata_binding_error"])
+
+
 def test_loader_status_missing_socket_never_touches_loader_or_daemon(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1763,9 +1802,14 @@ def test_loader_status_metadata_bound_to_another_socket_reports_unavailable(
     assert "does not match socket" in str(result["error"])
 
 
-def test_loader_status_metadata_bound_to_another_source_reports_unavailable(
+def test_loader_status_metadata_source_mismatch_is_not_a_binding_error(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """A connect-only client's own ``__file__`` never matches the owner daemon's recorded
+    source (see docgraph_supervisor/settings.py: clients never gain the semantic extra).
+    loader_status only reads state over the socket, so a differing ``source`` must not
+    block it — only a differing ``socket`` (checked elsewhere) should.
+    """
     path = tmp_path / "loader-source.sock"
     metadata_path = embed_daemon._metadata_path(path)
     metadata_path.write_text(
@@ -1782,14 +1826,33 @@ def test_loader_status_metadata_bound_to_another_source_reports_unavailable(
         encoding="utf-8",
     )
     os.chmod(metadata_path, 0o600)
+    response = {
+        "state": "ready",
+        "resident": True,
+        "available": True,
+        "device": "cuda:0",
+        "device_policy": "auto",
+        "model_revision": "abc123",
+        "last_embed_age_sec": 1.5,
+        "degraded_reason": None,
+    }
+
+    def fake_request_once(
+        _path: Path,
+        _message: dict[str, object],
+        *,
+        nonce: str | None = None,
+        timeout_sec: float = embed_daemon.CLIENT_REQUEST_TIMEOUT_SEC,
+    ) -> object | None:
+        return response
 
     monkeypatch.setattr(embed_daemon, "_can_connect", _always_can_connect)
-    _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS, "_request_once")
+    monkeypatch.setattr(embed_daemon, "_request_once", fake_request_once)
+    _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS)
 
     result = embed_daemon.loader_status(path)
 
-    assert result["state"] == "unavailable"
-    assert "does not match source" in str(result["error"])
+    assert result == response
 
 
 def test_loader_status_socket_request_failure_reports_unavailable_without_retry(

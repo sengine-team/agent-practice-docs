@@ -970,7 +970,7 @@ def stop_daemon(
             "reason": "daemon metadata is missing nonce",
             "status": before,
         }
-    binding_error = _metadata_binding_error(metadata, target)
+    binding_error = _metadata_signal_binding_error(metadata, target)
     if binding_error is not None:
         return {
             "ok": False,
@@ -1089,7 +1089,7 @@ def kill_daemon(
         if stale_cleanup_error is not None:
             stale_response["cleanup_error"] = stale_cleanup_error
         return stale_response
-    binding_error = _metadata_binding_error(metadata, target)
+    binding_error = _metadata_signal_binding_error(metadata, target)
     if binding_error is not None:
         return {
             "ok": False,
@@ -1629,8 +1629,31 @@ def _recorded_daemon_is_alive(metadata: _DaemonMetadata) -> bool:
 
 
 def _metadata_binding_error(metadata: _DaemonMetadata, path: Path) -> str | None:
+    """Check that metadata was written for this socket path.
+
+    Used by the read-only callers (``daemon_status``, ``loader_status``): they only
+    connect to the daemon and read its state, so they never compare ``metadata.source``
+    against this process's own ``__file__``. A connect-only client resolves the
+    published wheel's path while the shared daemon it talks to runs from the owner's
+    project venv, so that comparison would never match by design (see
+    ``docgraph_supervisor/settings.py``: clients never gain the semantic extra or a
+    GPU) and is not a safety property for a read.
+    """
     if metadata.socket_path != str(path):
         return "daemon metadata does not match socket"
+    return None
+
+
+def _metadata_signal_binding_error(metadata: _DaemonMetadata, path: Path) -> str | None:
+    """Check that metadata was written for this socket path AND this installation.
+
+    Used by the destructive callers (``stop_daemon``, ``kill_daemon``): they signal the
+    recorded pid, so refusing to act on metadata recorded by a different installation's
+    ``embed_daemon.py`` is a legitimate safety property, on top of the socket check.
+    """
+    binding_error = _metadata_binding_error(metadata, path)
+    if binding_error is not None:
+        return binding_error
     if metadata.source != str(Path(__file__).resolve()):
         return "daemon metadata does not match source"
     return None
