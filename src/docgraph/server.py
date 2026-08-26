@@ -9,7 +9,7 @@ from dataclasses import asdict, dataclass, field, is_dataclass
 from datetime import date, datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import cast
+from typing import Literal, cast
 
 from mcp.server.fastmcp import FastMCP
 from pydantic import BaseModel
@@ -36,7 +36,7 @@ from docgraph.md_state import (
     inspect_markdown_state,
 )
 from docgraph.migrate import build_migration_plan
-from docgraph.model import EdgeKind
+from docgraph.model import EdgeKind, Kind, Level, Status
 from docgraph.path_safety import (
     ensure_docgraph_dir,
     validate_destination_path,
@@ -55,6 +55,19 @@ from docgraph.writing.standard import (
 )
 
 type McpObject = dict[str, object]
+
+# Wire-level enums for the registered MCP tools below. These mirror closed
+# value sets enforced by the implementation (search.py's VIEWS/BODY_MODES,
+# graph.py's direction branches, Graph.neighbors' direction, and the
+# writing_standard scope dispatch) so the JSON Schema sent to callers carries
+# the valid values instead of a bare ``string`` type.
+SearchView = Literal["snippet", "compact", "agent_index"]
+BodyMode = Literal[
+    "none", "agent_index", "headings", "agent_index+headings", "section", "range", "full"
+]
+NeighborDirection = Literal["both", "in", "out"]
+GraphFormat = Literal["json", "dot", "mermaid"]
+WritingScope = Literal["communication", "doc"]
 
 
 def _index_db_path(repo: Path) -> Path:
@@ -563,27 +576,27 @@ def build_server(repo: Path) -> FastMCP:
     def docgraph_search(
         query: str,
         limit: int = 10,
-        kinds: list[str] | None = None,
-        levels: list[str] | None = None,
-        statuses: list[str] | None = None,
+        kinds: list[Kind] | None = None,
+        levels: list[Level] | None = None,
+        statuses: list[Status] | None = None,
         audiences: list[str] | None = None,
-        view: str = "snippet",
+        view: SearchView = "snippet",
         max_snippet_chars: int = 160,
         repo: str | None = None,
     ) -> list[McpObject] | McpObject:
         """Lifecycle-aware search over the repo's markdown.
 
-        ``view``: ``snippet`` (default) | ``compact`` (no snippet) |
-        ``agent_index`` (adds the Agent Index map + headings, no prose body).
-        ``max_snippet_chars`` caps the snippet window (snippet view only; 0 = unlimited).
+        ``compact`` drops the snippet; ``agent_index`` adds the Agent Index map
+        + headings instead of prose. ``max_snippet_chars`` caps the snippet
+        window (snippet view only; 0 = unlimited).
         """
         try:
             return lazy_tools.get(repo).find_docs(
                 query,
                 limit,
-                kinds=kinds,
-                levels=levels,
-                statuses=statuses,
+                kinds=[k.value for k in kinds] if kinds is not None else None,
+                levels=[lv.value for lv in levels] if levels is not None else None,
+                statuses=[s.value for s in statuses] if statuses is not None else None,
                 audiences=audiences,
                 view=view,
                 max_snippet_chars=max_snippet_chars,
@@ -595,14 +608,17 @@ def build_server(repo: Path) -> FastMCP:
     def docgraph_neighbors(
         path: str,
         depth: int = 1,
-        edge_kinds: list[str] | None = None,
-        direction: str = "both",
+        edge_kinds: list[EdgeKind] | None = None,
+        direction: NeighborDirection = "both",
         repo: str | None = None,
     ) -> McpObject:
         """Graph neighbors (links + backlinks + convention edges) of a doc."""
         try:
             return lazy_tools.get(repo).doc_neighbors(
-                path, depth, edge_kinds=edge_kinds, direction=direction
+                path,
+                depth,
+                edge_kinds=[k.value for k in edge_kinds] if edge_kinds is not None else None,
+                direction=direction,
             )
         except MarkdownStateMcpError as exc:
             return exc.payload
@@ -610,7 +626,7 @@ def build_server(repo: Path) -> FastMCP:
     @mcp.tool()
     def docgraph_show(
         path: str,
-        body_mode: str = "none",
+        body_mode: BodyMode = "none",
         heading: str | None = None,
         start_line: int | None = None,
         end_line: int | None = None,
@@ -620,12 +636,11 @@ def build_server(repo: Path) -> FastMCP:
     ) -> McpObject:
         """Fetch a doc's attributes and optionally a body view.
 
-        ``body_mode``: ``none`` | ``agent_index`` | ``headings`` |
-        ``agent_index+headings`` | ``section`` (with ``heading``) | ``range``
-        (with ``start_line``/``end_line``, 1-indexed inclusive) | ``full``.
-        ``max_chars`` caps section/range bodies (0 = unlimited; negative is rejected).
-        ``include_body=True`` is equivalent to ``body_mode="full"`` (back-compat).
-        Node-gating + path-escape safety run before any body work.
+        ``section`` requires ``heading``; ``range`` requires ``start_line``/
+        ``end_line`` (1-indexed, inclusive). ``max_chars`` caps section/range
+        bodies (0 = unlimited; negative is rejected). ``include_body=True`` is
+        equivalent to ``body_mode="full"`` (back-compat). Node-gating +
+        path-escape safety run before any body work.
         """
         try:
             return lazy_tools.get(repo).get_doc(
@@ -641,7 +656,7 @@ def build_server(repo: Path) -> FastMCP:
             return exc.payload
 
     @mcp.tool()
-    def docgraph_graph(format: str = "json", repo: str | None = None) -> McpObject:
+    def docgraph_graph(format: GraphFormat = "json", repo: str | None = None) -> McpObject:
         """Return the doc graph; JSON format returns structured nodes/edges."""
         try:
             return lazy_tools.get(repo).graph(format=format)
@@ -1025,7 +1040,7 @@ def build_server(repo: Path) -> FastMCP:
 
     @mcp.tool()
     def docgraph_writing_standard(
-        scope: str = "communication", repo: str | None = None
+        scope: WritingScope = "communication", repo: str | None = None
     ) -> McpObject:
         """Return the vendored writing standard for ``scope``.
 
@@ -1042,8 +1057,6 @@ def build_server(repo: Path) -> FastMCP:
         result = _communication_body()
         if scope == "communication":
             return result
-        if scope != "doc":
-            raise ValueError("scope must be 'communication' or 'doc'")
         result["scope"] = "doc"
         result["addendum"] = load_doc_addendum()
         try:

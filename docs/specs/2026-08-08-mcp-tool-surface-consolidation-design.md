@@ -176,3 +176,51 @@ better shape for a tool that can also report "nothing found".
 - `tests/test_plugin_packaging.py` asserts the new tool names appear in the generated
   host artifacts and the old ones do not.
 - The `using-docgraph` skill names the consolidated tools.
+
+## Resolution
+
+**Not accepted. Stays draft.** The headline problem is real; the proposed fix is not
+the cheapest one available. `Literal` typing on the enum-valued tool parameters landed
+as a separate change instead. The family-collapse (Lever 1) is deferred.
+
+**The baseline number was wrong.** The real tool surface is about 4,220 tokens, not the
+7,364 this spec claims. 7,364 implies about 2.06 characters per token. No tokenizer
+produces that ratio; every common tokenizer runs closer to 3–4 characters per token on
+this kind of text. The 7,364 figure was never measured against a tokenizer — it should
+not have driven the goals section.
+
+**The collapse saves about 736 tokens, not the ~2,440 this spec claims.** The "after"
+column in the Lever 1 table drops each family's docstrings entirely. They do not
+disappear — an agent still needs to know what `docgraph_handoff(action="scan")` does,
+so that prose has to live somewhere: in the collapsed tool's docstring, in a per-action
+`Field(description=...)`, or in a skill. The estimate counted removing it as savings.
+
+**62% of the surface is parameter schema, not docstrings.** Docstrings are the smaller
+share. The single largest line item is `repo: str | None = None`, repeated 24 times
+across the 28 tools at 82 characters each in the emitted schema — 13% of the whole
+surface by itself. Collapsing four families into four tools removes at most a handful
+of those 24 repetitions; it does not touch the other 20.
+
+**Lever 2 is dropped as written.** Moving enum prose into `Field(description=...)` was
+estimated to save about 500 tokens across `docgraph_show`, `docgraph_search`, and
+`docgraph_check`. Measured, those three tools' docstrings hold 244 tokens combined —
+under half the claimed saving even if every word of it were deleted.
+`docgraph_check` has no enum prose in its docstring at all; there is nothing there to
+move. And the schema those tools emit today carries no `description` keys anywhere.
+Adding `Field(description=...)` does not shrink the docstring's replacement — it adds a
+new key-value pair to every parameter's schema, which is more bytes than the docstring
+it was meant to replace.
+
+**Collapsing `writing_*` saves 152 characters.** That is the entire yield of the
+best-case family in Lever 1, and it is not worth a breaking rename for.
+
+**The spec missed a documented contract.** `docs/architecture/mcp-cli-parity.md` is an
+active C1 doc that names the seven `handoff_*` tools individually as the tested release
+contract, while the CLI keeps its `handoff` subcommand group unchanged. Collapsing the
+seven tools into one breaks that documented name parity and forces
+`mcp-cli-parity.md` to be rewritten — a cost this spec never accounted for.
+
+**What actually shipped.** `Literal` typing on every enum-valued MCP tool parameter
+landed first, as its own change, independent of this spec. The family collapse is
+deferred pending a fresh decision scoped to the `handoff_*` family alone, the one
+family where the token count and the tool-selection argument both still hold up.
