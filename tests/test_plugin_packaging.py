@@ -270,6 +270,40 @@ def test_plugin_includes_process_docs_referenced_by_skills(tmp_path: Path, mode:
         assert not (plugin_root / "skills" / "spec-retirer" / "SKILL.md").exists()
 
 
+@pytest.mark.parametrize("mode", ["local", "repo"])
+def test_plugin_copies_using_docgraph_deferred_discovery_contract(
+    tmp_path: Path, mode: str
+) -> None:
+    """Spec: docs/specs/2026-07-13-deferred-mcp-tool-discovery-design.md.
+
+    The deferred-catalog discovery gate must survive packaging into both the
+    Codex and Claude artifacts, not just live in the source skill.
+    """
+    for host in ("codex", "claude"):
+        target = tmp_path / f"{host}-{mode}"
+        build_plugin.build_plugin(
+            host=host,
+            mode=mode,
+            target=target,
+            local_source=ROOT,
+            repo_url="https://github.com/sengine-team/docgraph-mcp",
+            repo_ref="v0.2.3",
+            cachebuster=None,
+        )
+        plugin_root = target / "plugins" / "docgraph"
+        raw = (plugin_root / ENTRYPOINT_SKILL).read_text(encoding="utf-8").lower()
+        text = " ".join(raw.split())
+
+        assert "tool_search" in text, f"{host}/{mode} lost the Codex discovery name"
+        assert "toolsearch" in text, f"{host}/{mode} lost the Claude discovery name"
+        assert "initial tool catalog" in text
+        assert "not evidence" in text
+        assert "already visible, call them directly" in text
+        assert "search the host's deferred tool catalog" in text
+        assert "fall back to the `docgraph` cli only when discovery" in text
+        assert "reach for this section only after step 2 of the discovery gate" in text
+
+
 def test_validate_skill_payload_rejects_missing_process_docs(tmp_path: Path) -> None:
     plugin_root = tmp_path / "plugin"
     subprocess.run(

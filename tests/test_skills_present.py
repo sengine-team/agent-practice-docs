@@ -93,6 +93,55 @@ def test_conformance_migration_profile_present():
     assert "would_block_strict" in dm
 
 
+def test_using_docgraph_states_deferred_tool_discovery_gate():
+    """Spec: docs/specs/2026-07-13-deferred-mcp-tool-discovery-design.md.
+
+    The skill must require a deferred-catalog lookup before an agent may treat
+    an initially hidden docgraph MCP tool as unavailable, name both hosts'
+    discovery surfaces, and order discovery before CLI fallback.
+    """
+    root = Path(__file__).resolve().parent.parent
+    raw = (root / "skills" / "using-docgraph" / "SKILL.md").read_text().lower()
+    ud = " ".join(raw.split())  # collapse line wraps so phrases can span lines
+
+    # Both host discovery surfaces are named.
+    assert "tool_search" in ud  # Codex
+    assert "toolsearch" in ud  # Claude
+
+    # Absence from the initial catalog is not evidence of unavailability.
+    assert "initial tool catalog" in ud
+    assert "not evidence" in ud
+
+    # The gate is explicitly ordered: visible MCP first, then deferred
+    # discovery, then CLI fallback only once discovery fails.
+    assert "already visible, call them directly" in ud
+    assert "search the host's deferred tool catalog" in ud
+    assert "fall back to the `docgraph` cli only when discovery" in ud
+
+    # The troubleshooting section applies only after discovery fails, not on
+    # initial invisibility alone.
+    assert "reach for this section only after step 2 of the discovery gate" in ud
+
+
+def test_using_docgraph_states_absent_docgraph_md_fallback():
+    """Issue: docs/issues/2026-06-27-using-docgraph-no-fallback-when-docgraph-md-absent.md.
+
+    The skill must not silently no-op rule loading when `DOCGRAPH.md` is
+    absent; it must degrade to `docgraph.toml` + the delegating host file, and
+    to the issues README/TEMPLATE + docs/context/ set for authoring shape.
+    """
+    root = Path(__file__).resolve().parent.parent
+    raw = (root / "skills" / "using-docgraph" / "SKILL.md").read_text().lower()
+    ud = " ".join(raw.split())  # collapse line wraps so phrases can span lines
+
+    assert "if `docgraph.md` is absent, do not skip rule-loading" in ud
+    assert "docgraph.toml" in ud
+    assert "agents.md" in ud and "claude.md" in ud and "codex.md" in ud
+    assert "docs/issues/readme.md" in ud
+    assert "docs/issues/template.md" in ud
+    assert "docs/context/" in ud
+
+
 def test_context_budget_discipline_guidance_present():
     """Token-efficient summary mode guidance ships in the relevant skills + DOCGRAPH.md."""
     root = Path(__file__).resolve().parent.parent
