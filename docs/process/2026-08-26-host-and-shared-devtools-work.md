@@ -26,10 +26,11 @@ Level: I1
 - **Relates to:** [current state](../context/current-state.md),
   [intent map](../context/intent-map.md).
 
-Seven items are open that no change inside this repository can close, and six
-questions are waiting on an owner. The seven need the host machine, the
-`shared-devtools` repo, the host bridge, or a different container. The six are
-decisions, not work.
+Seven items are open that no change inside this repository can close. They
+need the host machine, the `shared-devtools` repo, the host bridge, or a
+different container.
+
+Six questions are waiting on an owner instead. Each is a decision, not work.
 
 Every item below carries the evidence it rests on, so you can check it rather
 than trust it.
@@ -50,11 +51,14 @@ CLI takes its own defaults, spawns a private embedding daemon on
 every container's Stop hook keeps doing exactly that, and the stray daemon holds
 GPU memory.
 
-The rollout needs four things in order: publish the 0.9.5 base wheel to
-`/cache/shared-ai/docgraph-dist`; bump `DOCGRAPH_REF`, `DOCGRAPH_COMMIT` and
-`DOCGRAPH_WHEEL_SHA256` in `docgraph-pins.sh`; rerun `setup-plugins.sh` so
-containers rebuild their client plugins; then confirm on one client that the new
-wheel actually replaced 0.9.4, because the installer omits `--reinstall`.
+The rollout needs four steps, in order:
+
+1. Publish the 0.9.5 base wheel to `/cache/shared-ai/docgraph-dist`.
+2. Bump `DOCGRAPH_REF`, `DOCGRAPH_COMMIT`, and `DOCGRAPH_WHEEL_SHA256` in
+   `docgraph-pins.sh`.
+3. Rerun `setup-plugins.sh` so containers rebuild their client plugins.
+4. Confirm on one client that the new wheel replaced 0.9.4, because the
+   installer omits `--reinstall`.
 
 ## Two more fixes are waiting on that same rollout
 
@@ -65,14 +69,18 @@ The Codex SessionStart hook fails on the host. The built hook named
 `/workspaces/docgraph-mcp/dist/codex-bridge/…/completion_gate.py`, and
 `/workspaces` does not exist on the host, so `python3` could not open the file.
 One checkout is mounted at two paths: containers see `/workspaces/…`, the host
-sees `/mnt/workspace/workspaces/…`. The build now resolves the hook path when the
-hook runs rather than when it is built. Every Codex host needs a plugin reinstall
-before its SessionStart hook stops exiting 2.
+sees `/mnt/workspace/workspaces/…`.
+
+The build now resolves the hook path when the hook runs rather than when it is
+built. Every Codex host needs a plugin reinstall before its SessionStart hook
+stops exiting 2.
 
 The test suite used to overwrite live marketplace artifacts. `make test` rewrote
-`dist/claude-bridge` and `dist/codex-bridge` in place, which are the roots a
-running Claude or Codex session loads the plugin from, and running it inside a
-container stamped container-only paths into artifacts the host was reading.
+`dist/claude-bridge` and `dist/codex-bridge` in place. Those are the roots a
+running Claude or Codex session loads the plugin from, so running the suite
+inside a container stamped container-only paths into artifacts the host was
+reading.
+
 `DOCGRAPH_DIST_DIR` now names the staging location. Any host that ran the suite
 against a live artifact should rebuild once to be sure of what it is loading.
 
@@ -127,7 +135,7 @@ The fix belongs in the bridge, not here.
 
 ## The writing-docs plugin's vendored pin could not be located
 
-docgraph is the canonical source for the writing standard, and the `writing-docs`
+docgraph is the canonical source for the writing standard. The `writing-docs`
 plugin in `shared-devtools` is a pinned consumer: it falls back to a vendored
 `communication-standard.vendored.md` stamped with `standard_version` and
 `pin_sha256`, enforced by `tests/test_vendored_pin.py`.
@@ -161,17 +169,22 @@ None of these is blocked on work. Each is a call someone has to make.
 4. **The MCP tool-surface consolidation design.** It would collapse 28 tools to
    17 by folding `handoff_*`, `semantic_daemon_*`, `writing_*` and
    `doc_retirer_*` into action-dispatch tools. It is `Status: draft`,
-   `Disposition: Stub`, with four open questions its own text says must be
-   resolved before the design can be accepted. Not approved work.
+   `Disposition: Stub`, with four open questions of its own. Separately, its
+   Residual risks note says the action dispatch, the handoff scan return shape,
+   the skill migrations and the deprecation policy all need review "before this
+   design can be accepted". Not approved work.
 5. **Context-aware handoff timing.** The feature request is `Proposed` with no
    spec or plan. It would teach agents that a commit alone does not require a
    successor handoff, and adds a `docgraph handoff should-create` helper. Six
    acceptance criteria, none implemented.
 6. **The stash and the merged worktrees.** `stash@{0}` holds pre-0.9.3 status
-   drafts and that work shipped. Three worktrees remain on disk and are clean
-   with every commit already merged: `configured-semantic-status`,
-   `gate-daemon-env`, and `fix-shared-daemon-supervision`. The `britons` worktree
-   is locked as externally managed and should be left alone.
+   drafts and that work shipped. Three worktrees predate this session, are
+   clean, and have every commit already merged: `configured-semantic-status`,
+   `gate-daemon-env`, and `fix-shared-daemon-supervision`. The `britons`
+   worktree is locked as externally managed and should be left alone. Run
+   `git worktree list` before acting, because the count moves. The five `wt-*`
+   worktrees created for this session's parallel work are removed once their
+   branches merge, and other sessions add their own.
 
 ## Evidence
 
