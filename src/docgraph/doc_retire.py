@@ -25,7 +25,7 @@ from docgraph.operation_txn import (
     OperationTransactionManifest,
     capture_manifest_operation,
 )
-from docgraph.parse import ParsedDoc, parse_markdown
+from docgraph.parse import ParsedDoc, metadata_span, parse_markdown
 from docgraph.path_safety import (
     PathSafetyError,
     ensure_docgraph_dir,
@@ -54,6 +54,10 @@ _PROMOTION_KINDS = frozenset({"spec", "plan"})
 _BROAD_REFERENCE_INCLUDE = ["*.md", "**/*.md"]
 _STATUS_ROW_RE = re.compile(
     r"^(?P<prefix>[ \t]*[-*][ \t]+\*\*Status:\*\*[ \t]*)(?P<status>.+?)(?P<suffix>[ \t]*)$",
+    re.IGNORECASE | re.MULTILINE,
+)
+_FRONTMATTER_STATUS_ROW_RE = re.compile(
+    r"^(?P<prefix>[ \t]*status:[ \t]*)(?P<status>.+?)(?P<suffix>[ \t]*)$",
     re.IGNORECASE | re.MULTILINE,
 )
 _HEADING_RE = re.compile(r"^(?P<marks>#{1,6})[ \t]+(?P<title>.+?)[ \t]*#*[ \t]*$")
@@ -98,23 +102,35 @@ _APPLYABLE_ACTIONS = frozenset(
     }
 )
 
-# Keep-file retirements leave the source on disk, so inbound references to it can
-# safely be left pointing at the (now tombstoned) doc. References living in the
-# append-only context docs must never be rewritten by these actions; they are
-# surfaced as report-only instead.
+# Keep-file retirements leave the source resolvable at its original path
+# forever (only tombstoned in place), so no inbound reference to it ever needs
+# rewriting -- doing so would only make otherwise-accurate prose, including
+# historical prose, read false. All of a keep-file item's inbound references
+# are therefore report-only. Move and delete retire the path itself, so their
+# references genuinely need rewriting to avoid dangling links.
 _KEEP_FILE_ACTIONS = frozenset(
     {
         RetentionAction.RETIRE_KEEP_FILE,
         RetentionAction.RETIRE_WITH_DECISION,
     }
 )
-_APPEND_ONLY_CONTEXT_DOCS = frozenset(
+# Automated retirement never rewrites these context docs on a keep-file
+# action: they are point-in-time, human-curated records, and mechanically
+# splicing them is exactly what "automated" should not do. Move and delete
+# retire the target path itself, so these docs' inbound references to it are
+# rewritten like any other source -- only the keep-file exclusion above (which
+# already covers every source, these three included) applies to them.
+_NO_AUTOMATED_REWRITE_CONTEXT_DOCS = frozenset(
     {
         "docs/context/decisions.md",
         "docs/context/intent-map.md",
         "docs/context/current-state.md",
     }
 )
+# Archived docs are frozen history: this repo's own discovery config excludes
+# them from indexing, and apply must not silently mutate them either, no
+# matter which action retires their link target.
+_ARCHIVE_PREFIX = "docs/_archive/"
 
 
 @dataclass(frozen=True)
@@ -676,8 +692,9 @@ class DocRetireService:
     def _report_only_references(self, items: Sequence[PlanItem]) -> tuple[ReportOnlyReference, ...]:
         references: list[ReportOnlyReference] = []
         for item in items:
+            excluded = _excluded_reference_sources(item)
             for reference in item.inbound_references:
-                if reference.source_path not in _excluded_reference_sources(item):
+                if reference.source_path not in excluded:
                     continue
                 references.append(
                     ReportOnlyReference(
@@ -687,7 +704,7 @@ class DocRetireService:
                             reference.source_path,
                             reference.byte_start,
                         ),
-                        reason="append_only_context_doc",
+                        reason=_exclusion_reason(item, reference.source_path),
                     )
                 )
         return tuple(references)
@@ -781,29 +798,52 @@ class DocRetireService:
 
     def _apply_reference_updates(self, tx: _FileTransaction, item: PlanItem) -> None:
         excluded = _excluded_reference_sources(item)
-        by_source: dict[str, list[InboundReference]] = {}
-        for reference in item.inbound_references:
-            if reference.source_path in excluded:
-                continue
-            if reference.replacement_text is None:
-                raise ApplyConfirmationError(
-                    f"reference cannot be rewritten: {reference.source_path}"
-                )
-            by_source.setdefault(reference.source_path, []).append(reference)
+        source_paths = sorted(
+            {
+                reference.source_path
+                for reference in item.inbound_references
+                if reference.source_path not in excluded
+            }
+        )
+        if not source_paths:
+            return
 
-        for source_path, references in by_source.items():
+        # Reference occurrences are rescanned against the file as it stands right
+        # now, not trusted from the plan-time byte offsets recorded on `item`:
+        # an earlier item in this same apply may already have edited one of
+        # these source files (its own status-flip + tombstone, or a prior
+        # item's reference rewrite), and stale offsets computed before that
+        # edit would splice the wrong bytes. Rescanning here, immediately
+        # before each splice, always matches the file's current content.
+        replacement_target = (
+            item.request.move_to
+            if item.action is RetentionAction.MOVE_ONLY
+            else item.request.replacement
+        )
+        replacements = (
+            {item.request.path: replacement_target} if replacement_target is not None else {}
+        )
+
+        for source_path in source_paths:
+            occurrences = [
+                occurrence
+                for occurrence in scan_references(
+                    self.repo_root, source_path, replacements=replacements
+                )
+                if occurrence.resolved_repo_path == item.request.path
+            ]
+            if not occurrences:
+                continue
             path = validate_source_path(self.repo_root, source_path)
             data = path.read_bytes()
-            for reference in sorted(references, key=lambda ref: ref.byte_start, reverse=True):
-                replacement_text = reference.replacement_text
+            for occurrence in sorted(occurrences, key=lambda occ: occ.byte_start, reverse=True):
+                replacement_text = occurrence.replacement_text
                 if replacement_text is None:
-                    raise ApplyConfirmationError(
-                        f"reference cannot be rewritten: {reference.source_path}"
-                    )
+                    raise ApplyConfirmationError(f"reference cannot be rewritten: {source_path}")
                 data = (
-                    data[: reference.byte_start]
+                    data[: occurrence.byte_start]
                     + replacement_text.encode("utf-8")
-                    + data[reference.byte_end :]
+                    + data[occurrence.byte_end :]
                 )
             tx.write_text(source_path, data.decode("utf-8"), action="rewrite_references")
 
@@ -1340,18 +1380,35 @@ def _plan_destinations(items: Sequence[PlanItem]) -> tuple[str, ...]:
 def _excluded_reference_sources(item: PlanItem) -> frozenset[str]:
     """Inbound reference sources that must not be rewritten for *item*.
 
-    Keep-file retirements leave the retired doc on disk, so references from the
-    append-only context docs are reported rather than rewritten. Move and delete
-    actions remove the target, so their references must still be rewritten to
-    avoid dangling links.
+    Keep-file retirements leave the retired doc resolvable at its original
+    path, so every inbound reference is report-only rather than rewritten.
+    Move and delete retire the path itself, so their references genuinely need
+    rewriting to avoid dangling links -- except archived history, which apply
+    never mutates regardless of action.
     """
-    if item.action not in _KEEP_FILE_ACTIONS:
-        return frozenset()
+    if item.action in _KEEP_FILE_ACTIONS:
+        return frozenset(reference.source_path for reference in item.inbound_references)
     return frozenset(
         reference.source_path
         for reference in item.inbound_references
-        if reference.source_path in _APPEND_ONLY_CONTEXT_DOCS
+        if reference.source_path.startswith(_ARCHIVE_PREFIX)
     )
+
+
+def _exclusion_reason(item: PlanItem, source_path: str) -> str:
+    """Why *source_path* is report-only rather than rewritten for *item*.
+
+    Checked most-specific first: a doc on the permanent no-automated-rewrite
+    list is reported as such even though, for a keep-file item, the blanket
+    keep-in-place reason below would also apply to it.
+    """
+    if source_path in _NO_AUTOMATED_REWRITE_CONTEXT_DOCS:
+        return "no_automated_rewrite_context_doc"
+    if source_path.startswith(_ARCHIVE_PREFIX):
+        return "archive_history"
+    if item.action in _KEEP_FILE_ACTIONS:
+        return "keep_in_place_retirement"
+    return "unrewritable_reference"
 
 
 def _plan_write_set_paths(items: Sequence[PlanItem]) -> tuple[str, ...]:
@@ -1380,10 +1437,33 @@ def _with_retired_status_and_tombstone(text: str, item: PlanItem, plan_id: str) 
         updated = _STATUS_ROW_RE.sub(r"\g<prefix>retired\g<suffix>", text, count=1)
     else:
         updated = text.rstrip() + "\n\n## Agent Index\n- **Status:** retired\n"
+    updated = _with_frontmatter_status(updated, "retired")
     tombstone = _tombstone(item, plan_id)
     if "<!-- docgraph-retired" in updated:
         return updated
     return updated.rstrip() + "\n\n" + tombstone
+
+
+def _with_frontmatter_status(text: str, status: str) -> str:
+    """Flip the YAML frontmatter `Status:` row to *status*, if one exists.
+
+    The Agent Index bullet and the frontmatter field are two independent
+    sources `detect_field_conflicts` compares; retirement must flip both in
+    the same write or it manufactures the exact status `field_conflict` the
+    conflict engine exists to catch. A doc with no frontmatter fence, or a
+    fence with no `Status:` row, is left unchanged -- there is nothing to
+    desync in that case.
+    """
+    span = metadata_span(text)
+    if span is None:
+        return text
+    start_line, end_line = span
+    lines = text.splitlines(keepends=True)
+    body = "".join(lines[start_line : end_line - 1])
+    if not _FRONTMATTER_STATUS_ROW_RE.search(body):
+        return text
+    updated_body = _FRONTMATTER_STATUS_ROW_RE.sub(rf"\g<prefix>{status}\g<suffix>", body, count=1)
+    return "".join(lines[:start_line]) + updated_body + "".join(lines[end_line - 1 :])
 
 
 def _tombstone(item: PlanItem, plan_id: str) -> str:
