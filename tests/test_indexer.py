@@ -194,6 +194,39 @@ def test_body_link_to_existing_non_md_file_with_anchor_is_dangling(tmp_path: Pat
     assert idx.graph.dangling()
 
 
+def test_body_link_absolute_target_does_not_probe_outside_repo(tmp_path: Path) -> None:
+    """A leading-/ body link target normalizes repo-root-relative, never //etc/passwd.
+
+    If the leading / leaked through to the disk probe, `repo_root / dst` would be
+    absolute and the check would run against the real filesystem outside the repo
+    (where /etc/passwd genuinely exists), falsely resolving the link.
+    """
+    make_git_repo(tmp_path, {"docs/a.md": "# A\n\n[x](/etc/passwd)\n"})
+    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
+    out = idx.graph.neighbors("docs/a.md", edge_kinds=[EdgeKind.refers_to], direction="out")
+    edge = out[0]
+    assert edge.dst == "etc/passwd"  # repo-root-relative, never //etc/passwd
+    assert edge.resolved is False
+    assert idx.graph.dangling()
+
+
+def test_body_link_to_existing_directory_is_dangling(tmp_path: Path) -> None:
+    """A link to an existing directory does not resolve; only files count."""
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/a.md": "# A\n\nSee [shell](../shell).\n",
+            "shell/setup.sh": "#!/bin/sh\n",
+        },
+    )
+    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
+    out = idx.graph.neighbors("docs/a.md", edge_kinds=[EdgeKind.refers_to], direction="out")
+    edge = out[0]
+    assert edge.dst == "shell"
+    assert edge.resolved is False
+    assert idx.graph.dangling()
+
+
 def test_annotated_agent_index_coerces(tmp_path: Path):
     make_git_repo(
         tmp_path,
