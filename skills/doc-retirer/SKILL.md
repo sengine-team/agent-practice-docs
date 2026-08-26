@@ -83,8 +83,12 @@ For fully implemented specs:
    ```
 
 4. Extract residual intent into `docs/context/intent-map.md` as deferred or
-   blocked work. Append durable decisions to `docs/context/decisions.md` with
-   rationale and evidence.
+   blocked work. Record durable decisions with rationale and evidence: append to
+   `docs/context/decisions.md`, or write one governed doc per decision under
+   `docs/decisions/` if the repo uses the `decision` kind. Follow whichever the
+   repo already uses; when it uses both, prefer the per-decision kind, because
+   a decision that is later reversed needs a `Superseded-by` line the single-file
+   log has nowhere to put.
 5. Run the link-impact check (the `docgraph_neighbors` MCP tool). Update inbound references so they
    point to the architecture doc or tombstone and do not become dangling.
 6. Call the `docgraph_reindex` then `docgraph_check` (`strict=true`) MCP tools
@@ -92,7 +96,7 @@ For fully implemented specs:
    references before proceeding.
 7. Set spec status to `retired`, set associated plan status only when evidence
    proves the outcome, delete the spec by default, and write a tombstone entry
-   to `docs/context/decisions.md`.
+   where step 4 records decisions.
 
 Archive is a last resort. Preserve a retired doc outside the live path only when
 durable rationale cannot be fully captured in architecture, decisions, or
@@ -153,8 +157,9 @@ decision is new.
 
 ## Tombstone Format
 
-Append tombstones to `docs/context/decisions.md` unless the repo has a stricter
-runbook:
+Append tombstones to `docs/context/decisions.md`, or add this block to the
+per-decision doc under `docs/decisions/` when the repo uses the `decision` kind.
+A stricter repo runbook wins over both:
 
 ```markdown
 ### [DATE] Retired: <doc title>
