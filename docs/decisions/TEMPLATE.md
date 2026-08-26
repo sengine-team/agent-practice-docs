@@ -1,16 +1,13 @@
 <!-- docgraph: ignore -->
 <!--
-  DECISION TEMPLATE — copy to docs/decisions/YYYY-MM-DD-short-slug.md and fill in.
-  This file is excluded from the docgraph index (the marker above). The COPY you
-  create is a real governed node, so keep its frontmatter + Agent Index and link it
-  from a governed doc (e.g. the relevant spec or architecture doc).
+  DECISION TEMPLATE — scaffold with `docgraph new decision <slug>`, or copy to
+  docs/decisions/YYYY-MM-DD-short-slug.md by hand. This file is excluded from
+  the docgraph index (the marker above). The rendered/copied doc is a real
+  governed node, so keep its frontmatter + Agent Index and link it from a
+  governed doc (e.g. the relevant spec or architecture doc).
 
-  IMPORTANT: `decision` is a first-class docgraph kind, but this template is not
-  wired into `docgraph new` yet. Copy the template and fill the tokens manually
-  until active scaffolding expands beyond the P1 kinds.
-
-  When copied manually, replace the renderer tokens yourself:
-    {{STATUS}}, {{KIND}}, {{DATE}}, and {{TITLE}}.
+  If copied manually rather than scaffolded, replace the renderer tokens
+  yourself: {{STATUS}}, {{KIND}}, {{DATE}}, and {{TITLE}}.
   Author fills by hand: Owner, title, and all angle-bracket placeholders.
 
   Conventions:

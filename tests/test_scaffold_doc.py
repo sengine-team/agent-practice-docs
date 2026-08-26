@@ -46,11 +46,6 @@ def template_repo(tmp_path: Path) -> Path:
 # ─── Unknown kind ─────────────────────────────────────────────────────────────
 
 
-def test_unknown_kind_decision_raises(template_repo: Path) -> None:
-    with pytest.raises(UnknownKindError):
-        render("decision", "my-doc", FIXED_TODAY, None, repo=template_repo)
-
-
 def test_unknown_kind_architecture_raises(template_repo: Path) -> None:
     """architecture IS a real model.Kind but has no P1 template — not a valid `new` target."""
     with pytest.raises(UnknownKindError):
@@ -62,24 +57,12 @@ def test_unknown_kind_frob_raises(template_repo: Path) -> None:
         render("frob", "my-doc", FIXED_TODAY, None, repo=template_repo)
 
 
-def test_unknown_kind_decision_cli_exit_nonzero(template_repo: Path) -> None:
-    result = runner.invoke(app, ["new", "decision", "my-doc", "--repo", str(template_repo)])
-    assert result.exit_code != 0
-
-
 def test_unknown_kind_cli_lists_valid_kinds(template_repo: Path) -> None:
     result = runner.invoke(app, ["new", "frob", "my-doc", "--repo", str(template_repo)])
     assert result.exit_code != 0
-    # All four P1 kinds must appear in the error message (stderr)
-    for k in ("research", "spec", "plan", "runbook"):
+    # All five valid `new` kinds must appear in the error message (stderr)
+    for k in ("research", "spec", "plan", "runbook", "decision"):
         assert k in result.stderr
-
-
-def test_unknown_kind_decision_not_in_valid_list(template_repo: Path) -> None:
-    """decision has a TEMPLATE.md but is NOT a P1 `new` target — must not appear in valid list."""
-    result = runner.invoke(app, ["new", "frob", "my-doc", "--repo", str(template_repo)])
-    assert result.exit_code != 0
-    assert "decision" not in result.stderr
 
 
 def test_unknown_kind_no_file_written(template_repo: Path) -> None:
@@ -111,6 +94,11 @@ def test_research_maps_to_research_folder(template_repo: Path) -> None:
     assert str(path) == f"docs/research/{FIXED_TODAY}-x.md"
 
 
+def test_decision_maps_to_plural_decisions_folder(template_repo: Path) -> None:
+    path, _ = render("decision", "x", FIXED_TODAY, None, repo=template_repo)
+    assert str(path) == f"docs/decisions/{FIXED_TODAY}-x.md"
+
+
 # ─── Status defaults per kind ─────────────────────────────────────────────────
 
 
@@ -131,6 +119,12 @@ def test_research_default_status_is_active(template_repo: Path) -> None:
 
 def test_runbook_default_status_is_active(template_repo: Path) -> None:
     _, text = render("runbook", "my-runbook", FIXED_TODAY, None, repo=template_repo)
+    assert "Status: active" in text
+
+
+def test_decision_default_status_is_active(template_repo: Path) -> None:
+    """Matches config.py's inferred status for decisions/** ("active")."""
+    _, text = render("decision", "my-decision", FIXED_TODAY, None, repo=template_repo)
     assert "Status: active" in text
 
 
@@ -362,3 +356,46 @@ def test_spec_render_has_adversarial_review_section(template_repo: Path) -> None
     """spec templates require 'Adversarial Review' section (workflow.required_sections)."""
     _, text = render("spec", "test-slug", FIXED_TODAY, None, repo=template_repo)
     assert "## Adversarial Review" in text
+
+
+def test_decision_render_has_required_sections(template_repo: Path) -> None:
+    """decision templates must carry every section docgraph.toml's
+    workflow.required_sections["decision"] demands, or a freshly scaffolded
+    doc immediately fails `docgraph check --strict` with missing_section.
+    """
+    _, text = render("decision", "test-slug", FIXED_TODAY, None, repo=template_repo)
+    for heading in ("Context", "Decision", "Consequences", "Supersedes / Superseded-by"):
+        assert f"## {heading}" in text
+
+
+def test_decision_scaffolded_doc_passes_check_strict_missing_section(tmp_path: Path) -> None:
+    """End-to-end: a freshly scaffolded decision doc must not trip `missing_section`
+    under `docgraph check --strict` against the real governed docgraph.toml, which
+    is the failure mode this task exists to close (decision was left off `new`
+    while docgraph.toml already required its four sections).
+
+    Scoped to --types missing_section: every P1 template's Agent Index carries an
+    unfilled ``[<governed doc>](<relative/path.md>)`` placeholder that check
+    flags as a dangling link / orphan until the author links a real doc — that is
+    pre-existing across all P1 kinds (not decision-specific) and out of scope here.
+    """
+    from tests.conftest import make_git_repo
+
+    template_text = (REAL_REPO / "docs" / "decisions" / "TEMPLATE.md").read_text(encoding="utf-8")
+    toml_text = (REAL_REPO / "docgraph.toml").read_text(encoding="utf-8")
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/decisions/TEMPLATE.md": template_text,
+            "docgraph.toml": toml_text,
+        },
+    )
+
+    result = runner.invoke(app, ["new", "decision", "adopt-widget", "--repo", str(tmp_path)])
+    assert result.exit_code == 0, result.output
+
+    check_result = runner.invoke(
+        app,
+        ["check", "--strict", "--types", "missing_section", "--repo", str(tmp_path)],
+    )
+    assert check_result.exit_code == 0, check_result.output

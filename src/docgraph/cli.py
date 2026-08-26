@@ -623,7 +623,7 @@ def embed_daemon_warm(wait: float = typer.Option(300.0, "--wait", "-w")) -> None
 
 @app.command(name="new")
 def new_doc(
-    kind: str = typer.Argument(..., help="Doc kind: research, spec, plan, runbook"),
+    kind: str = typer.Argument(..., help="Doc kind: research, spec, plan, runbook, decision"),
     slug: str = typer.Argument(..., help="Filename slug, e.g. my-feature-analysis"),
     repo: Path = typer.Option(Path("."), "--repo"),
     dry_run: bool = typer.Option(False, "--dry-run"),
