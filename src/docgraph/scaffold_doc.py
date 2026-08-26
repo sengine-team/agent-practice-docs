@@ -19,6 +19,7 @@ KIND_DIRS: dict[str, str] = {
     "spec": "docs/specs",
     "plan": "docs/plans",
     "runbook": "docs/runbooks",
+    "decision": "docs/decisions",
 }
 
 #: Maps P1 kind → Status value inserted when --status is not given.
@@ -27,6 +28,7 @@ KIND_STATUS_DEFAULT: dict[str, str] = {
     "spec": "draft",
     "plan": "draft",
     "runbook": "active",
+    "decision": "active",
 }
 
 
