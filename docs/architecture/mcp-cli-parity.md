@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-30
-Last verified: 2026-07-03
+Last verified: 2026-08-27
 Kind: architecture
 Level: C1
 ---
@@ -14,14 +14,15 @@ Level: C1
 - **Kind:** architecture
 - **Status:** active
 - **Level:** C1
-- **Last verified:** 2026-07-03
+- **Last verified:** 2026-08-27
 - **Read when:** you need the tested release contract that keeps the MCP tools and
   the `docgraph` CLI at parity — shared repo resolution, issue shape, the
   canonical tool/command set, the handoff-tool surface, and its path-arg safety
   guards.
 - **Search terms:** MCP CLI parity, CANONICAL_MCP_TOOLS, handoff tools,
   docgraph_handoff_list, handoff scope, confirm-gated, path_safety,
-  validate_repo_relative_path, docgraph warm, exit-codes-as-data.
+  validate_repo_relative_path, docgraph warm, exit-codes-as-data,
+  doc-retirer --candidates-file, RetirementRequest, retirement_request_from_json.
 
 Part of the [docgraph engine architecture](docgraph-engine.md); see the overview
 for the subsystem map. The handoff *convention* (document shape, lifecycle, the
@@ -52,6 +53,22 @@ Skills prefer the MCP tools and keep the CLI as a documented fallback for the tw
 contexts that lack MCP — Bash-only subagents (the doc-migrator analyzer fan-out)
 and a disconnected/absent server; `docgraph warm` is CLI-only (no MCP equivalent).
 
+Doc-retirer parity covers the full `RetirementRequest` shape, not just a path.
+`docgraph_doc_retirer_plan`/`_apply`'s `candidates` argument and the CLI's
+`doc-retirer plan|apply --candidates-file <path|->` both accept the same JSON
+list of candidate objects (`path`, `target_status`, `replacement`, `delete`,
+`move_to`, `decision`, `residual_intent`) and parse it through one shared
+function, `retirement_request_from_json`/`retirement_requests_from_json` in
+`src/docgraph/doc_retire.py` — the CLI no longer has its own copy that can
+drift from the MCP tool's. An unknown or mistyped candidate field raises
+`RetirementRequestError` naming the field, on both surfaces, rather than being
+silently dropped. `--only <path>` remains as the path-only shortcut for the
+common keep-file case; it is mutually exclusive with `--candidates-file`.
+`doc-retirer apply` recomputes its plan from the same candidates (file or
+`--only`) it was given, so the recomputed `plan_id` matches what `plan`
+produced only when the same candidates are passed to both commands, exactly
+like the existing `--only`/`--types` recomputation contract.
+
 Markdown-state failures use the same structured shape on CLI JSON paths and MCP
 object-returning tools: `{ok:false, error:"markdown_state_blocked", message,
 markdown_state}`. CLI text renders the exact same actions for humans with
@@ -65,7 +82,12 @@ blocked refresh state into the same structured payload. Inspection failures use
 ## Evidence
 
 - Code: `src/docgraph/server.py`, `cli.py`, `handoff.py`, `path_safety.py`,
-  `issues.py`, `md_state.py`.
-- Tests: `tests/test_server.py` (handoff CLI + MCP tools; `CANONICAL_MCP_TOOLS`),
-  `test_cli.py`, `test_md_state.py`, `test_handoff.py`, `test_path_safety.py`.
-- Verified: 2026-07-03 via targeted handoff CLI/MCP tests plus final docgraph check.
+  `issues.py`, `md_state.py`, `doc_retire.py` (`retirement_request_from_json`,
+  `retirement_requests_from_json`, `RetirementRequestError`).
+- Tests: `tests/test_server.py` (handoff CLI + MCP tools; `CANONICAL_MCP_TOOLS`;
+  `test_docgraph_doc_retirer_plan_and_apply_express_full_candidate_via_mcp`),
+  `test_cli.py` (`test_doc_retire_candidates_file_*`), `test_doc_retire.py`
+  (`test_retirement_request*`), `test_md_state.py`, `test_handoff.py`,
+  `test_path_safety.py`.
+- Verified: 2026-08-27 via the doc-retirer CLI/MCP candidate-shape tests plus
+  final docgraph check; 2026-07-03 via targeted handoff CLI/MCP tests.

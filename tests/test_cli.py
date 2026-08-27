@@ -1612,6 +1612,207 @@ def test_doc_retire_rejects_unsafe_only_paths(tmp_path: Path, only: str) -> None
     assert "repo-relative path" in result.output
 
 
+def _write_candidates_file(path: Path, candidates: list[dict[str, object]]) -> Path:
+    path.write_text(json.dumps(candidates), encoding="utf-8")
+    return path
+
+
+def test_doc_retire_candidates_file_expresses_full_retirement_request(tmp_path: Path) -> None:
+    """Reproduces the 2026-07-01 gap: a keep-in-place retirement with a
+    target_status and a decision, on a doc with an inbound reference, driven
+    entirely through the CLI (previously only possible via a scratch script
+    calling DocRetireService directly)."""
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/architecture/old.md": (
+                "# Old Architecture\n\n"
+                "## Agent Index\n"
+                "- **Kind:** architecture\n"
+                "- **Status:** active\n"
+            ),
+            "docs/guides/readme.md": (
+                "# Guide\n\nSee [Old Architecture](../architecture/old.md) for background.\n"
+            ),
+        },
+    )
+    candidates_file = _write_candidates_file(
+        tmp_path / "candidates.json",
+        [
+            {
+                "path": "docs/architecture/old.md",
+                "target_status": "retired",
+                "decision": "Superseded by the new architecture doc; kept in place for history.",
+                "residual_intent": "Historical cross-reference only.",
+            }
+        ],
+    )
+
+    planned = runner.invoke(
+        app,
+        [
+            "doc-retirer",
+            "plan",
+            "--candidates-file",
+            str(candidates_file),
+            "--json",
+            "--repo",
+            str(repo),
+        ],
+    )
+
+    assert planned.exit_code == 0, planned.output
+    plan = json.loads(planned.output)
+    assert plan["operations"], "expected a non-empty operations list"
+    assert plan["items"][0]["path"] == "docs/architecture/old.md"
+    assert plan["items"][0]["action"] == "retire_with_decision"
+    assert plan["items"][0]["inbound_references"][0]["source_path"] == "docs/guides/readme.md"
+
+    applied = runner.invoke(
+        app,
+        [
+            "doc-retirer",
+            "apply",
+            "--candidates-file",
+            str(candidates_file),
+            "--plan-id",
+            plan["plan_id"],
+            "--yes",
+            "--json",
+            "--repo",
+            str(repo),
+        ],
+    )
+
+    assert applied.exit_code == 0, applied.output
+    result = json.loads(applied.output)
+    assert result["plan_id"] == plan["plan_id"]
+    assert result["reindexed"] is True
+    text = (repo / "docs/architecture/old.md").read_text(encoding="utf-8")
+    assert "- **Status:** retired" in text
+    decisions = (repo / "docs/context/decisions.md").read_text(encoding="utf-8")
+    assert "Superseded by the new architecture doc" in decisions
+    # Keep-in-place retirement: the inbound reference stays untouched.
+    readme = (repo / "docs/guides/readme.md").read_text(encoding="utf-8")
+    assert "../architecture/old.md" in readme
+
+
+def test_doc_retire_candidates_file_accepts_stdin(tmp_path: Path) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/architecture/old.md": (
+                "# Old Architecture\n\n"
+                "## Agent Index\n"
+                "- **Kind:** architecture\n"
+                "- **Status:** superseded\n"
+            ),
+        },
+    )
+    candidates = json.dumps([{"path": "docs/architecture/old.md"}])
+
+    result = runner.invoke(
+        app,
+        ["doc-retirer", "plan", "--candidates-file", "-", "--json", "--repo", str(repo)],
+        input=candidates,
+    )
+
+    assert result.exit_code == 0, result.output
+    plan = json.loads(result.output)
+    assert plan["items"][0]["path"] == "docs/architecture/old.md"
+
+
+def test_doc_retire_candidates_file_rejects_unknown_field_naming_it(tmp_path: Path) -> None:
+    _repo(tmp_path, {"docs/a.md": "# A\n"})
+    candidates_file = _write_candidates_file(
+        tmp_path / "candidates.json",
+        [{"path": "docs/a.md", "taget_status": "retired"}],
+    )
+
+    result = runner.invoke(
+        app,
+        [
+            "doc-retirer",
+            "plan",
+            "--candidates-file",
+            str(candidates_file),
+            "--json",
+            "--repo",
+            str(tmp_path),
+        ],
+    )
+
+    assert result.exit_code != 0
+    assert "taget_status" in result.output
+
+
+def test_doc_retire_candidates_file_rejects_malformed_json(tmp_path: Path) -> None:
+    _repo(tmp_path, {"docs/a.md": "# A\n"})
+    candidates_file = tmp_path / "candidates.json"
+    candidates_file.write_text("not json", encoding="utf-8")
+
+    result = runner.invoke(
+        app,
+        [
+            "doc-retirer",
+            "plan",
+            "--candidates-file",
+            str(candidates_file),
+            "--json",
+            "--repo",
+            str(tmp_path),
+        ],
+    )
+
+    assert result.exit_code != 0
+    assert "not valid JSON" in result.output
+
+
+def test_doc_retire_candidates_file_rejects_non_list_json(tmp_path: Path) -> None:
+    _repo(tmp_path, {"docs/a.md": "# A\n"})
+    candidates_file = tmp_path / "candidates.json"
+    candidates_file.write_text(json.dumps({"path": "docs/a.md"}), encoding="utf-8")
+
+    result = runner.invoke(
+        app,
+        [
+            "doc-retirer",
+            "plan",
+            "--candidates-file",
+            str(candidates_file),
+            "--json",
+            "--repo",
+            str(tmp_path),
+        ],
+    )
+
+    assert result.exit_code != 0
+    assert "JSON list of objects" in result.output
+
+
+def test_doc_retire_only_and_candidates_file_are_mutually_exclusive(tmp_path: Path) -> None:
+    _repo(tmp_path, {"docs/a.md": "# A\n"})
+    candidates_file = _write_candidates_file(tmp_path / "candidates.json", [{"path": "docs/a.md"}])
+
+    result = runner.invoke(
+        app,
+        [
+            "doc-retirer",
+            "plan",
+            "--only",
+            "docs/a.md",
+            "--candidates-file",
+            str(candidates_file),
+            "--json",
+            "--repo",
+            str(tmp_path),
+        ],
+    )
+
+    assert result.exit_code != 0
+    assert "mutually exclusive" in result.output
+
+
 def test_governance_read_paths_do_not_import_semantic_dependencies(tmp_path: Path) -> None:
     _repo(
         tmp_path,

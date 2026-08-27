@@ -151,6 +151,73 @@ class RetirementRequest:
     residual_intent: str | None = None
 
 
+class RetirementRequestError(DocRetireError):
+    """A JSON candidate object could not be parsed into a RetirementRequest.
+
+    Raised by both the CLI (``--candidates-file``) and the MCP
+    ``docgraph_doc_retirer_plan``/``docgraph_doc_retirer_apply`` tools, so a
+    mistyped or unknown field name fails loudly with the same message on
+    either surface instead of being silently dropped.
+    """
+
+
+# Every field RetirementRequest accepts. Any other key in a candidate object
+# is a mistyped field name, not an extension point -- reject it rather than
+# silently ignoring it (that silent drop is exactly the bug this guards).
+_RETIREMENT_REQUEST_FIELDS = frozenset(
+    {"path", "target_status", "replacement", "delete", "move_to", "decision", "residual_intent"}
+)
+
+
+def _retirement_request_optional_str(value: object, *, field: str) -> str | None:
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise RetirementRequestError(f"retirement request field {field!r} must be a string")
+    return value
+
+
+def retirement_request_from_json(raw: Mapping[str, object]) -> RetirementRequest:
+    """Parse one candidate JSON object into a RetirementRequest.
+
+    Shared by the CLI's ``--candidates-file`` and the MCP tools' ``candidates``
+    argument, so both surfaces validate and error identically.
+    """
+    unknown_fields = sorted(set(raw) - _RETIREMENT_REQUEST_FIELDS)
+    if unknown_fields:
+        raise RetirementRequestError(
+            f"retirement request has unknown field(s): {', '.join(unknown_fields)}"
+        )
+    path = raw.get("path")
+    if not isinstance(path, str) or not path:
+        raise RetirementRequestError("retirement request requires path")
+    delete = raw.get("delete", False)
+    if not isinstance(delete, bool):
+        raise RetirementRequestError("retirement request field 'delete' must be a boolean")
+    return RetirementRequest(
+        path=path,
+        target_status=_retirement_request_optional_str(
+            raw.get("target_status"), field="target_status"
+        ),
+        replacement=_retirement_request_optional_str(raw.get("replacement"), field="replacement"),
+        delete=delete,
+        move_to=_retirement_request_optional_str(raw.get("move_to"), field="move_to"),
+        decision=_retirement_request_optional_str(raw.get("decision"), field="decision"),
+        residual_intent=_retirement_request_optional_str(
+            raw.get("residual_intent"), field="residual_intent"
+        ),
+    )
+
+
+def retirement_requests_from_json(
+    candidates: Sequence[Mapping[str, object]] | None,
+) -> list[RetirementRequest]:
+    """Parse a list of candidate JSON objects into RetirementRequests."""
+    if candidates is None:
+        return []
+    return [retirement_request_from_json(candidate) for candidate in candidates]
+
+
 @dataclass(frozen=True)
 class IndexHealthSnapshot:
     db_baseline: DbBaseline
