@@ -1,5 +1,5 @@
 ---
-Status: implemented
+Status: retired
 Owner: agentic-docs-maintainer
 Created: 2026-07-11
 Last verified: 2026-08-26
@@ -12,7 +12,7 @@ Level: I1
 ## Agent Index
 
 - **Kind:** plan
-- **Status:** implemented
+- **Status:** retired
 - **Level:** I1
 - **Last verified:** 2026-08-26
 - **Audience:** how-to
@@ -194,3 +194,12 @@ records it as landed, so the boxes below carry that record rather than an in-rep
 - [x] Fix the spec's verified inaccuracies from the red-team: parser has no spans (R1), `resolve_repo` raises (R2), cross-repo sync has no live path (R3), `cfg.workflow.required_sections` + `workflow.enabled` gate (R6), and the `writing verify` / `enforce_frontmatter_on_touched` error-handling mismatch (R5).
 - [x] Note in the spec that the "closed verification loop" requires `workflow.enabled` + `enforce_frontmatter_on_touched` (both off by default; on in this repo) so `missing_frontmatter` only fires in opted-in repos (R7).
 - [x] Run the full suite (72-test parse/indexer baseline stays green — C1); set the spec `Status: accepted` and record the approving session/PR.
+
+<!-- docgraph-retired
+plan_id: c7c29c828fa4ac3164fa0fbc3be56927f881591d275c7d48bb645f7bcb4447a1
+path: docs/plans/2026-07-11-writing-standard-integration-plan.md
+action: retire_with_decision
+replacement: docs/architecture/writing-standard.md
+residual_intent: Task 7 lives in the separate shared-devtools repo and is not verifiable from here.
+evidence: docs/architecture/writing-standard.md
+-->

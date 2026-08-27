@@ -753,3 +753,35 @@ Remaining work: none.
 - Replacement: `docs/architecture/lifecycle-engines.md`
 - Decision: P4 shipped 2026-07-01. The conformance-migration profile lives in skills/doc-migrator/SKILL.md and its durable behaviour is in lifecycle-engines.md. The migration ran the same day, closing all 26 advisory missing_section findings.
 - Retained evidence: `skills/doc-migrator/SKILL.md`, `tests/test_workflow_checks.py`, `tests/test_skills_present.py`, `docs/architecture/lifecycle-engines.md`
+
+
+## 2026-08-27 Doc Retirement
+
+- Plan ID: `c7c29c828fa4ac3164fa0fbc3be56927f881591d275c7d48bb645f7bcb4447a1`
+- Retired: `docs/specs/2026-07-11-writing-standard-integration-design.md`
+- Action: `retire_with_decision`
+- Replacement: `docs/architecture/writing-standard.md`
+- Decision: Shipped July 2026. Durable behaviour now lives in docs/architecture/writing-standard.md, written on 2026-08-27 from the source rather than from this spec. Writing that doc corrected three claims this spec made: only writing standard reports standard_version, not every exposure; linked_heading is unreachable from every shipped surface, not best-effort; and compute_frozen_regions has a third keyword-only parameter this spec's signature predates.
+- Residual intent: Task 7's cross-repo consumer, the writing-docs plugin in shared-devtools, is recorded as landed but could not be located on that repo's working tree. This repo contains no hash, gate or pin-checking test, so the pinned-consumer arrangement is documented intent rather than verified state. Tracked in docs/process/2026-08-26-host-and-shared-devtools-work.md.
+- Retained evidence: `docs/architecture/writing-standard.md`
+
+
+## 2026-08-27 Doc Retirement
+
+- Plan ID: `c7c29c828fa4ac3164fa0fbc3be56927f881591d275c7d48bb645f7bcb4447a1`
+- Retired: `docs/plans/2026-07-11-writing-standard-integration-plan.md`
+- Action: `retire_with_decision`
+- Replacement: `docs/architecture/writing-standard.md`
+- Decision: Implementation plan for the writing-standard design. Tasks 1 to 6 landed 2026-07-11 and every box is ticked; the plan's own status said draft until 2026-08-26. The behaviour it produced is in docs/architecture/writing-standard.md.
+- Residual intent: Task 7 lives in the separate shared-devtools repo and is not verifiable from here.
+- Retained evidence: `docs/architecture/writing-standard.md`
+
+
+## 2026-08-27 Doc Retirement
+
+- Plan ID: `c7c29c828fa4ac3164fa0fbc3be56927f881591d275c7d48bb645f7bcb4447a1`
+- Retired: `docs/specs/2026-07-13-deferred-mcp-tool-discovery-design.md`
+- Action: `retire_with_decision`
+- Replacement: `docs/architecture/mcp-cli-parity.md`
+- Decision: Implemented 2026-08-26 in 5ee0c8b. The ordered discovery gate lives in skills/using-docgraph/SKILL.md and its durable contract is now recorded in docs/architecture/mcp-cli-parity.md: absence from the initial catalog is not evidence the server is down, and the CLI fallback is permitted only after deferred discovery returns nothing. Two tests pin it, one on the source skill and one on the packaged copy.
+- Retained evidence: `docs/architecture/mcp-cli-parity.md`

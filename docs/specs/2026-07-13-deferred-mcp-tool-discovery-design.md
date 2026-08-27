@@ -1,5 +1,5 @@
 ---
-Status: implemented
+Status: retired
 Owner: docgraph
 Created: 2026-07-13
 Last verified: 2026-08-26
@@ -13,7 +13,7 @@ Supersedes: N/A
 ## Agent Index
 
 - **Kind:** spec
-- **Status:** implemented
+- **Status:** retired
 - **Level:** C1
 - **Last verified:** 2026-08-26
 - **Audience:** reference
@@ -85,3 +85,11 @@ Two tests pin the contract. `test_using_docgraph_states_deferred_tool_discovery_
 No builder or manifest change was needed, as the design predicted.
 
 When superseded: set `Status: retired` and route through `doc-retirer`.
+
+<!-- docgraph-retired
+plan_id: c7c29c828fa4ac3164fa0fbc3be56927f881591d275c7d48bb645f7bcb4447a1
+path: docs/specs/2026-07-13-deferred-mcp-tool-discovery-design.md
+action: retire_with_decision
+replacement: docs/architecture/mcp-cli-parity.md
+evidence: docs/architecture/mcp-cli-parity.md
+-->
