@@ -54,14 +54,16 @@ Level: I1
   300-second model unload policy, and warms the one owner through the product's
   safe recovery path. Supervision, Docker, devcontainer, and systemd behavior
   stay out of this repository by design.
-- **Deferred MCP tool discovery** (`shipped`, 2026-07-13 → 2026-08-26) — an agent
+- **Deferred MCP tool discovery** (`done`, 2026-07-13 → 2026-08-27) — an agent
   must search its host's deferred tool catalog before treating a hidden
   `docgraph_*` tool as unavailable. `skills/using-docgraph/SKILL.md` carries the
   ordered gate, names `tool_search` on Codex and `ToolSearch` on Claude, and says
   plainly that absence from the initial catalog is not evidence the server is
   down. The troubleshooting section that made exactly that mistake is rewritten.
-  Two tests pin it, one on the source skill and one on the packaged copy. See
-  [the design spec](../specs/2026-07-13-deferred-mcp-tool-discovery-design.md).
+  Two tests pin it, one on the source skill and one on the packaged copy. The
+  durable contract is in
+  [MCP / CLI parity](../architecture/mcp-cli-parity.md); the design spec is
+  retired.
 - **Client hybrid search + pollable daemon status** (`implemented in 0.8.0`, 2026-07-12)
   — one **0.8.0** release closing two co-dependent gaps: torch-free clients ran
   lexical because the base wheel lacked `sqlite-vec` and the plugin never passed
@@ -87,7 +89,7 @@ Level: I1
   Landed and released in 0.7.0. See
   [the design spec](../specs/2026-07-11-cross-container-embed-daemon-sharing.md)
   and [the implementation plan](../plans/2026-07-11-cross-container-embed-daemon-sharing.md).
-- **Native writing standard + freeze contract** (`implemented`, 2026-07-11) — make
+- **Native writing standard + freeze contract** (`done`, 2026-07-11 → 2026-08-27) — make
   docgraph the source of truth for the writing standard: ship the standard as
   package data, derive the machine-region freeze contract from parser spans +
   config, and expose `communication` (zero-config) and `doc` scopes over CLI +
@@ -97,9 +99,16 @@ Level: I1
   spec records it as landed, but the plugin could not be located on that repo's
   working tree as checked out here — see
   [work this repository cannot finish](../process/2026-08-26-host-and-shared-devtools-work.md).
-  See
-  [the design spec](../specs/2026-07-11-writing-standard-integration-design.md)
-  and [the implementation plan](../plans/2026-07-11-writing-standard-integration-plan.md).
+  Durable behaviour lives in
+  [writing standard & freeze contract](../architecture/writing-standard.md),
+  written on 2026-08-27 from source; the design spec and plan are retired. That
+  doc had to be written before they could be: the subsystem shipped in July and
+  the architecture map never listed it, so retiring them first would have deleted
+  the only description of it. Writing it corrected three of the spec's claims.
+  The retired
+  [design spec](../specs/2026-07-11-writing-standard-integration-design.md) and
+  [implementation plan](../plans/2026-07-11-writing-standard-integration-plan.md)
+  stay in place with tombstones.
 - **Context-aware handoff timing policy** (`proposed`, 2026-07-03) — prevent
   handoff churn by teaching agents that a commit alone does not require a
   successor handoff. The policy should work in both Claude Code and Codex, prefer
