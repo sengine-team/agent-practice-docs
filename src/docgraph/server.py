@@ -18,7 +18,7 @@ from docgraph import handoff, scaffold
 from docgraph.checks import list_issues
 from docgraph.cleanup import apply_cleanup_plan, build_cleanup_plan
 from docgraph.config import Config, load_config
-from docgraph.doc_retire import DocRetireService, RetirementRequest
+from docgraph.doc_retire import DocRetireService, retirement_requests_from_json
 from docgraph.export import to_dot, to_json, to_mermaid
 from docgraph.index_health import build_index_health
 from docgraph.indexer import Index, build_index, current_mtimes
@@ -193,38 +193,6 @@ def _baseline_path(repo: Path, baseline: str | Path) -> Path:
     if rel == ".docgraph" or not rel.startswith(".docgraph/"):
         raise ValueError("baseline updates must use a repo-relative path under .docgraph/")
     return validate_destination_path(repo, rel)
-
-
-def _retirement_requests(candidates: list[dict[str, object]] | None) -> list[RetirementRequest]:
-    if candidates is None:
-        return []
-    return [_retirement_request(candidate) for candidate in candidates]
-
-
-def _optional_str(value: object) -> str | None:
-    if value is None:
-        return None
-    if not isinstance(value, str):
-        raise TypeError("retirement request values must be strings")
-    return value
-
-
-def _retirement_request(raw: dict[str, object]) -> RetirementRequest:
-    path = raw.get("path")
-    if not isinstance(path, str) or not path:
-        raise ValueError("retirement request requires path")
-    delete = raw.get("delete", False)
-    if not isinstance(delete, bool):
-        raise TypeError("retirement request delete must be boolean")
-    return RetirementRequest(
-        path=path,
-        target_status=_optional_str(raw.get("target_status")),
-        replacement=_optional_str(raw.get("replacement")),
-        delete=delete,
-        move_to=_optional_str(raw.get("move_to")),
-        decision=_optional_str(raw.get("decision")),
-        residual_intent=_optional_str(raw.get("residual_intent")),
-    )
 
 
 @dataclass
@@ -832,7 +800,7 @@ def build_server(repo: Path) -> FastMCP:
         service = DocRetireService(repo_root=resolved_repo)
         return _as_mcp_object(
             service.plan(
-                candidates=_retirement_requests(candidates),
+                candidates=retirement_requests_from_json(candidates),
                 include_stale=include_stale,
             )
         )
@@ -856,7 +824,7 @@ def build_server(repo: Path) -> FastMCP:
             return blocked
         service = DocRetireService(repo_root=resolved_repo)
         plan = service.plan(
-            candidates=_retirement_requests(candidates),
+            candidates=retirement_requests_from_json(candidates),
             include_stale=include_stale,
         )
         result = service.apply(plan, apply=apply, confirm=confirm, reviewed_plan_id=plan_id)

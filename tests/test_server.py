@@ -1550,6 +1550,94 @@ def test_docgraph_doc_retirer_apply_requires_confirmed_current_plan_id(tmp_path:
         )
 
 
+def test_docgraph_doc_retirer_plan_and_apply_express_full_candidate_via_mcp(
+    tmp_path: Path,
+) -> None:
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = make_git_repo(
+        tmp_path,
+        {
+            "docs/architecture/old.md": (
+                "# Old Architecture\n\n"
+                "## Agent Index\n"
+                "- **Kind:** architecture\n"
+                "- **Status:** active\n"
+            ),
+            "docs/guides/readme.md": (
+                "# Guide\n\nSee [Old Architecture](../architecture/old.md) for background.\n"
+            ),
+        },
+    )
+    mcp = build_server(repo)
+    candidate = {
+        "path": "docs/architecture/old.md",
+        "target_status": "retired",
+        "decision": "Superseded by the new architecture doc; kept in place for history.",
+        "residual_intent": "Historical cross-reference only.",
+    }
+
+    plan = _mcp_object(
+        asyncio.run(
+            mcp.call_tool(
+                "docgraph_doc_retirer_plan",
+                {"repo": str(repo), "candidates": [candidate]},
+            )
+        )
+    )
+    operations = json_list(plan["operations"])
+    assert operations, "target_status+decision candidate should produce a non-empty plan"
+    items = json_list(plan["items"])
+    item = json_object(items[0])
+    assert item["action"] == "retire_with_decision"
+    plan_id = json_string(plan["plan_id"])
+
+    result = _mcp_object(
+        asyncio.run(
+            mcp.call_tool(
+                "docgraph_doc_retirer_apply",
+                {
+                    "repo": str(repo),
+                    "apply": True,
+                    "confirm": True,
+                    "plan_id": plan_id,
+                    "candidates": [candidate],
+                },
+            )
+        )
+    )
+    assert result["plan_id"] == plan_id
+    assert result["reindexed"] is True
+    text = (repo / "docs/architecture/old.md").read_text(encoding="utf-8")
+    assert "- **Status:** retired" in text
+    decisions = (repo / "docs/context/decisions.md").read_text(encoding="utf-8")
+    assert "Superseded by the new architecture doc" in decisions
+
+
+def test_docgraph_doc_retirer_plan_rejects_unknown_candidate_field_naming_it(
+    tmp_path: Path,
+) -> None:
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = make_git_repo(tmp_path, {"docs/a.md": "# Alpha\n"})
+    mcp = build_server(repo)
+
+    with pytest.raises(ToolError, match="taget_status"):
+        asyncio.run(
+            mcp.call_tool(
+                "docgraph_doc_retirer_plan",
+                {
+                    "repo": str(repo),
+                    "candidates": [{"path": "docs/a.md", "taget_status": "retired"}],
+                },
+            )
+        )
+
+
 def test_docgraph_check_baseline_update_is_limited_to_docgraph_dir(tmp_path: Path) -> None:
     import asyncio
 

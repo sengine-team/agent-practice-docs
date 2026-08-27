@@ -8,7 +8,7 @@ import shlex
 import subprocess
 import sys
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, NoReturn, cast
@@ -25,6 +25,7 @@ from docgraph.doc_retire import (
     DocRetireService,
     PlanChangedError,
     RetirementRequest,
+    retirement_requests_from_json,
 )
 from docgraph.export import to_dot, to_json, to_mermaid
 from docgraph.gitdiff import base_resolves, touched_md
@@ -49,7 +50,7 @@ from docgraph.md_state import (
 from docgraph.migrate import MigrationPlan, build_migration_plan
 from docgraph.path_safety import PathSafetyError, ensure_docgraph_dir
 from docgraph.search import build_doc_payload, build_search_rows, search_docs
-from docgraph.type_defs import JsonValue
+from docgraph.type_defs import JsonValue, is_json_object
 from docgraph.writing.standard import (
     FrozenRegion,
     compute_frozen_regions,
@@ -304,6 +305,52 @@ def _filtered_index_health_payload(
 
 def _retirement_requests(only: Sequence[str] | None) -> list[RetirementRequest]:
     return [RetirementRequest(path=path) for path in (only or ())]
+
+
+def _parse_candidates_json(text: str, *, source: str) -> list[Mapping[str, object]]:
+    try:
+        data: object = _json.loads(text)
+    except _json.JSONDecodeError as exc:
+        raise DocRetireError(f"candidates file {source} is not valid JSON: {exc}") from exc
+    if not isinstance(data, list):
+        raise DocRetireError(f"candidates file {source} must contain a JSON list of objects")
+    # json.loads only tells us `data` is a list; narrowing its element type
+    # to `object` (rather than leaving it as an untyped list) keeps the Any
+    # from spreading past this JSON parsing boundary.
+    items = cast(list[object], data)
+    candidates: list[Mapping[str, object]] = []
+    for index, item in enumerate(items):
+        if not is_json_object(item):
+            raise DocRetireError(f"candidates file {source} item {index} must be a JSON object")
+        candidates.append(item)
+    return candidates
+
+
+def _read_candidates_file(path: Path) -> list[Mapping[str, object]]:
+    if str(path) == "-":
+        return _parse_candidates_json(sys.stdin.read(), source="stdin")
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise DocRetireError(f"failed to read candidates file {path}: {exc}") from exc
+    return _parse_candidates_json(text, source=str(path))
+
+
+def _retirement_requests_for_cli(
+    only: Sequence[str] | None, candidates_file: Path | None
+) -> list[RetirementRequest]:
+    """Build the candidate list for one doc-retirer command invocation.
+
+    ``--candidates-file`` (or ``-`` for stdin) accepts the same JSON list of
+    objects the MCP tools' ``candidates`` argument does, parsed and validated
+    by the same `retirement_requests_from_json` both surfaces share.
+    ``--only`` remains the path-only shortcut for the common keep-file case.
+    """
+    if only and candidates_file is not None:
+        raise DocRetireError("--only and --candidates-file are mutually exclusive")
+    if candidates_file is not None:
+        return retirement_requests_from_json(_read_candidates_file(candidates_file))
+    return _retirement_requests(only)
 
 
 def _doc_retire_service(repo_root: Path) -> DocRetireService:
@@ -916,6 +963,16 @@ def doc_retire_plan(
     json_output: bool = typer.Option(False, "--json"),
     types: list[str] = typer.Option(None, "--types"),
     only: list[str] = typer.Option(None, "--only"),
+    candidates_file: Path | None = typer.Option(
+        None,
+        "--candidates-file",
+        help=(
+            "JSON file (or - for stdin) holding a list of retirement candidate "
+            "objects, same shape as the MCP docgraph_doc_retirer_plan "
+            "`candidates` argument: path, target_status, replacement, delete, "
+            "move_to, decision, residual_intent. Mutually exclusive with --only."
+        ),
+    ),
     include_stale: bool = typer.Option(False, "--include-stale"),
 ) -> None:
     """Build a read-only document retirement plan."""
@@ -923,7 +980,7 @@ def doc_retire_plan(
     _markdown_preflight(repo_root, json_output=json_output)
     try:
         plan = _doc_retire_service(repo_root).plan(
-            candidates=_retirement_requests(only),
+            candidates=_retirement_requests_for_cli(only, candidates_file),
             include_stale=include_stale,
         )
         payload = _doc_retire_plan_payload(plan, types=types)
@@ -956,6 +1013,15 @@ def doc_retire_apply(
     yes: bool = typer.Option(False, "--yes"),
     types: list[str] = typer.Option(None, "--types"),
     only: list[str] = typer.Option(None, "--only"),
+    candidates_file: Path | None = typer.Option(
+        None,
+        "--candidates-file",
+        help=(
+            "JSON file (or - for stdin) holding the same candidate list passed "
+            "to `doc-retirer plan`; must match exactly for the recomputed plan "
+            "id to match --plan-id. Mutually exclusive with --only."
+        ),
+    ),
     include_stale: bool = typer.Option(False, "--include-stale"),
 ) -> None:
     """Apply a currently matching document retirement plan."""
@@ -964,7 +1030,7 @@ def doc_retire_apply(
     try:
         service = _doc_retire_service(repo_root)
         plan = service.plan(
-            candidates=_retirement_requests(only),
+            candidates=_retirement_requests_for_cli(only, candidates_file),
             include_stale=include_stale,
         )
         if plan.plan_id != plan_id:

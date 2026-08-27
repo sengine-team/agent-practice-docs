@@ -14,8 +14,11 @@ from docgraph.doc_retire import (
     PlanChangedError,
     RetentionAction,
     RetirementRequest,
+    RetirementRequestError,
     StrictCheckFailed,
     WorktreeState,
+    retirement_request_from_json,
+    retirement_requests_from_json,
 )
 from docgraph.model import Node, Status
 from docgraph.path_safety import PathSafetyError
@@ -1709,3 +1712,70 @@ def test_delete_after_retirement_never_rewrites_archived_history(tmp_path: Path)
         encoding="utf-8"
     )
     assert "../../architecture/old.md" in archived
+
+
+def test_retirement_request_from_json_parses_all_fields() -> None:
+    request = retirement_request_from_json(
+        {
+            "path": "docs/architecture/old.md",
+            "target_status": "retired",
+            "replacement": "docs/architecture/new.md",
+            "delete": True,
+            "move_to": "docs/architecture/moved.md",
+            "decision": "Superseded by the new architecture doc.",
+            "residual_intent": "Historical cross-reference only.",
+        }
+    )
+    assert request == RetirementRequest(
+        path="docs/architecture/old.md",
+        target_status="retired",
+        replacement="docs/architecture/new.md",
+        delete=True,
+        move_to="docs/architecture/moved.md",
+        decision="Superseded by the new architecture doc.",
+        residual_intent="Historical cross-reference only.",
+    )
+
+
+def test_retirement_request_from_json_defaults_optional_fields() -> None:
+    request = retirement_request_from_json({"path": "docs/a.md"})
+    assert request == RetirementRequest(path="docs/a.md")
+
+
+def test_retirement_request_from_json_rejects_unknown_field_naming_it() -> None:
+    with pytest.raises(RetirementRequestError, match="unknown field.*taget_status"):
+        retirement_request_from_json({"path": "docs/a.md", "taget_status": "retired"})
+
+
+def test_retirement_request_from_json_rejects_multiple_unknown_fields() -> None:
+    with pytest.raises(RetirementRequestError, match="foo, oops"):
+        retirement_request_from_json({"path": "docs/a.md", "oops": 1, "foo": 2})
+
+
+def test_retirement_request_from_json_requires_path() -> None:
+    with pytest.raises(RetirementRequestError, match="requires path"):
+        retirement_request_from_json({"target_status": "retired"})
+
+
+def test_retirement_request_from_json_rejects_non_string_field() -> None:
+    with pytest.raises(RetirementRequestError, match="'target_status'.*string"):
+        retirement_request_from_json({"path": "docs/a.md", "target_status": 1})
+
+
+def test_retirement_request_from_json_rejects_non_bool_delete() -> None:
+    with pytest.raises(RetirementRequestError, match="'delete'.*boolean"):
+        retirement_request_from_json({"path": "docs/a.md", "delete": "yes"})
+
+
+def test_retirement_requests_from_json_none_returns_empty_list() -> None:
+    assert retirement_requests_from_json(None) == []
+
+
+def test_retirement_requests_from_json_parses_each_candidate() -> None:
+    requests = retirement_requests_from_json(
+        [{"path": "docs/a.md"}, {"path": "docs/b.md", "delete": True}]
+    )
+    assert requests == [
+        RetirementRequest(path="docs/a.md"),
+        RetirementRequest(path="docs/b.md", delete=True),
+    ]
