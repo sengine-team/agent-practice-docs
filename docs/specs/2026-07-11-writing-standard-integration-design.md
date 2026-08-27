@@ -1,5 +1,5 @@
 ---
-Status: accepted
+Status: retired
 Owner: agentic-docs-maintainer
 Created: 2026-07-11
 Last verified: 2026-07-11
@@ -13,7 +13,7 @@ Supersedes: N/A
 ## Agent Index
 
 - **Kind:** spec
-- **Status:** accepted
+- **Status:** retired
 - **Level:** C1
 - **Last verified:** 2026-07-11
 - **Audience:** decision-record
@@ -189,3 +189,12 @@ _Accepted 2026-07-11 — implemented end-to-end via subagent-driven development 
 - **Linked** from `docs/context/intent-map.md` and the plan at `docs/plans/2026-07-11-writing-standard-integration-plan.md`.
 
 When superseded: set `Status: retired` and route through `doc-retirer`.
+
+<!-- docgraph-retired
+plan_id: c7c29c828fa4ac3164fa0fbc3be56927f881591d275c7d48bb645f7bcb4447a1
+path: docs/specs/2026-07-11-writing-standard-integration-design.md
+action: retire_with_decision
+replacement: docs/architecture/writing-standard.md
+residual_intent: Task 7's cross-repo consumer, the writing-docs plugin in shared-devtools, is recorded as landed but could not be located on that repo's working tree. This repo contains no hash, gate or pin-checking test, so the pinned-consumer arrangement is documented intent rather than verified state. Tracked in docs/process/2026-08-26-host-and-shared-devtools-work.md.
+evidence: docs/architecture/writing-standard.md
+-->
