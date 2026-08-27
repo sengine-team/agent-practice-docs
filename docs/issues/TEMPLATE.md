@@ -1,9 +1,14 @@
 <!-- docgraph: ignore -->
 <!--
-  ISSUE REPORT TEMPLATE — copy to docs/issues/YYYY-MM-DD-short-slug.md and fill in.
-  This file is excluded from the docgraph index (the marker above). The COPY you
-  create is a real governed node, so keep its frontmatter + Agent Index and link it
-  from a governed doc (intent-map "Open issues" or current-state "Risks").
+  ISSUE REPORT TEMPLATE — scaffold with `docgraph new issue <slug>`, or copy to
+  docs/issues/YYYY-MM-DD-short-slug.md by hand. This file is excluded from the
+  docgraph index (the marker above). The rendered/copied doc is a real governed
+  node, so keep its frontmatter + Agent Index and link it from a governed doc
+  (intent-map "Open issues" or current-state "Risks").
+
+  If copied manually rather than scaffolded, replace the renderer tokens
+  yourself: {{STATUS}}, {{KIND}}, {{DATE}}, and {{TITLE}}.
+  Author fills by hand: Owner, title, and all angle-bracket placeholders.
 
   Conventions (see ./README.md):
     - Filename: YYYY-MM-DD-short-slug.md
@@ -13,22 +18,22 @@
     - Lead with the smallest decisive evidence; separate observation from hypothesis.
 -->
 ---
-Status: active            # active while Open; retired when Resolved/Won't fix/Duplicate
+Status: {{STATUS}}        # active while Open; retired when Resolved/Won't fix/Duplicate
 Owner: <owner>
-Created: <YYYY-MM-DD>
-Last verified: <YYYY-MM-DD>
-Kind: issue
+Created: {{DATE}}
+Last verified: {{DATE}}
+Kind: {{KIND}}
 Level: I1                 # I1 repo-wide | I2 narrow/local
 ---
 
-# <One-line problem statement, not a category>
+# {{TITLE}}
 
 ## Agent Index
 
-- **Kind:** issue
-- **Status:** active            # must match frontmatter Status
+- **Kind:** {{KIND}}
+- **Status:** {{STATUS}}            # must match frontmatter Status
 - **Level:** I1
-- **Last verified:** <YYYY-MM-DD>
+- **Last verified:** {{DATE}}
 - **Resolution:** Open          # Open | Resolved | Won't fix | Duplicate
 - **Severity:** <High|Medium|Low> — <one phrase, e.g. "fails silently">
 - **Affected version:** <pkg + version / commit>

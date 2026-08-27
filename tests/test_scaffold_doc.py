@@ -60,8 +60,8 @@ def test_unknown_kind_frob_raises(template_repo: Path) -> None:
 def test_unknown_kind_cli_lists_valid_kinds(template_repo: Path) -> None:
     result = runner.invoke(app, ["new", "frob", "my-doc", "--repo", str(template_repo)])
     assert result.exit_code != 0
-    # All five valid `new` kinds must appear in the error message (stderr)
-    for k in ("research", "spec", "plan", "runbook", "decision"):
+    # All six valid `new` kinds must appear in the error message (stderr)
+    for k in ("research", "spec", "plan", "runbook", "decision", "issue"):
         assert k in result.stderr
 
 
@@ -99,6 +99,11 @@ def test_decision_maps_to_plural_decisions_folder(template_repo: Path) -> None:
     assert str(path) == f"docs/decisions/{FIXED_TODAY}-x.md"
 
 
+def test_issue_maps_to_issues_folder(template_repo: Path) -> None:
+    path, _ = render("issue", "x", FIXED_TODAY, None, repo=template_repo)
+    assert str(path) == f"docs/issues/{FIXED_TODAY}-x.md"
+
+
 # ─── Status defaults per kind ─────────────────────────────────────────────────
 
 
@@ -125,6 +130,12 @@ def test_runbook_default_status_is_active(template_repo: Path) -> None:
 def test_decision_default_status_is_active(template_repo: Path) -> None:
     """Matches config.py's inferred status for decisions/** ("active")."""
     _, text = render("decision", "my-decision", FIXED_TODAY, None, repo=template_repo)
+    assert "Status: active" in text
+
+
+def test_issue_default_status_is_active(template_repo: Path) -> None:
+    """Matches config.py's inferred status for issues/** ("active")."""
+    _, text = render("issue", "my-issue", FIXED_TODAY, None, repo=template_repo)
     assert "Status: active" in text
 
 
@@ -368,6 +379,25 @@ def test_decision_render_has_required_sections(template_repo: Path) -> None:
         assert f"## {heading}" in text
 
 
+def test_issue_render_has_required_sections(template_repo: Path) -> None:
+    """issue templates must carry every section docgraph.toml's
+    workflow.required_sections["issue"] demands, or a freshly scaffolded
+    doc immediately fails `docgraph check --strict` with missing_section.
+    """
+    _, text = render("issue", "test-slug", FIXED_TODAY, None, repo=template_repo)
+    for heading in (
+        "Summary",
+        "Impact",
+        "Environment / versions",
+        "Evidence",
+        "Root-cause hypotheses",
+        "Defects to fix",
+        "Next steps",
+        "Resolution",
+    ):
+        assert f"## {heading}" in text
+
+
 def test_decision_scaffolded_doc_passes_check_strict_missing_section(tmp_path: Path) -> None:
     """End-to-end: a freshly scaffolded decision doc must not trip `missing_section`
     under `docgraph check --strict` against the real governed docgraph.toml, which
@@ -392,6 +422,40 @@ def test_decision_scaffolded_doc_passes_check_strict_missing_section(tmp_path: P
     )
 
     result = runner.invoke(app, ["new", "decision", "adopt-widget", "--repo", str(tmp_path)])
+    assert result.exit_code == 0, result.output
+
+    check_result = runner.invoke(
+        app,
+        ["check", "--strict", "--types", "missing_section", "--repo", str(tmp_path)],
+    )
+    assert check_result.exit_code == 0, check_result.output
+
+
+def test_issue_scaffolded_doc_passes_check_strict_missing_section(tmp_path: Path) -> None:
+    """End-to-end: a freshly scaffolded issue doc must not trip `missing_section`
+    under `docgraph check --strict` against the real governed docgraph.toml —
+    `issue` was left off `new` while docgraph.toml already required its eight
+    sections, and `docs/issues/TEMPLATE.md` carried no `{{TOKEN}}` placeholders
+    at all before this task.
+
+    Scoped to --types missing_section: every P1 template's Agent Index carries an
+    unfilled ``[<governed doc>](<relative/path.md>)`` placeholder that check
+    flags as a dangling link / orphan until the author links a real doc — that is
+    pre-existing across all P1 kinds (not issue-specific) and out of scope here.
+    """
+    from tests.conftest import make_git_repo
+
+    template_text = (REAL_REPO / "docs" / "issues" / "TEMPLATE.md").read_text(encoding="utf-8")
+    toml_text = (REAL_REPO / "docgraph.toml").read_text(encoding="utf-8")
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/issues/TEMPLATE.md": template_text,
+            "docgraph.toml": toml_text,
+        },
+    )
+
+    result = runner.invoke(app, ["new", "issue", "widget-crashes", "--repo", str(tmp_path)])
     assert result.exit_code == 0, result.output
 
     check_result = runner.invoke(
