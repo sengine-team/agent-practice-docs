@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-30
-Last verified: 2026-07-01
+Last verified: 2026-08-27
 Kind: architecture
 Level: C1
 ---
@@ -14,7 +14,7 @@ Level: C1
 - **Kind:** architecture
 - **Status:** active
 - **Level:** C1
-- **Last verified:** 2026-07-01
+- **Last verified:** 2026-08-27
 - **Read when:** you need how index-health, cleanup, doc-retirer, migration,
   field-conflict detection, and abandonment detection work, plus the node
   lifecycle model and status-precedence rules.
@@ -86,11 +86,26 @@ lives in [completion-gate](completion-gate.md).
   in-place tombstone (`<!-- docgraph-retired ... replacement: ... -->`) or moves
   to archive, appends a `decisions.md` entry, and **requires a clean isolated
   worktree**; apply self-reindexes, runs a strict check, and rolls back on
-  failure. Reference rewriting uses atomic span replacement, excludes append-only
-  logs and self-links, and blocks unrewritable references. Both a `kind=spec`
-  profile (stricter: requires an `## Adversarial Review` section) and a
-  `kind=plan` profile (promote plan-unique durable content, never checklist
-  scaffolding) are supported.
+  failure. Both a `kind=spec` profile (stricter: requires an
+  `## Adversarial Review` section) and a `kind=plan` profile (promote plan-unique
+  durable content, never checklist scaffolding) are supported.
+- **What retirement rewrites, and what it refuses to.** A keep-in-place
+  retirement rewrites **no** inbound reference. The document stays resolvable at
+  its original path forever, so no link to it can dangle, and rewriting one would
+  only make otherwise-accurate prose read false — historical prose included. Move
+  and delete do rewrite, because they retire the path itself, but never a source
+  under `docs/_archive/`, which is frozen history. Three context docs
+  (`decisions.md`, `intent-map.md`, `current-state.md`) carry their own guard,
+  reported as `no_automated_rewrite_context_doc`. Every excluded reference is
+  reported rather than silently skipped, with the reason that excluded it.
+- **Apply rescans before it splices.** Reference offsets are recomputed against
+  each file's current bytes immediately before the edit, not taken from plan
+  time, because an earlier item in the same plan may already have edited that
+  file. Status flips write **both** the Agent Index row and the YAML frontmatter;
+  writing only one manufactures the `field_conflict` this engine exists to
+  detect. Candidates reach both surfaces through one validator, so an
+  unrecognised field is rejected by name instead of dropped
+  (`retirement_request_from_json`).
 - **Parsing & resolution hardening.** Field parsing is scoped to the Agent Index
   block; field-edge targets (`evidence`/`supersedes`/`promotes`) resolve so that
   both `../`-relative and repo-root-relative forms reach the same node; semantic

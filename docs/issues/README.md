@@ -75,6 +75,12 @@ can scope the fix without re-deriving it. See `TEMPLATE.md` (in this folder).
 
 ## Open issues
 
+- [2026-08-27 — `writing standard --scope doc` returns a different shape on CLI than MCP](2026-08-27-writing-scope-doc-shapes-diverge-across-cli-and-mcp.md)
+  (`active` / **Open**, Medium) — the addendum is folded into `body` on the CLI and
+  separate over MCP, the freeze summary is `freeze_contract` (list) on one and
+  `active_region_kinds` (dict) on the other, and `active_region_kinds` is a list
+  from `writing frozen-regions`. MCP/CLI parity is this repo's tested release
+  contract and the writing surfaces were never brought under it.
 - [2026-08-27 — doc-retirer tombstones share one heading, so section retrieval cannot address them](2026-08-27-doc-retirer-tombstone-format-breaks-heading-retrieval.md)
   (`active` / **Open**, Medium) — `_append_decision` writes one `## <date> Doc
   Retirement` block per retired document, so a nine-document sweep leaves nine

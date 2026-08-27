@@ -53,6 +53,25 @@ Skills prefer the MCP tools and keep the CLI as a documented fallback for the tw
 contexts that lack MCP — Bash-only subagents (the doc-migrator analyzer fan-out)
 and a disconnected/absent server; `docgraph warm` is CLI-only (no MCP equivalent).
 
+An agent has to find the tools before parity matters, and a connected server
+does not guarantee its tools are visible. Codex and Claude can both defer
+connected MCP tools out of the catalog a session is built with, so absence at
+session start is **not** evidence the docgraph server is down. The ordered gate
+lives in `skills/using-docgraph/SKILL.md`: call visible `docgraph_*` tools; if
+none are visible, search the host's deferred catalog (`tool_search` on Codex,
+`ToolSearch` on Claude); use MCP if discovery surfaces them; fall back to the CLI
+only when discovery returns nothing, discovery itself is unavailable, the server
+is disconnected, or there is no MCP equivalent. If discovery surfaces a tool and
+*calling* it then fails, that is an MCP failure to diagnose, not grounds to
+reclassify the earlier invisibility. Two tests pin the contract, one on the
+source skill and one asserting the packaged copy preserves it, because the skill
+ships inside the plugin artifact and a copy that lost the gate would be silently
+wrong. The separate cold-install case — where a first-ever start on a new version
+misses the catalog build entirely, and stays undiscoverable because discovery
+only searches tools the host already knows about — is documented in the skill's
+troubleshooting section, reachable only after discovery has run and found
+nothing.
+
 Doc-retirer parity covers the full `RetirementRequest` shape, not just a path.
 `docgraph_doc_retirer_plan`/`_apply`'s `candidates` argument and the CLI's
 `doc-retirer plan|apply --candidates-file <path|->` both accept the same JSON

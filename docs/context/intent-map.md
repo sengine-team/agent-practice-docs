@@ -203,6 +203,13 @@ Level: I1
   its retire step always fails. See
   [the issue report](../issues/2026-08-01-host-bridge-read-only-mount-breaks-mutating-tools.md).
 
+- **Writing `doc` scope shapes diverge across CLI and MCP** (`active` / Open,
+  Medium, 2026-08-27) — same request, different JSON: the addendum is folded into
+  `body` on the CLI and separate over MCP, and `active_region_kinds` is a dict
+  over MCP but a list from `writing frozen-regions`. Found while writing the
+  subsystem's architecture doc. See
+  [the issue report](../issues/2026-08-27-writing-scope-doc-shapes-diverge-across-cli-and-mcp.md).
+
 - **doc-retirer tombstones share one heading** (`active` / Open, Medium,
   2026-08-27) — `_append_decision` writes one `## <date> Doc Retirement` block per
   retired document, so the nine-document sweep left nine identical H2 headings.

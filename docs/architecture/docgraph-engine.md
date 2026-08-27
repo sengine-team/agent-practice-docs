@@ -41,6 +41,7 @@ retirement tombstones in [decisions](../context/decisions.md).
 | MCP / CLI parity | [mcp-cli-parity.md](mcp-cli-parity.md) |
 | Completion-verification gate | [completion-gate.md](completion-gate.md) |
 | Session-continuity handoffs | [handoffs.md](handoffs.md) |
+| Writing standard & freeze contract | [writing-standard.md](writing-standard.md) |
 
 ## Retrieval & semantic stack
 
@@ -87,6 +88,18 @@ timestamp-sorted filename, code-span pointers (no graph edges), an
 dir, and the `create-handoff` / `pickup-handoff` skills. Detail:
 [handoffs.md](handoffs.md).
 
+## Writing standard & freeze contract
+
+docgraph is the source of the readability standard, shipped as package data and
+read through `importlib.resources` so a wheel and a checkout resolve it alike.
+One integer `standard_version` covers all three files. `compute_frozen_regions`
+marks the machine-owned structure of a document off-limits to an editor —
+frontmatter, the Agent Index, required headings — while leaving the prose beneath
+free, and `docgraph writing verify` gates a diff against those regions by
+`(kind, slug)` rather than by line. The `communication` scope is hermetic, needing
+no repo, git, config or index. Detail:
+[writing-standard.md](writing-standard.md).
+
 ## Lifecycle model
 
 Nodes carry `status` (`active → draft → partial → built → implemented → stale →
@@ -108,7 +121,9 @@ These docs are what to read for how the engine works today.
 - Each subsystem doc carries its own Evidence block (code + tests). Source lives
   under `src/docgraph/`, scripts under `scripts/`, hooks under `hooks/`, and tests
   under `tests/`.
-- Verified: 2026-06-26 via `docgraph check --strict` (clean) on this repo; the
+- Verified: 2026-08-27, adding the writing standard as an eighth subsystem;
+  it shipped in July 2026 and was missing from this map until then. Earlier:
+  2026-06-26 via `docgraph check --strict` (clean) on this repo; the
   v0.5.4 semantic-serving fixes independently verified green at commit `897dbdd`;
   the session-continuity handoff convention promoted + verified 2026-06-30;
   decomposed from a single monolithic doc into this overview + seven subsystem
