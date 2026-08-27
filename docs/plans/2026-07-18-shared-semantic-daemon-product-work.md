@@ -1,5 +1,5 @@
 ---
-Status: active
+Status: retired
 Owner: docgraph
 Created: 2026-07-18
 Last verified: 2026-07-18
@@ -22,7 +22,7 @@ Level: I1
 ## Agent Index
 
 - **Kind:** plan
-- **Status:** active
+- **Status:** retired
 - **Level:** I1
 - **Last verified:** 2026-07-18
 - **Audience:** how-to
@@ -228,3 +228,11 @@ def embed_daemon_loader_status() -> None:
   not the shared live owner, prove the full five-state contract.
 - [ ] Do not start the host migration until that owner-container check passes.
 - [ ] Continue with the separate host TODO. Do not add host service code to docgraph-mcp.
+
+<!-- docgraph-retired
+plan_id: 61b887cc900dbf7eb0c9de33720652055dbed706a4cb453e9292da1a059035c9
+path: docs/plans/2026-07-18-shared-semantic-daemon-product-work.md
+action: retire_with_decision
+replacement: docs/architecture/retrieval-semantic.md
+evidence: docs/architecture/retrieval-semantic.md
+-->

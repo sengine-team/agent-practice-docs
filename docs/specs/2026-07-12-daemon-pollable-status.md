@@ -1,5 +1,5 @@
 ---
-Status: accepted
+Status: retired
 Owner: agentic-docs-maintainer
 Created: 2026-07-12
 Last verified: 2026-07-12
@@ -13,7 +13,7 @@ Supersedes: N/A
 ## Agent Index
 
 - **Kind:** spec
-- **Status:** accepted
+- **Status:** retired
 - **Level:** C1
 - **Last verified:** 2026-07-12
 - **Audience:** decision-record
@@ -218,3 +218,11 @@ Decided answers to the three open questions:
 Other decisions locked in the plan: `PROTOCOL_VERSION` bumps `"2" → "3"` (justified by direction 2 above); the `available` field is retained in the wire response as a derived alias of `resident`; `_ensure_daemon_available` is migrated to `ensure`-then-poll; the existing `status`-load test is inverted; status-file writes use per-write `mkstemp` + `os.replace`.
 
 When superseded: set `Status: retired` and route through `doc-retirer`.
+
+<!-- docgraph-retired
+plan_id: 61b887cc900dbf7eb0c9de33720652055dbed706a4cb453e9292da1a059035c9
+path: docs/specs/2026-07-12-daemon-pollable-status.md
+action: retire_with_decision
+replacement: docs/architecture/retrieval-semantic.md
+evidence: docs/architecture/retrieval-semantic.md
+-->
