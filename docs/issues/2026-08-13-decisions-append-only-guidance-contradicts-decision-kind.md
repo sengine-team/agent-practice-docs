@@ -1,8 +1,8 @@
 ---
-Status: active
+Status: retired
 Owner: docgraph
 Created: 2026-08-13
-Last verified: 2026-08-26
+Last verified: 2026-08-27
 Kind: issue
 Level: I1
 ---
@@ -12,10 +12,10 @@ Level: I1
 ## Agent Index
 
 - **Kind:** issue
-- **Status:** active
+- **Status:** retired
 - **Level:** I1
-- **Last verified:** 2026-08-26
-- **Resolution:** Open — two owner decisions outstanding
+- **Last verified:** 2026-08-27
+- **Resolution:** Resolved
 - **Severity:** Medium — an agent following the skill will refuse to retire a superseded decision, and the log grows without a lifecycle
 - **Affected version:** docgraph 0.9.4; `skills/context-curator/SKILL.md` and `src/docgraph/scaffold.py` at commit `b99eb48`
 - **Read when:** a consuming repo's decision log has grown unmanageable, an agent declines to remove or supersede a decision, or you are deciding whether `context-init` should scaffold `docs/decisions/`.
@@ -211,17 +211,46 @@ The remaining implementation steps, in order:
 
 ## Resolution
 
-_Open._ Two of the four defects are fixed and one is in progress, but the two owner
-decisions under Next steps are unanswered, so the issue stays open.
+**Resolved on 2026-08-27.** All four defects are fixed and both owner questions
+are answered.
 
-Fixed in commit `5ee0c8b` (2026-08-26): `skills/context-curator/SKILL.md`, the
-`DOCGRAPH_STUB` in `src/docgraph/scaffold.py`, and this repo's own `DOCGRAPH.md` now
-all say the same thing. Append new entries. Never rewrite a prior entry's own text or
-date. Mark a reversed decision superseded instead of deleting it. Prefer the
-per-decision `decision` kind once a repo has the volume for it.
+Defects 1 and 2, commit `5ee0c8b`. `skills/context-curator/SKILL.md`, the
+`DOCGRAPH_STUB` in `src/docgraph/scaffold.py`, and this repo's own `DOCGRAPH.md`
+now say the same thing. Append new entries. Never rewrite a prior entry's own
+text or date. Mark a reversed decision superseded instead of deleting it. Prefer
+the per-decision `decision` kind once a repo has the volume for it.
 
-Still outstanding: defect 3 (`skills/doc-retirer/SKILL.md`) and defect 4 (the
-`_APPEND_ONLY_CONTEXT_DOCS` rename, in progress).
+Defect 3, commit `d3f9d85`. `skills/doc-retirer/SKILL.md` no longer routes every
+decision, residual intent and tombstone to `docs/context/decisions.md` alone. All
+three sites now name both destinations and say which to pick: follow whichever
+the repo already uses, and prefer the per-decision kind when it uses both,
+because a reversed decision needs a `Superseded-by` line the single-file log has
+nowhere to put.
+
+Defect 4, commit `b87b5b9`. `_APPEND_ONLY_CONTEXT_DOCS` is renamed
+`_NO_AUTOMATED_REWRITE_CONTEXT_DOCS`, which describes what the guard does rather
+than asserting something false about `intent-map.md` and `current-state.md`.
+Report-only references now carry a specific reason instead of one hardcoded
+string.
+
+**Is the single-file log legacy? No.** Both mechanisms stay. Append to
+`docs/context/decisions.md` by default, and promote a decision into
+`docs/decisions/` when it is superseded or otherwise needs a status of its own.
+The log is the right default for a repo this size because it costs no ceremony
+and a reader gets the whole history in one file. What it cannot do is give one
+decision a lifecycle: it is a single node with a single status, so a superseded
+entry has nowhere to carry `Superseded-by` and cannot be retired on its own.
+Supersession is therefore the promotion trigger. Measured on 2026-08-26: 626
+lines and 32 entries after two months, and a search for one entry's text returns
+the whole file as a single node scoring 0.811.
+
+**Should `docgraph new` scaffold `docs/decisions/`? Yes, and `docs/issues/` too.**
+`decision` was wired on 2026-08-26 and `issue` on 2026-08-27. `decision` went
+first because its template already carried the four tokens the renderer
+substitutes; `issue` needed its template authored before it could be wired.
+
+Full rationale for both answers is in
+[decisions](../context/decisions.md), 2026-08-26.
 
 When fully fixed and both questions are answered: set frontmatter and Agent Index
 `Status: retired`, add the resolving commit or spec link here, move the README pointer

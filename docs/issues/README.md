@@ -75,14 +75,13 @@ can scope the fix without re-deriving it. See `TEMPLATE.md` (in this folder).
 
 ## Open issues
 
-- [2026-08-13 — Append-only decisions guidance contradicts the `decision` kind](2026-08-13-decisions-append-only-guidance-contradicts-decision-kind.md)
-  (`active` / **Open**, Medium) — the guidance defects are fixed in `5ee0c8b`:
-  `context-curator`, the `DOCGRAPH.md` scaffold, and this repo's own `DOCGRAPH.md` now
-  describe supersession instead of forbidding any edit. The issue stays open on two
-  owner decisions — whether the single-file `docs/context/decisions.md` is legacy or
-  still recommended for small repos, and whether `docgraph new` should scaffold
-  `docs/decisions/` — plus the `doc-retirer` routing and the
-  `_APPEND_ONLY_CONTEXT_DOCS` rename.
+- [2026-08-27 — doc-retirer tombstones share one heading, so section retrieval cannot address them](2026-08-27-doc-retirer-tombstone-format-breaks-heading-retrieval.md)
+  (`active` / **Open**, Medium) — `_append_decision` writes one `## <date> Doc
+  Retirement` block per retired document, so a nine-document sweep leaves nine
+  identical H2 headings. `get_doc(body_mode="section", heading=...)` cannot pick
+  one of them, and the level and title contradict the log's own `###` convention.
+  No content is lost and `check --strict` reports nothing, which is why it went
+  unnoticed.
 - [2026-08-01 — The host bridge mounts the repo read-only, so mutating tools fail](2026-08-01-host-bridge-read-only-mount-breaks-mutating-tools.md)
   (`active` / **Open**, High) — `docgraph-host-bridge` bind-mounts the repository
   read-only, so `handoff retire`, `handoff prune`, `cleanup`, and `doc-retirer apply`
@@ -97,6 +96,13 @@ can scope the fix without re-deriving it. See `TEMPLATE.md` (in this folder).
 
 ## Resolved issues
 
+- [2026-08-13 — Append-only decisions guidance contradicts the `decision` kind](2026-08-13-decisions-append-only-guidance-contradicts-decision-kind.md)
+  (`retired` / **Resolved**, Medium) — all four defects fixed and both owner
+  questions answered. `context-curator`, the scaffolded stub, this repo's
+  `DOCGRAPH.md` and `doc-retirer` all describe supersession instead of forbidding
+  any edit, and `_APPEND_ONLY_CONTEXT_DOCS` is renamed. The single-file log is not
+  legacy: both mechanisms stay and supersession is what promotes an entry into
+  `docs/decisions/`. `docgraph new` now scaffolds `decision` and `issue`.
 - [2026-07-14 — Link resolution probes absolute targets outside the repo](2026-07-14-link-resolution-absolute-target-probe.md)
   (`retired` / **Resolved**, Low) — `_norm_join` now treats a leading `/` as
   repo-root-relative, and `_resolve_doc_link` uses `.is_file()` so a directory no

@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-25
-Last verified: 2026-08-26
+Last verified: 2026-08-27
 Kind: process
 Level: I1
 ---
@@ -14,7 +14,7 @@ Level: I1
 - **Kind:** process
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-08-26
+- **Last verified:** 2026-08-27
 - **Read when:** deciding what to build next, or checking whether a direction is
   active, deferred, rejected, blocked, or needs an owner decision.
 - **Search terms:** intent map, active bets, deferred work, rejected directions,
@@ -203,17 +203,22 @@ Level: I1
   its retire step always fails. See
   [the issue report](../issues/2026-08-01-host-bridge-read-only-mount-breaks-mutating-tools.md).
 
-- **Decisions guidance contradicts the `decision` kind** (`active` / Open,
-  Medium, 2026-08-13) — three of the four reported defects are fixed, and the
-  issue stays open on two owner questions rather than on work. `context-curator`,
-  the scaffolded `DOCGRAPH_STUB`, `DOCGRAPH.md` and `doc-retirer` no longer call
-  the log strictly append-only or route every decision to it, and
-  `_APPEND_ONLY_CONTEXT_DOCS` is renamed. Still undecided: whether the
-  single-file log is legacy or still right for small repos, and whether
-  `docgraph new` should scaffold `docs/decisions/`. See
-  [the issue report](../issues/2026-08-13-decisions-append-only-guidance-contradicts-decision-kind.md).
+- **doc-retirer tombstones share one heading** (`active` / Open, Medium,
+  2026-08-27) — `_append_decision` writes one `## <date> Doc Retirement` block per
+  retired document, so the nine-document sweep left nine identical H2 headings.
+  Section-mode retrieval cannot address them, and the level and title contradict
+  the log's own `###` convention. No content is lost and `check --strict` reports
+  nothing. See
+  [the issue report](../issues/2026-08-27-doc-retirer-tombstone-format-breaks-heading-retrieval.md).
 
 ### Recently resolved
+
+- **Decisions guidance contradicted the `decision` kind** (`retired` / Resolved,
+  was Medium, 2026-08-13) — all four defects fixed across `5ee0c8b`, `d3f9d85`
+  and `b87b5b9`, and both owner questions answered on 2026-08-26. The single-file
+  log is not legacy; supersession promotes an entry into `docs/decisions/`. And
+  `docgraph new` now scaffolds `decision` and `issue`. See
+  [the issue report](../issues/2026-08-13-decisions-append-only-guidance-contradicts-decision-kind.md).
 
 - **doc-retirer apply defects** (`retired` / Resolved, was Medium, 2026-07-01) —
   all four fixed on 2026-08-26 in `b87b5b9`. Apply now rescans each source file
