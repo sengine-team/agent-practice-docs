@@ -1,5 +1,5 @@
 ---
-Status: accepted
+Status: retired
 Owner: agentic-docs-maintainer
 Created: 2026-07-11
 Last verified: 2026-07-11
@@ -13,7 +13,7 @@ Supersedes: N/A
 ## Agent Index
 
 - **Kind:** spec
-- **Status:** accepted
+- **Status:** retired
 - **Level:** C1
 - **Last verified:** 2026-07-11
 - **Audience:** decision-record
@@ -187,3 +187,11 @@ A red-team pass then hardened the implementation:
 The full design is implemented and verified (`embed.py`, `embed_daemon.py`, `cli.py`, `server.py`, plus `tests/test_embed_daemon_cross_container.py` and `tests/test_embed_daemon_multiprocess.py`). When accepted: set frontmatter + Agent Index `Status: accepted`, record the approving session or PR here, and add an intent-map pointer under Active bets. When superseded: set `Status: retired` and route through `doc-retirer`.
 
 [Cross Container Embed Daemon Sharing](../plans/2026-07-11-cross-container-embed-daemon-sharing.md)
+
+<!-- docgraph-retired
+plan_id: 61b887cc900dbf7eb0c9de33720652055dbed706a4cb453e9292da1a059035c9
+path: docs/specs/2026-07-11-cross-container-embed-daemon-sharing.md
+action: retire_with_decision
+replacement: docs/architecture/retrieval-semantic.md
+evidence: docs/architecture/retrieval-semantic.md
+-->

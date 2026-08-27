@@ -1,5 +1,5 @@
 ---
-Status: accepted
+Status: retired
 Owner: agentic-docs-maintainer
 Created: 2026-07-12
 Last verified: 2026-07-12
@@ -13,7 +13,7 @@ Supersedes: N/A
 ## Agent Index
 
 - **Kind:** spec
-- **Status:** accepted
+- **Status:** retired
 - **Level:** C1
 - **Last verified:** 2026-07-12
 - **Audience:** investigation
@@ -172,3 +172,11 @@ Residual risks:
 ## Resolution
 
 **Accepted 2026-07-12** (owner: agentic-docs-maintainer). Co-ships with the [pollable daemon-status spec](2026-07-12-daemon-pollable-status.md) as a single **0.8.0** release over one protocol-3 socket cutover and one fleet reinstall — sequenced in the [combined implementation plan](../plans/2026-07-12-client-sqlite-vec-and-pollable-daemon-status.md). The `Makefile` and `scripts/build_plugin.py` edits described above (env fix + client targets) are the working-tree changes that land as part of this release. Decisions: `sqlite-vec` → base `dependencies`; version → `0.8.0`; smoke harness honors manifest `env` (manifest over ambient); fleet verified on a real client after restart. When superseded: set `Status: retired` and route through `doc-retirer`.
+
+<!-- docgraph-retired
+plan_id: 61b887cc900dbf7eb0c9de33720652055dbed706a4cb453e9292da1a059035c9
+path: docs/specs/2026-07-12-client-hybrid-search-sqlite-vec-and-daemon-env.md
+action: retire_with_decision
+replacement: docs/architecture/retrieval-semantic.md
+evidence: docs/architecture/retrieval-semantic.md
+-->

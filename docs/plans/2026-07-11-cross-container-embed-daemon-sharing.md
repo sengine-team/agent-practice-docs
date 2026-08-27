@@ -1,5 +1,5 @@
 ---
-Status: accepted
+Status: retired
 Owner: agentic-docs-maintainer
 Created: 2026-07-11
 Last verified: 2026-07-11
@@ -12,7 +12,7 @@ Level: I1
 ## Agent Index
 
 - **Kind:** plan
-- **Status:** accepted
+- **Status:** retired
 - **Level:** I1
 - **Last verified:** 2026-07-11
 - **Audience:** how-to
@@ -195,3 +195,11 @@ def ensure_ready(timeout_sec: float, *, spawn: bool | None = None) -> JsonObject
 - [ ] Assert idle-unload then reload on the shared daemon returns correct vectors (short `MODEL_IDLE_SEC`).
 - [ ] Assert `auto` CPU fallback path reports `device=cpu` + `degraded_reason` and still serves vectors (stub torch to force the cuda-load failure).
 - [ ] Full suite green: `uv run pytest`; `uv run ruff check`; `uv run basedpyright` (or the repo's configured typecheck). Fix any integration gaps between the module seams.
+
+<!-- docgraph-retired
+plan_id: 61b887cc900dbf7eb0c9de33720652055dbed706a4cb453e9292da1a059035c9
+path: docs/plans/2026-07-11-cross-container-embed-daemon-sharing.md
+action: retire_with_decision
+replacement: docs/architecture/retrieval-semantic.md
+evidence: docs/architecture/retrieval-semantic.md
+-->

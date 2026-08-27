@@ -1,5 +1,5 @@
 ---
-Status: accepted
+Status: retired
 Owner: docgraph
 Created: 2026-08-12
 Last verified: 2026-08-12
@@ -15,7 +15,7 @@ Disposition: Implemented and released in v0.9.4; retained as the accepted design
 ## Agent Index
 
 - **Kind:** spec
-- **Status:** accepted
+- **Status:** retired
 - **Level:** C1
 - **Last verified:** 2026-08-12
 - **Audience:** reference
@@ -181,3 +181,11 @@ Version 0.9.4 was released from commit
 113 documents into 1,502 chunks and stored all 1,502 vectors. The MCP server
 reported `HybridBackend` with semantic data available. The shared owner answered
 on `cuda:0`. Its embed activity age reset after the build.
+
+<!-- docgraph-retired
+plan_id: 61b887cc900dbf7eb0c9de33720652055dbed706a4cb453e9292da1a059035c9
+path: docs/specs/2026-08-12-embed-daemon-request-framing.md
+action: retire_with_decision
+replacement: docs/architecture/retrieval-semantic.md
+evidence: docs/architecture/retrieval-semantic.md
+-->

@@ -1,5 +1,5 @@
 ---
-Status: implemented
+Status: retired
 Owner: agentic-docs-maintainer
 Created: 2026-07-12
 Last verified: 2026-08-26
@@ -12,7 +12,7 @@ Level: I1
 ## Agent Index
 
 - **Kind:** plan
-- **Status:** implemented
+- **Status:** retired
 - **Level:** I1
 - **Last verified:** 2026-08-26
 - **Audience:** how-to
@@ -230,3 +230,12 @@ Its last step — migrating the host status tray to read the status file instead
 ## Sequencing summary
 
 Commit the unrelated working-tree base first (see Precondition). Then build in parallel where ownership allows: Tasks 2, 3, 4a are independent; **4b after 4a** (same owner file); **Task 5 after 4a** (codes to the wire contract); Task 6 after behavior lands. **Task 1's version bump is the last code commit.** Then Task 7's ordered rollout, gated on the manual hybrid smoke. Ship as a single **0.8.0** tag — never publish a 0.8.0 wheel from a state where the daemon is pure-`status` but the client is un-migrated (C6).
+
+<!-- docgraph-retired
+plan_id: 61b887cc900dbf7eb0c9de33720652055dbed706a4cb453e9292da1a059035c9
+path: docs/plans/2026-07-12-client-sqlite-vec-and-pollable-daemon-status.md
+action: retire_with_decision
+replacement: docs/architecture/retrieval-semantic.md
+residual_intent: Task 7's host status-tray migration, reading embed-<digest>.sock.status.json instead of scraping nvidia-smi and pgrep, was never done and lives in a separate repository. Tracked in docs/process/2026-08-26-host-and-shared-devtools-work.md.
+evidence: docs/architecture/retrieval-semantic.md
+-->

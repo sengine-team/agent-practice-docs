@@ -1,5 +1,5 @@
 ---
-Status: accepted
+Status: retired
 Owner: docgraph deployment
 Created: 2026-07-18
 Last verified: 2026-07-18
@@ -13,7 +13,7 @@ Supersedes: N/A
 ## Agent Index
 
 - **Kind:** spec
-- **Status:** accepted
+- **Status:** retired
 - **Level:** C1
 - **Last verified:** 2026-07-18
 - **Audience:** reference
@@ -236,3 +236,12 @@ The host phase is now the only remaining work. Complete
 `machine-configuration` repository, which owns the systemd unit, the installer, and
 the reconciliation loop. This repository ships no supervision, Docker, devcontainer,
 or systemd behavior.
+
+<!-- docgraph-retired
+plan_id: 61b887cc900dbf7eb0c9de33720652055dbed706a4cb453e9292da1a059035c9
+path: docs/specs/2026-07-18-shared-semantic-daemon-supervision.md
+action: retire_with_decision
+replacement: docs/architecture/retrieval-semantic.md
+residual_intent: Supervision, Docker, devcontainer and systemd behaviour stay out of this repository by design. The host side is not verifiable from here.
+evidence: docs/architecture/retrieval-semantic.md
+-->

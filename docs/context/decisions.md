@@ -661,3 +661,95 @@ Remaining work: none.
 - **Evidence:** `src/docgraph/scaffold_doc.py` `KIND_DIRS` and
   `KIND_STATUS_DEFAULT`; `docs/decisions/TEMPLATE.md` versus
   `docs/issues/TEMPLATE.md`.
+
+
+## 2026-08-27 Doc Retirement
+
+- Plan ID: `61b887cc900dbf7eb0c9de33720652055dbed706a4cb453e9292da1a059035c9`
+- Retired: `docs/specs/2026-07-11-cross-container-embed-daemon-sharing.md`
+- Action: `retire_with_decision`
+- Replacement: `docs/architecture/retrieval-semantic.md`
+- Decision: Shipped in 0.7.0. The two-tier daemon lifecycle, the honest DOCGRAPH_EMBED_DEVICE policy with CPU fallback, connect-only clients that never spawn a rogue model, and the DOCGRAPH_EMBED_SOCKET_ID rendezvous pin are all durable behaviour in retrieval-semantic.md.
+- Retained evidence: `docs/architecture/retrieval-semantic.md`
+
+
+## 2026-08-27 Doc Retirement
+
+- Plan ID: `61b887cc900dbf7eb0c9de33720652055dbed706a4cb453e9292da1a059035c9`
+- Retired: `docs/plans/2026-07-11-cross-container-embed-daemon-sharing.md`
+- Action: `retire_with_decision`
+- Replacement: `docs/architecture/retrieval-semantic.md`
+- Decision: Implementation plan for the 0.7.0 cross-container sharing spec. Every task shipped; the behaviour it produced lives in retrieval-semantic.md.
+- Retained evidence: `docs/architecture/retrieval-semantic.md`
+
+
+## 2026-08-27 Doc Retirement
+
+- Plan ID: `61b887cc900dbf7eb0c9de33720652055dbed706a4cb453e9292da1a059035c9`
+- Retired: `docs/specs/2026-07-12-client-hybrid-search-sqlite-vec-and-daemon-env.md`
+- Action: `retire_with_decision`
+- Replacement: `docs/architecture/retrieval-semantic.md`
+- Decision: Shipped in 0.8.0. sqlite-vec is a base dependency and the client manifest carries the daemon-connect env, so a torch-free client reaches the shared daemon instead of falling back to lexical.
+- Retained evidence: `docs/architecture/retrieval-semantic.md`
+
+
+## 2026-08-27 Doc Retirement
+
+- Plan ID: `61b887cc900dbf7eb0c9de33720652055dbed706a4cb453e9292da1a059035c9`
+- Retired: `docs/specs/2026-07-12-daemon-pollable-status.md`
+- Action: `retire_with_decision`
+- Replacement: `docs/architecture/retrieval-semantic.md`
+- Decision: Shipped in 0.8.0. The pure status op, the ensure load-trigger, the daemon-written status file and PROTOCOL_VERSION 3 are documented in retrieval-semantic.md.
+- Retained evidence: `docs/architecture/retrieval-semantic.md`
+
+
+## 2026-08-27 Doc Retirement
+
+- Plan ID: `61b887cc900dbf7eb0c9de33720652055dbed706a4cb453e9292da1a059035c9`
+- Retired: `docs/plans/2026-07-12-client-sqlite-vec-and-pollable-daemon-status.md`
+- Action: `retire_with_decision`
+- Replacement: `docs/architecture/retrieval-semantic.md`
+- Decision: Combined implementation plan for the two 0.8.0 specs. Tasks 1 to 6 shipped and released.
+- Residual intent: Task 7's host status-tray migration, reading embed-<digest>.sock.status.json instead of scraping nvidia-smi and pgrep, was never done and lives in a separate repository. Tracked in docs/process/2026-08-26-host-and-shared-devtools-work.md.
+- Retained evidence: `docs/architecture/retrieval-semantic.md`
+
+
+## 2026-08-27 Doc Retirement
+
+- Plan ID: `61b887cc900dbf7eb0c9de33720652055dbed706a4cb453e9292da1a059035c9`
+- Retired: `docs/specs/2026-07-18-shared-semantic-daemon-supervision.md`
+- Action: `retire_with_decision`
+- Replacement: `docs/architecture/retrieval-semantic.md`
+- Decision: Both phases deployed. The product phase shipped docgraph embed-daemon loader-status on 2026-07-19; the host phase runs as a user service in machine-configuration.
+- Residual intent: Supervision, Docker, devcontainer and systemd behaviour stay out of this repository by design. The host side is not verifiable from here.
+- Retained evidence: `docs/architecture/retrieval-semantic.md`
+
+
+## 2026-08-27 Doc Retirement
+
+- Plan ID: `61b887cc900dbf7eb0c9de33720652055dbed706a4cb453e9292da1a059035c9`
+- Retired: `docs/plans/2026-07-18-shared-semantic-daemon-product-work.md`
+- Action: `retire_with_decision`
+- Replacement: `docs/architecture/retrieval-semantic.md`
+- Decision: Product-phase plan for the supervision design. Completed 2026-07-19: loader-status ships as a torch-free read that never spawns a daemon, loads the model, or kills anything.
+- Retained evidence: `docs/architecture/retrieval-semantic.md`
+
+
+## 2026-08-27 Doc Retirement
+
+- Plan ID: `61b887cc900dbf7eb0c9de33720652055dbed706a4cb453e9292da1a059035c9`
+- Retired: `docs/specs/2026-08-12-embed-daemon-request-framing.md`
+- Action: `retire_with_decision`
+- Replacement: `docs/architecture/retrieval-semantic.md`
+- Decision: Shipped in 0.9.4. Bounded document request framing keeps the 1 MiB limit, batches exact encoded frames, allows one logical recovery, and bounds server reads at 2 MiB under the original deadline.
+- Retained evidence: `docs/architecture/retrieval-semantic.md`
+
+
+## 2026-08-27 Doc Retirement
+
+- Plan ID: `61b887cc900dbf7eb0c9de33720652055dbed706a4cb453e9292da1a059035c9`
+- Retired: `docs/plans/2026-07-01-p4-conformance-migration-profile.md`
+- Action: `retire_with_decision`
+- Replacement: `docs/architecture/lifecycle-engines.md`
+- Decision: P4 shipped 2026-07-01. The conformance-migration profile lives in skills/doc-migrator/SKILL.md and its durable behaviour is in lifecycle-engines.md. The migration ran the same day, closing all 26 advisory missing_section findings.
+- Retained evidence: `skills/doc-migrator/SKILL.md`, `tests/test_workflow_checks.py`, `tests/test_skills_present.py`, `docs/architecture/lifecycle-engines.md`

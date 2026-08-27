@@ -1,5 +1,5 @@
 ---
-Status: implemented
+Status: retired
 Owner: CT
 Created: 2026-07-01
 Last verified: 2026-07-01
