@@ -49,6 +49,7 @@ from docgraph.md_state import (
 )
 from docgraph.migrate import MigrationPlan, build_migration_plan
 from docgraph.path_safety import PathSafetyError, ensure_docgraph_dir
+from docgraph.scaffold_doc import KIND_DIRS as _KIND_DIRS
 from docgraph.search import build_doc_payload, build_search_rows, search_docs
 from docgraph.type_defs import JsonValue, is_json_object
 from docgraph.writing.standard import (
@@ -668,9 +669,14 @@ def embed_daemon_warm(wait: float = typer.Option(300.0, "--wait", "-w")) -> None
     embed_daemon_up(wait=wait, no_spawn=False)
 
 
+# Derived, not spelled out: this help text has gone stale twice already, once when
+# `decision` was wired and once when `issue` was. KIND_DIRS is the single source.
+_NEW_DOC_KINDS = ", ".join(sorted(_KIND_DIRS))
+
+
 @app.command(name="new")
 def new_doc(
-    kind: str = typer.Argument(..., help="Doc kind: research, spec, plan, runbook, decision"),
+    kind: str = typer.Argument(..., help=f"Doc kind: {_NEW_DOC_KINDS}"),
     slug: str = typer.Argument(..., help="Filename slug, e.g. my-feature-analysis"),
     repo: Path = typer.Option(Path("."), "--repo"),
     dry_run: bool = typer.Option(False, "--dry-run"),
