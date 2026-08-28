@@ -96,8 +96,8 @@ Level: I1
   stored all 1,502 vectors. Its MCP server reported `HybridBackend` with
   semantic data available. The shared owner moved from `unloaded` to `ready` on
   `cuda:0`. It also reset its embed activity age. See
-  [Retrieval and Semantic Stack](../architecture/retrieval-semantic.md) and the
-  [accepted design](../specs/2026-08-12-embed-daemon-request-framing.md).
+  [Retrieval and Semantic Stack](../architecture/retrieval-semantic.md); the
+  request-framing design was deleted on 2026-08-28 after promotion there.
 - **CLI and MCP status now report configured semantic-search intent.** Normal
   `docgraph status` and registered `docgraph_status` results add
   `semantic_search_configured`, `semantic_search_backend`, `semantic_mode`,
@@ -181,10 +181,8 @@ Level: I1
   `shared-devtools/shell/docgraph/docgraph-pins.sh` must bump and
   `setup-plugins.sh` must rerun before the new manifest reaches them. Shipping this
   change does not fix a running container.
-- **Shared semantic daemon supervision is deployed.** The
-  [supervision design](../specs/2026-07-18-shared-semantic-daemon-supervision.md)
-  splits into a product phase and a host phase. The
-  [product plan](../plans/2026-07-18-shared-semantic-daemon-product-work.md)
+- **Shared semantic daemon supervision is deployed.** The supervision design
+  split into a product phase and a host phase. The product phase
   completed on 2026-07-19: `docgraph embed-daemon loader-status` ships as a
   torch-free read of the existing daemon's loader state. The five live states
   (`idle`, `loading`, `ready`, `unloaded`, `error`) exit `0`; only
@@ -201,8 +199,9 @@ Level: I1
   devcontainer, or systemd behavior.
 - **Deferred MCP tool discovery is accepted for implementation.** Codex and Claude
   must search their deferred tool catalogs before treating initially hidden
-  docgraph tools as unavailable or falling back to the CLI. See the
-  [design spec](../specs/2026-07-13-deferred-mcp-tool-discovery-design.md).
+  docgraph tools as unavailable or falling back to the CLI. The contract is in
+  [MCP / CLI parity](../architecture/mcp-cli-parity.md); the design spec was
+  deleted on 2026-08-28 after promotion there.
 - **No implemented spec/plan is left un-retired.** Retirement sweeps have
   promoted every shipped spec/plan into the architecture docs and removed them: the
   first (15 docs), a second (the v0.5.0 governance + v0.5.4 semantic-serving sets,
@@ -240,9 +239,9 @@ Level: I1
   reader-need field (parse from both sources, advisory `field_conflict` only,
   surfaced + filterable in `find_docs`/CLI, template lines live) — durable
   behavior in [read-surface](../architecture/read-surface.md). All phases are
-  complete; the implementation plans and the design spec
-  ([docs/specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md](../specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md))
-  are retired in place with tombstones.
+  complete; the implementation plans and the design spec were retired after
+  promotion and deleted on 2026-08-28, with tombstones in
+  [decisions](decisions.md).
   The bet is closed in [intent-map](intent-map.md).
 
 ## Tests / risk

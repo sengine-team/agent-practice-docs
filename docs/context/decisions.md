@@ -785,3 +785,81 @@ Remaining work: none.
 - Replacement: `docs/architecture/mcp-cli-parity.md`
 - Decision: Implemented 2026-08-26 in 5ee0c8b. The ordered discovery gate lives in skills/using-docgraph/SKILL.md and its durable contract is now recorded in docs/architecture/mcp-cli-parity.md: absence from the initial catalog is not evidence the server is down, and the CLI fallback is permitted only after deferred discovery returns nothing. Two tests pin it, one on the source skill and one on the packaged copy.
 - Retained evidence: `docs/architecture/mcp-cli-parity.md`
+
+
+### 2026-08-28 — Delete the retired doc corpus instead of leaving it in the tree
+
+- **Context:** Twenty-two retired documents still sat at full length in `docs/`
+  — eight specs, six plans, six resolved issue reports, one shipped feature
+  request, and one archived handoff — about 4,500 lines of dead text competing
+  with the architecture docs in every search. Each already had a tombstone in
+  this log naming its replacement.
+- **Decision:** delete all twenty-two. This is not a policy change: it restores
+  the documented default. `docs/process/spec-lifecycle.md` § Archive Policy says
+  "retirement is deletion. Archive is a last resort, not a default", and its
+  step 6 says "delete spec (archive only if durable rationale present)". The
+  earlier sweeps used the `retire_with_decision` keep-file action instead, which
+  no decision ever called for.
+- **This does not reverse the 2026-08-26 keep-in-place entry.** That entry
+  decided what happens to inbound references *when* a retirement keeps a doc at
+  its path, and says plainly that "move and delete still rewrite". Deleting is
+  the branch it already anticipated, so every inbound reference here was
+  rewritten by hand.
+- **What was upgraded into architecture first.** Coverage was verified per
+  document, not assumed from the tombstones, and four gaps were filled before
+  anything was deleted:
+  - `lifecycle-engines.md` said `docgraph new` was limited to the four P1 kinds
+    and that the `decision` template had to be copied by hand. It scaffolds all
+    six kinds; `KIND_DIRS` and `KIND_STATUS_DEFAULT` are the source of truth.
+  - `lifecycle-engines.md` said this repo opts into
+    `required_section_live_status_severity = "advisory"`. It has been locked at
+    `"error"` since the 2026-07-01 conformance migration; advisory remains what
+    generated `docgraph.toml` writes for a new repo.
+  - `lifecycle-engines.md` gained § Link resolution stays inside the repo, the
+    `_norm_join` leading-`/` and `_resolve_doc_link` `is_file()` behavior that
+    previously existed only in the deleted link-resolution issue.
+  - `handoffs.md` gained the two pieces the timing work deliberately did not
+    build — a `context_state` field and a `docgraph handoff should-create`
+    helper — and why, which previously existed only in the deleted feature
+    request.
+- **Removal commit:** the single commit on branch `docs/retire-and-remove`,
+  merged to `master` on 2026-08-28. `git log --diff-filter=D -- docs/` finds it.
+- **Rationale kept:** the per-document tombstones above this entry, unchanged;
+  the architecture docs named in each; and git history, which holds every
+  deleted file in full.
+- **Remaining work:** none. The residual intent each tombstone recorded is
+  already carried in `docs/context/intent-map.md` and
+  `docs/process/2026-08-26-host-and-shared-devtools-work.md`.
+- **Evidence:** `docs/process/spec-lifecycle.md` lines 132 and 158-162;
+  the 2026-08-26 entry "Keep-in-place retirement rewrites no inbound
+  references" above; `src/docgraph/scaffold_doc.py` (`KIND_DIRS`,
+  `KIND_STATUS_DEFAULT`); `docgraph.toml`
+  (`required_section_live_status_severity = "error"`);
+  `src/docgraph/indexer.py` (`_norm_join`, `_resolve_doc_link`).
+
+#### 2026-08-28 Deleted documents and where their content now lives
+
+| Deleted | Content now in |
+|---|---|
+| `docs/specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md` | `docs/architecture/lifecycle-engines.md`, `read-surface.md` |
+| `docs/specs/2026-07-11-cross-container-embed-daemon-sharing.md` | `docs/architecture/retrieval-semantic.md` |
+| `docs/specs/2026-07-11-writing-standard-integration-design.md` | `docs/architecture/writing-standard.md` |
+| `docs/specs/2026-07-12-client-hybrid-search-sqlite-vec-and-daemon-env.md` | `docs/architecture/retrieval-semantic.md` |
+| `docs/specs/2026-07-12-daemon-pollable-status.md` | `docs/architecture/retrieval-semantic.md` |
+| `docs/specs/2026-07-13-deferred-mcp-tool-discovery-design.md` | `docs/architecture/mcp-cli-parity.md` |
+| `docs/specs/2026-07-18-shared-semantic-daemon-supervision.md` | `docs/architecture/retrieval-semantic.md` |
+| `docs/specs/2026-08-12-embed-daemon-request-framing.md` | `docs/architecture/retrieval-semantic.md` |
+| `docs/plans/2026-07-01-audience-field.md` | `docs/architecture/read-surface.md` |
+| `docs/plans/2026-07-01-p4-conformance-migration-profile.md` | `docs/architecture/lifecycle-engines.md` |
+| `docs/plans/2026-07-11-cross-container-embed-daemon-sharing.md` | `docs/architecture/retrieval-semantic.md` |
+| `docs/plans/2026-07-11-writing-standard-integration-plan.md` | `docs/architecture/writing-standard.md` |
+| `docs/plans/2026-07-12-client-sqlite-vec-and-pollable-daemon-status.md` | `docs/architecture/retrieval-semantic.md` |
+| `docs/plans/2026-07-18-shared-semantic-daemon-product-work.md` | `docs/architecture/retrieval-semantic.md` |
+| `docs/feature-requests/2026-07-03-context-aware-handoff-timing.md` | `docs/architecture/handoffs.md` § Timing |
+| `docs/issues/2026-06-26-semantic-search-falls-back-to-lexical.md` | `docs/architecture/retrieval-semantic.md` |
+| `docs/issues/2026-06-27-docgraph-check-fixed-cost-and-advisory-noise.md` | `docs/architecture/discovery-indexing.md` § Check performance |
+| `docs/issues/2026-06-27-using-docgraph-no-fallback-when-docgraph-md-absent.md` | `DOCGRAPH.md`; `skills/using-docgraph/SKILL.md` |
+| `docs/issues/2026-07-01-doc-retirer-apply-defects.md` | `docs/architecture/lifecycle-engines.md` |
+| `docs/issues/2026-07-14-link-resolution-absolute-target-probe.md` | `docs/architecture/lifecycle-engines.md` |
+| `docs/issues/2026-08-13-decisions-append-only-guidance-contradicts-decision-kind.md` | `DOCGRAPH.md` § Injected ground truth; the 2026-08-26 entry above |
+| `docs/_archive/handoff/2026-07-02-102336-d7-shipped-and-closed-next-agentic-docs-maintainer-feature-request-migration.md` | git history (archive prune, per `docs/architecture/handoffs.md`) |

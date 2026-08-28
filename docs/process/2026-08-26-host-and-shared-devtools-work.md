@@ -110,7 +110,8 @@ cannot be verified from here.
 
 ## The host status tray still scrapes instead of reading the status file
 
-Task 7 of `docs/plans/2026-07-12-client-sqlite-vec-and-pollable-daemon-status.md`
+Task 7 of the retired client sqlite-vec and pollable-daemon-status plan
+(tombstoned in `docs/context/decisions.md`, 2026-08-27)
 asked the tray to read `embed-<digest>.sock.status.json` on the host side of the
 mount rather than scraping `nvidia-smi` and `pgrep`. The daemon has written that
 file since 0.8.0, with a `schema_version` field so the tray can version its
@@ -198,11 +199,12 @@ None of these is blocked on work. Each is a call someone has to make.
 - Host bridge:
   `docs/issues/2026-08-01-host-bridge-read-only-mount-breaks-mutating-tools.md`
   § Evidence.
-- Status tray: `docs/plans/2026-07-12-client-sqlite-vec-and-pollable-daemon-status.md`
-  Task 7, final bullet.
+- Status tray: the retired client sqlite-vec and pollable-daemon-status plan,
+  Task 7, final bullet; its tombstone is in `docs/context/decisions.md`.
 - Consolidation design:
   [the consolidation design](../specs/2026-08-08-mcp-tool-surface-consolidation-design.md).
-- Handoff timing:
-  `docs/feature-requests/2026-07-03-context-aware-handoff-timing.md`.
+- Handoff timing: the retired context-aware handoff-timing feature request;
+  what shipped is in
+  [session-continuity handoffs](../architecture/handoffs.md) § Timing.
 - Verified: 2026-08-26 by reading each cited file and the local git and plugin
   state.

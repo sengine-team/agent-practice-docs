@@ -2,7 +2,7 @@
 Status: active
 Owner: CT
 Created: 2026-06-24
-Last verified: 2026-06-24
+Last verified: 2026-08-28
 Kind: process
 Level: I1
 ---
@@ -16,8 +16,8 @@ Level: I1
 - **Read when:** retiring a spec, checking whether a spec is live, understanding
   when to set `status: implemented` vs `status: retired`, or auditing the
   adversarial-review requirement.
-- **Do not read when:** drafting a new spec (read the workflow design spec
-  instead: `docs/specs/2026-06-23-docgraph-routed-context-workflow-design.md`).
+- **Do not read when:** drafting a new spec (start from `docs/specs/TEMPLATE.md`
+  or run `docgraph new spec <slug>`, and read `DOCGRAPH.md` § Authoring by kind).
 - **Primary paths:** `skills/doc-retirer/SKILL.md`, `docs/context/decisions.md`
 - **Search terms:** spec lifecycle, retire, retire spec, status retired,
   adversarial review, tombstone, promotion, evidence block.
@@ -64,18 +64,18 @@ Disposition: <one-line summary of the doc's outcome>
 Every `kind: spec` doc MUST have an `## Adversarial Review` section before it
 can be retired (enforced by `[workflow] required_sections`). For live docs, the
 severity is configurable by `[checks].required_section_live_status_severity` and
-defaults to `error` in the engine; this repo's generated/default config sets it to
-`advisory` during conformance migration. For retired/superseded/abandoned docs the
-severity is configurable by `[checks].required_section_dead_status_severity` and
-defaults to `advisory`:
+defaults to `error` in the engine. Generated config starts a new repo at
+`advisory` so it can run the conformance migration first; this repo finished that
+migration on 2026-07-01 and is locked at `error`. For retired, superseded, and
+abandoned docs the severity is configurable by
+`[checks].required_section_dead_status_severity` and defaults to `advisory`:
 
 - `error` (hard block)
 - `warning`
 - `advisory` (non-blocking, default)
 - `ignore` (suppressed)
 
-The section must
-record:
+The section must record:
 - Stage (design / implementation / post-implementation)
 - Source (who/what attacked it: subagents, owner, automated)
 - Accepted findings and how they were folded in

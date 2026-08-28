@@ -1459,7 +1459,7 @@ def test_active_plan_is_untouched(tmp_path: Path) -> None:
 
 
 # --- Apply-side defects: stale offsets, half-flipped status, plan/apply parity,
-# and keep-in-place rewrite policy (docs/issues/2026-07-01-doc-retirer-apply-defects.md) ---
+# and keep-in-place rewrite policy (docs/architecture/lifecycle-engines.md) ---
 
 
 def test_reference_rewrite_recomputes_offsets_after_same_file_status_edit(
