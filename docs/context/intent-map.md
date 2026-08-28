@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-25
-Last verified: 2026-08-27
+Last verified: 2026-08-28
 Kind: process
 Level: I1
 ---
@@ -14,7 +14,7 @@ Level: I1
 - **Kind:** process
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-08-27
+- **Last verified:** 2026-08-28
 - **Read when:** deciding what to build next, or checking whether a direction is
   active, deferred, rejected, blocked, or needs an owner decision.
 - **Search terms:** intent map, active bets, deferred work, rejected directions,
@@ -63,8 +63,8 @@ Level: I1
   down. The troubleshooting section that made exactly that mistake is rewritten.
   Two tests pin it, one on the source skill and one on the packaged copy. The
   durable contract is in
-  [MCP / CLI parity](../architecture/mcp-cli-parity.md); the design spec is
-  retired.
+  [MCP / CLI parity](../architecture/mcp-cli-parity.md); the design spec was
+  retired on 2026-08-27 and deleted on 2026-08-28.
 - **Client hybrid search + pollable daemon status** (`implemented in 0.8.0`, 2026-07-12)
   — one **0.8.0** release closing two co-dependent gaps: torch-free clients ran
   lexical because the base wheel lacked `sqlite-vec` and the plugin never passed
@@ -103,10 +103,10 @@ Level: I1
   [work this repository cannot finish](../process/2026-08-26-host-and-shared-devtools-work.md).
   Durable behaviour lives in
   [writing standard & freeze contract](../architecture/writing-standard.md),
-  written on 2026-08-27 from source; the design spec and plan are retired. That
-  doc had to be written before they could be: the subsystem shipped in July and
-  the architecture map never listed it, so retiring them first would have deleted
-  the only description of it. Writing it corrected three of the spec's claims.
+  written on 2026-08-27 from source. That doc had to be written first: the
+  subsystem shipped in July and the architecture map never listed it, so retiring
+  the spec and plan ahead of it would have deleted the only description of the
+  subsystem. Writing it corrected three of the spec's claims.
   The design spec and its implementation plan were retired on 2026-08-27 and
   deleted on 2026-08-28; their tombstones are in [decisions](decisions.md).
 - **Context-aware handoff timing policy** (`done, reduced`, 2026-07-03 →

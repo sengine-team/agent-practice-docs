@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-25
-Last verified: 2026-08-26
+Last verified: 2026-08-28
 Kind: process
 Level: I1
 ---
@@ -14,7 +14,7 @@ Level: I1
 - **Kind:** process
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-08-26
+- **Last verified:** 2026-08-28
 - **Read when:** you need the durable rationale behind a past decision before
   changing related behavior.
 - **Search terms:** decisions log, rationale, durable decisions, append-only,
