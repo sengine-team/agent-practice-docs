@@ -258,9 +258,10 @@ at a different mount point.
 Several containers on one host can share a single `BAAI/bge-m3` copy in GPU RAM:
 one **owner** container holds the model and serves embeddings over a bind-mounted
 Unix socket, and every **client** container connects to it holding zero model
-copies (no GPU, no torch). This is the intended configuration for the
-[cross-container embed daemon design](docs/specs/2026-07-11-cross-container-embed-daemon-sharing.md);
-the knobs below are the configuration reference.
+copies (no GPU, no torch). How the daemon splits process lifetime from model
+residency is described in
+[retrieval & semantic stack](docs/architecture/retrieval-semantic.md); the knobs
+below are the configuration reference.
 
 | Setting | Owner container | Client container |
 |---|---|---|

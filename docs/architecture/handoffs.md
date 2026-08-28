@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-30
-Last verified: 2026-08-26
+Last verified: 2026-08-28
 Kind: architecture
 Level: C1
 ---
@@ -14,7 +14,7 @@ Level: C1
 - **Kind:** architecture
 - **Status:** active
 - **Level:** C1
-- **Last verified:** 2026-08-26
+- **Last verified:** 2026-08-28
 - **Read when:** you need the handoff convention — the document & filename shape,
   why pointers are code-spans, the handoff lifecycle and discovery exclusion, when
   to create one, and what the `create-handoff` / `pickup-handoff` skills do.
@@ -77,6 +77,15 @@ the `docgraph_handoff_*` MCP tools.
   matches the current resume shape. A commit finishing is not itself a trigger: if
   the user asks for more passes and none of those stop signals apply, keep working
   instead of handing off after every commit.
+- **Timing is guidance and two self-reported fields, not an engine feature.** Two
+  pieces were considered and deliberately dropped. A `context_state` frontmatter
+  field was dropped because no host exposes context-window state to the agent, so
+  it would read `unknown` in every handoff. A `docgraph handoff should-create`
+  helper was dropped because it can know nothing the calling agent does not
+  already pass it: `src/docgraph/handoff.py` imports neither git nor
+  `subprocess`, and drift detection lives in the `pickup-handoff` skill by
+  design, so such a helper would derive its recommendation entirely from
+  caller-asserted inputs and add a round trip without adding information.
 - **The two skills.** `create-handoff` selects or creates a scope, writes the new
   handoff, runs a secret-scan gate (refuses to commit a detected key/token/PEM),
   retires the named predecessor in that same scope/worktree, prunes the archive,
@@ -100,6 +109,9 @@ the `docgraph_handoff_*` MCP tools.
   `skills/create-handoff`, `skills/pickup-handoff`.
 - Tests: `tests/test_handoff.py`, `test_server.py` (handoff CLI + MCP tools),
   `test_discover.py` (hard-exclude built-in).
-- Verified: 2026-07-03; scoped handoff selection/listing, actionable drift wording,
-  and post-`/clear` pickup prompts are covered by `tests/test_handoff.py` and
-  `tests/test_server.py`.
+- Verified: 2026-08-28 for the timing section — `handoff_reason` and `host` ship
+  while `context_state` does not, and `src/docgraph/handoff.py` imports neither
+  git nor `subprocess`, which is why no `should-create` helper exists.
+  2026-07-03 for the rest; scoped handoff selection/listing, actionable drift
+  wording, and post-`/clear` pickup prompts are covered by `tests/test_handoff.py`
+  and `tests/test_server.py`.

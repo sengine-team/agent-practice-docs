@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-07-01
-Last verified: 2026-07-01
+Last verified: 2026-08-28
 Kind: process
 Level: I1
 ---
@@ -14,7 +14,7 @@ Level: I1
 - **Kind:** process
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-07-01
+- **Last verified:** 2026-08-28
 - **Read when:** filing or migrating a requested capability that is not yet a bug, spec, or implementation plan.
 - **Search terms:** feature request, capability request, product request, issue subtype, request template.
 - **Relates to:** [issues convention](../issues/README.md); [authoring by kind](../../DOCGRAPH.md)

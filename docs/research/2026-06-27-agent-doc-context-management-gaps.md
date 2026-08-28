@@ -17,13 +17,15 @@ Level: I1
 - **Last verified:** 2026-06-27
 - **Read when:** deciding what authoring templates, taxonomy axes, or conventions
   docgraph should add; sizing the gap vs 2025–26 context-engineering practice; or
-  grounding the [doc-templates-and-taxonomy spec](../specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md).
+  grounding the doc-templates-and-taxonomy design, which shipped and now lives in
+  [governance & lifecycle engines](../architecture/lifecycle-engines.md).
 - **Search terms:** doc templates, taxonomy, Diátaxis, context engineering, issue
   forms, technical spike, ADR, superpowers, AGENTS.md, CLAUDE.md, llms.txt,
   reader-need axis, schema over prose, research doc template.
-- **Relates to:** [doc-templates-and-taxonomy design](../specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md)
-  (the spec this research grounds); [docgraph engine architecture](../architecture/docgraph-engine.md)
-  § Governance & lifecycle engines.
+- **Relates to:** [governance & lifecycle engines](../architecture/lifecycle-engines.md)
+  and [token-efficient read surface](../architecture/read-surface.md), which carry
+  what the design this research grounded actually shipped; [docgraph engine
+  architecture](../architecture/docgraph-engine.md) for the subsystem map.
 - **Evidence:** durable record of the deep-research run conducted this session
   (5 search angles, 22 sources, 25 claims adversarially verified — 21 confirmed,
   4 refuted). Source URLs are listed in § Sources below.
@@ -41,8 +43,9 @@ taxonomies?
 Identify where docgraph-mcp's recommended document templates, taxonomies, and
 authoring conventions have gaps versus current context-engineering best practice
 for AI coding agents — focusing on (a) issue templates, (b) research-doc
-templates, and (c) taxonomies. The finding grounds the
-[doc-templates-and-taxonomy design spec](../specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md).
+templates, and (c) taxonomies. The finding grounded the doc-templates-and-taxonomy
+design, whose shipped behavior is in
+[governance & lifecycle engines](../architecture/lifecycle-engines.md).
 
 ## Method
 
@@ -172,8 +175,9 @@ gap), plus `spec`/`plan`/`runbook`/`decision` scaffolds; (2) add active+passive
 **discovery** so agents know which template to use (a `docgraph new` command +
 routing); (3) make conformance **advisory-capable** before enforcing it; (4) defer
 or gate the **reader-need taxonomy** on evidence it diverges from `Kind`. Do **not**
-convert to YAML or invent a rigid ADR schema. This is specced in
-[the doc-templates-and-taxonomy design](../specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md).
+convert to YAML or invent a rigid ADR schema. All four shipped; the behavior is in
+[governance & lifecycle engines](../architecture/lifecycle-engines.md) and
+[token-efficient read surface](../architecture/read-surface.md).
 
 ## Next steps
 
@@ -182,9 +186,9 @@ convert to YAML or invent a rigid ADR schema. This is specced in
 2. Add active and passive template discovery (a `docgraph new` command +
    routing) and make conformance advisory-capable before enforcing it.
 3. Defer or gate the reader-need taxonomy on evidence it diverges from `Kind`;
-   do not convert templates to YAML or invent a rigid ADR schema. This is
-   specified in the
-   [doc-templates-and-taxonomy design](../specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md).
+   do not convert templates to YAML or invent a rigid ADR schema. All three
+   shipped between 2026-06-30 and 2026-07-01; see
+   [governance & lifecycle engines](../architecture/lifecycle-engines.md).
 
 ## Sources
 

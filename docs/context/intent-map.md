@@ -44,9 +44,10 @@ Level: I1
 - **Shared semantic daemon supervision** (`shipped`, 2026-08-12) — the host
   supervisor selects the single `_dc-docgraph-mcp` owner, recreates or restarts
   that container without VS Code, warms only after daemon failure, and preserves
-  idle model unload. See the
-  [accepted design](../specs/2026-07-18-shared-semantic-daemon-supervision.md) and
-  [product implementation plan](../plans/2026-07-18-shared-semantic-daemon-product-work.md).
+  idle model unload. Durable behavior lives in
+  [retrieval & semantic stack](../architecture/retrieval-semantic.md); the design
+  and its product plan were deleted on 2026-08-28 (tombstones in
+  [decisions](decisions.md)).
   The product phase shipped on 2026-07-19: `docgraph embed-daemon loader-status` is
   implemented, tested, and documented. The separate `machine-configuration`
   host phase is also deployed: the user service refuses ambiguous owners,
@@ -71,10 +72,10 @@ Level: I1
   defeating idle-unload. Ships `sqlite-vec` as a base dependency, bakes the daemon
   env into the client manifest, makes `status` side-effect-free, adds an `ensure`
   load-trigger op and a daemon-written status file, and bumps `PROTOCOL_VERSION`
-  to `"3"` for a single clean socket cutover + fleet reinstall. See
-  [the sqlite-vec/env spec](../specs/2026-07-12-client-hybrid-search-sqlite-vec-and-daemon-env.md),
-  [the pollable-status spec](../specs/2026-07-12-daemon-pollable-status.md), and
-  [the combined implementation plan](../plans/2026-07-12-client-sqlite-vec-and-pollable-daemon-status.md).
+  to `"3"` for a single clean socket cutover + fleet reinstall. Durable behavior
+  lives in [retrieval & semantic stack](../architecture/retrieval-semantic.md);
+  the two specs and the combined plan were deleted on 2026-08-28 (tombstones in
+  [decisions](decisions.md)).
   Tasks 1 to 6 all shipped and released; the plan said `draft` with every box
   unticked until 2026-08-26, when it was corrected to `implemented`. Task 7 is
   fleet rollout with no repo files, and its host status-tray migration was never
@@ -86,9 +87,10 @@ Level: I1
   independently on an idle timer), an honest `DOCGRAPH_EMBED_DEVICE` policy with
   CPU fallback, connect-only clients that never spawn a rogue model, an explicit
   "bring it up and wait" surface, and a `DOCGRAPH_EMBED_SOCKET_ID` rendezvous pin.
-  Landed and released in 0.7.0. See
-  [the design spec](../specs/2026-07-11-cross-container-embed-daemon-sharing.md)
-  and [the implementation plan](../plans/2026-07-11-cross-container-embed-daemon-sharing.md).
+  Landed and released in 0.7.0. Durable behavior lives in
+  [retrieval & semantic stack](../architecture/retrieval-semantic.md); the design
+  spec and its plan were deleted on 2026-08-28 (tombstones in
+  [decisions](decisions.md)).
 - **Native writing standard + freeze contract** (`done`, 2026-07-11 → 2026-08-27) — make
   docgraph the source of truth for the writing standard: ship the standard as
   package data, derive the machine-region freeze contract from parser spans +
@@ -105,17 +107,16 @@ Level: I1
   doc had to be written before they could be: the subsystem shipped in July and
   the architecture map never listed it, so retiring them first would have deleted
   the only description of it. Writing it corrected three of the spec's claims.
-  The retired
-  [design spec](../specs/2026-07-11-writing-standard-integration-design.md) and
-  [implementation plan](../plans/2026-07-11-writing-standard-integration-plan.md)
-  stay in place with tombstones.
-- **Context-aware handoff timing policy** (`proposed`, 2026-07-03) — prevent
-  handoff churn by teaching agents that a commit alone does not require a
-  successor handoff. The policy should work in both Claude Code and Codex, prefer
-  continued work when the user asks for more passes and context is not low, and
-  still require handoffs before stopping, agent switches, or material resume-state
-  changes. See
-  [the feature request](../feature-requests/2026-07-03-context-aware-handoff-timing.md).
+  The design spec and its implementation plan were retired on 2026-08-27 and
+  deleted on 2026-08-28; their tombstones are in [decisions](decisions.md).
+- **Context-aware handoff timing policy** (`done, reduced`, 2026-07-03 →
+  2026-08-28) — teach agents that a commit alone does not require a successor
+  handoff. Shipped as prose guidance in `skills/create-handoff/SKILL.md` plus two
+  self-reported frontmatter fields, `handoff_reason` and `host`. A `context_state`
+  field and a `docgraph handoff should-create` helper were both dropped; the
+  reasons are in [session-continuity handoffs](../architecture/handoffs.md)
+  § Timing. The feature request was deleted on 2026-08-28 (tombstone in
+  [decisions](decisions.md)).
 - **Agent doc templates, taxonomy & conformance** (`done`, 2026-06-27 → 2026-07-01) — close
   the authoring-scaffold gap surfaced by
   [the gap research](../research/2026-06-27-agent-doc-context-management-gaps.md).
@@ -126,20 +127,21 @@ Level: I1
   2026-07-01: live required-section severity is configurable and broad
   required-section conformance is advisory/non-blocking, producing the D6
   `missing_section` work-list. P4 shipped on 2026-07-01: the conformance-migration
-  profile in `skills/doc-migrator/SKILL.md` § Profiles (plan:
-  [P4 plan](../plans/2026-07-01-p4-conformance-migration-profile.md), retired after
-  promotion to [lifecycle-engines](../architecture/lifecycle-engines.md) § Engines).
+  profile in `skills/doc-migrator/SKILL.md` § Profiles (the P4 plan was promoted
+  to [lifecycle-engines](../architecture/lifecycle-engines.md) § Engines, then
+  deleted on 2026-08-28).
   The conformance migration ran on 2026-07-01: all 26 advisory `missing_section`
   findings closed in two owner-approved batches, and the owner-approved lock-in
   flipped `required_section_live_status_severity` to `"error"` (see
   [decisions](decisions.md) § 2026-07-01 Conformance Migration). The D7 call
   went to BUILD on 2026-07-01 (owner go; agentic-docs-maintainer corpus shows
   kind-vs-need divergence) and D7 shipped the same day: the optional
-  `Audience` retrieval field is live (plan:
-  [audience-field plan](../plans/2026-07-01-audience-field.md), retired after
-  promotion to [read-surface](../architecture/read-surface.md)). The
-  [design spec](../specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md)
-  is fully implemented and retired in place. Residual watch item: `Audience`
+  `Audience` retrieval field is live (the audience-field plan was promoted to
+  [read-surface](../architecture/read-surface.md), then deleted on 2026-08-28).
+  The design spec is fully implemented; it was promoted into
+  [lifecycle-engines](../architecture/lifecycle-engines.md) and
+  [read-surface](../architecture/read-surface.md) and deleted on 2026-08-28.
+  Residual watch item: `Audience`
   stays provisional in use — cut the field later if corpus use shows it never
   diverges from `Kind`.
 - **Docgraph-provided durable memory surface** (`active`, proposed 2026-06-25) —
@@ -233,30 +235,33 @@ Level: I1
   was Medium, 2026-08-13) — all four defects fixed across `5ee0c8b`, `d3f9d85`
   and `b87b5b9`, and both owner questions answered on 2026-08-26. The single-file
   log is not legacy; supersession promotes an entry into `docs/decisions/`. And
-  `docgraph new` now scaffolds `decision` and `issue`. See
-  [the issue report](../issues/2026-08-13-decisions-append-only-guidance-contradicts-decision-kind.md).
+  `docgraph new` now scaffolds `decision` and `issue`. The rules are in
+  `DOCGRAPH.md` § Injected ground truth; the report was deleted on 2026-08-28.
 
 - **doc-retirer apply defects** (`retired` / Resolved, was Medium, 2026-07-01) —
   all four fixed on 2026-08-26 in `b87b5b9`. Apply now rescans each source file
   immediately before splicing instead of trusting plan-time byte offsets, writes
   status to frontmatter as well as the Agent Index, and treats every inbound
   reference to a keep-file item as report-only, because the target never moves.
-  Move and delete still rewrite but never under `docs/_archive/`. See
-  [the issue report](../issues/2026-07-01-doc-retirer-apply-defects.md).
+  Move and delete still rewrite but never under `docs/_archive/`. The rules are
+  in [lifecycle-engines](../architecture/lifecycle-engines.md); the report was
+  deleted on 2026-08-28.
 
 - **Link resolution probed outside the repo** (`retired` / Resolved, was Low,
   2026-07-14) — fixed on 2026-08-26 in `09fa7d8`. `_norm_join` treats a leading
   `/` as repo-root-relative, so a target like `/etc/passwd` no longer escapes the
   repository, and `_resolve_doc_link` uses `is_file()` so a directory target no
-  longer resolves. See
-  [the issue report](../issues/2026-07-14-link-resolution-absolute-target-probe.md).
+  longer resolves. Described in
+  [lifecycle-engines](../architecture/lifecycle-engines.md) § Link resolution
+  stays inside the repo; the report was deleted on 2026-08-28.
 
 - **`using-docgraph` had no absent-`DOCGRAPH.md` fallback** (`retired` /
   Resolved, was Medium, 2026-06-27) — fixed on 2026-08-26 in `5ee0c8b`. The skill
   now degrades to `docgraph.toml` plus whichever host file delegates to it, and
   to the issues README and template for authoring shape. The issue's claim that
-  this repo has no root `DOCGRAPH.md` was false and is corrected in place. See
-  [the issue report](../issues/2026-06-27-using-docgraph-no-fallback-when-docgraph-md-absent.md).
+  this repo has no root `DOCGRAPH.md` was false. The rule is in `DOCGRAPH.md`
+  and `skills/using-docgraph/SKILL.md`, pinned by a test; the report was deleted
+  on 2026-08-28.
 
 - **Markdown worktree preflight + doctor** (`retired` / Resolved in **v0.5.13**,
   was Draft, 2026-07-03) — Git-mode index builds now preflight Markdown/Git state
@@ -271,8 +276,8 @@ Level: I1
   repo-wide reference scan as dead work for error-only runs. Resolved by the
   reference-scan gate (`reference_edges`/`--blocking-only`) and the incremental
   parse-cache CLI build; durable behavior now lives in
-  [discovery-indexing](../architecture/discovery-indexing.md) § Check performance.
-  See [the issue report](../issues/2026-06-27-docgraph-check-fixed-cost-and-advisory-noise.md).
+  [discovery-indexing](../architecture/discovery-indexing.md) § Check
+  performance. The report was deleted on 2026-08-28.
 
 - **Completion-gate uvx pin + live hook smoke test** (`retired` / Resolved in
   **v0.5.8**, was Deferred, 2026-06-30) — `scripts/completion_gate.py` now derives
@@ -286,11 +291,11 @@ Level: I1
   (`retired` / Resolved in **v0.5.4**, was High, 2026-06-26) — found under
   `docgraph-mcp 0.5.3`. Root cause was empty-chunk embedding poisoning vector KNN
   (not a lexical fallback), masked by a blind/destructive `docgraph_status`. Fixed
-  on branch `fix/semantic-serving-diagnosability` and shipped in v0.5.4. See
-  [the issue report](../issues/2026-06-26-semantic-search-falls-back-to-lexical.md)
-  (per the [issues folder convention](../issues/README.md)); the durable behavior
-  now lives in [architecture](../architecture/docgraph-engine.md) § Retrieval &
-  semantic stack.
+  on branch `fix/semantic-serving-diagnosability` and shipped in v0.5.4. The
+  durable behavior is in
+  [retrieval & semantic stack](../architecture/retrieval-semantic.md); the report
+  was deleted on 2026-08-28, per the
+  [issues folder convention](../issues/README.md).
 
 ## Blocked (waiting on)
 

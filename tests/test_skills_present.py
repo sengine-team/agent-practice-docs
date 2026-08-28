@@ -94,7 +94,7 @@ def test_conformance_migration_profile_present():
 
 
 def test_using_docgraph_states_deferred_tool_discovery_gate():
-    """Spec: docs/specs/2026-07-13-deferred-mcp-tool-discovery-design.md.
+    """Contract: docs/architecture/mcp-cli-parity.md (deferred tool discovery).
 
     The skill must require a deferred-catalog lookup before an agent may treat
     an initially hidden docgraph MCP tool as unavailable, name both hosts'
@@ -124,7 +124,7 @@ def test_using_docgraph_states_deferred_tool_discovery_gate():
 
 
 def test_using_docgraph_states_absent_docgraph_md_fallback():
-    """Issue: docs/issues/2026-06-27-using-docgraph-no-fallback-when-docgraph-md-absent.md.
+    """Contract: DOCGRAPH.md fallback rule, mirrored in skills/using-docgraph/SKILL.md.
 
     The skill must not silently no-op rule loading when `DOCGRAPH.md` is
     absent; it must degrade to `docgraph.toml` + the delegating host file, and

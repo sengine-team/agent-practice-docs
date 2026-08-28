@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-26
-Last verified: 2026-08-26
+Last verified: 2026-08-28
 Kind: process
 Level: I1
 ---
@@ -14,7 +14,7 @@ Level: I1
 - **Kind:** process
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-08-26
+- **Last verified:** 2026-08-28
 - **Read when:** filing a bug / defect / investigation report, or looking up an
   open issue's status, evidence, or resolution.
 - **Search terms:** issues folder, bug report, defect report, issue template,
@@ -93,36 +93,47 @@ can scope the fix without re-deriving it. See `TEMPLATE.md` (in this folder).
   read-only, so `handoff retire`, `handoff prune`, `cleanup`, and `doc-retirer apply`
   all fail with a raw `OSError: [Errno 30]` naming a path the caller can write from
   their own shell. Nothing says the mount is read-only.
-- [2026-07-01 — doc-retirer apply corrupts spliced lines and half-flips status](2026-07-01-doc-retirer-apply-defects.md)
-  (`active` / **Open**, Medium) — keep-in-place retirement apply corrupted a
-  retained doc's Agent Index via stale byte offsets, flipped status in the
-  Agent Index bullet only (manufacturing a `field_conflict`), errored on
-  bare no-replacement requests that planned clean, and rewrote archive/
-  provenance links that never dangled. Hand-corrected in `b9186dc`.
-
 ## Resolved issues
 
-- [2026-08-13 — Append-only decisions guidance contradicts the `decision` kind](2026-08-13-decisions-append-only-guidance-contradicts-decision-kind.md)
-  (`retired` / **Resolved**, Medium) — all four defects fixed and both owner
-  questions answered. `context-curator`, the scaffolded stub, this repo's
-  `DOCGRAPH.md` and `doc-retirer` all describe supersession instead of forbidding
-  any edit, and `_APPEND_ONLY_CONTEXT_DOCS` is renamed. The single-file log is not
-  legacy: both mechanisms stay and supersession is what promotes an entry into
+A resolved report is removed once its durable behavior is written into an
+architecture doc. The one-line record stays here, the full tombstone is in
+[`../context/decisions.md`](../context/decisions.md), and the original report
+stays in git history. That is why these entries carry no link.
+
+- **2026-08-13 — Append-only decisions guidance contradicted the `decision` kind**
+  (Resolved, Medium) — all four defects fixed across `5ee0c8b`, `d3f9d85` and
+  `b87b5b9`. `context-curator`, the scaffolded stub, this repo's `DOCGRAPH.md`
+  and `doc-retirer` all describe supersession instead of forbidding any edit, and
+  `_APPEND_ONLY_CONTEXT_DOCS` is renamed. The single-file log is not legacy: both
+  mechanisms stay and supersession is what promotes an entry into
   `docs/decisions/`. `docgraph new` now scaffolds `decision` and `issue`.
-- [2026-07-14 — Link resolution probes absolute targets outside the repo](2026-07-14-link-resolution-absolute-target-probe.md)
-  (`retired` / **Resolved**, Low) — `_norm_join` now treats a leading `/` as
-  repo-root-relative, and `_resolve_doc_link` uses `.is_file()` so a directory no
-  longer resolves. Fixed in `09fa7d8`.
-- [2026-06-27 — `using-docgraph` has no fallback when `DOCGRAPH.md` is absent](2026-06-27-using-docgraph-no-fallback-when-docgraph-md-absent.md)
-  (`retired` / **Resolved**, Medium) — the skill now degrades to `docgraph.toml` plus
-  the delegating host file, and to the issues README and TEMPLATE for authoring shape.
-  Fixed in `5ee0c8b`. The issue's claim that this repo has no root `DOCGRAPH.md` was
-  false and is marked corrected in place.
-- [2026-06-27 — `docgraph check` rebuilds the whole index every CLI run](2026-06-27-docgraph-check-fixed-cost-and-advisory-noise.md)
-  (`retired` / **Resolved**, Medium) — ~7–8s fixed cost per run plus a large advisory
-  baseline slowed orchestrated review loops. Resolved 2026-06-30; the orchestrator
-  guidance lives in `DOCGRAPH.md`.
-- [2026-06-26 — Semantic search silently falls back to lexical](2026-06-26-semantic-search-falls-back-to-lexical.md)
-  (`retired` / **Resolved**, High) — the root cause was empty-chunk embedding poisoning
-  KNN, not lexical fallback. Fixed in `chunk.py` (`12cde98`) plus the diagnosability
-  changes, on branch `fix/semantic-serving-diagnosability`.
+- **2026-07-01 — doc-retirer apply corrupted spliced lines and half-flipped
+  status** (Resolved, Medium) — keep-in-place retirement apply corrupted a
+  retained doc's Agent Index via stale byte offsets, flipped status in the Agent
+  Index bullet only (manufacturing a `field_conflict`), errored on bare
+  no-replacement requests that planned clean, and rewrote archive and provenance
+  links that never dangled. Hand-corrected in `b9186dc`, fixed in `b87b5b9`. The
+  resulting rules are in
+  [governance & lifecycle engines](../architecture/lifecycle-engines.md).
+- **2026-07-14 — Link resolution probed absolute targets outside the repo**
+  (Resolved, Low) — `_norm_join` now treats a leading `/` as repo-root-relative,
+  and `_resolve_doc_link` uses `is_file()` so a directory no longer resolves.
+  Fixed in `09fa7d8`; described in
+  [governance & lifecycle engines](../architecture/lifecycle-engines.md).
+- **2026-06-27 — `using-docgraph` had no fallback when `DOCGRAPH.md` is absent**
+  (Resolved, Medium) — the skill now degrades to `docgraph.toml` plus the
+  delegating host file, and to this README and `TEMPLATE.md` for authoring shape.
+  Fixed in `5ee0c8b`. The issue's claim that this repo has no root `DOCGRAPH.md`
+  was false.
+- **2026-06-27 — `docgraph check` rebuilt the whole index every CLI run**
+  (Resolved, Medium) — roughly 7–8s of fixed cost per run plus a large advisory
+  baseline slowed orchestrated review loops. Resolved 2026-06-30 by
+  reference-scan gating and the incremental parse-cache build, described in
+  [discovery & indexing](../architecture/discovery-indexing.md)
+  § Check performance; the orchestrator guidance is in `DOCGRAPH.md`.
+- **2026-06-26 — Semantic search silently fell back to lexical** (Resolved, High)
+  — the root cause was empty-chunk embedding poisoning vector KNN, not a lexical
+  fallback, masked by a blind and destructive `docgraph_status`. Fixed in
+  `chunk.py` (`12cde98`) plus the diagnosability changes, shipped in v0.5.4 and
+  described in
+  [retrieval & semantic stack](../architecture/retrieval-semantic.md).

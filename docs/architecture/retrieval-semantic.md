@@ -67,9 +67,8 @@ for the subsystem map.
   oversized frame. This bounded drain lets a complete oversized frame receive a
   JSON error without weakening the memory, byte, or time limits. Repeated
   protocol-v3 operations preserve compatibility across rollout order.
-- **Cross-container sharing, two-tier lifecycle (shipped 0.7.0).** The daemon
-  ([cross-container embed daemon](../specs/2026-07-11-cross-container-embed-daemon-sharing.md))
-  lets several containers on one host share one bge-m3 copy in GPU RAM. It splits
+- **Cross-container sharing, two-tier lifecycle (shipped 0.7.0).** The daemon lets
+  several containers on one host share one bge-m3 copy in GPU RAM. It splits
   two independent lifetimes: the daemon **process** owns the Unix socket and stays
   the stable rendezvous point (`DOCGRAPH_EMBED_IDLE_TTL_SEC`, set `-1` on a shared
   owner so the socket never disappears), while **model residency** on the device is

@@ -63,8 +63,10 @@ subagents, keep the loop cheap:
   (`legacy_unverified`/`field_conflict`/`orphan`) incrementally via the
   curator/reconciler/migrator skills rather than letting the baseline ossify.
 
-Background and the underlying defect are in
-[the check-cost issue](docs/issues/2026-06-27-docgraph-check-fixed-cost-and-advisory-noise.md).
+The two mechanisms that made this cheap — reference-scan gating and the
+incremental parse-cache build — are described in
+[discovery & indexing](docs/architecture/discovery-indexing.md)
+§ Check performance.
 
 ## Lifecycle semantics
 

@@ -23,7 +23,8 @@ Disposition: Stub. Proposes collapsing four same-shape tool families to cut the 
 - **Do not read when:** debugging tool behavior. This spec covers surface shape, not semantics.
 - **Primary paths:** `src/docgraph/server.py`
 - **Search terms:** tool surface, tool catalog, schema tokens, consolidation, action parameter
-- **Relates to:** [Deferred MCP Tool Discovery](2026-07-13-deferred-mcp-tool-discovery-design.md)
+- **Relates to:** [MCP / CLI parity](../architecture/mcp-cli-parity.md), which carries
+  the deferred tool-discovery contract
 - **Evidence:** Claude Code context-usage output from a 2026-08-08 machine-configuration session
 
 ## Problem

@@ -276,7 +276,7 @@ def test_plugin_includes_process_docs_referenced_by_skills(tmp_path: Path, mode:
 def test_plugin_copies_using_docgraph_deferred_discovery_contract(
     tmp_path: Path, mode: str
 ) -> None:
-    """Spec: docs/specs/2026-07-13-deferred-mcp-tool-discovery-design.md.
+    """Contract: docs/architecture/mcp-cli-parity.md (deferred tool discovery).
 
     The deferred-catalog discovery gate must survive packaging into both the
     Codex and Claude artifacts, not just live in the source skill.

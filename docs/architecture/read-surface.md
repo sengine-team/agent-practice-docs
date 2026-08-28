@@ -51,8 +51,8 @@ with MCP and CLI at parity.
   (snippet/compact/agent_index) and filterable via `audiences` on
   `search_docs`/`find_docs`/`docgraph_search` and `--audience` on the CLI —
   docs without the field are excluded when the filter is set, mirroring the
-  `kinds` filter. Kind templates offer a suggested value. Provisional per the
-  design spec: cut it if corpus use shows it never diverges from `Kind`.
+  `kinds` filter. Kind templates offer a suggested value. The field ships
+  provisionally: cut it if corpus use shows it never diverges from `Kind`.
 
 ## Evidence
 
