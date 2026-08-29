@@ -58,19 +58,25 @@ does not guarantee its tools are visible. Codex and Claude can both defer
 connected MCP tools out of the catalog a session is built with, so absence at
 session start is **not** evidence the docgraph server is down. The ordered gate
 lives in `skills/using-docgraph/SKILL.md`: call visible `docgraph_*` tools; if
-none are visible, search the host's deferred catalog (`tool_search` on Codex,
-`ToolSearch` on Claude); use MCP if discovery surfaces them; fall back to the CLI
-only when discovery returns nothing, discovery itself is unavailable, the server
-is disconnected, or there is no MCP equivalent. If discovery surfaces a tool and
-*calling* it then fails, that is an MCP failure to diagnose, not grounds to
-reclassify the earlier invisibility. Two tests pin the contract, one on the
-source skill and one asserting the packaged copy preserves it, because the skill
-ships inside the plugin artifact and a copy that lost the gate would be silently
-wrong. The separate cold-install case — where a first-ever start on a new version
-misses the catalog build entirely, and stays undiscoverable because discovery
-only searches tools the host already knows about — is documented in the skill's
-troubleshooting section, reachable only after discovery has run and found
-nothing.
+none are visible, search the host's deferred catalog; use MCP if discovery
+surfaces them; fall back to the CLI only when discovery returns nothing,
+discovery itself is unavailable, the server is disconnected, or there is no MCP
+equivalent, naming which of those states caused the fallback. That search is a
+capability, not one tool, because the enumeration mechanism varies by host. It
+is the `ToolSearch` tool on Claude, a `tool_search` tool on Codex builds that
+have one, and otherwise the `ALL_TOOLS` array inside the Codex execution
+wrapper, filtered for names beginning `mcp__docgraph__`. Naming one of those as
+*the* mechanism is what broke the gate on a Codex host that had no
+`tool_search` tool at all. If discovery surfaces a tool and *calling*
+it then fails, that is an MCP failure to diagnose, not grounds to reclassify
+the earlier invisibility. Two tests pin the contract, one on the source skill
+and one asserting the packaged copy preserves it, because the skill ships
+inside the plugin artifact and a copy that lost the gate would be silently
+wrong. The separate cold-install case — where a first-ever start on a new
+version misses the catalog build entirely, and stays undiscoverable because
+every enumeration mechanism above only searches tools the host already knows
+about — is documented in the skill's troubleshooting section, reachable only
+after discovery has run and found nothing.
 
 Doc-retirer parity covers the full `RetirementRequest` shape, not just a path.
 `docgraph_doc_retirer_plan`/`_apply`'s `candidates` argument and the CLI's

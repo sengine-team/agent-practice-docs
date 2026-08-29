@@ -118,6 +118,10 @@ def test_using_docgraph_states_deferred_tool_discovery_gate():
     assert "search the host's deferred tool catalog" in ud
     assert "fall back to the `docgraph` cli only when discovery" in ud
 
+    # Discovery names a capability, not one tool: the Codex execution
+    # wrapper's `ALL_TOOLS` array is a named mechanism alongside `tool_search`.
+    assert "all_tools" in ud
+
     # The troubleshooting section applies only after discovery fails, not on
     # initial invisibility alone.
     assert "reach for this section only after step 2 of the discovery gate" in ud

@@ -30,12 +30,19 @@ back to the CLI:
 
 1. If `docgraph_*` tools are already visible, call them directly.
 2. If none are visible, search the host's deferred tool catalog for
-   `docgraph`: run `tool_search` on Codex, `ToolSearch` on Claude.
+   `docgraph` tools. The mechanism is whatever the host exposes for
+   enumerating deferred tools, not one fixed tool name: the `ToolSearch` tool
+   on Claude; a `tool_search` tool on Codex builds that expose one; and
+   otherwise, on Codex, the `ALL_TOOLS` array inside the execution wrapper,
+   filtered for tool names beginning `mcp__docgraph__`.
 3. If discovery surfaces `docgraph_*` tools, use MCP — treat them as visible
    for the rest of the session.
 4. Fall back to the `docgraph` CLI only when discovery returns no `docgraph`
    tools, discovery itself is unavailable, the MCP server is disconnected, or
-   the command has no MCP equivalent (`docgraph warm`).
+   the command has no MCP equivalent (`docgraph warm`). Name which of those
+   four states caused the fallback when you report or act on it — an
+   unnamed-cause fallback is unauditable and often means the enumeration
+   mechanism was never actually run.
 
 Also use the CLI when you are a Bash-only subagent without MCP tools, or
 docgraph is not installed.
@@ -94,18 +101,19 @@ changes how context is fetched, never whether required context is considered.
 
 ## Troubleshooting: MCP tools missing from the session
 
-Reach for this section only after step 2 of the discovery gate above —
-`tool_search` (Codex) or `ToolSearch` (Claude) — has already run and returned
-no `docgraph` tools. Absence from the initial tool catalog alone is not
-grounds to jump here; that is exactly the deferred-catalog case the gate
-handles.
+Reach for this section only after step 2 of the discovery gate above — the
+host's deferred tool catalog search (`ToolSearch` on Claude, `tool_search` on
+Codex builds that have one, or otherwise the Codex execution wrapper's
+`ALL_TOOLS` array) — has already run and returned no `docgraph` tools.
+Absence from the initial tool catalog alone is not grounds to jump here; that
+is exactly the deferred-catalog case the gate handles.
 
 If deferred discovery also finds nothing (the `docgraph` CLI still works, and
 `claude mcp list` shows the server ✔ Connected): the plugin's first-ever start
 on a new version cold-installs the semantic stack, which can exceed the MCP
 startup window, so its tools miss the session's tool-catalog build — and stay
-undiscoverable to `tool_search`/`ToolSearch` too, since discovery only
-searches tools the host already knows about. A mid-session `/reload-plugins`
+undiscoverable to every enumeration mechanism above too, since each of them
+only searches tools the host already knows about. A mid-session `/reload-plugins`
 does **not** add them — the model-facing tool catalog is built once at session
 start. Fix: start a fresh session once the install is cached (the plugin's
 `startup_timeout_sec` is set generously to let the cold install finish), or
