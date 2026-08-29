@@ -156,8 +156,8 @@ def _seed_vectors(db_path: Path, count: int) -> None:
 
 def test_find_and_get_doc(tmp_path: Path) -> None:
     tools = build_tools(_repo(tmp_path))
-    hits = tools.find_docs("reader state")
-    assert any(h["path"] == "docs/a.md" for h in hits)
+    hits = json_list(tools.find_docs("reader state")["results"])
+    assert any(json_object(h)["path"] == "docs/a.md" for h in hits)
     doc = tools.get_doc("docs/a.md", include_body=True)
     assert "rolling reader state" in json_string(doc["body"])
 
@@ -490,11 +490,11 @@ def test_find_docs_autoreindexes_on_change(tmp_path: Path) -> None:
     tools = build_tools(repo)
     if not is_available():
         # BM25-only: "gamma" is absent so no results expected
-        assert not tools.find_docs("gamma")  # term absent at startup
+        assert not json_list(tools.find_docs("gamma")["results"])  # term absent at startup
     (repo / "docs" / "a.md").write_text("# Alpha\n\ngamma gamma gamma\n")  # edit tracked file
-    hits = tools.find_docs("gamma")  # _ensure_fresh must rebuild from disk
-    assert any(h["path"] == "docs/a.md" for h in hits)
-    assert hits[0]["reindexed_at"]  # freshness stamp present
+    hits = json_list(tools.find_docs("gamma")["results"])  # _ensure_fresh must rebuild from disk
+    assert any(json_object(h)["path"] == "docs/a.md" for h in hits)
+    assert json_object(hits[0])["reindexed_at"]  # freshness stamp present
 
 
 @pytest.mark.parametrize("method_name", ["check", "status", "reindex"])
@@ -561,9 +561,9 @@ def test_find_docs_caution_surfaced(tmp_path: Path) -> None:
         },
     )
     tools = build_tools(repo)
-    hits = tools.find_docs("gated workflows")
+    hits = json_list(tools.find_docs("gated workflows")["results"])
     assert hits, "Expected at least one hit"
-    gated = next((h for h in hits if h["path"] == "docs/gated.md"), None)
+    gated = next((json_object(h) for h in hits if json_object(h)["path"] == "docs/gated.md"), None)
     assert gated is not None, "Expected docs/gated.md in hits"
     assert gated.get("caution") == "building books", (
         f"Expected caution='building books'; got {gated.get('caution')!r}"
@@ -600,12 +600,15 @@ _COMPACT_ROW_KEYS = {
 }
 
 
-def test_find_docs_default_view_matches_legacy_row_shape(tmp_path: Path) -> None:
+def test_find_docs_default_view_row_keys_pinned(tmp_path: Path) -> None:
+    """Pins the exact key set of a snippet-view row inside the envelope's ``results``."""
     tools = build_tools(_repo(tmp_path))
-    rows = tools.find_docs("reader state")
+    envelope = tools.find_docs("reader state")
+    assert set(envelope) == {"retrieval", "results"}
+    rows = json_list(envelope["results"])
     assert rows
     for row in rows:
-        assert set(row) == _SNIPPET_ROW_KEYS  # no agent_index/headings clutter by default
+        assert set(json_object(row)) == _SNIPPET_ROW_KEYS  # no agent_index/headings clutter
 
 
 def test_find_docs_audiences_filter_threads_through(tmp_path: Path) -> None:
@@ -622,20 +625,21 @@ def test_find_docs_audiences_filter_threads_through(tmp_path: Path) -> None:
         },
     )
     tools = build_tools(repo)
-    rows = tools.find_docs("reader state", audiences=["reference"])
-    paths = {json_string(r["path"]) for r in rows}
+    rows = json_list(tools.find_docs("reader state", audiences=["reference"])["results"])
+    paths = {json_string(json_object(r)["path"]) for r in rows}
     assert paths == {"docs/a.md"}
 
 
 def test_find_docs_compact_view_drops_snippet_and_provenance(tmp_path: Path) -> None:
     tools = build_tools(_repo(tmp_path))
-    rows = tools.find_docs("reader state", view="compact")
+    rows = json_list(tools.find_docs("reader state", view="compact")["results"])
     assert rows
     for row in rows:
-        assert "snippet" not in row
-        assert "provenance" not in row  # spec 4.1 compact schema
-        assert "agent_index" not in row and "headings" not in row
-        assert set(row) == _COMPACT_ROW_KEYS
+        obj = json_object(row)
+        assert "snippet" not in obj
+        assert "provenance" not in obj  # spec 4.1 compact schema
+        assert "agent_index" not in obj and "headings" not in obj
+        assert set(obj) == _COMPACT_ROW_KEYS
 
 
 def test_find_docs_agent_index_view_carries_index_and_headings(tmp_path: Path) -> None:
@@ -652,8 +656,8 @@ def test_find_docs_agent_index_view_carries_index_and_headings(tmp_path: Path) -
         },
     )
     tools = build_tools(repo)
-    rows = tools.find_docs("reader state body", view="agent_index")
-    rich = next(r for r in rows if r["path"] == "docs/rich.md")
+    rows = json_list(tools.find_docs("reader state body", view="agent_index")["results"])
+    rich = json_object(next(r for r in rows if json_object(r)["path"] == "docs/rich.md"))
     assert "snippet" not in rich
     assert "agent_index" in rich and "headings" in rich
     agent_index = json_object(rich["agent_index"])
@@ -669,8 +673,8 @@ def test_find_docs_max_snippet_chars_caps_snippet(tmp_path: Path) -> None:
         {"docs/long.md": "# Long\n\nalpha " + ("filler " * 80) + "reader state\n"},
     )
     tools = build_tools(repo)
-    rows = tools.find_docs("alpha", view="snippet", max_snippet_chars=20)
-    long_row = next(r for r in rows if r["path"] == "docs/long.md")
+    rows = json_list(tools.find_docs("alpha", view="snippet", max_snippet_chars=20)["results"])
+    long_row = json_object(next(r for r in rows if json_object(r)["path"] == "docs/long.md"))
     assert len(json_string(long_row["snippet"])) <= 20
 
 
@@ -703,7 +707,8 @@ def test_docgraph_search_compact_view_through_tool(tmp_path: Path) -> None:
             {"repo": str(repo), "query": "reader state", "view": "compact"},
         )
     )
-    rows = json_list(_mcp_result(raw))
+    envelope = _mcp_object(raw)
+    rows = json_list(envelope["results"])
     assert rows
     for row in rows:
         obj = json_object(row)
@@ -735,7 +740,8 @@ def test_docgraph_search_audiences_filter_through_tool(tmp_path: Path) -> None:
             {"repo": str(repo), "query": "reader state", "audiences": ["reference"]},
         )
     )
-    rows = json_list(_mcp_result(raw))
+    envelope = _mcp_object(raw)
+    rows = json_list(envelope["results"])
     paths = {json_string(json_object(row)["path"]) for row in rows}
     assert paths == {"docs/a.md"}
 

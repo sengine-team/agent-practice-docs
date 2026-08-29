@@ -50,7 +50,7 @@ from docgraph.md_state import (
 from docgraph.migrate import MigrationPlan, build_migration_plan
 from docgraph.path_safety import PathSafetyError, ensure_docgraph_dir
 from docgraph.scaffold_doc import KIND_DIRS as _KIND_DIRS
-from docgraph.search import build_doc_payload, build_search_rows, search_docs
+from docgraph.search import build_doc_payload, build_search_rows, search_docs_with_report
 from docgraph.type_defs import JsonValue, is_json_object
 from docgraph.writing.standard import (
     FrozenRegion,
@@ -389,12 +389,12 @@ def search(
     max_snippet_chars: int = typer.Option(160, "--max-snippet-chars"),
     json_output: bool = typer.Option(False, "--json"),
 ) -> None:
-    """Lifecycle-aware search. --json emits the same rows as the docgraph_search tool."""
+    """Lifecycle-aware search. --json emits the same envelope as the docgraph_search tool."""
     repo_root = _resolve_repo(repo)
     _markdown_preflight(repo_root, json_output=json_output)
     idx = _load(repo_root)
     try:
-        hits = search_docs(
+        hits, report = search_docs_with_report(
             idx,
             query,
             kinds=kind,
@@ -410,7 +410,7 @@ def search(
 
     if json_output:
         # Route through the SAME shared row builder the MCP tool uses (F3 parity).
-        _echo_json(build_search_rows(hits, view, idx.reindexed_at))
+        _echo_json(build_search_rows(hits, view, idx.reindexed_at, report))
         return
     for hit in hits:
         flag = f"  [{hit.excluded_reason}]" if hit.excluded_reason else ""

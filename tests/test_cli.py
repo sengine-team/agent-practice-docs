@@ -15,7 +15,7 @@ import docgraph.cli as cli
 from docgraph.cli import app
 from docgraph.config import Config
 from docgraph.indexer import Index
-from tests.conftest import json_object, make_git_repo
+from tests.conftest import json_object, json_string, make_git_repo
 
 runner = CliRunner()
 ROOT_SRC = Path(__file__).resolve().parents[1] / "src"
@@ -42,13 +42,21 @@ _PARITY_FILES = {
 
 
 def _strip_stamp(rows: object) -> object:
-    """Drop the build-time reindexed_at so structural parity can be asserted."""
+    """Recursively drop the build-time reindexed_at so structural parity can be asserted.
+
+    Recursive because the search envelope nests rows (each carrying its own
+    ``reindexed_at``) under ``results``, alongside a ``retrieval`` object that carries
+    none at all — unlike the flat row lists and single-``get_doc``-payload shapes this
+    also compares, which only ever needed a shallow strip.
+    """
     if isinstance(rows, list):
         return [_strip_stamp(r) for r in cast(list[object], rows)]
     if isinstance(rows, dict):
-        out = {k: v for k, v in cast(dict[str, object], rows).items() if k != "reindexed_at"}
-        assert "reindexed_at" in cast(dict[str, object], rows)
-        return out
+        return {
+            k: _strip_stamp(v)
+            for k, v in cast(dict[str, object], rows).items()
+            if k != "reindexed_at"
+        }
     return rows
 
 
@@ -86,8 +94,9 @@ def test_search_audience_flag_filters(tmp_path: Path):
         ["search", "reader state", "--audience", "reference", "--json", "--repo", str(repo)],
     )
     assert result.exit_code == 0, result.output
-    rows = json.loads(result.output)
-    paths = {row["path"] for row in rows}
+    rows = json_object(json.loads(result.output))["results"]
+    assert isinstance(rows, list)
+    paths = {json_string(json_object(row)["path"]) for row in rows}
     assert paths == {"docs/a.md"}
 
 

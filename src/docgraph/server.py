@@ -15,6 +15,7 @@ from mcp.server.fastmcp import FastMCP
 from pydantic import BaseModel
 
 from docgraph import handoff, scaffold
+from docgraph.backend import RetrievalReport
 from docgraph.checks import list_issues
 from docgraph.cleanup import apply_cleanup_plan, build_cleanup_plan
 from docgraph.config import Config, load_config
@@ -45,7 +46,7 @@ from docgraph.path_safety import (
     validate_source_path,
 )
 from docgraph.repo import RepoResolutionError, resolve_repo
-from docgraph.search import build_doc_payload, build_search_rows, search_docs
+from docgraph.search import build_doc_payload, build_search_rows, search_docs_with_report
 from docgraph.writing.standard import (
     compute_frozen_regions,
     load_avoided_words,
@@ -202,6 +203,9 @@ class Tools:
     db: Path
     semantic: bool = False
     _lock: threading.RLock = field(default_factory=threading.RLock, compare=False, repr=False)
+    # Set on every search, under _lock. Not the process-global embed.last_serving_fallback():
+    # this is per-repository, and a later task exposes it as status()'s last_query_backend.
+    _last_search_report: RetrievalReport | None = field(default=None, compare=False, repr=False)
 
     def _ensure_fresh(self, *, semantic: bool = False) -> None:
         """On-read freshness: rebuild if any discovered file changed (never serve stale).
@@ -246,11 +250,11 @@ class Tools:
         audiences: list[str] | None = None,
         view: str = "snippet",
         max_snippet_chars: int = 160,
-    ) -> list[McpObject]:
+    ) -> McpObject:
         self._ensure_fresh(semantic=True)
         with self._lock:
             stamp = self.index.reindexed_at
-            hits = search_docs(
+            hits, report = search_docs_with_report(
                 self.index,
                 query,
                 kinds=kinds,
@@ -261,7 +265,8 @@ class Tools:
                 view=view,
                 max_snippet_chars=max_snippet_chars,
             )
-            return build_search_rows(hits, view, stamp)
+            self._last_search_report = report
+            return build_search_rows(hits, view, stamp, report)
 
     def doc_neighbors(
         self,
@@ -551,12 +556,13 @@ def build_server(repo: Path) -> FastMCP:
         view: SearchView = "snippet",
         max_snippet_chars: int = 160,
         repo: str | None = None,
-    ) -> list[McpObject] | McpObject:
+    ) -> McpObject:
         """Lifecycle-aware search over the repo's markdown.
 
         ``compact`` drops the snippet; ``agent_index`` adds the Agent Index map
         + headings instead of prose. ``max_snippet_chars`` caps the snippet
-        window (snippet view only; 0 = unlimited).
+        window (snippet view only; 0 = unlimited). Returns an envelope of
+        ``{"retrieval": {"backend", "degraded_reason"}, "results": [...]}``.
         """
         try:
             return lazy_tools.get(repo).find_docs(

@@ -10,7 +10,7 @@ from docgraph.config import Config
 from docgraph.discover import DEFAULT_EXCLUDES, HARD_EXCLUDE_GLOBS, discover_docs
 from docgraph.indexer import build_index, current_mtimes
 from tests.conftest import git_run as _git
-from tests.conftest import make_git_repo
+from tests.conftest import json_list, json_object, make_git_repo
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -433,8 +433,8 @@ def test_non_md_source_not_in_find_docs(tmp_path: Path) -> None:
         },
     )
     tools = build_tools(tmp_path)
-    hits = tools.find_docs("zzqqx distinctive token")
-    assert all(h["path"] != "src/x.py" for h in hits)
+    hits = json_list(tools.find_docs("zzqqx distinctive token")["results"])
+    assert all(json_object(h)["path"] != "src/x.py" for h in hits)
     assert "src/x.py" not in tools.index.graph.nodes
 
 

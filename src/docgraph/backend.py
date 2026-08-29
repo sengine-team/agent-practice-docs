@@ -2,12 +2,29 @@ from __future__ import annotations
 
 import sqlite3
 import threading
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
 from docgraph.model import Node
 
 SQLITE_BUSY_TIMEOUT_MS = 30_000
+
+
+@dataclass(frozen=True)
+class RetrievalReport:
+    """Per-query retrieval provenance: which backend served the ranking, and why if degraded.
+
+    ``backend`` is ``"hybrid"`` only when the vector path actually contributed to the fused
+    ranking; every other outcome — including a hybrid-configured backend that silently fell
+    back to BM25 — reports ``"lexical"`` with ``degraded_reason`` naming why. This is returned
+    fresh from each backend's own search call, so it stays correct even when concurrent
+    searches on other repositories run at the same time (contrast the process-global
+    ``embed.last_serving_fallback()``, which is not safe to read that way).
+    """
+
+    backend: str
+    degraded_reason: str | None
 
 
 def fts_query(raw: str) -> str:
@@ -41,6 +58,9 @@ class IndexBackend(Protocol):
     def search(
         self, query: str, statuses: list[str] | None, limit: int
     ) -> list[tuple[str, float]]: ...
+    def search_with_report(
+        self, query: str, statuses: list[str] | None, limit: int
+    ) -> tuple[list[tuple[str, float]], RetrievalReport]: ...
 
 
 class SqliteFtsBackend:
@@ -74,6 +94,12 @@ class SqliteFtsBackend:
             self.con.commit()
 
     def search(self, query: str, statuses: list[str] | None, limit: int) -> list[tuple[str, float]]:
+        rows, _report = self.search_with_report(query, statuses, limit)
+        return rows
+
+    def search_with_report(
+        self, query: str, statuses: list[str] | None, limit: int
+    ) -> tuple[list[tuple[str, float]], RetrievalReport]:
         with self._lock:
             sql = "SELECT path, bm25(docs, 0.0, 0.0, 10.0, 5.0, 1.0) AS rank FROM docs WHERE docs MATCH ?"
             params: list[object] = [fts_query(query)]
@@ -84,6 +110,7 @@ class SqliteFtsBackend:
             sql += " ORDER BY rank LIMIT ?"
             params.append(limit)
             try:
-                return [(row[0], -row[1]) for row in self.con.execute(sql, params)]
+                rows = [(row[0], -row[1]) for row in self.con.execute(sql, params)]
             except sqlite3.OperationalError:
-                return []
+                rows = []
+            return rows, RetrievalReport("lexical", None)

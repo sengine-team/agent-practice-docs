@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, cast
 
 from docgraph import embed as _embed
-from docgraph.backend import SQLITE_BUSY_TIMEOUT_MS, fts_query
+from docgraph.backend import SQLITE_BUSY_TIMEOUT_MS, RetrievalReport, fts_query
 from docgraph.chunk import chunk_doc
 from docgraph.model import Node
 
@@ -33,6 +33,12 @@ logger = logging.getLogger(__name__)
 
 _ALPHA = 0.5  # BM25 weight in fusion (1-α = vec weight)
 _EPS = 1e-9
+
+# Reasons for the two search-time paths that fall back to BM25 without raising or logging a
+# warning of their own (embed.record_serving_fallback is not called on either). Named here so
+# the retrieval report can distinguish them from each other and from every other fallback.
+_REASON_EMBEDDINGS_UNAVAILABLE = "embeddings unavailable"
+_REASON_VECTOR_MATCHED_NOTHING = "vector search matched no chunks"
 
 # Target combined UTF-8 byte size of one embedding-request group. A document's
 # chunks are never split across groups — one whose own chunks exceed this on
@@ -432,12 +438,18 @@ class HybridBackend:
                 self.con.commit()
 
     def search(self, query: str, statuses: list[str] | None, limit: int) -> list[tuple[str, float]]:
+        rows, _report = self.search_with_report(query, statuses, limit)
+        return rows
+
+    def search_with_report(
+        self, query: str, statuses: list[str] | None, limit: int
+    ) -> tuple[list[tuple[str, float]], RetrievalReport]:
         with self._lock:
             return self._search_locked(query, statuses, limit)
 
     def _search_locked(
         self, query: str, statuses: list[str] | None, limit: int
-    ) -> list[tuple[str, float]]:
+    ) -> tuple[list[tuple[str, float]], RetrievalReport]:
         _embed.record_serving_fallback(None)
         # --- BM25 (always) ---
         sql = (
@@ -460,7 +472,7 @@ class HybridBackend:
             bm25_raw = []
 
         if not _embed.is_available():
-            return bm25_raw[:limit]
+            return bm25_raw[:limit], RetrievalReport("lexical", _REASON_EMBEDDINGS_UNAVAILABLE)
 
         # --- Vector KNN ---
         try:
@@ -470,22 +482,23 @@ class HybridBackend:
                 raise
             logger.warning("hybrid vector search failed (%s); returning BM25 results", exc)
             _embed.record_serving_fallback(str(exc))
-            return bm25_raw[:limit]
+            return bm25_raw[:limit], RetrievalReport("lexical", str(exc))
         except Exception as exc:
             logger.warning("hybrid vector search failed (%s); returning BM25 results", exc)
             _embed.record_serving_fallback(str(exc))
-            return bm25_raw[:limit]
+            return bm25_raw[:limit], RetrievalReport("lexical", str(exc))
 
         if qvec is None:
-            _embed.record_serving_fallback("embed_query returned no result")
-            return bm25_raw[:limit]
+            reason = "embed_query returned no result"
+            _embed.record_serving_fallback(reason)
+            return bm25_raw[:limit], RetrievalReport("lexical", reason)
         if len(qvec) != _embed.DIM:
             msg = f"query embedding has dimension {len(qvec)}, expected {_embed.DIM}"
             if _embed.daemon_mode_forced():
                 raise _embed.SemanticDaemonError(msg)
             logger.warning("hybrid query embedding invalid (%s); returning BM25 results", msg)
             _embed.record_serving_fallback(msg)
-            return bm25_raw[:limit]
+            return bm25_raw[:limit], RetrievalReport("lexical", msg)
 
         try:
             knn_rows = self.con.execute(
@@ -495,12 +508,12 @@ class HybridBackend:
         except Exception as exc:
             logger.warning("hybrid vector search failed (%s); returning BM25 results", exc)
             _embed.record_serving_fallback(str(exc))
-            return bm25_raw[:limit]
+            return bm25_raw[:limit], RetrievalReport("lexical", str(exc))
 
         # Map chunk_id → doc_path, keep best (min distance = max similarity) per doc
         chunk_ids = [row[0] for row in knn_rows]
         if not chunk_ids:
-            return bm25_raw[:limit]
+            return bm25_raw[:limit], RetrievalReport("lexical", _REASON_VECTOR_MATCHED_NOTHING)
 
         id_to_dist: dict[int, float] = {row[0]: row[1] for row in knn_rows}
 
@@ -539,7 +552,7 @@ class HybridBackend:
         all_paths = set(bm25_dict) | set(doc_best_sim)
 
         if not all_paths:
-            return []
+            return [], RetrievalReport("hybrid", None)
 
         # Min-max normalize BM25 (already negated → higher = better)
         bm25_vals = list(bm25_dict.values()) + [
@@ -561,4 +574,4 @@ class HybridBackend:
             fused.append((path, score))
 
         fused.sort(key=lambda x: x[1], reverse=True)
-        return fused[:limit]
+        return fused[:limit], RetrievalReport("hybrid", None)

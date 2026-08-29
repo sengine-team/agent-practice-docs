@@ -41,7 +41,14 @@ def test_expect_path_requires_find_docs_call(
 
 
 def test_find_hit_assertion_uses_configured_expected_path() -> None:
-    result: dict[str, object] = {"structuredContent": {"result": [{"path": "docs/self.md"}]}}
+    result: dict[str, object] = {
+        "structuredContent": {
+            "result": {
+                "retrieval": {"backend": "lexical", "degraded_reason": None},
+                "results": [{"path": "docs/self.md"}],
+            }
+        }
+    }
 
     mcp_startup_smoke.assert_find_hits(result, ["docs/self.md"])
     with pytest.raises(RuntimeError, match="docs/missing.md"):
