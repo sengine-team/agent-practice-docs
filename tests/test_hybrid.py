@@ -7,9 +7,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import socket
 import threading
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from pathlib import Path
 from typing import cast
 
@@ -63,6 +64,20 @@ def _vector_row_counts(be: HybridBackend) -> tuple[int, int]:
 
 def _fake_vector(dim: int) -> list[float]:
     return [1.0] + [0.0] * (dim - 1)
+
+
+def _succeed_with(vec: list[float]) -> Callable[[list[str]], list[list[float]]]:
+    """A fake ``embed_documents`` that returns ``vec`` for every input text."""
+
+    def embed_documents(texts: list[str]) -> list[list[float]]:
+        return [vec[:] for _text in texts]
+
+    return embed_documents
+
+
+def _fail_documents(_texts: list[str]) -> None:
+    """A fake ``embed_documents`` that always reports total embed failure."""
+    return None
 
 
 def _skip_if_no_semantic() -> None:
@@ -771,3 +786,405 @@ def test_search_fallback_records_serving_reason_when_embed_query_returns_none(
     assert reason is not None and len(reason) > 0, (
         "embed_query returning None must record a non-empty serving fallback reason"
     )
+
+
+# --- grouped, non-destructive vector writes ---
+
+
+def test_edited_document_keeps_prior_vectors_when_embed_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A document's OLD vectors must survive editing it when the re-embed fails.
+
+    With DOCGRAPH_SEMANTIC_MODE unset (daemon_mode_forced() == False), a failed
+    embed must never delete a document's existing chunk_meta/chunks_vec rows —
+    the delete may only run once a valid replacement is already in hand.
+    """
+    pytest.importorskip("sqlite_vec")
+
+    from docgraph import embed
+
+    vec = _fake_vector(embed.DIM)
+    monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
+    monkeypatch.setattr(embed, "daemon_mode_forced", lambda: False)
+    monkeypatch.setattr(embed, "embed_documents", _succeed_with(vec))
+
+    be = HybridBackend(tmp_path / "idx.db")
+    nodes = [Node(path="a.md", title="Alpha", status=Status.active)]
+    bodies = {"a.md": "alpha content, first revision"}
+    be.index(nodes, bodies)
+
+    before_counts = _vector_row_counts(be)
+    assert before_counts == (1, 1)
+    chunk_id_before = be.con.execute(
+        "SELECT chunk_id FROM chunk_meta WHERE doc_path=?", ("a.md",)
+    ).fetchone()[0]
+    body_hash_before = be.con.execute(
+        "SELECT body_hash FROM chunk_meta WHERE doc_path=?", ("a.md",)
+    ).fetchone()[0]
+
+    def failing_documents(_texts: list[str]) -> list[list[float]]:
+        return []  # wrong count → invalid
+
+    monkeypatch.setattr(embed, "embed_documents", failing_documents)
+
+    bodies["a.md"] = "alpha content, second revision — different text entirely"
+    be.index(nodes, bodies)
+
+    assert _vector_row_counts(be) == before_counts, (
+        "editing a document must not delete its prior vectors when the re-embed fails"
+    )
+    chunk_id_after = be.con.execute(
+        "SELECT chunk_id FROM chunk_meta WHERE doc_path=?", ("a.md",)
+    ).fetchone()[0]
+    body_hash_after = be.con.execute(
+        "SELECT body_hash FROM chunk_meta WHERE doc_path=?", ("a.md",)
+    ).fetchone()[0]
+    assert chunk_id_after == chunk_id_before
+    assert body_hash_after == body_hash_before
+
+
+def test_rebuild_all_commits_earlier_groups_when_a_later_group_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A fresh corpus spanning multiple groups commits the groups before a failure.
+
+    Groups one and two commit (and name vec_meta after the first), group three's
+    failed embed leaves it untouched, and a second build fills in the rest.
+    """
+    pytest.importorskip("sqlite_vec")
+
+    from docgraph import embed, hybrid
+
+    monkeypatch.setattr(hybrid, "VECTOR_GROUP_TARGET_BYTES", 10)
+    monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
+    monkeypatch.setattr(embed, "daemon_mode_forced", lambda: False)
+
+    vec = _fake_vector(embed.DIM)
+    calls: list[list[str]] = []
+
+    def counting_documents(texts: list[str]) -> list[list[float]] | None:
+        calls.append(list(texts))
+        if len(calls) == 3:
+            return None  # third group's embed fails
+        return [vec[:] for _t in texts]
+
+    monkeypatch.setattr(embed, "embed_documents", counting_documents)
+
+    nodes = [
+        Node(path="a.md", title="A", status=Status.active),
+        Node(path="b.md", title="B", status=Status.active),
+        Node(path="c.md", title="C", status=Status.active),
+    ]
+    bodies = {
+        "a.md": "alpha content for the first group of the build",
+        "b.md": "beta content for the second group of the build",
+        "c.md": "gamma content for the third group of the build",
+    }
+
+    be = HybridBackend(tmp_path / "idx.db")
+    be.index(nodes, bodies)
+
+    assert len(calls) == 3, f"expected exactly 3 embed calls (one per group), got {len(calls)}"
+
+    def _count(path: str) -> int:
+        row = be.con.execute("SELECT COUNT(*) FROM chunk_meta WHERE doc_path=?", (path,)).fetchone()
+        return cast(int, row[0])
+
+    assert _count("a.md") > 0, "group one must have committed"
+    assert _count("b.md") > 0, "group two must have committed"
+    assert _count("c.md") == 0, "group three's failed embed must leave it untouched"
+
+    row = be.con.execute("SELECT model_id, revision, dim FROM vec_meta").fetchone()
+    assert row is not None, "vec_meta must be written after the first group commits"
+    assert row[0] == embed.MODEL_ID
+
+    # A second build takes the incremental path (vec_meta now names the current
+    # model) and fills in only the still-missing document.
+    monkeypatch.setattr(embed, "embed_documents", _succeed_with(vec))
+    be.index(nodes, bodies)
+    assert _count("c.md") > 0, "second build must reach full coverage"
+
+
+def test_incremental_midway_group_failure_keeps_other_docs_prior_vectors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On the incremental path, a mid-way failure stops the loop.
+
+    Two documents change in the same build, each its own group. Whichever
+    group runs second fails — ``changed_docs`` is a set, so which document
+    that is varies by process hash seed, not test logic. The document whose
+    group already committed must keep its NEW content; the document whose
+    group was never reached because the loop stopped must keep its OLD
+    vectors — it must not simply be deleted because a sibling group failed.
+    """
+    pytest.importorskip("sqlite_vec")
+
+    from docgraph import embed, hybrid
+
+    monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
+    monkeypatch.setattr(embed, "daemon_mode_forced", lambda: False)
+
+    vec = _fake_vector(embed.DIM)
+    monkeypatch.setattr(embed, "embed_documents", _succeed_with(vec))
+
+    be = HybridBackend(tmp_path / "idx.db")
+    nodes = [
+        Node(path="a.md", title="A", status=Status.active),
+        Node(path="b.md", title="B", status=Status.active),
+    ]
+    old_bodies = {"a.md": "alpha content original", "b.md": "beta content original"}
+    be.index(nodes, dict(old_bodies))
+    old_hashes = {
+        path: hashlib.sha256(body.encode()).hexdigest()[:16] for path, body in old_bodies.items()
+    }
+
+    # Shrink the group target so each changed document gets its own group.
+    monkeypatch.setattr(hybrid, "VECTOR_GROUP_TARGET_BYTES", 10)
+
+    calls: list[list[str]] = []
+
+    def fail_second_group(texts: list[str]) -> list[list[float]] | None:
+        calls.append(list(texts))
+        if len(calls) == 2:
+            return None  # whichever group runs second fails
+        return [vec[:] for _t in texts]
+
+    monkeypatch.setattr(embed, "embed_documents", fail_second_group)
+
+    new_bodies = {
+        "a.md": "alpha content EDITED in this build",
+        "b.md": "beta content EDITED in this build",
+    }
+    be.index(nodes, new_bodies)
+
+    assert len(calls) == 2, f"expected exactly 2 embed calls (one per group), got {len(calls)}"
+
+    def current_hash(path: str) -> str:
+        row = be.con.execute(
+            "SELECT body_hash FROM chunk_meta WHERE doc_path=?", (path,)
+        ).fetchone()
+        assert row is not None
+        return cast(str, row[0])
+
+    new_hashes = {
+        path: hashlib.sha256(body.encode()).hexdigest()[:16] for path, body in new_bodies.items()
+    }
+
+    committed = [p for p in ("a.md", "b.md") if current_hash(p) == new_hashes[p]]
+    stale = [p for p in ("a.md", "b.md") if current_hash(p) == old_hashes[p]]
+
+    assert len(committed) == 1, f"exactly one document's group must have committed; got {committed}"
+    assert len(stale) == 1, (
+        f"the document whose group was never reached must keep its OLD vectors, "
+        f"not lose them: {stale}"
+    )
+    assert set(committed) | set(stale) == {"a.md", "b.md"}
+
+
+def test_orphan_purge_commits_even_when_every_embed_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The orphan purge is its own committed step, independent of embed outcome."""
+    pytest.importorskip("sqlite_vec")
+
+    import sqlite3
+
+    from docgraph import embed
+
+    vec = _fake_vector(embed.DIM)
+    monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
+    monkeypatch.setattr(embed, "daemon_mode_forced", lambda: False)
+    monkeypatch.setattr(embed, "embed_documents", _succeed_with(vec))
+
+    db_path = tmp_path / "idx.db"
+    be = HybridBackend(db_path)
+    be.index(
+        [Node(path="removed.md", title="Removed", status=Status.active)],
+        {"removed.md": "removed doc content"},
+    )
+    assert _vector_row_counts(be) == (1, 1)
+
+    monkeypatch.setattr(embed, "embed_documents", _fail_documents)
+
+    # "removed.md" drops out of the corpus; "active.md" is new and its embed fails.
+    be.index(
+        [Node(path="active.md", title="Active", status=Status.active)],
+        {"active.md": "active doc content"},
+    )
+
+    # Read back through a FRESH connection to confirm the purge actually
+    # committed to disk, not just to the in-memory transaction.
+    con = sqlite3.connect(str(db_path))
+    try:
+        removed_count = con.execute(
+            "SELECT COUNT(*) FROM chunk_meta WHERE doc_path=?", ("removed.md",)
+        ).fetchone()[0]
+        active_count = con.execute(
+            "SELECT COUNT(*) FROM chunk_meta WHERE doc_path=?", ("active.md",)
+        ).fetchone()[0]
+    finally:
+        con.close()
+
+    assert removed_count == 0, "orphan purge must commit even though the new doc's embed failed"
+    assert active_count == 0, "the failed embed must not have inserted anything for active.md"
+
+
+def test_search_completes_during_multi_group_build(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """search() must not block for the duration of a multi-group vector build.
+
+    The write lock is taken per-group, not for the whole build, so a search
+    that arrives while one group's embed is in flight must return promptly.
+    """
+    pytest.importorskip("sqlite_vec")
+
+    from docgraph import embed, hybrid
+
+    monkeypatch.setattr(hybrid, "VECTOR_GROUP_TARGET_BYTES", 10)
+    monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
+    monkeypatch.setattr(embed, "daemon_mode_forced", lambda: False)
+
+    vec = _fake_vector(embed.DIM)
+    first_group_started = threading.Event()
+    release_first_group = threading.Event()
+
+    def slow_first_group(texts: list[str]) -> list[list[float]]:
+        if not first_group_started.is_set():
+            first_group_started.set()
+            release_first_group.wait(timeout=5.0)
+        return [vec[:] for _t in texts]
+
+    monkeypatch.setattr(embed, "embed_documents", slow_first_group)
+
+    nodes = [
+        Node(path="a.md", title="A", status=Status.active),
+        Node(path="b.md", title="B", status=Status.active),
+    ]
+    bodies = {
+        "a.md": "alpha content group one has enough words to matter",
+        "b.md": "beta content group two has enough words to matter",
+    }
+
+    be = HybridBackend(tmp_path / "idx.db")
+
+    index_thread = threading.Thread(target=be.index, args=(nodes, bodies))
+    index_thread.start()
+    try:
+        assert first_group_started.wait(timeout=5.0), "first group must start embedding"
+
+        search_done = threading.Event()
+
+        def do_search() -> None:
+            be.search("alpha", statuses=None, limit=5)
+            search_done.set()
+
+        search_thread = threading.Thread(target=do_search)
+        search_thread.start()
+        search_completed_promptly = search_done.wait(timeout=2.0)
+        search_thread.join(timeout=5.0)
+
+        assert search_completed_promptly, (
+            "search blocked while a vector group embed was in flight; "
+            "the write lock must be per-group, not held for the whole build"
+        )
+    finally:
+        release_first_group.set()
+        index_thread.join(timeout=5.0)
+    assert not index_thread.is_alive()
+
+
+def test_failed_group_logs_document_paths_at_warning(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A failed group must log the document paths it covered, at warning level."""
+    pytest.importorskip("sqlite_vec")
+
+    from docgraph import embed
+
+    monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
+    monkeypatch.setattr(embed, "daemon_mode_forced", lambda: False)
+    monkeypatch.setattr(embed, "embed_documents", _fail_documents)
+
+    be = HybridBackend(tmp_path / "idx.db")
+    with caplog.at_level(logging.WARNING, logger="docgraph.hybrid"):
+        be.index(
+            [Node(path="failing.md", title="Failing", status=Status.active)],
+            {"failing.md": "content that will fail to embed"},
+        )
+
+    matches = [
+        record
+        for record in caplog.records
+        if record.levelno == logging.WARNING and "failing.md" in record.getMessage()
+    ]
+    assert matches, (
+        f"expected a warning log naming 'failing.md'; got records: "
+        f"{[record.getMessage() for record in caplog.records]}"
+    )
+
+
+def test_two_builds_cannot_interleave_their_group_writes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Releasing the write lock between groups must not let two builds interleave.
+
+    ``self._lock`` is now taken per group so search stays live during a long build.
+    A separate build lock keeps whole builds serialized, or two concurrent index()
+    calls could delete and insert each other's chunk rows mid-flight.
+    """
+    pytest.importorskip("sqlite_vec")
+
+    from docgraph import embed, hybrid
+
+    monkeypatch.setattr(hybrid, "VECTOR_GROUP_TARGET_BYTES", 10)
+    monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
+    monkeypatch.setattr(embed, "daemon_mode_forced", lambda: False)
+
+    vec = _fake_vector(embed.DIM)
+    first_build_started = threading.Event()
+    release_first_build = threading.Event()
+    second_build_entered_embed = threading.Event()
+
+    def gated_embed(texts: list[str]) -> list[list[float]]:
+        if not first_build_started.is_set():
+            first_build_started.set()
+            release_first_build.wait(timeout=5.0)
+        else:
+            second_build_entered_embed.set()
+        return [vec[:] for _t in texts]
+
+    monkeypatch.setattr(embed, "embed_documents", gated_embed)
+
+    nodes = [
+        Node(path="a.md", title="A", status=Status.active),
+        Node(path="b.md", title="B", status=Status.active),
+    ]
+    bodies = {
+        "a.md": "alpha content group one has enough words to matter",
+        "b.md": "beta content group two has enough words to matter",
+    }
+
+    be = HybridBackend(tmp_path / "idx.db")
+
+    first = threading.Thread(target=be.index, args=(nodes, bodies))
+    first.start()
+    try:
+        assert first_build_started.wait(timeout=5.0), "first build must start embedding"
+
+        second = threading.Thread(target=be.index, args=(nodes, bodies))
+        second.start()
+        try:
+            assert not second_build_entered_embed.wait(timeout=1.0), (
+                "a second build reached the embed path while the first was mid-build; "
+                "whole builds must stay serialized"
+            )
+        finally:
+            release_first_build.set()
+            second.join(timeout=10.0)
+        assert not second.is_alive()
+    finally:
+        release_first_build.set()
+        first.join(timeout=10.0)
+    assert not first.is_alive()
