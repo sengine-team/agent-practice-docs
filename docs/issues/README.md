@@ -75,6 +75,13 @@ can scope the fix without re-deriving it. See `TEMPLATE.md` (in this folder).
 
 ## Open issues
 
+- [2026-08-29 — Codex agents miss deferred docgraph tools, and worktree semantic indexing never
+  commits a vector](2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md)
+  (`active` / **Open**, High) — `using-docgraph` tells Codex to run `tool_search`, which the observed
+  host does not expose, so agents drop to the CLI. Separately, `CLIENT_REQUEST_TIMEOUT_SEC = 30.0`
+  collides with the daemon's own `EMBED_LOADER_WAIT_SEC = 300.0`, and `hybrid._index_locked` embeds
+  the whole corpus in one all-or-nothing call, so one timeout holds a worktree at zero vectors
+  forever.
 - [2026-08-27 — `writing standard --scope doc` returns a different shape on CLI than MCP](2026-08-27-writing-scope-doc-shapes-diverge-across-cli-and-mcp.md)
   (`active` / **Open**, Medium) — the addendum is folded into `body` on the CLI and
   separate over MCP, the freeze summary is `freeze_contract` (list) on one and

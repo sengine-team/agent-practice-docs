@@ -22,6 +22,26 @@ Level: I1
 
 ## What matters now
 
+- **The 2026-08-29 issue is fixed on `fix/deferred-discovery-and-worktree-semantic-vectors`,
+  and the fix is breaking.** Two independent defects: `using-docgraph` told Codex to run
+  `tool_search`, which the observed host does not expose, so agents dropped to the CLI; and
+  the embedding path abandoned work the daemon was still doing, then discarded vectors when
+  it did. The daemon now answers busy instead of holding a connection, client budgets scale
+  with the request, and the hybrid index commits vectors group by group and never deletes
+  before it holds replacements. Search responses carry the backend that served them.
+  Full suite 1242 passed / 3 skipped; ruff, format and basedpyright clean.
+
+  **Two breaking changes gate rollout.** `PROTOCOL_VERSION` is `"4"`, which changes the
+  socket path, and the search result is now an envelope rather than a flat list. Both reach
+  a container only on reinstall. Reverting restores `"3"` and the old socket path, so a
+  rolled-back client never reaches a `"4"` daemon and both can run in the fleet at once; the
+  cost is a resident `"4"` daemon holding VRAM nothing will use, so a rollback includes
+  stopping it. See the
+  [issue](../issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md),
+  [spec](../specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md) and
+  [plan](../plans/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md), and the
+  [rollback runbook](../runbooks/2026-08-30-rolling-back-the-0-10-0-breaking-release.md).
+
 - **Version 0.9.6 clears the open issue backlog and lands two fixes that sat
   unmerged for two weeks.** Full serial suite: 1188 passed, 3 skipped. `make ci`
   passes, including both MCP startup smokes and the semantic smoke.

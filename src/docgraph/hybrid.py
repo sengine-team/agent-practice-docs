@@ -17,18 +17,43 @@ import logging
 import sqlite3
 import struct
 import threading
+import time
 from pathlib import Path
-from typing import Protocol, cast
+from typing import TYPE_CHECKING, Protocol, cast
 
 from docgraph import embed as _embed
-from docgraph.backend import SQLITE_BUSY_TIMEOUT_MS, fts_query
+from docgraph.backend import SQLITE_BUSY_TIMEOUT_MS, RetrievalReport, fts_query
 from docgraph.chunk import chunk_doc
 from docgraph.model import Node
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
 
 logger = logging.getLogger(__name__)
 
 _ALPHA = 0.5  # BM25 weight in fusion (1-α = vec weight)
 _EPS = 1e-9
+
+# Reasons for the two search-time paths that fall back to BM25 without raising or logging a
+# warning of their own (embed.record_serving_fallback is not called on either). Named here so
+# the retrieval report can distinguish them from each other and from every other fallback.
+_REASON_EMBEDDINGS_UNAVAILABLE = "embeddings unavailable"
+_REASON_VECTOR_MATCHED_NOTHING = "vector search matched no chunks"
+
+# Target combined UTF-8 byte size of one embedding-request group. A document's
+# chunks are never split across groups — one whose own chunks exceed this on
+# their own become a (larger) solo group. Measured on an RTX 3070 Ti: one
+# ~262144-byte group (~292 markdown-sized chunks) embeds in ~2.2s, so a build
+# keeps committing progress and releasing the write lock at a steady cadence
+# instead of embedding an entire multi-hundred-node corpus in one uninterrupted
+# call.
+VECTOR_GROUP_TARGET_BYTES = 262144
+
+# Upper bound on the whole vector build (every group combined), independent of
+# any per-request embed timeout underneath it. Once exceeded, the loop stops
+# committing further groups instead of extending the build group by group
+# against a persistently busy daemon; whatever already committed is kept.
+BUILD_DEADLINE_SEC = 1800.0
 
 
 class _SqliteVecModule(Protocol):
@@ -62,12 +87,43 @@ def _embedding_validation_error(vecs: list[list[float]] | None, expected_count: 
     return None
 
 
+def _group_documents_for_embedding(
+    doc_order: Sequence[str],
+    doc_chunks: Mapping[str, Sequence[tuple[str | None, str]]],
+    target_bytes: int,
+) -> list[list[str]]:
+    """Partition documents needing embedding into groups under ``target_bytes`` each.
+
+    A document is never split across two groups: one whose own chunk text
+    already exceeds ``target_bytes`` becomes a (larger) solo group.
+    """
+    groups: list[list[str]] = []
+    current: list[str] = []
+    current_bytes = 0
+    for path in doc_order:
+        doc_bytes = sum(len(text.encode()) for _heading, text in doc_chunks[path])
+        if current and current_bytes + doc_bytes > target_bytes:
+            groups.append(current)
+            current = []
+            current_bytes = 0
+        current.append(path)
+        current_bytes += doc_bytes
+    if current:
+        groups.append(current)
+    return groups
+
+
 class HybridBackend:
     """IndexBackend that combines FTS5 BM25 with sqlite-vec KNN retrieval."""
 
     def __init__(self, db_path: Path | str, alpha: float = _ALPHA) -> None:
         self.alpha = alpha
         self._lock = threading.RLock()
+        # Serializes whole builds against each other. Distinct from _lock, which guards
+        # the connection and is released between vector groups so search stays live
+        # during a long build. Without this, two concurrent index() calls could
+        # interleave their group writes.
+        self._build_lock = threading.Lock()
         self.con = sqlite3.connect(
             str(db_path), timeout=SQLITE_BUSY_TIMEOUT_MS / 1000, check_same_thread=False
         )
@@ -127,6 +183,73 @@ class HybridBackend:
         )
         self.con.commit()
 
+    def _purge_orphan_vectors(self, current_paths: set[str]) -> None:
+        """Delete chunk_meta/chunks_vec rows for documents no longer in the index.
+
+        Committed on its own: this must run regardless of any embed outcome in
+        the vector group loop, since purging a deleted document's chunks needs
+        no vectors.
+        """
+        if current_paths:
+            placeholders = ",".join("?" for _ in current_paths)
+            orphan_rows = self.con.execute(
+                f"SELECT chunk_id FROM chunk_meta WHERE doc_path NOT IN ({placeholders})",
+                list(current_paths),
+            ).fetchall()
+            for (cid,) in orphan_rows:
+                self.con.execute("DELETE FROM chunks_vec WHERE chunk_id=?", (cid,))
+            self.con.execute(
+                f"DELETE FROM chunk_meta WHERE doc_path NOT IN ({placeholders})",
+                list(current_paths),
+            )
+        else:
+            orphan_rows = self.con.execute("SELECT chunk_id FROM chunk_meta").fetchall()
+            for (cid,) in orphan_rows:
+                self.con.execute("DELETE FROM chunks_vec WHERE chunk_id=?", (cid,))
+            self.con.execute("DELETE FROM chunk_meta")
+        self.con.commit()
+
+    def _replace_group_vectors(
+        self,
+        group_paths: list[str],
+        group_chunk_metas: list[tuple[str, str | None, str]],
+        vecs: list[list[float]],
+    ) -> None:
+        """Delete then insert one embedding group's chunk rows.
+
+        Caller holds ``self._lock`` and commits — this must only ever be
+        called after the group's embed vectors have already been validated,
+        so a delete never runs without its replacement rows in hand.
+        """
+        for path in group_paths:
+            ids = [
+                row[0]
+                for row in self.con.execute(
+                    "SELECT chunk_id FROM chunk_meta WHERE doc_path=?", (path,)
+                )
+            ]
+            for cid in ids:
+                self.con.execute("DELETE FROM chunks_vec WHERE chunk_id=?", (cid,))
+            self.con.execute("DELETE FROM chunk_meta WHERE doc_path=?", (path,))
+        for (doc_path, heading, bh), vec in zip(group_chunk_metas, vecs):
+            cur = self.con.execute(
+                "INSERT INTO chunk_meta(doc_path, heading, body_hash) VALUES (?,?,?)",
+                (doc_path, heading, bh),
+            )
+            cid = cur.lastrowid
+            self.con.execute(
+                "INSERT INTO chunks_vec(chunk_id, embedding) VALUES (?,?)",
+                (cid, _pack(vec)),
+            )
+
+    def _write_vec_meta(self) -> None:
+        """Upsert the single vec_meta row naming the current model. Caller commits."""
+        self.con.execute("DELETE FROM vec_meta")
+        self.con.execute(
+            "INSERT INTO vec_meta(model_id, revision, dim) VALUES (?,?,?)",
+            (_embed.MODEL_ID, _embed.model_revision(), _embed.DIM),
+        )
+
     def _needs_rebuild_vec(self) -> bool:
         """Return True if vec tables need rebuilding (model/revision mismatch)."""
         if not _embed.is_available():
@@ -155,10 +278,28 @@ class HybridBackend:
     # ------------------------------------------------------------------
 
     def index(self, nodes: list[Node], bodies: dict[str, str]) -> None:
-        with self._lock:
+        with self._build_lock:
             self._index_locked(nodes, bodies)
 
     def _index_locked(self, nodes: list[Node], bodies: dict[str, str]) -> None:
+        """Write the FTS and vector indexes.
+
+        Despite the name, ``self._lock`` is no longer held for the whole
+        build: only the FTS rebuild and each individual vector group take it,
+        one commit at a time. ``search()`` takes the same lock, so holding it
+        across every group of a large corpus (each of which may itself retry
+        against a busy daemon) would block all search on this backend for the
+        duration of the build. A search that runs between two groups still
+        sees a fully consistent index — just one whose vectors are partially
+        updated. ``index()`` holds ``self._build_lock`` instead, so two builds
+        still cannot interleave.
+
+        The one visible window is a ``rebuild_all``: between dropping the vector
+        tables and the first group's commit, a concurrent search finds no vectors
+        and serves BM25. That is acceptable because ``rebuild_all`` only runs when
+        the stored vectors are absent or were built by a different model, so they
+        were never usable for that search anyway.
+        """
         fts_rows = [
             (
                 n.path,
@@ -170,24 +311,24 @@ class HybridBackend:
             for n in nodes
         ]
 
-        rebuild_all = False
-        changed_docs: set[str] = set()
         current_paths = {n.path for n in nodes}
-        texts_to_embed: list[str] = []
-        chunk_metas: list[tuple[str, str | None, str]] = []
-
         vector_available = _embed.is_available()
 
-        # Gather changed chunks using read-only queries, then embed before opening
-        # write transactions. This keeps cross-process SQLite locks short.
+        rebuild_all = False
+        changed_docs: set[str] = set()
+        doc_chunks: dict[str, list[tuple[str | None, str]]] = {}
+        doc_order: list[str] = []
+
+        # Gather changed chunks using read-only queries; embedding itself
+        # happens later, one group at a time, so this pass never blocks on
+        # the daemon.
         if vector_available:
             rebuild_all = self._needs_rebuild_vec()
             if rebuild_all:
                 for n in nodes:
                     body = bodies.get(n.path, "")
-                    for heading, text in chunk_doc(body):
-                        texts_to_embed.append(text)
-                        chunk_metas.append((n.path, heading, _body_hash(text)))
+                    doc_chunks[n.path] = chunk_doc(body)
+                    doc_order.append(n.path)
             else:
                 all_doc_sections: dict[str, list[tuple[str | None, str]]] = {}
                 for n in nodes:
@@ -212,95 +353,103 @@ class HybridBackend:
                             changed_docs.add(n.path)
 
                 for path in changed_docs:
-                    for heading, text in all_doc_sections[path]:
-                        texts_to_embed.append(text)
-                        chunk_metas.append((path, heading, _body_hash(text)))
+                    doc_chunks[path] = all_doc_sections[path]
+                    doc_order.append(path)
 
-        vecs = _embed.embed_documents(texts_to_embed) if texts_to_embed else None
-        if texts_to_embed:
-            validation_error = _embedding_validation_error(vecs, len(chunk_metas))
+        # 1. FTS5 (always) — one locked, committed step.
+        with self._lock:
+            self.con.execute("DELETE FROM docs")
+            self.con.executemany(
+                "INSERT INTO docs(path, status, title, terms, body) VALUES (?,?,?,?,?)", fts_rows
+            )
+            self.con.commit()
+
+        if not vector_available:
+            return
+
+        if rebuild_all:
+            with self._lock:
+                self._drop_vec_tables()
+        else:
+            # Own committed step, run unconditionally: purging a deleted
+            # document's chunks needs no vectors, so it must not be skipped
+            # by a failure in the embedding loop below.
+            with self._lock:
+                self._purge_orphan_vectors(current_paths)
+
+        groups = _group_documents_for_embedding(doc_order, doc_chunks, VECTOR_GROUP_TARGET_BYTES)
+
+        vec_meta_written = False
+        deadline = time.monotonic() + BUILD_DEADLINE_SEC
+        for group_paths in groups:
+            if time.monotonic() > deadline:
+                logger.warning(
+                    "hybrid vector build exceeded its %.0fs deadline; %d document(s) "
+                    "left stale: %s",
+                    BUILD_DEADLINE_SEC,
+                    len(group_paths),
+                    ", ".join(group_paths),
+                )
+                break
+
+            group_chunk_metas: list[tuple[str, str | None, str]] = []
+            group_texts: list[str] = []
+            for path in group_paths:
+                for heading, text in doc_chunks[path]:
+                    group_texts.append(text)
+                    group_chunk_metas.append((path, heading, _body_hash(text)))
+
+            vecs = _embed.embed_documents(group_texts) if group_texts else []
+            validation_error = _embedding_validation_error(vecs, len(group_chunk_metas))
             if validation_error is not None:
+                logger.warning(
+                    "hybrid document embedding invalid (%s); leaving prior vectors "
+                    "unchanged for %d document(s): %s",
+                    validation_error,
+                    len(group_paths),
+                    ", ".join(group_paths),
+                )
                 if _embed.daemon_mode_forced():
                     raise _embed.SemanticDaemonError(validation_error)
-                logger.warning(
-                    "hybrid document embedding invalid (%s); skipping vector inserts",
-                    validation_error,
-                )
                 _embed.record_serving_fallback(validation_error)
-                vecs = None
+                break  # stop the loop; every remaining group stays untouched
 
-        # 1. FTS5 (always)
-        self.con.execute("DELETE FROM docs")
-        self.con.executemany(
-            "INSERT INTO docs(path, status, title, terms, body) VALUES (?,?,?,?,?)", fts_rows
-        )
+            # _embedding_validation_error only returns None (no error) when
+            # vecs is a populated list, so this is never actually None here.
+            assert vecs is not None
+            with self._lock:
+                self._replace_group_vectors(group_paths, group_chunk_metas, vecs)
+                if rebuild_all and not vec_meta_written:
+                    # Name the current model as soon as the FIRST group
+                    # commits, not at the end. That is what lets a fresh
+                    # worktree converge: once vec_meta matches the current
+                    # model, _needs_rebuild_vec() is False on the next build,
+                    # so it takes the incremental path above and fills in
+                    # only the documents whose stored chunk count still
+                    # doesn't match — instead of restarting the whole corpus
+                    # from scratch on every retry.
+                    self._write_vec_meta()
+                    vec_meta_written = True
+                self.con.commit()
 
-        # 2. Vector index (only when semantic embeddings are available)
-        if vector_available:
-            if rebuild_all:
-                self._drop_vec_tables()
-            else:
-                for path in changed_docs:
-                    ids = [
-                        row[0]
-                        for row in self.con.execute(
-                            "SELECT chunk_id FROM chunk_meta WHERE doc_path=?", (path,)
-                        )
-                    ]
-                    for cid in ids:
-                        self.con.execute("DELETE FROM chunks_vec WHERE chunk_id=?", (cid,))
-                    self.con.execute("DELETE FROM chunk_meta WHERE doc_path=?", (path,))
-
-                # Purge chunks for docs no longer in the index
-                if current_paths:
-                    orphan_rows = self.con.execute(
-                        "SELECT chunk_id FROM chunk_meta WHERE doc_path NOT IN ({})".format(
-                            ",".join("?" for _ in current_paths)
-                        ),
-                        list(current_paths),
-                    ).fetchall()
-                    for (cid,) in orphan_rows:
-                        self.con.execute("DELETE FROM chunks_vec WHERE chunk_id=?", (cid,))
-                    self.con.execute(
-                        "DELETE FROM chunk_meta WHERE doc_path NOT IN ({})".format(
-                            ",".join("?" for _ in current_paths)
-                        ),
-                        list(current_paths),
-                    )
-                else:
-                    orphan_rows = self.con.execute("SELECT chunk_id FROM chunk_meta").fetchall()
-                    for (cid,) in orphan_rows:
-                        self.con.execute("DELETE FROM chunks_vec WHERE chunk_id=?", (cid,))
-                    self.con.execute("DELETE FROM chunk_meta")
-
-            if vecs is not None:
-                for (doc_path, heading, bh), vec in zip(chunk_metas, vecs):
-                    cur = self.con.execute(
-                        "INSERT INTO chunk_meta(doc_path, heading, body_hash) VALUES (?,?,?)",
-                        (doc_path, heading, bh),
-                    )
-                    cid = cur.lastrowid
-                    self.con.execute(
-                        "INSERT INTO chunks_vec(chunk_id, embedding) VALUES (?,?)",
-                        (cid, _pack(vec)),
-                    )
-
-            # Upsert vec_meta
-            self.con.execute("DELETE FROM vec_meta")
-            self.con.execute(
-                "INSERT INTO vec_meta(model_id, revision, dim) VALUES (?,?,?)",
-                (_embed.MODEL_ID, _embed.model_revision(), _embed.DIM),
-            )
-
-        self.con.commit()
+        if not vec_meta_written:
+            with self._lock:
+                self._write_vec_meta()
+                self.con.commit()
 
     def search(self, query: str, statuses: list[str] | None, limit: int) -> list[tuple[str, float]]:
+        rows, _report = self.search_with_report(query, statuses, limit)
+        return rows
+
+    def search_with_report(
+        self, query: str, statuses: list[str] | None, limit: int
+    ) -> tuple[list[tuple[str, float]], RetrievalReport]:
         with self._lock:
             return self._search_locked(query, statuses, limit)
 
     def _search_locked(
         self, query: str, statuses: list[str] | None, limit: int
-    ) -> list[tuple[str, float]]:
+    ) -> tuple[list[tuple[str, float]], RetrievalReport]:
         _embed.record_serving_fallback(None)
         # --- BM25 (always) ---
         sql = (
@@ -323,7 +472,7 @@ class HybridBackend:
             bm25_raw = []
 
         if not _embed.is_available():
-            return bm25_raw[:limit]
+            return bm25_raw[:limit], RetrievalReport("lexical", _REASON_EMBEDDINGS_UNAVAILABLE)
 
         # --- Vector KNN ---
         try:
@@ -333,22 +482,23 @@ class HybridBackend:
                 raise
             logger.warning("hybrid vector search failed (%s); returning BM25 results", exc)
             _embed.record_serving_fallback(str(exc))
-            return bm25_raw[:limit]
+            return bm25_raw[:limit], RetrievalReport("lexical", str(exc))
         except Exception as exc:
             logger.warning("hybrid vector search failed (%s); returning BM25 results", exc)
             _embed.record_serving_fallback(str(exc))
-            return bm25_raw[:limit]
+            return bm25_raw[:limit], RetrievalReport("lexical", str(exc))
 
         if qvec is None:
-            _embed.record_serving_fallback("embed_query returned no result")
-            return bm25_raw[:limit]
+            reason = "embed_query returned no result"
+            _embed.record_serving_fallback(reason)
+            return bm25_raw[:limit], RetrievalReport("lexical", reason)
         if len(qvec) != _embed.DIM:
             msg = f"query embedding has dimension {len(qvec)}, expected {_embed.DIM}"
             if _embed.daemon_mode_forced():
                 raise _embed.SemanticDaemonError(msg)
             logger.warning("hybrid query embedding invalid (%s); returning BM25 results", msg)
             _embed.record_serving_fallback(msg)
-            return bm25_raw[:limit]
+            return bm25_raw[:limit], RetrievalReport("lexical", msg)
 
         try:
             knn_rows = self.con.execute(
@@ -358,12 +508,12 @@ class HybridBackend:
         except Exception as exc:
             logger.warning("hybrid vector search failed (%s); returning BM25 results", exc)
             _embed.record_serving_fallback(str(exc))
-            return bm25_raw[:limit]
+            return bm25_raw[:limit], RetrievalReport("lexical", str(exc))
 
         # Map chunk_id → doc_path, keep best (min distance = max similarity) per doc
         chunk_ids = [row[0] for row in knn_rows]
         if not chunk_ids:
-            return bm25_raw[:limit]
+            return bm25_raw[:limit], RetrievalReport("lexical", _REASON_VECTOR_MATCHED_NOTHING)
 
         id_to_dist: dict[int, float] = {row[0]: row[1] for row in knn_rows}
 
@@ -402,7 +552,7 @@ class HybridBackend:
         all_paths = set(bm25_dict) | set(doc_best_sim)
 
         if not all_paths:
-            return []
+            return [], RetrievalReport("hybrid", None)
 
         # Min-max normalize BM25 (already negated → higher = better)
         bm25_vals = list(bm25_dict.values()) + [
@@ -424,4 +574,4 @@ class HybridBackend:
             fused.append((path, score))
 
         fused.sort(key=lambda x: x[1], reverse=True)
-        return fused[:limit]
+        return fused[:limit], RetrievalReport("hybrid", None)

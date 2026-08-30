@@ -281,13 +281,25 @@ _serving_fallback: str | None = None
 
 
 def record_serving_fallback(message: str | None) -> None:
-    """Record or clear the most recent server-side serving fallback reason."""
+    """Record or clear the most recent server-side serving fallback reason.
+
+    PROCESS-GLOBAL, and deliberately so: ``status`` reports the last serving trouble this
+    process saw, whichever repository caused it. Do NOT use this to describe a specific query.
+    One variable is shared by every repository's backend through ``LazyTools``, and a
+    concurrent search can overwrite it between another caller's search and its read, which
+    would attribute one query's degradation to another. A per-query answer comes from the
+    backend's own search call, which returns its retrieval report alongside the rows.
+    """
     global _serving_fallback
     _serving_fallback = message
 
 
 def last_serving_fallback() -> str | None:
-    """Most recent server-side serving fallback reason, or None when serving is healthy."""
+    """Most recent server-side serving fallback reason, or None when serving is healthy.
+
+    Process-global. See ``record_serving_fallback`` for why this must not be read as the
+    answer for a particular query.
+    """
     return _serving_fallback
 
 

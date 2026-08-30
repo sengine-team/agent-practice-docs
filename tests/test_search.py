@@ -2,12 +2,13 @@ from pathlib import Path
 
 import pytest
 
+from docgraph.backend import RetrievalReport
 from docgraph.config import Config
 from docgraph.graph import Graph
 from docgraph.indexer import Index, build_index
 from docgraph.model import Node, Status
-from docgraph.search import build_search_rows, search_docs
-from tests.conftest import make_git_repo
+from docgraph.search import build_search_rows, search_docs, search_docs_with_report
+from tests.conftest import json_list, json_object, make_git_repo
 
 
 def _repo(tmp_path: Path) -> Path:
@@ -122,14 +123,15 @@ def test_compact_and_agent_index_rows_carry_audience(tmp_path: Path):
     )
     idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
     for view in ("compact", "agent_index"):
-        hits = search_docs(idx, "reader state", view=view)
+        hits, report = search_docs_with_report(idx, "reader state", view=view)
         a = next(h for h in hits if h.path == "docs/a.md")
         b = next(h for h in hits if h.path == "docs/b.md")
         assert a.audience == "reference"
         assert b.audience is None
-        rows = build_search_rows(hits, view, idx.reindexed_at)
-        row_a = next(r for r in rows if r["path"] == "docs/a.md")
-        row_b = next(r for r in rows if r["path"] == "docs/b.md")
+        envelope = build_search_rows(hits, view, idx.reindexed_at, report)
+        rows = json_list(envelope["results"])
+        row_a = json_object(next(r for r in rows if json_object(r)["path"] == "docs/a.md"))
+        row_b = json_object(next(r for r in rows if json_object(r)["path"] == "docs/b.md"))
         assert row_a["audience"] == "reference"
         assert row_b["audience"] is None
 
@@ -145,9 +147,10 @@ def test_snippet_row_carries_audience_for_parity(tmp_path: Path):
         },
     )
     idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
-    hits = search_docs(idx, "reader state", view="snippet")
-    rows = build_search_rows(hits, "snippet", idx.reindexed_at)
-    row = next(r for r in rows if r["path"] == "docs/a.md")
+    hits, report = search_docs_with_report(idx, "reader state", view="snippet")
+    envelope = build_search_rows(hits, "snippet", idx.reindexed_at, report)
+    rows = json_list(envelope["results"])
+    row = json_object(next(r for r in rows if json_object(r)["path"] == "docs/a.md"))
     assert row["audience"] == "reference"
 
 
@@ -187,16 +190,45 @@ def test_views_share_hits_and_order(tmp_path: Path):
         assert [h.path for h in search_docs(idx, "reader state", view=view)] == base
 
 
+def test_envelope_present_for_every_view_including_zero_hits(tmp_path: Path) -> None:
+    """The retrieval envelope wraps ``results`` in all three views, even with no hits.
+
+    Per-row fields can't label a response that has no rows, so the envelope is what lets an
+    agent tell "degraded, found nothing" apart from "healthy, no such document".
+    """
+    repo = _repo(tmp_path)
+    idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
+    for view in ("snippet", "compact", "agent_index"):
+        # A kind no doc has: filtered out post-search regardless of which backend ran, so
+        # this is zero-hits by construction rather than by hoping a vector backend (which
+        # always returns its k nearest neighbours) finds nothing for a nonsense query.
+        hits, report = search_docs_with_report(
+            idx, "reader state", view=view, kinds=["no-such-kind-anywhere"]
+        )
+        envelope = build_search_rows(hits, view, idx.reindexed_at, report)
+        assert set(envelope) == {"retrieval", "results"}
+        assert envelope["results"] == []
+        retrieval = json_object(envelope["retrieval"])
+        assert retrieval["backend"] in ("hybrid", "lexical")
+
+
 class _ScoredBackend:
     def index(self, nodes: list[Node], bodies: dict[str, str]) -> None:
         pass
 
     def search(self, query: str, statuses: list[str] | None, limit: int) -> list[tuple[str, float]]:
-        return [
+        rows, _report = self.search_with_report(query, statuses, limit)
+        return rows
+
+    def search_with_report(
+        self, query: str, statuses: list[str] | None, limit: int
+    ) -> tuple[list[tuple[str, float]], RetrievalReport]:
+        rows = [
             ("low.md", 0.1),
             ("high.md", 0.9),
             ("retired.md", 1.0),
         ]
+        return rows, RetrievalReport("lexical", None)
 
 
 def test_search_sorts_active_hits_by_descending_score(tmp_path: Path) -> None:

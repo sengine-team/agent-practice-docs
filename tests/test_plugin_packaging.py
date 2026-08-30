@@ -305,6 +305,10 @@ def test_plugin_copies_using_docgraph_deferred_discovery_contract(
         assert "fall back to the `docgraph` cli only when discovery" in text
         assert "reach for this section only after step 2 of the discovery gate" in text
 
+        # Discovery names a capability, not one tool: the Codex execution
+        # wrapper's `ALL_TOOLS` array must survive packaging for both hosts.
+        assert "all_tools" in text, f"{host}/{mode} lost the ALL_TOOLS mechanism"
+
 
 def test_validate_skill_payload_rejects_missing_process_docs(tmp_path: Path) -> None:
     plugin_root = tmp_path / "plugin"

@@ -33,6 +33,13 @@ with MCP and CLI at parity.
   `agent_index` (adds the Agent Index map + headings, no prose body).
   `max_snippet_chars` caps the snippet window. `src/docgraph/search.py` owns the
   shared view builders.
+- **The result is an envelope, not a bare list.** Every view returns
+  `{"retrieval": {"backend", "degraded_reason"}, "results": [...]}`. `backend` is
+  `hybrid` only when the vector path contributed to the ranking; every other outcome
+  reports `lexical` with `degraded_reason` naming why. The envelope carries the label
+  even when `results` is empty, which a per-row field could not, and that empty
+  degraded case is the one an agent most misreads as "no such document exists". See
+  [MCP / CLI parity](mcp-cli-parity.md).
 - **`get_doc` / `docgraph_show` body modes.** `body_mode = none | agent_index |
   headings | agent_index+headings | section` (with `heading`) | `range` (with
   `start_line`/`end_line`) | `full`. The parser gains a **heading substrate** so

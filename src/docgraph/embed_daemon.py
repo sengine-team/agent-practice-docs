@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime
 import hashlib
 import json
 import logging
 import os
+import random
 import secrets
 import signal
 import socket
@@ -16,13 +18,14 @@ import sys
 import tempfile
 import threading
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, BinaryIO, cast
 
 from docgraph import embed
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Generator, Sequence
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +35,14 @@ logger = logging.getLogger(__name__)
 # digest partition leaves a stale-protocol daemon to idle-exit rather than serving a client that
 # would never see the model load. (The "2" bump was the socket-identity digest change: normalized
 # device policy + the DOCGRAPH_EMBED_SOCKET_ID pin.)
-PROTOCOL_VERSION = "3"
+# Bumped to "4" for the busy-reply wire contract: a slow-loading embed op now answers within
+# SERVER_BUSY_WAIT_SEC with an honest ``{"ok": False, "busy": True, ...}`` envelope instead of
+# holding the connection open for up to EMBED_LOADER_WAIT_SEC, and ``_request_once`` returns a
+# small result object instead of collapsing every non-ok reply to bare ``None``. A pre-bump ("3")
+# client cannot parse a busy envelope and would misread it as an empty response, so the two must
+# not rendezvous — the digest partition leaves a stale-protocol daemon to idle-exit rather than
+# serving a client that would never understand a busy reply.
+PROTOCOL_VERSION = "4"
 DEFAULT_IDLE_TTL_SEC = 300.0
 STARTUP_TIMEOUT_SEC = 30.0
 CLIENT_REQUEST_TIMEOUT_SEC = 30.0
@@ -41,6 +51,31 @@ DAEMON_CONTROL_TIMEOUT_SEC = 2.0
 # Bound for an embed op to wait on the background model loader; > a cold load so the one
 # shared model can finish loading instead of the op racing an unfinished load.
 EMBED_LOADER_WAIT_SEC = 300.0
+# Server-side budget for one embed op to (a) acquire _model_lock and (b) see the loader reach
+# a terminal state, split across both waits. Bounds the connection well inside a client's
+# request timeout so a client that gives up sees an honest busy reply instead of a live socket
+# that never answers — the production failure this file fixes.
+SERVER_BUSY_WAIT_SEC = 2.0
+# Size-scaled client socket-read budget for one embed_query/embed_documents frame:
+# clamp(BASE + bytes/BYTES_PER_SEC, MIN, MAX). A flat CLIENT_REQUEST_TIMEOUT_SEC starved a
+# large document batch into a false "busy" classification; control ops (status/ensure/shutdown)
+# keep the flat timeout since their frames never scale with a document batch.
+EMBED_REQUEST_BASE_SEC = 15.0
+EMBED_REQUEST_BYTES_PER_SEC = 8192.0
+EMBED_REQUEST_MIN_SEC = 30.0
+EMBED_REQUEST_MAX_SEC = 300.0
+# Overall wall-clock budget for a client's busy-retry loop (sleep-and-retry on a busy daemon
+# reply, with exponential backoff and jitter) before giving up and raising DaemonBusyError.
+# Documents get the long budget: an index build is background work and would rather wait than
+# lose a group. A QUERY does not, because embed_query sits on the interactive search path and a
+# ten-minute hang there is worse than a lexical answer — the caller degrades to BM25 instead.
+EMBED_REQUEST_DEADLINE_SEC = 600.0
+EMBED_QUERY_DEADLINE_SEC = 60.0
+# Ceiling on one busy-retry backoff sleep. Without it the doubling reaches ~17 minutes by the
+# tenth attempt, so a single sleep would overshoot the deadline it is meant to respect.
+BUSY_RETRY_MAX_SLEEP_SEC = 30.0
+# Timeout for probe_embedding()'s single no-retry embed_query round trip.
+PROBE_TIMEOUT_SEC = 10.0
 MAX_REQUEST_BYTES = 1_048_576
 MAX_RESPONSE_BYTES = 67_108_864
 MAX_METADATA_BYTES = 16_384
@@ -67,6 +102,26 @@ class DaemonBusyError(RuntimeError):
 
 class DaemonRequestTooLargeError(ValueError):
     """An outbound daemon frame cannot fit within the protocol request bound."""
+
+
+@dataclass(frozen=True, slots=True)
+class _RequestOutcome:
+    """The parsed result of one ``_request_once`` round trip, replacing the old contract where
+    every non-ok reply (busy, error, or an empty line) collapsed to bare ``None`` — discarding
+    the daemon's own error text and making a busy signal unreachable by any caller.
+
+    Exactly one of the following describes a given instance: ``ok`` true carries ``result``;
+    ``busy`` true carries ``retry_after_sec`` and ``state`` (a live daemon that cannot answer
+    yet, not a failure); otherwise ``error`` carries the daemon's own error text, or a
+    client-side reason when the socket produced no parseable envelope at all.
+    """
+
+    ok: bool
+    result: object | None = None
+    busy: bool = False
+    retry_after_sec: float | None = None
+    state: str | None = None
+    error: str | None = None
 
 
 # --- background model loader (runs inside the daemon process only) ---
@@ -249,6 +304,50 @@ def _wait_for_loader(timeout_sec: float) -> tuple[str, str | None]:
         if time.monotonic() >= deadline:
             return state, error
         time.sleep(0.05)
+
+
+def _busy_response(state: str) -> JsonObject:
+    """Busy envelope for an embed op that could not reach a ready model within
+    ``SERVER_BUSY_WAIT_SEC``. The daemon is alive; a client should back off and retry rather
+    than treat this as a failure (see ``request``'s and ``request_document_embeddings``'s busy
+    retry loops).
+    """
+    return {"ok": False, "busy": True, "state": state, "retry_after_sec": SERVER_BUSY_WAIT_SEC}
+
+
+@contextlib.contextmanager
+def _model_ready_for_encode(budget_sec: float) -> Generator[str | None]:
+    """Bounded replacement for ``with _model_lock: _wait_for_loader(EMBED_LOADER_WAIT_SEC)``.
+
+    Tries to take ``_model_lock`` within ``budget_sec``, then waits for the loader within the
+    SAME remaining budget — the two waits share one deadline rather than each getting the full
+    budget. This exists because the unconditional 300s-bound ``_wait_for_loader`` wait used to
+    run under ``_model_lock`` inside the 30s-bounded client request: the server would block for
+    up to five minutes while the client had already given up and misread the still-live socket
+    as busy. That production failure is why this budget is ``SERVER_BUSY_WAIT_SEC``, far inside
+    any client timeout, rather than ``EMBED_LOADER_WAIT_SEC``.
+
+    Yields ``None`` with ``_model_lock`` HELD for the caller's encode span, preserving the
+    one-shared-model invariant (never encode without the lock); the lock is released when the
+    ``with`` block exits. Yields the loader's non-ready ``state`` with the lock ALREADY
+    RELEASED when either wait expires — the caller must not encode in that branch, since it
+    never receives the lock.
+    """
+    deadline = time.monotonic() + budget_sec
+    if not _model_lock.acquire(timeout=budget_sec):
+        state, _error = _loader_snapshot()
+        yield state
+        return
+    remaining = max(0.0, deadline - time.monotonic())
+    state, _error = _wait_for_loader(remaining)
+    if state != "ready":
+        _model_lock.release()
+        yield state
+        return
+    try:
+        yield None
+    finally:
+        _model_lock.release()
 
 
 _DEFAULT_MODEL_IDLE_SEC = 900.0
@@ -615,6 +714,130 @@ def ensure_daemon(path: Path | None = None) -> None:
             fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
 
 
+def _embed_request_max_sec() -> float:
+    """Upper clamp for the size-scaled embed-request client budget; env-overridable."""
+    raw = os.environ.get("DOCGRAPH_EMBED_REQUEST_MAX_SEC")
+    if raw is None:
+        return EMBED_REQUEST_MAX_SEC
+    try:
+        return max(EMBED_REQUEST_MIN_SEC, float(raw))
+    except ValueError:
+        logger.warning(
+            "embed daemon: unparseable DOCGRAPH_EMBED_REQUEST_MAX_SEC=%r — using default %.0fs",
+            raw,
+            EMBED_REQUEST_MAX_SEC,
+        )
+        return EMBED_REQUEST_MAX_SEC
+
+
+def _embed_request_deadline_sec() -> float:
+    """Overall wall-clock budget for a document client's busy-retry loop; env-overridable."""
+    raw = os.environ.get("DOCGRAPH_EMBED_REQUEST_DEADLINE_SEC")
+    if raw is None:
+        return EMBED_REQUEST_DEADLINE_SEC
+    try:
+        return max(0.0, float(raw))
+    except ValueError:
+        logger.warning(
+            "embed daemon: unparseable DOCGRAPH_EMBED_REQUEST_DEADLINE_SEC=%r — using "
+            "default %.0fs",
+            raw,
+            EMBED_REQUEST_DEADLINE_SEC,
+        )
+        return EMBED_REQUEST_DEADLINE_SEC
+
+
+def _embed_query_deadline_sec() -> float:
+    """Overall busy-retry budget for a single query embedding; env-overridable.
+
+    Deliberately far shorter than the document budget. ``embed_query`` runs on the interactive
+    search path, where waiting ten minutes for a busy daemon is worse than returning the BM25
+    result the caller already has.
+    """
+    raw = os.environ.get("DOCGRAPH_EMBED_QUERY_DEADLINE_SEC")
+    if raw is None:
+        return EMBED_QUERY_DEADLINE_SEC
+    try:
+        return max(0.0, float(raw))
+    except ValueError:
+        logger.warning(
+            "embed daemon: unparseable DOCGRAPH_EMBED_QUERY_DEADLINE_SEC=%r — using default %.0fs",
+            raw,
+            EMBED_QUERY_DEADLINE_SEC,
+        )
+        return EMBED_QUERY_DEADLINE_SEC
+
+
+def _client_deadline_sec(op: str) -> float:
+    """Busy-retry budget for one op: short for a query, long for a document batch."""
+    return _embed_query_deadline_sec() if op == "embed_query" else _embed_request_deadline_sec()
+
+
+def _embed_request_timeout_sec(frame_bytes: int) -> float:
+    """Size-scaled client socket-read budget for one already-encoded embed frame."""
+    scaled = EMBED_REQUEST_BASE_SEC + frame_bytes / EMBED_REQUEST_BYTES_PER_SEC
+    return min(max(scaled, EMBED_REQUEST_MIN_SEC), _embed_request_max_sec())
+
+
+def _client_timeout_sec(op: str, message: JsonObject, *, nonce: str | None) -> float:
+    """Per-request client timeout: size-scaled for embed ops, flat for control ops.
+
+    Control ops (``status``/``ensure``/``shutdown``) never carry a document batch, so they
+    keep the flat ``CLIENT_REQUEST_TIMEOUT_SEC`` that bounded every request before this change.
+    """
+    if op not in {"embed_query", "embed_documents"}:
+        return CLIENT_REQUEST_TIMEOUT_SEC
+    return _embed_request_timeout_sec(len(_encode_request(message, nonce=nonce)))
+
+
+def _busy_retry_sleep_sec(attempt: int, retry_after_sec: float | None) -> float:
+    """Backoff delay before retrying a busy embed request.
+
+    ``retry_after_sec`` (the daemon's own busy hint, normally ``SERVER_BUSY_WAIT_SEC``) seeds
+    the first retry; each further attempt doubles it. Jitter is required, not cosmetic:
+    ``_model_lock`` is a plain ``threading.Lock`` with no fairness guarantee, so lockstep
+    retries from many containers would starve a long document batch behind short queries.
+    """
+    base = retry_after_sec if retry_after_sec is not None else SERVER_BUSY_WAIT_SEC
+    backoff = min(base * (2 ** (attempt - 1)), BUSY_RETRY_MAX_SLEEP_SEC)
+    return backoff + backoff * random.uniform(0.0, 0.5)
+
+
+def _send_embed_frame(
+    path: Path,
+    message: JsonObject,
+    *,
+    nonce: str | None,
+    timeout_sec: float,
+    deadline_sec: float,
+    started: float,
+) -> object | None:
+    """Send one embed frame, retrying a busy daemon with backoff and jitter until
+    ``deadline_sec`` (wall-clock seconds since ``started``) elapses.
+
+    A busy reply is not a failure: the daemon is alive and asked for patience. A transport
+    error (dead or unreachable socket) is NOT handled here — it propagates to the caller's
+    existing dead-socket respawn-and-retry path unchanged.
+    """
+    busy_responses = 0
+    while True:
+        outcome = _request_once(path, message, nonce=nonce, timeout_sec=timeout_sec)
+        if outcome.ok:
+            return outcome.result
+        if not outcome.busy:
+            return None
+        busy_responses += 1
+        elapsed = time.monotonic() - started
+        if elapsed >= deadline_sec:
+            raise DaemonBusyError(
+                f"embedding daemon is busy: {elapsed:.1f}s elapsed across {busy_responses} "
+                "busy responses"
+            )
+        # Never sleep past the deadline this loop exists to respect.
+        remaining = deadline_sec - elapsed
+        time.sleep(min(_busy_retry_sleep_sec(busy_responses, outcome.retry_after_sec), remaining))
+
+
 def request(op: str, payload: JsonObject) -> object | None:
     path = socket_path()
     try:
@@ -626,8 +849,18 @@ def request(op: str, payload: JsonObject) -> object | None:
         nonce = _read_metadata(path).nonce
     except Exception:
         return None
+    timeout_sec = _client_timeout_sec(op, message, nonce=nonce)
+    deadline_sec = _client_deadline_sec(op)
+    started = time.monotonic()
     try:
-        return _request_once(path, message, nonce=nonce)
+        return _send_embed_frame(
+            path,
+            message,
+            nonce=nonce,
+            timeout_sec=timeout_sec,
+            deadline_sec=deadline_sec,
+            started=started,
+        )
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         # An alive (connectable) socket that fails the request is BUSY, not empty — surface
         # it as DaemonBusyError so callers do not collapse a mid-load daemon to "no result".
@@ -642,7 +875,14 @@ def request(op: str, payload: JsonObject) -> object | None:
             ) from respawn_exc
         try:
             nonce = _read_metadata(path).nonce
-            return _request_once(path, message, nonce=nonce)
+            return _send_embed_frame(
+                path,
+                message,
+                nonce=nonce,
+                timeout_sec=timeout_sec,
+                deadline_sec=deadline_sec,
+                started=started,
+            )
         except (OSError, ValueError, json.JSONDecodeError):
             return None
 
@@ -714,6 +954,8 @@ def request_document_embeddings(texts: Sequence[str]) -> list[object] | None:
     except Exception:
         return None
 
+    deadline_sec = _embed_request_deadline_sec()
+    started = time.monotonic()
     completed: list[object] = []
     pending_start_index = 0
     recovered = False
@@ -727,8 +969,16 @@ def request_document_embeddings(texts: Sequence[str]) -> list[object] | None:
         retry_with_replacement_nonce = False
         for batch in batches:
             message: JsonObject = {"op": "embed_documents", "texts": batch}
+            timeout_sec = _client_timeout_sec("embed_documents", message, nonce=nonce)
             try:
-                result = _request_once(path, message, nonce=nonce)
+                result = _send_embed_frame(
+                    path,
+                    message,
+                    nonce=nonce,
+                    timeout_sec=timeout_sec,
+                    deadline_sec=deadline_sec,
+                    started=started,
+                )
             except (OSError, ValueError, json.JSONDecodeError) as exc:
                 if _can_connect(path):
                     raise DaemonBusyError(f"embedding daemon is not responding: {exc}") from exc
@@ -759,6 +1009,46 @@ def request_document_embeddings(texts: Sequence[str]) -> list[object] | None:
         if not retry_with_replacement_nonce:
             return completed
     return completed
+
+
+_PROBE_TEXT = "docgraph embed daemon probe"
+
+
+def probe_embedding(timeout_sec: float = PROBE_TIMEOUT_SEC) -> JsonObject:
+    """Probe the shared daemon with a single, short ``embed_query`` round trip.
+
+    A pure client-side socket call: it never calls ``ensure_daemon`` (so it never spawns a
+    daemon) and never retries a busy reply, so a caller gets a fast, honest read of whether
+    the daemon can answer right now. It imports no torch and never touches the model-loading
+    path itself — any actual loading happens inside the daemon process this merely asks.
+
+    Returns ``{"ok": ..., "duration_ms": ..., "error": ...}``. A busy daemon yields ``ok``
+    false with the loader's busy ``state`` surfaced as ``error`` rather than raising.
+    """
+    started = time.monotonic()
+
+    def _result(*, ok: bool, error: str | None) -> JsonObject:
+        return {
+            "ok": ok,
+            "duration_ms": (time.monotonic() - started) * 1000.0,
+            "error": error,
+        }
+
+    path = socket_path()
+    try:
+        nonce = _read_metadata(path).nonce
+    except Exception as exc:
+        return _result(ok=False, error=f"embedding daemon metadata is unavailable: {exc}")
+    message: JsonObject = {"op": "embed_query", "text": _PROBE_TEXT}
+    try:
+        outcome = _request_once(path, message, nonce=nonce, timeout_sec=timeout_sec)
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        return _result(ok=False, error=str(exc))
+    if outcome.ok:
+        return _result(ok=True, error=None)
+    if outcome.busy:
+        return _result(ok=False, error=outcome.state or "embedding daemon is busy")
+    return _result(ok=False, error=outcome.error or "embedding daemon returned an error")
 
 
 _STATUS_POLL_INTERVAL_SEC = 0.05
@@ -933,12 +1223,15 @@ def loader_status(path: Path | None = None) -> JsonObject:
             return _unavailable_status(binding_error)
         if metadata.nonce is None:
             return _unavailable_status("embedding daemon metadata has no nonce")
-        result = _request_once(target, {"op": "status"}, nonce=metadata.nonce)
+        outcome = _request_once(target, {"op": "status"}, nonce=metadata.nonce)
     except (OSError, TypeError, UnicodeError, ValueError) as exc:
         return _unavailable_status(f"embedding daemon status is unavailable: {exc}")
-    if not isinstance(result, dict):
+    if not outcome.ok:
+        reason = outcome.error or "embedding daemon returned invalid status"
+        return _unavailable_status(reason)
+    if not isinstance(outcome.result, dict):
         return _unavailable_status("embedding daemon returned invalid status")
-    return cast(JsonObject, result)
+    return cast(JsonObject, outcome.result)
 
 
 def stop_daemon(
@@ -988,7 +1281,7 @@ def stop_daemon(
             "status": before,
         }
     try:
-        result = _request_once(
+        outcome = _request_once(
             target,
             {"op": "shutdown"},
             nonce=metadata.nonce,
@@ -1001,8 +1294,16 @@ def stop_daemon(
             "reason": f"daemon shutdown request failed: {exc}",
             "status": before,
         }
+    if not outcome.ok:
+        return {
+            "ok": False,
+            "stopped": False,
+            "reason": outcome.error or "daemon shutdown was not acknowledged",
+            "result": outcome.result,
+            "status": before,
+        }
     try:
-        ack = _json_object(result)
+        ack = _json_object(outcome.result)
     except TypeError:
         ack = None
     if ack is None or ack.get("stopping") is not True:
@@ -1010,7 +1311,7 @@ def stop_daemon(
             "ok": False,
             "stopped": False,
             "reason": "daemon shutdown was not acknowledged",
-            "result": result,
+            "result": outcome.result,
             "status": before,
         }
     socket_removed = _wait_for_path_absent(target, timeout_sec)
@@ -1027,7 +1328,7 @@ def stop_daemon(
     response: JsonObject = {
         "ok": stopped,
         "stopped": stopped,
-        "result": result,
+        "result": outcome.result,
         "status": daemon_status(target),
     }
     if cleanup_error is not None:
@@ -1807,7 +2108,7 @@ def _request_once(
     *,
     nonce: str | None = None,
     timeout_sec: float = CLIENT_REQUEST_TIMEOUT_SEC,
-) -> object | None:
+) -> _RequestOutcome:
     outbound = _encode_request(message, nonce=nonce)
     if len(outbound) > MAX_REQUEST_BYTES:
         raise DaemonRequestTooLargeError(
@@ -1828,12 +2129,32 @@ def _request_once(
     finally:
         client.close()
     if not line:
-        return None
+        return _RequestOutcome(
+            ok=False, error="embedding daemon closed the connection without a response"
+        )
     raw_response: object = json.loads(line.decode("utf-8"))
     response = _json_object(raw_response)
     if response.get("ok") is True:
-        return response.get("result")
-    return None
+        return _RequestOutcome(ok=True, result=response.get("result"))
+    if response.get("busy") is True:
+        raw_retry_after = response.get("retry_after_sec")
+        raw_state = response.get("state")
+        retry_after_sec = (
+            float(raw_retry_after)
+            if isinstance(raw_retry_after, int | float)
+            else SERVER_BUSY_WAIT_SEC
+        )
+        return _RequestOutcome(
+            ok=False,
+            busy=True,
+            retry_after_sec=retry_after_sec,
+            state=raw_state if isinstance(raw_state, str) else None,
+        )
+    raw_error = response.get("error")
+    return _RequestOutcome(
+        ok=False,
+        error=raw_error if isinstance(raw_error, str) else "embedding daemon returned an error",
+    )
 
 
 def _serve_connection(conn: socket.socket, *, expected_nonce: str | None = None) -> bool | str:
@@ -1951,10 +2272,13 @@ def _handle_request(message: JsonObject) -> JsonObject:
         text = message.get("text")
         if not isinstance(text, str):
             raise TypeError("embed_query text must be a string")
-        # Hold _model_lock for the whole load-or-encode span so the idle reaper can never unload
-        # the model mid-call; reload transparently from an idle-unload via _wait_for_loader.
-        with _model_lock:
-            _wait_for_loader(EMBED_LOADER_WAIT_SEC)
+        # Bounded acquisition (SERVER_BUSY_WAIT_SEC), NOT the unconditional 300s
+        # EMBED_LOADER_WAIT_SEC wait: a live-but-busy daemon must answer well inside the
+        # client's own timeout, and the one-shared-model invariant (never encode without
+        # _model_lock) still holds — _model_ready_for_encode only yields None WITH the lock held.
+        with _model_ready_for_encode(SERVER_BUSY_WAIT_SEC) as busy_state:
+            if busy_state is not None:
+                return _busy_response(busy_state)
             result_value = embed.embed_query(text)
             if result_value is not None:
                 _touch_last_embed()
@@ -1968,8 +2292,9 @@ def _handle_request(message: JsonObject) -> JsonObject:
             if not isinstance(item, str):
                 raise TypeError("embed_documents texts must be a string list")
             texts.append(item)
-        with _model_lock:
-            _wait_for_loader(EMBED_LOADER_WAIT_SEC)
+        with _model_ready_for_encode(SERVER_BUSY_WAIT_SEC) as busy_state:
+            if busy_state is not None:
+                return _busy_response(busy_state)
             documents_result = embed.embed_documents(texts)
             if documents_result is not None:
                 _touch_last_embed()

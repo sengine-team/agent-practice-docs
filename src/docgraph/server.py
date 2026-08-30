@@ -15,6 +15,7 @@ from mcp.server.fastmcp import FastMCP
 from pydantic import BaseModel
 
 from docgraph import handoff, scaffold
+from docgraph.backend import RetrievalReport
 from docgraph.checks import list_issues
 from docgraph.cleanup import apply_cleanup_plan, build_cleanup_plan
 from docgraph.config import Config, load_config
@@ -45,7 +46,7 @@ from docgraph.path_safety import (
     validate_source_path,
 )
 from docgraph.repo import RepoResolutionError, resolve_repo
-from docgraph.search import build_doc_payload, build_search_rows, search_docs
+from docgraph.search import build_doc_payload, build_search_rows, search_docs_with_report
 from docgraph.writing.standard import (
     compute_frozen_regions,
     load_avoided_words,
@@ -195,6 +196,27 @@ def _baseline_path(repo: Path, baseline: str | Path) -> Path:
     return validate_destination_path(repo, rel)
 
 
+def _ensure_daemon_ready_with_probe(timeout_sec: float) -> McpObject:
+    """Bring the daemon to a terminal state, then probe it once if it reports ``ready``.
+
+    ``ensure_ready``'s terminal ``state`` answers "is a model resident", not "would an
+    embed request actually finish" — the reported incident was a daemon at
+    ``state: "ready"``, ``resident: true``, ``available: true`` on ``cuda:0`` whose very
+    next search then timed out mid-embed. When the daemon reaches ``ready`` this fires
+    one bounded, non-retrying ``probe_embedding`` and reports its outcome under
+    ``probe``. A failed probe never rewrites ``state``: the daemon really is ready in
+    the sense that field means, it just could not answer this one request. ``probe`` is
+    ``None`` for any non-ready terminal state (``loading``, ``error``, ``unavailable``).
+    """
+    from docgraph import embed_daemon
+
+    status = embed_daemon.ensure_ready(timeout_sec)
+    probe: McpObject | None = None
+    if status.get("state") == "ready":
+        probe = embed_daemon.probe_embedding(timeout_sec=embed_daemon.PROBE_TIMEOUT_SEC)
+    return {**status, "probe": probe}
+
+
 @dataclass
 class Tools:
     index: Index
@@ -202,6 +224,9 @@ class Tools:
     db: Path
     semantic: bool = False
     _lock: threading.RLock = field(default_factory=threading.RLock, compare=False, repr=False)
+    # Set on every search, under _lock. Not the process-global embed.last_serving_fallback():
+    # this is per-repository, and a later task exposes it as status()'s last_query_backend.
+    _last_search_report: RetrievalReport | None = field(default=None, compare=False, repr=False)
 
     def _ensure_fresh(self, *, semantic: bool = False) -> None:
         """On-read freshness: rebuild if any discovered file changed (never serve stale).
@@ -246,11 +271,11 @@ class Tools:
         audiences: list[str] | None = None,
         view: str = "snippet",
         max_snippet_chars: int = 160,
-    ) -> list[McpObject]:
+    ) -> McpObject:
         self._ensure_fresh(semantic=True)
         with self._lock:
             stamp = self.index.reindexed_at
-            hits = search_docs(
+            hits, report = search_docs_with_report(
                 self.index,
                 query,
                 kinds=kinds,
@@ -261,7 +286,8 @@ class Tools:
                 view=view,
                 max_snippet_chars=max_snippet_chars,
             )
-            return build_search_rows(hits, view, stamp)
+            self._last_search_report = report
+            return build_search_rows(hits, view, stamp, report)
 
     def doc_neighbors(
         self,
@@ -327,6 +353,10 @@ class Tools:
         ``semantic_search_configured``, ``semantic_search_backend``, ``semantic_mode``,
         ``semantic_connect_only``, and ``semantic_device_policy`` are configured intent.
         ``semantic_error`` is runtime health, not configured intent.
+        ``last_query_backend`` is the backend that actually served the most recent
+        search on this ``Tools`` instance (``None`` before any search has run in this
+        process); unlike ``backend``, it reflects what a search really did, not what
+        this status call's own index happens to be bound to.
         """
         from docgraph import embed, embed_daemon
         from docgraph.db_health import read_semantic_index_health
@@ -348,12 +378,16 @@ class Tools:
                 "hybrid" if type(self.index.backend).__name__ == "HybridBackend" else "lexical"
             )
             issue_count = len(list_issues(self.index))
+            last_query_backend = (
+                self._last_search_report.backend if self._last_search_report is not None else None
+            )
             return {
                 "node_count": len(self.index.graph.nodes),
                 "edge_count": len(self.index.graph.edges),
                 "issue_count": issue_count,
                 "reindexed_at": self.index.reindexed_at,
                 "backend": backend,
+                "last_query_backend": last_query_backend,
                 "embeddings_available": health.embeddings_available,
                 "vector_count": health.vector_count,
                 "model_id": health.model_id,
@@ -494,9 +528,12 @@ class Tools:
         return embed_daemon.daemon_status()
 
     def docgraph_semantic_daemon_ensure(self, *, timeout_sec: float = 300.0) -> McpObject:
-        from docgraph import embed_daemon
+        """Bring the daemon ready and attach a bounded ``probe`` when it is.
 
-        return embed_daemon.ensure_ready(timeout_sec)
+        See ``_ensure_daemon_ready_with_probe``: readiness alone does not predict
+        that an embedding request will finish, so a ready daemon is also probed.
+        """
+        return _ensure_daemon_ready_with_probe(timeout_sec)
 
     def docgraph_semantic_daemon_stop(self) -> McpObject:
         from docgraph import embed_daemon
@@ -551,12 +588,13 @@ def build_server(repo: Path) -> FastMCP:
         view: SearchView = "snippet",
         max_snippet_chars: int = 160,
         repo: str | None = None,
-    ) -> list[McpObject] | McpObject:
+    ) -> McpObject:
         """Lifecycle-aware search over the repo's markdown.
 
         ``compact`` drops the snippet; ``agent_index`` adds the Agent Index map
         + headings instead of prose. ``max_snippet_chars`` caps the snippet
-        window (snippet view only; 0 = unlimited).
+        window (snippet view only; 0 = unlimited). Returns an envelope of
+        ``{"retrieval": {"backend", "degraded_reason"}, "results": [...]}``.
         """
         try:
             return lazy_tools.get(repo).find_docs(
@@ -638,7 +676,9 @@ def build_server(repo: Path) -> FastMCP:
         ``semantic_search_configured``, ``semantic_search_backend``, ``semantic_mode``,
         ``semantic_connect_only``, and ``semantic_device_policy`` are configuration.
         ``semantic_error`` is runtime health, not configured intent or proof a search
-        completed semantically.
+        completed semantically. ``last_query_backend`` is the backend that actually
+        served the most recent search on this process's ``Tools`` instance for this
+        repo (``None`` before any search has run).
         """
         resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
         cfg = load_config(resolved_repo)
@@ -843,11 +883,13 @@ def build_server(repo: Path) -> FastMCP:
 
         Blocks up to timeout_sec while the daemon loads and returns the final
         status object (state, resident, device, device_policy, degraded_reason,
-        error). Not on the lexical read path.
+        error). Not on the lexical read path. Readiness does not predict that an
+        embedding will finish, so a ``ready`` daemon is also probed once with a
+        short, non-retrying embed request; the outcome is reported under
+        ``probe`` (``None`` when the daemon did not reach ``ready``). A failed
+        probe never changes ``state``.
         """
-        from docgraph import embed_daemon
-
-        return embed_daemon.ensure_ready(timeout_sec)
+        return _ensure_daemon_ready_with_probe(timeout_sec)
 
     @mcp.tool()
     def docgraph_semantic_daemon_stop() -> McpObject:

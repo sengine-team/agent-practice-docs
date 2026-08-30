@@ -58,19 +58,46 @@ does not guarantee its tools are visible. Codex and Claude can both defer
 connected MCP tools out of the catalog a session is built with, so absence at
 session start is **not** evidence the docgraph server is down. The ordered gate
 lives in `skills/using-docgraph/SKILL.md`: call visible `docgraph_*` tools; if
-none are visible, search the host's deferred catalog (`tool_search` on Codex,
-`ToolSearch` on Claude); use MCP if discovery surfaces them; fall back to the CLI
-only when discovery returns nothing, discovery itself is unavailable, the server
-is disconnected, or there is no MCP equivalent. If discovery surfaces a tool and
-*calling* it then fails, that is an MCP failure to diagnose, not grounds to
-reclassify the earlier invisibility. Two tests pin the contract, one on the
-source skill and one asserting the packaged copy preserves it, because the skill
-ships inside the plugin artifact and a copy that lost the gate would be silently
-wrong. The separate cold-install case — where a first-ever start on a new version
-misses the catalog build entirely, and stays undiscoverable because discovery
-only searches tools the host already knows about — is documented in the skill's
-troubleshooting section, reachable only after discovery has run and found
-nothing.
+none are visible, search the host's deferred catalog; use MCP if discovery
+surfaces them; fall back to the CLI only when discovery returns nothing,
+discovery itself is unavailable, the server is disconnected, or there is no MCP
+equivalent, naming which of those states caused the fallback. That search is a
+capability, not one tool, because the enumeration mechanism varies by host. It
+is the `ToolSearch` tool on Claude, a `tool_search` tool on Codex builds that
+have one, and otherwise the `ALL_TOOLS` array inside the Codex execution
+wrapper, filtered for names beginning `mcp__docgraph__`. Naming one of those as
+*the* mechanism is what broke the gate on a Codex host that had no
+`tool_search` tool at all. If discovery surfaces a tool and *calling*
+it then fails, that is an MCP failure to diagnose, not grounds to reclassify
+the earlier invisibility. Two tests pin the contract, one on the source skill
+and one asserting the packaged copy preserves it, because the skill ships
+inside the plugin artifact and a copy that lost the gate would be silently
+wrong. The separate cold-install case — where a first-ever start on a new
+version misses the catalog build entirely, and stays undiscoverable because
+every enumeration mechanism above only searches tools the host already knows
+about — is documented in the skill's troubleshooting section, reachable only
+after discovery has run and found nothing.
+
+Search returns an envelope on both surfaces, not a flat list of rows.
+`docgraph_search` and `docgraph search --json` both emit
+`{"retrieval": {"backend", "degraded_reason"}, "results": [...]}`, built by the one
+shared `build_search_rows`, so they stay identical by construction. The envelope was
+chosen over per-row fields because per-row fields cannot label a response that has no
+rows, and a degraded hybrid search that finds nothing is the case an agent is most
+likely to misread as "no such document exists". The report comes back from the
+backend's own search call, never from the process-global
+`embed.last_serving_fallback()`, which is shared by every repository through
+`LazyTools` and would let one query's degradation be attributed to another.
+
+Two deliberate asymmetries. `docgraph_semantic_daemon_ensure` and `docgraph
+embed-daemon up` both attach a `probe`, so that pair stays at parity. But
+`last_query_backend` is on the MCP `status` only: each CLI invocation is a fresh
+process with no prior search, so the field would always be `null` there — parity in
+shape and nonsense in substance. The CLI's `backend` likewise stays `"lexical"`,
+because `docgraph status` deliberately builds its index with `semantic=False` for
+speed; it reports what that status process bound, never how searches are served. Its
+`embeddings_available`, `vector_count`, `model_id` and `revision` are real, read from
+plain sqlite tables without importing torch.
 
 Doc-retirer parity covers the full `RetirementRequest` shape, not just a path.
 `docgraph_doc_retirer_plan`/`_apply`'s `candidates` argument and the CLI's

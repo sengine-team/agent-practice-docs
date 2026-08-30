@@ -50,7 +50,7 @@ from docgraph.md_state import (
 from docgraph.migrate import MigrationPlan, build_migration_plan
 from docgraph.path_safety import PathSafetyError, ensure_docgraph_dir
 from docgraph.scaffold_doc import KIND_DIRS as _KIND_DIRS
-from docgraph.search import build_doc_payload, build_search_rows, search_docs
+from docgraph.search import build_doc_payload, build_search_rows, search_docs_with_report
 from docgraph.type_defs import JsonValue, is_json_object
 from docgraph.writing.standard import (
     FrozenRegion,
@@ -389,12 +389,12 @@ def search(
     max_snippet_chars: int = typer.Option(160, "--max-snippet-chars"),
     json_output: bool = typer.Option(False, "--json"),
 ) -> None:
-    """Lifecycle-aware search. --json emits the same rows as the docgraph_search tool."""
+    """Lifecycle-aware search. --json emits the same envelope as the docgraph_search tool."""
     repo_root = _resolve_repo(repo)
     _markdown_preflight(repo_root, json_output=json_output)
     idx = _load(repo_root)
     try:
-        hits = search_docs(
+        hits, report = search_docs_with_report(
             idx,
             query,
             kinds=kind,
@@ -410,7 +410,7 @@ def search(
 
     if json_output:
         # Route through the SAME shared row builder the MCP tool uses (F3 parity).
-        _echo_json(build_search_rows(hits, view, idx.reindexed_at))
+        _echo_json(build_search_rows(hits, view, idx.reindexed_at, report))
         return
     for hit in hits:
         flag = f"  [{hit.excluded_reason}]" if hit.excluded_reason else ""
@@ -512,10 +512,20 @@ def graph(repo: Path = Path("."), format: GraphFormat = GraphFormat.json) -> Non
 def status(repo: Path = Path(".")) -> None:
     """Health summary with the bound backend and configured search intent.
 
-    ``backend`` reports the backend bound to this status index.
+    ``backend`` is always ``"lexical"``: this command deliberately builds its own
+    index with ``semantic=False`` for speed, so the field reports the backend this
+    status process bound, never how searches are actually served. Configured
+    intent is reported separately by ``semantic_search_backend``.
+    ``embeddings_available``, ``vector_count``, ``model_id``, and ``revision`` are
+    read from the on-disk semantic index (plain sqlite tables, no sqlite_vec, no
+    torch), so they report real vector state even though ``backend`` stays lexical.
     ``semantic_search_configured``, ``semantic_search_backend``, ``semantic_mode``,
     ``semantic_connect_only``, and ``semantic_device_policy`` report default-search
     configuration. ``semantic_error`` reports runtime health, not configured intent.
+
+    Unlike the MCP ``docgraph_status`` tool, this omits ``last_query_backend``: each
+    invocation is a fresh process with no prior search, so the field would always be
+    ``None`` here — parity in shape, nonsense in substance.
     """
     repo_root = _resolve_repo(repo)
     _markdown_preflight(repo_root, json_output=True)
@@ -533,18 +543,25 @@ def status(repo: Path = Path(".")) -> None:
         raise typer.Exit(code=1) from exc
 
     # embed_daemon imports docgraph.embed but not torch; read_semantic_error only reads a
-    # marker file (no torch import, no daemon spawn), preserving the lexical invariant.
+    # marker file (no torch import, no daemon spawn); read_semantic_index_health only reads
+    # plain sqlite3 tables (no sqlite_vec, no torch). This preserves the lexical invariant:
+    # `docgraph status` must not import torch or build a semantic index.
     from docgraph import embed, embed_daemon
     from docgraph.checks import list_issues as _list_issues
+    from docgraph.db_health import read_semantic_index_health as _read_semantic_index_health
 
     issue_count = len(_list_issues(idx))
+    health = _read_semantic_index_health(db)
     info = {
         "node_count": len(idx.graph.nodes),
         "edge_count": len(idx.graph.edges),
         "issue_count": issue_count,
         "reindexed_at": idx.reindexed_at,
         "backend": "lexical",
-        "embeddings_available": False,
+        "embeddings_available": health.embeddings_available,
+        "vector_count": health.vector_count,
+        "model_id": health.model_id,
+        "revision": health.revision,
         "device": None,
         "semantic_error": embed_daemon.read_semantic_error(),
         **embed.semantic_search_configuration(),
@@ -652,11 +669,22 @@ def embed_daemon_up(
     Blocks up to --wait seconds while the daemon loads, echoing the final status
     JSON. With --no-spawn, connect to (and wait for) an existing daemon but never
     start one. Exits non-zero when the final state is error or unavailable.
+
+    Readiness alone does not predict that an embedding request will finish (the
+    reported incident: ``state: "ready"``, ``resident: true``, ``available: true``
+    on ``cuda:0``, then the very next search timed out mid-embed). So a daemon
+    that reaches ``ready`` is also probed once with a short, non-retrying embed
+    request; the outcome is reported under ``probe`` (``null`` when the daemon
+    did not reach ``ready``). A failed probe never changes ``state`` — the daemon
+    really is ready in the sense that field means.
     """
     from docgraph import embed_daemon
 
     payload = embed_daemon.ensure_ready(wait, spawn=False if no_spawn else None)
-    _echo_daemon_ensure_result(payload)
+    probe: dict[str, object] | None = None
+    if payload.get("state") == "ready":
+        probe = embed_daemon.probe_embedding(timeout_sec=embed_daemon.PROBE_TIMEOUT_SEC)
+    _echo_daemon_ensure_result({**payload, "probe": probe})
 
 
 @embed_daemon_app.command("warm")

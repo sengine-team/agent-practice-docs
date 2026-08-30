@@ -20,7 +20,8 @@ Level: C1
   works, and how status reports embedding availability honestly.
 - **Search terms:** hybrid retrieval, BM25, sqlite-vec, bge-m3, embedding daemon,
   normalized-weighted fusion, semantic fallback, embeddings_available, pure status
-  op, ensure op, status file, status.json, heartbeat, staleness, PROTOCOL_VERSION.
+  op, ensure op, status file, status.json, heartbeat, staleness, PROTOCOL_VERSION,
+  busy reply, grouped vector commits, retrieval report, readiness probe.
 
 Part of the [docgraph engine architecture](docgraph-engine.md); see the overview
 for the subsystem map.
@@ -54,7 +55,7 @@ for the subsystem map.
   process, and a client never has a daemon child to reap. For the same reason
   `daemon_status` reports `pid_alive` and `command_matches` as `null` there and
   takes `running` from socket connectability alone.
-- **Bounded document request framing.** Protocol-v3 document embedding keeps the
+- **Bounded document request framing.** Document embedding keeps the
   1,048,576-byte request limit. The client measures the exact UTF-8 JSON frame,
   including its nonce and trailing newline, and partitions ordered documents
   into frames that fit. It returns vectors only when every batch succeeds. One
@@ -66,7 +67,51 @@ for the subsystem map.
   additional 1 MiB under the original read deadline before rejecting an
   oversized frame. This bounded drain lets a complete oversized frame receive a
   JSON error without weakening the memory, byte, or time limits. Repeated
-  protocol-v3 operations preserve compatibility across rollout order.
+  operations preserve compatibility across rollout order.
+- **A busy daemon answers instead of holding the connection.** The embed handlers
+  bound lock acquisition and the loader wait to one shared `SERVER_BUSY_WAIT_SEC`
+  deadline (2.0s) and return `{"ok": false, "busy": true, "state", "retry_after_sec"}`
+  rather than blocking. Before this, `_handle_request` waited up to
+  `EMBED_LOADER_WAIT_SEC` (300s) under `_model_lock` inside a request the client
+  bounded at `CLIENT_REQUEST_TIMEOUT_SEC` (30s), so the client gave up, saw a live
+  socket, and reported `embedding daemon is not responding: timed out` while the
+  server was still working. `EMBED_LOADER_WAIT_SEC` remains the background loader's
+  own budget. `_request_once` returns a `_RequestOutcome` instead of collapsing every
+  non-`ok` reply to `None`, which is what makes the busy flag reachable at all and
+  also stops the daemon's own error text being discarded. `PROTOCOL_VERSION` is `4`,
+  and since it keys the socket path, no pre-bump client ever meets a daemon that can
+  answer busy.
+- **Client budgets scale with the request, and busy is retried.** An embed frame's
+  socket budget is `clamp(EMBED_REQUEST_BASE_SEC + bytes/EMBED_REQUEST_BYTES_PER_SEC,
+  EMBED_REQUEST_MIN_SEC, EMBED_REQUEST_MAX_SEC)`; control ops keep the flat
+  `CLIENT_REQUEST_TIMEOUT_SEC`. A busy reply is retried with capped, jittered backoff.
+  Jitter and the cap are load-bearing: `_model_lock` is a plain lock with no fairness
+  guarantee, so lockstep retries would starve a long document batch behind short
+  queries, and uncapped doubling would sleep past the deadline it is meant to respect.
+  Documents and queries get different overall budgets — `EMBED_REQUEST_DEADLINE_SEC`
+  (600s) and `EMBED_QUERY_DEADLINE_SEC` (60s) — because a build would rather wait than
+  lose a group, while a query sits on the interactive search path where a long hang is
+  worse than a lexical answer.
+- **Vectors commit per group, and a delete never precedes its replacement.** Both
+  build branches partition documents into groups under `VECTOR_GROUP_TARGET_BYTES`
+  (262144; roughly 292 markdown chunks, about 2.2s on an RTX 3070 Ti) and commit each
+  group as it lands, bounded overall by `BUILD_DEADLINE_SEC`. A group's delete runs
+  only after its vectors validate, so a failed embed leaves prior vectors untouched.
+  Before this, one call embedded the whole corpus and wrote nothing unless it
+  returned: a fresh worktree, which takes `rebuild_all` because `vec_meta` is empty,
+  stayed at zero vectors forever, and on the incremental path a swallowed failure
+  deleted the edited documents' vectors with nothing to put back. `rebuild_all` names
+  the model in `vec_meta` after the first committed group, which is what lets a
+  worktree converge: the next build takes the incremental path and fills only what is
+  missing. The write lock is now per group so search stays live during a build, and a
+  separate build lock keeps whole builds serialized. The orphan purge is its own
+  committed step, since removing a deleted document's chunks needs no vectors.
+- **Readiness is proved by an embedding.** `ensure` and `embed-daemon up` probe a
+  `ready` daemon once with a short, non-retrying `embed_query` bounded by
+  `PROBE_TIMEOUT_SEC`, reporting `{"ok", "duration_ms", "error"}` under `probe`
+  (`null` when not ready). A failed probe never rewrites `state`. Readiness means a
+  model is resident, which the reported incident showed does not predict that an
+  embedding request will finish.
 - **Cross-container sharing, two-tier lifecycle (shipped 0.7.0).** The daemon lets
   several containers on one host share one bge-m3 copy in GPU RAM. It splits
   two independent lifetimes: the daemon **process** owns the Unix socket and stays
@@ -109,9 +154,10 @@ for the subsystem map.
   never/unloaded), `degraded_reason` (`null` unless resident), `resident_vram_bytes`
   (present **only** when `ready` on a `cuda` device — the sole CUDA/torch touch, and
   only when torch is already resident anyway), and `error` (present only in
-  `state == error`). `PROTOCOL_VERSION` is `3` so a pre-bump client that polled
-  `status` expecting it to start the load cannot rendezvous with the pure-`status`
-  daemon.
+  `state == error`). `PROTOCOL_VERSION` was `3` at 0.9.6 so a pre-bump client that
+  polled `status` expecting it to start the load could not rendezvous with the
+  pure-`status` daemon; it is `4` from the busy-reply change below, for the same
+  reason.
 - **Daemon-maintained status file for host-side observers.** The daemon also
   publishes a lock-free, torch-free status file — `embed-<digest>.sock.status.json`,
   a sibling of the socket in `DOCGRAPH_EMBED_SOCKET_DIR` — so a host-side tool (e.g. a

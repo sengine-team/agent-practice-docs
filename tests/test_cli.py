@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 import textwrap
@@ -15,7 +16,7 @@ import docgraph.cli as cli
 from docgraph.cli import app
 from docgraph.config import Config
 from docgraph.indexer import Index
-from tests.conftest import json_object, make_git_repo
+from tests.conftest import json_object, json_string, make_git_repo
 
 runner = CliRunner()
 ROOT_SRC = Path(__file__).resolve().parents[1] / "src"
@@ -23,6 +24,28 @@ ROOT_SRC = Path(__file__).resolve().parents[1] / "src"
 
 def _repo(tmp_path: Path, files: dict[str, str]) -> Path:
     return make_git_repo(tmp_path, files)
+
+
+def _seed_vectors(db_path: Path, model_id: str, count: int) -> None:
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(str(db_path))
+    con.execute("CREATE TABLE IF NOT EXISTS vec_meta (model_id TEXT, revision TEXT, dim INTEGER)")
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS chunk_meta ("
+        " chunk_id INTEGER PRIMARY KEY AUTOINCREMENT, doc_path TEXT NOT NULL,"
+        " heading TEXT, body_hash TEXT NOT NULL)"
+    )
+    con.execute(
+        "INSERT INTO vec_meta(model_id, revision, dim) VALUES (?,?,?)",
+        (model_id, "rev-x", 1024),
+    )
+    for i in range(count):
+        con.execute(
+            "INSERT INTO chunk_meta(doc_path, heading, body_hash) VALUES (?,?,?)",
+            (f"d{i}.md", None, "h"),
+        )
+    con.commit()
+    con.close()
 
 
 _PARITY_FILES = {
@@ -42,13 +65,21 @@ _PARITY_FILES = {
 
 
 def _strip_stamp(rows: object) -> object:
-    """Drop the build-time reindexed_at so structural parity can be asserted."""
+    """Recursively drop the build-time reindexed_at so structural parity can be asserted.
+
+    Recursive because the search envelope nests rows (each carrying its own
+    ``reindexed_at``) under ``results``, alongside a ``retrieval`` object that carries
+    none at all — unlike the flat row lists and single-``get_doc``-payload shapes this
+    also compares, which only ever needed a shallow strip.
+    """
     if isinstance(rows, list):
         return [_strip_stamp(r) for r in cast(list[object], rows)]
     if isinstance(rows, dict):
-        out = {k: v for k, v in cast(dict[str, object], rows).items() if k != "reindexed_at"}
-        assert "reindexed_at" in cast(dict[str, object], rows)
-        return out
+        return {
+            k: _strip_stamp(v)
+            for k, v in cast(dict[str, object], rows).items()
+            if k != "reindexed_at"
+        }
     return rows
 
 
@@ -86,8 +117,9 @@ def test_search_audience_flag_filters(tmp_path: Path):
         ["search", "reader state", "--audience", "reference", "--json", "--repo", str(repo)],
     )
     assert result.exit_code == 0, result.output
-    rows = json.loads(result.output)
-    paths = {row["path"] for row in rows}
+    rows = json_object(json.loads(result.output))["results"]
+    assert isinstance(rows, list)
+    paths = {json_string(json_object(row)["path"]) for row in rows}
     assert paths == {"docs/a.md"}
 
 
@@ -659,7 +691,56 @@ def test_embed_daemon_up_exits_nonzero_on_terminal_state(
     result = runner.invoke(app, ["embed-daemon", "up"])
 
     assert result.exit_code == 1, result.output
-    assert json.loads(result.output)["state"] == terminal_state
+    payload = json.loads(result.output)
+    assert payload["state"] == terminal_state
+    assert payload["probe"] is None
+
+
+def test_embed_daemon_up_probes_when_ready_and_preserves_state_on_probe_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A ready-but-unable-to-embed daemon reports the probe failure without downgrading state."""
+    from docgraph import embed_daemon
+
+    def fake_ensure_ready(wait: float, *, spawn: object = None) -> dict[str, object]:
+        return _ready_status()
+
+    def fake_probe_embedding(timeout_sec: float) -> dict[str, object]:
+        return {"ok": False, "duration_ms": 5.0, "error": "embedding daemon is busy"}
+
+    monkeypatch.setattr(embed_daemon, "ensure_ready", fake_ensure_ready, raising=False)
+    monkeypatch.setattr(embed_daemon, "probe_embedding", fake_probe_embedding, raising=False)
+
+    result = runner.invoke(app, ["embed-daemon", "up"])
+
+    assert result.exit_code == 0, result.output
+    payload = json.loads(result.output)
+    assert payload["state"] == "ready"
+    assert payload["probe"] == {
+        "ok": False,
+        "duration_ms": 5.0,
+        "error": "embedding daemon is busy",
+    }
+
+
+def test_embed_daemon_up_probe_is_null_when_not_ready(monkeypatch: pytest.MonkeyPatch) -> None:
+    from docgraph import embed_daemon
+
+    def fake_ensure_ready(wait: float, *, spawn: object = None) -> dict[str, object]:
+        return {"state": "unavailable", "resident": False, "error": "no socket"}
+
+    def forbidden_probe(timeout_sec: float) -> dict[str, object]:
+        raise AssertionError("probe must not run when the daemon is not ready")
+
+    monkeypatch.setattr(embed_daemon, "ensure_ready", fake_ensure_ready, raising=False)
+    monkeypatch.setattr(embed_daemon, "probe_embedding", forbidden_probe, raising=False)
+
+    result = runner.invoke(app, ["embed-daemon", "up"])
+
+    assert result.exit_code == 1, result.output
+    payload = json.loads(result.output)
+    assert payload["state"] == "unavailable"
+    assert payload["probe"] is None
 
 
 def test_embed_daemon_up_passes_wait_and_default_spawn(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -2065,6 +2146,90 @@ def test_status_command_stays_lexical_without_importing_semantic_dependencies(
     assert lines[3] == "True"
     assert lines[4] == "False"
     assert lines[5] == "False"
+    assert not import_marker.exists()
+
+
+def test_status_reports_real_embeddings_health_and_stays_lexical(tmp_path: Path) -> None:
+    """Vector fields reflect real on-disk state even though ``backend`` stays lexical."""
+    from docgraph.embed import MODEL_ID
+
+    repo = _repo(tmp_path, {"docs/a.md": "# A\n\nbody\n"})
+    _seed_vectors(repo / ".docgraph" / "index.db", MODEL_ID, 42)
+
+    result = runner.invoke(app, ["status", "--repo", str(repo)])
+
+    assert result.exit_code == 0, result.output
+    data = json.loads(result.output)
+    assert data["backend"] == "lexical"
+    assert data["embeddings_available"] is True
+    assert data["vector_count"] == 42
+    assert data["model_id"] == MODEL_ID
+    assert data["revision"] == "rev-x"
+
+
+def test_status_omits_last_query_backend(tmp_path: Path) -> None:
+    """Each CLI invocation is a fresh process with no prior search, so the field is omitted."""
+    repo = _repo(tmp_path, {"docs/a.md": "# A\n\nbody\n"})
+    result = runner.invoke(app, ["status", "--repo", str(repo)])
+    assert result.exit_code == 0, result.output
+    data = json.loads(result.output)
+    assert "last_query_backend" not in data
+
+
+def test_status_with_vectors_stays_lexical_without_importing_semantic_dependencies(
+    tmp_path: Path,
+) -> None:
+    """The real-embeddings-health read must not pull in torch or build a semantic index."""
+    from docgraph.embed import MODEL_ID
+
+    repo = _repo(tmp_path, {"docs/a.md": "# A\n\nbody\n"})
+    _seed_vectors(repo / ".docgraph" / "index.db", MODEL_ID, 7)
+    fake_modules = tmp_path / "fake_modules"
+    _write_fake_semantic_modules(fake_modules)
+    import_marker = tmp_path / "embedding-import-marker.txt"
+
+    code = textwrap.dedent(
+        """
+        import json
+        import sys
+        from typer.testing import CliRunner
+        from docgraph.cli import app
+
+        result = CliRunner().invoke(app, ["status", "--repo", sys.argv[1]])
+        print(result.exit_code)
+        payload = json.loads(result.output)
+        print(payload["backend"])
+        print(payload["embeddings_available"])
+        print(payload["vector_count"])
+        print(payload["model_id"])
+        print("sentence_transformers" in sys.modules)
+        print("torch" in sys.modules)
+        if result.exit_code != 0:
+            print(result.output)
+        """
+    )
+    env = {
+        **os.environ,
+        "PYTHONPATH": f"{fake_modules}:{ROOT_SRC}",
+        "DOCGRAPH_EMBEDDING_IMPORT_MARKER": str(import_marker),
+        "DOCGRAPH_EMBED_SOCKET_DIR": str(tmp_path / "runtime"),
+    }
+    result = subprocess.run(
+        [sys.executable, "-c", code, str(repo)],
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    lines = [line.strip() for line in result.stdout.splitlines()]
+    assert lines[0] == "0", result.stdout
+    assert lines[1] == "lexical"
+    assert lines[2] == "True"
+    assert lines[3] == "7"
+    assert lines[4] == MODEL_ID
+    assert lines[5] == "False"
+    assert lines[6] == "False"
     assert not import_marker.exists()
 
 

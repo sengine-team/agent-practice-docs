@@ -338,9 +338,10 @@ def _create_fixture_repo(root: Path) -> Path:
 
 def assert_find_hits(result: dict[str, object], expected_paths: list[str]) -> None:
     structured = _json_object(result.get("structuredContent"), "call_tool structuredContent")
-    hits = structured.get("result")
+    envelope = _json_object(structured.get("result"), "find_docs structured result")
+    hits = envelope.get("results")
     if not isinstance(hits, list):
-        raise TypeError("find_docs structured result must be a list")
+        raise TypeError("find_docs envelope must carry a 'results' list")
     if not expected_paths:
         return
     hit_items = cast(list[object], hits)

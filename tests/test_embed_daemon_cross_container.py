@@ -190,7 +190,7 @@ def test_shared_daemon_status_reports_cpu_fallback(
 ) -> None:
     """Under auto policy, a CUDA-load failure that fell back to CPU is visible in status.
 
-    Also exercises the protocol-3 wire shape end-to-end: ``ensure_ready`` kicks the loader with
+    Also exercises the current protocol wire shape end-to-end: ``ensure_ready`` kicks the loader with
     an ``ensure`` op then polls the pure ``status`` op to ready over a real socket, and the
     snapshot carries the full field set (``available`` alias, ``last_embed_age_sec``, and no
     ``resident_vram_bytes`` off CUDA).

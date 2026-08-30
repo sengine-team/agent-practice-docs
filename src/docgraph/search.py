@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from docgraph.backend import RetrievalReport
 from docgraph.indexer import Index
 from docgraph.model import Node
 from docgraph.parse import ParsedHeading, parse_markdown
@@ -84,13 +85,18 @@ def _compact_row(hit: SearchHit, reindexed_at: str) -> dict[str, object]:
 
 
 def build_search_rows(
-    hits: list[SearchHit], view: str, reindexed_at: str
-) -> list[dict[str, object]]:
-    """Shape ranked hits into per-view row dicts (shared by MCP tools + CLI).
+    hits: list[SearchHit], view: str, reindexed_at: str, report: RetrievalReport
+) -> dict[str, object]:
+    """Shape ranked hits into a retrieval envelope (shared by MCP tools + CLI).
 
     ``snippet`` reproduces the legacy row exactly (metadata + snippet); ``compact``
     drops snippet and provenance; ``agent_index`` adds the Agent Index map and a
     headings list. ``reindexed_at`` is attached to every row.
+
+    The returned envelope carries ``report`` under ``retrieval`` alongside the rows under
+    ``results``. A flat row list cannot label a response that has no rows, and a degraded
+    hybrid search that finds nothing is exactly the case an agent is most likely to misread as
+    "no such document exists".
     """
     if view not in VIEWS:
         raise ValueError(f"view must be one of {VIEWS}; got {view!r}")
@@ -121,7 +127,10 @@ def build_search_rows(
             row["agent_index"] = hit.agent_index
             row["headings"] = hit.headings
             rows.append(row)
-    return rows
+    return {
+        "retrieval": {"backend": report.backend, "degraded_reason": report.degraded_reason},
+        "results": rows,
+    }
 
 
 def search_docs(
@@ -136,9 +145,36 @@ def search_docs(
     view: str = "snippet",
     max_snippet_chars: int = 160,
 ) -> list[SearchHit]:
+    hits, _report = search_docs_with_report(
+        index,
+        query,
+        kinds=kinds,
+        levels=levels,
+        statuses=statuses,
+        audiences=audiences,
+        include_stale=include_stale,
+        limit=limit,
+        view=view,
+        max_snippet_chars=max_snippet_chars,
+    )
+    return hits
+
+
+def search_docs_with_report(
+    index: Index,
+    query: str,
+    kinds: list[str] | None = None,
+    levels: list[str] | None = None,
+    statuses: list[str] | None = None,
+    audiences: list[str] | None = None,
+    include_stale: bool = True,
+    limit: int = 10,
+    view: str = "snippet",
+    max_snippet_chars: int = 160,
+) -> tuple[list[SearchHit], RetrievalReport]:
     if view not in VIEWS:
         raise ValueError(f"view must be one of {VIEWS}; got {view!r}")
-    raw = index.backend.search(query, statuses=statuses, limit=limit * 3)
+    raw, report = index.backend.search_with_report(query, statuses=statuses, limit=limit * 3)
     deprioritize = set(index.config.deprioritize)
     hits: list[SearchHit] = []
     for path, score in raw:
@@ -187,7 +223,7 @@ def search_docs(
             )
         )
     hits.sort(key=lambda h: (h.excluded_reason is not None, -h.score))
-    return hits[:limit]
+    return hits[:limit], report
 
 
 def _full_heading_row(heading: ParsedHeading) -> dict[str, object]:

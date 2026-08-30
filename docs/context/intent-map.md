@@ -22,6 +22,23 @@ Level: I1
 
 ## Active bets
 
+- **Portable discovery and a semantic index that never loses a vector** (`implemented`,
+  2026-08-29 → 2026-08-30) — one release closing both halves of the 2026-08-29 issue: the
+  discovery gate stops naming `tool_search` as the only Codex mechanism, and the
+  embedding path stops abandoning work the daemon is still doing. The daemon
+  answers busy instead of holding a connection, the client budget scales with the
+  request, the hybrid index commits per document group and never deletes vectors
+  before it holds replacements, search rows carry the backend that served them,
+  and `ensure` proves an embedding works. See the
+  [design spec](../specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md),
+  the [implementation plan](../plans/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md),
+  and [the issue](../issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md).
+  All nine plan tasks landed on `fix/deferred-discovery-and-worktree-semantic-vectors`;
+  full suite 1242 passed / 3 skipped. Durable behavior is in
+  [retrieval & semantic stack](../architecture/retrieval-semantic.md) and
+  [MCP / CLI parity](../architecture/mcp-cli-parity.md). The bet stays open until the
+  fleet pin moves, because `PROTOCOL_VERSION = "4"` and the search envelope are both
+  breaking and reach containers only on reinstall.
 - **Configured semantic-search status** (`shipped in 0.9.3`, 2026-08-12) — CLI
   and registered MCP status report five configuration
   fields from one environment-only helper. The configured backend remains
@@ -205,6 +222,16 @@ Level: I1
   stack ("deliberately **not** RRF").
 
 ## Open issues
+
+- **Codex misses deferred tools; worktree semantic indexing loses vectors**
+  (`active` / Open, High, 2026-08-29) — `using-docgraph` tells Codex to run
+  `tool_search`, which the observed host does not expose, so agents drop to the
+  CLI. Separately `CLIENT_REQUEST_TIMEOUT_SEC = 30.0` collides with the daemon's
+  own `EMBED_LOADER_WAIT_SEC = 300.0`, and `hybrid._index_locked` embeds the whole
+  corpus in one all-or-nothing call that deletes before it writes. One timeout
+  strands a fresh worktree at zero vectors, or deletes the vectors of the
+  documents just edited. See
+  [the issue report](../issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md).
 
 - **Host bridge mounts the repository read-only** (`active` / Open, High,
   2026-08-01) — `docgraph-host-bridge` bind-mounts the repo read-only, so every

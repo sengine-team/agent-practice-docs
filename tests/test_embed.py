@@ -1429,3 +1429,74 @@ def test_unload_preserves_last_semantic_error(monkeypatch: pytest.MonkeyPatch) -
     m._set_last_semantic_error("sticky marker")
     m.unload()
     assert m.last_semantic_error() == "sticky marker"
+
+
+def test_busy_exhaustion_surfaces_the_daemons_wait_rather_than_a_generic_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A daemon that stayed busy for the whole budget must say so.
+
+    ``DaemonBusyError`` now carries how long the client waited and how many busy replies it
+    saw. That detail is the difference between "the daemon is saturated" and "the daemon is
+    broken", so it has to reach the recorded serving fallback intact.
+    """
+    import docgraph.embed as m
+    from docgraph import embed_daemon
+
+    _enter_daemon_mode(monkeypatch)
+    monkeypatch.delenv("DOCGRAPH_SEMANTIC_MODE", raising=False)
+    m.record_serving_fallback(None)
+
+    def busy_request(_op: str, _payload: dict[str, object]) -> object:
+        raise embed_daemon.DaemonBusyError(
+            "embedding daemon is busy: 600.0s elapsed across 12 busy responses"
+        )
+
+    monkeypatch.setattr(embed_daemon, "request", busy_request)
+
+    assert m.embed_query("hello") is None
+    recorded = m.last_serving_fallback()
+    assert recorded is not None
+    assert "12 busy responses" in recorded
+    assert "600.0s elapsed" in recorded
+
+
+def test_forced_daemon_mode_still_raises_when_the_daemon_stays_busy(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Forced daemon mode must fail loudly, so an index build writes nothing on a busy daemon."""
+    import docgraph.embed as m
+    from docgraph import embed_daemon
+
+    _enter_daemon_mode(monkeypatch)
+    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
+
+    def busy_batch(_texts: object) -> object:
+        raise embed_daemon.DaemonBusyError("embedding daemon is busy: 600.0s elapsed")
+
+    monkeypatch.setattr(embed_daemon, "request_document_embeddings", busy_batch)
+
+    with pytest.raises(m.SemanticDaemonError, match="600.0s elapsed"):
+        m.embed_documents(["one", "two"])
+
+
+def test_daemon_error_text_survives_into_the_recorded_fallback(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A non-busy daemon error keeps the daemon's own words, not a generic substitute."""
+    import docgraph.embed as m
+    from docgraph import embed_daemon
+
+    _enter_daemon_mode(monkeypatch)
+    monkeypatch.delenv("DOCGRAPH_SEMANTIC_MODE", raising=False)
+    m.record_serving_fallback(None)
+
+    def failing_request(_op: str, _payload: dict[str, object]) -> object:
+        raise RuntimeError("model download failed")
+
+    monkeypatch.setattr(embed_daemon, "request", failing_request)
+
+    assert m.embed_query("hello") is None
+    recorded = m.last_serving_fallback()
+    assert recorded is not None
+    assert "model download failed" in recorded
