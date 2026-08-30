@@ -78,6 +78,27 @@ every enumeration mechanism above only searches tools the host already knows
 about — is documented in the skill's troubleshooting section, reachable only
 after discovery has run and found nothing.
 
+Search returns an envelope on both surfaces, not a flat list of rows.
+`docgraph_search` and `docgraph search --json` both emit
+`{"retrieval": {"backend", "degraded_reason"}, "results": [...]}`, built by the one
+shared `build_search_rows`, so they stay identical by construction. The envelope was
+chosen over per-row fields because per-row fields cannot label a response that has no
+rows, and a degraded hybrid search that finds nothing is the case an agent is most
+likely to misread as "no such document exists". The report comes back from the
+backend's own search call, never from the process-global
+`embed.last_serving_fallback()`, which is shared by every repository through
+`LazyTools` and would let one query's degradation be attributed to another.
+
+Two deliberate asymmetries. `docgraph_semantic_daemon_ensure` and `docgraph
+embed-daemon up` both attach a `probe`, so that pair stays at parity. But
+`last_query_backend` is on the MCP `status` only: each CLI invocation is a fresh
+process with no prior search, so the field would always be `null` there — parity in
+shape and nonsense in substance. The CLI's `backend` likewise stays `"lexical"`,
+because `docgraph status` deliberately builds its index with `semantic=False` for
+speed; it reports what that status process bound, never how searches are served. Its
+`embeddings_available`, `vector_count`, `model_id` and `revision` are real, read from
+plain sqlite tables without importing torch.
+
 Doc-retirer parity covers the full `RetirementRequest` shape, not just a path.
 `docgraph_doc_retirer_plan`/`_apply`'s `candidates` argument and the CLI's
 `doc-retirer plan|apply --candidates-file <path|->` both accept the same JSON

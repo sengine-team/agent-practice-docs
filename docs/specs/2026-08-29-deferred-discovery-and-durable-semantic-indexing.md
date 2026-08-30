@@ -406,8 +406,9 @@ the design are recorded above and summarised here; the rest are accepted risks.
   "whatever enumeration the host exposes", rather than as the definition, is the hedge. A Codex build
   with neither mechanism still falls to the CLI, but now has to say so.
 - Per-group commits multiply transactions under a cross-process SQLite lock the current code keeps
-  deliberately short. Group sizing is the lever and its target needs a measured value during
-  implementation, not a guessed one.
+  deliberately short. Group sizing is the lever. Measured during implementation: a
+  262144-byte group holds roughly 292 markdown chunks and embeds in about 2.2 seconds on an
+  RTX 3070 Ti, which is the shipped `VECTOR_GROUP_TARGET_BYTES`.
 
 ## Resolution
 
