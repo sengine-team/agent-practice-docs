@@ -97,6 +97,12 @@ Expect a bare JSON list on 0.9.6, and an object with `retrieval` and `results` o
 
 ## Rollback
 
+A container that runs docgraph from a checkout follows `master`, not the pin, so moving the pin does
+not move it. Observed 2026-08-30, before any pin bump: the shared container had already followed
+`master` onto the `"4"` socket with a resident model, while every wheel-installed client stayed on
+`"3"`. Reverting the pin reproduces that split in reverse. To move a checkout-based container too,
+check out a `v0.9.6` ref there as well.
+
 Rolling this rollback forward again is just moving the pin back to 0.10.0 and reinstalling. Stop the
 `"3"` daemon on the way, for the same VRAM reason as step 3 in reverse.
 
