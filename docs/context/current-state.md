@@ -49,15 +49,12 @@ Level: I1
   Run this suite serially — `test_embed_daemon_multiprocess.py` spawns real
   processes and fails under `pytest -n 4`.
 
-  **The release is tagged but not rolled out.** The fleet is still pinned to
-  v0.9.4 in `shared-devtools/shell/docgraph/docgraph-pins.sh`, so none of this
-  reaches a container until that pin moves. Two visible symptoms: every
-  container's Stop hook still spawns a private embedding daemon holding GPU
-  memory, which is what v0.9.5 fixed, and the MCP tools in a running session
-  still execute v0.9.4 code. The second was observed directly on 2026-08-26 —
-  a `docgraph_handoff_retire` call ran the old fixed allowlist and dropped four
-  frontmatter fields that this release preserves. Steps are in
-  [work this repository cannot finish](../process/2026-08-26-host-and-shared-devtools-work.md).
+  **0.9.6 is rolled out.** Verified 2026-08-30:
+  `shared-devtools/shell/docgraph/docgraph-pins.sh` pins `DOCGRAPH_REF=v0.9.6` and
+  `DOCGRAPH_COMMIT=c1a8ee71fa0ef82762a5a4c4f2b319be3c192467`, and this container's
+  installed tool reports `docgraph-mcp v0.9.6`. That closes the v0.9.4 lag described
+  in [work this repository cannot finish](../process/2026-08-26-host-and-shared-devtools-work.md),
+  whose rollout section is now historical. 0.10.0 is the release awaiting a pin bump.
 
   Three defects were in the shared daemon read path. `daemon_status` and
   `loader_status` refused a healthy shared daemon whenever the metadata's

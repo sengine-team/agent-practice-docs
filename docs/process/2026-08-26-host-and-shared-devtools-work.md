@@ -37,6 +37,14 @@ than trust it.
 
 ## The fleet runs one release behind, and it costs GPU memory
 
+**Resolved 2026-08-30.** The pin now reads `DOCGRAPH_REF=v0.9.6` and
+`DOCGRAPH_COMMIT=c1a8ee71fa0ef82762a5a4c4f2b319be3c192467`, and this container's installed
+tool reports `docgraph-mcp v0.9.6`, so the v0.9.5 completion-gate fix described below did
+ship. The four rollout steps still describe how a pin bump is done, and 0.10.0 now needs
+them. One correction from reading `install-docgraph.sh`: step 4's premise is wrong, because
+that script installs with `uv tool install --force`, which does replace an existing install.
+
+
 `shared-devtools/shell/docgraph/docgraph-pins.sh` pins `DOCGRAPH_REF=v0.9.4` and
 `DOCGRAPH_COMMIT=6dd9e1d285ff8817863b796a0d67555cd4ab57fb`. This repository is at
 0.9.5. This container confirms the lag: `docgraph-mcp` is installed as a uv tool
