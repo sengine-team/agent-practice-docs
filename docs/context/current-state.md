@@ -39,7 +39,8 @@ Level: I1
   stopping it. See the
   [issue](../issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md),
   [spec](../specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md) and
-  [plan](../plans/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md).
+  [plan](../plans/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md), and the
+  [rollback runbook](../runbooks/2026-08-30-rolling-back-the-0-10-0-breaking-release.md).
 
 - **Version 0.9.6 clears the open issue backlog and lands two fixes that sat
   unmerged for two weeks.** Full serial suite: 1188 passed, 3 skipped. `make ci`
