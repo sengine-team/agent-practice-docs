@@ -1439,6 +1439,45 @@ def test_status_is_torch_free(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     assert set(out) >= {"backend", "embeddings_available", "vector_count", "semantic_error"}
 
 
+def test_status_last_query_backend_none_then_reports_served_backend(tmp_path: Path) -> None:
+    """``last_query_backend`` starts ``None`` and then reflects what a search actually did."""
+    tools = build_tools(_repo(tmp_path))
+    before = json_object(tools.status())
+    assert "last_query_backend" in before
+    assert before["last_query_backend"] is None
+
+    envelope = tools.find_docs("reader state")
+    retrieval = json_object(envelope["retrieval"])
+
+    after = json_object(tools.status())
+    assert after["last_query_backend"] == retrieval["backend"]
+
+
+def test_mcp_status_tool_reports_last_query_backend(tmp_path: Path) -> None:
+    """Compares against the search's own reported backend rather than assuming lexical:
+
+    whether a real search resolves to ``"lexical"`` or ``"hybrid"`` depends on what
+    semantic runtime is actually available in the environment running this test.
+    """
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = _repo(tmp_path)
+    mcp = build_server(repo)
+
+    before = _mcp_object(asyncio.run(mcp.call_tool("docgraph_status", {"repo": str(repo)})))
+    assert before["last_query_backend"] is None
+
+    search_result = _mcp_object(
+        asyncio.run(mcp.call_tool("docgraph_search", {"query": "reader state", "repo": str(repo)}))
+    )
+    retrieval = json_object(search_result["retrieval"])
+
+    after = _mcp_object(asyncio.run(mcp.call_tool("docgraph_status", {"repo": str(repo)})))
+    assert after["last_query_backend"] == retrieval["backend"]
+
+
 def test_docgraph_graph_json_returns_structured_payload(tmp_path: Path) -> None:
     import asyncio
 
@@ -1805,6 +1844,60 @@ def test_mcp_daemon_ensure_registered_tool_returns_status(
     ensure_payload = json_object(cast(tuple[object, dict[str, object]], ensure_result)[1])
     assert json_object(ensure_payload["result"])["state"] == "unavailable"
     assert calls == [12.5]
+
+
+def test_daemon_ensure_probes_when_ready_and_preserves_state_on_probe_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A ready-but-unable-to-embed daemon reports the probe failure without downgrading state."""
+    from docgraph import embed_daemon
+
+    tools = build_tools(_repo(tmp_path))
+
+    def fake_ensure_ready(timeout_sec: float, *, spawn: object = None) -> dict[str, object]:
+        return {
+            "state": "ready",
+            "resident": True,
+            "device": "cuda:0",
+            "device_policy": "auto",
+            "degraded_reason": None,
+            "error": None,
+        }
+
+    def fake_probe_embedding(timeout_sec: float) -> dict[str, object]:
+        return {"ok": False, "duration_ms": 5.0, "error": "embedding daemon is busy"}
+
+    monkeypatch.setattr(embed_daemon, "ensure_ready", fake_ensure_ready, raising=False)
+    monkeypatch.setattr(embed_daemon, "probe_embedding", fake_probe_embedding, raising=False)
+
+    payload = tools.docgraph_semantic_daemon_ensure()
+
+    assert payload["state"] == "ready"
+    probe = json_object(payload["probe"])
+    assert probe["ok"] is False
+    assert probe["error"] == "embedding daemon is busy"
+
+
+def test_daemon_ensure_probe_is_null_when_not_ready(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from docgraph import embed_daemon
+
+    tools = build_tools(_repo(tmp_path))
+
+    def fake_ensure_ready(timeout_sec: float, *, spawn: object = None) -> dict[str, object]:
+        return {"state": "unavailable", "resident": False, "error": "no socket"}
+
+    def forbidden_probe(timeout_sec: float) -> dict[str, object]:
+        raise AssertionError("probe must not run when the daemon is not ready")
+
+    monkeypatch.setattr(embed_daemon, "ensure_ready", fake_ensure_ready, raising=False)
+    monkeypatch.setattr(embed_daemon, "probe_embedding", forbidden_probe, raising=False)
+
+    payload = tools.docgraph_semantic_daemon_ensure()
+
+    assert payload["state"] == "unavailable"
+    assert payload["probe"] is None
 
 
 def test_docgraph_status_does_not_invoke_ensure_ready(
