@@ -41,6 +41,9 @@ Level: I1
   [spec](../specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md) and
   [plan](../plans/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md), and the
   [rollback runbook](../runbooks/2026-08-30-rolling-back-the-0-10-0-breaking-release.md).
+  How a release reaches the containers at all, including why a checkout-based container
+  ignores the pin, is in
+  [rolling a docgraph release into the fleet](../runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md).
 
 - **Version 0.9.6 clears the open issue backlog and lands two fixes that sat
   unmerged for two weeks.** Full serial suite: 1188 passed, 3 skipped. `make ci`

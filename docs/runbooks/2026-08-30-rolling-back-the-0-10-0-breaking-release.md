@@ -18,7 +18,7 @@ Level: I1
 - **Audience:** how-to
 - **Read when:** 0.10.0 is misbehaving in the fleet and you need to go back to 0.9.6, or you are deciding whether rolling back is safe with a mixed-version fleet
 - **Search terms:** rollback, revert release, PROTOCOL_VERSION 4, socket cutover, search envelope, mixed fleet, docgraph-pins.sh, resident VRAM
-- **Relates to:** [the release spec](../specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md); [retrieval & semantic stack](../architecture/retrieval-semantic.md); [MCP / CLI parity](../architecture/mcp-cli-parity.md)
+- **Relates to:** [rolling a release into the fleet](2026-08-30-rolling-a-docgraph-release-into-the-fleet.md); [the release spec](../specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md); [retrieval & semantic stack](../architecture/retrieval-semantic.md); [MCP / CLI parity](../architecture/mcp-cli-parity.md)
 
 ## Trigger
 
