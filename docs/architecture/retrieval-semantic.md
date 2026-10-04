@@ -24,7 +24,9 @@ Level: C1
   busy reply, grouped vector commits, retrieval report, readiness probe.
 
 Part of the [docgraph engine architecture](docgraph-engine.md); see the overview
-for the subsystem map.
+for the subsystem map. Candidate changes to this stack (a reranking stage, newer
+embedders, a torch-free backend) are surveyed in the
+[retrieval stack alternatives research](../research/2026-10-04-retrieval-stack-alternatives.md).
 
 - **Lexical default.** The base install indexes docs into SQLite FTS5 and ranks
   with BM25 (`SqliteFtsBackend`). It is importable and fully functional without
