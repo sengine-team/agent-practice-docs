@@ -18,6 +18,7 @@ import sqlite3
 import struct
 import threading
 import time
+from contextlib import closing
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, cast
 
@@ -124,6 +125,12 @@ class HybridBackend:
         # during a long build. Without this, two concurrent index() calls could
         # interleave their group writes.
         self._build_lock = threading.Lock()
+        resolved_db_path = Path(db_path).resolve()
+        self._build_lock_path = (
+            None
+            if str(db_path) == ":memory:"
+            else resolved_db_path.with_name(resolved_db_path.name + ".build-lock.sqlite")
+        )
         self.con = sqlite3.connect(
             str(db_path), timeout=SQLITE_BUSY_TIMEOUT_MS / 1000, check_same_thread=False
         )
@@ -279,7 +286,20 @@ class HybridBackend:
 
     def index(self, nodes: list[Node], bodies: dict[str, str]) -> None:
         with self._build_lock:
-            self._index_locked(nodes, bodies)
+            if self._build_lock_path is None:
+                self._index_locked(nodes, bodies)
+                return
+            # A separate SQLite transaction serializes processes without holding a
+            # write lock on the searchable index. Never unlink this persistent file:
+            # all clients must keep addressing the same lock inode.
+            with closing(
+                sqlite3.connect(self._build_lock_path, timeout=BUILD_DEADLINE_SEC)
+            ) as build_lock:
+                build_lock.execute("BEGIN IMMEDIATE")
+                try:
+                    self._index_locked(nodes, bodies)
+                finally:
+                    build_lock.rollback()
 
     def _index_locked(self, nodes: list[Node], bodies: dict[str, str]) -> None:
         """Write the FTS and vector indexes.

@@ -648,6 +648,33 @@ def test_encode_request_uses_exact_json_frame_with_nonce() -> None:
     assert frame == json.dumps({**message, "nonce": "secret"}).encode("utf-8") + b"\n"
 
 
+def test_document_request_batches_respect_configured_count_and_order(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("DOCGRAPH_EMBED_DOCUMENT_BATCH_SIZE", "3")
+    texts = [f"document {index}" for index in range(7)]
+
+    batches = embed_daemon._document_request_batches(texts, nonce="secret")
+
+    assert [len(batch) for batch in batches] == [3, 3, 1]
+    assert [text for batch in batches for text in batch] == texts
+    assert all(
+        len(embed_daemon._encode_request({"op": "embed_documents", "texts": batch}, nonce="secret"))
+        <= embed_daemon.MAX_REQUEST_BYTES
+        for batch in batches
+    )
+
+
+@pytest.mark.parametrize("limit", ["0", "-1", "invalid"])
+def test_document_request_batches_reject_invalid_count(
+    monkeypatch: pytest.MonkeyPatch, limit: str
+) -> None:
+    monkeypatch.setenv("DOCGRAPH_EMBED_DOCUMENT_BATCH_SIZE", limit)
+
+    with pytest.raises(ValueError):
+        embed_daemon._document_request_batches(["document"], nonce=None)
+
+
 def test_request_document_embeddings_splits_exact_encoded_frames(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
