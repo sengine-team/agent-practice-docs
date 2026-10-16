@@ -1,0 +1,17 @@
+{
+  "date": "2026-10-16",
+  "kind": "synthetic-sqlite-vec-partition-probe",
+  "sqlite_version": "3.53.1",
+  "sqlite_vec_version": "v0.1.9",
+  "database": ":memory:",
+  "schema": "CREATE VIRTUAL TABLE v USING vec0(chunk_id INTEGER PRIMARY KEY, namespace_id INTEGER PARTITION KEY, embedding FLOAT[2] distance_metric=cosine)",
+  "rows": {
+    "namespace_2": {"chunk_ids": "1..1000", "embedding": [1, 0]},
+    "namespace_1": {"chunk_id": 1001, "embedding": [0, 1]}
+  },
+  "query": "SELECT chunk_id,distance FROM v WHERE embedding MATCH vec_f32(?) AND namespace_id=? AND k=?",
+  "parameters": ["[1,0]", 1, 1],
+  "result": [[1001, 1.0]],
+  "assertion": "The selected namespace returns its less-similar chunk even though 1000 unrelated chunks have zero cosine distance.",
+  "limits": "This proves the installed extension's partition-query shape on synthetic data; it does not prove an unimplemented memory API or deployed scope isolation."
+}

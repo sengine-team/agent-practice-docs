@@ -83,14 +83,14 @@ Execution began at master commit `6e7fde8`. Verified source work is now merged t
 
 ## Task 3 — Resolve memory and historical-retrieval work
 
-**Files:** [memory research](../research/2026-06-25-agent-memory-systems-and-docgraph-extension.md), [Git-history research](../research/2026-06-26-git-backed-doc-history-research.md), resulting specs, implementation and tests.
+**Files:** [memory research](../research/2026-06-25-agent-memory-systems-and-docgraph-extension.md), [memory V1 design](../specs/2026-10-16-scoped-memory-v1.md), [Git-history research](../research/2026-06-26-git-backed-doc-history-research.md), implementation and tests.
 
 **Interfaces:** scoped recall, explicit memory sources, bounded wakeup packets, evidence-backed promotion and separately labelled historical retrieval.
 
 **Steps:**
 
-- [ ] Resolve memory profile identity, repo identity/storage, import formats and evidence requirements.
-- [ ] Write and review the memory V1 spec, then record an accepted spec or explicit build decision before implementation.
+- [x] Resolve memory profile identity, repo identity/storage, import formats and evidence requirements in the memory V1 design.
+- [x] Write and review the memory V1 spec, then record an accepted spec or explicit build decision before implementation. The October 16 design records the reviewed build decision; implementation remains open.
 - [ ] Deliver the accepted scoped V1 requirements: read-only source indexing; search/show/status/reindex; bounded cited wakeup; promotion plan/apply; shared semantic core; separate memory tables.
 - [ ] Preserve the V1 exclusions: no automatic conversation capture, second graph engine or unsolicited memory writes.
 - [ ] Resolve Git history ref scope, changed snapshots versus full presence, cost limits, unreachable objects, garbage collection and deleted-content privacy before implementation.
