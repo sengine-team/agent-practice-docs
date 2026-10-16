@@ -1,0 +1,39 @@
+{
+  "observed_at": "2026-10-16T16:38:08.021384+00:00",
+  "launchers": [
+    {
+      "name": "docgraph",
+      "source": "/mnt/work/projects/shared-devtools/services/docgraph-cpu/bin/docgraph",
+      "installed": "/home/local-user/.local/bin/docgraph",
+      "source_sha256": "c72d15551ae0df5c3521e1cbd69075f344058497078d737b3c007a5f5e197d30",
+      "installed_sha256": "c72d15551ae0df5c3521e1cbd69075f344058497078d737b3c007a5f5e197d30",
+      "bytes_match": true
+    },
+    {
+      "name": "docgraph-mcp",
+      "source": "/mnt/work/projects/shared-devtools/services/docgraph-cpu/bin/docgraph-mcp",
+      "installed": "/home/local-user/.local/bin/docgraph-mcp",
+      "source_sha256": "82ff9f1a6952806ff1ea13057ad7fc04ab6e9f9494ec22a4f6af5071265e1422",
+      "installed_sha256": "82ff9f1a6952806ff1ea13057ad7fc04ab6e9f9494ec22a4f6af5071265e1422",
+      "bytes_match": true
+    },
+    {
+      "name": "docgraph-host",
+      "source": "/mnt/work/projects/shared-devtools/services/docgraph-cpu/bin/docgraph-host",
+      "installed": "/home/local-user/.local/bin/docgraph-host",
+      "source_sha256": "b072e56df0671e0caf8f26f7d73a5b26eb66e3a65b6fb63715f5def01d0d1109",
+      "installed_sha256": "b072e56df0671e0caf8f26f7d73a5b26eb66e3a65b6fb63715f5def01d0d1109",
+      "bytes_match": true
+    }
+  ],
+  "maintained_pins_file": "/mnt/work/projects/shared-devtools/shell/docgraph/docgraph-pins.sh",
+  "maintained_pins_file_sha256": "8c141116d248a5149fb0968576b94457b7a25791b5d07017415d4df81936d9f6",
+  "host_runtime": "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e",
+  "host_package_version": "0.10.1",
+  "wheel": "/mnt/tools/docgraph-cpu/docgraph_mcp-0.10.1-py3-none-any.whl",
+  "wheel_sha256": "fe600c4d350be5bdd1c0d09d232aefc27baba9b2abae08e2ca632da59e69c38a",
+  "expected_pin_commit": "15f7b28040f5425d1bc3b20cab3daad419d812b0",
+  "expected_pin_wheel_sha256": "fe600c4d350be5bdd1c0d09d232aefc27baba9b2abae08e2ca632da59e69c38a",
+  "activation_rollback_test": "bash services/docgraph-cpu/test-host-activation.bash: terminal0, mid-activation failure restored every wrapper and runtime link",
+  "limits": "current maintained dirty source compared read-only; no shared-devtools edits or installation; legacy host-update script still hard-requires old bridge; this is installed0.10.1 baseline, not new roadmap source rollout"
+}

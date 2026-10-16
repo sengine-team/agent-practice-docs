@@ -79,7 +79,7 @@ Execution began at master commit `6e7fde8`. Verified source work is now merged t
 - [x] Resolve cross-repository link representation with a sibling fixture and navigation/integrity evidence. The accepted decision keeps graphs separate and uses portable HTTPS where available. It requires actual opener verification before using a file URI. The parser fix is merged; installed consumers still need the new release.
 - [x] Complete the cache-lock probe, host cleanup-worker check and real-prune/restart proof, preserving active workloads. The [October 16 verification](../issues/2026-10-12-local-desktop-docgraph-setup.md#shared-cache-prune-and-installed-mcp-restart-on-2026-10-16) records a normal 111.9 GiB prune, an acquired and released exclusive lock, and successful fresh installed MCP hybrid retrieval. No cleanup service is installed, and no scheduled worker was added.
 - [ ] Verify current agentic-docs-maintainer launch configuration and status-tray integration instead of relying on August observations.
-- [ ] Verify deployed pins, paths and launchers against their maintained source without overwriting unrelated shared-devtools edits.
+- [x] Verify deployed pins, paths and launchers against their maintained source without overwriting unrelated shared-devtools edits. The [October 16 audit](../issues/2026-10-12-local-desktop-docgraph-setup.md#installed-source-and-launcher-fingerprints-on-2026-10-16) confirms all three native launcher byte matches, the pinned wheel digest, and all 44 installed Python files in both the native host client and CPU owner container. This verifies the installed 0.10.1 baseline; the legacy updater, other consumer checks and Task 6 rollout remain open.
 
 ## Task 3 — Resolve memory and historical-retrieval work
 

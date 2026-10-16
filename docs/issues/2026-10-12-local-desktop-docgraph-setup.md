@@ -16,7 +16,7 @@ Level: I1
 - **Level:** I1
 - **Last verified:** 2026-10-16
 - **Resolution:** Open
-- **Severity:** Medium — Claude fresh-session verification blocked; household search latency unverified
+- **Severity:** Medium — Claude fresh-session verification pending; household search latency unverified
 - **Affected version:** deployed 0.10.1; product checkout declares 0.10.0
 - **Read when:** completing docgraph setup on local-desktop or planning household record separation
 - **Search terms:** local-desktop, context-curator, CPU daemon, container wrapper, household, cross-repository links
@@ -24,15 +24,15 @@ Level: I1
 
 ## Summary
 
-Docgraph's installed CLI and shared CPU embedding owner work with a synthetic fixture. The authoritative workflow plugin is installed for Codex and Claude. A fresh Codex session verified context-curator and plugin-provided hybrid retrieval. Claude fresh-session verification is blocked by expired login. Household's reported dangling link points to an existing sibling document; docgraph clamps its target to the household repository. Household ranked-search latency remains unexplained.
+Docgraph's installed CLI and shared CPU embedding owner work with a synthetic fixture. The authoritative workflow plugin is installed for Codex and Claude. A fresh Codex session verified context-curator and plugin-provided hybrid retrieval. Claude authentication now reports logged in; fresh plugin-only skill discovery and retrieval remain unverified. Household's reported dangling link points to an existing sibling document; docgraph clamps its target to the household repository. Household ranked-search latency remains unexplained.
 
-The owner subsequently approved plugin installation and the CPU socket cutover. The CPU owner and host wrapper now use `shared-cpu`. Existing source edits remain intact. Household documents, records, vault notes and other services were untouched. Household retrieval tests still need separate approval.
+The owner subsequently approved plugin installation and the CPU socket cutover. The CPU owner and host wrapper now use `shared-cpu`. Existing source edits remain intact. Household documents, records, vault notes and other services were untouched. The October 16 roadmap authorizes bounded governance-document inspection; household records remain untouched.
 
 ## Impact
 
 Household separation planning can proceed independently. Semantic retrieval is useful but is not a prerequisite for inventorying code path consumers or designing separate record roots. Use bounded governance-document searches while ranked retrieval remains uncertain.
 
-The curator is available in fresh Codex sessions. Complete Claude authentication and fresh-session verification before relying on its curator discovery. Record movement still needs its own custody, backup, configuration, testing, and owner approvals. Keep household documentation at its current paths during the first split.
+The curator is available in fresh Codex sessions. Complete fresh Claude plugin-only verification before relying on its curator discovery; authentication now reports logged in. Record movement still needs its own custody, backup, configuration, testing, and owner approvals. Keep household documentation at its current paths during the first split.
 
 ## Environment / versions
 
@@ -177,9 +177,38 @@ Claude authentication now reports logged in. The installed Claude and Codex plug
 
 The bounded household probe used only `DOCGRAPH.md` and `FILING.md` in a scratch lexical index. Its original index hash remained unchanged. Full-root MCP latency and household vector completeness remain unverified.
 
+### Installed source and launcher fingerprints on 2026-10-16
+
+The installed native host client and CPU owner container match the pinned 0.10.1
+wheel. All 44 Python files match in each environment, with no missing, extra or
+changed files. The wheel's SHA-256 matches the maintained fleet pin. The running
+container's revision label matches commit `15f7b28040f5425d1bc3b20cab3daad419d812b0`.
+These checks compare installed files and container metadata; they do not attest
+to Python bytecode already held in memory.
+
+The three installed native launchers also match their maintained source byte for
+byte: `docgraph`, `docgraph-mcp` and `docgraph-host`. The current host runtime is
+`/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e`. The CPU container is
+`docgraph-embeddings-cpu`, running image `docgraph-cpu:0.10.1` with socket ID
+`shared-cpu`. Its only mounted destination is `/cache/shared-ai`; no package-module
+mount overrides were present.
+
+The native installer's simulated mid-activation failure test passed. It restored
+every wrapper and the runtime link in its temporary fixture. This was a rollback
+regression test, not a live activation. This audit changed no package, wrapper, service or shared-devtools source.
+
+The legacy `host-update-docgraph.sh` still hard-requires `docgraph-host-bridge`,
+which is absent on this host. Matching native launchers do not repair that separate
+update workflow or close the original bridge issue. The maintained shared-devtools
+checkout has unrelated changes; they were inspected read-only and preserved.
+Other consumer checks and the new source release remain open.
+
+Evidence: [launcher and pin comparison](../research/data/2026-10-16-host-launcher-source-comparison.json)
+and [installed wheel fingerprints](../research/data/2026-10-16-installed-source-wheel-fingerprints.json).
+
 ## Root-cause hypotheses
 
-1. The initially absent workflow plugin explained missing context-curator despite a working MCP executable. Installing its authoritative package repaired Codex discovery; Claude verification remains blocked.
+1. The initially absent workflow plugin explained missing context-curator despite a working MCP executable. Installing its authoritative package repaired Codex discovery; fresh Claude verification remains pending.
 2. Repository-bounded link normalization explains the household dangling warning despite an existing target. This is a resolver-policy mismatch, not evidence of missing paperwork.
 3. CPU cold indexing or serialized build contention may explain ranked-search latency. The deployment runbook documents slow initial indexing and cross-process build serialization. Neither hypothesis was measured against the stalled household request. A healthy owner snapshot does not rule out client/index contention.
 
@@ -194,7 +223,7 @@ The initial inventory below records the state before the authorized cutover. Old
 ## Next steps
 
 1. Preparation and bounded synthetic retrieval are complete under owner approval. Preserve all dirty source files; the prepared packages use verified release source.
-2. Codex installation and plugin-only verification are complete. Claude installation is complete, but its expired login blocked verification. Its standalone registration was restored immediately. After owner reauthentication, repeat fresh plugin-only verification before removing that entry.
+2. Codex installation and plugin-only verification are complete. Claude installation is complete. Expired login initially blocked verification, and its standalone registration was restored immediately. Authentication now reports logged in; repeat fresh plugin-only verification before removing that entry.
 3. Verify context-curator appears in a fresh host session. Run its authoritative workflow only against session-owned documentation; do not sweep household records or classify 153 stale documents during machine setup.
 4. The synthetic CLI and MCP tests passed. Obtain separate approval for a governance-only household diagnosis if needed. Define its discovery scope before starting, and stop on unexpected record discovery. Do not delete lock files or restart a healthy owner to bypass contention.
 5. Prepare a cross-repository-link policy or product fix with a sibling fixture. Require proof that normal navigation survives and strict checking treats the reference correctly. Keep the existing household link until a verified replacement is agreed.
