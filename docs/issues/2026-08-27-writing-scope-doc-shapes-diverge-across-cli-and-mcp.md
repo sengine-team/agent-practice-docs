@@ -115,4 +115,7 @@ about whether a directory is a repo.
 
 ## Resolution
 
-_Open._
+Source repair implemented on 2026-10-16; release and installation remain pending.
+The report stays open until the new version is deployed and verified. Current
+source behavior and regression evidence are recorded in the architecture docs.
+The installed 0.10.1 runtime remains unchanged.

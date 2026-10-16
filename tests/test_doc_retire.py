@@ -3,11 +3,13 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Callable
 from dataclasses import replace
+from datetime import date
 from pathlib import Path
 
 import pytest
 
 from docgraph.backend import SqliteFtsBackend
+from docgraph.config import load_config
 from docgraph.doc_retire import (
     ApplyConfirmationError,
     DocRetireService,
@@ -20,8 +22,10 @@ from docgraph.doc_retire import (
     retirement_request_from_json,
     retirement_requests_from_json,
 )
+from docgraph.indexer import build_index
 from docgraph.model import Node, Status
 from docgraph.path_safety import PathSafetyError
+from docgraph.search import build_doc_payload
 from tests.conftest import git_run, make_git_repo
 
 
@@ -473,6 +477,175 @@ def test_delete_after_retirement_writes_decision_evidence_before_deleting(
     assert "Keep rollout constraints." in decisions
     assert any(operation.action == "append_decision" for operation in result.manifest.operations)
     assert any(operation.action == "delete" for operation in result.manifest.operations)
+
+
+@pytest.mark.parametrize(
+    "unsafe_path",
+    ["docs/architecture/legacy\n### forged.md", "docs/architecture/legacy\u2028forged.md"],
+)
+def test_plan_rejects_control_path_before_mutating_decisions(
+    tmp_path: Path, unsafe_path: str
+) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/architecture/legacy.md": _doc(
+                "Legacy Architecture",
+                kind="architecture",
+                status="superseded",
+            ),
+        },
+    )
+    source = repo / "docs" / "architecture" / "legacy.md"
+    original = source.read_bytes()
+
+    with pytest.raises(RetirementRequestError, match="control or line-separator"):
+        _service(repo).plan(
+            candidates=[
+                _request(
+                    unsafe_path,
+                    target_status="superseded",
+                    replacement="docs/architecture/replacement.md",
+                )
+            ]
+        )
+
+    assert source.read_bytes() == original
+    assert not (repo / "docs" / "context" / "decisions.md").exists()
+
+
+def test_retirement_request_normalization_preserves_printable_unicode_paths() -> None:
+    request = retirement_request_from_json(
+        {
+            "path": "docs/architecture/Δ-design.md",
+            "replacement": "docs/architecture/café.md",
+            "move_to": "docs/archive/文書.md",
+        }
+    )
+
+    assert request.path == "docs/architecture/Δ-design.md"
+    assert request.replacement == "docs/architecture/café.md"
+    assert request.move_to == "docs/archive/文書.md"
+
+
+def test_two_retirements_have_unique_retrievable_decision_sections(tmp_path: Path) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/one/legacy.md": _doc(
+                "First Legacy",
+                kind="architecture",
+                status="superseded",
+            ),
+            "docs/two/legacy.md": _doc(
+                "Second Legacy",
+                kind="architecture",
+                status="superseded",
+            ),
+            "docs/architecture/replacement.md": _doc(
+                "Replacement",
+                kind="architecture",
+                status="built",
+            ),
+            "docs/context/decisions.md": "# Decisions\n\n### Existing Decision\n\nPreserved history.\n",
+        },
+    )
+    requests = [
+        _request(
+            path,
+            target_status="superseded",
+            replacement="docs/architecture/replacement.md",
+            delete=False,
+            decision=f"Retire {path} after replacement.",
+            residual_intent=f"Retain the evidence for {path}.",
+        )
+        for path in ("docs/one/legacy.md", "docs/two/legacy.md")
+    ]
+    service = _service(
+        repo,
+        reindex_fn=lambda _repo, _db: None,
+        strict_check_fn=lambda _repo: None,
+    )
+    plan = service.plan(candidates=requests)
+
+    result = service.apply(plan, apply=True, confirm=True, reviewed_plan_id=plan.plan_id)
+    decisions_path = repo / "docs" / "context" / "decisions.md"
+    decisions = decisions_path.read_text(encoding="utf-8")
+    assert decisions.startswith("# Decisions\n\n### Existing Decision\n\nPreserved history.\n")
+    assert any(operation.action == "append_decision" for operation in result.manifest.operations)
+
+    index = build_index(repo, load_config(repo), repo / ".docgraph" / "index.db", semantic=False)
+    for path in ("docs/one/legacy.md", "docs/two/legacy.md"):
+        heading = f"{date.today().isoformat()} Retired: {path}"
+        assert decisions.count(f"### {heading}") == 1
+        section = build_doc_payload(
+            index,
+            "docs/context/decisions.md",
+            body_mode="section",
+            heading=heading,
+        )
+        assert section["heading_text"] == heading
+        body = section["body"]
+        assert isinstance(body, str)
+        assert f"- Plan ID: `{plan.plan_id}`" in body
+        assert f"- Retired: `{path}`" in body
+        assert "- Action: `retire_with_decision`" in body
+        assert "- Replacement: `docs/architecture/replacement.md`" in body
+        assert f"- Decision: Retire {path} after replacement." in body
+        assert f"- Residual intent: Retain the evidence for {path}." in body
+        assert "- Retained evidence: `docs/architecture/replacement.md`" in body
+
+
+def test_two_retirements_roll_back_decision_entries_after_strict_check_failure(
+    tmp_path: Path,
+) -> None:
+    original_decisions = "# Decisions\n\n### Existing Decision\n\nPreserved history.\n"
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/one/legacy.md": _doc("First Legacy", kind="architecture", status="superseded"),
+            "docs/two/legacy.md": _doc("Second Legacy", kind="architecture", status="superseded"),
+            "docs/architecture/replacement.md": _doc(
+                "Replacement",
+                kind="architecture",
+                status="built",
+            ),
+            "docs/context/decisions.md": original_decisions,
+        },
+    )
+    original_docs = {
+        path: (repo / path).read_text(encoding="utf-8")
+        for path in ("docs/one/legacy.md", "docs/two/legacy.md")
+    }
+
+    def fail_strict_check(_repo: Path) -> None:
+        raise StrictCheckFailed("forced strict-check failure")
+
+    plan = _service(repo, strict_check_fn=fail_strict_check).plan(
+        candidates=[
+            _request(
+                path,
+                target_status="superseded",
+                replacement="docs/architecture/replacement.md",
+                delete=False,
+            )
+            for path in ("docs/one/legacy.md", "docs/two/legacy.md")
+        ]
+    )
+
+    with pytest.raises(StrictCheckFailed, match="forced strict-check failure"):
+        _service(repo, strict_check_fn=fail_strict_check).apply(
+            plan,
+            apply=True,
+            confirm=True,
+            reviewed_plan_id=plan.plan_id,
+        )
+
+    assert (repo / "docs" / "context" / "decisions.md").read_text(
+        encoding="utf-8"
+    ) == original_decisions
+    for path, original in original_docs.items():
+        assert (repo / path).read_text(encoding="utf-8") == original
 
 
 def test_delete_after_retirement_applies_under_default_git_mode(tmp_path: Path) -> None:

@@ -103,22 +103,25 @@ authority when it happens to be installed.
 region kinds are active there. Off-repo it degrades to a note rather than
 raising.
 
-**The two surfaces do not agree on the shape of `doc`, and a consumer writing
-against both will hit it.**
+Both JSON surfaces use one shared payload builder. At `doc` scope, `body`
+contains the communication core and `addendum` contains the doc-editing rules.
+A resolved repo adds `repo` and dictionary-valued `active_region_kinds`. Its four
+keys are `frontmatter`, `agent_index`, `required_heading` and `linked_heading`,
+with explicit boolean values. Linked-heading derivation remains deferred, so
+that key is false.
 
-The CLI folds the addendum into the same `body` key; MCP returns `body` and
-`addendum` separately.
+Off-repo requests return the same body, addendum and note on both surfaces.
+Communication scope stays hermetic. CLI text output still concatenates the core
+and addendum; only its JSON contract changes. The no-file frozen-region JSON
+also uses the same four-key dictionary. Text output lists only active kinds.
 
-The CLI calls the summary `freeze_contract` and returns a list of strings; MCP
-calls it `active_region_kinds` and returns a dict of booleans.
+Registered MCP and CLI regression tests compare off-repo, nested working
+directory, environment-selected repo and changed-configuration behavior.
+File-payload tests compare normalized identities for valid repo files. The
+CLI's wider filesystem access remains deliberate, as described below.
 
-Worse, `docgraph writing frozen-regions` with no file emits a key *also* named
-`active_region_kinds`, as a list. So the same key name carries a list on one
-surface and a dict on the other.
-
-No test covers this, so it is not a regression risk today. It is a live
-inconsistency, tracked in
-[the parity issue](../issues/2026-08-27-writing-scope-doc-shapes-diverge-across-cli-and-mcp.md).
+These source changes require a separately versioned rollout. The installed
+0.10.1 runtime retains its earlier CLI payload until that rollout completes.
 
 ## The CLI and MCP surfaces
 
@@ -187,13 +190,16 @@ fails when a downstream vendored copy falls behind. A consumer that wants a
 
 The intended arrangement is runtime authority with a pinned offline fallback. A
 consumer queries docgraph when it is present, and falls back to a vendored copy
-stamped with the version and a hash it verifies itself. That arrangement is
-**documented intent, not verified state**.
+stamped with the version and a hash it verifies itself. The pin snapshot below
+is verified. Runtime fallback behavior needs separate evidence for each
+consumer.
 
-The one consumer it was designed for lives in the separate `shared-devtools`
-repo and could not be located on that repo's working tree as checked out here.
-See
-[work this repository cannot finish](../process/2026-08-26-host-and-shared-devtools-work.md).
+The writing-docs consumer now lives under
+`agent-plugins/marketplace/plugins/writing-docs`. On 2026-10-16 its vendored
+communication body matched this repository byte for byte. Both SHA-256 values
+were `3ef32b886ed7d0647fb2655831c52c1401db25dd5d4c6d769aaaeda7c8c7e2c7`, and
+all four vendored-pin tests passed. This verifies the current snapshot; it does
+not create a continuous cross-repository pin gate.
 
 ## Evidence
 
@@ -210,3 +216,11 @@ See
   headings are frozen best-effort, and that the cross-repo pin is verified. The
   spec's `compute_frozen_regions` signature also predates the `inbound_slugs`
   parameter.
+
+### Writing payload verification on 2026-10-16
+
+Shared payload code lives in `src/docgraph/writing/payload.py`. Regression
+coverage in `tests/test_cli_writing.py` and `tests/test_server_writing.py`
+compares the registered tools with the CLI. It preserves off-repo communication,
+the doc addendum and deliberate CLI external-file access while checking
+normalized in-repo file identities and explicit region-kind booleans.

@@ -120,6 +120,7 @@ The source baseline is master commit `6e7fde8`. Its CPU deployment history is me
 
 - [ ] Resolve the handoff-family consolidation proposal using its corrected estimates and explicit tested tool-name contract.
 - [ ] Resolve the minimal self-spec placeholder against the current architecture map.
+- [ ] Fix the spec template and scaffold override path that emit unsupported `accepted` lifecycle status. Keep acceptance evidence separate from lifecycle metadata.
 - [ ] Audit cross-worktree sharing, per-document subject mapping, non-zero-padded dates and zero-window reaping against their stated triggers and accepted decisions.
 - [ ] Implement triggered or required fixes. Retain conditional exclusions only with their original conditions and supporting evidence.
 

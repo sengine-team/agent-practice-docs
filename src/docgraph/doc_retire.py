@@ -4,6 +4,7 @@ import json
 import re
 import shutil
 import subprocess
+import unicodedata
 import uuid
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -973,20 +974,30 @@ class DocRetireService:
 
 def _normalize_request(request: RetirementRequest) -> RetirementRequest:
     return RetirementRequest(
-        path=validate_repo_relative_path(request.path),
+        path=_normalize_retirement_path(request.path),
         target_status=request.target_status,
         replacement=(
-            validate_repo_relative_path(request.replacement)
+            _normalize_retirement_path(request.replacement)
             if request.replacement is not None
             else None
         ),
         delete=request.delete,
-        move_to=(
-            validate_repo_relative_path(request.move_to) if request.move_to is not None else None
-        ),
+        move_to=_normalize_retirement_path(request.move_to)
+        if request.move_to is not None
+        else None,
         decision=request.decision,
         residual_intent=request.residual_intent,
     )
+
+
+def _normalize_retirement_path(value: str) -> str:
+    """Validate a request path that may be rendered into a Markdown decision entry."""
+    normalized = validate_repo_relative_path(value)
+    if any(unicodedata.category(char) in {"Cc", "Zl", "Zp"} for char in normalized):
+        raise RetirementRequestError(
+            "retirement request paths must not contain control or line-separator characters"
+        )
+    return normalized
 
 
 def _candidate_filters_payload(
@@ -1552,7 +1563,7 @@ def _tombstone(item: PlanItem, plan_id: str) -> str:
 
 def _decision_entry(item: PlanItem, plan_id: str) -> str:
     lines = [
-        f"## {date.today().isoformat()} Doc Retirement",
+        f"### {date.today().isoformat()} Retired: {item.path}",
         "",
         f"- Plan ID: `{plan_id}`",
         f"- Retired: `{item.path}`",

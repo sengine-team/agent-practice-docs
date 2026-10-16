@@ -9,17 +9,22 @@ work from an empty, non-git working directory.
 from __future__ import annotations
 
 import asyncio
+import json
 from pathlib import Path
 from typing import cast
 
 import pytest
 from mcp.server.fastmcp import FastMCP
 from mcp.types import TextContent
+from typer.testing import CliRunner
 
+from docgraph.cli import app
 from docgraph.server import build_server
 from docgraph.type_defs import JsonObject
 from docgraph.writing.standard import standard_version
 from tests.conftest import json_object, json_string, make_git_repo
+
+runner = CliRunner()
 
 
 def _tool_object(raw: object) -> JsonObject:
@@ -37,6 +42,19 @@ def _read_resource_text(mcp: FastMCP, uri: str) -> str:
     return content
 
 
+def _cli_json(*args: str) -> JsonObject:
+    result = runner.invoke(app, list(args))
+    assert result.exit_code == 0, result.output
+    return json_object(json.loads(result.output))
+
+
+def _mcp_standard(mcp: FastMCP, scope: str, repo: Path | None = None) -> JsonObject:
+    arguments = {"scope": scope}
+    if repo is not None:
+        arguments["repo"] = str(repo)
+    return _tool_object(asyncio.run(mcp.call_tool("docgraph_writing_standard", arguments)))
+
+
 def test_communication_tool_is_hermetic_off_repo(tmp_path: Path) -> None:
     # Build over an EMPTY, NON-git dir: the communication path must not raise.
     mcp = build_server(tmp_path)
@@ -44,6 +62,18 @@ def test_communication_tool_is_hermetic_off_repo(tmp_path: Path) -> None:
     assert result["scope"] == "communication"
     assert result["standard_version"] == standard_version()
     assert json_string(result["body"]).strip()
+
+
+def test_communication_payload_matches_cli_off_repo(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("DOCGRAPH_REPO", raising=False)
+    monkeypatch.chdir(tmp_path)
+
+    cli_payload = _cli_json("writing", "standard", "--scope", "communication", "--format", "json")
+    mcp_payload = _mcp_standard(build_server(tmp_path), "communication")
+
+    assert cli_payload == mcp_payload
 
 
 def test_static_resources_return_content_off_repo(tmp_path: Path) -> None:
@@ -83,6 +113,75 @@ def test_doc_scope_degrades_off_repo(tmp_path: Path, monkeypatch: pytest.MonkeyP
     assert json_string(result["note"]).strip()
 
 
+def test_doc_payload_matches_cli_off_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("DOCGRAPH_REPO", raising=False)
+    monkeypatch.chdir(tmp_path)
+
+    cli_payload = _cli_json("writing", "standard", "--scope", "doc", "--format", "json")
+    mcp_payload = _mcp_standard(build_server(tmp_path), "doc", tmp_path)
+
+    assert cli_payload == mcp_payload
+    assert "active_region_kinds" not in cli_payload
+    assert json_string(cli_payload["note"]).strip()
+
+
+def test_doc_payload_matches_cli_from_nested_repo_with_changed_config(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo_path = tmp_path / "repo"
+    repo_path.mkdir()
+    repo = make_git_repo(
+        repo_path,
+        {
+            "docgraph.toml": (
+                'convention = "frontmatter"\n\n'
+                "[workflow]\n"
+                "enabled = true\n\n"
+                "[workflow.required_sections]\n"
+                'spec = ["Body"]\n'
+            ),
+            "docs/test.md": "# Test\n",
+        },
+    )
+    nested = repo / "docs" / "nested"
+    nested.mkdir()
+    monkeypatch.chdir(nested)
+
+    cli_payload = _cli_json("writing", "standard", "--scope", "doc", "--format", "json")
+    mcp_payload = _mcp_standard(build_server(repo), "doc", repo)
+
+    assert cli_payload == mcp_payload
+    assert cli_payload["active_region_kinds"] == {
+        "frontmatter": True,
+        "agent_index": False,
+        "required_heading": True,
+        "linked_heading": False,
+    }
+
+
+def test_doc_payload_matches_cli_through_docgraph_repo_env(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo_path = tmp_path / "repo"
+    repo_path.mkdir()
+    repo = make_git_repo(repo_path, {"docs/test.md": "# Test\n"})
+    off_repo = tmp_path / "off-repo"
+    off_repo.mkdir()
+    monkeypatch.chdir(off_repo)
+    monkeypatch.setenv("DOCGRAPH_REPO", str(repo))
+
+    cli_payload = _cli_json("writing", "standard", "--scope", "doc", "--format", "json")
+    mcp_payload = _mcp_standard(build_server(off_repo), "doc")
+
+    assert cli_payload == mcp_payload
+    assert cli_payload["active_region_kinds"] == {
+        "frontmatter": True,
+        "agent_index": True,
+        "required_heading": False,
+        "linked_heading": False,
+    }
+
+
 def test_frozen_regions_tool_reads_fixture_doc(tmp_path: Path) -> None:
     doc = (
         "---\n"
@@ -118,6 +217,59 @@ def test_frozen_regions_tool_reads_fixture_doc(tmp_path: Path) -> None:
         kinds.add(kind)
     assert "frontmatter" in kinds
     assert "agent_index" in kinds
+
+
+def test_frozen_regions_file_payload_matches_cli_with_normalized_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    doc = (
+        "---\n"
+        "title: Test\n"
+        "kind: spec\n"
+        "---\n"
+        "\n"
+        "# Test\n"
+        "\n"
+        "## Agent Index\n"
+        "\n"
+        "- **Kind:** spec\n"
+        "- **Status:** active\n"
+    )
+    repo = make_git_repo(tmp_path, {"docs/test.md": doc})
+    mcp_payload = _tool_object(
+        asyncio.run(
+            build_server(repo).call_tool(
+                "docgraph_writing_frozen_regions",
+                {"repo": str(repo), "file": "docs/./test.md"},
+            )
+        )
+    )
+
+    monkeypatch.chdir(repo)
+    root_payload = _cli_json(
+        "writing",
+        "frozen-regions",
+        "./docs/test.md",
+        "--repo",
+        str(repo),
+        "--json",
+    )
+    nested = repo / "nested"
+    nested.mkdir()
+    monkeypatch.chdir(nested)
+    nested_payload = _cli_json(
+        "writing",
+        "frozen-regions",
+        str(repo / "docs" / "test.md"),
+        "--repo",
+        str(repo),
+        "--json",
+    )
+
+    assert root_payload == mcp_payload
+    assert nested_payload == mcp_payload
+    assert root_payload["repo"] == str(repo)
+    assert root_payload["file"] == "docs/test.md"
 
 
 def test_frozen_regions_tool_rejects_symlink_escape(tmp_path: Path) -> None:

@@ -22,6 +22,13 @@ Level: I1
 
 ## What matters now
 
+- **The remaining roadmap is now an active execution goal.** The
+  [roadmap plan](../plans/2026-10-16-roadmap-completion.md) tracks the full scope.
+  Writing-payload and retirement-heading repairs are being verified in source;
+  the installed runtime has not changed. Native host MCP mutation checks and
+  the writing-docs pin snapshot passed. Memory/history design, retrieval
+  experiments, legacy bridge checks and rollout still require work.
+
 - **2026-10-16 integration and MCP verification:** the CPU deployment commit
   `15f7b28` is retained through a merge with its history intact. The existing source changes
   add explicit search-degradation reporting; they remain separate from the

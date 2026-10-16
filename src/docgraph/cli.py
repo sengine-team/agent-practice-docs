@@ -52,12 +52,15 @@ from docgraph.path_safety import PathSafetyError, ensure_docgraph_dir
 from docgraph.scaffold_doc import KIND_DIRS as _KIND_DIRS
 from docgraph.search import build_doc_payload, build_search_rows, search_docs_with_report
 from docgraph.type_defs import JsonValue, is_json_object
+from docgraph.writing.payload import (
+    active_region_kinds,
+    communication_standard_payload,
+    doc_standard_payload,
+    resolve_writing_repo,
+)
 from docgraph.writing.standard import (
     FrozenRegion,
     compute_frozen_regions,
-    load_communication_standard,
-    load_doc_addendum,
-    standard_version,
 )
 
 if TYPE_CHECKING:
@@ -1330,38 +1333,6 @@ def handoff_prune(archive_dir: str = "docs/_archive/handoff", keep: int = 20) ->
         print(f"PRUNED {p.as_posix()}")
 
 
-def _writing_repo_root(repo: Path) -> Path | None:
-    """Return the enclosing git repo root, or ``None`` when there is none.
-
-    Uses the local :func:`_resolve_repo` for the initial resolution, then walks
-    ancestors for a ``.git`` marker so a non-repo path degrades gracefully rather
-    than raising (the ``doc`` scope must never hard-fail without a repo).
-    """
-    current = _resolve_repo(repo)
-    while True:
-        if (current / ".git").exists():
-            return current
-        if current == current.parent:
-            return None
-        current = current.parent
-
-
-def _active_region_kinds(cfg: Config) -> list[str]:
-    """Return the freeze-contract region kinds active under ``cfg``.
-
-    ``frontmatter`` is always active; ``agent_index`` when the repo uses the
-    agent-index convention; ``required_heading`` when the workflow is enabled and
-    declares required sections. ``linked_heading`` is deferred to the index-backed
-    surface (it needs the full graph) and is intentionally omitted here.
-    """
-    kinds = ["frontmatter"]
-    if cfg.convention == "agent-index":
-        kinds.append("agent_index")
-    if cfg.workflow.enabled and cfg.workflow.required_sections:
-        kinds.append("required_heading")
-    return kinds
-
-
 def _frozen_region_json(region: FrozenRegion) -> JsonObject:
     return {
         "kind": region.kind,
@@ -1409,44 +1380,33 @@ def writing_standard(
     index/git. ``--scope doc`` appends the doc-editing addendum and, when a repo
     resolves, a short freeze-contract summary of the active region kinds.
     """
-    body = load_communication_standard()
-    version = standard_version()
-
     if scope is WritingScope.communication:
+        payload = communication_standard_payload()
         if format is WritingFormat.json:
-            _echo_json({"scope": "communication", "standard_version": version, "body": body})
+            _echo_json(payload)
         else:
-            typer.echo(body)
+            typer.echo(str(payload["body"]))
         return
 
-    addendum = load_doc_addendum()
-    doc_body = f"{body}\n\n{addendum}"
-    repo_root = _writing_repo_root(Path("."))
-    freeze_kinds: list[str] | None = None
-    note: str | None = None
-    if repo_root is not None:
-        freeze_kinds = _active_region_kinds(load_config(repo_root))
-    else:
-        note = "no docgraph repo resolved; freeze-contract summary omitted"
+    repo_root = resolve_writing_repo()
+    payload = doc_standard_payload(
+        repo=repo_root,
+        cfg=load_config(repo_root) if repo_root is not None else None,
+    )
 
     if format is WritingFormat.json:
-        payload: JsonObject = {
-            "scope": "doc",
-            "standard_version": version,
-            "body": doc_body,
-        }
-        if freeze_kinds is not None:
-            payload["freeze_contract"] = cast(JsonValue, freeze_kinds)
-        if note is not None:
-            payload["note"] = note
         _echo_json(payload)
         return
 
-    lines = [doc_body]
-    if freeze_kinds is not None:
+    body = str(payload["body"])
+    addendum = str(payload["addendum"])
+    lines = [f"{body}\n\n{addendum}"]
+    if repo_root is not None:
+        kinds = active_region_kinds(load_config(repo_root))
         lines.append("\nFreeze contract (active region kinds):")
-        lines.extend(f"  - {kind}" for kind in freeze_kinds)
-    if note is not None:
+        lines.extend(f"  - {kind}" for kind, active in kinds.items() if active is True)
+    note = payload.get("note")
+    if isinstance(note, str):
         lines.append(f"\nnote: {note}")
     typer.echo("\n".join(lines))
 
@@ -1460,8 +1420,11 @@ def writing_frozen_regions(
     """Print the frozen regions of a doc, or the active contract shape.
 
     With FILE, computes ``compute_frozen_regions`` on the current text under this
-    repo's config and prints the region list. With no FILE, prints the contract
-    SHAPE — the region kinds active under this repo's config, without spans.
+    repo's config and prints the region list. The CLI accepts an existing
+    filesystem path at the caller's privilege; MCP deliberately restricts its
+    corresponding ``file`` argument to a repo-relative safe path. With no FILE,
+    prints the contract SHAPE — the region kinds active under this repo's config,
+    without spans.
 
     Note: ``linked_heading`` freezing is deferred to the index-backed surface (it
     needs the full graph), so ``inbound_slugs`` is left ``None`` here and
@@ -1471,25 +1434,39 @@ def writing_frozen_regions(
     cfg = load_config(repo_root)
 
     if file is None:
-        kinds = _active_region_kinds(cfg)
+        kinds = active_region_kinds(cfg)
         if json_output:
             _echo_json({"repo": str(repo_root), "active_region_kinds": kinds})
         else:
             typer.echo("active region kinds:")
-            for kind in kinds:
-                typer.echo(f"  - {kind}")
+            for kind, active in kinds.items():
+                if active:
+                    typer.echo(f"  - {kind}")
         return
 
-    candidate = Path(file)
-    if not candidate.is_file():
-        candidate = repo_root / file
-    if not candidate.is_file():
+    # The CLI deliberately accepts an existing filesystem path outside ``--repo``.
+    # Its documented caller-level access policy differs from the MCP surface,
+    # which accepts only a repo-relative path and rejects symlink escapes.
+    path = Path(file)
+    if not path.is_file():
+        path = repo_root / file
+    if not path.is_file():
         _fail(f"file not found: {file}", code=2)
-    text = candidate.read_text(encoding="utf-8", errors="surrogateescape")
+    file_payload = file
+    resolved_path = path.resolve()
+    if resolved_path.is_relative_to(repo_root):
+        file_payload = resolved_path.relative_to(repo_root).as_posix()
+    text = path.read_text(encoding="utf-8", errors="surrogateescape")
     regions = compute_frozen_regions(text, cfg)
 
     if json_output:
-        _echo_json({"file": file, "regions": [_frozen_region_json(r) for r in regions]})
+        _echo_json(
+            {
+                "repo": str(repo_root),
+                "file": file_payload,
+                "regions": [_frozen_region_json(r) for r in regions],
+            }
+        )
         return
     if not regions:
         typer.echo("no frozen regions")

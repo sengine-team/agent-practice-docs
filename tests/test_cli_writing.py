@@ -74,13 +74,16 @@ def test_standard_doc_includes_addendum(tmp_path: Path, monkeypatch: pytest.Monk
 
 
 def test_frozen_regions_file_json(tmp_path: Path) -> None:
-    doc = tmp_path / "doc.md"
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    doc = tmp_path / "external.md"
     doc.write_text(_FRONTMATTER_DOC, encoding="utf-8")
     result = runner.invoke(
-        app, ["writing", "frozen-regions", str(doc), "--repo", str(tmp_path), "--json"]
+        app, ["writing", "frozen-regions", str(doc), "--repo", str(repo), "--json"]
     )
     assert result.exit_code == 0, result.output
     payload = json_object(json.loads(result.output))
+    assert payload["file"] == str(doc)
     regions = payload["regions"]
     assert isinstance(regions, list)
     kinds = {r["kind"] for r in regions}  # type: ignore[index]
@@ -93,8 +96,29 @@ def test_frozen_regions_no_file_prints_shape(tmp_path: Path) -> None:
     assert result.exit_code == 0, result.output
     payload = json_object(json.loads(result.output))
     kinds = payload["active_region_kinds"]
-    assert isinstance(kinds, list)
-    assert "frontmatter" in kinds
+    assert kinds == {
+        "frontmatter": True,
+        "agent_index": True,
+        "required_heading": False,
+        "linked_heading": False,
+    }
+
+
+def test_frozen_regions_text_omits_inactive_kinds(tmp_path: Path) -> None:
+    (tmp_path / "docgraph.toml").write_text(
+        'convention = "frontmatter"\n\n'
+        "[workflow]\n"
+        "enabled = true\n\n"
+        "[workflow.required_sections]\n"
+        'spec = ["Body"]\n',
+        encoding="utf-8",
+    )
+    result = runner.invoke(app, ["writing", "frozen-regions", "--repo", str(tmp_path)])
+    assert result.exit_code == 0, result.output
+    assert "frontmatter" in result.output
+    assert "required_heading" in result.output
+    assert "agent_index" not in result.output
+    assert "linked_heading" not in result.output
 
 
 def _init_repo(root: Path, doc: str) -> None:

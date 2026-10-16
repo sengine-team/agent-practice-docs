@@ -84,6 +84,12 @@ lives in [completion-gate](completion-gate.md).
   `abandoned`.
 - **Cleanup** (`src/docgraph/cleanup.py`) does mechanical-only tidy-up and
   **cannot delete** — destructive lifecycle changes route to doc-retirer.
+- **Retirement decision headings** identify each retired document separately.
+  New entries use `### <date> Retired: <repo-relative-path>`, preserving H3 log
+  structure and making documents with the same basename addressable by heading.
+  Existing historical entries stay unchanged. Two-document tests in
+  `tests/test_doc_retire.py` verify section retrieval, retained decision/evidence
+  fields and rollback after a strict-check failure.
 - **Doc-retirer** (`src/docgraph/doc_retire.py`) performs retirement with a
   read-only plan → confirmed apply. It captures `retained_knowledge`, writes an
   in-place tombstone (`<!-- docgraph-retired ... replacement: ... -->`) or moves

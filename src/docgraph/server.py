@@ -47,12 +47,16 @@ from docgraph.path_safety import (
 )
 from docgraph.repo import RepoResolutionError, resolve_repo
 from docgraph.search import build_doc_payload, build_search_rows, search_docs_with_report
+from docgraph.writing.payload import (
+    active_region_kinds,
+    communication_standard_payload,
+    doc_standard_payload,
+    resolve_writing_repo,
+)
 from docgraph.writing.standard import (
     compute_frozen_regions,
     load_avoided_words,
     load_communication_standard,
-    load_doc_addendum,
-    standard_version,
 )
 
 type McpObject = dict[str, object]
@@ -1030,26 +1034,6 @@ def build_server(repo: Path) -> FastMCP:
         except MarkdownStateMcpError as exc:
             return exc.payload
 
-    def _communication_body() -> McpObject:
-        # Hermetic (C2/R2): reads vendored package data only — no resolve_repo,
-        # no load_config, no index. Safe to call from a non-git working dir.
-        return {
-            "scope": "communication",
-            "standard_version": standard_version(),
-            "body": load_communication_standard(),
-        }
-
-    def _active_region_kinds(cfg: Config) -> McpObject:
-        # The freeze-contract shape under ``cfg``: which FrozenRegion kinds are
-        # active. ``linked_heading`` is deferred (inbound-slug graph work); the
-        # ``dangling`` check remains the backstop for referenced headings.
-        return {
-            "frontmatter": True,
-            "agent_index": cfg.convention == "agent-index",
-            "required_heading": bool(cfg.workflow.enabled and cfg.workflow.required_sections),
-            "linked_heading": False,
-        }
-
     @mcp.tool()
     def docgraph_writing_standard(
         scope: WritingScope = "communication", repo: str | None = None
@@ -1066,23 +1050,13 @@ def build_server(repo: Path) -> FastMCP:
         communication body + addendum plus a ``note`` that the freeze contract
         needs a repo, rather than raising ``RepoResolutionError``.
         """
-        result = _communication_body()
         if scope == "communication":
-            return result
-        result["scope"] = "doc"
-        result["addendum"] = load_doc_addendum()
-        try:
-            resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
-        except RepoResolutionError:
-            result["note"] = (
-                "freeze contract needs a repo; could not resolve one off-repo, "
-                "returning the communication body and addendum only"
-            )
-            return result
-        cfg = load_config(resolved_repo)
-        result["repo"] = str(resolved_repo)
-        result["active_region_kinds"] = _active_region_kinds(cfg)
-        return result
+            return communication_standard_payload()
+        resolved_repo = resolve_writing_repo(repo, default=lazy_tools.repo)
+        return doc_standard_payload(
+            repo=resolved_repo,
+            cfg=load_config(resolved_repo) if resolved_repo is not None else None,
+        )
 
     @mcp.tool()
     def docgraph_writing_frozen_regions(
@@ -1101,7 +1075,7 @@ def build_server(repo: Path) -> FastMCP:
         if file is None:
             return {
                 "repo": str(resolved_repo),
-                "active_region_kinds": _active_region_kinds(cfg),
+                "active_region_kinds": active_region_kinds(cfg),
             }
         file_rel = validate_repo_relative_path(file)
         # validate_source_path rejects symlink components (no reading outside the
@@ -1138,12 +1112,12 @@ def build_server(repo: Path) -> FastMCP:
         except RepoResolutionError:
             return {
                 "repo": None,
-                "active_region_kinds": _active_region_kinds(Config()),
+                "active_region_kinds": active_region_kinds(Config()),
                 "note": "no repo resolved; showing default active region kinds",
             }
         return {
             "repo": str(resolved_repo),
-            "active_region_kinds": _active_region_kinds(load_config(resolved_repo)),
+            "active_region_kinds": active_region_kinds(load_config(resolved_repo)),
         }
 
     @mcp.prompt("communication-standard")
