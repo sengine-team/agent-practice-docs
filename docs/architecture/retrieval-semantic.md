@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-30
-Last verified: 2026-08-26
+Last verified: 2026-10-16
 Kind: architecture
 Level: C1
 ---
@@ -14,7 +14,7 @@ Level: C1
 - **Kind:** architecture
 - **Status:** active
 - **Level:** C1
-- **Last verified:** 2026-08-26
+- **Last verified:** 2026-10-16
 - **Read when:** you need how docgraph retrieval ranks results, how the optional
   hybrid (lexical + vector) backend fuses scores, how the shared embedding daemon
   works, and how status reports embedding availability honestly.
@@ -28,22 +28,23 @@ for the subsystem map. Candidate changes to this stack (a reranking stage, newer
 embedders, a torch-free backend) are surveyed in the
 [retrieval stack alternatives research](../research/2026-10-04-retrieval-stack-alternatives.md).
 
-- **Lexical default.** The base install indexes docs into SQLite FTS5 and ranks
-  with BM25 (`SqliteFtsBackend`). It is importable and fully functional without
-  any ML dependency.
-- **Optional hybrid retrieval.** With the `[semantic]` extra present at runtime,
+- **Lexical baseline.** The base install indexes docs into SQLite FTS5 and ranks
+  with BM25 (`SqliteFtsBackend`). It works without Torch or Sentence Transformers.
+  Default search still requests semantic retrieval unless explicitly disabled.
+- **Optional hybrid retrieval.** A shared embedding owner can serve base-only
+  clients. The `[semantic]` extra supplies local model dependencies.
   `HybridBackend` (`src/docgraph/hybrid.py`) adds sqlite-vec chunk vectors
-  (`src/docgraph/chunk.py`, `src/docgraph/embed.py`, BAAI/bge-m3, 1024-dim) and
-  fuses per-doc scores with **normalized-weighted fusion**
-  (`score = α·bm25_norm + (1-α)·vec_norm`, α=0.5) — deliberately **not** RRF.
-  When semantic indexing is requested, `build_index` selects the backend through
-  `embed.is_available(load=True)`. It falls back to lexical when embeddings are
-  unavailable, including when neither local ML dependencies nor a shared owner
-  can provide them.
+  (`src/docgraph/chunk.py`, `src/docgraph/embed.py`, BAAI/bge-m3, 1024-dim).
+  It fuses per-doc scores with **normalized-weighted fusion**
+  (`score = α·bm25_norm + (1-α)·vec_norm`, α=0.5). This is deliberately **not**
+  RRF. When semantic indexing is requested, `build_index` selects the backend
+  through `embed.is_available(load=True)`. It falls back to lexical when
+  embeddings are unavailable, including when neither local ML dependencies nor a
+  shared owner can provide them.
 - **Single shared embedding daemon.** `src/docgraph/embed_daemon.py` is a
   per-user/device/model Unix-socket broker so parallel docgraph processes share
-  one CUDA model instead of each loading their own. `DOCGRAPH_SEMANTIC_MODE`
-  selects `daemon | inproc | disabled`; forced daemon mode fails loudly through
+  one CPU or CUDA model instead of each loading their own. `DOCGRAPH_SEMANTIC_MODE`
+  selects `auto | daemon | inproc | disabled`; forced daemon mode fails loudly through
   indexing/search; idle TTL unloads the model. Status probes do not start or load
   a model. Explicit ensure/up operations can test readiness with an embedding.
   Startup is lock-guarded with stale-socket/metadata recovery. Default-mode
@@ -91,7 +92,8 @@ embedders, a torch-free backend) are surveyed in the
 - **Client budgets scale with the request, and busy is retried.** An embed frame's
   socket budget is `clamp(EMBED_REQUEST_BASE_SEC + bytes/EMBED_REQUEST_BYTES_PER_SEC,
   EMBED_REQUEST_MIN_SEC, EMBED_REQUEST_MAX_SEC)`; control ops keep the flat
-  `CLIENT_REQUEST_TIMEOUT_SEC`. A busy reply is retried with capped, jittered backoff.
+  `CLIENT_REQUEST_TIMEOUT_SEC` unless the caller supplies another budget. A busy
+  reply is retried with capped, jittered backoff.
   Jitter and the cap are load-bearing: `_model_lock` is a plain lock with no fairness
   guarantee, so lockstep retries would starve a long document batch behind short
   queries, and uncapped doubling would sleep past the deadline it is meant to respect.
@@ -99,20 +101,28 @@ embedders, a torch-free backend) are surveyed in the
   (600s) and `EMBED_QUERY_DEADLINE_SEC` (60s) — because a build would rather wait than
   lose a group, while a query sits on the interactive search path where a long hang is
   worse than a lexical answer.
-- **Vectors commit per group, and a delete never precedes its replacement.** Both
-  build branches partition documents into groups under `VECTOR_GROUP_TARGET_BYTES`
-  (262144; roughly 292 markdown chunks, about 2.2s on an RTX 3070 Ti) and commit each
-  group as it lands, bounded overall by `BUILD_DEADLINE_SEC`. A group's delete runs
-  only after its vectors validate, so a failed embed leaves prior vectors untouched.
-  Before this, one call embedded the whole corpus and wrote nothing unless it
-  returned: a fresh worktree, which takes `rebuild_all` because `vec_meta` is empty,
-  stayed at zero vectors forever, and on the incremental path a swallowed failure
-  deleted the edited documents' vectors with nothing to put back. `rebuild_all` names
-  the model in `vec_meta` after the first committed group, which is what lets a
-  worktree converge: the next build takes the incremental path and fills only what is
-  missing. The write lock is now per group so search stays live during a build, and a
-  separate build lock keeps whole builds serialized. The orphan purge is its own
-  committed step, since removing a deleted document's chunks needs no vectors.
+- **Incremental groups validate replacements before deleting prior vectors.** Both
+  build branches target `VECTOR_GROUP_TARGET_BYTES` (262144 bytes). Documents
+  are never split between groups, so an oversized document forms a larger solo
+  group. Historical tuning used roughly 292 Markdown chunks and about 2.2s on an
+  RTX 3070 Ti. This is not a current CPU timing. Groups commit as they finish.
+  Incremental replacement deletes prior vectors only after its new vectors
+  validate. An embedding failure therefore leaves the prior group data intact.
+  A full rebuild for a model, revision, or dimension change instead drops
+  incompatible vector tables before encoding. It can leave no vectors when its
+  first embedding group fails.
+
+  `BUILD_DEADLINE_SEC` is 1800 seconds and is checked between groups. An active
+  group is not interrupted, so this is not a hard total-duration limit. The
+  separate cross-process build-lock wait can also take up to 1800 seconds.
+  Earlier all-or-nothing builds could leave a fresh worktree at zero vectors.
+  They could also delete edited-document vectors after a failed embedding call.
+  Group commits preserve completed progress. A rebuild writes `vec_meta` after
+  its first successful group. It also writes metadata when no group commits.
+  Subsequent incremental builds use chunk-count and body-hash differences to
+  fill missing or changed data. Each group holds the data write lock only while
+  writing. A separate build lock serializes whole builds. Orphan removal commits
+  separately because deleting removed-document chunks needs no embeddings.
 - **CPU clients share incremental build ownership.** File-backed indexes serialize
   whole builds across processes through a separate `<index>.build-lock.sqlite`
   transaction. Search uses the index database independently, so group writes do
@@ -124,12 +134,13 @@ embedders, a torch-free backend) are surveyed in the
   `DOCGRAPH_EMBED_DOCUMENT_BATCH_SIZE` caps documents per request alongside the
   existing encoded-frame byte limit. The installed CPU host launcher sets it to
   four. This count cap does not change the frame-size safety bound.
-- **Readiness is proved by an embedding.** `ensure` and `embed-daemon up` probe a
-  `ready` daemon once with a short, non-retrying `embed_query` bounded by
-  `PROBE_TIMEOUT_SEC`, reporting `{"ok", "duration_ms", "error"}` under `probe`
-  (`null` when not ready). A failed probe never rewrites `state`. Readiness means a
-  model is resident, which the reported incident showed does not predict that an
-  embedding request will finish.
+- **Readiness is proved by an embedding.** The MCP
+  `docgraph_semantic_daemon_ensure` tool and CLI `embed-daemon up` each probe a
+  `ready` daemon once. The probe uses a short, non-retrying `embed_query` bounded
+  by `PROBE_TIMEOUT_SEC`. It reports `{"ok", "duration_ms", "error"}` under
+  `probe` (`null` when not ready). A failed probe never rewrites `state`.
+  Readiness means that a model is resident. The reported incident showed that
+  residency does not predict whether an embedding request will finish.
 - **Cross-container sharing, two-tier lifecycle (shipped 0.7.0).** The daemon lets
   several containers on one host share one bge-m3 copy in GPU RAM. It splits
   two independent lifetimes: the daemon **process** owns the Unix socket and stays
@@ -157,13 +168,13 @@ embedders, a torch-free backend) are surveyed in the
   split, the `SOCKET_ID`/same-uid requirements, and the bring-up.
 - **Side-effect-free pollable status + `ensure` load-trigger (shipped 0.8.0).**
   Polling readiness no longer pins VRAM. The `status` op is a **pure read** built by
-  `_build_status_snapshot()` (`src/docgraph/embed_daemon.py`): it reports the loader
-  state but **never loads the model**, so an observer can poll it at any rate without
-  defeating idle-unload. Triggering a load is now the job of a separate **`ensure`**
-  op — it kicks the background loader non-blocking and returns `loading`. `ensure` is
-  the sole loader kick over the wire; `ensure_ready` (behind `docgraph embed-daemon
-  up`/`warm`) sends one `ensure`, then polls the pure `status` to a terminal
-  `ready`/`error`. Both ops serialize one snapshot, whose fields are: `state`
+  `_build_status_snapshot()` (`src/docgraph/embed_daemon.py`). It reports the loader
+  state but **never loads the model**. An observer can therefore poll it at any rate
+  without defeating idle-unload. A separate **`ensure`** op triggers loading. It
+  starts the background loader without blocking and returns `loading`. Embedding
+  requests can also start or re-arm the loader after an unload. `ensure_ready`
+  (behind `docgraph embed-daemon up`/`warm`) sends one `ensure`, then polls the pure
+  `status` until it reaches terminal `ready` or `error`. Both ops serialize one snapshot, whose fields are: `state`
   (`idle|loading|ready|unloaded|error`), `resident` (true only in `ready`),
   `available` (retained back-compat alias of `resident`), `device` (realized device,
   e.g. `cuda:0`, or `null` when not resident), `device_policy` (requested
@@ -177,23 +188,25 @@ embedders, a torch-free backend) are surveyed in the
   pure-`status` daemon; it is `4` from the busy-reply change below, for the same
   reason.
 - **Daemon-maintained status file for host-side observers.** The daemon also
-  publishes a lock-free, torch-free status file — `embed-<digest>.sock.status.json`,
-  a sibling of the socket in `DOCGRAPH_EMBED_SOCKET_DIR` — so a host-side tool (e.g. a
-  status tray on the other side of the mount) can read readiness/VRAM without
-  importing torch or scraping `nvidia-smi`. Built by `_status_file_body` /
-  `_persist_status_file`, it serializes the **same** `_build_status_snapshot()` dict
-  (so the wire op and the file can never disagree) plus liveness fields
-  `schema_version` (`1`), `pid`, `protocol` (`"3"`), `socket`, `written_at`
-  (wall-clock `time.time()`), and `written_at_iso` (UTC ISO-8601). Writes are atomic
-  (`mkstemp` → `fsync` → `os.replace`, `0o600`): the daemon writes an initial `idle`
-  snapshot at `listen()`, rewrites on every loader transition
-  (`loading`/`ready`/`error`/`unloaded`), and a **dedicated heartbeat thread**
+  publishes a lock-free, torch-free status file: `embed-<digest>.sock.status.json`.
+  It is a sibling of the socket in `DOCGRAPH_EMBED_SOCKET_DIR`. A host-side tool,
+  such as a status tray on the other side of the mount, can read readiness and VRAM
+  without importing torch or scraping `nvidia-smi`. `_status_file_body` and
+  `_persist_status_file` build the file. It uses the same `_build_status_snapshot()`
+  builder as the wire operation. Separate samples can differ as loader state
+  changes. The file adds liveness fields `schema_version` (`1`), `pid`, `protocol`
+  (`"4"` for the production configuration), `socket`, `written_at` (wall-clock
+  `time.time()`), and `written_at_iso` (UTC ISO-8601).
+
+  Writes are atomic (`mkstemp` → `fsync` → `os.replace`, `0o600`). The daemon writes
+  an initial `idle` snapshot at `listen()` and rewrites it on every loader
+  transition (`loading`/`ready`/`error`/`unloaded`). A **dedicated heartbeat thread**
   (`_run_heartbeat`) refreshes `written_at` every `HEARTBEAT_INTERVAL_SEC` (`2.0`s)
-  in **all** modes — on its own thread that never takes `_model_lock`, so a
+  in **all** modes. It runs on its own thread and never takes `_model_lock`, so a
   multi-second encode cannot stall it into false staleness. The file is unlinked on
-  clean shutdown. An observer treats `now - written_at > STATUS_STALE_SEC` (`6.0`s)
-  as "the daemon died"; `STATUS_STALE_SEC` has no daemon-side reader — it is purely
-  the observer's staleness window.
+  clean shutdown. An observer can mark the snapshot stale when
+  `now - written_at > STATUS_STALE_SEC` (`6.0`s). Staleness does not prove process
+  death. `STATUS_STALE_SEC` has no daemon-side reader; it is the observer's window.
 - **Supervisor-facing loader read (`loader-status`).** `docgraph embed-daemon
   loader-status` exposes the existing daemon's loader snapshot to a host supervisor
   that must decide whether to warm, restart, or stand down. It prints the snapshot as
@@ -223,16 +236,19 @@ embedders, a torch-free backend) are surveyed in the
   intent, the backend bound to the status process, and compatible semantic index data
   on disk. `semantic_search_backend` reports configured default-search intent.
   `backend` reports the backend currently bound to the status process (`"hybrid"` |
-  `"lexical"` from the live backend type). It honestly reports `"lexical"` on a cold
-  server that has not searched yet. `embeddings_available` reports compatible semantic
-  index data on disk.
+  `"lexical"` from the live backend type). A cold server that has not searched yet
+  reports `"lexical"`. `embeddings_available` is a persisted-metadata hint, separate
+  from successful serving.
 
   `embeddings_available` comes from `read_semantic_index_health`
   (`src/docgraph/db_health.py`). It reads the regular `vec_meta`/`chunk_meta` tables
-  over a short-lived read-only connection, with no `sqlite_vec` extension or torch. A
-  stale-model index (`model_id` ≠ `embed.MODEL_ID`) or any DB error reads unavailable.
-  Vectors on disk always read `available:true`, even while the bound backend is
-  lexical.
+  over a short-lived read-only connection, without a `sqlite_vec` extension or torch.
+  It reads unavailable for a different model ID (`model_id` ≠ `embed.MODEL_ID`),
+  absent metadata, zero chunk rows, or a SQLite error. The count comes from
+  `chunk_meta`. This helper does not check revision, dimension, or actual
+  `chunks_vec` contents. Matching model metadata and nonzero chunk rows can
+  therefore read available while the bound backend is lexical or without a usable
+  vector table.
 
   The public configuration fields are:
 
@@ -265,16 +281,26 @@ embedders, a torch-free backend) are surveyed in the
   backend. `_ensure_graph_fresh` rebuilds lexical only on an actual mtime change,
   preserving a live `HybridBackend`. `device` is a best-effort, torch-free marker. It
   is often `None` and explicitly non-load-bearing.
-- **Surfaced serving fallbacks.** Server-process semantic fallbacks are not
-  silent. `HybridBackend._search_locked` clears a process-local latch at entry
-  (`embed.record_serving_fallback(None)`) and records the reason on every swallowed
-  exception / empty-result branch; `_index_locked` records invalid-embedding skips.
-  `docgraph_status.semantic_error` reports the first of {in-process serving
-  fallback, daemon marker}, preferring the in-process channel because the daemon
-  marker self-heals after idle-TTL. `reindex` adds `semantic_backend` (selected
-  backend type) and `semantic_warning` (the recorded reason or null) and clears the
-  latch, so a degraded build is visible and a stale search error cannot leak into a
-  clean rebuild.
+- **Surfaced serving fallbacks.** Each search returns a retrieval report with
+  its actual backend, a `degraded` boolean and a reason only when degraded.
+  `HybridBackend._search_locked` clears the process-local fallback latch at entry
+  (`embed.record_serving_fallback(None)`). Exceptions and invalid query vectors
+  generally record a latch reason. The embeddings-unavailable and no-vector-match
+  branches return degraded reports without setting that latch. A status latch is
+  therefore not a complete account of the last query. MCP status also reports
+  `last_query_backend` from that repository's last search in the current process.
+
+  `_index_locked` records invalid-embedding skips. `docgraph_status.semantic_error`
+  prefers the in-process latch over the daemon marker. `reindex` clears the latch
+  before building and reports `semantic_backend` plus `semantic_warning`, so a
+  stale search error cannot leak into a clean rebuild.
+- **Experimental runtime seam.** Isolated integration has an explicit provider
+  and daemon-configuration seam for CPU llama.cpp trials. Its separate
+  `llama-cpp-trial-1` protocol and socket partition include model identity,
+  preprocessing, context size, operation and pooling. Embedding and reranking
+  configurations expose their selected operation, with owned-child cleanup.
+  The production protocol remains `4` and default document search remains BGE.
+  Direct CUDA model benchmarks are separate from this CPU-only daemon trial.
 
 ## Evidence
 
@@ -322,3 +348,16 @@ Integration gate: `make lint-check format-check typecheck`, the full serial
 `make test` (1,263 passed, three model-dependent skips), `make plugin-check`,
 `make mcp-startup-smoke`, and `make mcp-dogfood` passed. The dogfood checks
 used the shared CPU daemon; they did not start a private model owner.
+
+### Source verification on 2026-10-16
+
+The [retrieval source audit](../research/data/2026-10-16-retrieval-architecture-source-audit.json)
+checks these boundaries against current source, controlled tests and invented
+fixtures. Metadata-only availability, two fallback reports without latch values,
+production status-file protocol 4 and the separate experimental protocol were
+reproduced without model loading or production IPC. The initial globally disabled
+semantic test run also disabled three fake-model cache fixtures; those fixtures
+passed separately with that flag unset. Model-dependent skips and the corrected
+test scopes are recorded in the audit. Historical verification entries retain
+their original dates. Final serial integration, named model comparisons and
+runtime rollout remain open.

@@ -1,0 +1,133 @@
+{
+  "observed_at_utc": "2026-10-16T22:14:30.138337+00:00",
+  "source_commit": "f7fcd207d7f59ca622c27fe5b0e7068752b84827",
+  "source_sha256": {
+    "src/docgraph/hybrid.py": "7b96c3bd04a292ee93748b1c6e30ea7f8a4825599e26519db316a310b2fc3001",
+    "src/docgraph/retrieval_core.py": "e6630a97f8acdb1944324c4b9a985ca01e1569661e892a706e06342e93210fa7",
+    "src/docgraph/embed.py": "a8c0c69205b732399ca976016f6dbf955afad65bf165560a1492e7a43dbdff7b",
+    "src/docgraph/embed_daemon.py": "543fc16c64634fe4e81bf8222f1a3d1fea8f8e8a60e1711f754e915e3b08d361",
+    "src/docgraph/embed_provider.py": "9c89b163bd047cfc31f735d617bc452709ec0b0d91c0be30cdd1fd477c2325d1",
+    "src/docgraph/db_health.py": "5cf01c13d374adc9c2e17eb8fd981ff71e70c27a93e9120e92bfc4a399541705",
+    "src/docgraph/chunk.py": "26c7a6a7c5da7027ea8236b691260bab0298de156a5a4b46167a40e2515aba2e",
+    "src/docgraph/indexer.py": "07a90bd0a9f72e593121dc2403de0016bd3b9b93462bf15df9b05350b7ac9605",
+    "src/docgraph/server.py": "caa38a359f725c5b8fc9ebc4a8bab0503843df468aa953f40176b8b27f6518be",
+    "src/docgraph/cli.py": "9d2d00e0137ecb3ae015cd6e0b0a05abd76332b90a40442d70e332fb047bef2b",
+    "scripts/benchmarks/daemon_runtime_trial.py": "605e946e965ac163704e9b2b504567605541f776d2dc9b6bdad2a3c4e59c4fef"
+  },
+  "scope": "Source architecture correction only. Concurrent original-reranker benchmark implementation is separate. No production inference/restart or full serial suite.",
+  "initial_gate_attempt": {
+    "command": "DOCGRAPH_DISABLE_SEMANTIC=1 uv run pytest -q tests/test_db_health.py tests/test_chunk.py tests/test_backend.py tests/test_hybrid.py tests/test_embed.py",
+    "passed": 127,
+    "skipped": 14,
+    "failed": 3,
+    "elapsed_seconds": 3.31,
+    "failures": [
+      "test_shared_ai_cache_env_uses_container_cache_layout",
+      "test_explicit_model_cache_overrides_shared_cache",
+      "test_legacy_transformers_cache_is_respected_when_no_hf_home"
+    ],
+    "cause": "The cache-test subprocess helper retains DOCGRAPH_DISABLE_SEMANTIC=1; that flag prevents its fake SentenceTransformer constructor from running. Corrected scopes below cover every case without loading real models. No source changed for this test setup."
+  },
+  "final_scoped_gates": [
+    {
+      "command": "DOCGRAPH_DISABLE_SEMANTIC=1 uv run pytest -q tests/test_db_health.py tests/test_chunk.py tests/test_backend.py tests/test_hybrid.py tests/test_embed.py -k 'not shared_ai_cache_env_uses_container_cache_layout and not explicit_model_cache_overrides_shared_cache and not legacy_transformers_cache_is_respected_when_no_hf_home'",
+      "passed": 127,
+      "skipped": 14,
+      "deselected": 3,
+      "elapsed_seconds": 3.03
+    },
+    {
+      "command": "env -u DOCGRAPH_DISABLE_SEMANTIC uv run pytest -q tests/test_embed.py::test_shared_ai_cache_env_uses_container_cache_layout tests/test_embed.py::test_explicit_model_cache_overrides_shared_cache tests/test_embed.py::test_legacy_transformers_cache_is_respected_when_no_hf_home",
+      "passed": 3,
+      "elapsed_seconds": 6.03,
+      "model_loading": "Fixture-supplied fake Torch/SentenceTransformer modules only."
+    },
+    {
+      "command": "DOCGRAPH_DISABLE_SEMANTIC=1 uv run pytest -q tests/test_embed_daemon.py -k 'status or heartbeat or busy or batches or framing or oversized or probe or cpu'",
+      "passed": 84,
+      "deselected": 88,
+      "elapsed_seconds": 3.76
+    }
+  ],
+  "skip_qualification": {
+    "real_hybrid_explicitly_disabled": 6,
+    "semantic_require_opt_in_unset": 2,
+    "availability_checks_false_under_disabled_semantics": 6,
+    "torch_installed": "2.12.1",
+    "sentence_transformers_installed": "5.6.0",
+    "note": "Six availability skips say semantic extra not installed, but the packages are installed; the explicit disable flag makes those availability probes false."
+  },
+  "source_probe": {
+    "observed_at_utc": "2026-10-16T22:11:16.425887+00:00",
+    "fixture": "/mnt/work/projects/docgraph-mcp/.worktrees/roadmap-completion/.docgraph/retrieval-source-probe-v60y9fvr",
+    "metadata_health": {
+      "embeddings_available": true,
+      "vector_count": 1,
+      "model_id": "BAAI/bge-m3",
+      "revision": "invented-other-revision"
+    },
+    "metadata_only_available_without_vectors_table": true,
+    "revision_and_dim_are_not_compatibility_checks_here": true,
+    "metadata_db_bytes_unchanged": true,
+    "fallback_reports": [
+      {
+        "backend": "lexical",
+        "degraded": true,
+        "degraded_reason": "embeddings unavailable"
+      },
+      {
+        "backend": "lexical",
+        "degraded": true,
+        "degraded_reason": "vector search matched no chunks"
+      }
+    ],
+    "fallback_latches": [
+      null,
+      null
+    ],
+    "production_status_file_protocol": "4",
+    "status_file_builder_did_not_write": true,
+    "torch_loaded_by_status_builder": false,
+    "experimental_protocol": "llama-cpp-trial-1",
+    "experimental_supports_rerank": true,
+    "experimental_supports_embeddings": false,
+    "scope": "Invented metadata/empty-vector/local configuration fixtures only; no daemon IPC, real model, owner restart or production configuration change."
+  },
+  "mounted_status_file_snapshot": [
+    {
+      "file": "/run/docgraph-embed-daemon/embed-114c8fcf7b2e42421a09fd52.sock.status.json",
+      "schema_version": 1,
+      "protocol": "4",
+      "state": "ready",
+      "device": "cpu",
+      "written_age_seconds": 337524.743
+    },
+    {
+      "file": "/run/docgraph-embed-daemon/embed-68c7bf2521d98b58e0c69619.sock.status.json",
+      "schema_version": 1,
+      "protocol": "4",
+      "state": "ready",
+      "device": "cpu",
+      "written_age_seconds": 1.461
+    }
+  ],
+  "corrections": [
+    "Base-only clients may use a shared embedding owner; local semantic dependencies are optional there.",
+    "Daemon modes include auto and CPU ownership, with existing connect-only PID protections.",
+    "Group byte size is a target and whole documents may exceed it. Incremental replacement preserves prior vectors on failure; incompatible full-model rebuild drops first.",
+    "Build duration is checked between groups and excludes an independent build-lock wait; current group is not interrupted.",
+    "Embedding requests can initiate loading; ensure is the explicit load-control operation.",
+    "Wire/file snapshots share a builder, not guaranteed simultaneous values; production protocol field is4; stale heartbeat does not prove process death.",
+    "Semantic health counts chunk metadata and checks modelID only, not revision/dimension/vector-table usability.",
+    "Per-query fallback reports cover branches that intentionally leave the status latch empty.",
+    "The source-only CPU llama.cpp daemon experiment uses a separate operation/pooling-aware protocol and does not change production BGE or direct CUDA benchmarks."
+  ],
+  "remaining": [
+    "Original CPU corpus run is live.",
+    "Final serial integration, model comparison matrix, publication and fleet rollout remain open."
+  ],
+  "reviews": {
+    "substantive": "No actionable findings.",
+    "readability": "Pass; six returned replacement blocks applied. Fact ledger verified; protected metadata, headings, inline code, links and historical Evidence/CPU integration text unchanged."
+  }
+}
