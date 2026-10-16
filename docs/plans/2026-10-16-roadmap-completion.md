@@ -29,7 +29,7 @@ Finish the remaining Docgraph roadmap and verify each requirement against curren
 
 Build on the current graph, lexical/vector retrieval, shared embedding daemon and governed Markdown. Keep live document retrieval separate from raw memory and historical content. Source integration, release publication, installed packages and loaded processes need separate evidence.
 
-The source baseline is master commit `6e7fde8`. Its CPU deployment history is merged. Its explicit search-degradation envelope is not yet deployed. The installed 0.10.1 host runtime still uses the older nullable-reason envelope.
+Execution began at master commit `6e7fde8`. Verified source work is now merged through `ad6b219`. Its CPU deployment history is merged. Its explicit search-degradation envelope is not yet deployed. The installed 0.10.1 host runtime still uses the older nullable-reason envelope.
 
 ## Tech Stack
 
@@ -56,12 +56,12 @@ The source baseline is master commit `6e7fde8`. Its CPU deployment history is me
 
 **Steps:**
 
-- [ ] Use one writing payload contract: separate communication body and doc addendum, plus dictionary-valued active region kinds.
-- [ ] Verify repo, nested-cwd, environment, off-repo and hermetic communication behavior through both real surfaces.
-- [ ] Preserve text rendering and inspect executable consumers before changing JSON.
-- [ ] Write one H3 retirement entry per document with its relative path in the heading.
-- [ ] Prove two-document section retrieval, retained evidence and transactional rollback.
-- [ ] Run lint, formatting, types, scoped tests and independent review before integration.
+- [x] Use one writing payload contract: separate communication body and doc addendum, plus dictionary-valued active region kinds.
+- [x] Verify repo, nested-cwd, environment, off-repo and hermetic communication behavior through both real surfaces.
+- [x] Preserve text rendering and inspect executable consumers before changing JSON.
+- [x] Write one H3 retirement entry per document with its relative path in the heading.
+- [x] Prove two-document section retrieval, retained evidence and transactional rollback.
+- [x] Run lint, formatting, types, scoped tests and independent review before integration.
 
 ## Task 2 — Finish host and consumer verification
 
@@ -120,7 +120,7 @@ The source baseline is master commit `6e7fde8`. Its CPU deployment history is me
 
 - [ ] Resolve the handoff-family consolidation proposal using its corrected estimates and explicit tested tool-name contract.
 - [ ] Resolve the minimal self-spec placeholder against the current architecture map.
-- [ ] Fix the spec template and scaffold override path that emit unsupported `accepted` lifecycle status. Keep acceptance evidence separate from lifecycle metadata.
+- [x] Fix the spec template and scaffold override path that emit unsupported `accepted` lifecycle status. Keep acceptance evidence separate from lifecycle metadata.
 - [ ] Audit cross-worktree sharing, per-document subject mapping, non-zero-padded dates and zero-window reaping against their stated triggers and accepted decisions.
 - [ ] Implement triggered or required fixes. Retain conditional exclusions only with their original conditions and supporting evidence.
 

@@ -24,8 +24,10 @@ Level: I1
 
 - **The remaining roadmap is now an active execution goal.** The
   [roadmap plan](../plans/2026-10-16-roadmap-completion.md) tracks the full scope.
-  Writing-payload and retirement-heading repairs are being verified in source;
-  the installed runtime has not changed. Native host MCP mutation checks and
+  Writing-payload, retirement-heading and scaffold-status repairs are merged
+  into local master at `ad6b219`. Its serial suite passed 1,284 tests with three
+  skips; lint, formatting, types and independent review passed. The installed
+  runtime has not changed. Native host MCP mutation checks and
   the writing-docs pin snapshot passed. Memory/history design, retrieval
   experiments, legacy bridge checks and rollout still require work.
 
