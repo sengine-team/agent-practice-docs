@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-30
-Last verified: 2026-07-01
+Last verified: 2026-10-16
 Kind: architecture
 Level: C1
 ---
@@ -14,54 +14,44 @@ Level: C1
 - **Kind:** architecture
 - **Status:** active
 - **Level:** C1
-- **Last verified:** 2026-07-01
+- **Last verified:** 2026-10-16
 - **Read when:** you need the graduated read views (`find_docs` views, `get_doc`
   body modes) that let an agent load only what a decision needs, and how MCP and
   CLI stay at parity on that surface.
 - **Search terms:** summary mode, body modes, views, compact, agent_index,
   section mode, heading substrate, truncation metadata, context budget.
 
-Part of the [docgraph engine architecture](docgraph-engine.md); see the overview
-for the subsystem map.
+Read tools offer graduated views so agents load only what a decision needs instead of whole bodies. They expand one surface through parameters, not new tools, and keep MCP and CLI at parity.
 
-The read tools expose graduated views so agents load only what a decision needs,
-instead of whole bodies. This is one expanded surface (params, not new tools),
-with MCP and CLI at parity.
+Part of the [docgraph engine architecture](docgraph-engine.md); see the overview for the subsystem map.
 
-- **`find_docs` / `docgraph_search` views.** `view = snippet` (default) |
-  `compact` (path/title/kind/level/status/score/caution, **no** snippet) |
-  `agent_index` (adds the Agent Index map + headings, no prose body).
-  `max_snippet_chars` caps the snippet window. `src/docgraph/search.py` owns the
-  shared view builders.
-- **The result is an envelope, not a bare list.** Every view returns
-  `{"retrieval": {"backend", "degraded"}, "results": [...]}`. `backend` names the
-  ranking backend. `degraded: false` explicitly reports normal retrieval and omits
-  `degraded_reason`. A fallback reports `degraded: true` with a non-empty
-  `degraded_reason`. Intentional lexical retrieval is not a fallback. `hybrid`
-  means the vector path contributed to ranking. The envelope retains its labels when
-  results are empty, so callers can distinguish a degraded empty search from normal retrieval.
-  This describes integration source. Installed 0.10.1 still returns the older
-  nullable-reason envelope. See [MCP / CLI parity](mcp-cli-parity.md).
-- **`get_doc` / `docgraph_show` body modes.** `body_mode = none | agent_index |
-  headings | agent_index+headings | section` (with `heading`) | `range` (with
-  `start_line`/`end_line`) | `full`. The parser gains a **heading substrate** so
-  sections are addressable by slug; the Agent Index is re-parsed on demand, not
-  persisted on the node.
-- **Truncation metadata.** Section/range bodies honor `max_chars` and return
-  `returned_chars`/`total_chars`/`truncated` so a caller knows when output was
-  capped. The default view stays `snippet`; skills own the budget ladder.
-- **`Audience` reader-need field.** An optional, unvalidated string on the node
-  (`reference | how-to | explanation | investigation | decision-record` by
-  convention) — a reader-need axis distinct from `Kind` (what produced the doc).
-  Parsed from the Agent Index or frontmatter (Agent Index wins; a both-sources
-  mismatch is an advisory `field_conflict` only, via `CONFLICT_FIELDS`).
-  Absence is a no-op: no default-injection, no inference, and no conformance
-  finding ever fires for it. Surfaced in every `find_docs` row
-  (snippet/compact/agent_index) and filterable via `audiences` on
-  `search_docs`/`find_docs`/`docgraph_search` and `--audience` on the CLI —
-  docs without the field are excluded when the filter is set, mirroring the
-  `kinds` filter. Kind templates offer a suggested value. The field ships
-  provisionally: cut it if corpus use shows it never diverges from `Kind`.
+- **`find_docs` / `docgraph_search` views.** `view = snippet` is the default. `compact` returns path, title, kind, level, status, score, and caution, with **no** snippet. `agent_index` adds the Agent Index map and headings, with no prose body. `max_snippet_chars` caps the snippet window. `src/docgraph/search.py` owns the shared view builders.
+- **The result is an envelope, not a bare list.** Every view returns `{"retrieval": {"backend", "degraded"}, "results": [...]}`. `backend` names the ranking backend. `degraded: false` reports normal retrieval and omits `degraded_reason`. A fallback returns `degraded: true` with a non-empty `degraded_reason`. Intentional lexical retrieval is not a fallback. `hybrid` means the vector path contributed to ranking. The envelope retains its labels when results are empty, so callers can distinguish a degraded empty search from normal retrieval. This describes integration source. Installed 0.10.1 still returns the older nullable-reason envelope. See [MCP / CLI parity](mcp-cli-parity.md).
+- **`get_doc` / `docgraph_show` body modes.** `body_mode = none | agent_index | headings | agent_index+headings | section` (with `heading`) | `range` (with `start_line`/`end_line`) | `full`. The parser gains a **heading substrate** so sections are addressable by slug. It re-parses the Agent Index on demand instead of persisting it on the node.
+- **Truncation metadata.** Section and range bodies honor `max_chars`. They return `returned_chars`/`total_chars`/`truncated` so callers know when output was capped. The default view stays `snippet`; skills own the budget ladder.
+- **`Audience` reader-need field.** The node has an optional, unvalidated string. By convention, its values are `reference | how-to | explanation | investigation | decision-record`. It describes reader need, unlike `Kind`, which describes what produced the document. Docgraph parses the field from the Agent Index or frontmatter, and the Agent Index wins. A mismatch between both sources produces only an advisory `field_conflict` through `CONFLICT_FIELDS`. If the field is absent, it does nothing: there is no default injection, inference, or conformance finding. Every `find_docs` row surfaces it, including `snippet`, `compact`, and `agent_index`. It is filterable through `audiences` on `search_docs`/`find_docs`/`docgraph_search` and `--audience` on the CLI. When the filter is set, documents without the field are excluded, mirroring the `kinds` filter. Kind templates offer a suggested value. The field ships provisionally and should be cut if corpus use shows it never diverges from `Kind`.
+
+## Verification on 2026-10-16
+
+The current integration source preserves the read views, body modes and audience
+rules described above. A scoped run passed 61 tests, with 281 deselected, in
+8.53 seconds. It covered compact and Agent Index views, heading and section
+reads, bounded ranges, audience precedence and filtering, and envelopes with
+empty results. This was a synthetic regression check, not the full integration
+suite or a new installed release.
+
+The installed 0.10.1 host client separately returned hybrid results for two
+copied household governance files. Both searches reported a null degraded
+reason, consistent with the older installed envelope described above. The
+[bounded probe receipt](../research/data/2026-10-16-household-governance-hybrid-validation.json)
+records its exact scope and timing limits. It does not establish full-household
+latency or vector completeness.
+
+Reproduce the scoped source check with:
+
+```sh
+uv run pytest -q tests/test_search.py tests/test_parse.py tests/test_server.py tests/test_cli.py tests/test_model.py tests/test_indexer.py tests/test_conflicts.py -k 'compact or agent_index or headings or body_mode or get_doc_section or get_doc_range or show_section or show_range or audience or views_share or envelope or snippet_row'
+```
 
 ## Evidence
 
