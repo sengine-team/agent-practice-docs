@@ -194,8 +194,11 @@ Level: I1
   contract (`docgraph_search/check/status/reindex/show/...` plus the governance
   tools); both surfaces share repo-root resolution and issue shape — see the
   [architecture doc](../architecture/docgraph-engine.md).
-- The repo's interim self-spec is [docs/specs/0001-self.md](../specs/0001-self.md)
-  — a deliberate placeholder until a full architecture spec replaces it.
+- The [product architecture contract](../specs/0001-self.md) now covers the
+  subsystem boundaries, failure paths and verification requirements in place of
+  the former self-spec placeholder. Its October 16 review corrected discovery
+  guidance and reconciled the context pointers. Detailed behavior remains in
+  the subsystem architecture docs.
 
 ## In-flight work
 

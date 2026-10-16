@@ -47,10 +47,11 @@ retirement tombstones in [decisions](../context/decisions.md).
 
 Lexical-by-default (SQLite FTS5 + BM25), with an optional hybrid backend that adds
 sqlite-vec chunk vectors (bge-m3, 1024-dim) and fuses per-doc scores with
-normalized-weighted fusion. A single shared embedding daemon brokers one CUDA model
-across processes; status reports backend binding and on-disk embedding availability
-honestly (torch-free) and surfaces serving fallbacks instead of degrading silently.
-Detail: [retrieval-semantic.md](retrieval-semantic.md).
+normalized-weighted fusion. A shared embedding daemon brokers one model across
+processes on the configured CPU or CUDA device. Status reports backend binding
+and on-disk embedding availability honestly (torch-free). It surfaces serving
+fallbacks instead of degrading silently. Detail:
+[retrieval-semantic.md](retrieval-semantic.md).
 
 ## Token-efficient read surface
 
@@ -102,11 +103,11 @@ no repo, git, config or index. Detail:
 
 ## Lifecycle model
 
-Nodes carry `status` (`active → draft → partial → built → implemented → stale →
-retired → superseded → abandoned`) and `provenance` (`declared` vs `inferred`);
-`retired`/`superseded`/`abandoned` are the dead set. Status precedence is Agent
-Index → frontmatter → inferred, with `field_conflict` surfacing disagreement. Full
-treatment in [lifecycle-engines.md](lifecycle-engines.md) § Lifecycle model.
+Nodes carry `status` (`active`, `draft`, `partial`, `built`, `implemented`, `stale`,
+`retired`, `superseded`, `abandoned`) and `provenance` (`declared` vs `inferred`).
+`retired`, `superseded` and `abandoned` form the dead set. Status precedence is
+Agent Index → frontmatter → inferred. `field_conflict` surfaces disagreement.
+Full treatment in [lifecycle-engines.md](lifecycle-engines.md) § Lifecycle model.
 
 ## Historical sources (retired)
 

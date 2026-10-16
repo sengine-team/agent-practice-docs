@@ -114,7 +114,7 @@ Each markdown document may include an `## Agent Index` section that declares met
 
 | Key | Values |
 |---|---|
-| `kind` | `architecture`, `spec`, `plan`, `process`, `research`, `runbook`, `archive` |
+| `kind` | `architecture`, `spec`, `plan`, `process`, `research`, `runbook`, `issue`, `decision`, `archive` |
 | `status` | `active`, `draft`, `partial`, `built`, `implemented`, `stale`, `retired`, `superseded`, `abandoned` |
 
 ### Optional keys

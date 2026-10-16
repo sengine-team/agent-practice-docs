@@ -123,8 +123,10 @@ the moment you write it — do this as you write, not after `docgraph check` fla
   least `status` and `last verified`, so it is `declared`, not `legacy_unverified`.
 - **Link it:** reference it from an existing governed doc (its parent spec/plan, or
   `current-state.md` / `intent-map.md`) so it is not an `orphan`.
-- **Stage it:** `git add` before reindexing — under `mode = "git"` an untracked new
-  doc is not discovered, so links to it `dangle` until staged.
+- **Stage it:** `git add` before the final reindex and integrity check so the
+  authored patch is reviewable. Git mode includes unignored untracked files by
+  default. A repo can set `index_untracked = false`; in that configuration, a
+  new doc must be staged before discovery or links to it will dangle.
 
 **Exception — build-consumption markdown:** `.md` written solely to be consumed by
 a build/render step (templates, generated fragments, fixtures) — not as repo
