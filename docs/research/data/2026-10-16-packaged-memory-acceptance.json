@@ -1,0 +1,379 @@
+{
+  "observed_at_utc": "2026-10-16T21:03:22.721070+00:00",
+  "source_commit": "f9ec366014ffa95962ce5d91173d7c560aedaa51",
+  "wheel_sha256": "5d884179e33c1932b576ea4f4ed86e7f696096987396c4cec7ff4d2dea6c068b",
+  "version": "0.11.0",
+  "mcp_sdk_version": "1.30.0",
+  "torch_available": false,
+  "sentence_transformers_available": false,
+  "fixture": "/mnt/work/.docgraph-candidate-fixture-0.11.0-8aacc38",
+  "launcher": "/home/local-user/.docgraph-candidate-0.11.0-f9ec366/native-host-candidate",
+  "passed": true,
+  "calls": {
+    "search": {
+      "payload": {
+        "ok": true,
+        "operation": "search",
+        "results": {
+          "hits": [
+            {
+              "citation": {
+                "entry_id": "sha256:6b18e2ace804da0ed479171ba16b63eacc50e9858601d047dd1eedb5c2f3fd87",
+                "source_id": "repo-source",
+                "source_path": "note.md",
+                "scope": "repo",
+                "repo_id": "fixture:docgraph-release-0.11.0",
+                "memory_type": "raw",
+                "content_hash": "6802bce0812975459d62422a1d3aeef8ee2aefdcb4cf10fc7f10ff351f0342ce",
+                "observed_mtime_ns": 1792183897043300324,
+                "age_seconds": 732,
+                "promotion_state": "unpromoted"
+              },
+              "score": 0.9997178617410206
+            }
+          ],
+          "report": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          }
+        }
+      }
+    },
+    "cli_plan": {
+      "payload": {
+        "ok": true,
+        "operation": "promote-plan",
+        "result": {
+          "plan_digest": "84f170acb97c8f323b387bf80f1d9e82e428b8c5e9d7c25cdfdc8575ec549580",
+          "profile": "fixture",
+          "entry_id": "sha256:6b18e2ace804da0ed479171ba16b63eacc50e9858601d047dd1eedb5c2f3fd87",
+          "repo_id": "fixture:docgraph-release-0.11.0",
+          "scope": "repo",
+          "kind": "research",
+          "status": "draft",
+          "destination": "docs/research/2026-10-16-candidate-fixture.md",
+          "anchor_path": "docs/context/intent-map.md",
+          "source_hash": "6802bce0812975459d62422a1d3aeef8ee2aefdcb4cf10fc7f10ff351f0342ce",
+          "config_hash": "5494196cea578ac756e151fb9cd3e56e294f18c5d85aea1170b29c42cc4b9f25",
+          "anchor_hash": "9ed484e849d82078bf6af4e13dcae3d3df60663f045ba741d2907e966d640db6",
+          "output_hash": "74dca868b5e67320e04deacb1515c6b70b236fc66f7e1b0aa2b3ab4205f90c09",
+          "output": "---\nStatus: draft\nOwner: memory promotion\nCreated: 2026-10-16\nLast verified: 2026-10-16\nKind: research\nLevel: I1\n---\n\n# Candidate Fixture\n\n## Agent Index\n\n- **Kind:** research\n- **Status:** draft\n- **Level:** I1\n- **Last verified:** 2026-10-16\n- **Audience:** investigation\n<!-- optional; values: reference|how-to|explanation|investigation|decision-record -->\n- **Read when:** reviewing evidence-bound memory promotion\n- **Search terms:** private memory, promotion, unverified\n- **Relates to:** [docs/context/intent-map.md](../context/intent-map.md)\n\n## Goal\n\n<What question does this research answer, or what gap does it close? One short\nparagraph stating the scope and the decision or downstream work it unblocks.>\n\n## Method\n\n<How the research was conducted \u2014 which sources, experiments, tests, or\ninspections were used. Note limitations or selection criteria.>\n\n## Evidence\n\n<Lead with the most decisive evidence. Show commands, quotes, or measurements\nwhere relevant. Use numbered sub-sections per observation.>\n\n### 1. <Decisive observation>\n\n<What it proves.>\n\n### 2. <Supporting observation>\n\n...\n\n## Conclusions\n\n<What the evidence establishes. Distinguish confirmed facts from inferences.\nState the answer to the Goal question explicitly.>\n\n## Next steps\n\n1. <The most important follow-up action first.>\n2. ...\n\n## What this does NOT establish\n\n- <Adjacent claims you did not prove \u2014 so a reader does not over-extend the\n  conclusions.>\n## Promotion provenance\n\nThis document was generated from scoped private memory. Its source is unverified recall; treat only the cited repository evidence as support for the claims below.\n\n## Promotion claims\n\n- **fixture-check:** This invented fixture requires a documented check before publishing.\n\n## Promotion evidence\n\n- `docs/evidence.md`\n\n## Source fingerprint\n\n`6802bce0812975459d62422a1d3aeef8ee2aefdcb4cf10fc7f10ff351f0342ce`\n",
+          "claims": [
+            {
+              "claim_id": "fixture-check",
+              "text": "This invented fixture requires a documented check before publishing.",
+              "evidence_paths": [
+                "docs/evidence.md"
+              ]
+            }
+          ],
+          "evidence": [
+            {
+              "path": "docs/evidence.md",
+              "sha256": "48b760acecaa6562d4a7d7d9c07cb50728f47a16c137105df96c2c4d9c2c01cd"
+            }
+          ],
+          "approval_path": null,
+          "approval_hash": null,
+          "parent_identity": "90:12973592"
+        }
+      }
+    },
+    "mcp_plan": {
+      "payload": {
+        "ok": true,
+        "operation": "promote-plan",
+        "result": {
+          "plan_digest": "84f170acb97c8f323b387bf80f1d9e82e428b8c5e9d7c25cdfdc8575ec549580",
+          "profile": "fixture",
+          "entry_id": "sha256:6b18e2ace804da0ed479171ba16b63eacc50e9858601d047dd1eedb5c2f3fd87",
+          "repo_id": "fixture:docgraph-release-0.11.0",
+          "scope": "repo",
+          "kind": "research",
+          "status": "draft",
+          "destination": "docs/research/2026-10-16-candidate-fixture.md",
+          "anchor_path": "docs/context/intent-map.md",
+          "source_hash": "6802bce0812975459d62422a1d3aeef8ee2aefdcb4cf10fc7f10ff351f0342ce",
+          "config_hash": "5494196cea578ac756e151fb9cd3e56e294f18c5d85aea1170b29c42cc4b9f25",
+          "anchor_hash": "9ed484e849d82078bf6af4e13dcae3d3df60663f045ba741d2907e966d640db6",
+          "output_hash": "74dca868b5e67320e04deacb1515c6b70b236fc66f7e1b0aa2b3ab4205f90c09",
+          "output": "---\nStatus: draft\nOwner: memory promotion\nCreated: 2026-10-16\nLast verified: 2026-10-16\nKind: research\nLevel: I1\n---\n\n# Candidate Fixture\n\n## Agent Index\n\n- **Kind:** research\n- **Status:** draft\n- **Level:** I1\n- **Last verified:** 2026-10-16\n- **Audience:** investigation\n<!-- optional; values: reference|how-to|explanation|investigation|decision-record -->\n- **Read when:** reviewing evidence-bound memory promotion\n- **Search terms:** private memory, promotion, unverified\n- **Relates to:** [docs/context/intent-map.md](../context/intent-map.md)\n\n## Goal\n\n<What question does this research answer, or what gap does it close? One short\nparagraph stating the scope and the decision or downstream work it unblocks.>\n\n## Method\n\n<How the research was conducted \u2014 which sources, experiments, tests, or\ninspections were used. Note limitations or selection criteria.>\n\n## Evidence\n\n<Lead with the most decisive evidence. Show commands, quotes, or measurements\nwhere relevant. Use numbered sub-sections per observation.>\n\n### 1. <Decisive observation>\n\n<What it proves.>\n\n### 2. <Supporting observation>\n\n...\n\n## Conclusions\n\n<What the evidence establishes. Distinguish confirmed facts from inferences.\nState the answer to the Goal question explicitly.>\n\n## Next steps\n\n1. <The most important follow-up action first.>\n2. ...\n\n## What this does NOT establish\n\n- <Adjacent claims you did not prove \u2014 so a reader does not over-extend the\n  conclusions.>\n## Promotion provenance\n\nThis document was generated from scoped private memory. Its source is unverified recall; treat only the cited repository evidence as support for the claims below.\n\n## Promotion claims\n\n- **fixture-check:** This invented fixture requires a documented check before publishing.\n\n## Promotion evidence\n\n- `docs/evidence.md`\n\n## Source fingerprint\n\n`6802bce0812975459d62422a1d3aeef8ee2aefdcb4cf10fc7f10ff351f0342ce`\n",
+          "claims": [
+            {
+              "claim_id": "fixture-check",
+              "text": "This invented fixture requires a documented check before publishing.",
+              "evidence_paths": [
+                "docs/evidence.md"
+              ]
+            }
+          ],
+          "evidence": [
+            {
+              "path": "docs/evidence.md",
+              "sha256": "48b760acecaa6562d4a7d7d9c07cb50728f47a16c137105df96c2c4d9c2c01cd"
+            }
+          ],
+          "approval_path": null,
+          "approval_hash": null,
+          "parent_identity": "90:12973592"
+        }
+      }
+    },
+    "cli_apply": {
+      "payload": {
+        "ok": true,
+        "operation": "promote-apply",
+        "result": {
+          "receipt_id": "dcb013a36315416daf7d20aa846621f3",
+          "plan_digest": "84f170acb97c8f323b387bf80f1d9e82e428b8c5e9d7c25cdfdc8575ec549580",
+          "destination": "docs/research/2026-10-16-candidate-fixture.md",
+          "output_hash": "74dca868b5e67320e04deacb1515c6b70b236fc66f7e1b0aa2b3ab4205f90c09",
+          "source_hash": "6802bce0812975459d62422a1d3aeef8ee2aefdcb4cf10fc7f10ff351f0342ce",
+          "evidence": [
+            {
+              "path": "docs/evidence.md",
+              "sha256": "48b760acecaa6562d4a7d7d9c07cb50728f47a16c137105df96c2c4d9c2c01cd"
+            }
+          ],
+          "approval_hash": null,
+          "check_result": "lexical-strict-ok",
+          "committed_ns": 1792184629781846161
+        }
+      }
+    },
+    "mcp_repeated_apply": {
+      "payload": {
+        "ok": true,
+        "operation": "promote-apply",
+        "result": {
+          "receipt_id": "dcb013a36315416daf7d20aa846621f3",
+          "plan_digest": "84f170acb97c8f323b387bf80f1d9e82e428b8c5e9d7c25cdfdc8575ec549580",
+          "destination": "docs/research/2026-10-16-candidate-fixture.md",
+          "output_hash": "74dca868b5e67320e04deacb1515c6b70b236fc66f7e1b0aa2b3ab4205f90c09",
+          "source_hash": "6802bce0812975459d62422a1d3aeef8ee2aefdcb4cf10fc7f10ff351f0342ce",
+          "evidence": [
+            {
+              "path": "docs/evidence.md",
+              "sha256": "48b760acecaa6562d4a7d7d9c07cb50728f47a16c137105df96c2c4d9c2c01cd"
+            }
+          ],
+          "approval_hash": null,
+          "check_result": "lexical-strict-ok",
+          "committed_ns": 1792184629781846161
+        }
+      }
+    },
+    "mcp_reindex": {
+      "payload": {
+        "ok": true,
+        "operation": "reindex",
+        "result": {
+          "scans": [
+            {
+              "source_id": "repo-source",
+              "documents": [
+                {
+                  "source_id": "repo-source",
+                  "source_kind": "markdown",
+                  "scope": "repo",
+                  "repo_id": "fixture:docgraph-release-0.11.0",
+                  "relative_path": "note.md",
+                  "original_text": "# Invented repository memory\n\nIn this invented fixture, cobalt lantern changes are checked before publishing. This is test recall, not a fact about the real repository.\n",
+                  "body": "# Invented repository memory\n\nIn this invented fixture, cobalt lantern changes are checked before publishing. This is test recall, not a fact about the real repository.\n",
+                  "frontmatter": null,
+                  "content_hash": "6802bce0812975459d62422a1d3aeef8ee2aefdcb4cf10fc7f10ff351f0342ce",
+                  "observed_mtime_ns": 1792183897043300324
+                }
+              ],
+              "diagnostics": [],
+              "complete": true,
+              "scanned_bytes": 169
+            },
+            {
+              "source_id": "user-source",
+              "documents": [
+                {
+                  "source_id": "user-source",
+                  "source_kind": "markdown",
+                  "scope": "user",
+                  "repo_id": null,
+                  "relative_path": "note.md",
+                  "original_text": "# Invented user memory\n\nThe cobalt lantern user reminder belongs only to the user namespace.\n",
+                  "body": "# Invented user memory\n\nThe cobalt lantern user reminder belongs only to the user namespace.\n",
+                  "frontmatter": null,
+                  "content_hash": "d2df101d92972b0910a0a3eb33594a32f008c4d1993318d88b848fa62d3b1f6f",
+                  "observed_mtime_ns": 1792183897043314613
+                }
+              ],
+              "diagnostics": [],
+              "complete": true,
+              "scanned_bytes": 93
+            },
+            {
+              "source_id": "other-source",
+              "documents": [
+                {
+                  "source_id": "other-source",
+                  "source_kind": "markdown",
+                  "scope": "repo",
+                  "repo_id": "fixture:unrelated",
+                  "relative_path": "note.md",
+                  "original_text": "# Invented other repository memory\n\nThe cobalt lantern foreign repository note must not appear in the default repository namespace.\n",
+                  "body": "# Invented other repository memory\n\nThe cobalt lantern foreign repository note must not appear in the default repository namespace.\n",
+                  "frontmatter": null,
+                  "content_hash": "f5fc413cf171be873ddd605206a9b287babe7c88b05745a3273a3811f6594127",
+                  "observed_mtime_ns": 1792183897043326937
+                }
+              ],
+              "diagnostics": [],
+              "complete": true,
+              "scanned_bytes": 132
+            }
+          ],
+          "indexed_entries": 0,
+          "reused_entries": 3,
+          "removed_entries": 0,
+          "semantic_degraded_reason": null
+        }
+      }
+    },
+    "fresh_process_status": {
+      "payload": {
+        "ok": true,
+        "operation": "status",
+        "status": {
+          "exists": true,
+          "entry_count": 3,
+          "vector_entry_count": 3,
+          "last_complete_scan_ns": 1792184629851041599,
+          "model": {
+            "model_id": "BAAI/bge-m3",
+            "revision": "5617a9f61b028005a4858fdac845db406aefb181",
+            "dimension": 1024
+          },
+          "configured_source_ids": [
+            "repo-source",
+            "user-source",
+            "other-source"
+          ],
+          "exclusion_count": 0,
+          "explanation": "derived private index is available"
+        },
+        "repo_identity": {
+          "repo_id": "fixture:docgraph-release-0.11.0",
+          "path_dependent": false,
+          "method": "override",
+          "explanation": "repository identity derives from configured repository identity inputs"
+        }
+      }
+    },
+    "fresh_process_show": {
+      "payload": {
+        "ok": true,
+        "operation": "show",
+        "result": {
+          "citation": {
+            "entry_id": "sha256:6b18e2ace804da0ed479171ba16b63eacc50e9858601d047dd1eedb5c2f3fd87",
+            "source_id": "repo-source",
+            "source_path": "note.md",
+            "scope": "repo",
+            "repo_id": "fixture:docgraph-release-0.11.0",
+            "memory_type": "raw",
+            "content_hash": "6802bce0812975459d62422a1d3aeef8ee2aefdcb4cf10fc7f10ff351f0342ce",
+            "observed_mtime_ns": 1792183897043300324,
+            "age_seconds": 753,
+            "promotion_state": "committed"
+          },
+          "original_text": "# Invented repository memory\n\nIn this invented fixture, cobalt lantern changes are checked before publishing. This is test recall, not a fact about the real repository.\n"
+        },
+        "report": {
+          "backend": "lexical",
+          "degraded": false,
+          "degraded_reason": null
+        }
+      }
+    },
+    "fresh_process_apply": {
+      "payload": {
+        "ok": true,
+        "operation": "promote-apply",
+        "result": {
+          "receipt_id": "dcb013a36315416daf7d20aa846621f3",
+          "plan_digest": "84f170acb97c8f323b387bf80f1d9e82e428b8c5e9d7c25cdfdc8575ec549580",
+          "destination": "docs/research/2026-10-16-candidate-fixture.md",
+          "output_hash": "74dca868b5e67320e04deacb1515c6b70b236fc66f7e1b0aa2b3ab4205f90c09",
+          "source_hash": "6802bce0812975459d62422a1d3aeef8ee2aefdcb4cf10fc7f10ff351f0342ce",
+          "evidence": [
+            {
+              "path": "docs/evidence.md",
+              "sha256": "48b760acecaa6562d4a7d7d9c07cb50728f47a16c137105df96c2c4d9c2c01cd"
+            }
+          ],
+          "approval_hash": null,
+          "check_result": "lexical-strict-ok",
+          "committed_ns": 1792184629781846161
+        }
+      }
+    }
+  },
+  "vectors_before": "b14e2877fbca1406250370a42b880a34c9c5ed0a8ac3be714b14aa0c346360f0",
+  "tool_names": [
+    "docgraph_memory_status",
+    "docgraph_memory_reindex",
+    "docgraph_memory_search",
+    "docgraph_memory_show",
+    "docgraph_memory_wakeup",
+    "docgraph_memory_promote_plan",
+    "docgraph_memory_promote_apply",
+    "docgraph_search",
+    "docgraph_neighbors",
+    "docgraph_show",
+    "docgraph_graph",
+    "docgraph_status",
+    "docgraph_doctor_md",
+    "docgraph_context_init",
+    "docgraph_reindex",
+    "docgraph_check",
+    "docgraph_migrate_plan",
+    "docgraph_index_health",
+    "docgraph_cleanup",
+    "docgraph_doc_retirer_plan",
+    "docgraph_doc_retirer_apply",
+    "docgraph_semantic_daemon_status",
+    "docgraph_semantic_daemon_ensure",
+    "docgraph_semantic_daemon_stop",
+    "docgraph_semantic_daemon_kill",
+    "docgraph_handoff_name",
+    "docgraph_handoff_active",
+    "docgraph_handoff_list",
+    "docgraph_handoff_check_pointers",
+    "docgraph_handoff_scan",
+    "docgraph_handoff_retire",
+    "docgraph_handoff_prune",
+    "docgraph_list_issues",
+    "docgraph_writing_standard",
+    "docgraph_writing_frozen_regions"
+  ],
+  "validator_correction": "Search backend is nested under results.report; prior failed validator trace retained.",
+  "entry_id": "sha256:6b18e2ace804da0ed479171ba16b63eacc50e9858601d047dd1eedb5c2f3fd87",
+  "validator_corrections": [
+    "Search report is results.report; prior trace retained.",
+    "Durable promotion citation state is committed, matching product contract; prior trace retained."
+  ],
+  "vectors_after": "b14e2877fbca1406250370a42b880a34c9c5ed0a8ac3be714b14aa0c346360f0",
+  "inputs_unchanged": true,
+  "completed_at_utc": "2026-10-16T21:04:10.303308+00:00",
+  "scope_limit": "Private invented fixture, base-only candidate and native sandbox using the existing production CPU embedding owner. Does not prove production rollout or full V1 acceptance.",
+  "regression_gate": {
+    "tests": [
+      "tests/test_memory_promotion.py",
+      "tests/test_memory_surfaces.py"
+    ],
+    "passed": 43,
+    "elapsed_seconds": 15.18,
+    "project_static": "passed",
+    "parent_uniform_backstop": "0 errors, 0 warnings",
+    "focused_renderer_review": "No actionable findings."
+  }
+}
