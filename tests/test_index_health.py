@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from docgraph import index_health
-from docgraph.config import Config, WorkflowConfig
+from docgraph.config import AbandonmentConfig, Config, WorkflowConfig
 from docgraph.index_health import IndexHealthFinding, build_index_health
 from docgraph.parse import parse_markdown
 from tests.conftest import make_git_repo
@@ -518,6 +518,45 @@ def test_abandonment_candidate_for_churned_old_spec(tmp_path: Path) -> None:
     )
     assert "docs/specs/old.md" in _finding_paths("abandonment_candidate", report.findings)
     assert report.counts["abandonment_candidates"] == 1
+
+
+@pytest.mark.parametrize(
+    ("subject_paths", "expected_candidate"),
+    [([], True), (["other"], False), (["src"], True)],
+)
+def test_abandonment_uses_configured_subject_paths(
+    tmp_path: Path, subject_paths: list[str], expected_candidate: bool
+) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/specs/old.md": "---\nKind: spec\nStatus: active\nLast verified: 2024-01-01\n---\n# Old\n",
+            "src/seed.py": "x = 1\n",
+        },
+    )
+    for number in range(2):
+        (repo / "src" / "seed.py").write_text(f"x = {number + 2}\n", encoding="utf-8")
+        subprocess.run(["git", "add", "src/seed.py"], cwd=repo, check=True, capture_output=True)
+        subprocess.run(
+            ["git", "commit", "-q", "-m", f"subject change {number}"],
+            cwd=repo,
+            check=True,
+            capture_output=True,
+        )
+    config = Config(
+        roots=["docs"],
+        workflow=WorkflowConfig(
+            enabled=True,
+            abandonment=AbandonmentConfig(
+                subject_paths=subject_paths, commit_floor=1, commit_budget=1
+            ),
+        ),
+    )
+
+    report = build_index_health(repo, config, tmp_path / "index.db")
+
+    candidates = _finding_paths("abandonment_candidate", report.findings)
+    assert ("docs/specs/old.md" in candidates) is expected_candidate
 
 
 def test_implemented_doc_not_abandonment_candidate(tmp_path: Path) -> None:

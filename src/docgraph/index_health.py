@@ -219,7 +219,7 @@ def build_index_health(repo: Path, config: Config, db_path: Path) -> IndexHealth
     ab_cfg = config.workflow.abandonment
     ab_enabled = config.workflow.enabled and ab_cfg.enabled and not is_shallow(repo_root)
     ab_velocity = 0.0
-    ab_pathspec = subject_pathspec(config.roots)
+    ab_pathspec = list(ab_cfg.subject_paths) or subject_pathspec(config.roots)
     if ab_enabled:
         today = date.today()
         window_start = today - timedelta(days=ab_cfg.velocity_window_days)
