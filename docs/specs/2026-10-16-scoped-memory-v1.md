@@ -132,6 +132,42 @@ Memory-only promotion is limited to a `draft` research or spec document with exp
 
 Promotion to `active` requires a separate governed review or owner-decision artifact under the current repo's configured roots. That artifact must be current, declared and active, with a structured approval record naming the proposed-output hash and every claim ID, evidence path/hash, verification method/result and approver identity. Hash the entire approval artifact into the plan and receipt. Accept repo-relative code, test results, governed documents or a separately recorded owner decision as supporting evidence. Reject free-form caller review text, an absent approval, mismatched output/claims, an expired or non-active approval, or changed approval/evidence bytes. The command validates the recorded binding; it does not pretend to validate a human's reasoning automatically.
 
+#### Approval record format
+
+Use a `promotion_approval` mapping in the approval artifact's YAML frontmatter.
+The artifact must declare `active` in both its lifecycle metadata and Agent Index.
+
+The following shape is schematic. Replace the placeholders with the exact plan
+and evidence values. It is not a complete governed approval document.
+
+```yaml
+promotion_approval:
+  proposed_output_sha256: "<SHA-256 of the complete proposed document>"
+  approver: "<nonempty reviewer or owner identity>"
+  expires_at: "<ISO timestamp with timezone, or YYYY-MM-DD>"
+  claims:
+    - id: "<planned claim ID>"
+      evidence:
+        - path: "<repo-relative evidence path>"
+          sha256: "<SHA-256 of that evidence file>"
+          method: "<nonempty verification method>"
+          result: "<nonempty verification result>"
+```
+
+The record accepts exactly the four keys shown. Each claim accepts exactly `id`
+and `evidence`. Each evidence item accepts exactly `path`, `sha256`, `method`
+and `result`.
+
+Reject unknown fields, duplicate mapping keys, duplicate claim IDs and YAML
+aliases. Every planned claim must appear. Each claim's evidence paths and hashes
+must match the saved plan. An approver name or free-form result alone does not
+replace those bindings.
+
+The expiry must be later than the current time. A timestamp must include its
+timezone. A date alone expires at midnight UTC at the start of that date.
+Reject timestamps without a timezone. Hash the entire approval artifact,
+including its metadata and prose, so any change after planning invalidates apply.
+
 Apply requires the saved plan and explicit confirmation of its exact digest. Re-read and hash all inputs, compare the current memory content and scope, and reject changed or missing evidence. Resolve the destination and linked-document paths inside the repo again. Reject absolute paths, traversal, symlinks, existing destinations, unsupported statuses, conflicting metadata and attempts to write instruction files or source memory.
 
 Serialize promotion by the physical worktree's `.docgraph/memory-promotion.lock`. Before acquiring the selected profile's write lock, recover every unfinished operation referenced by that worktree's locator directory, regardless of the new caller's selected profile or config path. Acquire each recorded original profile's lock separately while recovering its journal, then release it before the next recovery. Finally acquire the selected profile lock for the new operation. Always acquire the worktree lock before any profile lock; never hold two profile locks. Each acquisition has a five-second budget. A profile-only reindex never acquires a repo lock. The repo lock coordinates promotion operations, while existing document-index transactions still coordinate ordinary index writers. Do not restore an old database snapshot over concurrent document changes.
