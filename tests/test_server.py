@@ -27,6 +27,7 @@ from tests.conftest import json_list, json_object, json_string, make_git_repo
 if TYPE_CHECKING:
     from collections.abc import Generator, Mapping
 
+    from docgraph.md_state import MarkdownStateReport
     from docgraph.server import Tools
 
 ROOT_SRC = Path(__file__).resolve().parents[1] / "src"
@@ -36,6 +37,8 @@ CANONICAL_MCP_TOOLS = {
     "docgraph_memory_search",
     "docgraph_memory_show",
     "docgraph_memory_wakeup",
+    "docgraph_memory_promote_plan",
+    "docgraph_memory_promote_apply",
     "docgraph_search",
     "docgraph_neighbors",
     "docgraph_show",
@@ -1012,6 +1015,220 @@ def test_index_reading_mcp_tools_return_structured_error_when_markdown_is_blocke
 @pytest.mark.parametrize(
     ("tool_name", "arguments"),
     [
+        ("docgraph_search", {"query": "Missing"}),
+        ("docgraph_reindex", {"semantic": False}),
+        ("docgraph_reindex", {"semantic": False, "health": True}),
+    ],
+)
+def test_first_mcp_index_access_blocks_before_creating_index_directory(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    tool_name: str,
+    arguments: dict[str, object],
+) -> None:
+    import asyncio
+
+    import docgraph.server as _srv
+
+    repo = _tracked_missing_markdown_repo(tmp_path)
+    docgraph_dir = repo / ".docgraph"
+    assert not docgraph_dir.exists()
+    build_index_mock = mock.Mock(side_effect=AssertionError("build_index must not run"))
+    monkeypatch.setattr(_srv, "build_index", build_index_mock)
+    mcp = _srv.build_server(repo)
+
+    payload = _mcp_object(asyncio.run(mcp.call_tool(tool_name, {**arguments, "repo": str(repo)})))
+
+    _assert_markdown_state_blocked(payload)
+    build_index_mock.assert_not_called()
+    assert not docgraph_dir.exists()
+
+
+@pytest.mark.parametrize(
+    ("tool_name", "arguments"),
+    [
+        ("docgraph_search", {"query": "Present"}),
+        ("docgraph_reindex", {"semantic": False}),
+        ("docgraph_reindex", {"semantic": False, "health": True}),
+    ],
+)
+def test_first_mcp_index_access_keeps_existing_index_and_source_unchanged(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    tool_name: str,
+    arguments: dict[str, object],
+) -> None:
+    import asyncio
+
+    import docgraph.server as _srv
+
+    repo = make_git_repo(
+        tmp_path,
+        {
+            "docs/missing.md": "# Missing\n",
+            "docs/present.md": "# Present\n",
+        },
+    )
+    _srv.build_tools(repo)
+    db_path = repo / ".docgraph" / "index.db"
+    source_path = repo / "docs" / "present.md"
+    before_db = db_path.read_bytes()
+    before_source = source_path.read_bytes()
+    (repo / "docs" / "missing.md").unlink()
+    build_index_mock = mock.Mock(side_effect=AssertionError("build_index must not run"))
+    monkeypatch.setattr(_srv, "build_index", build_index_mock)
+    mcp = _srv.build_server(repo)
+
+    payload = _mcp_object(asyncio.run(mcp.call_tool(tool_name, {**arguments, "repo": str(repo)})))
+
+    _assert_markdown_state_blocked(payload)
+    build_index_mock.assert_not_called()
+    assert db_path.read_bytes() == before_db
+    assert source_path.read_bytes() == before_source
+
+
+@pytest.mark.parametrize(
+    ("tool_name", "arguments"),
+    [
+        ("docgraph_status", {}),
+        ("docgraph_check", {}),
+        ("docgraph_reindex", {"semantic": False}),
+        ("docgraph_reindex", {"semantic": False, "health": True}),
+    ],
+)
+def test_mcp_preflight_race_returns_structured_markdown_state_error(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    tool_name: str,
+    arguments: dict[str, object],
+) -> None:
+    import asyncio
+
+    import docgraph.server as _srv
+
+    repo = make_git_repo(tmp_path, {"docs/missing.md": "# Missing\n"})
+    missing_path = repo / "docs" / "missing.md"
+    build_index_mock = mock.Mock(side_effect=AssertionError("build_index must not run"))
+    monkeypatch.setattr(_srv, "build_index", build_index_mock)
+    original_inspection = _srv.inspect_markdown_state
+    inspection_calls = 0
+
+    def remove_after_initial_inspection(repo_root: Path, config: Config) -> MarkdownStateReport:
+        nonlocal inspection_calls
+
+        report = original_inspection(repo_root, config)
+        inspection_calls += 1
+        if inspection_calls == 1:
+            assert report.indexing_ok is True
+            missing_path.unlink()
+        return report
+
+    monkeypatch.setattr(_srv, "inspect_markdown_state", remove_after_initial_inspection)
+    mcp = _srv.build_server(repo)
+
+    payload = _mcp_object(asyncio.run(mcp.call_tool(tool_name, {**arguments, "repo": str(repo)})))
+
+    _assert_markdown_state_blocked(payload)
+    assert inspection_calls == 2
+    build_index_mock.assert_not_called()
+    assert not (repo / ".docgraph").exists()
+    assert "health" not in payload
+
+
+def test_cached_mcp_reindex_race_does_not_add_health_to_blocked_payload(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    import docgraph.server as _srv
+
+    repo = make_git_repo(tmp_path, {"docs/missing.md": "# Missing\n"})
+    missing_path = repo / "docs" / "missing.md"
+    mcp = _srv.build_server(repo)
+    warm_payload = _mcp_object(asyncio.run(mcp.call_tool("docgraph_status", {"repo": str(repo)})))
+    assert "backend" in warm_payload
+    db_path = repo / ".docgraph" / "index.db"
+    before_db = db_path.read_bytes()
+    build_index_mock = mock.Mock(side_effect=AssertionError("build_index must not run"))
+    monkeypatch.setattr(_srv, "build_index", build_index_mock)
+    original_inspection = _srv.inspect_markdown_state
+    inspection_calls = 0
+
+    def remove_after_initial_inspection(repo_root: Path, config: Config) -> MarkdownStateReport:
+        nonlocal inspection_calls
+
+        report = original_inspection(repo_root, config)
+        inspection_calls += 1
+        if inspection_calls == 1:
+            assert report.indexing_ok is True
+            missing_path.unlink()
+        return report
+
+    monkeypatch.setattr(_srv, "inspect_markdown_state", remove_after_initial_inspection)
+
+    payload = _mcp_object(
+        asyncio.run(
+            mcp.call_tool(
+                "docgraph_reindex",
+                {"repo": str(repo), "semantic": False, "health": True},
+            )
+        )
+    )
+
+    _assert_markdown_state_blocked(payload)
+    assert inspection_calls == 2
+    build_index_mock.assert_not_called()
+    assert db_path.read_bytes() == before_db
+    assert "health" not in payload
+
+
+def test_cached_mcp_reindex_inspection_failure_does_not_add_health(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    import docgraph.server as _srv
+
+    repo = make_git_repo(tmp_path, {"docs/a.md": "# Alpha\n"})
+    mcp = _srv.build_server(repo)
+    warm_payload = _mcp_object(asyncio.run(mcp.call_tool("docgraph_status", {"repo": str(repo)})))
+    assert "backend" in warm_payload
+    db_path = repo / ".docgraph" / "index.db"
+    before_db = db_path.read_bytes()
+    build_index_mock = mock.Mock(side_effect=AssertionError("build_index must not run"))
+    monkeypatch.setattr(_srv, "build_index", build_index_mock)
+    original_inspection = _srv.inspect_markdown_state
+    inspection_calls = 0
+
+    def fail_on_second_inspection(repo_root: Path, config: Config) -> MarkdownStateReport:
+        nonlocal inspection_calls
+
+        inspection_calls += 1
+        if inspection_calls == 2:
+            raise MarkdownStateInspectionError("inspection boom")
+        return original_inspection(repo_root, config)
+
+    monkeypatch.setattr(_srv, "inspect_markdown_state", fail_on_second_inspection)
+
+    payload = _mcp_object(
+        asyncio.run(
+            mcp.call_tool(
+                "docgraph_reindex",
+                {"repo": str(repo), "semantic": False, "health": True},
+            )
+        )
+    )
+
+    _assert_markdown_state_inspection_failed(payload)
+    assert inspection_calls == 2
+    build_index_mock.assert_not_called()
+    assert db_path.read_bytes() == before_db
+    assert "health" not in payload
+
+
+@pytest.mark.parametrize(
+    ("tool_name", "arguments"),
+    [
         ("docgraph_search", {"query": "Alpha"}),
         ("docgraph_show", {"path": "docs/a.md"}),
         ("docgraph_graph", {"format": "json"}),
@@ -1121,6 +1338,22 @@ def test_mcp_doctor_md_returns_full_report(tmp_path: Path) -> None:
     finding = json_object(findings[0])
     assert finding["path"] == "docs/superpowers/superpowers/plans/foo.md"
     assert finding["blocks_indexing"] is False
+
+
+def test_mcp_doctor_md_default_omits_not_indexed_advisory(tmp_path: Path) -> None:
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = make_git_repo(tmp_path, {"docs/index.md": "# Index\n"})
+    (repo / "docs" / "new.md").write_text("# New\n", encoding="utf-8")
+    mcp = build_server(repo)
+
+    payload = _mcp_object(asyncio.run(mcp.call_tool("docgraph_doctor_md", {"repo": str(repo)})))
+
+    assert payload["ok"] is True
+    assert payload["indexing_ok"] is True
+    assert payload["findings"] == []
 
 
 def test_resolve_repo_raises_when_no_git_repo_is_available(

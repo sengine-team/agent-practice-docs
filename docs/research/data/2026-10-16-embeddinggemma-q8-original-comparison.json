@@ -1,0 +1,29 @@
+{
+  "observed_at": "2026-10-16T23:06:55.709107+00:00",
+  "method": "Offline comparison of existing same-example cosine observations; no model inference rerun.",
+  "original_receipt": "2026-10-16-embeddinggemma-original-cuda-calibration.json",
+  "original_receipt_sha256": "6aeb8aa9cdec32ba2f7f47f070c1df1ee68d3730b2d47403a6c57fe2db560740",
+  "q8_receipt": "2026-10-16-embeddinggemma-cuda-reference-probe.json",
+  "q8_receipt_sha256": "509b02fd841c69ac35c23b1966ff9a43df63fcbf3b8941ed47ea635725e2e83d",
+  "original_cosines": [
+    0.3008216917514801,
+    0.6361006498336792,
+    0.49270305037498474,
+    0.4888806641101837
+  ],
+  "q8_cosines": [
+    0.29981258843541264,
+    0.634376749167146,
+    0.4940435370468001,
+    0.4906564080289281
+  ],
+  "absolute_errors": [
+    0.0010091033160674612,
+    0.0017239006665331624,
+    0.0013404866718153552,
+    0.0017757439187444102
+  ],
+  "predeclared_absolute_tolerance": 0.001,
+  "passed": false,
+  "scope": "Four same published examples only; preserve original rounded-published-reference failure separately. Not corpus quality or controlled performance."
+}

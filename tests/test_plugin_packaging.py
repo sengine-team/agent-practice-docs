@@ -149,8 +149,8 @@ def test_client_mode_plugin_names_installed_entry_point(tmp_path: Path) -> None:
         env = json_object(server["env"])
         assert env == {
             "DOCGRAPH_EMBED_SOCKET_DIR": "/cache/shared-ai/embed-daemon",
-            "DOCGRAPH_EMBED_SOCKET_ID": "shared-gpu",
-            "DOCGRAPH_EMBED_DEVICE": "auto",
+            "DOCGRAPH_EMBED_SOCKET_ID": "shared-cpu",
+            "DOCGRAPH_EMBED_DEVICE": "cpu",
             "DOCGRAPH_SEMANTIC_MODE": "daemon",
             "DOCGRAPH_EMBED_CONNECT_ONLY": "1",
             "DOCGRAPH_EMBED_CONNECT_WAIT_SEC": "30",
@@ -162,6 +162,100 @@ def test_client_mode_plugin_names_installed_entry_point(tmp_path: Path) -> None:
         assert '"command": "uv"' not in blob
         assert "git+" not in blob
         assert "[semantic]" not in blob
+
+
+@pytest.mark.parametrize("host", ["codex", "claude"])
+def test_client_mode_gpu_plugin_connects_to_the_gpu_owner(tmp_path: Path, host: str) -> None:
+    tool_bin_dir = tmp_path / "tool-bin"
+    tool_bin_dir.mkdir()
+    entry_point = tool_bin_dir / "docgraph-mcp"
+    entry_point.write_text("#!/usr/bin/env sh\n", encoding="utf-8")
+    entry_point.chmod(0o755)
+    target = tmp_path / f"{host}-gpu-client"
+    manifest_dir = ".codex-plugin" if host == "codex" else ".claude-plugin"
+
+    build_plugin.build_plugin(
+        host=host,
+        mode="client",
+        target=target,
+        local_source=ROOT,
+        repo_url="https://github.com/sengine-team/docgraph-mcp",
+        repo_ref=f"v{PLUGIN_VERSION}",
+        tool_bin_dir=str(tool_bin_dir),
+        client_device="gpu",
+        cachebuster=None,
+    )
+
+    manifest = load_json_object(target / "plugins" / "docgraph" / manifest_dir / "plugin.json")
+    server = json_object(json_object(manifest["mcpServers"])["docgraph"])
+    env = json_object(server["env"])
+    assert env["DOCGRAPH_EMBED_SOCKET_ID"] == "shared-gpu"
+    assert env["DOCGRAPH_EMBED_DEVICE"] == "cuda"
+
+
+@pytest.mark.parametrize(
+    ("client_device", "socket_id", "device"),
+    [("cpu", "shared-cpu", "cpu"), ("gpu", "shared-gpu", "cuda")],
+)
+def test_client_mode_cli_selects_the_requested_daemon(
+    tmp_path: Path,
+    client_device: str,
+    socket_id: str,
+    device: str,
+) -> None:
+    tool_bin_dir = tmp_path / "tool-bin"
+    tool_bin_dir.mkdir()
+    entry_point = tool_bin_dir / "docgraph-mcp"
+    entry_point.write_text("#!/usr/bin/env sh\n", encoding="utf-8")
+    entry_point.chmod(0o755)
+    target = tmp_path / f"claude-client-{client_device}"
+
+    subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "scripts" / "build_plugin.py"),
+            "--host",
+            "claude",
+            "--mode",
+            "client",
+            "--target",
+            str(target),
+            "--tool-bin-dir",
+            str(tool_bin_dir),
+            "--client-device",
+            client_device,
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    manifest = load_json_object(target / "plugins" / "docgraph" / ".claude-plugin" / "plugin.json")
+    server = json_object(json_object(manifest["mcpServers"])["docgraph"])
+    env = json_object(server["env"])
+    assert env["DOCGRAPH_EMBED_SOCKET_ID"] == socket_id
+    assert env["DOCGRAPH_EMBED_DEVICE"] == device
+
+
+def test_client_mode_rejects_unknown_device_before_replacing_target(tmp_path: Path) -> None:
+    target = tmp_path / "existing-client"
+    target.mkdir()
+    sentinel = target / "preserve-me"
+    sentinel.write_text("present", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="client device must be one of cpu, gpu"):
+        build_plugin.build_plugin(
+            host="claude",
+            mode="client",
+            target=target,
+            local_source=ROOT,
+            repo_url="https://github.com/sengine-team/docgraph-mcp",
+            repo_ref=f"v{PLUGIN_VERSION}",
+            client_device="accelerator",
+            cachebuster=None,
+        )
+
+    assert sentinel.read_text(encoding="utf-8") == "present"
 
 
 def test_client_mode_missing_entry_point_names_the_path_and_install_command(

@@ -867,3 +867,8 @@ Remaining work: none.
 | `docs/issues/2026-07-14-link-resolution-absolute-target-probe.md` | `docs/architecture/lifecycle-engines.md` |
 | `docs/issues/2026-08-13-decisions-append-only-guidance-contradicts-decision-kind.md` | `DOCGRAPH.md` § Injected ground truth; the 2026-08-26 entry above |
 | `docs/_archive/handoff/2026-07-02-102336-d7-shipped-and-closed-next-agentic-docs-maintainer-feature-request-migration.md` | git history (archive prune, per `docs/architecture/handoffs.md`) |
+
+
+## 2026-10-16 — Retain bge-m3 CPU retrieval after measured candidate trials
+
+Keep the shared bge-m3 CPU owner and current retrieval defaults. The [measured decision](../decisions/2026-10-16-retain-bge-cpu-retrieval.md) records the completed embedding/reranking comparisons, failed conversions, bounded torch-free daemon trials and cost limits. Replacement deployment is declined for this roadmap run; source release and consumer acceptance remain open.

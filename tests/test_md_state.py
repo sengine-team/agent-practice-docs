@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
 
 from docgraph.config import Config
+from docgraph.discover import discover_docs
 from tests.conftest import git_run
 
 if TYPE_CHECKING:
@@ -72,11 +74,11 @@ def test_tracked_missing_reports_exact_action(tmp_path: Path) -> None:
     assert finding.actions[0].mutates == "git_index"
 
 
-def test_untracked_markdown_is_advisory_and_does_not_block(tmp_path: Path) -> None:
+def test_untracked_markdown_is_advisory_when_index_untracked_is_disabled(tmp_path: Path) -> None:
     repo = _repo(tmp_path, {"docs/index.md": "# Index\n"})
     (repo / "docs" / "new.md").write_text("# New\n", encoding="utf-8")
 
-    report = _inspect(repo, Config(roots=["docs"], mode="git"))
+    report = _inspect(repo, Config(roots=["docs"], mode="git", index_untracked=False))
 
     finding = _only_finding(report)
     assert report.ok is True
@@ -92,12 +94,52 @@ def test_untracked_markdown_is_advisory_and_does_not_block(tmp_path: Path) -> No
     ]
 
 
+def test_default_index_untracked_discovers_markdown_without_not_indexed_advisory(
+    tmp_path: Path,
+) -> None:
+    repo = _repo(tmp_path, {"docs/index.md": "# Index\n"})
+    new_doc = repo / "docs" / "new.md"
+    new_doc.write_text("# New\n", encoding="utf-8")
+    config = Config(roots=["docs"], mode="git")
+    before_source = new_doc.read_text(encoding="utf-8")
+    before_status = subprocess.run(
+        ["git", "status", "--porcelain"],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+
+    discovered = discover_docs(
+        repo,
+        config.roots,
+        config.mode,
+        include=config.include,
+        include_untracked=config.index_untracked,
+        exclude=config.exclude,
+    )
+    report = _inspect(repo, config)
+
+    assert config.index_untracked is True
+    assert Path("docs/new.md") in discovered
+    assert not any(finding.type == "untracked_markdown_not_indexed" for finding in report.findings)
+    assert new_doc.read_text(encoding="utf-8") == before_source
+    after_status = subprocess.run(
+        ["git", "status", "--porcelain"],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    assert after_status == before_status
+
+
 def test_mixed_missing_and_untracked_reports_both_without_traceback(tmp_path: Path) -> None:
     repo = _repo(tmp_path, {"docs/missing.md": "# Missing\n"})
     (repo / "docs" / "missing.md").unlink()
     (repo / "docs" / "new.md").write_text("# New\n", encoding="utf-8")
 
-    report = _inspect(repo, Config(roots=["docs"], mode="git"))
+    report = _inspect(repo, Config(roots=["docs"], mode="git", index_untracked=False))
 
     assert {finding.type for finding in report.findings} == {
         "tracked_missing_from_worktree",
@@ -161,22 +203,26 @@ def test_ignored_excluded_and_handoff_markdown_do_not_block(tmp_path: Path) -> N
     assert report.findings == ()
 
 
+@pytest.mark.parametrize(
+    ("index_untracked", "expected_types"),
+    [
+        (True, {"misplaced_superpowers_doc"}),
+        (False, {"misplaced_superpowers_doc", "untracked_markdown_not_indexed"}),
+    ],
+)
 def test_untracked_misplaced_superpowers_doc_does_not_block_indexing(
-    tmp_path: Path,
+    tmp_path: Path, index_untracked: bool, expected_types: set[str]
 ) -> None:
     repo = _repo(tmp_path, {"docs/a.md": "# A\n"})
     path = repo / "docs" / "superpowers" / "plans" / "new.md"
     path.parent.mkdir(parents=True)
     path.write_text("# New\n", encoding="utf-8")
 
-    report = _inspect(repo, Config(roots=["docs"], mode="git"))
+    report = _inspect(repo, Config(roots=["docs"], mode="git", index_untracked=index_untracked))
 
     assert report.indexing_ok is True
     assert all(not finding.blocks_indexing for finding in report.findings)
-    assert {finding.type for finding in report.findings} == {
-        "untracked_markdown_not_indexed",
-        "misplaced_superpowers_doc",
-    }
+    assert {finding.type for finding in report.findings} == expected_types
 
     misplaced = next(_findings_of_type(report, "misplaced_superpowers_doc"))
     action = misplaced.actions[0]

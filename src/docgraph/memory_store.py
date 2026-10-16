@@ -299,6 +299,8 @@ class MemoryIndex:
         binding = source_binding(source)
         old_binding = _stored_binding(connection, source.source_id)
         binding_changed = old_binding is not None and old_binding != binding
+        if binding_changed and not scan.complete:
+            return 0, 0, None
         namespace_id = _namespace_id(connection, self.profile.name, source)
         prepared = _prepare_documents(scan.documents, self.profile.name, namespace_id, source)
         changed = tuple(

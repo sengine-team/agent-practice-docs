@@ -12,7 +12,7 @@ import pytest
 
 from docgraph.memory_config import MemoryConfig, MemoryProfileConfig, parse_memory_config
 from docgraph.memory_retrieval import MemoryRetrieval, MemoryRetrievalError, MemoryScopeRequest
-from docgraph.memory_sources import MemorySourceScan
+from docgraph.memory_sources import MemorySourceDiagnostic, MemorySourceScan
 from docgraph.memory_state import (
     MemoryStateBusyError,
     MemoryStatePaths,
@@ -365,6 +365,100 @@ def test_rebound_source_id_does_not_expose_old_namespace_entries(index: MemoryIn
 
     reconfigured.reindex(_FakeEmbedding())
 
+    old_scope = MemoryRetrieval(reconfigured, _FakeEmbedding()).search(
+        "near", request=MemoryScopeRequest("user"), current_repo_id=None, limit=10
+    )
+    rebound_scope = MemoryRetrieval(reconfigured, _FakeEmbedding()).search(
+        "near", request=MemoryScopeRequest("repo", "rebound-repo"), current_repo_id=None, limit=10
+    )
+    assert old_scope.hits == ()
+    assert [hit.citation.source_id for hit in rebound_scope.hits] == ["user"]
+
+
+def test_rebound_source_keeps_prior_binding_until_a_complete_replacement_scan(
+    index: MemoryIndex, monkeypatch: MonkeyPatch
+) -> None:
+    from docgraph import memory_store
+
+    old_source = index.profile.sources[0]
+    old_binding = memory_store.source_binding(old_source)
+    rebound = replace(old_source, scope="repo", repo_id="rebound-repo")
+    profile = MemoryProfileConfig("owner", (rebound, *index.profile.sources[1:]))
+    config = replace(index.config, profiles=(profile,))
+    reconfigured = MemoryIndex(config, profile)
+    original_scan = memory_store.scan_memory_sources
+
+    def incomplete_scan(_sources: tuple[object, ...]) -> tuple[MemorySourceScan, ...]:
+        scans = original_scan(reconfigured.profile.sources)
+        return tuple(
+            MemorySourceScan(
+                scan.source_id,
+                scan.documents,
+                (
+                    *scan.diagnostics,
+                    MemorySourceDiagnostic("partial_scan", None, "synthetic incomplete scan"),
+                ),
+                False,
+                scan.scanned_bytes,
+            )
+            if scan.source_id == rebound.source_id
+            else scan
+            for scan in scans
+        )
+
+    monkeypatch.setattr(memory_store, "scan_memory_sources", incomplete_scan)
+    reconfigured.reindex(_FakeEmbedding())
+
+    connection = open_memory_connection(reconfigured.paths, writable=False)
+    try:
+        binding_row = connection.execute(
+            "SELECT binding FROM memory_source_bindings WHERE source_id=?", (old_source.source_id,)
+        ).fetchone()
+    finally:
+        connection.close()
+    assert binding_row == (old_binding,)
+    old_scope = MemoryRetrieval(reconfigured, _FakeEmbedding()).search(
+        "near", request=MemoryScopeRequest("user"), current_repo_id=None, limit=10
+    )
+    rebound_scope = MemoryRetrieval(reconfigured, _FakeEmbedding()).search(
+        "near", request=MemoryScopeRequest("repo", "rebound-repo"), current_repo_id=None, limit=10
+    )
+    assert [hit.citation.source_id for hit in old_scope.hits] == ["user"]
+    assert rebound_scope.hits == ()
+
+    def failed_scan(_sources: tuple[object, ...]) -> tuple[MemorySourceScan, ...]:
+        scans = incomplete_scan(_sources)
+        return tuple(
+            MemorySourceScan(scan.source_id, (), scan.diagnostics, False, scan.scanned_bytes)
+            if scan.source_id == rebound.source_id
+            else scan
+            for scan in scans
+        )
+
+    monkeypatch.setattr(memory_store, "scan_memory_sources", failed_scan)
+    reconfigured.reindex(_FakeEmbedding(revision="replacement"))
+
+    assert reconfigured.status().model == MemoryModelIdentity("fake", "revision", 2)
+    assert (
+        MemoryRetrieval(reconfigured, _FakeEmbedding())
+        .search("near", request=MemoryScopeRequest("user"), current_repo_id=None, limit=10)
+        .report.backend
+        == "hybrid"
+    )
+
+    monkeypatch.setattr(memory_store, "scan_memory_sources", original_scan)
+    reconfigured.reindex(_FakeEmbedding(revision="replacement"))
+
+    assert reconfigured.status().model == MemoryModelIdentity("fake", "replacement", 2)
+    completed_binding = memory_store.source_binding(rebound)
+    connection = open_memory_connection(reconfigured.paths, writable=False)
+    try:
+        binding_row = connection.execute(
+            "SELECT binding FROM memory_source_bindings WHERE source_id=?", (rebound.source_id,)
+        ).fetchone()
+    finally:
+        connection.close()
+    assert binding_row == (completed_binding,)
     old_scope = MemoryRetrieval(reconfigured, _FakeEmbedding()).search(
         "near", request=MemoryScopeRequest("user"), current_repo_id=None, limit=10
     )

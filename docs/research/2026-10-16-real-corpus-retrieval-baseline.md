@@ -81,6 +81,38 @@ The first diagnostic capture then exposed a missing sqlite-vec load. It stopped 
 - Query-vector receipt SHA-256: `0f712c170e63f320c9da8f10ebe2639ca7e712aa3e7a2f3e8c1225f48155383a`.
 - Read-only index SHA-256: `a8323745b97640851b03f15697914c606f21dec9ae7b4aa6c4c25f446e1c6467`.
 
+### Completed reranker runs and original Gemma calibration
+
+Both Qwen reranker runs completed all 40 reviewed pooled queries against the same frozen BGE baseline. The original BGE checkpoint also completed all 40 queries.
+
+The table reports public-search metrics and mean added reranking time per query. These shared-host runs do not establish a controlled CPU/GPU speed ratio.
+
+| Reranker and device | nDCG@10 | Recall@10 | Mean added time |
+|---|---:|---:|---:|
+| Qwen3-Reranker-0.6B, CPU | 0.416960 | 0.954167 | 645,627.802 ms |
+| Qwen3-Reranker-0.6B, CUDA | 0.422771 | 0.962500 | 3,358.006 ms |
+| Original bge-reranker-v2-m3, CUDA | 0.453894 | 1.000000 | 9,885.963 ms |
+
+The common baseline has public nDCG@10 of 0.427894 and Recall@10 of 0.925000. Qwen CPU and CUDA quality differ slightly; neither improves public nDCG on this pool. The BGE result improves those two metrics, but its Recall@1 falls from 0.095833 to 0.083333. BGE covers full documents with bounded 8,192-token pairs, 256-token overlap and maximum window logits. Qwen uses a different full-context policy, so the comparison includes preprocessing differences.
+
+The [Qwen CPU report](data/2026-10-16-bge-qwen-rerank-cpu-reviewed-pooled-6be18c0.json), [CPU runtime](data/2026-10-16-qwen-reranker-cpu-runtime.json) and [completion observation](data/2026-10-16-qwen-original-cpu-final-observation.json) preserve the uninterrupted run. They also preserve its shutdown.
+
+Compare this evidence with the separate [Qwen CUDA report](data/2026-10-16-bge-qwen-rerank-cuda-reviewed-pooled-6be18c0.json) and [original BGE CUDA report](data/2026-10-16-bge-original-windowed-cuda-rerank-reviewed-pooled-6be18c0.json).
+
+Other probes, builds, tests and cache maintenance overlapped the CPU run. Its final report does not contain a full-run peak-memory measurement.
+
+The owned CPU server exited cleanly. The production embedding owner was preserved.
+
+The original EmbeddingGemma files are now verified through a public mirror. All 16 required files match the pinned Google checkpoint's public metadata by size and LFS SHA-256 or Git blob SHA-1. The [metadata](data/2026-10-16-embeddinggemma-original-mirror-metadata.json) and [download receipt](data/2026-10-16-embeddinggemma-original-mirror-download.json) record both pinned revisions. No token was used, and this does not verify authenticated access through the Google download endpoint.
+
+The byte-verified original checkpoint passed the fixed 0.001 cosine tolerance against the BF16 dense GGUF on four published examples. The largest absolute difference was 0.000651624.
+
+The [calibration](data/2026-10-16-embeddinggemma-original-cuda-calibration.json) used float32 CUDA SDPA with TF32 disabled, explicit search prefixes and normalized 768-dimensional vectors. Peak allocated CUDA memory was 1,270,470,656 bytes for this five-input probe.
+
+The [final observation](data/2026-10-16-embeddinggemma-original-cuda-final-observation.json) records process exit.
+
+This establishes the four-example comparison only. Original CPU inference, full-corpus numerical parity, controlled performance and deployment acceptance remain separate requirements.
+
 ## Conclusions
 
 Hybrid improved primary-target recall on this draft set. The larger difference between public and control rows comes from lifecycle ordering. Neither observation proves that a reader received a bad answer: newer overview documents can be relevant, and the current labels may score them as zero.
@@ -99,17 +131,17 @@ The revised dataset SHA-256 is `9b4c0be0d44a98f0b28de035e121fd6f05b4c7c109a67e6c
 
 1. Use the completed reviewed pooled baseline as the control. Retain its provisional scope and review further alternatives when evidence warrants them.
 2. Preserve the frozen corpus and retain both public-search and backend-control measurements for model comparisons.
-3. Trial Qwen3-Reranker-0.6B and bge-reranker-v2-m3, then the named embedding alternatives and a torch-free backend. The Qwen/BGE checkpoints are cached at pinned revisions. Later CPU-only llama.cpp interface checks succeeded for both rerankers, Qwen embedding and a public Q8 EmbeddingGemma GGUF. Those checks establish interface operation, not corpus quality, controlled latency or Docgraph daemon integration.
+3. Reconcile the completed reranker and embedding trials into a measured decision, including the torch-free backend. Preserve the separate corpus reports, conversion failures and interface checks. A successful interface check alone does not establish corpus quality, controlled latency or Docgraph daemon integration.
 4. Record measured quality, added latency, memory, startup and installation costs. Coordinate accepted deployment changes through the release plan.
 
 The candidate interfaces and preprocessing must follow their primary model cards. The cards are [Qwen reranker](https://huggingface.co/Qwen/Qwen3-Reranker-0.6B), [BGE reranker](https://huggingface.co/BAAI/bge-reranker-v2-m3), [Qwen embedder](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B) and [EmbeddingGemma](https://huggingface.co/google/embeddinggemma-300m).
 
-The original authenticated EmbeddingGemma checkpoint is not verified by this record. The public Q8 interface check is separate evidence; it does not establish original-checkpoint access or a quality conclusion.
+Authenticated EmbeddingGemma access through Google remains unverified. The later byte-verified mirror download and original-checkpoint calibration above resolve the source-identity and four-example numerical questions. The earlier public Q8 interface check remains separate evidence and supplies no corpus-quality conclusion.
 
 ## What this does NOT establish
 
 - Accepted gold labels, exhaustive relevance judgments or general retrieval quality beyond these 40 draft queries.
 - A model replacement decision or a reason to remove lifecycle ordering.
 - Household latency, full fleet health, cold model startup or a controlled hardware benchmark.
-- Candidate model quality or performance. Downloading checkpoints does not test their inference.
+- General candidate quality or controlled performance beyond the measured corpus and calibration scopes above. Downloading checkpoints alone does not test their inference.
 - Deployment of the new search or writing contracts; installed 0.10.1 remains unchanged.

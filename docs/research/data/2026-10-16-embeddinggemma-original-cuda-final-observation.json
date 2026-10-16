@@ -1,0 +1,12 @@
+{
+  "observed_at": "2026-10-16T22:53:02.759124+00:00",
+  "pid": 651711,
+  "exit_code": 0,
+  "process_absent": true,
+  "gpu_memory_after_exit": "3196 MiB",
+  "calibration_receipt_sha256": "6aeb8aa9cdec32ba2f7f47f070c1df1ee68d3730b2d47403a6c57fe2db560740",
+  "all_source_files_identical_to_official_metadata": true,
+  "source_verification_method": "Pinned HfApi files_metadata identities; downloaded bytes checked by LFS SHA256 or Git blob SHA1 and size.",
+  "scope": "Four published-example original-vs-GGUF cosine comparisons passed fixed0.001; not complete corpus numerical parity or deployment acceptance.",
+  "production_changes": false
+}

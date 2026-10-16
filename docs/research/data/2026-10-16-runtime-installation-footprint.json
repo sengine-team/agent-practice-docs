@@ -1,0 +1,190 @@
+{
+  "observed_at": "2026-10-16T23:05:44.381780+00:00",
+  "method": "Read-only installed distribution RECORD stat sums, per-distribution unique inodes, and GNU du -sx; no installation/download/inference performed.",
+  "packages": [
+    {
+      "name": "torch",
+      "version": "2.12.1",
+      "recorded_unique_inode_files": 11962,
+      "apparent_bytes": 1131037917,
+      "allocated_bytes": 1160835072,
+      "missing_recorded_files": 0
+    },
+    {
+      "name": "sentence-transformers",
+      "version": "5.6.0",
+      "recorded_unique_inode_files": 196,
+      "apparent_bytes": 2102892,
+      "allocated_bytes": 2547712,
+      "missing_recorded_files": 0
+    },
+    {
+      "name": "transformers",
+      "version": "5.12.1",
+      "recorded_unique_inode_files": 2469,
+      "apparent_bytes": 45421947,
+      "allocated_bytes": 50864128,
+      "missing_recorded_files": 0
+    },
+    {
+      "name": "tokenizers",
+      "version": "0.22.2",
+      "recorded_unique_inode_files": 31,
+      "apparent_bytes": 10322229,
+      "allocated_bytes": 10395648,
+      "missing_recorded_files": 0
+    },
+    {
+      "name": "triton",
+      "version": "3.7.1",
+      "recorded_unique_inode_files": 363,
+      "apparent_bytes": 721133838,
+      "allocated_bytes": 721895424,
+      "missing_recorded_files": 0
+    },
+    {
+      "name": "nvidia-cublas",
+      "version": "13.1.1.3",
+      "recorded_unique_inode_files": 16,
+      "apparent_bytes": 597145051,
+      "allocated_bytes": 597188608,
+      "missing_recorded_files": 0
+    },
+    {
+      "name": "nvidia-cuda-cupti",
+      "version": "13.0.85",
+      "recorded_unique_inode_files": 49,
+      "apparent_bytes": 45234135,
+      "allocated_bytes": 45330432,
+      "missing_recorded_files": 0
+    },
+    {
+      "name": "nvidia-cuda-nvrtc",
+      "version": "13.0.88",
+      "recorded_unique_inode_files": 12,
+      "apparent_bytes": 228019734,
+      "allocated_bytes": 228044800,
+      "missing_recorded_files": 0
+    },
+    {
+      "name": "nvidia-cuda-runtime",
+      "version": "13.0.96",
+      "recorded_unique_inode_files": 101,
+      "apparent_bytes": 7252061,
+      "allocated_bytes": 7458816,
+      "missing_recorded_files": 0
+    },
+    {
+      "name": "nvidia-cudnn-cu13",
+      "version": "9.20.0.48",
+      "recorded_unique_inode_files": 29,
+      "apparent_bytes": 493820136,
+      "allocated_bytes": 493879296,
+      "missing_recorded_files": 0
+    },
+    {
+      "name": "nvidia-cufft",
+      "version": "12.0.0.61",
+      "recorded_unique_inode_files": 13,
+      "apparent_bytes": 287646452,
+      "allocated_bytes": 287682560,
+      "missing_recorded_files": 0
+    },
+    {
+      "name": "nvidia-cufile",
+      "version": "1.15.1.6",
+      "recorded_unique_inode_files": 10,
+      "apparent_bytes": 3321707,
+      "allocated_bytes": 3350528,
+      "missing_recorded_files": 0
+    },
+    {
+      "name": "nvidia-curand",
+      "version": "192.0.2.10",
+      "recorded_unique_inode_files": 25,
+      "apparent_bytes": 134866842,
+      "allocated_bytes": 134914048,
+      "missing_recorded_files": 0
+    },
+    {
+      "name": "nvidia-cusolver",
+      "version": "12.0.4.66",
+      "recorded_unique_inode_files": 15,
+      "apparent_bytes": 245428165,
+      "allocated_bytes": 245469184,
+      "missing_recorded_files": 0
+    },
+    {
+      "name": "nvidia-cusparse",
+      "version": "12.6.3.3",
+      "recorded_unique_inode_files": 10,
+      "apparent_bytes": 162926765,
+      "allocated_bytes": 162951168,
+      "missing_recorded_files": 0
+    },
+    {
+      "name": "nvidia-cusparselt-cu13",
+      "version": "0.8.1",
+      "recorded_unique_inode_files": 9,
+      "apparent_bytes": 233961912,
+      "allocated_bytes": 233988096,
+      "missing_recorded_files": 0
+    },
+    {
+      "name": "nvidia-nccl-cu13",
+      "version": "2.29.7",
+      "recorded_unique_inode_files": 59,
+      "apparent_bytes": 237052948,
+      "allocated_bytes": 237203456,
+      "missing_recorded_files": 0
+    },
+    {
+      "name": "nvidia-nvjitlink",
+      "version": "13.0.88",
+      "recorded_unique_inode_files": 9,
+      "apparent_bytes": 98885913,
+      "allocated_bytes": 98910208,
+      "missing_recorded_files": 0
+    },
+    {
+      "name": "nvidia-nvshmem-cu13",
+      "version": "3.4.5",
+      "recorded_unique_inode_files": 66,
+      "apparent_bytes": 80816850,
+      "allocated_bytes": 80945152,
+      "missing_recorded_files": 0
+    },
+    {
+      "name": "nvidia-nvtx",
+      "version": "13.0.85",
+      "recorded_unique_inode_files": 43,
+      "apparent_bytes": 590491,
+      "allocated_bytes": 684032,
+      "missing_recorded_files": 0
+    }
+  ],
+  "paths": [
+    {
+      "path": "/home/local-user/.docgraph-candidate-0.11.0-cdadc1f/venv",
+      "allocated_bytes": 51142656,
+      "apparent_bytes": 46061503
+    },
+    {
+      "path": "/mnt/work/projects/docgraph-mcp/.docgraph/model-trial-tools/llama.cpp/build/bin",
+      "allocated_bytes": 24383488,
+      "apparent_bytes": 24316455
+    },
+    {
+      "path": "/mnt/work/projects/docgraph-mcp/.docgraph/model-trial-tools/llama.cpp/build-cuda/bin",
+      "allocated_bytes": 75489280,
+      "apparent_bytes": 75413974
+    }
+  ],
+  "scope": [
+    "Existing CUDA-enabled development environment payloads, not a clean CPU-only semantic installation.",
+    "Package payload sums omit unlisted dependencies and system libraries. Build/bin includes multiple binaries and shared libraries; not a minimal runtime package.",
+    "Allocated bytes and inode sums are not incremental storage cost under hard links, reflinks, shared uv caches or filesystem compression.",
+    "Private base candidate contains 40 packages and no torch or sentence-transformers; its full environment is not comparable to selected package payload sums.",
+    "No model weights included in these directory costs. No controlled installation-time benchmark."
+  ]
+}
