@@ -1,0 +1,103 @@
+{
+  "observed_at_utc": "2026-10-16T21:13:52.344030+00:00",
+  "status": "measured",
+  "query_count": 40,
+  "report": "/mnt/work/projects/.docgraph-retrieval-eval/20261016-reviewed-pooled-6be18c0/embeddinggemma-bf16-dense-cuda-qwen-rerank-reviewed-pooled-6be18c0.json",
+  "report_sha256": "4e3a9474b4a5a15d2b1ebc3191c736274b9545e10a6810a34d36b81f0e27a986",
+  "public_metrics": {
+    "ndcg@10": 0.4298631889819478,
+    "recall@1": 0.03333333333333333,
+    "recall@10": 0.9625,
+    "recall@5": 0.5083333333333333
+  },
+  "raw_metrics": {
+    "ndcg@10": 0.7894729601439866,
+    "recall@1": 0.4291666666666667,
+    "recall@10": 0.9875,
+    "recall@5": 0.875
+  },
+  "reranking": {
+    "candidate_policy": "fixed fused candidates before lifecycle presentation",
+    "latency_ms": [
+      3544.0511959895957,
+      3189.411998988362,
+      3573.134915990522,
+      3418.683185998816,
+      3354.2050610121805,
+      3433.7594079843257,
+      3450.3864759753924,
+      3228.672566008754,
+      3260.1526950020343,
+      3275.2880019834265,
+      3221.6508880082984,
+      3196.3526280014776,
+      3435.6991490058135,
+      3200.0474960077554,
+      3485.178116010502,
+      3399.861971993232,
+      3488.1027690134943,
+      3220.86168199894,
+      3392.8121410135645,
+      3242.2541929990984,
+      3184.446988016134,
+      3107.2008600167464,
+      3111.116212006891,
+      3339.1709749994334,
+      3094.5717220020015,
+      3382.7706899901386,
+      3338.81113800453,
+      2709.856715024216,
+      3117.00507500791,
+      3502.39157298347,
+      3435.902460012585,
+      3462.6685740076937,
+      3350.2802989969496,
+      3366.6559029952623,
+      3386.918627016712,
+      3277.923291985644,
+      3379.268281016266,
+      3166.296882001916,
+      3233.6187709879596,
+      3236.050752020674
+    ],
+    "model": {
+      "artifact_format": "GGUF-F16",
+      "artifact_sha256": "696298c9426a1c37d1148cfeb25ce5dc83307319e769313d726950a785909a66",
+      "dimensions": null,
+      "model_id": "Qwen/Qwen3-Reranker-0.6B",
+      "preprocessing": "native converted Qwen rerank chat template; default Given a web search query retrieve relevant passages instruction; title and full frozen FTS body; no caller truncation; context32768; rank pooling yes/no projection",
+      "revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473"
+    },
+    "timing_scope": "active-machine single-process observations"
+  },
+  "document_encoding": {
+    "cache_hit": true,
+    "latency_ms": null,
+    "timing_scope": "candidate HTTP encoding only; cache hits have no fresh timing"
+  },
+  "query_encoding": {
+    "cache_hit": true,
+    "latency_ms": null,
+    "timing_scope": "candidate HTTP encoding only; cache hits have no fresh timing"
+  },
+  "server_pid": 4013907,
+  "final_proc_resources": {
+    "VmHWM": "1565944 kB",
+    "VmRSS": "1043288 kB",
+    "Threads": "36"
+  },
+  "private_gpu_memory": [
+    "4013907, 5138 MiB"
+  ],
+  "baseline_replay": {
+    "candidate_limit": 30,
+    "mode": "hybrid",
+    "passed": true
+  },
+  "limits": [
+    "Provisional relevance judgments",
+    "BF16 dense-layer conversion; published-reference check is not full original-weight parity",
+    "Concurrent original CPU Qwen trial; no controlled CPU/GPU timing comparison",
+    "Mixed quality; no production replacement decision"
+  ]
+}

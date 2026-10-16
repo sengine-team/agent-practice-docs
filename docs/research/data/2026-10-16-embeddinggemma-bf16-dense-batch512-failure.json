@@ -1,0 +1,8 @@
+{
+  "observed_at_utc": "2026-10-16T21:09:54.046825+00:00",
+  "status": "failed before corpus report",
+  "server_pid": 3998948,
+  "cause": "621-token input exceeds physical batch512; context2048 was not exceeded.",
+  "action": "Stop only owned private server, increase physical batch and ubatch to2048; retain first runtime, log and calibration. No truncation or tolerance change.",
+  "log": "/mnt/work/projects/docgraph-mcp/.docgraph/model-trial-tools/embeddinggemma-bf16-dense-cuda.log"
+}
