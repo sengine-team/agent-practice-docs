@@ -1,0 +1,67 @@
+{
+  "observed_at": "2026-10-16T16:55:56.509513+00:00",
+  "source_checkpoint": "8272cbd",
+  "registered_tool_count": 33,
+  "handoff_tools": [
+    "docgraph_handoff_name",
+    "docgraph_handoff_active",
+    "docgraph_handoff_list",
+    "docgraph_handoff_check_pointers",
+    "docgraph_handoff_scan",
+    "docgraph_handoff_retire",
+    "docgraph_handoff_prune"
+  ],
+  "invalid_option_results": [
+    {
+      "tool": "docgraph_neighbors",
+      "arguments": {
+        "path": "docs/a.md",
+        "direction": "bogus"
+      },
+      "validation_rejected": true,
+      "error_class": "ToolError"
+    },
+    {
+      "tool": "docgraph_search",
+      "arguments": {
+        "query": "test",
+        "kinds": [
+          "bogus"
+        ]
+      },
+      "validation_rejected": true,
+      "error_class": "ToolError"
+    },
+    {
+      "tool": "docgraph_neighbors",
+      "arguments": {
+        "path": "docs/a.md",
+        "edge_kinds": [
+          "bogus"
+        ]
+      },
+      "validation_rejected": true,
+      "error_class": "ToolError"
+    },
+    {
+      "tool": "docgraph_graph",
+      "arguments": {
+        "format": "bogus"
+      },
+      "validation_rejected": true,
+      "error_class": "ToolError"
+    }
+  ],
+  "index_created_by_invalid_calls": false,
+  "scoped_tests": "31 passed,109 deselected in1.63s",
+  "limits": "source FastMCP registration and validation; not installed runtime, token-cost measurement or agent-selection success measurement",
+  "scoped_test_argv": [
+    ".venv/bin/python",
+    "-m",
+    "pytest",
+    "-q",
+    "tests/test_server.py",
+    "-k",
+    "handoff or literal or enum or canonical or invalid"
+  ]
+}

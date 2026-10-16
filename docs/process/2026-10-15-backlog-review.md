@@ -72,7 +72,9 @@ Pointer checking finds one missing target: `docs/feature-requests/2026-07-03-con
 
 The feature-request directory contains only its README and template. There are no open request files there. The former timing request has already been promoted; its missing historical handoff pointer does not make it a new request.
 
-Four non-template specs remain. The August 29 discovery/vector spec and its plan are retirement candidates described above. The August 3 cache-lock spec and August 4 plan record completed product work but three unrun host checks; preserve the remaining verification work before retiring either. The August 8 tool-consolidation spec remains draft: enum typing shipped, family consolidation is deferred. The minimal self-spec remains an explicit placeholder pending a full product architecture spec.
+The October 15 inventory found four non-template specs. The August 29 discovery/vector spec and its plan were retirement candidates described above. The August 3 cache-lock spec and August 4 plan recorded completed product work but three unrun host checks. The August 8 tool-consolidation spec was draft: enum typing had shipped, while family consolidation was deferred. The minimal self-spec was an explicit placeholder pending a full product architecture spec. These are historical inventory results, not the current spec count or lifecycle states.
+
+The October 16 [handoff decision](../decisions/2026-10-16-handoff-tool-family.md) closes the remaining consolidation question by keeping seven explicit handoff tools. The original four-family design and enum-prose move were rejected. The consolidation draft is retired, with its corrected estimates and rationale preserved in that decision. No action dispatcher or client rename is required.
 
 The [retrieval-stack research](../research/2026-10-04-retrieval-stack-alternatives.md) contains further proposals, including reranking and measured embedding trials. These are research follow-ups, not authorization to replace the deployed retrieval stack.
 

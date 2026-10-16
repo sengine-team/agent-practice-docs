@@ -140,7 +140,7 @@ three that will surprise someone:
 - `docs/context/current-state.md`
 - `docs/context/intent-map.md`
 - `docs/context/decisions.md`
-- `docs/specs/2026-08-08-mcp-tool-surface-consolidation-design.md`
+- `docs/decisions/2026-10-16-handoff-tool-family.md`
 - `docs/feature-requests/2026-07-03-context-aware-handoff-timing.md`
 - `src/docgraph/embed_daemon.py`
 - `src/docgraph/doc_retire.py`

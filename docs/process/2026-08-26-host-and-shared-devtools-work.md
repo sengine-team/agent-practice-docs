@@ -177,13 +177,12 @@ None of these is blocked on work. Each is a call someone has to make.
 3. **Should `docgraph new` scaffold `docs/decisions/`?** `docgraph new` handles
    `research`, `spec`, `plan` and `runbook`. `decision` and `issue` are
    first-class kinds with templates but no scaffolder.
-4. **The MCP tool-surface consolidation design.** It would collapse 28 tools to
-   17 by folding `handoff_*`, `semantic_daemon_*`, `writing_*` and
-   `doc_retirer_*` into action-dispatch tools. It is `Status: draft`,
-   `Disposition: Stub`, with four open questions of its own. Separately, its
-   Residual risks note says the action dispatch, the handoff scan return shape,
-   the skill migrations and the deprecation policy all need review "before this
-   design can be accepted". Not approved work.
+4. **The MCP tool-surface consolidation design is resolved.** The original
+   four-family collapse and enum-prose move were rejected. The October 16
+   [handoff decision](../decisions/2026-10-16-handoff-tool-family.md) retains seven
+   explicit tools and closes the remaining handoff-only question. The draft is
+   retired; its corrected estimates and rationale remain in that decision.
+   No action dispatcher, skill rename or deprecation migration is required.
 5. **Context-aware handoff timing.** The feature request is `Proposed` with no
    spec or plan. It would teach agents that a commit alone does not require a
    successor handoff, and adds a `docgraph handoff should-create` helper. Six
@@ -210,7 +209,7 @@ None of these is blocked on work. Each is a call someone has to make.
 - Status tray: the retired client sqlite-vec and pollable-daemon-status plan,
   Task 7, final bullet; its tombstone is in `docs/context/decisions.md`.
 - Consolidation design:
-  [the consolidation design](../specs/2026-08-08-mcp-tool-surface-consolidation-design.md).
+  [the retained consolidation review and decision](../decisions/2026-10-16-handoff-tool-family.md#retained-consolidation-rationale).
 - Handoff timing: the retired context-aware handoff-timing feature request;
   what shipped is in
   [session-continuity handoffs](../architecture/handoffs.md) § Timing.

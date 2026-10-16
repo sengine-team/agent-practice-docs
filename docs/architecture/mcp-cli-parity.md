@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-30
-Last verified: 2026-08-27
+Last verified: 2026-10-16
 Kind: architecture
 Level: C1
 ---
@@ -14,7 +14,7 @@ Level: C1
 - **Kind:** architecture
 - **Status:** active
 - **Level:** C1
-- **Last verified:** 2026-08-27
+- **Last verified:** 2026-10-16
 - **Read when:** you need the tested release contract that keeps the MCP tools and
   the `docgraph` CLI at parity — shared repo resolution, issue shape, the
   canonical tool/command set, the handoff-tool surface, and its path-arg safety
@@ -132,6 +132,19 @@ search/show/graph/neighbors/list-issues avoid FastMCP `ToolError` by converting
 blocked refresh state into the same structured payload. Inspection failures use
 `{ok:false, error:"markdown_state_inspection_failed", message}`.
 
+## Typed options and explicit handoff tools
+
+MCP validates closed option sets before the corresponding handler runs. Invalid
+neighbor directions, search kinds, edge kinds and graph formats fail input
+validation. The October 16 source probe rejected all four invalid calls without
+creating an index. The same registration exposed the seven explicit handoff tools.
+
+The [handoff decision](../decisions/2026-10-16-handoff-tool-family.md) retains those
+names and their distinct argument, confirmation and return contracts. It also keeps
+the corrected historical schema estimates from the rejected consolidation draft.
+Typed options improve validation; they do not establish a smaller schema or a
+measured improvement in agent success rate.
+
 ## Evidence
 
 - Code: `src/docgraph/server.py`, `cli.py`, `handoff.py`, `path_safety.py`,
@@ -144,3 +157,6 @@ blocked refresh state into the same structured payload. Inspection failures use
   `test_path_safety.py`.
 - Verified: 2026-08-27 via the doc-retirer CLI/MCP candidate-shape tests plus
   final docgraph check; 2026-07-03 via targeted handoff CLI/MCP tests.
+
+- Artifacts: [October 16 source registration and validation probe](../research/data/2026-10-16-consolidation-retirement-verification.json).
+- Verified: 2026-10-16, 31 scoped server tests passed with 109 deselected; four direct FastMCP invalid-option calls failed before indexing. This is source verification, not installed-client or token-cost measurement.

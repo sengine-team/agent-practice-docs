@@ -118,7 +118,7 @@ Continue the [roadmap](../plans/2026-10-16-roadmap-completion.md), including hos
   It also wired `decision` into `docgraph new`, typed nine MCP tool parameters
   as `Literal`, and shipped handoff timing guidance. Typing the parameters made
   the tool surface 687 characters *larger*, not smaller, which is recorded in
-  [the consolidation spec](../specs/2026-08-08-mcp-tool-surface-consolidation-design.md);
+  [the retained consolidation rationale](../decisions/2026-10-16-handoff-tool-family.md#retained-consolidation-rationale);
   it bought tool selection and three silent acceptances that now fail up front.
 
   What this release cannot finish is recorded in
