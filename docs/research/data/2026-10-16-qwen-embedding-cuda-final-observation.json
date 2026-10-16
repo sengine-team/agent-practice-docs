@@ -1,0 +1,45 @@
+{
+  "timestamp": "2026-10-16T19:46:44.384006+00:00",
+  "status": "measured",
+  "query_count": 40,
+  "report": "/mnt/work/projects/.docgraph-retrieval-eval/20261016-reviewed-pooled-6be18c0/qwen-embedding-cuda-none-reviewed-pooled-6be18c0.json",
+  "report_sha256": "93f9f43e86281b1d8827ee94fe8ad6308e509c1ca027ba6bdcd459b6e532b53b",
+  "document_encoding": {
+    "cache_hit": false,
+    "latency_ms": 4118.121070991037,
+    "timing_scope": "candidate HTTP encoding only; cache hits have no fresh timing"
+  },
+  "query_encoding": {
+    "cache_hit": false,
+    "latency_ms": 175.9018340089824,
+    "timing_scope": "candidate HTTP encoding only; cache hits have no fresh timing"
+  },
+  "public_metrics": {
+    "ndcg@10": 0.41331448191911646,
+    "recall@1": 0.10833333333333332,
+    "recall@10": 0.8875,
+    "recall@5": 0.32083333333333336
+  },
+  "raw_metrics": {
+    "ndcg@10": 0.7755390085319369,
+    "recall@1": 0.4291666666666667,
+    "recall@10": 0.9875,
+    "recall@5": 0.85
+  },
+  "final_proc_resources": {
+    "VmHWM": "1566156 kB",
+    "VmRSS": "977052 kB",
+    "Threads": "36"
+  },
+  "private_gpu_memory": [
+    "3088277, 5138 MiB"
+  ],
+  "limits": [
+    "Provisional judgments",
+    "Active host with concurrent CPU reranker",
+    "GPU GGUF variant; single reference-pair probe does not establish full numeric parity",
+    "Batch query encoding timing is not per-query latency",
+    "Reranking combinations and CPU serving cost remain open"
+  ],
+  "decision": "Mixed quality; no production replacement from this result alone"
+}

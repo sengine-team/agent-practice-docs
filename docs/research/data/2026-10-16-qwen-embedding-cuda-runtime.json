@@ -1,0 +1,67 @@
+{
+  "observed_at": "2026-10-16T19:45:16.155649+00:00",
+  "server_pid": 3088277,
+  "server_session": 81095,
+  "command": [
+    "/mnt/work/projects/docgraph-mcp/.docgraph/model-trial-tools/llama.cpp/build-cuda/bin/llama-server",
+    "--model",
+    "/mnt/work/projects/docgraph-mcp/.docgraph/model-trial-tools/models/qwen3-embedding-0.6b-f16.gguf",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    "18994",
+    "--threads",
+    "4",
+    "--threads-batch",
+    "4",
+    "--ctx-size",
+    "32768",
+    "--parallel",
+    "1",
+    "--batch-size",
+    "512",
+    "--ubatch-size",
+    "512",
+    "--embedding",
+    "--pooling",
+    "last",
+    "--embd-normalize",
+    "2",
+    "--n-gpu-layers",
+    "99",
+    "--no-warmup",
+    "--no-ui"
+  ],
+  "server_sha256": "e56582969b614f8416f50622bc9159b576b6c9e3f4cc065a2f4e61da6e5b5e47",
+  "llama_cpp_commit": "f3363593f457169cdfbdfe22ea399b1cc139ba18",
+  "device": "CUDA RTX5070Ti; n_gpu_layers99 requested",
+  "proc_resources": {
+    "VmHWM": "1566156 kB",
+    "VmRSS": "872788 kB",
+    "Threads": "36"
+  },
+  "timing_limits": "Active host; CPU reranker remains live. Model file warm from artifact SHA verification. One reference pair precedes full trial. No controlled CPU/GPU latency claim.",
+  "reference_probe": {
+    "observed_at": "2026-10-16T19:44:37.834371+00:00",
+    "plan": {
+      "source": "https://huggingface.co/Qwen/Qwen3-Embedding-0.6B",
+      "source_example": "Transformers Usage first query/document pair",
+      "expected_cosine": 0.7645568251609802,
+      "absolute_tolerance": 0.001,
+      "dimensions": 1024,
+      "query_prefix": "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery:",
+      "query": "What is the capital of China?",
+      "document": "The capital of China is Beijing."
+    },
+    "observed_cosine": 0.764549514761444,
+    "absolute_error": 7.310399536275547e-06,
+    "within_tolerance": true,
+    "norms": [
+      1.0000000031537042,
+      0.9999999973871121
+    ],
+    "response_sha256": "8b61c4b9589ffb872ff52bd21fa9d221d03347ffa2cc975fb32f425a95e7797c",
+    "scope": "single published reference pair, not full numerical equivalence"
+  },
+  "production_service": "Installed CPU embedding owner and live index untouched; frozen baseline opened read-only."
+}
