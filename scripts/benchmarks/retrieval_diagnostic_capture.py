@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable, TypedDict
 
 from docgraph import embed, embed_daemon
-from docgraph.retrieval_core import normalized_weighted_fusion
+from docgraph.retrieval_core import load_sqlite_vec, normalized_weighted_fusion
 from docgraph.type_defs import JsonObject, JsonValue, is_json_object
 from scripts.benchmarks import model_trials, retrieval_eval
 
@@ -215,6 +215,7 @@ def _vector_coverage(
     if not resolved.is_file():
         raise CaptureError(f"hybrid index must be a regular SQLite file: {index_path}")
     with sqlite3.connect(f"{resolved.as_uri()}?mode=ro", uri=True) as connection:
+        load_sqlite_vec(connection)
         metadata = connection.execute(
             "SELECT chunk_id, doc_path, heading, body_hash FROM chunk_meta"
         ).fetchall()

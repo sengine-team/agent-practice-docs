@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from docgraph import embed
+from docgraph.retrieval_core import load_sqlite_vec, pack_vector
 from scripts.benchmarks import model_trials, retrieval_diagnostic_capture, retrieval_eval
 
 if TYPE_CHECKING:
@@ -41,6 +42,34 @@ def _frozen_index_path(tmp_path: Path) -> Path:
     index_path = tmp_path / "index.sqlite"
     index_path.write_bytes(b"synthetic frozen index")
     return index_path
+
+
+def _write_vec_coverage_index(index: Path, *, vector_ids: list[int]) -> None:
+    first_digest = hashlib.sha256(b"a").hexdigest()[:16]
+    second_digest = hashlib.sha256(b"b").hexdigest()[:16]
+    with sqlite3.connect(index) as connection:
+        connection.execute(
+            "CREATE TABLE chunk_meta (chunk_id INTEGER PRIMARY KEY, doc_path TEXT, heading TEXT, "
+            "body_hash TEXT)"
+        )
+        load_sqlite_vec(connection)
+        connection.execute(
+            f"CREATE VIRTUAL TABLE chunks_vec USING vec0("
+            f"chunk_id INTEGER PRIMARY KEY, embedding FLOAT[{embed.DIM}])"
+        )
+        connection.execute("CREATE TABLE vec_meta (model_id TEXT, revision TEXT, dim INTEGER)")
+        connection.executemany(
+            "INSERT INTO chunk_meta(chunk_id, doc_path, heading, body_hash) VALUES (?, ?, ?, ?)",
+            [(1, "docs/a.md", "A", first_digest), (2, "docs/b.md", "B", second_digest)],
+        )
+        connection.executemany(
+            "INSERT INTO chunks_vec(chunk_id, embedding) VALUES (?, ?)",
+            [(chunk_id, pack_vector([0.0] * embed.DIM)) for chunk_id in vector_ids],
+        )
+        connection.execute(
+            "INSERT INTO vec_meta(model_id, revision, dim) VALUES (?, ?, ?)",
+            (embed.MODEL_ID, embed.PINNED_REVISION, embed.DIM),
+        )
 
 
 def _install_capture_fixtures(
@@ -178,24 +207,7 @@ def test_capture_rejects_orphaned_vector_chunk_ids(
         monkeypatch, public_paths=["docs/a.md", "docs/b.md"], patch_coverage=False
     )
     index = tmp_path / "orphaned?#%.sqlite"
-    first_digest = hashlib.sha256(b"a").hexdigest()[:16]
-    second_digest = hashlib.sha256(b"b").hexdigest()[:16]
-    with sqlite3.connect(index) as connection:
-        connection.execute(
-            "CREATE TABLE chunk_meta (chunk_id INTEGER PRIMARY KEY, doc_path TEXT, heading TEXT, "
-            "body_hash TEXT)"
-        )
-        connection.execute("CREATE TABLE chunks_vec (chunk_id INTEGER)")
-        connection.execute("CREATE TABLE vec_meta (model_id TEXT, revision TEXT, dim INTEGER)")
-        connection.executemany(
-            "INSERT INTO chunk_meta(chunk_id, doc_path, heading, body_hash) VALUES (?, ?, ?, ?)",
-            [(1, "docs/a.md", "A", first_digest), (2, "docs/b.md", "B", second_digest)],
-        )
-        connection.executemany("INSERT INTO chunks_vec(chunk_id) VALUES (?)", [(1,), (3,)])
-        connection.execute(
-            "INSERT INTO vec_meta(model_id, revision, dim) VALUES (?, ?, ?)",
-            (embed.MODEL_ID, embed.PINNED_REVISION, embed.DIM),
-        )
+    _write_vec_coverage_index(index, vector_ids=[1, 3])
 
     with pytest.raises(
         retrieval_diagnostic_capture.CaptureError, match="complete immutable vector coverage"
@@ -207,6 +219,24 @@ def test_capture_rejects_orphaned_vector_chunk_ids(
             hybrid_index=index,
             query_vector=lambda _query: [0.25] * embed.DIM,
         )
+
+
+def test_capture_accepts_real_vec0_coverage(monkeypatch: MonkeyPatch, tmp_path: Path) -> None:
+    _install_capture_fixtures(
+        monkeypatch, public_paths=["docs/a.md", "docs/b.md"], patch_coverage=False
+    )
+    index = tmp_path / "complete?#%.sqlite"
+    _write_vec_coverage_index(index, vector_ids=[1, 2])
+
+    diagnostic, _vectors = retrieval_diagnostic_capture.capture(
+        repo=tmp_path,
+        queries_path=tmp_path / "queries.jsonl",
+        baseline_report=tmp_path / "baseline.json",
+        hybrid_index=index,
+        query_vector=lambda _query: [0.25] * embed.DIM,
+    )
+
+    assert diagnostic["vector_coverage"]["stored_vectors"] == 2
 
 
 def test_cli_refuses_to_replace_baseline_report_before_any_daemon_contact(
