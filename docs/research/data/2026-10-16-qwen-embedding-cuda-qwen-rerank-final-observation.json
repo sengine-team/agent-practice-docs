@@ -1,0 +1,59 @@
+{
+  "timestamp": "2026-10-16T19:58:10.066111+00:00",
+  "status": "measured",
+  "query_count": 40,
+  "report": "/mnt/work/projects/.docgraph-retrieval-eval/20261016-reviewed-pooled-6be18c0/qwen-embedding-cuda-qwen-rerank-reviewed-pooled-6be18c0.json",
+  "report_sha256": "39496036b9824f98ffd15e2d003082404c65e6723e6418d9c0ca6f9b4608d747",
+  "document_encoding": {
+    "cache_hit": true,
+    "latency_ms": null,
+    "timing_scope": "candidate HTTP encoding only; cache hits have no fresh timing"
+  },
+  "query_encoding": {
+    "cache_hit": true,
+    "latency_ms": null,
+    "timing_scope": "candidate HTTP encoding only; cache hits have no fresh timing"
+  },
+  "added_rerank_latency_ms": {
+    "mean": 3272.3759654996684,
+    "median": 3289.2286270071054,
+    "min": 2997.079410008155,
+    "max": 3590.1448240038007
+  },
+  "public_pre": {
+    "ndcg@10": 0.41331448191911646,
+    "recall@1": 0.10833333333333332,
+    "recall@10": 0.8875,
+    "recall@5": 0.32083333333333336
+  },
+  "public_post": {
+    "ndcg@10": 0.416701188112795,
+    "recall@1": 0.03333333333333333,
+    "recall@10": 0.9625,
+    "recall@5": 0.37083333333333335
+  },
+  "raw_pre": {
+    "ndcg@10": 0.7755390085319369,
+    "recall@1": 0.4291666666666667,
+    "recall@10": 0.9875,
+    "recall@5": 0.85
+  },
+  "raw_post": {
+    "ndcg@10": 0.7896563703938745,
+    "recall@1": 0.4291666666666667,
+    "recall@10": 0.9875,
+    "recall@5": 0.875
+  },
+  "final_proc_resources": {
+    "VmHWM": "1563184 kB",
+    "VmRSS": "977896 kB",
+    "Threads": "36"
+  },
+  "limits": [
+    "Provisional judgments",
+    "Active host with concurrent original CPU reranker",
+    "No fresh embedding latency: vectors reused from completed Qwen CUDA no-reranker run",
+    "No controlled CPU/GPU comparison or full numeric parity proof"
+  ],
+  "decision": "Mixed quality; does not justify production replacement alone"
+}
