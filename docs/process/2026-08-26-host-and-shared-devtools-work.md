@@ -47,7 +47,7 @@ immutable release publication and per-consumer acceptance remain open.
 | Decision-log convention | Both the log and per-decision records remain supported. Preserve historical text and dates; prefer governed per-decision records when both conventions are present. See [curation guidance](context-curation.md). |
 | Decision and issue scaffolding | Both are implemented in `src/docgraph/scaffold_doc.py`; the older question below is closed. |
 | MCP tool-family proposal | The [October 16 decision](../decisions/2026-10-16-handoff-tool-family.md) retains seven explicit handoff tools. No collapse or deprecation migration remains required. |
-| Handoff timing | The reduced policy shipped: guidance plus `handoff_reason` and `host`. The `context_state` field and `should-create` helper were dropped. See [handoff timing](../architecture/handoffs.md#timing). |
+| Handoff timing | The reduced policy shipped: guidance plus `handoff_reason` and `host`. The `context_state` field and `should-create` helper were dropped. See [handoff timing](../architecture/handoffs.md). |
 | Stash and worktrees | The stash is empty. Its inspected pre-0.9.3 drafts remain under local-only tag `archive/pre-v0.9.3-status-drafts-20261016`. Active benchmark, rollback, integration and externally managed worktrees remain preserved; do not reap them from an old inventory. |
 
 The original sections below preserve their evidence and unresolved acceptance inputs.
