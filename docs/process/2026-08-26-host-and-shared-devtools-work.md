@@ -77,7 +77,7 @@ The Codex SessionStart hook fails on the host. The built hook named
 `/workspaces/docgraph-mcp/dist/codex-bridge/…/completion_gate.py`, and
 `/workspaces` does not exist on the host, so `python3` could not open the file.
 One checkout is mounted at two paths: containers see `/workspaces/…`, the host
-sees `/mnt/workspace/workspaces/…`.
+sees `/mnt/work/projects/…`.
 
 The build now resolves the hook path when the hook runs rather than when it is
 built. Every Codex host needs a plugin reinstall before its SessionStart hook

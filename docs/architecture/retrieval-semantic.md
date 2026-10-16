@@ -108,6 +108,17 @@ embedders, a torch-free backend) are surveyed in the
   missing. The write lock is now per group so search stays live during a build, and a
   separate build lock keeps whole builds serialized. The orphan purge is its own
   committed step, since removing a deleted document's chunks needs no vectors.
+- **CPU clients share incremental build ownership.** File-backed indexes serialize
+  whole builds across processes through a separate `<index>.build-lock.sqlite`
+  transaction. Search uses the index database independently, so group writes do
+  not hold a whole-build write lock on searchable data. Keep the lock file in
+  place; deleting it can split clients across different lock inodes. In-memory
+  indexes use the existing thread lock.
+- **CPU encoding uses float32 and bounded document counts.** CPU model loading
+  selects float32; other devices retain float16. The optional positive integer
+  `DOCGRAPH_EMBED_DOCUMENT_BATCH_SIZE` caps documents per request alongside the
+  existing encoded-frame byte limit. The installed CPU host launcher sets it to
+  four. This count cap does not change the frame-size safety bound.
 - **Readiness is proved by an embedding.** `ensure` and `embed-daemon up` probe a
   `ready` daemon once with a short, non-retrying `embed_query` bounded by
   `PROBE_TIMEOUT_SEC`, reporting `{"ok", "duration_ms", "error"}` under `probe`
@@ -281,3 +292,28 @@ embedders, a torch-free backend) are surveyed in the
   through the connect-only MCP bridge. `HybridBackend` stored 1,502
   `chunk_meta` rows and 1,502 vectors for 113 documents. The shared owner
   answered on `cuda:0`. The successful build reset its embed activity age.
+
+### CPU integration verification on 2026-10-16
+
+The CPU deployment commit `15f7b28` was merged without rebasing its installed
+release history.
+
+Relevant coverage includes
+`test_separate_processes_share_build_lock`,
+`test_cached_vectors_survive_reopen_and_only_changed_document_embeds`, and
+`test_two_builds_cannot_interleave_their_group_writes` in `tests/test_hybrid.py`.
+These process and cache tests use controlled embeddings.
+
+Separate live MCP searches exercised the existing CPU owner and returned hybrid
+results.
+
+The installed runtime and integration source have different search envelopes.
+The runtime still returns the 0.10.1 nullable-reason contract; the additional
+source changes use an explicit `degraded` boolean. See
+[MCP / CLI parity](mcp-cli-parity.md). Merging source does not replace the running
+runtime or publish a new release.
+
+Integration gate: `make lint-check format-check typecheck`, the full serial
+`make test` (1,263 passed, three model-dependent skips), `make plugin-check`,
+`make mcp-startup-smoke`, and `make mcp-dogfood` passed. The dogfood checks
+used the shared CPU daemon; they did not start a private model owner.

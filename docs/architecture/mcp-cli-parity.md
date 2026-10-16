@@ -80,14 +80,21 @@ after discovery has run and found nothing.
 
 Search returns an envelope on both surfaces, not a flat list of rows.
 `docgraph_search` and `docgraph search --json` both emit
-`{"retrieval": {"backend", "degraded_reason"}, "results": [...]}`, built by the one
-shared `build_search_rows`, so they stay identical by construction. The envelope was
-chosen over per-row fields because per-row fields cannot label a response that has no
-rows, and a degraded hybrid search that finds nothing is the case an agent is most
-likely to misread as "no such document exists". The report comes back from the
-backend's own search call, never from the process-global
-`embed.last_serving_fallback()`, which is shared by every repository through
-`LazyTools` and would let one query's degradation be attributed to another.
+`{"retrieval": {"backend", "degraded"}, "results": [...]}`. The single shared
+`build_search_rows` builds both responses, so they stay identical by construction.
+Healthy retrieval explicitly reports `degraded: false` and omits `degraded_reason`.
+Fallback retrieval reports `degraded: true` and includes a non-empty reason.
+Intentional lexical retrieval is healthy. Callers must read the boolean rather
+than interpret a nullable reason. This changes the public response contract.
+The installed 0.10.1 runtime retains its previous contract until a separate rollout.
+
+The envelope was chosen over per-row fields because per-row fields cannot label a
+response that has no rows. A degraded hybrid search with no results is the case an
+agent is most likely to misread as "no such document exists".
+
+The report comes from the backend's own search call, never from the process-global
+`embed.last_serving_fallback()`. That value is shared by every repository through
+`LazyTools`, so using it would let one query's degradation be attributed to another.
 
 Two deliberate asymmetries. `docgraph_semantic_daemon_ensure` and `docgraph
 embed-daemon up` both attach a `probe`, so that pair stays at parity. But

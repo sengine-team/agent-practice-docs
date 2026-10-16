@@ -75,6 +75,10 @@ can scope the fix without re-deriving it. See `TEMPLATE.md` (in this folder).
 
 ## Open issues
 
+- [2026-10-12 — local-desktop docgraph setup](2026-10-12-local-desktop-docgraph-setup.md)
+  (`active` / **Open**, Medium) — complete Claude fresh-session verification, diagnose household
+  ranked-search latency, and resolve the policy for links to sibling repositories.
+  Workflow plugin installation is complete.
 - [2026-08-29 — Codex agents miss deferred docgraph tools, and worktree semantic indexing never
   commits a vector](2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md)
   (`active` / **Open**, High) — `using-docgraph` tells Codex to run `tool_search`, which the observed

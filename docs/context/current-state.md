@@ -22,6 +22,17 @@ Level: I1
 
 ## What matters now
 
+- **2026-10-16 integration and MCP verification:** the CPU deployment commit
+  `15f7b28` is retained through a merge with its history intact. The existing source changes
+  add explicit search-degradation reporting; they remain separate from the
+  installed runtime. Fresh-session MCP checking, ranked search and an independent
+  launch through the installed plugin manifest pass. Status reports CPU hybrid
+  retrieval, 477 vectors and no semantic error at verification. The old session's
+  Transport closed failure was not reproduced; its original cause is unconfirmed.
+  The [review record](../process/2026-10-15-backlog-review.md) preserves the
+  October 15 findings and records the follow-up. Earlier release and fleet
+  statements below are historical evidence.
+
 - **The 2026-08-29 issue is fixed on `fix/deferred-discovery-and-worktree-semantic-vectors`,
   and the fix is breaking.** Two independent defects: `using-docgraph` told Codex to run
   `tool_search`, which the observed host does not expose, so agents dropped to the CLI; and

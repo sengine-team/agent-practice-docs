@@ -221,7 +221,22 @@ Level: I1
   See [architecture](../architecture/docgraph-engine.md) § Retrieval & semantic
   stack ("deliberately **not** RRF").
 
+## CPU integration on 2026-10-16
+
+Preserve the history of deployed CPU commit `15f7b28` while merging it into
+master. The current source also includes explicit search-degradation reporting.
+Its new envelope is source-only until a separately versioned rollout; the
+installed 0.10.1 nullable-reason envelope remains operational. Fresh-session and
+independently launched MCP retrieval passed against the shared CPU owner.
+
+The historical Transport closed finding is no longer reproducible in this
+session. Claude authentication, household latency and sibling-link policy still
+need their own evidence. A successful product-repository query does not close
+those items.
+
 ## Open issues
+
+The [2026-10-15 review](../process/2026-10-15-backlog-review.md) reconciles all five current issue records. The August 29 product fix is merged despite its report still saying Open. The October host-setup issue adds unresolved Claude verification, household latency and sibling-link policy. Earlier rollout statements below are historical until checked against the CPU deployment branch.
 
 - **Codex misses deferred tools; worktree semantic indexing loses vectors**
   (`active` / Open, High, 2026-08-29) — `using-docgraph` tells Codex to run
