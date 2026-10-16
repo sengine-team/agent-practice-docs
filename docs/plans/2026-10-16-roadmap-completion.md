@@ -1,0 +1,152 @@
+---
+Status: active
+Owner: docgraph
+Created: 2026-10-16
+Last verified: 2026-10-16
+Kind: plan
+Level: I1
+---
+
+# Complete the remaining Docgraph roadmap
+
+## Agent Index
+
+- **Kind:** plan
+- **Status:** active
+- **Level:** I1
+- **Last verified:** 2026-10-16
+- **Audience:** how-to
+- **Read when:** continuing the owner's request to finish the remaining roadmap.
+- **Search terms:** roadmap completion, open issues, memory, history, retrieval evaluation, host verification, rollout
+- **Relates to:** [intent map](../context/intent-map.md); [backlog review](../process/2026-10-15-backlog-review.md)
+- **Evidence:** `docs/issues/`, `docs/specs/`, `docs/research/`, `docs/process/2026-08-26-host-and-shared-devtools-work.md`
+
+## Goal
+
+Finish the remaining Docgraph roadmap and verify each requirement against current source, tests, installed consumers or an explicit decision. Keep this plan active until that audit proves no required work remains.
+
+## Architecture
+
+Build on the current graph, lexical/vector retrieval, shared embedding daemon and governed Markdown. Keep live document retrieval separate from raw memory and historical content. Source integration, release publication, installed packages and loaded processes need separate evidence.
+
+The source baseline is master commit `6e7fde8`. Its CPU deployment history is merged. Its explicit search-degradation envelope is not yet deployed. The installed 0.10.1 host runtime still uses the older nullable-reason envelope.
+
+## Tech Stack
+
+- **Language / runtime:** Python 3.13 or later, Typer and MCP.
+- **Storage and retrieval:** Git, Markdown, SQLite FTS5, sqlite-vec and the shared bge-m3 CPU daemon.
+- **Verification:** Ruff, BasedPyright, pytest, plugin artifact checks and real CLI/MCP calls.
+- **Consumers:** host and configured container clients; shared-devtools deployment configuration; writing-docs; the Obsidian project card.
+
+## Global Constraints
+
+- Preserve unrelated edits, live indexes, model identity, existing releases and active sessions.
+- Use an isolated worktree for lifecycle changes. Promote durable facts and preserve unresolved requirements before retiring their source documents.
+- Do not treat a green narrow test as proof of broader deployment or acceptance criteria.
+- Existing conditional deferrals and rejected proposals remain explicit. Do not silently relabel unfinished work to make the roadmap look empty.
+- Research proposals need their design questions resolved before implementation. Evaluate conditional model changes before deciding whether to deploy them.
+- Use a new release version for changed release bytes. Verify every requested consumer independently.
+- Capture any action that needs owner input without blocking independent work.
+
+## Task 1 — Fix the two confirmed product defects
+
+**Files:** `src/docgraph/cli.py`, `src/docgraph/server.py`, `src/docgraph/doc_retire.py`, shared writing helpers and corresponding tests.
+
+**Interfaces:** CLI and MCP writing payloads; per-document retirement decision headings.
+
+**Steps:**
+
+- [ ] Use one writing payload contract: separate communication body and doc addendum, plus dictionary-valued active region kinds.
+- [ ] Verify repo, nested-cwd, environment, off-repo and hermetic communication behavior through both real surfaces.
+- [ ] Preserve text rendering and inspect executable consumers before changing JSON.
+- [ ] Write one H3 retirement entry per document with its relative path in the heading.
+- [ ] Prove two-document section retrieval, retained evidence and transactional rollback.
+- [ ] Run lint, formatting, types, scoped tests and independent review before integration.
+
+## Task 2 — Finish host and consumer verification
+
+**Files:** host launcher and plugin registrations; shared-devtools CPU deployment, fleet pins and status integration; host setup and read-only bridge reports.
+
+**Interfaces:** installed plugin startup, project writes, shared socket access and cache ownership.
+
+**Steps:**
+
+- [x] Verify current installed MCP mutations on invented fixture data. On October 16, context initialization, handoff retirement and effective archive pruning succeeded through the installed host client.
+- [x] Locate the writing-docs consumer and compare its vendored communication core. Canonical and vendored SHA-256 both equal `3ef32b886ed7d0647fb2655831c52c1401db25dd5d4c6d769aaaeda7c8c7e2c7`.
+- [ ] Verify the original read-only bridge independently: identify configured and active consumers, then repair its mutations or prove their replacement migration before closing the report. Host-launcher success alone does not close this defect.
+- [ ] Complete fresh Claude plugin-only verification. Authentication currently reports logged in; that alone does not prove plugin discovery or retrieval.
+- [ ] Inspect the current household ranked-request problem within an explicit governance-document scope; preserve record roots and existing vectors.
+- [ ] Resolve cross-repository link representation with a sibling fixture and navigation/integrity evidence.
+- [ ] Complete the cache-lock probe, host cleanup-worker check and real-prune/restart proof, preserving active workloads.
+- [ ] Verify current agentic-docs-maintainer launch configuration and status-tray integration instead of relying on August observations.
+- [ ] Verify deployed pins, paths and launchers against their maintained source without overwriting unrelated shared-devtools edits.
+
+## Task 3 — Resolve memory and historical-retrieval work
+
+**Files:** [memory research](../research/2026-06-25-agent-memory-systems-and-docgraph-extension.md), [Git-history research](../research/2026-06-26-git-backed-doc-history-research.md), resulting specs, implementation and tests.
+
+**Interfaces:** scoped recall, explicit memory sources, bounded wakeup packets, evidence-backed promotion and separately labelled historical retrieval.
+
+**Steps:**
+
+- [ ] Resolve memory profile identity, repo identity/storage, import formats and evidence requirements.
+- [ ] Write and review the memory V1 spec, then record an accepted spec or explicit build decision before implementation.
+- [ ] Deliver the accepted scoped V1 requirements: read-only source indexing; search/show/status/reindex; bounded cited wakeup; promotion plan/apply; shared semantic core; separate memory tables.
+- [ ] Preserve the V1 exclusions: no automatic conversation capture, second graph engine or unsolicited memory writes.
+- [ ] Resolve Git history ref scope, changed snapshots versus full presence, cost limits, unreachable objects, garbage collection and deleted-content privacy before implementation.
+- [ ] Determine whether the history proposal's conditional product goal is active under the owner's roadmap request. Preserve the decision and evidence; implement the agreed scope if active.
+
+## Task 4 — Evaluate retrieval improvements
+
+**Files:** [retrieval-stack research](../research/2026-10-04-retrieval-stack-alternatives.md), evaluation corpus, runners and resulting decision/evidence.
+
+**Interfaces:** existing hybrid ranking and proposed reranker, embedder and serving alternatives.
+
+**Steps:**
+
+- [ ] Build the specified 30–50-query relevance set and measure recall@k and nDCG@10.
+- [ ] Compare the named reranking candidates against added latency on this corpus.
+- [ ] Compare Qwen3-Embedding-0.6B and EmbeddingGemma-300M against bge-m3, with and without reranking.
+- [ ] Test the proposed torch-free backend for quality, memory, startup and installation cost.
+- [ ] Record measured decisions. Deploy replacements only when the evidence supports them; preserve valid negative results.
+
+## Task 5 — Reconcile every remaining proposal and conditional defect
+
+**Files:** intent map, tool-consolidation draft, self-spec, discovery and lifecycle configuration/code/tests.
+
+**Interfaces:** current tool contracts, abandonment subject mapping, temporal comparison and daemon process lifecycle.
+
+**Steps:**
+
+- [ ] Resolve the handoff-family consolidation proposal using its corrected estimates and explicit tested tool-name contract.
+- [ ] Resolve the minimal self-spec placeholder against the current architecture map.
+- [ ] Audit cross-worktree sharing, per-document subject mapping, non-zero-padded dates and zero-window reaping against their stated triggers and accepted decisions.
+- [ ] Implement triggered or required fixes. Retain conditional exclusions only with their original conditions and supporting evidence.
+
+## Task 6 — Release and verify the requested runtime
+
+**Files:** product version/manifests, release artifacts, consumer pins and installed runtime configuration.
+
+**Interfaces:** immutable source/tag/artifact identity, plugin tool contracts, CPU owner and host/container launchers.
+
+**Steps:**
+
+- [ ] Run the full serial gate and required independent review on final source.
+- [ ] Publish a new immutable version with a rollback for the search and writing response changes.
+- [ ] Update consumer version, commit and artifact digest pins together.
+- [ ] Install through the actual service owners and verify loaded version/fingerprint plus real retrieval per consumer.
+- [ ] Verify persistence and cache reuse without deleting existing indexes or starting private model owners.
+
+## Task 7 — Close the documentation and roadmap audit
+
+**Files:** architecture, intent map, current state, decisions, issue/spec/plan records, scoped handoffs and Obsidian project card.
+
+**Interfaces:** current truth, historical evidence, unresolved decisions and continuation pointers.
+
+**Steps:**
+
+- [ ] Promote completed behavior and retire resolved issues/specs/plans after link-impact checks.
+- [ ] Preserve remaining obligations from older handoffs and replace obsolete continuation instructions with verified current state.
+- [ ] Reconcile Obsidian through its installed vault command and commit only affected notes.
+- [ ] Run reindex, strict checks, protected-region verification and final readability review.
+- [ ] Audit every numbered requirement, acceptance test, command and deliverable in the referenced roadmap sources. Leave the goal active whenever evidence is missing, weak or contradictory.

@@ -22,6 +22,12 @@ Level: I1
 
 ## Active bets
 
+The owner requested completion of the remaining roadmap on 2026-10-16. The
+[execution plan](../plans/2026-10-16-roadmap-completion.md) tracks product defects,
+host verification, memory/history proposals, retrieval experiments, rollout and
+final closure. Historical shipped entries below are evidence to reconcile, not
+proof that the remaining work is finished.
+
 - **Portable discovery and a semantic index that never loses a vector** (`implemented`,
   2026-08-29 → 2026-08-30) — one release closing both halves of the 2026-08-29 issue: the
   discovery gate stops naming `tool_search` as the only Codex mechanism, and the
