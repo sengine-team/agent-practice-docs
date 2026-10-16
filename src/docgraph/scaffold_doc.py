@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from docgraph.model import Status
+
 # ─── Public maps ──────────────────────────────────────────────────────────────
 
 #: Maps P1 kind → target folder. Folders are irregularly pluralised; never
@@ -43,6 +45,10 @@ class UnknownKindError(ValueError):
 
 class TemplateNotFoundError(FileNotFoundError):
     """Raised when the TEMPLATE.md for a valid kind is missing from the repo."""
+
+
+class InvalidStatusError(ValueError):
+    """Raised when a scaffold status is outside the canonical lifecycle enum."""
 
 
 # ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -84,6 +90,18 @@ def _strip_leading_comments(text: str) -> str:
                 break
 
     return "".join(lines[i:])
+
+
+def _resolve_status(status: str | None, *, kind: str) -> Status:
+    """Return an explicit or kind-default canonical status."""
+    value = status if status is not None else KIND_STATUS_DEFAULT[kind]
+    try:
+        return Status(value)
+    except ValueError as exc:
+        allowed = ", ".join(member.value for member in Status)
+        raise InvalidStatusError(
+            f"unsupported status {value!r}; valid statuses: {allowed}"
+        ) from exc
 
 
 # ─── Public API ───────────────────────────────────────────────────────────────
@@ -129,16 +147,18 @@ def render(
         If *kind* is not in ``KIND_DIRS``.
     TemplateNotFoundError
         If the template file is absent from the repo.
+    InvalidStatusError
+        If *status* is not a value of :class:`docgraph.model.Status`.
     """
     if kind not in KIND_DIRS:
         raise UnknownKindError(kind)
 
+    resolved_status = _resolve_status(status, kind=kind)
     folder = KIND_DIRS[kind]
     template_path = repo / folder / "TEMPLATE.md"
     if not template_path.exists():
         raise TemplateNotFoundError(str(template_path))
 
-    resolved_status = status if status is not None else KIND_STATUS_DEFAULT[kind]
     title = _slug_to_title(slug)
 
     raw = template_path.read_text(encoding="utf-8")
@@ -146,7 +166,7 @@ def render(
     rendered = (
         stripped.replace("{{DATE}}", today)
         .replace("{{KIND}}", kind)
-        .replace("{{STATUS}}", resolved_status)
+        .replace("{{STATUS}}", resolved_status.value)
         .replace("{{TITLE}}", title)
     )
 

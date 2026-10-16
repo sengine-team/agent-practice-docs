@@ -13,7 +13,7 @@
     - Filename: YYYY-MM-DD-short-slug.md
     - Kind: spec ; Level: C1 (adjust if more narrowly scoped)
     - Keep frontmatter Status: == Agent Index Status: (mismatch -> field_conflict)
-    - draft while being written ; accepted when approved ; retired when superseded
+    - draft while being written ; active when approved ; retire through doc-retirer
 
   Validator note: "Adversarial Review" is the spec-specific required-section
   heading today (docgraph.toml [workflow.required_sections] spec). A spec missing
@@ -89,6 +89,7 @@ cliffs, backwards-compat hazards, and alternative designs rejected and why.>
 
 ## Resolution
 
-_Draft._ When accepted: set frontmatter + Agent Index `Status: accepted`, record
+_Draft._ When accepted: set frontmatter + Agent Index `Status: active`, record
 the approving session or PR here, and update any governing intent-map pointer.
-When superseded: set `Status: retired` and route through `doc-retirer`.
+Acceptance is a review outcome recorded here, not a lifecycle status.
+When superseded: route through `doc-retirer` to choose and apply the lifecycle change.

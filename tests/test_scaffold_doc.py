@@ -15,9 +15,11 @@ import pytest
 from typer.testing import CliRunner
 
 from docgraph.cli import app
+from docgraph.model import Status
 from docgraph.scaffold_doc import (
     KIND_DIRS,
     KIND_STATUS_DEFAULT,
+    InvalidStatusError,
     TemplateNotFoundError,
     UnknownKindError,
     render,
@@ -139,10 +141,28 @@ def test_issue_default_status_is_active(template_repo: Path) -> None:
     assert "Status: active" in text
 
 
-def test_status_override_replaces_default(template_repo: Path) -> None:
-    _, text = render("spec", "my-spec", FIXED_TODAY, "accepted", repo=template_repo)
-    assert "Status: accepted" in text
-    assert "Status: draft" not in text
+@pytest.mark.parametrize("status", Status)
+def test_valid_status_override_replaces_default(template_repo: Path, status: Status) -> None:
+    _, text = render("spec", "my-spec", FIXED_TODAY, status.value, repo=template_repo)
+    assert f"Status: {status.value}" in text
+    assert "Status: draft" not in text or status is Status.draft
+
+
+def test_invalid_status_is_rejected_before_template_lookup(tmp_path: Path) -> None:
+    with pytest.raises(InvalidStatusError, match="unsupported status 'accepted'.*active"):
+        render("spec", "my-spec", FIXED_TODAY, "accepted", repo=tmp_path)
+
+
+def test_invalid_status_cli_writes_no_file(template_repo: Path) -> None:
+    result = runner.invoke(
+        app,
+        ["new", "spec", "my-spec", "--status", "accepted", "--repo", str(template_repo)],
+    )
+
+    assert result.exit_code != 0
+    assert "unsupported status 'accepted'" in result.stderr
+    assert "active" in result.stderr
+    assert all(path.name == "TEMPLATE.md" for path in template_repo.rglob("*.md"))
 
 
 def test_kind_status_default_map_completeness() -> None:

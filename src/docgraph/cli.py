@@ -724,6 +724,7 @@ def new_doc(
 
     from docgraph.scaffold_doc import (
         KIND_DIRS,
+        InvalidStatusError,
         TemplateNotFoundError,
         UnknownKindError,
         render,
@@ -737,6 +738,8 @@ def new_doc(
     except UnknownKindError:
         valid_str = "{" + ", ".join(sorted(KIND_DIRS)) + "}"
         _fail(f"unknown kind {kind!r}; valid kinds for 'docgraph new': {valid_str}")
+    except InvalidStatusError as exc:
+        _fail(str(exc))
     except TemplateNotFoundError as exc:
         _fail(str(exc))
 
