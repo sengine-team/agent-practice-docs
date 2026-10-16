@@ -47,9 +47,9 @@ draft → active → partial → built → implemented → retired
 | `stale`       | Explicitly marked non-current; distinct from a freshness warning. |
 | `abandoned`   | Explicitly closed without implementation.                        |
 
-The engine includes `implemented` in its lifecycle-candidate set. It does not
-include `built` or `partial`; neither status alone makes a document eligible
-for implementation retirement.
+The engine includes `implemented` in its lifecycle-candidate set. It excludes
+`built` and `partial`. Neither status alone makes a document eligible for
+implementation retirement.
 
 Agents MUST NOT treat `retired`, `superseded`, `abandoned`, or `stale` nodes
 as current truth. See `DOCGRAPH.md § Lifecycle semantics`.
@@ -108,10 +108,10 @@ The section must record:
 `docs/_archive/**` is suppressed for this check by default unless the check
 `[checks] required_section_exclude` is overridden.
 
-The `doc-retirer` skill refuses to retire a spec without this section. If it is
-absent, add the heading and record the review there, or record an explicit
-`not-applicable` marker with a reason under that heading. A marker does not waive
-the heading requirement.
+The `doc-retirer` skill refuses to retire a spec that lacks this section. If
+it is absent, add the heading. Then record the review there, or add an explicit
+`not-applicable` marker with a reason under that heading. A marker does not
+waive the heading requirement.
 
 Plans are exempt: a `kind: plan` doc does NOT require an `## Adversarial Review`
 section to retire. A plan is an execution projection of a spec, and its

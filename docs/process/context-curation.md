@@ -64,11 +64,12 @@ The `rejected directions` section is critical: it captures directions the
 team has definitively closed. No retrieval can infer these. Do not omit them.
 
 ### `decisions.md`
-Preserve every prior entry's original text and date. A reversed or replaced
-decision gets a new evidence-backed record that links to it. Mark the prior
-decision superseded with an added annotation; do not delete or rewrite its
-history. When the repo also uses governed records under `docs/decisions/`, prefer
-that per-decision lifecycle over adding another decision to this log.
+Preserve the original text and date of every prior entry. For a reversed or
+replaced decision, add an evidence-backed record that links to it. Mark the
+prior decision as superseded by adding an annotation; do not delete it or
+rewrite its history. When the repo also uses governed records under
+`docs/decisions/`, prefer that per-decision lifecycle to adding another decision
+to this log.
 
 ```markdown
 ### YYYY-MM-DD — <Decision title>
@@ -79,9 +80,9 @@ that per-decision lifecycle over adding another decision to this log.
 - **Remaining work:** <list or "none">
 ```
 
-Raw agent memory is NOT authoritative. Log entries need an `Evidence:` field to
-be treated as durable decisions. Governed per-decision records also preserve
-rationale and evidence; the single-file log is not their exclusive home.
+Raw agent memory is NOT authoritative. To count as a durable decision, a log
+entry needs an `Evidence:` field. Governed per-decision records also preserve
+rationale and evidence. The single-file log is not their only home.
 
 ## Curation Procedure
 
