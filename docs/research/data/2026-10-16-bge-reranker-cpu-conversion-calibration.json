@@ -1,0 +1,29 @@
+{
+  "kind": "two-pair-numeric-calibration-not-corpus-quality",
+  "model": "BAAI/bge-reranker-v2-m3",
+  "revision": "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e",
+  "dtype": "float32 CPU",
+  "torch": "2.12.1+cu130",
+  "transformers": "5.12.1",
+  "query": "What is the capital of France?",
+  "documents": [
+    "Paris is the capital of France.",
+    "Bananas are yellow fruit."
+  ],
+  "max_length": 512,
+  "torch_logits": [
+    8.78180980682373,
+    -11.019201278686523
+  ],
+  "llama_cpp_logits": [
+    8.809211730957031,
+    -11.019279479980469
+  ],
+  "absolute_errors": [
+    0.02740192413330078,
+    7.82012939453125e-05
+  ],
+  "predeclared_absolute_tolerance": 0.001,
+  "within_tolerance": false,
+  "limits": "Two invented pairs only; not quality/latency benchmark or daemon integration."
+}
