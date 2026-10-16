@@ -1,0 +1,53 @@
+{
+  "status": "passed",
+  "manifest": "/home/local-user/.claude/plugins/cache/docgraph-local/docgraph/0.10.1-local.local-desktop-20261012/.claude-plugin/plugin.json",
+  "command": "/home/local-user/.local/bin/docgraph-mcp",
+  "installed_contract": "0.10.1 nullable degraded_reason",
+  "retrieval": {
+    "backend": "hybrid",
+    "degraded_reason": null
+  },
+  "paths": [
+    "docs/hybrid-proof.md"
+  ],
+  "tool_count": 28,
+  "status_backend": "hybrid",
+  "embeddings_available": true,
+  "earlier_failures": [
+    "new source validator requires absent degraded boolean",
+    "original handoff fixture had zero vector chunks and served labelled lexical fallback"
+  ],
+  "fixture_update": "one long invented process document; semantic reindex succeeded",
+  "prune_removed_files": 2448485,
+  "prune_removed_gib": 111.9,
+  "limits": "scripted fresh installed MCP process; not a fresh Claude model session or skill discovery",
+  "observed_at": "2026-10-16T15:55:28.122416+00:00",
+  "uv_version": "uv 0.11.26 (x86_64-unknown-linux-gnu)",
+  "cache_path": "/mnt/work/caches/uv",
+  "prune_command": [
+    "uv",
+    "cache",
+    "prune",
+    "--offline",
+    "--no-progress"
+  ],
+  "prune_exit_code": 0,
+  "force_used": false,
+  "cache_lock_probe": {
+    "mode": "exclusive nonblocking flock",
+    "result": "acquired and released"
+  },
+  "cleanup_worker": {
+    "user_unit_load_state": "not-found",
+    "system_unit_load_state": "not-found",
+    "archived_source_units_present": true,
+    "service_template_references_missing_legacy_helper": true,
+    "installed_or_started": false
+  },
+  "active_workload_preflight": {
+    "active_containers_with_shared_uv_cache_mount": 0,
+    "host_link_mode": "clone",
+    "active_uv_cache_locks": 0
+  },
+  "timing_qualification": "Qwen CPU corpus trial was running; cache maintenance is logged as background load. These are not controlled model timings."
+}

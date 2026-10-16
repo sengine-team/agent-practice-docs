@@ -2,7 +2,7 @@
 Status: active
 Owner: machine owner
 Created: 2026-10-12
-Last verified: 2026-10-12
+Last verified: 2026-10-16
 Kind: issue
 Level: I1
 ---
@@ -14,7 +14,7 @@ Level: I1
 - **Kind:** issue
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-10-12
+- **Last verified:** 2026-10-16
 - **Resolution:** Open
 - **Severity:** Medium — Claude fresh-session verification blocked; household search latency unverified
 - **Affected version:** deployed 0.10.1; product checkout declares 0.10.0
@@ -159,6 +159,24 @@ sibling-link policy, reboot readiness or backup behavior. The installed 0.10.1
 runtime still uses the older nullable-reason search envelope; source integration
 of an explicit degradation boolean is a separate change.
 
+### Shared-cache prune and installed MCP restart on 2026-10-16
+
+Normal offline `uv cache prune` completed successfully and removed 2,448,485 files, reported as 111.9 GiB. The [verification receipt](../research/data/2026-10-16-host-cache-prune-mcp-restart.json) records the command, installed contract and restart assertions. No force option was used. Before pruning, no uv cache lock was held, no running container mounted the shared uv cache, and host configuration used clone mode. A separate exclusive nonblocking cache-lock probe acquired and released the lock.
+
+The cleanup-worker check found no installed `uv-cache-cleanup.service` in either the user or system service manager. The machine-configuration source retains old service and timer templates; the service references a missing legacy helper. This verification used a manual prune and did not install or start a scheduled cleanup worker.
+
+A fresh process launched from the installed Claude plugin's MCP manifest returned the invented `docs/hybrid-proof.md` document through hybrid retrieval. Its search envelope reported a null degraded reason, and status confirmed hybrid retrieval with embeddings available. The process listed 28 tools. This proves an installed MCP restart after pruning; fresh Claude model-session skill discovery and retrieval remain unverified.
+
+Two earlier checks exposed fixture and validator limitations. The current source validator required the newer degradation boolean, which installed 0.10.1 does not provide. The original handoff fixture had zero vector chunks and returned labelled lexical fallback.
+
+Adding a longer invented process document and reindexing the fixture produced the successful hybrid proof. The installed runtime and shared embedding owner were not replaced or restarted.
+
+A Qwen CPU corpus trial ran concurrently, so its timing observations include background cache maintenance.
+
+Claude authentication now reports logged in. The installed Claude and Codex plugin manifests match their immutable artifacts and select the current host launcher. These configuration checks do not prove fresh Claude skill discovery.
+
+The bounded household probe used only `DOCGRAPH.md` and `FILING.md` in a scratch lexical index. Its original index hash remained unchanged. Full-root MCP latency and household vector completeness remain unverified.
+
 ## Root-cause hypotheses
 
 1. The initially absent workflow plugin explained missing context-curator despite a working MCP executable. Installing its authoritative package repaired Codex discovery; Claude verification remains blocked.
@@ -191,6 +209,6 @@ Obsidian remains separate: source `/mnt/work/projects/obsidian-integration`, vau
 
 ## Resolution
 
-Open. Plugin installation and the CPU cutover are complete. Claude fresh-session verification requires owner reauthentication. Household ranked-request diagnosis and cross-repository-link policy remain pending. Remote release availability, Grok/container registrations, reboot readiness, model cache completeness, household vector completeness and backup behavior remain unverified. No credential contents, live accounts or remote backups were accessed.
+Open. Plugin installation, the CPU cutover, manual shared-cache pruning and the post-prune installed MCP restart proof are complete. Claude authentication reports logged in; fresh model-session skill discovery and retrieval remain unverified. The [sibling-link policy](../decisions/2026-10-16-external-repository-links.md) is accepted in source, with installed parser support and actual opener verification still pending. Household full-root ranked-request latency, remote release availability, Grok/container registrations, reboot readiness, model cache completeness, household vector completeness and backup behavior remain unverified. This update records auth status without exposing credential contents or remote backup data.
 
-Curation is limited to this report and its issue-navigation link. No lifecycle transition, intent decision or broad stale-document classification is authorized by this inventory.
+The original inventory limited curation to this report and its issue-navigation link. This update records the separately authorized October 16 roadmap verification. The issue remains active; it does not establish fleet completion or classify unrelated stale documents.
