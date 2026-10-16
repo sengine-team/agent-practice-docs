@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-30
-Last verified: 2026-08-28
+Last verified: 2026-10-16
 Kind: architecture
 Level: C1
 ---
@@ -14,7 +14,7 @@ Level: C1
 - **Kind:** architecture
 - **Status:** active
 - **Level:** C1
-- **Last verified:** 2026-08-28
+- **Last verified:** 2026-10-16
 - **Read when:** you need how index-health, cleanup, doc-retirer, migration,
   field-conflict detection, and abandonment detection work, plus the node
   lifecycle model and status-precedence rules.
@@ -32,15 +32,21 @@ lives in [completion-gate](completion-gate.md).
 - **Authoring scaffolds** (`src/docgraph/scaffold_doc.py`, `src/docgraph/cli.py`)
   provide `docgraph new <kind> <slug>` for all six authored kinds: `research`,
   `spec`, `plan`, `runbook`, `decision`, and `issue`. The renderer owns the
-  explicit irregular kind-to-folder map `KIND_DIRS` (`research` →
-  `docs/research`, `spec` → `docs/specs`, `plan` → `docs/plans`, `runbook` →
-  `docs/runbooks`, `decision` → `docs/decisions`, `issue` → `docs/issues`) and
-  the status defaults in `KIND_STATUS_DEFAULT` (`spec` and `plan` draft, the
-  other four active). It strips the `docgraph: ignore` template marker,
-  substitutes metadata tokens, refuses overwrites, supports `--dry-run`, and can
-  append a best-effort inbound link. A kind is scaffoldable once its template
-  carries the four substitutable tokens; the `--help` text is derived from
-  `KIND_DIRS` so it cannot drift from the map.
+  irregular kind-to-folder map `KIND_DIRS`: `research` → `docs/research`,
+  `spec` → `docs/specs`, `plan` → `docs/plans`, `runbook` →
+  `docs/runbooks`, `decision` → `docs/decisions`, and `issue` →
+  `docs/issues`.
+
+  `KIND_STATUS_DEFAULT` defines the status defaults. `spec` and `plan` default
+  to draft; the other four kinds default to active. The renderer removes the
+  `docgraph: ignore` template marker and substitutes metadata tokens. It refuses
+  overwrites, supports `--dry-run`, and can append a best-effort inbound link.
+
+  A kind becomes scaffoldable when its template contains the four substitutable
+  tokens. The `--help` text comes from `KIND_DIRS`, so it cannot drift from the
+  map. Explicit status overrides must belong to `Status`. Unsupported values,
+  including `accepted`, fail before template lookup or file writes. Review
+  acceptance remains separate from lifecycle metadata.
 - **Kind and path inference** (`src/docgraph/model.py`, `src/docgraph/config.py`,
   `src/docgraph/scaffold.py`) treats `issue` and `decision` as first-class kinds.
   Default inference maps `docs/issues/**` to `kind=issue,status=active` and
@@ -78,10 +84,14 @@ lives in [completion-gate](completion-gate.md).
   incrementally with `required_section_exclude` carve-outs for the remaining
   debt; a flip that would block strict is reverted, and the flip decision is
   recorded in `docs/context/decisions.md`.
-- **Index health** (`src/docgraph/index_health.py`) compares the DB baseline to
-  current discovery **without rebuilding first**; non-mutating. Lifecycle
-  candidates are docs whose parsed status is `implemented`/`retired`/`superseded`/
-  `abandoned`.
+- **Index health** (`src/docgraph/index_health.py`) compares the DB baseline
+  with current discovery before rebuilding. It is non-mutating. Lifecycle
+  candidates include documents whose resolved status is `implemented`,
+  `retired`, `superseded`, or `abandoned`.
+
+  A lifecycle status declared in frontmatter also qualifies. Under the
+  agent-index convention, an Agent Index declaration also qualifies, even when
+  the other declaration resolves to a live status.
 - **Cleanup** (`src/docgraph/cleanup.py`) does mechanical-only tidy-up and
   **cannot delete** — destructive lifecycle changes route to doc-retirer.
 - **Retirement decision headings** identify each retired document separately.
@@ -90,23 +100,40 @@ lives in [completion-gate](completion-gate.md).
   Existing historical entries stay unchanged. Two-document tests in
   `tests/test_doc_retire.py` verify section retrieval, retained decision/evidence
   fields and rollback after a strict-check failure.
-- **Doc-retirer** (`src/docgraph/doc_retire.py`) performs retirement with a
-  read-only plan → confirmed apply. It captures `retained_knowledge`, writes an
-  in-place tombstone (`<!-- docgraph-retired ... replacement: ... -->`) or moves
-  to archive, appends a `decisions.md` entry, and **requires a clean isolated
-  worktree**; apply self-reindexes, runs a strict check, and rolls back on
-  failure. Both a `kind=spec` profile (stricter: requires an
-  `## Adversarial Review` section) and a `kind=plan` profile (promote plan-unique
-  durable content, never checklist scaffolding) are supported.
+- **Doc-retirer** (`src/docgraph/doc_retire.py`) uses a read-only plan and
+  applies it only after confirmation. It captures `retained_knowledge`. It can
+  write an in-place tombstone (`<!-- docgraph-retired ... replacement: ... -->`),
+  move a file, or delete a file after retirement.
+
+  Keep-file actions write the tombstone. Move-only actions move the file without
+  retiring it. A supplied decision or a delete-after-retirement action appends a
+  `decisions.md` entry. A bare keep-file retirement does not append one. Apply
+  self-reindexes, runs a strict check, and rolls back on failure.
+
+  The supported `kind=spec` profile is stricter because it requires an
+  `## Adversarial Review` section. The supported `kind=plan` profile promotes
+  plan-unique durable content and never checklist scaffolding. Both promotion
+  profiles require metadata and a clean isolated worktree.
+
+  Other retirement actions require a clean write set rather than a clean whole
+  worktree. The workflow skill still requires isolation for retirement writes.
+  Apply requires explicit confirmation and the reviewed plan ID. It rejects
+  changed plan-identity inputs and unresolved items before writing.
 - **What retirement rewrites, and what it refuses to.** A keep-in-place
-  retirement rewrites **no** inbound reference. The document stays resolvable at
-  its original path forever, so no link to it can dangle, and rewriting one would
-  only make otherwise-accurate prose read false — historical prose included. Move
-  and delete do rewrite, because they retire the path itself, but never a source
-  under `docs/_archive/`, which is frozen history. Three context docs
-  (`decisions.md`, `intent-map.md`, `current-state.md`) carry their own guard,
-  reported as `no_automated_rewrite_context_doc`. Every excluded reference is
-  reported rather than silently skipped, with the reason that excluded it.
+  retirement rewrites **no** inbound reference. The document remains resolvable
+  at its original path forever, so no link to it can dangle. Rewriting a link
+  would make otherwise-accurate prose false, including historical prose.
+
+  Move and delete actions rewrite inbound references because they retire the
+  path itself. They never rewrite a source under `docs/_archive/`, which is
+  frozen history. The three context documents (`decisions.md`, `intent-map.md`,
+  `current-state.md`) have their own guard. For keep-file actions, it is
+  reported as `no_automated_rewrite_context_doc`.
+
+  Move and delete also rewrite inbound context-document references. Archived
+  history remains excluded for every action. The replacement document's link
+  back to its source is skipped to avoid a self-link. Every classified excluded
+  reference is reported with its exclusion reason.
 - **Apply rescans before it splices.** Reference offsets are recomputed against
   each file's current bytes immediately before the edit, not taken from plan
   time, because an earlier item in the same plan may already have edited that
@@ -143,7 +170,7 @@ and frontmatter disagree on `status`/`kind`/`level`/`last_verified`/`audience`.
 `status`/`kind`/`audience` compare by normalized scalar; `level` compares as a token **set**
 (`_level_set`), so `C1-C2` == `C1, C2` and an inverted `C2-C1` == `C1-C2` are not
 conflicts; `last_verified` compares by parsed calendar date with a
-`date`→`datetime` ISO fallback (`_parse_temporal`), so the same instant in two
+`date`→`datetime` ISO fallback (`_parse_temporal`), so the same calendar date in two
 formats (`2026-06-26` vs `2026-06-26T00:00:00`) is not a conflict while genuinely
 different or unparseable dates still surface. A status mismatch is excluded when
 either declaration is `retired`, `superseded` or `abandoned`. The current retirement
@@ -161,36 +188,61 @@ conflicts behind a human gate.
 ## Abandonment detection
 
 `index_health` emits an advisory `abandonment_candidate` finding for a live
-`spec`/`plan` whose *subject area* moved on while the doc sat unverified.
-`src/docgraph/abandonment.py` counts non-merge commits to the subject pathspec
-(the repo minus the docs roots) since the doc's anchor (declared `last_verified`,
-else `git_mtime` — deliberately *not* `max()` of the two, because `git_mtime` is
-itself the doc's last-commit date, so `max` would reset the anchor on every touch)
-and derives a velocity-scaled age threshold `X_days = clamp(commit_budget /
-velocity, min_age, max_age)`. A doc is flagged only when its *resolved* status is
-not already a lifecycle candidate, `subject_churn` exceeds `commit_floor`, and
-`age_days > X_days` (so the two findings do not co-fire on a doc whose resolved
-status is dead/implemented — though a status *field-conflict*, where the resolved
-status is live but a declared status is a lifecycle one, can surface both); the
-effective `min_age_days` is `max(config, freshness_days)`, so abandonment is never
-looser than `stale`. The path is git-aware and degrades safely (no git / no
-history / shallow clone → not a candidate); `check` stays git-free and never emits
-it. Configuration lives under `[workflow.abandonment]` (`AbandonmentConfig`).
-Triage is folded into the `doc-retirer` skill: per candidate, read-only evidence
-then still-active (refresh `last_verified` in both sources), implemented/superseded
-(promote-then-retire), abandoned (tombstone), or uncertain (needs-owner-decision).
+`spec`/`plan` whose *subject area* moved on while the document remained
+unverified.
+
+`src/docgraph/abandonment.py` counts non-merge commits to the subject pathspec.
+It uses explicit `subject_paths` when configured. Otherwise, it uses the
+repository minus the docs roots. It counts commits since the document's anchor.
+
+The anchor is declared `last_verified`, or else `git_mtime`. It deliberately
+does *not* use `max()` of the two. `git_mtime` is itself the document's
+last-commit date, so `max` would reset the anchor on every touch. The
+velocity-scaled age threshold is
+`X_days = clamp(commit_budget /
+velocity, min_age, max_age)`.
+
+A document is flagged only when its *resolved* status is not already a lifecycle
+candidate. It must also have `subject_churn` above `commit_floor` and
+`age_days > X_days`. Therefore, the two findings do not co-fire for a document
+whose resolved status is dead or implemented. A status *field-conflict* can
+surface both findings when the resolved status is live but a declared status is
+a lifecycle status.
+
+The effective `min_age_days` is `max(config, freshness_days)`. The final upper
+clamp still uses `max_age_days`. Configuring it below freshness can therefore
+produce an abandonment threshold below the stale threshold. Configuration does
+not currently reject that combination.
+
+The path is git-aware and degrades safely: no git, no history, or a shallow
+clone means the document is not a candidate. `check` remains git-free and never
+emits this finding. Configuration lives under `[workflow.abandonment]`
+(`AbandonmentConfig`).
+
+Triage is folded into the `doc-retirer` skill. For each candidate, read
+read-only evidence, then choose still-active by refreshing `last_verified` in
+both sources; implemented or superseded by promoting then retiring; abandoned
+by tombstoning; or uncertain by marking it needs-owner-decision.
 
 ## Lifecycle model
 
-Nodes carry `status` (`active → draft → partial → built → implemented → stale →
-retired → superseded → abandoned`) and `provenance` (`declared` vs `inferred`).
-A doc with no metadata block gets an inferred-live status and is flagged
+Nodes carry `status` (`active`, `draft`, `partial`, `built`, `implemented`,
+`stale`, `retired`, `superseded`, or `abandoned`) and `provenance` (`declared`
+vs `inferred`). These are accepted values, not an enforced linear transition
+sequence.
+
+A document with no metadata block gets an inferred-live status. It is flagged
 `legacy_unverified` until a human declares status. `retired`, `superseded`, and
-`abandoned` are the dead set — not current truth. Status is read with precedence
-Agent Index block → frontmatter → inferred; keep the two in sync. When both
-sources declare a value and they disagree, `detect_field_conflicts` surfaces an
-advisory `field_conflict` finding in `check` and `index_health` so the
-discrepancy is visible rather than silently swallowed.
+`abandoned` form the dead set: they are not current truth.
+
+With the agent-index convention, status precedence is Agent Index block →
+frontmatter → inferred. Keep the two declarations in sync. Other conventions
+omit the Agent Index from this precedence.
+
+When both sources declare conflicting values, `detect_field_conflicts` emits an
+advisory `field_conflict` finding. Subject to the dead-status exclusion above,
+it appears in `check` and `index_health`, so the discrepancy remains visible
+rather than being silently swallowed.
 
 ## Evidence
 
@@ -221,3 +273,19 @@ discrepancy is visible rather than silently swallowed.
   (`test_conformance_migration_batch_then_error_flip_stays_clean`,
   `test_conformance_lock_in_carve_outs_keep_partial_debt_nonblocking`) and
   `tests/test_skills_present.py` (`test_conformance_migration_profile_present`).
+
+### Source verification on 2026-10-16
+
+The [lifecycle source audit](../research/data/2026-10-16-lifecycle-architecture-source-audit.json)
+records source hashes, 309 passing scoped tests across two runs, and direct
+metadata/scalar probes.
+
+The tests cover plan identity and confirmation, retirement and cleanup rollback,
+reference handling, scaffold status validation, field conflicts, required
+sections, migration, and configured abandonment subjects. The probes confirm
+dead-status conflict suppression, calendar-date comparison, and the upper-clamp
+limitation.
+
+These checks ran alongside the original CPU and BGE CUDA benchmarks. They do
+not establish full serial integration, a new release, or installed consumer
+behavior.
