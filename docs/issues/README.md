@@ -59,10 +59,10 @@ can be copied into any docgraph-governed repo (e.g. `agentic-docs-maintainer`). 
   default an **Open issues** bullet in [`../context/intent-map.md`](../context/intent-map.md),
   or a Risk in [`../context/current-state.md`](../context/current-state.md). This
   `README` links the live issues below, which also satisfies the no-orphan rule.
-- **Stage + reindex:** stage the authored patch, then run `docgraph reindex` and
+- **Stage + reindex:** Stage the authored patch. Then run `docgraph reindex` and
   `docgraph check --strict` in the same turn. A new `dangling` blocks completion.
-  Git mode includes unignored untracked docs by default; `index_untracked = false`
-  requires a new doc to be staged before discovery. Staging remains the authoring rule.
+  Git mode includes unignored, untracked docs by default. When `index_untracked = false`,
+  a new doc must be staged before discovery. Staging remains the authoring rule.
 
 ## Recommended structure
 
@@ -80,27 +80,27 @@ These reports remain open until their own acceptance and deployment requirements
 A source repair does not establish that an installed consumer loaded the new behavior.
 
 - [2026-10-12 — local-desktop docgraph setup](2026-10-12-local-desktop-docgraph-setup.md)
-  (`active` / **Open**, Medium) — fresh installed Claude plugin discovery and hybrid fixture
-  retrieval passed; the duplicate standalone binding was removed after verification.
-  Household ranked-search diagnosis, remaining consumer checks and new-release rollout remain
-  open. The sibling-link policy is decided; installed parser and opener acceptance remain separate.
+  (`active` / **Open**, Medium) — Household ranked-search diagnosis, remaining consumer checks,
+  and new-release rollout remain open. Fresh installed Claude plugin discovery and hybrid fixture
+  retrieval passed. The duplicate standalone binding was removed after verification. The sibling-link
+  policy is decided. Installed parser and opener acceptance remain separate.
 - [2026-08-29 — Codex agents miss deferred docgraph tools, and worktree semantic indexing never
   commits a vector](2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md)
-  (`active` / **Open**, High) — the discovery, busy-response, grouped vector-commit and search-envelope
-  changes shipped in 0.10.0. Original fresh-session and fresh-worktree acceptance remains in the
-  [spec resolution](../specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md#resolution).
-  Reviewed production-sized failure tests are in isolated integration; final serial testing is pending.
+  (`active` / **Open**, High) — Version 0.10.0 shipped the discovery, busy-response, grouped
+  vector-commit, and search-envelope changes. Original fresh-session and fresh-worktree acceptance
+  remains in the [spec resolution](../specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md#resolution).
+  Reviewed production-sized failure tests are in isolated integration. Final serial testing is pending.
 - [2026-08-27 — `writing standard --scope doc` returns a different shape on CLI than MCP](2026-08-27-writing-scope-doc-shapes-diverge-across-cli-and-mcp.md)
-  (`active` / **Open**, Medium) — source parity repair is implemented and tested. Release,
-  installation and verification of the changed payloads remain required; installed 0.10.1 is unchanged.
+  (`active` / **Open**, Medium) — Source parity repair is implemented and tested. Release,
+  installation, and verification of the changed payloads remain required. Installed 0.10.1 is unchanged.
 - [2026-08-27 — doc-retirer tombstones share one heading, so section retrieval cannot address them](2026-08-27-doc-retirer-tombstone-format-breaks-heading-retrieval.md)
-  (`active` / **Open**, Medium) — source now emits distinct H3 retirement entries, with
+  (`active` / **Open**, Medium) — Source now emits distinct H3 retirement entries. It includes
   two-document section-retrieval and rollback regression coverage. Release and installed-consumer
-  verification remain required; installed 0.10.1 is unchanged.
+  verification remain required. Installed 0.10.1 is unchanged.
 - [2026-08-01 — The legacy host bridge blocks repository writes](2026-08-01-host-bridge-read-only-mount-breaks-mutating-tools.md)
-  (`active` / **Open**, High) — the recorded 0.9.1 bridge mounted repositories read-only and
-  returned raw errno failures. Native fixture mutations pass, but legacy consumer migration,
-  updater replacement, actionable bridge errors and complete mutator coverage remain open.
+  (`active` / **Open**, High) — The recorded 0.9.1 bridge mounted repositories read-only and
+  returned raw errno failures. Native fixture mutations pass. Legacy consumer migration, updater
+  replacement, actionable bridge errors, and complete mutator coverage remain open.
 
 ## Resolved issues
 
