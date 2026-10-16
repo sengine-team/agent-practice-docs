@@ -1,0 +1,25 @@
+{
+  "observed_at_utc": "2026-10-16T21:10:35.852294+00:00",
+  "status": "measured",
+  "report": "/mnt/work/projects/.docgraph-retrieval-eval/20261016-reviewed-pooled-6be18c0/embeddinggemma-bf16-dense-cuda-none-reviewed-pooled-6be18c0.json",
+  "report_sha256": "39162aaeb7cb76765f8b9bb04033e95bbf5b51adb0b955436116fb8add14e3a5",
+  "server_pid": 4008213,
+  "final_proc_resources": {
+    "VmHWM": "1240276 kB",
+    "VmRSS": "1218632 kB",
+    "Threads": "36"
+  },
+  "private_gpu_memory": [
+    "4008213, 1016 MiB"
+  ],
+  "limits": [
+    "Provisional relevance judgments",
+    "Public BF16 conversion with dense layers; four-reference calibration is not full original-weight numerical equivalence",
+    "Active host with original CPU reranker live; no controlled timing comparison"
+  ],
+  "baseline_replay": {
+    "candidate_limit": 30,
+    "mode": "hybrid",
+    "passed": true
+  }
+}

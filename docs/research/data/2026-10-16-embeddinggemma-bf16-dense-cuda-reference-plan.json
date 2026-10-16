@@ -1,0 +1,36 @@
+{
+  "source": "https://huggingface.co/google/embeddinggemma-300m",
+  "source_example": "Sentence Transformers Usage query and four documents",
+  "query": "Which planet is known as the Red Planet?",
+  "documents": [
+    "Venus is often called Earth's twin because of its similar size and proximity.",
+    "Mars, known for its reddish appearance, is often referred to as the Red Planet.",
+    "Jupiter, the largest planet in our solar system, has a prominent red spot.",
+    "Saturn, famous for its rings, is sometimes mistaken for the Red Planet."
+  ],
+  "absolute_tolerance": 0.001,
+  "dimensions": 768,
+  "expected_cosines": [
+    0.3011,
+    0.6359,
+    0.493,
+    0.4889
+  ],
+  "query_prefix": "task: search result | query: ",
+  "document_prefix": "title: none | text: ",
+  "artifact_sha256": "4610577e176f925b20e1981212e2d03741e0b48b2051e78e73da5865f0552671",
+  "artifact_revision": "67f4f8c4206587a2b9e51b71cd051de12230e39a",
+  "artifact_format": "GGUF-BF16 with dense modules",
+  "pooling": "mean",
+  "normalization": "L2",
+  "context": 2048,
+  "server_pid": 4008213,
+  "artifact_url": "https://huggingface.co/flyingcircusio/embeddinggemma-300m-GGUF-with-dense-modules/resolve/67f4f8c4206587a2b9e51b71cd051de12230e39a/embeddinggemma-300M-BF16-with-dense.gguf",
+  "artifact_repository": "flyingcircusio/embeddinggemma-300m-GGUF-with-dense-modules",
+  "artifact_path": "/mnt/work/projects/docgraph-mcp/.docgraph/model-trial-tools/models/embeddinggemma-300m-bf16-dense.gguf",
+  "observed_at_utc": "2026-10-16T21:08:31.257924+00:00",
+  "scope": "New independently pinned artifact. Same four published examples and predeclared 0.001 absolute cosine tolerance. No corpus run unless this calibration passes.",
+  "endpoint": "http://127.0.0.1:18995",
+  "physical_batch": 2048,
+  "ubatch": 2048
+}

@@ -1,0 +1,110 @@
+{
+  "observed_at_utc": "2026-10-16T21:10:17.868897+00:00",
+  "server_pid": 4008213,
+  "server_session": 8122,
+  "command": [
+    ".docgraph/model-trial-tools/llama.cpp/build-cuda/bin/llama-server",
+    "--model",
+    ".docgraph/model-trial-tools/models/embeddinggemma-300m-bf16-dense.gguf",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    "18995",
+    "--threads",
+    "4",
+    "--threads-batch",
+    "4",
+    "--ctx-size",
+    "2048",
+    "--parallel",
+    "1",
+    "--batch-size",
+    "2048",
+    "--ubatch-size",
+    "2048",
+    "--embeddings",
+    "--pooling",
+    "mean",
+    "--n-gpu-layers",
+    "99",
+    "--no-warmup",
+    "--no-ui"
+  ],
+  "binary_sha256": "e56582969b614f8416f50622bc9159b576b6c9e3f4cc065a2f4e61da6e5b5e47",
+  "llama_cpp_commit": "f3363593f457169cdfbdfe22ea399b1cc139ba18",
+  "device": "CUDA RTX5070Ti; n_gpu_layers99 requested",
+  "artifact": {
+    "source": "https://huggingface.co/google/embeddinggemma-300m",
+    "source_example": "Sentence Transformers Usage query and four documents",
+    "query": "Which planet is known as the Red Planet?",
+    "documents": [
+      "Venus is often called Earth's twin because of its similar size and proximity.",
+      "Mars, known for its reddish appearance, is often referred to as the Red Planet.",
+      "Jupiter, the largest planet in our solar system, has a prominent red spot.",
+      "Saturn, famous for its rings, is sometimes mistaken for the Red Planet."
+    ],
+    "absolute_tolerance": 0.001,
+    "dimensions": 768,
+    "expected_cosines": [
+      0.3011,
+      0.6359,
+      0.493,
+      0.4889
+    ],
+    "query_prefix": "task: search result | query: ",
+    "document_prefix": "title: none | text: ",
+    "artifact_sha256": "4610577e176f925b20e1981212e2d03741e0b48b2051e78e73da5865f0552671",
+    "artifact_revision": "67f4f8c4206587a2b9e51b71cd051de12230e39a",
+    "artifact_format": "GGUF-BF16 with dense modules",
+    "pooling": "mean",
+    "normalization": "L2",
+    "context": 2048,
+    "server_pid": 4008213,
+    "artifact_url": "https://huggingface.co/flyingcircusio/embeddinggemma-300m-GGUF-with-dense-modules/resolve/67f4f8c4206587a2b9e51b71cd051de12230e39a/embeddinggemma-300M-BF16-with-dense.gguf",
+    "artifact_repository": "flyingcircusio/embeddinggemma-300m-GGUF-with-dense-modules",
+    "artifact_path": "/mnt/work/projects/docgraph-mcp/.docgraph/model-trial-tools/models/embeddinggemma-300m-bf16-dense.gguf",
+    "observed_at_utc": "2026-10-16T21:08:31.257924+00:00",
+    "scope": "New independently pinned artifact. Same four published examples and predeclared 0.001 absolute cosine tolerance. No corpus run unless this calibration passes.",
+    "endpoint": "http://127.0.0.1:18995",
+    "physical_batch": 2048,
+    "ubatch": 2048
+  },
+  "reference_probe": {
+    "server_pid": 4008213,
+    "dimensions": [
+      768,
+      768,
+      768,
+      768,
+      768
+    ],
+    "norms": [
+      1.000000039784714,
+      0.9999999621154195,
+      0.9999999877963787,
+      1.0000000148180372,
+      1.0000000212547155
+    ],
+    "observed_cosines": [
+      0.30017006814108554,
+      0.6356569258705382,
+      0.4922792928712931,
+      0.4888383106610594
+    ],
+    "absolute_errors": [
+      0.0009299318589144345,
+      0.00024307412946178442,
+      0.0007207071287069211,
+      6.168933894057371e-05
+    ],
+    "tolerance": 0.001,
+    "passed": true
+  },
+  "proc_resources": {
+    "VmHWM": "1144160 kB",
+    "VmRSS": "1144160 kB",
+    "Threads": "36"
+  },
+  "timing_limits": "Active host with original CPU reranker still running. Published-example calibration precedes full trial. No controlled timing claim. No private production-model owner.",
+  "previous_attempt": "Physical batch512 rejected621-token input; no completed corpus report; retained old log/runtime."
+}
