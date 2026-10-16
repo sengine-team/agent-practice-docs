@@ -168,13 +168,17 @@ def _service(fixture: PromotionFixture) -> MemoryPromotionService:
 
 
 def _request_json(
-    fixture: PromotionFixture, *, status: str = "draft", slug: str = "private-note"
+    fixture: PromotionFixture,
+    *,
+    kind: str = "research",
+    status: str = "draft",
+    slug: str = "private-note",
 ) -> str:
     request: dict[str, object] = {
         "entry_id": fixture.entry_id,
         "scope": "repo",
         "repo_id": fixture.repo_id,
-        "kind": "research",
+        "kind": kind,
         "status": status,
         "slug": slug,
         "anchor_path": "docs/context/intent-map.md",
@@ -187,6 +191,61 @@ def _request_json(
         ],
     }
     return json.dumps(request)
+
+
+_CANONICAL_RELATES_PLACEHOLDER = "- **Relates to:** [<governed doc>](<relative/path.md>)"
+_PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.mark.parametrize(
+    ("kind", "folder"),
+    (("research", "research"), ("spec", "specs")),
+)
+def test_promotion_applies_real_templates_with_a_relative_anchor_link(
+    promotion_fixture: PromotionFixture, kind: str, folder: str
+) -> None:
+    template = promotion_fixture.repo / "docs" / folder / "TEMPLATE.md"
+    template.write_bytes((_PROJECT_ROOT / "docs" / folder / "TEMPLATE.md").read_bytes())
+    destination_name = f"{date.today().isoformat()}-private-note.md"
+    anchor = promotion_fixture.repo / "docs" / "context" / "intent-map.md"
+    anchor.write_text(
+        f"# Intent map\n\n[planned promotion](../{folder}/{destination_name})\n",
+        encoding="utf-8",
+    )
+    source_bytes = (promotion_fixture.source / "note.md").read_bytes()
+    anchor_bytes = anchor.read_bytes()
+    template_bytes = template.read_bytes()
+
+    service = _service(promotion_fixture)
+    plan = service.plan(promotion_request_from_json(_request_json(promotion_fixture, kind=kind)))
+    receipt = service.apply(plan, confirmation_digest=plan.plan_digest)
+
+    assert receipt.check_result == "lexical-strict-ok"
+    assert "- **Relates to:** [docs/context/intent-map.md](../context/intent-map.md)" in plan.output
+    assert _CANONICAL_RELATES_PLACEHOLDER not in plan.output
+    assert (promotion_fixture.repo / plan.destination).read_text(encoding="utf-8") == plan.output
+    assert (promotion_fixture.source / "note.md").read_bytes() == source_bytes
+    assert anchor.read_bytes() == anchor_bytes
+    assert template.read_bytes() == template_bytes
+
+
+def test_promotion_preserves_a_concrete_template_link(
+    promotion_fixture: PromotionFixture,
+) -> None:
+    template = promotion_fixture.repo / "docs" / "research" / "TEMPLATE.md"
+    concrete_link = "- **Relates to:** [Approved anchor](../context/intent-map.md)"
+    template.write_text(
+        (_PROJECT_ROOT / "docs" / "research" / "TEMPLATE.md")
+        .read_text(encoding="utf-8")
+        .replace(_CANONICAL_RELATES_PLACEHOLDER, concrete_link),
+        encoding="utf-8",
+    )
+
+    plan = _service(promotion_fixture).plan(
+        promotion_request_from_json(_request_json(promotion_fixture))
+    )
+
+    assert concrete_link in plan.output
 
 
 def test_plan_apply_is_new_only_revalidated_and_idempotent(

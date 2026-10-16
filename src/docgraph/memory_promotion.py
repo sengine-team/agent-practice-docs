@@ -25,6 +25,7 @@ import fcntl
 import hashlib
 import json
 import os
+import posixpath
 import stat
 import time
 import uuid
@@ -59,6 +60,7 @@ if TYPE_CHECKING:
 
 PromotionKind = Literal["research", "spec"]
 PromotionStatus = Literal["draft", "active"]
+_CANONICAL_RELATES_PLACEHOLDER = "- **Relates to:** [<governed doc>](<relative/path.md>)"
 
 
 class MemoryPromotionError(ValueError):
@@ -1111,10 +1113,12 @@ def render_promotion_output(
         request.status,
         repo=repo,
     )
-    return rendered_path, _render_document(request, scaffold, source_text)
+    return rendered_path, _render_document(request, rendered_path, scaffold, source_text)
 
 
-def _render_document(request: PromotionRequest, scaffold: str, source_text: str) -> str:
+def _render_document(
+    request: PromotionRequest, rendered_path: Path, scaffold: str, source_text: str
+) -> str:
     claim_lines = "\n".join(f"- **{claim.claim_id}:** {claim.text}" for claim in request.claims)
     evidence_lines = "\n".join(
         f"- `{path}`" for claim in request.claims for path in claim.evidence_paths
@@ -1132,6 +1136,13 @@ def _render_document(request: PromotionRequest, scaffold: str, source_text: str)
             "<comma-separated keywords, component names, feature names>",
             "private memory, promotion, unverified",
         )
+    )
+    anchor_relative_path = posixpath.relpath(
+        request.anchor_path, start=rendered_path.parent.as_posix()
+    )
+    completed_scaffold = completed_scaffold.replace(
+        _CANONICAL_RELATES_PLACEHOLDER,
+        f"- **Relates to:** [{request.anchor_path}]({anchor_relative_path})",
     )
     provenance = (
         "\n## Promotion provenance\n\n"
