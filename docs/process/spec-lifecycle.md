@@ -25,20 +25,31 @@ Level: I1
 
 ## Status Transitions
 
+These are illustrative author-selected transitions, not automatic engine steps.
+A document can skip intermediate states when the evidence supports it.
+
 ```
-draft → active → implemented → retired
-            └─── stale ──────────┘
-            └─── abandoned
+draft → active → partial → built → implemented → retired
+          ├──→ stale → active
+          ├──→ superseded
+          └──→ abandoned
 ```
 
 | Status        | Meaning                                                          |
 |---------------|------------------------------------------------------------------|
 | `draft`       | Being authored; not yet ready for agent consumption.             |
 | `active`      | Authoritative for agents; read this.                             |
-| `implemented` | The spec was built; awaiting formal retirement via doc-retirer. |
-| `retired`     | Superseded by architecture doc; do NOT rely on content.          |
+| `partial`     | Some work is complete; remaining requirements keep the doc live. |
+| `built`       | Build completion is recorded; the engine still treats the doc as live. |
+| `implemented` | Implementation is declared complete; eligible for retirement assessment. |
+| `retired`     | Formally retired with durable content preserved; not current truth. |
+| `superseded`  | Replaced by another document; not current truth.                 |
 | `stale`       | Explicitly marked non-current; distinct from a freshness warning. |
 | `abandoned`   | Explicitly closed without implementation.                        |
+
+The engine includes `implemented` in its lifecycle-candidate set. It does not
+include `built` or `partial`; neither status alone makes a document eligible
+for implementation retirement.
 
 Agents MUST NOT treat `retired`, `superseded`, `abandoned`, or `stale` nodes
 as current truth. See `DOCGRAPH.md § Lifecycle semantics`.
