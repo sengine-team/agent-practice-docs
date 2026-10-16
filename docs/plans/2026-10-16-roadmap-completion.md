@@ -29,7 +29,7 @@ Finish the remaining Docgraph roadmap and verify each requirement against curren
 
 Build on the current graph, lexical/vector retrieval, shared embedding daemon and governed Markdown. Keep live document retrieval separate from raw memory and historical content. Source integration, release publication, installed packages and loaded processes need separate evidence.
 
-Execution began at master commit `6e7fde8`. Verified source work is now merged through `ad6b219`. Its CPU deployment history is merged. Its explicit search-degradation envelope is not yet deployed. The installed 0.10.1 host runtime still uses the older nullable-reason envelope.
+Execution began at master commit `6e7fde8`. Verified source work is now merged through `cf87fe8`. It includes the memory configuration/import foundation and external file-URI analysis. Its final serial suite passed 1,355 tests with three skipped. The scoped memory index, public commands and promotion flow remain unbuilt. CPU deployment history is merged, but changed source behavior is not yet deployed. The installed 0.10.1 host runtime still uses the older nullable-reason envelope and skips file-URI analysis.
 
 ## Tech Stack
 
@@ -65,7 +65,7 @@ Execution began at master commit `6e7fde8`. Verified source work is now merged t
 
 ## Task 2 — Finish host and consumer verification
 
-**Files:** host launcher and plugin registrations; shared-devtools CPU deployment, fleet pins and status integration; host setup and read-only bridge reports.
+**Files:** host launcher and plugin registrations; shared-devtools CPU deployment, fleet pins and status integration; host setup and read-only bridge reports; [sibling-link decision](../decisions/2026-10-16-external-repository-links.md).
 
 **Interfaces:** installed plugin startup, project writes, shared socket access and cache ownership.
 
@@ -76,7 +76,7 @@ Execution began at master commit `6e7fde8`. Verified source work is now merged t
 - [ ] Verify the original read-only bridge independently: identify configured and active consumers, then repair its mutations or prove their replacement migration before closing the report. Host-launcher success alone does not close this defect.
 - [ ] Complete fresh Claude plugin-only verification. Authentication currently reports logged in; that alone does not prove plugin discovery or retrieval.
 - [ ] Inspect the current household ranked-request problem within an explicit governance-document scope; preserve record roots and existing vectors.
-- [ ] Resolve cross-repository link representation with a sibling fixture and navigation/integrity evidence.
+- [x] Resolve cross-repository link representation with a sibling fixture and navigation/integrity evidence. The accepted decision keeps graphs separate and uses portable HTTPS where available. It requires actual opener verification before using a file URI. The parser fix is merged; installed consumers still need the new release.
 - [ ] Complete the cache-lock probe, host cleanup-worker check and real-prune/restart proof, preserving active workloads.
 - [ ] Verify current agentic-docs-maintainer launch configuration and status-tray integration instead of relying on August observations.
 - [ ] Verify deployed pins, paths and launchers against their maintained source without overwriting unrelated shared-devtools edits.
@@ -91,7 +91,7 @@ Execution began at master commit `6e7fde8`. Verified source work is now merged t
 
 - [x] Resolve memory profile identity, repo identity/storage, import formats and evidence requirements in the memory V1 design.
 - [x] Write and review the memory V1 spec, then record an accepted spec or explicit build decision before implementation. The October 16 design records the reviewed build decision; implementation remains open.
-- [ ] Deliver the accepted scoped V1 requirements: read-only source indexing; search/show/status/reindex; bounded cited wakeup; promotion plan/apply; shared semantic core; separate memory tables.
+- [ ] Deliver the accepted scoped V1 requirements: read-only source indexing; search/show/status/reindex; bounded cited wakeup; promotion plan/apply; shared semantic core; separate memory tables. The reviewed configuration, repo-identity and bounded read-only import foundation is merged at `c147412`; the index and public surfaces remain open.
 - [ ] Preserve the V1 exclusions: no automatic conversation capture, second graph engine or unsolicited memory writes.
 - [ ] Resolve Git history ref scope, changed snapshots versus full presence, cost limits, unreachable objects, garbage collection and deleted-content privacy before implementation.
 - [ ] Determine whether the history proposal's conditional product goal is active under the owner's roadmap request. Preserve the decision and evidence; implement the agreed scope if active.

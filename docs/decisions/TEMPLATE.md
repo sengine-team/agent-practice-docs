@@ -14,7 +14,8 @@
     - Filename: YYYY-MM-DD-short-slug.md
     - Kind: decision ; Level: I1 (adjust if more narrowly scoped)
     - Keep frontmatter Status: == Agent Index Status: (mismatch -> field_conflict)
-    - proposed while under review ; accepted when approved ; retired when superseded
+    - draft while under review ; active when approved ; retired when superseded
+    - record approval in the decision body, not as an unsupported lifecycle status
 -->
 ---
 Status: {{STATUS}}
