@@ -8,6 +8,7 @@ dependencies = [
     "mcp>=1.27.2,<2",
     "markdown-it-py>=4.2,<5",
     "mdit-py-plugins>=0.6.1,<1",
+    "PyYAML>=6.0.3,<7",
     "sqlite-vec>=0.1.9",
     "typer>=0.26,<1",
 ]
@@ -64,6 +65,7 @@ lint = [
     "gitlint>=0.19.1",
     "pre-commit>=4.2.0",
     "ruff>=0.15.18",
+    "types-PyYAML>=6.0,<7",
 ]
 # Semantic search (the bge-m3 model / torch) is the main feature, so the workspace
 # dev environment installs it by default through the project's own `semantic` extra:
