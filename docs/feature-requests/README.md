@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-07-01
-Last verified: 2026-08-28
+Last verified: 2026-10-16
 Kind: process
 Level: I1
 ---
@@ -14,7 +14,7 @@ Level: I1
 - **Kind:** process
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-08-28
+- **Last verified:** 2026-10-16
 - **Read when:** filing or migrating a requested capability that is not yet a bug, spec, or implementation plan.
 - **Search terms:** feature request, capability request, product request, issue subtype, request template.
 - **Relates to:** [issues convention](../issues/README.md); [authoring by kind](../../DOCGRAPH.md)
@@ -29,8 +29,9 @@ plan, direct patch, or rejected/deferred item.
 
 Feature requests use `Kind: issue` because they are triage records in the same
 lifecycle family as bugs and investigations. Distinguish them with the Agent Index
-field `Request type: Feature request`. They are excluded from bug-report
-required-section enforcement until docgraph has subtype-aware conformance.
+field `Request type: Feature request`. By default, `docs/feature-requests/**` is
+excluded from required-section enforcement through `[checks].required_section_exclude`.
+This is a configurable path exclusion, not subtype-aware conformance.
 
 ## Convention
 
