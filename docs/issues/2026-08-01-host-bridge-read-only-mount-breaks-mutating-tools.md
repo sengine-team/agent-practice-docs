@@ -157,7 +157,8 @@ or an oversight that predates them. That decides which fix below is right.
 The current [roadmap](../plans/2026-10-16-roadmap-completion.md) keeps legacy consumer
 inventory and repair or replacement open. `shared-devtools/shell/docgraph/host-update-docgraph.sh`
 still builds bridge mode and requires the absent `docgraph-host-bridge` executable.
-The native fixture proof does not cover `cleanup` or `doc-retirer apply`.
+The native fixture proof now covers `cleanup` and `doc-retirer apply` as
+recorded below. Legacy updater integration and fleet migration remain open.
 
 1. Decide the intent behind the read-only mount — that single answer picks the
    fix in defect 1.
@@ -190,3 +191,17 @@ October 16 disposition: remains open. The native replacement path has bounded wr
 acceptance, but legacy consumer migration, actionable bridge errors, provisioning guidance
 and complete mutator coverage remain unverified. The historical transcripts and four
 defects above remain unchanged requirements.
+
+### Installed native mutation verification on 2026-10-16
+
+The installed native 0.10.1 client passed fresh MCP cleanup and retirement calls on invented data in an isolated worktree. Cleanup moved one document from a historical layout. It preserved its bytes and repaired its inbound link.
+
+Retirement wrote both status declarations and a tombstone. It then appended a decision without changing the existing decision text. Its keep-file inbound link stayed unchanged.
+
+The final strict check passed with one orphan advisory and no blocking findings. The [acceptance receipt](../research/data/2026-10-16-installed-native-mutations-and-consumers.json) records the launcher hashes, fixture inputs, operations and limits.
+
+The local process inventory found 41 Docgraph MCP clients using installed native runtime paths. No client was classified as a legacy bridge. All 14 fleet profile directories exist.
+
+This local snapshot does not establish migration on other machines or acceptance for inactive profiles. The maintained primary updater still selects bridge mode. Its reviewed native replacement remains isolated. The report stays open for updater integration and migration verification.
+
+This fixture did not test delete actions, injected rollback failures or CLI-only mutation paths. Historical bridge errors and provisioning requirements remain unverified.
