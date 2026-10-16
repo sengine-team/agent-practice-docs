@@ -52,9 +52,7 @@ Reopen consolidation only with a new proposal. It must measure its retained sche
 
 ### Retained consolidation rationale
 
-The August review rejected the original four-family design and dropped its second
-lever, which moved enum prose into parameter descriptions. It left only the handoff
-family awaiting a fresh decision. The decision above now closes that question.
+The decision above closes the only remaining question from the rejected August design: the handoff family. The review rejected the original four-family design and dropped its second lever, which moved enum prose into parameter descriptions. It had left only the handoff family awaiting a fresh decision.
 
 The review recorded about 4,220 tokens for the full surface and about 736 tokens
 saved by a four-family collapse. Those replace the draft's unmeasured claims of
@@ -76,11 +74,7 @@ directions, search kinds and edge kinds no longer silently fall through. Invalid
 graph formats fail before an index rebuild. The current
 [MCP/CLI architecture](../architecture/mcp-cli-parity.md) describes that behavior.
 
-The original draft proposed wrapping handoff scan's list in an object, optional
-parameters validated by action, skill renames and a possible one-release name
-migration. None is required now: the explicit handoff tools retain their distinct
-arguments, confirmation rules and list/object return shapes. A future consolidation
-proposal must measure retained descriptions and plan a tested client migration.
+None of the original draft's remaining proposals is required now. It proposed wrapping handoff scan's list in an object. It also proposed optional parameters validated by action, skill renames and a possible one-release name migration. The explicit handoff tools retain their distinct arguments, confirmation rules and list/object return shapes. A future consolidation proposal must measure retained descriptions and plan a tested client migration.
 
 ## Supersedes / Superseded-by
 
@@ -91,6 +85,6 @@ This decision resolves the handoff-only question left open in the [retained cons
 - Old path: `docs/specs/2026-08-08-mcp-tool-surface-consolidation-design.md`
 - Outcome: superseded; the four-family collapse was rejected, and the fresh handoff-only decision keeps seven explicit tools.
 - Superseded by: this decision and [MCP/CLI architecture](../architecture/mcp-cli-parity.md).
-- Removal commit: pending until the deletion commit is created.
+- Removal commit: `4b5edf3e666e0070c65f7233d5ac265535ed6851`.
 - Rationale kept: Retained consolidation rationale above; original proposal remains in Git history at `8272cbd`.
 - Remaining work: none from this proposal. Reopening requires a new measured proposal and compatible migration.
