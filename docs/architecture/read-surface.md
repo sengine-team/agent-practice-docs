@@ -40,7 +40,8 @@ with MCP and CLI at parity.
   `degraded_reason`. Intentional lexical retrieval is not a fallback. `hybrid`
   means the vector path contributed to ranking. The envelope retains its labels when
   results are empty, so callers can distinguish a degraded empty search from normal retrieval.
-  See [MCP / CLI parity](mcp-cli-parity.md).
+  This describes integration source. Installed 0.10.1 still returns the older
+  nullable-reason envelope; see [MCP / CLI parity](mcp-cli-parity.md).
 - **`get_doc` / `docgraph_show` body modes.** `body_mode = none | agent_index |
   headings | agent_index+headings | section` (with `heading`) | `range` (with
   `start_line`/`end_line`) | `full`. The parser gains a **heading substrate** so

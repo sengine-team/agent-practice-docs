@@ -72,8 +72,9 @@ incremental parse-cache build — are described in
 
 Nodes carry `status` (draft → active → implemented → retired) and
 `provenance`. Retired, superseded, abandoned, or stale nodes are not current
-truth; do not rely on them. `provenance: inferred` plus age over 30 days means
-legacy-unverified; require human-verified status.
+truth; do not rely on them. With workflow and legacy checks enabled, every
+inferred-live status is `legacy_unverified`, regardless of age. Verify and
+declare its status.
 
 ## Injected ground truth (authored, not synthesised)
 

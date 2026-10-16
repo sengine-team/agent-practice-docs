@@ -36,16 +36,21 @@ embedders, a torch-free backend) are surveyed in the
   (`src/docgraph/chunk.py`, `src/docgraph/embed.py`, BAAI/bge-m3, 1024-dim) and
   fuses per-doc scores with **normalized-weighted fusion**
   (`score = α·bm25_norm + (1-α)·vec_norm`, α=0.5) — deliberately **not** RRF.
-  `build_index` selects the backend at runtime from `embed.EMBED_AVAILABLE` and
-  falls back transparently to lexical when ML deps are absent.
+  When semantic indexing is requested, `build_index` selects the backend through
+  `embed.is_available(load=True)`. It falls back to lexical when embeddings are
+  unavailable, including when neither local ML dependencies nor a shared owner
+  can provide them.
 - **Single shared embedding daemon.** `src/docgraph/embed_daemon.py` is a
   per-user/device/model Unix-socket broker so parallel docgraph processes share
   one CUDA model instead of each loading their own. `DOCGRAPH_SEMANTIC_MODE`
   selects `daemon | inproc | disabled`; forced daemon mode fails loudly through
-  indexing/search; idle TTL unloads the model; readiness probes are no-ops;
-  startup is lock-guarded with stale-socket/metadata recovery. Failures degrade
-  honestly to lexical with `embeddings_available=false`. **Read-only commands
-  stay lexical** (proven by `tests/test_cli.py`, `tests/test_server.py`). The
+  indexing/search; idle TTL unloads the model. Status probes do not start or load
+  a model; explicit ensure/up operations can test readiness with an embedding.
+  Startup is lock-guarded with stale-socket/metadata recovery. Default-mode
+  failures can degrade to lexical, with the fallback reported separately from
+  on-disk vector availability. Status and inert graph reads avoid semantic
+  construction; MCP status preserves an existing hybrid binding. Search can use
+  hybrid retrieval (covered by `tests/test_cli.py`, `tests/test_server.py`). The
   daemon is reaped by recorded pid: a best-effort `os.waitpid(recorded_pid,
   WNOHANG)` (`_reap_recorded_daemon`) — never `-1`, so it cannot steal the
   children asyncio's own SIGCHLD watcher owns — runs from `ensure_daemon`

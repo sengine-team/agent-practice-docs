@@ -45,9 +45,10 @@ retirement tombstones in [decisions](../context/decisions.md).
 
 ## Retrieval & semantic stack
 
-Lexical-by-default (SQLite FTS5 + BM25), with an optional hybrid backend that adds
-sqlite-vec chunk vectors (bge-m3, 1024-dim) and fuses per-doc scores with
-normalized-weighted fusion. A shared embedding daemon brokers one model across
+The dependency-free baseline uses SQLite FTS5 and BM25. Search requests semantic
+retrieval by default and selects the optional hybrid backend when embeddings are
+available. It adds sqlite-vec chunk vectors (bge-m3, 1024-dim) and fuses per-doc
+scores with normalized-weighted fusion. A shared embedding daemon brokers one model across
 processes on the configured CPU or CUDA device. Status reports backend binding
 and on-disk embedding availability honestly (torch-free). It surfaces serving
 fallbacks instead of degrading silently. Detail:

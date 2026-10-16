@@ -139,17 +139,17 @@ lives in [completion-gate](completion-gate.md).
 ## Field-conflict detection
 
 `src/docgraph/conflicts.py` `detect_field_conflicts` flags when the Agent Index
-and frontmatter disagree on `status`/`kind`/`level`/`last_verified`.
-`status`/`kind` compare by normalized scalar; `level` compares as a token **set**
+and frontmatter disagree on `status`/`kind`/`level`/`last_verified`/`audience`.
+`status`/`kind`/`audience` compare by normalized scalar; `level` compares as a token **set**
 (`_level_set`), so `C1-C2` == `C1, C2` and an inverted `C2-C1` == `C1-C2` are not
 conflicts; `last_verified` compares by parsed calendar date with a
 `date`→`datetime` ISO fallback (`_parse_temporal`), so the same instant in two
 formats (`2026-06-26` vs `2026-06-26T00:00:00`) is not a conflict while genuinely
-different or unparseable dates still surface. Dead `status` values
-(`retired`/`superseded`/`abandoned`) are excluded, because the retirement writer
-rewrites only the Agent Index status row and intentionally leaves frontmatter
-stale — without the exclusion every retired doc would emit a perpetual,
-meaningless conflict. Surfaced as a node `parse_warning` and an advisory
+different or unparseable dates still surface. A status mismatch is excluded when
+either declaration is `retired`, `superseded` or `abandoned`. Historical documents
+can retain those mismatches; the current retirement writer updates both metadata
+sources. Other supported field mismatches still surface. Conflicts appear as a
+node `parse_warning` and an advisory
 `field_conflict` finding in `check` and `index_health`; the finding's `target`
 carries the field name so per-`(path, field)` baseline issue-ids stay unique, and
 `Node.field_conflicts` is computed in-memory only (not a DB column, which would

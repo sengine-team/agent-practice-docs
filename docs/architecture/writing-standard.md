@@ -89,8 +89,8 @@ defaults to `agent-index`.
 Nothing in `src/` passes `inbound_slugs`. The CLI and the MCP tool both leave it
 unset deliberately, and say so in their docstrings. `compute_frozen_regions` is
 graph-free by design, and resolving inbound links would make it depend on the
-index. The MCP shape hard-codes it false; the CLI shape omits the kind. Only a
-direct library call can produce one.
+index. Both JSON surfaces include `linked_heading: false`; CLI text lists only
+active kinds. Only a direct library call can produce a linked-heading region.
 
 ## Two scopes: the standard alone, or the standard plus the freeze contract
 
