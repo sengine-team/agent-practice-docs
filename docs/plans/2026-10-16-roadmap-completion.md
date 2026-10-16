@@ -112,13 +112,13 @@ Execution began at master commit `6e7fde8`. Verified source work is now merged t
 
 ## Task 5 — Reconcile every remaining proposal and conditional defect
 
-**Files:** intent map, tool-consolidation draft, self-spec, discovery and lifecycle configuration/code/tests.
+**Files:** intent map, [handoff-family decision](../decisions/2026-10-16-handoff-tool-family.md), tool-consolidation draft, self-spec, discovery and lifecycle configuration/code/tests.
 
 **Interfaces:** current tool contracts, abandonment subject mapping, temporal comparison and daemon process lifecycle.
 
 **Steps:**
 
-- [ ] Resolve the handoff-family consolidation proposal using its corrected estimates and explicit tested tool-name contract.
+- [x] Resolve the handoff-family consolidation proposal using its corrected estimates and explicit tested tool-name contract. The October 16 decision retains the seven explicit tools and closes the handoff-only proposal without a rename.
 - [x] Resolve the minimal self-spec placeholder against the current architecture map.
 - [x] Fix the spec template and scaffold override path that emit unsupported `accepted` lifecycle status. Keep acceptance evidence separate from lifecycle metadata.
 - [ ] Audit cross-worktree sharing, per-document subject mapping, non-zero-padded dates and zero-window reaping against their stated triggers and accepted decisions.
