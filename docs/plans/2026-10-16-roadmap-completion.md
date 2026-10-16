@@ -29,7 +29,7 @@ Finish the remaining Docgraph roadmap and verify each requirement against curren
 
 Build on the current graph, lexical/vector retrieval, shared embedding daemon and governed Markdown. Keep live document retrieval separate from raw memory and historical content. Source integration, release publication, installed packages and loaded processes need separate evidence.
 
-Execution began at master commit `6e7fde8`. Verified source work is now merged through `cf87fe8`. It includes the memory configuration/import foundation and external file-URI analysis. Its final serial suite passed 1,355 tests with three skipped. The scoped memory index, public commands and promotion flow remain unbuilt. CPU deployment history is merged, but changed source behavior is not yet deployed. The installed 0.10.1 host runtime still uses the older nullable-reason envelope and skips file-URI analysis.
+Execution began at master commit `6e7fde8`. Verified source work is now merged through `f3754d9`. It includes the memory configuration/import foundation, private scoped index and retrieval core, external file-URI analysis, configured abandonment subject paths, and benchmark tools. Its final serial suite passed 1,399 tests, with three opt-in semantic tests skipped. Matching CLI/MCP operations now provide memory status, reindex, search, show, and bounded cited wakeup in source. Promotion remains unbuilt. CPU deployment history is merged, but the changed source behavior is not yet deployed. The installed 0.10.1 host runtime still uses the older nullable-reason envelope and skips file-URI analysis.
 
 ## Tech Stack
 
@@ -91,7 +91,7 @@ Execution began at master commit `6e7fde8`. Verified source work is now merged t
 
 - [x] Resolve memory profile identity, repo identity/storage, import formats and evidence requirements in the memory V1 design.
 - [x] Write and review the memory V1 spec, then record an accepted spec or explicit build decision before implementation. The October 16 design records the reviewed build decision; implementation remains open.
-- [ ] Deliver the accepted scoped V1 requirements: read-only source indexing; search/show/status/reindex; bounded cited wakeup; promotion plan/apply; shared semantic core; separate memory tables. The reviewed configuration, repo-identity and bounded read-only import foundation is merged at `c147412`; the index and public surfaces remain open.
+- [ ] Deliver the accepted scoped V1 requirements: read-only source indexing; search/show/status/reindex; bounded cited wakeup; promotion plan/apply; shared semantic core; separate memory tables. The foundation is merged at `c147412` and private index/retrieval core at `f553efd`. Sixteen dedicated core tests pass. Five public CLI/MCP operations and bounded cited wakeup are merged at `f3754d9`, with real transport payload and scope tests. Promotion remains unbuilt.
 - [ ] Preserve the V1 exclusions: no automatic conversation capture, second graph engine or unsolicited memory writes.
 - [ ] Resolve Git history ref scope, changed snapshots versus full presence, cost limits, unreachable objects, garbage collection and deleted-content privacy before implementation.
 - [ ] Determine whether the history proposal's conditional product goal is active under the owner's roadmap request. Preserve the decision and evidence; implement the agreed scope if active.
@@ -104,7 +104,7 @@ Execution began at master commit `6e7fde8`. Verified source work is now merged t
 
 **Steps:**
 
-- [ ] Build the specified 30–50-query relevance set and measure recall@k and nDCG@10.
+- [x] Build the specified 30–50-query relevance set and measure recall@k and nDCG@10. The 40-query reviewed pooled dataset has 64 positive judgments and a fresh CPU baseline. All 508 vector identities and all 40 hybrid raw/public replays match. Labels remain provisional, not human gold or exhaustive judgments.
 - [ ] Compare the named reranking candidates against added latency on this corpus.
 - [ ] Compare Qwen3-Embedding-0.6B and EmbeddingGemma-300M against bge-m3, with and without reranking.
 - [ ] Test the proposed torch-free backend for quality, memory, startup and installation cost.

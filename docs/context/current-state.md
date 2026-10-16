@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-25
-Last verified: 2026-08-28
+Last verified: 2026-10-16
 Kind: process
 Level: I1
 ---
@@ -14,13 +14,23 @@ Level: I1
 - **Kind:** process
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-08-28
+- **Last verified:** 2026-10-16
 - **Read when:** starting any session in this repo, to learn what matters now,
   what is in flight, and where the risk is.
 - **Search terms:** current state, operational digest, in-flight work, release
   status, red tests, stale areas.
 
 ## What matters now
+
+Source is merged into local master through `f3754d9`. The final serial suite passed 1,399 tests with three opt-in semantic tests skipped. Lint, formatting, types and independent reviews passed. Installed host and CPU runtime remain 0.10.1; this source checkpoint is not a release or fleet rollout.
+
+The private memory core now indexes declared Markdown sources and provides scoped internal search, show and status operations. It shares vector and fusion helpers with document retrieval. Its 16 dedicated tests cover namespace flooding, source rebinding, embedding failures, atomic model rebuilds, writer locking and committed reader snapshots. Five matching CLI/MCP operations—status, reindex, search, show and bounded cited wakeup—are merged at `f3754d9`. Real CLI and MCP tests verify their payloads, scope and error responses. Promotion planning, apply and recovery remain unbuilt.
+
+The [retrieval baseline](../research/2026-10-16-real-corpus-retrieval-baseline.md) now includes a fresh run of the 40-query reviewed pooled dataset. All 508 vector identities match, and a separate process reproduced all 40 raw and public hybrid controls. The labels remain provisional. Candidate model comparisons and daemon-protocol trials remain open. The [handoff decision](../decisions/2026-10-16-handoff-tool-family.md) retains the seven explicit tools. Configured abandonment subject paths now take effect in source.
+
+Continue the [roadmap](../plans/2026-10-16-roadmap-completion.md), including host-consumer verification, conditional-history adjudication, model trials, promotion, documentation lifecycle work and a new immutable rollout. Earlier snapshots below preserve evidence and unresolved audit inputs; they do not establish the current installed state.
+
+### Historical verification snapshots
 
 - **The remaining roadmap is now an active execution goal.** The
   [roadmap plan](../plans/2026-10-16-roadmap-completion.md) tracks the full scope.
@@ -202,6 +212,10 @@ Level: I1
 
 ## In-flight work
 
+Current work is memory promotion planning, apply and recovery, plus baseline-reranker comparisons on `feat/baseline-rerank-trials`. The public memory surface is merged; remaining source work stays isolated from master. The earlier entries below remain audit inputs until the roadmap reconciles their obligations.
+
+### Earlier in-flight notes
+
 - **Client and local MCP no longer hold the shared uv cache lock, but the cache is
   still not prunable.** Client and local plugin manifests now name an installed
   console script by absolute path instead of `uv run` / `uvx`, so no uv process
@@ -288,6 +302,10 @@ Level: I1
   The bet is closed in [intent-map](intent-map.md).
 
 ## Tests / risk
+
+The current source gate is 1,399 passed and three opt-in semantic tests skipped at `f3754d9`. Real capture caught a missing sqlite-vec load that synthetic ordinary-table fixtures missed; the fix now has real virtual-table coverage. Private daemons started by the final test runs were stopped after their own identities were checked. The shared CPU owner was preserved.
+
+### Earlier risk notes
 
 - Test suite lives under `tests/` (e.g. `test_hybrid.py`, `test_embed_daemon.py`,
   `test_doc_retire.py`, `test_search.py`, `test_cli.py`, `test_server.py`,

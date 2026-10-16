@@ -26,7 +26,7 @@ Measure lexical and hybrid retrieval on this repository before testing model rep
 
 ## Method
 
-The runner evaluated 40 hand-authored task queries against 37 indexed documents at commit `6be18c095013fbd421154806dea6d1c88498fe9c`. Each query in that run named one primary target with relevance grade three. Those were sparse draft judgments, not exhaustive relevance labels or observed usage logs. Other documents that answer a query remained unjudged. The follow-up below records a revised dataset; the saved baseline metrics still use the original labels.
+The original runner evaluated 40 hand-authored task queries against 37 indexed documents at commit `6be18c095013fbd421154806dea6d1c88498fe9c`. Each query in that run named one primary target with relevance grade three. Those were sparse draft judgments, not exhaustive relevance labels or observed usage logs. Other documents that answer a query remained unjudged. The follow-up below records the revised dataset and its separate fresh baseline. The original saved metrics retain the original labels.
 
 Both modes used the same config and corpus. The lexical mode used SQLite FTS5. Hybrid used the existing shared-CPU daemon with BAAI/bge-m3, revision `5617a9f61b028005a4858fdac845db406aefb181`, and 1,024-dimensional vectors. Connect-only mode and offline settings prevented a private owner or model download. The production service and packages were unchanged.
 
@@ -37,6 +37,8 @@ Index databases were isolated from the live `.docgraph` database. The corpus, da
 The model owner was already resident. Build timing measures a fresh scratch index, including document encoding, rather than cold model startup. Latencies are single-run measurements on an active machine. The frozen corpus remains available in a detached worktree. Its commit, clean state, 37 paths and content hash match the measured corpus.
 
 ## Evidence
+
+### Original single-target run
 
 The [raw comparison](data/2026-10-16-retrieval-baseline-6be18c0.json) preserves per-query rankings, labels, response health, latency and provenance. The [diagnostic control](data/2026-10-16-retrieval-diagnostics-6be18c0.json) records complete vector coverage, the pinned control procedure and per-query candidates with scores and exclusion reasons. It also preserves the original and replayed public paths, their equality checks, and public and control metrics for each query.
 
@@ -57,6 +59,28 @@ Public-search median latency was 1.008 ms for lexical and 52.651 ms for hybrid. 
 
 All 40 positive targets carried stale metadata. `search_docs_with_report` sorts hits with no exclusion reason before hits with an exclusion reason, including staleness. Newer overview and planning documents therefore precede older primary targets even when the backend scores favor those targets. The control isolates that ordering step; it does not change the public behavior.
 
+### Reviewed pooled run
+
+The revised 40-query dataset was evaluated against the same clean frozen commit and 37-document corpus. The [new public baseline](data/2026-10-16-retrieval-baseline-reviewed-pooled-6be18c0.json), [hybrid diagnostic](data/2026-10-16-retrieval-diagnostics-reviewed-pooled-6be18c0.json) and [saved query vectors](data/2026-10-16-retrieval-query-vectors-reviewed-pooled-6be18c0.json) are separate immutable evidence files. Both public modes served all 40 queries without degradation. The diagnostic verifies exactly 508 expected metadata/vector IDs, with none missing or unexpected. A separate process replayed all 40 raw and public hybrid rankings from those saved vectors.
+
+| Surface | Mode | Recall@1 | Recall@5 | Recall@10 | nDCG@10 |
+|---|---|---:|---:|---:|---:|
+| Public search | Lexical | 0.096 | 0.333 | 0.829 | 0.392 |
+| Public search | Hybrid | 0.096 | 0.421 | 0.925 | 0.428 |
+| Backend control | Hybrid | 0.479 | 0.854 | 0.938 | 0.775 |
+
+The revised run retains the provisional label scope described below. Its metrics are not an improvement claim over the original run: the judgments changed, and query `dg013` changed. The hybrid scratch build took 443.075 seconds and lexical took 0.330 seconds on the active host. These are not cold-model or controlled hardware timings. The capture records original query-encoding observations; later replay performs no inference and supplies no fresh encoding timing.
+
+Two initial scratch attempts failed before producing a completed baseline report. The first omitted the installed launcher's four-document request limit and timed out during embedding. The next failed availability checking while the shared owner was busy. Their partial scratch indexes were preserved. After the owner returned to idle and its pinned CPU model was verified, a new scratch run completed with the four-document limit. Evaluation and capture used offline, connect-only CPU settings; they did not restart the shared owner or start a private evaluation owner.
+
+The first diagnostic capture then exposed a missing sqlite-vec load. It stopped before inference or receipt publication. Source commit `5ed89fa` fixes that connection and adds real virtual-table regressions. Its final serial gate passed 1,394 tests with three opt-in semantic tests skipped. Lint, formatting, types and focused independent review passed. Capture then completed, and its input hashes remained unchanged.
+
+- Revised dataset SHA-256: `9b4c0be0d44a98f0b28de035e121fd6f05b4c7c109a67e6c61b3b2409953173f`.
+- New public report SHA-256: `34e43e256ed282d8f53448ead8915e1682eee18511ab64aa5c520f9cbc79a556`.
+- Hybrid diagnostic SHA-256: `4e135a8337e6bb4b2c61927d7467072b215d8dc84c392ecdd32c4f5cf98212aa`.
+- Query-vector receipt SHA-256: `0f712c170e63f320c9da8f10ebe2639ca7e712aa3e7a2f3e8c1225f48155383a`.
+- Read-only index SHA-256: `a8323745b97640851b03f15697914c606f21dec9ae7b4aa6c4c25f446e1c6467`.
+
 ## Conclusions
 
 Hybrid improved primary-target recall on this draft set. The larger difference between public and control rows comes from lifecycle ordering. Neither observation proves that a reader received a bad answer: newer overview documents can be relevant, and the current labels may score them as zero.
@@ -69,11 +93,11 @@ An independent AI reviewer checked the 40 queries against the frozen corpus. The
 
 The review also corrected query `dg013` to ask about untracked Markdown when `index_untracked` is false. The default includes unignored untracked files. The author checked every proposed addition against its cited frozen section. The author reduced four proposed grades because the text gave only part of an answer or described the older response contract. Focused recheck found no actionable findings. The 19 evaluation-runner tests passed with the revised dataset.
 
-The revised dataset SHA-256 is `9b4c0be0d44a98f0b28de035e121fd6f05b4c7c109a67e6c61b3b2409953173f`. The `draft-reviewed-pooled-v1` label retains provisional status. This is an AI-reviewed pool of relevant documents, not human gold labels or exhaustive judgments over every query/document pair. The original dataset remains in the frozen worktree. The raw report and diagnostic control above remain unchanged. Their metrics must not be attributed to the revised labels. A fresh baseline is required, including retrieval for the changed query.
+The revised dataset SHA-256 is `9b4c0be0d44a98f0b28de035e121fd6f05b4c7c109a67e6c61b3b2409953173f`. The `draft-reviewed-pooled-v1` label retains provisional status. This is an AI-reviewed pool of relevant documents, not human gold labels or exhaustive judgments over every query/document pair. The original dataset remains in the frozen worktree. The original raw report and diagnostic control remain unchanged. Their metrics must not be attributed to the revised labels. The separate reviewed pooled run above supplies the required fresh baseline, including retrieval for the changed query.
 
 ## Next steps
 
-1. Rerun the baseline with the reviewed pooled labels. Retain their provisional scope and review further alternatives when evidence warrants them.
+1. Use the completed reviewed pooled baseline as the control. Retain its provisional scope and review further alternatives when evidence warrants them.
 2. Preserve the frozen corpus and retain both public-search and backend-control measurements for model comparisons.
 3. Trial Qwen3-Reranker-0.6B and bge-reranker-v2-m3, then the named embedding alternatives and a torch-free backend. The Qwen/BGE checkpoints are cached at pinned revisions. Later CPU-only llama.cpp interface checks succeeded for both rerankers, Qwen embedding and a public Q8 EmbeddingGemma GGUF. Those checks establish interface operation, not corpus quality, controlled latency or Docgraph daemon integration.
 4. Record measured quality, added latency, memory, startup and installation costs. Coordinate accepted deployment changes through the release plan.

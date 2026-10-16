@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-25
-Last verified: 2026-08-28
+Last verified: 2026-10-16
 Kind: process
 Level: I1
 ---
@@ -14,7 +14,7 @@ Level: I1
 - **Kind:** process
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-08-28
+- **Last verified:** 2026-10-16
 - **Read when:** deciding what to build next, or checking whether a direction is
   active, deferred, rejected, blocked, or needs an owner decision.
 - **Search terms:** intent map, active bets, deferred work, rejected directions,
@@ -27,6 +27,16 @@ The owner requested completion of the remaining roadmap on 2026-10-16. The
 host verification, memory/history proposals, retrieval experiments, rollout and
 final closure. Historical shipped entries below are evidence to reconcile, not
 proof that the remaining work is finished.
+
+### Verified source checkpoint on 2026-10-16
+
+The accepted [memory V1 design](../specs/2026-10-16-scoped-memory-v1.md) is under implementation. Its private indexing and retrieval core, five matching CLI/MCP operations and bounded cited wakeup are merged through `f3754d9`. Evidence-backed promotion remains unbuilt. No automatic memory capture or source rewriting was added.
+
+The [retrieval baseline](../research/2026-10-16-real-corpus-retrieval-baseline.md) has 40 reviewed pooled queries, a fresh CPU run and exact raw/public hybrid replay. Its labels remain provisional. Named model comparisons, daemon-protocol serving evidence and a measured replacement decision remain required. Installed runtime is still 0.10.1.
+
+The [handoff-family decision](../decisions/2026-10-16-handoff-tool-family.md) closes the handoff-only consolidation question by retaining the seven explicit tools. The earlier entries remain evidence for the final lifecycle audit, including their original unresolved conditions.
+
+### Earlier bet records
 
 - **Portable discovery and a semantic index that never loses a vector** (`implemented`,
   2026-08-29 → 2026-08-30) — one release closing both halves of the 2026-08-29 issue: the
@@ -207,6 +217,7 @@ proof that the remaining work is finished.
   spec. Config-narrowable `subject_paths` + advisory, human-gated triage mitigate
   it; a narrower per-doc subject map is unbuilt. (From the retired abandonment-
   detection spec's Adversarial Review.)
+  Source commit `3407605` now makes configured `subject_paths` effective for both velocity and churn. Previously the field was accepted but ignored. This repairs the stated mitigation; it does not build per-document mapping or update installed consumers.
 - **`last_verified` non-zero-padded-date false-positive** — `_parse_temporal`
   parses only ISO dates, so a non-zero-padded value (`2026-6-26`) falls back to raw
   scalar comparison and can false-positive a `field_conflict` against `2026-06-26`.
@@ -226,6 +237,8 @@ proof that the remaining work is finished.
   normalized-weighted fusion (`score = α·bm25_norm + (1-α)·vec_norm`, α=0.5).
   See [architecture](../architecture/docgraph-engine.md) § Retrieval & semantic
   stack ("deliberately **not** RRF").
+
+- **Single action-dispatched handoff tool** — rejected by the [October 16 decision](../decisions/2026-10-16-handoff-tool-family.md). Retain the tested seven-tool contract; reopening requires measured client benefit and a compatible tested migration.
 
 ## CPU integration on 2026-10-16
 
