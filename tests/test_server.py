@@ -31,6 +31,11 @@ if TYPE_CHECKING:
 
 ROOT_SRC = Path(__file__).resolve().parents[1] / "src"
 CANONICAL_MCP_TOOLS = {
+    "docgraph_memory_status",
+    "docgraph_memory_reindex",
+    "docgraph_memory_search",
+    "docgraph_memory_show",
+    "docgraph_memory_wakeup",
     "docgraph_search",
     "docgraph_neighbors",
     "docgraph_show",

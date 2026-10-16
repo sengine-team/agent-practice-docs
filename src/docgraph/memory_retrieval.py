@@ -75,6 +75,16 @@ class MemoryEntryView:
     original_text: str
 
 
+@dataclass(frozen=True)
+class MemoryWakeupEntry:
+    """A scoped memory entry and its descriptive date metadata for wakeup packets."""
+
+    citation: MemoryCitation
+    original_text: str
+    last_verified: str | None
+    expires_at: str | None
+
+
 class MemoryRetrieval:
     """Read-only profile retrieval; content is selected only after namespaces resolve."""
 
@@ -210,6 +220,50 @@ class MemoryRetrieval:
             if not isinstance(body, str):
                 raise MemoryRetrievalError("memory entry body is malformed")
             return MemoryEntryView(citation, body)
+        finally:
+            connection.close()
+
+    def wakeup_entries(
+        self,
+        *,
+        request: MemoryScopeRequest = MemoryScopeRequest(),
+        current_repo_id: str | None,
+    ) -> tuple[MemoryWakeupEntry, ...]:
+        """Return all active entries in selected namespaces for bounded wakeup assembly."""
+        _validate_scope_request(request, current_repo_id)
+        connection = self._open_reader()
+        if connection is None:
+            return ()
+        try:
+            namespaces = _resolve_namespaces(connection, self.index, request, current_repo_id)
+            if not namespaces:
+                return ()
+            rows = connection.execute(
+                "SELECT e.entry_id, e.source_id, e.source_path, n.scope, n.scope_id, e.memory_type, "
+                "e.content_hash, e.observed_mtime_ns, COALESCE((SELECT p.state FROM memory_promotions p "
+                "WHERE p.entry_id=e.entry_id ORDER BY p.created_ns DESC LIMIT 1), 'unpromoted'), "
+                "e.original_text, e.last_verified, e.expires_at "
+                "FROM memory_entries e JOIN memory_namespaces n ON n.namespace_id=e.namespace_id "
+                f"WHERE e.namespace_id IN ({_placeholders(len(namespaces))}) "
+                f"AND ({_active_source_predicate(self.index, len(self.index.profile.sources))})",
+                [*namespaces, *_active_source_parameters(self.index)],
+            ).fetchall()
+            entries: list[MemoryWakeupEntry] = []
+            for row in rows:
+                citation = _citation_from_row(row[:9])
+                original_text = row[9]
+                last_verified = row[10]
+                expires_at = row[11]
+                if not isinstance(original_text, str):
+                    raise MemoryRetrievalError("memory wakeup body is malformed")
+                if last_verified is not None and not isinstance(last_verified, str):
+                    raise MemoryRetrievalError("memory verification metadata is malformed")
+                if expires_at is not None and not isinstance(expires_at, str):
+                    raise MemoryRetrievalError("memory expiry metadata is malformed")
+                entries.append(
+                    MemoryWakeupEntry(citation, original_text, last_verified, expires_at)
+                )
+            return tuple(entries)
         finally:
             connection.close()
 

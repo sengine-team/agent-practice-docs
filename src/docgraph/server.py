@@ -582,6 +582,124 @@ def build_server(repo: Path) -> FastMCP:
     lazy_tools = LazyTools(repo)
 
     @mcp.tool()
+    def docgraph_memory_status(
+        profile: str | None = None, config: str | None = None, repo: str | None = None
+    ) -> McpObject:
+        """Report private memory index metadata without scanning sources or loading a model."""
+        from docgraph.memory_service import memory_service
+
+        return _as_mcp_object(
+            memory_service(
+                "status",
+                repo=resolve_repo(repo, default=lazy_tools.repo),
+                profile_name=profile,
+                config_path=Path(config) if config else None,
+            )
+        )
+
+    @mcp.tool()
+    def docgraph_memory_reindex(
+        profile: str | None = None, config: str | None = None, repo: str | None = None
+    ) -> McpObject:
+        """Reindex explicitly configured private Markdown memory sources."""
+        from docgraph.memory_service import memory_service
+
+        return _as_mcp_object(
+            memory_service(
+                "reindex",
+                repo=resolve_repo(repo, default=lazy_tools.repo),
+                profile_name=profile,
+                config_path=Path(config) if config else None,
+            )
+        )
+
+    @mcp.tool()
+    def docgraph_memory_search(
+        query: str,
+        profile: str | None = None,
+        config: str | None = None,
+        scope: str = "repo",
+        repo_id: str | None = None,
+        limit: int = 10,
+        repo: str | None = None,
+    ) -> McpObject:
+        """Search private memory in the selected user/repository namespace."""
+        from docgraph.memory_service import memory_service
+
+        return _as_mcp_object(
+            memory_service(
+                "search",
+                repo=resolve_repo(repo, default=lazy_tools.repo),
+                profile_name=profile,
+                config_path=Path(config) if config else None,
+                scope=scope,
+                repo_id=repo_id,
+                query=query,
+                limit=limit,
+            )
+        )
+
+    @mcp.tool()
+    def docgraph_memory_show(
+        entry_id: str,
+        profile: str | None = None,
+        config: str | None = None,
+        scope: str = "repo",
+        repo_id: str | None = None,
+        repo: str | None = None,
+    ) -> McpObject:
+        """Return an original private memory body only within the selected namespace."""
+        from docgraph.memory_service import memory_service
+
+        return _as_mcp_object(
+            memory_service(
+                "show",
+                repo=resolve_repo(repo, default=lazy_tools.repo),
+                profile_name=profile,
+                config_path=Path(config) if config else None,
+                scope=scope,
+                repo_id=repo_id,
+                entry_id=entry_id,
+            )
+        )
+
+    @mcp.tool()
+    def docgraph_memory_wakeup(
+        profile: str | None = None,
+        config: str | None = None,
+        scope: str = "repo",
+        repo_id: str | None = None,
+        limit: int = 8,
+        max_characters: int = 6_000,
+        repo: str | None = None,
+    ) -> McpObject:
+        """Build a bounded, cited private-memory wakeup packet without a model."""
+        from docgraph.memory_service import memory_service
+
+        return _as_mcp_object(
+            memory_service(
+                "wakeup",
+                repo=resolve_repo(repo, default=lazy_tools.repo),
+                profile_name=profile,
+                config_path=Path(config) if config else None,
+                scope=scope,
+                repo_id=repo_id,
+                limit=limit,
+                max_characters=max_characters,
+            )
+        )
+
+    memory_surface_tools = (
+        docgraph_memory_status,
+        docgraph_memory_reindex,
+        docgraph_memory_search,
+        docgraph_memory_show,
+        docgraph_memory_wakeup,
+    )
+    if len(memory_surface_tools) != 5:
+        raise RuntimeError("memory surface registration is incomplete")
+
+    @mcp.tool()
     def docgraph_search(
         query: str,
         limit: int = 10,

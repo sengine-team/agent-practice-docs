@@ -1,0 +1,147 @@
+"""Shared command and MCP service for scoped private memory."""
+
+from __future__ import annotations
+
+from dataclasses import asdict
+from pathlib import Path
+from typing import Literal, Required, TypedDict
+
+from docgraph.backend import RetrievalReport
+from docgraph.memory_config import load_memory_config, select_memory_profile
+from docgraph.memory_identity import resolve_memory_repo_identity
+from docgraph.memory_retrieval import MemoryRetrieval, MemoryScopeRequest
+from docgraph.memory_store import DefaultMemoryEmbeddingTransport, MemoryIndex
+from docgraph.memory_wakeup import build_wakeup_packet
+
+MemoryOperation = Literal["status", "reindex", "search", "show", "wakeup"]
+
+
+class MemorySuccessEnvelope(TypedDict, total=False):
+    """The shared success envelope emitted by CLI and MCP memory operations."""
+
+    ok: Required[Literal[True]]
+    operation: Required[MemoryOperation]
+    status: object
+    repo_identity: object
+    result: object
+    results: object
+    packet: object
+    report: object
+
+
+class MemoryErrorEnvelope(TypedDict):
+    """The shared failure envelope emitted by CLI and MCP memory operations."""
+
+    ok: Literal[False]
+    operation: str
+    error: str
+    message: str
+
+
+MemoryEnvelope = MemorySuccessEnvelope | MemoryErrorEnvelope
+
+
+def memory_service(
+    operation: str,
+    *,
+    repo: Path,
+    profile_name: str | None,
+    config_path: Path | None,
+    scope: str = "repo",
+    repo_id: str | None = None,
+    query: str | None = None,
+    entry_id: str | None = None,
+    limit: int | None = None,
+    max_characters: int = 6_000,
+) -> MemoryEnvelope:
+    """Perform one memory operation and return its surface-neutral JSON envelope."""
+    try:
+        selected_operation = _parse_operation(operation)
+        config = load_memory_config(config_path)
+        profile = select_memory_profile(config, profile_name)
+        index = MemoryIndex(config, profile)
+        identity = resolve_memory_repo_identity(repo)
+        current_repo_id = identity.repo_id
+        if selected_operation == "status":
+            status = index.status()
+            return {
+                "ok": True,
+                "operation": selected_operation,
+                "status": asdict(status),
+                "repo_identity": {
+                    "repo_id": identity.repo_id,
+                    "path_dependent": identity.path_dependent,
+                    "method": identity.method,
+                    "explanation": (
+                        "repository identity uses its local Git common-directory path; "
+                        "set [memory].repo_id in docgraph.toml to make it portable"
+                        if identity.path_dependent
+                        else "repository identity derives from configured repository identity inputs"
+                    ),
+                },
+            }
+        if selected_operation == "reindex":
+            result = index.reindex(DefaultMemoryEmbeddingTransport())
+            return {"ok": True, "operation": selected_operation, "result": asdict(result)}
+        retrieval = MemoryRetrieval(index)
+        if scope == "repo":
+            request = MemoryScopeRequest("repo", repo_id)
+        elif scope == "user":
+            request = MemoryScopeRequest("user", repo_id)
+        elif scope == "all":
+            request = MemoryScopeRequest("all", repo_id)
+        else:
+            raise ValueError("memory scope must be repo, user, or all")
+        if selected_operation == "search":
+            if query is None:
+                raise ValueError("memory search requires a query")
+            search_limit = 10 if limit is None else limit
+            result = retrieval.search(
+                query, request=request, current_repo_id=current_repo_id, limit=search_limit
+            )
+            return {"ok": True, "operation": selected_operation, "results": asdict(result)}
+        if selected_operation == "wakeup":
+            wakeup_limit = 8 if limit is None else limit
+            packet = build_wakeup_packet(
+                retrieval,
+                request=request,
+                current_repo_id=current_repo_id,
+                limit=wakeup_limit,
+                max_characters=max_characters,
+            )
+            return {
+                "ok": True,
+                "operation": selected_operation,
+                "packet": asdict(packet),
+                "report": asdict(RetrievalReport("lexical", False)),
+            }
+        if entry_id is None:
+            raise ValueError("memory show requires an entry id")
+        result = retrieval.show(entry_id, request=request, current_repo_id=current_repo_id)
+        return {
+            "ok": True,
+            "operation": selected_operation,
+            "result": asdict(result) if result else None,
+            "report": asdict(RetrievalReport("lexical", False)),
+        }
+    except Exception as exc:
+        return {
+            "ok": False,
+            "operation": operation,
+            "error": exc.__class__.__name__,
+            "message": str(exc),
+        }
+
+
+def _parse_operation(operation: str) -> MemoryOperation:
+    if operation == "status":
+        return "status"
+    if operation == "reindex":
+        return "reindex"
+    if operation == "search":
+        return "search"
+    if operation == "show":
+        return "show"
+    if operation == "wakeup":
+        return "wakeup"
+    raise ValueError(f"unsupported memory operation: {operation}")

@@ -81,12 +81,112 @@ doc_retirer_app = typer.Typer(help="Plan and apply document retirement workflows
 handoff_app = typer.Typer(help="Session-continuity handoff docs (docs/handoff/).")
 doctor_app = typer.Typer(help="Read-only repository diagnostics.")
 writing_app = typer.Typer(help="Writing standard, freeze contract, and verification.")
+memory_app = typer.Typer(help="Private, scoped read-only memory retrieval.")
 app.add_typer(migrate_app, name="migrate-docs")
 app.add_typer(embed_daemon_app, name="embed-daemon")
 app.add_typer(doc_retirer_app, name="doc-retirer")
 app.add_typer(handoff_app, name="handoff")
 app.add_typer(doctor_app, name="doctor")
 app.add_typer(writing_app, name="writing")
+app.add_typer(memory_app, name="memory")
+
+
+def _memory_output(
+    operation: str,
+    repo: Path,
+    profile: str | None,
+    config: Path | None,
+    scope: str = "repo",
+    repo_id: str | None = None,
+    query: str | None = None,
+    entry_id: str | None = None,
+    limit: int = 10,
+    max_characters: int = 6_000,
+) -> None:
+    from docgraph.memory_service import memory_service
+
+    typer.echo(
+        _json.dumps(
+            memory_service(
+                operation,
+                repo=repo,
+                profile_name=profile,
+                config_path=config,
+                scope=scope,
+                repo_id=repo_id,
+                query=query,
+                entry_id=entry_id,
+                limit=limit,
+                max_characters=max_characters,
+            ),
+            indent=2,
+        )
+    )
+
+
+@memory_app.command("status")
+def memory_status(
+    repo: Path = Path("."),
+    profile: str | None = typer.Option(None, "--memory-profile", "--profile"),
+    config: Path | None = typer.Option(None, "--memory-config", "--config"),
+) -> None:
+    _memory_output("status", repo, profile, config)
+
+
+@memory_app.command("reindex")
+def memory_reindex(
+    repo: Path = Path("."),
+    profile: str | None = typer.Option(None, "--memory-profile", "--profile"),
+    config: Path | None = typer.Option(None, "--memory-config", "--config"),
+) -> None:
+    _memory_output("reindex", repo, profile, config)
+
+
+@memory_app.command("search")
+def memory_search(
+    query: str,
+    repo: Path = Path("."),
+    profile: str | None = typer.Option(None, "--memory-profile", "--profile"),
+    config: Path | None = typer.Option(None, "--memory-config", "--config"),
+    scope: str = "repo",
+    repo_id: str | None = None,
+    limit: int = 10,
+) -> None:
+    _memory_output("search", repo, profile, config, scope, repo_id, query, limit=limit)
+
+
+@memory_app.command("show")
+def memory_show(
+    entry_id: str,
+    repo: Path = Path("."),
+    profile: str | None = typer.Option(None, "--memory-profile", "--profile"),
+    config: Path | None = typer.Option(None, "--memory-config", "--config"),
+    scope: str = "repo",
+    repo_id: str | None = None,
+) -> None:
+    _memory_output("show", repo, profile, config, scope, repo_id, entry_id=entry_id)
+
+
+@memory_app.command("wakeup")
+def memory_wakeup(
+    repo: Path = Path("."),
+    profile: str | None = typer.Option(None, "--memory-profile", "--profile"),
+    config: Path | None = typer.Option(None, "--memory-config", "--config"),
+    scope: str = "repo",
+    repo_id: str | None = None,
+    limit: int = 8,
+    max_characters: int = 6_000,
+) -> None:
+    _memory_output(
+        "wakeup",
+        repo,
+        profile,
+        config,
+        scope,
+        repo_id,
+        limit=limit,
+        max_characters=max_characters,
+    )
 
 
 class WritingScope(str, enum.Enum):
