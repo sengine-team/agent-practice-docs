@@ -538,7 +538,17 @@ def test_abandonment_uses_configured_subject_paths(
         (repo / "src" / "seed.py").write_text(f"x = {number + 2}\n", encoding="utf-8")
         subprocess.run(["git", "add", "src/seed.py"], cwd=repo, check=True, capture_output=True)
         subprocess.run(
-            ["git", "commit", "-q", "-m", f"subject change {number}"],
+            [
+                "git",
+                "-c",
+                "user.email=t@t",
+                "-c",
+                "user.name=t",
+                "commit",
+                "-q",
+                "-m",
+                f"subject change {number}",
+            ],
             cwd=repo,
             check=True,
             capture_output=True,
