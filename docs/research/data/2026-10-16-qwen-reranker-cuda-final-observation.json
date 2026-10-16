@@ -1,0 +1,54 @@
+{
+  "timestamp": "2026-10-16T19:36:53.474313+00:00",
+  "status": "measured",
+  "report": "/mnt/work/projects/.docgraph-retrieval-eval/20261016-reviewed-pooled-6be18c0/bge-qwen-rerank-cuda-reviewed-pooled-6be18c0.json",
+  "report_sha256": "69bfb12dd7c4ed730e4099e8661e5defe2bac0fca4d7ee50760b83401b1ce246",
+  "query_count": 40,
+  "latency_ms": {
+    "mean": 3358.006023876078,
+    "median": 3372.4615704995813,
+    "p95_nearest_rank": 3487.2093599988148,
+    "min": 3166.928677004762,
+    "max": 3529.6162169834133
+  },
+  "public_pre": {
+    "ndcg@10": 0.4278937128099948,
+    "recall@1": 0.09583333333333334,
+    "recall@10": 0.925,
+    "recall@5": 0.4208333333333333
+  },
+  "public_post": {
+    "ndcg@10": 0.42277100409597274,
+    "recall@1": 0.03333333333333333,
+    "recall@10": 0.9625,
+    "recall@5": 0.4708333333333333
+  },
+  "raw_pre": {
+    "ndcg@10": 0.7752242861504165,
+    "recall@1": 0.4791666666666667,
+    "recall@10": 0.9375,
+    "recall@5": 0.8541666666666666
+  },
+  "raw_post": {
+    "ndcg@10": 0.7890845240495074,
+    "recall@1": 0.4291666666666667,
+    "recall@10": 0.9875,
+    "recall@5": 0.875
+  },
+  "server_pid": 2986297,
+  "final_proc_resources": {
+    "VmHWM": "1566108 kB",
+    "VmRSS": "1044408 kB",
+    "Threads": "36"
+  },
+  "gpu_memory": [
+    "2986297, 5138 MiB"
+  ],
+  "limits": [
+    "Provisional AI-reviewed pooled judgments, not human gold",
+    "Shared-load GPU timing with concurrent CPU run",
+    "Saved BGE query vectors; no fresh embedding latency",
+    "Same GGUF artifact does not establish CPU/GPU numeric equivalence; CPU full result pending"
+  ],
+  "decision": "Mixed quality; no production model replacement justified from this result alone"
+}
