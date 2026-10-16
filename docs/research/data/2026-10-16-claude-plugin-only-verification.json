@@ -1,0 +1,94 @@
+{
+  "verified_at": "2026-10-16T17:41:29.580225+00:00",
+  "client_version": "2.1.301 (Claude Code)",
+  "plugin_id": "docgraph@docgraph-local",
+  "plugin_cache": "/home/local-user/.claude/plugins/cache/docgraph-local/docgraph/0.10.1-local.local-desktop-20261012",
+  "plugin_manifest_sha256": "a3ec326dd346b410f2f29519477edebb63ebdde0f9aa22bf99760f553da2e190",
+  "plugin_manifest_version": "0.10.1+local.local-desktop-20261012",
+  "binding_source": "actual installed user registration; no --plugin-dir override",
+  "docgraph_server": {
+    "name": "plugin:docgraph:docgraph",
+    "status": "connected",
+    "standalone_present_in_test": false
+  },
+  "skill_catalog": [
+    "docgraph:context-curator",
+    "docgraph:create-handoff",
+    "docgraph:doc-cleanup",
+    "docgraph:doc-migrator",
+    "docgraph:doc-retirer",
+    "docgraph:pickup-handoff",
+    "docgraph:status-reconciler",
+    "docgraph:superpowers-adapter",
+    "docgraph:using-docgraph"
+  ],
+  "docgraph_tool_count": 28,
+  "observed_tool_calls": [
+    {
+      "name": "ToolSearch",
+      "input": {
+        "query": "select:mcp__plugin_docgraph_docgraph__docgraph_search",
+        "max_results": 1
+      }
+    },
+    {
+      "name": "mcp__plugin_docgraph_docgraph__docgraph_search",
+      "input": {
+        "query": "synthetic solar boundary thermal collector",
+        "repo": "/mnt/work/projects/docgraph-mcp/.docgraph/roadmap-host-fixture",
+        "limit": 1
+      }
+    }
+  ],
+  "search_payload": {
+    "retrieval": {
+      "backend": "hybrid",
+      "degraded_reason": null
+    },
+    "results": [
+      {
+        "path": "docs/hybrid-proof.md",
+        "title": "Synthetic solar boundary retrieval proof",
+        "kind": "process",
+        "level": "I1",
+        "status": "active",
+        "provenance": "declared",
+        "score": 0.9999504571465236,
+        "snippet": "---\nStatus: active\nOwner: synthetic\nCreated: 2026-10-16\nLast verified: 2026-10-16\nKind: process\nLevel: I1\n---\n\n# Synthetic solar boundary retrieval proof\n\n## Ag",
+        "stale_since": null,
+        "excluded_reason": null,
+        "caution": null,
+        "audience": null,
+        "reindexed_at": "2026-10-16T17:38:58"
+      }
+    ]
+  },
+  "standalone_lifecycle": {
+    "temporarily_removed_for_test": true,
+    "restored_immediately_after_test": true,
+    "removed_after_parent_validated_raw_tool_result": true,
+    "unrelated_user_mcp_entries_preserved": true,
+    "installed_plugin_remains_enabled": true
+  },
+  "test_controls": {
+    "other_local_plugins_disabled_for_this_process_only": true,
+    "hooks_disabled_for_this_process_only": true,
+    "shell_and_file_tools_unavailable": true,
+    "no_skill_invoked": true,
+    "no_session_persistence": true,
+    "max_budget_usd": 1
+  },
+  "negative_control": {
+    "strict_mcp_config_hid_plugin_server": true,
+    "all_nine_skills_still_visible": true,
+    "retrieval_claimed": false
+  },
+  "limits": [
+    "Invented fixture only; no household records searched.",
+    "Confirms skill discovery, not execution of context-curator or its mutations.",
+    "Other account connector servers appeared in initialization; none was called. Plugin-only refers to the Docgraph binding, not every server in the account.",
+    "Other local plugins and hooks were disabled for this test; full coexistence and hook behavior were not tested.",
+    "Installed Docgraph remains0.10.1; this does not validate unreleased source or fleet rollout.",
+    "Active-host observation, not controlled retrieval latency or model-quality evidence."
+  ]
+}
