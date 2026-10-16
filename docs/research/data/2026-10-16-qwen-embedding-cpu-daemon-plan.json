@@ -1,0 +1,29 @@
+{
+  "source_commit_before_fix": "298c1fe",
+  "probe": "CPU Qwen embedding through experimental Docgraph daemon",
+  "python": "/home/local-user/.local/share/uv/python/cpython-3.13.14-linux-x86_64-gnu/bin/python3.13",
+  "torch_available": false,
+  "sentence_transformers_available": false,
+  "model_id": "Qwen/Qwen3-Embedding-0.6B",
+  "revision": "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3",
+  "artifact_format": "GGUF-F16",
+  "artifact_sha256": "8faeff4bca19c7c21387d62bdb46b67e7dfb14ca69a31a0363d524a7e272605e",
+  "operation": "embedding",
+  "pooling": "last",
+  "normalization": "L2",
+  "dimensions": 1024,
+  "query_prefix": "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery:",
+  "query": "What is the capital of China?",
+  "document": "The capital of China is Beijing.",
+  "expected_cosine": 0.7645568251609802,
+  "absolute_tolerance": 0.001,
+  "threads": 4,
+  "context_size": 32768,
+  "port": 18996,
+  "source": "https://huggingface.co/Qwen/Qwen3-Embedding-0.6B",
+  "limits": [
+    "Single published pair, not full numerical equivalence or corpus quality",
+    "Original CPU reranker corpus trial remains live; uncontrolled overlapping latency",
+    "No installed runtime or production model changes"
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "observed_at_utc": "2026-10-16T20:42:03.386149+00:00",
+  "python": "3.13.14",
+  "torch_available": false,
+  "sentence_transformers_available": false,
+  "runtime_directory": "/tmp/dg-trial-ykgdd0wa",
+  "protocol": "llama-cpp-trial-1",
+  "socket": "/tmp/dg-trial-ykgdd0wa/embed-08f43ea49b1f3efae1199e75.sock",
+  "production_socket_distinct": true,
+  "source_sha256": {
+    "scripts/benchmarks/daemon_runtime_trial.py": "605e946e965ac163704e9b2b504567605541f776d2dc9b6bdad2a3c4e59c4fef",
+    "src/docgraph/embed_daemon.py": "543fc16c64634fe4e81bf8222f1a3d1fea8f8e8a60e1711f754e915e3b08d361",
+    "src/docgraph/embed_provider.py": "9c89b163bd047cfc31f735d617bc452709ec0b0d91c0be30cdd1fd477c2325d1"
+  },
+  "passed": true,
+  "owner_pid": 3772411,
+  "owner_startup_seconds": 0.05099929802236147,
+  "unsupported_rerank_before_load": {
+    "ok": false,
+    "error": "unknown embedding daemon operation: 'rerank'"
+  },
+  "load_seconds": 2.920342647994403,
+  "llama_server_pid": 3772417,
+  "query_seconds": 0.08966079499805346,
+  "single_document_seconds": 0.05943599800230004,
+  "dimensions": 1024,
+  "query_norm": 1.0000000268702165,
+  "document_norm": 0.9999999788959817,
+  "observed_cosine": 0.7645518777912267,
+  "absolute_error": 0.000004947369753538489,
+  "absolute_tolerance": 0.001,
+  "status_protocol": "llama-cpp-trial-1",
+  "status": {
+    "state": "ready",
+    "resident": true,
+    "available": true,
+    "device": "cpu",
+    "device_policy": "auto",
+    "model_revision": "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3",
+    "last_embed_age_sec": 0.0013158429937902838,
+    "degraded_reason": null
+  },
+  "process_resources": {
+    "3772411": [
+      "VmHWM:\t   27628 kB",
+      "VmRSS:\t   27628 kB"
+    ],
+    "3772417": [
+      "VmHWM:\t 4913364 kB",
+      "VmRSS:\t 4913364 kB"
+    ]
+  },
+  "shutdown": {
+    "ok": true,
+    "stopped": true,
+    "result": {
+      "stopping": true
+    },
+    "status": {
+      "socket": "/tmp/dg-trial-ykgdd0wa/embed-08f43ea49b1f3efae1199e75.sock",
+      "metadata": "/tmp/dg-trial-ykgdd0wa/embed-08f43ea49b1f3efae1199e75.sock.meta",
+      "socket_exists": false,
+      "connectable": false,
+      "metadata_exists": false,
+      "pid": null,
+      "pid_alive": false,
+      "command_matches": null,
+      "has_nonce": false,
+      "running": false
+    }
+  },
+  "socket_removed": true,
+  "child_removed": true,
+  "source_commit": "c66c5757702293613100c3f6cbf8a4cda67ef814",
+  "measurement_scope": "Single published pair and owned daemon lifecycle; no corpus quality or controlled CPU/GPU timing claim.",
+  "original_cpu_reranker_trial_live": true,
+  "installed_owner_changed": false,
+  "runtime_binary_sha256": "d284946646b14a74c08846db1e145a4b4a0ad0cfd688965210f3f86a4a8c82fc",
+  "runtime_source_revision": "f3363593f457169cdfbdfe22ea399b1cc139ba18",
+  "verified_child_flags": {
+    "embedding": true,
+    "reranking": false,
+    "pooling": "last"
+  },
+  "child_arguments_before_alias": [
+    "/mnt/work/projects/docgraph-mcp/.docgraph/model-trial-tools/llama.cpp/build/bin/llama-server",
+    "--model",
+    "/mnt/work/projects/docgraph-mcp/.docgraph/model-trial-tools/models/qwen3-embedding-0.6b-f16.gguf",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    "18996",
+    "--threads",
+    "4",
+    "--n-gpu-layers",
+    "0",
+    "--ctx-size",
+    "32768"
+  ]
+}
