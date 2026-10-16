@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-26
-Last verified: 2026-08-28
+Last verified: 2026-10-16
 Kind: process
 Level: I1
 ---
@@ -14,7 +14,7 @@ Level: I1
 - **Kind:** process
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-08-28
+- **Last verified:** 2026-10-16
 - **Read when:** filing a bug / defect / investigation report, or looking up an
   open issue's status, evidence, or resolution.
 - **Search terms:** issues folder, bug report, defect report, issue template,
@@ -59,9 +59,10 @@ can be copied into any docgraph-governed repo (e.g. `agentic-docs-maintainer`). 
   default an **Open issues** bullet in [`../context/intent-map.md`](../context/intent-map.md),
   or a Risk in [`../context/current-state.md`](../context/current-state.md). This
   `README` links the live issues below, which also satisfies the no-orphan rule.
-- **Stage + reindex:** under `mode = "git"` a new doc is invisible until
-  `git add`ed; stage it, then `docgraph reindex` and `docgraph check --strict`
-  the same turn (a new `dangling` blocks completion).
+- **Stage + reindex:** stage the authored patch, then run `docgraph reindex` and
+  `docgraph check --strict` in the same turn. A new `dangling` blocks completion.
+  Git mode includes unignored untracked docs by default; `index_untracked = false`
+  requires a new doc to be staged before discovery. Staging remains the authoring rule.
 
 ## Recommended structure
 
@@ -75,35 +76,32 @@ can scope the fix without re-deriving it. See `TEMPLATE.md` (in this folder).
 
 ## Open issues
 
+These reports remain open until their own acceptance and deployment requirements are proved.
+A source repair does not establish that an installed consumer loaded the new behavior.
+
 - [2026-10-12 — local-desktop docgraph setup](2026-10-12-local-desktop-docgraph-setup.md)
-  (`active` / **Open**, Medium) — complete Claude fresh-session verification, diagnose household
-  ranked-search latency, and resolve the policy for links to sibling repositories.
-  Workflow plugin installation is complete.
+  (`active` / **Open**, Medium) — fresh installed Claude plugin discovery and hybrid fixture
+  retrieval passed; the duplicate standalone binding was removed after verification.
+  Household ranked-search diagnosis, remaining consumer checks and new-release rollout remain
+  open. The sibling-link policy is decided; installed parser and opener acceptance remain separate.
 - [2026-08-29 — Codex agents miss deferred docgraph tools, and worktree semantic indexing never
   commits a vector](2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md)
-  (`active` / **Open**, High) — `using-docgraph` tells Codex to run `tool_search`, which the observed
-  host does not expose, so agents drop to the CLI. Separately, `CLIENT_REQUEST_TIMEOUT_SEC = 30.0`
-  collides with the daemon's own `EMBED_LOADER_WAIT_SEC = 300.0`, and `hybrid._index_locked` embeds
-  the whole corpus in one all-or-nothing call, so one timeout holds a worktree at zero vectors
-  forever.
+  (`active` / **Open**, High) — the discovery, busy-response, grouped vector-commit and search-envelope
+  changes shipped in 0.10.0. Original fresh-session and fresh-worktree acceptance remains in the
+  [spec resolution](../specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md#resolution).
+  Reviewed production-sized failure tests are in isolated integration; final serial testing is pending.
 - [2026-08-27 — `writing standard --scope doc` returns a different shape on CLI than MCP](2026-08-27-writing-scope-doc-shapes-diverge-across-cli-and-mcp.md)
-  (`active` / **Open**, Medium) — the addendum is folded into `body` on the CLI and
-  separate over MCP, the freeze summary is `freeze_contract` (list) on one and
-  `active_region_kinds` (dict) on the other, and `active_region_kinds` is a list
-  from `writing frozen-regions`. MCP/CLI parity is this repo's tested release
-  contract and the writing surfaces were never brought under it.
+  (`active` / **Open**, Medium) — source parity repair is implemented and tested. Release,
+  installation and verification of the changed payloads remain required; installed 0.10.1 is unchanged.
 - [2026-08-27 — doc-retirer tombstones share one heading, so section retrieval cannot address them](2026-08-27-doc-retirer-tombstone-format-breaks-heading-retrieval.md)
-  (`active` / **Open**, Medium) — `_append_decision` writes one `## <date> Doc
-  Retirement` block per retired document, so a nine-document sweep leaves nine
-  identical H2 headings. `get_doc(body_mode="section", heading=...)` cannot pick
-  one of them, and the level and title contradict the log's own `###` convention.
-  No content is lost and `check --strict` reports nothing, which is why it went
-  unnoticed.
-- [2026-08-01 — The host bridge mounts the repo read-only, so mutating tools fail](2026-08-01-host-bridge-read-only-mount-breaks-mutating-tools.md)
-  (`active` / **Open**, High) — `docgraph-host-bridge` bind-mounts the repository
-  read-only, so `handoff retire`, `handoff prune`, `cleanup`, and `doc-retirer apply`
-  all fail with a raw `OSError: [Errno 30]` naming a path the caller can write from
-  their own shell. Nothing says the mount is read-only.
+  (`active` / **Open**, Medium) — source now emits distinct H3 retirement entries, with
+  two-document section-retrieval and rollback regression coverage. Release and installed-consumer
+  verification remain required; installed 0.10.1 is unchanged.
+- [2026-08-01 — The legacy host bridge blocks repository writes](2026-08-01-host-bridge-read-only-mount-breaks-mutating-tools.md)
+  (`active` / **Open**, High) — the recorded 0.9.1 bridge mounted repositories read-only and
+  returned raw errno failures. Native fixture mutations pass, but legacy consumer migration,
+  updater replacement, actionable bridge errors and complete mutator coverage remain open.
+
 ## Resolved issues
 
 A resolved report is removed once its durable behavior is written into an
