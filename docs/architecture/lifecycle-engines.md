@@ -146,9 +146,9 @@ conflicts; `last_verified` compares by parsed calendar date with a
 `date`→`datetime` ISO fallback (`_parse_temporal`), so the same instant in two
 formats (`2026-06-26` vs `2026-06-26T00:00:00`) is not a conflict while genuinely
 different or unparseable dates still surface. A status mismatch is excluded when
-either declaration is `retired`, `superseded` or `abandoned`. Historical documents
-can retain those mismatches; the current retirement writer updates both metadata
-sources. Other supported field mismatches still surface. Conflicts appear as a
+either declaration is `retired`, `superseded` or `abandoned`. The current retirement
+writer updates both metadata sources. Historical documents can retain those
+mismatches. Other supported field mismatches still surface. Conflicts appear as a
 node `parse_warning` and an advisory
 `field_conflict` finding in `check` and `index_health`; the finding's `target`
 carries the field name so per-`(path, field)` baseline issue-ids stay unique, and

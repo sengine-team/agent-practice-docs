@@ -51,7 +51,7 @@ available. It adds sqlite-vec chunk vectors (bge-m3, 1024-dim) and fuses per-doc
 scores with normalized-weighted fusion. A shared embedding daemon brokers one model across
 processes on the configured CPU or CUDA device. Status reports backend binding
 and on-disk embedding availability honestly (torch-free). It surfaces serving
-fallbacks instead of degrading silently. Detail:
+fallbacks instead of degrading silently. See
 [retrieval-semantic.md](retrieval-semantic.md).
 
 ## Token-efficient read surface

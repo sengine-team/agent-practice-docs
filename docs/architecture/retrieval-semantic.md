@@ -45,11 +45,11 @@ embedders, a torch-free backend) are surveyed in the
   one CUDA model instead of each loading their own. `DOCGRAPH_SEMANTIC_MODE`
   selects `daemon | inproc | disabled`; forced daemon mode fails loudly through
   indexing/search; idle TTL unloads the model. Status probes do not start or load
-  a model; explicit ensure/up operations can test readiness with an embedding.
+  a model. Explicit ensure/up operations can test readiness with an embedding.
   Startup is lock-guarded with stale-socket/metadata recovery. Default-mode
   failures can degrade to lexical, with the fallback reported separately from
   on-disk vector availability. Status and inert graph reads avoid semantic
-  construction; MCP status preserves an existing hybrid binding. Search can use
+  construction. MCP status preserves an existing hybrid binding. Search can use
   hybrid retrieval (covered by `tests/test_cli.py`, `tests/test_server.py`). The
   daemon is reaped by recorded pid: a best-effort `os.waitpid(recorded_pid,
   WNOHANG)` (`_reap_recorded_daemon`) — never `-1`, so it cannot steal the
