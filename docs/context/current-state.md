@@ -40,6 +40,14 @@ Continue the [roadmap](../plans/2026-10-16-roadmap-completion.md), including hos
 
 Fresh Claude plugin-only verification now passes through the actual installed registration. The catalog includes nine workflow skills and 28 MCP tools, and the invented fixture query used hybrid retrieval without degradation. Its duplicate standalone registration is removed. The [host verification record](../issues/2026-10-12-local-desktop-docgraph-setup.md#claude-plugin-only-verification-on-2026-10-16) preserves the process controls and remaining household, updater and fleet obligations.
 
+
+The installed native client now also passes cleanup and retirement apply through
+fresh MCP calls on invented isolated-worktree data. The
+[mutation and consumer receipt](../research/data/2026-10-16-installed-native-mutations-and-consumers.json)
+records preserved content, repaired links and appended decision evidence. A local
+snapshot found 41 native MCP clients. Legacy updater integration and fleet
+migration remain open in the [bridge report](../issues/2026-08-01-host-bridge-read-only-mount-breaks-mutating-tools.md#installed-native-mutation-verification-on-2026-10-16).
+
 ### Historical verification snapshots
 
 - **The remaining roadmap is now an active execution goal.** The

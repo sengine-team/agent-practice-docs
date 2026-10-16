@@ -1,0 +1,636 @@
+{
+  "observed_at": "2026-10-16T22:38:08.702554+00:00",
+  "installed_version": "0.10.1",
+  "installed_runtime": "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e",
+  "launcher_sha256": {
+    "/home/local-user/.local/bin/docgraph-host": "b072e56df0671e0caf8f26f7d73a5b26eb66e3a65b6fb63715f5def01d0d1109",
+    "/home/local-user/.local/bin/docgraph-mcp": "82ff9f1a6952806ff1ea13057ad7fc04ab6e9f9494ec22a4f6af5071265e1422",
+    "/home/local-user/.local/bin/docgraph": "c72d15551ae0df5c3521e1cbd69075f344058497078d737b3c007a5f5e197d30"
+  },
+  "fixture": {
+    "source": "/mnt/work/.docgraph-native-mutations-20261016/source",
+    "worktree": "/mnt/work/.docgraph-native-mutations-20261016/worktree",
+    "source_head": "8ec19cca0552dafd3263cec3e2edd8fd64a50083",
+    "source_file_hashes": {
+      ".gitignore": "dc74985c6e4cd72a20ffdb0e89955560362c45d7fdf0a18af735c9337d1ba30e",
+      "docgraph.toml": "f0816844a5b98c9e55a07f3327075933742952e6e10394f2df1b9f94fa045436",
+      "docs/index.md": "4b2890f599efe03ca6e2c1539f0f5c9ee8bc85492a2a0265d8005d3de4106a51",
+      "docs/superpowers/notes/mechanical.md": "65fe6a1f987e108fedcb4c9e4d676e1efd128791b435b8cb52caf9a92c6c6c47",
+      "docs/retire.md": "c488d6eb7c599ee3ba2b2429a8ee1dee3d37998c7b2f2c0d2d1baf585dd165d1",
+      "docs/replacement.md": "0499b737e32d27a3388066a634242d828dab90e38d74df4301cfd09f613a2b66",
+      "docs/context/decisions.md": "39752cb63ec77dfe9d100a803b921fb24c08ebdc8dedd9088cb71b8bca51fdc5"
+    },
+    "source_files_unchanged": true,
+    "worktree_isolated": true,
+    "initial_worktree_clean": true,
+    "raw_receipt": "/mnt/work/.docgraph-native-mutations-20261016/acceptance.json",
+    "raw_receipt_sha256": "7079e4cdc74e2ef4821b75423f8fdb2cab652845ddaacfcd3bc70d2ce54fc558",
+    "final_git_status": " M docs/context/decisions.md\n M docs/retire.md\n"
+  },
+  "transport": "Fresh stdio MCP via actual installed /home/local-user/.local/bin/docgraph-mcp",
+  "server_info": {
+    "name": "docgraph",
+    "title": null,
+    "version": "1.30.0",
+    "websiteUrl": null,
+    "icons": null
+  },
+  "operations": {
+    "mechanical_move_content_preserved": true,
+    "inbound_move_link_rewritten": true,
+    "retirement_status_and_tombstone_written": true,
+    "keep_file_inbound_link_unchanged": true,
+    "decision_appended_and_old_prefix_preserved": true,
+    "final_strict_ok": true
+  },
+  "cleanup_result": {
+    "ok": true,
+    "applied": true,
+    "repo": "/mnt/work/.docgraph-native-mutations-20261016/worktree",
+    "plan_id": "06b7c3707203b50bac545e66d4dd9fa15db799add7ba6a53b843489f0a04d540",
+    "moved": [
+      {
+        "type": "move",
+        "from_path": "docs/superpowers/notes/mechanical.md",
+        "to_path": "docs/notes/mechanical.md",
+        "reference_updates": [
+          {
+            "path": "docs/index.md",
+            "replacements": 1
+          }
+        ]
+      }
+    ],
+    "retired": [],
+    "deleted": [],
+    "retained": [],
+    "references_updated": [
+      {
+        "path": "docs/index.md",
+        "replacements": 1
+      }
+    ],
+    "rollback": {
+      "available": true,
+      "manifest": ".docgraph/operations/cleanup-06b7c3707203b50bac545e66d4dd9fa15db799add7ba6a53b843489f0a04d540.json",
+      "performed": false
+    },
+    "check": {
+      "strict_exit_code": 0,
+      "issue_count": 1,
+      "error_count": 0
+    }
+  },
+  "retirement_result": {
+    "plan_id": "ef21fbf03172f1cef279a607e33c93ac2a0dae1e8143deceefe26b3162ba65af",
+    "manifest": {
+      "transaction_id": "doc-retire-c30111dd18a142a3a456d3453408f35a",
+      "phase": "committed",
+      "operations": [
+        {
+          "action": "write_tombstone",
+          "source": "docs/retire.md",
+          "destination": "docs/retire.md",
+          "inverse": {
+            "action": "restore",
+            "source": ".docgraph/operations/doc-retire-c30111dd18a142a3a456d3453408f35a/docs/retire.md",
+            "destination": "docs/retire.md"
+          },
+          "preimage_path": "docs/retire.md",
+          "preimage_sha256": "sha256:c488d6eb7c599ee3ba2b2429a8ee1dee3d37998c7b2f2c0d2d1baf585dd165d1",
+          "backup_path": ".docgraph/operations/doc-retire-c30111dd18a142a3a456d3453408f35a/docs/retire.md"
+        },
+        {
+          "action": "append_decision",
+          "source": "docs/context/decisions.md",
+          "destination": "docs/context/decisions.md",
+          "inverse": {
+            "action": "restore",
+            "source": ".docgraph/operations/doc-retire-c30111dd18a142a3a456d3453408f35a/docs/context/decisions.md",
+            "destination": "docs/context/decisions.md"
+          },
+          "preimage_path": "docs/context/decisions.md",
+          "preimage_sha256": "sha256:39752cb63ec77dfe9d100a803b921fb24c08ebdc8dedd9088cb71b8bca51fdc5",
+          "backup_path": ".docgraph/operations/doc-retire-c30111dd18a142a3a456d3453408f35a/docs/context/decisions.md"
+        }
+      ],
+      "rollback_result": "not_needed",
+      "manual_recovery_note": null
+    },
+    "reindexed": true,
+    "strict_checked": true
+  },
+  "final_strict": {
+    "ok": true,
+    "strict": true,
+    "advisory": false,
+    "summary_only": true,
+    "issues": [
+      {
+        "type": "orphan",
+        "path": "docs/index.md",
+        "detail": "no inbound links",
+        "line": null,
+        "severity": "advisory",
+        "target": null,
+        "raw_target": null,
+        "rule": "general",
+        "id": "3b52d5941ae7ba84859e2192475f750b7fa93a82",
+        "known": false,
+        "blocking_in_strict": false,
+        "blocking_in_this_run": false
+      }
+    ],
+    "summary": {
+      "total": 1,
+      "by_type": {
+        "orphan": 1
+      },
+      "by_severity": {
+        "advisory": 1
+      },
+      "would_block_strict": false
+    }
+  },
+  "local_consumer_inventory": {
+    "observed_at": "2026-10-16T22:37:29.248425+00:00",
+    "scope": "Local host only. Live docgraph-mcp command identities, fleet registry path existence, and current Docker container labels/images. No consumer restarts or writes.",
+    "processes": [
+      {
+        "pid": 166120,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 166336,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 166980,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 167084,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 167189,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 167454,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 260172,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 286079,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 436897,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 524208,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 524216,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 524297,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 569625,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 576542,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 865624,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 1099535,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 1099842,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 1099949,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 1100460,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 1631348,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 1934540,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 2005001,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 2013333,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 2019617,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 2096926,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 2128305,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 2292773,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 2292795,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 2633429,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 2634768,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 2652086,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 3142127,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 3142202,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 3445384,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 3512867,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 3677581,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 3811953,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 4046640,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 4061075,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 4137512,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      },
+      {
+        "pid": 4188845,
+        "kind": "installed native",
+        "runtime_paths": [
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
+          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+        ],
+        "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
+      }
+    ],
+    "counts": {
+      "installed native": 41
+    },
+    "fleet_registry_sha256": "3c58f84f3029f57328db27e756ab9717b27f6f641065a722846bf1090889eebd",
+    "profiles": {
+      "agent-plugins": {
+        "directory": "/mnt/work/projects/_dc-agent-plugins",
+        "exists": true
+      },
+      "coding-bot": {
+        "directory": "/mnt/work/projects/_dc-coding-bot",
+        "exists": true
+      },
+      "colony": {
+        "directory": "/mnt/work/projects/_dc-colony",
+        "exists": true
+      },
+      "docgraph": {
+        "directory": "/mnt/work/projects/_dc-docgraph-mcp",
+        "exists": true
+      },
+      "image-opt": {
+        "directory": "/mnt/work/projects/_dc-image-opt",
+        "exists": true
+      },
+      "linux-3p": {
+        "directory": "/mnt/work/projects/_dc-linux-3p",
+        "exists": true
+      },
+      "pd-suite": {
+        "directory": "/mnt/work/projects/_dc-pd-suite",
+        "exists": true
+      },
+      "pgdp-work": {
+        "directory": "/mnt/work/projects/_dc-pgdp-work",
+        "exists": true
+      },
+      "public-domain-mirror-tool": {
+        "directory": "/mnt/work/projects/_dc-public-domain-mirror-tool",
+        "exists": true
+      },
+      "se-books": {
+        "directory": "/mnt/work/projects/_dc-se-books",
+        "exists": true
+      },
+      "se-llm": {
+        "directory": "/mnt/work/projects/_dc-se-llm",
+        "exists": true
+      },
+      "agentic-docs-maintainer": {
+        "directory": "/mnt/work/projects/_dc-agentic-docs-maintainer",
+        "exists": true
+      },
+      "utilities": {
+        "directory": "/mnt/work/projects/_dc-utilities",
+        "exists": true
+      },
+      "vid-invocation": {
+        "directory": "/mnt/work/projects/_dc-vid-invocation",
+        "exists": true
+      }
+    },
+    "legacy_bridge_on_path": null,
+    "remaining": [
+      "Primary maintained updater still uses legacy bridge mode. Reviewed native updater remains in isolated shared-devtools worktree.",
+      "Process identity on this host does not prove registration migration on other machines or every fleet profile.",
+      "No fleet devcontainer is identified by current Docker devcontainer labels; inactive profiles still require actual rollout/acceptance."
+    ],
+    "maintained_updater": {
+      "primary": {
+        "path": "/mnt/work/projects/shared-devtools/shell/docgraph/host-update-docgraph.sh",
+        "sha256": "8956eae9b169bb637a9611fb350550486a097418e23055871d5c5cf3d55e0312",
+        "mode": "legacy bridge"
+      },
+      "isolated": {
+        "path": "/mnt/work/projects/shared-devtools/.worktrees/native-host-rollback/shell/docgraph/host-update-docgraph.sh",
+        "sha256": "914080ffb622b9e1fae3a234bfbd8b8be42f7dc29747c6a0ab20125a1ac548f9",
+        "supports_native": true,
+        "integrated": false
+      }
+    }
+  },
+  "limits": [
+    "Invented fixture with one mechanical move and one keep-file retirement; no delete branch or failure/rollback injection.",
+    "Does not verify CLI-only mutation paths, all fleet consumers, other machines or a new release.",
+    "No production daemon ensure, stop, kill or search was called. Existing production services and registrations were not changed.",
+    "Original CPU Qwen benchmark remained live; narrow fixture operations are shared-load activity."
+  ],
+  "version_components": {
+    "installed_version": "docgraph-mcp distribution Version field from installed docgraph_mcp-0.10.1.dist-info/METADATA",
+    "server_info.version": "MCP SDK distribution version. With no product-specific version set, mcp/server/lowlevel/server.py create_initialization_options uses pkg_version(\"mcp\").",
+    "mcp_sdk_version": "1.30.0",
+    "source_sha256": "1e8df33dc1c8084891cabaa94a6c9ffb46ea054126433e0f8596d290b79ccc24"
+  },
+  "reviews": {
+    "substantive": "No actionable findings after clarifying product distribution0.10.1 versus MCP SDK initialization version1.30.0.",
+    "readability": "Pass; final editor B/F applied, A/C/D/E/G/H unchanged. Fact ledger and frozen repository/vault content verified. Installed vault refresh and check passed."
+  },
+  "obsidian_update": {
+    "vault": "vault",
+    "note": "Projects/Code/Documentation search and graph.md",
+    "commit": "6e56aeba70633b9396cf2006a36e17c46337f328",
+    "writer": "agent:codex",
+    "vault_check_exit_code": 0,
+    "protected_content_verified": true,
+    "commit_capture": "An autosave commit captured the note before the requested agent:codex scoped vault commit; scoped commit returned nothing to commit. Existing autosave history was preserved."
+  }
+}
