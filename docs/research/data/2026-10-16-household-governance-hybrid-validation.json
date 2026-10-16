@@ -1,0 +1,71 @@
+{
+  "observed_at_utc": "2026-10-16T20:16:45Z",
+  "scope": {
+    "source_repo": "/mnt/work/projects/household",
+    "included_files": [
+      "DOCGRAPH.md",
+      "FILING.md"
+    ],
+    "scratch_repo": "/mnt/work/projects/docgraph-mcp/.docgraph/household-governance-hybrid-20261016",
+    "discovery_mode": "filesystem",
+    "exact_include": true,
+    "record_roots_copied_or_read": false
+  },
+  "source_hashes": {
+    "DOCGRAPH.md": "68fd739192e583bfeb79108a4d33eaf1b47ba2763c450da12838387b67500904",
+    "FILING.md": "a9b9cd3a5b86b0be73b1859b03958cd094421cbfd56c5422d3037277dbf92f7d"
+  },
+  "original_index": {
+    "sha256_before": "6c15dbcb5aad77deeabbe79fa25ebca5663531846ecf0e06b656737da3e94439",
+    "sha256_after": "6c15dbcb5aad77deeabbe79fa25ebca5663531846ecf0e06b656737da3e94439",
+    "documents": 168,
+    "vector_chunks": 1905
+  },
+  "scratch_index": {
+    "documents": 2,
+    "vector_chunks": 20,
+    "reindex_seconds": 0.361
+  },
+  "consumer": {
+    "launcher": "/home/local-user/.local/bin/docgraph",
+    "runtime": "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e",
+    "socket_id": "shared-cpu",
+    "owner": "docgraph-embeddings-cpu",
+    "owner_restarted": false,
+    "private_model_owner_started": false
+  },
+  "query": "document naming frontmatter filing rules",
+  "timeout_seconds": 45,
+  "termination_grace_seconds": 5,
+  "first": {
+    "exit_code": 0,
+    "elapsed_seconds": 10.925,
+    "retrieval": {
+      "backend": "hybrid",
+      "degraded_reason": null
+    },
+    "paths": [
+      "DOCGRAPH.md",
+      "FILING.md"
+    ]
+  },
+  "repeat": {
+    "exit_code": 0,
+    "elapsed_seconds": 0.357,
+    "retrieval": {
+      "backend": "hybrid",
+      "degraded_reason": null
+    },
+    "paths": [
+      "DOCGRAPH.md",
+      "FILING.md"
+    ]
+  },
+  "limitations": [
+    "Only two explicitly copied governance files; no full-root household request.",
+    "First search includes lazy semantic indexing/model work; components were not separately timed.",
+    "Original CPU Qwen corpus trial and scoped development gates ran concurrently; timing is active-host evidence.",
+    "Does not explain the earlier full-repository stall or prove original vector completeness."
+  ],
+  "initial_instrumentation_failure": "/usr/bin/time missing; command exited127 before invoking Docgraph. Retried with Bash time."
+}
