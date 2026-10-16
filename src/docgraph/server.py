@@ -552,6 +552,7 @@ class Tools:
 
 def build_tools(repo: Path, *, semantic: bool = False) -> Tools:
     cfg = load_config(repo)
+    _raise_if_markdown_state_blocks_indexing(repo, cfg)
     db = _default_db_path(repo)
     return Tools(
         index=build_index(repo, cfg, db, semantic=semantic), repo=repo, db=db, semantic=semantic
@@ -853,7 +854,10 @@ def build_server(repo: Path) -> FastMCP:
         blocked = _markdown_state_preflight_payload(resolved_repo, cfg)
         if blocked is not None:
             return blocked
-        return lazy_tools.get(resolved_repo).status()
+        try:
+            return lazy_tools.get(resolved_repo).status()
+        except MarkdownStateMcpError as exc:
+            return exc.payload
 
     @mcp.tool()
     def docgraph_doctor_md(repo: str | None = None) -> McpObject:
@@ -902,12 +906,17 @@ def build_server(repo: Path) -> FastMCP:
         health: bool = False,
     ) -> McpObject:
         """Rebuild the index from disk; lexical unless semantic=True."""
-        resolved_repo, cfg, db = _repo_parts(repo, default=lazy_tools.repo)
+        resolved_repo, cfg, db = _repo_parts(repo, default=lazy_tools.repo, create_db_parent=False)
         blocked = _markdown_state_preflight_payload(resolved_repo, cfg)
         if blocked is not None:
             return blocked
         health_report = build_index_health(resolved_repo, cfg, db).to_json() if health else None
-        result = lazy_tools.get(resolved_repo).reindex(semantic=semantic)
+        try:
+            result = lazy_tools.get(resolved_repo).reindex(semantic=semantic)
+        except MarkdownStateMcpError as exc:
+            return exc.payload
+        if result.get("ok") is False:
+            return result
         if health_report is not None:
             result["health"] = health_report
         return result
@@ -930,16 +939,19 @@ def build_server(repo: Path) -> FastMCP:
         blocked = _markdown_state_preflight_payload(resolved_repo, cfg)
         if blocked is not None:
             return blocked
-        return lazy_tools.get(resolved_repo).check(
-            strict=strict,
-            advisory=advisory,
-            summary=summary,
-            types=types,
-            limit=limit,
-            baseline=baseline,
-            apply=apply,
-            confirm=confirm,
-        )
+        try:
+            return lazy_tools.get(resolved_repo).check(
+                strict=strict,
+                advisory=advisory,
+                summary=summary,
+                types=types,
+                limit=limit,
+                baseline=baseline,
+                apply=apply,
+                confirm=confirm,
+            )
+        except MarkdownStateMcpError as exc:
+            return exc.payload
 
     @mcp.tool()
     def docgraph_migrate_plan(
