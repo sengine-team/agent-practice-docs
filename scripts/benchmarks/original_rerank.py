@@ -613,7 +613,7 @@ def _validate_output(*, repo: Path, output: Path, protected: Sequence[Path]) -> 
     for source in protected:
         resolved_source = source.resolve()
         if resolved_output == resolved_source or (
-            resolved_source.is_dir() and resolved_output in resolved_source.parents
+            resolved_source.is_dir() and resolved_source in resolved_output.parents
         ):
             raise OriginalRerankError(
                 "output must not overwrite or be placed inside a protected input"

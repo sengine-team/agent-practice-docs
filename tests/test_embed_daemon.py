@@ -1082,6 +1082,47 @@ def test_persist_and_read_semantic_error_round_trips(
     assert embed_daemon.read_semantic_error() is None
 
 
+def test_loader_semantic_marker_uses_experimental_socket_and_preserves_production_marker(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, loader_reset: None
+) -> None:
+    """Experimental loader failures and recovery never mutate the production marker."""
+    from docgraph import embed
+
+    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
+    production_marker = embed_daemon._semantic_error_path()
+    embed_daemon._persist_semantic_error("production failure")
+    production = embed_daemon._default_configuration()
+    experimental = embed_daemon.DaemonConfiguration(
+        identity=production.identity,
+        protocol_version="test-experimental",
+        socket_partition="test-experimental",
+        device_component="cpu",
+        command_builder=production.command_builder,
+    )
+    experimental_socket = tmp_path / "experimental.sock"
+    experimental_marker = embed_daemon._semantic_error_path(experimental_socket)
+    monkeypatch.setattr(embed, "ensure_loaded", lambda: False)
+    monkeypatch.setattr(embed, "last_semantic_error", lambda: "experimental failure")
+
+    embed_daemon._run_loader(
+        embed_daemon._ProductionEmbeddingProvider(), experimental, experimental_socket
+    )
+
+    assert production_marker.read_text(encoding="utf-8") == "production failure"
+    assert experimental_marker.read_text(encoding="utf-8") == "experimental failure"
+
+    monkeypatch.setattr(embed, "ensure_loaded", lambda: True)
+    monkeypatch.setattr(embed, "last_degraded_reason", lambda: None, raising=False)
+    monkeypatch.setattr(embed, "model_device", lambda: "cpu")
+    monkeypatch.setattr(embed, "model_revision", lambda: "test")
+    embed_daemon._run_loader(
+        embed_daemon._ProductionEmbeddingProvider(), experimental, experimental_socket
+    )
+
+    assert production_marker.read_text(encoding="utf-8") == "production failure"
+    assert not experimental_marker.exists()
+
+
 def test_read_semantic_error_is_none_when_semantic_disabled(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -2826,6 +2867,39 @@ def test_loader_state_machine_full_cycle(
     assert len(calls["load"]) == 2
 
 
+def test_idle_unload_writes_only_the_actual_custom_socket_status(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, loader_reset: None
+) -> None:
+    """The reaper keeps a custom server's unload status beside its actual socket."""
+    _install_fake_loader(monkeypatch, tmp_path, available=True, device="cpu")
+    production = embed_daemon._default_configuration()
+    experimental = embed_daemon.DaemonConfiguration(
+        identity=production.identity,
+        protocol_version="test-experimental",
+        socket_partition="test-experimental",
+        device_component="cpu",
+        command_builder=production.command_builder,
+    )
+    served_socket = tmp_path / "served.sock"
+    served_status = embed_daemon._status_file_path(served_socket, configuration=experimental)
+    configured_status = embed_daemon._status_file_path(configuration=experimental)
+    provider = embed_daemon._ProductionEmbeddingProvider()
+
+    state, error = embed_daemon._wait_for_loader(5.0, provider, experimental, served_socket)
+
+    assert state == "ready"
+    assert error is None
+    assert served_status.exists()
+    assert not configured_status.exists()
+
+    embed_daemon._last_embed_monotonic = time.monotonic() - 100.0
+    assert embed_daemon._maybe_unload_idle_model(1.0, provider, experimental, served_socket)
+
+    status = json.loads(served_status.read_text(encoding="utf-8"))
+    assert status["state"] == "unloaded"
+    assert not configured_status.exists()
+
+
 def test_loader_state_machine_error(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, loader_reset: None
 ) -> None:
@@ -3816,6 +3890,70 @@ def test_request_raises_daemon_busy_error_after_deadline_with_elapsed_and_count(
     ):
         embed_daemon.request("embed_query", {"text": "hello"})
     assert time.monotonic() - started < 0.5
+
+
+def test_send_embed_frame_does_not_start_a_request_after_its_deadline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[float] = []
+
+    def record_request(
+        _path: Path,
+        _message: dict[str, object],
+        *,
+        nonce: str | None,
+        timeout_sec: float,
+    ) -> embed_daemon._RequestOutcome:
+        del nonce
+        calls.append(timeout_sec)
+        return _ok("unexpected")
+
+    monkeypatch.setattr(embed_daemon.time, "monotonic", lambda: 11.0)
+    monkeypatch.setattr(embed_daemon, "_request_once", record_request)
+
+    with pytest.raises(embed_daemon.DaemonBusyError, match="across 0 busy responses"):
+        embed_daemon._send_embed_frame(
+            tmp_path / "embed.sock",
+            {"op": "embed_query", "text": "query"},
+            nonce="nonce",
+            timeout_sec=30.0,
+            deadline_sec=0.5,
+            started=10.0,
+        )
+
+    assert calls == []
+
+
+def test_send_embed_frame_caps_each_request_timeout_to_remaining_deadline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    timeouts: list[float] = []
+
+    def record_request(
+        _path: Path,
+        _message: dict[str, object],
+        *,
+        nonce: str | None,
+        timeout_sec: float,
+    ) -> embed_daemon._RequestOutcome:
+        del nonce
+        timeouts.append(timeout_sec)
+        return _ok("completed")
+
+    monkeypatch.setattr(embed_daemon.time, "monotonic", lambda: 10.0)
+    monkeypatch.setattr(embed_daemon, "_request_once", record_request)
+
+    result = embed_daemon._send_embed_frame(
+        tmp_path / "embed.sock",
+        {"op": "embed_query", "text": "query"},
+        nonce="nonce",
+        timeout_sec=30.0,
+        deadline_sec=1.0,
+        started=9.5,
+    )
+
+    assert result == "completed"
+    assert timeouts == [0.5]
 
 
 def test_embed_client_timeout_scales_above_flat_timeout_for_a_near_max_frame(

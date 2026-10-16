@@ -94,6 +94,17 @@ def _repo_parts(
     return resolved_repo, cfg, db
 
 
+def _memory_repo_path(repo: str | None, *, default: Path) -> Path:
+    """Resolve a Git root when present while allowing user-only memory off-repository."""
+    if repo is None:
+        return default.resolve(strict=False)
+    candidate = Path(repo).resolve(strict=False)
+    try:
+        return resolve_repo(candidate, cwd=Path("/"))
+    except RepoResolutionError:
+        return candidate
+
+
 def _jsonify(value: object) -> object:
     if isinstance(value, BaseModel):
         return _jsonify(value.model_dump(mode="json"))
@@ -592,7 +603,7 @@ def build_server(repo: Path) -> FastMCP:
         return _as_mcp_object(
             memory_service(
                 "status",
-                repo=resolve_repo(repo, default=lazy_tools.repo),
+                repo=_memory_repo_path(repo, default=lazy_tools.repo),
                 profile_name=profile,
                 config_path=Path(config) if config else None,
             )
@@ -608,7 +619,7 @@ def build_server(repo: Path) -> FastMCP:
         return _as_mcp_object(
             memory_service(
                 "reindex",
-                repo=resolve_repo(repo, default=lazy_tools.repo),
+                repo=_memory_repo_path(repo, default=lazy_tools.repo),
                 profile_name=profile,
                 config_path=Path(config) if config else None,
             )
@@ -630,7 +641,7 @@ def build_server(repo: Path) -> FastMCP:
         return _as_mcp_object(
             memory_service(
                 "search",
-                repo=resolve_repo(repo, default=lazy_tools.repo),
+                repo=_memory_repo_path(repo, default=lazy_tools.repo),
                 profile_name=profile,
                 config_path=Path(config) if config else None,
                 scope=scope,
@@ -655,7 +666,7 @@ def build_server(repo: Path) -> FastMCP:
         return _as_mcp_object(
             memory_service(
                 "show",
-                repo=resolve_repo(repo, default=lazy_tools.repo),
+                repo=_memory_repo_path(repo, default=lazy_tools.repo),
                 profile_name=profile,
                 config_path=Path(config) if config else None,
                 scope=scope,
@@ -680,7 +691,7 @@ def build_server(repo: Path) -> FastMCP:
         return _as_mcp_object(
             memory_service(
                 "wakeup",
-                repo=resolve_repo(repo, default=lazy_tools.repo),
+                repo=_memory_repo_path(repo, default=lazy_tools.repo),
                 profile_name=profile,
                 config_path=Path(config) if config else None,
                 scope=scope,
@@ -703,7 +714,7 @@ def build_server(repo: Path) -> FastMCP:
         return _as_mcp_object(
             memory_service(
                 "promote-plan",
-                repo=resolve_repo(repo, default=lazy_tools.repo),
+                repo=_memory_repo_path(repo, default=lazy_tools.repo),
                 profile_name=profile,
                 config_path=Path(config) if config else None,
                 promotion_request_json=request_json,
@@ -724,7 +735,7 @@ def build_server(repo: Path) -> FastMCP:
         return _as_mcp_object(
             memory_service(
                 "promote-apply",
-                repo=resolve_repo(repo, default=lazy_tools.repo),
+                repo=_memory_repo_path(repo, default=lazy_tools.repo),
                 profile_name=profile,
                 config_path=Path(config) if config else None,
                 promotion_plan_json=plan_json,

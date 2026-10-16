@@ -3,7 +3,11 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import os
+import signal
 import socket
+import subprocess
+import sys
 import threading
 import time
 from dataclasses import dataclass, field
@@ -508,6 +512,130 @@ def test_trial_provider_uses_only_its_recorded_child_and_checks_artifact(tmp_pat
     assert transport.ready_aliases[0].startswith("docgraph-trial-")
     assert child.terminate_calls == 1
     assert unrelated_child.terminate_calls == 0
+
+
+def test_default_child_launcher_rejects_non_linux_platform(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(daemon_runtime_trial.sys, "platform", "darwin")
+
+    with pytest.raises(daemon_runtime_trial.DaemonRuntimeTrialError, match="requires Linux"):
+        daemon_runtime_trial.launch_owned_child(["harmless-child"])
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="parent-death cleanup is Linux-specific")
+def test_default_child_launcher_survives_creating_thread_exit(tmp_path: Path) -> None:
+    """A successful loader thread ending must not terminate its running candidate child."""
+    child_pid_file = tmp_path / "child.pid"
+    child_code = (
+        "from pathlib import Path\n"
+        "import os\n"
+        "import sys\n"
+        "import time\n"
+        "Path(sys.argv[1]).write_text(str(os.getpid()), encoding='utf-8')\n"
+        "time.sleep(30)\n"
+    )
+    launched: list[subprocess.Popen[bytes]] = []
+
+    def launch_from_loader_thread() -> None:
+        launched.append(
+            daemon_runtime_trial.launch_owned_child(
+                [sys.executable, "-c", child_code, str(child_pid_file)]
+            )
+        )
+
+    loader = threading.Thread(target=launch_from_loader_thread)
+    loader.start()
+    loader.join(timeout=2.0)
+    assert not loader.is_alive()
+    assert len(launched) == 1
+    child_pid: int | None = None
+    supervisor = launched[0]
+    try:
+        deadline = time.monotonic() + 2.0
+        while time.monotonic() < deadline and child_pid is None:
+            if child_pid_file.exists():
+                child_pid = int(child_pid_file.read_text(encoding="utf-8"))
+            else:
+                time.sleep(0.01)
+        assert child_pid is not None, "invented child did not start"
+        assert not _process_has_exited(child_pid)
+
+        supervisor.terminate()
+        supervisor.wait(timeout=3.0)
+        deadline = time.monotonic() + 2.0
+        while time.monotonic() < deadline and not _process_has_exited(child_pid):
+            time.sleep(0.01)
+        assert _process_has_exited(child_pid)
+    finally:
+        if supervisor.poll() is None:
+            supervisor.kill()
+            supervisor.wait(timeout=2.0)
+        if child_pid is not None and not _process_has_exited(child_pid):
+            os.kill(child_pid, signal.SIGKILL)
+
+
+def _process_has_exited(pid: int) -> bool:
+    """Treat a reparented zombie as exited while init waits to reap it."""
+    status = Path(f"/proc/{pid}/stat")
+    try:
+        fields = status.read_text(encoding="utf-8").split()
+    except (FileNotFoundError, ProcessLookupError):
+        return True
+    return len(fields) > 2 and fields[2] == "Z"
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="parent-death cleanup is Linux-specific")
+@pytest.mark.parametrize("parent_signal", [signal.SIGTERM, signal.SIGKILL])
+def test_default_child_launcher_stops_invented_child_when_owner_dies(
+    tmp_path: Path, parent_signal: signal.Signals
+) -> None:
+    """The Linux exec helper carries parent death through the target exec boundary."""
+    child_pid_file = tmp_path / "child.pid"
+    child_code = (
+        "from pathlib import Path\n"
+        "import os\n"
+        "import sys\n"
+        "import time\n"
+        "Path(sys.argv[1]).write_text(str(os.getpid()), encoding='utf-8')\n"
+        "time.sleep(30)\n"
+    )
+    parent_code = (
+        "from pathlib import Path\n"
+        "import sys\n"
+        "import time\n"
+        "from scripts.benchmarks.daemon_runtime_trial import launch_owned_child\n"
+        f"child = launch_owned_child([sys.executable, '-c', {child_code!r}, sys.argv[1]])\n"
+        "Path(sys.argv[2]).write_text(str(child.pid), encoding='utf-8')\n"
+        "time.sleep(30)\n"
+    )
+    parent = subprocess.Popen(
+        [sys.executable, "-c", parent_code, str(child_pid_file), str(tmp_path / "owner.pid")],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    child_pid: int | None = None
+    try:
+        deadline = time.monotonic() + 2.0
+        while time.monotonic() < deadline and child_pid is None:
+            if child_pid_file.exists():
+                child_pid = int(child_pid_file.read_text(encoding="utf-8"))
+            else:
+                time.sleep(0.01)
+        assert child_pid is not None, "invented child did not start"
+
+        parent.send_signal(parent_signal)
+        parent.wait(timeout=2.0)
+        deadline = time.monotonic() + 2.0
+        while time.monotonic() < deadline and not _process_has_exited(child_pid):
+            time.sleep(0.01)
+
+        assert _process_has_exited(child_pid)
+    finally:
+        if parent.poll() is None:
+            parent.kill()
+            parent.wait(timeout=2.0)
+        if child_pid is not None and not _process_has_exited(child_pid):
+            os.kill(child_pid, signal.SIGKILL)
 
 
 def test_reranking_provider_starts_only_a_rank_pooling_reranker(tmp_path: Path) -> None:

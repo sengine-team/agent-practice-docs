@@ -220,3 +220,43 @@ def test_main_rejects_existing_device_output_before_loading_runtime(tmp_path: Pa
         )
 
     assert output.read_text(encoding="utf-8") == "existing\n"
+
+
+def test_main_rejects_output_nested_under_protected_model_before_loading_runtime(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    model = tmp_path / "model"
+    model.mkdir()
+    output = model / "receipts" / "original.json"
+
+    def must_not_load(**_kwargs: object) -> dict[str, object]:
+        raise AssertionError("runtime must not load when output is inside the protected model")
+
+    monkeypatch.setattr(original_rerank, "run_original_rerank", must_not_load)
+
+    with pytest.raises(SystemExit):
+        original_rerank.main(
+            [
+                "--repo",
+                str(repo),
+                "--queries",
+                str(tmp_path / "queries.jsonl"),
+                "--baseline-report",
+                str(tmp_path / "report.json"),
+                "--diagnostic",
+                str(tmp_path / "diagnostic.json"),
+                "--baseline-index",
+                str(tmp_path / "index.sqlite"),
+                "--baseline-query-vectors",
+                str(tmp_path / "vectors.json"),
+                "--model-path",
+                str(model),
+                "--output",
+                str(output),
+            ]
+        )
+
+    assert not output.exists()
+    assert not output.parent.exists()

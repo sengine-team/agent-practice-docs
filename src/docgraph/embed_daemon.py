@@ -318,7 +318,9 @@ def _build_status_snapshot(provider: EmbeddingProvider | None = None) -> JsonObj
 
 
 def _start_loader(
-    provider: EmbeddingProvider | None = None, configuration: DaemonConfiguration | None = None
+    provider: EmbeddingProvider | None = None,
+    configuration: DaemonConfiguration | None = None,
+    path: Path | None = None,
 ) -> None:
     """Start the background model load (non-blocking, re-armable, idempotent while loading)."""
     active_provider = provider or _ProductionEmbeddingProvider()
@@ -331,17 +333,19 @@ def _start_loader(
         _loader_state = "loading"
         thread = threading.Thread(
             target=_run_loader,
-            args=(active_provider, active_configuration),
+            args=(active_provider, active_configuration, path),
             name="docgraph-embed-loader",
             daemon=True,
         )
         _loader_thread = thread
     thread.start()
     # Publish the loading transition AFTER releasing _loader_lock (the snapshot builder self-locks).
-    _persist_status_file(configuration=active_configuration, provider=active_provider)
+    _persist_status_file(path, configuration=active_configuration, provider=active_provider)
 
 
-def _run_loader(provider: EmbeddingProvider, configuration: DaemonConfiguration) -> None:
+def _run_loader(
+    provider: EmbeddingProvider, configuration: DaemonConfiguration, path: Path | None = None
+) -> None:
     global _loader_state, _loader_error, _loader_degraded_reason
     try:
         available = provider.ensure_loaded()
@@ -355,8 +359,8 @@ def _run_loader(provider: EmbeddingProvider, configuration: DaemonConfiguration)
         with _loader_lock:
             _loader_state = "error"
             _loader_error = error
-        _persist_semantic_error(error)
-        _persist_status_file(configuration=configuration, provider=provider)
+        _persist_semantic_error(error, path=path, configuration=configuration)
+        _persist_status_file(path, configuration=configuration, provider=provider)
         return
     if available:
         degraded = provider.degraded_reason()
@@ -366,19 +370,21 @@ def _run_loader(provider: EmbeddingProvider, configuration: DaemonConfiguration)
             _loader_degraded_reason = degraded
         # A freshly loaded model counts as "just used" so the idle timer measures from load.
         _touch_last_embed()
-        _persist_semantic_error(None)
-        _persist_status_file(configuration=configuration, provider=provider)
+        _persist_semantic_error(None, path=path, configuration=configuration)
+        _persist_status_file(path, configuration=configuration, provider=provider)
         return
     error = provider.last_error() or "semantic embeddings unavailable"
     with _loader_lock:
         _loader_state = "error"
         _loader_error = error
-    _persist_semantic_error(error)
-    _persist_status_file(configuration=configuration, provider=provider)
+    _persist_semantic_error(error, path=path, configuration=configuration)
+    _persist_status_file(path, configuration=configuration, provider=provider)
 
 
 def _mark_unloaded(
-    provider: EmbeddingProvider | None = None, configuration: DaemonConfiguration | None = None
+    provider: EmbeddingProvider | None = None,
+    configuration: DaemonConfiguration | None = None,
+    path: Path | None = None,
 ) -> None:
     """Transition ready -> unloaded and re-arm the loader latch (caller holds ``_model_lock``)."""
     active_provider = provider or _ProductionEmbeddingProvider()
@@ -393,20 +399,21 @@ def _mark_unloaded(
     _last_embed_monotonic = None
     # Publish the unloaded transition after _loader_lock is released (snapshot builder self-locks).
     # Safe under the caller's _model_lock: the snapshot builder never acquires _model_lock.
-    _persist_status_file(configuration=active_configuration, provider=active_provider)
+    _persist_status_file(path, configuration=active_configuration, provider=active_provider)
 
 
 def _wait_for_loader(
     timeout_sec: float,
     provider: EmbeddingProvider | None = None,
     configuration: DaemonConfiguration | None = None,
+    path: Path | None = None,
 ) -> tuple[str, str | None]:
     """Block until the loader reaches a terminal state or the budget elapses.
 
     Treats ``unloaded`` like ``idle``: ``_start_loader`` re-arms a fresh load, so an embed op
     arriving after a model-idle unload transparently reloads the one shared model.
     """
-    _start_loader(provider, configuration)
+    _start_loader(provider, configuration, path)
     deadline = time.monotonic() + timeout_sec
     while True:
         state, error = _loader_snapshot()
@@ -431,6 +438,7 @@ def _model_ready_for_encode(
     budget_sec: float,
     provider: EmbeddingProvider | None = None,
     configuration: DaemonConfiguration | None = None,
+    path: Path | None = None,
 ) -> Generator[str | None]:
     """Bounded replacement for ``with _model_lock: _wait_for_loader(EMBED_LOADER_WAIT_SEC)``.
 
@@ -454,7 +462,7 @@ def _model_ready_for_encode(
         yield state
         return
     remaining = max(0.0, deadline - time.monotonic())
-    state, _error = _wait_for_loader(remaining, provider, configuration)
+    state, _error = _wait_for_loader(remaining, provider, configuration, path)
     if state != "ready":
         _model_lock.release()
         yield state
@@ -493,6 +501,7 @@ def _maybe_unload_idle_model(
     idle_sec: float,
     provider: EmbeddingProvider | None = None,
     configuration: DaemonConfiguration | None = None,
+    path: Path | None = None,
 ) -> bool:
     """Unload the model when ``ready`` and idle >= budget. Returns True when it unloaded.
 
@@ -521,7 +530,7 @@ def _maybe_unload_idle_model(
             active_provider.unload()
         except Exception:  # pragma: no cover - defensive; keep the daemon alive, retry next cycle
             return False
-        _mark_unloaded(active_provider, active_configuration)
+        _mark_unloaded(active_provider, active_configuration, path)
     logger.info(
         "embed daemon: unloaded idle model after %.0fs of inactivity — freeing VRAM; "
         "the next embed reloads it (a one-time cold-load stall)",
@@ -535,6 +544,7 @@ def _run_reaper(
     stop_event: threading.Event,
     provider: EmbeddingProvider | None = None,
     configuration: DaemonConfiguration | None = None,
+    path: Path | None = None,
 ) -> None:
     """Model-idle reaper loop: unload the resident model after ``idle_sec`` of embed inactivity.
 
@@ -544,7 +554,7 @@ def _run_reaper(
     interval = min(1.0, max(0.05, idle_sec / 4.0))
     while not stop_event.wait(interval):
         try:
-            _maybe_unload_idle_model(idle_sec, provider, configuration)
+            _maybe_unload_idle_model(idle_sec, provider, configuration, path)
         except Exception:  # pragma: no cover - defensive; a reaper crash must not kill the daemon
             continue
 
@@ -554,10 +564,20 @@ def _semantic_error_path(path: Path | None = None) -> Path:
     return target.with_name(f"{target.name}.semantic-error")
 
 
-def _persist_semantic_error(error: str | None) -> None:
+def _persist_semantic_error(
+    error: str | None,
+    *,
+    path: Path | None = None,
+    configuration: DaemonConfiguration | None = None,
+) -> None:
     """Persist (or clear) the daemon's last semantic error for lightweight, no-torch reads."""
     try:
-        marker = _semantic_error_path()
+        target = path or (
+            socket_path()
+            if configuration is None
+            else _socket_path_for_configuration(configuration)
+        )
+        marker = _semantic_error_path(target)
     except OSError:
         return
     if error is None:
@@ -969,7 +989,19 @@ def _send_embed_frame(
     """
     busy_responses = 0
     while True:
-        outcome = _request_once(path, message, nonce=nonce, timeout_sec=timeout_sec)
+        elapsed = time.monotonic() - started
+        if elapsed >= deadline_sec:
+            raise DaemonBusyError(
+                f"embedding daemon is busy: {elapsed:.1f}s elapsed across {busy_responses} "
+                "busy responses"
+            )
+        remaining = deadline_sec - elapsed
+        outcome = _request_once(
+            path,
+            message,
+            nonce=nonce,
+            timeout_sec=min(timeout_sec, remaining),
+        )
         if outcome.ok:
             return outcome.result
         if not outcome.busy:
@@ -1657,7 +1689,7 @@ def serve(
     if model_idle_sec > 0:
         reaper = threading.Thread(
             target=_run_reaper,
-            args=(model_idle_sec, reaper_stop, active_provider, active_configuration),
+            args=(model_idle_sec, reaper_stop, active_provider, active_configuration, path),
             name="docgraph-embed-reaper",
             daemon=True,
         )
@@ -1704,6 +1736,7 @@ def serve(
                         expected_nonce=expected_nonce,
                         provider=active_provider,
                         configuration=active_configuration,
+                        path=path,
                     )
                 except OSError:
                     continue
@@ -1733,7 +1766,7 @@ def serve(
                 loader.join()
             with _model_lock:
                 active_provider.unload()
-            _mark_unloaded(active_provider, active_configuration)
+            _mark_unloaded(active_provider, active_configuration, path)
         server.close()
         if path.exists():
             path.unlink()
@@ -2343,6 +2376,7 @@ def _serve_connection(
     expected_nonce: str | None = None,
     provider: EmbeddingProvider | None = None,
     configuration: DaemonConfiguration | None = None,
+    path: Path | None = None,
 ) -> bool | str:
     active_provider = provider or _ProductionEmbeddingProvider()
     active_configuration = configuration or _default_configuration()
@@ -2371,7 +2405,7 @@ def _serve_connection(
             raise PermissionError("embedding daemon shutdown requires nonce")
         if expected_nonce is not None and request.get("nonce") != expected_nonce:
             raise PermissionError("invalid embedding daemon nonce")
-        response = _handle_request(request, active_provider, active_configuration)
+        response = _handle_request(request, active_provider, active_configuration, path)
     except Exception as exc:
         response = {"ok": False, "error": str(exc)}
     _send_response(conn, response)
@@ -2449,6 +2483,7 @@ def _handle_request(
     message: JsonObject,
     provider: EmbeddingProvider | None = None,
     configuration: DaemonConfiguration | None = None,
+    path: Path | None = None,
 ) -> JsonObject:
     active_provider = provider or _ProductionEmbeddingProvider()
     active_configuration = configuration or _default_configuration()
@@ -2460,7 +2495,7 @@ def _handle_request(
     if op == "ensure":
         # Kick the one-shot background load (non-blocking, re-armable, idempotent) and report the
         # snapshot; a slow load reports "loading". Callers then poll the pure ``status`` op.
-        _start_loader(active_provider, active_configuration)
+        _start_loader(active_provider, active_configuration, path)
         return {"ok": True, "result": _build_status_snapshot(active_provider)}
     if op in {"embed_query", "embed_documents"} and not active_configuration.supports_embeddings:
         raise ValueError("embedding operations are unavailable for this daemon configuration")
@@ -2473,7 +2508,7 @@ def _handle_request(
         # client's own timeout, and the one-shared-model invariant (never encode without
         # _model_lock) still holds — _model_ready_for_encode only yields None WITH the lock held.
         with _model_ready_for_encode(
-            SERVER_BUSY_WAIT_SEC, active_provider, active_configuration
+            SERVER_BUSY_WAIT_SEC, active_provider, active_configuration, path
         ) as busy_state:
             if busy_state is not None:
                 return _busy_response(busy_state)
@@ -2491,7 +2526,7 @@ def _handle_request(
                 raise TypeError("embed_documents texts must be a string list")
             texts.append(item)
         with _model_ready_for_encode(
-            SERVER_BUSY_WAIT_SEC, active_provider, active_configuration
+            SERVER_BUSY_WAIT_SEC, active_provider, active_configuration, path
         ) as busy_state:
             if busy_state is not None:
                 return _busy_response(busy_state)
@@ -2512,7 +2547,7 @@ def _handle_request(
                 raise TypeError("rerank requires a query string and document string list")
             documents.append(document)
         with _model_ready_for_encode(
-            SERVER_BUSY_WAIT_SEC, active_provider, active_configuration
+            SERVER_BUSY_WAIT_SEC, active_provider, active_configuration, path
         ) as busy_state:
             if busy_state is not None:
                 return _busy_response(busy_state)

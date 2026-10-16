@@ -4,14 +4,20 @@ from __future__ import annotations
 
 from dataclasses import asdict
 from pathlib import Path
-from typing import Literal, Required, TypedDict
+from typing import TYPE_CHECKING, Literal, Required, TypedDict
 
 from docgraph.backend import RetrievalReport
 from docgraph.memory_config import load_memory_config, select_memory_profile
-from docgraph.memory_identity import resolve_memory_repo_identity
+from docgraph.memory_identity import (
+    MemoryIdentityError,
+    resolve_memory_repo_identity,
+)
 from docgraph.memory_retrieval import MemoryRetrieval, MemoryScopeRequest
 from docgraph.memory_store import DefaultMemoryEmbeddingTransport, MemoryIndex
 from docgraph.memory_wakeup import build_wakeup_packet
+
+if TYPE_CHECKING:
+    from docgraph.memory_identity import MemoryRepoIdentity
 
 MemoryOperation = Literal[
     "status",
@@ -71,26 +77,19 @@ def memory_service(
         config = load_memory_config(config_path)
         profile = select_memory_profile(config, profile_name)
         index = MemoryIndex(config, profile)
-        identity = resolve_memory_repo_identity(repo)
-        current_repo_id = identity.repo_id
         if selected_operation == "status":
             status = index.status()
-            return {
+            response: MemorySuccessEnvelope = {
                 "ok": True,
                 "operation": selected_operation,
                 "status": asdict(status),
-                "repo_identity": {
-                    "repo_id": identity.repo_id,
-                    "path_dependent": identity.path_dependent,
-                    "method": identity.method,
-                    "explanation": (
-                        "repository identity uses its local Git common-directory path; "
-                        "set [memory].repo_id in docgraph.toml to make it portable"
-                        if identity.path_dependent
-                        else "repository identity derives from configured repository identity inputs"
-                    ),
-                },
             }
+            try:
+                identity = resolve_memory_repo_identity(repo)
+            except MemoryIdentityError:
+                return response
+            response["repo_identity"] = _repo_identity_payload(identity)
+            return response
         if selected_operation == "reindex":
             result = index.reindex(DefaultMemoryEmbeddingTransport())
             return {"ok": True, "operation": selected_operation, "result": asdict(result)}
@@ -102,6 +101,7 @@ def memory_service(
                 promotion_request_from_json,
             )
 
+            current_repo_id = _require_current_repo_id(repo)
             plan = MemoryPromotionService(
                 repo=repo, index=index, current_repo_id=current_repo_id
             ).plan(promotion_request_from_json(promotion_request_json))
@@ -111,6 +111,7 @@ def memory_service(
                 raise ValueError("memory promote-apply requires plan and exact confirmation digest")
             from docgraph.memory_promotion import MemoryPromotionService, promotion_plan_from_json
 
+            current_repo_id = _require_current_repo_id(repo)
             receipt = MemoryPromotionService(
                 repo=repo, index=index, current_repo_id=current_repo_id
             ).apply(
@@ -127,6 +128,7 @@ def memory_service(
             request = MemoryScopeRequest("all", repo_id)
         else:
             raise ValueError("memory scope must be repo, user, or all")
+        current_repo_id = _current_repo_id(repo, request)
         if selected_operation == "search":
             if query is None:
                 raise ValueError("memory search requires a query")
@@ -184,3 +186,30 @@ def _parse_operation(operation: str) -> MemoryOperation:
     if operation == "promote-apply":
         return "promote-apply"
     raise ValueError(f"unsupported memory operation: {operation}")
+
+
+def _current_repo_id(repo: Path, request: MemoryScopeRequest) -> str | None:
+    """Resolve local repository identity only for an implicit repository namespace."""
+    if request.scope == "user" or request.repo_id is not None:
+        return None
+    return _require_current_repo_id(repo)
+
+
+def _require_current_repo_id(repo: Path) -> str:
+    """Resolve the local repository namespace for an operation that requires it."""
+    return resolve_memory_repo_identity(repo).repo_id
+
+
+def _repo_identity_payload(identity: MemoryRepoIdentity) -> dict[str, str | bool]:
+    """Describe a resolved repository namespace without exposing remote details."""
+    return {
+        "repo_id": identity.repo_id,
+        "path_dependent": identity.path_dependent,
+        "method": identity.method,
+        "explanation": (
+            "repository identity uses its local Git common-directory path; "
+            "set [memory].repo_id in docgraph.toml to make it portable"
+            if identity.path_dependent
+            else "repository identity derives from configured repository identity inputs"
+        ),
+    }

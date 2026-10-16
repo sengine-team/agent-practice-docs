@@ -316,6 +316,50 @@ def test_memory_surfaces_reject_invalid_scope_without_disclosing_content(
     assert mcp_result == result
 
 
+def test_off_repo_user_memory_surfaces_do_not_require_git_identity(
+    memory_surface: MemorySurfaceFixture,
+) -> None:
+    """CLI and MCP support status, reindex, and explicit user recall outside Git."""
+    fixture = memory_surface
+    off_repo = fixture.repo.parent / "off-repo"
+    off_repo.mkdir()
+    cli_base = [
+        "--repo",
+        str(off_repo),
+        "--profile",
+        fixture.profile,
+        "--config",
+        str(fixture.config),
+    ]
+
+    cli_status = _cli_json("memory", "status", *cli_base)
+    assert cli_status["ok"] is True
+    assert "repo_identity" not in cli_status
+    mcp = build_server(off_repo)
+    arguments = {**_mcp_arguments(fixture), "repo": str(off_repo)}
+    mcp_status = _mcp_json(asyncio.run(mcp.call_tool("docgraph_memory_status", arguments)))
+    assert mcp_status == cli_status
+    cli_reindex = _cli_json("memory", "reindex", *cli_base)
+    assert cli_reindex["ok"] is True
+    cli_user = _cli_json("memory", "search", "user-only", *cli_base, "--scope", "user")
+    assert len(_items(_object(cli_user["results"])["hits"])) == 1
+    cli_repo = _cli_json("memory", "search", "user-only", *cli_base)
+    assert cli_repo["ok"] is False
+    assert cli_repo["error"] == "MemoryIdentityError"
+
+    mcp_reindex = _mcp_json(asyncio.run(mcp.call_tool("docgraph_memory_reindex", arguments)))
+    assert mcp_reindex == _cli_json("memory", "reindex", *cli_base)
+    mcp_user = _mcp_json(
+        asyncio.run(
+            mcp.call_tool(
+                "docgraph_memory_search",
+                {**arguments, "query": "user-only", "scope": "user"},
+            )
+        )
+    )
+    assert mcp_user == cli_user
+
+
 def test_status_does_not_scan_sources_or_load_an_embedding_model(
     memory_surface: MemorySurfaceFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:

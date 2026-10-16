@@ -12,6 +12,7 @@ import hashlib
 import http.client
 import json
 import math
+import os
 import secrets
 import subprocess
 import sys
@@ -300,9 +301,19 @@ def _response_has_model_alias(value: object, model_alias: str) -> bool:
     return False
 
 
-def _launch_child(command: Sequence[str]) -> _OwnedChild:
+def launch_owned_child(command: Sequence[str]) -> subprocess.Popen[bytes]:
+    if sys.platform != "linux":
+        raise DaemonRuntimeTrialError("candidate runtime child cleanup requires Linux")
     return subprocess.Popen(
-        list(command),
+        [
+            sys.executable,
+            "-m",
+            "scripts.benchmarks.linux_child_supervisor",
+            "--expected-owner-pid",
+            str(os.getpid()),
+            "--",
+            *command,
+        ],
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -315,7 +326,7 @@ class LlamaCppTrialProvider:
 
     configuration: TrialConfiguration
     transport: LlamaHttpTransport
-    launcher: ChildLauncher = _launch_child
+    launcher: ChildLauncher = launch_owned_child
     _child: _OwnedChild | None = field(default=None, init=False, repr=False)
     _launch_alias: str | None = field(default=None, init=False, repr=False)
     _last_error: str | None = field(default=None, init=False, repr=False)

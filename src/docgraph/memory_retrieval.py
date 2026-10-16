@@ -14,7 +14,6 @@ from docgraph.memory_store import (
     MemoryEmbeddingTransport,
     MemoryIndex,
     MemoryModelIdentity,
-    source_binding,
 )
 from docgraph.retrieval_core import load_sqlite_vec, normalized_weighted_fusion, pack_vector
 
@@ -295,7 +294,7 @@ def _resolve_namespaces(
         requested.append(("user", index.profile.name))
     if selected_repo is not None:
         requested.append(("repo", selected_repo))
-    allowed = _active_namespace_pairs(index)
+    allowed = _active_namespace_pairs(connection, index)
     namespace_ids: list[int] = []
     for scope, scope_id in requested:
         if (scope, scope_id) not in allowed:
@@ -492,28 +491,38 @@ def _model_matches(connection: sqlite3.Connection, identity: MemoryModelIdentity
     return row == (identity.model_id, identity.revision, identity.dimension)
 
 
-def _active_namespace_pairs(index: MemoryIndex) -> set[tuple[str, str]]:
-    pairs: set[tuple[str, str]] = set()
-    for source in index.profile.sources:
-        if source.scope == "user":
-            pairs.add(("user", index.profile.name))
-        elif source.repo_id is not None:
-            pairs.add(("repo", source.repo_id))
-    return pairs
+def _active_namespace_pairs(
+    connection: sqlite3.Connection, index: MemoryIndex
+) -> set[tuple[str, str]]:
+    if not index.profile.sources:
+        return set()
+    rows = connection.execute(
+        "SELECT DISTINCT n.scope, n.scope_id FROM memory_entries e "
+        "JOIN memory_namespaces n ON n.namespace_id=e.namespace_id "
+        "JOIN memory_source_bindings b ON b.source_id=e.source_id "
+        "AND b.binding=e.source_binding "
+        f"WHERE e.source_id IN ({_placeholders(len(index.profile.sources))})",
+        _active_source_parameters(index),
+    ).fetchall()
+    return {
+        (scope, scope_id)
+        for scope, scope_id in rows
+        if isinstance(scope, str) and scope in {"user", "repo"} and isinstance(scope_id, str)
+    }
 
 
 def _active_source_predicate(index: MemoryIndex, count: int) -> str:
     if count == 0:
         return "0"
-    return " OR ".join("(e.source_id=? AND e.source_binding=?)" for _ in index.profile.sources)
+    return (
+        f"e.source_id IN ({_placeholders(count)}) AND EXISTS ("
+        "SELECT 1 FROM memory_source_bindings b WHERE b.source_id=e.source_id "
+        "AND b.binding=e.source_binding)"
+    )
 
 
 def _active_source_parameters(index: MemoryIndex) -> list[str]:
-    return [
-        value
-        for source in index.profile.sources
-        for value in (source.source_id, source_binding(source))
-    ]
+    return [source.source_id for source in index.profile.sources]
 
 
 def _vector_table_exists(connection: sqlite3.Connection) -> bool:
