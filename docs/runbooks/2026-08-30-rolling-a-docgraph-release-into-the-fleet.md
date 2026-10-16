@@ -2,7 +2,7 @@
 Status: active
 Owner: NW
 Created: 2026-08-30
-Last verified: 2026-08-30
+Last verified: 2026-10-16
 Kind: runbook
 Level: I1
 ---
@@ -14,25 +14,32 @@ Level: I1
 - **Kind:** runbook
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-08-30
+- **Last verified:** 2026-10-16
 - **Audience:** how-to
-- **Read when:** a docgraph version is tagged and needs to reach the containers, or a container is running a version you did not expect
-- **Search terms:** fleet rollout, docgraph-pins.sh, DOCGRAPH_REF, DOCGRAPH_WHEEL_SHA256, setup-plugins.sh, publish wheel, checkout follows master, two sockets, PROTOCOL_VERSION cutover, profiles.toml
+- **Read when:** a tagged docgraph version needs to reach native hosts, daemon owners or container clients, or a consumer reports an unexpected version
+- **Search terms:** fleet rollout, docgraph-pins.sh, DOCGRAPH_REF, DOCGRAPH_WHEEL_SHA256, setup-plugins.sh, publish wheel, checkout ref, native host, CPU owner, two sockets, PROTOCOL_VERSION cutover, profiles.toml
 - **Relates to:** [rolling back 0.10.0](2026-08-30-rolling-back-the-0-10-0-breaking-release.md); [retrieval & semantic stack](../architecture/retrieval-semantic.md); [work this repository cannot finish](../process/2026-08-26-host-and-shared-devtools-work.md)
 
 ## Trigger
 
-A docgraph version is tagged and pushed, and the containers should run it. Also read this when a
-container reports a version you did not expect from `docgraph status`, because the answer is usually
-the split described under "A checkout does not follow the pin".
+Use this procedure to roll a tagged, pushed release into its configured owners and clients.
+Also use it to investigate an unexpected installed version. Check whether each consumer installs
+a wheel or runs a source checkout before changing its pin.
+
+This is a procedure, not evidence of a completed rollout. The October 16 audit verified the
+installed native host and CPU owner at 0.10.1. The current [roadmap](../plans/2026-10-16-roadmap-completion.md)
+still requires final source gates, a new immutable release and per-consumer acceptance.
 
 ## Preconditions
 
 - The tag exists on `origin` and the working tree at that tag passes its own gate.
 - You can write `/cache/shared-ai/docgraph-dist` and edit
   `shared-devtools/shell/docgraph/docgraph-pins.sh`.
-- You can bring each devcontainer up. The fleet is 14 profiles in
-  `shared-devtools/fleet/profiles.toml`.
+- Inventory the intended consumers and their install methods. On 2026-10-16,
+  `shared-devtools/fleet/profiles.toml` defines 14 profiles; this is source inventory,
+  not proof that all are running. Include native host plugins and the CPU daemon owner.
+- You can bring each intended devcontainer up through its lifecycle tooling. Preserve
+  active sessions and record which loaded processes need a restart.
 - You know whether the release changes `PROTOCOL_VERSION` or a tool's response shape. Both change
   what the rollout has to do, and both are covered below.
 
@@ -44,11 +51,11 @@ the split described under "A checkout does not follow the pin".
    ./install.sh --publish-wheel
    ```
 
-   It writes `/cache/shared-ai/docgraph-dist/docgraph_mcp-<version>-py3-none-any.whl`. The script
-   refuses to rebuild over an existing wheel of the same version. That refusal is deliberate:
-   `uv build` is not byte-reproducible, so a rebuild produces the same filename with a different
-   hash, and every client pins that hash. Delete the published wheel if you genuinely need a
-   rebuild.
+   By default it writes `/cache/shared-ai/docgraph-dist/docgraph_mcp-<version>-py3-none-any.whl`;
+   `DOCGRAPH_WHEEL_DIR` selects another publication directory. The script keeps an existing
+   same-version wheel and skips the build. Builds are not byte-reproducible, so a rebuild can
+   produce a different hash under the same filename. Preserve published bytes. Use a new
+   version for changed release bytes, then record the artifact hash and full source commit.
 
 2. Bump three values in `shared-devtools/shell/docgraph/docgraph-pins.sh`.
 
@@ -61,12 +68,18 @@ the split described under "A checkout does not follow the pin".
    Leave `DOCGRAPH_VERSION` alone. It derives from `DOCGRAPH_REF`. Leave `DOCGRAPH_WHEEL_DIR` and
    `DOCGRAPH_PYTHON` alone unless the release changes them.
 
+   Merge the pin change into the configured integration branch before fleet installation.
+   The installer compares the checkout pin with `DOCGRAPH_PIN_BRANCH` (default `master`)
+   and refuses a mismatch. `DOCGRAPH_PIN_ALLOW_BRANCH=1` is an explicit branch-install
+   override; it is not proof that the integration branch carries the release.
+
 3. Run the plugin bootstrap in every container. `shell/setup-plugins.sh` is the per-container
    bootstrap: it sources the pins and reconciles that container's plugin set and docgraph install.
    It is idempotent, so running it on a container that is already current is cheap and safe.
 
-   A container has to be running for this. `devcontainer up` is the right way to start one, not
-   `docker start`, because only the former runs `postStartCommand`.
+   Use the configured devcontainer lifecycle to run its setup hooks. A plain `docker start`
+   does not itself execute the devcontainer `postStartCommand`. Verify hook completion for
+   each target; the presence of a hook or installer is not evidence that it ran.
 
 4. Verify per container, not once.
 
@@ -74,27 +87,48 @@ the split described under "A checkout does not follow the pin".
    docgraph status
    ```
 
-   It reports the build actually running inside that container. `install-docgraph.sh` installs with
-   `uv tool install --force`, so a stale install is not the failure mode to expect. A wrong
-   `DOCGRAPH_WHEEL_SHA256` is: that path exits 1 with `docgraph wheel hash mismatch` rather than
-   installing something unexpected.
+   `install-docgraph.sh` uses `uv tool install --force` and rejects a present wheel whose
+   digest differs from `DOCGRAPH_WHEEL_SHA256`. It can also install explicitly prepared,
+   commit-verified local source when the verified wheel is unavailable. Record which path
+   actually installed. Verify the installed artifact, executable and source fingerprint;
+   version output alone cannot distinguish different bytes with the same version.
+
+5. Update native hosts and daemon owners through their maintained installers. The container
+   bootstrap does not cover them. On local-desktop,
+   `shared-devtools/services/docgraph-cpu/install-host-client.sh` prepares or activates the
+   native host runtime, and the CPU service owns the shared model. These paths need their
+   own package, wrapper, socket-mount, plugin and loaded-process checks.
+
+   The legacy `shell/docgraph/host-update-docgraph.sh` still builds bridge mode and requires
+   `docgraph-host-bridge`. Its native replacement remains unresolved; do not treat a successful
+   container bootstrap as proof that this updater or every legacy consumer was migrated.
+   See the [host setup evidence](../issues/2026-10-12-local-desktop-docgraph-setup.md).
 
 ## Verification
 
-Every container reports the new version from `docgraph status`, and a semantic search returns
-`"retrieval": {"backend": "hybrid"}`.
+For each intended owner and consumer, record the installed artifact hash, source or executable
+fingerprint, plugin registration and loaded-process identity. A new CLI process does not prove
+that an already-running MCP process loaded the new bytes. Start a fresh consumer when required
+and perform an actual ranked retrieval through that consumer.
 
-A search that returns `"backend": "lexical"` with a `degraded_reason` is not a failed rollout. It is
-the release reporting a degradation that older versions served silently. Read the reason.
+Hybrid acceptance requires the response to report `"retrieval": {"backend": "hybrid"}`
+and return the expected fixture. A response reporting `"backend": "lexical"` with a
+`degraded_reason` usefully exposes a degradation that older versions hid. Read and resolve
+the reason; that response does not pass this hybrid acceptance check.
+
+Verify index persistence across the required restart, shared-owner connectivity and cache
+behavior for each requested consumer. Keep missing SeriesEngine, tray, household or other
+consumer evidence open rather than inferring it from another host's success.
 
 ## A checkout does not follow the pin
 
-This is the part that surprises people, so check it before concluding a rollout failed.
+Check the consumer's installed source location and checked-out ref before diagnosing a pin failure.
 
 A container that runs docgraph from a source checkout follows that checkout's `git` state, not
-`docgraph-pins.sh`. Only containers installing from the published wheel follow the pin. So merging a
-release to `master` moves the checkout-based containers immediately, with no pin bump involved,
-while every wheel client stays where the pin puts it.
+`docgraph-pins.sh`. A checkout runs its checked-out ref and current files. Merging a release
+to `master` affects a consumer only if that consumer actually uses the updated checkout.
+It does not move a detached or different checkout, reinstall wheel clients, or reload an
+already-running process. Published-wheel clients move through installation from the pin.
 
 Observed on 2026-08-30, before the 0.10.0 pin bump. A container running from
 `/workspaces/docgraph-mcp` had already followed `master` onto the protocol-4 socket, with a model
@@ -111,8 +145,10 @@ new daemon can never meet, so containers can move one at a time and a rollback i
 
 Two consequences to plan for.
 
-Both daemons can hold a model at once, so budget the VRAM. Verify the split rather than assuming it,
-because a pinned `DOCGRAPH_EMBED_SOCKET_ID` changes the digest's identity component:
+Both daemons can hold a model at once. Budget CPU RAM or GPU VRAM for the actual owners.
+Verify the split rather than assuming it: `DOCGRAPH_EMBED_SOCKET_ID` contributes to the socket
+digest. The following is the historical shared-GPU example; use the actual owner's configuration
+when inspecting a shared-CPU deployment:
 
 ```
 DOCGRAPH_EMBED_SOCKET_ID=shared-gpu python -c "
@@ -120,9 +156,9 @@ from docgraph import embed_daemon as d
 a = d.socket_path(); d.PROTOCOL_VERSION = '<old>'; print(a.name, d.socket_path().name)"
 ```
 
-The old daemon must be stopped by hand once nothing uses it. A shared owner runs with
-`--idle-ttl-sec inf`, so it never exits on its own. Stop it from its owning container, and only after
-the last client has moved:
+Stop the old daemon only after inventory and loaded-process checks prove its last client has
+moved. A shared owner configured with `--idle-ttl-sec inf` never exits from idle timeout.
+Run control commands in that owner's environment with its socket configuration:
 
 ```
 docgraph embed-daemon status
@@ -135,13 +171,18 @@ graceful stop just makes its owner respawn it.
 
 ## When the release changes a tool's response shape
 
-Grep for consumers before moving the pin, not after. For the 0.10.0 search envelope this meant
-searching `shared-devtools` for `docgraph_search`, `docgraph search` and `find_docs` in `.py`, `.sh`,
-`.js` and `.ts`, which found none. Repositories outside the container you are working in have to be
-checked from somewhere that can see them.
+Search for consumers before moving the pin. The historical 0.10.0 search-envelope audit searched
+`shared-devtools` for `docgraph_search`, `docgraph search` and `find_docs` in `.py`, `.sh`,
+`.js` and `.ts`, and recorded none. Repeat the audit for the actual release and every
+requested consumer; that historical result does not establish current compatibility. Check
+repositories from an environment that can see their source.
 
 ## Rollback
 
 See [rolling back the 0.10.0 breaking release](2026-08-30-rolling-back-the-0-10-0-breaking-release.md).
-The same shape applies to any release: move the pin back, reinstall the wheel clients, and check out
-the older ref in any container that runs from a checkout.
+That procedure targets the historical 0.10.0-to-0.9.6 contracts. For a new release, preserve
+its previous immutable wheel, pins, owner configuration and native host runtime before activation.
+Restore the compatible ref, full commit and wheel hash together; reinstall wheel clients, move
+checkout clients separately and restore native wrappers or runtime links as needed. Validate
+the actual rollback response contracts. Do not apply the historical rollback automatically to
+the verified 0.10.1 native host and CPU owner.

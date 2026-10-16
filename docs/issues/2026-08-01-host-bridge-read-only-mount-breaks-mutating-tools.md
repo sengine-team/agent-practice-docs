@@ -2,19 +2,19 @@
 Status: active
 Owner: docgraph
 Created: 2026-08-01
-Last verified: 2026-08-01
+Last verified: 2026-10-16
 Kind: issue
 Level: I1
 ---
 
-# The host bridge mounts the repository read-only, so every mutating docgraph tool fails with a raw errno
+# The legacy 0.9.1 host bridge blocks repository writes with a raw errno
 
 ## Agent Index
 
 - **Kind:** issue
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-08-01
+- **Last verified:** 2026-10-16
 - **Resolution:** Open
 - **Severity:** High — a whole class of tools is unusable, and the error points at a path the caller can write
 - **Affected version:** `docgraph-mcp 0.9.1`, host bridge `docgraph-host-bridge`
@@ -24,7 +24,7 @@ Level: I1
 
 ## Summary
 
-`docgraph-host-bridge` runs the CLI and the MCP server in a container with the
+The recorded 0.9.1 `docgraph-host-bridge` setup ran the CLI and MCP server in a container with the
 repository bind-mounted **read-only**. Every docgraph operation that writes
 inside the repository therefore fails, including `handoff retire`, `handoff
 prune`, `cleanup`, and `doc-retirer apply`.
@@ -37,7 +37,15 @@ provisioning notes says the mount is read-only.
 Found while running the `create-handoff` skill, whose step 5 is a retire. The
 skill cannot complete as written.
 
+The Environment and Evidence sections preserve the August 1 observations. They do not
+describe the current native host. The October 16 [host setup audit](2026-10-12-local-desktop-docgraph-setup.md)
+verified the installed native path for context initialization, handoff retirement and
+archive pruning on invented fixture data. This bypass does not establish that every
+legacy consumer migrated or that bridge-specific errors and documentation were repaired.
+
 ## Impact
+
+The following impact describes the recorded legacy bridge setup.
 
 - **A documented workflow cannot be completed by its own tooling.** The
   `create-handoff` skill instructs `docgraph_handoff_retire`; it always fails.
@@ -146,6 +154,11 @@ or an oversight that predates them. That decides which fix below is right.
 
 ## Next steps
 
+The current [roadmap](../plans/2026-10-16-roadmap-completion.md) keeps legacy consumer
+inventory and repair or replacement open. `shared-devtools/shell/docgraph/host-update-docgraph.sh`
+still builds bridge mode and requires the absent `docgraph-host-bridge` executable.
+The native fixture proof does not cover `cleanup` or `doc-retirer apply`.
+
 1. Decide the intent behind the read-only mount — that single answer picks the
    fix in defect 1.
 2. Add the writability preflight from defect 2 regardless of that decision. It is
@@ -171,3 +184,9 @@ or an oversight that predates them. That decides which fix below is right.
 _Open._ Worked around on 2026-08-01 in the `finances` repo by retiring a handoff
 manually — editing the frontmatter to `superseded` and moving the file with
 `git mv` — which reproduces the tool's effect but not any invariant it enforces.
+
+
+October 16 disposition: remains open. The native replacement path has bounded write
+acceptance, but legacy consumer migration, actionable bridge errors, provisioning guidance
+and complete mutator coverage remain unverified. The historical transcripts and four
+defects above remain unchanged requirements.

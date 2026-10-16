@@ -2,7 +2,7 @@
 Status: active
 Owner: NW
 Created: 2026-08-30
-Last verified: 2026-08-30
+Last verified: 2026-10-16
 Kind: runbook
 Level: I1
 ---
@@ -14,7 +14,7 @@ Level: I1
 - **Kind:** runbook
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-08-30
+- **Last verified:** 2026-10-16
 - **Audience:** how-to
 - **Read when:** 0.10.0 is misbehaving in the fleet and you need to go back to 0.9.6, or you are deciding whether rolling back is safe with a mixed-version fleet
 - **Search terms:** rollback, revert release, PROTOCOL_VERSION 4, socket cutover, search envelope, mixed fleet, docgraph-pins.sh, resident VRAM
@@ -22,8 +22,13 @@ Level: I1
 
 ## Trigger
 
-Run this when 0.10.0 is installed somewhere in the fleet and either of its two breaking changes is
-causing trouble:
+This procedure targets a historical rollback from 0.10.0 to 0.9.6. Its protocol, probe and
+response-shape expectations below belong to those versions. The October 16 audit did not
+execute this rollback, and it is not the new-release rollback required by the current
+[roadmap](../plans/2026-10-16-roadmap-completion.md). Do not apply it automatically to the
+verified 0.10.1 native host and CPU owner.
+
+Use it when 0.10.0 is installed somewhere in the fleet and either breaking change causes trouble:
 
 - A consumer of `docgraph_search` or `docgraph search --json` breaks because the result is now
   `{"retrieval": ..., "results": [...]}` rather than a flat list of rows.
@@ -35,11 +40,13 @@ That is the release working: it is reporting a degradation that 0.9.6 hid.
 
 ## Preconditions
 
-- You can edit `DOCGRAPH_COMMIT` or the pin in `shared-devtools/shell/docgraph/docgraph-pins.sh`,
-  which is where a container's version actually comes from.
+- You can restore a compatible ref, full commit and wheel SHA in
+  `shared-devtools/shell/docgraph/docgraph-pins.sh`, and can access the preserved wheel.
+  Inventory wheel, source-checkout and native installations separately; pins do not move
+  every install method.
 - You can reach the host that owns the shared embedding daemon, to stop a stranded one.
-- You know which containers already reinstalled 0.10.0. A container still on the old pin never ran
-  it.
+- You have installed and loaded-process evidence for each affected consumer. An old pin
+  alone does not prove that a source checkout or running MCP process never used 0.10.0.
 
 ## Steps
 
@@ -50,28 +57,32 @@ That is the release working: it is reporting a degradation that 0.9.6 hid.
    docgraph status
    ```
 
-2. Move the pin back to the last 0.9.6 commit and reinstall the affected containers. Reverting the
-   pin is the rollback; nothing in the repository working tree needs reverting for a container to
-   go back.
+2. Restore the compatible `DOCGRAPH_REF`, `DOCGRAPH_COMMIT` and `DOCGRAPH_WHEEL_SHA256`
+   together for the preserved 0.9.6 artifact, then reinstall affected wheel clients. Move
+   source-checkout clients to the older ref separately. Restore native packages, wrappers
+   and owner configuration through their maintained rollback path. A pin change alone
+   does not move these installations or replace already-loaded processes.
 
-3. Stop any embedding daemon left resident from 0.10.0. This is the one step that is easy to miss
-   and the only one that costs anything.
+3. Before stopping a protocol-4 owner, use the [rollout last-client check](2026-08-30-rolling-a-docgraph-release-into-the-fleet.md#when-the-release-changes-protocol_version)
+   to prove no remaining consumer needs it. Keep the owner available during a mixed-version
+   rollout while any client still uses it.
 
    ```
    docgraph embed-daemon status
    docgraph embed-daemon stop
    ```
 
-   A `"4"` daemon holds its model in VRAM, and no rolled-back client will ever connect to it, so it
-   sits there occupying GPU memory until something stops it. Daemon control is owner-only: a
-   connect-only client refuses rather than signal another container's process, so run this from the
-   owner.
+   Once the last client has moved, stop that owner using its matching socket configuration.
+   A GPU owner retains VRAM; a CPU owner retains RAM. A rolled-back protocol-3 client will
+   not use a protocol-4 daemon. Control is owner-only: a connect-only client refuses rather
+   than signal another container's process. The commands above must run in the owner.
 
 4. Verify a rolled-back client gets a working daemon of its own version, using the checks below.
 
 ## Verification
 
-Both breaking changes reverse cleanly, and for the same reason in the daemon's case.
+Verify both historical contracts on each rolled-back consumer. The expected results below
+are acceptance criteria, not results executed by the October 16 audit.
 
 `PROTOCOL_VERSION` is part of the socket path key, so `"3"` and `"4"` clients rendezvous on
 different sockets and never meet. A rolled-back client connects to a `"3"` daemon, or starts one.
@@ -86,8 +97,11 @@ Expect `state: "ready"`. On 0.9.6 there is no `probe` field; its absence is the 
 rollback took effect.
 
 The search envelope reverses by code revert alone. A consumer pinned to the flat list breaks on
-upgrade and works again on revert. The in-repository canary is `assert_find_hits` in
-`scripts/mcp_startup_smoke.py`, which asserts the shape both ways.
+upgrade and should work again with the compatible historical implementation. The current
+`assert_find_hits` in `scripts/mcp_startup_smoke.py` checks only the new MCP
+`structuredContent.result` envelope. It does not validate the old flat-list shape. Run
+the canary from the historical checkout or use an explicitly version-aware check for
+old-version acceptance.
 
 ```
 docgraph search "anything" --json
@@ -97,14 +111,17 @@ Expect a bare JSON list on 0.9.6, and an object with `retrieval` and `results` o
 
 ## Rollback
 
-A container that runs docgraph from a checkout follows `master`, not the pin, so moving the pin does
-not move it. Observed 2026-08-30, before any pin bump: the shared container had already followed
+A container running docgraph from a checkout uses its checked-out ref and files. Moving
+the pin does not move that checkout or reload a process. Observed 2026-08-30, before
+any pin bump: the shared container had already followed
 `master` onto the `"4"` socket with a resident model, while every wheel-installed client stayed on
 `"3"`. Reverting the pin reproduces that split in reverse. To move a checkout-based container too,
 check out a `v0.9.6` ref there as well.
 
-Rolling this rollback forward again is just moving the pin back to 0.10.0 and reinstalling. Stop the
-`"3"` daemon on the way, for the same VRAM reason as step 3 in reverse.
+To roll forward again, restore the matching 0.10.0 ref, full commit and wheel hash, then
+reinstall or move each consumer through its actual install method. Stop a protocol-3
+owner only after its last client has moved, using the same ownership and memory checks
+as step 3.
 
 Do not attempt a partial rollback of one half. The busy reply and the `_request_once` return
 contract ship together: reverting the protocol bump while keeping the client changes would let a
