@@ -40,6 +40,17 @@ def _guard_daemon_side_effects(monkeypatch: pytest.MonkeyPatch, *names: str) -> 
         monkeypatch.setattr(embed_daemon, name, _forbidden_call(name))
 
 
+def _record_loader_start(started: list[bool]) -> Callable[..., None]:
+    def record(*_args: object) -> None:
+        started.append(True)
+
+    return record
+
+
+def _noop_loader_start(*_args: object) -> None:
+    return None
+
+
 _LOADER_SIDE_EFFECT_GUARDS = (
     "ensure_daemon",
     "_remove_stale_socket_or_raise",
@@ -959,7 +970,7 @@ def test_status_op_reports_state_without_synchronous_model_load(
     from docgraph import embed
 
     started: list[bool] = []
-    monkeypatch.setattr(embed_daemon, "_start_loader", lambda: started.append(True))
+    monkeypatch.setattr(embed_daemon, "_start_loader", _record_loader_start(started))
     monkeypatch.setattr(embed_daemon, "_loader_snapshot", lambda: ("loading", None))
 
     def fail_load(*_args: object, **_kwargs: object) -> object:
@@ -985,7 +996,7 @@ def test_ensure_op_kicks_loader_without_blocking(
     from docgraph import embed
 
     started: list[bool] = []
-    monkeypatch.setattr(embed_daemon, "_start_loader", lambda: started.append(True))
+    monkeypatch.setattr(embed_daemon, "_start_loader", _record_loader_start(started))
     monkeypatch.setattr(embed_daemon, "_loader_snapshot", lambda: ("loading", None))
 
     def fail_load(*_args: object, **_kwargs: object) -> object:
@@ -1005,10 +1016,22 @@ def test_ensure_op_kicks_loader_without_blocking(
     assert result["available"] is False
 
 
+def test_default_protocol_four_configuration_rejects_experimental_rerank() -> None:
+    configuration = embed_daemon._default_configuration()
+
+    assert configuration.protocol_version == embed_daemon.PROTOCOL_VERSION
+    assert configuration.supports_rerank is False
+    with pytest.raises(ValueError, match="unknown embedding daemon operation"):
+        embed_daemon._handle_request(
+            {"op": "rerank", "query": "q", "documents": ["document"]},
+            configuration=configuration,
+        )
+
+
 def test_status_op_reports_ready_state(monkeypatch: pytest.MonkeyPatch) -> None:
     from docgraph import embed
 
-    monkeypatch.setattr(embed_daemon, "_start_loader", lambda: None)
+    monkeypatch.setattr(embed_daemon, "_start_loader", _noop_loader_start)
     monkeypatch.setattr(embed_daemon, "_loader_snapshot", lambda: ("ready", None))
     monkeypatch.setattr(embed, "model_revision", lambda: "rev-1234")
     monkeypatch.setattr(embed, "model_device", lambda: "cuda:0")
@@ -1023,7 +1046,7 @@ def test_status_op_reports_ready_state(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_status_op_reports_error_state_with_message(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(embed_daemon, "_start_loader", lambda: None)
+    monkeypatch.setattr(embed_daemon, "_start_loader", _noop_loader_start)
     monkeypatch.setattr(
         embed_daemon, "_loader_snapshot", lambda: ("error", "model load failed: boom")
     )
@@ -1205,7 +1228,7 @@ def test_private_socket_is_created_with_owner_only_permissions(
 ) -> None:
     path = tmp_path / "private.sock"
 
-    def fake_handle(_message: dict[str, object]) -> dict[str, object]:
+    def fake_handle(_message: dict[str, object], *_args: object) -> dict[str, object]:
         return {"ok": True}
 
     monkeypatch.setattr(embed_daemon, "_handle_request", fake_handle)
@@ -1228,7 +1251,7 @@ def test_private_socket_is_created_with_owner_only_permissions(
 def test_serve_rejects_wrong_nonce(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     path = tmp_path / "nonce.sock"
 
-    def fake_handle(_message: dict[str, object]) -> dict[str, object]:
+    def fake_handle(_message: dict[str, object], *_args: object) -> dict[str, object]:
         return {"ok": True, "result": "accepted"}
 
     monkeypatch.setattr(embed_daemon, "_handle_request", fake_handle)
@@ -1264,7 +1287,7 @@ def test_readiness_probe_does_not_stop_server(
 ) -> None:
     path = tmp_path / "probe.sock"
 
-    def fake_handle(_message: dict[str, object]) -> dict[str, object]:
+    def fake_handle(_message: dict[str, object], *_args: object) -> dict[str, object]:
         return {"ok": True, "result": "alive"}
 
     monkeypatch.setattr(embed_daemon, "_handle_request", fake_handle)
@@ -1302,7 +1325,7 @@ def test_serve_stalled_client_does_not_block_accept_loop(
 ) -> None:
     path = tmp_path / "stalled.sock"
 
-    def fake_handle(_message: dict[str, object]) -> dict[str, object]:
+    def fake_handle(_message: dict[str, object], *_args: object) -> dict[str, object]:
         return {"ok": True, "result": "alive"}
 
     monkeypatch.setattr(embed_daemon, "_handle_request", fake_handle)
@@ -1345,7 +1368,7 @@ def test_serve_drops_oversized_requests(tmp_path: Path, monkeypatch: pytest.Monk
     path = tmp_path / "oversized.sock"
     monkeypatch.setattr(embed_daemon, "MAX_REQUEST_BYTES", 32)
 
-    def fake_handle(_message: dict[str, object]) -> dict[str, object]:
+    def fake_handle(_message: dict[str, object], *_args: object) -> dict[str, object]:
         return {"ok": True}
 
     monkeypatch.setattr(embed_daemon, "_handle_request", fake_handle)
@@ -1418,7 +1441,7 @@ def test_serve_bounds_oversized_request_without_newline(
     monkeypatch.setattr(embed_daemon, "MAX_REQUEST_BYTES", 32)
     handled_requests: list[dict[str, object]] = []
 
-    def fake_handle(message: dict[str, object]) -> dict[str, object]:
+    def fake_handle(message: dict[str, object], *_args: object) -> dict[str, object]:
         handled_requests.append(message)
         return {"ok": True}
 
@@ -2904,7 +2927,7 @@ def test_status_fields_present_at_each_state(
     from docgraph import embed
 
     monkeypatch.setenv("DOCGRAPH_EMBED_DEVICE", "auto")
-    monkeypatch.setattr(embed_daemon, "_start_loader", lambda: None)
+    monkeypatch.setattr(embed_daemon, "_start_loader", _noop_loader_start)
     monkeypatch.setattr(embed, "model_device", lambda: "cuda:0")
     monkeypatch.setattr(embed, "model_revision", lambda: "rev-1")
 
@@ -3766,13 +3789,13 @@ def test_request_raises_daemon_busy_error_after_deadline_with_elapsed_and_count(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Busy-retry exhaustion raises ``DaemonBusyError`` carrying the elapsed seconds and the
-    number of busy responses seen, once ``EMBED_REQUEST_DEADLINE_SEC`` is exceeded.
+    number of busy responses seen, once the query deadline is exceeded.
     """
     path = tmp_path / "embed.sock"
     monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
     monkeypatch.setattr(embed_daemon, "ensure_daemon", _no_ensure)
     monkeypatch.setattr(embed_daemon, "_read_metadata", _secret_metadata_reader(path))
-    monkeypatch.setattr(embed_daemon, "EMBED_REQUEST_DEADLINE_SEC", 0.05)
+    monkeypatch.setattr(embed_daemon, "EMBED_QUERY_DEADLINE_SEC", 0.05)
 
     def always_busy(
         _path: Path,
@@ -3785,11 +3808,13 @@ def test_request_raises_daemon_busy_error_after_deadline_with_elapsed_and_count(
 
     monkeypatch.setattr(embed_daemon, "_request_once", always_busy)
 
+    started = time.monotonic()
     with pytest.raises(
         embed_daemon.DaemonBusyError,
         match=r"\d+\.\d+s elapsed across \d+ busy responses",
     ):
         embed_daemon.request("embed_query", {"text": "hello"})
+    assert time.monotonic() - started < 0.5
 
 
 def test_embed_client_timeout_scales_above_flat_timeout_for_a_near_max_frame(
