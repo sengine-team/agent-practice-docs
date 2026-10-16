@@ -209,6 +209,8 @@ The [handoff-family decision](../decisions/2026-10-16-handoff-tool-family.md) cl
 
 ## Deferred work
 
+The [October 16 conditional-defect audit](../decisions/2026-10-16-conditional-defect-audit.md) preserves the conditions below and verifies the configured-path repair in source. Its bounded probes and corpus scan do not establish universal absence of contention or date-format defects.
+
 - **Cross-worktree daemon sharing** — residual risk recorded when the dogfood-
   hardening work shipped: the embedding daemon is keyed per user/device/model, but
   concurrent worktrees on one host can still contend for the shared model.

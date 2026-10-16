@@ -1,0 +1,59 @@
+{
+  "source_commit": "cdf8bf56aa01c8834286573225f29f6ac0b35233",
+  "scope": "current configured discovery roots/includes/excludes; no external repository corpus",
+  "discovered_markdown_files": 42,
+  "date_fields_examined": 80,
+  "non_zero_padded_date_hits": [],
+  "known_scalar_false_positive_reproduced": true,
+  "source_sha256": {
+    "/mnt/work/projects/docgraph-mcp/src/docgraph/conflicts.py": "3fd1b9860465c3a559baa204672b35e31fe59bb282872521451fd4ddfa2d1518",
+    "/mnt/work/projects/docgraph-mcp/src/docgraph/embed_daemon.py": "04ffc244631119c37ea50ae50374c431164a43200544b8e5c5459d86ee9b5c69",
+    "/mnt/work/projects/docgraph-mcp/src/docgraph/index_health.py": "692d8488fe11831bd941372b0beaabd11fae0fe9721b1cc8a0ebd89386d31aad"
+  },
+  "decision_limits": "absence applies only to this discovered corpus; no universal absence or history/fleet scan claimed",
+  "two_worktree_shared_owner_probe": {
+    "results": [
+      {
+        "cwd": "/mnt/work/projects/docgraph-mcp/.worktrees/roadmap-completion",
+        "socket": "/run/docgraph-embed-daemon/embed-68c7bf2521d98b58e0c69619.sock",
+        "probe": {
+          "ok": true,
+          "duration_ms": 57.45398401631974,
+          "error": null
+        }
+      },
+      {
+        "cwd": "/mnt/work/projects/docgraph-mcp/.worktrees/retrieval-eval-corpus-6be18c0",
+        "socket": "/run/docgraph-embed-daemon/embed-68c7bf2521d98b58e0c69619.sock",
+        "probe": {
+          "ok": true,
+          "duration_ms": 115.97044600057416,
+          "error": null
+        }
+      }
+    ],
+    "limits": "two short concurrent connect-only requests, not a load/stress test or absence-of-contention proof",
+    "private_owners_started": 0
+  },
+  "scoped_regression_result": {
+    "passed": 33,
+    "duration_seconds": 70.05,
+    "full_suite": false,
+    "scope": [
+      "tests/test_conflicts.py",
+      "configured abandonment subject paths: default, unrelated, matching",
+      "pinned socket identity across installs",
+      "recorded exited/living child reaping",
+      "connect-only status avoids PID control",
+      "bounded busy replies and deadline selection/backoff"
+    ],
+    "test_quality_followup": "query exhaustion test patches the document budget; routed to daemon prototype workset for correct query-budget coverage without changing production budgets"
+  },
+  "python_version": "3.13.14 (main, Jun 23 2026, 15:18:27) [Clang 22.1.3 ]",
+  "historical_abandonment_design": {
+    "git_object": "14ef4b517e097ba3453fb5339677e8ae9792d203^:docs/specs/2026-06-26-abandonment-detection-design.md",
+    "blob": "d11dc2b0fef69a3641c39ab7df5191f5ba5db832",
+    "adversarial_review_scope": "per-doc subject mapping is future work, not v1; config-narrowable subject_paths, advisory and human-gated triage mitigate coarse scope",
+    "current_fix_commit": "3407605"
+  }
+}

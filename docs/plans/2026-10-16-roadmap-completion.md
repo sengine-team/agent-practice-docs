@@ -121,8 +121,8 @@ Execution began at master commit `6e7fde8`. Verified source work is now merged t
 - [x] Resolve the handoff-family consolidation proposal using its corrected estimates and explicit tested tool-name contract. The October 16 decision retains the seven explicit tools and closes the handoff-only proposal without a rename.
 - [x] Resolve the minimal self-spec placeholder against the current architecture map.
 - [x] Fix the spec template and scaffold override path that emit unsupported `accepted` lifecycle status. Keep acceptance evidence separate from lifecycle metadata.
-- [ ] Audit cross-worktree sharing, per-document subject mapping, non-zero-padded dates and zero-window reaping against their stated triggers and accepted decisions.
-- [ ] Implement triggered or required fixes. Retain conditional exclusions only with their original conditions and supporting evidence.
+- [x] Audit cross-worktree sharing, per-document subject mapping, non-zero-padded dates and zero-window reaping against their stated triggers and accepted decisions. The [conditional-defect decision](../decisions/2026-10-16-conditional-defect-audit.md) records 33 scoped regressions, a bounded two-worktree probe and the 42-file metadata scan, with their limits.
+- [x] Implement triggered or required fixes. Source commit `3407605` repairs the ignored `subject_paths` mitigation and has default/unrelated/matching-path regressions. The [audit decision](../decisions/2026-10-16-conditional-defect-audit.md) retains the other original limits without claiming per-document mapping, flexible date parsing or a zero-window reaper. The separate daemon test-quality follow-up remains in its active workset.
 
 ## Task 6 — Release and verify the requested runtime
 
