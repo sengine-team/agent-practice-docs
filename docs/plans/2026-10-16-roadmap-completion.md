@@ -29,9 +29,9 @@ Finish the remaining Docgraph roadmap and verify each requirement against curren
 
 Build on the current graph, lexical/vector retrieval, shared embedding daemon and governed Markdown. Keep live document retrieval separate from raw memory and historical content. Source integration, release publication, installed packages and loaded processes need separate evidence.
 
-Execution began at master commit `6e7fde8`. The verified source baseline through `2f4a416` includes the memory configuration/import foundation, private scoped index and retrieval core, external file-URI analysis, configured abandonment subject paths, and benchmark tools. Its serial suite passed 1,406 tests, with three semantic tests skipped. Matching CLI/MCP operations provide memory status, reindex, search, show, and bounded cited wakeup in source.
+Execution began at master commit `6e7fde8`. The verified source baseline through `2f4a416` includes the memory configuration/import foundation, private scoped index and retrieval core, external file-URI analysis, configured abandonment subject paths, and benchmark tools. Its serial suite passed 1,406 tests, with three semantic tests skipped. Matching CLI/MCP operations in source provide memory status, reindex, search, show, and bounded cited wakeup.
 
-Reviewed promotion, the experimental daemon provider and production-sized vector-failure tests are combined at isolated integration checkpoint `019c86a`. Its selected synthetic gate passed 59 tests; final serial integration testing remains open. These features are not yet in master or installed. CPU deployment history is merged, but the changed source behavior is not deployed. The installed 0.10.1 host runtime still uses the older nullable-reason envelope and skips file-URI analysis.
+Isolated integration checkpoint `019c86a` combines reviewed promotion, the experimental daemon provider, and production-sized vector-failure tests. Its selected synthetic gate passed 59 tests. Final serial integration testing remains open. These features are not yet in master or installed. CPU deployment history is merged. The changed source behavior is not deployed. The installed 0.10.1 host runtime still uses the older nullable-reason envelope and skips file-URI analysis.
 
 ## Tech Stack
 
