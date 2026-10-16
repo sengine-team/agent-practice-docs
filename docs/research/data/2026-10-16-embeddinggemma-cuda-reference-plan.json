@@ -1,0 +1,21 @@
+{
+  "source": "https://huggingface.co/google/embeddinggemma-300m",
+  "source_example": "Sentence Transformers Usage query and four documents",
+  "absolute_tolerance": 0.001,
+  "dimensions": 768,
+  "expected_cosines": [
+    0.3011,
+    0.6359,
+    0.4930,
+    0.4889
+  ],
+  "query_prefix": "task: search result | query: ",
+  "document_prefix": "title: none | text: ",
+  "artifact_sha256": "b5ce9d77a3fc4b3b39ccb5643c36777911cc4eb46a66962eadfa3f5f60490d63",
+  "artifact_revision": "0f741b5a6585bd53aeb15cd1372c56f2a0f65e12",
+  "artifact_format": "GGUF-Q8_0",
+  "pooling": "mean",
+  "normalization": "L2",
+  "context": 2048,
+  "server_pid": 3370413
+}
