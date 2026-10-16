@@ -2462,6 +2462,8 @@ def _handle_request(
         # snapshot; a slow load reports "loading". Callers then poll the pure ``status`` op.
         _start_loader(active_provider, active_configuration)
         return {"ok": True, "result": _build_status_snapshot(active_provider)}
+    if op in {"embed_query", "embed_documents"} and not active_configuration.supports_embeddings:
+        raise ValueError("embedding operations are unavailable for this daemon configuration")
     if op == "embed_query":
         text = message.get("text")
         if not isinstance(text, str):

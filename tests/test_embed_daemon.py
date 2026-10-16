@@ -1020,6 +1020,7 @@ def test_default_protocol_four_configuration_rejects_experimental_rerank() -> No
     configuration = embed_daemon._default_configuration()
 
     assert configuration.protocol_version == embed_daemon.PROTOCOL_VERSION
+    assert configuration.supports_embeddings is True
     assert configuration.supports_rerank is False
     with pytest.raises(ValueError, match="unknown embedding daemon operation"):
         embed_daemon._handle_request(

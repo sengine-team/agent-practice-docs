@@ -106,6 +106,8 @@ class _Provider:
     load_delay_sec: float = 0.0
     loads: int = 0
     unloads: int = 0
+    embed_query_calls: int = 0
+    embed_documents_calls: int = 0
     rerank_calls: int = 0
 
     def ensure_loaded(self) -> bool:
@@ -116,9 +118,11 @@ class _Provider:
 
     def embed_query(self, text: str) -> list[float] | None:
         del text
+        self.embed_query_calls += 1
         return [1.0] * self.identity.dimensions
 
     def embed_documents(self, texts: list[str]) -> list[list[float]] | None:
+        self.embed_documents_calls += 1
         return [[1.0] * self.identity.dimensions for _ in texts]
 
     def rerank(self, query: str, documents: list[str]) -> list[float] | None:
@@ -179,6 +183,8 @@ def _configuration(
     port: int = 19137,
     request_timeout_sec: float = 1800.0,
     context_size: int = 32768,
+    operation: daemon_runtime_trial.TrialOperation = "embedding",
+    pooling: daemon_runtime_trial.PoolingMode = "last",
 ) -> daemon_runtime_trial.TrialConfiguration:
     artifact, digest = _artifact(tmp_path)
     return daemon_runtime_trial.TrialConfiguration(
@@ -196,6 +202,8 @@ def _configuration(
         threads=2,
         request_timeout_sec=request_timeout_sec,
         context_size=context_size,
+        operation=operation,
+        pooling=pooling,
     )
 
 
@@ -252,10 +260,14 @@ def test_candidate_configuration_partitions_identity_socket_and_entrypoint(
     assert daemon_configuration.identity.artifact_sha256 == configuration.model.artifact_sha256
     assert daemon_configuration.identity.preprocessing == configuration.model.preprocessing
     assert daemon_configuration.identity.dimensions == 3
+    assert daemon_configuration.supports_embeddings is True
+    assert daemon_configuration.supports_rerank is False
     assert "scripts.benchmarks.daemon_runtime_trial" in command
     assert "docgraph.embed_daemon" not in command
     assert command[command.index("--request-timeout-sec") + 1] == "1800.0"
     assert command[command.index("--context-size") + 1] == "32768"
+    assert command[command.index("--operation") + 1] == "embedding"
+    assert command[command.index("--pooling") + 1] == "last"
     assert embed_daemon.socket_path(daemon_configuration) != embed_daemon.socket_path()
     other_context_configuration = _configuration(tmp_path, context_size=16384)
     assert embed_daemon.socket_path(daemon_configuration) != embed_daemon.socket_path(
@@ -277,6 +289,41 @@ def test_candidate_configuration_rejects_invalid_context_size(
 ) -> None:
     with pytest.raises(ValueError, match="context_size"):
         _configuration(tmp_path, context_size=context_size)
+
+
+@pytest.mark.parametrize(
+    ("operation", "pooling", "message"),
+    [
+        ("embedding", "rank", "embedding trials"),
+        ("reranking", "last", "reranking trials"),
+    ],
+)
+def test_candidate_configuration_rejects_incompatible_operation_and_pooling(
+    tmp_path: Path,
+    operation: daemon_runtime_trial.TrialOperation,
+    pooling: daemon_runtime_trial.PoolingMode,
+    message: str,
+) -> None:
+    with pytest.raises(ValueError, match=message):
+        _configuration(tmp_path, operation=operation, pooling=pooling)
+
+
+@pytest.mark.parametrize("pooling", ["last", "mean"])
+def test_embedding_configuration_accepts_explicit_vector_pooling(
+    tmp_path: Path, pooling: daemon_runtime_trial.PoolingMode
+) -> None:
+    configuration = _configuration(tmp_path, pooling=pooling)
+
+    assert configuration.operation == "embedding"
+    assert configuration.pooling == pooling
+
+
+def test_reranking_configuration_advertises_only_reranking_capabilities(tmp_path: Path) -> None:
+    configuration = _configuration(tmp_path, operation="reranking", pooling="rank")
+    daemon_configuration = configuration.daemon_configuration()
+
+    assert daemon_configuration.supports_embeddings is False
+    assert daemon_configuration.supports_rerank is True
 
 
 def test_trial_cli_requires_and_parses_explicit_runtime_budgets(
@@ -332,6 +379,10 @@ def test_trial_cli_requires_and_parses_explicit_runtime_budgets(
                 "1800",
                 "--context-size",
                 "32768",
+                "--operation",
+                "embedding",
+                "--pooling",
+                "last",
             ]
         )
         == 0
@@ -339,6 +390,8 @@ def test_trial_cli_requires_and_parses_explicit_runtime_budgets(
 
     assert captured[0].request_timeout_sec == 1800.0
     assert captured[0].context_size == 32768
+    assert captured[0].operation == "embedding"
+    assert captured[0].pooling == "last"
 
 
 def test_candidate_status_is_side_effect_free(
@@ -429,12 +482,6 @@ def test_trial_provider_uses_only_its_recorded_child_and_checks_artifact(tmp_pat
     transport = _Transport(
         responses=[
             {"data": [{"index": 0, "embedding": [1.0, 2.0, 3.0]}]},
-            {
-                "results": [
-                    {"index": 1, "relevance_score": 0.5},
-                    {"index": 0, "relevance_score": 0.75},
-                ]
-            },
         ]
     )
     launched: list[Sequence[str]] = []
@@ -446,19 +493,52 @@ def test_trial_provider_uses_only_its_recorded_child_and_checks_artifact(tmp_pat
 
     assert provider.ensure_loaded() is True
     assert provider.embed_query("question") == [1.0, 2.0, 3.0]
-    assert provider.rerank("question", ["one", "two"]) == [0.75, 0.5]
     provider.unload()
 
-    assert transport.paths == ["/v1/embeddings", "/v1/rerank"]
-    assert transport.request_timeouts == [1800.0, 1800.0]
+    assert transport.paths == ["/v1/embeddings"]
+    assert transport.request_timeouts == [1800.0]
     assert launched[0][launched[0].index("--n-gpu-layers") + 1] == "0"
     assert launched[0][launched[0].index("--ctx-size") + 1] == "32768"
+    assert "--embeddings" in launched[0]
+    assert "--reranking" not in launched[0]
+    assert launched[0][launched[0].index("--pooling") + 1] == "last"
     assert len(set(transport.ready_aliases)) == 1
     launch_alias_position = launched[0].index("--alias") + 1
     assert launched[0][launch_alias_position] == transport.ready_aliases[0]
     assert transport.ready_aliases[0].startswith("docgraph-trial-")
     assert child.terminate_calls == 1
     assert unrelated_child.terminate_calls == 0
+
+
+def test_reranking_provider_starts_only_a_rank_pooling_reranker(tmp_path: Path) -> None:
+    configuration = _configuration(tmp_path, operation="reranking", pooling="rank")
+    child = _Child(pid=702)
+    transport = _Transport(
+        responses=[
+            {
+                "results": [
+                    {"index": 1, "relevance_score": 0.5},
+                    {"index": 0, "relevance_score": 0.75},
+                ]
+            }
+        ]
+    )
+    launched: list[Sequence[str]] = []
+    provider = daemon_runtime_trial.LlamaCppTrialProvider(
+        configuration=configuration,
+        transport=transport,
+        launcher=lambda command: launched.append(command) or child,
+    )
+
+    assert provider.ensure_loaded() is True
+    assert provider.rerank("question", ["one", "two"]) == [0.75, 0.5]
+    provider.unload()
+
+    assert transport.paths == ["/v1/rerank"]
+    assert "--reranking" in launched[0]
+    assert "--embeddings" not in launched[0]
+    assert launched[0][launched[0].index("--pooling") + 1] == "rank"
+    assert child.terminate_calls == 1
 
 
 def test_trial_provider_polls_not_ready_health_until_its_child_is_ready(
@@ -595,12 +675,24 @@ def test_trial_provider_rejects_changed_artifact_before_starting_child(tmp_path:
     assert provider.last_error() is not None
 
 
-def test_candidate_rerank_is_explicit_and_protocol_four_still_rejects_it(
-    running_candidate: tuple[_RunningDaemon, _Provider],
-) -> None:
-    daemon, provider = running_candidate
+def test_reranking_candidate_rejects_embedding_before_provider_work(tmp_path: Path) -> None:
+    configuration = _configuration(tmp_path, operation="reranking", pooling="rank")
+    provider = _Provider(configuration.model.identity)
+    daemon = _start_daemon(tmp_path, provider, configuration=configuration)
+    try:
+        rejected = daemon.request({"op": "embed_query", "text": "q"})
+        rejected_documents = daemon.request({"op": "embed_documents", "texts": ["document"]})
+        result = daemon.request({"op": "rerank", "query": "q", "documents": ["a", "b"]})
+    finally:
+        daemon.close()
 
-    result = daemon.request({"op": "rerank", "query": "q", "documents": ["a", "b"]})
+    assert rejected == {
+        "ok": False,
+        "error": "embedding operations are unavailable for this daemon configuration",
+    }
+    assert rejected_documents == rejected
+    assert provider.embed_query_calls == 0
+    assert provider.embed_documents_calls == 0
     assert result == {"ok": True, "result": [0.0, 1.0]}
     assert provider.rerank_calls == 1
 

@@ -35,6 +35,8 @@ _STARTUP_POLL_INTERVAL_SEC = 0.05
 _MAX_HTTP_RESPONSE_BYTES = 16 * 1024 * 1024
 
 type JsonObject = dict[str, object]
+type TrialOperation = Literal["embedding", "reranking"]
+type PoolingMode = Literal["last", "mean", "rank"]
 
 
 def _is_json_object(value: object) -> TypeIs[JsonObject]:
@@ -126,6 +128,8 @@ class TrialConfiguration:
     threads: int
     request_timeout_sec: float
     context_size: int
+    operation: TrialOperation
+    pooling: PoolingMode
     device: Literal["cpu"] = "cpu"
 
     def __post_init__(self) -> None:
@@ -137,6 +141,14 @@ class TrialConfiguration:
             raise ValueError("candidate request_timeout_sec must be finite and positive")
         if self.context_size <= 0:
             raise ValueError("candidate context_size must be a positive integer")
+        if self.operation not in {"embedding", "reranking"}:
+            raise ValueError("candidate operation must be embedding or reranking")
+        if self.pooling not in {"last", "mean", "rank"}:
+            raise ValueError("candidate pooling must be last, mean, or rank")
+        if self.operation == "embedding" and self.pooling == "rank":
+            raise ValueError("embedding trials require last or mean pooling")
+        if self.operation == "reranking" and self.pooling != "rank":
+            raise ValueError("reranking trials require rank pooling")
         if self.device != "cpu":
             raise ValueError("this torch-free trial currently supports only CPU llama.cpp")
 
@@ -150,11 +162,13 @@ class TrialConfiguration:
             protocol_version=EXPERIMENTAL_PROTOCOL_VERSION,
             socket_partition=(
                 "llama-cpp-trial|"
-                f"{self.model.artifact_sha256}|{self.model.preprocessing}|ctx={self.context_size}"
+                f"{self.model.artifact_sha256}|{self.model.preprocessing}|ctx={self.context_size}|"
+                f"operation={self.operation}|pooling={self.pooling}"
             ),
             device_component=self.device,
             command_builder=self.command_for_daemon,
-            supports_rerank=True,
+            supports_embeddings=self.operation == "embedding",
+            supports_rerank=self.operation == "reranking",
             cleanup_provider_on_stop=True,
         )
 
@@ -195,6 +209,10 @@ class TrialConfiguration:
             str(self.request_timeout_sec),
             "--context-size",
             str(self.context_size),
+            "--operation",
+            self.operation,
+            "--pooling",
+            self.pooling,
         ]
 
 
@@ -427,7 +445,7 @@ class LlamaCppTrialProvider:
             time.sleep(min(_STARTUP_POLL_INTERVAL_SEC, remaining))
 
     def _server_command(self, model_alias: str) -> list[str]:
-        return [
+        command = [
             str(self.configuration.llama_server),
             "--model",
             str(self.configuration.artifact),
@@ -441,11 +459,14 @@ class LlamaCppTrialProvider:
             "0",
             "--ctx-size",
             str(self.configuration.context_size),
-            "--embeddings",
-            "--reranking",
             "--alias",
             model_alias,
         ]
+        if self.configuration.operation == "embedding":
+            command.extend(["--embeddings", "--pooling", self.configuration.pooling])
+        else:
+            command.extend(["--reranking", "--pooling", "rank"])
+        return command
 
     def _post(self, path: str, payload: JsonObject) -> JsonObject | None:
         alias = self._launch_alias
@@ -566,6 +587,8 @@ def _parse_arguments(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--threads", type=int, required=True)
     parser.add_argument("--request-timeout-sec", type=float, required=True)
     parser.add_argument("--context-size", type=int, required=True)
+    parser.add_argument("--operation", choices=("embedding", "reranking"), required=True)
+    parser.add_argument("--pooling", choices=("last", "mean", "rank"), required=True)
     return parser.parse_args(argv)
 
 
@@ -588,6 +611,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         threads=args.threads,
         request_timeout_sec=args.request_timeout_sec,
         context_size=args.context_size,
+        operation=args.operation,
+        pooling=args.pooling,
     )
     return serve_trial(
         configuration,

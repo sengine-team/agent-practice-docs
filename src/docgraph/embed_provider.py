@@ -41,6 +41,7 @@ class DaemonConfiguration:
     command_builder: DaemonCommandBuilder
     supports_rerank: bool = False
     cleanup_provider_on_stop: bool = False
+    supports_embeddings: bool = True
 
     def command_for(self, socket_path: Path, idle_ttl_sec: float, nonce: str) -> list[str]:
         """Build the exact owner command for this configuration."""
