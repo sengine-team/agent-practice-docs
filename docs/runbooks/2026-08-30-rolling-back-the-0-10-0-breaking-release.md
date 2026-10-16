@@ -62,7 +62,7 @@ That is the release working: it is reporting a degradation that 0.9.6 hid.
    together for the preserved 0.9.6 artifact, then reinstall affected wheel clients. Move
    source-checkout clients to the older ref separately. A pin change alone does not move
    those checkouts or replace already-loaded processes. Do not use this step for native
-   host rollback: the native installer restores a failed activation, but it exposes no
+   host rollback. The native installer restores a failed activation, but it exposes no
    general rollback command. Test a separate native rollback before a native release.
 
 3. Before stopping a protocol-4 owner, use the [rollout last-client check](2026-08-30-rolling-a-docgraph-release-into-the-fleet.md#when-the-release-changes-protocol_version)
@@ -120,7 +120,7 @@ any pin bump: the shared container had already followed
 `"3"`. Reverting the pin reproduces that split in reverse. To move a checkout-based container too,
 check out a `v0.9.6` ref there as well.
 
-To roll forward again, restore the matching 0.10.0 ref, full commit and wheel hash, then
+To roll forward again, restore the matching 0.10.0 ref, full commit and wheel hash. Then
 reinstall or move each consumer through its actual install method. Stop a protocol-3
 owner only after its last client has moved, using the same ownership and memory checks
 as step 3.

@@ -103,7 +103,7 @@ still requires final source gates, a new immutable release and per-consumer acce
    own package, wrapper, socket-mount, plugin and loaded-process checks.
 
    The legacy `shell/docgraph/host-update-docgraph.sh` still builds bridge mode and requires
-   `docgraph-host-bridge`. Its native replacement remains unresolved; do not treat a successful
+   `docgraph-host-bridge`. Its native replacement remains unresolved. Do not treat a successful
    container bootstrap as proof that this updater or every legacy consumer was migrated.
    See the [host setup evidence](../issues/2026-10-12-local-desktop-docgraph-setup.md).
 
@@ -117,7 +117,7 @@ and perform an actual ranked retrieval through that consumer.
 Hybrid acceptance requires the response to report `"retrieval": {"backend": "hybrid"}`
 and return the expected fixture. A response reporting `"backend": "lexical"` with a
 `degraded_reason` usefully exposes a degradation that older versions hid. Read and resolve
-the reason; that response does not pass this hybrid acceptance check.
+the reason. That response does not pass this hybrid acceptance check.
 
 Verify index persistence across the required restart, shared-owner connectivity and cache
 behavior for each requested consumer. Keep missing SeriesEngine, tray, household or other
@@ -150,7 +150,7 @@ Two consequences to plan for.
 
 Both daemons can hold a model at once. Budget CPU RAM or GPU VRAM for the actual owners.
 Verify the split rather than assuming it: `DOCGRAPH_EMBED_SOCKET_ID` contributes to the socket
-digest. The following is the historical shared-GPU example; use the actual owner's configuration
+digest. The following is the historical shared-GPU example. Use the actual owner's configuration
 when inspecting a shared-CPU deployment:
 
 ```
@@ -185,7 +185,7 @@ repositories from an environment that can see their source.
 See [rolling back the 0.10.0 breaking release](2026-08-30-rolling-back-the-0-10-0-breaking-release.md).
 That procedure targets the historical 0.10.0-to-0.9.6 contracts. For a new release, preserve
 its previous immutable wheel, pins, owner configuration and native host runtime before activation.
-Restore the compatible ref, full commit and wheel hash together; reinstall wheel clients, move
+Restore the compatible ref, full commit and wheel hash together. Reinstall wheel clients, move
 checkout clients separately and restore native wrappers or runtime links as needed. Validate
 the actual rollback response contracts. Do not apply the historical rollback automatically to
 the verified 0.10.1 native host and CPU owner.
