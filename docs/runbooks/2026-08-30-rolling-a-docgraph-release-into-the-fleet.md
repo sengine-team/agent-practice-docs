@@ -69,9 +69,12 @@ still requires final source gates, a new immutable release and per-consumer acce
    `DOCGRAPH_PYTHON` alone unless the release changes them.
 
    Merge the pin change into the configured integration branch before fleet installation.
-   The installer compares the checkout pin with `DOCGRAPH_PIN_BRANCH` (default `master`)
-   and refuses a mismatch. `DOCGRAPH_PIN_ALLOW_BRANCH=1` is an explicit branch-install
-   override; it is not proof that the integration branch carries the release.
+   Resolve `DOCGRAPH_PIN_BRANCH` (default `master`) and compare its
+   `shell/docgraph/docgraph-pins.sh` bytes with the checkout pin. Stop if the branch pin
+   cannot be read or differs. The installer rejects a mismatch only when it can read
+   the branch pin; its guard does not reject a missing branch. `DOCGRAPH_PIN_ALLOW_BRANCH=1`
+   is an explicit branch-install override, not evidence that the integration branch
+   carries the release.
 
 3. Run the plugin bootstrap in every container. `shell/setup-plugins.sh` is the per-container
    bootstrap: it sources the pins and reconciles that container's plugin set and docgraph install.
