@@ -1,0 +1,16 @@
+{
+  "observed_at_utc": "2026-10-16T20:10:51Z",
+  "runtime_source_revision": "f3363593f457169cdfbdfe22ea399b1cc139ba18",
+  "runtime_binary_sha256": "e56582969b614f8416f50622bc9159b576b6c9e3f4cc065a2f4e61da6e5b5e47",
+  "server_exit_code": 0,
+  "device": "NVIDIA GeForce RTX 5070 Ti",
+  "precision_scope": "Public ggml-org GGUF-Q8_0 variant; not original Google weights.",
+  "server_pid": 3370413,
+  "host_VmHWM_kB": 887516,
+  "host_VmRSS_kB": 887516,
+  "gpu_MiB": 730,
+  "status": "calibration-failed-no-corpus-trial",
+  "reason": "All four published similarity errors exceed predeclared absolute tolerance 0.001; no threshold relaxation.",
+  "cpu_trial_preserved": true,
+  "installed_owner_changed": false
+}
