@@ -1,0 +1,146 @@
+{
+  "observed_at_utc": "2026-10-16T21:58:44.493087+00:00",
+  "source_commit": "4c81c89f8578b666b301da6277455374aad06146",
+  "scope": "Source architecture overview; doc-only corrections. Final serial gate, remaining detailed audits, model decisions and rollout are not completed by this audit.",
+  "source_sha256": {
+    "src/docgraph/model.py": "b93ad4bfeb27be4a3566538a8266b11af79afc0c6017cf09fe35141e5c6fcf95",
+    "src/docgraph/config.py": "2f9dc512cc2e02452354359ff3be363c7fd0a0847d05789316f026ba32431301",
+    "src/docgraph/indexer.py": "07a90bd0a9f72e593121dc2403de0016bd3b9b93462bf15df9b05350b7ac9605",
+    "src/docgraph/infer.py": "1a621eb5b1c192a8bb60002d4a287dc8cf5042f45cb0274e786777892b5eefaf",
+    "src/docgraph/conflicts.py": "3fd1b9860465c3a559baa204672b35e31fe59bb282872521451fd4ddfa2d1518",
+    "src/docgraph/checks.py": "1b4e18e65ad37025e7f88659db8ae9d38272649f1197a35413ad94669d8a78d9",
+    "src/docgraph/backend.py": "97347fbe9309f8ad0379fa38b73e5aad9f99ec83f56c91b88cffc08fb9349d77",
+    "src/docgraph/hybrid.py": "7b96c3bd04a292ee93748b1c6e30ea7f8a4825599e26519db316a310b2fc3001",
+    "src/docgraph/retrieval_core.py": "e6630a97f8acdb1944324c4b9a985ca01e1569661e892a706e06342e93210fa7",
+    "src/docgraph/search.py": "b18432422f68beba2441972e33b0f17f51c3e7438e4e113ec966c0de2edf3807",
+    "src/docgraph/server.py": "caa38a359f725c5b8fc9ebc4a8bab0503843df468aa953f40176b8b27f6518be",
+    "src/docgraph/cli.py": "9d2d00e0137ecb3ae015cd6e0b0a05abd76332b90a40442d70e332fb047bef2b",
+    "src/docgraph/discover.py": "2a056169c06065c7b497987e1e15ab7cbca64d5d2ec9c7eced9752962048fc34",
+    "src/docgraph/md_state.py": "073e39dabedb265e419d48c6eb1c9b854741879c6dc2091970f61adaeee3b704",
+    "src/docgraph/index_health.py": "692d8488fe11831bd941372b0beaabd11fae0fe9721b1cc8a0ebd89386d31aad",
+    "src/docgraph/cleanup.py": "c2d269ee50df9409955a9a32fdef8f93e4a89baad21edf36d2326f97c5ab1860",
+    "src/docgraph/doc_retire.py": "6da1b9be8bd8315f723327676407fa6fb9b0c7731f9492a82fdf2966341b147e",
+    "src/docgraph/scaffold_doc.py": "0c380ce0904c929ac0a7f52b54deef8ce07183640f0f3380acf84d1cb2cf35e7",
+    "src/docgraph/migrate.py": "0ab327eb5de641a01b2ac9df7f8a59fdc2697c07bc1dca86d577ff372dee8b37",
+    "src/docgraph/handoff.py": "05ed34f1e2df417e7ec67f39947c2459697242b7e387d493a491253eb72ebe79",
+    "src/docgraph/memory_config.py": "5d4a493c6f29b141e0722d66584224dfdb7c377262fb2b16eb3a0ca01eab69eb",
+    "src/docgraph/memory_service.py": "aff276e6b092cb0b3cdc385e48cd5b84b6f7c79e748fa797f2efd701c9c25e20",
+    "src/docgraph/memory_store.py": "100dd390c6139da5d1344391142dd33c09606aa66c841750fa999a207b290a2e",
+    "src/docgraph/memory_retrieval.py": "88d10394ceada2514c0e4aedc9996e1b054bdd0dd82431c8b6e3ef14f0efabe9",
+    "src/docgraph/memory_promotion.py": "faa9928f00e351489107eb41fc8824f063031eb8b71034611349b4470ac9b99e",
+    "src/docgraph/memory_wakeup.py": "496def7c636d1502d0208f667f2cf05a45b758f883f048ee38f810cfdc5c7493",
+    "src/docgraph/writing/standard.py": "4d88bc9956e606443af6e9b57509d9274deb746918d0c47bece8fc258c2a73e4",
+    "src/docgraph/writing/payload.py": "f8d5df6e86501590e6adf3498c6b1d9a26961c6bd3b31a06137f1c7718837b63",
+    "hooks/hooks.json": "b8f8425fda8f32a939fc4572daa9cb24da29370ed0ef202bc5dd0fa4b79055ff",
+    "scripts/completion_gate.py": "3b7e0e0454d4e0ad5480b3928e4ec95564070666bc6669cef545d0594d53958e",
+    "pyproject.toml": "b016627b7079063dec846633f1cd0e273601b23bd73b6b12f664f43919525e64"
+  },
+  "scoped_gates": [
+    {
+      "command": "DOCGRAPH_DISABLE_SEMANTIC=1 uv run pytest -q tests/test_model.py tests/test_indexer.py tests/test_search.py tests/test_backend.py tests/test_handoff.py tests/test_completion_gate.py tests/test_index_health.py tests/test_memory_surfaces.py",
+      "passed": 165,
+      "elapsed_seconds": 3.11
+    },
+    {
+      "command": "DOCGRAPH_DISABLE_SEMANTIC=1 uv run pytest -q tests/test_conflicts.py tests/test_cli_writing.py tests/test_writing_content.py",
+      "passed": 44,
+      "elapsed_seconds": 0.39
+    }
+  ],
+  "probes": {
+    "source_read_and_precedence": {
+      "observed_at_utc": "2026-10-16T21:56:15.809726+00:00",
+      "fixture": "/mnt/work/projects/docgraph-mcp/.worktrees/roadmap-completion/.docgraph/engine-overview-probe-zfzyuizv",
+      "conventions": {
+        "agent-index": {
+          "status": "active",
+          "provenance": "declared",
+          "stale_since": "2020-01-01",
+          "conflict_fields": []
+        },
+        "frontmatter": {
+          "status": "retired",
+          "provenance": "declared",
+          "stale_since": "2020-01-01",
+          "conflict_fields": []
+        }
+      },
+      "full_body_ignores_max_chars": true,
+      "section_cap_and_truncation": true,
+      "source_bytes_unchanged": true,
+      "shared_fusion_zero_anchor_probe": [
+        [
+          "vector",
+          0.499999999875
+        ],
+        [
+          "lexical",
+          0.49999999975
+        ]
+      ],
+      "semantic_disabled": true
+    },
+    "live_status_and_suppression": {
+      "fixture": "/mnt/work/projects/docgraph-mcp/.worktrees/roadmap-completion/.docgraph/engine-status-probe-km7oalnc",
+      "live_status_declarations": {
+        "agent-index": {
+          "status": "active",
+          "conflict_fields": [
+            "status"
+          ]
+        },
+        "frontmatter": {
+          "status": "draft",
+          "conflict_fields": []
+        }
+      },
+      "dead_status_conflicts_suppressed": true,
+      "source_bytes_unchanged": true,
+      "scope": "Source policy probe only; no lifecycle writes."
+    },
+    "actual_native_mcp_catalog": {
+      "observed_at_utc": "2026-10-16T21:56:50.572206+00:00",
+      "source_commit": "cdadc1f3ba3f56c6e160d3a457e2a020f5f937dc",
+      "tool_count": 35,
+      "memory_tools": [
+        "docgraph_memory_promote_apply",
+        "docgraph_memory_promote_plan",
+        "docgraph_memory_reindex",
+        "docgraph_memory_search",
+        "docgraph_memory_show",
+        "docgraph_memory_status",
+        "docgraph_memory_wakeup"
+      ],
+      "public_read_tools": [
+        "docgraph_search",
+        "docgraph_show"
+      ],
+      "helper_aliases_not_registered": true,
+      "catalog_did_not_create_index": true
+    }
+  },
+  "installed_snapshot": {
+    "host_package_version": "0.10.1",
+    "host_probe": "Installed current runtime interpreter importlib.metadata.version(docgraph-mcp); no model import.",
+    "cpu_owner_running": true,
+    "cpu_owner_image": "docgraph-cpu:0.10.1",
+    "cpu_owner_package_version": "0.10.1",
+    "model_id": "BAAI/bge-m3",
+    "dimensions": 1024,
+    "owner_probe": "docker inspect state/image and docker exec importlib.metadata plus embed constants; no model inference or restart."
+  },
+  "corrections": [
+    "Lexical baseline is not dependency-free; base package omits optional Torch and Sentence Transformers.",
+    "Actual registered read tools are docgraph_search/docgraph_show; find_docs/get_doc are internal helpers.",
+    "Section/range caps and full-body unlimited behavior are separate.",
+    "Default Git discovery includes unignored untracked files; initial MCP preflight fix remains isolated.",
+    "Writing freezes depend on convention/workflow/caller inputs; verify skips new and deleted files.",
+    "Scoped memory source and seven operations now appear in map; promotion and full acceptance are not marked deployed.",
+    "Status precedence depends on convention; staleness does not rewrite status; dead-status conflicts are intentionally suppressed.",
+    "Earlier retirement history does not imply the active memory spec or roadmap is complete."
+  ],
+  "reviews": {
+    "substantive": "No actionable findings.",
+    "readability": "Passed; fact ledger validated, protected metadata/headings/table/code/link identities and exact bytes preserved; original historical Evidence unchanged."
+  }
+}
