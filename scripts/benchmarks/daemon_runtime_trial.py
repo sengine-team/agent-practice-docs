@@ -437,6 +437,8 @@ class LlamaCppTrialProvider:
             str(self.configuration.port),
             "--threads",
             str(self.configuration.threads),
+            "--n-gpu-layers",
+            "0",
             "--ctx-size",
             str(self.configuration.context_size),
             "--embeddings",

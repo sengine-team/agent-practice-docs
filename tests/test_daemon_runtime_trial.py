@@ -451,6 +451,7 @@ def test_trial_provider_uses_only_its_recorded_child_and_checks_artifact(tmp_pat
 
     assert transport.paths == ["/v1/embeddings", "/v1/rerank"]
     assert transport.request_timeouts == [1800.0, 1800.0]
+    assert launched[0][launched[0].index("--n-gpu-layers") + 1] == "0"
     assert launched[0][launched[0].index("--ctx-size") + 1] == "32768"
     assert len(set(transport.ready_aliases)) == 1
     launch_alias_position = launched[0].index("--alias") + 1
