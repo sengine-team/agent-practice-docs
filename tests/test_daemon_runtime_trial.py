@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import socket
 import threading
 import time
@@ -54,6 +55,7 @@ class _Transport:
     ready_aliases: list[str] = field(default_factory=list)
     responses: list[dict[str, object]] = field(default_factory=list)
     paths: list[str] = field(default_factory=list)
+    request_timeouts: list[float] = field(default_factory=list)
 
     def ready(self, *, model_alias: str, timeout_sec: float) -> bool:
         self.ready_timeouts.append(timeout_sec)
@@ -69,7 +71,7 @@ class _Transport:
         payload: dict[str, object],
         timeout_sec: float,
     ) -> dict[str, object]:
-        del timeout_sec
+        self.request_timeouts.append(timeout_sec)
         self.paths.append(path)
         model_alias = payload.get("model")
         if isinstance(model_alias, str):
@@ -171,7 +173,13 @@ def _artifact(tmp_path: Path) -> tuple[Path, str]:
     return artifact, hashlib.sha256(artifact.read_bytes()).hexdigest()
 
 
-def _configuration(tmp_path: Path, *, port: int = 19137) -> daemon_runtime_trial.TrialConfiguration:
+def _configuration(
+    tmp_path: Path,
+    *,
+    port: int = 19137,
+    request_timeout_sec: float = 1800.0,
+    context_size: int = 32768,
+) -> daemon_runtime_trial.TrialConfiguration:
     artifact, digest = _artifact(tmp_path)
     return daemon_runtime_trial.TrialConfiguration(
         model=daemon_runtime_trial.CandidateModel(
@@ -186,6 +194,8 @@ def _configuration(tmp_path: Path, *, port: int = 19137) -> daemon_runtime_trial
         artifact=artifact,
         port=port,
         threads=2,
+        request_timeout_sec=request_timeout_sec,
+        context_size=context_size,
     )
 
 
@@ -244,7 +254,91 @@ def test_candidate_configuration_partitions_identity_socket_and_entrypoint(
     assert daemon_configuration.identity.dimensions == 3
     assert "scripts.benchmarks.daemon_runtime_trial" in command
     assert "docgraph.embed_daemon" not in command
+    assert command[command.index("--request-timeout-sec") + 1] == "1800.0"
+    assert command[command.index("--context-size") + 1] == "32768"
     assert embed_daemon.socket_path(daemon_configuration) != embed_daemon.socket_path()
+    other_context_configuration = _configuration(tmp_path, context_size=16384)
+    assert embed_daemon.socket_path(daemon_configuration) != embed_daemon.socket_path(
+        other_context_configuration.daemon_configuration()
+    )
+
+
+@pytest.mark.parametrize("timeout", [0.0, -1.0, math.inf, math.nan])
+def test_candidate_configuration_rejects_invalid_request_timeout(
+    tmp_path: Path, timeout: float
+) -> None:
+    with pytest.raises(ValueError, match="request_timeout_sec"):
+        _configuration(tmp_path, request_timeout_sec=timeout)
+
+
+@pytest.mark.parametrize("context_size", [0, -1])
+def test_candidate_configuration_rejects_invalid_context_size(
+    tmp_path: Path, context_size: int
+) -> None:
+    with pytest.raises(ValueError, match="context_size"):
+        _configuration(tmp_path, context_size=context_size)
+
+
+def test_trial_cli_requires_and_parses_explicit_runtime_budgets(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    configuration = _configuration(tmp_path)
+    captured: list[daemon_runtime_trial.TrialConfiguration] = []
+
+    def capture_trial(
+        trial_configuration: daemon_runtime_trial.TrialConfiguration,
+        *,
+        socket_path: Path,
+        idle_ttl_sec: float,
+        nonce: str,
+    ) -> int:
+        del socket_path, idle_ttl_sec, nonce
+        captured.append(trial_configuration)
+        return 0
+
+    monkeypatch.setattr(daemon_runtime_trial, "serve_trial", capture_trial)
+
+    assert (
+        daemon_runtime_trial.main(
+            [
+                "serve",
+                "--socket",
+                str(tmp_path / "trial.sock"),
+                "--idle-ttl-sec",
+                "30",
+                "--nonce",
+                "nonce",
+                "--llama-server",
+                str(configuration.llama_server),
+                "--artifact",
+                str(configuration.artifact),
+                "--model-id",
+                configuration.model.model_id,
+                "--revision",
+                configuration.model.revision,
+                "--artifact-sha256",
+                configuration.model.artifact_sha256,
+                "--artifact-format",
+                configuration.model.artifact_format,
+                "--dimensions",
+                str(configuration.model.dimensions),
+                "--preprocessing",
+                configuration.model.preprocessing,
+                "--port",
+                str(configuration.port),
+                "--threads",
+                str(configuration.threads),
+                "--request-timeout-sec",
+                "1800",
+                "--context-size",
+                "32768",
+            ]
+        )
+        == 0
+    )
+
+    assert captured[0].request_timeout_sec == 1800.0
+    assert captured[0].context_size == 32768
 
 
 def test_candidate_status_is_side_effect_free(
@@ -356,6 +450,8 @@ def test_trial_provider_uses_only_its_recorded_child_and_checks_artifact(tmp_pat
     provider.unload()
 
     assert transport.paths == ["/v1/embeddings", "/v1/rerank"]
+    assert transport.request_timeouts == [1800.0, 1800.0]
+    assert launched[0][launched[0].index("--ctx-size") + 1] == "32768"
     assert len(set(transport.ready_aliases)) == 1
     launch_alias_position = launched[0].index("--alias") + 1
     assert launched[0][launch_alias_position] == transport.ready_aliases[0]

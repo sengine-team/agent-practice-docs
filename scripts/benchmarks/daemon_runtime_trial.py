@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
 EXPERIMENTAL_PROTOCOL_VERSION = "llama-cpp-trial-1"
-_HTTP_TIMEOUT_SEC = 5.0
+_HEALTH_TIMEOUT_SEC = 5.0
 _CHILD_STOP_TIMEOUT_SEC = 2.0
 _STARTUP_TIMEOUT_SEC = 30.0
 _STARTUP_PROBE_TIMEOUT_SEC = 1.0
@@ -124,6 +124,8 @@ class TrialConfiguration:
     artifact: Path
     port: int
     threads: int
+    request_timeout_sec: float
+    context_size: int
     device: Literal["cpu"] = "cpu"
 
     def __post_init__(self) -> None:
@@ -131,6 +133,10 @@ class TrialConfiguration:
             raise ValueError("candidate port must be in the unprivileged TCP range")
         if self.threads <= 0:
             raise ValueError("candidate threads must be positive")
+        if not math.isfinite(self.request_timeout_sec) or self.request_timeout_sec <= 0:
+            raise ValueError("candidate request_timeout_sec must be finite and positive")
+        if self.context_size <= 0:
+            raise ValueError("candidate context_size must be a positive integer")
         if self.device != "cpu":
             raise ValueError("this torch-free trial currently supports only CPU llama.cpp")
 
@@ -143,7 +149,8 @@ class TrialConfiguration:
             identity=self.model.identity,
             protocol_version=EXPERIMENTAL_PROTOCOL_VERSION,
             socket_partition=(
-                f"llama-cpp-trial|{self.model.artifact_sha256}|{self.model.preprocessing}"
+                "llama-cpp-trial|"
+                f"{self.model.artifact_sha256}|{self.model.preprocessing}|ctx={self.context_size}"
             ),
             device_component=self.device,
             command_builder=self.command_for_daemon,
@@ -184,6 +191,10 @@ class TrialConfiguration:
             str(self.port),
             "--threads",
             str(self.threads),
+            "--request-timeout-sec",
+            str(self.request_timeout_sec),
+            "--context-size",
+            str(self.context_size),
         ]
 
 
@@ -301,7 +312,7 @@ class LlamaCppTrialProvider:
             if alias is None:
                 self._last_error = "candidate child is missing its launch alias"
                 return False
-            ready = self.transport.ready(model_alias=alias, timeout_sec=_HTTP_TIMEOUT_SEC)
+            ready = self.transport.ready(model_alias=alias, timeout_sec=_HEALTH_TIMEOUT_SEC)
             if ready and self._child_is_live():
                 return True
             if ready:
@@ -426,6 +437,8 @@ class LlamaCppTrialProvider:
             str(self.configuration.port),
             "--threads",
             str(self.configuration.threads),
+            "--ctx-size",
+            str(self.configuration.context_size),
             "--embeddings",
             "--reranking",
             "--alias",
@@ -442,7 +455,7 @@ class LlamaCppTrialProvider:
             return self.transport.post(
                 path=path,
                 payload=request_payload,
-                timeout_sec=_HTTP_TIMEOUT_SEC,
+                timeout_sec=self.configuration.request_timeout_sec,
             )
         except (OSError, UnicodeDecodeError, json.JSONDecodeError, DaemonRuntimeTrialError) as exc:
             self._last_error = f"candidate request failed: {exc}"
@@ -549,6 +562,8 @@ def _parse_arguments(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--preprocessing", required=True)
     parser.add_argument("--port", type=int, required=True)
     parser.add_argument("--threads", type=int, required=True)
+    parser.add_argument("--request-timeout-sec", type=float, required=True)
+    parser.add_argument("--context-size", type=int, required=True)
     return parser.parse_args(argv)
 
 
@@ -569,6 +584,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         artifact=args.artifact,
         port=args.port,
         threads=args.threads,
+        request_timeout_sec=args.request_timeout_sec,
+        context_size=args.context_size,
     )
     return serve_trial(
         configuration,
