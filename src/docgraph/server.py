@@ -689,14 +689,58 @@ def build_server(repo: Path) -> FastMCP:
             )
         )
 
+    @mcp.tool()
+    def docgraph_memory_promote_plan(
+        request_json: str,
+        profile: str | None = None,
+        config: str | None = None,
+        repo: str | None = None,
+    ) -> McpObject:
+        """Create a read-only, evidence-bound private-memory promotion plan."""
+        from docgraph.memory_service import memory_service
+
+        return _as_mcp_object(
+            memory_service(
+                "promote-plan",
+                repo=resolve_repo(repo, default=lazy_tools.repo),
+                profile_name=profile,
+                config_path=Path(config) if config else None,
+                promotion_request_json=request_json,
+            )
+        )
+
+    @mcp.tool()
+    def docgraph_memory_promote_apply(
+        plan_json: str,
+        confirmation_digest: str,
+        profile: str | None = None,
+        config: str | None = None,
+        repo: str | None = None,
+    ) -> McpObject:
+        """Publish a revalidated promotion plan using its exact confirmation digest."""
+        from docgraph.memory_service import memory_service
+
+        return _as_mcp_object(
+            memory_service(
+                "promote-apply",
+                repo=resolve_repo(repo, default=lazy_tools.repo),
+                profile_name=profile,
+                config_path=Path(config) if config else None,
+                promotion_plan_json=plan_json,
+                confirmation_digest=confirmation_digest,
+            )
+        )
+
     memory_surface_tools = (
         docgraph_memory_status,
         docgraph_memory_reindex,
         docgraph_memory_search,
         docgraph_memory_show,
         docgraph_memory_wakeup,
+        docgraph_memory_promote_plan,
+        docgraph_memory_promote_apply,
     )
-    if len(memory_surface_tools) != 5:
+    if len(memory_surface_tools) != 7:
         raise RuntimeError("memory surface registration is incomplete")
 
     @mcp.tool()

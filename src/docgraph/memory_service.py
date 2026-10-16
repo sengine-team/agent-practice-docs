@@ -13,7 +13,15 @@ from docgraph.memory_retrieval import MemoryRetrieval, MemoryScopeRequest
 from docgraph.memory_store import DefaultMemoryEmbeddingTransport, MemoryIndex
 from docgraph.memory_wakeup import build_wakeup_packet
 
-MemoryOperation = Literal["status", "reindex", "search", "show", "wakeup"]
+MemoryOperation = Literal[
+    "status",
+    "reindex",
+    "search",
+    "show",
+    "wakeup",
+    "promote-plan",
+    "promote-apply",
+]
 
 
 class MemorySuccessEnvelope(TypedDict, total=False):
@@ -53,6 +61,9 @@ def memory_service(
     entry_id: str | None = None,
     limit: int | None = None,
     max_characters: int = 6_000,
+    promotion_request_json: str | None = None,
+    promotion_plan_json: str | None = None,
+    confirmation_digest: str | None = None,
 ) -> MemoryEnvelope:
     """Perform one memory operation and return its surface-neutral JSON envelope."""
     try:
@@ -83,6 +94,30 @@ def memory_service(
         if selected_operation == "reindex":
             result = index.reindex(DefaultMemoryEmbeddingTransport())
             return {"ok": True, "operation": selected_operation, "result": asdict(result)}
+        if selected_operation == "promote-plan":
+            if promotion_request_json is None:
+                raise ValueError("memory promote-plan requires promotion_request_json")
+            from docgraph.memory_promotion import (
+                MemoryPromotionService,
+                promotion_request_from_json,
+            )
+
+            plan = MemoryPromotionService(
+                repo=repo, index=index, current_repo_id=current_repo_id
+            ).plan(promotion_request_from_json(promotion_request_json))
+            return {"ok": True, "operation": selected_operation, "result": asdict(plan)}
+        if selected_operation == "promote-apply":
+            if promotion_plan_json is None or confirmation_digest is None:
+                raise ValueError("memory promote-apply requires plan and exact confirmation digest")
+            from docgraph.memory_promotion import MemoryPromotionService, promotion_plan_from_json
+
+            receipt = MemoryPromotionService(
+                repo=repo, index=index, current_repo_id=current_repo_id
+            ).apply(
+                promotion_plan_from_json(promotion_plan_json),
+                confirmation_digest=confirmation_digest,
+            )
+            return {"ok": True, "operation": selected_operation, "result": asdict(receipt)}
         retrieval = MemoryRetrieval(index)
         if scope == "repo":
             request = MemoryScopeRequest("repo", repo_id)
@@ -144,4 +179,8 @@ def _parse_operation(operation: str) -> MemoryOperation:
         return "show"
     if operation == "wakeup":
         return "wakeup"
+    if operation == "promote-plan":
+        return "promote-plan"
+    if operation == "promote-apply":
+        return "promote-apply"
     raise ValueError(f"unsupported memory operation: {operation}")

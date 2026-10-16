@@ -36,6 +36,8 @@ CANONICAL_MCP_TOOLS = {
     "docgraph_memory_search",
     "docgraph_memory_show",
     "docgraph_memory_wakeup",
+    "docgraph_memory_promote_plan",
+    "docgraph_memory_promote_apply",
     "docgraph_search",
     "docgraph_neighbors",
     "docgraph_show",
