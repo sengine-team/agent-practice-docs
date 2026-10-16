@@ -1,0 +1,331 @@
+{
+  "observed_at_utc": "2026-10-16T21:48:10.300068+00:00",
+  "source_commit": "cdadc1f3ba3f56c6e160d3a457e2a020f5f937dc",
+  "untracked_policy_probe": {
+    "true": {
+      "discovered_new_doc": true,
+      "finding_types": [],
+      "indexing_ok": true
+    },
+    "false": {
+      "discovered_new_doc": false,
+      "finding_types": [
+        "untracked_markdown_not_indexed"
+      ],
+      "indexing_ok": true
+    }
+  },
+  "source_and_git_state_unchanged": true,
+  "reference_gating_probe": {
+    "strict": {
+      "reference_discovery_calls": 1,
+      "exit_code": 0
+    },
+    "blocking_only": {
+      "reference_discovery_calls": 0,
+      "exit_code": 0
+    },
+    "dangling_only": {
+      "reference_discovery_calls": 0,
+      "exit_code": 0
+    }
+  },
+  "lexical_cache_audit_gate": {
+    "passed": 191,
+    "skipped": 5,
+    "elapsed_seconds": 2.33,
+    "environment": {
+      "DOCGRAPH_DISABLE_SEMANTIC": "1"
+    },
+    "scope": "Discovery/cache source audit before the diagnostic correction; skips are explicit semantic checks, not missing packages."
+  },
+  "diagnostic_fix_gate": {
+    "command": "make format && make lint-check && make format-check && make typecheck && uv run pytest -q tests/test_md_state.py tests/test_cli.py tests/test_server.py",
+    "passed": 253,
+    "elapsed_seconds": 11.12,
+    "lint_format_types": "passed;0 errors/0 warnings",
+    "parent_uniform_backstop": "passed;0 errors/0 warnings",
+    "focused_review": "No actionable findings."
+  },
+  "source_sha256": {
+    "src/docgraph/discover.py": "2a056169c06065c7b497987e1e15ab7cbca64d5d2ec9c7eced9752962048fc34",
+    "src/docgraph/md_state.py": "073e39dabedb265e419d48c6eb1c9b854741879c6dc2091970f61adaeee3b704",
+    "src/docgraph/config.py": "2f9dc512cc2e02452354359ff3be363c7fd0a0847d05789316f026ba32431301",
+    "src/docgraph/references.py": "53636cf26a76065b6f9b8c9aa3d7c609b4f11f508f0edf1e00f3f78ae2415631",
+    "src/docgraph/indexer.py": "07a90bd0a9f72e593121dc2403de0016bd3b9b93462bf15df9b05350b7ac9605",
+    "src/docgraph/search.py": "b18432422f68beba2441972e33b0f17f51c3e7438e4e113ec966c0de2edf3807",
+    "src/docgraph/safety.py": "27e4464b56f8e62b3525b7437507f88af52878ce7fe6c804521fd0eb8308e9ab",
+    "src/docgraph/path_safety.py": "dde4967afde8559c883153465749b7f7ed23721f61359bb7a7f418e182eedbce",
+    "src/docgraph/checks.py": "1b4e18e65ad37025e7f88659db8ae9d38272649f1197a35413ad94669d8a78d9",
+    "src/docgraph/cli.py": "9d2d00e0137ecb3ae015cd6e0b0a05abd76332b90a40442d70e332fb047bef2b",
+    "src/docgraph/server.py": "caa38a359f725c5b8fc9ebc4a8bab0503843df468aa953f40176b8b27f6518be",
+    "src/docgraph/parse_cache.py": "ac114d84de90a919fb112d1b4a04efd4038d18918652a54659287e24cfd23aea",
+    "src/docgraph/db_baseline.py": "102dbc5c83e3cd6fb12770490138ae1e3b38bd2566b8155f01cb326735eb195f"
+  },
+  "scope_limit": "Source correction is in isolated integration; master integration and rollout to production0.10.1 remain open. Invented fixtures only.",
+  "packaged_negative_first_access": {
+    "repo": "/mnt/work/.docgraph-doctor-fixture-c9aca69/pre-fix-first-access",
+    "candidate": "f9ec366",
+    "index_exists_before": false,
+    "payload": {
+      "ok": false,
+      "error": "markdown_state_blocked",
+      "message": "Markdown state blocks indexing: docs/missing.md",
+      "markdown_state": {
+        "ok": false,
+        "indexing_ok": false,
+        "repo": "/mnt/work/.docgraph-doctor-fixture-c9aca69/pre-fix-first-access",
+        "mode": "git",
+        "counts": {
+          "tracked_missing_from_worktree": 1
+        },
+        "findings": [
+          {
+            "type": "tracked_missing_from_worktree",
+            "path": "docs/missing.md",
+            "severity": "error",
+            "detail": "tracked in Git but missing from the worktree; stage the deletion before docgraph indexes",
+            "blocks_indexing": true,
+            "actions": [
+              {
+                "label": "Stage this deletion",
+                "argv": [
+                  "git",
+                  "add",
+                  "-u",
+                  "--",
+                  "docs/missing.md"
+                ],
+                "mutates": "git_index",
+                "requires_confirmation": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "index_exists_after": true
+  },
+  "initial_mcp_guard_fix_gate": {
+    "command": "make format && make lint-check && make format-check && make typecheck && uv run pytest -q tests/test_server.py tests/test_cli.py",
+    "passed": 254,
+    "elapsed_seconds": 13.47,
+    "lint_format_types": "passed;0 errors/0 warnings",
+    "registered_mcp_cases": [
+      "search",
+      "lexical reindex",
+      "lexical reindex with health reporting",
+      "status and check with tracked-file deletion between preflights",
+      "cached reindex with health and tracked-file deletion after outer preflight",
+      "cached reindex with health and failed second inspection"
+    ],
+    "assertions": [
+      "No initial build when Markdown state blocks indexing.",
+      "No new index directory.",
+      "Existing index and source bytes unchanged.",
+      "Constructor preflight exceptions retain the structured blocked-state envelope.",
+      "Blocked cached reindex results receive no health addendum.",
+      "Every failed cached reindex envelope returns before health augmentation."
+    ],
+    "focused_review": "No actionable findings.",
+    "parent_uniform_backstop": "passed;0 errors/0 warnings"
+  },
+  "packaged_guard_acceptance": {
+    "source_commit": "cdadc1f3ba3f56c6e160d3a457e2a020f5f937dc",
+    "wheel_sha256": "8c1634aab2a4159f0f020a3f34c31227ae48d1fb3e48f4aaa366de0809d6bd57",
+    "sdist_sha256": "13273c87e59bee0354ac91799e2fd9f74ec3d8ba7c9b39f6058125dea3d21109",
+    "all_python_modules_exact": 56,
+    "maintained_constraints": "Private copy changes only docgraph-mcp0.10.1 to0.11.0; maintained source unchanged.",
+    "report": {
+      "source_commit": "cdadc1f3ba3f56c6e160d3a457e2a020f5f937dc",
+      "observed_at_utc": "2026-10-16T21:48:03.694921+00:00",
+      "cases": {
+        "default": {
+          "cli_doctor": {
+            "exit_code": 0,
+            "payload": {
+              "ok": true,
+              "indexing_ok": true,
+              "repo": "/mnt/work/.docgraph-doctor-fixture-c9aca69/default",
+              "mode": "git",
+              "counts": {},
+              "findings": []
+            }
+          },
+          "mcp_doctor_matches_cli": true
+        },
+        "disabled": {
+          "cli_doctor": {
+            "exit_code": 0,
+            "payload": {
+              "ok": true,
+              "indexing_ok": true,
+              "repo": "/mnt/work/.docgraph-doctor-fixture-c9aca69/disabled",
+              "mode": "git",
+              "counts": {
+                "untracked_markdown_not_indexed": 1
+              },
+              "findings": [
+                {
+                  "type": "untracked_markdown_not_indexed",
+                  "path": "docs/untracked.md",
+                  "severity": "advisory",
+                  "detail": "untracked Markdown is not indexed in git mode; if this is authored documentation, stage it; otherwise ignore or exclude it",
+                  "blocks_indexing": false,
+                  "actions": [
+                    {
+                      "label": "Stage authored documentation",
+                      "argv": [
+                        "git",
+                        "add",
+                        "--",
+                        "docs/untracked.md"
+                      ],
+                      "mutates": "git_index",
+                      "requires_confirmation": true
+                    },
+                    {
+                      "label": "Ignore generated or scratch Markdown",
+                      "argv": [],
+                      "mutates": "filesystem",
+                      "requires_confirmation": true
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "mcp_doctor_matches_cli": true
+        },
+        "missing-empty": {
+          "cli_doctor": {
+            "exit_code": 1,
+            "payload": {
+              "ok": false,
+              "indexing_ok": false,
+              "repo": "/mnt/work/.docgraph-doctor-fixture-c9aca69/missing-empty",
+              "mode": "git",
+              "counts": {
+                "tracked_missing_from_worktree": 1
+              },
+              "findings": [
+                {
+                  "type": "tracked_missing_from_worktree",
+                  "path": "docs/missing.md",
+                  "severity": "error",
+                  "detail": "tracked in Git but missing from the worktree; stage the deletion before docgraph indexes",
+                  "blocks_indexing": true,
+                  "actions": [
+                    {
+                      "label": "Stage this deletion",
+                      "argv": [
+                        "git",
+                        "add",
+                        "-u",
+                        "--",
+                        "docs/missing.md"
+                      ],
+                      "mutates": "git_index",
+                      "requires_confirmation": true
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "mcp_doctor_matches_cli": true,
+          "blocked_operations": {
+            "docgraph_search{'query': 'invented'}": {
+              "structured_error": "markdown_state_blocked",
+              "health_absent": true
+            },
+            "docgraph_status{}": {
+              "structured_error": "markdown_state_blocked",
+              "health_absent": true
+            },
+            "docgraph_check{'summary': True}": {
+              "structured_error": "markdown_state_blocked",
+              "health_absent": true
+            },
+            "docgraph_reindex{'semantic': False}": {
+              "structured_error": "markdown_state_blocked",
+              "health_absent": true
+            },
+            "docgraph_reindex{'semantic': False, 'health': True}": {
+              "structured_error": "markdown_state_blocked",
+              "health_absent": true
+            }
+          }
+        },
+        "missing-persisted": {
+          "cli_doctor": {
+            "exit_code": 1,
+            "payload": {
+              "ok": false,
+              "indexing_ok": false,
+              "repo": "/mnt/work/.docgraph-doctor-fixture-c9aca69/missing-persisted",
+              "mode": "git",
+              "counts": {
+                "tracked_missing_from_worktree": 1
+              },
+              "findings": [
+                {
+                  "type": "tracked_missing_from_worktree",
+                  "path": "docs/missing.md",
+                  "severity": "error",
+                  "detail": "tracked in Git but missing from the worktree; stage the deletion before docgraph indexes",
+                  "blocks_indexing": true,
+                  "actions": [
+                    {
+                      "label": "Stage this deletion",
+                      "argv": [
+                        "git",
+                        "add",
+                        "-u",
+                        "--",
+                        "docs/missing.md"
+                      ],
+                      "mutates": "git_index",
+                      "requires_confirmation": true
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "mcp_doctor_matches_cli": true,
+          "blocked_operations": {
+            "docgraph_search{'query': 'invented'}": {
+              "structured_error": "markdown_state_blocked",
+              "health_absent": true
+            },
+            "docgraph_status{}": {
+              "structured_error": "markdown_state_blocked",
+              "health_absent": true
+            },
+            "docgraph_check{'summary': True}": {
+              "structured_error": "markdown_state_blocked",
+              "health_absent": true
+            },
+            "docgraph_reindex{'semantic': False}": {
+              "structured_error": "markdown_state_blocked",
+              "health_absent": true
+            },
+            "docgraph_reindex{'semantic': False, 'health': True}": {
+              "structured_error": "markdown_state_blocked",
+              "health_absent": true
+            }
+          }
+        }
+      },
+      "base_only": {
+        "torch_absent": true,
+        "sentence_transformers_absent": true
+      },
+      "inputs_git_and_existing_index_exact": true,
+      "no_new_index_directories": true,
+      "passed": true
+    },
+    "limits": "Invented fixtures, native launcher copied with only runtime path changed; no production update, final full serial integration gate remains open."
+  }
+}
