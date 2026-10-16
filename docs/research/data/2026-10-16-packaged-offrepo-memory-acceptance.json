@@ -1,0 +1,240 @@
+{
+  "observed_at": "2026-10-16T23:26:54.171295+00:00",
+  "source_commit": "222b18e",
+  "master_merge_commit": "1816b4df0be26387ae4f2e8beb6c7f1a90ef54f0",
+  "wheel_sha256": "00b57ae26f01a82ffe1ba4258c59aef2e504a44e6bcfde6b549f24570889ff19",
+  "version": "0.11.0",
+  "torch_available": false,
+  "sentence_transformers_available": false,
+  "fixture": "/mnt/work/.docgraph-memory-acceptance-222b18e",
+  "launcher": "/home/local-user/.docgraph-candidate-0.11.0-222b18e/native-host-candidate",
+  "cli": {
+    "status": {
+      "ok": true,
+      "operation": "status",
+      "status": {
+        "exists": false,
+        "entry_count": 0,
+        "vector_entry_count": 0,
+        "last_complete_scan_ns": null,
+        "model": null,
+        "configured_source_ids": [
+          "invented-user"
+        ],
+        "exclusion_count": 0,
+        "explanation": "memory index has not been created"
+      }
+    },
+    "reindex": {
+      "ok": true,
+      "operation": "reindex",
+      "result": {
+        "scans": [
+          {
+            "source_id": "invented-user",
+            "documents": [
+              {
+                "source_id": "invented-user",
+                "source_kind": "markdown",
+                "scope": "user",
+                "repo_id": null,
+                "relative_path": "reminder.md",
+                "original_text": "# Observatory reminder\n\nInvented user reminder: verify the violet observatory checklist.\n",
+                "body": "# Observatory reminder\n\nInvented user reminder: verify the violet observatory checklist.\n",
+                "frontmatter": null,
+                "content_hash": "b8c8eecddf63e167a2cf49813b5f8c123c1ecc6c6350a900b4f468c0c3dcc912",
+                "observed_mtime_ns": 1792193212689229697
+              }
+            ],
+            "diagnostics": [],
+            "complete": true,
+            "scanned_bytes": 89
+          }
+        ],
+        "indexed_entries": 1,
+        "reused_entries": 0,
+        "removed_entries": 0,
+        "semantic_degraded_reason": null
+      }
+    },
+    "search": {
+      "ok": true,
+      "operation": "search",
+      "results": {
+        "hits": [
+          {
+            "citation": {
+              "entry_id": "sha256:95c905f91c960124a06f3dc245566e9ac89184f94868a64bf1fce63a84167e5b",
+              "source_id": "invented-user",
+              "source_path": "reminder.md",
+              "scope": "user",
+              "repo_id": null,
+              "memory_type": "raw",
+              "content_hash": "b8c8eecddf63e167a2cf49813b5f8c123c1ecc6c6350a900b4f468c0c3dcc912",
+              "observed_mtime_ns": 1792193212689229697,
+              "age_seconds": 0,
+              "promotion_state": "unpromoted"
+            },
+            "score": 0.999789561566925
+          }
+        ],
+        "report": {
+          "backend": "hybrid",
+          "degraded": false,
+          "degraded_reason": null
+        }
+      }
+    }
+  },
+  "mcp": {
+    "tool_count": 35,
+    "status": {
+      "ok": true,
+      "operation": "status",
+      "status": {
+        "exists": true,
+        "entry_count": 1,
+        "vector_entry_count": 1,
+        "last_complete_scan_ns": 1792193213283016484,
+        "model": {
+          "model_id": "BAAI/bge-m3",
+          "revision": "5617a9f61b028005a4858fdac845db406aefb181",
+          "dimension": 1024
+        },
+        "configured_source_ids": [
+          "invented-user"
+        ],
+        "exclusion_count": 0,
+        "explanation": "derived private index is available"
+      }
+    },
+    "reindex": {
+      "ok": true,
+      "operation": "reindex",
+      "result": {
+        "scans": [
+          {
+            "source_id": "invented-user",
+            "documents": [
+              {
+                "source_id": "invented-user",
+                "source_kind": "markdown",
+                "scope": "user",
+                "repo_id": null,
+                "relative_path": "reminder.md",
+                "original_text": "# Observatory reminder\n\nInvented user reminder: verify the violet observatory checklist.\n",
+                "body": "# Observatory reminder\n\nInvented user reminder: verify the violet observatory checklist.\n",
+                "frontmatter": null,
+                "content_hash": "b8c8eecddf63e167a2cf49813b5f8c123c1ecc6c6350a900b4f468c0c3dcc912",
+                "observed_mtime_ns": 1792193212689229697
+              }
+            ],
+            "diagnostics": [],
+            "complete": true,
+            "scanned_bytes": 89
+          }
+        ],
+        "indexed_entries": 0,
+        "reused_entries": 1,
+        "removed_entries": 0,
+        "semantic_degraded_reason": null
+      }
+    },
+    "search": {
+      "ok": true,
+      "operation": "search",
+      "results": {
+        "hits": [
+          {
+            "citation": {
+              "entry_id": "sha256:95c905f91c960124a06f3dc245566e9ac89184f94868a64bf1fce63a84167e5b",
+              "source_id": "invented-user",
+              "source_path": "reminder.md",
+              "scope": "user",
+              "repo_id": null,
+              "memory_type": "raw",
+              "content_hash": "b8c8eecddf63e167a2cf49813b5f8c123c1ecc6c6350a900b4f468c0c3dcc912",
+              "observed_mtime_ns": 1792193212689229697,
+              "age_seconds": 1,
+              "promotion_state": "unpromoted"
+            },
+            "score": 0.999789561566925
+          }
+        ],
+        "report": {
+          "backend": "hybrid",
+          "degraded": false,
+          "degraded_reason": null
+        }
+      }
+    },
+    "show": {
+      "ok": true,
+      "operation": "show",
+      "result": {
+        "citation": {
+          "entry_id": "sha256:95c905f91c960124a06f3dc245566e9ac89184f94868a64bf1fce63a84167e5b",
+          "source_id": "invented-user",
+          "source_path": "reminder.md",
+          "scope": "user",
+          "repo_id": null,
+          "memory_type": "raw",
+          "content_hash": "b8c8eecddf63e167a2cf49813b5f8c123c1ecc6c6350a900b4f468c0c3dcc912",
+          "observed_mtime_ns": 1792193212689229697,
+          "age_seconds": 1,
+          "promotion_state": "unpromoted"
+        },
+        "original_text": "# Observatory reminder\n\nInvented user reminder: verify the violet observatory checklist.\n"
+      },
+      "report": {
+        "backend": "lexical",
+        "degraded": false,
+        "degraded_reason": null
+      }
+    },
+    "wakeup": {
+      "ok": true,
+      "operation": "wakeup",
+      "packet": {
+        "warning": "Memory is unverified recall. Verify it against current evidence.",
+        "items": [
+          {
+            "citation": {
+              "entry_id": "sha256:95c905f91c960124a06f3dc245566e9ac89184f94868a64bf1fce63a84167e5b",
+              "source_id": "invented-user",
+              "source_path": "reminder.md",
+              "scope": "user",
+              "repo_id": null,
+              "memory_type": "raw",
+              "content_hash": "b8c8eecddf63e167a2cf49813b5f8c123c1ecc6c6350a900b4f468c0c3dcc912",
+              "observed_mtime_ns": 1792193212689229697,
+              "age_seconds": 1,
+              "promotion_state": "unpromoted"
+            },
+            "original_text": "# Observatory reminder\n\nInvented user reminder: verify the violet observatory checklist.\n",
+            "verification": "unverified"
+          }
+        ],
+        "omitted_count": 0,
+        "expired_count": 0,
+        "character_count": 693
+      },
+      "report": {
+        "backend": "lexical",
+        "degraded": false,
+        "degraded_reason": null
+      }
+    },
+    "repo_scope_rejection": {
+      "ok": false,
+      "operation": "search",
+      "error": "MemoryIdentityError",
+      "message": "repository has neither an origin remote nor a Git common directory"
+    }
+  },
+  "invented_source_sha256": "b8c8eecddf63e167a2cf49813b5f8c123c1ecc6c6350a900b4f468c0c3dcc912",
+  "source_unchanged": true,
+  "document_index_not_created": true,
+  "passed": true,
+  "scope": "Private unpublished wheel through native sandbox on invented user-only memory outside Git. Real existing CPU owner; no production package/registration changes. Not full promotion or fleet acceptance."
+}
