@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from typing import override
 
 from markdown_it import MarkdownIt
 from mdit_py_plugins.front_matter import front_matter_plugin
@@ -17,6 +18,14 @@ _FENCE = re.compile(r"^\s{0,3}(```|~~~)")
 _KEY_NORMALIZE = re.compile(r"[^0-9a-z]+")
 _YAML_ROW = re.compile(r"^(?P<key>[^:#\n][^:]*)\s*:\s*(?P<val>.*)$")
 _BULLET_START = re.compile(r"^[-*]\s")
+
+
+class _DocgraphMarkdownIt(MarkdownIt):
+    @override
+    def validateLink(self, url: str) -> bool:
+        # This parser analyzes links; it never renders or opens them. Keep file
+        # URIs visible as external references without allowing repo path reads.
+        return url.lower().startswith("file://") or super().validateLink(url)
 
 
 @dataclass
@@ -58,7 +67,7 @@ def _split_target(href: str) -> tuple[str, str | None]:
 
 
 def parse_markdown(text: str) -> ParsedDoc:
-    md = MarkdownIt().use(front_matter_plugin)
+    md = _DocgraphMarkdownIt().use(front_matter_plugin)
     tokens = md.parse(text)
     title: str | None = None
     links: list[ParsedLink] = []
