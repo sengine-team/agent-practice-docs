@@ -1,0 +1,37 @@
+{
+  "observed_at": "2026-10-16T16:30:15.981025+00:00",
+  "status": "passed",
+  "manifest": "/home/local-user/.claude/plugins/cache/docgraph-local/docgraph/0.10.1-local.local-desktop-20261012/.claude-plugin/plugin.json",
+  "manifest_sha256": "a3ec326dd346b410f2f29519477edebb63ebdde0f9aa22bf99760f553da2e190",
+  "command": "/home/local-user/.local/bin/docgraph-mcp",
+  "fixture": "/mnt/work/projects/docgraph-mcp/.docgraph/roadmap-host-fixture",
+  "tool_count": 28,
+  "cache_lock": "/mnt/work/caches/uv/.lock",
+  "lock_mode": "exclusive nonblocking flock",
+  "lock_acquired_at": "2026-10-16T16:30:15.976204+00:00",
+  "status_request_while_lock_held": "passed on same initialized MCP session",
+  "status_before_lock": "passed",
+  "status_after_lock": "passed",
+  "status_during_lock": {
+    "result": {
+      "node_count": 1,
+      "edge_count": 0,
+      "issue_count": 1,
+      "reindexed_at": "2026-10-16T16:30:15",
+      "backend": "lexical",
+      "last_query_backend": null,
+      "embeddings_available": true,
+      "vector_count": 2,
+      "model_id": "BAAI/bge-m3",
+      "revision": "5617a9f61b028005a4858fdac845db406aefb181",
+      "device": null,
+      "semantic_error": null,
+      "semantic_search_configured": true,
+      "semantic_search_backend": "hybrid",
+      "semantic_mode": "daemon",
+      "semantic_connect_only": true,
+      "semantic_device_policy": "cpu"
+    }
+  },
+  "limits": "one fresh installed Claude-manifest MCP process; not every fleet consumer or a fresh Claude model session; no cache mutation or model inference requested"
+}

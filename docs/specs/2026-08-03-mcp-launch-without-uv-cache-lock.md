@@ -1,8 +1,8 @@
 ---
-Status: accepted
+Status: partial
 Owner: docgraph deployment
 Created: 2026-08-03
-Last verified: 2026-08-04
+Last verified: 2026-10-16
 Kind: spec
 Level: C1
 Supersedes: N/A
@@ -13,9 +13,9 @@ Supersedes: N/A
 ## Agent Index
 
 - **Kind:** spec
-- **Status:** accepted
+- **Status:** partial
 - **Level:** C1
-- **Last verified:** 2026-08-04
+- **Last verified:** 2026-10-16
 - **Audience:** reference
 - **Read when:** changing how the docgraph MCP server is launched, editing the plugin manifest
   builder, or investigating why the host's nightly uv cache cleanup fails
@@ -318,6 +318,42 @@ than a failure. That would stop the false alarm without pruning anything, so the
 growing while sessions stay open.
 
 ## Resolution
+
+### Host verification on 2026-10-16
+
+The launch change is implemented, but host and fleet verification is still partial.
+This spec remains live until the remaining checks are resolved. The `partial` status
+replaces the older `accepted` label. The original acceptance and results remain below.
+
+Testing step 5 passed against the current host cache at `/mnt/work/caches/uv/.lock`.
+A fresh installed Claude-manifest MCP session answered status requests before, during,
+and after a non-blocking exclusive lock on the cache. The request during the lock proves
+that the connected MCP process and exclusive lock overlapped.
+
+Earlier, `uv cache prune --offline --no-progress` exited 0. It reported removing
+2,448,485 files and 111.9 GiB of cache entries. That number does not establish how much
+physical disk space was freed.
+
+Testing step 7 passed for a fresh MCP process launched through the installed Claude plugin
+manifest after the prune. It indexed a long project-local fixture and returned the expected
+path through the hybrid backend with no degradation. This verifies that launch path. It does
+not verify a fresh Claude model session or every fleet consumer. The installed 0.10.1 runtime
+and shared CPU embedding owner were unchanged.
+
+Testing step 6 remains unresolved. Neither the user nor system `uv-cache-cleanup.service`
+was installed at the probe. The maintained old unit names a missing cleanup script, so no
+worker could run. The successful direct prune does not prove that an absent scheduled worker
+exits 0. Current SeriesEngine and status-tray launch behavior also remains unverified. The
+historical observations below do not establish their current state.
+
+Evidence: [connected-MCP lock receipt](../research/data/2026-10-16-cache-lock-connected-mcp.json),
+[prune and restart receipt](../research/data/2026-10-16-host-cache-prune-mcp-restart.json),
+[host setup issue](../issues/2026-10-12-local-desktop-docgraph-setup.md), and
+[remaining roadmap](../plans/2026-10-16-roadmap-completion.md), Task 2.
+The first restart harness failed against the installed response shape, and a short fixture
+produced no semantic chunks. The receipt preserves both failures and the successful long-fixture retry.
+
+### Original acceptance on 2026-08-04
 
 **Accepted and implemented on 2026-08-04**, on branch
 `feat/mcp-launch-without-uv-cache-lock`. Implementation is tracked in

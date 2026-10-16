@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph deployment
 Created: 2026-08-04
-Last verified: 2026-08-26
+Last verified: 2026-10-16
 Kind: plan
 Level: I1
 ---
@@ -14,7 +14,7 @@ Level: I1
 - **Kind:** plan
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-08-26
+- **Last verified:** 2026-10-16
 - **Audience:** how-to
 - **Read when:** implementing the uv-cache-lock spec, changing how `_mcp_config` builds
   manifest commands, or touching the completion gate's plugin-manifest translation
@@ -347,6 +347,28 @@ inside a container:
 
 They are tracked in
 [the host and shared-devtools work doc](../process/2026-08-26-host-and-shared-devtools-work.md).
+
+### Host verification on 2026-10-16
+
+The plan remains active because the cleanup-worker check is unresolved. The
+[spec update](../specs/2026-08-03-mcp-launch-without-uv-cache-lock.md#host-verification-on-2026-10-16)
+records current evidence alongside the historical container results above.
+
+The exclusive cache-lock probe passed while the same installed MCP session answered a
+status request. The [overlap receipt](../research/data/2026-10-16-cache-lock-connected-mcp.json)
+records successful status requests before, during, and after the lock.
+
+Earlier, a real prune exited 0. A successful fresh MCP process launch through the installed
+Claude plugin manifest followed. The long fixture returned the expected hybrid result without
+degradation. These results close Testing steps 5 and 7 for that host launch path. They do not
+prove all fleet consumers.
+
+Testing step 6 remains open: no cleanup service was installed, and the maintained old unit
+names a missing script. A direct prune is not a successful run of that absent worker. Current
+SeriesEngine and status-tray launch behavior still needs verification. The
+[host receipt](../research/data/2026-10-16-host-cache-prune-mcp-restart.json) records the
+prune and restart evidence; [roadmap Task 2](2026-10-16-roadmap-completion.md) tracks the
+remaining consumer checks. No unfinished checklist item is marked complete here.
 
 ---
 
