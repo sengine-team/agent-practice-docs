@@ -192,6 +192,7 @@ The [handoff-family decision](../decisions/2026-10-16-handoff-tool-family.md) cl
   labels). Research-level only; recommended *if* doc-evolution reasoning becomes a
   product goal. See
   [the git-backed doc-history research](../research/2026-06-26-git-backed-doc-history-research.md).
+  The [October 16 scope decision](../decisions/2026-10-16-conditional-document-history.md) preserves this condition for the current roadmap run. History design and implementation remain deferred until an explicit product decision adopts document-evolution queries as a product goal. They are not implemented.
 
 > Status-conflict detection, the `field_conflict` `last_verified` fix,
 > abandonment detection, and the completion-verification gate shipped (v0.5.0) and

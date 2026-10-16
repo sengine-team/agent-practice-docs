@@ -94,7 +94,7 @@ Execution began at master commit `6e7fde8`. Verified source work is now merged t
 - [ ] Deliver the accepted scoped V1 requirements: read-only source indexing; search/show/status/reindex; bounded cited wakeup; promotion plan/apply; shared semantic core; separate memory tables. The foundation is merged at `c147412` and private index/retrieval core at `f553efd`. Sixteen dedicated core tests pass. Five public CLI/MCP operations and bounded cited wakeup are merged at `f3754d9`, with real transport payload and scope tests. Promotion remains unbuilt.
 - [ ] Preserve the V1 exclusions: no automatic conversation capture, second graph engine or unsolicited memory writes.
 - [ ] Resolve Git history ref scope, changed snapshots versus full presence, cost limits, unreachable objects, garbage collection and deleted-content privacy before implementation.
-- [ ] Determine whether the history proposal's conditional product goal is active under the owner's roadmap request. Preserve the decision and evidence; implement the agreed scope if active.
+- [x] Determine whether the history proposal's conditional product goal is active under the owner's roadmap request. The [scope decision](../decisions/2026-10-16-conditional-document-history.md) preserves the original research condition. History implementation remains deferred until an explicit product decision adopts document-evolution queries as a product goal; it is not implemented. The design questions above remain prerequisites for that future build.
 
 ## Task 4 — Evaluate retrieval improvements
 
