@@ -12,20 +12,24 @@ Schema (all in same SQLite file as FTS5):
 from __future__ import annotations
 
 import hashlib
-import importlib
 import logging
 import sqlite3
-import struct
 import threading
 import time
 from contextlib import closing
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol, cast
+from typing import TYPE_CHECKING
 
 from docgraph import embed as _embed
 from docgraph.backend import SQLITE_BUSY_TIMEOUT_MS, RetrievalReport, fts_query
 from docgraph.chunk import chunk_doc
 from docgraph.model import Node
+from docgraph.retrieval_core import (
+    embedding_validation_error,
+    load_sqlite_vec,
+    normalized_weighted_fusion,
+    pack_vector,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -33,7 +37,6 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 _ALPHA = 0.5  # BM25 weight in fusion (1-α = vec weight)
-_EPS = 1e-9
 
 # Reasons for the two search-time paths that fall back to BM25 without raising or logging a
 # warning of their own (embed.record_serving_fallback is not called on either). Named here so
@@ -63,35 +66,17 @@ VECTOR_GROUP_TARGET_BYTES = 262144
 BUILD_DEADLINE_SEC = 1800.0
 
 
-class _SqliteVecModule(Protocol):
-    def load(self, connection: sqlite3.Connection) -> None: ...
-
-
-def _load_sqlite_vec() -> _SqliteVecModule:
-    module = importlib.import_module("sqlite_vec")
-    load = getattr(module, "load", None)
-    if not callable(load):
-        raise TypeError("sqlite_vec module does not expose load(connection)")
-    return cast(_SqliteVecModule, module)
-
-
 def _body_hash(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 
 def _pack(v: list[float]) -> bytes:
-    return struct.pack(f"{len(v)}f", *v)
+    """Compatibility wrapper for tests that import the former private helper."""
+    return pack_vector(v)
 
 
 def _embedding_validation_error(vecs: list[list[float]] | None, expected_count: int) -> str | None:
-    if vecs is None:
-        return f"expected {expected_count} embedding vectors, got none"
-    if len(vecs) != expected_count:
-        return f"expected {expected_count} embedding vectors, got {len(vecs)}"
-    for index, vec in enumerate(vecs):
-        if len(vec) != _embed.DIM:
-            return f"embedding vector {index} has dimension {len(vec)}, expected {_embed.DIM}"
-    return None
+    return embedding_validation_error(vecs, expected_count, _embed.DIM)
 
 
 def _group_documents_for_embedding(
@@ -143,7 +128,7 @@ class HybridBackend:
         self.con.execute(f"PRAGMA busy_timeout = {SQLITE_BUSY_TIMEOUT_MS}")
         # Enable sqlite_vec extension
         self.con.enable_load_extension(True)
-        _load_sqlite_vec().load(self.con)
+        load_sqlite_vec(self.con)
         self.con.enable_load_extension(False)
 
         # FTS5 table (same as SqliteFtsBackend)
@@ -595,24 +580,5 @@ class HybridBackend:
         if not all_paths:
             return [], RetrievalReport("hybrid", degraded=False)
 
-        # Min-max normalize BM25 (already negated → higher = better)
-        bm25_vals = list(bm25_dict.values()) + [
-            0.0
-        ]  # anchor at 0 so absent-doc default is in-range
-        bm25_min, bm25_max = min(bm25_vals), max(bm25_vals)
-
-        # Min-max normalize vector similarities
-        vec_vals = list(doc_best_sim.values()) + [0.0]  # same symmetry for BM25-only docs
-        vec_min, vec_max = min(vec_vals), max(vec_vals)
-
-        fused: list[tuple[str, float]] = []
-        for path in all_paths:
-            bm25_raw_neg = bm25_dict.get(path, 0.0)
-            bm25_norm = (bm25_raw_neg - bm25_min) / (bm25_max - bm25_min + _EPS)
-            vec_sim = doc_best_sim.get(path, 0.0)
-            vec_norm = (vec_sim - vec_min) / (vec_max - vec_min + _EPS)
-            score = self.alpha * bm25_norm + (1.0 - self.alpha) * vec_norm
-            fused.append((path, score))
-
-        fused.sort(key=lambda x: x[1], reverse=True)
+        fused = normalized_weighted_fusion(bm25_dict, doc_best_sim, alpha=self.alpha)
         return fused[:limit], RetrievalReport("hybrid", degraded=False)

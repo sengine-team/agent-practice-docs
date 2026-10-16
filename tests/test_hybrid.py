@@ -15,6 +15,7 @@ import sys
 import threading
 import time
 from collections.abc import Callable, Generator
+from dataclasses import is_dataclass, replace
 from pathlib import Path
 from typing import cast
 
@@ -90,7 +91,7 @@ def _skip_if_no_semantic() -> None:
     if os.environ.get("DOCGRAPH_DISABLE_SEMANTIC") == "1":
         pytest.skip("real semantic model explicitly disabled")
     if not is_available():
-        pytest.skip("semantic extra not installed")
+        pytest.skip("real semantic embeddings are not available in this test process")
 
 
 def test_hybrid_index_keeps_all_vectors_across_batched_daemon_requests(
@@ -176,24 +177,39 @@ def test_hybrid_index_keeps_all_vectors_across_batched_daemon_requests(
         "# One\n" + chunks[0] + "\n# Two\n" + chunks[1] + "\n# Three\n" + chunks[2],
         encoding="utf-8",
     )
-    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
-    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
-    monkeypatch.setattr(embed, "_daemon_ipc_supported", lambda: True)
-    monkeypatch.setattr(embed_daemon, "socket_path", lambda: socket_path)
-    monkeypatch.setattr(embed_daemon, "MAX_REQUEST_BYTES", request_limit)
+    previous_state: object = getattr(embed, "_STATE")
+    if not is_dataclass(previous_state) or isinstance(previous_state, type):
+        raise AssertionError("embedding state must be a dataclass instance")
+    previous_available = embed.EMBED_AVAILABLE
+    previous_revision = embed.MODEL_REVISION
+    with monkeypatch.context() as transport:
+        # The stub proves availability only inside this transport fixture. A
+        # leaked True would make later real-model tests start a private daemon.
+        transport.setattr(embed, "_STATE", replace(previous_state))
+        transport.setattr(embed, "EMBED_AVAILABLE", previous_available)
+        transport.setattr(embed, "MODEL_REVISION", previous_revision)
+        transport.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
+        transport.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
+        transport.setattr(embed, "_daemon_ipc_supported", lambda: True)
+        transport.setattr(embed_daemon, "socket_path", lambda: socket_path)
+        transport.setattr(embed_daemon, "MAX_REQUEST_BYTES", request_limit)
 
-    try:
-        index = build_index(
-            repo,
-            Config(roots=["docs"], mode="filesystem"),
-            tmp_path / "index.db",
-            semantic=True,
-        )
-    finally:
-        stopped.set()
-        listener.close()
-        thread.join(timeout=2.0)
+        try:
+            index = build_index(
+                repo,
+                Config(roots=["docs"], mode="filesystem"),
+                tmp_path / "index.db",
+                semantic=True,
+            )
+        finally:
+            stopped.set()
+            listener.close()
+            thread.join(timeout=2.0)
 
+    restored_state: object = getattr(embed, "_STATE")
+    assert restored_state is previous_state
+    assert embed.EMBED_AVAILABLE is previous_available
+    assert embed.MODEL_REVISION == previous_revision
     assert isinstance(index.backend, HybridBackend)
     assert len(document_frames) == len(chunks)
     assert _vector_row_counts(index.backend) == (len(chunks), len(chunks))
@@ -204,7 +220,6 @@ def test_hybrid_index_keeps_all_vectors_across_batched_daemon_requests(
 
 def test_hybrid_lexical_fallback(tmp_path: Path) -> None:
     """When semantic availability is forced off, HybridBackend behaves like FTS5."""
-    _skip_if_no_semantic()
     import unittest.mock as mock
 
     from docgraph import embed
@@ -228,7 +243,6 @@ def test_hybrid_lexical_fallback(tmp_path: Path) -> None:
 
 def test_hybrid_status_filter_lexical(tmp_path: Path) -> None:
     """Status filter works in lexical-only mode."""
-    _skip_if_no_semantic()
     import unittest.mock as mock
 
     from docgraph import embed
