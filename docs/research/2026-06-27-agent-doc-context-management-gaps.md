@@ -28,7 +28,7 @@ Level: I1
   architecture](../architecture/docgraph-engine.md) for the subsystem map.
 - **Evidence:** durable record of the deep-research run conducted this session
   (5 search angles, 22 sources, 25 claims adversarially verified — 21 confirmed,
-  4 refuted). Source URLs are listed in § Sources below.
+  4 refuted). Source URLs are listed in [Sources](#sources) below.
 
 ## Research Question
 

@@ -1,8 +1,8 @@
 ---
-Status: draft
+Status: active
 Owner: NW
 Created: 2026-08-29
-Last verified: 2026-08-29
+Last verified: 2026-10-16
 Kind: plan
 Level: I1
 ---
@@ -12,9 +12,9 @@ Level: I1
 ## Agent Index
 
 - **Kind:** plan
-- **Status:** draft
+- **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-08-29
+- **Last verified:** 2026-10-16
 - **Audience:** how-to
 - **Read when:** implementing the 2026-08-29 spec, or picking up part-finished work on the busy protocol, grouped vector commits, or the search envelope
 - **Search terms:** implementation plan, busy response, PROTOCOL_VERSION 4, grouped vector commits, rebuild_all grouping, retrieval envelope, search_with_report, last_query_backend, probe timeout, ALL_TOOLS
@@ -34,6 +34,16 @@ Ship the accepted 2026-08-29 spec in one release. It makes five changes:
 
 Out of scope: everything the spec lists as a non-goal, and the fleet rollout that follows the
 version bump.
+
+The October 16 audit found that implementation merged as `ec0fdbf`, architecture
+was promoted at `28c0030`, and release 0.10.0 followed at `ab2f22e`. The unchecked
+steps below preserve the original execution recipe; they do not establish that
+the source work remains unbuilt. The plan stays active for remaining acceptance
+work, including the fresh-session and fresh-worktree checks recorded in the
+[spec resolution](../specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md#resolution).
+Reviewed production-sized failure tests are now in the integration branch, with
+final serial testing pending. The broader fleet rollout remains in the current
+[roadmap](2026-10-16-roadmap-completion.md), outside this plan's original scope.
 
 ## Architecture
 
