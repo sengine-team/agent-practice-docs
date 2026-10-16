@@ -35,15 +35,11 @@ Ship the accepted 2026-08-29 spec in one release. It makes five changes:
 Out of scope: everything the spec lists as a non-goal, and the fleet rollout that follows the
 version bump.
 
-The October 16 audit found that implementation merged as `ec0fdbf`, architecture
-was promoted at `28c0030`, and release 0.10.0 followed at `ab2f22e`. The unchecked
-steps below preserve the original execution recipe; they do not establish that
-the source work remains unbuilt. The plan stays active for remaining acceptance
-work, including the fresh-session and fresh-worktree checks recorded in the
-[spec resolution](../specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md#resolution).
-Reviewed production-sized failure tests are now in the integration branch, with
-final serial testing pending. The broader fleet rollout remains in the current
-[roadmap](2026-10-16-roadmap-completion.md), outside this plan's original scope.
+The plan stays active for remaining acceptance work. That work includes the fresh-session and fresh-worktree checks recorded in the [spec resolution](../specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md#resolution).
+
+The October 16 audit found that implementation merged as `ec0fdbf`, architecture was promoted at `28c0030`, and release 0.10.0 followed at `ab2f22e`. The unchecked steps below preserve the original execution recipe. They do not establish that the source work remains unbuilt.
+
+Reviewed production-sized failure tests are now in the integration branch, with final serial testing pending. The broader fleet rollout remains in the current [roadmap](2026-10-16-roadmap-completion.md), outside this plan's original scope.
 
 ## Architecture
 
