@@ -82,6 +82,7 @@ handoff_app = typer.Typer(help="Session-continuity handoff docs (docs/handoff/).
 doctor_app = typer.Typer(help="Read-only repository diagnostics.")
 writing_app = typer.Typer(help="Writing standard, freeze contract, and verification.")
 memory_app = typer.Typer(help="Private, scoped read-only memory retrieval.")
+memory_promotion_app = typer.Typer(help="Evidence-bound private-memory promotion.")
 app.add_typer(migrate_app, name="migrate-docs")
 app.add_typer(embed_daemon_app, name="embed-daemon")
 app.add_typer(doc_retirer_app, name="doc-retirer")
@@ -89,6 +90,7 @@ app.add_typer(handoff_app, name="handoff")
 app.add_typer(doctor_app, name="doctor")
 app.add_typer(writing_app, name="writing")
 app.add_typer(memory_app, name="memory")
+memory_app.add_typer(memory_promotion_app, name="promote")
 
 
 def _memory_output(
@@ -102,6 +104,9 @@ def _memory_output(
     entry_id: str | None = None,
     limit: int = 10,
     max_characters: int = 6_000,
+    promotion_request_json: str | None = None,
+    promotion_plan_json: str | None = None,
+    confirmation_digest: str | None = None,
 ) -> None:
     from docgraph.memory_service import memory_service
 
@@ -118,6 +123,9 @@ def _memory_output(
                 entry_id=entry_id,
                 limit=limit,
                 max_characters=max_characters,
+                promotion_request_json=promotion_request_json,
+                promotion_plan_json=promotion_plan_json,
+                confirmation_digest=confirmation_digest,
             ),
             indent=2,
         )
@@ -186,6 +194,36 @@ def memory_wakeup(
         repo_id,
         limit=limit,
         max_characters=max_characters,
+    )
+
+
+@memory_promotion_app.command("plan")
+def memory_promote_plan(
+    request_json: str = typer.Option(..., "--request-json"),
+    repo: Path = Path("."),
+    profile: str | None = typer.Option(None, "--memory-profile", "--profile"),
+    config: Path | None = typer.Option(None, "--memory-config", "--config"),
+) -> None:
+    """Create a read-only, evidence-bound promotion plan from an explicit JSON request."""
+    _memory_output("promote-plan", repo, profile, config, promotion_request_json=request_json)
+
+
+@memory_promotion_app.command("apply")
+def memory_promote_apply(
+    plan_json: str = typer.Option(..., "--plan-json"),
+    confirmation_digest: str = typer.Option(..., "--confirmation-digest"),
+    repo: Path = Path("."),
+    profile: str | None = typer.Option(None, "--memory-profile", "--profile"),
+    config: Path | None = typer.Option(None, "--memory-config", "--config"),
+) -> None:
+    """Apply a plan only when its exact confirmation digest is supplied."""
+    _memory_output(
+        "promote-apply",
+        repo,
+        profile,
+        config,
+        promotion_plan_json=plan_json,
+        confirmation_digest=confirmation_digest,
     )
 
 
