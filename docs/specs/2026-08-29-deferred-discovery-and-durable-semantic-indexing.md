@@ -1,8 +1,8 @@
 ---
-Status: accepted
+Status: partial
 Owner: NW
 Created: 2026-08-29
-Last verified: 2026-08-29
+Last verified: 2026-10-16
 Kind: spec
 Level: C1
 Supersedes: N/A
@@ -13,9 +13,9 @@ Supersedes: N/A
 ## Agent Index
 
 - **Kind:** spec
-- **Status:** accepted
+- **Status:** partial
 - **Level:** C1
-- **Last verified:** 2026-08-29
+- **Last verified:** 2026-10-16
 - **Audience:** reference
 - **Read when:** changing the deferred tool discovery gate, the embedding daemon's request timeouts or wire protocol, the hybrid index write path, the search result shape, or the semantic fields on `status` and `embed-daemon up`
 - **Search terms:** deferred discovery, ALL_TOOLS, tool_search, embedding timeout, busy response, PROTOCOL_VERSION 4, incremental vector commit, delete before embed, rebuild_all, search envelope, retrieval report, daemon probe
@@ -412,5 +412,24 @@ the design are recorded above and summarised here; the rest are accepted risks.
 
 ## Resolution
 
-_Accepted 2026-08-29_ after two red-team passes, in this session. Implementation is planned in the
-companion plan. When superseded: set `Status: retired` and route through `doc-retirer`.
+The design was accepted on 2026-08-29 after two red-team passes. Implementation
+was then planned in the companion plan. The implementation merged as `ec0fdbf`
+and was released in 0.10.0 at `ab2f22e`. Durable behavior is documented in the
+[retrieval architecture](../architecture/retrieval-semantic.md) and
+[MCP/CLI parity contract](../architecture/mcp-cli-parity.md).
+
+The October 16 audit found remaining acceptance work, so lifecycle status is
+`partial`. A fresh packaged session must demonstrate deferred tool discovery,
+and a real fresh worktree must build vectors and retrieve without a manual
+fallback. The [roadmap](../plans/2026-10-16-roadmap-completion.md) retains these
+consumer checks separately from source implementation and release history.
+
+Reviewed test commit `cac8323` adds the production-sized failure cases to the
+integration branch: a fresh build fails at group three, and an incremental build
+processes more than 1 MiB of missing chunk text. They verify durable successful
+groups, unchanged pending vectors and retry convergence at the production
+262,144-byte group target. Both pass in integration checkpoint `019c86a` using a
+fake embedder. This proves grouping and recovery behavior, not live model quality
+or fresh-session acceptance. Final serial integration testing and the new runtime
+rollout remain open. Retirement still requires `doc-retirer` and verified closure
+of the original acceptance requirements.
