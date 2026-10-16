@@ -1,0 +1,41 @@
+{
+  "observed_at_utc": "2026-10-16T22:03:23.531468+00:00",
+  "probe_process_pid": 243745,
+  "probe_exit_code": 0,
+  "probe_process_absent": true,
+  "gpu_memory_after_probe_mib": 1585,
+  "original_cpu_runner_pid": 4101924,
+  "original_cpu_runner_confirmed_live": true,
+  "original_cpu_server_pid": 4098927,
+  "original_cpu_server_confirmed_live": true,
+  "prior_gguf_provenance": {
+    "id": "BAAI/bge-reranker-v2-m3",
+    "revision": "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e",
+    "gguf": "models/bge-reranker-v2-m3-f32.gguf",
+    "sha256": "5261319979756adc948930d6870c8727b3d5c4646aa11bf5216faff2f0d3a8da",
+    "bytes": 2277857824,
+    "format": "F32 GGUF; retains float32 source weights",
+    "conversion": "Pinned upstream converter; XLMRobertaForSequenceClassification; disposable sentencepiece0.2.2 and protobuf6.33.0 overlay; no project dependency change",
+    "runtime": "CPU only, four threads, ctx512, one slot, rank pooling, no warmup; loopback127.0.0.1:18991; server stopped via own PTY, terminal0",
+    "sanity": "bge-reranker-sanity.json",
+    "query": "What is the capital of France?",
+    "relevant_score": 8.809211730957031,
+    "unrelated_score": -11.019279479980469,
+    "score_units": "raw logits, not Qwen probability scores",
+    "resident_set_kib_single_observation": 2379804,
+    "limits": "Two-document interface smoke only; not corpus quality, controlled latency or daemon-protocol integration."
+  },
+  "runtime_binary": {
+    "source": "https://github.com/ggml-org/llama.cpp",
+    "commit": "f3363593f457169cdfbdfe22ea399b1cc139ba18",
+    "server_sha256": "d284946646b14a74c08846db1e145a4b4a0ad0cfd688965210f3f86a4a8c82fc",
+    "build": "Release; GGML_CUDA=OFF; GGML_VULKAN=OFF; four compile workers; llama-server and llama-embedding targets",
+    "runtime": "CPU only; loopback127.0.0.1:18991; four inference threads; all four pilot servers stopped through their own PTY sessions",
+    "dependencies": "ldd listed no torch or cuda dependency; conversion used existing torch environment with a disposable sentencepiece0.2.2 overlay"
+  },
+  "preserved_inputs": {
+    "gpu_original_calibration_sha256": "7369274160d9a751f829281500ab6d72e275ff8c2e88021523fa18b1a0920559",
+    "prior_cpu_conversion_calibration_sha256": "90f33efb5574325eaee3cf50238466282ad6ca35ed4b1c68cc36a288bbbc8c1d"
+  },
+  "scope": "Original-weight device calibration only. Prior GGUF numeric failure remains a valid negative result; no full-corpus BGE reranker comparison or replacement decision follows."
+}
