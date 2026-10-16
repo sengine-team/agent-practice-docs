@@ -1,0 +1,81 @@
+{
+  "observed_at": "2026-10-16T22:27:04.571196+00:00",
+  "source_commit_runner": "e3acf78",
+  "source_sha256": {
+    "scripts/benchmarks/original_rerank.py": "55bb6af73754dd75f4965ef394536086a0779531196ce25bdbd6cbda16af2832",
+    "scripts/benchmarks/baseline_rerank.py": "c0c4c4ae076c561ad93860eab0bb7b4f855d467a3fad6666b3f1086d33a5ba34",
+    "scripts/benchmarks/model_trials.py": "ae9b221cc9af61855e73f82e5977a9ac7bf67e965228defe57e7800f03a68402"
+  },
+  "processes": [
+    {
+      "pid": 484642,
+      "argv": [
+        ".venv/bin/python",
+        "-m",
+        "scripts.benchmarks.original_rerank",
+        "--repo",
+        "/mnt/work/projects/docgraph-mcp/.worktrees/retrieval-eval-corpus-6be18c0",
+        "--queries",
+        "/mnt/work/projects/docgraph-mcp/tests/fixtures/docgraph_eval_queries.jsonl",
+        "--baseline-report",
+        "/mnt/work/projects/.docgraph-retrieval-eval/20261016-reviewed-pooled-6be18c0/lexical-hybrid-reviewed-pooled-6be18c0.json",
+        "--diagnostic",
+        "/mnt/work/projects/.docgraph-retrieval-eval/20261016-reviewed-pooled-6be18c0/retrieval-diagnostics-reviewed-pooled-6be18c0.json",
+        "--baseline-index",
+        "/mnt/work/projects/.docgraph-retrieval-eval/20261016-reviewed-pooled-6be18c0/indexes-batch4-after-idle/hybrid/index.sqlite",
+        "--baseline-query-vectors",
+        "/mnt/work/projects/.docgraph-retrieval-eval/20261016-reviewed-pooled-6be18c0/bge-query-vectors-reviewed-pooled-6be18c0.json",
+        "--model-path",
+        "/mnt/work/projects/docgraph-mcp/.docgraph/model-trial-access/models--BAAI--bge-reranker-v2-m3/snapshots/953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e",
+        "--output",
+        "/mnt/work/projects/.docgraph-retrieval-eval/20261016-reviewed-pooled-6be18c0/bge-original-windowed-cuda-rerank-reviewed-pooled-6be18c0.json",
+        "--device",
+        "cuda",
+        "--rerank-timeout-seconds",
+        "1800"
+      ],
+      "process_status": {
+        "State": "R (running)",
+        "VmHWM": "3443788 kB",
+        "VmRSS": "1548340 kB",
+        "Threads": "60"
+      }
+    }
+  ],
+  "gpu": "NVIDIA GeForce RTX 5070 Ti, 610.57.04, 16303 MiB, 5056 MiB, 100 %",
+  "private_gpu_processes": [
+    "1885, 504 MiB",
+    "708595, 210 MiB",
+    "3618290, 146 MiB",
+    "484642, 3362 MiB"
+  ],
+  "calibration_receipt": "/mnt/work/projects/docgraph-mcp/.docgraph/model-trial-tools/bge-original-runner-cuda-sdpa-calibration-20261016.json",
+  "timing_limits": "Shared machine; original CPU Qwen benchmark and scoped synthetic tests overlap. Short GPU calibration preceded full run; warm local file cache. Not controlled CPU/GPU cost evidence.",
+  "production_changes": false,
+  "python": "3.13.14 (main, Jun 23 2026, 15:18:27) [Clang 22.1.3 ]",
+  "packages": {
+    "torch": "2.12.1",
+    "transformers": "5.12.1",
+    "tokenizers": "0.22.2",
+    "safetensors": "0.8.0",
+    "numpy": "2.5.0"
+  },
+  "final_observation": {
+    "observed_at": "2026-10-16T22:31:23.960561+00:00",
+    "session_id": 28768,
+    "exit_code": 0,
+    "process_absent": true,
+    "gpu_memory_after_exit": "1767 MiB",
+    "report_sha256": "7b2084f37ab86a0a0be6a081a23375992ca523bed0c618e2377a3540ef1f470d",
+    "frozen_baseline_identical_to_qwen_cuda_report": true,
+    "query_count": 40,
+    "document_pairs": 1200,
+    "windows": 1319,
+    "mean_added_latency_ms": 9885.962679398654,
+    "total_elapsed_ms": 400875.79067997285,
+    "original_qwen_cpu_runner_live": true,
+    "original_qwen_cpu_server_live": true,
+    "peak_gpu_memory_scope": "Only in-flight nvidia-smi snapshot and model-start allocation captured; no whole-run peak measurement.",
+    "sdpa_original_cpu_max_abs_error": 8.58306884765625e-06
+  }
+}
