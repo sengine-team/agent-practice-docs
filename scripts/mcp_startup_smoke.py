@@ -339,6 +339,7 @@ def _create_fixture_repo(root: Path) -> Path:
 def assert_find_hits(result: dict[str, object], expected_paths: list[str]) -> None:
     structured = _json_object(result.get("structuredContent"), "call_tool structuredContent")
     envelope = _json_object(structured.get("result"), "find_docs structured result")
+    _assert_retrieval(envelope.get("retrieval"))
     hits = envelope.get("results")
     if not isinstance(hits, list):
         raise TypeError("find_docs envelope must carry a 'results' list")
@@ -353,6 +354,25 @@ def assert_find_hits(result: dict[str, object], expected_paths: list[str]) -> No
         raise RuntimeError(
             f"find_docs did not return expected paths {sorted(missing)}; got {paths}"
         )
+
+
+def _assert_retrieval(value: object) -> None:
+    retrieval = _json_object(value, "find_docs retrieval")
+    backend = retrieval.get("backend")
+    if backend not in {"hybrid", "lexical"}:
+        raise TypeError("find_docs retrieval must carry a backend of 'hybrid' or 'lexical'")
+    degraded = retrieval.get("degraded")
+    if not isinstance(degraded, bool):
+        raise TypeError("find_docs retrieval must carry a boolean 'degraded'")
+    has_reason = "degraded_reason" in retrieval
+    reason = retrieval.get("degraded_reason")
+    if degraded:
+        if not isinstance(reason, str) or not reason.strip():
+            raise RuntimeError(
+                "degraded find_docs retrieval must carry a concrete 'degraded_reason'"
+            )
+    elif has_reason:
+        raise RuntimeError("healthy find_docs retrieval must omit 'degraded_reason'")
 
 
 def assert_status(result: dict[str, object], expected_backend: str) -> None:

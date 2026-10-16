@@ -164,7 +164,18 @@ def test_sqlite_fts_search_with_report_is_lexical_undegraded(tmp_path: Path) -> 
     rows, report = be.search_with_report("reader state", statuses=None, limit=10)
 
     assert [p for p, _ in rows] == ["a.md"]
-    assert report == RetrievalReport("lexical", None)
+    assert report == RetrievalReport("lexical", degraded=False)
+
+
+@pytest.mark.parametrize(
+    ("degraded", "reason"),
+    [(True, None), (True, ""), (True, "   "), (False, "unexpected fallback")],
+)
+def test_retrieval_report_rejects_an_ambiguous_degradation_state(
+    degraded: bool, reason: str | None
+) -> None:
+    with pytest.raises(ValueError):
+        RetrievalReport("lexical", degraded=degraded, degraded_reason=reason)
 
 
 # --- RetrievalReport: HybridBackend reports which path served the ranking ---
@@ -191,7 +202,9 @@ def test_hybrid_search_with_report_reason_embeddings_unavailable(
     rows, report = be.search_with_report("reader state", statuses=None, limit=10)
 
     assert [p for p, _ in rows] == ["a.md"]  # BM25 still serves the query
-    assert report == RetrievalReport("lexical", "embeddings unavailable")
+    assert report == RetrievalReport(
+        "lexical", degraded=True, degraded_reason="embeddings unavailable"
+    )
 
 
 def _succeed_with(vec: list[float]) -> Callable[[str], list[float]]:
@@ -226,7 +239,9 @@ def test_hybrid_search_with_report_reason_vector_matched_nothing(
     rows, report = be.search_with_report("reader state", statuses=None, limit=10)
 
     assert [p for p, _ in rows] == ["a.md"]  # BM25 still serves the query
-    assert report == RetrievalReport("lexical", "vector search matched no chunks")
+    assert report == RetrievalReport(
+        "lexical", degraded=True, degraded_reason="vector search matched no chunks"
+    )
 
 
 def test_hybrid_search_with_report_success_is_hybrid_undegraded(
@@ -248,7 +263,7 @@ def test_hybrid_search_with_report_success_is_hybrid_undegraded(
     rows, report = be.search_with_report("reader state", statuses=None, limit=10)
 
     assert [p for p, _ in rows] == ["a.md"]
-    assert report == RetrievalReport("hybrid", None)
+    assert report == RetrievalReport("hybrid", degraded=False)
 
 
 def test_two_hybrid_backends_report_their_own_reason_not_the_process_global(
@@ -287,8 +302,12 @@ def test_two_hybrid_backends_report_their_own_reason_not_the_process_global(
     monkeypatch.setattr(embed, "embed_query", raise_embed_query)
     rows2, report2 = be2.search_with_report("reader state", statuses=None, limit=10)
 
-    assert report1 == RetrievalReport("lexical", "embeddings unavailable")
-    assert report2 == RetrievalReport("lexical", "daemon unreachable")
+    assert report1 == RetrievalReport(
+        "lexical", degraded=True, degraded_reason="embeddings unavailable"
+    )
+    assert report2 == RetrievalReport(
+        "lexical", degraded=True, degraded_reason="daemon unreachable"
+    )
     assert report1.degraded_reason != report2.degraded_reason
 
     # The global now reflects backend2's run; backend1's already-returned report, captured

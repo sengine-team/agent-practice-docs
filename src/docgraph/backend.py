@@ -4,7 +4,7 @@ import sqlite3
 import threading
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import Literal, Protocol
 
 from docgraph.model import Node
 
@@ -13,18 +13,28 @@ SQLITE_BUSY_TIMEOUT_MS = 30_000
 
 @dataclass(frozen=True)
 class RetrievalReport:
-    """Per-query retrieval provenance: which backend served the ranking, and why if degraded.
+    """Per-query retrieval provenance for the public search envelope.
 
     ``backend`` is ``"hybrid"`` only when the vector path actually contributed to the fused
     ranking; every other outcome — including a hybrid-configured backend that silently fell
-    back to BM25 — reports ``"lexical"`` with ``degraded_reason`` naming why. This is returned
-    fresh from each backend's own search call, so it stays correct even when concurrent
-    searches on other repositories run at the same time (contrast the process-global
-    ``embed.last_serving_fallback()``, which is not safe to read that way).
+    back to BM25 — reports ``"lexical"`` with ``degraded=True`` and a concrete
+    ``degraded_reason``. An intentional lexical backend is healthy, so it reports
+    ``degraded=False`` and no reason. This report is returned fresh from each backend's own
+    search call, so it stays correct even when concurrent searches on other repositories run at
+    the same time (contrast the process-global ``embed.last_serving_fallback()``, which is not
+    safe to read that way).
     """
 
-    backend: str
-    degraded_reason: str | None
+    backend: Literal["hybrid", "lexical"]
+    degraded: bool
+    degraded_reason: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.degraded:
+            if self.degraded_reason is None or not self.degraded_reason.strip():
+                raise ValueError("degraded retrieval reports require a concrete degraded_reason")
+        elif self.degraded_reason is not None:
+            raise ValueError("healthy retrieval reports must not carry a degraded_reason")
 
 
 def fts_query(raw: str) -> str:
@@ -113,4 +123,4 @@ class SqliteFtsBackend:
                 rows = [(row[0], -row[1]) for row in self.con.execute(sql, params)]
             except sqlite3.OperationalError:
                 rows = []
-            return rows, RetrievalReport("lexical", None)
+            return rows, RetrievalReport("lexical", degraded=False)

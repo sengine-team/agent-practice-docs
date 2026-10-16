@@ -594,7 +594,9 @@ def build_server(repo: Path) -> FastMCP:
         ``compact`` drops the snippet; ``agent_index`` adds the Agent Index map
         + headings instead of prose. ``max_snippet_chars`` caps the snippet
         window (snippet view only; 0 = unlimited). Returns an envelope of
-        ``{"retrieval": {"backend", "degraded_reason"}, "results": [...]}``.
+        ``{"retrieval": {"backend", "degraded", "degraded_reason?"}, "results": [...]}``.
+        Healthy retrieval has ``degraded: false`` and omits ``degraded_reason``. A fallback has
+        ``degraded: true`` with a concrete reason.
         """
         try:
             return lazy_tools.get(repo).find_docs(

@@ -44,7 +44,7 @@ def test_find_hit_assertion_uses_configured_expected_path() -> None:
     result: dict[str, object] = {
         "structuredContent": {
             "result": {
-                "retrieval": {"backend": "lexical", "degraded_reason": None},
+                "retrieval": {"backend": "lexical", "degraded": False},
                 "results": [{"path": "docs/self.md"}],
             }
         }
@@ -53,6 +53,44 @@ def test_find_hit_assertion_uses_configured_expected_path() -> None:
     mcp_startup_smoke.assert_find_hits(result, ["docs/self.md"])
     with pytest.raises(RuntimeError, match="docs/missing.md"):
         mcp_startup_smoke.assert_find_hits(result, ["docs/missing.md"])
+
+
+@pytest.mark.parametrize(
+    "retrieval",
+    [
+        {"degraded": False},
+        {"backend": "lexical", "degraded_reason": None},
+        {"backend": "lexical", "degraded": False, "degraded_reason": "unexpected"},
+        {"backend": "lexical", "degraded": True},
+        {"backend": "lexical", "degraded": True, "degraded_reason": ""},
+    ],
+)
+def test_find_hit_assertion_rejects_ambiguous_retrieval_metadata(
+    retrieval: dict[str, object],
+) -> None:
+    result: dict[str, object] = {
+        "structuredContent": {"result": {"retrieval": retrieval, "results": []}}
+    }
+
+    with pytest.raises((RuntimeError, TypeError), match="backend|degraded|healthy"):
+        mcp_startup_smoke.assert_find_hits(result, [])
+
+
+def test_find_hit_assertion_accepts_concrete_degradation_reason() -> None:
+    result: dict[str, object] = {
+        "structuredContent": {
+            "result": {
+                "retrieval": {
+                    "backend": "lexical",
+                    "degraded": True,
+                    "degraded_reason": "shared daemon unreachable",
+                },
+                "results": [],
+            }
+        }
+    }
+
+    mcp_startup_smoke.assert_find_hits(result, [])
 
 
 def test_status_assertion_requires_expected_backend_and_embeddings() -> None:

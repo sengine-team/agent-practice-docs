@@ -210,6 +210,27 @@ def test_envelope_present_for_every_view_including_zero_hits(tmp_path: Path) -> 
         assert envelope["results"] == []
         retrieval = json_object(envelope["retrieval"])
         assert retrieval["backend"] in ("hybrid", "lexical")
+        assert retrieval["degraded"] is False
+        assert "degraded_reason" not in retrieval
+
+
+def test_retrieval_envelope_only_carries_a_reason_when_degraded() -> None:
+    healthy = build_search_rows(
+        [], "snippet", "2026-10-13T00:00:00", RetrievalReport("lexical", degraded=False)
+    )
+    degraded = build_search_rows(
+        [],
+        "snippet",
+        "2026-10-13T00:00:00",
+        RetrievalReport("lexical", degraded=True, degraded_reason="shared daemon unreachable"),
+    )
+
+    assert healthy["retrieval"] == {"backend": "lexical", "degraded": False}
+    assert degraded["retrieval"] == {
+        "backend": "lexical",
+        "degraded": True,
+        "degraded_reason": "shared daemon unreachable",
+    }
 
 
 class _ScoredBackend:
@@ -228,7 +249,7 @@ class _ScoredBackend:
             ("high.md", 0.9),
             ("retired.md", 1.0),
         ]
-        return rows, RetrievalReport("lexical", None)
+        return rows, RetrievalReport("lexical", degraded=False)
 
 
 def test_search_sorts_active_hits_by_descending_score(tmp_path: Path) -> None:

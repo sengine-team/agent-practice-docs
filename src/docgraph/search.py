@@ -127,10 +127,11 @@ def build_search_rows(
             row["agent_index"] = hit.agent_index
             row["headings"] = hit.headings
             rows.append(row)
-    return {
-        "retrieval": {"backend": report.backend, "degraded_reason": report.degraded_reason},
-        "results": rows,
-    }
+    retrieval: dict[str, object] = {"backend": report.backend, "degraded": report.degraded}
+    if report.degraded:
+        assert report.degraded_reason is not None
+        retrieval["degraded_reason"] = report.degraded_reason
+    return {"retrieval": retrieval, "results": rows}
 
 
 def search_docs(

@@ -471,7 +471,7 @@ def test_codex_hook_command_carries_no_build_time_absolute_path(tmp_path: Path, 
     """The Codex hook must not bake in the path the plugin was built at.
 
     One directory is mounted at two paths here: containers see the checkout at
-    /workspaces/..., the host sees the same files at /mnt/workspace/workspaces/....
+    /workspaces/..., the host sees the same files at /mnt/work/projects/....
     A build-time absolute path therefore works on exactly one side. A build inside
     a container wrote /workspaces/... into the SessionStart hook, and on the host
     python3 could not open that file and exited 2 on every new Codex session.

@@ -437,7 +437,7 @@ def _hook_config(host: str) -> JsonObject:
     if host == "codex":
         # Resolved when the hook runs, not when it is built. One checkout is mounted
         # at two paths here — containers see /workspaces/..., the host sees the same
-        # files at /mnt/workspace/workspaces/... — so a build-time absolute path works
+        # files at /mnt/work/projects/... — so a build-time absolute path works
         # on exactly one side. A container build wrote /workspaces/... into this hook
         # and every new Codex session on the host then died with exit 2, because
         # python3 could not open the file. Codex sets CLAUDE_PLUGIN_ROOT itself, and
