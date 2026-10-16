@@ -576,7 +576,7 @@ def _construct_model(
     cache_folder: Path | None,
 ) -> _SentenceModel:
     """Build (and type-guard) a SentenceTransformer instance on the given device."""
-    model_kwargs: dict[str, object] = {"torch_dtype": "float16"}
+    model_kwargs: dict[str, object] = {"torch_dtype": "float32" if device == "cpu" else "float16"}
     load_kwargs: dict[str, object] = {"device": device, "model_kwargs": model_kwargs}
     if cache_folder is not None:
         load_kwargs["cache_folder"] = str(cache_folder)
@@ -642,10 +642,11 @@ def _load() -> bool:
             return False
 
         logger.info(
-            "embed: loading %s on %s (policy=%s, fp16, cache=%s)",
+            "embed: loading %s on %s (policy=%s, dtype=%s, cache=%s)",
             MODEL_ID,
             device,
             policy,
+            "float32" if device == "cpu" else "float16",
             cache_folder,
         )
 

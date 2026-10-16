@@ -1247,6 +1247,22 @@ class _FakeTorch:
         self.cuda = _FakeCuda(available)
 
 
+@pytest.mark.parametrize(("device", "dtype"), [("cpu", "float32"), ("cuda", "float16")])
+def test_construct_model_uses_device_appropriate_precision(device: str, dtype: str) -> None:
+    import docgraph.embed as m
+
+    received: dict[str, object] = {}
+
+    def factory(_model_id: str, **kwargs: object) -> object:
+        received.update(kwargs)
+        return _FakeModel(device)
+
+    model = m._construct_model(factory, device, None)
+
+    assert model.device == device
+    assert received["model_kwargs"] == {"torch_dtype": dtype}
+
+
 def _setup_inproc_load(
     monkeypatch: pytest.MonkeyPatch,
     *,

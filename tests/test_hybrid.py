@@ -8,8 +8,12 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import socket
+import subprocess
+import sys
 import threading
+import time
 from collections.abc import Callable, Generator
 from pathlib import Path
 from typing import cast
@@ -83,6 +87,8 @@ def _fail_documents(_texts: list[str]) -> None:
 def _skip_if_no_semantic() -> None:
     from docgraph.embed import is_available
 
+    if os.environ.get("DOCGRAPH_DISABLE_SEMANTIC") == "1":
+        pytest.skip("real semantic model explicitly disabled")
     if not is_available():
         pytest.skip("semantic extra not installed")
 
@@ -760,6 +766,11 @@ def test_clean_serve_clears_prior_fallback(tmp_path: Path, monkeypatch: pytest.M
 
     embed.record_serving_fallback("stale reason")
     be = _small_hybrid_backend(tmp_path, monkeypatch)
+
+    def query_vector(_text: str) -> list[float]:
+        return _fake_vector(embed.DIM)
+
+    monkeypatch.setattr(embed, "embed_query", query_vector)
     be.search("rolling reader state", statuses=None, limit=3)  # no exception → clears at entry
     assert embed.last_serving_fallback() is None
 
@@ -901,9 +912,70 @@ def test_rebuild_all_commits_earlier_groups_when_a_later_group_fails(
 
     # A second build takes the incremental path (vec_meta now names the current
     # model) and fills in only the still-missing document.
-    monkeypatch.setattr(embed, "embed_documents", _succeed_with(vec))
+    resumed_calls: list[str] = []
+
+    def resumed_documents(texts: list[str]) -> list[list[float]]:
+        resumed_calls.extend(texts)
+        return [vec[:] for _ in texts]
+
+    monkeypatch.setattr(embed, "embed_documents", resumed_documents)
+    be.con.close()
+    be = HybridBackend(tmp_path / "idx.db")
     be.index(nodes, bodies)
     assert _count("c.md") > 0, "second build must reach full coverage"
+    assert resumed_calls == [bodies["c.md"]]
+    be.con.close()
+
+
+def test_cached_vectors_survive_reopen_and_only_changed_document_embeds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pytest.importorskip("sqlite_vec")
+    from docgraph import embed
+
+    monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
+    monkeypatch.setattr(embed, "model_revision", lambda: "stable-test-revision")
+    vector = _fake_vector(embed.DIM)
+    calls: list[list[str]] = []
+
+    def counting_documents(texts: list[str]) -> list[list[float]]:
+        calls.append(list(texts))
+        return [[-1.0, *vector[1:]] if "edited" in text else vector[:] for text in texts]
+
+    monkeypatch.setattr(embed, "embed_documents", counting_documents)
+    nodes = [Node(path="a.md"), Node(path="b.md")]
+    bodies = {"a.md": "alpha original content", "b.md": "beta unchanged content"}
+    db_path = tmp_path / "idx.db"
+    backend = HybridBackend(db_path)
+    backend.index(nodes, bodies)
+    assert sorted(text for batch in calls for text in batch) == sorted(bodies.values())
+    vector_sql = (
+        "SELECT m.doc_path, v.embedding FROM chunk_meta m "
+        "JOIN chunks_vec v ON m.chunk_id = v.chunk_id ORDER BY m.doc_path"
+    )
+    original_rows = backend.con.execute(vector_sql).fetchall()
+    assert len(original_rows) == 2
+    backend.con.close()
+
+    calls.clear()
+    backend = HybridBackend(db_path)
+    backend.index(nodes, bodies)
+    assert calls == []
+    assert backend.con.execute(vector_sql).fetchall() == original_rows
+
+    bodies["a.md"] = "alpha edited content"
+    backend.index(nodes, bodies)
+    assert calls == [[bodies["a.md"]]]
+    updated_rows = backend.con.execute(vector_sql).fetchall()
+    assert len(updated_rows) == 2
+    assert updated_rows[0][0] == original_rows[0][0] == "a.md"
+    assert updated_rows[0][1] != original_rows[0][1]
+    assert updated_rows[1] == original_rows[1]
+    calls.clear()
+    backend.index(nodes, bodies)
+    assert calls == []
+    assert backend.con.execute(vector_sql).fetchall() == updated_rows
+    backend.con.close()
 
 
 def test_incremental_midway_group_failure_keeps_other_docs_prior_vectors(
@@ -1050,6 +1122,11 @@ def test_search_completes_during_multi_group_build(
     first_group_started = threading.Event()
     release_first_group = threading.Event()
 
+    def query_vector(_text: str) -> list[float]:
+        return vec[:]
+
+    monkeypatch.setattr(embed, "embed_query", query_vector)
+
     def slow_first_group(texts: list[str]) -> list[list[float]]:
         if not first_group_started.is_set():
             first_group_started.set()
@@ -1123,6 +1200,111 @@ def test_failed_group_logs_document_paths_at_warning(
         f"expected a warning log naming 'failing.md'; got records: "
         f"{[record.getMessage() for record in caplog.records]}"
     )
+
+
+@pytest.mark.parametrize("crash_first", [False, True])
+def test_separate_processes_share_build_lock(tmp_path: Path, crash_first: bool) -> None:
+    pytest.importorskip("sqlite_vec")
+    code = """
+import json, sys, time
+from pathlib import Path
+from docgraph import embed
+from docgraph.hybrid import HybridBackend
+from docgraph.model import Node
+root = Path(sys.argv[1])
+embed.is_available = lambda **kwargs: True
+embed.model_revision = lambda: 'process-test-revision'
+def documents(texts):
+    (root / 'encoding-started').touch()
+    deadline = time.monotonic() + 15
+    while not (root / 'release').exists():
+        if time.monotonic() > deadline:
+            raise RuntimeError('test release timeout')
+        time.sleep(0.01)
+    with (root / 'calls.jsonl').open('a') as log:
+        log.write(json.dumps(texts) + '\\n')
+    return [[1.0] + [0.0] * (embed.DIM - 1) for text in texts]
+embed.embed_documents = documents
+backend = HybridBackend(root / 'idx.db')
+original_needs_rebuild = backend._needs_rebuild_vec
+def needs_rebuild():
+    (root / (sys.argv[2] + '-cache-compared')).touch()
+    return original_needs_rebuild()
+backend._needs_rebuild_vec = needs_rebuild
+(root / sys.argv[2]).touch()
+backend.index([Node(path='a.md')], {'a.md': 'alpha persistent content'})
+assert backend.con.execute('SELECT COUNT(*) FROM chunks_vec').fetchone()[0] == 1
+backend.con.close()
+"""
+    first = subprocess.Popen([sys.executable, "-c", code, str(tmp_path), "first-ready"])
+    second: subprocess.Popen[bytes] | None = None
+    try:
+        deadline = time.monotonic() + 10
+        while not (tmp_path / "encoding-started").exists():
+            assert first.poll() is None
+            assert time.monotonic() < deadline
+            time.sleep(0.01)
+        second = subprocess.Popen([sys.executable, "-c", code, str(tmp_path), "second-ready"])
+        deadline = time.monotonic() + 10
+        while not (tmp_path / "second-ready").exists():
+            assert second.poll() is None
+            assert time.monotonic() < deadline
+            time.sleep(0.01)
+        time.sleep(0.25)
+        assert not (tmp_path / "second-ready-cache-compared").exists()
+        if crash_first:
+            first.kill()
+            assert first.wait(timeout=5) != 0
+        (tmp_path / "release").touch()
+        if not crash_first:
+            assert first.wait(timeout=10) == 0
+        assert second.wait(timeout=10) == 0
+        calls = (tmp_path / "calls.jsonl").read_text().splitlines()
+        assert calls == [json.dumps(["alpha persistent content"])]
+    finally:
+        (tmp_path / "release").touch()
+        for process in (first, second):
+            if process is not None and process.poll() is None:
+                process.kill()
+                process.wait(timeout=5)
+
+
+def test_editing_multichunk_document_preserves_other_document(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pytest.importorskip("sqlite_vec")
+    from docgraph import embed
+    from docgraph.chunk import chunk_doc
+
+    monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
+    monkeypatch.setattr(embed, "model_revision", lambda: "stable-test-revision")
+    calls: list[str] = []
+
+    def documents(texts: list[str]) -> list[list[float]]:
+        calls.extend(texts)
+        return [_fake_vector(embed.DIM) for _ in texts]
+
+    monkeypatch.setattr(embed, "embed_documents", documents)
+    bodies = {"a.md": "# First\nalpha text\n# Second\nbeta text", "b.md": "other document"}
+    nodes = [Node(path=path) for path in bodies]
+    backend = HybridBackend(tmp_path / "idx.db")
+    backend.index(nodes, bodies)
+    preserved = backend.con.execute(
+        "SELECT chunk_id, body_hash FROM chunk_meta WHERE doc_path='b.md'"
+    ).fetchall()
+    calls.clear()
+    bodies["a.md"] = bodies["a.md"].replace("alpha text", "alpha edited text")
+    expected = [text for _, text in chunk_doc(bodies["a.md"])]
+    assert len(expected) == 2
+    backend.index(nodes, bodies)
+    assert calls == expected
+    assert (
+        backend.con.execute(
+            "SELECT chunk_id, body_hash FROM chunk_meta WHERE doc_path='b.md'"
+        ).fetchall()
+        == preserved
+    )
+    backend.con.close()
 
 
 def test_two_builds_cannot_interleave_their_group_writes(

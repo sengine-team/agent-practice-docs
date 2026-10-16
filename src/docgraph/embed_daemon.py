@@ -897,6 +897,10 @@ def _encode_request(message: JsonObject, *, nonce: str | None) -> bytes:
 def _document_request_batches(
     texts: Sequence[str], *, nonce: str | None, start_index: int = 0
 ) -> list[list[str]]:
+    raw_limit = os.environ.get("DOCGRAPH_EMBED_DOCUMENT_BATCH_SIZE")
+    document_limit = int(raw_limit) if raw_limit is not None else None
+    if document_limit is not None and document_limit <= 0:
+        raise ValueError("DOCGRAPH_EMBED_DOCUMENT_BATCH_SIZE must be a positive integer")
     empty_message: JsonObject = {"op": "embed_documents", "texts": []}
     empty_frame_size = len(_encode_request(empty_message, nonce=nonce))
     list_separator_size = len(b", ")
@@ -905,6 +909,10 @@ def _document_request_batches(
     batches: list[list[str]] = []
 
     for index, text in enumerate(texts, start=start_index):
+        if current_batch and document_limit is not None and len(current_batch) >= document_limit:
+            batches.append(current_batch)
+            current_batch = []
+            batch_size = empty_frame_size
         encoded_text_size = len(json.dumps(text).encode("utf-8"))
         separator_size = list_separator_size if current_batch else 0
         candidate_size = batch_size + separator_size + encoded_text_size
