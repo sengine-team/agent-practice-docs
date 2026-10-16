@@ -107,7 +107,8 @@ def inspect_markdown_state(repo_root: Path, config: Config) -> MarkdownStateRepo
     findings: list[MarkdownStateFinding] = []
     if config.mode == "git":
         findings.extend(_tracked_missing_findings(repo_root, config))
-        findings.extend(_untracked_markdown_findings(repo_root, config))
+        if not config.index_untracked:
+            findings.extend(_untracked_markdown_findings(repo_root, config))
     findings.extend(_misplaced_superpowers_findings(repo_root, config))
 
     counts = Counter(finding.type for finding in findings)

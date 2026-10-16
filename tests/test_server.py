@@ -1125,6 +1125,22 @@ def test_mcp_doctor_md_returns_full_report(tmp_path: Path) -> None:
     assert finding["blocks_indexing"] is False
 
 
+def test_mcp_doctor_md_default_omits_not_indexed_advisory(tmp_path: Path) -> None:
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = make_git_repo(tmp_path, {"docs/index.md": "# Index\n"})
+    (repo / "docs" / "new.md").write_text("# New\n", encoding="utf-8")
+    mcp = build_server(repo)
+
+    payload = _mcp_object(asyncio.run(mcp.call_tool("docgraph_doctor_md", {"repo": str(repo)})))
+
+    assert payload["ok"] is True
+    assert payload["indexing_ok"] is True
+    assert payload["findings"] == []
+
+
 def test_resolve_repo_raises_when_no_git_repo_is_available(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

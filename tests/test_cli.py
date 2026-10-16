@@ -902,12 +902,26 @@ def test_doctor_md_json_reports_misplaced_superpowers_doc(tmp_path: Path) -> Non
 def test_doctor_md_advisory_only_exits_zero(tmp_path: Path) -> None:
     repo = _repo(tmp_path, {"docs/index.md": "# Index\n"})
     (repo / "docs" / "new note.md").write_text("# New\n", encoding="utf-8")
+    (repo / "docgraph.toml").write_text("index_untracked = false\n", encoding="utf-8")
 
     result = runner.invoke(app, ["doctor", "md", "--repo", str(repo)])
 
     assert result.exit_code == 0, result.output
     assert "untracked_markdown_not_indexed" in result.output
     assert "git add -- 'docs/new note.md'" in result.output
+
+
+def test_doctor_md_default_omits_not_indexed_advisory(tmp_path: Path) -> None:
+    repo = _repo(tmp_path, {"docs/index.md": "# Index\n"})
+    (repo / "docs" / "new note.md").write_text("# New\n", encoding="utf-8")
+
+    result = runner.invoke(app, ["doctor", "md", "--json", "--repo", str(repo)])
+
+    assert result.exit_code == 0, result.output
+    data = json_object(json.loads(result.output))
+    assert data["ok"] is True
+    assert data["indexing_ok"] is True
+    assert data["findings"] == []
 
 
 def test_check_misplaced_superpowers_doc_does_not_block_indexing(tmp_path: Path) -> None:
@@ -937,6 +951,7 @@ def test_doctor_md_text_renders_blocking_before_advisory_and_quotes_paths(
     )
     (repo / "docs" / "missing path.md").unlink()
     (repo / "docs" / "new note.md").write_text("# New\n", encoding="utf-8")
+    (repo / "docgraph.toml").write_text("index_untracked = false\n", encoding="utf-8")
 
     result = runner.invoke(app, ["doctor", "md", "--repo", str(repo)])
 
