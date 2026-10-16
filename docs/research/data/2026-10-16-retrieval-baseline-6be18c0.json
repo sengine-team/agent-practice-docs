@@ -1,0 +1,2724 @@
+{
+  "configuration": {
+    "path": "/mnt/work/projects/docgraph-mcp/docgraph.toml",
+    "sha256": "cdbabedc5fc1dc039cf5477de0bff18131f37fe708631c7b3125d191c61103e5"
+  },
+  "corpus": {
+    "content_sha256": "7f2b5b59bcddd5d314fbe27f72a04862706e069c92c6a0536deca4dda62df3b6",
+    "document_count": 37,
+    "git_dirty": false,
+    "git_head": "6be18c095013fbd421154806dea6d1c88498fe9c",
+    "paths": [
+      "DOCGRAPH.md",
+      "docs/architecture/completion-gate.md",
+      "docs/architecture/discovery-indexing.md",
+      "docs/architecture/docgraph-engine.md",
+      "docs/architecture/handoffs.md",
+      "docs/architecture/lifecycle-engines.md",
+      "docs/architecture/mcp-cli-parity.md",
+      "docs/architecture/read-surface.md",
+      "docs/architecture/retrieval-semantic.md",
+      "docs/architecture/writing-standard.md",
+      "docs/context/current-state.md",
+      "docs/context/decisions.md",
+      "docs/context/intent-map.md",
+      "docs/feature-requests/README.md",
+      "docs/issues/2026-08-01-host-bridge-read-only-mount-breaks-mutating-tools.md",
+      "docs/issues/2026-08-27-doc-retirer-tombstone-format-breaks-heading-retrieval.md",
+      "docs/issues/2026-08-27-writing-scope-doc-shapes-diverge-across-cli-and-mcp.md",
+      "docs/issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md",
+      "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+      "docs/issues/README.md",
+      "docs/plans/2026-08-04-mcp-launch-without-uv-cache-lock.md",
+      "docs/plans/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
+      "docs/plans/2026-10-16-roadmap-completion.md",
+      "docs/process/2026-08-26-host-and-shared-devtools-work.md",
+      "docs/process/2026-10-15-backlog-review.md",
+      "docs/process/context-curation.md",
+      "docs/process/spec-lifecycle.md",
+      "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+      "docs/research/2026-06-26-git-backed-doc-history-research.md",
+      "docs/research/2026-06-27-agent-doc-context-management-gaps.md",
+      "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+      "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+      "docs/runbooks/2026-08-30-rolling-back-the-0-10-0-breaking-release.md",
+      "docs/specs/0001-self.md",
+      "docs/specs/2026-08-03-mcp-launch-without-uv-cache-lock.md",
+      "docs/specs/2026-08-08-mcp-tool-surface-consolidation-design.md",
+      "docs/specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md"
+    ],
+    "repo": "/mnt/work/projects/docgraph-mcp"
+  },
+  "dataset": {
+    "has_draft_judgments": true,
+    "path": "/mnt/work/projects/docgraph-mcp/tests/fixtures/docgraph_eval_queries.jsonl",
+    "query_count": 40,
+    "sha256": "e457202b0b1e962079229e82e64e65ddb77f5f83adf6b305bcaed7f13a5bdc03"
+  },
+  "modes": {
+    "hybrid": {
+      "build_seconds": 339.9251522630075,
+      "mean_metrics": {
+        "ndcg@10": 0.33330862653506516,
+        "recall@1": 0.0,
+        "recall@10": 0.925,
+        "recall@5": 0.375
+      },
+      "queries": [
+        {
+          "id": "dg001",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 68.90554899291601,
+          "metrics": {
+            "ndcg@10": 0.31546487678572877,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "How do I prevent a failed embedding request from erasing existing vectors?",
+          "ranked_paths": [
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/specs/0001-self.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md",
+            "docs/specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
+            "docs/architecture/retrieval-semantic.md",
+            "docs/plans/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
+            "docs/research/2026-06-26-git-backed-doc-history-research.md"
+          ],
+          "relevance": {
+            "docs/architecture/retrieval-semantic.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg002",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 53.69828300899826,
+          "metrics": {
+            "ndcg@10": 0.38685280723454163,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 1.0
+          },
+          "query": "Why does the daemon answer busy while another request is encoding?",
+          "ranked_paths": [
+            "docs/specs/0001-self.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/architecture/retrieval-semantic.md",
+            "docs/specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
+            "docs/issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md",
+            "docs/plans/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
+            "docs/runbooks/2026-08-30-rolling-back-the-0-10-0-breaking-release.md",
+            "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md"
+          ],
+          "relevance": {
+            "docs/architecture/retrieval-semantic.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg003",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 53.06583699712064,
+          "metrics": {
+            "ndcg@10": 0.3562071871080222,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "Which timeout budgets apply to a document build and an interactive query?",
+          "ranked_paths": [
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/specs/0001-self.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/architecture/retrieval-semantic.md",
+            "docs/plans/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
+            "docs/specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
+            "docs/issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md",
+            "docs/context/current-state.md"
+          ],
+          "relevance": {
+            "docs/architecture/retrieval-semantic.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg004",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 52.588477003155276,
+          "metrics": {
+            "ndcg@10": 0.38685280723454163,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 1.0
+          },
+          "query": "How do two processes avoid encoding the same changed documents concurrently?",
+          "ranked_paths": [
+            "docs/specs/0001-self.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/architecture/retrieval-semantic.md",
+            "docs/research/2026-06-26-git-backed-doc-history-research.md",
+            "docs/architecture/completion-gate.md",
+            "docs/plans/2026-08-04-mcp-launch-without-uv-cache-lock.md",
+            "docs/issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md",
+            "docs/context/current-state.md"
+          ],
+          "relevance": {
+            "docs/architecture/retrieval-semantic.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg005",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 52.171021001413465,
+          "metrics": {
+            "ndcg@10": 0.3562071871080222,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "Why does CPU inference select float32 instead of float16?",
+          "ranked_paths": [
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/specs/0001-self.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/architecture/retrieval-semantic.md",
+            "docs/context/current-state.md",
+            "docs/context/intent-map.md",
+            "docs/context/decisions.md",
+            "docs/architecture/lifecycle-engines.md"
+          ],
+          "relevance": {
+            "docs/architecture/retrieval-semantic.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg006",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 54.27226900064852,
+          "metrics": {
+            "ndcg@10": 0.31546487678572877,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "How can I prove a resident embedding model actually serves a query?",
+          "ranked_paths": [
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/specs/0001-self.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md",
+            "docs/specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
+            "docs/architecture/retrieval-semantic.md",
+            "docs/runbooks/2026-08-30-rolling-back-the-0-10-0-breaking-release.md",
+            "docs/research/2026-06-27-agent-doc-context-management-gaps.md"
+          ],
+          "relevance": {
+            "docs/architecture/retrieval-semantic.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg007",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 55.291538999881595,
+          "metrics": {
+            "ndcg@10": 0.3562071871080222,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "What happens when the embedding model unloads but its socket remains alive?",
+          "ranked_paths": [
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/specs/0001-self.md",
+            "docs/architecture/retrieval-semantic.md",
+            "docs/specs/2026-08-03-mcp-launch-without-uv-cache-lock.md",
+            "docs/specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
+            "docs/context/decisions.md",
+            "docs/plans/2026-08-04-mcp-launch-without-uv-cache-lock.md"
+          ],
+          "relevance": {
+            "docs/architecture/retrieval-semantic.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg008",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 52.44699299510103,
+          "metrics": {
+            "ndcg@10": 0.0,
+            "recall@1": 0.0,
+            "recall@10": 0.0,
+            "recall@5": 0.0
+          },
+          "query": "Can I retrieve one document section without loading the whole body?",
+          "ranked_paths": [
+            "docs/specs/0001-self.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md",
+            "docs/architecture/retrieval-semantic.md",
+            "docs/issues/2026-08-27-doc-retirer-tombstone-format-breaks-heading-retrieval.md",
+            "docs/research/2026-06-26-git-backed-doc-history-research.md",
+            "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "docs/research/2026-06-27-agent-doc-context-management-gaps.md",
+            "docs/specs/2026-08-08-mcp-tool-surface-consolidation-design.md"
+          ],
+          "relevance": {
+            "docs/architecture/read-surface.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg009",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 50.60010300076101,
+          "metrics": {
+            "ndcg@10": 0.38685280723454163,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 1.0
+          },
+          "query": "How do compact and agent_index search views differ?",
+          "ranked_paths": [
+            "docs/specs/0001-self.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/architecture/read-surface.md",
+            "docs/architecture/docgraph-engine.md",
+            "DOCGRAPH.md",
+            "docs/specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
+            "docs/plans/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
+            "docs/specs/2026-08-08-mcp-tool-surface-consolidation-design.md"
+          ],
+          "relevance": {
+            "docs/architecture/read-surface.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg010",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 53.12245099048596,
+          "metrics": {
+            "ndcg@10": 0.3562071871080222,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "Does intentional lexical ranking count as degraded retrieval?",
+          "ranked_paths": [
+            "docs/specs/0001-self.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/architecture/read-surface.md",
+            "docs/architecture/mcp-cli-parity.md",
+            "docs/specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
+            "docs/research/2026-06-26-git-backed-doc-history-research.md",
+            "docs/issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md"
+          ],
+          "relevance": {
+            "docs/architecture/read-surface.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg011",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 53.6435399990296,
+          "metrics": {
+            "ndcg@10": 0.33333333333333337,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "How does the search envelope explain an empty degraded result?",
+          "ranked_paths": [
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/specs/0001-self.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
+            "docs/architecture/read-surface.md",
+            "docs/plans/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
+            "docs/runbooks/2026-08-30-rolling-back-the-0-10-0-breaking-release.md",
+            "docs/architecture/mcp-cli-parity.md"
+          ],
+          "relevance": {
+            "docs/architecture/read-surface.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg012",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 52.64491699927021,
+          "metrics": {
+            "ndcg@10": 0.3562071871080222,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "Which argument limits the amount of prose in a search snippet?",
+          "ranked_paths": [
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/specs/0001-self.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/architecture/read-surface.md",
+            "docs/architecture/writing-standard.md",
+            "docs/specs/2026-08-08-mcp-tool-surface-consolidation-design.md",
+            "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "docs/architecture/docgraph-engine.md"
+          ],
+          "relevance": {
+            "docs/architecture/read-surface.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg013",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 54.148237002664246,
+          "metrics": {
+            "ndcg@10": 0.3562071871080222,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "Why does an untracked Markdown file not appear in a Git-mode index?",
+          "ranked_paths": [
+            "docs/specs/0001-self.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/architecture/discovery-indexing.md",
+            "DOCGRAPH.md",
+            "docs/context/decisions.md",
+            "docs/context/current-state.md",
+            "docs/context/intent-map.md"
+          ],
+          "relevance": {
+            "docs/architecture/discovery-indexing.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg014",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 51.61452799802646,
+          "metrics": {
+            "ndcg@10": 0.2890648263178878,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "How can I diagnose a tracked Markdown file missing from disk?",
+          "ranked_paths": [
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/specs/0001-self.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md",
+            "docs/context/decisions.md",
+            "docs/architecture/mcp-cli-parity.md",
+            "docs/research/2026-06-26-git-backed-doc-history-research.md",
+            "docs/architecture/discovery-indexing.md"
+          ],
+          "relevance": {
+            "docs/architecture/discovery-indexing.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg015",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 51.66875799477566,
+          "metrics": {
+            "ndcg@10": 0.3010299956639812,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "How does an incremental parse cache reduce repeated checking work?",
+          "ranked_paths": [
+            "docs/specs/0001-self.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/specs/2026-08-08-mcp-tool-surface-consolidation-design.md",
+            "docs/architecture/retrieval-semantic.md",
+            "DOCGRAPH.md",
+            "docs/architecture/discovery-indexing.md",
+            "docs/context/decisions.md"
+          ],
+          "relevance": {
+            "docs/architecture/discovery-indexing.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg016",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 51.326917004189454,
+          "metrics": {
+            "ndcg@10": 0.31546487678572877,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "When does checking skip the repository-wide reference scan?",
+          "ranked_paths": [
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/specs/0001-self.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "DOCGRAPH.md",
+            "docs/process/spec-lifecycle.md",
+            "docs/specs/2026-08-03-mcp-launch-without-uv-cache-lock.md",
+            "docs/plans/2026-08-04-mcp-launch-without-uv-cache-lock.md",
+            "docs/architecture/discovery-indexing.md",
+            "docs/architecture/handoffs.md",
+            "docs/context/intent-map.md"
+          ],
+          "relevance": {
+            "docs/architecture/discovery-indexing.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg017",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 52.42020399600733,
+          "metrics": {
+            "ndcg@10": 0.33333333333333337,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "How does retirement preserve knowledge before deleting an implemented plan?",
+          "ranked_paths": [
+            "docs/specs/0001-self.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "DOCGRAPH.md",
+            "docs/context/decisions.md",
+            "docs/architecture/lifecycle-engines.md",
+            "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "docs/process/spec-lifecycle.md",
+            "docs/context/intent-map.md"
+          ],
+          "relevance": {
+            "docs/architecture/lifecycle-engines.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg018",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 52.43147400324233,
+          "metrics": {
+            "ndcg@10": 0.38685280723454163,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 1.0
+          },
+          "query": "How are conflicts between frontmatter and Agent Index detected?",
+          "ranked_paths": [
+            "docs/specs/0001-self.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/architecture/lifecycle-engines.md",
+            "docs/architecture/handoffs.md",
+            "docs/architecture/read-surface.md",
+            "docs/research/2026-06-26-git-backed-doc-history-research.md",
+            "docs/context/decisions.md",
+            "docs/context/current-state.md"
+          ],
+          "relevance": {
+            "docs/architecture/lifecycle-engines.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg019",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 51.315803997567855,
+          "metrics": {
+            "ndcg@10": 0.38685280723454163,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 1.0
+          },
+          "query": "What evidence makes an old live plan an abandonment candidate?",
+          "ranked_paths": [
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/specs/0001-self.md",
+            "docs/architecture/lifecycle-engines.md",
+            "docs/context/decisions.md",
+            "docs/context/intent-map.md",
+            "docs/context/current-state.md",
+            "docs/architecture/docgraph-engine.md",
+            "docs/research/2026-06-26-git-backed-doc-history-research.md"
+          ],
+          "relevance": {
+            "docs/architecture/lifecycle-engines.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg020",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 54.047235986217856,
+          "metrics": {
+            "ndcg@10": 0.38685280723454163,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 1.0
+          },
+          "query": "How does retirement apply avoid stale byte offsets and partial status updates?",
+          "ranked_paths": [
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/specs/0001-self.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/architecture/lifecycle-engines.md",
+            "docs/research/2026-06-26-git-backed-doc-history-research.md",
+            "docs/issues/README.md",
+            "docs/context/decisions.md",
+            "docs/architecture/mcp-cli-parity.md",
+            "docs/context/current-state.md"
+          ],
+          "relevance": {
+            "docs/architecture/lifecycle-engines.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg021",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 52.00029599654954,
+          "metrics": {
+            "ndcg@10": 0.0,
+            "recall@1": 0.0,
+            "recall@10": 0.0,
+            "recall@5": 0.0
+          },
+          "query": "Why are absolute document links constrained to the repository root?",
+          "ranked_paths": [
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/specs/0001-self.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/issues/README.md",
+            "docs/specs/2026-08-03-mcp-launch-without-uv-cache-lock.md",
+            "docs/research/2026-06-26-git-backed-doc-history-research.md",
+            "docs/context/decisions.md",
+            "docs/plans/2026-08-04-mcp-launch-without-uv-cache-lock.md",
+            "docs/architecture/handoffs.md"
+          ],
+          "relevance": {
+            "docs/architecture/lifecycle-engines.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg022",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 52.63257399201393,
+          "metrics": {
+            "ndcg@10": 0.38685280723454163,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 1.0
+          },
+          "query": "How do I choose a handoff when several worktrees have active sessions?",
+          "ranked_paths": [
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/specs/0001-self.md",
+            "docs/architecture/handoffs.md",
+            "docs/issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md",
+            "docs/process/2026-08-26-host-and-shared-devtools-work.md",
+            "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "docs/context/intent-map.md",
+            "docs/plans/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md"
+          ],
+          "relevance": {
+            "docs/architecture/handoffs.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg023",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 51.82095500640571,
+          "metrics": {
+            "ndcg@10": 0.31546487678572877,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "Which handoff fields preserve scope and the base commit?",
+          "ranked_paths": [
+            "docs/specs/0001-self.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/context/intent-map.md",
+            "docs/research/2026-06-26-git-backed-doc-history-research.md",
+            "docs/architecture/mcp-cli-parity.md",
+            "docs/architecture/handoffs.md",
+            "docs/plans/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
+            "docs/context/decisions.md"
+          ],
+          "relevance": {
+            "docs/architecture/handoffs.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg024",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 52.64800399891101,
+          "metrics": {
+            "ndcg@10": 0.38685280723454163,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 1.0
+          },
+          "query": "How do handoff retirement and archive pruning preserve continuity?",
+          "ranked_paths": [
+            "docs/specs/0001-self.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/architecture/handoffs.md",
+            "docs/context/decisions.md",
+            "docs/process/2026-08-26-host-and-shared-devtools-work.md",
+            "docs/issues/2026-08-01-host-bridge-read-only-mount-breaks-mutating-tools.md",
+            "docs/architecture/docgraph-engine.md",
+            "docs/context/intent-map.md"
+          ],
+          "relevance": {
+            "docs/architecture/handoffs.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg025",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 57.16713599395007,
+          "metrics": {
+            "ndcg@10": 0.33333333333333337,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "How do I check whether a handoff points to files that have moved?",
+          "ranked_paths": [
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/specs/0001-self.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/issues/2026-08-01-host-bridge-read-only-mount-breaks-mutating-tools.md",
+            "docs/research/2026-06-26-git-backed-doc-history-research.md",
+            "docs/architecture/handoffs.md",
+            "docs/context/decisions.md",
+            "docs/specs/2026-08-08-mcp-tool-surface-consolidation-design.md",
+            "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md"
+          ],
+          "relevance": {
+            "docs/architecture/handoffs.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg026",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 54.258556992863305,
+          "metrics": {
+            "ndcg@10": 0.3562071871080222,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "Which Markdown regions must remain byte-identical during a readability edit?",
+          "ranked_paths": [
+            "docs/specs/0001-self.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/architecture/writing-standard.md",
+            "docs/architecture/docgraph-engine.md",
+            "docs/plans/2026-08-04-mcp-launch-without-uv-cache-lock.md",
+            "docs/issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md",
+            "docs/process/context-curation.md"
+          ],
+          "relevance": {
+            "docs/architecture/writing-standard.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg027",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 53.60685799678322,
+          "metrics": {
+            "ndcg@10": 0.3562071871080222,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "Can I fetch the communication standard without resolving a Git repository?",
+          "ranked_paths": [
+            "docs/specs/0001-self.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/architecture/writing-standard.md",
+            "docs/issues/2026-08-27-writing-scope-doc-shapes-diverge-across-cli-and-mcp.md",
+            "docs/architecture/docgraph-engine.md",
+            "docs/research/2026-06-27-agent-doc-context-management-gaps.md",
+            "docs/issues/README.md"
+          ],
+          "relevance": {
+            "docs/architecture/writing-standard.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg028",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 53.04078999324702,
+          "metrics": {
+            "ndcg@10": 0.38685280723454163,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 1.0
+          },
+          "query": "How is the vendored writing-standard body pinned by a consumer?",
+          "ranked_paths": [
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/specs/0001-self.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/architecture/writing-standard.md",
+            "docs/process/2026-08-26-host-and-shared-devtools-work.md",
+            "docs/issues/2026-08-27-writing-scope-doc-shapes-diverge-across-cli-and-mcp.md",
+            "docs/context/decisions.md",
+            "docs/context/intent-map.md",
+            "DOCGRAPH.md"
+          ],
+          "relevance": {
+            "docs/architecture/writing-standard.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg029",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 52.57942400930915,
+          "metrics": {
+            "ndcg@10": 0.38685280723454163,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 1.0
+          },
+          "query": "What distinguishes the doc-editing addendum from the communication core?",
+          "ranked_paths": [
+            "docs/specs/0001-self.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/architecture/writing-standard.md",
+            "docs/issues/2026-08-27-writing-scope-doc-shapes-diverge-across-cli-and-mcp.md",
+            "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "docs/context/intent-map.md",
+            "docs/issues/README.md",
+            "docs/architecture/docgraph-engine.md"
+          ],
+          "relevance": {
+            "docs/architecture/writing-standard.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg030",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 52.33457499707583,
+          "metrics": {
+            "ndcg@10": 0.3562071871080222,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "Why must a completion hook inherit the MCP manifest environment?",
+          "ranked_paths": [
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/specs/0001-self.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/specs/2026-08-03-mcp-launch-without-uv-cache-lock.md",
+            "docs/architecture/completion-gate.md",
+            "docs/plans/2026-08-04-mcp-launch-without-uv-cache-lock.md",
+            "docs/context/current-state.md",
+            "docs/context/intent-map.md",
+            "docs/process/2026-08-26-host-and-shared-devtools-work.md"
+          ],
+          "relevance": {
+            "docs/architecture/completion-gate.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg031",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 62.05652900098357,
+          "metrics": {
+            "ndcg@10": 0.43067655807339306,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 1.0
+          },
+          "query": "Which new documentation errors block completion compared with a session baseline?",
+          "ranked_paths": [
+            "docs/specs/0001-self.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/architecture/completion-gate.md",
+            "docs/plans/2026-08-04-mcp-launch-without-uv-cache-lock.md",
+            "DOCGRAPH.md",
+            "docs/context/decisions.md",
+            "docs/research/2026-06-26-git-backed-doc-history-research.md",
+            "docs/specs/2026-08-08-mcp-tool-surface-consolidation-design.md",
+            "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md"
+          ],
+          "relevance": {
+            "docs/architecture/completion-gate.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg032",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 52.463189989794046,
+          "metrics": {
+            "ndcg@10": 0.3562071871080222,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "Why did a completion hook start a private embedding daemon?",
+          "ranked_paths": [
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/specs/0001-self.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/architecture/completion-gate.md",
+            "docs/context/current-state.md",
+            "docs/process/2026-08-26-host-and-shared-devtools-work.md",
+            "docs/plans/2026-08-04-mcp-launch-without-uv-cache-lock.md",
+            "docs/specs/2026-08-03-mcp-launch-without-uv-cache-lock.md"
+          ],
+          "relevance": {
+            "docs/architecture/completion-gate.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg033",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 52.654058003099635,
+          "metrics": {
+            "ndcg@10": 0.31546487678572877,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "Which tool and command surfaces promise the same repository resolution?",
+          "ranked_paths": [
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/specs/0001-self.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/architecture/writing-standard.md",
+            "docs/research/2026-06-26-git-backed-doc-history-research.md",
+            "docs/architecture/mcp-cli-parity.md",
+            "docs/issues/2026-08-27-writing-scope-doc-shapes-diverge-across-cli-and-mcp.md",
+            "docs/specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md"
+          ],
+          "relevance": {
+            "docs/architecture/mcp-cli-parity.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg034",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 57.40666399651673,
+          "metrics": {
+            "ndcg@10": 0.0,
+            "recall@1": 0.0,
+            "recall@10": 0.0,
+            "recall@5": 0.0
+          },
+          "query": "How should an agent discover deferred MCP tools before falling back to the CLI?",
+          "ranked_paths": [
+            "docs/specs/0001-self.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/context/decisions.md",
+            "docs/context/current-state.md",
+            "docs/plans/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
+            "docs/architecture/handoffs.md",
+            "docs/issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md"
+          ],
+          "relevance": {
+            "docs/architecture/mcp-cli-parity.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg035",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 51.182052004151046,
+          "metrics": {
+            "ndcg@10": 0.38685280723454163,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 1.0
+          },
+          "query": "Which authored context document records rejected directions?",
+          "ranked_paths": [
+            "docs/specs/0001-self.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/process/context-curation.md",
+            "docs/context/intent-map.md",
+            "DOCGRAPH.md",
+            "docs/architecture/lifecycle-engines.md",
+            "docs/context/decisions.md",
+            "docs/process/spec-lifecycle.md"
+          ],
+          "relevance": {
+            "docs/process/context-curation.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg036",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 62.08044300728943,
+          "metrics": {
+            "ndcg@10": 0.38685280723454163,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 1.0
+          },
+          "query": "What should a curator do when a context file contains someone else\u2019s uncommitted edits?",
+          "ranked_paths": [
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/specs/0001-self.md",
+            "docs/process/context-curation.md",
+            "docs/context/decisions.md",
+            "docs/architecture/writing-standard.md",
+            "docs/specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
+            "DOCGRAPH.md",
+            "docs/issues/README.md"
+          ],
+          "relevance": {
+            "docs/process/context-curation.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg037",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 51.75233699264936,
+          "metrics": {
+            "ndcg@10": 0.38685280723454163,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 1.0
+          },
+          "query": "What review and evidence are required before retiring a specification?",
+          "ranked_paths": [
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/specs/0001-self.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/process/spec-lifecycle.md",
+            "docs/process/context-curation.md",
+            "docs/issues/2026-08-27-doc-retirer-tombstone-format-breaks-heading-retrieval.md",
+            "docs/architecture/lifecycle-engines.md",
+            "docs/context/intent-map.md",
+            "docs/context/decisions.md"
+          ],
+          "relevance": {
+            "docs/process/spec-lifecycle.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg038",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 53.03656100295484,
+          "metrics": {
+            "ndcg@10": 0.3562071871080222,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "Why does changing a fleet pin not update a checkout-based container?",
+          "ranked_paths": [
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/specs/0001-self.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "docs/runbooks/2026-08-30-rolling-back-the-0-10-0-breaking-release.md",
+            "docs/specs/2026-08-03-mcp-launch-without-uv-cache-lock.md",
+            "docs/plans/2026-08-04-mcp-launch-without-uv-cache-lock.md",
+            "docs/context/current-state.md"
+          ],
+          "relevance": {
+            "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg039",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 62.78232800832484,
+          "metrics": {
+            "ndcg@10": 0.3562071871080222,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "How do I roll back the protocol and search-envelope breaking release?",
+          "ranked_paths": [
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/specs/0001-self.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/runbooks/2026-08-30-rolling-back-the-0-10-0-breaking-release.md",
+            "docs/specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
+            "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "docs/plans/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
+            "docs/context/intent-map.md"
+          ],
+          "relevance": {
+            "docs/runbooks/2026-08-30-rolling-back-the-0-10-0-breaking-release.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg040",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 56.25175900058821,
+          "metrics": {
+            "ndcg@10": 0.43067655807339306,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 1.0
+          },
+          "query": "How do I choose the canonical folder and template for a new governed document?",
+          "ranked_paths": [
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/specs/0001-self.md",
+            "DOCGRAPH.md",
+            "docs/issues/README.md",
+            "docs/research/2026-06-27-agent-doc-context-management-gaps.md",
+            "docs/architecture/handoffs.md",
+            "docs/context/decisions.md",
+            "docs/context/intent-map.md",
+            "docs/feature-requests/README.md"
+          ],
+          "relevance": {
+            "DOCGRAPH.md": 3
+          },
+          "retrieval": {
+            "backend": "hybrid",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        }
+      ]
+    },
+    "lexical": {
+      "build_seconds": 0.2704820770013612,
+      "mean_metrics": {
+        "ndcg@10": 0.2959387172716383,
+        "recall@1": 0.0,
+        "recall@10": 0.825,
+        "recall@5": 0.275
+      },
+      "queries": [
+        {
+          "id": "dg001",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 1.3453649880830199,
+          "metrics": {
+            "ndcg@10": 0.3010299956639812,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "How do I prevent a failed embedding request from erasing existing vectors?",
+          "ranked_paths": [
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/specs/0001-self.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md",
+            "docs/specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
+            "docs/research/2026-06-27-agent-doc-context-management-gaps.md",
+            "docs/architecture/retrieval-semantic.md",
+            "docs/plans/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md"
+          ],
+          "relevance": {
+            "docs/architecture/retrieval-semantic.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg002",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 1.1208710056962445,
+          "metrics": {
+            "ndcg@10": 0.3562071871080222,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "Why does the daemon answer busy while another request is encoding?",
+          "ranked_paths": [
+            "docs/specs/0001-self.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/architecture/retrieval-semantic.md",
+            "docs/specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
+            "docs/issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md",
+            "docs/runbooks/2026-08-30-rolling-back-the-0-10-0-breaking-release.md",
+            "docs/research/2026-06-26-git-backed-doc-history-research.md"
+          ],
+          "relevance": {
+            "docs/architecture/retrieval-semantic.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg003",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 1.0598350054351613,
+          "metrics": {
+            "ndcg@10": 0.3562071871080222,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "Which timeout budgets apply to a document build and an interactive query?",
+          "ranked_paths": [
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/specs/0001-self.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/architecture/retrieval-semantic.md",
+            "docs/plans/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
+            "docs/specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
+            "docs/issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md",
+            "docs/context/current-state.md"
+          ],
+          "relevance": {
+            "docs/architecture/retrieval-semantic.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg004",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 1.0355609992984682,
+          "metrics": {
+            "ndcg@10": 0.38685280723454163,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 1.0
+          },
+          "query": "How do two processes avoid encoding the same changed documents concurrently?",
+          "ranked_paths": [
+            "docs/specs/0001-self.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/architecture/retrieval-semantic.md",
+            "docs/research/2026-06-26-git-backed-doc-history-research.md",
+            "docs/architecture/completion-gate.md",
+            "docs/plans/2026-08-04-mcp-launch-without-uv-cache-lock.md",
+            "docs/context/current-state.md",
+            "docs/issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md"
+          ],
+          "relevance": {
+            "docs/architecture/retrieval-semantic.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg005",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 1.2850680068368092,
+          "metrics": {
+            "ndcg@10": 0.3562071871080222,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "Why does CPU inference select float32 instead of float16?",
+          "ranked_paths": [
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/specs/0001-self.md",
+            "docs/architecture/retrieval-semantic.md",
+            "docs/context/current-state.md",
+            "docs/context/intent-map.md",
+            "docs/architecture/lifecycle-engines.md",
+            "docs/context/decisions.md"
+          ],
+          "relevance": {
+            "docs/architecture/retrieval-semantic.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg006",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 0.973816990153864,
+          "metrics": {
+            "ndcg@10": 0.2890648263178878,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "How can I prove a resident embedding model actually serves a query?",
+          "ranked_paths": [
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/specs/0001-self.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md",
+            "docs/runbooks/2026-08-30-rolling-back-the-0-10-0-breaking-release.md",
+            "docs/research/2026-06-27-agent-doc-context-management-gaps.md",
+            "docs/specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
+            "docs/architecture/retrieval-semantic.md"
+          ],
+          "relevance": {
+            "docs/architecture/retrieval-semantic.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg007",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 1.070829006494023,
+          "metrics": {
+            "ndcg@10": 0.3562071871080222,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "What happens when the embedding model unloads but its socket remains alive?",
+          "ranked_paths": [
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/specs/0001-self.md",
+            "docs/architecture/retrieval-semantic.md",
+            "docs/specs/2026-08-03-mcp-launch-without-uv-cache-lock.md",
+            "docs/plans/2026-08-04-mcp-launch-without-uv-cache-lock.md",
+            "docs/context/decisions.md",
+            "docs/specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md"
+          ],
+          "relevance": {
+            "docs/architecture/retrieval-semantic.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg008",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 0.9716159984236583,
+          "metrics": {
+            "ndcg@10": 0.0,
+            "recall@1": 0.0,
+            "recall@10": 0.0,
+            "recall@5": 0.0
+          },
+          "query": "Can I retrieve one document section without loading the whole body?",
+          "ranked_paths": [
+            "docs/specs/0001-self.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md",
+            "docs/architecture/retrieval-semantic.md",
+            "docs/issues/2026-08-27-doc-retirer-tombstone-format-breaks-heading-retrieval.md",
+            "docs/research/2026-06-26-git-backed-doc-history-research.md",
+            "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "docs/research/2026-06-27-agent-doc-context-management-gaps.md",
+            "docs/specs/2026-08-08-mcp-tool-surface-consolidation-design.md",
+            "docs/process/2026-08-26-host-and-shared-devtools-work.md"
+          ],
+          "relevance": {
+            "docs/architecture/read-surface.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg009",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 0.9074269910342991,
+          "metrics": {
+            "ndcg@10": 0.38685280723454163,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 1.0
+          },
+          "query": "How do compact and agent_index search views differ?",
+          "ranked_paths": [
+            "docs/specs/0001-self.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/architecture/read-surface.md",
+            "docs/architecture/docgraph-engine.md",
+            "docs/architecture/handoffs.md",
+            "docs/specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
+            "docs/plans/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
+            "DOCGRAPH.md"
+          ],
+          "relevance": {
+            "docs/architecture/read-surface.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg010",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 0.962587000685744,
+          "metrics": {
+            "ndcg@10": 0.3562071871080222,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "Does intentional lexical ranking count as degraded retrieval?",
+          "ranked_paths": [
+            "docs/specs/0001-self.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/architecture/read-surface.md",
+            "docs/architecture/mcp-cli-parity.md",
+            "docs/specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
+            "docs/research/2026-06-26-git-backed-doc-history-research.md",
+            "docs/issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md"
+          ],
+          "relevance": {
+            "docs/architecture/read-surface.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg011",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 1.0086200054502115,
+          "metrics": {
+            "ndcg@10": 0.33333333333333337,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "How does the search envelope explain an empty degraded result?",
+          "ranked_paths": [
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/specs/0001-self.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
+            "docs/architecture/read-surface.md",
+            "docs/plans/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
+            "docs/runbooks/2026-08-30-rolling-back-the-0-10-0-breaking-release.md",
+            "docs/architecture/discovery-indexing.md"
+          ],
+          "relevance": {
+            "docs/architecture/read-surface.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg012",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 1.0085670073749498,
+          "metrics": {
+            "ndcg@10": 0.38685280723454163,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 1.0
+          },
+          "query": "Which argument limits the amount of prose in a search snippet?",
+          "ranked_paths": [
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/architecture/writing-standard.md",
+            "docs/architecture/read-surface.md",
+            "docs/specs/2026-08-08-mcp-tool-surface-consolidation-design.md",
+            "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "docs/architecture/docgraph-engine.md",
+            "docs/issues/2026-08-27-writing-scope-doc-shapes-diverge-across-cli-and-mcp.md",
+            "docs/specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md"
+          ],
+          "relevance": {
+            "docs/architecture/read-surface.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg013",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 1.0818260052474216,
+          "metrics": {
+            "ndcg@10": 0.38685280723454163,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 1.0
+          },
+          "query": "Why does an untracked Markdown file not appear in a Git-mode index?",
+          "ranked_paths": [
+            "docs/specs/0001-self.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/architecture/discovery-indexing.md",
+            "DOCGRAPH.md",
+            "docs/context/current-state.md",
+            "docs/context/decisions.md",
+            "docs/context/intent-map.md",
+            "docs/plans/2026-08-04-mcp-launch-without-uv-cache-lock.md"
+          ],
+          "relevance": {
+            "docs/architecture/discovery-indexing.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg014",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 0.9963600023183972,
+          "metrics": {
+            "ndcg@10": 0.0,
+            "recall@1": 0.0,
+            "recall@10": 0.0,
+            "recall@5": 0.0
+          },
+          "query": "How can I diagnose a tracked Markdown file missing from disk?",
+          "ranked_paths": [
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md",
+            "docs/architecture/mcp-cli-parity.md",
+            "docs/research/2026-06-26-git-backed-doc-history-research.md",
+            "docs/research/2026-06-27-agent-doc-context-management-gaps.md",
+            "docs/context/decisions.md",
+            "docs/specs/2026-08-03-mcp-launch-without-uv-cache-lock.md",
+            "docs/specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md"
+          ],
+          "relevance": {
+            "docs/architecture/discovery-indexing.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg015",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 0.9066869970411062,
+          "metrics": {
+            "ndcg@10": 0.3010299956639812,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "How does an incremental parse cache reduce repeated checking work?",
+          "ranked_paths": [
+            "docs/specs/0001-self.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/specs/2026-08-08-mcp-tool-surface-consolidation-design.md",
+            "docs/architecture/retrieval-semantic.md",
+            "DOCGRAPH.md",
+            "docs/architecture/discovery-indexing.md",
+            "docs/context/intent-map.md"
+          ],
+          "relevance": {
+            "docs/architecture/discovery-indexing.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg016",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 0.8983430016087368,
+          "metrics": {
+            "ndcg@10": 0.0,
+            "recall@1": 0.0,
+            "recall@10": 0.0,
+            "recall@5": 0.0
+          },
+          "query": "When does checking skip the repository-wide reference scan?",
+          "ranked_paths": [
+            "docs/specs/0001-self.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "DOCGRAPH.md",
+            "docs/process/spec-lifecycle.md",
+            "docs/plans/2026-08-04-mcp-launch-without-uv-cache-lock.md",
+            "docs/specs/2026-08-03-mcp-launch-without-uv-cache-lock.md",
+            "docs/architecture/handoffs.md",
+            "docs/context/intent-map.md"
+          ],
+          "relevance": {
+            "docs/architecture/discovery-indexing.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg017",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 0.9733599872561172,
+          "metrics": {
+            "ndcg@10": 0.33333333333333337,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "How does retirement preserve knowledge before deleting an implemented plan?",
+          "ranked_paths": [
+            "docs/specs/0001-self.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "DOCGRAPH.md",
+            "docs/context/decisions.md",
+            "docs/architecture/lifecycle-engines.md",
+            "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "docs/context/intent-map.md",
+            "docs/architecture/retrieval-semantic.md"
+          ],
+          "relevance": {
+            "docs/architecture/lifecycle-engines.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg018",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 0.9773509955266491,
+          "metrics": {
+            "ndcg@10": 0.43067655807339306,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 1.0
+          },
+          "query": "How are conflicts between frontmatter and Agent Index detected?",
+          "ranked_paths": [
+            "docs/specs/0001-self.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/architecture/lifecycle-engines.md",
+            "docs/architecture/handoffs.md",
+            "docs/architecture/read-surface.md",
+            "docs/research/2026-06-26-git-backed-doc-history-research.md",
+            "docs/context/decisions.md",
+            "docs/context/current-state.md",
+            "docs/architecture/discovery-indexing.md"
+          ],
+          "relevance": {
+            "docs/architecture/lifecycle-engines.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg019",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 0.9902310121105984,
+          "metrics": {
+            "ndcg@10": 0.38685280723454163,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 1.0
+          },
+          "query": "What evidence makes an old live plan an abandonment candidate?",
+          "ranked_paths": [
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/specs/0001-self.md",
+            "docs/architecture/lifecycle-engines.md",
+            "docs/context/intent-map.md",
+            "docs/context/decisions.md",
+            "docs/context/current-state.md",
+            "docs/architecture/docgraph-engine.md",
+            "docs/research/2026-06-26-git-backed-doc-history-research.md"
+          ],
+          "relevance": {
+            "docs/architecture/lifecycle-engines.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg020",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 0.9523330081719905,
+          "metrics": {
+            "ndcg@10": 0.3562071871080222,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "How does retirement apply avoid stale byte offsets and partial status updates?",
+          "ranked_paths": [
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/specs/0001-self.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/research/2026-06-26-git-backed-doc-history-research.md",
+            "docs/architecture/lifecycle-engines.md",
+            "docs/issues/README.md",
+            "docs/context/decisions.md",
+            "docs/context/current-state.md",
+            "docs/architecture/completion-gate.md"
+          ],
+          "relevance": {
+            "docs/architecture/lifecycle-engines.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg021",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 1.0559010115684941,
+          "metrics": {
+            "ndcg@10": 0.0,
+            "recall@1": 0.0,
+            "recall@10": 0.0,
+            "recall@5": 0.0
+          },
+          "query": "Why are absolute document links constrained to the repository root?",
+          "ranked_paths": [
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/specs/0001-self.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/issues/README.md",
+            "docs/specs/2026-08-03-mcp-launch-without-uv-cache-lock.md",
+            "docs/plans/2026-08-04-mcp-launch-without-uv-cache-lock.md",
+            "docs/research/2026-06-26-git-backed-doc-history-research.md",
+            "docs/context/decisions.md",
+            "docs/architecture/handoffs.md",
+            "docs/architecture/writing-standard.md"
+          ],
+          "relevance": {
+            "docs/architecture/lifecycle-engines.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg022",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 0.9840429993346334,
+          "metrics": {
+            "ndcg@10": 0.3562071871080222,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "How do I choose a handoff when several worktrees have active sessions?",
+          "ranked_paths": [
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/specs/0001-self.md",
+            "docs/architecture/handoffs.md",
+            "docs/issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md",
+            "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "docs/process/2026-08-26-host-and-shared-devtools-work.md",
+            "docs/context/intent-map.md"
+          ],
+          "relevance": {
+            "docs/architecture/handoffs.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg023",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 1.007068989565596,
+          "metrics": {
+            "ndcg@10": 0.0,
+            "recall@1": 0.0,
+            "recall@10": 0.0,
+            "recall@5": 0.0
+          },
+          "query": "Which handoff fields preserve scope and the base commit?",
+          "ranked_paths": [
+            "docs/specs/0001-self.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/context/intent-map.md",
+            "docs/research/2026-06-26-git-backed-doc-history-research.md",
+            "docs/plans/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
+            "docs/architecture/retrieval-semantic.md",
+            "docs/architecture/mcp-cli-parity.md",
+            "DOCGRAPH.md"
+          ],
+          "relevance": {
+            "docs/architecture/handoffs.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg024",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 0.9665560064604506,
+          "metrics": {
+            "ndcg@10": 0.38685280723454163,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 1.0
+          },
+          "query": "How do handoff retirement and archive pruning preserve continuity?",
+          "ranked_paths": [
+            "docs/specs/0001-self.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/architecture/handoffs.md",
+            "docs/issues/2026-08-01-host-bridge-read-only-mount-breaks-mutating-tools.md",
+            "docs/context/decisions.md",
+            "docs/process/2026-08-26-host-and-shared-devtools-work.md",
+            "docs/context/intent-map.md",
+            "docs/architecture/docgraph-engine.md"
+          ],
+          "relevance": {
+            "docs/architecture/handoffs.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg025",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 1.0036150051746517,
+          "metrics": {
+            "ndcg@10": 0.0,
+            "recall@1": 0.0,
+            "recall@10": 0.0,
+            "recall@5": 0.0
+          },
+          "query": "How do I check whether a handoff points to files that have moved?",
+          "ranked_paths": [
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/specs/0001-self.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/research/2026-06-26-git-backed-doc-history-research.md",
+            "docs/issues/2026-08-01-host-bridge-read-only-mount-breaks-mutating-tools.md",
+            "docs/plans/2026-08-04-mcp-launch-without-uv-cache-lock.md",
+            "docs/specs/2026-08-03-mcp-launch-without-uv-cache-lock.md",
+            "docs/research/2026-06-27-agent-doc-context-management-gaps.md"
+          ],
+          "relevance": {
+            "docs/architecture/handoffs.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg026",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 0.9820520062930882,
+          "metrics": {
+            "ndcg@10": 0.31546487678572877,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "Which Markdown regions must remain byte-identical during a readability edit?",
+          "ranked_paths": [
+            "docs/specs/0001-self.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/plans/2026-08-04-mcp-launch-without-uv-cache-lock.md",
+            "docs/issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md",
+            "docs/architecture/writing-standard.md",
+            "docs/architecture/docgraph-engine.md",
+            "docs/process/context-curation.md"
+          ],
+          "relevance": {
+            "docs/architecture/writing-standard.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg027",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 0.9934850095305592,
+          "metrics": {
+            "ndcg@10": 0.38685280723454163,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 1.0
+          },
+          "query": "Can I fetch the communication standard without resolving a Git repository?",
+          "ranked_paths": [
+            "docs/specs/0001-self.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/architecture/writing-standard.md",
+            "docs/issues/2026-08-27-writing-scope-doc-shapes-diverge-across-cli-and-mcp.md",
+            "docs/issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md",
+            "docs/research/2026-06-27-agent-doc-context-management-gaps.md",
+            "docs/architecture/docgraph-engine.md",
+            "docs/issues/README.md"
+          ],
+          "relevance": {
+            "docs/architecture/writing-standard.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg028",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 1.047560988808982,
+          "metrics": {
+            "ndcg@10": 0.38685280723454163,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 1.0
+          },
+          "query": "How is the vendored writing-standard body pinned by a consumer?",
+          "ranked_paths": [
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/specs/0001-self.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/architecture/writing-standard.md",
+            "docs/process/2026-08-26-host-and-shared-devtools-work.md",
+            "docs/issues/2026-08-27-writing-scope-doc-shapes-diverge-across-cli-and-mcp.md",
+            "docs/context/decisions.md",
+            "docs/context/intent-map.md",
+            "DOCGRAPH.md"
+          ],
+          "relevance": {
+            "docs/architecture/writing-standard.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg029",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 1.0320519941160455,
+          "metrics": {
+            "ndcg@10": 0.43067655807339306,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 1.0
+          },
+          "query": "What distinguishes the doc-editing addendum from the communication core?",
+          "ranked_paths": [
+            "docs/specs/0001-self.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/architecture/writing-standard.md",
+            "docs/issues/2026-08-27-writing-scope-doc-shapes-diverge-across-cli-and-mcp.md",
+            "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "docs/context/intent-map.md",
+            "docs/issues/README.md",
+            "docs/architecture/docgraph-engine.md",
+            "docs/issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md"
+          ],
+          "relevance": {
+            "docs/architecture/writing-standard.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg030",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 1.0152650065720081,
+          "metrics": {
+            "ndcg@10": 0.33333333333333337,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "Why must a completion hook inherit the MCP manifest environment?",
+          "ranked_paths": [
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/specs/0001-self.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/specs/2026-08-03-mcp-launch-without-uv-cache-lock.md",
+            "docs/architecture/completion-gate.md",
+            "docs/plans/2026-08-04-mcp-launch-without-uv-cache-lock.md",
+            "docs/context/current-state.md",
+            "docs/process/2026-08-26-host-and-shared-devtools-work.md"
+          ],
+          "relevance": {
+            "docs/architecture/completion-gate.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg031",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 1.023393007926643,
+          "metrics": {
+            "ndcg@10": 0.3562071871080222,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "Which new documentation errors block completion compared with a session baseline?",
+          "ranked_paths": [
+            "docs/specs/0001-self.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/architecture/completion-gate.md",
+            "docs/plans/2026-08-04-mcp-launch-without-uv-cache-lock.md",
+            "DOCGRAPH.md",
+            "docs/context/decisions.md",
+            "docs/research/2026-06-26-git-backed-doc-history-research.md"
+          ],
+          "relevance": {
+            "docs/architecture/completion-gate.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg032",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 0.9859879937721416,
+          "metrics": {
+            "ndcg@10": 0.3562071871080222,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "Why did a completion hook start a private embedding daemon?",
+          "ranked_paths": [
+            "docs/specs/0001-self.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/architecture/completion-gate.md",
+            "docs/context/current-state.md",
+            "docs/process/2026-08-26-host-and-shared-devtools-work.md",
+            "docs/plans/2026-08-04-mcp-launch-without-uv-cache-lock.md",
+            "docs/specs/2026-08-03-mcp-launch-without-uv-cache-lock.md"
+          ],
+          "relevance": {
+            "docs/architecture/completion-gate.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg033",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 1.0109709983225912,
+          "metrics": {
+            "ndcg@10": 0.3010299956639812,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "Which tool and command surfaces promise the same repository resolution?",
+          "ranked_paths": [
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/specs/0001-self.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/architecture/writing-standard.md",
+            "docs/research/2026-06-26-git-backed-doc-history-research.md",
+            "docs/issues/2026-08-27-writing-scope-doc-shapes-diverge-across-cli-and-mcp.md",
+            "docs/architecture/mcp-cli-parity.md",
+            "docs/architecture/docgraph-engine.md"
+          ],
+          "relevance": {
+            "docs/architecture/mcp-cli-parity.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg034",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 1.0380540043115616,
+          "metrics": {
+            "ndcg@10": 0.0,
+            "recall@1": 0.0,
+            "recall@10": 0.0,
+            "recall@5": 0.0
+          },
+          "query": "How should an agent discover deferred MCP tools before falling back to the CLI?",
+          "ranked_paths": [
+            "docs/specs/0001-self.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/context/current-state.md",
+            "docs/context/decisions.md",
+            "docs/architecture/handoffs.md",
+            "docs/architecture/discovery-indexing.md",
+            "docs/plans/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
+            "docs/specs/2026-08-08-mcp-tool-surface-consolidation-design.md"
+          ],
+          "relevance": {
+            "docs/architecture/mcp-cli-parity.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg035",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 0.9242740052286536,
+          "metrics": {
+            "ndcg@10": 0.3562071871080222,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "Which authored context document records rejected directions?",
+          "ranked_paths": [
+            "docs/specs/0001-self.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/process/context-curation.md",
+            "docs/context/intent-map.md",
+            "DOCGRAPH.md",
+            "docs/architecture/lifecycle-engines.md",
+            "docs/feature-requests/README.md"
+          ],
+          "relevance": {
+            "docs/process/context-curation.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg036",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 1.0813900007633492,
+          "metrics": {
+            "ndcg@10": 0.3562071871080222,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "What should a curator do when a context file contains someone else\u2019s uncommitted edits?",
+          "ranked_paths": [
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/process/2026-08-26-host-and-shared-devtools-work.md",
+            "docs/process/context-curation.md",
+            "docs/architecture/writing-standard.md",
+            "docs/context/decisions.md",
+            "docs/specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
+            "DOCGRAPH.md"
+          ],
+          "relevance": {
+            "docs/process/context-curation.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg037",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 1.0770809894893318,
+          "metrics": {
+            "ndcg@10": 0.38685280723454163,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 1.0
+          },
+          "query": "What review and evidence are required before retiring a specification?",
+          "ranked_paths": [
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/specs/0001-self.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/process/spec-lifecycle.md",
+            "docs/process/context-curation.md",
+            "docs/issues/2026-08-27-doc-retirer-tombstone-format-breaks-heading-retrieval.md",
+            "docs/issues/2026-08-01-host-bridge-read-only-mount-breaks-mutating-tools.md",
+            "docs/architecture/lifecycle-engines.md",
+            "docs/context/intent-map.md"
+          ],
+          "relevance": {
+            "docs/process/spec-lifecycle.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg038",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 1.011551998089999,
+          "metrics": {
+            "ndcg@10": 0.3562071871080222,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "Why does changing a fleet pin not update a checkout-based container?",
+          "ranked_paths": [
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/specs/0001-self.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "docs/runbooks/2026-08-30-rolling-back-the-0-10-0-breaking-release.md",
+            "docs/specs/2026-08-03-mcp-launch-without-uv-cache-lock.md",
+            "docs/plans/2026-08-04-mcp-launch-without-uv-cache-lock.md",
+            "docs/context/current-state.md"
+          ],
+          "relevance": {
+            "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg039",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 1.00840198865626,
+          "metrics": {
+            "ndcg@10": 0.3562071871080222,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "How do I roll back the protocol and search-envelope breaking release?",
+          "ranked_paths": [
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/specs/0001-self.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/runbooks/2026-08-30-rolling-back-the-0-10-0-breaking-release.md",
+            "docs/specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
+            "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "docs/plans/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
+            "docs/context/intent-map.md"
+          ],
+          "relevance": {
+            "docs/runbooks/2026-08-30-rolling-back-the-0-10-0-breaking-release.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        },
+        {
+          "id": "dg040",
+          "judgment": "draft-primary-source-label",
+          "latency_ms": 1.1445999989518896,
+          "metrics": {
+            "ndcg@10": 0.3562071871080222,
+            "recall@1": 0.0,
+            "recall@10": 1.0,
+            "recall@5": 0.0
+          },
+          "query": "How do I choose the canonical folder and template for a new governed document?",
+          "ranked_paths": [
+            "docs/plans/2026-10-16-roadmap-completion.md",
+            "docs/research/2026-10-04-retrieval-stack-alternatives.md",
+            "docs/process/2026-10-15-backlog-review.md",
+            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/README.md",
+            "DOCGRAPH.md",
+            "docs/research/2026-06-27-agent-doc-context-management-gaps.md",
+            "docs/architecture/handoffs.md",
+            "docs/context/intent-map.md",
+            "docs/feature-requests/README.md"
+          ],
+          "relevance": {
+            "DOCGRAPH.md": 3
+          },
+          "retrieval": {
+            "backend": "lexical",
+            "degraded": false,
+            "degraded_reason": null
+          },
+          "source_ref": "6e7fde8"
+        }
+      ]
+    }
+  },
+  "provisional": true,
+  "schema_version": 1
+}

@@ -98,7 +98,7 @@ Execution began at master commit `6e7fde8`. Verified source work is now merged t
 
 ## Task 4 — Evaluate retrieval improvements
 
-**Files:** [retrieval-stack research](../research/2026-10-04-retrieval-stack-alternatives.md), evaluation corpus, runners and resulting decision/evidence.
+**Files:** [retrieval-stack research](../research/2026-10-04-retrieval-stack-alternatives.md), [provisional corpus baseline](../research/2026-10-16-real-corpus-retrieval-baseline.md), evaluation corpus, runners and resulting decision/evidence.
 
 **Interfaces:** existing hybrid ranking and proposed reranker, embedder and serving alternatives.
 
