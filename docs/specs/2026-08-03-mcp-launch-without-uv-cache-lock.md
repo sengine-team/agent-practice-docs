@@ -6,6 +6,8 @@ Last verified: 2026-10-16
 Kind: spec
 Level: C1
 Supersedes: N/A
+Promotes to: N/A
+Disposition: Launch change implemented; remaining host and fleet verification is partial.
 ---
 
 # Launch the MCP Server Without Holding the Shared uv Cache Lock
