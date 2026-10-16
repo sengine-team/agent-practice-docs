@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-08-27
-Last verified: 2026-08-27
+Last verified: 2026-10-16
 Kind: architecture
 Level: C1
 ---
@@ -14,7 +14,7 @@ Level: C1
 - **Kind:** architecture
 - **Status:** active
 - **Level:** C1
-- **Last verified:** 2026-08-27
+- **Last verified:** 2026-10-16
 - **Read when:** you need how docgraph ships the writing standard as package
   data, what makes a region of a document frozen, or what a consumer in another
   repo can and cannot rely on.
@@ -45,12 +45,14 @@ All three files carry `standard_version: 1` in their own frontmatter, but
 is the version of the whole set. A consumer vendoring `avoided-words.md` cannot
 obtain a version specific to it.
 
-The parser is a single anchored regex, not a YAML library. It requires line 1 to
-be exactly `---` and matches `standard_version: <digits>` before the closing
-fence. A quoted value, a trailing comment, or a non-integer raises `ValueError`
-rather than parsing loosely.
+The version reader uses an anchored regex. It does not use a YAML parser. The
+first line must become `---` after stripping whitespace. It returns the first
+`standard_version: <digits>` row before the closing fence, or before end of file
+if the fence is unclosed. Quoted values, trailing comments and non-integers do
+not match. Without a matching row, it raises `ValueError`. The content loader
+separately requires a closing fence before stripping frontmatter.
 
-Only `writing standard`, on either surface, reports the version. The two MCP
+Only `writing standard`, on either surface, reports the version. The three MCP
 resources, the prompt, and `docgraph_writing_frozen_regions` all return content
 with no version attached. A client that loads a resource as standing context
 has no way to tell from that call whether its copy is stale.
@@ -74,9 +76,9 @@ Agent Index is metadata a retrieval tool parses; a required heading is a name th
 contract, so the freeze marks them off-limits while leaving the prose beneath
 them free to be improved.
 
-Two details are load-bearing. An unclosed frontmatter fence yields no region at
-all rather than a runaway span, so a degenerate document freezes nothing it
-should not.
+An unclosed frontmatter fence yields no `frontmatter` region. Other eligible
+regions can still be frozen; an unclosed fence does not disable the whole
+contract.
 
 A required title with no matching heading is silently skipped, because
 reporting the absence is `missing_section`'s job, not the freeze's.
@@ -139,6 +141,10 @@ violation.
 prose edits above a region shift its lines without changing it. It then compares
 bytes.
 
+The comparison covers touched Markdown files present at both the base and the
+working tree. New files have no earlier frozen contract and are skipped.
+Deleted files are also skipped; this command does not govern document deletion.
+
 A region whose text differs is `modified` and fails; one present at base and
 gone at head is `removed` and fails; one that appears only at head is `added`
 and is **reported without failing**, because adding a required section is
@@ -165,10 +171,10 @@ file; there is no CLI equivalent.
 repo-relative and then against symlink components, and raises rather than leaking
 an absolute path.
 
-**The CLI does not validate that argument at all.** `docgraph writing
-frozen-regions <file>` takes the path as given, tries it directly, then tries it
-under the repo root, and reads whichever exists. An absolute path or one
-containing `..` is read if it is there.
+The CLI requires the argument to name a file. It does not confine the path to
+the repo. `docgraph writing frozen-regions <file>` tries the path directly, then
+under the repo root, and reads whichever is a file. An absolute path or one
+containing `..` is readable at the caller's privilege.
 
 That asymmetry is deliberate. It matches the position this repo already takes
 for the CLI handoff group. An MCP tool accepts arguments from a model and must
@@ -183,10 +189,11 @@ integer version readable from one place, frontmatter-free bodies from every
 loader, and zero-config hermetic reads at `communication` scope that need no repo
 and no git.
 
-It guarantees nothing about pinning. **No hash, no gate, and no pin-checking test
-exist in this repository.** Nothing here computes a content hash, and nothing here
-fails when a downstream vendored copy falls behind. A consumer that wants a
-`pin_sha256` must hash the body itself and enforce the match on its own side.
+Docgraph does not enforce a downstream writing-content pin. Its writing
+loaders and payloads supply no content hash, and this repository has no
+continuous gate that fails when a downstream vendored copy falls behind. A
+consumer that wants a `pin_sha256` must hash the body and enforce the match on
+its own side.
 
 The intended arrangement is runtime authority with a pinned offline fallback. A
 consumer queries docgraph when it is present, and falls back to a vendored copy
@@ -224,3 +231,17 @@ coverage in `tests/test_cli_writing.py` and `tests/test_server_writing.py`
 compares the registered tools with the CLI. It preserves off-repo communication,
 the doc addendum and deliberate CLI external-file access while checking
 normalized in-repo file identities and explicit region-kind booleans.
+
+### Architecture verification on 2026-10-16
+
+The [source audit](../research/data/2026-10-16-writing-architecture-source-audit.json)
+rechecked the loaders, freeze derivation, payload builders, CLI verification,
+and MCP tools, resources and prompt. All 181 scoped writing and server tests
+passed. Direct probes confirmed whitespace-tolerant opening fences and the
+version reader's unclosed-fence behavior. These observations describe the
+current implementation; they do not change its parsing rules.
+
+The unpublished 0.11.0 wheel preserved all three writing-data files byte for
+byte. Its private native client returned the expected communication and doc
+payloads outside a repo, with the same communication body. These checks verify
+the candidate, while the production runtime remains 0.10.1.

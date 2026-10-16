@@ -1,0 +1,49 @@
+{
+  "source_commit": "93f29ffa859f8e571ecb92dad704e1e8b28b7dc7",
+  "parser_observations": {
+    "opening_whitespace": 1,
+    "unclosed_fence": 1,
+    "quoted": "ValueError",
+    "comment": "ValueError",
+    "noninteger": "ValueError"
+  },
+  "packaged_writing_data_byte_match": true,
+  "private_base_only_native_off_repo_cli": {
+    "communication_version": 1,
+    "communication_keys": [
+      "body",
+      "scope",
+      "standard_version"
+    ],
+    "doc_keys": [
+      "addendum",
+      "body",
+      "note",
+      "scope",
+      "standard_version"
+    ],
+    "same_body": true
+  },
+  "scope": "Current source audit plus private unpublished0.11.0 candidate; production remains0.10.1.",
+  "scoped_tests": {
+    "command": "uv run pytest -q tests/test_writing_content.py tests/test_frozen_regions.py tests/test_cli_writing.py tests/test_server_writing.py tests/test_server.py",
+    "passed": 181,
+    "elapsed_seconds": 15.97
+  },
+  "inspected_files": [
+    "src/docgraph/writing/standard.py",
+    "src/docgraph/writing/payload.py",
+    "src/docgraph/cli.py",
+    "src/docgraph/server.py",
+    "src/docgraph/parse.py",
+    "src/docgraph/config.py"
+  ],
+  "source_claim_corrections": [
+    "Version reader accepts stripped opening fence and does not require closing fence.",
+    "All three MCP writing resources omit standard_version.",
+    "Unclosed frontmatter does not prevent other frozen-region kinds.",
+    "CLI verifies a file exists without restricting it to the repo.",
+    "Verify skips files absent at either base or working tree.",
+    "No continuous downstream writing pin gate is promised."
+  ]
+}
