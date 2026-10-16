@@ -26,7 +26,8 @@ This procedure targets a historical rollback from 0.10.0 to 0.9.6. Its protocol,
 response-shape expectations below belong to those versions. The October 16 audit did not
 execute this rollback, and it is not the new-release rollback required by the current
 [roadmap](../plans/2026-10-16-roadmap-completion.md). Do not apply it automatically to the
-verified 0.10.1 native host and CPU owner.
+verified 0.10.1 native host and CPU owner. This procedure covers historical wheel and
+source-checkout clients; native installations require a separate tested rollback.
 
 Use it when 0.10.0 is installed somewhere in the fleet and either breaking change causes trouble:
 
@@ -42,8 +43,8 @@ That is the release working: it is reporting a degradation that 0.9.6 hid.
 
 - You can restore a compatible ref, full commit and wheel SHA in
   `shared-devtools/shell/docgraph/docgraph-pins.sh`, and can access the preserved wheel.
-  Inventory wheel, source-checkout and native installations separately; pins do not move
-  every install method.
+  Inventory wheel and source-checkout installations separately; pins do not move
+  every install method. Native installations are outside this procedure.
 - You can reach the host that owns the shared embedding daemon, to stop a stranded one.
 - You have installed and loaded-process evidence for each affected consumer. An old pin
   alone does not prove that a source checkout or running MCP process never used 0.10.0.
@@ -59,9 +60,10 @@ That is the release working: it is reporting a degradation that 0.9.6 hid.
 
 2. Restore the compatible `DOCGRAPH_REF`, `DOCGRAPH_COMMIT` and `DOCGRAPH_WHEEL_SHA256`
    together for the preserved 0.9.6 artifact, then reinstall affected wheel clients. Move
-   source-checkout clients to the older ref separately. Restore native packages, wrappers
-   and owner configuration through their maintained rollback path. A pin change alone
-   does not move these installations or replace already-loaded processes.
+   source-checkout clients to the older ref separately. A pin change alone does not move
+   those checkouts or replace already-loaded processes. Do not use this step for native
+   host rollback: the native installer restores a failed activation, but it exposes no
+   general rollback command. Test a separate native rollback before a native release.
 
 3. Before stopping a protocol-4 owner, use the [rollout last-client check](2026-08-30-rolling-a-docgraph-release-into-the-fleet.md#when-the-release-changes-protocol_version)
    to prove no remaining consumer needs it. Keep the owner available during a mixed-version
