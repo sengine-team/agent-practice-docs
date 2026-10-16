@@ -252,13 +252,16 @@ installed 0.10.1 nullable-reason envelope remains operational. Fresh-session and
 independently launched MCP retrieval passed against the shared CPU owner.
 
 The historical Transport closed finding is no longer reproducible in this
-session. Claude authentication, household latency and sibling-link policy still
-need their own evidence. A successful product-repository query does not close
-those items.
+session. Fresh Claude skill discovery and plugin-only hybrid retrieval now have
+their own [fixture evidence](../issues/2026-10-12-local-desktop-docgraph-setup.md#claude-plugin-only-verification-on-2026-10-16),
+and the duplicate standalone registration is removed. The accepted sibling-link
+decision remains separate from installed parser and actual opener verification.
+Household latency still needs its own evidence; a successful product or fixture
+query does not close it.
 
 ## Open issues
 
-The [2026-10-15 review](../process/2026-10-15-backlog-review.md) reconciles all five current issue records. The August 29 product fix is merged despite its report still saying Open. The October host-setup issue adds unresolved Claude verification, household latency and sibling-link policy. Earlier rollout statements below are historical until checked against the CPU deployment branch.
+The [2026-10-15 review](../process/2026-10-15-backlog-review.md) reconciled the five issue records present at that review. The August 29 product fix is merged, with original acceptance work still open. Fresh Claude plugin-only discovery and retrieval are now verified; the October host-setup issue retains household latency and installed navigation checks. Entries below preserve the historical reported defects. Their current source and runtime dispositions are recorded in each issue's Resolution; earlier rollout statements remain historical until independently checked.
 
 - **Codex misses deferred tools; worktree semantic indexing loses vectors**
   (`active` / Open, High, 2026-08-29) — `using-docgraph` tells Codex to run

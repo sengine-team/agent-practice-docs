@@ -22,13 +22,17 @@ Level: I1
 
 ## What matters now
 
-Source is merged into local master through `f3754d9`. The final serial suite passed 1,399 tests with three opt-in semantic tests skipped. Lint, formatting, types and independent reviews passed. Installed host and CPU runtime remain 0.10.1; this source checkpoint is not a release or fleet rollout.
+The verified source baseline through `2f4a416` is merged into local master. Its serial suite passed 1,406 tests with three semantic tests skipped. Lint, formatting, types and independent reviews passed. Installed host and CPU runtime remain 0.10.1; this source checkpoint is not a release or fleet rollout.
 
-The private memory core now indexes declared Markdown sources and provides scoped internal search, show and status operations. It shares vector and fusion helpers with document retrieval. Its 16 dedicated tests cover namespace flooding, source rebinding, embedding failures, atomic model rebuilds, writer locking and committed reader snapshots. Five matching CLI/MCP operations—status, reindex, search, show and bounded cited wakeup—are merged at `f3754d9`. Real CLI and MCP tests verify their payloads, scope and error responses. Promotion planning, apply and recovery remain unbuilt.
+The private memory core now indexes declared Markdown sources and provides scoped internal search, show and status operations. It shares vector and fusion helpers with document retrieval. Its 16 dedicated tests cover namespace flooding, source rebinding, embedding failures, atomic model rebuilds, writer locking and committed reader snapshots. Five matching CLI/MCP operations—status, reindex, search, show and bounded cited wakeup—are merged at `f3754d9`. Real CLI and MCP tests verify their payloads, scope and error responses.
+
+Promotion planning, apply and recovery are implemented and reviewed in feature commit `50fd821`; its parent-scoped gate passed 367 tests. Isolated integration checkpoint `019c86a` combines that source with the experimental daemon provider and production-sized vector-failure regressions. Its selected synthetic gate passed 59 tests. Final serial testing remains pending while the live Qwen corpus trial runs; these features are not yet in master or installed.
 
 The [retrieval baseline](../research/2026-10-16-real-corpus-retrieval-baseline.md) now includes a fresh run of the 40-query reviewed pooled dataset. All 508 vector identities match, and a separate process reproduced all 40 raw and public hybrid controls. The labels remain provisional. Candidate model comparisons and daemon-protocol trials remain open. The [handoff decision](../decisions/2026-10-16-handoff-tool-family.md) retains the seven explicit tools. Configured abandonment subject paths now take effect in source.
 
-Continue the [roadmap](../plans/2026-10-16-roadmap-completion.md), including host-consumer verification, conditional-history adjudication, model trials, promotion, documentation lifecycle work and a new immutable rollout. Earlier snapshots below preserve evidence and unresolved audit inputs; they do not establish the current installed state.
+Continue the [roadmap](../plans/2026-10-16-roadmap-completion.md), including host-consumer verification, model trials, promotion, documentation lifecycle work and a new immutable rollout. The [history scope decision](../decisions/2026-10-16-conditional-document-history.md) keeps implementation conditional and deferred. Earlier snapshots below preserve evidence and unresolved audit inputs; they do not establish the current installed state.
+
+Fresh Claude plugin-only verification now passes through the actual installed registration. The catalog includes nine workflow skills and 28 MCP tools, and the invented fixture query used hybrid retrieval without degradation. Its duplicate standalone registration is removed. The [host verification record](../issues/2026-10-12-local-desktop-docgraph-setup.md#claude-plugin-only-verification-on-2026-10-16) preserves the process controls and remaining household, updater and fleet obligations.
 
 ### Historical verification snapshots
 
