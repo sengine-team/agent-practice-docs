@@ -2,7 +2,7 @@
 Status: active
 Owner: CT
 Created: 2026-06-24
-Last verified: 2026-06-24
+Last verified: 2026-10-16
 Kind: process
 Level: I1
 ---
@@ -13,6 +13,7 @@ Level: I1
 - **Kind:** process
 - **Level:** I1
 - **Status:** active
+- **Last verified:** 2026-10-16
 - **Read when:** running `context-curator`, seeding `current-state.md` /
   `intent-map.md` / `decisions.md`, or performing the first-sweep classification
   of legacy-unverified docs.
@@ -32,7 +33,7 @@ system cannot synthesize:
 |-----------------------------------|---------------------------------------------------|
 | `docs/context/current-state.md`   | Operational digest: what matters now              |
 | `docs/context/intent-map.md`      | Active/deferred/rejected bets + do-not-build list |
-| `docs/context/decisions.md`       | Append-only durable decisions with rationale      |
+| `docs/context/decisions.md`       | Historical decisions and retirement receipts      |
 
 These files are updated by the `context-curator` skill after every session
 that changes durable truth. They are NOT auto-generated; they are authored.
@@ -63,7 +64,11 @@ The `rejected directions` section is critical: it captures directions the
 team has definitively closed. No retrieval can infer these. Do not omit them.
 
 ### `decisions.md`
-Append-only. Never edit or delete prior entries.
+Preserve every prior entry's original text and date. A reversed or replaced
+decision gets a new evidence-backed record that links to it. Mark the prior
+decision superseded with an added annotation; do not delete or rewrite its
+history. When the repo also uses governed records under `docs/decisions/`, prefer
+that per-decision lifecycle over adding another decision to this log.
 
 ```markdown
 ### YYYY-MM-DD — <Decision title>
@@ -74,8 +79,9 @@ Append-only. Never edit or delete prior entries.
 - **Remaining work:** <list or "none">
 ```
 
-Raw agent memory is NOT authoritative. Only entries in `decisions.md` with an
-`Evidence:` field are treated as durable decisions.
+Raw agent memory is NOT authoritative. Log entries need an `Evidence:` field to
+be treated as durable decisions. Governed per-decision records also preserve
+rationale and evidence; the single-file log is not their exclusive home.
 
 ## Curation Procedure
 
@@ -106,14 +112,17 @@ During the first-sweep (Step 5 of the curator), each flagged doc is classified:
 
 | Classification       | Meaning                                                  | Action               |
 |----------------------|----------------------------------------------------------|----------------------|
-| `still-active`       | Content is current; needs a metadata block added.        | Add frontmatter.     |
+| `still-active`       | Content is current; needs a metadata block added.        | Propose metadata.    |
 | `superseded`         | A newer doc covers this; retire it.                      | Propose retirement.  |
 | `needs-owner-review` | Cannot classify without owner input.                     | Flag for owner.      |
-| `can-retire`         | No inbound refs; content stale; safe to remove.          | Propose deletion.    |
+| `can-retire`         | Evidence proves closure; durable facts are preserved.   | Propose retirement.  |
 
 Classifications are added to `intent-map.md § Legacy-unverified sweep`.
 Do not modify the legacy doc itself during classification — propose moves,
 do not auto-apply.
+
+Age or absence of inbound links alone does not prove retirement is safe. Route
+the proposal through `doc-retirer` for evidence, promotion and link-impact checks.
 
 ## Dirty-State Rule
 

@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-25
-Last verified: 2026-08-28
+Last verified: 2026-10-16
 Kind: process
 Level: I1
 ---
@@ -14,16 +14,19 @@ Level: I1
 - **Kind:** process
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-08-28
+- **Last verified:** 2026-10-16
 - **Read when:** you need the durable rationale behind a past decision before
   changing related behavior.
 - **Search terms:** decisions log, rationale, durable decisions, append-only,
   superpowers move, doc statuses, durable memory.
 
-> Append-only. Never edit or delete prior entries. Only entries with an
-> `Evidence:` field are treated as durable. Field bullets use repo-root-relative
-> code-span paths (not `../` markdown links) — see the 2026-06-25 dangling-edge
-> note below.
+> Preserve prior entries' original text and dates. Reversed or replaced decisions
+> get a new evidence-backed record linking to the prior entry. Add a supersession
+> annotation to the prior entry without rewriting its history. When both this log
+> and governed `docs/decisions/` records are used, prefer the per-decision lifecycle.
+> Log entries need an `Evidence:` field to be durable; per-decision records also
+> preserve rationale and evidence. Field bullets use repo-root-relative code-span
+> paths (not `../` markdown links) — see the 2026-06-25 dangling-edge note below.
 
 ### 2026-06-25 — Move misplaced docs out of `docs/superpowers/`
 - **Context:** Five plans and two specs lived under `docs/superpowers/{plans,specs}/`, a non-canonical location.
