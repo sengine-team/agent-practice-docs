@@ -26,7 +26,7 @@ Measure lexical and hybrid retrieval on this repository before testing model rep
 
 ## Method
 
-The runner evaluated 40 hand-authored task queries against 37 indexed documents at commit `6be18c095013fbd421154806dea6d1c88498fe9c`. Each query currently names one primary target with relevance grade three. These are sparse draft judgments, not exhaustive relevance labels or observed usage logs. Other documents that answer a query may remain unjudged.
+The runner evaluated 40 hand-authored task queries against 37 indexed documents at commit `6be18c095013fbd421154806dea6d1c88498fe9c`. Each query in that run named one primary target with relevance grade three. Those were sparse draft judgments, not exhaustive relevance labels or observed usage logs. Other documents that answer a query remained unjudged. The follow-up below records a revised dataset; the saved baseline metrics still use the original labels.
 
 Both modes used the same config and corpus. The lexical mode used SQLite FTS5. Hybrid used the existing shared-CPU daemon with BAAI/bge-m3, revision `5617a9f61b028005a4858fdac845db406aefb181`, and 1,024-dimensional vectors. Connect-only mode and offline settings prevented a private owner or model download. The production service and packages were unchanged.
 
@@ -63,16 +63,24 @@ Hybrid improved primary-target recall on this draft set. The larger difference b
 
 Keep these results as a provisional baseline. Review the labels and report lifecycle effects separately before comparing candidate models. Verify older architecture facts before updating their dates. Blanket freshness changes would conceal the issue rather than establish current truth.
 
+### Follow-up label review
+
+An independent AI reviewer checked the 40 queries against the frozen corpus. The revised `tests/fixtures/docgraph_eval_queries.jsonl` adds 24 positive judgments across 22 queries, for 64 positive judgments overall. It has one grade-one, seven grade-two, and 56 grade-three judgments. Grade three means a direct substantive answer. Grade two means a significant partial answer. Grade one means relevant context or a pointer.
+
+The review also corrected query `dg013` to ask about untracked Markdown when `index_untracked` is false. The default includes unignored untracked files. The author checked every proposed addition against its cited frozen section. The author reduced four proposed grades because the text gave only part of an answer or described the older response contract. Focused recheck found no actionable findings. The 19 evaluation-runner tests passed with the revised dataset.
+
+The revised dataset SHA-256 is `9b4c0be0d44a98f0b28de035e121fd6f05b4c7c109a67e6c61b3b2409953173f`. The `draft-reviewed-pooled-v1` label retains provisional status. This is an AI-reviewed pool of relevant documents, not human gold labels or exhaustive judgments over every query/document pair. The original dataset remains in the frozen worktree. The raw report and diagnostic control above remain unchanged. Their metrics must not be attributed to the revised labels. A fresh baseline is required, including retrieval for the changed query.
+
 ## Next steps
 
-1. Review the 40 judgments against the frozen corpus. Add relevant alternatives and explicit grades where needed.
+1. Rerun the baseline with the reviewed pooled labels. Retain their provisional scope and review further alternatives when evidence warrants them.
 2. Preserve the frozen corpus and retain both public-search and backend-control measurements for model comparisons.
-3. Trial Qwen3-Reranker-0.6B and bge-reranker-v2-m3, then the named embedding alternatives and a torch-free backend. The Qwen/BGE checkpoints are cached at pinned revisions; no candidate inference has been measured yet.
+3. Trial Qwen3-Reranker-0.6B and bge-reranker-v2-m3, then the named embedding alternatives and a torch-free backend. The Qwen/BGE checkpoints are cached at pinned revisions. Later CPU-only llama.cpp interface checks succeeded for both rerankers, Qwen embedding and a public Q8 EmbeddingGemma GGUF. Those checks establish interface operation, not corpus quality, controlled latency or Docgraph daemon integration.
 4. Record measured quality, added latency, memory, startup and installation costs. Coordinate accepted deployment changes through the release plan.
 
 The candidate interfaces and preprocessing must follow their primary model cards. The cards are [Qwen reranker](https://huggingface.co/Qwen/Qwen3-Reranker-0.6B), [BGE reranker](https://huggingface.co/BAAI/bge-reranker-v2-m3), [Qwen embedder](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B) and [EmbeddingGemma](https://huggingface.co/google/embeddinggemma-300m).
 
-The authenticated EmbeddingGemma download remains pending. No quality conclusion follows from that access limitation.
+The original authenticated EmbeddingGemma checkpoint is not verified by this record. The public Q8 interface check is separate evidence; it does not establish original-checkpoint access or a quality conclusion.
 
 ## What this does NOT establish
 
