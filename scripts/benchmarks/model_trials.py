@@ -462,7 +462,7 @@ def _readonly_connection(path: Path) -> sqlite3.Connection:
     resolved = path.resolve()
     if not resolved.is_file():
         raise ValueError(f"baseline index must be a regular SQLite file: {path}")
-    return sqlite3.connect(f"file:{resolved}?mode=ro", uri=True)
+    return sqlite3.connect(f"{resolved.as_uri()}?mode=ro", uri=True)
 
 
 def lexical_scores(*, index_path: Path, query: str, candidate_limit: int) -> dict[str, float]:

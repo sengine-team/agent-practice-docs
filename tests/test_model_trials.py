@@ -171,7 +171,7 @@ def test_cache_rejects_model_or_input_identity_mismatch(tmp_path: Path) -> None:
 
 
 def test_frozen_sqlite_control_is_read_only_and_chunk_identity_checked(tmp_path: Path) -> None:
-    index = tmp_path / "index.sqlite"
+    index = tmp_path / "index?#%.sqlite"
     _write_index(index)
 
     scores = model_trials.lexical_scores(
