@@ -20,13 +20,14 @@ Level: I1
 - **Search terms:** decisions log, rationale, durable decisions, append-only,
   superpowers move, doc statuses, durable memory.
 
-> Preserve prior entries' original text and dates. Reversed or replaced decisions
-> get a new evidence-backed record linking to the prior entry. Add a supersession
-> annotation to the prior entry without rewriting its history. When both this log
-> and governed `docs/decisions/` records are used, prefer the per-decision lifecycle.
-> Log entries need an `Evidence:` field to be durable; per-decision records also
-> preserve rationale and evidence. Field bullets use repo-root-relative code-span
-> paths (not `../` markdown links) — see the 2026-06-25 dangling-edge note below.
+> Preserve the original text and date of every prior entry. For a reversed or
+> replaced decision, add an evidence-backed record that links to the prior entry.
+> Add a supersession annotation to the prior entry without rewriting its history.
+> When this log and governed `docs/decisions/` records are both used, prefer the
+> per-decision lifecycle. Log entries need an `Evidence:` field to be durable.
+> Per-decision records also preserve rationale and evidence. Field bullets use
+> repo-root-relative paths inside code spans. Do not use `../` markdown links.
+> See the 2026-06-25 dangling-edge note below.
 
 ### 2026-06-25 — Move misplaced docs out of `docs/superpowers/`
 - **Context:** Five plans and two specs lived under `docs/superpowers/{plans,specs}/`, a non-canonical location.
