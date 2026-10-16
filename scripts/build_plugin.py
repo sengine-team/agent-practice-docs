@@ -33,7 +33,8 @@ DEFAULT_WHEEL_DIR = "/cache/shared-ai/docgraph-dist"
 # Claude/Codex MCP child); without the env the server falls back to a private daemon in
 # the default socket dir and never finds the shared one.
 DAEMON_SOCKET_DIR = "/cache/shared-ai/embed-daemon"
-DAEMON_SOCKET_ID = "shared-gpu"
+DEFAULT_CLIENT_DEVICE = "cpu"
+CLIENT_DEVICE_CHOICES = ("cpu", "gpu")
 BUILD_MARKER = ".docgraph-plugin-build"
 MCP_STARTUP_TIMEOUT_SEC = 600
 MCP_TOOL_TIMEOUT_SEC = 600
@@ -85,6 +86,12 @@ def main(argv: list[str] | None = None) -> int:
         default=DEFAULT_BRIDGE_COMMAND,
         help="Host wrapper the bridge-mode MCP manifest launches (bridge mode).",
     )
+    parser.add_argument(
+        "--client-device",
+        choices=CLIENT_DEVICE_CHOICES,
+        default=DEFAULT_CLIENT_DEVICE,
+        help="Shared embedding daemon device to connect to (client mode; default: cpu).",
+    )
     parser.add_argument("--cachebuster", default=None)
     args = parser.parse_args(argv)
 
@@ -101,6 +108,7 @@ def main(argv: list[str] | None = None) -> int:
         tool_bin_dir=args.tool_bin_dir,
         local_bin_dir=args.local_bin_dir,
         bridge_command=args.bridge_command,
+        client_device=args.client_device,
         cachebuster=args.cachebuster,
     )
     print(target)
@@ -119,8 +127,10 @@ def build_plugin(
     tool_bin_dir: str | None = None,
     local_bin_dir: str | None = None,
     bridge_command: str = DEFAULT_BRIDGE_COMMAND,
+    client_device: str = DEFAULT_CLIENT_DEVICE,
     cachebuster: str | None,
 ) -> None:
+    _validate_client_device(client_device)
     version = _plugin_version(mode=mode, repo_ref=repo_ref, cachebuster=cachebuster)
     mcp_config = _mcp_config(
         mode=mode,
@@ -131,6 +141,7 @@ def build_plugin(
         tool_bin_dir=tool_bin_dir,
         local_bin_dir=local_bin_dir,
         bridge_command=bridge_command,
+        client_device=client_device,
     )
 
     _prepare_target(target)
@@ -249,6 +260,7 @@ def _mcp_config(
     tool_bin_dir: str | None = None,
     local_bin_dir: str | None = None,
     bridge_command: str = DEFAULT_BRIDGE_COMMAND,
+    client_device: str = DEFAULT_CLIENT_DEVICE,
 ) -> JsonObject:
     env: dict[str, str] = {}
     if mode == "local":
@@ -271,8 +283,8 @@ def _mcp_config(
         # install-docgraph.sh). The manifest names that already-installed entry point
         # directly instead of launching through uvx, so no uv process stays alive for the
         # life of the MCP server and the shared uv cache stays prunable. No repo access,
-        # no GPU: the server connects to the shared embedding daemon over the Unix socket
-        # named below and degrades to lexical when the daemon is down. The daemon-connect
+        # no local GPU: the server connects to the selected shared embedding daemon over the
+        # Unix socket named below and degrades to lexical when the daemon is down. The daemon-connect
         # env is set HERE, not left to the container's DOCGRAPH_EMBED_* vars, because a
         # plugin-spawned MCP subprocess does not reliably inherit them; it mirrors
         # shell/docgraph/install-docgraph.sh.
@@ -282,10 +294,11 @@ def _mcp_config(
         )
         command = str(entry_point)
         args = []
+        socket_id, device = _client_daemon_connection(client_device)
         env = {
             "DOCGRAPH_EMBED_SOCKET_DIR": DAEMON_SOCKET_DIR,
-            "DOCGRAPH_EMBED_SOCKET_ID": DAEMON_SOCKET_ID,
-            "DOCGRAPH_EMBED_DEVICE": "auto",
+            "DOCGRAPH_EMBED_SOCKET_ID": socket_id,
+            "DOCGRAPH_EMBED_DEVICE": device,
             "DOCGRAPH_SEMANTIC_MODE": "daemon",
             "DOCGRAPH_EMBED_CONNECT_ONLY": "1",
             "DOCGRAPH_EMBED_CONNECT_WAIT_SEC": "30",
@@ -313,6 +326,19 @@ def _mcp_config(
     if env:
         server["env"] = env
     return cast("JsonObject", {"mcpServers": {PLUGIN_NAME: server}})
+
+
+def _validate_client_device(client_device: str) -> None:
+    if client_device not in CLIENT_DEVICE_CHOICES:
+        choices = ", ".join(CLIENT_DEVICE_CHOICES)
+        raise ValueError(f"client device must be one of {choices}: {client_device}")
+
+
+def _client_daemon_connection(client_device: str) -> tuple[str, str]:
+    _validate_client_device(client_device)
+    if client_device == "cpu":
+        return ("shared-cpu", "cpu")
+    return ("shared-gpu", "cuda")
 
 
 def _resolve_tool_bin_dir(explicit: str | None) -> Path:

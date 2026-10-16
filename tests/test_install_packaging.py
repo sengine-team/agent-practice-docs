@@ -197,6 +197,58 @@ def test_install_script_client_uv_tool_install_pins_python_interpreter() -> None
     )
 
 
+def test_install_script_client_device_forwards_default_and_gpu_selection() -> None:
+    default_result = subprocess.run(
+        [str(ROOT / "install.sh"), "client", "--host", "codex", "--dry-run"],
+        cwd=ROOT,
+        env=os.environ,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert "--client-device cpu" in default_result.stdout
+
+    gpu_result = subprocess.run(
+        [
+            str(ROOT / "install.sh"),
+            "client",
+            "--host",
+            "codex",
+            "--client-device",
+            "gpu",
+            "--dry-run",
+        ],
+        cwd=ROOT,
+        env=os.environ,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert "--client-device gpu" in gpu_result.stdout
+
+
+def test_install_script_rejects_unknown_client_device_before_install() -> None:
+    result = subprocess.run(
+        [
+            str(ROOT / "install.sh"),
+            "client",
+            "--host",
+            "none",
+            "--client-device",
+            "accelerator",
+            "--dry-run",
+        ],
+        cwd=ROOT,
+        env=os.environ,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 2
+    assert "Invalid client device: accelerator" in result.stderr
+    assert "uv tool install" not in result.stdout
+
+
 def test_build_plugin_dry_run_forwards_tool_and_local_bin_dir_only_when_set(
     tmp_path: Path,
 ) -> None:

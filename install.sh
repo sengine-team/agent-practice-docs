@@ -37,6 +37,8 @@ Options:
   --ref REF             Repo semver tag or full commit SHA (default: v<pyproject version>).
   --repo-url URL        Repo URL for repo-pinned installs.
   --wheel-dir DIR       Shared dir holding the published base wheel (client mode).
+  --client-device cpu|gpu
+                        Shared embedding daemon selected by client mode (default: cpu).
   --publish-wheel       Build the base wheel into --wheel-dir (owner runs this so
                         client containers can install from it). Composable with local mode.
   --dry-run             Print commands without running them.
@@ -79,6 +81,7 @@ DOCGRAPH_WHEEL_DIR="${DOCGRAPH_WHEEL_DIR:-/cache/shared-ai/docgraph-dist}"
 # Mirrors scripts/build_plugin.py's UVX_PYTHON; a test asserts the two stay equal.
 DOCGRAPH_PYTHON="${DOCGRAPH_PYTHON:-3.13}"
 PUBLISH_WHEEL=0
+CLIENT_DEVICE=cpu
 
 if [ "${1:-}" = "local" ] || [ "${1:-}" = "repo" ] || [ "${1:-}" = "client" ] || [ "${1:-}" = "bridge" ]; then
   MODE="$1"
@@ -105,6 +108,10 @@ while [ "$#" -gt 0 ]; do
       ;;
     --wheel-dir)
       DOCGRAPH_WHEEL_DIR="${2:?missing value for --wheel-dir}"
+      shift 2
+      ;;
+    --client-device)
+      CLIENT_DEVICE="${2:?missing value for --client-device}"
       shift 2
       ;;
     --publish-wheel)
@@ -135,6 +142,14 @@ case "$MODE" in
   local|repo|client|bridge) ;;
   *)
     echo "Invalid mode: $MODE" >&2
+    exit 2
+    ;;
+esac
+
+case "$CLIENT_DEVICE" in
+  cpu|gpu) ;;
+  *)
+    echo "Invalid client device: $CLIENT_DEVICE (expected cpu or gpu)" >&2
     exit 2
     ;;
 esac
@@ -265,6 +280,9 @@ build_plugin() {
     --repo-url "$DOCGRAPH_REPO_URL" \
     --repo-ref "$DOCGRAPH_REPO_REF" \
     --wheel-dir "$DOCGRAPH_WHEEL_DIR"
+  if [ "$MODE" = "client" ]; then
+    set -- "$@" --client-device "$CLIENT_DEVICE"
+  fi
   # --tool-bin-dir / --local-bin-dir are forwarded only when explicitly overridden; the
   # default path lets build_plugin.py auto-resolve the tool bin dir (`uv tool dir --bin`)
   # or the checkout venv bin dir itself. (D2)
