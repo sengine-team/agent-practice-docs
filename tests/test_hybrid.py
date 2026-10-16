@@ -17,12 +17,15 @@ import time
 from collections.abc import Callable, Generator
 from dataclasses import is_dataclass, replace
 from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 import pytest
 
 from docgraph.hybrid import HybridBackend
 from docgraph.model import Node, Status
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
 
 
 @pytest.fixture(autouse=True)
@@ -83,6 +86,83 @@ def _succeed_with(vec: list[float]) -> Callable[[list[str]], list[list[float]]]:
 def _fail_documents(_texts: list[str]) -> None:
     """A fake ``embed_documents`` that always reports total embed failure."""
     return None
+
+
+def _large_test_bodies(prefix: str, count: int, repetitions: int) -> dict[str, str]:
+    """Return same-sized bodies whose chunk text identifies its source document."""
+    return {
+        f"{prefix}-{number:02d}.md": (f"{prefix}-{number:02d} " * repetitions).strip()
+        for number in range(count)
+    }
+
+
+def _chunk_texts(body: str) -> list[str]:
+    from docgraph.chunk import chunk_doc
+
+    return [text for _heading, text in chunk_doc(body)]
+
+
+def _stored_vectors(backend: HybridBackend, path: str) -> list[tuple[int, str, bytes]]:
+    """Return a document's durable vector identity, content hash, and packed vector."""
+    rows = backend.con.execute(
+        "SELECT m.chunk_id, m.body_hash, v.embedding "
+        "FROM chunk_meta AS m JOIN chunks_vec AS v ON v.chunk_id = m.chunk_id "
+        "WHERE m.doc_path=? ORDER BY m.chunk_id",
+        (path,),
+    ).fetchall()
+    vectors: list[tuple[int, str, bytes]] = []
+    for row in rows:
+        chunk_id, body_hash, packed_vector = row
+        assert isinstance(chunk_id, int)
+        assert isinstance(body_hash, str)
+        assert isinstance(packed_vector, bytes)
+        vectors.append((chunk_id, body_hash, packed_vector))
+    return vectors
+
+
+def _assert_vectors_match_chunk_texts(
+    vectors: Sequence[tuple[int, str, bytes]], chunks: Sequence[str]
+) -> None:
+    """Assert complete vector coverage for the exact chunk texts supplied."""
+    assert len(vectors) == len(chunks)
+    assert sorted(body_hash for _chunk_id, body_hash, _packed in vectors) == sorted(
+        hashlib.sha256(text.encode()).hexdigest()[:16] for text in chunks
+    )
+
+
+def _assert_bounded_whole_document_groups(
+    calls: Sequence[Sequence[str]], bodies: Mapping[str, str], target_bytes: int
+) -> list[list[str]]:
+    """Check that every call is byte-bounded and contains complete documents only."""
+    chunks_by_path = {path: _chunk_texts(body) for path, body in bodies.items()}
+    markers = {path: path.removesuffix(".md") for path in bodies}
+    seen_paths: set[str] = set()
+    grouped_paths: list[list[str]] = []
+
+    for texts in calls:
+        request_bytes = sum(len(text.encode()) for text in texts)
+        assert request_bytes <= target_bytes, (
+            f"embedding request was {request_bytes} UTF-8 bytes, above {target_bytes}"
+        )
+
+        paths_in_order: list[str] = []
+        for text in texts:
+            matching_paths = [path for path, marker in markers.items() if marker in text]
+            assert len(matching_paths) == 1, f"could not identify one document for {text[:80]!r}"
+            path = matching_paths[0]
+            if not paths_in_order or paths_in_order[-1] != path:
+                paths_in_order.append(path)
+
+        assert len(paths_in_order) == len(set(paths_in_order)), (
+            "a document's chunks were split across separate spans in one embedding request"
+        )
+        expected_texts = [text for path in paths_in_order for text in chunks_by_path[path]]
+        assert texts == expected_texts, "an embedding request did not contain whole documents"
+        assert seen_paths.isdisjoint(paths_in_order), "a document was embedded in multiple groups"
+        seen_paths.update(paths_in_order)
+        grouped_paths.append(paths_in_order)
+
+    return grouped_paths
 
 
 def _skip_if_no_semantic() -> None:
@@ -941,6 +1021,84 @@ def test_rebuild_all_commits_earlier_groups_when_a_later_group_fails(
     be.con.close()
 
 
+def test_rebuild_all_production_groups_commit_before_third_failure_and_retry(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A fresh index persists its first two production-sized groups before group three fails."""
+    pytest.importorskip("sqlite_vec")
+
+    from docgraph import embed, hybrid
+
+    assert hybrid.VECTOR_GROUP_TARGET_BYTES == 262144
+    monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
+    monkeypatch.setattr(embed, "daemon_mode_forced", lambda: False)
+
+    vector = _fake_vector(embed.DIM)
+    calls: list[list[str]] = []
+
+    def fail_third_group(texts: list[str]) -> list[list[float]] | None:
+        calls.append(list(texts))
+        if len(calls) == 3:
+            return None
+        return [vector[:] for _text in texts]
+
+    monkeypatch.setattr(embed, "embed_documents", fail_third_group)
+    bodies = _large_test_bodies("fresh", count=6, repetitions=12000)
+    chunks_by_path = {path: _chunk_texts(body) for path, body in bodies.items()}
+    raw_missing_bytes = sum(
+        len(text.encode()) for chunks in chunks_by_path.values() for text in chunks
+    )
+    assert raw_missing_bytes > hybrid.VECTOR_GROUP_TARGET_BYTES
+    assert all(
+        sum(len(text.encode()) for text in chunks) < hybrid.VECTOR_GROUP_TARGET_BYTES
+        for chunks in chunks_by_path.values()
+    )
+
+    nodes = [Node(path=path, title=path, status=Status.active) for path in bodies]
+    database_path = tmp_path / "idx.db"
+    backend = HybridBackend(database_path)
+    backend.index(nodes, bodies)
+
+    grouped_paths = _assert_bounded_whole_document_groups(
+        calls, bodies, hybrid.VECTOR_GROUP_TARGET_BYTES
+    )
+    assert len(grouped_paths) == 3
+    assert all(len(paths) == 2 for paths in grouped_paths)
+
+    committed_paths = set(grouped_paths[0]) | set(grouped_paths[1])
+    failed_paths = set(grouped_paths[2])
+    assert committed_paths.isdisjoint(failed_paths)
+    assert committed_paths | failed_paths == set(bodies)
+
+    durable_vectors = {path: _stored_vectors(backend, path) for path in committed_paths}
+    for path, vectors in durable_vectors.items():
+        assert vectors
+        _assert_vectors_match_chunk_texts(vectors, chunks_by_path[path])
+    assert all(_stored_vectors(backend, path) == [] for path in failed_paths)
+
+    # A distinct connection proves that the first two groups committed before the failure.
+    backend.con.close()
+    backend = HybridBackend(database_path)
+    assert {path: _stored_vectors(backend, path) for path in committed_paths} == durable_vectors
+    assert all(_stored_vectors(backend, path) == [] for path in failed_paths)
+
+    retry_calls: list[list[str]] = []
+
+    def retry_documents(texts: list[str]) -> list[list[float]]:
+        retry_calls.append(list(texts))
+        return [vector[:] for _text in texts]
+
+    monkeypatch.setattr(embed, "embed_documents", retry_documents)
+    backend.index(nodes, bodies)
+    retry_groups = _assert_bounded_whole_document_groups(
+        retry_calls, bodies, hybrid.VECTOR_GROUP_TARGET_BYTES
+    )
+    assert {path for group in retry_groups for path in group} == failed_paths
+    for path, chunks in chunks_by_path.items():
+        _assert_vectors_match_chunk_texts(_stored_vectors(backend, path), chunks)
+    backend.con.close()
+
+
 def test_cached_vectors_survive_reopen_and_only_changed_document_embeds(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1066,6 +1224,97 @@ def test_incremental_midway_group_failure_keeps_other_docs_prior_vectors(
         f"not lose them: {stale}"
     )
     assert set(committed) | set(stale) == {"a.md", "b.md"}
+
+
+def test_incremental_production_groups_over_one_mib_keep_uncommitted_prior_vectors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A large incremental failure keeps failed and unattempted documents byte-for-byte intact."""
+    pytest.importorskip("sqlite_vec")
+
+    from docgraph import embed, hybrid
+
+    assert hybrid.VECTOR_GROUP_TARGET_BYTES == 262144
+    monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
+    monkeypatch.setattr(embed, "daemon_mode_forced", lambda: False)
+
+    vector = _fake_vector(embed.DIM)
+    paths = [f"incremental-{number:02d}.md" for number in range(9)]
+    old_bodies = {path: f"prior vector body for {path}" for path in paths}
+    nodes = [Node(path=path, title=path, status=Status.active) for path in paths]
+    database_path = tmp_path / "idx.db"
+    backend = HybridBackend(database_path)
+    monkeypatch.setattr(embed, "embed_documents", _succeed_with(vector))
+    backend.index(nodes, old_bodies)
+    prior_vectors = {path: _stored_vectors(backend, path) for path in paths}
+    assert all(prior_vectors.values())
+
+    new_bodies = _large_test_bodies("incremental", count=len(paths), repetitions=8000)
+    chunks_by_path = {path: _chunk_texts(body) for path, body in new_bodies.items()}
+    raw_missing_bytes = sum(
+        len(text.encode()) for chunks in chunks_by_path.values() for text in chunks
+    )
+    assert raw_missing_bytes > 1024 * 1024
+    assert all(
+        sum(len(text.encode()) for text in chunks) < hybrid.VECTOR_GROUP_TARGET_BYTES
+        for chunks in chunks_by_path.values()
+    )
+
+    calls: list[list[str]] = []
+
+    def fail_third_group(texts: list[str]) -> list[list[float]] | None:
+        calls.append(list(texts))
+        if len(calls) == 3:
+            return None
+        return [vector[:] for _text in texts]
+
+    monkeypatch.setattr(embed, "embed_documents", fail_third_group)
+    backend.index(nodes, new_bodies)
+
+    grouped_paths = _assert_bounded_whole_document_groups(
+        calls, new_bodies, hybrid.VECTOR_GROUP_TARGET_BYTES
+    )
+    assert len(grouped_paths) == 3
+    committed_paths = set(grouped_paths[0]) | set(grouped_paths[1])
+    failed_paths = set(grouped_paths[2])
+    untouched_paths = set(paths) - committed_paths
+    assert failed_paths <= untouched_paths
+    assert untouched_paths - failed_paths, "a later group must remain unattempted after failure"
+
+    committed_vectors = {path: _stored_vectors(backend, path) for path in committed_paths}
+    for path, vectors in committed_vectors.items():
+        assert vectors
+        _assert_vectors_match_chunk_texts(vectors, chunks_by_path[path])
+        assert {chunk_id for chunk_id, _body_hash, _packed in vectors}.isdisjoint(
+            {chunk_id for chunk_id, _body_hash, _packed in prior_vectors[path]}
+        )
+    assert {path: _stored_vectors(backend, path) for path in untouched_paths} == {
+        path: prior_vectors[path] for path in untouched_paths
+    }
+
+    # Reopening proves both the successful replacement groups and the untouched prior rows are durable.
+    backend.con.close()
+    backend = HybridBackend(database_path)
+    assert {path: _stored_vectors(backend, path) for path in committed_paths} == committed_vectors
+    assert {path: _stored_vectors(backend, path) for path in untouched_paths} == {
+        path: prior_vectors[path] for path in untouched_paths
+    }
+
+    retry_calls: list[list[str]] = []
+
+    def retry_documents(texts: list[str]) -> list[list[float]]:
+        retry_calls.append(list(texts))
+        return [vector[:] for _text in texts]
+
+    monkeypatch.setattr(embed, "embed_documents", retry_documents)
+    backend.index(nodes, new_bodies)
+    retry_groups = _assert_bounded_whole_document_groups(
+        retry_calls, new_bodies, hybrid.VECTOR_GROUP_TARGET_BYTES
+    )
+    assert {path for group in retry_groups for path in group} == untouched_paths
+    for path, chunks in chunks_by_path.items():
+        _assert_vectors_match_chunk_texts(_stored_vectors(backend, path), chunks)
+    backend.con.close()
 
 
 def test_orphan_purge_commits_even_when_every_embed_fails(
