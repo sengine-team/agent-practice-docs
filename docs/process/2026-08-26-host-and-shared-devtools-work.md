@@ -2,7 +2,7 @@
 Status: active
 Owner: CT
 Created: 2026-08-26
-Last verified: 2026-08-26
+Last verified: 2026-10-16
 Kind: process
 Level: I1
 ---
@@ -14,7 +14,7 @@ Level: I1
 - **Kind:** process
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-08-26
+- **Last verified:** 2026-10-16
 - **Audience:** decision-record
 - **Read when:** you have finished a docgraph code change and are asking what
   still blocks it from reaching the fleet, or you are looking for the open items
@@ -26,14 +26,32 @@ Level: I1
 - **Relates to:** [current state](../context/current-state.md),
   [intent map](../context/intent-map.md).
 
-Seven items are open that no change inside this repository can close. They
-need the host machine, the `shared-devtools` repo, the host bridge, or a
-different container.
+External work remains on the current [roadmap](../plans/2026-10-16-roadmap-completion.md).
+The seven external items and six owner questions below describe the August snapshot,
+with later annotations. Their counts, pins, installed versions and worktree inventory
+are historical; they do not establish the current host state.
 
-Six questions are waiting on an owner instead. Each is a decision, not work.
+## Current status on 2026-10-16
 
-Every item below carries the evidence it rests on, so you can check it rather
-than trust it.
+The [host audit](../issues/2026-10-12-local-desktop-docgraph-setup.md) verifies the native host
+and CPU owner at 0.10.1, not a new rollout of current source. Final integration,
+immutable release publication and per-consumer acceptance remain open.
+
+| Earlier item | Current evidence and remaining work |
+|---|---|
+| Fleet pins, launcher paths and plugin artifacts | Installed native host and CPU fingerprints match the pinned 0.10.1 wheel. This does not prove every fleet consumer or loaded session is current. |
+| uv cache checks | Connected-MCP exclusive locking, real prune and fresh installed MCP hybrid retrieval passed. No host cleanup service is installed; no scheduled worker was added. See the host audit for the original step boundaries. |
+| SeriesEngine and status tray | Current runtime and integration acceptance remain open. Do not infer completion from the August observations. |
+| Read-only bridge | Native context initialization, handoff retirement and archive pruning passed on invented data. Legacy consumer inventory, updater replacement and the original bridge defects remain open. See the [bridge report](../issues/2026-08-01-host-bridge-read-only-mount-breaks-mutating-tools.md). |
+| Writing-docs consumer | Located and verified: canonical and vendored communication-core SHA-256 both equal `3ef32b886ed7d0647fb2655831c52c1401db25dd5d4c6d769aaaeda7c8c7e2c7`. |
+| Decision-log convention | Both the log and per-decision records remain supported. Preserve historical text and dates; prefer governed per-decision records when both conventions are present. See [curation guidance](context-curation.md). |
+| Decision and issue scaffolding | Both are implemented in `src/docgraph/scaffold_doc.py`; the older question below is closed. |
+| MCP tool-family proposal | The [October 16 decision](../decisions/2026-10-16-handoff-tool-family.md) retains seven explicit handoff tools. No collapse or deprecation migration remains required. |
+| Handoff timing | The reduced policy shipped: guidance plus `handoff_reason` and `host`. The `context_state` field and `should-create` helper were dropped. See [handoff timing](../architecture/handoffs.md#timing). |
+| Stash and worktrees | The stash is empty. Its inspected pre-0.9.3 drafts remain under local-only tag `archive/pre-v0.9.3-status-drafts-20261016`. Active benchmark, rollback, integration and externally managed worktrees remain preserved; do not reap them from an old inventory. |
+
+The original sections below preserve their evidence and unresolved acceptance inputs.
+Use the current roadmap and linked audits to decide the next action.
 
 ## The fleet runs one release behind, and it costs GPU memory
 
