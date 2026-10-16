@@ -30,7 +30,7 @@ proof that the remaining work is finished.
 
 ### Verified source checkpoint on 2026-10-16
 
-The accepted [memory V1 design](../specs/2026-10-16-scoped-memory-v1.md) is under implementation. Its private indexing and retrieval core, five matching CLI/MCP operations and bounded cited wakeup are merged through `f3754d9`. Evidence-backed promotion remains unbuilt. No automatic memory capture or source rewriting was added.
+The accepted [memory V1 design](../specs/2026-10-16-scoped-memory-v1.md) is under implementation. Its private indexing and retrieval core, five matching CLI/MCP operations and bounded cited wakeup are merged through `f3754d9`. Evidence-backed promotion is implemented and reviewed in isolated integration. Candidate `f9ec366` passed [packaged CLI/MCP fixture checks](../research/data/2026-10-16-packaged-memory-acceptance.json), including strict publication, repeated receipts, fresh-process persistence and exact vector reuse. The final serial gate, master integration and production rollout remain open. No automatic memory capture or source rewriting was added.
 
 The [retrieval baseline](../research/2026-10-16-real-corpus-retrieval-baseline.md) has 40 reviewed pooled queries, a fresh CPU run and exact raw/public hybrid replay. Its labels remain provisional. Named model comparisons, daemon-protocol serving evidence and a measured replacement decision remain required. Installed runtime is still 0.10.1.
 
