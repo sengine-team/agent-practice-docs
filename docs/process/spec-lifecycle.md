@@ -2,7 +2,7 @@
 Status: active
 Owner: CT
 Created: 2026-06-24
-Last verified: 2026-08-28
+Last verified: 2026-10-16
 Kind: process
 Level: I1
 ---
@@ -13,6 +13,7 @@ Level: I1
 - **Kind:** process
 - **Level:** I1
 - **Status:** active
+- **Last verified:** 2026-10-16
 - **Read when:** retiring a spec, checking whether a spec is live, understanding
   when to set `status: implemented` vs `status: retired`, or auditing the
   adversarial-review requirement.
@@ -36,20 +37,29 @@ draft → active → implemented → retired
 | `active`      | Authoritative for agents; read this.                             |
 | `implemented` | The spec was built; awaiting formal retirement via doc-retirer. |
 | `retired`     | Superseded by architecture doc; do NOT rely on content.          |
-| `stale`       | `Last verified` > 30 days OR a primary path changed.             |
+| `stale`       | Explicitly marked non-current; distinct from a freshness warning. |
 | `abandoned`   | Explicitly closed without implementation.                        |
 
 Agents MUST NOT treat `retired`, `superseded`, `abandoned`, or `stale` nodes
 as current truth. See `DOCGRAPH.md § Lifecycle semantics`.
 
+Age-based freshness is a separate advisory. The indexer compares the resolved
+verification date with configured `freshness_days`, whose default is 30 days.
+It sets `stale_since` without changing the declared lifecycle status. A changed
+primary path alone is not this check's trigger.
+
 ## Metadata Block (required on new and touched docs)
 
-Every spec and plan that is new or touched in a session must carry this block
-(enforced by `[workflow] enforce_frontmatter_on_touched`):
+Every spec and plan that is new or touched in a session must carry this authored
+metadata block. The touched-document check is narrower than that policy: with
+`[workflow] enforce_frontmatter_on_touched`, it accepts declared Status and Last
+verified in either an Agent Index or frontmatter. It does not validate every
+field in this example; the author must still satisfy the policy and retirement
+preconditions.
 
 ```markdown
 ---
-Status: draft | active | implemented | retired | abandoned
+Status: draft | active | partial | built | implemented | stale | retired | superseded | abandoned
 Owner: <initials>
 Created: YYYY-MM-DD
 Last verified: YYYY-MM-DD
@@ -58,6 +68,9 @@ Promotes to: <architecture doc path or N/A>
 Disposition: <one-line summary of the doc's outcome>
 ---
 ```
+
+Record design acceptance in prose such as Resolution. `accepted` is not a
+supported lifecycle status.
 
 ## Adversarial Review Requirement
 
@@ -84,9 +97,10 @@ The section must record:
 `docs/_archive/**` is suppressed for this check by default unless the check
 `[checks] required_section_exclude` is overridden.
 
-The `doc-retirer` skill refuses to retire a spec without this section.
-If the section is absent, the retiring agent must either add it (by running the
-adversarial review) or record an explicit `not-applicable` marker with a reason.
+The `doc-retirer` skill refuses to retire a spec without this section. If it is
+absent, add the heading and record the review there, or record an explicit
+`not-applicable` marker with a reason under that heading. A marker does not waive
+the heading requirement.
 
 Plans are exempt: a `kind: plan` doc does NOT require an `## Adversarial Review`
 section to retire. A plan is an execution projection of a spec, and its
@@ -126,12 +140,19 @@ Summary:
 1. Confirm metadata block exists (and, for a spec, an adversarial review record).
 2. Promote durable built behavior → `docs/architecture/` with evidence block
    (for a plan, promote durable prose only — never `- [ ]` scaffolding).
-3. Extract residual intent → `intent-map.md`; durable decisions → `decisions.md`.
+3. Extract residual intent → `intent-map.md`. Record authored decisions with
+   rationale and evidence using the repo's existing convention. When both the
+   log and governed `docs/decisions/` records are used, prefer per-decision
+   records so supersession remains explicit.
 4. Link-impact check: `docgraph neighbors <spec>`.
 5. `docgraph reindex`; confirm zero dangling refs.
 6. Set `status: retired`; delete spec (archive only if durable rationale present);
-   write tombstone to `decisions.md`.
+   write the tombstone where the retirement workflow records decisions.
 7. Emit retirement manifest.
+
+The current retirement engine appends its automatic decision receipts to
+`docs/context/decisions.md`. It does not select a per-decision destination.
+Keep this engine behavior separate from the authored-record convention above.
 
 ## Cleanup vs Retirement
 
@@ -147,8 +168,10 @@ instead of scaffolding new superpowers folders.
 
 ## Legacy-Unverified Policy
 
-Pre-migration docs without a declared `Status` field and with inferred
-**live** status are treated as `legacy-unverified`.
+With workflow and legacy checks enabled, the checker flags nodes whose
+provenance is `inferred` and whose resolved status is **live** as
+`legacy_unverified`. It uses node provenance rather than a separate provenance
+record for each field.
 They are:
 - Not authoritative until a human verifies and sets their status.
 - Flagged by `[workflow] legacy_unverified = true` via the exact detail:
