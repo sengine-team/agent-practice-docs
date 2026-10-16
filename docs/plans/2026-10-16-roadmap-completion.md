@@ -5,6 +5,9 @@ Created: 2026-10-16
 Last verified: 2026-10-16
 Kind: plan
 Level: I1
+Supersedes: N/A
+Promotes to: N/A
+Disposition: Active until the requirement audit proves no required roadmap work remains.
 ---
 
 # Complete the remaining Docgraph roadmap

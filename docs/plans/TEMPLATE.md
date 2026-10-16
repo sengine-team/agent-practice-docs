@@ -22,6 +22,9 @@ Created: {{DATE}}
 Last verified: {{DATE}}
 Kind: {{KIND}}
 Level: I1
+Supersedes: <N/A or link to superseded plan>
+Promotes to: <architecture doc path or N/A>
+Disposition: <one-line summary of the doc's outcome>
 ---
 
 # {{TITLE}}

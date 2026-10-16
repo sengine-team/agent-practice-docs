@@ -5,6 +5,9 @@ Created: 2026-08-04
 Last verified: 2026-10-16
 Kind: plan
 Level: I1
+Supersedes: N/A
+Promotes to: N/A
+Disposition: Active execution plan; remaining host and fleet acceptance must be verified.
 ---
 
 # Launch Client and Local MCP From Installed Entry Points

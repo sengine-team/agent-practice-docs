@@ -6,6 +6,8 @@ Last verified: 2026-10-16
 Kind: spec
 Level: C1
 Supersedes: N/A
+Promotes to: N/A
+Disposition: Core implementation released in 0.10.0; original acceptance work remains open.
 ---
 
 # Portable MCP discovery and a semantic index that never loses a vector

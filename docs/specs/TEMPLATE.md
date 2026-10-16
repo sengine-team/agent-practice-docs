@@ -18,8 +18,9 @@
   Validator note: "Adversarial Review" is the spec-specific required-section
   heading today (docgraph.toml [workflow.required_sections] spec). A spec missing
   it emits a missing_section finding; whether that finding blocks depends on
-  [checks].required_section_live_status_severity. This repo and new scaffolded
-  configs set live missing sections to advisory while migration is in progress.
+  [checks].required_section_live_status_severity. New scaffolded configs use
+  advisory during migration. This repo completed its migration on 2026-07-01
+  and requires error severity for live specs.
   All other sections below are conventional but not mechanically checked for specs.
 -->
 ---
@@ -30,6 +31,8 @@ Last verified: {{DATE}}
 Kind: {{KIND}}
 Level: C1
 Supersedes: <N/A or link to superseded spec>
+Promotes to: <architecture doc path or N/A>
+Disposition: <one-line summary of the doc's outcome>
 ---
 
 # {{TITLE}}

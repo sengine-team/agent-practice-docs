@@ -5,6 +5,9 @@ Created: 2026-08-29
 Last verified: 2026-10-16
 Kind: plan
 Level: I1
+Supersedes: N/A
+Promotes to: N/A
+Disposition: Implementation shipped in 0.10.0; original acceptance work remains open.
 ---
 
 # Implementing portable discovery and a semantic index that never loses a vector

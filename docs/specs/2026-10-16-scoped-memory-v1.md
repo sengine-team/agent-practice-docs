@@ -6,6 +6,8 @@ Last verified: 2026-10-16
 Kind: spec
 Level: C1
 Supersedes: N/A
+Promotes to: N/A
+Disposition: Reviewed V1 build accepted; implementation and consumer acceptance remain required.
 ---
 
 # Scoped read-only memory and evidence-backed promotion
