@@ -211,6 +211,44 @@ def test_absent_index_still_rejects_default_repo_without_identity(
         retrieval.search("near", request=MemoryScopeRequest(), current_repo_id=None, limit=1)
 
 
+def test_absent_index_returns_a_degraded_empty_search(
+    tmp_path: Path, monkeypatch: MonkeyPatch
+) -> None:
+    from docgraph import memory_config, memory_state
+
+    monkeypatch.setattr(memory_config, "_validate_existing_state_ancestors", _allow_temporary_state)
+    monkeypatch.setattr(
+        memory_state, "_validate_existing_private_ancestors", _allow_temporary_state
+    )
+    config = _config(tmp_path)
+
+    result = MemoryRetrieval(MemoryIndex(config, config.profile("owner")), _FakeEmbedding()).search(
+        "near", request=MemoryScopeRequest("user"), current_repo_id=None, limit=1
+    )
+
+    assert result.hits == ()
+    assert result.report.backend == "lexical"
+    assert result.report.degraded is True
+    assert result.report.degraded_reason == "memory index has not been created"
+
+
+def test_schema_incomplete_index_returns_a_degraded_empty_search(index: MemoryIndex) -> None:
+    connection = open_memory_connection(index.paths, writable=True)
+    try:
+        connection.execute("DROP TABLE memory_source_bindings")
+    finally:
+        connection.close()
+
+    result = MemoryRetrieval(index, _FakeEmbedding()).search(
+        "near", request=MemoryScopeRequest("user"), current_repo_id=None, limit=1
+    )
+
+    assert result.hits == ()
+    assert result.report.backend == "lexical"
+    assert result.report.degraded is True
+    assert result.report.degraded_reason == "memory index schema is incomplete"
+
+
 def test_partial_scan_does_not_delete_prior_entries(
     index: MemoryIndex, monkeypatch: MonkeyPatch
 ) -> None:
@@ -353,6 +391,112 @@ def test_unchanged_reindex_reuses_vectors_and_complete_scan_removes_deleted_entr
             entry_id, request=MemoryScopeRequest("user"), current_repo_id=None
         )
         is None
+    )
+
+
+def test_existing_empty_index_is_a_healthy_empty_search_without_embeddings(
+    index: MemoryIndex,
+) -> None:
+    for source in index.profile.sources:
+        for path in source.root.glob("*.md"):
+            path.unlink()
+    index.reindex(_FakeEmbedding())
+
+    result = MemoryRetrieval(index, _FakeEmbedding(available=False)).search(
+        "near", request=MemoryScopeRequest("user"), current_repo_id=None, limit=1
+    )
+
+    assert result.hits == ()
+    assert result.report.backend == "lexical"
+    assert result.report.degraded is False
+    assert result.report.degraded_reason is None
+
+
+def test_rebuilding_deleted_derived_index_preserves_scoped_recall_and_source_markdown(
+    index: MemoryIndex, tmp_path: Path
+) -> None:
+    embedding = _FakeEmbedding()
+    retrieval = MemoryRetrieval(index, embedding)
+    source_files = tuple(
+        path for source in index.profile.sources for path in source.root.glob("*.md")
+    )
+    source_bytes = {path: path.read_bytes() for path in source_files}
+    before = (
+        retrieval.search(
+            "near", request=MemoryScopeRequest("user"), current_repo_id=None, limit=10
+        ),
+        retrieval.search(
+            "far",
+            request=MemoryScopeRequest("repo", "repo-a"),
+            current_repo_id=None,
+            limit=10,
+        ),
+        retrieval.search(
+            "near",
+            request=MemoryScopeRequest("repo", "repo-b"),
+            current_repo_id=None,
+            limit=10,
+        ),
+        retrieval.search(
+            "near",
+            request=MemoryScopeRequest("all", "repo-b"),
+            current_repo_id=None,
+            limit=10,
+        ),
+    )
+    before_citations = tuple(
+        tuple((hit.citation.entry_id, hit.citation.source_id) for hit in result.hits)
+        for result in before
+    )
+    before_backends = tuple(result.report.backend for result in before)
+    assert all(before_citations)
+    assert all(backend == "hybrid" for backend in before_backends)
+    assert all(
+        not (source.root / ".docgraph" / "index.db").exists() for source in index.profile.sources
+    )
+
+    archived_database = tmp_path / "archived-derived-memory-index.sqlite"
+    assert index.paths.database.is_relative_to(tmp_path)
+    index.paths.database.replace(archived_database)
+    assert archived_database.exists()
+    assert not index.paths.database.exists()
+
+    rebuilt = MemoryIndex(index.config, index.profile)
+    rebuilt.reindex(_FakeEmbedding())
+    rebuilt_retrieval = MemoryRetrieval(rebuilt, _FakeEmbedding())
+    after = (
+        rebuilt_retrieval.search(
+            "near", request=MemoryScopeRequest("user"), current_repo_id=None, limit=10
+        ),
+        rebuilt_retrieval.search(
+            "far",
+            request=MemoryScopeRequest("repo", "repo-a"),
+            current_repo_id=None,
+            limit=10,
+        ),
+        rebuilt_retrieval.search(
+            "near",
+            request=MemoryScopeRequest("repo", "repo-b"),
+            current_repo_id=None,
+            limit=10,
+        ),
+        rebuilt_retrieval.search(
+            "near",
+            request=MemoryScopeRequest("all", "repo-b"),
+            current_repo_id=None,
+            limit=10,
+        ),
+    )
+    after_citations = tuple(
+        tuple((hit.citation.entry_id, hit.citation.source_id) for hit in result.hits)
+        for result in after
+    )
+
+    assert after_citations == before_citations
+    assert tuple(result.report.backend for result in after) == before_backends
+    assert {path: path.read_bytes() for path in source_files} == source_bytes
+    assert all(
+        not (source.root / ".docgraph" / "index.db").exists() for source in rebuilt.profile.sources
     )
 
 

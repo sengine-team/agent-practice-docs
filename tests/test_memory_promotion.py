@@ -254,6 +254,8 @@ def test_plan_apply_is_new_only_revalidated_and_idempotent(
     service = _service(promotion_fixture)
     plan = service.plan(promotion_request_from_json(_request_json(promotion_fixture)))
     assert plan.destination.startswith(f"docs/research/{date.today().isoformat()}-")
+    assert "\n## Promotion evidence\n\n- `docs/evidence.md`\n\n" in plan.output
+    assert "Claims marked unverified" not in plan.output
     decoded = promotion_plan_from_json(promotion_plan_to_json(plan))
     assert decoded == plan
     receipt = service.apply(plan, confirmation_digest=plan.plan_digest)
@@ -262,6 +264,101 @@ def test_plan_apply_is_new_only_revalidated_and_idempotent(
     assert service.apply(plan, confirmation_digest=plan.plan_digest) == receipt
     with pytest.raises(MemoryPromotionError, match="already exists"):
         service.plan(promotion_request_from_json(_request_json(promotion_fixture)))
+
+
+@pytest.mark.parametrize(
+    ("kind", "folder"),
+    (("research", "research"), ("spec", "specs")),
+)
+def test_draft_memory_only_promotion_is_explicitly_unverified_and_applies(
+    promotion_fixture: PromotionFixture, kind: str, folder: str
+) -> None:
+    slug = f"memory-only-{kind}"
+    destination = f"{date.today().isoformat()}-{slug}.md"
+    anchor = promotion_fixture.repo / "docs" / "context" / "intent-map.md"
+    anchor.write_text(
+        f"# Intent map\n\n[planned promotion](../{folder}/{destination})\n", encoding="utf-8"
+    )
+    request_value: object = json.loads(_request_json(promotion_fixture, kind=kind, slug=slug))
+    assert isinstance(request_value, dict)
+    request_value["claims"] = [
+        {
+            "claim_id": "memory-only-claim",
+            "text": "This claim came from scoped private memory.",
+            "evidence_paths": [],
+        }
+    ]
+    source = promotion_fixture.source / "note.md"
+    source_before = source.read_bytes()
+
+    service = _service(promotion_fixture)
+    plan = service.plan(promotion_request_from_json(json.dumps(request_value)))
+    receipt = service.apply(plan, confirmation_digest=plan.plan_digest)
+
+    assert plan.evidence == ()
+    assert "No repository evidence was supplied" in plan.output
+    assert "every promotion claim remains unverified" in plan.output
+    assert receipt.plan_digest == plan.plan_digest
+    assert (promotion_fixture.repo / plan.destination).read_text(encoding="utf-8") == plan.output
+    assert source.read_bytes() == source_before
+
+
+def test_active_memory_only_promotion_is_rejected_before_approval_validation(
+    promotion_fixture: PromotionFixture,
+) -> None:
+    request_value: object = json.loads(_request_json(promotion_fixture, status="active"))
+    assert isinstance(request_value, dict)
+    request_value["claims"] = [
+        {
+            "claim_id": "memory-only-claim",
+            "text": "This claim came from scoped private memory.",
+            "evidence_paths": [],
+        }
+    ]
+
+    with pytest.raises(MemoryPromotionError, match="active promotion claim requires evidence"):
+        _service(promotion_fixture).plan(promotion_request_from_json(json.dumps(request_value)))
+
+
+def test_draft_mixed_evidence_marks_each_memory_only_claim_unverified_and_applies(
+    promotion_fixture: PromotionFixture,
+) -> None:
+    slug = "mixed-evidence-draft"
+    destination = f"{date.today().isoformat()}-{slug}.md"
+    anchor = promotion_fixture.repo / "docs" / "context" / "intent-map.md"
+    anchor.write_text(
+        f"# Intent map\n\n[planned promotion](../research/{destination})\n", encoding="utf-8"
+    )
+    request_value: object = json.loads(_request_json(promotion_fixture, slug=slug))
+    assert isinstance(request_value, dict)
+    request_value["claims"] = [
+        {
+            "claim_id": "evidence-backed-claim",
+            "text": "This claim has repository evidence.",
+            "evidence_paths": ["docs/evidence.md"],
+        },
+        {
+            "claim_id": "memory-only-claim",
+            "text": "This claim came only from scoped private memory.",
+            "evidence_paths": [],
+        },
+    ]
+
+    service = _service(promotion_fixture)
+    plan = service.plan(promotion_request_from_json(json.dumps(request_value)))
+    receipt = service.apply(plan, confirmation_digest=plan.plan_digest)
+
+    assert tuple(item.path for item in plan.evidence) == ("docs/evidence.md",)
+    assert "- **evidence-backed-claim:** This claim has repository evidence." in plan.output
+    assert (
+        "- **memory-only-claim:** This claim came only from scoped private memory. _(unverified: no repository evidence was supplied)_"
+        in plan.output
+    )
+    assert (
+        "- **memory-only-claim:** No repository evidence was supplied; this claim remains unverified."
+        in plan.output
+    )
+    assert receipt.plan_digest == plan.plan_digest
 
 
 def test_terminal_promotion_journals_do_not_replay_during_a_second_promotion(

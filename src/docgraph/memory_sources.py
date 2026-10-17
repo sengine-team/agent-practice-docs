@@ -26,6 +26,11 @@ MAX_MEMORY_SOURCE_SCAN_BYTES = 100 * 1024 * 1024
 MAX_MEMORY_FRONTMATTER_DEPTH = 64
 MAX_MEMORY_FRONTMATTER_NODES = 10_000
 
+
+class _FrontmatterValidationError(ValueError):
+    """A known frontmatter constraint with a diagnostic safe to disclose."""
+
+
 MemorySourceDiagnosticKind = Literal[
     "aggregate_limit",
     "changed_during_read",
@@ -82,11 +87,9 @@ class _FrontmatterBudget:
 
     def consume(self, depth: int) -> None:
         if depth > self.max_depth:
-            raise ValueError(f"frontmatter exceeds maximum depth {self.max_depth}")
+            raise _FrontmatterValidationError("frontmatter exceeds the maximum depth")
         if self.remaining_nodes == 0:
-            raise ValueError(
-                f"frontmatter exceeds maximum node count {MAX_MEMORY_FRONTMATTER_NODES}"
-            )
+            raise _FrontmatterValidationError("frontmatter exceeds the maximum node count")
         self.remaining_nodes -= 1
 
 
@@ -298,8 +301,8 @@ def _read_stable_markdown(
         if _same_file(before, after) and before.st_size == after.st_size:
             try:
                 return data.decode("utf-8"), after.st_mtime_ns, len(data)
-            except UnicodeDecodeError as exc:
-                return _diagnostic("malformed_utf8", root, path, str(exc))
+            except UnicodeDecodeError:
+                return _diagnostic("malformed_utf8", root, path, "file is not valid UTF-8")
         if attempt == 1:
             return _diagnostic("changed_during_read", root, path, "file changed during both reads")
     raise AssertionError("two-attempt read loop must return")
@@ -379,10 +382,16 @@ def _split_frontmatter(
             max_depth=MAX_MEMORY_FRONTMATTER_DEPTH,
         )
         frontmatter = _yaml_to_json(loaded, set(), budget, depth=0)
-    except yaml.YAMLError as exc:
-        return _diagnostic("malformed_frontmatter", root, path, f"invalid YAML: {exc}")
-    except (RecursionError, ValueError) as exc:
+    except _FrontmatterValidationError as exc:
         return _diagnostic("malformed_frontmatter", root, path, str(exc))
+    except yaml.YAMLError:
+        return _diagnostic("malformed_frontmatter", root, path, "frontmatter YAML is invalid")
+    except RecursionError:
+        return _diagnostic("malformed_frontmatter", root, path, "frontmatter is too deeply nested")
+    except ValueError:
+        return _diagnostic(
+            "malformed_frontmatter", root, path, "frontmatter contains unsupported values"
+        )
     return "".join(lines[closing_index + 1 :]), frontmatter
 
 
@@ -398,13 +407,13 @@ def _yaml_to_json(
         return value.isoformat()
     if isinstance(value, float):
         if not math.isfinite(value):
-            raise ValueError("frontmatter floating-point values must be finite")
+            raise _FrontmatterValidationError("frontmatter floating-point values must be finite")
         return value
     if _is_object_list(value):
         return _yaml_list_to_json(value, active, budget, depth=depth)
     if _is_object_mapping(value):
         return _yaml_mapping_to_json(value, active, budget, depth=depth)
-    raise ValueError(f"frontmatter contains unsupported value type: {type(value).__name__}")
+    raise _FrontmatterValidationError("frontmatter contains an unsupported value type")
 
 
 def _reject_yaml_aliases(raw_frontmatter: str) -> None:
@@ -412,7 +421,7 @@ def _reject_yaml_aliases(raw_frontmatter: str) -> None:
     try:
         while loader.check_token():
             if loader.check_token(AliasToken):
-                raise ValueError("frontmatter aliases are not supported")
+                raise _FrontmatterValidationError("frontmatter aliases are not supported")
             _consume_yaml_token(loader)
     finally:
         loader.dispose()
@@ -422,10 +431,10 @@ def _consume_yaml_token(loader: object) -> None:
     """Advance a PyYAML scanner through its intentionally incomplete stub boundary."""
     candidate = getattr(loader, "get_token", None)
     if not callable(candidate):
-        raise ValueError("frontmatter token scanner cannot advance")
+        raise _FrontmatterValidationError("frontmatter token scanner cannot advance")
     consumed: object = candidate()
     if consumed is None:
-        raise ValueError("frontmatter token scanner ended unexpectedly")
+        raise _FrontmatterValidationError("frontmatter token scanner ended unexpectedly")
 
 
 def _yaml_list_to_json(
@@ -433,7 +442,7 @@ def _yaml_list_to_json(
 ) -> list[JsonValue]:
     identity = id(value)
     if identity in active:
-        raise ValueError("frontmatter must not contain recursive aliases")
+        raise _FrontmatterValidationError("frontmatter must not contain recursive aliases")
     active.add(identity)
     try:
         return [_yaml_to_json(item, active, budget, depth=depth + 1) for item in value]
@@ -446,13 +455,13 @@ def _yaml_mapping_to_json(
 ) -> dict[str, JsonValue]:
     identity = id(value)
     if identity in active:
-        raise ValueError("frontmatter must not contain recursive aliases")
+        raise _FrontmatterValidationError("frontmatter must not contain recursive aliases")
     active.add(identity)
     try:
         result: dict[str, JsonValue] = {}
         for key, item in value.items():
             if not isinstance(key, str):
-                raise ValueError("frontmatter mapping keys must be strings")
+                raise _FrontmatterValidationError("frontmatter mapping keys must be strings")
             result[key] = _yaml_to_json(item, active, budget, depth=depth + 1)
         return result
     finally:

@@ -16,9 +16,11 @@ from mcp.types import TextContent
 from typer.testing import CliRunner
 
 from docgraph.cli import app
+from docgraph.memory_config import load_memory_config, select_memory_profile
 from docgraph.memory_identity import resolve_memory_repo_identity
 from docgraph.memory_service import memory_service
-from docgraph.memory_store import MemoryModelIdentity
+from docgraph.memory_state import open_memory_connection
+from docgraph.memory_store import MemoryIndex, MemoryModelIdentity
 from docgraph.server import build_server
 from docgraph.type_defs import is_json_object, is_json_value
 from tests.conftest import make_git_repo
@@ -32,6 +34,11 @@ if TYPE_CHECKING:
 
 
 runner = CliRunner()
+_FIXED_RETRIEVAL_NOW_NS = 2_000_000_000_000_000_000
+
+
+def _fixed_retrieval_now_ns() -> int:
+    return _FIXED_RETRIEVAL_NOW_NS
 
 
 @dataclass(frozen=True)
@@ -122,6 +129,7 @@ def memory_surface(
     monkeypatch.setattr(
         "docgraph.memory_retrieval.DefaultMemoryEmbeddingTransport", FakeMemoryEmbeddingTransport
     )
+    monkeypatch.setattr("docgraph.memory_retrieval._now_ns", _fixed_retrieval_now_ns)
     try:
         yield MemorySurfaceFixture(repo, config, "alice", repo_id)
     finally:
@@ -290,6 +298,71 @@ def test_cli_and_mcp_memory_surfaces_match_scopes_and_envelopes(
         "sha256:other-repository",
     )
     assert inaccessible["result"] is None
+
+
+def test_public_reads_distinguish_missing_and_healthy_empty_memory_indexes(
+    memory_surface: MemorySurfaceFixture,
+) -> None:
+    fixture = memory_surface
+    missing_search = _cli_json("memory", "search", "repository", *_cli_base(fixture))
+    missing_show = _cli_json("memory", "show", "missing-entry", *_cli_base(fixture))
+    missing_wakeup = _cli_json("memory", "wakeup", *_cli_base(fixture))
+    missing_reports = (
+        _object(_object(missing_search["results"])["report"]),
+        _object(missing_show["report"]),
+        _object(missing_wakeup["report"]),
+    )
+    for report in missing_reports:
+        assert report["backend"] == "lexical"
+        assert report["degraded"] is True
+        assert report["degraded_reason"] == "memory index has not been created"
+
+    for source in (fixture.repo.parent / "source").rglob("*.md"):
+        source.unlink()
+    _cli_json("memory", "reindex", *_cli_base(fixture))
+    empty_search = _cli_json("memory", "search", "repository", *_cli_base(fixture))
+    empty_show = _cli_json("memory", "show", "missing-entry", *_cli_base(fixture))
+    empty_wakeup = _cli_json("memory", "wakeup", *_cli_base(fixture))
+    empty_reports = (
+        _object(_object(empty_search["results"])["report"]),
+        _object(empty_show["report"]),
+        _object(empty_wakeup["report"]),
+    )
+    for report in empty_reports:
+        assert report["backend"] == "lexical"
+        assert report["degraded"] is False
+        assert report["degraded_reason"] is None
+
+
+def test_public_reads_short_circuit_schema_incomplete_memory_index(
+    memory_surface: MemorySurfaceFixture,
+) -> None:
+    fixture = memory_surface
+    _cli_json("memory", "reindex", *_cli_base(fixture))
+    healthy_miss = _cli_json("memory", "show", "missing-entry", *_cli_base(fixture))
+    assert healthy_miss["result"] is None
+    assert _object(healthy_miss["report"])["degraded"] is False
+
+    config = load_memory_config(fixture.config)
+    index = MemoryIndex(config, select_memory_profile(config, fixture.profile))
+    connection = open_memory_connection(index.paths, writable=True)
+    try:
+        connection.execute("DROP TABLE memory_source_bindings")
+    finally:
+        connection.close()
+
+    incomplete_search = _cli_json("memory", "search", "repository", *_cli_base(fixture))
+    incomplete_show = _cli_json("memory", "show", "missing-entry", *_cli_base(fixture))
+    incomplete_wakeup = _cli_json("memory", "wakeup", *_cli_base(fixture))
+    incomplete_reports = (
+        _object(_object(incomplete_search["results"])["report"]),
+        _object(incomplete_show["report"]),
+        _object(incomplete_wakeup["report"]),
+    )
+    for report in incomplete_reports:
+        assert report["backend"] == "lexical"
+        assert report["degraded"] is True
+        assert report["degraded_reason"] == "memory index schema is incomplete"
 
 
 def test_memory_surfaces_reject_invalid_scope_without_disclosing_content(

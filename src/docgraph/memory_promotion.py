@@ -1007,8 +1007,10 @@ def _validate_request(request: PromotionRequest) -> None:
     claim_ids = [claim.claim_id for claim in request.claims]
     if len(claim_ids) != len(set(claim_ids)) or any(not claim_id for claim_id in claim_ids):
         raise MemoryPromotionError("promotion claim ids must be nonempty and unique")
-    if any(not claim.text.strip() or not claim.evidence_paths for claim in request.claims):
-        raise MemoryPromotionError("every promotion claim requires text and evidence")
+    if any(not claim.text.strip() for claim in request.claims):
+        raise MemoryPromotionError("every promotion claim requires text")
+    if request.status == "active" and any(not claim.evidence_paths for claim in request.claims):
+        raise MemoryPromotionError("every active promotion claim requires evidence")
 
 
 def _claim_from_object(value: object) -> PromotionClaim:
@@ -1119,10 +1121,46 @@ def render_promotion_output(
 def _render_document(
     request: PromotionRequest, rendered_path: Path, scaffold: str, source_text: str
 ) -> str:
-    claim_lines = "\n".join(f"- **{claim.claim_id}:** {claim.text}" for claim in request.claims)
-    evidence_lines = "\n".join(
-        f"- `{path}`" for claim in request.claims for path in claim.evidence_paths
-    )
+    if all(claim.evidence_paths for claim in request.claims):
+        claim_lines = "\n".join(f"- **{claim.claim_id}:** {claim.text}" for claim in request.claims)
+        evidence_section = "\n".join(
+            f"- `{path}`" for claim in request.claims for path in claim.evidence_paths
+        )
+        provenance_statement = (
+            "Its source is unverified recall; treat only the cited repository evidence as support "
+            "for the claims below."
+        )
+    else:
+        claim_lines = "\n".join(
+            f"- **{claim.claim_id}:** {claim.text}"
+            + (
+                " _(unverified: no repository evidence was supplied)_"
+                if not claim.evidence_paths
+                else ""
+            )
+            for claim in request.claims
+        )
+        evidence_section = "\n".join(
+            (
+                "\n".join(f"- `{path}`" for path in claim.evidence_paths)
+                if claim.evidence_paths
+                else (
+                    f"- **{claim.claim_id}:** No repository evidence was supplied; "
+                    "this claim remains unverified."
+                )
+            )
+            for claim in request.claims
+        )
+        if any(claim.evidence_paths for claim in request.claims):
+            provenance_statement = (
+                "Its source is unverified recall; treat only the cited repository evidence as "
+                "support for the claims below. Claims marked unverified have no cited repository "
+                "evidence."
+            )
+        else:
+            provenance_statement = (
+                "No repository evidence was supplied, so every promotion claim remains unverified."
+            )
     completed_scaffold = (
         scaffold.replace("Owner: <Owner>", "Owner: memory promotion")
         .replace(
@@ -1146,12 +1184,11 @@ def _render_document(
     )
     provenance = (
         "\n## Promotion provenance\n\n"
-        "This document was generated from scoped private memory. Its source is unverified recall; "
-        "treat only the cited repository evidence as support for the claims below.\n\n"
+        f"This document was generated from scoped private memory. {provenance_statement}\n\n"
         "## Promotion claims\n\n"
         f"{claim_lines}\n\n"
         "## Promotion evidence\n\n"
-        f"{evidence_lines}\n\n"
+        f"{evidence_section}\n\n"
         "## Source fingerprint\n\n"
         f"`{_hash_text(source_text)}`\n"
     )

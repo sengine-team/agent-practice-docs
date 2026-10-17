@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
+from dataclasses import asdict
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -73,6 +75,35 @@ def test_scan_memory_source_reports_invalid_files_without_importing_them(
     assert scan.complete is False
     assert scan.documents == ()
     assert [diagnostic.kind for diagnostic in scan.diagnostics] == [expected_kind]
+
+
+@pytest.mark.parametrize(
+    "content",
+    (
+        b'---\ntoken: "SYNTHETIC_PRIVATE_MARKER\n---\nbody\n',
+        b"---\nvalue: !SYNTHETIC_PRIVATE_MARKER value\n---\nbody\n",
+        b'---\nvalue: "\x00SYNTHETIC_PRIVATE_MARKER"\n---\nbody\n',
+        b"---\nvalue: SYNTHETIC_PRIVATE_MARKER\n---\nbody\n\xff",
+    ),
+)
+def test_scan_memory_source_diagnostics_do_not_disclose_invalid_source_content(
+    tmp_path: Path, content: bytes
+) -> None:
+    root = tmp_path / "memory"
+    root.mkdir()
+    path = root / "private.md"
+    path.write_bytes(content)
+    before = hashlib.sha256(path.read_bytes()).hexdigest()
+
+    scan = scan_memory_source(_source(root))
+
+    assert scan.complete is False
+    assert scan.documents == ()
+    assert len(scan.diagnostics) == 1
+    assert scan.diagnostics[0].kind in {"malformed_frontmatter", "malformed_utf8"}
+    assert "SYNTHETIC_PRIVATE_MARKER" not in scan.diagnostics[0].detail
+    assert "SYNTHETIC_PRIVATE_MARKER" not in json.dumps(asdict(scan))
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == before
 
 
 def test_scan_memory_source_rejects_yaml_alias_expansion_before_safe_load(

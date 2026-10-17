@@ -109,11 +109,16 @@ class MemoryRetrieval:
         """Search only the selected namespaces, applying both scope predicates before ranking."""
         _validate_limit(limit)
         _validate_scope_request(request, current_repo_id)
+        serving_report = self.serving_report()
+        if serving_report.degraded:
+            return MemorySearchResult((), serving_report)
         connection = self._open_reader()
         if connection is None:
-            return MemorySearchResult((), RetrievalReport("lexical", degraded=False))
+            return MemorySearchResult((), self.serving_report())
         try:
             namespaces = _resolve_namespaces(connection, self.index, request, current_repo_id)
+            if not namespaces:
+                return MemorySearchResult((), serving_report)
             lexical = _lexical_candidates(connection, self.index, namespaces, query, limit)
             if not self.semantic_enabled:
                 return _build_result(
@@ -187,6 +192,13 @@ class MemoryRetrieval:
         finally:
             connection.close()
 
+    def serving_report(self) -> RetrievalReport:
+        """Report whether this configured derived index can serve read requests."""
+        status = self.index.status()
+        if not status.exists:
+            return RetrievalReport("lexical", True, status.explanation)
+        return RetrievalReport("lexical", False)
+
     def show(
         self,
         entry_id: str,
@@ -196,6 +208,8 @@ class MemoryRetrieval:
     ) -> MemoryEntryView | None:
         """Return one original body only when it belongs to the selected active namespace."""
         _validate_scope_request(request, current_repo_id)
+        if self.serving_report().degraded:
+            return None
         connection = self._open_reader()
         if connection is None:
             return None
@@ -230,6 +244,8 @@ class MemoryRetrieval:
     ) -> tuple[MemoryWakeupEntry, ...]:
         """Return all active entries in selected namespaces for bounded wakeup assembly."""
         _validate_scope_request(request, current_repo_id)
+        if self.serving_report().degraded:
+            return ()
         connection = self._open_reader()
         if connection is None:
             return ()
@@ -473,9 +489,13 @@ def _citation_from_row(row: Sequence[object]) -> MemoryCitation:
         memory_type,
         content_hash,
         observed_mtime,
-        max(0, (time.time_ns() - observed_mtime) // 1_000_000_000),
+        max(0, (_now_ns() - observed_mtime) // 1_000_000_000),
         promotion_state,
     )
+
+
+def _now_ns() -> int:
+    return time.time_ns()
 
 
 def _available_identity(embedding: MemoryEmbeddingTransport) -> MemoryModelIdentity | None:

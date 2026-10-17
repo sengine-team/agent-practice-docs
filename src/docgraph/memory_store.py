@@ -134,7 +134,7 @@ class MemoryIndex:
             )
         connection = open_memory_connection(self.paths, writable=False)
         try:
-            if not _table_exists(connection, "memory_entries"):
+            if not _base_schema_is_available(connection):
                 return MemoryIndexStatus(
                     False,
                     0,
@@ -726,6 +726,33 @@ def _table_exists(connection: sqlite3.Connection, name: str) -> bool:
         "SELECT 1 FROM sqlite_master WHERE type IN ('table', 'view') AND name=?", (name,)
     ).fetchone()
     return row is not None
+
+
+def _base_schema_is_available(connection: sqlite3.Connection) -> bool:
+    """Check every non-vector table and column required by read-only memory access."""
+    probes = (
+        "SELECT namespace_id, scope, scope_id FROM memory_namespaces LIMIT 0",
+        "SELECT source_id, binding, last_complete_scan_ns, exclusion_count "
+        "FROM memory_source_bindings LIMIT 0",
+        "SELECT entry_id, profile, namespace_id, source_id, source_kind, source_path, "
+        "source_binding, original_text, content_hash, memory_type, trust_level, visibility, "
+        "observed_mtime_ns, last_seen_ns, last_verified, expires_at, frontmatter_json "
+        "FROM memory_entries LIMIT 0",
+        "SELECT entry_id, body FROM memory_fts LIMIT 0",
+        "SELECT chunk_id, entry_id, namespace_id, content_hash, heading, body_hash "
+        "FROM memory_chunk_meta LIMIT 0",
+        "SELECT model_id, revision, dim FROM memory_vec_meta LIMIT 0",
+        "SELECT promotion_id, entry_id, created_ns, state, receipt_json "
+        "FROM memory_promotions LIMIT 0",
+    )
+    try:
+        for probe in probes:
+            connection.execute(probe)
+    except sqlite3.OperationalError as exc:
+        if exc.sqlite_errorcode == sqlite3.SQLITE_ERROR:
+            return False
+        raise
+    return True
 
 
 def _count(connection: sqlite3.Connection, query: str) -> int:

@@ -6,7 +6,6 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, Required, TypedDict
 
-from docgraph.backend import RetrievalReport
 from docgraph.memory_config import load_memory_config, select_memory_profile
 from docgraph.memory_identity import (
     MemoryIdentityError,
@@ -150,7 +149,7 @@ def memory_service(
                 "ok": True,
                 "operation": selected_operation,
                 "packet": asdict(packet),
-                "report": asdict(RetrievalReport("lexical", False)),
+                "report": asdict(retrieval.serving_report()),
             }
         if entry_id is None:
             raise ValueError("memory show requires an entry id")
@@ -159,7 +158,7 @@ def memory_service(
             "ok": True,
             "operation": selected_operation,
             "result": asdict(result) if result else None,
-            "report": asdict(RetrievalReport("lexical", False)),
+            "report": asdict(retrieval.serving_report()),
         }
     except Exception as exc:
         return {
