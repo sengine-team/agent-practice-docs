@@ -1,0 +1,226 @@
+{
+  "schema_version": 1,
+  "captured_at": "2026-10-17T00:05:15Z",
+  "initial_rollout_snapshot": {
+    "schema_version": 1,
+    "version": "0.11.0",
+    "source_commit": "5cab515dcd95542620e55cb4fb51feefc52b157d",
+    "consumer_commit": "7eace9159951217b82940eabdf369b76ac007dae",
+    "wheel_sha256": "00b57ae26f01a82ffe1ba4258c59aef2e504a44e6bcfde6b549f24570889ff19",
+    "owner": {
+      "image_id": "sha256:445a2b7284699eb41c5766b7b302db61d7223f5f4b616d4c55ff6f36dde7cae1",
+      "image_reference": "sha256:445a2b7284699eb41c5766b7b302db61d7223f5f4b616d4c55ff6f36dde7cae1",
+      "health": "healthy",
+      "revision": "5cab515dcd95542620e55cb4fb51feefc52b157d",
+      "restart_policy": "unless-stopped",
+      "gpu_requests": null
+    },
+    "native_mcp": {
+      "tool_count": 35,
+      "memory_tool_count": 7,
+      "operations": [
+        "status",
+        "reindex",
+        "search",
+        "wakeup",
+        "show"
+      ],
+      "search": {
+        "backend": "hybrid",
+        "degraded": false,
+        "degraded_reason": null
+      },
+      "reindex": {
+        "indexed_entries": 0,
+        "reused_entries": 1,
+        "removed_entries": 0
+      },
+      "implicit_repo_scope_rejected": true,
+      "source_sha256_unchanged": "b8c8eecddf63e167a2cf49813b5f8c123c1ecc6c6350a900b4f468c0c3dcc912",
+      "document_index_created": false
+    },
+    "container_mcp": {
+      "tool_count": 35,
+      "memory_tool_count": 7,
+      "operations": [
+        "status",
+        "reindex",
+        "search",
+        "wakeup",
+        "show"
+      ],
+      "search": {
+        "backend": "hybrid",
+        "degraded": false,
+        "degraded_reason": null
+      },
+      "reindex": {
+        "indexed_entries": 0,
+        "reused_entries": 1,
+        "removed_entries": 0
+      },
+      "implicit_repo_scope_rejected": true,
+      "source_sha256_unchanged": "b8c8eecddf63e167a2cf49813b5f8c123c1ecc6c6350a900b4f468c0c3dcc912",
+      "document_index_created": false
+    },
+    "module_fingerprints": {
+      "wheel_modules": 56,
+      "native_exact": true,
+      "container_exact": true,
+      "owner_exact": true
+    },
+    "cli_document_retrieval": {
+      "native": "hybrid",
+      "container": "hybrid",
+      "expected_first": "docs/solar.md"
+    },
+    "remaining": [
+      "Codex/Grok plugin package refresh verification",
+      "fleet and SeriesEngine acceptance",
+      "legacy bridge migration audit",
+      "promotion and remaining roadmap audit",
+      "documentation lifecycle and Obsidian reconciliation",
+      "actual reboot readiness"
+    ]
+  },
+  "promotion_followup": {
+    "source_sha256_unchanged": "b8c8eecddf63e167a2cf49813b5f8c123c1ecc6c6350a900b4f468c0c3dcc912",
+    "consumers": {
+      "native": {
+        "destination": "docs/research/2026-10-17-native-memory-check.md",
+        "output_hash": "d693c6a4f283d1aa0ba8fe9c55c3120d931e50e4d3b4784472ffe4fc47522842",
+        "receipt_id": "e1deb7a2d6ad4851ba17ac9068742beb",
+        "strict_check": "lexical-strict-ok",
+        "idempotent_mcp_replay": true,
+        "anchor_and_evidence_unchanged": true,
+        "active_without_approval_rejected": null,
+        "incorrect_confirmation_rejected_before_publication": null
+      },
+      "container": {
+        "destination": "docs/research/2026-10-17-container-memory-check.md",
+        "output_hash": "dc01b91f55fd61787a8b84c44b46ff69412bc46ef9fa2a149e62b078021027c2",
+        "receipt_id": "7e0b432fe9cc4c7cab09d8a0df0ce247",
+        "strict_check": "lexical-strict-ok",
+        "idempotent_mcp_replay": true,
+        "anchor_and_evidence_unchanged": true,
+        "active_without_approval_rejected": true,
+        "incorrect_confirmation_rejected_before_publication": true
+      }
+    }
+  },
+  "publication": {
+    "assets": [
+      {
+        "apiUrl": "https://api.github.com/repos/sengine-team/docgraph-mcp/releases/assets/648982366",
+        "contentType": "application/octet-stream",
+        "createdAt": "2026-10-16T23:52:12Z",
+        "digest": "sha256:00b57ae26f01a82ffe1ba4258c59aef2e504a44e6bcfde6b549f24570889ff19",
+        "downloadCount": 0,
+        "id": "RA_kwDOTDb5-s4mrq9e",
+        "label": "",
+        "name": "docgraph_mcp-0.11.0-py3-none-any.whl",
+        "size": 222584,
+        "state": "uploaded",
+        "updatedAt": "2026-10-16T23:52:12Z",
+        "url": "https://github.com/sengine-team/docgraph-mcp/releases/download/v0.11.0/docgraph_mcp-0.11.0-py3-none-any.whl"
+      },
+      {
+        "apiUrl": "https://api.github.com/repos/sengine-team/docgraph-mcp/releases/assets/648982364",
+        "contentType": "application/x-gtar",
+        "createdAt": "2026-10-16T23:52:12Z",
+        "digest": "sha256:2f76bd25f8904898c8025312556bcc2a95f64d99c19b6f7053a1a76a36116b7d",
+        "downloadCount": 0,
+        "id": "RA_kwDOTDb5-s4mrq9c",
+        "label": "",
+        "name": "docgraph_mcp-0.11.0.tar.gz",
+        "size": 221332,
+        "state": "uploaded",
+        "updatedAt": "2026-10-16T23:52:12Z",
+        "url": "https://github.com/sengine-team/docgraph-mcp/releases/download/v0.11.0/docgraph_mcp-0.11.0.tar.gz"
+      }
+    ],
+    "tagName": "v0.11.0",
+    "url": "https://github.com/sengine-team/docgraph-mcp/releases/tag/v0.11.0"
+  },
+  "additional_consumer_source": {
+    "series_engine_master": "302861c221d16e52417d7002167ccdb16287d708",
+    "docgraph_development_master": "5fe21ce90f82e4c77b3cf01692af58c3e4b203ab",
+    "runtime_acceptance": "pending"
+  },
+  "fleet_preview": {
+    "profiles": 14,
+    "mounts": 60,
+    "registry_drift": [],
+    "missing_bind_sources": [],
+    "preview_only": true,
+    "runtime_acceptance": "pending"
+  },
+  "ci": {
+    "run": 38982934764,
+    "commit": "cb75cfc5d239f9ab35d7a7bdda2958c8e8b6c562",
+    "conclusion": "success"
+  },
+  "limits": [
+    "Draft promotion only; active approval success remains covered by source tests.",
+    "Null native negative-test fields mean not exercised on that consumer.",
+    "Generic native and container acceptance does not prove fleet-profile rollout or a reboot."
+  ],
+  "rollback_retention": {
+    "owner_backup": "/mnt/tools/docgraph-cpu/rollback-0.11.0-20261016T235310",
+    "owner_image": "sha256:879cf7bf08f15f30ec675df5b929e9484e2885e8683e81912abc918d46539df8",
+    "client_image": "sha256:b4684d0df29c73f498194549481ae8fec1d90028788795e04078ab699a83b3f5",
+    "previous_native_runtime": "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e",
+    "native_activation_backup": "/home/local-user/.local/state/docgraph-host/20261016T235332-1138770",
+    "native_rollback_command": [
+      "/mnt/tools/docgraph-cpu/releases/0.11.0/rollback-host-client.sh",
+      "--rollback",
+      "/home/local-user/.local/state/docgraph-host/20261016T235332-1138770"
+    ],
+    "previous_claude_marketplace": "/mnt/work/projects/docgraph-mcp/dist/local-desktop-0.10.1/claude-local",
+    "previous_claude_plugin_version": "0.10.1+local.local-desktop-20261012",
+    "native_backup_matches_current_activation": true,
+    "retained_file_sha256": {
+      "/mnt/tools/docgraph-cpu/rollback-0.11.0-20261016T235310/.env": "735609f663e1a0f292d4634f5295f0e096fe6a8770489ea78b7de50f6a64f7f2",
+      "/mnt/tools/docgraph-cpu/rollback-0.11.0-20261016T235310/compose.yaml": "c3c0f66ea28dc176dbbd6f3d6e88d240477dbf5130c9434101e70d7de606da1a",
+      "/mnt/tools/docgraph-cpu/rollback-0.11.0-20261016T235310/docgraph-container.before": "047f0d9d18b7150b9abcd022f0fb2467c4d96ec0c1dfdbc402bb1d191947c432",
+      "/mnt/tools/docgraph-cpu/releases/0.11.0/rollback-host-client.sh": "19317f0b603701ae263ab9075848eb19a331d645569eb7238f14a063c74a3f7b",
+      "/home/local-user/.local/state/docgraph-host/20261016T235332-1138770/activation-complete": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+      "/home/local-user/.local/state/docgraph-host/20261016T235332-1138770/after/complete": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+      "/home/local-user/.local/state/docgraph-host/20261016T235332-1138770/after/current-target": "de5d394bffde2b3cec61d6f1edba4c636b06a70e2c98d3e70b297b36c66d241d",
+      "/home/local-user/.local/state/docgraph-host/20261016T235332-1138770/after/docgraph": "c72d15551ae0df5c3521e1cbd69075f344058497078d737b3c007a5f5e197d30",
+      "/home/local-user/.local/state/docgraph-host/20261016T235332-1138770/after/docgraph-host": "b072e56df0671e0caf8f26f7d73a5b26eb66e3a65b6fb63715f5def01d0d1109",
+      "/home/local-user/.local/state/docgraph-host/20261016T235332-1138770/after/docgraph-mcp": "82ff9f1a6952806ff1ea13057ad7fc04ab6e9f9494ec22a4f6af5071265e1422",
+      "/home/local-user/.local/state/docgraph-host/20261016T235332-1138770/before/complete": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+      "/home/local-user/.local/state/docgraph-host/20261016T235332-1138770/before/current-target": "f28b832d74fefa0e98fc01df6b787d285617c570a6b3e37a7ab48674e588bbc6",
+      "/home/local-user/.local/state/docgraph-host/20261016T235332-1138770/before/docgraph": "c72d15551ae0df5c3521e1cbd69075f344058497078d737b3c007a5f5e197d30",
+      "/home/local-user/.local/state/docgraph-host/20261016T235332-1138770/before/docgraph-host": "b072e56df0671e0caf8f26f7d73a5b26eb66e3a65b6fb63715f5def01d0d1109",
+      "/home/local-user/.local/state/docgraph-host/20261016T235332-1138770/before/docgraph-mcp": "82ff9f1a6952806ff1ea13057ad7fc04ab6e9f9494ec22a4f6af5071265e1422"
+    },
+    "live_restore_executed": false,
+    "restore_regression_tests_passed": true,
+    "active_runtime_manifest": "/mnt/tools/docgraph-cpu/releases/0.11.0/active-runtime.sha256",
+    "active_runtime_manifest_sha256": "767af9379a7b6d8fd805392a556e6e89125dd06fe40127c41889cdd1d33dd570",
+    "retained_rollback_manifest": "/mnt/tools/docgraph-cpu/releases/0.11.0/retained-rollback.sha256",
+    "retained_rollback_manifest_sha256": "47ab328061da7e529829d99c15a85f696c29916fc37cd9fac7b3711b3a8d2ebe"
+  },
+  "owner_embedding_observation": {
+    "dimension": 1024,
+    "running": true,
+    "status": {
+      "state": "ready",
+      "resident": true,
+      "device": "cpu",
+      "protocol": "4",
+      "model_revision": "5617a9f61b028005a4858fdac845db406aefb181",
+      "schema_version": 1
+    }
+  },
+  "socket_mount_observation": {
+    "unit": "run-docgraph\\x2dembed\\x2ddaemon.mount",
+    "active_state": "active",
+    "unit_file_state": "enabled",
+    "mountpoint_exists": true,
+    "read_only": true,
+    "actual_reboot_executed": false
+  }
+}

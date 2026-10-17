@@ -32,6 +32,16 @@ Finish the remaining Docgraph roadmap and verify each requirement against curren
 
 Build on the current graph, lexical/vector retrieval, shared embedding daemon and governed Markdown. Keep live document retrieval separate from raw memory and historical content. Source integration, release publication, installed packages and loaded processes need separate evidence.
 
+Release 0.11.0 is published from `5cab515`. Consumer pins `7eace91` are merged remotely.
+
+The native host, shared CPU owner, and generic container client are installed and pass the [runtime acceptance checks](../research/data/2026-10-16-0.11-runtime-acceptance.json), including scoped memory and invented draft promotion.
+
+Fleet-profile acceptance, installed active-promotion success, and the final requirement audit remain open.
+
+### Earlier implementation checkpoints
+
+These paragraphs record the implementation state before the release above.
+
 Execution began at master commit `6e7fde8`. The verified source baseline through `2f4a416` includes the memory configuration/import foundation, private scoped index and retrieval core, external file-URI analysis, configured abandonment subject paths, and benchmark tools. Its serial suite passed 1,406 tests, with three semantic tests skipped. Matching CLI/MCP operations in source provide memory status, reindex, search, show, and bounded cited wakeup.
 
 Isolated integration checkpoint `019c86a` combines reviewed promotion, the experimental daemon provider, and production-sized vector-failure tests. Its selected synthetic gate passed 59 tests. Final serial integration testing remains open. These features are not yet in master or installed. CPU deployment history is merged. The changed source behavior is not deployed. The installed 0.10.1 host runtime still uses the older nullable-reason envelope and skips file-URI analysis.
@@ -83,7 +93,7 @@ Isolated integration checkpoint `019c86a` combines reviewed promotion, the exper
 - [ ] Inspect the current household ranked-request problem within an explicit governance-document scope; preserve record roots and existing vectors.
 - [x] Resolve cross-repository link representation with a sibling fixture and navigation/integrity evidence. The accepted decision keeps graphs separate and uses portable HTTPS where available. It requires actual opener verification before using a file URI. The parser fix is merged; installed consumers still need the new release.
 - [x] Complete the cache-lock probe, host cleanup-worker check and real-prune/restart proof, preserving active workloads. The [October 16 verification](../issues/2026-10-12-local-desktop-docgraph-setup.md#shared-cache-prune-and-installed-mcp-restart-on-2026-10-16) records a normal 111.9 GiB prune, an acquired and released exclusive lock, and successful fresh installed MCP hybrid retrieval. No cleanup service is installed, and no scheduled worker was added.
-- [ ] Verify current agentic-docs-maintainer launch configuration and status-tray integration instead of relying on August observations.
+- [ ] Verify current agentic-docs-maintainer launch configuration and status-tray integration instead of relying on August observations. Reviewed SeriesEngine and Docgraph development-client source fixes are merged remotely at `302861c` and `5fe21ce`. Live profile acceptance remains open. All 14 maintained profiles resolve in the private rollout preview.
 - [x] Verify deployed pins, paths and launchers against their maintained source without overwriting unrelated shared-devtools edits. The [October 16 audit](../issues/2026-10-12-local-desktop-docgraph-setup.md#installed-source-and-launcher-fingerprints-on-2026-10-16) confirms all three native launcher byte matches, the pinned wheel digest, and all 44 installed Python files in both the native host client and CPU owner container. This verifies the installed 0.10.1 baseline; the legacy updater, other consumer checks and Task 6 rollout remain open.
 
 ## Task 3 — Resolve memory and historical-retrieval work
@@ -95,8 +105,8 @@ Isolated integration checkpoint `019c86a` combines reviewed promotion, the exper
 **Steps:**
 
 - [x] Resolve memory profile identity, repo identity/storage, import formats and evidence requirements in the memory V1 design.
-- [x] Write and review the memory V1 spec, then record an accepted spec or explicit build decision before implementation. The October 16 design records the reviewed build decision; implementation remains open.
-- [ ] Deliver the accepted scoped V1 requirements: read-only source indexing; search/show/status/reindex; bounded cited wakeup; promotion plan/apply; shared semantic core; separate memory tables. The foundation is merged at `c147412` and private index/retrieval core at `f553efd`. Sixteen dedicated core tests pass. Five public CLI/MCP operations and bounded cited wakeup are merged at `f3754d9`, with real transport payload and scope tests. Promotion is implemented and reviewed at feature commit `50fd821`, with 367 parent-scoped tests passed. It is combined in `019c86a` but awaits the full serial gate before master integration and deployment.
+- [x] Write and review the memory V1 spec, then record an accepted spec or explicit build decision before implementation. The October 16 design records the reviewed build decision. Implementation is in 0.11.0; the final acceptance audit remains open.
+- [ ] Deliver the accepted scoped V1 requirements: read-only source indexing; search/show/status/reindex; bounded cited wakeup; promotion plan/apply; shared semantic core; separate memory tables. The foundation is merged at `c147412` and private index/retrieval core at `f553efd`. Sixteen dedicated core tests pass. Five public CLI/MCP operations and bounded cited wakeup are merged at `f3754d9`, with real transport payload and scope tests. Promotion was implemented and reviewed at feature commit `50fd821`, with 367 parent-scoped tests passed, then combined in `019c86a` before final integration. Release 0.11.0 now includes that source and passed the full serial gate. Installed generic native and container clients pass scoped recall and draft promotion; the complete V1 acceptance audit remains open.
 - [ ] Preserve the V1 exclusions: no automatic conversation capture, second graph engine or unsolicited memory writes.
 - [ ] Resolve Git history ref scope, changed snapshots versus full presence, cost limits, unreachable objects, garbage collection and deleted-content privacy before implementation.
 - [x] Determine whether the history proposal's conditional product goal is active under the owner's roadmap request. The [scope decision](../decisions/2026-10-16-conditional-document-history.md) preserves the original research condition. History implementation remains deferred until an explicit product decision adopts document-evolution queries as a product goal; it is not implemented. The design questions above remain prerequisites for that future build.
@@ -113,7 +123,7 @@ Isolated integration checkpoint `019c86a` combines reviewed promotion, the exper
 - [ ] Compare the named reranking candidates against added latency on this corpus.
 - [ ] Compare Qwen3-Embedding-0.6B and EmbeddingGemma-300M against bge-m3, with and without reranking.
 - [ ] Test the proposed torch-free backend for quality, memory, startup and installation cost.
-- [ ] Record measured decisions. Deploy replacements only when the evidence supports them; preserve valid negative results.
+- [x] Record measured decisions. The [measured retrieval decision](../decisions/2026-10-16-retain-bge-cpu-retrieval.md) retains bge-m3 on CPU without default reranking. Negative calibrations remain preserved. The remaining Task 4 comparison and verification criteria stay open; declining deployment does not close them.
 
 ## Task 5 — Reconcile every remaining proposal and conditional defect
 
@@ -137,11 +147,63 @@ Isolated integration checkpoint `019c86a` combines reviewed promotion, the exper
 
 **Steps:**
 
-- [ ] Run the full serial gate and required independent review on final source.
-- [ ] Publish a new immutable version with a rollback for the search and writing response changes.
-- [ ] Update consumer version, commit and artifact digest pins together.
-- [ ] Install through the actual service owners and verify loaded version/fingerprint plus real retrieval per consumer.
-- [ ] Verify persistence and cache reuse without deleting existing indexes or starting private model owners.
+- [x] Run the full serial gate and required independent review on final source. The local serial suite passed 1,515 tests, with all three opt-in model tests passing separately. GitHub CI passed at `cb75cfc`. That commit adds only explicit test-fixture Git identity to the release source.
+- [x] Publish a new immutable version with a rollback for the search and writing response changes. Release 0.11.0 publishes the exact wheel and source archive from `5cab515`; prior runtime and owner configuration remain retained.
+- [x] Update consumer version, commit and artifact digest pins together. Shared-devtools remote master contains pin commit `7eace91`.
+- [ ] Install through the actual service owners and verify loaded version/fingerprint plus real retrieval per consumer. The native host, shared CPU owner, Claude registration, and generic container client are updated. All 56 installed Python modules match the wheel in each runtime. Fresh native/container MCP retrieval passed. Fleet-profile and remaining plugin acceptance stay open.
+- [ ] Verify persistence and cache reuse without deleting existing indexes or starting private model owners. Installed native/container memory reindex reused the existing entry, and promotion replay returned the same committed receipt. Broader document-cache and consumer persistence verification remain open.
+
+### Roll back the host and CPU owner
+
+The [runtime receipt](../research/data/2026-10-16-0.11-runtime-acceptance.json) records the retained 0.10.1 images, runtime, configuration and launcher hashes. Its native backup matches the current activation. Automated restoration tests passed. A live downgrade was not run.
+
+1. Coordinate new client launches and verify the retained hashes and image IDs in the receipt. Stop if the current launchers no longer match the native activation backup; the rollback installer refuses intervening edits. Check the active-file manifest and preserve the current owner files and container launcher before changing anything:
+
+   ```bash
+   set -euo pipefail
+   sha256sum -c /mnt/tools/docgraph-cpu/releases/0.11.0/retained-rollback.sha256
+   sha256sum -c /mnt/tools/docgraph-cpu/releases/0.11.0/active-runtime.sha256
+   active_backup=$(mktemp -d /mnt/tools/docgraph-cpu/before-rollback.XXXXXX)
+   cp -a -- /mnt/tools/docgraph-cpu/.env /mnt/tools/docgraph-cpu/compose.yaml /home/local-user/.local/bin/docgraph-container "$active_backup/"
+   printf '%s\n' "$active_backup" > /mnt/tools/docgraph-cpu/rollback-0.11.0-20261016T235310/active-backup.path
+   ```
+
+2. Restore the prior Claude marketplace and plugin using the commands below. Preserve the prior enabled state recorded by the update transaction.
+
+   ```sh
+   claude --setting-sources user plugin marketplace add /mnt/work/projects/docgraph-mcp/dist/local-desktop-0.10.1/claude-local --scope user
+   claude --setting-sources user plugin marketplace update docgraph-local
+   claude --setting-sources user plugin update docgraph@docgraph-local --scope user
+   ```
+
+3. Restore the previous native runtime and its three launchers with the retained standalone installer:
+
+   ```sh
+   /mnt/tools/docgraph-cpu/releases/0.11.0/rollback-host-client.sh --rollback /home/local-user/.local/state/docgraph-host/20261016T235332-1138770
+   ```
+
+4. Restore the prior container launcher and CPU-owner configuration. Stage each file before replacing its active path:
+
+   ```bash
+   set -euo pipefail
+   active_backup=$(cat /mnt/tools/docgraph-cpu/rollback-0.11.0-20261016T235310/active-backup.path)
+   test -d "$active_backup"
+   sha256sum -c /mnt/tools/docgraph-cpu/releases/0.11.0/retained-rollback.sha256
+   sha256sum -c /mnt/tools/docgraph-cpu/releases/0.11.0/active-runtime.sha256
+   cmp /mnt/tools/docgraph-cpu/.env "$active_backup/.env"
+   cmp /mnt/tools/docgraph-cpu/compose.yaml "$active_backup/compose.yaml"
+   cmp /home/local-user/.local/bin/docgraph-container "$active_backup/docgraph-container"
+   rollback=/mnt/tools/docgraph-cpu/rollback-0.11.0-20261016T235310
+   install -m 755 "$rollback/docgraph-container.before" /home/local-user/.local/bin/docgraph-container.rollback
+   mv -T /home/local-user/.local/bin/docgraph-container.rollback /home/local-user/.local/bin/docgraph-container
+   for name in .env compose.yaml; do
+       install -m 644 "$rollback/$name" "/mnt/tools/docgraph-cpu/$name.rollback"
+       mv -T "/mnt/tools/docgraph-cpu/$name.rollback" "/mnt/tools/docgraph-cpu/$name"
+   done
+   docker compose --project-name docgraph-cpu --project-directory /mnt/tools/docgraph-cpu -f /mnt/tools/docgraph-cpu/compose.yaml up -d --wait --wait-timeout 300
+   ```
+
+5. Verify loaded 0.10.1 versions and fresh CLI/MCP hybrid fixture retrieval. Existing sessions need fresh processes to load the restored code. This procedure covers the current host and generic container paths; a later fleet rollout needs its own per-profile rollback records.
 
 ## Task 7 — Close the documentation and roadmap audit
 

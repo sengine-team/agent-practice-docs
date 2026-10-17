@@ -22,6 +22,28 @@ Level: I1
 
 ## What matters now
 
+Docgraph 0.11.0 is published and installed in the native host client, shared CPU embedding owner and container client. The release uses source `5cab515` and consumer pins `7eace91`. The [runtime acceptance receipt](../research/data/2026-10-16-0.11-runtime-acceptance.json) records the published artifact digests, exact installed-module matches and real retrieval results. The CPU owner is healthy and retains the same bge-m3 revision. Previous runtime and configuration copies remain available for rollback.
+
+Release validation passed on `cb75cfc`. That commit adds an explicit Git identity to a test fixture that failed on GitHub while passing locally. Product source, version and lockfile match the immutable release tag. GitHub CI passed. The final local serial suite passed 1,515 tests, and all three opt-in model tests passed separately.
+
+Fresh native and container MCP processes expose 35 tools, including seven memory operations. Both passed scoped user-memory recall, unchanged-entry reuse and source-immutability checks outside Git. Native CLI and both MCP paths also passed invented draft promotion with strict publication and stable receipts on replay. The container rejected active promotion without approval and an incorrect confirmation digest before publication. These checks cover the generic clients; they do not establish fleet-profile acceptance or a successful active promotion through an installed client.
+
+The reviewed SeriesEngine client fix is on its remote master at `302861c`. The Docgraph development-container client fix is on its remote master at `5fe21ce`.
+
+A private mount table resolves all 14 maintained fleet profiles and 60 mounts without registry drift or missing bind sources. The rollout preview passes.
+
+Those profile runtimes remain unverified. Their primary working trees contain unrelated edits, and no fleet container was started for these checks.
+
+Continue the [roadmap](../plans/2026-10-16-roadmap-completion.md): verify the remaining plugin and fleet consumers, household latency and opener behavior, model-evaluation requirements, documentation lifecycle, and Obsidian state.
+
+Reboot readiness remains unverified beyond the enabled socket mount and the owner's restart policy.
+
+Keep bge-m3 on CPU without default reranking under the [measured decision](../decisions/2026-10-16-retain-bge-cpu-retrieval.md).
+
+### Earlier integration and candidate checkpoints
+
+The following paragraphs preserve earlier verification states. Their installation and publication statements describe those checkpoints, not the current rollout above.
+
 Local master contains the reviewed roadmap implementation at `1816b4d`, byte-identical to tested integration `222b18e`. The final serial gate passed 1,515 tests with three opt-in semantic skips. All three real-model opt-in tests passed separately. Lint, formatting, types, and both focused source reviews passed. Earlier baseline `2f4a416` passed 1,406 tests with three semantic skips. The installed host and CPU runtime remain 0.10.1. Source integration is not a release or fleet rollout.
 
 The private memory core now indexes declared Markdown sources. It provides scoped internal search, show, and status operations. It shares vector and fusion helpers with document retrieval. Its 16 dedicated tests cover namespace flooding, source rebinding, embedding failures, atomic model rebuilds, writer locking, and committed reader snapshots. Five matching CLI/MCP operations are merged at `f3754d9`: status, reindex, search, show, and bounded cited wakeup. Real CLI and MCP tests verify their payloads, scope, and error responses.

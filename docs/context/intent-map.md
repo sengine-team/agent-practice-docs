@@ -30,6 +30,20 @@ proof that the remaining work is finished.
 
 ### Verified source checkpoint on 2026-10-16
 
+The 0.11.0 release is published and installed in the native host, shared CPU owner and generic container client. The [runtime receipt](../research/data/2026-10-16-0.11-runtime-acceptance.json) proves matching packaged modules, fresh 35-tool MCP catalogs, hybrid retrieval, scoped memory reuse and invented draft promotion. Native and container MCP replay returned stable promotion receipts. Active promotion success through an installed client, fleet-profile acceptance and the remaining V1 audit stay open.
+
+The consumer pin commit is `7eace91`. Reviewed SeriesEngine and Docgraph development-client fixes are on their remote masters at `302861c` and `5fe21ce`.
+
+The 14-profile rollout preview passes against a private table derived from the maintained registry. This verifies resolution, not live profile installation.
+
+Existing primary edits and long-lived agent sessions remain preserved.
+
+Continue the execution plan through the remaining consumer checks, model-evaluation audit, lifecycle work, and Obsidian reconciliation.
+
+#### Earlier source evidence
+
+The following paragraphs record the source and candidate checkpoints before publication.
+
 The accepted [memory V1 design](../specs/2026-10-16-scoped-memory-v1.md) has a reviewed source implementation on master at `1816b4d`. Its private indexing and retrieval core, five matching CLI/MCP operations, and bounded cited wakeup are merged through `f3754d9`. Evidence-backed promotion is implemented, reviewed, and merged. Candidate `f9ec366` passed [packaged CLI/MCP fixture checks](../research/data/2026-10-16-packaged-memory-acceptance.json), including strict publication, repeated receipts, fresh-process persistence, and exact vector reuse. The final serial gate passed 1,515 tests with three opt-in skips. Master integration is complete. All three real-model opt-in tests passed separately. Production rollout and the remaining V1 acceptance audit stay open. No automatic memory capture or source rewriting was added.
 
 The [retrieval baseline](../research/2026-10-16-real-corpus-retrieval-baseline.md) has 40 reviewed pooled queries, a fresh CPU run and exact raw/public hybrid replay. Its labels remain provisional. The named corpus comparisons and bounded experimental daemon serving trials are recorded. The [measured replacement decision](../decisions/2026-10-16-retain-bge-cpu-retrieval.md) keeps the existing CPU owner and declines default reranking or a runtime/model replacement for this run. Task 4 remains active for its remaining comparison and verification criteria. Installed runtime is still 0.10.1.
