@@ -222,5 +222,606 @@
     "mountpoint_exists": true,
     "read_only": true,
     "actual_reboot_executed": false
+  },
+  "later_acceptance": {
+    "captured_at": "2026-10-17T00:40:46.621558+00:00",
+    "initial_sections_are_historical_checkpoints": true,
+    "active_memory_promotion": {
+      "native": {
+        "runtime": "installed native 0.11.0",
+        "fixture": "/mnt/work/.docgraph-memory-promotion-0.11.0/native-active",
+        "synthetic_approval_only": true,
+        "source_anchor_evidence_approval_unchanged": true,
+        "output_matches_plan": true,
+        "receipt": {
+          "receipt_id": "853bdb240bb547f3b0bf92af5d2f1ee1",
+          "plan_digest": "bf3697a08fd7b5bce30db272acabfde997faa8af0a43a1c270ca001bf8c9df5b",
+          "destination": "docs/research/2026-10-17-native-active-memory-check.md",
+          "output_hash": "b5e09c705a490c6cf8e7131d54c739422b3791ff540815836aad228d0dd49e7e",
+          "source_hash": "b8c8eecddf63e167a2cf49813b5f8c123c1ecc6c6350a900b4f468c0c3dcc912",
+          "evidence": [
+            {
+              "path": "docs/evidence.md",
+              "sha256": "662d6fd677f03bfe1fc7ae998fdf736a96274b066aa172e598fc08a6587eeaee"
+            }
+          ],
+          "approval_hash": "b901e432f47bfb1566201434e9fd95052004e68dae1d709d2769e67413c19300",
+          "check_result": "lexical-strict-ok",
+          "committed_ns": 1792196467059314970
+        },
+        "idempotent_mcp_replay": true
+      },
+      "container": {
+        "runtime": "installed container 0.11.0 MCP",
+        "fixture": "/mnt/work/.docgraph-memory-promotion-0.11.0/container-active",
+        "synthetic_approval_only": true,
+        "source_anchor_evidence_approval_unchanged": true,
+        "output_matches_plan": true,
+        "idempotent_replay": true,
+        "receipt": {
+          "receipt_id": "e8f755d82e4e4b19b3764a401e6cc1d3",
+          "plan_digest": "17eeed7413710f49fef526cb367ae80bdaf3e41adf515c34dc95cb9686929260",
+          "destination": "docs/research/2026-10-17-container-active-memory-check.md",
+          "output_hash": "872b004f55bf9c99454a48b1d8b5eb4a1adc11a67bf7077c4618f9745106a270",
+          "source_hash": "b8c8eecddf63e167a2cf49813b5f8c123c1ecc6c6350a900b4f468c0c3dcc912",
+          "evidence": [
+            {
+              "path": "docs/evidence.md",
+              "sha256": "662d6fd677f03bfe1fc7ae998fdf736a96274b066aa172e598fc08a6587eeaee"
+            }
+          ],
+          "approval_hash": "b14344481af845f3b32713db468b21bd855cab30db1e8526219efd363e9fa3ee",
+          "check_result": "lexical-strict-ok",
+          "committed_ns": 1792196510846404292
+        }
+      }
+    },
+    "codex_installed_plugin": {
+      "version": "0.11.0+local.5cab515dcd95542620e55cb4fb51feefc52b157d",
+      "tools": 35,
+      "memory_tools": 7,
+      "old_cache_preserved": true,
+      "fresh_installed_manifest_started": true,
+      "grok_docgraph_enabled": false,
+      "hybrid_retrieval_healthy": true,
+      "expected_fixture_first": true,
+      "old_cache_installer_removal_restored": true
+    },
+    "grok_host_docgraph_registration_present": false,
+    "controlled_fleet": {
+      "profile_count": 14,
+      "acceptance_scope": "controlled CPU-only profile containers; lifecycle hooks skipped",
+      "profiles": [
+        {
+          "profile": "agent-plugins",
+          "container_id": "9f473e8bc752ac7b2599705eb695a54109c1c2f1d2a1dedc3e8b9ed31cd54722",
+          "version": "0.11.0",
+          "exact_published_wheel_modules": 56,
+          "torch_present": false,
+          "mcp_tools": 35,
+          "memory_tools": 7,
+          "registered_cpu_connect_only": true,
+          "host_binaries_present": {
+            "claude": false,
+            "codex": false,
+            "grok": false
+          },
+          "semantic_index_and_hybrid_retrieval_healthy": true,
+          "synthetic_memory_adapters": [
+            "claude-markdown",
+            "codex-markdown"
+          ],
+          "scoped_user_memory_hybrid_hits": 2,
+          "bounded_cited_wakeup_items": 2,
+          "unchanged_memory_reused": 2,
+          "implicit_repo_scope_rejected": true,
+          "source_hashes_unchanged": {
+            "claude": "8b59d4b9692d10b8217b3e252dbbe93ab09e0374f94cfaedb1f55f2551ddf97e",
+            "codex": "c0b1cae010aee8dd62f0b732cb78d1e324e3c960fa0b5fabcec58df3b785350b"
+          },
+          "private_database_mode": "0600",
+          "separate_memory_tables_no_document_index": true,
+          "controlled_override": true,
+          "normal_profile_boot": "unverified",
+          "consumer_source_commit": "7eace9159951217b82940eabdf369b76ac007dae",
+          "test_container_stopped_after_acceptance": true,
+          "image_id": "sha256:60665d2355bd7c50d6761e86563fca4e4187f131355b6a1961d224eac752ee35",
+          "gpu_requests": null
+        },
+        {
+          "profile": "coding-bot",
+          "container_id": "d000e7102e2fc4a1946ac1f0051cd2d12c11d124569cb3ea23ed795a3c9e9630",
+          "version": "0.11.0",
+          "exact_published_wheel_modules": 56,
+          "torch_present": false,
+          "mcp_tools": 35,
+          "memory_tools": 7,
+          "registered_cpu_connect_only": true,
+          "host_binaries_present": {
+            "claude": false,
+            "codex": false,
+            "grok": false
+          },
+          "semantic_index_and_hybrid_retrieval_healthy": true,
+          "synthetic_memory_adapters": [
+            "claude-markdown",
+            "codex-markdown"
+          ],
+          "scoped_user_memory_hybrid_hits": 2,
+          "bounded_cited_wakeup_items": 2,
+          "unchanged_memory_reused": 2,
+          "implicit_repo_scope_rejected": true,
+          "source_hashes_unchanged": {
+            "claude": "8b59d4b9692d10b8217b3e252dbbe93ab09e0374f94cfaedb1f55f2551ddf97e",
+            "codex": "c0b1cae010aee8dd62f0b732cb78d1e324e3c960fa0b5fabcec58df3b785350b"
+          },
+          "private_database_mode": "0600",
+          "separate_memory_tables_no_document_index": true,
+          "controlled_override": true,
+          "normal_profile_boot": "unverified",
+          "consumer_source_commit": "7eace9159951217b82940eabdf369b76ac007dae",
+          "test_container_stopped_after_acceptance": true,
+          "image_id": "sha256:5a5393d0658ebfe45c7d4864ab81324e43eacd4489935d8aa5033cc1c347db87",
+          "gpu_requests": null
+        },
+        {
+          "profile": "colony",
+          "container_id": "dd40ce18ba16d4b4d91049e1f3b9158f143aea0b3cd7a45c657def51f3f51775",
+          "version": "0.11.0",
+          "exact_published_wheel_modules": 56,
+          "torch_present": false,
+          "mcp_tools": 35,
+          "memory_tools": 7,
+          "registered_cpu_connect_only": true,
+          "host_binaries_present": {
+            "claude": false,
+            "codex": false,
+            "grok": false
+          },
+          "semantic_index_and_hybrid_retrieval_healthy": true,
+          "synthetic_memory_adapters": [
+            "claude-markdown",
+            "codex-markdown"
+          ],
+          "scoped_user_memory_hybrid_hits": 2,
+          "bounded_cited_wakeup_items": 2,
+          "unchanged_memory_reused": 2,
+          "implicit_repo_scope_rejected": true,
+          "source_hashes_unchanged": {
+            "claude": "8b59d4b9692d10b8217b3e252dbbe93ab09e0374f94cfaedb1f55f2551ddf97e",
+            "codex": "c0b1cae010aee8dd62f0b732cb78d1e324e3c960fa0b5fabcec58df3b785350b"
+          },
+          "private_database_mode": "0600",
+          "separate_memory_tables_no_document_index": true,
+          "controlled_override": true,
+          "normal_profile_boot": "unverified",
+          "consumer_source_commit": "7eace9159951217b82940eabdf369b76ac007dae",
+          "test_container_stopped_after_acceptance": true,
+          "image_id": "sha256:2b1a1a76ba847c5bb5b6e33b4eb4ad86e7c2e910df6301641f8210159edea0e5",
+          "gpu_requests": null
+        },
+        {
+          "profile": "docgraph",
+          "container_id": "1a26114716b46d2fdc022cbc8303e09266324c447e9ef31c3a75545def7e2c20",
+          "version": "0.11.0",
+          "exact_published_wheel_modules": 56,
+          "torch_present": false,
+          "mcp_tools": 35,
+          "memory_tools": 7,
+          "registered_cpu_connect_only": true,
+          "host_binaries_present": {
+            "claude": true,
+            "codex": true,
+            "grok": true
+          },
+          "semantic_index_and_hybrid_retrieval_healthy": true,
+          "synthetic_memory_adapters": [
+            "claude-markdown",
+            "codex-markdown"
+          ],
+          "scoped_user_memory_hybrid_hits": 2,
+          "bounded_cited_wakeup_items": 2,
+          "unchanged_memory_reused": 2,
+          "implicit_repo_scope_rejected": true,
+          "source_hashes_unchanged": {
+            "claude": "8b59d4b9692d10b8217b3e252dbbe93ab09e0374f94cfaedb1f55f2551ddf97e",
+            "codex": "c0b1cae010aee8dd62f0b732cb78d1e324e3c960fa0b5fabcec58df3b785350b"
+          },
+          "private_database_mode": "0600",
+          "separate_memory_tables_no_document_index": true,
+          "controlled_override": true,
+          "normal_profile_boot": "unverified",
+          "consumer_source_commit": "7eace9159951217b82940eabdf369b76ac007dae",
+          "test_container_stopped_after_acceptance": true,
+          "image_id": "sha256:1ebaf8ccfe9f8160096f7e2591c384358a669c4c2b9d293a454a6cd60c900624",
+          "gpu_requests": null
+        },
+        {
+          "profile": "image-opt",
+          "container_id": "8d333d7e62065ca8afa7edc9b416b6c8be6bcf0b748e00d68e9f99a63c54490e",
+          "version": "0.11.0",
+          "exact_published_wheel_modules": 56,
+          "torch_present": false,
+          "mcp_tools": 35,
+          "memory_tools": 7,
+          "registered_cpu_connect_only": true,
+          "host_binaries_present": {
+            "claude": false,
+            "codex": false,
+            "grok": false
+          },
+          "semantic_index_and_hybrid_retrieval_healthy": true,
+          "synthetic_memory_adapters": [
+            "claude-markdown",
+            "codex-markdown"
+          ],
+          "scoped_user_memory_hybrid_hits": 2,
+          "bounded_cited_wakeup_items": 2,
+          "unchanged_memory_reused": 2,
+          "implicit_repo_scope_rejected": true,
+          "source_hashes_unchanged": {
+            "claude": "8b59d4b9692d10b8217b3e252dbbe93ab09e0374f94cfaedb1f55f2551ddf97e",
+            "codex": "c0b1cae010aee8dd62f0b732cb78d1e324e3c960fa0b5fabcec58df3b785350b"
+          },
+          "private_database_mode": "0600",
+          "separate_memory_tables_no_document_index": true,
+          "controlled_override": true,
+          "normal_profile_boot": "unverified",
+          "consumer_source_commit": "7eace9159951217b82940eabdf369b76ac007dae",
+          "test_container_stopped_after_acceptance": true,
+          "image_id": "sha256:22a8986e2c8dd6ccdad4193f7318cf21b5935c67f3c9a38bdd80e7cafb56e414",
+          "gpu_requests": null
+        },
+        {
+          "profile": "linux-3p",
+          "container_id": "eab3bbf056bb61bb9b390cf8269ce14abf6f81ba9f23212157e45c91a46b04e0",
+          "version": "0.11.0",
+          "exact_published_wheel_modules": 56,
+          "torch_present": false,
+          "mcp_tools": 35,
+          "memory_tools": 7,
+          "registered_cpu_connect_only": true,
+          "host_binaries_present": {
+            "claude": false,
+            "codex": false,
+            "grok": false
+          },
+          "semantic_index_and_hybrid_retrieval_healthy": true,
+          "synthetic_memory_adapters": [
+            "claude-markdown",
+            "codex-markdown"
+          ],
+          "scoped_user_memory_hybrid_hits": 2,
+          "bounded_cited_wakeup_items": 2,
+          "unchanged_memory_reused": 2,
+          "implicit_repo_scope_rejected": true,
+          "source_hashes_unchanged": {
+            "claude": "8b59d4b9692d10b8217b3e252dbbe93ab09e0374f94cfaedb1f55f2551ddf97e",
+            "codex": "c0b1cae010aee8dd62f0b732cb78d1e324e3c960fa0b5fabcec58df3b785350b"
+          },
+          "private_database_mode": "0600",
+          "separate_memory_tables_no_document_index": true,
+          "controlled_override": true,
+          "normal_profile_boot": "unverified",
+          "consumer_source_commit": "7eace9159951217b82940eabdf369b76ac007dae",
+          "test_container_stopped_after_acceptance": true,
+          "image_id": "sha256:8dfd94f3d6907471595c665c11dc04018e4f5940709c23203cf12f8ef4750929",
+          "gpu_requests": null
+        },
+        {
+          "profile": "pd-suite",
+          "container_id": "c01fceee1789b35ababc4202c3f7fbae21486f0a62db317780b33f5503229cfd",
+          "version": "0.11.0",
+          "exact_published_wheel_modules": 56,
+          "torch_present": false,
+          "mcp_tools": 35,
+          "memory_tools": 7,
+          "registered_cpu_connect_only": true,
+          "host_binaries_present": {
+            "claude": false,
+            "codex": false,
+            "grok": false
+          },
+          "semantic_index_and_hybrid_retrieval_healthy": true,
+          "synthetic_memory_adapters": [
+            "claude-markdown",
+            "codex-markdown"
+          ],
+          "scoped_user_memory_hybrid_hits": 2,
+          "bounded_cited_wakeup_items": 2,
+          "unchanged_memory_reused": 2,
+          "implicit_repo_scope_rejected": true,
+          "source_hashes_unchanged": {
+            "claude": "8b59d4b9692d10b8217b3e252dbbe93ab09e0374f94cfaedb1f55f2551ddf97e",
+            "codex": "c0b1cae010aee8dd62f0b732cb78d1e324e3c960fa0b5fabcec58df3b785350b"
+          },
+          "private_database_mode": "0600",
+          "separate_memory_tables_no_document_index": true,
+          "controlled_override": true,
+          "normal_profile_boot": "unverified",
+          "consumer_source_commit": "7eace9159951217b82940eabdf369b76ac007dae",
+          "test_container_stopped_after_acceptance": true,
+          "image_id": "sha256:7f7a1a8ff9352f43d1fe5f680a70cc7c9364855e22386813a7b5f90460541c42",
+          "gpu_requests": null
+        },
+        {
+          "profile": "pgdp-work",
+          "container_id": "b5df665578b14f245ac5de898868a9c19dbddb3604b8bcfd7e715c927ce188d6",
+          "version": "0.11.0",
+          "exact_published_wheel_modules": 56,
+          "torch_present": false,
+          "mcp_tools": 35,
+          "memory_tools": 7,
+          "registered_cpu_connect_only": true,
+          "host_binaries_present": {
+            "claude": false,
+            "codex": false,
+            "grok": false
+          },
+          "semantic_index_and_hybrid_retrieval_healthy": true,
+          "synthetic_memory_adapters": [
+            "claude-markdown",
+            "codex-markdown"
+          ],
+          "scoped_user_memory_hybrid_hits": 2,
+          "bounded_cited_wakeup_items": 2,
+          "unchanged_memory_reused": 2,
+          "implicit_repo_scope_rejected": true,
+          "source_hashes_unchanged": {
+            "claude": "8b59d4b9692d10b8217b3e252dbbe93ab09e0374f94cfaedb1f55f2551ddf97e",
+            "codex": "c0b1cae010aee8dd62f0b732cb78d1e324e3c960fa0b5fabcec58df3b785350b"
+          },
+          "private_database_mode": "0600",
+          "separate_memory_tables_no_document_index": true,
+          "controlled_override": true,
+          "normal_profile_boot": "unverified",
+          "consumer_source_commit": "7eace9159951217b82940eabdf369b76ac007dae",
+          "test_container_stopped_after_acceptance": true,
+          "image_id": "sha256:bdb2ce432bd2551ab759f3e526a3e286197d0250449d0cf5cb3392f58da65946",
+          "gpu_requests": null
+        },
+        {
+          "profile": "public-domain-mirror-tool",
+          "container_id": "cc6a4104d2ea4e4b6cfff0b1a99602b78b9f5b43117f7ea333f353aa8971793a",
+          "version": "0.11.0",
+          "exact_published_wheel_modules": 56,
+          "torch_present": false,
+          "mcp_tools": 35,
+          "memory_tools": 7,
+          "registered_cpu_connect_only": true,
+          "host_binaries_present": {
+            "claude": false,
+            "codex": false,
+            "grok": false
+          },
+          "semantic_index_and_hybrid_retrieval_healthy": true,
+          "synthetic_memory_adapters": [
+            "claude-markdown",
+            "codex-markdown"
+          ],
+          "scoped_user_memory_hybrid_hits": 2,
+          "bounded_cited_wakeup_items": 2,
+          "unchanged_memory_reused": 2,
+          "implicit_repo_scope_rejected": true,
+          "source_hashes_unchanged": {
+            "claude": "8b59d4b9692d10b8217b3e252dbbe93ab09e0374f94cfaedb1f55f2551ddf97e",
+            "codex": "c0b1cae010aee8dd62f0b732cb78d1e324e3c960fa0b5fabcec58df3b785350b"
+          },
+          "private_database_mode": "0600",
+          "separate_memory_tables_no_document_index": true,
+          "controlled_override": true,
+          "normal_profile_boot": "unverified",
+          "consumer_source_commit": "7eace9159951217b82940eabdf369b76ac007dae",
+          "test_container_stopped_after_acceptance": true,
+          "image_id": "sha256:b8050587c0e5e4f6f1ac1d23846026df17f5625a56e7aa74895565a703ab5b38",
+          "gpu_requests": null
+        },
+        {
+          "profile": "se-books",
+          "container_id": "46bb01df8ffbd1db38a837bc1627737d60456f1b5e7d7e1411c87141d530fadb",
+          "version": "0.11.0",
+          "exact_published_wheel_modules": 56,
+          "torch_present": false,
+          "mcp_tools": 35,
+          "memory_tools": 7,
+          "registered_cpu_connect_only": true,
+          "host_binaries_present": {
+            "claude": false,
+            "codex": false,
+            "grok": false
+          },
+          "semantic_index_and_hybrid_retrieval_healthy": true,
+          "synthetic_memory_adapters": [
+            "claude-markdown",
+            "codex-markdown"
+          ],
+          "scoped_user_memory_hybrid_hits": 2,
+          "bounded_cited_wakeup_items": 2,
+          "unchanged_memory_reused": 2,
+          "implicit_repo_scope_rejected": true,
+          "source_hashes_unchanged": {
+            "claude": "8b59d4b9692d10b8217b3e252dbbe93ab09e0374f94cfaedb1f55f2551ddf97e",
+            "codex": "c0b1cae010aee8dd62f0b732cb78d1e324e3c960fa0b5fabcec58df3b785350b"
+          },
+          "private_database_mode": "0600",
+          "separate_memory_tables_no_document_index": true,
+          "controlled_override": true,
+          "normal_profile_boot": "unverified",
+          "consumer_source_commit": "7eace9159951217b82940eabdf369b76ac007dae",
+          "test_container_stopped_after_acceptance": true,
+          "image_id": "sha256:e7010cd76301c2b55c4c4f41d81fd16c2d9075c63662dbbcec48faf9be778b29",
+          "gpu_requests": null
+        },
+        {
+          "profile": "se-llm",
+          "container_id": "7b554870ea5c6cd10e2efa60406ab3918e2a206150549bfb224662ba13000865",
+          "version": "0.11.0",
+          "exact_published_wheel_modules": 56,
+          "torch_present": false,
+          "mcp_tools": 35,
+          "memory_tools": 7,
+          "registered_cpu_connect_only": true,
+          "host_binaries_present": {
+            "claude": false,
+            "codex": false,
+            "grok": false
+          },
+          "semantic_index_and_hybrid_retrieval_healthy": true,
+          "synthetic_memory_adapters": [
+            "claude-markdown",
+            "codex-markdown"
+          ],
+          "scoped_user_memory_hybrid_hits": 2,
+          "bounded_cited_wakeup_items": 2,
+          "unchanged_memory_reused": 2,
+          "implicit_repo_scope_rejected": true,
+          "source_hashes_unchanged": {
+            "claude": "8b59d4b9692d10b8217b3e252dbbe93ab09e0374f94cfaedb1f55f2551ddf97e",
+            "codex": "c0b1cae010aee8dd62f0b732cb78d1e324e3c960fa0b5fabcec58df3b785350b"
+          },
+          "private_database_mode": "0600",
+          "separate_memory_tables_no_document_index": true,
+          "controlled_override": true,
+          "normal_profile_boot": "unverified",
+          "consumer_source_commit": "7eace9159951217b82940eabdf369b76ac007dae",
+          "test_container_stopped_after_acceptance": true,
+          "image_id": "sha256:f6774f27888163a0b04b734a1f66429794d9d901b39f5bc164699859460b5f44",
+          "gpu_requests": null
+        },
+        {
+          "profile": "agentic-docs-maintainer",
+          "container_id": "95b654d312504ba939e10b4339cf4019039785bce9468e347a0042e9f99dea4b",
+          "version": "0.11.0",
+          "exact_published_wheel_modules": 56,
+          "torch_present": false,
+          "mcp_tools": 35,
+          "memory_tools": 7,
+          "registered_cpu_connect_only": true,
+          "host_binaries_present": {
+            "claude": false,
+            "codex": false,
+            "grok": false
+          },
+          "semantic_index_and_hybrid_retrieval_healthy": true,
+          "synthetic_memory_adapters": [
+            "claude-markdown",
+            "codex-markdown"
+          ],
+          "scoped_user_memory_hybrid_hits": 2,
+          "bounded_cited_wakeup_items": 2,
+          "unchanged_memory_reused": 2,
+          "implicit_repo_scope_rejected": true,
+          "source_hashes_unchanged": {
+            "claude": "8b59d4b9692d10b8217b3e252dbbe93ab09e0374f94cfaedb1f55f2551ddf97e",
+            "codex": "c0b1cae010aee8dd62f0b732cb78d1e324e3c960fa0b5fabcec58df3b785350b"
+          },
+          "private_database_mode": "0600",
+          "separate_memory_tables_no_document_index": true,
+          "controlled_override": true,
+          "normal_profile_boot": "unverified",
+          "consumer_source_commit": "7eace9159951217b82940eabdf369b76ac007dae",
+          "test_container_stopped_after_acceptance": true,
+          "image_id": "sha256:f0a0642c5650a862002d2a668e1a9f951644f4e632e2f572f89fb1c5a0137172",
+          "gpu_requests": null
+        },
+        {
+          "profile": "utilities",
+          "container_id": "03b32d72cc81e9d97f52238078f88be7b5162620d0cb6d6d00c9235b4f4756b1",
+          "version": "0.11.0",
+          "exact_published_wheel_modules": 56,
+          "torch_present": false,
+          "mcp_tools": 35,
+          "memory_tools": 7,
+          "registered_cpu_connect_only": true,
+          "host_binaries_present": {
+            "claude": true,
+            "codex": true,
+            "grok": true
+          },
+          "semantic_index_and_hybrid_retrieval_healthy": true,
+          "synthetic_memory_adapters": [
+            "claude-markdown",
+            "codex-markdown"
+          ],
+          "scoped_user_memory_hybrid_hits": 2,
+          "bounded_cited_wakeup_items": 2,
+          "unchanged_memory_reused": 2,
+          "implicit_repo_scope_rejected": true,
+          "source_hashes_unchanged": {
+            "claude": "8b59d4b9692d10b8217b3e252dbbe93ab09e0374f94cfaedb1f55f2551ddf97e",
+            "codex": "c0b1cae010aee8dd62f0b732cb78d1e324e3c960fa0b5fabcec58df3b785350b"
+          },
+          "private_database_mode": "0600",
+          "separate_memory_tables_no_document_index": true,
+          "controlled_override": true,
+          "normal_profile_boot": "unverified",
+          "consumer_source_commit": "7eace9159951217b82940eabdf369b76ac007dae",
+          "test_container_stopped_after_acceptance": true,
+          "image_id": "sha256:2259fd43d7c5f08092c3ec44e7cfc0c4d00fc0e16ba84c8638e2e4c39db42e80",
+          "gpu_requests": null
+        },
+        {
+          "profile": "vid-invocation",
+          "container_id": "d0e730166456e5726b739af9a07ea756f5b24b825ac42f28abd82427a80f70d0",
+          "version": "0.11.0",
+          "exact_published_wheel_modules": 56,
+          "torch_present": false,
+          "mcp_tools": 35,
+          "memory_tools": 7,
+          "registered_cpu_connect_only": true,
+          "host_binaries_present": {
+            "claude": true,
+            "codex": true,
+            "grok": true
+          },
+          "semantic_index_and_hybrid_retrieval_healthy": true,
+          "synthetic_memory_adapters": [
+            "claude-markdown",
+            "codex-markdown"
+          ],
+          "scoped_user_memory_hybrid_hits": 2,
+          "bounded_cited_wakeup_items": 2,
+          "unchanged_memory_reused": 2,
+          "implicit_repo_scope_rejected": true,
+          "source_hashes_unchanged": {
+            "claude": "8b59d4b9692d10b8217b3e252dbbe93ab09e0374f94cfaedb1f55f2551ddf97e",
+            "codex": "c0b1cae010aee8dd62f0b732cb78d1e324e3c960fa0b5fabcec58df3b785350b"
+          },
+          "private_database_mode": "0600",
+          "separate_memory_tables_no_document_index": true,
+          "controlled_override": true,
+          "normal_profile_boot": "unverified",
+          "consumer_source_commit": "7eace9159951217b82940eabdf369b76ac007dae",
+          "test_container_stopped_after_acceptance": true,
+          "image_id": "sha256:b68c86b57f9a441756aa9cec6eedb7875bb06c4a4a6544150f5ba415a367ce45",
+          "gpu_requests": null
+        }
+      ],
+      "normal_startup_verified": false,
+      "full_agent_host_bootstrap_verified": false,
+      "source_parent_directory_fixes": {
+        "agent-plugins": "b7ecd7901e23adb328d10ac5e44b464e0187b339",
+        "agentic-docs-maintainer": "d5b81c7828a560fc22b85156b9cab0a10302d16b",
+        "remote_master_verified": true,
+        "ordinary_review": "No actionable findings.",
+        "agent_plugins_canonical_image_nested_mount_probe": true,
+        "series_engine_full_canonical_cuda12x_build": "not run; current primary CUDA13x profile tested with equivalent directory fix"
+      },
+      "primary_config_and_dockerfile_snapshots_unchanged": 11,
+      "known_raw_cli_socket_directory_gap": [
+        "utilities",
+        "vid-invocation"
+      ],
+      "all_test_containers_stopped": true
+    },
+    "remaining": {
+      "normal_profile_lifecycle_startup": "unverified",
+      "full_agent_host_bootstrap": "unverified on newly built profile bases",
+      "reboot": "not performed",
+      "memory_v1_full_requirement_audit": "open",
+      "model_comparison_requirement_audit": "open",
+      "household_and_file_uri_opener": "open",
+      "documentation_lifecycle_and_final_roadmap_audit": "open"
+    }
   }
 }
