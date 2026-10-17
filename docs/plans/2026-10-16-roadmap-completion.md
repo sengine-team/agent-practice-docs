@@ -218,3 +218,7 @@ The [runtime receipt](../research/data/2026-10-16-0.11-runtime-acceptance.json) 
 - [ ] Reconcile Obsidian through its installed vault command and commit only affected notes.
 - [ ] Run reindex, strict checks, protected-region verification and final readability review.
 - [ ] Audit every numbered requirement, acceptance test, command and deliverable in the referenced roadmap sources. Leave the goal active whenever evidence is missing, weak or contradictory.
+
+## Session closeout on 2026-10-17
+
+The [delivery and remaining-work report](../research/2026-10-17-session-delivery-and-remaining-work.md) records the 0.11.1 release, actual activation, validation limits and unfinished obligations. The user paused implementation and requested a handoff and pane closure. The original roadmap remains incomplete.
