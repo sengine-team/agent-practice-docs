@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
+from docgraph import scaffold
 from docgraph.discover import _matches_any, _normalize_patterns  # type: ignore[reportPrivateUsage]
 from docgraph.gitdiff import base_resolves, touched_md
 from docgraph.indexer import Index
@@ -7,15 +11,229 @@ from docgraph.infer import infer_attrs
 from docgraph.issues import Issue
 from docgraph.model import EdgeKind, Level
 from docgraph.parse import ParsedDoc, parse_markdown
+from docgraph.type_defs import is_json_object
 
 _LATTICE = {Level.I0: 0, Level.I1: 1, Level.I2: 2, Level.C1: 3, Level.C2: 4}
 _ADVISORY = {"orphan"}
 _LIVE = {"active", "draft", "partial", "built", "implemented"}
 _DEAD = {"retired", "superseded", "abandoned"}
+_REPO_SETUP_STATE_KEYS = {"written_sections", "deleted_sections", "declined_merge"}
+_CLAUDE_POINTER_TEXT = (
+    "This repository's agent context is canonical in AGENTS.md.\n"
+    "Read AGENTS.md and follow it; do not duplicate its content here.\n"
+)
 
 
 def _is_live_status(status: str | None) -> bool:
     return status is not None and status not in _DEAD
+
+
+def _exists_or_symlink(path: Path) -> bool:
+    return path.exists() or path.is_symlink()
+
+
+def _read_text(path: Path) -> str | None:
+    if not path.is_file() or path.is_symlink():
+        return None
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        return None
+
+
+def _has_repo_setup_state(root: Path) -> bool:
+    for path in (root / ".repo-setup.json", root / ".claude" / "repo-setup.json"):
+        text = _read_text(path)
+        if text is None:
+            continue
+        try:
+            value: object = json.loads(text)
+        except json.JSONDecodeError:
+            continue
+        if is_json_object(value) and any(key in _REPO_SETUP_STATE_KEYS for key in value):
+            return True
+    return False
+
+
+def _is_canonical_claude_link(path: Path) -> bool:
+    if not path.is_symlink():
+        return False
+    try:
+        return str(path.readlink()) in {"AGENTS.md", "./AGENTS.md"}
+    except OSError:
+        return False
+
+
+def _agents_link_target(path: Path) -> str | None:
+    try:
+        return str(path.readlink())
+    except OSError:
+        return None
+
+
+def _uses_canonical_agent_convention(root: Path) -> bool:
+    agents = root / "AGENTS.md"
+    claude = root / "CLAUDE.md"
+    codex = root / "CODEX.md"
+    if _has_repo_setup_state(root) or _read_text(agents) == scaffold.AGENTS_STUB:
+        return True
+    if _is_canonical_claude_link(claude):
+        return True
+    claude_text = _read_text(claude)
+    return (
+        claude_text in {scaffold.CLAUDE_STUB, _CLAUDE_POINTER_TEXT}
+        or _read_text(codex) == scaffold.CODEX_STUB
+    )
+
+
+def _append_agent_structure_issues(index: Index, out: list[Issue]) -> None:
+    root = index.repo_root
+    if not ((root / "DOCGRAPH.md").is_file() or (root / "docgraph.toml").is_file()):
+        return
+
+    agents = root / "AGENTS.md"
+    claude = root / "CLAUDE.md"
+    codex = root / "CODEX.md"
+    if not _exists_or_symlink(agents):
+        out.append(
+            Issue(
+                "agent_structure",
+                "AGENTS.md",
+                "missing canonical AGENTS.md",
+                None,
+                "advisory",
+                target="missing-canonical-agents",
+                rule="agent-files.canonical-agents",
+            )
+        )
+    elif agents.is_symlink() and _agents_link_target(agents) in {"CLAUDE.md", "./CLAUDE.md"}:
+        out.append(
+            Issue(
+                "agent_structure",
+                "AGENTS.md",
+                "AGENTS.md points to CLAUDE.md; the canonical direction is inverted",
+                None,
+                "advisory",
+                target="agents-points-to-claude",
+                rule="agent-files.canonical-agents",
+            )
+        )
+    elif agents.is_symlink() and not agents.is_file():
+        out.append(
+            Issue(
+                "agent_structure",
+                "AGENTS.md",
+                "AGENTS.md symlink is broken or does not target a regular file",
+                None,
+                "advisory",
+                target="invalid-canonical-agents-link",
+                rule="agent-files.canonical-agents",
+            )
+        )
+    elif not agents.is_file():
+        out.append(
+            Issue(
+                "agent_structure",
+                "AGENTS.md",
+                "AGENTS.md must be a regular canonical file",
+                None,
+                "advisory",
+                target="invalid-canonical-agents",
+                rule="agent-files.canonical-agents",
+            )
+        )
+    elif not agents.is_symlink():
+        agents_text = _read_text(agents)
+        if agents_text is None:
+            out.append(
+                Issue(
+                    "agent_structure",
+                    "AGENTS.md",
+                    "canonical AGENTS.md could not be read as UTF-8",
+                    None,
+                    "advisory",
+                    target="unreadable-canonical-agents",
+                    rule="agent-files.canonical-agents",
+                )
+            )
+        elif not agents_text.strip():
+            out.append(
+                Issue(
+                    "agent_structure",
+                    "AGENTS.md",
+                    "canonical AGENTS.md is empty",
+                    None,
+                    "advisory",
+                    target="empty-canonical-agents",
+                    rule="agent-files.canonical-agents",
+                )
+            )
+
+    convention = _uses_canonical_agent_convention(root)
+    claude_text = _read_text(claude)
+    if claude_text == scaffold.CLAUDE_STUB:
+        out.append(
+            Issue(
+                "agent_structure",
+                "CLAUDE.md",
+                "legacy generated CLAUDE.md stub does not match the canonical pointer structure",
+                None,
+                "advisory",
+                target="legacy-claude-bootstrap-stub",
+                rule="agent-files.legacy-stub",
+            )
+        )
+    elif convention:
+        if not _exists_or_symlink(claude):
+            out.append(
+                Issue(
+                    "agent_structure",
+                    "CLAUDE.md",
+                    "missing CLAUDE.md pointer to AGENTS.md",
+                    None,
+                    "advisory",
+                    target="missing-claude-pointer",
+                    rule="agent-files.claude-pointer",
+                )
+            )
+        elif not _is_canonical_claude_link(claude):
+            out.append(
+                Issue(
+                    "agent_structure",
+                    "CLAUDE.md",
+                    "CLAUDE.md does not point relatively to canonical AGENTS.md",
+                    None,
+                    "advisory",
+                    target="claude-not-canonical-symlink",
+                    rule="agent-files.claude-pointer",
+                )
+            )
+
+    codex_text = _read_text(codex)
+    if codex_text == scaffold.CODEX_STUB:
+        out.append(
+            Issue(
+                "agent_structure",
+                "CODEX.md",
+                "legacy generated CODEX.md bootstrap stub; review its removal manually",
+                None,
+                "advisory",
+                target="generated-codex-bootstrap-stub",
+                rule="agent-files.legacy-stub",
+            )
+        )
+    elif convention and codex_text is not None:
+        out.append(
+            Issue(
+                "agent_structure",
+                "CODEX.md",
+                "separate CODEX.md has custom guidance; retain or consolidate only after manual review",
+                None,
+                "advisory",
+                target="custom-codex-guidance",
+                rule="agent-files.custom-codex",
+            )
+        )
 
 
 def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
@@ -25,6 +243,9 @@ def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
 
     def want(t: str) -> bool:
         return types is None or t in types
+
+    if want("agent_structure"):
+        _append_agent_structure_issues(index, out)
 
     if want("dangling"):
         for e in g.dangling():

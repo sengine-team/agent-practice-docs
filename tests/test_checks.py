@@ -91,6 +91,155 @@ def test_schema_skew_emits_issue(tmp_path: Path):
     assert any(i.type == "schema_skew" for i in list_issues(idx, types=["schema_skew"]))
 
 
+def test_agent_structure_reports_legacy_context_init_stubs(tmp_path: Path) -> None:
+    from docgraph.scaffold import CLAUDE_STUB, CODEX_STUB
+
+    repo = _repo(
+        tmp_path,
+        {
+            "DOCGRAPH.md": "# Rules\n",
+            "CLAUDE.md": CLAUDE_STUB,
+            "CODEX.md": CODEX_STUB,
+        },
+    )
+    idx = build_index(repo, Config(roots=["."]), tmp_path / "idx.db")
+
+    issues = list_issues(idx, types=["agent_structure"])
+
+    assert {(issue.path, issue.target) for issue in issues} == {
+        ("AGENTS.md", "missing-canonical-agents"),
+        ("CLAUDE.md", "legacy-claude-bootstrap-stub"),
+        ("CODEX.md", "generated-codex-bootstrap-stub"),
+    }
+    assert all(issue.severity == "advisory" for issue in issues)
+
+
+def test_agent_structure_preserves_custom_codex_as_manual_review(tmp_path: Path) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "DOCGRAPH.md": "# Rules\n",
+            "AGENTS.md": "# Canonical\n",
+            "CODEX.md": "# Codex instructions\n\nKeep this custom rule.\n",
+        },
+    )
+    (repo / "CLAUDE.md").symlink_to("AGENTS.md")
+    idx = build_index(repo, Config(roots=["."]), tmp_path / "idx.db")
+
+    issues = list_issues(idx, types=["agent_structure"])
+
+    assert [(issue.path, issue.target, issue.severity) for issue in issues] == [
+        ("CODEX.md", "custom-codex-guidance", "advisory")
+    ]
+    assert "manual review" in issues[0].detail
+
+
+def test_agent_structure_does_not_assume_convention_without_evidence(tmp_path: Path) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "DOCGRAPH.md": "# Rules\n",
+            "CODEX.md": "# Custom Codex guidance\n",
+        },
+    )
+    idx = build_index(repo, Config(roots=["."]), tmp_path / "idx.db")
+
+    issues = list_issues(idx, types=["agent_structure"])
+    assert [(issue.path, issue.target) for issue in issues] == [
+        ("AGENTS.md", "missing-canonical-agents")
+    ]
+
+
+def test_agent_structure_allows_custom_agents_and_claude_without_convention_evidence(
+    tmp_path: Path,
+) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "DOCGRAPH.md": "# Rules\n",
+            "AGENTS.md": "# Project agent guidance\n",
+            "CLAUDE.md": "# Project Claude guidance\n",
+        },
+    )
+    idx = build_index(repo, Config(roots=["."]), tmp_path / "idx.db")
+
+    assert not list_issues(idx, types=["agent_structure"])
+
+
+def test_agent_structure_reports_invalid_agents_and_foreign_claude_link(tmp_path: Path) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "DOCGRAPH.md": "# Rules\n",
+            ".repo-setup.json": '{"written_sections": []}\n',
+            "AGENTS.md": "\n",
+        },
+    )
+    (repo / "CLAUDE.md").symlink_to("custom-agent-guidance.md")
+    idx = build_index(repo, Config(roots=["."]), tmp_path / "idx.db")
+
+    issues = list_issues(idx, types=["agent_structure"])
+
+    assert {(issue.path, issue.target) for issue in issues} == {
+        ("AGENTS.md", "empty-canonical-agents"),
+        ("CLAUDE.md", "claude-not-canonical-symlink"),
+    }
+
+
+def test_agent_structure_is_not_returned_by_another_type_filter(tmp_path: Path) -> None:
+    repo = _repo(tmp_path, {"DOCGRAPH.md": "# Rules\n"})
+    idx = build_index(repo, Config(roots=["."]), tmp_path / "idx.db")
+
+    assert not list_issues(idx, types=["dangling"])
+
+
+def test_agent_structure_accepts_fresh_context_init_layout(tmp_path: Path) -> None:
+    from docgraph.scaffold import AGENTS_STUB
+
+    repo = _repo(
+        tmp_path,
+        {
+            "DOCGRAPH.md": "# Rules\n",
+            "AGENTS.md": AGENTS_STUB,
+        },
+    )
+    (repo / "CLAUDE.md").symlink_to("AGENTS.md")
+    idx = build_index(repo, Config(roots=["."]), tmp_path / "idx.db")
+
+    assert not list_issues(idx, types=["agent_structure"])
+
+
+def test_agent_structure_allows_agents_link_to_shared_guidance(tmp_path: Path) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "DOCGRAPH.md": "# Rules\n",
+            "shared-guidance.md": "# Shared agent guidance\n",
+        },
+    )
+    (repo / "AGENTS.md").symlink_to("shared-guidance.md")
+    idx = build_index(repo, Config(roots=["."]), tmp_path / "idx.db")
+
+    assert not list_issues(idx, types=["agent_structure"])
+
+
+def test_agent_structure_reports_agents_link_to_claude_as_inverted(tmp_path: Path) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "DOCGRAPH.md": "# Rules\n",
+            "CLAUDE.md": "# Claude guidance\n",
+        },
+    )
+    (repo / "AGENTS.md").symlink_to("CLAUDE.md")
+    idx = build_index(repo, Config(roots=["."]), tmp_path / "idx.db")
+
+    issues = list_issues(idx, types=["agent_structure"])
+    assert [(issue.path, issue.target) for issue in issues] == [
+        ("AGENTS.md", "agents-points-to-claude")
+    ]
+
+
 # M3: convention edges produce promotes_to edge + level_violation issue
 def test_convention_edge_promotes_to_and_level_violation(tmp_path: Path):
     """C1->I0 via Promotes: in agent_index should produce a promotes_to edge

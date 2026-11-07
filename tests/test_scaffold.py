@@ -2,15 +2,12 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from pathlib import Path
 
 from typer.testing import CliRunner
 
 from docgraph.cli import app
 from docgraph.config import load_config
-
-if TYPE_CHECKING:
-    from pathlib import Path
 
 runner = CliRunner()
 
@@ -20,7 +17,9 @@ def test_context_init_creates_stubs(tmp_path: Path):
     assert res.exit_code == 0
     assert (tmp_path / "AGENTS.md").exists()
     assert (tmp_path / "CLAUDE.md").exists()
-    assert (tmp_path / "CODEX.md").exists()
+    assert (tmp_path / "CLAUDE.md").is_symlink()
+    assert (tmp_path / "CLAUDE.md").readlink() == Path("AGENTS.md")
+    assert not (tmp_path / "CODEX.md").exists()
     assert (tmp_path / "DOCGRAPH.md").exists()
     assert (tmp_path / "docgraph.toml").exists()
     toml_text = (tmp_path / "docgraph.toml").read_text()
@@ -28,7 +27,7 @@ def test_context_init_creates_stubs(tmp_path: Path):
     assert "enabled = true" in toml_text
 
 
-def test_context_init_delegates_agent_files_to_docgraph_rules(tmp_path: Path):
+def test_context_init_delegates_canonical_agent_file_to_docgraph_rules(tmp_path: Path):
     res = runner.invoke(app, ["context-init", "--repo", str(tmp_path)])
     assert res.exit_code == 0, res.output
 
@@ -40,11 +39,11 @@ def test_context_init_delegates_agent_files_to_docgraph_rules(tmp_path: Path):
     assert "doc-cleanup" in docgraph_text
     assert "spec-retirer" not in docgraph_text
 
-    for name in ("AGENTS.md", "CLAUDE.md", "CODEX.md"):
-        text = (tmp_path / name).read_text()
-        assert "Read `DOCGRAPH.md` before docgraph work" in text
-        assert "## Retrieval — fallback ladder" not in text
-        assert "## Write-safety rules" not in text
+    text = (tmp_path / "AGENTS.md").read_text()
+    assert "Read `DOCGRAPH.md` before docgraph work" in text
+    assert "## Retrieval — fallback ladder" not in text
+    assert "## Write-safety rules" not in text
+    assert (tmp_path / "CLAUDE.md").read_text() == text
 
 
 def test_context_init_creates_minimal_doc_and_agent_memory_folders(tmp_path: Path):
@@ -72,6 +71,16 @@ def test_context_init_never_overwrites(tmp_path: Path):
     assert (tmp_path / "CODEX.md").read_text() == "CODEX MINE"
     assert (tmp_path / "DOCGRAPH.md").read_text() == "DOCGRAPH MINE"
     assert (tmp_path / "docgraph.toml").read_text() == "schema_version = 1\nroots = ['docs']\n"
+
+
+def test_context_init_preserves_broken_symlinks(tmp_path: Path) -> None:
+    (tmp_path / "CLAUDE.md").symlink_to("missing-agent-guidance.md")
+
+    res = runner.invoke(app, ["context-init", "--repo", str(tmp_path)])
+
+    assert res.exit_code == 0, res.output
+    assert (tmp_path / "CLAUDE.md").is_symlink()
+    assert (tmp_path / "CLAUDE.md").readlink() == Path("missing-agent-guidance.md")
 
 
 def test_context_init_omits_archive_conventions(tmp_path: Path) -> None:

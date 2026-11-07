@@ -2,7 +2,9 @@
 
 Template strings are kept intentionally concise:
   DOCGRAPH_STUB contains the shared rules
-  AGENTS_STUB / CLAUDE_STUB / CODEX_STUB delegate to DOCGRAPH.md
+  AGENTS_STUB delegates to DOCGRAPH.md
+  CLAUDE.md is a relative symlink to AGENTS.md
+  legacy CLAUDE_STUB / CODEX_STUB remain for migration diagnostics
   DOCGRAPH_TOML includes [workflow] enabled = true
 """
 
@@ -188,11 +190,14 @@ def files() -> dict[str, str]:
     """Return the mapping of filename → content for context-init."""
     return {
         "AGENTS.md": AGENTS_STUB,
-        "CLAUDE.md": CLAUDE_STUB,
-        "CODEX.md": CODEX_STUB,
         "DOCGRAPH.md": DOCGRAPH_STUB,
         "docgraph.toml": DOCGRAPH_TOML,
     }
+
+
+def links() -> dict[str, str]:
+    """Return relative symlinks created by context-init when absent."""
+    return {"CLAUDE.md": "AGENTS.md"}
 
 
 def directories() -> tuple[str, ...]:

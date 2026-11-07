@@ -920,7 +920,7 @@ def new_doc(
 
 @app.command(name="context-init")
 def context_init(repo: Path = typer.Option(Path("."), "--repo")) -> None:
-    """Write bootstrap stubs (AGENTS.md, CLAUDE.md, docgraph.toml) if absent."""
+    """Write bootstrap context files and the CLAUDE.md pointer if absent."""
     from docgraph import scaffold
 
     for name in scaffold.directories():
@@ -931,11 +931,19 @@ def context_init(repo: Path = typer.Option(Path("."), "--repo")) -> None:
 
     for name, content in scaffold.files().items():
         p = repo / name
-        if p.exists():
+        if p.exists() or p.is_symlink():
             typer.echo(f"skip {name} (exists)")
             continue
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(content)
+        typer.echo(f"created {name}")
+
+    for name, target in scaffold.links().items():
+        p = repo / name
+        if p.exists() or p.is_symlink():
+            typer.echo(f"skip {name} (exists)")
+            continue
+        p.symlink_to(target)
         typer.echo(f"created {name}")
 
 

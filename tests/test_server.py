@@ -1750,6 +1750,19 @@ def test_docgraph_context_init_is_dry_run_until_confirmed(tmp_path: Path) -> Non
     dry_run = _mcp_object(asyncio.run(mcp.call_tool("docgraph_context_init", {"repo": str(repo)})))
     assert dry_run["applied"] is False
     assert not (repo / "DOCGRAPH.md").exists()
+    dry_run_files = json_list(dry_run["files"])
+    assert {json_string(json_object(row)["path"]) for row in dry_run_files} == {
+        "AGENTS.md",
+        "CLAUDE.md",
+        "DOCGRAPH.md",
+        "docgraph.toml",
+    }
+    claude_entry = next(
+        json_object(row)
+        for row in dry_run_files
+        if json_string(json_object(row)["path"]) == "CLAUDE.md"
+    )
+    assert claude_entry["symlink_target"] == "AGENTS.md"
 
     with pytest.raises(ToolError, match="confirm=True"):
         asyncio.run(mcp.call_tool("docgraph_context_init", {"repo": str(repo), "apply": True}))
@@ -1764,6 +1777,37 @@ def test_docgraph_context_init_is_dry_run_until_confirmed(tmp_path: Path) -> Non
     )
     assert applied["applied"] is True
     assert (repo / "DOCGRAPH.md").exists()
+    assert (repo / "CLAUDE.md").is_symlink()
+    assert (repo / "CLAUDE.md").readlink() == Path("AGENTS.md")
+    assert not (repo / "CODEX.md").exists()
+
+
+def test_docgraph_context_init_preserves_broken_claude_link(tmp_path: Path) -> None:
+    import asyncio
+
+    from docgraph.server import build_server
+
+    repo = make_git_repo(tmp_path, {"docs/a.md": "# Alpha\n"})
+    (repo / "CLAUDE.md").symlink_to("missing-agent-guidance.md")
+    mcp = build_server(repo)
+
+    result = _mcp_object(
+        asyncio.run(
+            mcp.call_tool(
+                "docgraph_context_init",
+                {"repo": str(repo), "apply": True, "confirm": True},
+            )
+        )
+    )
+
+    claude_entry = next(
+        json_object(row)
+        for row in json_list(result["files"])
+        if json_object(row)["path"] == "CLAUDE.md"
+    )
+    assert claude_entry["exists"] is True
+    assert claude_entry["created"] is False
+    assert (repo / "CLAUDE.md").readlink() == Path("missing-agent-guidance.md")
 
 
 def test_docgraph_cleanup_apply_requires_confirmed_current_plan_id(tmp_path: Path) -> None:

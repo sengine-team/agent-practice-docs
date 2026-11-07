@@ -1,0 +1,388 @@
+{
+  "date": "2026-11-07",
+  "scope": [
+    "/mnt/work/projects/*/docgraph.toml",
+    "/mnt/work/projects/pdomain/*/docgraph.toml"
+  ],
+  "recursive": false,
+  "roots": [
+    {
+      "repo": "/mnt/work/projects/.jellyfin-red-primary-20261018",
+      "AGENTS.md": "absent",
+      "CLAUDE.md": "absent",
+      "CODEX.md": "absent"
+    },
+    {
+      "repo": "/mnt/work/projects/agent-plugins",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "regular-file-unreviewed"
+    },
+    {
+      "repo": "/mnt/work/projects/basement-git-server",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "exact-docgraph-stub"
+    },
+    {
+      "repo": "/mnt/work/projects/book-processor",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "regular-file-unreviewed",
+      "CODEX.md": "exact-docgraph-stub"
+    },
+    {
+      "repo": "/mnt/work/projects/book-workbench",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "exact-docgraph-stub"
+    },
+    {
+      "repo": "/mnt/work/projects/character-style-lab",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "absent"
+    },
+    {
+      "repo": "/mnt/work/projects/colony",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "regular-file-unreviewed"
+    },
+    {
+      "repo": "/mnt/work/projects/data-consulting-practice",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "regular-file-unreviewed"
+    },
+    {
+      "repo": "/mnt/work/projects/detailed-notes",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "regular-file-unreviewed",
+      "CODEX.md": "regular-file-unreviewed"
+    },
+    {
+      "repo": "/mnt/work/projects/dev-base",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "regular-file-unreviewed",
+      "CODEX.md": "regular-file-unreviewed"
+    },
+    {
+      "repo": "/mnt/work/projects/disc-to-jellyfin",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "exact-docgraph-stub"
+    },
+    {
+      "repo": "/mnt/work/projects/docgraph-mcp",
+      "AGENTS.md": "absent",
+      "CLAUDE.md": "absent",
+      "CODEX.md": "absent"
+    },
+    {
+      "repo": "/mnt/work/projects/ggengine",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "regular-file-unreviewed"
+    },
+    {
+      "repo": "/mnt/work/projects/globe-civ",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "regular-file-unreviewed"
+    },
+    {
+      "repo": "/mnt/work/projects/gmail-cli",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "exact-docgraph-stub"
+    },
+    {
+      "repo": "/mnt/work/projects/gpu-task-coordinator",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "exact-docgraph-stub"
+    },
+    {
+      "repo": "/mnt/work/projects/host-python-tools",
+      "AGENTS.md": "absent",
+      "CLAUDE.md": "absent",
+      "CODEX.md": "absent"
+    },
+    {
+      "repo": "/mnt/work/projects/image-browser",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "absent",
+      "CODEX.md": "absent"
+    },
+    {
+      "repo": "/mnt/work/projects/image-browser-review-fixes",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "absent",
+      "CODEX.md": "absent"
+    },
+    {
+      "repo": "/mnt/work/projects/immich-config",
+      "AGENTS.md": "absent",
+      "CLAUDE.md": "absent",
+      "CODEX.md": "absent"
+    },
+    {
+      "repo": "/mnt/work/projects/jellyfin-config",
+      "AGENTS.md": "absent",
+      "CLAUDE.md": "absent",
+      "CODEX.md": "absent"
+    },
+    {
+      "repo": "/mnt/work/projects/landscaping-204-bucktail",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "absent"
+    },
+    {
+      "repo": "/mnt/work/projects/local-generation-services",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "absent"
+    },
+    {
+      "repo": "/mnt/work/projects/machine-configuration-local-desktop",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "absent"
+    },
+    {
+      "repo": "/mnt/work/projects/mpfb-extended",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "regular-file-unreviewed",
+      "CODEX.md": "absent"
+    },
+    {
+      "repo": "/mnt/work/projects/obsidian-herdr-bridge",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "regular-file-unreviewed"
+    },
+    {
+      "repo": "/mnt/work/projects/outlook-cli",
+      "AGENTS.md": "absent",
+      "CLAUDE.md": "absent",
+      "CODEX.md": "absent"
+    },
+    {
+      "repo": "/mnt/work/projects/oxipng-pybind",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "regular-file-unreviewed"
+    },
+    {
+      "repo": "/mnt/work/projects/pdomain/.wt-bt-q4",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "regular-file-unreviewed"
+    },
+    {
+      "repo": "/mnt/work/projects/pdomain/pdomain-book-contracts",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "regular-file-unreviewed"
+    },
+    {
+      "repo": "/mnt/work/projects/pdomain/pdomain-book-tools",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "regular-file-unreviewed"
+    },
+    {
+      "repo": "/mnt/work/projects/pdomain/pdomain-index-npm",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "regular-file-unreviewed",
+      "CODEX.md": "regular-file-unreviewed"
+    },
+    {
+      "repo": "/mnt/work/projects/pdomain/pdomain-index-pip",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "absent"
+    },
+    {
+      "repo": "/mnt/work/projects/pdomain/pdomain-ocr-cli",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "regular-file-unreviewed"
+    },
+    {
+      "repo": "/mnt/work/projects/pdomain/pdomain-ocr-labeler-spa",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "regular-file-unreviewed"
+    },
+    {
+      "repo": "/mnt/work/projects/pdomain/pdomain-ocr-simple-gui",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "regular-file-unreviewed",
+      "CODEX.md": "regular-file-unreviewed"
+    },
+    {
+      "repo": "/mnt/work/projects/pdomain/pdomain-ocr-synth",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "regular-file-unreviewed",
+      "CODEX.md": "regular-file-unreviewed"
+    },
+    {
+      "repo": "/mnt/work/projects/pdomain/pdomain-ocr-trainer-spa",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "regular-file-unreviewed",
+      "CODEX.md": "regular-file-unreviewed"
+    },
+    {
+      "repo": "/mnt/work/projects/pdomain/pdomain-ocr-training",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "regular-file-unreviewed",
+      "CODEX.md": "regular-file-unreviewed"
+    },
+    {
+      "repo": "/mnt/work/projects/pdomain/pdomain-ops",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "regular-file-unreviewed"
+    },
+    {
+      "repo": "/mnt/work/projects/pdomain/pdomain-pgdp-api-client",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "regular-file-unreviewed"
+    },
+    {
+      "repo": "/mnt/work/projects/pdomain/pdomain-prep-docs-consolidation",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "regular-file-unreviewed",
+      "CODEX.md": "regular-file-unreviewed"
+    },
+    {
+      "repo": "/mnt/work/projects/pdomain/pdomain-prep-for-pgdp",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "regular-file-unreviewed",
+      "CODEX.md": "regular-file-unreviewed"
+    },
+    {
+      "repo": "/mnt/work/projects/pdomain/pdomain-source-data",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "absent"
+    },
+    {
+      "repo": "/mnt/work/projects/pdomain/pdomain-ui",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "regular-file-unreviewed"
+    },
+    {
+      "repo": "/mnt/work/projects/photo-library-organizer",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "absent"
+    },
+    {
+      "repo": "/mnt/work/projects/pose-roundtrip",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "absent"
+    },
+    {
+      "repo": "/mnt/work/projects/pose-roundtrip-character-flow-handoffs",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "absent"
+    },
+    {
+      "repo": "/mnt/work/projects/prose-metrics",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "exact-docgraph-stub"
+    },
+    {
+      "repo": "/mnt/work/projects/protonmail-cli",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "regular-file-unreviewed"
+    },
+    {
+      "repo": "/mnt/work/projects/se-book-tools",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "regular-file-unreviewed"
+    },
+    {
+      "repo": "/mnt/work/projects/se-book-work",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "regular-file-unreviewed"
+    },
+    {
+      "repo": "/mnt/work/projects/se-books",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "regular-file-unreviewed"
+    },
+    {
+      "repo": "/mnt/work/projects/agentic-docs-maintainer",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "absent"
+    },
+    {
+      "repo": "/mnt/work/projects/shared-devtools",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "regular-file-unreviewed"
+    },
+    {
+      "repo": "/mnt/work/projects/shared-grafana",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "regular-file-unreviewed"
+    },
+    {
+      "repo": "/mnt/work/projects/shopify-api-docs",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "regular-file-unreviewed"
+    },
+    {
+      "repo": "/mnt/work/projects/standardebooks-corpus",
+      "AGENTS.md": "absent",
+      "CLAUDE.md": "absent",
+      "CODEX.md": "absent"
+    },
+    {
+      "repo": "/mnt/work/projects/standardebooks-corpus-docs-20261018",
+      "AGENTS.md": "absent",
+      "CLAUDE.md": "absent",
+      "CODEX.md": "absent"
+    },
+    {
+      "repo": "/mnt/work/projects/victoriana-library",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "absent"
+    },
+    {
+      "repo": "/mnt/work/projects/windows-decommission",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "absent"
+    },
+    {
+      "repo": "/mnt/work/projects/windows-laptop-management",
+      "AGENTS.md": "regular-file-unreviewed",
+      "CLAUDE.md": "symlink:AGENTS.md",
+      "CODEX.md": "regular-file-unreviewed"
+    },
+    {
+      "repo": "/mnt/work/projects/yazi-config",
+      "AGENTS.md": "absent",
+      "CLAUDE.md": "absent",
+      "CODEX.md": "absent"
+    }
+  ]
+}

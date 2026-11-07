@@ -891,17 +891,30 @@ def build_server(repo: Path) -> FastMCP:
         files: list[McpObject] = []
         for name in scaffold.directories():
             path = resolved_repo / name
-            existed = path.exists()
+            existed = path.exists() or path.is_symlink()
             if apply:
                 path.mkdir(parents=True, exist_ok=True)
             directories.append({"path": name, "exists": existed, "created": apply and not existed})
         for name, content in scaffold.files().items():
             path = resolved_repo / name
-            existed = path.exists()
+            existed = path.exists() or path.is_symlink()
             if apply and not existed:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(content, encoding="utf-8")
             files.append({"path": name, "exists": existed, "created": apply and not existed})
+        for name, target in scaffold.links().items():
+            path = resolved_repo / name
+            existed = path.exists() or path.is_symlink()
+            if apply and not existed:
+                path.symlink_to(target)
+            files.append(
+                {
+                    "path": name,
+                    "exists": existed,
+                    "created": apply and not existed,
+                    "symlink_target": target,
+                }
+            )
         return {
             "ok": True,
             "applied": apply,

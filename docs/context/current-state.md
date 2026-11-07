@@ -22,6 +22,8 @@ Level: I1
 
 ## What matters now
 
+The [agent-structure investigation](../research/2026-11-07-agent-structure-generation.md) traces redundant CODEX.md stubs to current context-init scaffolding. Its shallow audit records seven other exact-stub candidates for individual owner review. The focused source fix remains isolated and unreleased.
+
 Docgraph 0.11.0 is published and installed in the native host client, shared CPU embedding owner and container client. The release uses source `5cab515` and consumer pins `7eace91`. The [runtime acceptance receipt](../research/data/2026-10-16-0.11-runtime-acceptance.json) records the published artifact digests, exact installed-module matches and real retrieval results. The CPU owner is healthy and retains the same bge-m3 revision. Previous runtime and configuration copies remain available for rollback.
 
 Release validation passed on `cb75cfc`. That commit adds an explicit Git identity to a test fixture that failed on GitHub while passing locally. Product source, version and lockfile match the immutable release tag. GitHub CI passed. The final local serial suite passed 1,515 tests, and all three opt-in model tests passed separately.
