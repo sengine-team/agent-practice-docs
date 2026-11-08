@@ -1,21 +1,26 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
+import functools
 import json
+import logging
 import threading
+import time
 from collections import Counter
 from collections.abc import Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, is_dataclass
 from datetime import date, datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Literal, cast
+from typing import TYPE_CHECKING, Callable, Coroutine, Literal, ParamSpec, Protocol, TypeVar, cast
 
 from mcp.server.fastmcp import FastMCP
 from pydantic import BaseModel
 
 from docgraph import handoff, scaffold
-from docgraph.backend import RetrievalReport
+from docgraph.backend import RetrievalReport, SqliteFtsBackend
 from docgraph.checks import list_issues
 from docgraph.cleanup import apply_cleanup_plan, build_cleanup_plan
 from docgraph.config import Config, load_config
@@ -47,6 +52,12 @@ from docgraph.path_safety import (
 )
 from docgraph.repo import RepoResolutionError, resolve_repo
 from docgraph.search import build_doc_payload, build_search_rows, search_docs_with_report
+from docgraph.search_budget import (
+    SearchBudget,
+    SearchDeadlineExceeded,
+    current_budget,
+    use_search_budget,
+)
 from docgraph.writing.payload import (
     active_region_kinds,
     communication_standard_payload,
@@ -60,6 +71,76 @@ from docgraph.writing.standard import (
 )
 
 type McpObject = dict[str, object]
+P = ParamSpec("P")
+T = TypeVar("T")
+
+
+@dataclass(frozen=True)
+class _SemanticHealthSnapshot:
+    embeddings_available: bool
+    vector_count: int
+    model_id: str | None
+    revision: str | None
+
+
+@dataclass(frozen=True)
+class _PublishedIndexSnapshot:
+    index: Index
+    health: _SemanticHealthSnapshot
+
+
+def _read_semantic_health(db_path: Path) -> _SemanticHealthSnapshot:
+    """Load semantic health only after an index tool has actually been called."""
+    from docgraph.db_health import read_semantic_index_health
+
+    health = read_semantic_index_health(db_path)
+    return _SemanticHealthSnapshot(
+        embeddings_available=health.embeddings_available,
+        vector_count=health.vector_count,
+        model_id=health.model_id,
+        revision=health.revision,
+    )
+
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
+
+# This bounds only an interactive MCP search.  CLI and library callers retain
+# their existing unbounded semantic-indexing behavior.
+MCP_SEARCH_DEADLINE_SEC = 10.0
+_SEMANTIC_DEADLINE_REASON = "semantic search deadline exceeded; served fresh lexical results"
+logger = logging.getLogger(__name__)
+
+
+class _TimedLock(Protocol):
+    def acquire(self, blocking: bool = True, timeout: float = -1) -> bool: ...
+
+    def release(self) -> None: ...
+
+
+@contextmanager
+def _budget_lock(lock: _TimedLock) -> Generator[None]:
+    """Acquire a shared lock without outliving an interactive search budget."""
+    budget = current_budget()
+    if budget is None:
+        lock.acquire()
+    elif not lock.acquire(timeout=budget.remaining_timeout()):
+        raise SearchDeadlineExceeded("MCP search waited too long for a repository lock")
+    try:
+        yield
+    finally:
+        lock.release()
+
+
+def _run_index_tool_in_thread(function: Callable[P, T]) -> Callable[P, Coroutine[None, None, T]]:
+    """Keep synchronous index operations off FastMCP's event loop."""
+
+    @functools.wraps(function)
+    async def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
+        return await asyncio.to_thread(function, *args, **kwargs)
+
+    return wrapper
+
 
 # Wire-level enums for the registered MCP tools below. These mirror closed
 # value sets enforced by the implementation (search.py's VIEWS/BODY_MODES,
@@ -238,10 +319,26 @@ class Tools:
     repo: Path
     db: Path
     semantic: bool = False
+    _published_status: _PublishedIndexSnapshot = field(init=False, compare=False, repr=False)
     _lock: threading.RLock = field(default_factory=threading.RLock, compare=False, repr=False)
+    _refreshing: threading.Event = field(default_factory=threading.Event, compare=False, repr=False)
     # Set on every search, under _lock. Not the process-global embed.last_serving_fallback():
     # this is per-repository, and a later task exposes it as status()'s last_query_backend.
     _last_search_report: RetrievalReport | None = field(default=None, compare=False, repr=False)
+
+    def __post_init__(self) -> None:
+        self._published_status = _PublishedIndexSnapshot(
+            index=self.index,
+            health=_read_semantic_health(self.db),
+        )
+
+    def _publish_index(self, index: Index, *, semantic: bool) -> None:
+        """Publish an index and its database health as one status snapshot."""
+        health = _read_semantic_health(self.db)
+        snapshot = _PublishedIndexSnapshot(index=index, health=health)
+        self.index = index
+        self.semantic = semantic
+        self._published_status = snapshot
 
     def _ensure_fresh(self, *, semantic: bool = False) -> None:
         """On-read freshness: rebuild if any discovered file changed (never serve stale).
@@ -253,25 +350,33 @@ class Tools:
         needs_semantic = semantic and not self.semantic
         if not needs_semantic and current_mtimes(self.repo, self.index.config) == self.index.mtimes:
             return
-        with self._lock:
+        with _budget_lock(self._lock):
             # Re-check after acquiring; another thread may have rebuilt already
             _raise_if_markdown_state_blocks_indexing(self.repo, self.index.config)
             needs_semantic = semantic and not self.semantic
             if needs_semantic or current_mtimes(self.repo, self.index.config) != self.index.mtimes:
                 _raise_if_markdown_state_blocks_indexing(self.repo, self.index.config)
-                self.index = build_index(self.repo, self.index.config, self.db, semantic=semantic)
-                self.semantic = semantic
+                self._refreshing.set()
+                try:
+                    rebuilt = build_index(self.repo, self.index.config, self.db, semantic=semantic)
+                    self._publish_index(rebuilt, semantic=semantic)
+                finally:
+                    self._refreshing.clear()
 
     def _ensure_graph_fresh(self) -> None:
         _raise_if_markdown_state_blocks_indexing(self.repo, self.index.config)
         if current_mtimes(self.repo, self.index.config) == self.index.mtimes:
             return
-        with self._lock:
+        with _budget_lock(self._lock):
             _raise_if_markdown_state_blocks_indexing(self.repo, self.index.config)
             if current_mtimes(self.repo, self.index.config) != self.index.mtimes:
                 _raise_if_markdown_state_blocks_indexing(self.repo, self.index.config)
-                self.index = build_index(self.repo, self.index.config, self.db, semantic=False)
-                self.semantic = False
+                self._refreshing.set()
+                try:
+                    rebuilt = build_index(self.repo, self.index.config, self.db, semantic=False)
+                    self._publish_index(rebuilt, semantic=False)
+                finally:
+                    self._refreshing.clear()
 
     def ensure_fresh(self) -> None:
         self._ensure_fresh(semantic=False)
@@ -288,7 +393,7 @@ class Tools:
         max_snippet_chars: int = 160,
     ) -> McpObject:
         self._ensure_fresh(semantic=True)
-        with self._lock:
+        with _budget_lock(self._lock):
             stamp = self.index.reindexed_at
             hits, report = search_docs_with_report(
                 self.index,
@@ -303,6 +408,51 @@ class Tools:
             )
             self._last_search_report = report
             return build_search_rows(hits, view, stamp, report)
+
+    def find_docs_lexical(
+        self,
+        query: str,
+        limit: int = 10,
+        kinds: list[str] | None = None,
+        levels: list[str] | None = None,
+        statuses: list[str] | None = None,
+        audiences: list[str] | None = None,
+        view: str = "snippet",
+        max_snippet_chars: int = 160,
+    ) -> McpObject:
+        """Return a current lexical response after the interactive semantic budget expires."""
+        self._ensure_fresh(semantic=False)
+        with _budget_lock(self._lock):
+            lexical_backend = SqliteFtsBackend(self.db)
+            lexical_index = Index(
+                graph=self.index.graph,
+                backend=lexical_backend,
+                config=self.index.config,
+                repo_root=self.index.repo_root,
+                bodies=self.index.bodies,
+                mtimes=self.index.mtimes,
+                reindexed_at=self.index.reindexed_at,
+                reference_edges=self.index.reference_edges,
+            )
+            try:
+                hits, _report = search_docs_with_report(
+                    lexical_index,
+                    query,
+                    kinds=kinds,
+                    levels=levels,
+                    statuses=statuses,
+                    audiences=audiences,
+                    limit=limit,
+                    view=view,
+                    max_snippet_chars=max_snippet_chars,
+                )
+            finally:
+                lexical_backend.con.close()
+            report = RetrievalReport(
+                "lexical", degraded=True, degraded_reason=_SEMANTIC_DEADLINE_REASON
+            )
+            self._last_search_report = report
+            return build_search_rows(hits, view, lexical_index.reindexed_at, report)
 
     def doc_neighbors(
         self,
@@ -374,7 +524,6 @@ class Tools:
         this status call's own index happens to be bound to.
         """
         from docgraph import embed, embed_daemon
-        from docgraph.db_health import read_semantic_index_health
 
         serving_error = embed.last_serving_fallback()
         marker_error = embed_daemon.read_semantic_error()
@@ -383,34 +532,62 @@ class Tools:
         preflight = _markdown_state_preflight_payload(self.repo, self.index.config)
         if preflight is not None:
             return preflight
-        try:
-            self._ensure_graph_fresh()
-        except MarkdownStateMcpError as exc:
-            return exc.payload
-        with self._lock:
-            health = read_semantic_index_health(self.db)
+        refresh_in_progress = self._refreshing.is_set()
+
+        def payload(
+            snapshot: _PublishedIndexSnapshot,
+            *,
+            refresh_in_progress: bool,
+            operation_in_progress: bool,
+        ) -> McpObject:
             backend = (
-                "hybrid" if type(self.index.backend).__name__ == "HybridBackend" else "lexical"
+                "hybrid" if type(snapshot.index.backend).__name__ == "HybridBackend" else "lexical"
             )
-            issue_count = len(list_issues(self.index))
+            issue_count = len(list_issues(snapshot.index))
             last_query_backend = (
                 self._last_search_report.backend if self._last_search_report is not None else None
             )
-            return {
-                "node_count": len(self.index.graph.nodes),
-                "edge_count": len(self.index.graph.edges),
+            result: McpObject = {
+                "node_count": len(snapshot.index.graph.nodes),
+                "edge_count": len(snapshot.index.graph.edges),
                 "issue_count": issue_count,
-                "reindexed_at": self.index.reindexed_at,
+                "reindexed_at": snapshot.index.reindexed_at,
                 "backend": backend,
                 "last_query_backend": last_query_backend,
-                "embeddings_available": health.embeddings_available,
-                "vector_count": health.vector_count,
-                "model_id": health.model_id,
-                "revision": health.revision,
+                "embeddings_available": snapshot.health.embeddings_available,
+                "vector_count": snapshot.health.vector_count,
+                "model_id": snapshot.health.model_id,
+                "revision": snapshot.health.revision,
                 "device": embed.model_device(),
                 "semantic_error": semantic_error,
                 **embed.semantic_search_configuration(),
             }
+            if refresh_in_progress:
+                result["refresh_in_progress"] = True
+            if operation_in_progress:
+                result["operation_in_progress"] = True
+            return result
+
+        if refresh_in_progress:
+            snapshot = self._published_status
+            return payload(snapshot, refresh_in_progress=True, operation_in_progress=True)
+        if not self._lock.acquire(blocking=False):
+            snapshot = self._published_status
+            return payload(snapshot, refresh_in_progress=False, operation_in_progress=True)
+        try:
+            try:
+                self._ensure_graph_fresh()
+            except MarkdownStateMcpError as exc:
+                return exc.payload
+            current_snapshot = self._published_status
+            self._published_status = _PublishedIndexSnapshot(
+                index=current_snapshot.index,
+                health=_read_semantic_health(self.db),
+            )
+            snapshot = self._published_status
+            return payload(snapshot, refresh_in_progress=False, operation_in_progress=False)
+        finally:
+            self._lock.release()
 
     def graph(self, *, format: str = "json") -> McpObject:
         self._ensure_fresh()
@@ -520,8 +697,12 @@ class Tools:
             preflight = _markdown_state_preflight_payload(self.repo, self.index.config)
             if preflight is not None:
                 return preflight
-            self.index = build_index(self.repo, self.index.config, self.db, semantic=semantic)
-            self.semantic = semantic
+            self._refreshing.set()
+            try:
+                rebuilt = build_index(self.repo, self.index.config, self.db, semantic=semantic)
+                self._publish_index(rebuilt, semantic=semantic)
+            finally:
+                self._refreshing.clear()
             return {
                 "nodes": len(self.index.graph.nodes),
                 "edges": len(self.index.graph.edges),
@@ -565,8 +746,12 @@ def build_tools(repo: Path, *, semantic: bool = False) -> Tools:
     cfg = load_config(repo)
     _raise_if_markdown_state_blocks_indexing(repo, cfg)
     db = _default_db_path(repo)
+    index = build_index(repo, cfg, db, semantic=semantic)
     return Tools(
-        index=build_index(repo, cfg, db, semantic=semantic), repo=repo, db=db, semantic=semantic
+        index=index,
+        repo=repo,
+        db=db,
+        semantic=semantic,
     )
 
 
@@ -574,24 +759,46 @@ def build_tools(repo: Path, *, semantic: bool = False) -> Tools:
 class LazyTools:
     repo: Path
     _tools: dict[Path, Tools] = field(default_factory=dict)
-    _lock: threading.RLock = field(default_factory=threading.RLock, compare=False, repr=False)
+    _locks: dict[Path, threading.RLock] = field(default_factory=dict, compare=False, repr=False)
+    _locks_lock: threading.Lock = field(default_factory=threading.Lock, compare=False, repr=False)
+
+    def _lock_for(self, repo: Path) -> threading.RLock:
+        with self._locks_lock:
+            lock = self._locks.get(repo)
+            if lock is None:
+                lock = threading.RLock()
+                self._locks[repo] = lock
+            return lock
 
     def get(self, repo: str | Path | None = None) -> Tools:
         resolved_repo = resolve_repo(repo, default=self.repo)
-        tools = self._tools.get(resolved_repo)
-        if tools is not None:
-            return tools
-        with self._lock:
+        with _budget_lock(self._lock_for(resolved_repo)):
             tools = self._tools.get(resolved_repo)
             if tools is None:
                 tools = build_tools(resolved_repo)
                 self._tools[resolved_repo] = tools
             return tools
 
+    def get_or_initializing(self, repo: str | Path | None = None) -> tuple[Tools | None, bool]:
+        """Atomically claim cold initialization or report another request is doing it."""
+        resolved_repo = resolve_repo(repo, default=self.repo)
+        lock = self._lock_for(resolved_repo)
+        if not lock.acquire(blocking=False):
+            return None, True
+        try:
+            tools = self._tools.get(resolved_repo)
+            if tools is None:
+                tools = build_tools(resolved_repo)
+                self._tools[resolved_repo] = tools
+            return tools, False
+        finally:
+            lock.release()
+
 
 def build_server(repo: Path) -> FastMCP:
     mcp = FastMCP("docgraph")
     lazy_tools = LazyTools(repo)
+    search_admissions: dict[str, asyncio.Lock] = {}
 
     @mcp.tool()
     def docgraph_memory_status(
@@ -756,7 +963,7 @@ def build_server(repo: Path) -> FastMCP:
         raise RuntimeError("memory surface registration is incomplete")
 
     @mcp.tool()
-    def docgraph_search(
+    async def docgraph_search(
         query: str,
         limit: int = 10,
         kinds: list[Kind] | None = None,
@@ -775,22 +982,121 @@ def build_server(repo: Path) -> FastMCP:
         ``{"retrieval": {"backend", "degraded", "degraded_reason?"}, "results": [...]}``.
         Healthy retrieval has ``degraded: false`` and omits ``degraded_reason``. A fallback has
         ``degraded: true`` with a concrete reason.
+        ``refresh_incomplete: true`` means the current lexical refresh could not
+        finish before the request deadline; its empty ``results`` are not proof
+        that no matching document exists, so callers should retry.
         """
+        cancelled = threading.Event()
+        deadline = time.monotonic() + MCP_SEARCH_DEADLINE_SEC
+        budget = SearchBudget(deadline, cancelled)
+        semantic_budget = SearchBudget(
+            deadline - min(1.0, MCP_SEARCH_DEADLINE_SEC * 0.2), cancelled
+        )
+        repo_key = str(resolve_repo(repo, default=lazy_tools.repo))
+        admission = search_admissions.setdefault(repo_key, asyncio.Lock())
+
+        def release_after_worker(task: asyncio.Task[McpObject]) -> None:
+            try:
+                task.result()
+            except asyncio.CancelledError:
+                logger.debug("cancelled MCP search worker finished")
+            except SearchDeadlineExceeded:
+                logger.debug("cancelled MCP search worker observed its budget")
+            except Exception:
+                logger.exception("MCP search worker failed after deadline")
+            admission.release()
+
+        def search() -> McpObject:
+            kind_values = [k.value for k in kinds] if kinds is not None else None
+            level_values = [lv.value for lv in levels] if levels is not None else None
+            status_values = [s.value for s in statuses] if statuses is not None else None
+            tools: Tools | None = None
+            try:
+                with use_search_budget(semantic_budget):
+                    tools = lazy_tools.get(repo)
+                    return tools.find_docs(
+                        query,
+                        limit,
+                        kinds=kind_values,
+                        levels=level_values,
+                        statuses=status_values,
+                        audiences=audiences,
+                        view=view,
+                        max_snippet_chars=max_snippet_chars,
+                    )
+            except SearchDeadlineExceeded:
+                if cancelled.is_set():
+                    raise
+                if tools is None:
+                    return {
+                        "retrieval": {
+                            "backend": "lexical",
+                            "degraded": True,
+                            "degraded_reason": "semantic refresh did not complete",
+                        },
+                        "results": [],
+                        "refresh_incomplete": True,
+                    }
+                try:
+                    with use_search_budget(budget):
+                        return tools.find_docs_lexical(
+                            query,
+                            limit,
+                            kinds=kind_values,
+                            levels=level_values,
+                            statuses=status_values,
+                            audiences=audiences,
+                            view=view,
+                            max_snippet_chars=max_snippet_chars,
+                        )
+                except SearchDeadlineExceeded:
+                    return {
+                        "retrieval": {
+                            "backend": "lexical",
+                            "degraded": True,
+                            "degraded_reason": "semantic refresh did not complete",
+                        },
+                        "results": [],
+                        "refresh_incomplete": True,
+                    }
+
+        acquired = False
+        worker: asyncio.Task[McpObject] | None = None
         try:
-            return lazy_tools.get(repo).find_docs(
-                query,
-                limit,
-                kinds=[k.value for k in kinds] if kinds is not None else None,
-                levels=[lv.value for lv in levels] if levels is not None else None,
-                statuses=[s.value for s in statuses] if statuses is not None else None,
-                audiences=audiences,
-                view=view,
-                max_snippet_chars=max_snippet_chars,
-            )
+            async with asyncio.timeout(budget.remaining_timeout()):
+                await admission.acquire()
+            acquired = True
+            worker = asyncio.create_task(asyncio.to_thread(search))
+            async with asyncio.timeout(budget.remaining_timeout()):
+                return await asyncio.shield(worker)
+        except TimeoutError:
+            cancelled.set()
+            if worker is not None:
+                worker.add_done_callback(release_after_worker)
+                acquired = False
+            return {
+                "retrieval": {
+                    "backend": "lexical",
+                    "degraded": True,
+                    "degraded_reason": "semantic refresh still in progress",
+                },
+                "results": [],
+                "refresh_incomplete": True,
+            }
+        except asyncio.CancelledError:
+            cancelled.set()
+            if worker is not None:
+                worker.add_done_callback(release_after_worker)
+                acquired = False
+            raise
         except MarkdownStateMcpError as exc:
             return exc.payload
+        finally:
+            if acquired:
+                admission.release()
 
     @mcp.tool()
+    @_run_index_tool_in_thread
     def docgraph_neighbors(
         path: str,
         depth: int = 1,
@@ -810,6 +1116,7 @@ def build_server(repo: Path) -> FastMCP:
             return exc.payload
 
     @mcp.tool()
+    @_run_index_tool_in_thread
     def docgraph_show(
         path: str,
         body_mode: BodyMode = "none",
@@ -842,6 +1149,7 @@ def build_server(repo: Path) -> FastMCP:
             return exc.payload
 
     @mcp.tool()
+    @_run_index_tool_in_thread
     def docgraph_graph(format: GraphFormat = "json", repo: str | None = None) -> McpObject:
         """Return the doc graph; JSON format returns structured nodes/edges."""
         try:
@@ -850,6 +1158,7 @@ def build_server(repo: Path) -> FastMCP:
             return exc.payload
 
     @mcp.tool()
+    @_run_index_tool_in_thread
     def docgraph_status(repo: str | None = None) -> McpObject:
         """Health summary with backend, embedding health, and configured search intent.
 
@@ -866,7 +1175,16 @@ def build_server(repo: Path) -> FastMCP:
         if blocked is not None:
             return blocked
         try:
-            return lazy_tools.get(resolved_repo).status()
+            ready_tools, initializing = lazy_tools.get_or_initializing(resolved_repo)
+            if initializing:
+                return {
+                    "initializing": True,
+                    "operation_in_progress": True,
+                    "repo": str(resolved_repo),
+                }
+            if ready_tools is None:
+                raise RuntimeError("cold status initialization did not publish tools")
+            return ready_tools.status()
         except MarkdownStateMcpError as exc:
             return exc.payload
 
@@ -924,6 +1242,7 @@ def build_server(repo: Path) -> FastMCP:
         }
 
     @mcp.tool()
+    @_run_index_tool_in_thread
     def docgraph_reindex(
         repo: str | None = None,
         semantic: bool = False,
@@ -946,6 +1265,7 @@ def build_server(repo: Path) -> FastMCP:
         return result
 
     @mcp.tool()
+    @_run_index_tool_in_thread
     def docgraph_check(
         strict: bool = False,
         advisory: bool = False,
@@ -1223,6 +1543,7 @@ def build_server(repo: Path) -> FastMCP:
         return {"pruned": [p.relative_to(resolved_repo).as_posix() for p in pruned]}
 
     @mcp.tool()
+    @_run_index_tool_in_thread
     def docgraph_list_issues(
         types: list[str] | None = None, repo: str | None = None
     ) -> list[McpObject] | McpObject:

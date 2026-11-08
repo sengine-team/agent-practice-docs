@@ -22,6 +22,10 @@ Level: I1
 
 ## What matters now
 
+The [MCP responsiveness patch](../plans/2026-11-07-mcp-search-responsiveness.md) adds a 10-second search deadline, current lexical fallback, and responsive index tools. It preserves incremental embeddings and CLI behavior. Source review and the 1,570-test suite pass; three opt-in semantic tests were skipped. Fresh source MCP probes verify healthy retrieval, fallback, concurrent status, and same-process recovery. The patch is isolated and unreleased.
+
+A fresh installed connection completed the earlier stalled query in 0.91 seconds. The original session stall's trigger remains unproven. The plan records two daemon tests that failed in one broader run before passing isolated and final reruns.
+
 The [agent-structure investigation](../research/2026-11-07-agent-structure-generation.md) traces redundant CODEX.md stubs to current context-init scaffolding. Its shallow audit records seven other exact-stub candidates for individual owner review. The focused source fix remains isolated and unreleased.
 
 Docgraph 0.11.0 is published and installed in the native host client, shared CPU embedding owner and container client. The release uses source `5cab515` and consumer pins `7eace91`. The [runtime acceptance receipt](../research/data/2026-10-16-0.11-runtime-acceptance.json) records the published artifact digests, exact installed-module matches and real retrieval results. The CPU owner is healthy and retains the same bge-m3 revision. Previous runtime and configuration copies remain available for rollback.

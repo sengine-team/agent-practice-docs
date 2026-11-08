@@ -18,6 +18,8 @@ from docgraph.graph import Graph
 from docgraph.infer import git_mtime, infer_attrs
 from docgraph.model import Edge, EdgeKind, Kind, Level, Node, Provenance, Status
 from docgraph.parse import ParsedDoc, parse_markdown
+from docgraph.search_budget import SearchDeadlineExceeded
+from docgraph.search_budget import check as check_search_budget
 from docgraph.type_defs import AgentAttrs
 
 if TYPE_CHECKING:
@@ -371,6 +373,7 @@ def build_index(
     reference_edges: bool = True,
     cache: bool = False,
 ) -> Index:
+    check_search_budget()
     rels = [
         _as_posix_path(p)
         for p in discover_docs(
@@ -382,6 +385,7 @@ def build_index(
             exclude=config.exclude,
         )
     ]
+    check_search_budget()
     known = set(rels)
     parsed_map: dict[str, ParsedDoc] = {}
     bodies: dict[str, str] = {}
@@ -411,6 +415,7 @@ def build_index(
         head = _git_head(repo_root)
 
         for rel in rels:
+            check_search_budget()
             fpath = repo_root / rel
             st = fpath.stat()
             signal = st.st_mtime + st.st_size
@@ -450,6 +455,7 @@ def build_index(
         # Full build (cache=False): parse every file, no cache reads/writes.
         # ----------------------------------------------------------------
         for rel in rels:
+            check_search_budget()
             fpath = repo_root / rel
             text = fpath.read_text(encoding="utf-8", errors="replace")
             parsed_map[rel] = parse_markdown(text)
@@ -460,6 +466,7 @@ def build_index(
         def git_mtime_fn(root: Path, r: str) -> date | None:
             return git_mtime(root, r)
 
+    check_search_budget()
     nodes = [_node_from(rel, parsed_map[rel], repo_root, config, git_mtime_fn) for rel in rels]
     node_map = {n.path: n for n in nodes}
     heading_index = {rel: set(parsed_map[rel].heading_slugs) for rel in rels}
@@ -508,6 +515,7 @@ def build_index(
             config.reference_exclude,
             include_untracked=config.index_untracked,
         ):
+            check_search_budget()
             ref_rel = ref_path.as_posix()
             if ref_rel in known:
                 continue  # markdown docs are indexed as nodes, not scanned as sources
@@ -537,12 +545,13 @@ def build_index(
         from docgraph import embed as _embed
 
         if _embed.is_available(load=True):
+            check_search_budget()
             try:
                 from docgraph.hybrid import HybridBackend
 
                 backend: IndexBackend = HybridBackend(db_path)
                 backend.index(nodes, bodies)
-            except _embed.SemanticDaemonError:
+            except (_embed.SemanticDaemonError, SearchDeadlineExceeded):
                 raise
             except Exception as exc:
                 logger.warning("hybrid backend unavailable (%s); falling back to lexical FTS", exc)
@@ -564,6 +573,7 @@ def build_index(
 
         write_cache(db_path, current_version_key(), _parse_rows, _git_mtime_rows, [])
 
+    check_search_budget()
     return Index(
         graph=Graph(nodes, edges),
         backend=backend,

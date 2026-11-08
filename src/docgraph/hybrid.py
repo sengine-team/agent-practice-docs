@@ -30,6 +30,15 @@ from docgraph.retrieval_core import (
     normalized_weighted_fusion,
     pack_vector,
 )
+from docgraph.search_budget import (
+    SearchDeadlineExceeded,
+    current_budget,
+    remaining_timeout,
+)
+from docgraph.search_budget import (
+    check as check_search_budget,
+)
+from docgraph.sqlite_budget import connect as budgeted_sqlite_connect
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -122,10 +131,9 @@ class HybridBackend:
             if str(db_path) == ":memory:"
             else resolved_db_path.with_name(resolved_db_path.name + ".build-lock.sqlite")
         )
-        self.con = sqlite3.connect(
+        self.con = budgeted_sqlite_connect(
             str(db_path), timeout=SQLITE_BUSY_TIMEOUT_MS / 1000, check_same_thread=False
         )
-        self.con.execute(f"PRAGMA busy_timeout = {SQLITE_BUSY_TIMEOUT_MS}")
         # Enable sqlite_vec extension
         self.con.enable_load_extension(True)
         load_sqlite_vec(self.con)
@@ -276,7 +284,12 @@ class HybridBackend:
     # ------------------------------------------------------------------
 
     def index(self, nodes: list[Node], bodies: dict[str, str]) -> None:
-        with self._build_lock:
+        if current_budget() is None:
+            self._build_lock.acquire()
+        elif not self._build_lock.acquire(timeout=remaining_timeout(BUILD_DEADLINE_SEC)):
+            raise SearchDeadlineExceeded("semantic index build lock did not become available")
+        try:
+            check_search_budget()
             if self._build_lock_path is None:
                 self._index_locked(nodes, bodies)
                 return
@@ -284,13 +297,22 @@ class HybridBackend:
             # write lock on the searchable index. Never unlink this persistent file:
             # all clients must keep addressing the same lock inode.
             with closing(
-                sqlite3.connect(self._build_lock_path, timeout=BUILD_DEADLINE_SEC)
+                budgeted_sqlite_connect(
+                    str(self._build_lock_path), timeout=remaining_timeout(BUILD_DEADLINE_SEC)
+                )
             ) as build_lock:
-                build_lock.execute("BEGIN IMMEDIATE")
+                try:
+                    build_lock.execute("BEGIN IMMEDIATE")
+                except sqlite3.OperationalError:
+                    if current_budget() is not None:
+                        check_search_budget()
+                    raise
                 try:
                     self._index_locked(nodes, bodies)
                 finally:
                     build_lock.rollback()
+        finally:
+            self._build_lock.release()
 
     def _index_locked(self, nodes: list[Node], bodies: dict[str, str]) -> None:
         """Write the FTS and vector indexes.
@@ -311,6 +333,7 @@ class HybridBackend:
         the stored vectors are absent or were built by a different model, so they
         were never usable for that search anyway.
         """
+        check_search_budget()
         fts_rows = [
             (
                 n.path,
@@ -337,12 +360,14 @@ class HybridBackend:
             rebuild_all = self._needs_rebuild_vec()
             if rebuild_all:
                 for n in nodes:
+                    check_search_budget()
                     body = bodies.get(n.path, "")
                     doc_chunks[n.path] = chunk_doc(body)
                     doc_order.append(n.path)
             else:
                 all_doc_sections: dict[str, list[tuple[str | None, str]]] = {}
                 for n in nodes:
+                    check_search_budget()
                     body = bodies.get(n.path, "")
                     sections = chunk_doc(body)
                     all_doc_sections[n.path] = sections
@@ -369,6 +394,7 @@ class HybridBackend:
 
         # 1. FTS5 (always) — one locked, committed step.
         with self._lock:
+            check_search_budget()
             self.con.execute("DELETE FROM docs")
             self.con.executemany(
                 "INSERT INTO docs(path, status, title, terms, body) VALUES (?,?,?,?,?)", fts_rows
@@ -393,6 +419,7 @@ class HybridBackend:
         vec_meta_written = False
         deadline = time.monotonic() + BUILD_DEADLINE_SEC
         for group_paths in groups:
+            check_search_budget()
             if time.monotonic() > deadline:
                 logger.warning(
                     "hybrid vector build exceeded its %.0fs deadline; %d document(s) "
@@ -406,11 +433,13 @@ class HybridBackend:
             group_chunk_metas: list[tuple[str, str | None, str]] = []
             group_texts: list[str] = []
             for path in group_paths:
+                check_search_budget()
                 for heading, text in doc_chunks[path]:
                     group_texts.append(text)
                     group_chunk_metas.append((path, heading, _body_hash(text)))
 
             vecs = _embed.embed_documents(group_texts) if group_texts else []
+            check_search_budget()
             validation_error = _embedding_validation_error(vecs, len(group_chunk_metas))
             if validation_error is not None:
                 logger.warning(
@@ -429,6 +458,7 @@ class HybridBackend:
             # vecs is a populated list, so this is never actually None here.
             assert vecs is not None
             with self._lock:
+                check_search_budget()
                 self._replace_group_vectors(group_paths, group_chunk_metas, vecs)
                 if rebuild_all and not vec_meta_written:
                     # Name the current model as soon as the FIRST group
@@ -490,6 +520,8 @@ class HybridBackend:
         # --- Vector KNN ---
         try:
             qvec = _embed.embed_query(query)
+        except SearchDeadlineExceeded:
+            raise
         except _embed.SemanticDaemonError as exc:
             if _embed.daemon_mode_forced():
                 raise

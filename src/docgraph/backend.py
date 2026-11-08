@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Literal, Protocol
 
 from docgraph.model import Node
+from docgraph.sqlite_budget import connect as budgeted_sqlite_connect
 
 SQLITE_BUSY_TIMEOUT_MS = 30_000
 
@@ -76,14 +77,17 @@ class IndexBackend(Protocol):
 class SqliteFtsBackend:
     def __init__(self, db_path: Path | str) -> None:
         self._lock = threading.RLock()
-        self.con = sqlite3.connect(
+        self.con = budgeted_sqlite_connect(
             str(db_path), timeout=SQLITE_BUSY_TIMEOUT_MS / 1000, check_same_thread=False
         )
-        self.con.execute(f"PRAGMA busy_timeout = {SQLITE_BUSY_TIMEOUT_MS}")
-        self.con.execute(
-            "CREATE VIRTUAL TABLE IF NOT EXISTS docs "
-            "USING fts5(path UNINDEXED, status UNINDEXED, title, terms, body)"
-        )
+        try:
+            self.con.execute(
+                "CREATE VIRTUAL TABLE IF NOT EXISTS docs "
+                "USING fts5(path UNINDEXED, status UNINDEXED, title, terms, body)"
+            )
+        except BaseException:
+            self.con.close()
+            raise
 
     def index(self, nodes: list[Node], bodies: dict[str, str]) -> None:
         with self._lock:

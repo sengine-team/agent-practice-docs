@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from docgraph import embed
+from docgraph.sqlite_budget import connect as budgeted_sqlite_connect
 
 
 @dataclass(frozen=True)
@@ -29,7 +30,7 @@ def read_semantic_index_health(db_path: Path) -> SemanticHealth:
         return _UNAVAILABLE
     con: sqlite3.Connection | None = None
     try:
-        con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+        con = budgeted_sqlite_connect(f"file:{db_path}?mode=ro", uri=True)
         meta = con.execute("SELECT model_id, revision FROM vec_meta LIMIT 1").fetchone()
         count_row = con.execute("SELECT COUNT(*) FROM chunk_meta").fetchone()
         vector_count = int(count_row[0]) if count_row else 0

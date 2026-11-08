@@ -17,6 +17,140 @@ from typing import Any, NoReturn, cast
 import pytest
 
 from docgraph import embed_daemon
+from docgraph.search_budget import SearchBudget, SearchDeadlineExceeded, use_search_budget
+
+
+def test_interactive_budget_caps_a_silent_socket_read() -> None:
+    reader, writer = socket.socketpair()
+    budget = SearchBudget(time.monotonic() + 0.03, threading.Event())
+    started = time.monotonic()
+    try:
+        with use_search_budget(budget), pytest.raises(SearchDeadlineExceeded):
+            embed_daemon._read_line_limited(reader, max_bytes=1024, timeout_sec=0.2)
+        assert time.monotonic() - started < 0.15
+    finally:
+        reader.close()
+        writer.close()
+
+
+def test_interactive_cancellation_interrupts_a_silent_socket_read() -> None:
+    reader, writer = socket.socketpair()
+    cancelled = threading.Event()
+    budget = SearchBudget(time.monotonic() + 60.0, cancelled)
+    timer = threading.Timer(0.03, cancelled.set)
+    started = time.monotonic()
+    timer.start()
+    try:
+        with use_search_budget(budget), pytest.raises(SearchDeadlineExceeded, match="cancel"):
+            embed_daemon._read_line_limited(reader, max_bytes=1024, timeout_sec=30.0)
+        assert time.monotonic() - started < 1.0
+    finally:
+        timer.cancel()
+        timer.join()
+        reader.close()
+        writer.close()
+
+
+def test_interactive_budget_caps_busy_document_retry(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def always_busy(
+        _path: Path,
+        _message: dict[str, object],
+        *,
+        nonce: str | None,
+        timeout_sec: float,
+    ) -> embed_daemon._RequestOutcome:
+        return embed_daemon._RequestOutcome(ok=False, busy=True, retry_after_sec=0.1)
+
+    def retry_sleep(_attempt: int, _retry_after_sec: float | None) -> float:
+        return 0.1
+
+    monkeypatch.setattr(embed_daemon, "_request_once", always_busy)
+    monkeypatch.setattr(embed_daemon, "_busy_retry_sleep_sec", retry_sleep)
+    budget = SearchBudget(time.monotonic() + 0.03, threading.Event())
+    started = time.monotonic()
+    with use_search_budget(budget), pytest.raises(SearchDeadlineExceeded):
+        embed_daemon._send_embed_frame(
+            tmp_path / "daemon.sock",
+            {"op": "embed_documents", "texts": ["test"]},
+            nonce="test",
+            timeout_sec=1.0,
+            deadline_sec=0.2,
+            started=started,
+        )
+    assert time.monotonic() - started < 0.15
+
+
+def test_interactive_budget_caps_connect_only_wait(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DOCGRAPH_EMBED_CONNECT_WAIT_SEC", "0.2")
+    budget = SearchBudget(time.monotonic() + 0.03, threading.Event())
+    started = time.monotonic()
+    with use_search_budget(budget), pytest.raises(SearchDeadlineExceeded):
+        embed_daemon._ensure_connect_only(tmp_path / "absent.sock")
+    assert time.monotonic() - started < 0.15
+
+
+def test_interactive_budget_rejects_an_embedding_returned_after_deadline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = [0.0]
+
+    def late_result(
+        _path: Path,
+        _message: dict[str, object],
+        *,
+        nonce: str | None,
+        timeout_sec: float,
+    ) -> embed_daemon._RequestOutcome:
+        clock[0] = 2.0
+        return embed_daemon._RequestOutcome(ok=True, result=[0.1])
+
+    monkeypatch.setattr(time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(embed_daemon, "_request_once", late_result)
+    with (
+        use_search_budget(SearchBudget(1.0, threading.Event())),
+        pytest.raises(SearchDeadlineExceeded),
+    ):
+        embed_daemon._send_embed_frame(
+            tmp_path / "daemon.sock",
+            {"op": "embed_query", "text": "test"},
+            nonce="test",
+            timeout_sec=30.0,
+            deadline_sec=60.0,
+            started=0.0,
+        )
+
+
+def test_interactive_budget_caps_daemon_startup_lock_wait(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import fcntl
+
+    target = tmp_path / "daemon.sock"
+    monkeypatch.delenv("DOCGRAPH_EMBED_CONNECT_ONLY", raising=False)
+    monkeypatch.setattr(embed_daemon, "_can_connect", _never_can_connect)
+    monkeypatch.setattr(subprocess, "Popen", _forbidden_call("spawn after budget expiry"))
+    with embed_daemon._open_private_lock(target.with_suffix(".lock")) as held_lock:
+        fcntl.flock(held_lock.fileno(), fcntl.LOCK_EX)
+
+        def release() -> None:
+            fcntl.flock(held_lock.fileno(), fcntl.LOCK_UN)
+
+        timer = threading.Timer(0.3, release)
+        timer.start()
+        try:
+            with (
+                use_search_budget(SearchBudget(time.monotonic() + 0.03, threading.Event())),
+                pytest.raises(SearchDeadlineExceeded),
+            ):
+                embed_daemon.ensure_daemon(target)
+        finally:
+            timer.cancel()
+            timer.join()
+            release()
 
 
 def _bound_stale_socket(path: Path) -> None:

@@ -22,6 +22,16 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Protocol, TypedDict, TypeGuard, cast, overload, runtime_checkable
 
+from docgraph.search_budget import (
+    SearchDeadlineExceeded,
+)
+from docgraph.search_budget import (
+    check as check_search_budget,
+)
+from docgraph.search_budget import (
+    sleep as sleep_search_budget,
+)
+
 logger = logging.getLogger(__name__)
 
 MODEL_ID = "BAAI/bge-m3"
@@ -148,7 +158,15 @@ def ensure_loaded() -> bool:
     if _load_attempted:
         return _STATE.available
     _load_attempted = True
-    _load()
+    try:
+        check_search_budget()
+        _load()
+        check_search_budget()
+    except SearchDeadlineExceeded:
+        # A request budget expiring after an in-process load must not leave the
+        # process permanently marked unavailable for the next healthy request.
+        _load_attempted = _STATE.available
+        raise
     return _STATE.available
 
 
@@ -398,6 +416,7 @@ def _ensure_daemon_available() -> bool:
     """
     from docgraph import embed_daemon
 
+    check_search_budget()
     deadline = time.monotonic() + _embed_load_timeout_sec()
 
     # Arm the loader before polling. ``ensure`` returns the same snapshot as ``status`` but is a
@@ -406,6 +425,8 @@ def _ensure_daemon_available() -> bool:
     # daemon is already loading, so swallow the transient and fall through to polling.
     try:
         embed_daemon.request("ensure", {})
+    except SearchDeadlineExceeded:
+        raise
     except embed_daemon.DaemonUnavailableError as exc:
         return _on_daemon_unavailable("availability check", exc)
     except embed_daemon.DaemonBusyError:
@@ -416,13 +437,16 @@ def _ensure_daemon_available() -> bool:
         return False
 
     while True:
+        check_search_budget()
         try:
             result = embed_daemon.request("status", {})
+        except SearchDeadlineExceeded:
+            raise
         except embed_daemon.DaemonUnavailableError as exc:
             return _on_daemon_unavailable("availability check", exc)
         except embed_daemon.DaemonBusyError as exc:
             if time.monotonic() < deadline:
-                time.sleep(_DAEMON_POLL_INTERVAL_SEC)
+                sleep_search_budget(_DAEMON_POLL_INTERVAL_SEC)
                 continue
             # Forced mode raises BEFORE mutating shared availability state.
             _handle_daemon_empty_result("availability check")
@@ -449,7 +473,7 @@ def _ensure_daemon_available() -> bool:
         # give-up on idle/unloaded was the pre-Task-5 bug that stranded a cold daemon at lexical.
         if state in ("loading", "idle", "unloaded"):
             if time.monotonic() < deadline:
-                time.sleep(_DAEMON_POLL_INTERVAL_SEC)
+                sleep_search_budget(_DAEMON_POLL_INTERVAL_SEC)
                 continue
             _handle_daemon_empty_result("availability check")
             _record_daemon_unavailable(error_text or "semantic model still loading")
@@ -734,11 +758,14 @@ def embed_documents(texts: list[str]) -> list[list[float]] | None:
     """Encode a list of documents. Returns None when unavailable."""
     if not texts:
         return []
+    check_search_budget()
     if _semantic_mode() == "daemon":
         try:
             from docgraph import embed_daemon
 
             result = embed_daemon.request_document_embeddings(texts)
+        except SearchDeadlineExceeded:
+            raise
         except Exception as exc:
             _handle_daemon_failure("document embedding", exc)
             return None
@@ -750,16 +777,21 @@ def embed_documents(texts: list[str]) -> list[list[float]] | None:
         )
     if not is_available(load=True) or current_model() is None:
         return None
-    return _encode(texts)
+    result = _encode(texts)
+    check_search_budget()
+    return result
 
 
 def embed_query(text: str) -> list[float] | None:
     """Encode a single query. Returns None when unavailable."""
+    check_search_budget()
     if _semantic_mode() == "daemon":
         try:
             from docgraph import embed_daemon
 
             result = embed_daemon.request("embed_query", {"text": text})
+        except SearchDeadlineExceeded:
+            raise
         except Exception as exc:
             _handle_daemon_failure("query embedding", exc)
             return None
@@ -770,6 +802,7 @@ def embed_query(text: str) -> list[float] | None:
     if not is_available(load=True) or current_model() is None:
         return None
     result = _encode([text])
+    check_search_budget()
     return result[0] if result else None
 
 

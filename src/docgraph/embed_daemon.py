@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, BinaryIO, TypeIs, cast
 
-from docgraph import embed
+from docgraph import embed, search_budget
 from docgraph.embed_provider import (
     DaemonConfiguration,
     EmbeddingProvider,
@@ -812,6 +812,7 @@ def _ensure_connect_only(target: Path) -> None:
     a connect-only client does not share the owner's PID namespace, so that machinery is
     meaningless and unsafe here. Raises ``DaemonUnavailableError`` when the socket never appears.
     """
+    search_budget.check()
     if _can_connect(target):
         return
     wait = _connect_wait_sec()
@@ -820,7 +821,7 @@ def _ensure_connect_only(target: Path) -> None:
         while time.monotonic() < deadline:
             if _can_connect(target):
                 return
-            time.sleep(0.05)
+            search_budget.sleep(0.05)
         if _can_connect(target):
             return
     raise DaemonUnavailableError("connect-only: daemon not reachable")
@@ -829,6 +830,7 @@ def _ensure_connect_only(target: Path) -> None:
 def ensure_daemon(
     path: Path | None = None, *, configuration: DaemonConfiguration | None = None
 ) -> None:
+    search_budget.check()
     active_configuration = configuration or _default_configuration()
     target = path or _socket_path_for_configuration(active_configuration)
     if _connect_only():
@@ -843,7 +845,16 @@ def ensure_daemon(
 
     lock_path = target.with_suffix(".lock")
     with _open_private_lock(lock_path) as lock_file:
-        fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+        if search_budget.current_budget() is None:
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+        else:
+            while True:
+                search_budget.check()
+                try:
+                    fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    search_budget.sleep(0.02)
         try:
             if _can_connect(target):
                 return
@@ -989,6 +1000,7 @@ def _send_embed_frame(
     """
     busy_responses = 0
     while True:
+        search_budget.check()
         elapsed = time.monotonic() - started
         if elapsed >= deadline_sec:
             raise DaemonBusyError(
@@ -1000,8 +1012,9 @@ def _send_embed_frame(
             path,
             message,
             nonce=nonce,
-            timeout_sec=min(timeout_sec, remaining),
+            timeout_sec=search_budget.remaining_timeout(min(timeout_sec, remaining)),
         )
+        search_budget.check()
         if outcome.ok:
             return outcome.result
         if not outcome.busy:
@@ -1015,13 +1028,18 @@ def _send_embed_frame(
             )
         # Never sleep past the deadline this loop exists to respect.
         remaining = deadline_sec - elapsed
-        time.sleep(min(_busy_retry_sleep_sec(busy_responses, outcome.retry_after_sec), remaining))
+        search_budget.sleep(
+            min(_busy_retry_sleep_sec(busy_responses, outcome.retry_after_sec), remaining)
+        )
 
 
 def request(op: str, payload: JsonObject) -> object | None:
+    search_budget.check()
     path = socket_path()
     try:
         ensure_daemon(path)
+    except search_budget.SearchDeadlineExceeded:
+        raise
     except Exception as exc:
         raise DaemonUnavailableError(f"embedding daemon could not be started: {exc}") from exc
     message: JsonObject = {"op": op, **payload}
@@ -1041,7 +1059,10 @@ def request(op: str, payload: JsonObject) -> object | None:
             deadline_sec=deadline_sec,
             started=started,
         )
+    except search_budget.SearchDeadlineExceeded:
+        raise
     except (OSError, ValueError, json.JSONDecodeError) as exc:
+        search_budget.check()
         # An alive (connectable) socket that fails the request is BUSY, not empty — surface
         # it as DaemonBusyError so callers do not collapse a mid-load daemon to "no result".
         if _can_connect(path):
@@ -1049,6 +1070,8 @@ def request(op: str, payload: JsonObject) -> object | None:
         # Socket is dead: try a single respawn + retry; a still-dead socket is unavailable.
         try:
             ensure_daemon(path)
+        except search_budget.SearchDeadlineExceeded:
+            raise
         except Exception as respawn_exc:
             raise DaemonUnavailableError(
                 f"embedding daemon could not be restarted: {respawn_exc}"
@@ -1063,7 +1086,10 @@ def request(op: str, payload: JsonObject) -> object | None:
                 deadline_sec=deadline_sec,
                 started=started,
             )
+        except search_budget.SearchDeadlineExceeded:
+            raise
         except (OSError, ValueError, json.JSONDecodeError):
+            search_budget.check()
             return None
 
 
@@ -1128,6 +1154,7 @@ def _document_request_batches(
 
 def request_document_embeddings(texts: Sequence[str]) -> list[object] | None:
     """Request ordered document vectors without ever returning a partial result."""
+    search_budget.check()
     pending_texts = list(texts)
     if not pending_texts:
         return []
@@ -1135,6 +1162,8 @@ def request_document_embeddings(texts: Sequence[str]) -> list[object] | None:
     path = socket_path()
     try:
         ensure_daemon(path)
+    except search_budget.SearchDeadlineExceeded:
+        raise
     except Exception as exc:
         raise DaemonUnavailableError(f"embedding daemon could not be started: {exc}") from exc
     try:
@@ -1156,6 +1185,7 @@ def request_document_embeddings(texts: Sequence[str]) -> list[object] | None:
         consumed = 0
         retry_with_replacement_nonce = False
         for batch in batches:
+            search_budget.check()
             message: JsonObject = {"op": "embed_documents", "texts": batch}
             timeout_sec = _client_timeout_sec("embed_documents", message, nonce=nonce)
             try:
@@ -1167,7 +1197,10 @@ def request_document_embeddings(texts: Sequence[str]) -> list[object] | None:
                     deadline_sec=deadline_sec,
                     started=started,
                 )
+            except search_budget.SearchDeadlineExceeded:
+                raise
             except (OSError, ValueError, json.JSONDecodeError) as exc:
+                search_budget.check()
                 if _can_connect(path):
                     raise DaemonBusyError(f"embedding daemon is not responding: {exc}") from exc
                 if recovered:
@@ -1177,6 +1210,8 @@ def request_document_embeddings(texts: Sequence[str]) -> list[object] | None:
                 pending_start_index += consumed
                 try:
                     ensure_daemon(path)
+                except search_budget.SearchDeadlineExceeded:
+                    raise
                 except Exception as recovery_exc:
                     raise DaemonUnavailableError(
                         f"embedding daemon could not be restarted: {recovery_exc}"
@@ -2230,6 +2265,7 @@ def _remove_stale_socket_or_raise(path: Path) -> None:
 
 
 def _can_connect(path: Path, *, timeout_sec: float = 0.05) -> bool:
+    search_budget.check()
     st_result = _lstat(path)
     if st_result is None:
         return False
@@ -2245,10 +2281,11 @@ def _can_connect(path: Path, *, timeout_sec: float = 0.05) -> bool:
     if not hasattr(socket, "AF_UNIX"):
         return False
     client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    client.settimeout(timeout_sec)
     try:
+        client.settimeout(search_budget.remaining_timeout(timeout_sec))
         client.connect(str(path))
     except OSError:
+        search_budget.check()
         return False
     finally:
         client.close()
@@ -2260,7 +2297,7 @@ def _wait_for_socket(path: Path, timeout_sec: float) -> None:
     while time.monotonic() < deadline:
         if _can_connect(path):
             return
-        time.sleep(0.05)
+        search_budget.sleep(0.05)
     raise RuntimeError(f"embedding daemon did not start: {path}")
 
 
@@ -2322,6 +2359,7 @@ def _request_once(
     nonce: str | None = None,
     timeout_sec: float = CLIENT_REQUEST_TIMEOUT_SEC,
 ) -> _RequestOutcome:
+    search_budget.check()
     outbound = _encode_request(message, nonce=nonce)
     if len(outbound) > MAX_REQUEST_BYTES:
         raise DaemonRequestTooLargeError(
@@ -2329,16 +2367,20 @@ def _request_once(
             f"maximum request is {MAX_REQUEST_BYTES} bytes"
         )
     client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    client.settimeout(timeout_sec)
     try:
+        client.settimeout(search_budget.remaining_timeout(timeout_sec))
         client.connect(str(path))
         _verify_peer_uid(client)
+        client.settimeout(search_budget.remaining_timeout(timeout_sec))
         client.sendall(outbound)
         line = _read_line_limited(
             client,
             max_bytes=MAX_RESPONSE_BYTES,
-            timeout_sec=timeout_sec,
+            timeout_sec=search_budget.remaining_timeout(timeout_sec),
         )
+    except TimeoutError:
+        search_budget.check()
+        raise
     finally:
         client.close()
     if not line:
@@ -2434,14 +2476,24 @@ def _read_line_limited(
     oversized = False
     total_limit = max_bytes + discard_after_limit
     while True:
+        search_budget.check()
         remaining_timeout = deadline - time.monotonic()
         if remaining_timeout <= 0:
             raise TimeoutError("embedding daemon message read timed out")
-        conn.settimeout(remaining_timeout)
+        timeout = search_budget.remaining_timeout(remaining_timeout)
+        if search_budget.current_budget() is not None:
+            timeout = min(timeout, 0.05)
+        conn.settimeout(timeout)
         remaining = total_limit - total
         if remaining <= 0:
             raise ValueError("embedding daemon message too large")
-        chunk = conn.recv(min(4096, remaining))
+        try:
+            chunk = conn.recv(min(4096, remaining))
+        except TimeoutError:
+            search_budget.check()
+            if search_budget.current_budget() is not None and time.monotonic() < deadline:
+                continue
+            raise
         if not chunk:
             if oversized:
                 raise ValueError("embedding daemon message too large")
