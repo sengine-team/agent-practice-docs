@@ -5,6 +5,8 @@ import re
 from datetime import datetime
 from pathlib import Path
 
+from markdown_it import MarkdownIt
+
 from docgraph.slug import github_slug
 
 
@@ -180,15 +182,54 @@ def retire_handoff(
     preserved = "".join(
         f'{key}: "{val}"\n' for key, val in fm.items() if key not in recomputed and val
     )
+    banner = f"> **Retired — superseded by `docs/handoff/{successor_name}`.**"
     header = (
         "---\nkind: archive\nstatus: retired\n"
         + preserved
         + f'created: "{fm.get("created", today)}"\nlast_verified: "{today}"\n---\n\n'
-        f"> **Retired — superseded by `docs/handoff/{successor_name}`.**\n"
     )
-    dest.write_text(header + after)
+    dest.write_text(header + _insert_retirement_banner(after, banner))
     predecessor.unlink()
     return dest
+
+
+def _insert_retirement_banner(body: str, banner: str) -> str:
+    """Put a retirement notice below the original H1 with lint-safe spacing."""
+    content = _normalize_top_level_h1_indentation(body.lstrip("\n"))
+    heading_end = _top_level_h1_end_offset(content)
+    if heading_end is None:
+        return f"{banner}\n\n{content}" if content else f"{banner}\n"
+    before = content[:heading_end].rstrip("\n")
+    after_heading = content[heading_end:].lstrip("\n")
+    suffix = f"\n\n{after_heading}" if after_heading else "\n"
+    return f"{before}\n\n{banner}{suffix}"
+
+
+def _top_level_h1_end_offset(text: str) -> int | None:
+    """Return the character offset after the first real, top-level Markdown H1."""
+    lines = text.splitlines(keepends=True)
+    for token in MarkdownIt().parse(text):
+        if token.type != "heading_open" or token.tag != "h1" or token.level != 0:
+            continue
+        if token.map is not None:
+            return sum(len(line) for line in lines[: token.map[1]])
+    return None
+
+
+def _normalize_top_level_h1_indentation(text: str) -> str:
+    """Remove Markdownlint-invalid indentation from a real top-level H1."""
+    lines = text.splitlines(keepends=True)
+    for token in MarkdownIt().parse(text):
+        if (
+            token.type == "heading_open"
+            and token.tag == "h1"
+            and token.level == 0
+            and token.map is not None
+        ):
+            for line_index in range(token.map[0], token.map[1]):
+                lines[line_index] = re.sub(r"^ {1,3}", "", lines[line_index])
+            return "".join(lines)
+    return text
 
 
 def prune_archive(archive_dir: Path, keep: int) -> list[Path]:

@@ -1773,6 +1773,53 @@ def test_retirement_flips_frontmatter_status_alongside_agent_index(tmp_path: Pat
     assert "Status: implemented" not in frontmatter
 
 
+def test_retirement_adds_missing_agent_index_with_lint_safe_spacing(tmp_path: Path) -> None:
+    """A valid document without an Agent Index must gain a valid one on retirement."""
+    doc_text = (
+        "---\n"
+        "Status: implemented\n"
+        "Kind: architecture\n"
+        "---\n"
+        "\n"
+        "# Legacy Architecture\n"
+        "\n"
+        "The architecture has been replaced.\n"
+    )
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/architecture/legacy.md": doc_text,
+            "docs/architecture/built.md": _doc(
+                "Built Architecture",
+                kind="architecture",
+                status="built",
+            ),
+        },
+    )
+    service = _service(
+        repo,
+        reindex_fn=lambda _repo, _db: None,
+        strict_check_fn=lambda _repo: None,
+    )
+    plan = service.plan(
+        candidates=[
+            _request(
+                "docs/architecture/legacy.md",
+                target_status="implemented",
+                replacement="docs/architecture/built.md",
+                delete=False,
+            )
+        ]
+    )
+    assert plan.items[0].action is RetentionAction.RETIRE_KEEP_FILE
+
+    service.apply(plan, apply=True, confirm=True, reviewed_plan_id=plan.plan_id)
+
+    retired = (repo / "docs" / "architecture" / "legacy.md").read_text(encoding="utf-8")
+    assert "## Agent Index\n\n- **Status:** retired\n" in retired
+    assert "- **Status:** retired\n\n<!-- docgraph-retired\n" in retired
+
+
 def test_bare_keep_in_place_retirement_plans_clean_and_applies_without_crash(
     tmp_path: Path,
 ) -> None:

@@ -246,6 +246,84 @@ def test_retire_rewrites_to_archive_kind(tmp_path: Path):
     assert "superseded by" in out.read_text() and "2026-06-29-110000-b.md" in out.read_text()
 
 
+def test_retire_keeps_h1_first_and_bounds_banner_spacing(tmp_path: Path):
+    """The generated retirement notice must not precede the document H1.
+
+    The Pdomain markdownlint policy keeps MD041, MD012, and MD022 enabled.
+    A notice inserted before the original H1 therefore fails lint, and loose
+    concatenation can add extra blank lines around that notice.
+    """
+    src = tmp_path / "2026-06-29-100000-a.md"
+    src.write_text(
+        "---\nkind: handoff\nstatus: active\n---\n\n# Handoff A\nA concise continuation record.\n"
+    )
+    arch = tmp_path / "_archive"
+
+    out = retire_handoff(
+        src,
+        "2026-06-29-110000-b.md",
+        arch,
+        datetime(2026, 6, 29, 11, 0, 0, tzinfo=timezone.utc),
+    )
+
+    assert out.read_text() == (
+        "---\n"
+        "kind: archive\n"
+        "status: retired\n"
+        'created: "2026-06-29"\n'
+        'last_verified: "2026-06-29"\n'
+        "---\n"
+        "\n"
+        "# Handoff A\n"
+        "\n"
+        "> **Retired — superseded by `docs/handoff/2026-06-29-110000-b.md`.**\n"
+        "\n"
+        "A concise continuation record.\n"
+    )
+
+
+@pytest.mark.parametrize(
+    ("source_heading", "expected_heading"),
+    [
+        ("Setext Handoff\n==============", "Setext Handoff\n=============="),
+        (
+            "   Indented Setext Handoff\n   =======================",
+            "Indented Setext Handoff\n=======================",
+        ),
+        ("   # Indented Handoff", "# Indented Handoff"),
+    ],
+)
+def test_retire_places_banner_after_parser_recognized_h1(
+    tmp_path: Path, source_heading: str, expected_heading: str
+) -> None:
+    """Setext and allowed-indentation H1s must remain before the notice."""
+    src = tmp_path / "2026-06-29-100000-a.md"
+    src.write_text(f"---\nkind: handoff\nstatus: active\n---\n\n{source_heading}\n\nBody.\n")
+    successor = "2026-06-29-110000-b.md"
+
+    out = retire_handoff(src, successor, tmp_path / "_archive", datetime(2026, 6, 29))
+
+    banner = f"> **Retired — superseded by `docs/handoff/{successor}`.**"
+    assert f"\n{expected_heading}\n\n{banner}\n\nBody.\n" in out.read_text()
+
+
+def test_retire_does_not_insert_banner_inside_fenced_heading_example(tmp_path: Path) -> None:
+    """A fenced `#` example is code, not a heading where a banner may go."""
+    src = tmp_path / "2026-06-29-100000-a.md"
+    src.write_text(
+        "---\nkind: handoff\nstatus: active\n---\n\n"
+        "```markdown\n# Example only\n```\n\nBody without a heading.\n"
+    )
+    successor = "2026-06-29-110000-b.md"
+
+    out = retire_handoff(src, successor, tmp_path / "_archive", datetime(2026, 6, 29))
+
+    retired = out.read_text()
+    banner = f"> **Retired — superseded by `docs/handoff/{successor}`.**"
+    assert retired.index(banner) < retired.index("```markdown")
+    assert "```markdown\n# Example only\n```" in retired
+
+
 def test_retire_preserves_fields_outside_the_fixed_allowlist(tmp_path: Path):
     """The archive header must not silently drop caller-asserted fields (e.g.
     handoff_reason/host/scope/worktree/branch) that aren't level/owner/created."""

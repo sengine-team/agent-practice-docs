@@ -1514,7 +1514,7 @@ def _with_retired_status_and_tombstone(text: str, item: PlanItem, plan_id: str) 
     if _STATUS_ROW_RE.search(text):
         updated = _STATUS_ROW_RE.sub(r"\g<prefix>retired\g<suffix>", text, count=1)
     else:
-        updated = text.rstrip() + "\n\n## Agent Index\n- **Status:** retired\n"
+        updated = text.rstrip() + "\n\n## Agent Index\n\n- **Status:** retired\n"
     updated = _with_frontmatter_status(updated, "retired")
     tombstone = _tombstone(item, plan_id)
     if "<!-- docgraph-retired" in updated:
