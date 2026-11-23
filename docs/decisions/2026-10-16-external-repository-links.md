@@ -56,3 +56,8 @@ This decision does not change household roots, record data, existing vectors or 
 ## Supersedes / Superseded-by
 
 No prior decision is superseded. This records the accepted sibling-link choice under the owner's remaining-roadmap request. Substantive policy review and the focused recheck found no actionable findings. It does not close unrelated host or retrieval obligations.
+
+On 2026-11-23, Docgraph updated how it classifies leading-slash Markdown
+destinations. Integrity checks now skip external absolute paths as well as
+file URIs. The checkout boundary and explicit sibling retrieval still apply.
+See [Markdown link resolution](../architecture/lifecycle-engines.md).

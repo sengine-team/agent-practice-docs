@@ -49,7 +49,7 @@ def test_sibling_links_preserve_repo_boundary_and_explicit_navigation(
         assert len(parsed.links) == 1
         assert parsed.links[0].is_external is (target_kind == "file-uri")
         dangling = list_issues(first_tools.index, types=["dangling"])
-        assert len(dangling) == (0 if target_kind == "file-uri" else 1)
+        assert len(dangling) == (1 if target_kind == "relative" else 0)
         assert set(first_tools.index.graph.nodes) == {"docs/guide.md"}
         with pytest.raises(ValueError, match="escapes configured roots"):
             first_tools.get_doc("../repo b/docs/guide.md", include_body=True)

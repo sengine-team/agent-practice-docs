@@ -194,37 +194,110 @@ def test_body_link_to_existing_non_md_file_with_anchor_is_dangling(tmp_path: Pat
     assert idx.graph.dangling()
 
 
-def test_body_link_absolute_target_does_not_probe_outside_repo(tmp_path: Path) -> None:
-    """A leading-/ body link target normalizes repo-root-relative, never //etc/passwd.
-
-    If the leading / leaked through to the disk probe, `repo_root / dst` would be
-    absolute and the check would run against the real filesystem outside the repo
-    (where /etc/passwd genuinely exists), falsely resolving the link.
-    """
-    make_git_repo(tmp_path, {"docs/a.md": "# A\n\n[x](/etc/passwd)\n"})
-    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
-    out = idx.graph.neighbors("docs/a.md", edge_kinds=[EdgeKind.refers_to], direction="out")
-    edge = out[0]
-    assert edge.dst == "etc/passwd"  # repo-root-relative, never //etc/passwd
-    assert edge.resolved is False
-    assert idx.graph.dangling()
-
-
-def test_body_link_to_existing_directory_is_dangling(tmp_path: Path) -> None:
-    """A link to an existing directory does not resolve; only files count."""
+@pytest.mark.parametrize(
+    ("destination", "filename"),
+    [
+        ("<Growth checks/a.md>", "Growth checks/a.md"),
+        ("Growth%20checks/a.md", "Growth checks/a.md"),
+        ("Percent%2520literal/%23note.md", "Percent%20literal/#note.md"),
+        ("<Growth checks/a.md#section>", "Growth checks/a.md"),
+    ],
+)
+def test_markdown_link_destination_decodes_once(
+    tmp_path: Path, destination: str, filename: str
+) -> None:
     make_git_repo(
         tmp_path,
         {
-            "docs/a.md": "# A\n\nSee [shell](../shell).\n",
-            "shell/setup.sh": "#!/bin/sh\n",
+            "docs/source.md": f"# Source\n\n[x]({destination})\n",
+            f"docs/{filename}": "# Target\n\n## Section\n",
         },
     )
-    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
-    out = idx.graph.neighbors("docs/a.md", edge_kinds=[EdgeKind.refers_to], direction="out")
-    edge = out[0]
-    assert edge.dst == "shell"
-    assert edge.resolved is False
-    assert idx.graph.dangling()
+    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db", semantic=False)
+    (edge,) = idx.graph.neighbors(
+        "docs/source.md", edge_kinds=[EdgeKind.refers_to], direction="out"
+    )
+    assert edge.dst == f"docs/{filename}"
+    assert edge.resolved is True
+
+
+def test_dangling_markdown_link_reports_decoded_path(tmp_path: Path) -> None:
+    make_git_repo(tmp_path, {"docs/source.md": "# Source\n\n[x](<Growth checks/a.md>)\n"})
+    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db", semantic=False)
+    (issue,) = list_issues(idx, types=["dangling"])
+    assert issue.target == "docs/Growth checks/a.md"
+    assert issue.raw_target == "Growth%20checks/a.md"
+
+
+@pytest.mark.parametrize("destination", ["{repo}/docs/x.md#section", "/docs/x.md#section"])
+def test_body_link_to_local_absolute_or_repo_root_target(tmp_path: Path, destination: str) -> None:
+    href = destination.format(repo=tmp_path)
+    make_git_repo(
+        tmp_path,
+        {"docs/a.md": f"# A\n\n[x](<{href}>)\n", "docs/x.md": "# X\n\n## Section\n"},
+    )
+    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db", semantic=False)
+    (edge,) = idx.graph.neighbors("docs/a.md", edge_kinds=[EdgeKind.refers_to], direction="out")
+    assert edge.dst == "docs/x.md"
+    assert edge.resolved is True
+
+
+@pytest.mark.parametrize("suffix", ["", "#section"])
+def test_body_link_to_existing_directory(tmp_path: Path, suffix: str) -> None:
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/a.md": f"# A\n\n[data](baseline-data{suffix}).\n",
+            "docs/baseline-data/sample.txt": "sample\n",
+        },
+    )
+    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db", semantic=False)
+    (edge,) = idx.graph.neighbors("docs/a.md", edge_kinds=[EdgeKind.refers_to], direction="out")
+    assert edge.dst == "docs/baseline-data"
+    assert edge.resolved is (suffix == "")
+
+
+def test_missing_repo_root_relative_link_is_still_dangling(tmp_path: Path) -> None:
+    make_git_repo(tmp_path, {"docs/a.md": "# A\n\n[x](/docs/missing.md)\n"})
+    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db", semantic=False)
+    (issue,) = list_issues(idx, types=["dangling"])
+    assert issue.target == "docs/missing.md"
+
+
+def test_absolute_markdown_links_skip_missing_external_paths(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / ".nobackup").touch()
+    make_git_repo(repo, {"docs/a.md": f"# A\n\n[x](<{tmp_path / 'missing.md'}>)\n"})
+    idx = build_index(repo, Config(roots=["docs"]), repo / "idx.db", semantic=False)
+    assert idx.graph.neighbors("docs/a.md", direction="out") == []
+
+
+def test_markdown_link_to_directory_symlink_outside_repo_is_dangling(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / ".nobackup").touch()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    make_git_repo(repo, {"docs/a.md": "# A\n\n[x](data)\n"})
+    (repo / "docs/data").symlink_to(outside, target_is_directory=True)
+    idx = build_index(repo, Config(roots=["docs"]), repo / "idx.db", semantic=False)
+    (issue,) = list_issues(idx, types=["dangling"])
+    assert issue.target == "docs/data"
+
+
+def test_agent_index_markdown_link_with_spaces_resolves_typed_edge(tmp_path: Path) -> None:
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/a.md": "# A\n\n## Agent Index\n\n- **Supersedes:** [x](<Growth checks/a.md>)\n",
+            "docs/Growth checks/a.md": "# Target\n",
+        },
+    )
+    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db", semantic=False)
+    (edge,) = idx.graph.neighbors("docs/a.md", edge_kinds=[EdgeKind.supersedes], direction="out")
+    assert edge.dst == "docs/Growth checks/a.md"
+    assert edge.resolved is True
 
 
 def test_annotated_agent_index_coerces(tmp_path: Path):

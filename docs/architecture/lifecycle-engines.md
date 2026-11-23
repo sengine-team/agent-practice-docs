@@ -146,16 +146,21 @@ lives in [completion-gate](completion-gate.md).
   block; field-edge targets (`evidence`/`supersedes`/`promotes`) resolve so that
   both `../`-relative and repo-root-relative forms reach the same node; semantic
   availability is reported honestly rather than silently downgraded.
-- **Link resolution stays inside the repo.** `_norm_join`
-  (`src/docgraph/indexer.py`) treats a leading `/` in a link target as
-  repo-root-relative — it strips the slash and joins from the root — matching how
-  `resolve_evidence_target` already handled evidence edges. Without that, joining
-  an absolute-looking target such as `/etc/passwd` onto a relative base produced
-  `//etc/passwd`, which the downstream `repo_root / dst` join then resolved as a
-  real absolute path outside the repository, so a link could probe host files for
-  existence. `_resolve_doc_link` completes the pair by testing `is_file()` rather
-  than `exists()`, so a directory target no longer resolves and silently
-  suppresses a `dangling` finding.
+- **Markdown link targets stay inside the checkout.** Docgraph decodes the
+  path once after separating the heading fragment. Both
+  `[x](<Growth checks/a.md>)` and `[x](Growth%20checks/a.md)` point to the same file.
+  The issue target shows the decoded path, and `raw_target` keeps the path
+  as normalized by the Markdown parser.
+- **A leading slash can name a host or checkout path.** An absolute filesystem
+  path under the checkout root takes precedence and must resolve within that
+  checkout. Otherwise, a path like `/docs/x.md` is checkout-relative if its first
+  component exists at the checkout root. Other leading-slash paths are external
+  and skipped without checking their existence on the host. Use a source-relative
+  path to get dangling-link checks even when the top-level directory is missing.
+  Bare evidence paths still use their field's own resolution rules.
+- **Directory links resolve without a fragment.** An ordinary Markdown link can
+  point to an existing directory inside the checkout. A heading fragment still
+  requires a matching heading in an indexed Markdown document.
 - **Bulk migration.** The `doc-migrator` skill fans out **read-only** analyzer
   subagents (one per doc/batch) for classification; all writes stay single-writer
   (one worktree, one index DB, the inter-wave reindex barrier, and the

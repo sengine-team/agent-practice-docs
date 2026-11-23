@@ -9,6 +9,7 @@ from datetime import date, datetime, timedelta
 from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING
+from urllib.parse import unquote
 
 from docgraph.backend import IndexBackend, SqliteFtsBackend
 from docgraph.config import Config
@@ -18,6 +19,7 @@ from docgraph.graph import Graph
 from docgraph.infer import git_mtime, infer_attrs
 from docgraph.model import Edge, EdgeKind, Kind, Level, Node, Provenance, Status
 from docgraph.parse import ParsedDoc, parse_markdown
+from docgraph.safety import resolve_within
 from docgraph.search_budget import SearchDeadlineExceeded
 from docgraph.search_budget import check as check_search_budget
 from docgraph.type_defs import AgentAttrs
@@ -244,13 +246,15 @@ def _resolve_doc_link(
     heading_index: dict[str, set[str]],
     repo_root: Path,
     config: Config,
+    *,
+    allow_directory: bool = False,
 ) -> bool:
     """Resolve a refers_to/field/convention doc-link target.
 
     If *dst* is an indexed markdown doc, it resolves iff *anchor* is ``None``
     or is a known heading slug in that doc (unchanged behavior). Otherwise an
-    anchor-less target resolves if it exists on disk as a file (a directory
-    target never resolves) and the config would never index it: any
+    anchor-less target can resolve to a directory for ordinary Markdown
+    links, or to an existing file that the config would never index: any
     non-``.md`` file (mirroring the shape-based existence check
     ``resolve_evidence_target`` uses for evidence edges), or a ``.md`` file
     that is out of indexing scope (outside ``roots``, not matching
@@ -261,8 +265,15 @@ def _resolve_doc_link(
     """
     if dst in known:
         return anchor is None or anchor in heading_index.get(dst, set())
-    # is_file(), not exists(): a link to a directory is not a resolved document link.
-    if anchor is not None or not (repo_root / dst).is_file():
+    if anchor is not None:
+        return False
+    try:
+        target = resolve_within(repo_root, ["."], dst)
+    except (OSError, ValueError):
+        return False
+    if allow_directory and target.is_dir():
+        return True
+    if not target.is_file():
         return False
     if not dst.endswith(".md"):
         return True
@@ -295,6 +306,7 @@ def _convention_edges(
 
         # Extract targets from markdown links first
         targets = _MD_LINK_RE.findall(value)
+        markdown_targets = bool(targets)
 
         # Evidence values may list several backtick-quoted paths instead of
         # markdown links (optionally annotated with a parenthetical).
@@ -313,10 +325,20 @@ def _convention_edges(
 
         for raw_target in targets:
             # Strip anchor from target path (like refers_to does)
-            path_part, sep, anchor_part = raw_target.partition("#")
+            destination = raw_target
+            if markdown_targets and destination.startswith("<") and destination.endswith(">"):
+                destination = destination[1:-1]
+            path_part, sep, anchor_part = destination.partition("#")
             anchor = anchor_part or None if sep else None
 
             if is_evidence:
+                if markdown_targets:
+                    path_part = unquote(path_part)
+                    if path_part.startswith("/"):
+                        local = _markdown_destination(repo_root, rel, path_part)
+                        if local is None:
+                            continue
+                        path_part = "/" + local
                 dst, resolved = resolve_evidence_target(repo_root, rel, path_part)
                 result.append(
                     Edge(
@@ -331,7 +353,13 @@ def _convention_edges(
                     )
                 )
             else:
-                dst = _norm_join(rel, path_part)
+                dst = (
+                    _markdown_destination(repo_root, rel, unquote(path_part))
+                    if markdown_targets
+                    else _norm_join(rel, path_part)
+                )
+                if dst is None:
+                    continue
                 resolved = _resolve_doc_link(dst, anchor, known, heading_index, repo_root, config)
                 result.append(
                     Edge(
@@ -476,8 +504,12 @@ def build_index(
         for link in parsed_map[rel].links:
             if link.is_external or link.is_image or not link.target:
                 continue
-            dst = _norm_join(rel, link.target)
-            resolved = _resolve_doc_link(dst, link.anchor, known, heading_index, repo_root, config)
+            dst = _markdown_destination(repo_root, rel, unquote(link.target))
+            if dst is None:
+                continue
+            resolved = _resolve_doc_link(
+                dst, link.anchor, known, heading_index, repo_root, config, allow_directory=True
+            )
             edges.append(
                 Edge(
                     src=rel,
@@ -629,6 +661,31 @@ def resolve_evidence_target(repo_root: Path, source_rel: str, path_part: str) ->
         return path_part, True
     dst = _norm_join(source_rel, path_part)
     return dst, (repo_root / dst).exists()
+
+
+def _markdown_destination(repo_root: Path, source_rel: str, target: str) -> str | None:
+    """Map a decoded local Markdown destination to a path in the checkout."""
+    if not target.startswith("/"):
+        return _norm_join(source_rel, target) or "."
+    if target.startswith("//"):
+        return None
+
+    root = repo_root.resolve()
+    candidate = Path(target)
+    if candidate.is_relative_to(root):
+        try:
+            resolved = resolve_within(root, ["."], candidate.relative_to(root).as_posix())
+        except (OSError, ValueError):
+            return None
+        return resolved.relative_to(root).as_posix()
+
+    # Keep leading-slash repo-relative links under an existing top-level entry.
+    # Other absolute paths are external and are never probed on the host.
+    if len(candidate.parts) > 1:
+        first = candidate.parts[1]
+        if first == ".." or not ((root / first).is_symlink() or (root / first).exists()):
+            return None
+    return _norm_join(source_rel, target) or "."
 
 
 def _norm_join(src_rel: str, target: str) -> str:
