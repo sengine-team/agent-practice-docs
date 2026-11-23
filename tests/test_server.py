@@ -2093,6 +2093,34 @@ def test_docgraph_reindex_health_captures_baseline_before_rebuild(tmp_path: Path
     assert baseline_seen_by_build[0] is True
 
 
+def test_docgraph_reindex_reloads_include_in_the_same_server(tmp_path: Path) -> None:
+    import asyncio
+
+    from docgraph.cli import app
+    from docgraph.server import build_server
+
+    repo = make_git_repo(
+        tmp_path,
+        {
+            "docgraph.toml": 'include = ["docs/a.md"]\n',
+            "docs/a.md": "# Alpha\n",
+            "docs/b.md": "# Beta\n",
+        },
+    )
+    mcp = build_server(repo)
+    first = _mcp_object(asyncio.run(mcp.call_tool("docgraph_reindex", {})))
+    assert first["nodes"] == 1
+
+    (repo / "docgraph.toml").write_text('include = ["docs/*.md"]\n', encoding="utf-8")
+    refreshed = _mcp_object(asyncio.run(mcp.call_tool("docgraph_reindex", {})))
+    status = _mcp_object(asyncio.run(mcp.call_tool("docgraph_status", {})))
+    cli = CliRunner().invoke(app, ["reindex", "--repo", str(repo)])
+    assert cli.exit_code == 0, cli.output
+    assert json_object(json.loads(cli.output))["nodes"] == 2
+    assert refreshed["nodes"] == 2
+    assert status["node_count"] == 2
+
+
 def test_docgraph_reindex_is_lexical_by_default(tmp_path: Path) -> None:
     import asyncio
 

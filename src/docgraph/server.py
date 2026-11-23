@@ -694,12 +694,13 @@ class Tools:
         with self._lock:
             start = datetime.now()
             embed.record_serving_fallback(None)
-            preflight = _markdown_state_preflight_payload(self.repo, self.index.config)
+            config = load_config(self.repo)
+            preflight = _markdown_state_preflight_payload(self.repo, config)
             if preflight is not None:
                 return preflight
             self._refreshing.set()
             try:
-                rebuilt = build_index(self.repo, self.index.config, self.db, semantic=semantic)
+                rebuilt = build_index(self.repo, config, self.db, semantic=semantic)
                 self._publish_index(rebuilt, semantic=semantic)
             finally:
                 self._refreshing.clear()
