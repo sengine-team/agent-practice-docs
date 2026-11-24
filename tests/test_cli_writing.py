@@ -463,3 +463,46 @@ def test_frozen_regions_unlistable_repo_exits_2(
     )
     assert result.exit_code == 2, result.output
     assert "/secret" not in result.output
+
+
+@pytest.mark.parametrize("newline", ["\r", "\r\n"])
+def test_verify_handles_cr_and_crlf_base(tmp_path: Path, newline: str) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    base_text = "# T\n\n## Steps\n\nDo.\n".replace("\n", newline)
+    _linked_repo(repo, "", "See [steps](target.md#steps).\n")
+    (repo / "docs" / "target.md").write_bytes(base_text.encode())
+    git_run(repo, "add", "-A")
+    git_run(repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-m", "cr")
+    base = _head(repo)
+    (repo / "docs" / "target.md").write_text("# T\n\n## Steps\n\nDo.\n", encoding="utf-8")
+
+    result = runner.invoke(
+        app, ["writing", "verify", "--base", base, "--repo", str(repo), "--json"]
+    )
+    assert result.exit_code == 0, result.output
+    payload = json_object(json.loads(result.output))
+    assert payload["ok"] is True
+    assert payload["failures"] == []
+    assert payload["warnings"] == []
+    assert "warnings_note" not in payload
+
+
+def test_verify_unexpected_warning_error_is_a_note(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo, base = _renamed_repo(tmp_path)
+
+    def boom(*_args: object, **_kwargs: object) -> object:
+        raise IndexError("/secret")
+
+    monkeypatch.setattr(cli_module, "heading_slugs", boom)
+    result = runner.invoke(
+        app, ["writing", "verify", "--base", base, "--repo", str(repo), "--json"]
+    )
+    assert result.exit_code == 0, result.output
+    payload = json_object(json.loads(result.output))
+    assert payload["ok"] is True
+    assert payload["warnings"] == []
+    assert "IndexError" in str(payload["warnings_note"])
+    assert "/secret" not in result.output

@@ -4,6 +4,7 @@ import dataclasses
 import enum
 import json as _json
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -1828,7 +1829,11 @@ def writing_frozen_regions(
 
 
 def _heading_line(text: str, line: int) -> str:
-    return text.split("\n")[line - 1]
+    """Return the 1-based ``line`` under the line model ``heading_slugs`` numbers by.
+
+    That model treats CRLF and a lone CR as one line break, like LF.
+    """
+    return re.sub(r"\r\n|\r", "\n", text).split("\n")[line - 1]
 
 
 def _linked_heading_warnings(
@@ -1941,10 +1946,13 @@ def writing_verify(
                 warnings_note = (
                     "linked headings could not be checked: the repository could not be listed"
                 )
-            except ValueError:
-                # Advisory only: a document the link checker cannot read (for
-                # example invalid UTF-8) is skipped, never failed.
-                warnings_note = "linked headings could not be checked in every document"
+            except Exception as exc:
+                # Advisory only: whatever goes wrong in one document (invalid
+                # UTF-8, an unexpected input) skips its warnings and never
+                # changes ok, failures or the exit code. The type name is kept.
+                warnings_note = (
+                    f"linked headings could not be checked in every document ({type(exc).__name__})"
+                )
 
     ok = not failures
     if json_output:

@@ -15,6 +15,7 @@ from typing import cast
 
 import pytest
 from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp.exceptions import ToolError
 from mcp.types import TextContent
 from typer.testing import CliRunner
 
@@ -369,11 +370,13 @@ def test_frozen_regions_tool_unlistable_repo_error_is_path_free(
         raise InboundUnavailableError(f"git failed in {repo}")
 
     monkeypatch.setattr(payload_module, "linked_headings", unlistable)
-    with pytest.raises(Exception) as caught:
+    with pytest.raises(ToolError) as caught:
         asyncio.run(
             build_server(repo).call_tool(
                 "docgraph_writing_frozen_regions",
                 {"repo": str(repo), "file": "docs/target.md"},
             )
         )
-    assert str(repo) not in str(caught.value)
+    message = str(caught.value)
+    assert "could not list the repository's documents for linked headings" in message
+    assert str(repo) not in message
