@@ -8,7 +8,13 @@ from hashlib import sha256
 from typing import TYPE_CHECKING
 
 from docgraph.type_defs import is_integer, is_list, is_object
-from docgraph.writing.git_links import GitLinks
+from docgraph.writing.anchors import resolve_anchors, resolve_document_anchors
+from docgraph.writing.definitions import group_references
+from docgraph.writing.git_links import GitLinks, GitResolver, inspect_references
+from docgraph.writing.known_names import dependency_names
+from docgraph.writing.paths import tracked_paths
+from docgraph.writing.rules import RuleProfile, scan
+from docgraph.writing.scope import Region, ScopeContract, extract_scope
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -44,7 +50,6 @@ def _strings(value: object) -> tuple[str, ...]:
 
 
 def load_contract(path: Path | None, source: bytes) -> ScopeContract:
-    from docgraph.writing.scope import ScopeContract
 
     if path is None:
         return ScopeContract()
@@ -53,7 +58,6 @@ def load_contract(path: Path | None, source: bytes) -> ScopeContract:
 
 def contract_from_data(data: dict[str, object], source: bytes) -> ScopeContract:
     """Check a decoded schema 1 contract against the source bytes."""
-    from docgraph.writing.scope import Region, ScopeContract
 
     if type(data.get("schema")) is not int or data["schema"] != 1:
         raise ValueError("Unsupported scope contract schema.")
@@ -85,7 +89,6 @@ def contract_from_data(data: dict[str, object], source: bytes) -> ScopeContract:
 
 
 def load_profile(path: Path | None) -> RuleProfile:
-    from docgraph.writing.rules import RuleProfile
 
     defaults = RuleProfile()
     if path is None:
@@ -128,8 +131,6 @@ def draft_scope(
     repo: Path | None,
     extra_sources: tuple[Path, ...],
 ) -> tuple[ProseScope, ScopeContract]:
-    from docgraph.writing.anchors import resolve_anchors, resolve_document_anchors
-    from docgraph.writing.scope import extract_scope
 
     contract = load_contract(contract_path, source)
     if repo is None:
@@ -155,7 +156,6 @@ def draft_scope(
 def inspect_git(
     scope: ProseScope, git_repo: Path | None, links: GitLinks
 ) -> tuple[GitReference, ...]:
-    from docgraph.writing.git_links import GitResolver, inspect_references
 
     if git_repo is None:
         if links.commit or links.compare:
@@ -192,10 +192,6 @@ def scan_document(
     options: CheckOptions,
 ) -> ScanResult:
     """Scan one document and build the JSON that ``scan --format json`` prints."""
-    from docgraph.writing.definitions import group_references
-    from docgraph.writing.known_names import dependency_names
-    from docgraph.writing.paths import tracked_paths
-    from docgraph.writing.rules import scan
 
     repo = options.repo
     git_repo = options.git_repo

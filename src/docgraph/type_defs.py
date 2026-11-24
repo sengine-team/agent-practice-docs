@@ -56,8 +56,10 @@ def is_json_object(value: object) -> TypeGuard[JsonObject]:
 
 
 def is_object(value: object) -> TypeGuard[dict[str, object]]:
-    # Callers only pass decoded JSON, whose object keys are strings.
-    return isinstance(value, dict)
+    if not isinstance(value, dict):
+        return False
+    mapping = cast(dict[object, object], value)
+    return all(isinstance(key, str) for key in mapping)
 
 
 def is_list(value: object) -> TypeGuard[list[object]]:

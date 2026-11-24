@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import json
 from hashlib import sha256
 from typing import TYPE_CHECKING
 
+from docgraph.type_defs import records
 from tests.writing_engine_support import scan_report
 
 if TYPE_CHECKING:
@@ -105,9 +105,9 @@ def test_conflicting_names_are_linked_without_selecting_one(tmp_path: Path) -> N
     source = tmp_path / "spec.md"
     source.write_text("## A5: Replace the database\n", encoding="utf-8")
     data = scan_report(plan, "--definition-source", str(source))
-    groups = json.loads(json.dumps(data["reference_groups"]))
+    groups = records(data["reference_groups"])
     assert [group["status"] for group in groups] == ["conflicting"]
-    assert [(d["label"], d["path"], d["line"]) for d in groups[0]["definitions"]] == [
+    assert [(d["label"], d["path"], d["line"]) for d in records(groups[0]["definitions"])] == [
         ("Verify backups", str(plan), 1),
         ("Replace the database", str(source), 1),
     ]
@@ -145,9 +145,12 @@ def test_finds_both_revision_roles_on_one_source_line(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     data = scan_report(plan, "--definition-source", str(evidence))
-    groups = json.loads(json.dumps(data["reference_groups"]))
+    groups = records(data["reference_groups"])
     assert [
-        (group["reference"], [(d["label"], d["path"], d["line"]) for d in group["definitions"]])
+        (
+            group["reference"],
+            [(d["label"], d["path"], d["line"]) for d in records(group["definitions"])],
+        )
         for group in groups
     ] == [
         ("10e7ba7", [("Review base commit", str(evidence), 1)]),

@@ -7,6 +7,7 @@ from hashlib import sha256
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from docgraph.type_defs import is_object, records
 from docgraph.writing.check import CheckOptions, scan_document
 from docgraph.writing.git_links import GitLinks
 
@@ -64,7 +65,9 @@ def scan_report(file: Path, *args: str) -> dict[str, object]:
         definition_sources=tuple(paths.get("--definition-source", [])),
     )
     result = scan_document(file, file.read_bytes(), one("--contract"), options)
-    data: dict[str, object] = json.loads(json.dumps(result.data, ensure_ascii=False))
+    data: object = json.loads(json.dumps(result.data, ensure_ascii=False))
+    if not is_object(data):
+        raise TypeError("The scan data is not a JSON object.")
     return data
 
 
@@ -83,5 +86,4 @@ def contract_for(document: Path, contract: Path, **fields: object) -> Path:
 
 
 def findings_in(result: dict[str, object]) -> list[dict[str, object]]:
-    typed: list[dict[str, object]] = json.loads(json.dumps(result["findings"]))
-    return typed
+    return records(result["findings"])

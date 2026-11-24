@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import json
 import os
 import subprocess
 from typing import TYPE_CHECKING, TypedDict
 
+from docgraph.type_defs import is_object, records
 from tests.writing_engine_support import findings_in, scan_report
 
 if TYPE_CHECKING:
@@ -25,7 +25,18 @@ class _GitReference(TypedDict):
 
 
 def _references(result: dict[str, object]) -> list[_GitReference]:
-    refs: list[_GitReference] = json.loads(json.dumps(result["git_references"]))
+    refs: list[_GitReference] = []
+    for item in records(result["git_references"]):
+        role, url, replacement = item["role"], item["url"], item["replacement"]
+        refs.append(
+            _GitReference(
+                role=role if isinstance(role, str) else None,
+                commits=records(item["commits"]),
+                replacement=replacement if is_object(replacement) else None,
+                url=url if isinstance(url, str) else None,
+                already_linked=item["already_linked"] is True,
+            )
+        )
     return refs
 
 
