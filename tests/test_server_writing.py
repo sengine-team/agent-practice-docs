@@ -155,7 +155,7 @@ def test_doc_payload_matches_cli_from_nested_repo_with_changed_config(
         "frontmatter": True,
         "agent_index": False,
         "required_heading": True,
-        "linked_heading": False,
+        "linked_heading": True,
     }
 
 
@@ -178,7 +178,7 @@ def test_doc_payload_matches_cli_through_docgraph_repo_env(
         "frontmatter": True,
         "agent_index": True,
         "required_heading": False,
-        "linked_heading": False,
+        "linked_heading": True,
     }
 
 
@@ -288,3 +288,71 @@ def test_frozen_regions_tool_rejects_symlink_escape(tmp_path: Path) -> None:
                 {"repo": str(repo), "file": "docs/link.md"},
             )
         )
+
+
+_LINKED_FILES = {
+    "docs/target.md": "# Target\n\n## Steps\n\nDo it.\n",
+    "docs/source.md": "See [steps](target.md#steps).\n",
+}
+
+
+def test_frozen_regions_reports_linked_heading(tmp_path: Path) -> None:
+    repo = make_git_repo(tmp_path, _LINKED_FILES)
+    mcp_payload = _tool_object(
+        asyncio.run(
+            build_server(repo).call_tool(
+                "docgraph_writing_frozen_regions",
+                {"repo": str(repo), "file": "docs/target.md"},
+            )
+        )
+    )
+    cli_payload = _cli_json(
+        "writing", "frozen-regions", "docs/target.md", "--repo", str(repo), "--json"
+    )
+    assert cli_payload == mcp_payload
+    regions = mcp_payload["regions"]
+    assert isinstance(regions, list)
+    linked = [json_object(r) for r in regions if json_object(r)["kind"] == "linked_heading"]
+    assert [r["slug"] for r in linked] == ["steps"]
+    assert linked[0]["linked_from"] == ["docs/source.md"]
+
+
+def test_active_region_kinds_linked_heading_true(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = make_git_repo(tmp_path, {"docs/test.md": "# Test\n"})
+    mcp = build_server(repo)
+    doc = _mcp_standard(mcp, "doc", repo)
+    assert json_object(doc["active_region_kinds"])["linked_heading"] is True
+
+    shape = _tool_object(
+        asyncio.run(mcp.call_tool("docgraph_writing_frozen_regions", {"repo": str(repo)}))
+    )
+    assert json_object(shape["active_region_kinds"])["linked_heading"] is True
+    cli_shape = _cli_json("writing", "frozen-regions", "--repo", str(repo), "--json")
+    assert json_object(cli_shape["active_region_kinds"])["linked_heading"] is True
+
+    resource = json_object(
+        json.loads(_read_resource_text(mcp, "docgraph://writing/frozen-regions"))
+    )
+    assert json_object(resource["active_region_kinds"])["linked_heading"] is True
+
+    off_repo = tmp_path / "off"
+    off_repo.mkdir()
+    monkeypatch.delenv("DOCGRAPH_REPO", raising=False)
+    monkeypatch.chdir(off_repo)
+    off_resource = json_object(
+        json.loads(_read_resource_text(build_server(off_repo), "docgraph://writing/frozen-regions"))
+    )
+    assert json_object(off_resource["active_region_kinds"])["linked_heading"] is True
+
+
+def test_standard_engine_field_both_scopes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = make_git_repo(tmp_path, {"docs/test.md": "# Test\n"})
+    monkeypatch.chdir(repo)
+    expected = {"schema": 1, "commands": ["check", "prepare", "verify-edit", "link-commits"]}
+    mcp = build_server(repo)
+    for scope in ("communication", "doc"):
+        cli_payload = _cli_json("writing", "standard", "--scope", scope, "--format", "json")
+        assert cli_payload["engine"] == expected
+        assert _mcp_standard(mcp, scope, repo)["engine"] == expected

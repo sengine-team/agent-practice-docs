@@ -18,6 +18,7 @@ from docgraph.writing.check import (
     repo_config,
     scan_document,
 )
+from docgraph.writing.inbound import InboundUnavailableError, linked_headings
 from docgraph.writing.standard import (
     FrozenRegion,
     compute_frozen_regions,
@@ -38,6 +39,8 @@ __all__ = [
     "check_payload",
     "communication_standard_payload",
     "doc_standard_payload",
+    "file_frozen_regions",
+    "region_json",
     "repo_of",
     "resolve_writing_repo",
     "run_check",
@@ -45,6 +48,8 @@ __all__ = [
 ]
 
 CHECK_SCHEMA = "docgraph.writing.check/1"
+ENGINE_SCHEMA = 1
+ENGINE_COMMANDS = ("check", "prepare", "verify-edit", "link-commits")
 
 
 class ActiveRegionKinds(TypedDict):
@@ -68,7 +73,7 @@ def active_region_kinds(cfg: Config) -> ActiveRegionKinds:
         "frontmatter": True,
         "agent_index": cfg.convention == "agent-index",
         "required_heading": bool(cfg.workflow.enabled and cfg.workflow.required_sections),
-        "linked_heading": False,
+        "linked_heading": True,
     }
 
 
@@ -88,6 +93,7 @@ def communication_standard_payload() -> dict[str, object]:
         "scope": "communication",
         "standard_version": standard_version(),
         "body": load_communication_standard(),
+        "engine": {"schema": ENGINE_SCHEMA, "commands": list(ENGINE_COMMANDS)},
     }
 
 
@@ -132,7 +138,8 @@ def _as_json(value: object) -> JsonObject:
     return data
 
 
-def _region_json(region: FrozenRegion) -> dict[str, object]:
+def region_json(region: FrozenRegion) -> dict[str, object]:
+    """Serialize one frozen region for the CLI and MCP surfaces."""
     return {
         "kind": region.kind,
         "line_start": region.line_start,
@@ -141,6 +148,26 @@ def _region_json(region: FrozenRegion) -> dict[str, object]:
         "reason": region.reason,
         "linked_from": list(region.linked_from),
     }
+
+
+def file_frozen_regions(repo: Path, cfg: Config, path: Path) -> list[FrozenRegion]:
+    """Return the frozen regions of ``path``, including its linked headings.
+
+    Inbound links come from the repo's working tree. A file outside the repo is
+    read with only its own links. Raises ValueError when the repo cannot be listed.
+    """
+    source = path.read_bytes()
+    root = repo.resolve()
+    scope = root if path.resolve().is_relative_to(root) else None
+    try:
+        inbound = linked_headings(path, source, scope, cfg)
+    except InboundUnavailableError as exc:
+        raise ValueError("could not list the repository's documents for linked headings") from exc
+    return compute_frozen_regions(
+        source.decode("utf-8", errors="surrogateescape"),
+        cfg,
+        linked_headings=inbound.headings,
+    )
 
 
 def _finding_json(finding: dict[str, object]) -> dict[str, object]:
@@ -238,7 +265,7 @@ def check_payload(
         "findings": [_finding_json(f) for f in records(data["findings"])],
         "references": references,
         "protected": {
-            "regions": [_region_json(region) for region in regions],
+            "regions": [region_json(region) for region in regions],
             "issues": [issue for issue in result.inbound.issues if issue != result.inbound_error],
         },
     }

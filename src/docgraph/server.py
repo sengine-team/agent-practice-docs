@@ -64,11 +64,12 @@ from docgraph.writing.payload import (
     active_region_kinds,
     communication_standard_payload,
     doc_standard_payload,
+    file_frozen_regions,
+    region_json,
     resolve_writing_repo,
     run_check,
 )
 from docgraph.writing.standard import (
-    compute_frozen_regions,
     load_avoided_words,
     load_communication_standard,
 )
@@ -1588,10 +1589,10 @@ def build_server(repo: Path) -> FastMCP:
         """Report the machine-owned frozen regions for a doc under a repo.
 
         Resolves a repo + config. With ``file`` (repo-relative), reads the text
-        and returns the serialized ``compute_frozen_regions`` list. It does not
-        pass ``linked_headings`` yet, so no ``linked_heading`` regions appear; the
-        ``dangling`` check is the backstop for referenced headings. Without ``file``, returns
-        the active region-kind shape under this repo's config.
+        and returns the frozen regions, including ``linked_heading`` regions for
+        headings that links in the working tree name by fragment; each region's
+        ``linked_from`` lists the linking files. Without ``file``, returns the
+        active region-kind shape under this repo's config.
         """
         resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
         cfg = load_config(resolved_repo)
@@ -1605,12 +1606,11 @@ def build_server(repo: Path) -> FastMCP:
         # repo) and raises a clean PathSafetyError for a missing/non-file path
         # rather than leaking an absolute path via a raw OSError.
         path = validate_source_path(resolved_repo, file)
-        text = path.read_text(encoding="utf-8", errors="surrogateescape")
-        regions = compute_frozen_regions(text, cfg)
+        regions = file_frozen_regions(resolved_repo, cfg, path)
         return {
             "repo": str(resolved_repo),
             "file": file_rel,
-            "regions": [_as_mcp_object(region) for region in regions],
+            "regions": [_as_mcp_object(region_json(region)) for region in regions],
         }
 
     @mcp.tool()

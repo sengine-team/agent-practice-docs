@@ -65,10 +65,13 @@ from docgraph.writing.payload import (
     active_region_kinds,
     communication_standard_payload,
     doc_standard_payload,
+    file_frozen_regions,
+    region_json,
     repo_of,
     resolve_writing_repo,
     run_check,
 )
+from docgraph.writing.inbound import InboundUnavailableError, linked_headings
 from docgraph.writing.session import (
     PrepareOptions,
     Session,
@@ -1508,17 +1511,6 @@ def handoff_prune(archive_dir: str = "docs/_archive/handoff", keep: int = 20) ->
         print(f"PRUNED {p.as_posix()}")
 
 
-def _frozen_region_json(region: FrozenRegion) -> JsonObject:
-    return {
-        "kind": region.kind,
-        "line_start": region.line_start,
-        "line_end": region.line_end,
-        "slug": region.slug,
-        "reason": region.reason,
-        "linked_from": list(region.linked_from),
-    }
-
-
 def _region_text(text: str, region: FrozenRegion) -> str:
     """Return the raw text slice a frozen region covers (1-based inclusive).
 
@@ -1783,9 +1775,9 @@ def writing_frozen_regions(
     prints the contract SHAPE — the region kinds active under this repo's config,
     without spans.
 
-    Note: this surface does not pass ``linked_headings`` yet, so it emits no
-    ``linked_heading`` regions; ``dangling`` remains the backstop for
-    referenced headings.
+    Linked headings (headings that links elsewhere in the repo's working tree
+    name by fragment) are included as ``linked_heading`` regions, each with the
+    files that link to it in ``linked_from``.
     """
     repo_root = _resolve_repo(repo)
     cfg = load_config(repo_root)
@@ -1813,15 +1805,17 @@ def writing_frozen_regions(
     resolved_path = path.resolve()
     if resolved_path.is_relative_to(repo_root):
         file_payload = resolved_path.relative_to(repo_root).as_posix()
-    text = path.read_text(encoding="utf-8", errors="surrogateescape")
-    regions = compute_frozen_regions(text, cfg)
+    try:
+        regions = file_frozen_regions(repo_root, cfg, path)
+    except (OSError, ValueError) as exc:
+        _fail(str(exc), code=2)
 
     if json_output:
         _echo_json(
             {
                 "repo": str(repo_root),
                 "file": file_payload,
-                "regions": [_frozen_region_json(r) for r in regions],
+                "regions": [region_json(r) for r in regions],
             }
         )
         return
@@ -1831,6 +1825,43 @@ def writing_frozen_regions(
     for region in regions:
         slug = region.slug or "-"
         typer.echo(f"{region.kind}\t{region.line_start}-{region.line_end}\t{slug}\t{region.reason}")
+
+
+def _linked_heading_warnings(
+    repo_root: Path, cfg: Config, rel: str, base_text: str, head_text: str
+) -> list[JsonObject]:
+    """Report headings that links in the working tree name, but that head renamed or removed.
+
+    The inbound links come from the current working tree for both versions, so a
+    heading that links named at the base and that head dropped or changed is
+    reported. Raises InboundUnavailableError when the repo cannot be listed.
+    """
+    path = repo_root / rel
+    base_bytes = base_text.encode("utf-8", errors="surrogateescape")
+    head_bytes = head_text.encode("utf-8", errors="surrogateescape")
+    base_linked = linked_headings(path, base_bytes, repo_root, cfg).headings
+    head_linked = linked_headings(path, head_bytes, repo_root, cfg).headings
+    base_regions = {
+        r.slug: r
+        for r in compute_frozen_regions(base_text, cfg, linked_headings=base_linked)
+        if r.kind == "linked_heading"
+    }
+    head_regions = {
+        r.slug: r
+        for r in compute_frozen_regions(head_text, cfg, linked_headings=head_linked)
+        if r.kind == "linked_heading"
+    }
+    found: list[JsonObject] = []
+    for slug in sorted(base_regions, key=lambda key: key or ""):
+        head_region = head_regions.get(slug)
+        if head_region is None:
+            status = "removed"
+        elif _region_text(base_text, base_regions[slug]) != _region_text(head_text, head_region):
+            status = "modified"
+        else:
+            continue
+        found.append({"path": rel, "kind": "linked_heading", "slug": slug, "status": status})
+    return found
 
 
 @writing_app.command("verify")
@@ -1879,6 +1910,9 @@ def writing_verify(
     checked: list[str] = []
     failures: list[JsonObject] = []
     added: list[JsonObject] = []
+    warnings: list[JsonObject] = []
+    warnings_note: str | None = None
+    repo_unlistable = False
     for rel in sorted(touched_md(repo_root, effective_base)):
         base_text = _git_show(repo_root, effective_base, rel)
         if base_text is None:
@@ -1901,18 +1935,33 @@ def writing_verify(
                 failures.append({"path": rel, "kind": kind, "slug": slug, "status": "removed"})
             else:
                 added.append({"path": rel, "kind": kind, "slug": slug, "status": "added"})
+        if not repo_unlistable:
+            try:
+                warnings.extend(_linked_heading_warnings(repo_root, cfg, rel, base_text, head_text))
+            except InboundUnavailableError:
+                warnings = []
+                repo_unlistable = True
+                warnings_note = (
+                    "linked headings could not be checked: the repository could not be listed"
+                )
+            except ValueError:
+                # Advisory only: a document the link checker cannot read (for
+                # example invalid UTF-8) is skipped, never failed.
+                warnings_note = "linked headings could not be checked in every document"
 
     ok = not failures
     if json_output:
-        _echo_json(
-            {
-                "ok": ok,
-                "base": effective_base,
-                "checked": checked,
-                "failures": failures,
-                "added": added,
-            }
-        )
+        report: dict[str, object] = {
+            "ok": ok,
+            "base": effective_base,
+            "checked": checked,
+            "failures": failures,
+            "added": added,
+            "warnings": warnings,
+        }
+        if warnings_note is not None:
+            report["warnings_note"] = warnings_note
+        _echo_json(report)
     elif ok:
         typer.echo(f"ok: {len(checked)} doc(s) checked, no frozen-region changes")
         for entry in added:
@@ -1926,5 +1975,13 @@ def writing_verify(
             typer.echo(
                 f"FROZEN {failure['status']} {failure['kind']} {failure['path']} {slug_text}"
             )
+    if not json_output:
+        for warning in warnings:
+            typer.echo(
+                f"warning: linked heading {warning['slug']} in {warning['path']} "
+                f"was {warning['status']}"
+            )
+        if warnings_note is not None:
+            typer.echo(f"warning: {warnings_note}")
     if not ok:
         raise typer.Exit(code=1)

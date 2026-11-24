@@ -100,7 +100,7 @@ def test_frozen_regions_no_file_prints_shape(tmp_path: Path) -> None:
         "frontmatter": True,
         "agent_index": True,
         "required_heading": False,
-        "linked_heading": False,
+        "linked_heading": True,
     }
 
 
@@ -118,7 +118,7 @@ def test_frozen_regions_text_omits_inactive_kinds(tmp_path: Path) -> None:
     assert "frontmatter" in result.output
     assert "required_heading" in result.output
     assert "agent_index" not in result.output
-    assert "linked_heading" not in result.output
+    assert "linked_heading" in result.output
 
 
 def _init_repo(root: Path, doc: str) -> None:
@@ -291,3 +291,80 @@ def test_frozen_regions_directory_is_clean_error(tmp_path: Path) -> None:
     result = runner.invoke(app, ["writing", "frozen-regions", "docs", "--repo", str(repo)])
     assert result.exit_code == 2, result.output
     assert "Traceback" not in result.output
+
+
+_LINKED_TARGET = "# Target\n\n## Steps\n\nDo it.\n"
+
+
+def _linked_repo(root: Path, target: str, source: str) -> None:
+    git_run(root, "init")
+    (root / "docs").mkdir(parents=True, exist_ok=True)
+    (root / "docs" / "target.md").write_text(target, encoding="utf-8")
+    (root / "docs" / "source.md").write_text(source, encoding="utf-8")
+    git_run(root, "add", "-A")
+    git_run(root, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-m", "init")
+
+
+def test_verify_warns_on_renamed_linked_heading(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _linked_repo(repo, _LINKED_TARGET, "See [steps](target.md#steps).\n")
+    base = _head(repo)
+    (repo / "docs" / "target.md").write_text(
+        _LINKED_TARGET.replace("## Steps", "## Procedure"), encoding="utf-8"
+    )
+
+    result = runner.invoke(
+        app, ["writing", "verify", "--base", base, "--repo", str(repo), "--json"]
+    )
+    assert result.exit_code == 0, result.output
+    payload = json_object(json.loads(result.output))
+    assert payload["ok"] is True
+    assert payload["failures"] == []
+    assert payload["warnings"] == [
+        {"path": "docs/target.md", "kind": "linked_heading", "slug": "steps", "status": "removed"}
+    ]
+
+    text = runner.invoke(app, ["writing", "verify", "--base", base, "--repo", str(repo)])
+    assert text.exit_code == 0, text.output
+    assert "warning: linked heading steps in docs/target.md was removed" in text.output
+
+
+def test_verify_no_warning_when_links_updated(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _linked_repo(repo, _LINKED_TARGET, "See [steps](target.md#steps).\n")
+    base = _head(repo)
+    (repo / "docs" / "target.md").write_text(
+        _LINKED_TARGET.replace("## Steps", "## Procedure"), encoding="utf-8"
+    )
+    (repo / "docs" / "source.md").write_text(
+        "See [steps](target.md#procedure).\n", encoding="utf-8"
+    )
+
+    result = runner.invoke(
+        app, ["writing", "verify", "--base", base, "--repo", str(repo), "--json"]
+    )
+    assert result.exit_code == 0, result.output
+    payload = json_object(json.loads(result.output))
+    assert payload["ok"] is True
+    assert payload["warnings"] == []
+
+
+def test_frozen_regions_reports_linked_heading_in_cli(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _linked_repo(repo, _LINKED_TARGET, "See [steps](target.md#steps).\n")
+    result = runner.invoke(
+        app,
+        ["writing", "frozen-regions", "docs/target.md", "--repo", str(repo), "--json"],
+    )
+    assert result.exit_code == 0, result.output
+    regions = json_object(json.loads(result.output))["regions"]
+    assert isinstance(regions, list)
+    assert len(regions) == 1
+    region = json_object(regions[0])
+    assert region["kind"] == "linked_heading"
+    assert region["slug"] == "steps"
+    assert region["line_start"] == 3
+    assert region["linked_from"] == ["docs/source.md"]
