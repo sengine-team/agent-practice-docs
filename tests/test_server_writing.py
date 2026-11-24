@@ -19,7 +19,9 @@ from mcp.types import TextContent
 from typer.testing import CliRunner
 
 from docgraph.cli import app
+import docgraph.writing.payload as payload_module
 from docgraph.server import build_server
+from docgraph.writing.inbound import InboundUnavailableError
 from docgraph.type_defs import JsonObject
 from docgraph.writing.standard import standard_version
 from tests.conftest import json_object, json_string, make_git_repo
@@ -356,3 +358,22 @@ def test_standard_engine_field_both_scopes(tmp_path: Path, monkeypatch: pytest.M
         cli_payload = _cli_json("writing", "standard", "--scope", scope, "--format", "json")
         assert cli_payload["engine"] == expected
         assert _mcp_standard(mcp, scope, repo)["engine"] == expected
+
+
+def test_frozen_regions_tool_unlistable_repo_error_is_path_free(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = make_git_repo(tmp_path, _LINKED_FILES)
+
+    def unlistable(*_args: object, **_kwargs: object) -> object:
+        raise InboundUnavailableError(f"git failed in {repo}")
+
+    monkeypatch.setattr(payload_module, "linked_headings", unlistable)
+    with pytest.raises(Exception) as caught:
+        asyncio.run(
+            build_server(repo).call_tool(
+                "docgraph_writing_frozen_regions",
+                {"repo": str(repo), "file": "docs/target.md"},
+            )
+        )
+    assert str(repo) not in str(caught.value)

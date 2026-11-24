@@ -4,6 +4,7 @@ import dataclasses
 import enum
 import json as _json
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -71,7 +72,7 @@ from docgraph.writing.payload import (
     resolve_writing_repo,
     run_check,
 )
-from docgraph.writing.inbound import InboundUnavailableError, linked_headings
+from docgraph.writing.inbound import InboundUnavailableError, heading_slugs, linked_headings
 from docgraph.writing.session import (
     PrepareOptions,
     Session,
@@ -1827,36 +1828,41 @@ def writing_frozen_regions(
         typer.echo(f"{region.kind}\t{region.line_start}-{region.line_end}\t{slug}\t{region.reason}")
 
 
+_UNRESOLVED_FRAGMENT = re.compile(r"unresolved backlink fragment #(.*)\.$")
+
+
+def _heading_line(text: str, line: int) -> str:
+    return text.split("\n")[line - 1]
+
+
 def _linked_heading_warnings(
     repo_root: Path, cfg: Config, rel: str, base_text: str, head_text: str
 ) -> list[JsonObject]:
     """Report headings that links in the working tree name, but that head renamed or removed.
 
-    The inbound links come from the current working tree for both versions, so a
-    heading that links named at the base and that head dropped or changed is
-    reported. Raises InboundUnavailableError when the repo cannot be listed.
+    The linked slugs come from the current working tree only, including the head
+    version of this document's own links; the base text is never scanned for
+    links. A linked slug that was a heading at the base and is missing or changed
+    in head is reported. Raises InboundUnavailableError when the repo cannot be
+    listed, and ValueError when the document cannot be read.
     """
-    path = repo_root / rel
-    base_bytes = base_text.encode("utf-8", errors="surrogateescape")
     head_bytes = head_text.encode("utf-8", errors="surrogateescape")
-    base_linked = linked_headings(path, base_bytes, repo_root, cfg).headings
-    head_linked = linked_headings(path, head_bytes, repo_root, cfg).headings
-    base_regions = {
-        r.slug: r
-        for r in compute_frozen_regions(base_text, cfg, linked_headings=base_linked)
-        if r.kind == "linked_heading"
-    }
-    head_regions = {
-        r.slug: r
-        for r in compute_frozen_regions(head_text, cfg, linked_headings=head_linked)
-        if r.kind == "linked_heading"
-    }
+    inbound = linked_headings(repo_root / rel, head_bytes, repo_root, cfg)
+    # A fragment that names no head heading is reported as an issue, not a heading.
+    linked = {heading.slug for heading in inbound.headings}
+    for issue in inbound.issues:
+        match = _UNRESOLVED_FRAGMENT.search(issue)
+        if match is not None:
+            linked.add(match.group(1))
+    base_lines = heading_slugs(base_text.encode("utf-8", errors="surrogateescape"))
+    head_lines = heading_slugs(head_bytes)
     found: list[JsonObject] = []
-    for slug in sorted(base_regions, key=lambda key: key or ""):
-        head_region = head_regions.get(slug)
-        if head_region is None:
+    for slug in sorted(linked & base_lines.keys()):
+        if slug not in head_lines:
             status = "removed"
-        elif _region_text(base_text, base_regions[slug]) != _region_text(head_text, head_region):
+        elif _heading_line(base_text, base_lines[slug]) != _heading_line(
+            head_text, head_lines[slug]
+        ):
             status = "modified"
         else:
             continue
@@ -1900,6 +1906,7 @@ def writing_verify(
                     "skipped": True,
                     "reason": "workflow_config",
                     "base": effective_base,
+                    "warnings": [],
                     "message": f"{message}; verification skipped",
                 }
             )
@@ -1951,13 +1958,13 @@ def writing_verify(
 
     ok = not failures
     if json_output:
-        report: dict[str, object] = {
+        report: JsonObject = {
             "ok": ok,
             "base": effective_base,
-            "checked": checked,
-            "failures": failures,
-            "added": added,
-            "warnings": warnings,
+            "checked": [*checked],
+            "failures": [*failures],
+            "added": [*added],
+            "warnings": [*warnings],
         }
         if warnings_note is not None:
             report["warnings_note"] = warnings_note

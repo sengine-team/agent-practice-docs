@@ -6,7 +6,10 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
+import docgraph.cli as cli_module
+import docgraph.writing.payload as payload_module
 from docgraph.cli import app
+from docgraph.writing.inbound import InboundUnavailableError
 from docgraph.writing.standard import standard_version
 from tests.conftest import git_run, json_object
 
@@ -368,3 +371,95 @@ def test_frozen_regions_reports_linked_heading_in_cli(tmp_path: Path) -> None:
     assert region["slug"] == "steps"
     assert region["line_start"] == 3
     assert region["linked_from"] == ["docs/source.md"]
+
+
+def _unlistable(*_args: object, **_kwargs: object) -> object:
+    raise InboundUnavailableError("git failed in /secret/path")
+
+
+def _renamed_repo(tmp_path: Path) -> tuple[Path, str]:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _linked_repo(repo, _LINKED_TARGET, "See [steps](target.md#steps).\n")
+    base = _head(repo)
+    (repo / "docs" / "target.md").write_text(
+        _LINKED_TARGET.replace("## Steps", "## Procedure"), encoding="utf-8"
+    )
+    return repo, base
+
+
+def test_verify_unlistable_repo_adds_note_not_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo, base = _renamed_repo(tmp_path)
+    args = ["writing", "verify", "--base", base, "--repo", str(repo), "--json"]
+    normal = runner.invoke(app, args)
+    monkeypatch.setattr(cli_module, "linked_headings", _unlistable)
+    result = runner.invoke(app, args)
+    assert result.exit_code == normal.exit_code == 0, result.output
+    payload = json_object(json.loads(result.output))
+    expected = json_object(json.loads(normal.output))
+    assert payload["warnings"] == []
+    assert isinstance(payload["warnings_note"], str)
+    assert "/secret" not in result.output
+    for key in ("ok", "failures", "added", "checked"):
+        assert payload[key] == expected[key]
+
+
+def test_verify_unreadable_document_adds_note_not_failure(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _linked_repo(repo, _LINKED_TARGET, "See [steps](target.md#steps).\n")
+    base = _head(repo)
+    (repo / "docs" / "target.md").write_bytes(b"# Target\n\n## Steps\n\nDo \xff it.\n")
+    result = runner.invoke(
+        app, ["writing", "verify", "--base", base, "--repo", str(repo), "--json"]
+    )
+    assert result.exit_code == 0, result.output
+    payload = json_object(json.loads(result.output))
+    assert payload["ok"] is True
+    assert payload["failures"] == []
+    assert payload["warnings"] == []
+    assert isinstance(payload["warnings_note"], str)
+
+
+def test_verify_no_warning_when_self_link_updated(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    doc = "# Doc\n\n- [Steps](#steps)\n\n## Steps\n\nDo it.\n"
+    _init_repo(repo, doc)
+    base = _head(repo)
+    (repo / "docs" / "doc.md").write_text(
+        doc.replace("#steps", "#procedure").replace("## Steps", "## Procedure"),
+        encoding="utf-8",
+    )
+    result = runner.invoke(
+        app, ["writing", "verify", "--base", base, "--repo", str(repo), "--json"]
+    )
+    assert result.exit_code == 0, result.output
+    assert json_object(json.loads(result.output))["warnings"] == []
+
+
+def test_verify_skipped_base_includes_empty_warnings(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git_run(repo, "init")
+    result = runner.invoke(app, ["writing", "verify", "--repo", str(repo), "--json"])
+    assert result.exit_code == 0, result.output
+    payload = json_object(json.loads(result.output))
+    assert payload["skipped"] is True
+    assert payload["warnings"] == []
+
+
+def test_frozen_regions_unlistable_repo_exits_2(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _linked_repo(repo, _LINKED_TARGET, "See [steps](target.md#steps).\n")
+    monkeypatch.setattr(payload_module, "linked_headings", _unlistable)
+    result = runner.invoke(
+        app, ["writing", "frozen-regions", "docs/target.md", "--repo", str(repo)]
+    )
+    assert result.exit_code == 2, result.output
+    assert "/secret" not in result.output
