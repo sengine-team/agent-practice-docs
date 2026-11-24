@@ -52,39 +52,77 @@ Scratch git repos, each with documents under docs/ that have frontmatter and an 
 
 ### 1. An HTML link to a missing heading is not reported
 
-`docs/b.md` holds this line, and `docs/a.md` has no heading `no-such`:
+`docs/a.md` has the headings `Plain` and `Über uns`, and no heading `no-such`. This is
+the complete `docs/b.md`:
 
 ```text
+---
+Status: active
+Last verified: 2026-11-24
+---
+
+# B
+
+## Agent Index
+
+- **Status:** active
+- **Last verified:** 2026-11-24
+
+[a](a.md)
+
 <a href="a.md#no-such">html link to a missing heading</a>
 ```
 
 ```text
 $ uv run docgraph check
-ERROR dangling docs/b.md -> a.md          # line 15, the encoded link below
 ADVISORY orphan docs/b.md no inbound links
 ```
 
-Line 13, the HTML link, is absent from the output. `parse_markdown` lists no link for it.
+The HTML link on line 15 is not reported. `parse_markdown` lists no link for it. The
+`[a](a.md)` link is there only so that `docs/a.md` is not an orphan.
 
 ### 2. A valid encoded fragment is reported as dangling
 
-`docs/a.md` has the heading `## Über uns`, and `docs/b.md` links to `a.md#%C3%BCber-uns`.
+In a separate repo with the same `docs/a.md`, this is the complete `docs/b.md`:
 
 ```text
-$ uv run docgraph check --json   # the one error
-"line": 15
+---
+Status: active
+Last verified: 2026-11-24
+---
+
+# B
+
+## Agent Index
+
+- **Status:** active
+- **Last verified:** 2026-11-24
+
+[a](a.md)
+
+[encoded](a.md#%C3%BCber-uns)
 ```
 
+```text
+$ uv run docgraph check
+ERROR dangling docs/b.md -> a.md
+ADVISORY orphan docs/b.md no inbound links
+```
+
+The error is for line 15.
 The link is valid on GitHub, which decodes the fragment before matching. docgraph compares
 the fragment as written.
 
 ### 3. A reference source is cut at `%`
 
-`docs/a.md` has the heading `## Café`. `src/x.py` holds `# see [x](docs/a.md#caf%C3%A9)` and
-`docgraph.toml` sets `reference_include = ["src/**"]`.
+`docs/a.md` has the heading `## Café`. `src/x.py` holds `# see [x](docs/a.md#caf%C3%A9)`.
+`docgraph.toml` sets `reference_include = ["src/**"]`. The commands run from the repo root.
 
 ```text
-$ uv run python -c "...scan_reference_source(root, 'src/x.py')..."
+$ uv run python -c "
+from pathlib import Path
+from docgraph.references import scan_reference_source
+for m in scan_reference_source(Path('.'), 'src/x.py'): print(m.raw_target, m.anchor)"
 docs/a.md#caf%C3%A9 caf%C3%A9      # from the Markdown-link pattern
 docs/a.md#caf caf                  # from the bare-path pattern
 $ uv run docgraph writing check docs/a.md --format json

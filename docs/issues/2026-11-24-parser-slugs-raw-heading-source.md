@@ -65,17 +65,16 @@ $ uv run docgraph check --json   # the only issue
 "line": 13        # the line that holds both links
 ```
 
-Only one of the two links on line 13 is reported. Run alone, the link to `the-guide-here`
-is the one reported, and the link to `the-guidebmd-here` passes. Parsing the heading directly shows which
-slug docgraph assigned:
+The link to `the-guide-here` is the one reported. The link to `the-guidebmd-here` passes.
+Parsing the heading directly shows which slug docgraph assigned:
 
 ```text
 >>> [(h.text, h.slug) for h in parse_markdown(text).headings]
 ('The [Guide](b.md) here', 'the-guidebmd-here')
 ```
 
-The link to `the-guide-here` is the one that reader tools resolve, and docgraph reports it.
-The link to `the-guidebmd-here` resolves in docgraph and fails everywhere else.
+Reader tools resolve `the-guide-here`, so docgraph reports a correct link. The link to
+`the-guidebmd-here` resolves in docgraph and fails everywhere else.
 
 ## Root-cause hypotheses
 

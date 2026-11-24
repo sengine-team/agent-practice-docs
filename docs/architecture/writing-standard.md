@@ -216,7 +216,7 @@ headings, and no repo paths resolve.
 | `docgraph writing check <file>` | Scans a file for readability flags, resolves written paths and references, and lists protected headings. `--format` is `text`, `json` or `markdown`. Flags are advice and never fail the command. |
 | `docgraph writing prepare <file> --session DIR` | Writes an editing session: a candidate copy, a brief and a freeze contract. `DIR` must be new or empty. `--editable-lines START:END` and `--protect-lines START:END:KEY` narrow the contract. |
 | `docgraph writing verify-edit <session> --session-sha256 HEX` | Compares an edited candidate with its source. With `--apply` it copies a passing candidate over the source. |
-| `docgraph writing link-commits <file> --git-repo PATH --commit-url-template URL` | Prints the file with verified Git links added. It never changes the file. |
+| `docgraph writing link-commits <file> --git-repo PATH --commit-url-template URL [--compare-url-template URL] [--repo PATH]` | Prints the file with verified Git links added. It never changes the file. |
 
 `check` and `prepare` also take `--repo`, `--profile`, `--definition-source`,
 `--git-repo`, `--commit-url-template` and `--compare-url-template`. The session
@@ -265,10 +265,12 @@ A heading is linked when any source names it by fragment. The sources are:
 - Reference sources that `reference_include` selects, read with docgraph's own
   reference extractor.
 
-In filesystem mode there is no Git, so the engine walks the tree instead. The
-files a session folder holds as copies, which are the candidate, the brief and
-the snapshot, are skipped, because they repeat the document's own links. Only a
-folder whose manifest and files match what `prepare` writes counts as a session.
+In filesystem mode there is no Git, so the engine walks the tree instead.
+
+In both modes the files a session folder holds as copies, which are the
+candidate, the brief and the snapshot, are skipped, because they repeat the
+document's own links. Only a folder whose manifest and files match what
+`prepare` writes counts as a session.
 
 Markdown sources are read with the engine's own link reader. It sees HTML
 `<a href>` links, self-links and percent-encoded fragments. The slug rule is the
@@ -296,9 +298,21 @@ in the working tree names, and that the base had, is reported as `modified` or
 `removed` when the head renamed or dropped it. Each entry has `path`, `kind`
 (`linked_heading`), `slug` and `status`. A warning never changes `ok` or the exit
 code. The owner chose that on 2026-11-24, and a later release may make it a
-failure. Text output prints `warning:` lines. When the repo cannot be listed or a
-document cannot be read, a `warnings_note` field says the check was skipped. The
-links come from the working tree only, never from the base.
+failure. Text output prints `warning:` lines. The links come from the working
+tree only, never from the base.
+
+Two conditions skip the check, and neither changes `ok`, `failures` or the exit
+code:
+
+- **One document fails.** Any error while checking that document's linked
+  headings skips its warnings and sets `warnings_note` to
+  `linked headings could not be checked in every document (TypeName)`, where
+  `TypeName` is the exception's type name. Other documents are still checked.
+- **The repo cannot be listed.** All warnings, including earlier ones, are
+  dropped. No further document is checked. `warnings_note` becomes
+  `linked headings could not be checked: the repository could not be listed`.
+
+Text output prints the note as a `warning:` line.
 
 ### Where the code differs from the spec and the earlier doc
 
@@ -361,8 +375,9 @@ not create a continuous cross-repository pin gate.
   `src/docgraph/cli.py` (the `writing` group), `src/docgraph/server.py` (the
   `docgraph_writing_*` tools, resources, and prompt).
 - Tests: `tests/test_writing_content.py`, `tests/test_frozen_regions.py`,
-  `tests/test_cli_writing.py`, `tests/test_server_writing.py`, `tests/test_writing_engine_*.py`, and the canonical
-  tool-set assertion in `tests/test_server.py`.
+  `tests/test_cli_writing.py`, `tests/test_server_writing.py`,
+  `tests/test_writing_engine_*.py`, and the canonical tool-set assertion in
+  `tests/test_server.py`.
 - Verified: 2026-08-27 by reading the source rather than the design spec. The
   spec that produced this subsystem overstated three things, each corrected
   above: that every exposure surfaces `standard_version`, that inbound-linked
