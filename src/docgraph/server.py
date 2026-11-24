@@ -5,6 +5,7 @@ import asyncio
 import functools
 import json
 import logging
+import subprocess
 import threading
 import time
 from collections import Counter
@@ -1627,15 +1628,26 @@ def build_server(repo: Path) -> FastMCP:
         the doc names. The flags are advice and never block. The tool reads the
         working tree on each call, so linked headings are current.
         """
+        # The server resolves the repo like its other tools (its own default repo);
+        # the CLI instead takes the repo that holds the file.
         resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
-        path = validate_source_path(resolved_repo, validate_repo_relative_path(file))
+        file_rel = validate_repo_relative_path(file)
+        path = validate_source_path(resolved_repo, file_rel)
         profile_path = validate_source_path(resolved_repo, profile) if profile is not None else None
-        options = CheckOptions(
-            repo=resolved_repo,
-            git_repo=Path(git_repo) if git_repo is not None else None,
-            profile=profile_path,
-        )
-        return _as_mcp_object(run_check(path, resolved_repo, options))
+        git_path: Path | None = None
+        if git_repo is not None:
+            base = validate_repo_relative_base(git_repo)
+            git_path = resolved_repo.resolve()
+            if base != ".":
+                git_path = validate_destination_path(resolved_repo, base)
+            if not git_path.is_dir():
+                raise ValueError(f"git_repo is not a directory: {base}")
+        options = CheckOptions(repo=resolved_repo, git_repo=git_path, profile=profile_path)
+        try:
+            return _as_mcp_object(run_check(path, resolved_repo, options))
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            # Raw messages carry absolute paths; keep them out of the tool result.
+            raise ValueError(f"could not check {file_rel}") from exc
 
     @mcp.resource("docgraph://writing/communication-standard")
     def writing_communication_standard_resource() -> str:

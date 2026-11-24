@@ -5,13 +5,15 @@ from __future__ import annotations
 import asyncio
 import json
 from hashlib import sha256
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
+import pytest
+from mcp.server.fastmcp.exceptions import ToolError
 from typer.testing import CliRunner
 
 from docgraph.cli import app
 from docgraph.server import build_server
-from docgraph.type_defs import JsonObject, records
+from docgraph.type_defs import JsonObject, is_object, records
 from docgraph.writing.payload import RULE_NAMES
 from tests.conftest import json_object, make_git_repo
 
@@ -51,6 +53,16 @@ def _check_json(*args: str) -> JsonObject:
     return json_object(json.loads(_check(*args, "--format", "json")))
 
 
+def _mcp_check(repo: Path, arguments: dict[str, str]) -> JsonObject:
+    raw = asyncio.run(
+        build_server(repo).call_tool("docgraph_writing_check", {"repo": str(repo), **arguments})
+    )
+    assert isinstance(raw, tuple)
+    structured = raw[1]
+    assert is_object(structured)
+    return json_object(json_object(structured)["result"])
+
+
 def _repo_with(tmp_path: Path, files: dict[str, str]) -> Path:
     repo = tmp_path / "repo"
     repo.mkdir()
@@ -78,7 +90,9 @@ def test_check_json_matches_schema(tmp_path: Path) -> None:
     findings = records(data["findings"])
     assert {f["rule"] for f in findings} >= {"long-sentence", "generic-heading", "house-phrase"}
     for finding in findings:
-        assert finding["rule_name"] == RULE_NAMES[cast(str, finding["rule"])]
+        rule = finding["rule"]
+        assert isinstance(rule, str)
+        assert finding["rule_name"] == RULE_NAMES[rule]
         assert set(finding) == {
             "rule",
             "rule_name",
@@ -121,7 +135,9 @@ def test_check_off_repo_is_partial(tmp_path: Path) -> None:
     data = _check_json(str(doc))
     assert data["repo"] is None
     assert data["coverage"] == "partial"
-    assert len(cast(list[object], data["coverage_issues"])) == 1
+    issues = data["coverage_issues"]
+    assert isinstance(issues, list)
+    assert len(issues) == 1
     assert data["references"] == []
 
 
@@ -168,13 +184,7 @@ def test_check_resolves_references_and_offers_links(tmp_path: Path) -> None:
 def test_check_cli_and_mcp_payloads_match(tmp_path: Path) -> None:
     repo = _repo_with(tmp_path, {"docs/guide.md": _FLAGGED_DOC})
     cli = _check_json(str(repo / "docs/guide.md"), "--repo", str(repo))
-    raw = asyncio.run(
-        build_server(repo).call_tool(
-            "docgraph_writing_check", {"file": "docs/guide.md", "repo": str(repo)}
-        )
-    )
-    mcp = json_object(json_object(cast(tuple[object, dict[str, object]], raw)[1])["result"])
-    assert mcp == cli
+    assert _mcp_check(repo, {"file": "docs/guide.md"}) == cli
 
 
 def test_check_exit_2_on_missing_file(tmp_path: Path) -> None:
@@ -252,3 +262,29 @@ def test_missing_commit_says_it_may_be_in_another_repository(tmp_path: Path) -> 
     ) in text
     data = _check_json(str(source), "--git-repo", str(repo))
     assert "git_references" in data
+
+
+def test_mcp_git_repo_must_be_a_repo_relative_directory(tmp_path: Path) -> None:
+    repo = _repo_with(tmp_path, {"docs/guide.md": "The service starts.\n", "file.txt": "x\n"})
+    base = {"file": "docs/guide.md"}
+    # An absolute path is refused; the caller's own input may be echoed back.
+    with pytest.raises(ToolError):
+        _mcp_check(repo, {**base, "git_repo": str(tmp_path)})
+    for bad in ("../elsewhere", "file.txt", "missing"):
+        with pytest.raises(ToolError) as caught:
+            _mcp_check(repo, {**base, "git_repo": bad})
+        assert str(tmp_path) not in str(caught.value)
+    assert _mcp_check(repo, {**base, "git_repo": "."})["schema"] == "docgraph.writing.check/1"
+
+
+def test_mcp_errors_do_not_leak_absolute_paths(tmp_path: Path) -> None:
+    repo = _repo_with(tmp_path, {"docs/guide.md": "x\n"})
+    (repo / "docs/guide.md").write_bytes(b"\xff\xfe not utf-8 \xff\n")
+    (repo / "profile.json").write_text("{not json", encoding="utf-8")
+    for arguments in (
+        {"file": "docs/missing.md"},
+        {"file": "docs/guide.md", "profile": "profile.json"},
+    ):
+        with pytest.raises(ToolError) as caught:
+            _mcp_check(repo, arguments)
+        assert str(tmp_path) not in str(caught.value)

@@ -27,7 +27,7 @@ from docgraph.writing.standard import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Callable, Sequence
 
     from docgraph.config import Config
 
@@ -247,6 +247,18 @@ def check_payload(
     return _as_json(payload)
 
 
-def run_check(file: Path, repo: Path | None, options: CheckOptions) -> JsonObject:
-    """Scan ``file`` and return the public check payload."""
-    return check_payload(file, repo, run_scan(file, repo, options), ())
+def run_check(
+    file: Path,
+    repo: Path | None,
+    options: CheckOptions,
+    on_scan: Callable[[ScanResult], None] | None = None,
+) -> JsonObject:
+    """Scan ``file`` and return the public check payload.
+
+    ``on_scan`` receives the scan the payload was built from, for callers that
+    also render it as text.
+    """
+    result = run_scan(file, repo, options)
+    if on_scan is not None:
+        on_scan(result)
+    return check_payload(file, repo, result, ())

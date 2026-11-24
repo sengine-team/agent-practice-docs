@@ -52,16 +52,15 @@ from docgraph.path_safety import PathSafetyError, ensure_docgraph_dir
 from docgraph.scaffold_doc import KIND_DIRS as _KIND_DIRS
 from docgraph.search import build_doc_payload, build_search_rows, search_docs_with_report
 from docgraph.type_defs import JsonValue, is_json_object
-from docgraph.writing.check import CheckOptions, coverage_of, scan_text
+from docgraph.writing.check import CheckOptions, ScanResult, coverage_of, scan_text
 from docgraph.writing.git_links import GitLinks
 from docgraph.writing.payload import (
     active_region_kinds,
-    check_payload,
     communication_standard_payload,
     doc_standard_payload,
     repo_of,
     resolve_writing_repo,
-    run_scan,
+    run_check,
 )
 from docgraph.writing.standard import (
     FrozenRegion,
@@ -1592,6 +1591,8 @@ def writing_check(
     if not file.is_file():
         _fail(f"file not found: {file}", code=2)
     try:
+        # The CLI takes the repo that holds the file, so a file's own repo wins
+        # over the working directory; the MCP server resolves from its own repo.
         repo_root = repo_of(file, repo)
         options = CheckOptions(
             repo=repo_root,
@@ -1600,13 +1601,15 @@ def writing_check(
             profile=profile,
             definition_sources=tuple(definition_source or ()),
         )
-        result = run_scan(file, repo_root, options)
-        if format is CheckFormat.json:
-            _echo_json(check_payload(file, repo_root, result, ()))
-            return
-        coverage = coverage_of(result, repo_root)
+        scans: list[ScanResult] = []
+        payload = run_check(file, repo_root, options, scans.append)
     except (OSError, ValueError) as exc:
         _fail(" ".join(str(exc).split()), code=2)
+    if format is CheckFormat.json:
+        _echo_json(payload)
+        return
+    result = scans[0]
+    coverage = coverage_of(result, repo_root)
     typer.echo(scan_text(result, file, coverage, markdown_output=format is CheckFormat.markdown))
 
 
