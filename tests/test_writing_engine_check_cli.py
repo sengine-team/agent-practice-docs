@@ -193,12 +193,38 @@ def test_check_exit_2_on_missing_file(tmp_path: Path) -> None:
     assert err.count("\n") == 1
 
 
-def test_check_exit_2_on_file_outside_repo(tmp_path: Path) -> None:
+_OUTSIDE_ISSUE = (
+    "the file is outside the repository: written paths and links from other files were not checked"
+)
+
+
+def test_check_file_outside_repo_is_read_alone(tmp_path: Path) -> None:
+    repo = _repo_with(tmp_path, {"a.md": "[x](../elsewhere.md#steps)\n"})
+    doc = tmp_path / "elsewhere.md"
+    doc.write_text("## Steps\n\nThe service starts. See [steps](#steps).\n", encoding="utf-8")
+    data = _check_json(str(doc), "--repo", str(repo))
+    assert data["repo"] is None
+    assert data["coverage"] == "partial"
+    assert data["coverage_issues"] == [_OUTSIDE_ISSUE]
+    # Only the document's own link counts; the repo's link is not read.
+    protected = json_object(data["protected"])
+    assert [json_object(r)["linked_from"] for r in records(protected["regions"])] == [
+        ["elsewhere.md"]
+    ]
+    text = _check(str(doc), "--repo", str(repo))
+    assert f"Coverage: {_OUTSIDE_ISSUE}" in text
+
+
+def test_prepare_still_refuses_a_file_outside_repo(tmp_path: Path) -> None:
     repo = _repo_with(tmp_path, {"a.md": "x\n"})
     doc = tmp_path / "elsewhere.md"
     doc.write_text("The service starts.\n", encoding="utf-8")
-    err = _check(str(doc), "--repo", str(repo), expected_exit=2)
-    assert err.startswith("error: ")
+    session = tmp_path / "s"
+    result = runner.invoke(
+        app, ["writing", "prepare", str(doc), "--repo", str(repo), "--session", str(session)]
+    )
+    assert result.exit_code == 2, result.output
+    assert not session.exists()
 
 
 def test_check_exit_2_on_bad_git_templates(tmp_path: Path) -> None:
@@ -288,3 +314,12 @@ def test_mcp_errors_do_not_leak_absolute_paths(tmp_path: Path) -> None:
         with pytest.raises(ToolError) as caught:
             _mcp_check(repo, arguments)
         assert str(tmp_path) not in str(caught.value)
+
+
+def test_mcp_error_names_the_exception_type(tmp_path: Path) -> None:
+    repo = _repo_with(tmp_path, {"docs/guide.md": "x\n"})
+    (repo / "docs/guide.md").write_bytes(b"\xff\xfe not utf-8 \xff\n")
+    with pytest.raises(ToolError) as caught:
+        _mcp_check(repo, {"file": "docs/guide.md"})
+    assert "could not check docs/guide.md (UnicodeDecodeError)" in str(caught.value)
+    assert str(tmp_path) not in str(caught.value)

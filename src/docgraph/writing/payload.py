@@ -35,6 +35,7 @@ if TYPE_CHECKING:
 __all__ = [
     "RULE_NAMES",
     "ActiveRegionKinds",
+    "Coverage",
     "active_region_kinds",
     "check_payload",
     "communication_standard_payload",
@@ -230,10 +231,16 @@ def check_payload(
     repo: Path | None,
     result: ScanResult,
     coverage_issues: Sequence[str],
+    *,
+    outside: bool = False,
 ) -> JsonObject:
-    """Build the public ``docgraph.writing.check/1`` object from one scan."""
+    """Build the public ``docgraph.writing.check/1`` object from one scan.
+
+    ``outside`` marks a scan with no repo because the named repo does not hold
+    the file.
+    """
     data = result.data
-    coverage, issues = coverage_of(result, repo, coverage_issues)
+    coverage, issues = coverage_of(result, repo, coverage_issues, outside=outside)
     metrics = result.evidence.metrics
     resolved = file.resolve()
     if repo is not None and resolved.is_relative_to(repo.resolve()):
@@ -279,18 +286,24 @@ def check_payload(
     return _as_json(payload)
 
 
+type Coverage = tuple[str, tuple[str, ...]]
+
+
 def run_check(
     file: Path,
     repo: Path | None,
     options: CheckOptions,
-    on_scan: Callable[[ScanResult], None] | None = None,
+    on_scan: Callable[[ScanResult, Coverage], None] | None = None,
 ) -> JsonObject:
     """Scan ``file`` and return the public check payload.
 
-    ``on_scan`` receives the scan the payload was built from, for callers that
-    also render it as text.
+    A file outside ``repo`` is read alone, as a file outside any repo is, and
+    its coverage says so. ``on_scan`` receives the scan the payload was built
+    from and its coverage, for callers that also render it as text.
     """
-    result = run_scan(file, repo, options)
+    outside = repo is not None and not file.resolve().is_relative_to(repo.resolve())
+    scan_repo = None if outside else repo
+    result = run_scan(file, scan_repo, options)
     if on_scan is not None:
-        on_scan(result)
-    return check_payload(file, repo, result, ())
+        on_scan(result, coverage_of(result, scan_repo, outside=outside))
+    return check_payload(file, scan_repo, result, (), outside=outside)

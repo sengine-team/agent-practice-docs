@@ -284,16 +284,24 @@ RULE_NAMES: Final = {
     "house-phrase": "House phrase",
 }
 _OFF_REPO_ISSUE: Final = "no repository: written paths and links from other files were not checked"
+_OUTSIDE_REPO_ISSUE: Final = (
+    "the file is outside the repository: written paths and links from other files were not checked"
+)
 
 
 def coverage_of(
-    result: ScanResult, repo: Path | None, extra: Sequence[str] = ()
+    result: ScanResult, repo: Path | None, extra: Sequence[str] = (), *, outside: bool = False
 ) -> tuple[str, tuple[str, ...]]:
-    """Return the coverage and the plain reasons it falls short of complete."""
+    """Return the coverage and the plain reasons it falls short of complete.
+
+    With no repo, ``outside`` says the caller named a repo that does not hold
+    the file, rather than no repo at all.
+    """
+    off_repo = _OUTSIDE_REPO_ISSUE if outside else _OFF_REPO_ISSUE
     found = [
         *result.evidence.issues,
         *([result.inbound_error] if result.inbound_error is not None else []),
-        *([_OFF_REPO_ISSUE] if repo is None else []),
+        *([off_repo] if repo is None else []),
         *extra,
     ]
     issues = tuple(dict.fromkeys(found))

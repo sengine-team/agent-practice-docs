@@ -1647,7 +1647,7 @@ def build_server(repo: Path) -> FastMCP:
             return _as_mcp_object(run_check(path, resolved_repo, options))
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
             # Raw messages carry absolute paths; keep them out of the tool result.
-            raise ValueError(f"could not check {file_rel}") from exc
+            raise ValueError(f"could not check {file_rel} ({type(exc).__name__})") from exc
 
     @mcp.resource("docgraph://writing/communication-standard")
     def writing_communication_standard_resource() -> str:

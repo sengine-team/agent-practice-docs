@@ -56,13 +56,13 @@ from docgraph.type_defs import JsonValue, is_json_object
 from docgraph.writing.check import (
     CheckOptions,
     ScanResult,
-    coverage_of,
     draft_scope,
     inspect_git,
     scan_text,
 )
 from docgraph.writing.git_links import GitLinks, preview_links
 from docgraph.writing.payload import (
+    Coverage,
     active_region_kinds,
     communication_standard_payload,
     doc_standard_payload,
@@ -1621,15 +1621,18 @@ def writing_check(
             definition_sources=tuple(definition_source or ()),
             link_sources=link_source_paths(repo_root, link_source or ()),
         )
-        scans: list[ScanResult] = []
-        payload = run_check(file, repo_root, options, scans.append)
+        scans: list[tuple[ScanResult, Coverage]] = []
+
+        def keep(result: ScanResult, coverage: Coverage) -> None:
+            scans.append((result, coverage))
+
+        payload = run_check(file, repo_root, options, keep)
     except (OSError, ValueError) as exc:
         _fail(" ".join(str(exc).split()), code=2)
     if format is CheckFormat.json:
         _echo_json(payload)
         return
-    result = scans[0]
-    coverage = coverage_of(result, repo_root)
+    result, coverage = scans[0]
     typer.echo(scan_text(result, file, coverage, markdown_output=format is CheckFormat.markdown))
 
 
