@@ -520,3 +520,26 @@ def test_cli_missing_session_prints_one_plain_sentence(tmp_path: Path) -> None:
         "error: The session folder or the source file could not be read."
     )
     assert str(tmp_path) not in result.stderr
+
+
+def test_in_repo_session_files_never_count_as_link_sources(tmp_path: Path) -> None:
+    # The default reference_include reads **/*.json, so without care the
+    # session's own scan.json, which quotes the document, would link to it.
+    guide = "# Guide\n\n## Steps\n\nFollow `docs/guide.md#steps` to begin.\n"
+    repo = make_git_repo(tmp_path / "repo", {"docs/guide.md": guide})
+    doc = repo / "docs" / "guide.md"
+    payload = _prepare(doc, repo / "session")
+    data = _verify(payload)
+    assert data["status"] == "pass", data["issues"]
+    # Every file prepare and verify-edit wrote now exists; none is a link source.
+    result = _run("check", str(doc), "--repo", str(repo), "--format", "json")
+    check = json_object(json.loads(result.output))
+    protected = check["protected"]
+    assert is_object(protected)
+    regions = protected["regions"]
+    assert is_list(regions)
+    sources = [
+        name for region in regions if is_object(region) for name in strings(region["linked_from"])
+    ]
+    assert not [name for name in sources if name.startswith("session/")], sources
+    assert not [i for i in strings(protected["issues"]) if "session/" in i]

@@ -219,10 +219,17 @@ _MANIFEST_KEYS = frozenset(
     {"schema", "docgraph_version", "source", "source_sha256", "mode", "repo", "offered_links"}
 )
 _SESSION_FILES = ("contract.json", "scan.json", "source.snapshot", "brief.md")
+# What ``verify-edit`` writes beside them.
+_VERIFY_FILES = (
+    "final-scan.json",
+    "verification.json",
+    "candidate-contract.json",
+    "candidate.unwrapped",
+)
 
 
 def _own_files(directory: Path) -> frozenset[str]:
-    """Name the files a prepared session folder holds as copies, or none.
+    """Name every file that ``prepare`` and ``verify-edit`` write in a session folder, or none.
 
     A folder qualifies only when its manifest carries every key ``prepare``
     writes and the files beside it exist. A look-alike manifest hides nothing.
@@ -239,7 +246,7 @@ def _own_files(directory: Path) -> frozenset[str]:
     suffix = Path(source).suffix
     if not all((directory / name).is_file() for name in (*_SESSION_FILES, f"candidate{suffix}")):
         return frozenset()
-    return frozenset({"brief.md", "source.snapshot", f"candidate{suffix}"})
+    return frozenset({"manifest.json", *_SESSION_FILES, f"candidate{suffix}", *_VERIFY_FILES})
 
 
 @dataclass
@@ -250,10 +257,12 @@ class _SessionFolders:
     known: dict[Path, frozenset[str]] = field(default_factory=dict)
 
     def owns(self, path: Path) -> bool:
-        """Tell whether ``path`` is a copy file of a session folder inside the repo.
+        """Tell whether ``path`` is a file a session folder inside the repo wrote.
 
-        Only the session's own files count, not the rest of its folder, and the
-        repo root is never a session folder.
+        Its copies quote the document's links, and its JSON records quote the
+        document's references, so none of them is a link source. Only the
+        session's own files count, not the rest of its folder, and the repo
+        root is never a session folder.
         """
         directory = path.parent
         if directory == self.root or not directory.is_relative_to(self.root):
@@ -283,7 +292,7 @@ def _markdown_sources(
             collector.add(label, _matching_fragments(tokens, path, target, root))
             continue
         if sessions.owns(resolved):
-            # A session's candidate, brief and snapshot copy the document's links.
+            # A session's candidate and brief copy the document's links.
             continue
         try:
             data = path.read_bytes()
