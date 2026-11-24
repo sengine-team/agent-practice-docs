@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from docgraph.config import Config
+from docgraph.writing.inbound import LinkedHeading
 from docgraph.writing.standard import FrozenRegion, compute_frozen_regions
 
 _FRONTMATTER_AND_INDEX = """\
@@ -90,20 +91,38 @@ def test_required_title_with_no_matching_heading_is_skipped() -> None:
     assert "required_heading" not in _kinds(regions)
 
 
-def test_inbound_slugs_emit_linked_heading_region() -> None:
+def test_linked_headings_emit_linked_heading_region() -> None:
     regions = compute_frozen_regions(
-        _SPEC_WITH_REQUIRED, Config(), inbound_slugs={"adversarial-review"}
+        _SPEC_WITH_REQUIRED,
+        Config(),
+        linked_headings=[LinkedHeading("adversarial-review", 11, ("docs/a.md",))],
     )
     linked = [r for r in regions if r.kind == "linked_heading"]
     assert len(linked) == 1
     region = linked[0]
     assert region.slug == "adversarial-review"
     assert region.line_start == region.line_end == 11
+    assert region.linked_from == ("docs/a.md",)
 
 
-def test_no_inbound_slugs_means_no_linked_heading_region() -> None:
-    regions = compute_frozen_regions(_SPEC_WITH_REQUIRED, Config(), inbound_slugs=None)
+def test_no_linked_headings_means_no_linked_heading_region() -> None:
+    regions = compute_frozen_regions(_SPEC_WITH_REQUIRED, Config())
     assert "linked_heading" not in _kinds(regions)
+
+
+def test_required_and_linked_heading_share_one_region() -> None:
+    cfg = Config()
+    cfg.workflow.enabled = True
+    cfg.workflow.required_sections = {"spec": ["Adversarial Review"]}
+    regions = compute_frozen_regions(
+        _SPEC_WITH_REQUIRED,
+        cfg,
+        linked_headings=[LinkedHeading("adversarial-review", 11, ("docs/a.md",))],
+    )
+    on_line = [r for r in regions if r.line_start <= 11 <= r.line_end]
+    assert len(on_line) == 1
+    assert on_line[0].kind == "required_heading"
+    assert on_line[0].linked_from == ("docs/a.md",)
 
 
 def test_degenerate_input_with_intact_fence_still_freezes_frontmatter() -> None:

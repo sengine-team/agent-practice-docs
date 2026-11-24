@@ -28,8 +28,6 @@ _PATH_FLAGS = frozenset(
         "--git-repo",
         "--profile",
         "--definition-source",
-        "--reference-source",
-        "--frozen-regions",
     }
 )
 _TEXT_FLAGS = frozenset(
@@ -75,7 +73,6 @@ def _flags(args: Sequence[str]) -> _Flags:
 def _check_options(flags: _Flags) -> CheckOptions:
     return CheckOptions(
         repo=flags.path("--repo"),
-        reference_sources=tuple(flags.paths.get("--reference-source", [])),
         git_repo=flags.path("--git-repo"),
         links=GitLinks(flags.text("--commit-url-template"), flags.text("--compare-url-template")),
         profile=flags.path("--profile"),
@@ -107,7 +104,6 @@ def prepare_session(file: Path, session: Path, *args: str) -> Session:
     flags = _flags(args)
     options = PrepareOptions(
         check=_check_options(flags),
-        frozen_regions=flags.path("--frozen-regions"),
         protect_lines=tuple(
             parse_protect_lines(v) for v in flags.values.get("--protect-lines", [])
         ),

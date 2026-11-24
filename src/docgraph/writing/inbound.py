@@ -1,0 +1,315 @@
+"""Find the headings of one document that links elsewhere in the repo name.
+
+Three sources can link to a heading: the document itself, every ``.md`` and
+``.markdown`` file in the repo, and the non-Markdown reference sources the
+repo's config names. Markdown files are read with the checker's own link
+reader, which also sees HTML ``<a href>`` links, self-links and
+percent-encoded fragments. Reference sources are read with docgraph's
+reference extractor. Fragments match headings by the checker's slug rule,
+which slugs the heading's rendered text.
+"""
+
+from __future__ import annotations
+
+import os
+import posixpath
+import re
+import subprocess
+from collections import Counter
+from dataclasses import dataclass, field
+from html.parser import HTMLParser
+from pathlib import Path
+from typing import TYPE_CHECKING, override
+from urllib.parse import unquote, urlsplit
+
+from docgraph.references import discover_reference_sources, scan_reference_source
+from docgraph.writing.scope import Source, markdown, markdown_source
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    from markdown_it.token import Token
+
+    from docgraph.config import Config
+
+_MARKDOWN_SUFFIXES = frozenset({".md", ".markdown"})
+
+
+class InboundUnavailableError(ValueError):
+    """The repo's files could not be listed or read, so the link set is incomplete."""
+
+
+@dataclass(frozen=True)
+class LinkedHeading:
+    """A heading that at least one link names by fragment."""
+
+    slug: str
+    line: int
+    linked_from: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class InboundLinks:
+    """The linked headings of one document and the fragments that named nothing."""
+
+    headings: tuple[LinkedHeading, ...]
+    issues: tuple[str, ...]
+
+    @property
+    def lines(self) -> frozenset[int]:
+        """The 1-based lines of the linked headings."""
+        return frozenset(heading.line for heading in self.headings)
+
+
+class _HtmlLinks(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.links: list[str] = []
+
+    @override
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "a":
+            self.links.extend(value for key, value in attrs if key == "href" and value is not None)
+
+
+def _destinations(tokens: list[Token]) -> list[str]:
+    links: list[str] = []
+    html = _HtmlLinks()
+    for token in tokens:
+        if token.type == "html_block":
+            html.feed(token.content)
+        for child in token.children or ():
+            if child.type == "html_inline":
+                html.feed(child.content)
+            href = child.attrGet("href")
+            if isinstance(href, str):
+                links.append(href)
+    html.close()
+    return [*links, *html.links]
+
+
+def _tokens(source: bytes) -> list[Token]:
+    doc, _ = markdown_source(Source.from_bytes(source))
+    return markdown().parse(doc)
+
+
+def _headings(tokens: list[Token]) -> dict[str, int]:
+    counts: Counter[str] = Counter()
+    headings: dict[str, int] = {}
+    for index, token in enumerate(tokens):
+        if token.type != "heading_open" or not token.map:
+            continue
+        inline = tokens[index + 1]
+        label = "".join(
+            t.content for t in inline.children or () if t.type in {"text", "code_inline"}
+        )
+        slug = re.sub(r"[^\w\s-]", "", label.lower()).replace(" ", "-")
+        suffix = counts[slug]
+        candidate = slug if not suffix else f"{slug}-{suffix}"
+        while candidate in headings:
+            suffix += 1
+            candidate = f"{slug}-{suffix}"
+        counts[slug] = suffix + 1
+        headings[candidate] = token.map[0] + 1
+    return headings
+
+
+def _matching_fragments(
+    tokens: list[Token], source: Path, target: Path, repo: Path | None
+) -> set[str]:
+    fragments: set[str] = set()
+    for href in _destinations(tokens):
+        if "#" not in href:
+            continue
+        parts = urlsplit(href)
+        if parts.scheme or parts.netloc or not parts.fragment:
+            continue
+        if parts.path.startswith("/"):
+            if repo is None:
+                continue
+            destination = repo / unquote(parts.path).lstrip("/")
+        else:
+            destination = source.parent / unquote(parts.path) if parts.path else source
+        if destination.resolve() == target:
+            fragments.add(unquote(parts.fragment))
+    return fragments
+
+
+@dataclass
+class _Collector:
+    """Gather fragments per source, in source order, against the target's headings."""
+
+    headings: dict[str, int]
+    sources: dict[str, list[str]] = field(default_factory=dict)
+    issues: list[str] = field(default_factory=list)
+
+    def add(self, label: str, fragments: Iterable[str]) -> None:
+        for fragment in sorted(set(fragments)):
+            if fragment in self.headings:
+                self.sources.setdefault(fragment, []).append(label)
+            else:
+                self.issues.append(f"{label}: unresolved backlink fragment #{fragment}.")
+
+    def result(self) -> InboundLinks:
+        linked = sorted(
+            (
+                LinkedHeading(slug, self.headings[slug], tuple(dict.fromkeys(labels)))
+                for slug, labels in self.sources.items()
+            ),
+            key=lambda heading: heading.line,
+        )
+        return InboundLinks(tuple(linked), tuple(dict.fromkeys(self.issues)))
+
+
+def _is_markdown(name: str) -> bool:
+    return Path(name).suffix.lower() in _MARKDOWN_SUFFIXES
+
+
+def _git_markdown(root: Path) -> list[Path]:
+    try:
+        result = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(root),
+                "ls-files",
+                "-z",
+                "--cached",
+                "--others",
+                "--exclude-standard",
+            ],
+            check=True,
+            capture_output=True,
+        )
+    except subprocess.CalledProcessError as exc:
+        raise InboundUnavailableError(
+            f"Could not list the repo's files with git: {_stderr(exc)}"
+        ) from exc
+    except OSError as exc:
+        raise InboundUnavailableError(f"Could not list the repo's files: {exc}") from exc
+    names = (os.fsdecode(item) for item in result.stdout.split(b"\0") if item)
+    return [root / name for name in names if _is_markdown(name)]
+
+
+def _stderr(exc: subprocess.CalledProcessError) -> str:
+    stderr: object = exc.stderr
+    if isinstance(stderr, bytes) and stderr.strip():
+        return stderr.decode("utf-8", "replace").strip()
+    return str(exc)
+
+
+def _walked_markdown(root: Path) -> list[Path]:
+    errors: list[OSError] = []
+    found: list[Path] = []
+    for directory, subdirectories, names in os.walk(root, onerror=errors.append):
+        subdirectories[:] = [name for name in subdirectories if name != ".git"]
+        found.extend(Path(directory) / name for name in names if _is_markdown(name))
+    if errors:
+        raise InboundUnavailableError(f"Could not list the repo's files: {errors[0]}")
+    return found
+
+
+def _label(path: Path, root: Path) -> str:
+    return path.relative_to(root).as_posix() if path.is_relative_to(root) else path.name
+
+
+def _markdown_sources(
+    collector: _Collector, root: Path, target: Path, tokens: list[Token], mode: str
+) -> None:
+    files = set(_git_markdown(root) if mode == "git" else _walked_markdown(root))
+    files.add(target)
+    for path in sorted(files):
+        label = _label(path, root)
+        resolved = path.resolve()
+        if not resolved.is_relative_to(root):
+            collector.issues.append(f"{label}: backlink source is outside the repository.")
+            continue
+        if resolved == target:
+            collector.add(label, _matching_fragments(tokens, path, target, root))
+            continue
+        try:
+            data = path.read_bytes()
+        except FileNotFoundError:
+            # Git still lists a tracked file deleted from the working tree.
+            continue
+        except OSError as exc:
+            raise InboundUnavailableError(f"Could not read {label}: {exc}") from exc
+        try:
+            source_tokens = _tokens(data)
+        except ValueError as exc:
+            collector.issues.append(f"{label}: could not inspect backlink source ({exc}).")
+            continue
+        collector.add(label, _matching_fragments(source_tokens, path, target, root))
+
+
+def _reference_sources(collector: _Collector, root: Path, target: Path, cfg: Config) -> None:
+    target_path = target.relative_to(root).as_posix()
+    try:
+        sources = discover_reference_sources(
+            root,
+            cfg.mode,
+            cfg.reference_include,
+            cfg.reference_exclude,
+            include_untracked=True,
+        )
+    except subprocess.CalledProcessError as exc:
+        raise InboundUnavailableError(
+            f"Could not list the repo's reference sources with git: {_stderr(exc)}"
+        ) from exc
+    except OSError as exc:
+        raise InboundUnavailableError(
+            f"Could not list the repo's reference sources: {exc}"
+        ) from exc
+    for relative in sources:
+        if _is_markdown(relative.name):
+            continue  # The Markdown reader already read it.
+        label = relative.as_posix()
+        # The extractor skips a file it cannot read; open it first so that a
+        # read failure stops the caller instead of hiding a link.
+        try:
+            with (root / relative).open("rb"):
+                pass
+        except FileNotFoundError:
+            continue
+        except OSError as exc:
+            raise InboundUnavailableError(f"Could not read {label}: {exc}") from exc
+        collector.add(
+            label,
+            (
+                unquote(mention.anchor)
+                for mention in scan_reference_source(root, label)
+                if mention.anchor and posixpath.normpath(unquote(mention.dst)) == target_path
+            ),
+        )
+
+
+def linked_headings(file: Path, source: bytes, repo: Path | None, cfg: Config) -> InboundLinks:
+    """Return the headings of ``file`` that any link source names by fragment.
+
+    ``source`` holds the document's bytes; the document is never read from disk.
+    With no repo only the document's own links count, since no other source can
+    be found. Raises InboundUnavailableError when the repo's files cannot be
+    listed or read.
+    """
+    target = file.resolve()
+    tokens = _tokens(source)
+    collector = _Collector(_headings(tokens))
+    if repo is None:
+        collector.add(target.name, _matching_fragments(tokens, target, target, None))
+        return collector.result()
+    root = repo.resolve()
+    if not target.is_relative_to(root):
+        raise ValueError("The target document is outside the supplied repository.")
+    _markdown_sources(collector, root, target, tokens, cfg.mode)
+    _reference_sources(collector, root, target, cfg)
+    return collector.result()
+
+
+def heading_slugs(source: bytes) -> dict[str, int]:
+    """Map each heading slug to its 1-based line number, by the checker's rule."""
+    return _headings(_tokens(source))
+
+
+def destinations(source: bytes) -> list[str]:
+    """List every link destination in a Markdown document."""
+    return _destinations(_tokens(source))

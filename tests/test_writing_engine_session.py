@@ -13,18 +13,19 @@ import pytest
 
 from docgraph.type_defs import is_integer, is_list, is_object, records
 from docgraph.writing import session as session_module
-from docgraph.writing.anchors import AnchorCoverage, heading_slugs
 from docgraph.writing.brief import render_brief
 from docgraph.writing.check import read_json
 from docgraph.writing.git_links import GitLinks
+from docgraph.writing.inbound import InboundLinks, LinkedHeading, heading_slugs
 from docgraph.writing.scope import inline_links
+from docgraph.writing.standard import FrozenRegion
 from docgraph.writing.session import (
     FrozenLines,
     build_contract,
     line_span,
-    load_docgraph_regions,
     map_candidate_contract,
     parse_protect_lines,
+    region_lines,
     session_digest,
 )
 from docgraph.writing.transfer import (
@@ -56,18 +57,11 @@ SCAN_DOC = (
 )
 
 
-def _region(kind: str, start: int, end: int, slug: str | None) -> dict[str, object]:
-    return {
-        "kind": kind,
-        "line_start": start,
-        "line_end": end,
-        "slug": slug,
-        "reason": "test",
-    }
+def _region(kind: str, start: int, end: int, slug: str | None) -> FrozenRegion:
+    return FrozenRegion(kind, start, end, slug, "test")
 
 
-def _data(file: str, regions: list[dict[str, object]]) -> dict[str, object]:
-    return {"repo": "/repo", "file": file, "regions": regions}
+NO_LINKS = InboundLinks((), ())
 
 
 def test_line_span_includes_crlf_endings() -> None:
@@ -84,10 +78,7 @@ def test_line_span_rejects_out_of_range() -> None:
 
 
 def test_docgraph_keys_are_unique() -> None:
-    from pathlib import Path
-
-    data = _data(
-        "doc.md",
+    regions = region_lines(
         [
             _region("frontmatter", 1, 2, None),
             _region("frontmatter", 9, 10, None),
@@ -95,20 +86,12 @@ def test_docgraph_keys_are_unique() -> None:
             _region("required-heading", 5, 5, "goal"),
         ],
     )
-    regions = load_docgraph_regions(data, Path("/repo/doc.md"))
     assert regions == (
         FrozenLines("frontmatter:1", 1, 2),
         FrozenLines("frontmatter:9", 9, 10),
         FrozenLines("required-heading:goal", 3, 3),
         FrozenLines("required-heading:goal#2", 5, 5),
     )
-
-
-def test_docgraph_regions_for_other_file_are_refused() -> None:
-    from pathlib import Path
-
-    with pytest.raises(ValueError, match=r"other\.md"):
-        load_docgraph_regions(_data("other.md", []), Path("/repo/doc.md"))
 
 
 def test_contract_is_accepted_by_scan(tmp_path: Path) -> None:
@@ -119,7 +102,7 @@ def test_contract_is_accepted_by_scan(tmp_path: Path) -> None:
     contract = build_contract(
         source,
         (FrozenLines("head", 1, 1),),
-        AnchorCoverage(frozenset({5}), ()),
+        InboundLinks((LinkedHeading("next", 5, ("doc.md",)),), ()),
         (3, 7),
     )
     path = tmp_path / "contract.json"
@@ -138,16 +121,15 @@ def test_protect_lines_parses_key_with_colons() -> None:
 
 def test_duplicate_or_overlapping_regions_are_refused() -> None:
     source = b"1\n2\n3\n4\n5\n"
-    anchors = AnchorCoverage(frozenset(), ())
     with pytest.raises(ValueError, match="same key"):
         build_contract(
             source,
             (FrozenLines("frontmatter:1", 1, 1), FrozenLines("frontmatter:1", 3, 3)),
-            anchors,
+            NO_LINKS,
             None,
         )
     with pytest.raises(ValueError, match="overlap"):
-        build_contract(source, (FrozenLines("a", 3, 4), FrozenLines("b", 4, 5)), anchors, None)
+        build_contract(source, (FrozenLines("a", 3, 4), FrozenLines("b", 4, 5)), NO_LINKS, None)
 
 
 def test_editable_overlapping_frozen_is_refused() -> None:
@@ -155,7 +137,7 @@ def test_editable_overlapping_frozen_is_refused() -> None:
         build_contract(
             b"a\nb\nc\nd\n",
             (FrozenLines("frontmatter:1", 1, 2),),
-            AnchorCoverage(frozenset(), ()),
+            NO_LINKS,
             (1, 3),
         )
 
@@ -189,8 +171,6 @@ def _prepare(
     directory: Path,
     *,
     repo: Path | None = None,
-    reference_sources: tuple[Path, ...] = (),
-    frozen_regions: Path | None = None,
     protect_lines: tuple[FrozenLines, ...] = (),
     editable_lines: tuple[int, int] | None = None,
     git_repo: Path | None = None,
@@ -200,10 +180,6 @@ def _prepare(
     args: list[str] = []
     if repo is not None:
         args += ["--repo", str(repo)]
-    for path in reference_sources:
-        args += ["--reference-source", str(path)]
-    if frozen_regions is not None:
-        args += ["--frozen-regions", str(frozen_regions)]
     for lines in protect_lines:
         args += ["--protect-lines", f"{lines.line_start}:{lines.line_end}:{lines.key}"]
     if editable_lines is not None:
@@ -246,43 +222,43 @@ def test_prepare_writes_bound_session(tmp_path: Path) -> None:
     assert manifest["source"] == str(doc.resolve())
     assert manifest["mode"] == "whole"
     assert manifest["repo"] is None
-    assert manifest["reference_sources"] is None
+    assert "reference_sources" not in manifest
 
 
 def test_prepare_records_repo_and_limited_mode(tmp_path: Path) -> None:
     repo = _git_repo(tmp_path / "repo")
     doc = repo / "doc.md"
     doc.write_text("# A\n\nBody text.\n\nMore text.\n", encoding="utf-8")
-    session = _prepare(doc, tmp_path / "s", repo=repo, editable_lines=(3, 5), reference_sources=())
+    session = _prepare(doc, tmp_path / "s", repo=repo, editable_lines=(3, 5))
     manifest = read_json(session.directory / "manifest.json")
     assert manifest["mode"] == "limited"
     assert manifest["repo"] == str(repo.resolve())
-    assert manifest["reference_sources"] == []
+    assert "reference_sources" not in manifest
 
 
-def test_prepare_applies_matching_docgraph_regions(tmp_path: Path) -> None:
+def test_prepare_applies_computed_docgraph_regions(tmp_path: Path) -> None:
     doc = tmp_path / "doc.md"
     doc.write_text("---\ntitle: x\n---\n\nBody text here.\n", encoding="utf-8")
-    regions = tmp_path / "regions.json"
-    regions.write_text(
-        json.dumps(
-            {
-                "repo": str(tmp_path),
-                "file": "doc.md",
-                "regions": [_region("frontmatter", 1, 3, None)],
-            }
-        ),
-        encoding="utf-8",
-    )
-    session = _prepare(doc, tmp_path / "s", frozen_regions=regions)
+    session = _prepare(doc, tmp_path / "s")
     contract = read_json(session.contract)
     assert contract["regions"] == [{"key": "frontmatter:1", "start": 0, "end": 17}]
     assert "frontmatter:1" in session.brief.read_text("utf-8")
     assert read_json(session.directory / "manifest.json")["mode"] == "whole"
-    other = tmp_path / "other.md"
-    other.write_bytes(doc.read_bytes())
-    with pytest.raises(ValueError, match=r"doc\.md"):
-        _prepare(other, tmp_path / "s2", frozen_regions=regions)
+
+
+def test_prepare_freezes_linked_heading_as_a_region(tmp_path: Path) -> None:
+    repo = _git_repo(tmp_path / "repo")
+    doc = repo / "doc.md"
+    doc.write_text("# A\n\n## Steps\n\nBody.\n", encoding="utf-8")
+    (repo / "other.md").write_text("[s](doc.md#steps)\n", encoding="utf-8")
+    contract = read_json(_prepare(doc, tmp_path / "s", repo=repo).contract)
+    assert contract["regions"] == [{"key": "linked_heading:steps", "start": 5, "end": 14}]
+    assert contract["linked_headings"] == [
+        {"slug": "steps", "line": 3, "linked_from": ["other.md"]}
+    ]
+    ranged = read_json(_prepare(doc, tmp_path / "r", repo=repo, editable_lines=(3, 5)).contract)
+    assert ranged["regions"] == []
+    assert ranged["anchor_lines"] == [3]
 
 
 def test_prepare_refuses_nonempty_directory(tmp_path: Path) -> None:
@@ -306,9 +282,9 @@ def test_prepare_refuses_source_change_during_anchor_scan(
 
     def rewrite(*_args: object, **_kwargs: object) -> object:
         doc.write_text("# A\n\nChanged.\n", encoding="utf-8")
-        return AnchorCoverage(frozenset(), ())
+        return NO_LINKS
 
-    monkeypatch.setattr(session_module, "resolve_anchors", rewrite)
+    monkeypatch.setattr(session_module, "linked_headings", rewrite)
     with pytest.raises(ValueError, match="changed"):
         _prepare(doc, tmp_path / "s", repo=repo)
 
@@ -403,11 +379,9 @@ def test_mode_is_limited_only_with_an_editable_range(tmp_path: Path) -> None:
 def test_failed_prepare_leaves_no_session_folder(tmp_path: Path) -> None:
     doc = tmp_path / "doc.md"
     doc.write_text("Body text here.\n", encoding="utf-8")
-    regions = tmp_path / "regions.json"
-    regions.write_text(json.dumps(_data("other.md", [])), encoding="utf-8")
     directory = tmp_path / "session"
-    with pytest.raises(ValueError, match=r"other\.md"):
-        _prepare(doc, directory, frozen_regions=regions)
+    with pytest.raises(ValueError, match="out of range"):
+        _prepare(doc, directory, protect_lines=(FrozenLines("x", 1, 5),))
     assert not directory.exists()
     assert _prepare(doc, directory).brief.is_file()
 

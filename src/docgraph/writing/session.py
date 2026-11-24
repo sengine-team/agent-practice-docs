@@ -12,8 +12,8 @@ from itertools import pairwise
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
+from docgraph.config import Config, load_config
 from docgraph.type_defs import is_integer, is_list, is_object
-from docgraph.writing.anchors import heading_slugs, resolve_anchors, resolve_document_anchors
 from docgraph.writing.brief import decoded_json, render_brief
 from docgraph.writing.check import (
     CheckOptions,
@@ -21,6 +21,7 @@ from docgraph.writing.check import (
     read_json,
     scan_document,
 )
+from docgraph.writing.inbound import heading_slugs, linked_headings
 from docgraph.writing.integrity import compare
 from docgraph.writing.links import (
     EditableProse,
@@ -30,6 +31,7 @@ from docgraph.writing.links import (
     offered_links,
 )
 from docgraph.writing.scope import extract_scope
+from docgraph.writing.standard import compute_frozen_regions
 from docgraph.writing.transfer import (
     TransferReadBackError,
     TransferRefusedError,
@@ -38,9 +40,12 @@ from docgraph.writing.transfer import (
 )
 
 if TYPE_CHECKING:
-    from docgraph.writing.anchors import AnchorCoverage
+    from collections.abc import Sequence
+
+    from docgraph.writing.inbound import InboundLinks
     from docgraph.writing.integrity import IntegrityReport
     from docgraph.writing.links import OfferedLink
+    from docgraph.writing.standard import FrozenRegion
 
 
 @dataclass(frozen=True)
@@ -64,46 +69,15 @@ def parse_protect_lines(value: str) -> FrozenLines:
     return FrozenLines(key, first, last)
 
 
-def _names_document(data: dict[str, object], document: Path) -> bool:
-    file = data.get("file")
-    if not isinstance(file, str):
-        return False
-    target = document.resolve()
-    repo = data.get("repo")
-    if isinstance(repo, str):
-        if (Path(repo) / file).resolve() == target:
-            return True
-        root = Path(repo).resolve()
-        if target.is_relative_to(root):
-            return target.relative_to(root).as_posix() == Path(file).as_posix()
-        return False
-    return Path(file).resolve() == target
-
-
-def load_docgraph_regions(data: dict[str, object], document: Path) -> tuple[FrozenLines, ...]:
-    """Convert ``docgraph writing frozen-regions`` output to frozen lines."""
-    if not _names_document(data, document):
-        raise ValueError(f"The frozen regions are for {data.get('file')!r}, not {document.name}.")
-    raw = data.get("regions")
-    if not is_list(raw):
-        raise ValueError("Expected a list of frozen regions.")
+def region_lines(regions: Sequence[FrozenRegion]) -> tuple[FrozenLines, ...]:
+    """Key each frozen region as ``<kind>:<slug or first line>``, numbering repeats."""
     seen: Counter[str] = Counter()
     result: list[FrozenLines] = []
-    for item in raw:
-        if not is_object(item):
-            raise ValueError("A frozen region must be an object.")
-        kind, start, end = (
-            item.get("kind"),
-            item.get("line_start"),
-            item.get("line_end"),
-        )
-        slug = item.get("slug")
-        if not (isinstance(kind, str) and is_integer(start) and is_integer(end)):
-            raise ValueError("A frozen region needs kind, line_start and line_end.")
-        base = f"{kind}:{slug if isinstance(slug, str) else start}"
+    for region in regions:
+        base = f"{region.kind}:{region.slug if region.slug is not None else region.line_start}"
         seen[base] += 1
         key = base if seen[base] == 1 else f"{base}#{seen[base]}"
-        result.append(FrozenLines(key, start, end))
+        result.append(FrozenLines(key, region.line_start, region.line_end))
     return tuple(result)
 
 
@@ -128,10 +102,22 @@ def _check_regions(spans: list[tuple[str, int, int]]) -> None:
             raise ValueError(f"Regions {first} and {second} overlap.")
 
 
+def inbound_record(inbound: InboundLinks) -> dict[str, object]:
+    """Return the contract keys that record the inbound links."""
+    return {
+        "anchor_lines": sorted(inbound.lines),
+        "anchor_issues": list(inbound.issues),
+        "linked_headings": [
+            {"slug": h.slug, "line": h.line, "linked_from": list(h.linked_from)}
+            for h in inbound.headings
+        ],
+    }
+
+
 def build_contract(
     source: bytes,
     frozen: tuple[FrozenLines, ...],
-    anchors: AnchorCoverage,
+    inbound: InboundLinks,
     editable_lines: tuple[int, int] | None,
 ) -> dict[str, object]:
     """Return the schema 1 scope contract that the checker reads."""
@@ -141,8 +127,7 @@ def build_contract(
         "schema": 1,
         "source_sha256": sha256(source).hexdigest(),
         "regions": [{"key": k, "start": s, "end": e} for k, s, e in spans],
-        "anchor_lines": sorted(anchors.lines),
-        "anchor_issues": list(anchors.issues),
+        **inbound_record(inbound),
     }
     if editable_lines is not None:
         start, end = line_span(source, *editable_lines)
@@ -201,38 +186,42 @@ def _open_directory(directory: Path) -> None:
     directory.chmod(0o755)
 
 
-def _frozen_lines(
-    source: Path,
-    frozen_regions: Path | None,
-    protect_lines: tuple[FrozenLines, ...],
-) -> tuple[FrozenLines, ...]:
-    regions = (
-        load_docgraph_regions(read_json(frozen_regions), source)
-        if frozen_regions is not None
-        else ()
-    )
-    return (*regions, *protect_lines)
+def _config(repo: Path | None) -> Config:
+    return load_config(repo) if repo is not None else Config()
 
 
-def _anchors(
-    source: Path,
-    data: bytes,
-    repo: Path | None,
-    reference_sources: tuple[Path, ...],
-) -> AnchorCoverage:
-    if repo is None:
-        if reference_sources:
-            raise ValueError("Reference sources require a repo.")
-        anchors = resolve_document_anchors(source, data)
-    else:
-        anchors = resolve_anchors(
-            repo,
-            source,
-            extra_sources=tuple(repo.resolve() / path for path in reference_sources),
-        )
+def _inbound(source: Path, data: bytes, repo: Path | None, cfg: Config) -> InboundLinks:
+    inbound = linked_headings(source, data, repo, cfg)
     if source.read_bytes() != data:
         raise ValueError("The source changed during anchor discovery.")
-    return anchors
+    return inbound
+
+
+def _frozen_lines(
+    data: bytes,
+    cfg: Config,
+    inbound: InboundLinks,
+    options: PrepareOptions,
+) -> tuple[FrozenLines, ...]:
+    regions = compute_frozen_regions(
+        data.decode("utf-8", "surrogateescape"), cfg, linked_headings=inbound.headings
+    )
+    # A linked heading inside another frozen block, such as the Agent Index or
+    # caller-protected lines, is already frozen byte for byte. Inside the
+    # editable range its slug stays checked through anchor_lines, as before.
+    # A separate region there would overlap and refuse the session.
+    covers = [(r.line_start, r.line_end) for r in regions if r.kind != "linked_heading"] + [
+        (f.line_start, f.line_end) for f in options.protect_lines
+    ]
+    if options.editable_lines is not None:
+        covers.append(options.editable_lines)
+    kept = [
+        region
+        for region in regions
+        if region.kind != "linked_heading"
+        or not any(start <= region.line_start <= end for start, end in covers)
+    ]
+    return (*region_lines(kept), *options.protect_lines)
 
 
 @dataclass(frozen=True)
@@ -240,7 +229,6 @@ class PrepareOptions:
     """The optional inputs of one prepared session."""
 
     check: CheckOptions = CheckOptions()
-    frozen_regions: Path | None = None
     protect_lines: tuple[FrozenLines, ...] = ()
     editable_lines: tuple[int, int] | None = None
 
@@ -252,9 +240,10 @@ def prepare(source: Path, directory: Path, options: PrepareOptions) -> Session:
     editable_lines = options.editable_lines
     data = source.read_bytes()
     _check_directory(directory)
-    frozen = _frozen_lines(source, options.frozen_regions, options.protect_lines)
-    anchors = _anchors(source, data, repo, check.reference_sources)
-    contract = build_contract(data, frozen, anchors, editable_lines)
+    cfg = _config(repo)
+    inbound = _inbound(source, data, repo, cfg)
+    frozen = _frozen_lines(data, cfg, inbound, options)
+    contract = build_contract(data, frozen, inbound, editable_lines)
     digest = sha256(data).hexdigest()
     # Scan from a staged contract in scratch space so that every check passes
     # before the session folder exists.
@@ -265,7 +254,7 @@ def prepare(source: Path, directory: Path, options: PrepareOptions) -> Session:
             source,
             data,
             staged,
-            replace(check, repo=None, reference_sources=()),
+            replace(check, repo=None),
         )
     brief = render_brief(result.data, contract, source)
     offered = offered_links(decoded_json(result.data))
@@ -284,9 +273,6 @@ def prepare(source: Path, directory: Path, options: PrepareOptions) -> Session:
             "source_sha256": digest,
             "mode": "limited" if editable_lines is not None else "whole",
             "repo": str(repo.resolve()) if repo is not None else None,
-            "reference_sources": [str(repo.resolve() / path) for path in check.reference_sources]
-            if repo is not None
-            else None,
             "offered_links": offered,
         },
     )
@@ -463,22 +449,16 @@ class _Loaded:
     snapshot_sha256: str
     contract: dict[str, object]
     repo: Path | None
-    reference_sources: tuple[Path, ...]
     offered: tuple[OfferedLink, ...] = ()
 
 
-def _manifest_paths(
-    manifest: dict[str, object],
-) -> tuple[Path | None, tuple[Path, ...]]:
+def _manifest_repo(manifest: dict[str, object]) -> Path | None:
     repo = manifest.get("repo")
     if repo is None:
-        return None, ()
-    sources = manifest.get("reference_sources")
-    if not isinstance(repo, str) or not is_list(sources):
-        raise ValueError("The manifest repo needs a list of reference sources.")
-    if not all(isinstance(path, str) for path in sources):
-        raise ValueError("Reference sources must be paths.")
-    return Path(repo), tuple(Path(str(path)) for path in sources)
+        return None
+    if not isinstance(repo, str):
+        raise ValueError("The manifest repo must be a path.")
+    return Path(repo)
 
 
 def _load_session(directory: Path, session_sha256: str) -> _Loaded:
@@ -495,7 +475,7 @@ def _load_session(directory: Path, session_sha256: str) -> _Loaded:
     digest = sha256(snapshot).hexdigest()
     if manifest.get("source_sha256") != digest or contract.get("source_sha256") != digest:
         raise ValueError("The source snapshot does not match the session record.")
-    repo, reference_sources = _manifest_paths(manifest)
+    repo = _manifest_repo(manifest)
     offered = offered_from_manifest(manifest.get("offered_links"))
     if offered != offered_links(read_json(directory / "scan.json")):
         raise ValueError("The manifest's offered links do not match the scan.")
@@ -506,9 +486,11 @@ def _load_session(directory: Path, session_sha256: str) -> _Loaded:
         digest,
         contract,
         repo,
-        reference_sources,
         tuple(offered),
     )
+
+
+_INBOUND_KEYS = ("anchor_lines", "anchor_issues", "linked_headings")
 
 
 def _source_issues(loaded: _Loaded) -> list[str]:
@@ -521,14 +503,11 @@ def _source_issues(loaded: _Loaded) -> list[str]:
     if loaded.repo is None:
         return []
     try:
-        anchors = resolve_anchors(
-            loaded.repo, loaded.source, extra_sources=loaded.reference_sources
-        )
-    except (OSError, subprocess.SubprocessError) as exc:
+        inbound = linked_headings(loaded.source, live, loaded.repo, load_config(loaded.repo))
+    except (OSError, ValueError) as exc:
         raise ValueError(f"Could not recheck inbound links: {exc}") from exc
-    if sorted(anchors.lines) != loaded.contract.get("anchor_lines") or list(
-        anchors.issues
-    ) != loaded.contract.get("anchor_issues"):
+    recorded = {key: loaded.contract.get(key) for key in _INBOUND_KEYS}
+    if inbound_record(inbound) != recorded:
         return ["inbound links changed"]
     return []
 

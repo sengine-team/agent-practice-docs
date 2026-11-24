@@ -94,19 +94,12 @@ def test_new_backlink_changes_scope_without_changing_source_digest(
     assert latest["anchor_lines"] == [1]
 
 
-def test_declared_reference_sources_include_ignored_markdown(tmp_path: Path) -> None:
+def test_ignored_markdown_is_not_a_link_source(tmp_path: Path) -> None:
+    # The old --reference-source flag could name an ignored file; the engine
+    # reads every listed Markdown file and the config's reference sources only.
     subprocess.run(["git", "-C", str(tmp_path), "init", "-q"], check=True)
     (tmp_path / ".gitignore").write_text("generated.md\n", encoding="utf-8")
     (tmp_path / "generated.md").write_text("[section](draft.md#overview)\n", encoding="utf-8")
     target = tmp_path / "draft.md"
     target.write_text("## Overview\n\nThe service starts.\n", encoding="utf-8")
     assert scan_report(target, "--repo", str(tmp_path))["anchor_lines"] == []
-    data = scan_report(
-        target,
-        "--repo",
-        str(tmp_path),
-        "--reference-source",
-        "generated.md",
-    )
-    assert data["anchor_lines"] == [1]
-    assert findings_in(data) == []

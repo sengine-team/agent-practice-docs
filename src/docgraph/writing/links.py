@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 from urllib.parse import unquote, urlsplit
 
 from docgraph.type_defs import is_list, is_object, records
-from docgraph.writing.anchors import destinations, heading_slugs
+from docgraph.writing.inbound import destinations, heading_slugs
 from docgraph.writing.scope import inline_links
 
 if TYPE_CHECKING:

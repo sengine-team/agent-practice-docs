@@ -7,10 +7,11 @@ from dataclasses import asdict, dataclass, replace
 from hashlib import sha256
 from typing import TYPE_CHECKING
 
+from docgraph.config import Config, load_config
 from docgraph.type_defs import is_integer, is_list, is_object
-from docgraph.writing.anchors import resolve_anchors, resolve_document_anchors
 from docgraph.writing.definitions import group_references
 from docgraph.writing.git_links import GitLinks, GitResolver, inspect_references
+from docgraph.writing.inbound import InboundLinks, InboundUnavailableError, linked_headings
 from docgraph.writing.known_names import dependency_names
 from docgraph.writing.paths import tracked_paths
 from docgraph.writing.rules import RuleProfile, scan
@@ -124,31 +125,29 @@ def load_profile(path: Path | None) -> RuleProfile:
     )
 
 
+def inbound_links(file: Path, source: bytes, repo: Path | None) -> InboundLinks:
+    """Return the linked headings under the repo's config, or the self-links off-repo."""
+    cfg = load_config(repo) if repo is not None else Config()
+    return linked_headings(file, source, repo, cfg)
+
+
 def draft_scope(
     file: Path,
     source: bytes,
     contract_path: Path | None,
     repo: Path | None,
-    extra_sources: tuple[Path, ...],
 ) -> tuple[ProseScope, ScopeContract]:
 
     contract = load_contract(contract_path, source)
-    if repo is None:
-        if extra_sources:
-            raise ValueError("--reference-source requires --repo.")
-        anchors = resolve_document_anchors(file, source)
-    else:
-        anchors = resolve_anchors(
-            repo,
-            file,
-            extra_sources=tuple(repo.resolve() / path for path in extra_sources),
-        )
-        if file.read_bytes() != source:
-            raise ValueError("The target changed during backlink discovery.")
+    try:
+        inbound = inbound_links(file, source, repo)
+    except InboundUnavailableError as exc:
+        # The scan is advisory: report partial coverage rather than fail.
+        inbound = InboundLinks((), (f"inbound links could not be checked: {exc}",))
     contract = replace(
         contract,
-        anchor_lines=contract.anchor_lines | anchors.lines,
-        anchor_issues=tuple(dict.fromkeys((*contract.anchor_issues, *anchors.issues))),
+        anchor_lines=contract.anchor_lines | inbound.lines,
+        anchor_issues=tuple(dict.fromkeys((*contract.anchor_issues, *inbound.issues))),
     )
     return extract_scope(source, contract), contract
 
@@ -169,7 +168,6 @@ class CheckOptions:
     """The optional inputs of one scan."""
 
     repo: Path | None = None
-    reference_sources: tuple[Path, ...] = ()
     git_repo: Path | None = None
     links: GitLinks = GitLinks()
     profile: Path | None = None
@@ -195,7 +193,7 @@ def scan_document(
 
     repo = options.repo
     git_repo = options.git_repo
-    scope, loaded = draft_scope(file, source, contract, repo, options.reference_sources)
+    scope, loaded = draft_scope(file, source, contract, repo)
     git_references = inspect_git(scope, git_repo, options.links)
     rules = load_profile(options.profile)
     paths = None

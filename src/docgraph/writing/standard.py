@@ -19,10 +19,16 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from importlib.resources import files
+from typing import TYPE_CHECKING
 
-from docgraph.config import Config
 from docgraph.parse import agent_index_span, metadata_span, parse_markdown
 from docgraph.slug import github_slug
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from docgraph.config import Config
+    from docgraph.writing.inbound import LinkedHeading
 
 _DATA_PACKAGE = "docgraph.writing.data"
 
@@ -94,6 +100,8 @@ class FrozenRegion:
     ``"agent_index"``, ``"required_heading"``, or ``"linked_heading"``. ``slug`` is
     the GitHub heading slug for the two heading kinds and ``None`` for the block
     kinds. ``reason`` is a human-readable justification for the editor's ledger.
+    ``linked_from`` lists the repo-relative paths whose links name the heading;
+    it is empty for a heading no link names.
     """
 
     kind: str
@@ -101,6 +109,7 @@ class FrozenRegion:
     line_end: int
     slug: str | None
     reason: str
+    linked_from: tuple[str, ...] = ()
 
 
 def _doc_kind(text: str) -> str | None:
@@ -119,7 +128,7 @@ def _doc_kind(text: str) -> str | None:
 
 
 def compute_frozen_regions(
-    text: str, cfg: Config, *, inbound_slugs: set[str] | None = None
+    text: str, cfg: Config, *, linked_headings: Sequence[LinkedHeading] = ()
 ) -> list[FrozenRegion]:
     """Derive the frozen-region list for ``text`` under ``cfg``.
 
@@ -138,11 +147,13 @@ def compute_frozen_regions(
       of this doc's required section titles, gated on ``cfg.workflow.enabled`` and
       ``cfg.workflow.required_sections`` having entries for the doc's kind. Titles
       without a matching heading are skipped (that is ``missing_section``'s job).
-    - ``linked_heading``: the heading line only for each parsed heading whose slug
-      is in ``inbound_slugs``. This function stays pure and graph-free: when
-      ``inbound_slugs`` is ``None`` (the default) no ``linked_heading`` regions are
-      emitted. Callers that have a graph index inject the referenced-slug set;
-      ``dangling`` is the backstop.
+    - ``linked_heading``: the heading line only for each entry of
+      ``linked_headings``. Its slug and line come from ``writing.inbound``, which
+      slugs the heading's rendered text as GitHub does, not from
+      ``parse_markdown``. This function stays pure and graph-free: the caller
+      computes the linked headings. A heading that is both required and linked
+      gets one ``required_heading`` region that carries ``linked_from``, since
+      two regions on one line would overlap.
     """
     regions: list[FrozenRegion] = []
 
@@ -193,17 +204,21 @@ def compute_frozen_regions(
                         )
                     )
 
-    if inbound_slugs:
-        for heading in parsed.headings:
-            if heading.slug in inbound_slugs:
-                regions.append(
-                    FrozenRegion(
-                        kind="linked_heading",
-                        line_start=heading.line,
-                        line_end=heading.line,
-                        slug=heading.slug,
-                        reason="heading is referenced by an inbound #slug link",
-                    )
-                )
+    required_lines = {r.line_start: r for r in regions if r.kind == "required_heading"}
+    for linked in linked_headings:
+        required_region = required_lines.get(linked.line)
+        if required_region is not None:
+            required_region.linked_from = linked.linked_from
+            continue
+        regions.append(
+            FrozenRegion(
+                kind="linked_heading",
+                line_start=linked.line,
+                line_end=linked.line,
+                slug=linked.slug,
+                reason="heading is referenced by an inbound #slug link",
+                linked_from=linked.linked_from,
+            )
+        )
 
     return regions

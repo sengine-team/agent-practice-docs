@@ -1489,6 +1489,7 @@ def _frozen_region_json(region: FrozenRegion) -> JsonObject:
         "line_end": region.line_end,
         "slug": region.slug,
         "reason": region.reason,
+        "linked_from": list(region.linked_from),
     }
 
 
@@ -1575,9 +1576,9 @@ def writing_frozen_regions(
     prints the contract SHAPE — the region kinds active under this repo's config,
     without spans.
 
-    Note: ``linked_heading`` freezing is deferred to the index-backed surface (it
-    needs the full graph), so ``inbound_slugs`` is left ``None`` here and
-    ``dangling`` remains the backstop for referenced headings.
+    Note: this surface does not pass ``linked_headings`` yet, so it emits no
+    ``linked_heading`` regions; ``dangling`` remains the backstop for
+    referenced headings.
     """
     repo_root = _resolve_repo(repo)
     cfg = load_config(repo_root)

@@ -1585,9 +1585,9 @@ def build_server(repo: Path) -> FastMCP:
         """Report the machine-owned frozen regions for a doc under a repo.
 
         Resolves a repo + config. With ``file`` (repo-relative), reads the text
-        and returns the serialized ``compute_frozen_regions`` list. ``inbound_slugs``
-        is left ``None`` (``linked_heading`` derivation is deferred; the ``dangling``
-        check is the backstop for referenced headings). Without ``file``, returns
+        and returns the serialized ``compute_frozen_regions`` list. It does not
+        pass ``linked_headings`` yet, so no ``linked_heading`` regions appear; the
+        ``dangling`` check is the backstop for referenced headings. Without ``file``, returns
         the active region-kind shape under this repo's config.
         """
         resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
