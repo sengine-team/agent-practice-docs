@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-08-27
-Last verified: 2026-10-16
+Last verified: 2026-11-24
 Kind: architecture
 Level: C1
 ---
@@ -14,14 +14,17 @@ Level: C1
 - **Kind:** architecture
 - **Status:** active
 - **Level:** C1
-- **Last verified:** 2026-10-16
+- **Last verified:** 2026-11-24
 - **Read when:** you need how docgraph ships the writing standard as package
-  data, what makes a region of a document frozen, or what a consumer in another
-  repo can and cannot rely on.
+  data, what makes a region of a document frozen, how the writing checker
+  engine (`check`, `prepare`, `verify-edit`, `link-commits`) works, or what a
+  consumer in another repo can and cannot rely on.
 - **Search terms:** writing standard, communication standard, avoided words,
   doc-editing addendum, standard_version, frozen regions, FrozenRegion, freeze
   contract, compute_frozen_regions, writing verify, docgraph writing, vendored
-  pin, pin_sha256.
+  pin, pin_sha256, writing check, prepare, verify-edit, link-commits, editing
+  session, linked heading, inbound links, OFFER_LINKS_TO_UNTRACKED, engine
+  field, docgraph.writing.check/1.
 
 Part of the [docgraph engine architecture](docgraph-engine.md); see the overview
 for the subsystem map.
@@ -59,7 +62,7 @@ has no way to tell from that call whether its copy is stale.
 
 ## What makes a region frozen
 
-`compute_frozen_regions(text, cfg, *, inbound_slugs=None)` returns a list of
+`compute_frozen_regions(text, cfg, *, linked_headings=())` returns a list of
 `FrozenRegion`, each carrying `kind`, `line_start`, `line_end` (1-based,
 inclusive), `slug`, and `reason`. Four kinds exist:
 
@@ -68,7 +71,7 @@ inclusive), `slug`, and `reason`. Four kinds exist:
 | `frontmatter` | The opening `---` through the closing `---` | Always on, when the fence closes |
 | `agent_index` | The `## Agent Index` heading through its last bullet | `convention == "agent-index"` |
 | `required_heading` | The heading line only | `workflow.enabled` and non-empty `required_sections` |
-| `linked_heading` | The heading line only | Caller passes a non-empty `inbound_slugs` |
+| `linked_heading` | The heading line only | Always on; a heading is frozen when a link in the working tree names it |
 
 The principle is that machine-owned structure is frozen and prose is not. An
 Agent Index is metadata a retrieval tool parses; a required heading is a name the
@@ -87,12 +90,20 @@ With no `docgraph.toml`, the active set is exactly `frontmatter` and
 `agent_index`, since `workflow.enabled` defaults to false while `convention`
 defaults to `agent-index`.
 
-**`linked_heading` is defined but unreachable from every shipped surface.**
-Nothing in `src/` passes `inbound_slugs`. The CLI and the MCP tool both leave it
-unset deliberately, and say so in their docstrings. `compute_frozen_regions` is
-graph-free by design, and resolving inbound links would make it depend on the
-index. Both JSON surfaces include `linked_heading: false`. CLI text lists only
-active kinds. Only a direct library call can produce a linked-heading region.
+**`linked_heading` is live on every surface.** Since the writing checker engine
+landed (see [the engine](#the-writing-checker-engine)), the CLI and the MCP tool
+both find the headings that links elsewhere in the working tree name by
+fragment, and freeze them. The 2026-08-27 version of this doc said the kind was
+unreachable and graph-free by design. That is no longer true. The engine does
+not use the index. It reads the working tree on each call, so a stale index
+cannot leave a linked heading unfrozen. `compute_frozen_regions` itself stays
+pure: its caller passes `linked_headings`, a sequence of entries from
+`docgraph.writing.inbound`. Each region carries `linked_from`, the files whose
+links name the heading. A heading that is both required and linked gets one
+`required_heading` region that carries `linked_from`. A linked heading inside the
+frontmatter or the Agent Index gets no region of its own, since regions may not
+overlap. Both JSON surfaces report `linked_heading: true`, and CLI text lists it
+as an active kind.
 
 ## Two scopes: the standard alone, or the standard plus the freeze contract
 
@@ -109,8 +120,7 @@ Both JSON surfaces use one shared payload builder. At `doc` scope, `body`
 contains the communication core and `addendum` contains the doc-editing rules.
 A resolved repo adds `repo` and dictionary-valued `active_region_kinds`. Its four
 keys are `frontmatter`, `agent_index`, `required_heading` and `linked_heading`,
-with explicit boolean values. Linked-heading derivation remains deferred, so
-that key is false.
+with explicit boolean values. The `linked_heading` key is true.
 
 Off-repo requests return the same body, addendum and note on both surfaces.
 Communication scope stays hermetic. CLI text output still concatenates the core
@@ -127,7 +137,8 @@ These source changes require a separately versioned rollout. The installed
 
 ## The CLI and MCP surfaces
 
-The CLI group is `docgraph writing`, with three subcommands.
+The CLI group is `docgraph writing`. It has three older subcommands, covered
+here, and the engine commands described [below](#the-writing-checker-engine).
 
 `standard` takes `--scope` and `--format` and never fails on valid input.
 
@@ -135,7 +146,8 @@ The CLI group is `docgraph writing`, with three subcommands.
 **2** when the path is missing or is a directory.
 
 `verify` compares frozen regions against a git base and exits **1** on a
-violation.
+violation. It also reports a `warnings` list; see
+[below](#verify-warns-when-a-linked-heading-is-renamed).
 
 `verify` matches regions by `(kind, slug)` and never by line range, because
 prose edits above a region shift its lines without changing it. It then compares
@@ -159,8 +171,8 @@ is read with `surrogateescape`. Region text is split on `"\n"` rather than
 `splitlines()`, so a U+2028 in prose cannot desync the slice. Both have
 regression tests.
 
-Over MCP there are two tools, `docgraph_writing_standard` and
-`docgraph_writing_frozen_regions`; three resources
+Over MCP there are three tools, `docgraph_writing_standard`,
+`docgraph_writing_frozen_regions` and `docgraph_writing_check`; three resources
 (`docgraph://writing/communication-standard`, `.../avoided-words`,
 `.../frozen-regions`); and one prompt.
 
@@ -181,6 +193,138 @@ for the CLI handoff group. An MCP tool accepts arguments from a model and must
 not be talked into reading outside the repo. A CLI already runs at the caller's
 own shell privilege, and guarding it would only stop them doing something they
 could do with `cat`. Do not read the MCP guard as a promise the CLI also makes.
+
+## The writing checker engine
+
+The deterministic part of the writing checker lives in docgraph under
+`src/docgraph/writing/`. It was ported from the checker scripts in the
+agent-plugins `writing-docs` plugin. Paths now resolve through docgraph's repo
+discovery and config, and inbound links also come from the reference sources
+docgraph scans. The design is in the
+[engine spec](../specs/2026-11-24-writing-checker-engine.md). The owner approved
+it on 2026-11-24. It is built on branch `writing-engine` and is not released, so
+the installed runtime does not have it yet.
+
+The engine reads the working tree fresh on every call and never reads the stored
+index. A document outside any repo is read alone: only links inside it freeze
+headings, and no repo paths resolve.
+
+### Four commands
+
+| Command | What it does |
+|---|---|
+| `docgraph writing check <file>` | Scans a file for readability flags, resolves written paths and references, and lists protected headings. `--format` is `text`, `json` or `markdown`. Flags are advice and never fail the command. |
+| `docgraph writing prepare <file> --session DIR` | Writes an editing session: a candidate copy, a brief and a freeze contract. `DIR` must be new or empty. `--editable-lines START:END` and `--protect-lines START:END:KEY` narrow the contract. |
+| `docgraph writing verify-edit <session> --session-sha256 HEX` | Compares an edited candidate with its source. With `--apply` it copies a passing candidate over the source. |
+| `docgraph writing link-commits <file> --git-repo PATH --commit-url-template URL` | Prints the file with verified Git links added. It never changes the file. |
+
+`check` and `prepare` also take `--repo`, `--profile`, `--definition-source`,
+`--git-repo`, `--commit-url-template` and `--compare-url-template`. The session
+command is `verify-edit` because `verify` already exists for the Git-base gate.
+
+Exit codes: `check` and `link-commits` exit 0, or 2 when the file cannot be read
+or options are wrong. `prepare` exits 0 or 2, and writes nothing on 2.
+`verify-edit` exits 0 on `pass`, 1 on `mismatch`, `indeterminate` or
+`source-changed`, and 2 when the session is missing, damaged, from an older
+format, or its repo files cannot be read. Only `verify-edit` refuses, and only
+for faults in protected text.
+
+Owner-facing text names each flag in plain words, for example "long sentence" or
+"unexplained reference". JSON keeps the rule key in `rule` and adds `rule_name`.
+
+### JSON schemas
+
+- `docgraph.writing.check/1` is the `check --format json` object. The MCP tool
+  `docgraph_writing_check` returns the same object. It holds `file`, `repo`,
+  `source_sha256`, `standard_version`, `coverage` (`complete` or `partial`),
+  `coverage_issues`, `metrics`, `findings`, `references` and `protected`
+  (`regions` plus `issues`), and `git_references` when a Git repo was given.
+- `docgraph.writing.session/1` is the `prepare --json` object. It holds
+  `session`, `source`, `source_sha256`, `mode`, `candidate`, `brief` and
+  `session_sha256`.
+- `docgraph.writing.verify-edit/1` is the `verify-edit --json` object. It holds
+  `status`, `issues`, `integrity`, `candidate_sha256`, `advisories`, `applied`
+  and `accepted_links`.
+
+The session folder holds `manifest.json`, `contract.json`, `scan.json`,
+`source.snapshot`, `brief.md` and the candidate file. The manifest schema is 2.
+A schema-1 session, written by the old scripts, is refused: `verify-edit` exits 2
+and says to run `prepare` again with docgraph. `writing standard --format json`
+now carries an `engine` field,
+`{"schema": 1, "commands": ["check", "prepare", "verify-edit", "link-commits"]}`,
+at both scopes, so a consumer can detect the engine and fall back when it is
+absent. `prepare` and `verify-edit` are not offered over MCP.
+
+### Where inbound links come from
+
+A heading is linked when any source names it by fragment. The sources are:
+
+- Every Markdown file, `.md` or `.markdown`, that Git lists. That is tracked and
+  untracked-but-unignored files. Gitignored files are not sources.
+- The document itself, so a self-link freezes its target heading.
+- Reference sources that `reference_include` selects, read with docgraph's own
+  reference extractor.
+
+In filesystem mode there is no Git, so the engine walks the tree instead. The
+files a session folder holds as copies, which are the candidate, the brief and
+the snapshot, are skipped, because they repeat the document's own links. Only a
+folder whose manifest and files match what `prepare` writes counts as a session.
+
+Markdown sources are read with the engine's own link reader. It sees HTML
+`<a href>` links, self-links and percent-encoded fragments. The slug rule is the
+checker's rule: it slugs the heading's rendered text, not its raw source. A
+fragment that matches no heading is listed as an "unresolved backlink fragment"
+coverage issue and is not frozen. If Git cannot list the repo's files, `check`
+still scans and reports `partial` coverage, while `prepare` and `verify-edit`
+exit 2, since a linked heading could otherwise go unfrozen.
+
+### Untracked files resolve but get no offered link
+
+`check` resolves a written path to a tracked file, to a heading in a tracked
+Markdown file, or to a file that Git lists as untracked but not ignored. It
+offers a link only to a tracked target, because an untracked file may never be
+committed and the link could break. The rule lives in one setting,
+`OFFER_LINKS_TO_UNTRACKED` in `src/docgraph/writing/resolve.py`. It is `False`.
+Set it to `True` to offer links to untracked files too. In filesystem mode every
+file counts as tracked.
+
+### `verify` warns when a linked heading is renamed
+
+`docgraph writing verify` keeps its existing output and exit codes. It gains a
+`warnings` list. For each document touched since the base, a heading that a link
+in the working tree names, and that the base had, is reported as `modified` or
+`removed` when the head renamed or dropped it. Each entry has `path`, `kind`
+(`linked_heading`), `slug` and `status`. A warning never changes `ok` or the exit
+code. The owner chose that on 2026-11-24, and a later release may make it a
+failure. Text output prints `warning:` lines. When the repo cannot be listed or a
+document cannot be read, a `warnings_note` field says the check was skipped. The
+links come from the working tree only, never from the base.
+
+### Where the code differs from the spec and the earlier doc
+
+- `compute_frozen_regions` takes `linked_headings`, a sequence of
+  `LinkedHeading`. This doc used to describe an `inbound_slugs` parameter.
+- `docgraph_writing_check` takes only `file`, `repo`, `profile` and `git_repo`.
+  Definition sources and URL templates stay CLI-only. The spec names no MCP
+  options beyond a repo-relative `file`.
+
+### Known limit: encoded fragments in reference sources
+
+The reference extractor in `docgraph.references` has a bare-path pattern that
+stops at `%`. A reference-source link such as `docs/a.md#caf%C3%A9` yields the
+correct fragment and also a cut fragment, `caf`. The cut one names no heading,
+so `check` reports a false "unresolved backlink fragment" and sets coverage to
+`partial`. The heading is still frozen. The fix belongs in the extractor. See the
+[encoded-fragment issue](../issues/2026-11-24-parser-skips-html-links-and-encoded-fragments.md).
+
+### Link-handling gaps in docgraph itself
+
+The design found three gaps in docgraph's own `dangling` check, each with an
+issue report. The engine does not share them.
+
+- [The parser slugs raw heading source](../issues/2026-11-24-parser-slugs-raw-heading-source.md).
+- [The parser skips HTML links and encoded fragments](../issues/2026-11-24-parser-skips-html-links-and-encoded-fragments.md).
+- [Self-links produce no edge](../issues/2026-11-24-self-links-produce-no-edge.md).
 
 ## What a consumer in another repo can rely on
 
@@ -211,11 +355,13 @@ not create a continuous cross-repository pin gate.
 ## Evidence
 
 - Code: `src/docgraph/writing/standard.py`, `src/docgraph/writing/data/*.md`,
+  the engine modules `check.py`, `inbound.py`, `resolve.py`, `session.py` and
+  `payload.py` beside them,
   `src/docgraph/parse.py` (`agent_index_span`, `metadata_span`),
   `src/docgraph/cli.py` (the `writing` group), `src/docgraph/server.py` (the
   `docgraph_writing_*` tools, resources, and prompt).
 - Tests: `tests/test_writing_content.py`, `tests/test_frozen_regions.py`,
-  `tests/test_cli_writing.py`, `tests/test_server_writing.py`, and the canonical
+  `tests/test_cli_writing.py`, `tests/test_server_writing.py`, `tests/test_writing_engine_*.py`, and the canonical
   tool-set assertion in `tests/test_server.py`.
 - Verified: 2026-08-27 by reading the source rather than the design spec. The
   spec that produced this subsystem overstated three things, each corrected
@@ -245,3 +391,9 @@ The unpublished 0.11.0 wheel preserved all three writing-data files byte for
 byte. Its private native client returned the expected communication and doc
 payloads outside a repo, with the same communication body. These checks verify
 the candidate, while the production runtime remains 0.10.1.
+
+### Engine documentation on 2026-11-24
+
+The engine sections above were written from the shipped code at commit
+`cb95864`, not from the spec. The reproduced failing inputs for the three link
+gaps are in their issue reports.

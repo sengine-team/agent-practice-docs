@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-25
-Last verified: 2026-10-16
+Last verified: 2026-11-24
 Kind: process
 Level: I1
 ---
@@ -14,13 +14,24 @@ Level: I1
 - **Kind:** process
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-10-16
+- **Last verified:** 2026-11-24
 - **Read when:** starting any session in this repo, to learn what matters now,
   what is in flight, and where the risk is.
 - **Search terms:** current state, operational digest, in-flight work, release
   status, red tests, stale areas.
 
 ## What matters now
+
+The writing checker engine is built on branch `writing-engine` and is not
+released. The owner approved the [design](../specs/2026-11-24-writing-checker-engine.md)
+on 2026-11-24. The branch adds `docgraph writing check`, `prepare`, `verify-edit`
+and `link-commits`, the `docgraph_writing_check` MCP tool, and frozen linked
+headings. `writing verify` now warns, without failing, when a linked heading is
+renamed. A whole-branch review, the measurement run and the release are still to
+do. Behavior is in
+[writing standard and freeze contract](../architecture/writing-standard.md#the-writing-checker-engine).
+Three link-handling defects found along the way are open issues in the
+[intent map](intent-map.md#open-issues).
 
 The [MCP responsiveness patch](../plans/2026-11-07-mcp-search-responsiveness.md) adds a 10-second search deadline, current lexical fallback, and responsive index tools. It preserves incremental embeddings and CLI behavior. Source review and the 1,570-test suite pass; three opt-in semantic tests were skipped. Fresh source MCP probes verify healthy retrieval, fallback, concurrent status, and same-process recovery. The patch is isolated and unreleased.
 

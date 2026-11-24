@@ -2,7 +2,7 @@
 Status: active
 Owner: docgraph
 Created: 2026-06-25
-Last verified: 2026-10-16
+Last verified: 2026-11-24
 Kind: process
 Level: I1
 ---
@@ -14,7 +14,7 @@ Level: I1
 - **Kind:** process
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-10-16
+- **Last verified:** 2026-11-24
 - **Read when:** deciding what to build next, or checking whether a direction is
   active, deferred, rejected, blocked, or needs an owner decision.
 - **Search terms:** intent map, active bets, deferred work, rejected directions,
@@ -30,8 +30,13 @@ proof that the remaining work is finished.
 
 The writing checker's engine is moving into docgraph, as the owner decided on
 2026-11-24. The [writing checker engine design](../specs/2026-11-24-writing-checker-engine.md)
-is a draft on branch `writing-engine`, waiting for owner approval before any
-build.
+was approved on 2026-11-24 and is built on branch `writing-engine`. It is not
+released, installed or pushed. It adds `docgraph writing check`, `prepare`,
+`verify-edit` and `link-commits`, freezes linked headings on every surface and
+makes `writing verify` warn when a linked heading is renamed. Durable behavior
+is in [writing standard and freeze contract](../architecture/writing-standard.md#the-writing-checker-engine).
+The build found three gaps in docgraph's own link handling, now open issues
+below.
 
 ### Verified source checkpoint on 2026-10-16
 
@@ -299,6 +304,21 @@ The [2026-10-15 review](../process/2026-10-15-backlog-review.md) reconciled the 
   from their own shell, and the `create-handoff` skill cannot complete because
   its retire step always fails. See
   [the issue report](../issues/2026-08-01-host-bridge-read-only-mount-breaks-mutating-tools.md).
+
+- **The parser slugs raw heading source** (`active` / Open, Medium, 2026-11-24) — a
+  correct link to a heading that holds a link or emphasis is reported as
+  `dangling`, and a link to the raw-source slug passes. See
+  [the issue report](../issues/2026-11-24-parser-slugs-raw-heading-source.md).
+
+- **The parser skips HTML links and encoded fragments** (`active` / Open, Medium,
+  2026-11-24) — a broken `<a href>` link is never reported, and a valid link with a
+  percent-encoded fragment fails. The reference extractor also cuts a fragment at
+  `%`. See
+  [the issue report](../issues/2026-11-24-parser-skips-html-links-and-encoded-fragments.md).
+
+- **Self-links produce no edge** (`active` / Open, Low, 2026-11-24) — a broken
+  `[x](#slug)` link in the same document is never reported. See
+  [the issue report](../issues/2026-11-24-self-links-produce-no-edge.md).
 
 - **Writing `doc` scope shapes diverge across CLI and MCP** (`active` / Open,
   Medium, 2026-08-27) — same request, different JSON: the addendum is folded into

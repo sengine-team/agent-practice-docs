@@ -79,6 +79,12 @@ can scope the fix without re-deriving it. See `TEMPLATE.md` (in this folder).
 These reports remain open until their own acceptance and deployment requirements are proved.
 A source repair does not establish that an installed consumer loaded the new behavior.
 
+- [2026-11-24 — the parser slugs raw heading source](2026-11-24-parser-slugs-raw-heading-source.md)
+  (`active` / **Open**, Medium) — links to headings that hold links or emphasis resolve wrongly.
+- [2026-11-24 — the parser skips HTML links and encoded fragments](2026-11-24-parser-skips-html-links-and-encoded-fragments.md)
+  (`active` / **Open**, Medium) — broken `<a href>` links go unreported and encoded fragments fail.
+- [2026-11-24 — self-links produce no edge](2026-11-24-self-links-produce-no-edge.md)
+  (`active` / **Open**, Low) — a broken same-document link is never reported.
 - [2026-10-12 — local-desktop docgraph setup](2026-10-12-local-desktop-docgraph-setup.md)
   (`active` / **Open**, Medium) — Household ranked-search diagnosis, remaining consumer checks,
   and new-release rollout remain open. Fresh installed Claude plugin discovery and hybrid fixture
