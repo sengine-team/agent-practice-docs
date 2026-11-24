@@ -1,5 +1,5 @@
 ---
-Status: draft
+Status: active
 Owner: docgraph
 Created: 2026-11-24
 Last verified: 2026-11-24
@@ -7,7 +7,7 @@ Kind: spec
 Level: C1
 Supersedes: N/A
 Promotes to: docs/architecture/writing-standard.md
-Disposition: Proposed design for moving the writing checker's deterministic engine into docgraph; awaiting owner approval.
+Disposition: Approved 2026-11-24 design for moving the writing checker's deterministic engine into docgraph; build on branch writing-engine.
 ---
 
 # Writing Checker Engine
@@ -15,7 +15,7 @@ Disposition: Proposed design for moving the writing checker's deterministic engi
 ## Agent Index
 
 - **Kind:** spec
-- **Status:** draft
+- **Status:** active
 - **Level:** C1
 - **Last verified:** 2026-11-24
 - **Audience:** reference
@@ -254,9 +254,9 @@ it over three sources:
    returns each repo-relative `.md` mention with its fragment and line. A
    mention whose path is this document and whose fragment names a heading
    freezes it. The source is labeled by its repo-relative path in
-   `linked_from`. This runs whatever the repo's `reference_edges` setting is,
-   and it is new: the checker never read these sources. A repo with no
-   `reference_include` patterns has no such sources.
+   `linked_from`. This does not depend on whether the index builds reference
+   edges, and it is new: the checker never read these sources.
+   `reference_include` has default patterns, so most repos have some sources.
 
 A fragment that names no heading in the target is reported as a coverage issue,
 not frozen. That matches today's behavior.
@@ -571,7 +571,7 @@ New tests cover what changes.
 - a heading linked only by a percent-encoded fragment;
 - a heading linked only by a self-link in the document;
 - a heading linked only from a non-Markdown reference source, found by
-  docgraph's reference extractor, with `reference_edges` off;
+  docgraph's reference extractor;
 - a heading that contains a link, linked by its GitHub fragment.
 
 A link added between `prepare` and `verify-edit` gives `source-changed`.
@@ -678,9 +678,17 @@ report's measurements against the docgraph engine:
 
 ## Resolution
 
-_Draft._ Waiting on owner approval through the agentic-building coordinator.
-Two choices need the owner's answer: whether untracked files get offered
-links, and whether the existing `writing verify` gate should also freeze
-linked headings. When accepted: set frontmatter and Agent Index
-`Status: active`, and record the approving session here. Build follows on
-branch `writing-engine`.
+The owner approved this design on 2026-11-24, through the agentic-building
+coordinator, and answered its two open choices:
+
+- **The existing `writing verify` gate** reports a renamed linked heading as a
+  warning, not a failure. A later release may make it a failure. This
+  replaces the stricter behavior proposed under
+  [Adversarial Review](#adversarial-review).
+- **Untracked files** resolve and get no offered link, as proposed. The choice
+  lives in one setting in `writing/resolve.py`, so it is easy to change. The
+  owner asked for an explanation and may still choose otherwise.
+
+The build follows the
+[implementation plan](../plans/2026-11-24-writing-checker-engine.md) on branch
+`writing-engine`. No push, release or install without the owner.
