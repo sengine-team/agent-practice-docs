@@ -28,6 +28,11 @@ host verification, memory/history proposals, retrieval experiments, rollout and
 final closure. Historical shipped entries below are evidence to reconcile, not
 proof that the remaining work is finished.
 
+The writing checker's engine is moving into docgraph, as the owner decided on
+2026-11-24. The [writing checker engine design](../specs/2026-11-24-writing-checker-engine.md)
+is a draft on branch `writing-engine`, waiting for owner approval before any
+build.
+
 ### Verified source checkpoint on 2026-10-16
 
 The 0.11.0 release is published and installed in the native host, shared CPU owner and generic container client. The [runtime receipt](../research/data/2026-10-16-0.11-runtime-acceptance.json) proves matching packaged modules, fresh 35-tool MCP catalogs, hybrid retrieval, scoped memory reuse and invented draft promotion. Native and container MCP replay returned stable promotion receipts. Active promotion success through an installed client, fleet-profile acceptance and the remaining V1 audit stay open.
