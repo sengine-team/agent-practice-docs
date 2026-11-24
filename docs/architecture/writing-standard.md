@@ -142,8 +142,12 @@ here, and the engine commands described [below](#the-writing-checker-engine).
 
 `standard` takes `--scope` and `--format` and never fails on valid input.
 
-`frozen-regions` takes an optional file plus `--repo` and `--json`, and exits
-**2** when the path is missing or is a directory.
+`frozen-regions` takes an optional file plus `--repo`, `--json` and a repeatable
+`--link-source PATH`, and exits **2** when the path is missing or is a
+directory. It reads a file that is not valid UTF-8 or opens with a `---` fence
+that never closes, as it did before linked headings: the text decodes with
+`surrogateescape`, and an unclosed fence is not frontmatter. The MCP tool reads
+such a file the same way. `check`, `prepare` and `verify-edit` still refuse it.
 
 `verify` compares frozen regions against a git base and exits **1** on a
 violation. It also reports a `warnings` list; see
@@ -207,7 +211,9 @@ the installed runtime does not have it yet.
 
 The engine reads the working tree fresh on every call and never reads the stored
 index. A document outside any repo is read alone: only links inside it freeze
-headings, and no repo paths resolve.
+headings, and no repo paths resolve. `check` reads a file outside the repo named
+by `--repo` the same way, and its coverage issue says the file is outside the
+repository. `prepare` refuses such a file.
 
 ### Four commands
 
@@ -219,8 +225,10 @@ headings, and no repo paths resolve.
 | `docgraph writing link-commits <file> --git-repo PATH --commit-url-template URL [--compare-url-template URL] [--repo PATH]` | Prints the file with verified Git links added. It never changes the file. |
 
 `check` and `prepare` also take `--repo`, `--profile`, `--definition-source`,
-`--git-repo`, `--commit-url-template` and `--compare-url-template`. The session
-command is `verify-edit` because `verify` already exists for the Git-base gate.
+`--git-repo`, `--commit-url-template` and `--compare-url-template`. `check`,
+`prepare`, `link-commits` and `frozen-regions FILE` take a repeatable
+`--link-source PATH`. The session command is `verify-edit` because `verify`
+already exists for the Git-base gate.
 
 Exit codes: `check` and `link-commits` exit 0, or 2 when the file cannot be read
 or options are wrong. `prepare` exits 0 or 2, and writes nothing on 2.
@@ -247,7 +255,10 @@ Owner-facing text names each flag in plain words, for example "long sentence" or
   and `accepted_links`.
 
 The session folder holds `manifest.json`, `contract.json`, `scan.json`,
-`source.snapshot`, `brief.md` and the candidate file. The manifest schema is 2.
+`source.snapshot`, `brief.md` and the candidate file. `verify-edit` adds
+`final-scan.json`, `verification.json`, `candidate-contract.json` and, when it
+accepts links, `candidate.unwrapped`. The manifest schema is 2. Its
+`link_sources` list holds the absolute paths of the `--link-source` files.
 A schema-1 session, written by the old scripts, is refused: `verify-edit` exits 2
 and says to run `prepare` again with docgraph. `writing standard --format json`
 now carries an `engine` field,
@@ -260,17 +271,28 @@ absent. `prepare` and `verify-edit` are not offered over MCP.
 A heading is linked when any source names it by fragment. The sources are:
 
 - Every Markdown file, `.md` or `.markdown`, that Git lists. That is tracked and
-  untracked-but-unignored files. Gitignored files are not sources.
+  untracked-but-unignored files. A gitignored file is a source only when the
+  caller declares it with `--link-source`.
 - The document itself, so a self-link freezes its target heading.
 - Reference sources that `reference_include` selects, read with docgraph's own
   reference extractor.
 
 In filesystem mode there is no Git, so the engine walks the tree instead.
 
-In both modes the files a session folder holds as copies, which are the
-candidate, the brief and the snapshot, are skipped, because they repeat the
-document's own links. Only a folder whose manifest and files match what
-`prepare` writes counts as a session.
+In both modes every file that `prepare` and `verify-edit` write in a session
+folder is skipped. The candidate and the brief repeat the document's own links,
+and the JSON records quote its references, which the default
+`reference_include` pattern `**/*.json` would otherwise read. Only a folder
+whose manifest and files match what `prepare` writes counts as a session. Other
+documents in or under that folder are still sources.
+
+`--link-source PATH` declares one more Markdown source, which Git may ignore.
+`PATH` is relative to the repo and must name an existing `.md` or `.markdown`
+file inside it; any other value exits 2. It restores what the checker's
+`--reference-source` did. `prepare` records the declared files in the manifest,
+and `verify-edit` reads exactly those again. A declared file that is gone by
+then is a coverage issue, so `verify-edit` reports `source-changed`. The MCP
+tools do not take link sources.
 
 Markdown sources are read with the engine's own link reader. It sees HTML
 `<a href>` links, self-links and percent-encoded fragments. The slug rule is the
@@ -299,7 +321,8 @@ in the working tree names, and that the base had, is reported as `modified` or
 (`linked_heading`), `slug` and `status`. A warning never changes `ok` or the exit
 code. The owner chose that on 2026-11-24, and a later release may make it a
 failure. Text output prints `warning:` lines. The links come from the working
-tree only, never from the base.
+tree only, never from the base. Each run reads every link source once and
+looks each touched document up in the result.
 
 Two conditions skip the check, and neither changes `ok`, `failures` or the exit
 code:
@@ -308,8 +331,8 @@ code:
   headings skips its warnings and sets `warnings_note` to
   `linked headings could not be checked in every document (TypeName)`, where
   `TypeName` is the exception's type name. Other documents are still checked.
-- **The repo cannot be listed.** All warnings, including earlier ones, are
-  dropped. No further document is checked. `warnings_note` becomes
+- **The repo's files cannot be listed or a link source cannot be read.** No
+  document gets warnings. `warnings_note` becomes
   `linked headings could not be checked: the repository could not be listed`.
 
 Text output prints the note as a `warning:` line.

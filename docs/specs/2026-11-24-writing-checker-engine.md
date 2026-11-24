@@ -133,18 +133,19 @@ where the file is:
 
 ```text
 docgraph writing check <file> [--repo PATH] [--format text|json|markdown]
-    [--profile FILE] [--definition-source FILE]...
+    [--profile FILE] [--definition-source FILE]... [--link-source PATH]...
     [--git-repo PATH] [--commit-url-template URL] [--compare-url-template URL]
 
 docgraph writing prepare <file> --session DIR [--repo PATH] [--json]
     [--editable-lines START:END] [--protect-lines START:END:KEY]...
-    [--profile FILE] [--definition-source FILE]...
+    [--profile FILE] [--definition-source FILE]... [--link-source PATH]...
     [--git-repo PATH] [--commit-url-template URL] [--compare-url-template URL]
 
 docgraph writing verify-edit <session-dir> --session-sha256 HEX [--apply] [--json]
 
 docgraph writing link-commits <file> --git-repo PATH
     --commit-url-template URL [--compare-url-template URL] [--repo PATH]
+    [--link-source PATH]...
 ```
 
 The session check is named `verify-edit` because `docgraph writing verify`
@@ -160,9 +161,10 @@ The commands change the current script interface in four places:
   regions itself, including linked headings. `--protect-lines` stays for
   structure that only the caller knows, such as Superpowers plan headings and
   checkbox lines.
-- **`--reference-source` is gone.** Inbound links come from every Markdown file
-  in the repo, plus the reference sources docgraph scans. See
-  [Inbound links](#inbound-links-and-linked-headings).
+- **`--reference-source` is renamed `--link-source`.** Inbound links come from
+  every Markdown file in the repo, plus the reference sources docgraph scans.
+  `--link-source PATH` adds a declared Markdown file inside the repo that Git
+  may ignore. See [Inbound links](#inbound-links-and-linked-headings).
 - **`scan` becomes `check`, and the script's `verify` becomes `verify-edit`.**
 - **`compare` is not ported as a command.** No skill calls it. `verify-edit`
   runs the same comparison, and the function stays in the engine with its
@@ -692,3 +694,5 @@ coordinator, and answered its two open choices:
 The build follows the
 [implementation plan](../plans/2026-11-24-writing-checker-engine.md) on branch
 `writing-engine`. No push, release or install without the owner.
+
+Restored as --link-source after the final review found the removal unfroze headings linked from declared ignored files.
