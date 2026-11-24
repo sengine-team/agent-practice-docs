@@ -15,6 +15,7 @@ from docgraph.writing.inbound import (
     InboundLinks,
     InboundUnavailableError,
     LinkedHeading,
+    inbound_fragments,
     linked_headings,
 )
 from tests.writing_engine_support import prepare_session, verify_session
@@ -234,3 +235,15 @@ def test_reference_source_missing_heading_freezes_nothing(tmp_path: Path) -> Non
     result = linked_headings(doc, doc.read_bytes(), repo, Config(reference_include=["src/**"]))
     assert result.headings == ()
     assert result.issues == ("src/tool.py: unresolved backlink fragment #nope.",)
+
+
+def test_inbound_fragments_include_unmatched_and_skip_unrelated(tmp_path: Path) -> None:
+    repo = _git_repo(tmp_path / "repo")
+    doc = _write(repo / "docs" / "doc.md", STEPS_DOC)
+    _write(repo / "docs" / "a.md", "[s](doc.md#steps) and [gone](doc.md#renamed)\n")
+    _write(repo / "docs" / "b.md", "[x](other.md#elsewhere)\n")
+    _write(repo / "docs" / "other.md", "# Other\n")
+    found = inbound_fragments(doc, doc.read_bytes(), repo, Config())
+    assert found == frozenset({"steps", "renamed"})
+    linked = linked_headings(doc, doc.read_bytes(), repo, Config())
+    assert {h.slug for h in linked.headings} <= found

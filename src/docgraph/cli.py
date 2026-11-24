@@ -4,7 +4,6 @@ import dataclasses
 import enum
 import json as _json
 import os
-import re
 import shlex
 import subprocess
 import sys
@@ -72,7 +71,7 @@ from docgraph.writing.payload import (
     resolve_writing_repo,
     run_check,
 )
-from docgraph.writing.inbound import InboundUnavailableError, heading_slugs, linked_headings
+from docgraph.writing.inbound import InboundUnavailableError, heading_slugs, inbound_fragments
 from docgraph.writing.session import (
     PrepareOptions,
     Session,
@@ -1828,9 +1827,6 @@ def writing_frozen_regions(
         typer.echo(f"{region.kind}\t{region.line_start}-{region.line_end}\t{slug}\t{region.reason}")
 
 
-_UNRESOLVED_FRAGMENT = re.compile(r"unresolved backlink fragment #(.*)\.$")
-
-
 def _heading_line(text: str, line: int) -> str:
     return text.split("\n")[line - 1]
 
@@ -1847,13 +1843,7 @@ def _linked_heading_warnings(
     listed, and ValueError when the document cannot be read.
     """
     head_bytes = head_text.encode("utf-8", errors="surrogateescape")
-    inbound = linked_headings(repo_root / rel, head_bytes, repo_root, cfg)
-    # A fragment that names no head heading is reported as an issue, not a heading.
-    linked = {heading.slug for heading in inbound.headings}
-    for issue in inbound.issues:
-        match = _UNRESOLVED_FRAGMENT.search(issue)
-        if match is not None:
-            linked.add(match.group(1))
+    linked = inbound_fragments(repo_root / rel, head_bytes, repo_root, cfg)
     base_lines = heading_slugs(base_text.encode("utf-8", errors="surrogateescape"))
     head_lines = heading_slugs(head_bytes)
     found: list[JsonObject] = []

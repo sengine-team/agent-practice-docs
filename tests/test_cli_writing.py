@@ -394,7 +394,7 @@ def test_verify_unlistable_repo_adds_note_not_failure(
     repo, base = _renamed_repo(tmp_path)
     args = ["writing", "verify", "--base", base, "--repo", str(repo), "--json"]
     normal = runner.invoke(app, args)
-    monkeypatch.setattr(cli_module, "linked_headings", _unlistable)
+    monkeypatch.setattr(cli_module, "inbound_fragments", _unlistable)
     result = runner.invoke(app, args)
     assert result.exit_code == normal.exit_code == 0, result.output
     payload = json_object(json.loads(result.output))

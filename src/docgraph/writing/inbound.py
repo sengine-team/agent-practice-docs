@@ -145,9 +145,11 @@ class _Collector:
     headings: dict[str, int]
     sources: dict[str, list[str]] = field(default_factory=dict)
     issues: list[str] = field(default_factory=list)
+    fragments: set[str] = field(default_factory=set)
 
     def add(self, label: str, fragments: Iterable[str]) -> None:
         for fragment in sorted(set(fragments)):
+            self.fragments.add(fragment)
             if fragment in self.headings:
                 self.sources.setdefault(fragment, []).append(label)
             else:
@@ -342,6 +344,21 @@ def _reference_sources(collector: _Collector, root: Path, target: Path, cfg: Con
         )
 
 
+def _collect(file: Path, source: bytes, repo: Path | None, cfg: Config) -> _Collector:
+    target = file.resolve()
+    tokens = _tokens(source)
+    collector = _Collector(_headings(tokens))
+    if repo is None:
+        collector.add(target.name, _matching_fragments(tokens, target, target, None))
+        return collector
+    root = repo.resolve()
+    if not target.is_relative_to(root):
+        raise ValueError("The target document is outside the supplied repository.")
+    _markdown_sources(collector, root, target, tokens, cfg.mode)
+    _reference_sources(collector, root, target, cfg)
+    return collector
+
+
 def linked_headings(file: Path, source: bytes, repo: Path | None, cfg: Config) -> InboundLinks:
     """Return the headings of ``file`` that any link source names by fragment.
 
@@ -350,18 +367,16 @@ def linked_headings(file: Path, source: bytes, repo: Path | None, cfg: Config) -
     be found. Raises InboundUnavailableError when the repo's files cannot be
     listed or read.
     """
-    target = file.resolve()
-    tokens = _tokens(source)
-    collector = _Collector(_headings(tokens))
-    if repo is None:
-        collector.add(target.name, _matching_fragments(tokens, target, target, None))
-        return collector.result()
-    root = repo.resolve()
-    if not target.is_relative_to(root):
-        raise ValueError("The target document is outside the supplied repository.")
-    _markdown_sources(collector, root, target, tokens, cfg.mode)
-    _reference_sources(collector, root, target, cfg)
-    return collector.result()
+    return _collect(file, source, repo, cfg).result()
+
+
+def inbound_fragments(file: Path, source: bytes, repo: Path | None, cfg: Config) -> frozenset[str]:
+    """Return every fragment a link source names in ``file``, matched or not.
+
+    It comes from the same pass as ``linked_headings``, so a fragment that names
+    no heading of ``source`` is included. Raises as ``linked_headings`` does.
+    """
+    return frozenset(_collect(file, source, repo, cfg).fragments)
 
 
 def heading_slugs(source: bytes) -> dict[str, int]:
