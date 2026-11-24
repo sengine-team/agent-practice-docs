@@ -2,18 +2,49 @@
 
 from __future__ import annotations
 
+import json
+from dataclasses import replace
+from hashlib import sha256
 from pathlib import Path
 from typing import TYPE_CHECKING, TypedDict
 
 from docgraph.repo import RepoResolutionError, resolve_repo
+from docgraph.type_defs import JsonObject, is_json_object, is_object, records
+from docgraph.writing.check import (
+    RULE_NAMES,
+    CheckOptions,
+    ScanResult,
+    coverage_of,
+    repo_config,
+    scan_document,
+)
 from docgraph.writing.standard import (
+    FrozenRegion,
+    compute_frozen_regions,
     load_communication_standard,
     load_doc_addendum,
     standard_version,
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from docgraph.config import Config
+
+__all__ = [
+    "RULE_NAMES",
+    "ActiveRegionKinds",
+    "active_region_kinds",
+    "check_payload",
+    "communication_standard_payload",
+    "doc_standard_payload",
+    "repo_of",
+    "resolve_writing_repo",
+    "run_check",
+    "run_scan",
+]
+
+CHECK_SCHEMA = "docgraph.writing.check/1"
 
 
 class ActiveRegionKinds(TypedDict):
@@ -76,3 +107,146 @@ def doc_standard_payload(*, repo: Path | None, cfg: Config | None) -> dict[str, 
     payload["repo"] = str(repo)
     payload["active_region_kinds"] = active_region_kinds(cfg)
     return payload
+
+
+def repo_of(file: Path, explicit: Path | None = None) -> Path | None:
+    """Return the repo a document belongs to: the explicit one, else its nearest Git root."""
+    if explicit is not None:
+        return explicit.resolve()
+    current = file.resolve().parent
+    for candidate in (current, *current.parents):
+        if (candidate / ".git").exists():
+            return candidate
+    return None
+
+
+def run_scan(file: Path, repo: Path | None, options: CheckOptions) -> ScanResult:
+    """Read ``file`` and scan it; an unreadable repo degrades to a document-only scan."""
+    return scan_document(file, file.read_bytes(), None, replace(options, repo=repo))
+
+
+def _as_json(value: object) -> JsonObject:
+    data: object = json.loads(json.dumps(value, ensure_ascii=False))
+    if not is_json_object(data):
+        raise TypeError("expected a JSON object")
+    return data
+
+
+def _region_json(region: FrozenRegion) -> dict[str, object]:
+    return {
+        "kind": region.kind,
+        "line_start": region.line_start,
+        "line_end": region.line_end,
+        "slug": region.slug,
+        "reason": region.reason,
+        "linked_from": list(region.linked_from),
+    }
+
+
+def _finding_json(finding: dict[str, object]) -> dict[str, object]:
+    rule = str(finding["rule_id"])
+    return {
+        "rule": rule,
+        "rule_name": RULE_NAMES.get(rule, rule),
+        "line": finding["line"],
+        "column": finding["column"],
+        "end_line": finding["end_line"],
+        "end_column": finding["end_column"],
+        "context": "table-cell" if finding.get("context") == "table" else "prose",
+        "evidence": finding["evidence"],
+        "message": finding["message"],
+    }
+
+
+def _reference_json(item: dict[str, object]) -> dict[str, object]:
+    target = item["target"]
+    heading = target.get("heading") if is_object(target) else None
+    return {
+        "text": item["text"],
+        "status": "heading" if heading is not None else "file",
+        "occurrences": item["occurrences"],
+        "target": target,
+        "offer_link": item["offer_link"],
+        "definitions": [],
+    }
+
+
+def _group_json(group: dict[str, object]) -> dict[str, object]:
+    return {
+        "text": group["reference"],
+        "status": group["status"],
+        "occurrences": [
+            {"line": place["line"], "column": place["column"]}
+            for place in records(group["occurrences"])
+        ],
+        "target": None,
+        "offer_link": None,
+        "definitions": group["definitions"],
+    }
+
+
+def _first_place(reference: dict[str, object]) -> tuple[int, int]:
+    places = records(reference["occurrences"])
+    if not places:
+        return (0, 0)
+    line, column = places[0]["line"], places[0]["column"]
+    return (line, column) if isinstance(line, int) and isinstance(column, int) else (0, 0)
+
+
+def check_payload(
+    file: Path,
+    repo: Path | None,
+    result: ScanResult,
+    coverage_issues: Sequence[str],
+) -> JsonObject:
+    """Build the public ``docgraph.writing.check/1`` object from one scan."""
+    data = result.data
+    coverage, issues = coverage_of(result, repo, coverage_issues)
+    metrics = result.evidence.metrics
+    resolved = file.resolve()
+    if repo is not None and resolved.is_relative_to(repo.resolve()):
+        name = resolved.relative_to(repo.resolve()).as_posix()
+    else:
+        name = str(file)
+    source = file.read_bytes()
+    if sha256(source).hexdigest() != data["source_sha256"]:
+        raise ValueError(f"{file} changed while it was being checked")
+    regions = compute_frozen_regions(
+        source.decode("utf-8", errors="surrogateescape"),
+        repo_config(repo),
+        linked_headings=result.inbound.headings,
+    )
+    references = [
+        *(_reference_json(item) for item in records(data["resolved_references"])),
+        *(_group_json(group) for group in records(data["reference_groups"])),
+    ]
+    references.sort(key=_first_place)
+    payload: dict[str, object] = {
+        "schema": CHECK_SCHEMA,
+        "file": name,
+        "repo": str(repo) if repo is not None else None,
+        "source_sha256": sha256(source).hexdigest(),
+        "standard_version": standard_version(),
+        "coverage": coverage,
+        "coverage_issues": list(issues),
+        "metrics": {
+            "paragraphs": metrics.paragraphs,
+            "sentences": metrics.sentences,
+            "words": metrics.words,
+            "words_per_sentence_mean": metrics.words_per_sentence_mean,
+        },
+        "findings": [_finding_json(f) for f in records(data["findings"])],
+        "references": references,
+        "protected": {
+            "regions": [_region_json(region) for region in regions],
+            "issues": [issue for issue in result.inbound.issues if issue != result.inbound_error],
+        },
+    }
+    if "git_references" in data:
+        payload["git_references"] = data["git_references"]
+    return _as_json(payload)
+
+
+def run_check(file: Path, repo: Path | None, options: CheckOptions) -> JsonObject:
+    """Scan ``file`` and return the public check payload."""
+    return check_payload(file, repo, run_scan(file, repo, options), ())

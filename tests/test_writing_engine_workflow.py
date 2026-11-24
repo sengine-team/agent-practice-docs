@@ -2,15 +2,22 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 from typing import TYPE_CHECKING
 
 import pytest
+from typer.testing import CliRunner
 
+from docgraph.cli import app
+from docgraph.writing.check import CheckOptions, scan_document
+from docgraph.writing.payload import check_payload
 from tests.writing_engine_support import compare_documents, contract_for, findings_in, scan_report
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+runner = CliRunner()
 
 
 def _anchors(result: dict[str, object]) -> dict[str, object]:
@@ -78,6 +85,11 @@ def test_standalone_scan_protects_same_file_links(tmp_path: Path) -> None:
     assert _anchors(data) == {"anchor_lines": [1], "anchor_issues": []}
     assert findings_in(data) == []
     assert scan_report(target) == data
+    # The CLI's JSON is the public payload built from the same scan.
+    cli = runner.invoke(app, ["writing", "check", str(target), "--format", "json"])
+    assert cli.exit_code == 0, cli.output
+    result = scan_document(target, target.read_bytes(), None, CheckOptions())
+    assert json.loads(cli.output) == check_payload(target, None, result, ())
 
 
 def test_new_backlink_changes_scope_without_changing_source_digest(

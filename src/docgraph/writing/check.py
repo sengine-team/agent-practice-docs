@@ -3,14 +3,21 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import asdict, dataclass, replace
 from hashlib import sha256
-from typing import TYPE_CHECKING
+from pathlib import Path
+from typing import TYPE_CHECKING, Final
 
 from docgraph.config import Config, load_config
-from docgraph.type_defs import is_integer, is_list, is_object
-from docgraph.writing.definitions import group_references
-from docgraph.writing.git_links import GitLinks, GitResolver, inspect_references
+from docgraph.type_defs import is_integer, is_list, is_object, records
+from docgraph.writing.definitions import REFERENCE_RULES, group_references
+from docgraph.writing.git_links import (
+    MISSING_GUIDANCE,
+    GitLinks,
+    GitResolver,
+    inspect_references,
+)
 from docgraph.writing.inbound import InboundLinks, InboundUnavailableError, linked_headings
 from docgraph.writing.known_names import dependency_names
 from docgraph.writing.resolve import RepoUnavailableError, repo_paths, resolved_references
@@ -18,7 +25,7 @@ from docgraph.writing.rules import RuleProfile, scan
 from docgraph.writing.scope import Region, ScopeContract, extract_scope
 
 if TYPE_CHECKING:
-    from pathlib import Path
+    from collections.abc import Sequence
 
     from docgraph.writing.definitions import ReferenceGroup
     from docgraph.writing.git_links import GitReference
@@ -135,25 +142,44 @@ def inbound_links(file: Path, source: bytes, repo: Path | None) -> InboundLinks:
     return linked_headings(file, source, repo, repo_config(repo))
 
 
+@dataclass(frozen=True)
+class _Draft:
+    scope: ProseScope
+    contract: ScopeContract
+    inbound: InboundLinks
+    inbound_error: str | None
+
+
+def _draft(
+    file: Path,
+    source: bytes,
+    contract_path: Path | None,
+    repo: Path | None,
+) -> _Draft:
+    contract = load_contract(contract_path, source)
+    inbound_error: str | None = None
+    try:
+        inbound = inbound_links(file, source, repo)
+    except InboundUnavailableError as exc:
+        # The scan is advisory: report partial coverage rather than fail.
+        inbound_error = f"inbound links could not be checked: {exc}"
+        inbound = InboundLinks((), (inbound_error,))
+    contract = replace(
+        contract,
+        anchor_lines=contract.anchor_lines | inbound.lines,
+        anchor_issues=tuple(dict.fromkeys((*contract.anchor_issues, *inbound.issues))),
+    )
+    return _Draft(extract_scope(source, contract), contract, inbound, inbound_error)
+
+
 def draft_scope(
     file: Path,
     source: bytes,
     contract_path: Path | None,
     repo: Path | None,
 ) -> tuple[ProseScope, ScopeContract]:
-
-    contract = load_contract(contract_path, source)
-    try:
-        inbound = inbound_links(file, source, repo)
-    except InboundUnavailableError as exc:
-        # The scan is advisory: report partial coverage rather than fail.
-        inbound = InboundLinks((), (f"inbound links could not be checked: {exc}",))
-    contract = replace(
-        contract,
-        anchor_lines=contract.anchor_lines | inbound.lines,
-        anchor_issues=tuple(dict.fromkeys((*contract.anchor_issues, *inbound.issues))),
-    )
-    return extract_scope(source, contract), contract
+    draft = _draft(file, source, contract_path, repo)
+    return draft.scope, draft.contract
 
 
 def inspect_git(
@@ -187,6 +213,9 @@ class ScanResult:
     git_references: tuple[GitReference, ...]
     contract: ScopeContract
     data: dict[str, object]
+    inbound: InboundLinks = InboundLinks((), ())
+    # Set when the repo's links could not be read, so coverage is partial.
+    inbound_error: str | None = None
 
 
 def scan_document(
@@ -199,7 +228,8 @@ def scan_document(
 
     repo = options.repo
     git_repo = options.git_repo
-    scope, loaded = draft_scope(file, source, contract, repo)
+    draft = _draft(file, source, contract, repo)
+    scope, loaded = draft.scope, draft.contract
     git_references = inspect_git(scope, git_repo, options.links)
     rules = load_profile(options.profile)
     paths = None
@@ -237,4 +267,155 @@ def scan_document(
             else {}
         ),
     }
-    return ScanResult(evidence, groups, git_references, loaded, data)
+    return ScanResult(
+        evidence, groups, git_references, loaded, data, draft.inbound, draft.inbound_error
+    )
+
+
+# The plain name of each rule, for output people read. Code matches on the key.
+RULE_NAMES: Final = {
+    "long-sentence": "Long sentence",
+    "generic-heading": "Generic heading",
+    "bare-plan-id": "Bare tracking code",
+    "unexplained-reference": "Unexplained reference",
+    "house-phrase": "House phrase",
+}
+_OFF_REPO_ISSUE: Final = "no repository: written paths and links from other files were not checked"
+
+
+def coverage_of(
+    result: ScanResult, repo: Path | None, extra: Sequence[str] = ()
+) -> tuple[str, tuple[str, ...]]:
+    """Return the coverage and the plain reasons it falls short of complete."""
+    found = [
+        *result.evidence.issues,
+        *([result.inbound_error] if result.inbound_error is not None else []),
+        *([_OFF_REPO_ISSUE] if repo is None else []),
+        *extra,
+    ]
+    issues = tuple(dict.fromkeys(found))
+    partial = bool(issues) or result.evidence.coverage != "complete"
+    return ("partial" if partial else "complete"), issues
+
+
+def _markdown_text(value: str) -> str:
+    return re.sub(r"([\\`*_{}\[\]<>#])", r"\\\1", " ".join(value.split()))
+
+
+def _source_link(path: Path, line: int, label: str) -> str:
+    target = str(path).translate(
+        str.maketrans(
+            {
+                "%": "%25",
+                "#": "%23",
+                "?": "%3F",
+                "<": "%3C",
+                ">": "%3E",
+                "\n": "%0A",
+                "\r": "%0D",
+                "\\": "%5C",
+            }
+        )
+    )
+    return f"[{_markdown_text(label)}](<{target}:{line}>)"
+
+
+def _places(items: object) -> list[tuple[int, int]]:
+    places: list[tuple[int, int]] = []
+    for item in records(items):
+        line, column = item.get("line"), item.get("column")
+        if is_integer(line) and is_integer(column):
+            places.append((line, column))
+    return places
+
+
+def _resolved_lines(result: ScanResult, source: Path, *, markdown_output: bool) -> list[str]:
+    lines: list[str] = []
+    for item in records(result.data.get("resolved_references")):
+        text, offer = item.get("text"), item.get("offer_link")
+        target = item.get("target")
+        if not isinstance(text, str) or not is_object(target):
+            continue
+        places = _places(item.get("occurrences"))
+        if isinstance(offer, str):
+            status = f"Offered link: {offer}"
+        elif target.get("tracked") is True:
+            status = "Already a link."
+        else:
+            status = "The file is not tracked, so no link is offered."
+        if markdown_output:
+            where = ", ".join(_source_link(source, ln, f"line {ln}:{col}") for ln, col in places)
+            lines.append(f"- **{_markdown_text(text)}** at {where}. {_markdown_text(status)}")
+        else:
+            where = ", ".join(f"{ln}:{col}" for ln, col in places)
+            lines.append(f"{text} at {where}. {status}")
+    return lines
+
+
+def scan_text(
+    result: ScanResult,
+    source: Path,
+    coverage: tuple[str, Sequence[str]],
+    *,
+    markdown_output: bool,
+) -> str:
+    """Render the scan for a person, as plain text or Markdown with source links."""
+    metrics = result.evidence.metrics
+    lines = [
+        f"{metrics.paragraphs} paragraphs, {metrics.sentences} sentences, {metrics.words} words."
+        f" Mean {metrics.words_per_sentence_mean:g} words per sentence. Coverage: {coverage[0]}."
+    ]
+    lines.extend(f"Coverage: {issue}" for issue in coverage[1])
+    if markdown_output:
+        lines.append("")
+    for finding in result.evidence.findings:
+        if finding.rule_id in REFERENCE_RULES:
+            continue
+        location = (
+            _source_link(source, finding.line, f"line {finding.line}:{finding.column}")
+            if markdown_output
+            else f"{finding.line}:{finding.column}"
+        )
+        name = RULE_NAMES.get(finding.rule_id, finding.rule_id)
+        body = f"{name}: {finding.message} {finding.evidence}"
+        lines.append(
+            f"- {location} {_markdown_text(body)}" if markdown_output else f"{location} {body}"
+        )
+    for group in result.groups:
+        if markdown_output:
+            reference = f"**{_markdown_text(group.reference)}**"
+            locations = ", ".join(
+                _source_link(source, o.line, f"line {o.line}:{o.column}") for o in group.occurrences
+            )
+            names = ", ".join(
+                _source_link(Path(d.path), d.line, d.label) for d in group.definitions
+            )
+        else:
+            reference = group.reference
+            locations = ", ".join(f"{o.line}:{o.column}" for o in group.occurrences)
+            names = ", ".join(f"{d.label} ({d.path}:{d.line})" for d in group.definitions)
+        status = {
+            "defined": f"Source label: {names}.",
+            "conflicting": f"Check conflicting definitions: {names}.",
+            "unresolved": "Ask the author what this reference identifies or why it matters.",
+        }[group.status]
+        bullet = "- " if markdown_output else ""
+        lines.append(f"{bullet}{reference} at {locations}. {status}")
+    lines.extend(_resolved_lines(result, source, markdown_output=markdown_output))
+    for ref in result.git_references:
+        label = f"line {ref.line}:{ref.column}"
+        outcomes = ", ".join(f"{commit.input} {commit.status}" for commit in ref.commits)
+        guidance = ""
+        if any(commit.status == "missing" for commit in ref.commits):
+            guidance = f" {MISSING_GUIDANCE}"
+        elif ref.replacement is not None:
+            guidance = " Link available in the draft preview."
+        elif ref.role is None and all(commit.status == "resolved" for commit in ref.commits):
+            guidance = " Name the role this revision serves."
+        body = f"Git reference {ref.reference}: {outcomes}.{guidance}"
+        lines.append(
+            f"- {_source_link(source, ref.line, label)} {_markdown_text(body)}"
+            if markdown_output
+            else f"{label} {body}"
+        )
+    return "\n".join(lines)

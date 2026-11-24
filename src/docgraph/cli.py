@@ -52,11 +52,16 @@ from docgraph.path_safety import PathSafetyError, ensure_docgraph_dir
 from docgraph.scaffold_doc import KIND_DIRS as _KIND_DIRS
 from docgraph.search import build_doc_payload, build_search_rows, search_docs_with_report
 from docgraph.type_defs import JsonValue, is_json_object
+from docgraph.writing.check import CheckOptions, coverage_of, scan_text
+from docgraph.writing.git_links import GitLinks
 from docgraph.writing.payload import (
     active_region_kinds,
+    check_payload,
     communication_standard_payload,
     doc_standard_payload,
+    repo_of,
     resolve_writing_repo,
+    run_scan,
 )
 from docgraph.writing.standard import (
     FrozenRegion,
@@ -235,6 +240,12 @@ class WritingScope(str, enum.Enum):
 class WritingFormat(str, enum.Enum):
     text = "text"
     json = "json"
+
+
+class CheckFormat(str, enum.Enum):
+    text = "text"
+    json = "json"
+    markdown = "markdown"
 
 
 def _load(
@@ -1559,6 +1570,44 @@ def writing_standard(
     if isinstance(note, str):
         lines.append(f"\nnote: {note}")
     typer.echo("\n".join(lines))
+
+
+@writing_app.command("check")
+def writing_check(
+    file: Path = typer.Argument(..., help="The Markdown file to check."),
+    repo: Path | None = typer.Option(None, "--repo"),
+    format: CheckFormat = typer.Option(CheckFormat.text, "--format"),
+    profile: Path | None = typer.Option(None, "--profile"),
+    definition_source: list[Path] | None = typer.Option(None, "--definition-source"),
+    git_repo: Path | None = typer.Option(None, "--git-repo"),
+    commit_url_template: str | None = typer.Option(None, "--commit-url-template"),
+    compare_url_template: str | None = typer.Option(None, "--compare-url-template"),
+) -> None:
+    """Check a Markdown file for readability flags, references and protected headings.
+
+    The flags are advice and never fail the command. It exits 2 when it cannot
+    read the file or the options are wrong. Without ``--repo`` it uses the
+    Git repository that holds FILE, and reads the file alone outside any repo.
+    """
+    if not file.is_file():
+        _fail(f"file not found: {file}", code=2)
+    try:
+        repo_root = repo_of(file, repo)
+        options = CheckOptions(
+            repo=repo_root,
+            git_repo=git_repo,
+            links=GitLinks(commit_url_template, compare_url_template),
+            profile=profile,
+            definition_sources=tuple(definition_source or ()),
+        )
+        result = run_scan(file, repo_root, options)
+        if format is CheckFormat.json:
+            _echo_json(check_payload(file, repo_root, result, ()))
+            return
+        coverage = coverage_of(result, repo_root)
+    except (OSError, ValueError) as exc:
+        _fail(" ".join(str(exc).split()), code=2)
+    typer.echo(scan_text(result, file, coverage, markdown_output=format is CheckFormat.markdown))
 
 
 @writing_app.command("frozen-regions")

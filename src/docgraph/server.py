@@ -58,11 +58,13 @@ from docgraph.search_budget import (
     current_budget,
     use_search_budget,
 )
+from docgraph.writing.check import CheckOptions
 from docgraph.writing.payload import (
     active_region_kinds,
     communication_standard_payload,
     doc_standard_payload,
     resolve_writing_repo,
+    run_check,
 )
 from docgraph.writing.standard import (
     compute_frozen_regions,
@@ -1610,6 +1612,31 @@ def build_server(repo: Path) -> FastMCP:
             "regions": [_as_mcp_object(region) for region in regions],
         }
 
+    @mcp.tool()
+    def docgraph_writing_check(
+        file: str,
+        repo: str | None = None,
+        profile: str | None = None,
+        git_repo: str | None = None,
+    ) -> McpObject:
+        """Check a doc for readability flags, resolved references and protected headings.
+
+        Returns the same ``docgraph.writing.check/1`` object as
+        ``docgraph writing check --format json``. ``file`` and ``profile`` are
+        repo-relative; ``git_repo`` is the path of a Git repository whose commits
+        the doc names. The flags are advice and never block. The tool reads the
+        working tree on each call, so linked headings are current.
+        """
+        resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
+        path = validate_source_path(resolved_repo, validate_repo_relative_path(file))
+        profile_path = validate_source_path(resolved_repo, profile) if profile is not None else None
+        options = CheckOptions(
+            repo=resolved_repo,
+            git_repo=Path(git_repo) if git_repo is not None else None,
+            profile=profile_path,
+        )
+        return _as_mcp_object(run_check(path, resolved_repo, options))
+
     @mcp.resource("docgraph://writing/communication-standard")
     def writing_communication_standard_resource() -> str:
         """Communication standard body (static package data; no repo)."""
@@ -1650,6 +1677,7 @@ def build_server(repo: Path) -> FastMCP:
         for tool in (
             docgraph_writing_standard,
             docgraph_writing_frozen_regions,
+            docgraph_writing_check,
             writing_communication_standard_resource,
             writing_avoided_words_resource,
             writing_frozen_regions_resource,
