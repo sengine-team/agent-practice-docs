@@ -157,19 +157,19 @@ both call that function.
     Ported tests call it where they called `report("scan", ...)`.
 
 **Steps:**
-- [ ] Copy each script to its module. Replace `from prose_x import` with
+- [x] Copy each script to its module. Replace `from prose_x import` with
   `from docgraph.writing.x import`. Replace `prose_types` helpers with `docgraph.type_defs`.
   Change nothing else in behavior.
-- [ ] Replace `scan_document`'s keyword arguments with `CheckOptions`. Type `paths` with
+- [x] Replace `scan_document`'s keyword arguments with `CheckOptions`. Type `paths` with
   `PathResolver`.
-- [ ] Port these test files: `test_prose_scope.py`, `test_prose_checker.py`,
+- [x] Port these test files: `test_prose_scope.py`, `test_prose_checker.py`,
   `test_prose_references.py`, `test_prose_definitions.py`, `test_prose_git.py` and
   `test_prose_anchors.py`. Turn CLI calls into `scan_report` calls, and keep every assertion.
   Leave out the tests of `link-commits` and of CLI exit codes; Tasks 5 and 6 port them through
   the new CLI. List every test you left out in the commit message, with the task that ports it.
-- [ ] Run the new tests. Expected: all pass.
-- [ ] Run the task gate. Expected: clean.
-- [ ] Commit: `feat(writing): port the prose scan engine from writing-docs`.
+- [x] Run the new tests. Expected: all pass.
+- [x] Run the task gate. Expected: clean.
+- [x] Commit: `feat(writing): port the prose scan engine from writing-docs`.
 
 ## Task 2 — Port the session engine without changing behavior
 
@@ -198,21 +198,21 @@ both call that function.
     They parse the old `prepare` flags the same way `scan_report` parses `scan` flags.
 
 **Steps:**
-- [ ] Copy the modules, as in Task 1. Move every brief-rendering function out of `session.py`
+- [x] Copy the modules, as in Task 1. Move every brief-rendering function out of `session.py`
   into `brief.py`; `session.py` must come in under 800 lines.
-- [ ] Port `test_prose_session.py`, `test_prose_integrity.py` and `test_prose_workflow.py`
+- [x] Port `test_prose_session.py`, `test_prose_integrity.py` and `test_prose_workflow.py`
   through the helpers. Keep every assertion. Leave out CLI-only tests, such as
   `test_cli_prepare_then_verify_pass` and `test_cli_rejects_unsupported_session_options`, and
   list them in the commit message for Task 6.
-- [ ] Confirm that these six fault tests pass:
+- [x] Confirm that these six fault tests pass:
   - `test_edited_frozen_region_is_mismatch`
   - `test_renamed_linked_heading_is_mismatch`
   - `test_source_changed_after_prepare_blocks_apply`
   - `test_added_code_fence_is_mismatch`
   - `test_copied_frozen_bytes_are_indeterminate`
   - `test_link_to_unoffered_file_is_mismatch`
-- [ ] Run the task gate. Expected: clean.
-- [ ] Commit: `feat(writing): port the editing session engine from writing-docs`.
+- [x] Run the task gate. Expected: clean.
+- [x] Commit: `feat(writing): port the editing session engine from writing-docs`.
 
 ## Task 3 — Inbound links and linked headings
 
@@ -245,7 +245,7 @@ both call that function.
   - `CheckOptions` loses `reference_sources`.
 
 **Steps:**
-- [ ] Write the failing tests in `test_writing_engine_inbound.py`. Each one builds a Git repo in
+- [x] Write the failing tests in `test_writing_engine_inbound.py`. Each one builds a Git repo in
   `tmp_path`, prepares and verifies a session, and asserts that renaming the heading gives
   `mismatch`:
   - `test_heading_linked_from_excluded_file_is_frozen`, with `exclude = ["notes/**"]`;
@@ -260,28 +260,28 @@ both call that function.
     this;
   - `test_heading_with_link_frozen_by_github_fragment`, for `## See [guide](g.md)` linked as `#see-guide`;
   - `test_duplicate_heading_suffix_freezes_second`.
-- [ ] Write these tests too:
+- [x] Write these tests too:
   - `test_new_inbound_link_after_prepare_is_source_changed`;
   - `test_filesystem_mode_walks_tree`, with `mode = "fs"` and no Git;
   - `test_unlistable_repo_raises`, where Git fails;
   - `test_off_repo_uses_self_links_only`;
   - `test_reference_source_mention_of_other_file_freezes_nothing`;
   - `test_reference_source_missing_heading_freezes_nothing`.
-- [ ] Run them. Expected: they fail, because `inbound` does not exist yet.
-- [ ] Implement `inbound.py`. In Git mode, list the files with
+- [x] Run them. Expected: they fail, because `inbound` does not exist yet.
+- [x] Implement `inbound.py`. In Git mode, list the files with
   `git ls-files -z --cached --others --exclude-standard`, keeping names ending `.md` or
   `.markdown` in any case. In `fs` mode, walk the repo root and skip `.git`. Read reference
   sources with `docgraph.references.discover_reference_sources` and
   `scan_reference_source`, using the config's `reference_include` and `reference_exclude`. Note
   that `reference_include` has non-empty defaults in `config.py`.
-- [ ] Wire `check.py`, `session.py` and `verify` to it. `verify` compares the `InboundLinks` it
+- [x] Wire `check.py`, `session.py` and `verify` to it. `verify` compares the `InboundLinks` it
   records in `contract.json` against a fresh call, as the branch does today.
-- [ ] Add `scripts/writing_slug_parity.py`. It runs `inbound.heading_slugs` and
+- [x] Add `scripts/writing_slug_parity.py`. It runs `inbound.heading_slugs` and
   `parse_markdown(...).headings` over every Markdown file Git lists in a repo, and prints each
   heading where the slugs differ as `path:line<TAB>checker-slug<TAB>docgraph-slug`. Run it on
   this repo, and save the output in the commit message.
-- [ ] Run the task tests and the ported tests. Expected: all pass.
-- [ ] Run the task gate, then commit: `feat(writing): freeze linked headings from every repo link source`.
+- [x] Run the task tests and the ported tests. Expected: all pass.
+- [x] Run the task gate, then commit: `feat(writing): freeze linked headings from every repo link source`.
 
 ## Task 4 — Path resolution and offered links
 
@@ -309,7 +309,7 @@ both call that function.
     an `offer_link`.
 
 **Steps:**
-- [ ] Write the failing tests:
+- [x] Write the failing tests:
   - `test_tracked_doc_path_is_not_flagged_and_offered`
   - `test_heading_path_is_not_flagged_and_offered`, with `offer_link` ending `#steps`
   - `test_tracked_non_markdown_path_is_offered`
@@ -327,17 +327,17 @@ both call that function.
   - `test_offered_link_to_renamed_heading_is_mismatch`
   - `test_untracked_policy_flag_enables_offers`, which monkeypatches
     `OFFER_LINKS_TO_UNTRACKED = True` and asserts the untracked path gets an offer
-- [ ] Run them. Expected: they fail.
-- [ ] Implement `resolve.py`. The tracked set comes from `git ls-files -z --cached`, and the
+- [x] Run them. Expected: they fail.
+- [x] Implement `resolve.py`. The tracked set comes from `git ls-files -z --cached`, and the
   untracked set from `git ls-files -z --others --exclude-standard`; folders are derived as
   `paths.py` does. A `path#slug` target resolves when the slug is in
   `inbound.heading_slugs(target_bytes)`. The relative path and percent-encoding of the offered
   link follow `git_links.py`'s URL encoding.
-- [ ] In `links._accepts`, refuse a file offer whose target no longer exists. This closes the
+- [x] In `links._accepts`, refuse a file offer whose target no longer exists. This closes the
   deleted-target case.
-- [ ] Add a brief section, "Links you may add". It lists each `offer_link` with its places.
-- [ ] Run the tests. Expected: all pass, including every ported test.
-- [ ] Run the task gate, then commit: `feat(writing): resolve repo paths and offer links to them`.
+- [x] Add a brief section, "Links you may add". It lists each `offer_link` with its places.
+- [x] Run the tests. Expected: all pass, including every ported test.
+- [x] Run the task gate, then commit: `feat(writing): resolve repo paths and offer links to them`.
 
 ## Task 5 — Public `check` payload, CLI and MCP tool
 
@@ -363,7 +363,7 @@ both call that function.
     `file` must pass `validate_repo_relative_path` and `validate_source_path`.
 
 **Steps:**
-- [ ] Write the failing tests:
+- [x] Write the failing tests:
   - `test_check_json_matches_schema`, which asserts the top-level keys and
     `schema == "docgraph.writing.check/1"`
   - `test_check_text_has_no_rule_keys`, which asserts that no `RULE_NAMES` key appears in the
@@ -375,13 +375,13 @@ both call that function.
     `tests/test_server_writing.py`
   - `test_check_exit_2_on_missing_file`
   - the scan tests that Task 1 left out, ported through the CLI
-- [ ] Run them. Expected: they fail.
-- [ ] Implement the payload, the CLI command and the MCP tool, so that both call
+- [x] Run them. Expected: they fail.
+- [x] Implement the payload, the CLI command and the MCP tool, so that both call
   `payload.run_check`.
-- [ ] Run the tests and the task gate. Time
+- [x] Run the tests and the task gate. Time
   `uv run docgraph writing check DOCGRAPH.md --format json` on a warm second run in this repo,
   and put the time in the commit message.
-- [ ] Commit: `feat(writing): add docgraph writing check on the CLI and MCP`.
+- [x] Commit: `feat(writing): add docgraph writing check on the CLI and MCP`.
 
 ## Task 6 — Session CLI: `prepare`, `verify-edit` and `link-commits`
 
@@ -406,7 +406,7 @@ both call that function.
   - The exit codes follow the table in the spec.
 
 **Steps:**
-- [ ] Write the failing tests:
+- [x] Write the failing tests:
   - `test_cli_prepare_then_verify_edit_pass`
   - `test_cli_verify_edit_mismatch_exits_1`
   - `test_cli_bad_editable_lines_exits_2`
@@ -421,11 +421,11 @@ both call that function.
     asserting exit 1 and unchanged live bytes
   - `test_cli_six_faults_refused_off_repo`, the same faults on a file outside any repo
   - the CLI-only tests that Tasks 1 and 2 left out
-- [ ] Run them. Expected: they fail.
-- [ ] Implement the three commands and the manifest version. In `inbound.py`, a session folder
+- [x] Run them. Expected: they fail.
+- [x] Implement the three commands and the manifest version. In `inbound.py`, a session folder
   inside the repo is excluded from link sources when its `manifest.json` names `"schema": 2`
   and a `source`.
-- [ ] Run the tests and the task gate. Commit:
+- [x] Run the tests and the task gate. Commit:
   `feat(writing): add prepare, verify-edit and link-commits commands`.
 
 ## Task 7 — Freeze surfaces, the `writing verify` warning, and the engine field
@@ -454,7 +454,7 @@ both call that function.
     `"engine": {"schema": 1, "commands": ["check", "prepare", "verify-edit", "link-commits"]}`.
 
 **Steps:**
-- [ ] Write the failing tests:
+- [x] Write the failing tests:
   - `test_frozen_regions_reports_linked_heading`, on the CLI and MCP, with identical JSON
   - `test_active_region_kinds_linked_heading_true`, for the doc scope, no-file
     `frozen-regions` and the resource, on-repo and off-repo
@@ -462,11 +462,11 @@ both call that function.
     warning
   - `test_verify_no_warning_when_links_updated`
   - `test_standard_engine_field_both_scopes`, on the CLI and MCP
-- [ ] Update any existing test that asserted `linked_heading: False`, and note it in the commit
+- [x] Update any existing test that asserted `linked_heading: False`, and note it in the commit
   message.
-- [ ] Run them. Expected: the new tests fail.
-- [ ] Implement the changes, and update the docstrings that say linked headings are deferred.
-- [ ] Run the tests, the task gate and the full `uv run pytest -q`. Commit:
+- [x] Run them. Expected: the new tests fail.
+- [x] Implement the changes, and update the docstrings that say linked headings are deferred.
+- [x] Run the tests, the task gate and the full `uv run pytest -q`. Commit:
   `feat(writing): freeze linked headings on every surface and warn in verify`.
 
 ## Task 8 — Documentation
@@ -487,10 +487,10 @@ both call that function.
 - out: the docs, with `docgraph check --strict` passing and no new `dangling` issues.
 
 **Steps:**
-- [ ] Write each document from the shipped code, not from the spec. Each issue report gives a
+- [x] Write each document from the shipped code, not from the spec. Each issue report gives a
   failing example input.
-- [ ] Run `docgraph reindex` and `docgraph check --strict`. Expected: no errors.
-- [ ] Commit: `docs(writing): document the writing checker engine`.
+- [x] Run `docgraph reindex` and `docgraph check --strict`. Expected: no errors.
+- [x] Commit: `docs(writing): document the writing checker engine`.
 
 ## After the tasks
 
