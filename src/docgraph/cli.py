@@ -1629,16 +1629,21 @@ def writing_check(
     typer.echo(scan_text(result, file, coverage, markdown_output=format is CheckFormat.markdown))
 
 
-def _session_fail(exc: Exception) -> NoReturn:
-    _fail(" ".join(str(exc).split()), code=2)
+def _session_fail(exc: Exception, unreadable: str) -> NoReturn:
+    """Exit 2 with one sentence. A ValueError already is one; an OS error is not."""
+    if isinstance(exc, ValueError):
+        _fail(" ".join(str(exc).split()), code=2)
+    if isinstance(exc, OSError):
+        _fail(unreadable, code=2)
+    _fail("Git could not be run.", code=2)
 
 
-def _session_fields(session: Session, *, limited: bool) -> dict[str, str]:
+def _session_fields(session: Session) -> dict[str, str]:
     return {
         "session": str(session.directory.resolve()),
         "source": str(session.source),
         "source_sha256": session.source_sha256,
-        "mode": "limited" if limited else "whole",
+        "mode": session.mode,
         "candidate": str(session.candidate.resolve()),
         "brief": str(session.brief.resolve()),
         "session_sha256": session.session_sha256,
@@ -1683,9 +1688,9 @@ def writing_prepare(
             else None,
         )
         written = prepare(file, session, options)
-        fields = _session_fields(written, limited=options.editable_lines is not None)
+        fields = _session_fields(written)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
-        _session_fail(exc)
+        _session_fail(exc, "The file or the session folder could not be read or written.")
     if json_output:
         _echo_json({"schema": "docgraph.writing.session/1", **fields})
         return
@@ -1731,7 +1736,7 @@ def writing_verify_edit(
     try:
         result = verify(session, apply=apply, session_sha256=session_sha256)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
-        _session_fail(exc)
+        _session_fail(exc, "The session folder or the source file could not be read.")
     if json_output:
         _echo_json(_verification_json(result))
     else:
@@ -1759,7 +1764,7 @@ def writing_link_commits(
         )
         preview = preview_links(source, references)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
-        _session_fail(exc)
+        _session_fail(exc, "The file could not be read.")
     typer.echo(preview, nl=False)
 
 

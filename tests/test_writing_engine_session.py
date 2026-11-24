@@ -167,6 +167,21 @@ def _git_repo(path: Path) -> Path:
     return path
 
 
+FIXTURES = Path(__file__).resolve().parent / "fixtures" / "writing"
+
+
+def test_scan_output_unchanged_by_refactor(tmp_path: Path) -> None:
+    """The scan data that scan.json holds matches the checker's golden, plus resolved_references."""
+    doc = tmp_path / "doc.md"
+    doc.write_bytes((FIXTURES / "scan-doc.md").read_bytes())
+    repo = _git_repo(tmp_path / "repo")
+    data = scan_report(
+        doc, "--git-repo", str(repo), "--commit-url-template", "https://example.test/c/{commit}"
+    )
+    rendered = json.dumps(data, ensure_ascii=False, indent=2).replace(str(doc.resolve()), "{DOC}")
+    assert rendered + "\n" == (FIXTURES / "scan-golden.json").read_text(encoding="utf-8")
+
+
 def _prepare(
     source: Path,
     directory: Path,

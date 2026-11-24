@@ -212,36 +212,53 @@ def _walked_markdown(root: Path) -> list[Path]:
     return found
 
 
-def _is_session_folder(directory: Path) -> bool:
-    """Tell whether ``directory`` holds the manifest of a prepared editing session."""
+# What ``prepare`` always writes: the manifest keys, and the files beside it.
+_MANIFEST_KEYS = frozenset(
+    {"schema", "docgraph_version", "source", "source_sha256", "mode", "repo", "offered_links"}
+)
+_SESSION_FILES = ("contract.json", "scan.json", "source.snapshot", "brief.md")
+
+
+def _own_files(directory: Path) -> frozenset[str]:
+    """Name the files a prepared session folder holds as copies, or none.
+
+    A folder qualifies only when its manifest carries every key ``prepare``
+    writes and the files beside it exist. A look-alike manifest hides nothing.
+    """
     try:
         manifest: object = json.loads((directory / "manifest.json").read_bytes())
     except (OSError, ValueError):
-        return False
-    return (
-        is_object(manifest) and manifest.get("schema") == _SESSION_SCHEMA and "source" in manifest
-    )
+        return frozenset()
+    if not is_object(manifest) or manifest.get("schema") != _SESSION_SCHEMA:
+        return frozenset()
+    source = manifest.get("source")
+    if not _MANIFEST_KEYS <= manifest.keys() or not isinstance(source, str):
+        return frozenset()
+    suffix = Path(source).suffix
+    if not all((directory / name).is_file() for name in (*_SESSION_FILES, f"candidate{suffix}")):
+        return frozenset()
+    return frozenset({"brief.md", "source.snapshot", f"candidate{suffix}"})
 
 
 @dataclass
 class _SessionFolders:
-    """Remember which folders of one repo are session folders."""
+    """Tell which files of one repo are copies that a session folder holds."""
 
     root: Path
-    known: dict[Path, bool] = field(default_factory=dict)
+    known: dict[Path, frozenset[str]] = field(default_factory=dict)
 
-    def holds(self, path: Path) -> bool:
-        """Tell whether ``path`` sits under a session folder inside the repo."""
+    def owns(self, path: Path) -> bool:
+        """Tell whether ``path`` is a copy file of a session folder inside the repo.
+
+        Only the session's own files count, not the rest of its folder, and the
+        repo root is never a session folder.
+        """
         directory = path.parent
-        while directory.is_relative_to(self.root):
-            if directory not in self.known:
-                self.known[directory] = _is_session_folder(directory)
-            if self.known[directory]:
-                return True
-            if directory == self.root:
-                break
-            directory = directory.parent
-        return False
+        if directory == self.root or not directory.is_relative_to(self.root):
+            return False
+        if directory not in self.known:
+            self.known[directory] = _own_files(directory)
+        return path.name in self.known[directory]
 
 
 def _label(path: Path, root: Path) -> str:
@@ -263,7 +280,7 @@ def _markdown_sources(
         if resolved == target:
             collector.add(label, _matching_fragments(tokens, path, target, root))
             continue
-        if sessions.holds(resolved):
+        if sessions.owns(resolved):
             # A session's candidate, brief and snapshot copy the document's links.
             continue
         try:
@@ -303,7 +320,7 @@ def _reference_sources(collector: _Collector, root: Path, target: Path, cfg: Con
     for relative in sources:
         if _is_markdown(relative.name):
             continue  # The Markdown reader already read it.
-        if sessions.holds((root / relative).resolve()):
+        if sessions.owns((root / relative).resolve()):
             continue
         label = relative.as_posix()
         # The extractor skips a file it cannot read; open it first so that a

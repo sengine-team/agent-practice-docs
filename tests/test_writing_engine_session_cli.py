@@ -13,7 +13,7 @@ from typer.testing import CliRunner, Result
 
 from docgraph.cli import app
 from docgraph.config import Config
-from docgraph.type_defs import JsonObject, is_list
+from docgraph.type_defs import JsonObject, is_list, is_object
 from docgraph.writing.inbound import linked_headings
 from docgraph.writing.session import session_digest
 from tests.conftest import json_object
@@ -25,7 +25,7 @@ COMMIT_URL = "https://forge.example/repo/commit/{commit}"
 RANGE_URL = "https://forge.example/repo/compare/{base}{operator}{head}"
 DOC = (
     "# Guide\n\n## Install\n\nRun the installer once.\n\n"
-    "## Use\n\nOpen the app. Back to [Install](#install).\n"
+    "## Use\n\nOpen the app.\n\nBack to [Install](#install).\n"
 )
 PROTECT_STEP = ("--protect-lines", "5:5:step")
 
@@ -237,23 +237,89 @@ def test_cli_crlf_document_round_trips(tmp_path: Path) -> None:
     assert b"Run the installer once.\r\n" in doc.read_bytes()
 
 
-def test_session_folder_is_not_a_link_source(tmp_path: Path) -> None:
-    repo = make_git_repo(tmp_path / "repo", {"doc.md": "## Install\n\nRun it.\n"})
-    session = repo / "session"
-    session.mkdir()
-    (session / "candidate.md").write_text("[Install](../doc.md#install)\n", encoding="utf-8")
-    manifest = {"schema": 2, "source": str(repo / "doc.md")}
-    (session / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
-    nested = session / "deeper"
-    nested.mkdir()
-    (nested / "brief.md").write_text("[Install](../../doc.md#install)\n", encoding="utf-8")
-    source = (repo / "doc.md").read_bytes()
-    assert linked_headings(repo / "doc.md", source, repo, Config()).headings == ()
-    # A folder with an older manifest or no source key is an ordinary link source.
-    for stale in ({"schema": 1, "source": "x"}, {"schema": 2}):
-        (session / "manifest.json").write_text(json.dumps(stale), encoding="utf-8")
-        found = linked_headings(repo / "doc.md", source, repo, Config())
-        assert [h.slug for h in found.headings] == ["install"]
+_LINK = "[Install](../doc.md#install)\n"
+
+
+def _fake_session(
+    folder: Path, *, candidate: str = "candidate.md", link: str = _LINK, **overrides: object
+) -> None:
+    """Write a folder that looks like what ``prepare`` leaves, holding link copies."""
+    folder.mkdir(parents=True, exist_ok=True)
+    manifest: dict[str, object] = {
+        "schema": 2,
+        "docgraph_version": "0",
+        "source": "/elsewhere/doc.md",
+        "source_sha256": "0",
+        "mode": "whole",
+        "repo": None,
+        "offered_links": [],
+        **overrides,
+    }
+    (folder / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    for name in ("contract.json", "scan.json", "source.snapshot"):
+        (folder / name).write_text("{}", encoding="utf-8")
+    for name in ("brief.md", candidate):
+        (folder / name).write_text(link, encoding="utf-8")
+
+
+def _slugs(repo: Path) -> list[str]:
+    doc = repo / "doc.md"
+    found = linked_headings(doc, doc.read_bytes(), repo, Config())
+    return [heading.slug for heading in found.headings]
+
+
+def _plain_repo(tmp_path: Path) -> Path:
+    return make_git_repo(tmp_path / "repo", {"doc.md": "## Install\n\nRun it.\n"})
+
+
+def test_session_own_files_are_not_link_sources(tmp_path: Path) -> None:
+    repo = _plain_repo(tmp_path)
+    _fake_session(repo / "session")
+    assert _slugs(repo) == []
+
+
+def test_lookalike_manifest_hides_nothing(tmp_path: Path) -> None:
+    repo = _plain_repo(tmp_path)
+    folder = repo / "session"
+    folder.mkdir()
+    (folder / "manifest.json").write_text('{"schema": 2, "source": "x"}', encoding="utf-8")
+    (folder / "candidate.md").write_text(_LINK, encoding="utf-8")
+    (folder / "notes.md").write_text(_LINK, encoding="utf-8")
+    assert _slugs(repo) == ["install"]
+    # A full manifest still needs the files that prepare writes beside it.
+    _fake_session(folder)
+    (folder / "contract.json").unlink()
+    assert _slugs(repo) == ["install"]
+
+
+def test_older_manifest_hides_nothing(tmp_path: Path) -> None:
+    repo = _plain_repo(tmp_path)
+    _fake_session(repo / "session", schema=1)
+    assert _slugs(repo) == ["install"]
+
+
+def test_session_manifest_at_repo_root_is_ignored(tmp_path: Path) -> None:
+    repo = _plain_repo(tmp_path)
+    _fake_session(repo, link="[Install](doc.md#install)\n")
+    assert _slugs(repo) == ["install"]
+
+
+def test_real_documents_under_a_session_folder_still_link(tmp_path: Path) -> None:
+    repo = _plain_repo(tmp_path)
+    folder = repo / "session"
+    _fake_session(folder)
+    (folder / "notes").mkdir()
+    (folder / "notes" / "real.md").write_text("[Install](../../doc.md#install)\n", "utf-8")
+    assert _slugs(repo) == ["install"]
+    (folder / "notes" / "real.md").unlink()
+    (folder / "sibling.md").write_text("[Install](../doc.md#install)\n", "utf-8")
+    assert _slugs(repo) == ["install"]
+
+
+def test_candidate_suffix_follows_the_source(tmp_path: Path) -> None:
+    repo = _plain_repo(tmp_path)
+    _fake_session(repo / "session", candidate="candidate.markdown", source="/x/doc.markdown")
+    assert _slugs(repo) == []
 
 
 def test_session_folder_inside_repo_is_not_a_link_source(tmp_path: Path) -> None:
@@ -371,12 +437,12 @@ def test_link_commits_preserves_source_bytes_and_is_idempotent(tmp_path: Path) -
 
 
 FAULTS = (
-    "edited-frozen-region",
-    "renamed-linked-heading",
-    "source-changed",
-    "added-code-fence",
-    "copied-frozen-bytes",
-    "unoffered-link",
+    ("edited-frozen-region", "mismatch", "protected region step not found"),
+    ("renamed-linked-heading", "mismatch", "linked heading #install missing"),
+    ("source-changed", "source-changed", "the source changed since prepare"),
+    ("added-code-fence", "mismatch", None),
+    ("copied-frozen-bytes", "indeterminate", "protected region step has 2 copies, was 1"),
+    ("unoffered-link", "mismatch", "was not offered by the brief"),
 )
 
 
@@ -396,7 +462,7 @@ def _fault_workspace(base: Path, *, in_repo: bool) -> Path:
 
 
 def _fault(fault: str, payload: JsonObject, doc: Path) -> str:
-    """Apply one handoff fault and return what the live file must still hold."""
+    """Apply one handoff fault, and only that fault, then return the live text."""
     live = doc.read_text(encoding="utf-8")
     match fault:
         case "edited-frozen-region":
@@ -404,13 +470,13 @@ def _fault(fault: str, payload: JsonObject, doc: Path) -> str:
         case "renamed-linked-heading":
             _edit(payload, "## Install", "## Setup")
         case "source-changed":
-            live = live.replace("Open the app.", "Open the app now.")
+            live = live.replace("Back to", "Return to")
             doc.write_text(live, encoding="utf-8")
-            _edit(payload, "once.", "one time.")
+            _edit(payload, "Open the app.", "Launch the app.")
         case "added-code-fence":
-            _edit(payload, "Open the app.", "Open the app.\n\n```\nrun\n```\n")
+            _edit(payload, "Open the app.\n", "Open the app.\n\n```\nrun\n```\n")
         case "copied-frozen-bytes":
-            _edit(payload, "(#install).\n", "(#install). Run the installer once.\n")
+            _edit(payload, "Open the app.\n", "Open the app. Run the installer once.\n")
         case "unoffered-link":
             _edit(payload, "Open the app.", "[Open the app](https://example.com/elsewhere)")
         case _:
@@ -418,23 +484,39 @@ def _fault(fault: str, payload: JsonObject, doc: Path) -> str:
     return live
 
 
-@pytest.mark.parametrize("fault", FAULTS)
-def test_cli_six_faults_refused(tmp_path: Path, fault: str) -> None:
+def _assert_refused(doc: Path, payload: JsonObject, fault: tuple[str, str, str | None]) -> None:
+    name, status, issue = fault
+    live = _fault(name, payload, doc)
+    data = _verify(payload, "--apply", expected=1)
+    assert data["status"] == status
+    assert data["applied"] is False
+    if issue is not None:
+        assert any(issue in text for text in strings(data["issues"])), data["issues"]
+    else:
+        integrity = data["integrity"]
+        assert is_object(integrity)
+        assert integrity["added"] == ["markdown:fence:1"]
+    assert doc.read_text(encoding="utf-8") == live
+
+
+@pytest.mark.parametrize("fault", FAULTS, ids=[f[0] for f in FAULTS])
+def test_cli_six_faults_refused(tmp_path: Path, fault: tuple[str, str, str | None]) -> None:
     doc = _fault_workspace(tmp_path / "repo", in_repo=True)
-    payload = _prepare(doc, tmp_path / "s", *PROTECT_STEP)
-    live = _fault(fault, payload, doc)
-    data = _verify(payload, "--apply", expected=1)
-    assert data["status"] in {"mismatch", "indeterminate", "source-changed"}
-    assert data["applied"] is False
-    assert doc.read_text(encoding="utf-8") == live
+    _assert_refused(doc, _prepare(doc, tmp_path / "s", *PROTECT_STEP), fault)
 
 
-@pytest.mark.parametrize("fault", FAULTS)
-def test_cli_six_faults_refused_off_repo(tmp_path: Path, fault: str) -> None:
+@pytest.mark.parametrize("fault", FAULTS, ids=[f[0] for f in FAULTS])
+def test_cli_six_faults_refused_off_repo(
+    tmp_path: Path, fault: tuple[str, str, str | None]
+) -> None:
     doc = _fault_workspace(tmp_path / "loose", in_repo=False)
-    payload = _prepare(doc, tmp_path / "s", *PROTECT_STEP)
-    live = _fault(fault, payload, doc)
-    data = _verify(payload, "--apply", expected=1)
-    assert data["status"] in {"mismatch", "indeterminate", "source-changed"}
-    assert data["applied"] is False
-    assert doc.read_text(encoding="utf-8") == live
+    _assert_refused(doc, _prepare(doc, tmp_path / "s", *PROTECT_STEP), fault)
+
+
+def test_cli_missing_session_prints_one_plain_sentence(tmp_path: Path) -> None:
+    missing = tmp_path / "nowhere"
+    result = _run("verify-edit", str(missing), "--session-sha256", "0", expected=2)
+    assert result.stderr.strip() == (
+        "error: The session folder or the source file could not be read."
+    )
+    assert str(tmp_path) not in result.stderr

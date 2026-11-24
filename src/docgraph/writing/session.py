@@ -57,29 +57,32 @@ class FrozenLines:
     line_end: int
 
 
+def _parse_range(start: str, end: str, value: str, expected: str) -> tuple[int, int]:
+    """Read two 1-based line numbers; ``value`` and ``expected`` word the error."""
+    if not (start.isascii() and start.isdigit() and end.isascii() and end.isdigit()):
+        raise ValueError(f"Expected {expected}, got {value!r}.")
+    first, last = int(start), int(end)
+    if first < 1 or last < first:
+        raise ValueError(f"Invalid line range in {value!r}.")
+    return first, last
+
+
 def parse_protect_lines(value: str) -> FrozenLines:
     """Read ``START:END:KEY``; the key may contain colons."""
     start, sep1, rest = value.partition(":")
     end, sep2, key = rest.partition(":")
-    if not (sep1 and sep2 and key) or not (start.isascii() and start.isdigit()):
+    if not (sep1 and sep2 and key):
         raise ValueError(f"Expected START:END:KEY, got {value!r}.")
-    if not (end.isascii() and end.isdigit()):
-        raise ValueError(f"Expected START:END:KEY, got {value!r}.")
-    first, last = int(start), int(end)
-    if first < 1 or last < first:
-        raise ValueError(f"Invalid line range in {value!r}.")
+    first, last = _parse_range(start, end, value, "START:END:KEY")
     return FrozenLines(key, first, last)
 
 
 def parse_editable_lines(value: str) -> tuple[int, int]:
     """Read ``START:END`` as a 1-based inclusive line range."""
     start, sep, end = value.partition(":")
-    if not (sep and start.isascii() and start.isdigit() and end.isascii() and end.isdigit()):
+    if not sep:
         raise ValueError(f"Expected START:END, got {value!r}.")
-    first, last = int(start), int(end)
-    if first < 1 or last < first:
-        raise ValueError(f"Invalid line range in {value!r}.")
-    return first, last
+    return _parse_range(start, end, value, "START:END")
 
 
 def region_lines(regions: Sequence[FrozenRegion]) -> tuple[FrozenLines, ...]:
@@ -162,6 +165,7 @@ class Session:
     brief: Path
     candidate: Path
     session_sha256: str
+    mode: Literal["whole", "limited"] = "whole"
 
 
 MANIFEST_SCHEMA = 2
@@ -271,6 +275,7 @@ def prepare(source: Path, directory: Path, options: PrepareOptions) -> Session:
     brief = render_brief(result.data, contract, source)
     offered = offered_links(decoded_json(result.data), repo)
     candidate = directory / f"candidate{source.suffix}"
+    mode: Literal["whole", "limited"] = "limited" if editable_lines is not None else "whole"
     _open_directory(directory)
     _write(directory / "source.snapshot", data)
     _write(candidate, data)
@@ -284,7 +289,7 @@ def prepare(source: Path, directory: Path, options: PrepareOptions) -> Session:
             "docgraph_version": __version__,
             "source": str(source.resolve()),
             "source_sha256": digest,
-            "mode": "limited" if editable_lines is not None else "whole",
+            "mode": mode,
             "repo": str(repo.resolve()) if repo is not None else None,
             "offered_links": offered,
         },
@@ -299,6 +304,7 @@ def prepare(source: Path, directory: Path, options: PrepareOptions) -> Session:
         directory / "brief.md",
         candidate,
         session_digest(directory),
+        mode,
     )
 
 
