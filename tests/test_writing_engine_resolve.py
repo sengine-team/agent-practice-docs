@@ -268,3 +268,55 @@ def test_prepare_refuses_when_the_repo_cannot_be_listed(tmp_path: Path) -> None:
     (plain / "a.md").write_text("`docs/a.md`\n", encoding="utf-8")
     with pytest.raises(ValueError, match="git"):
         prepare_session(plain / "a.md", tmp_path / "session", "--repo", str(plain))
+
+
+FRAGMENT_DOC = "`owner/repo#123`\n\n`src/run.py#L10`\n"
+
+
+def test_other_fragment_forms_are_not_newly_flagged(tmp_path: Path) -> None:
+    repo = _repo(tmp_path, {"src/run.py": "x = 1\n", "b.md": FRAGMENT_DOC})
+    with_repo = _flagged(_scan(repo, "b.md"))
+    without = _flagged(scan_report(repo / "b.md"))
+    assert "owner/repo#123" not in with_repo + without
+    assert "src/run.py#L10" not in with_repo + without
+
+
+def test_missing_heading_in_existing_markdown_is_flagged_only_with_a_repo(
+    tmp_path: Path,
+) -> None:
+    repo = _repo(tmp_path, {"docs/a.md": "# A\n", "b.md": "`docs/a.md#missing`\n"})
+    assert _flagged(_scan(repo, "b.md")) == ["docs/a.md#missing"]
+    assert _flagged(scan_report(repo / "b.md")) == []
+
+
+def test_tracked_folder_path_gets_an_offer(tmp_path: Path) -> None:
+    repo = _repo(tmp_path, {"docs/sub/x.md": "# X\n", "b.md": "`docs/sub`\n"})
+    data = _scan(repo, "b.md")
+    assert _flagged(data) == []
+    assert _offers(data) == ["docs/sub"]
+
+
+def test_verify_final_scan_resolves_paths(tmp_path: Path) -> None:
+    files = {"docs/a.md": "# A\n", "b.md": "# B\n\n`docs/a.md`\n\nRun it once.\n"}
+    repo = _repo(tmp_path, files)
+    session = _session(repo, "b.md", tmp_path)
+    _edit(session, "Run it once.", "Run it one time.")
+    result = verify_session(session.directory, session.session_sha256)
+    assert result.status == "pass"
+    assert result.advisories == 0
+
+
+def test_prepare_refuses_when_only_path_listing_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = _repo(tmp_path, {"b.md": "# B\n\nText.\n"})
+
+    def fail(root: Path, *args: str) -> set[str]:
+        raise resolve.RepoUnavailableError(f"cannot list {root} {args}")
+
+    monkeypatch.setattr(resolve, "_listed", fail)
+    with pytest.raises(ValueError, match="cannot list"):
+        prepare_session(repo / "b.md", tmp_path / "session", "--repo", str(repo))
+    assert not (tmp_path / "session").exists()
+    data = _scan(repo, "b.md")
+    assert data["coverage"] == "partial"

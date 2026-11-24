@@ -176,6 +176,8 @@ class CheckOptions:
     links: GitLinks = GitLinks()
     profile: Path | None = None
     definition_sources: tuple[Path, ...] = ()
+    # Re-raise a repo that cannot be listed instead of scanning document-only.
+    strict: bool = False
 
 
 @dataclass(frozen=True)
@@ -204,8 +206,10 @@ def scan_document(
     path_issue: str | None = None
     if repo is not None:
         try:
-            paths = repo_paths(repo, file)
+            paths = repo_paths(repo, file, repo_config(repo).mode)
         except RepoUnavailableError as exc:
+            if options.strict:
+                raise
             # The scan is advisory: check the document alone and say so.
             path_issue = f"paths could not be checked: {exc}"
         # The repository's own dependencies are names, not plan IDs.

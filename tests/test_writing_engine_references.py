@@ -57,7 +57,6 @@ def test_paths_still_need_context_without_a_repository(tmp_path: Path) -> None:
     doc.write_text(PATH_DOC, encoding="utf-8")
     assert _flagged(doc) == [
         "docs/issues/README.md",
-        "issues/README.md#open-issues",
         "/src/index.ts",
         "docs/missing.md",
         "docs/scratch.md",

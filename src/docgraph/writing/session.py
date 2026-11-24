@@ -6,7 +6,7 @@ import json
 import subprocess
 import tempfile
 from collections import Counter
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from hashlib import sha256
 from itertools import pairwise
 from pathlib import Path
@@ -250,7 +250,7 @@ def prepare(source: Path, directory: Path, options: PrepareOptions) -> Session:
             source,
             data,
             staged,
-            check,
+            replace(check, strict=True),
         )
     brief = render_brief(result.data, contract, source)
     offered = offered_links(decoded_json(result.data), repo)
@@ -539,14 +539,15 @@ def _status(
 
 
 def _final_scan(
-    directory: Path, path: Path, candidate: bytes, contract: Path
+    directory: Path, loaded: _Loaded, candidate: bytes, contract: Path
 ) -> tuple[int | None, list[str]]:
     try:
+        # Scan the candidate as the source document, so paths resolve as in check.
         result = scan_document(
-            path,
+            loaded.source,
             candidate,
             contract,
-            CheckOptions(),
+            CheckOptions(repo=loaded.repo, strict=True),
         )
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         _write_json(directory / "final-scan.json", {"error": str(exc)})
@@ -631,7 +632,7 @@ def verify(directory: Path, *, apply: bool, session_sha256: str) -> Verification
     _write_json(contract, mapping.contract)
     report, compare_issues = _integrity(loaded, checked, mapping)
     status = _status(source_issues, mapping, report, links.issues)
-    advisories, scan_issues = _final_scan(directory, path, checked, contract)
+    advisories, scan_issues = _final_scan(directory, loaded, checked, contract)
     applied = False
     apply_issues: list[str] = []
     if apply and status == "pass":

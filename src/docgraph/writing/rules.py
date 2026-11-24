@@ -25,6 +25,10 @@ class PathResolver(Protocol):
 
     def resolves(self, value: str) -> bool: ...
 
+    def missing_heading(self, value: str) -> bool:
+        """Say whether ``value`` is ``path#slug`` for a Markdown file that lacks that heading."""
+        ...
+
 
 _WORD = re.compile(r"\d+(?:\.\d+)+|[^\W_]+(?:[\u2019'\-][^\W_]+)*")
 _STOP = re.compile(r"[.!?]+[\"'\u201d\u2019)*_]*(?=[\s\x00]|$)")
@@ -184,10 +188,7 @@ _PLAN_LABELS = frozenset(
 # short ID, as in PHASE_2 or D5_2.
 _ID_SEGMENT = re.compile(r"[0-9]+|(?=[A-Z0-9]{2,3}\Z)[A-Z]+[0-9]+")
 _HASH_RANGE = re.compile(r"[a-fA-F0-9]{7,64}\.{2,3}[a-fA-F0-9]{7,64}")
-# A path may end in a heading fragment, such as ``docs/a.md#steps``.
-_REFERENCE_TARGET = re.compile(
-    r"(?:https?://[^\s]+|--[a-zA-Z][\w-]*|/?(?:[\w.~+-]+/)+[\w.~+-]+(?:#[\w.~%+-]+)?)"
-)
+_REFERENCE_TARGET = re.compile(r"(?:https?://[^\s]+|--[a-zA-Z][\w-]*|/?(?:[\w.~+-]+/)+[\w.~+-]+)")
 _CONTEXT_FILLER = _ID_REFERENCE_WORDS | frozenset(
     {
         "a",
@@ -431,7 +432,9 @@ def _reference_needs_context(
     elif is_identity:
         if profile.plan_id_prefixes is not None:
             return False
-    elif _REFERENCE_TARGET.fullmatch(value) is None:
+    elif _REFERENCE_TARGET.fullmatch(value) is None and not (
+        paths is not None and paths.missing_heading(value)
+    ):
         return False
     start, end = reference.syntax_span
     if _has_technical_label(block, start, end, value):

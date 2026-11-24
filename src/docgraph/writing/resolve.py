@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import os
 import posixpath
 import re
 import subprocess
 from dataclasses import asdict, dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING, Final
 from urllib.parse import quote, unquote
 
@@ -13,8 +15,6 @@ from docgraph.writing.inbound import heading_slugs
 from docgraph.writing.rules import location
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from docgraph.writing.scope import Block, ProseScope
 
 # The one place the untracked-file policy lives. An untracked file may never be
@@ -61,6 +61,19 @@ def _listed(root: Path, *args: str) -> set[str]:
         for item in result.stdout.split(b"\0")
         if item
     }
+
+
+def _walked(root: Path) -> set[str]:
+    """List every file under ``root`` without Git, for a repo in filesystem mode."""
+    errors: list[OSError] = []
+    found: set[str] = set()
+    for directory, subdirectories, names in os.walk(root, onerror=errors.append):
+        subdirectories[:] = [name for name in subdirectories if name != ".git"]
+        base = Path(directory).relative_to(root)
+        found.update((base / name).as_posix() for name in names)
+    if errors:
+        raise RepoUnavailableError(f"Could not list the repo's files: {errors[0]}")
+    return found
 
 
 def _with_folders(names: set[str]) -> set[str]:
@@ -113,19 +126,38 @@ class RepoPaths:
             return None
         return Target(found[0], slug, found[1]) if slug in slugs else None
 
+    def missing_heading(self, value: str) -> bool:
+        """Say whether ``value`` is ``path#slug`` for a repo Markdown file lacking that heading."""
+        written, hash_mark, fragment = value.partition("#")
+        found = self._lookup(written) if hash_mark else None
+        slug = unquote(fragment)
+        if found is None or not slug or not found[0].endswith(_MARKDOWN_SUFFIXES):
+            return False
+        try:
+            slugs = heading_slugs((self._root / found[0]).read_bytes())
+        except (OSError, ValueError):
+            return False
+        return slug not in slugs
+
     def resolves(self, value: str) -> bool:
         """Say whether ``value`` names a file, folder or heading in the repo."""
         return self.target(value) is not None
 
 
-def repo_paths(repo: Path, file: Path) -> RepoPaths:
-    """List the repo's tracked and untracked, unignored paths as seen from ``file``."""
+def repo_paths(repo: Path, file: Path, mode: str = "git") -> RepoPaths:
+    """List the repo's tracked and untracked, unignored paths as seen from ``file``.
+
+    In ``"fs"`` mode there is no Git, so every file under the repo counts as tracked.
+    """
     root = repo.resolve()
     folder = file.resolve().parent
     if not folder.is_relative_to(root):
         raise ValueError("The target document is outside the supplied repository.")
-    tracked = _listed(root, "--cached")
-    untracked = _listed(root, "--others", "--exclude-standard")
+    if mode == "fs":
+        tracked, untracked = _walked(root), set[str]()
+    else:
+        tracked = _listed(root, "--cached")
+        untracked = _listed(root, "--others", "--exclude-standard")
     return RepoPaths(root, folder.relative_to(root).as_posix(), tracked, untracked)
 
 
