@@ -7,6 +7,7 @@ import pytest
 from typer.testing import CliRunner
 
 import docgraph.cli as cli_module
+import docgraph.writing.inbound as inbound_module
 import docgraph.writing.payload as payload_module
 from docgraph.cli import app
 from docgraph.writing.inbound import InboundUnavailableError
@@ -394,7 +395,7 @@ def test_verify_unlistable_repo_adds_note_not_failure(
     repo, base = _renamed_repo(tmp_path)
     args = ["writing", "verify", "--base", base, "--repo", str(repo), "--json"]
     normal = runner.invoke(app, args)
-    monkeypatch.setattr(cli_module, "inbound_fragments", _unlistable)
+    monkeypatch.setattr(cli_module, "inbound_fragment_map", _unlistable)
     result = runner.invoke(app, args)
     assert result.exit_code == normal.exit_code == 0, result.output
     payload = json_object(json.loads(result.output))
@@ -532,3 +533,50 @@ def test_frozen_regions_accepts_what_the_base_accepted(tmp_path: Path, target: b
     linked = [json_object(r) for r in regions if json_object(r)["kind"] == "linked_heading"]
     assert [r["slug"] for r in linked] == ["steps"]
     assert [r["linked_from"] for r in linked] == [["docs/source.md"]]
+
+
+def test_verify_lists_the_repo_once_for_all_touched_documents(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _linked_repo(repo, _LINKED_TARGET, "See [steps](target.md#steps).\n")
+    (repo / "docs" / "other.md").write_text("# Other\n\n## Use\n\nGo.\n", encoding="utf-8")
+    (repo / "docs" / "index.md").write_text("[use](other.md#use)\n", encoding="utf-8")
+    git_run(repo, "add", "-A")
+    git_run(repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-m", "more")
+    base = _head(repo)
+    (repo / "docs" / "target.md").write_text(
+        _LINKED_TARGET.replace("## Steps", "## Procedure"), encoding="utf-8"
+    )
+    (repo / "docs" / "other.md").write_text("# Other\n\n## Usage\n\nGo.\n", encoding="utf-8")
+    listings: list[Path] = []
+    real = inbound_module.discover_reference_sources
+
+    def counting(
+        repo_root: Path,
+        mode: str,
+        reference_include: list[str],
+        reference_exclude: list[str],
+        *,
+        include_untracked: bool = False,
+    ) -> list[Path]:
+        listings.append(repo_root)
+        return real(
+            repo_root,
+            mode,
+            reference_include,
+            reference_exclude,
+            include_untracked=include_untracked,
+        )
+
+    monkeypatch.setattr(inbound_module, "discover_reference_sources", counting)
+    result = runner.invoke(
+        app, ["writing", "verify", "--base", base, "--repo", str(repo), "--json"]
+    )
+    assert result.exit_code == 0, result.output
+    assert json_object(json.loads(result.output))["warnings"] == [
+        {"path": "docs/other.md", "kind": "linked_heading", "slug": "use", "status": "removed"},
+        {"path": "docs/target.md", "kind": "linked_heading", "slug": "steps", "status": "removed"},
+    ]
+    assert len(listings) == 1

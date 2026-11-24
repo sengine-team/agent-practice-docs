@@ -75,7 +75,7 @@ from docgraph.writing.payload import (
 from docgraph.writing.inbound import (
     InboundUnavailableError,
     heading_slugs,
-    inbound_fragments,
+    inbound_fragment_map,
     link_source_paths,
 )
 from docgraph.writing.session import (
@@ -1867,19 +1867,25 @@ def _heading_line(text: str, line: int) -> str:
     return re.sub(r"\r\n|\r", "\n", text).split("\n")[line - 1]
 
 
+def _repo_key(repo_root: Path, rel: str) -> str:
+    """Return ``rel`` as ``inbound_fragment_map`` keys it: resolved, repo-relative."""
+    path = (repo_root / rel).resolve()
+    root = repo_root.resolve()
+    return path.relative_to(root).as_posix() if path.is_relative_to(root) else rel
+
+
 def _linked_heading_warnings(
-    repo_root: Path, cfg: Config, rel: str, base_text: str, head_text: str
+    linked: frozenset[str], rel: str, base_text: str, head_text: str
 ) -> list[JsonObject]:
     """Report headings that links in the working tree name, but that head renamed or removed.
 
-    The linked slugs come from the current working tree only, including the head
-    version of this document's own links; the base text is never scanned for
-    links. A linked slug that was a heading at the base and is missing or changed
-    in head is reported. Raises InboundUnavailableError when the repo cannot be
-    listed, and ValueError when the document cannot be read.
+    ``linked`` holds the fragments that links in the current working tree name
+    in this document, including the head version of its own links; the base
+    text is never scanned for links. A linked slug that was a heading at the
+    base and is missing or changed in head is reported. Raises ValueError when
+    the document cannot be read.
     """
     head_bytes = head_text.encode("utf-8", errors="surrogateescape")
-    linked = inbound_fragments(repo_root / rel, head_bytes, repo_root, cfg)
     base_lines = heading_slugs(base_text.encode("utf-8", errors="surrogateescape"))
     head_lines = heading_slugs(head_bytes)
     found: list[JsonObject] = []
@@ -1946,6 +1952,8 @@ def writing_verify(
     warnings: list[JsonObject] = []
     warnings_note: str | None = None
     repo_unlistable = False
+    # Every link source is read once, on the first document that needs it.
+    fragment_map: dict[str, frozenset[str]] | None = None
     for rel in sorted(touched_md(repo_root, effective_base)):
         base_text = _git_show(repo_root, effective_base, rel)
         if base_text is None:
@@ -1970,7 +1978,10 @@ def writing_verify(
                 added.append({"path": rel, "kind": kind, "slug": slug, "status": "added"})
         if not repo_unlistable:
             try:
-                warnings.extend(_linked_heading_warnings(repo_root, cfg, rel, base_text, head_text))
+                if fragment_map is None:
+                    fragment_map = inbound_fragment_map(repo_root, cfg)
+                linked = fragment_map.get(_repo_key(repo_root, rel), frozenset())
+                warnings.extend(_linked_heading_warnings(linked, rel, base_text, head_text))
             except InboundUnavailableError:
                 warnings = []
                 repo_unlistable = True

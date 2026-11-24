@@ -138,10 +138,9 @@ def _headings(tokens: list[Token]) -> dict[str, int]:
     return headings
 
 
-def _matching_fragments(
-    tokens: list[Token], source: Path, target: Path, repo: Path | None
-) -> set[str]:
-    fragments: set[str] = set()
+def _fragment_links(tokens: list[Token], source: Path, repo: Path | None) -> list[tuple[Path, str]]:
+    """List each link with a fragment as its resolved destination and decoded fragment."""
+    links: list[tuple[Path, str]] = []
     for href in _destinations(tokens):
         if "#" not in href:
             continue
@@ -154,9 +153,29 @@ def _matching_fragments(
             destination = repo / unquote(parts.path).lstrip("/")
         else:
             destination = source.parent / unquote(parts.path) if parts.path else source
-        if destination.resolve() == target:
-            fragments.add(unquote(parts.fragment))
-    return fragments
+        links.append((destination.resolve(), unquote(parts.fragment)))
+    return links
+
+
+# A link's repo-relative destination and its decoded fragment.
+type _Link = tuple[str, str]
+
+
+@dataclass(frozen=True)
+class _SourceLinks:
+    """One link source: its label and links, or the issue that kept it from counting."""
+
+    label: str
+    links: tuple[_Link, ...] = ()
+    issue: str | None = None
+
+
+def _repo_links(tokens: list[Token], source: Path, root: Path) -> tuple[_Link, ...]:
+    return tuple(
+        (destination.relative_to(root).as_posix(), fragment)
+        for destination, fragment in _fragment_links(tokens, source, root)
+        if destination.is_relative_to(root)
+    )
 
 
 @dataclass
@@ -298,25 +317,28 @@ def _label(path: Path, root: Path) -> str:
 
 
 def _markdown_sources(
-    collector: _Collector,
     root: Path,
-    target: Path,
-    tokens: list[Token],
     mode: str,
     declared: frozenset[Path],
-) -> None:
+    own: tuple[Path, list[Token]] | None,
+) -> list[_SourceLinks]:
+    """Read every Markdown link source; ``own`` gives a target's bytes as tokens."""
     files = set(_git_markdown(root) if mode == "git" else _walked_markdown(root))
     files.update(declared)
-    files.add(target)
+    if own is not None:
+        files.add(own[0])
     sessions = _SessionFolders(root)
+    found: list[_SourceLinks] = []
     for path in sorted(files):
         label = _label(path, root)
         resolved = path.resolve()
         if not resolved.is_relative_to(root):
-            collector.issues.append(f"{label}: backlink source is outside the repository.")
+            found.append(
+                _SourceLinks(label, issue=f"{label}: backlink source is outside the repository.")
+            )
             continue
-        if resolved == target:
-            collector.add(label, _matching_fragments(tokens, path, target, root))
+        if own is not None and resolved == own[0]:
+            found.append(_SourceLinks(label, _repo_links(own[1], path, root)))
             continue
         if path not in declared and sessions.owns(resolved):
             # A session's candidate and brief copy the document's links.
@@ -326,7 +348,9 @@ def _markdown_sources(
         except FileNotFoundError:
             if path in declared:
                 # A declared source that is gone changes what was checked.
-                collector.issues.append(f"{label}: declared link source is missing.")
+                found.append(
+                    _SourceLinks(label, issue=f"{label}: declared link source is missing.")
+                )
             # Git still lists a tracked file deleted from the working tree.
             continue
         except OSError as exc:
@@ -334,13 +358,15 @@ def _markdown_sources(
         try:
             source_tokens = _tokens(data)
         except ValueError as exc:
-            collector.issues.append(f"{label}: could not inspect backlink source ({exc}).")
+            issue = f"{label}: could not inspect backlink source ({exc})."
+            found.append(_SourceLinks(label, issue=issue))
             continue
-        collector.add(label, _matching_fragments(source_tokens, path, target, root))
+        found.append(_SourceLinks(label, _repo_links(source_tokens, path, root)))
+    return found
 
 
-def _reference_sources(collector: _Collector, root: Path, target: Path, cfg: Config) -> None:
-    target_path = target.relative_to(root).as_posix()
+def _reference_sources(root: Path, cfg: Config) -> list[_SourceLinks]:
+    """Read every non-Markdown reference source the config selects."""
     try:
         sources = discover_reference_sources(
             root,
@@ -358,6 +384,7 @@ def _reference_sources(collector: _Collector, root: Path, target: Path, cfg: Con
             f"Could not list the repo's reference sources: {exc}"
         ) from exc
     sessions = _SessionFolders(root)
+    found: list[_SourceLinks] = []
     for relative in sources:
         if _is_markdown(relative.name):
             continue  # The Markdown reader already read it.
@@ -373,14 +400,30 @@ def _reference_sources(collector: _Collector, root: Path, target: Path, cfg: Con
             continue
         except OSError as exc:
             raise InboundUnavailableError(f"Could not read {label}: {exc}") from exc
-        collector.add(
-            label,
-            (
-                unquote(mention.anchor)
-                for mention in scan_reference_source(root, label)
-                if mention.anchor and posixpath.normpath(unquote(mention.dst)) == target_path
-            ),
+        links = tuple(
+            (posixpath.normpath(unquote(mention.dst)), unquote(mention.anchor))
+            for mention in scan_reference_source(root, label)
+            if mention.anchor
         )
+        found.append(_SourceLinks(label, links))
+    return found
+
+
+def _link_sources(
+    root: Path,
+    cfg: Config,
+    declared: frozenset[Path],
+    own: tuple[Path, list[Token]] | None = None,
+) -> list[_SourceLinks]:
+    """Read every link source of the repo once, in a fixed order.
+
+    ``linked_headings`` and ``inbound_fragment_map`` both build on this one
+    pass, so they cannot disagree about which links exist.
+    """
+    return [
+        *_markdown_sources(root, cfg.mode, declared, own),
+        *_reference_sources(root, cfg),
+    ]
 
 
 def _collect(
@@ -398,14 +441,18 @@ def _collect(
     if repo is None:
         if link_sources:
             raise ValueError("Link sources need a repo.")
-        collector.add(target.name, _matching_fragments(tokens, target, target, None))
+        self_links = _fragment_links(tokens, target, None)
+        collector.add(target.name, (fragment for path, fragment in self_links if path == target))
         return collector
     root = repo.resolve()
     if not target.is_relative_to(root):
         raise ValueError("The target document is outside the supplied repository.")
-    declared = frozenset(link_sources)
-    _markdown_sources(collector, root, target, tokens, cfg.mode, declared)
-    _reference_sources(collector, root, target, cfg)
+    key = target.relative_to(root).as_posix()
+    for found in _link_sources(root, cfg, frozenset(link_sources), (target, tokens)):
+        if found.issue is not None:
+            collector.issues.append(found.issue)
+        else:
+            collector.add(found.label, (frag for dest, frag in found.links if dest == key))
     return collector
 
 
@@ -445,6 +492,23 @@ def inbound_fragments(
     no heading of ``source`` is included. Raises as ``linked_headings`` does.
     """
     return frozenset(_collect(file, source, repo, cfg, link_sources=link_sources).fragments)
+
+
+def inbound_fragment_map(
+    repo: Path, cfg: Config, *, link_sources: Sequence[Path] = ()
+) -> dict[str, frozenset[str]]:
+    """Map each repo-relative document path to every fragment a link source names in it.
+
+    It reads every link source once, from the working tree, in the same pass
+    ``linked_headings`` uses, so looking a document up here gives what
+    ``inbound_fragments`` gives for its bytes on disk. Raises
+    InboundUnavailableError when the repo's files cannot be listed or read.
+    """
+    found: dict[str, set[str]] = {}
+    for source in _link_sources(repo.resolve(), cfg, frozenset(link_sources)):
+        for destination, fragment in source.links:
+            found.setdefault(destination, set()).add(fragment)
+    return {destination: frozenset(fragments) for destination, fragments in found.items()}
 
 
 def link_source_paths(repo: Path | None, values: Sequence[Path]) -> tuple[Path, ...]:

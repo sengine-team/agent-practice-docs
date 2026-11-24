@@ -15,6 +15,7 @@ from docgraph.writing.inbound import (
     InboundLinks,
     InboundUnavailableError,
     LinkedHeading,
+    inbound_fragment_map,
     inbound_fragments,
     linked_headings,
 )
@@ -257,3 +258,25 @@ def test_missing_declared_link_source_is_an_issue(tmp_path: Path) -> None:
     found = linked_headings(doc, doc.read_bytes(), repo, Config(), link_sources=(gone,))
     assert found.headings == ()
     assert found.issues == ("generated.md: declared link source is missing.",)
+
+
+def test_fragment_map_agrees_with_inbound_fragments(tmp_path: Path) -> None:
+    repo = _git_repo(tmp_path / "repo")
+    files = {
+        "doc.md": STEPS_DOC + "\nBack to [steps](#steps) and [gone](#gone).\n",
+        "guide.markdown": '<a href="doc.md#use">use</a> and [x](sub/page.md#top)\n',
+        "sub/page.md": "# Top\n\n[up](../doc.md#steps) [abs](/doc.md#caf%C3%A9)\n",
+        "tool.py": '"""See docs: doc.md#use and sub/page.md#top."""\n',
+        "generated.md": "[ignored](doc.md#ignored)\n",
+        ".gitignore": "generated.md\n",
+    }
+    for name, text in files.items():
+        (repo / name).parent.mkdir(parents=True, exist_ok=True)
+        (repo / name).write_text(text, encoding="utf-8")
+    declared = (repo.resolve() / "generated.md",)
+    found = inbound_fragment_map(repo, Config(), link_sources=declared)
+    for name in ("doc.md", "guide.markdown", "sub/page.md"):
+        path = repo / name
+        expected = inbound_fragments(path, path.read_bytes(), repo, Config(), link_sources=declared)
+        assert found.get(name, frozenset()) == expected, name
+    assert found["doc.md"] == {"steps", "gone", "use", "café", "ignored"}
