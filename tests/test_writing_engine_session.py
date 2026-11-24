@@ -1110,7 +1110,7 @@ def test_failed_verify_clears_previous_outputs(tmp_path: Path) -> None:
     session = _link_session(tmp_path)
     _edit(session, "F9", F9_LINK)
     digest = session.session_sha256
-    assert verify_session(session.directory, digest).status == ("pass")
+    assert verify_session(session.directory, digest).status == "pass"
     outputs = ("verification.json", "final-scan.json", "candidate.unwrapped")
     assert all((session.directory / name).exists() for name in outputs)
     session.snapshot.write_text("# Other\n", encoding="utf-8")

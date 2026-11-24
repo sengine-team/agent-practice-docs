@@ -29,8 +29,8 @@ if TYPE_CHECKING:
 
     from docgraph.writing.definitions import ReferenceGroup
     from docgraph.writing.git_links import GitReference
-    from docgraph.writing.rules import RuleProfile, ScanReport
-    from docgraph.writing.scope import ProseScope, ScopeContract, Span
+    from docgraph.writing.rules import ScanReport
+    from docgraph.writing.scope import ProseScope, Span
 
 
 def read_json(path: Path) -> dict[str, object]:
@@ -58,7 +58,6 @@ def _strings(value: object) -> tuple[str, ...]:
 
 
 def load_contract(path: Path | None, source: bytes) -> ScopeContract:
-
     if path is None:
         return ScopeContract()
     return contract_from_data(read_json(path), source)
@@ -97,7 +96,6 @@ def contract_from_data(data: dict[str, object], source: bytes) -> ScopeContract:
 
 
 def load_profile(path: Path | None) -> RuleProfile:
-
     defaults = RuleProfile()
     if path is None:
         return defaults
@@ -189,7 +187,6 @@ def draft_scope(
 def inspect_git(
     scope: ProseScope, git_repo: Path | None, links: GitLinks
 ) -> tuple[GitReference, ...]:
-
     if git_repo is None:
         if links.commit or links.compare:
             raise ValueError("Git link templates require --git-repo.")
