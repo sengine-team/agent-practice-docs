@@ -96,6 +96,27 @@ def _tokens(source: bytes) -> list[Token]:
     return markdown().parse(doc)
 
 
+def _lenient_tokens(source: bytes) -> list[Token]:
+    """Parse ``source`` like ``_tokens``, but accept what it refuses.
+
+    Invalid UTF-8 decodes with surrogateescape, and a leading ``---`` that never
+    closes is not frontmatter, as ``compute_frozen_regions`` reads it. A file
+    ``_tokens`` accepts parses the same way here.
+    """
+    try:
+        return _tokens(source)
+    except ValueError:
+        pass
+    text = re.sub(r"\r\n|\r", "\n", source.decode("utf-8", "surrogateescape"))
+    lines = text.split("\n")
+    doc = text.removeprefix("\ufeff")
+    if lines[0].lstrip("\ufeff") == "---":
+        end = next((i for i, line in enumerate(lines[1:], 1) if line in ("---", "...")), None)
+        if end is not None:
+            doc = "\n" * (end + 1) + "\n".join(lines[end + 1 :])
+    return markdown().parse(doc)
+
+
 def _headings(tokens: list[Token]) -> dict[str, int]:
     counts: Counter[str] = Counter()
     headings: dict[str, int] = {}
@@ -353,9 +374,11 @@ def _reference_sources(collector: _Collector, root: Path, target: Path, cfg: Con
         )
 
 
-def _collect(file: Path, source: bytes, repo: Path | None, cfg: Config) -> _Collector:
+def _collect(
+    file: Path, source: bytes, repo: Path | None, cfg: Config, *, lenient: bool = False
+) -> _Collector:
     target = file.resolve()
-    tokens = _tokens(source)
+    tokens = _lenient_tokens(source) if lenient else _tokens(source)
     collector = _Collector(_headings(tokens))
     if repo is None:
         collector.add(target.name, _matching_fragments(tokens, target, target, None))
@@ -368,15 +391,18 @@ def _collect(file: Path, source: bytes, repo: Path | None, cfg: Config) -> _Coll
     return collector
 
 
-def linked_headings(file: Path, source: bytes, repo: Path | None, cfg: Config) -> InboundLinks:
+def linked_headings(
+    file: Path, source: bytes, repo: Path | None, cfg: Config, *, lenient: bool = False
+) -> InboundLinks:
     """Return the headings of ``file`` that any link source names by fragment.
 
     ``source`` holds the document's bytes; the document is never read from disk.
     With no repo only the document's own links count, since no other source can
     be found. Raises InboundUnavailableError when the repo's files cannot be
-    listed or read.
+    listed or read. ``lenient`` reads a document that is not valid UTF-8 or has
+    an unclosed leading ``---`` instead of raising ValueError for it.
     """
-    return _collect(file, source, repo, cfg).result()
+    return _collect(file, source, repo, cfg, lenient=lenient).result()
 
 
 def inbound_fragments(file: Path, source: bytes, repo: Path | None, cfg: Config) -> frozenset[str]:

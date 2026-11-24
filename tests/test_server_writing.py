@@ -380,3 +380,28 @@ def test_frozen_regions_tool_unlistable_repo_error_is_path_free(
     message = str(caught.value)
     assert "could not list the repository's documents for linked headings" in message
     assert str(repo) not in message
+
+
+_LENIENT_TARGETS = {
+    "unclosed-frontmatter": b"---\ntitle: x\n\n# Target\n\n## Steps\n\nDo it.\n",
+    "invalid-utf8": b"# Target\n\n## Steps\n\nDo it \xff.\n",
+}
+
+
+@pytest.mark.parametrize("target", _LENIENT_TARGETS.values(), ids=_LENIENT_TARGETS.keys())
+def test_frozen_regions_tool_accepts_what_the_base_accepted(tmp_path: Path, target: bytes) -> None:
+    repo = make_git_repo(tmp_path, _LINKED_FILES)
+    (repo / "docs" / "target.md").write_bytes(target)
+    payload = _tool_object(
+        asyncio.run(
+            build_server(repo).call_tool(
+                "docgraph_writing_frozen_regions",
+                {"repo": str(repo), "file": "docs/target.md"},
+            )
+        )
+    )
+    regions = payload["regions"]
+    assert isinstance(regions, list)
+    linked = [json_object(r) for r in regions if json_object(r)["kind"] == "linked_heading"]
+    assert [r["slug"] for r in linked] == ["steps"]
+    assert [r["linked_from"] for r in linked] == [["docs/source.md"]]

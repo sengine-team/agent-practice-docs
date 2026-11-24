@@ -154,13 +154,15 @@ def file_frozen_regions(repo: Path, cfg: Config, path: Path) -> list[FrozenRegio
     """Return the frozen regions of ``path``, including its linked headings.
 
     Inbound links come from the repo's working tree. A file outside the repo is
-    read with only its own links. Raises ValueError when the repo cannot be listed.
+    read with only its own links. Like ``compute_frozen_regions``, it accepts a
+    file that is not valid UTF-8 or has an unclosed leading ``---``. Raises
+    ValueError when the repo cannot be listed.
     """
     source = path.read_bytes()
     root = repo.resolve()
     scope = root if path.resolve().is_relative_to(root) else None
     try:
-        inbound = linked_headings(path, source, scope, cfg)
+        inbound = linked_headings(path, source, scope, cfg, lenient=True)
     except InboundUnavailableError as exc:
         raise ValueError("could not list the repository's documents for linked headings") from exc
     return compute_frozen_regions(

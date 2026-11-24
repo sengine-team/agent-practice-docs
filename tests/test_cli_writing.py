@@ -506,3 +506,29 @@ def test_verify_unexpected_warning_error_is_a_note(
     assert payload["warnings"] == []
     assert "IndexError" in str(payload["warnings_note"])
     assert "/secret" not in result.output
+
+
+# Files the base revision's frozen-regions accepted: an unclosed leading fence
+# and invalid UTF-8. The linked heading must still be found in both.
+_LENIENT_TARGETS = {
+    "unclosed-frontmatter": b"---\ntitle: x\n\n# Target\n\n## Steps\n\nDo it.\n",
+    "invalid-utf8": b"# Target\n\n## Steps\n\nDo it \xff.\n",
+}
+
+
+@pytest.mark.parametrize("target", _LENIENT_TARGETS.values(), ids=_LENIENT_TARGETS.keys())
+def test_frozen_regions_accepts_what_the_base_accepted(tmp_path: Path, target: bytes) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _linked_repo(repo, _LINKED_TARGET, "See [steps](target.md#steps).\n")
+    (repo / "docs" / "target.md").write_bytes(target)
+    result = runner.invoke(
+        app,
+        ["writing", "frozen-regions", "docs/target.md", "--repo", str(repo), "--json"],
+    )
+    assert result.exit_code == 0, result.output
+    regions = json_object(json.loads(result.output))["regions"]
+    assert isinstance(regions, list)
+    linked = [json_object(r) for r in regions if json_object(r)["kind"] == "linked_heading"]
+    assert [r["slug"] for r in linked] == ["steps"]
+    assert [r["linked_from"] for r in linked] == [["docs/source.md"]]
