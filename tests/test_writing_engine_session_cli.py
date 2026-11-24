@@ -1,0 +1,440 @@
+"""Exercise ``docgraph writing prepare``, ``verify-edit`` and ``link-commits`` end to end."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner, Result
+
+from docgraph.cli import app
+from docgraph.config import Config
+from docgraph.type_defs import JsonObject, is_list
+from docgraph.writing.inbound import linked_headings
+from docgraph.writing.session import session_digest
+from tests.conftest import json_object
+from tests.conftest import make_git_repo as _make_git_repo
+
+runner = CliRunner()
+
+COMMIT_URL = "https://forge.example/repo/commit/{commit}"
+RANGE_URL = "https://forge.example/repo/compare/{base}{operator}{head}"
+DOC = (
+    "# Guide\n\n## Install\n\nRun the installer once.\n\n"
+    "## Use\n\nOpen the app. Back to [Install](#install).\n"
+)
+PROTECT_STEP = ("--protect-lines", "5:5:step")
+
+
+def make_git_repo(root: Path, files: dict[str, str]) -> Path:
+    root.mkdir(parents=True)
+    return _make_git_repo(root, files)
+
+
+def strings(value: object) -> list[str]:
+    assert is_list(value)
+    return [item for item in value if isinstance(item, str)]
+
+
+def _run(*args: str, expected: int = 0) -> Result:
+    result = runner.invoke(app, ["writing", *args])
+    assert result.exit_code == expected, result.output
+    return result
+
+
+def _prepare(doc: Path, session: Path, *extra: str) -> JsonObject:
+    result = _run("prepare", str(doc), "--session", str(session), "--json", *extra)
+    return json_object(json.loads(result.output))
+
+
+def _edit(payload: JsonObject, old: str, new: str) -> None:
+    candidate = Path(str(payload["candidate"]))
+    # Bytes, not text mode, so a CRLF candidate keeps its line breaks.
+    text = candidate.read_bytes().decode()
+    assert old in text
+    candidate.write_bytes(text.replace(old, new, 1).encode())
+
+
+def _verify(payload: JsonObject, *extra: str, expected: int = 0) -> JsonObject:
+    result = _run(
+        "verify-edit",
+        str(payload["session"]),
+        "--session-sha256",
+        str(payload["session_sha256"]),
+        "--json",
+        *extra,
+        expected=expected,
+    )
+    return json_object(json.loads(result.output))
+
+
+def test_cli_prepare_then_verify_edit_pass(tmp_path: Path) -> None:
+    doc = tmp_path / "doc.md"
+    doc.write_text(DOC, encoding="utf-8")
+    payload = _prepare(doc, tmp_path / "s")
+    assert payload["schema"] == "docgraph.writing.session/1"
+    assert payload["mode"] == "whole"
+    assert payload["source"] == str(doc.resolve())
+    assert set(payload) == {
+        "schema",
+        "session",
+        "source",
+        "source_sha256",
+        "mode",
+        "candidate",
+        "brief",
+        "session_sha256",
+    }
+    _edit(payload, "once.", "one time.")
+    data = _verify(payload)
+    assert data["schema"] == "docgraph.writing.verify-edit/1"
+    assert data["status"] == "pass"
+    assert data["applied"] is False
+    assert data["issues"] == []
+    assert data["accepted_links"] == []
+    text = _run(
+        "verify-edit", str(payload["session"]), "--session-sha256", str(payload["session_sha256"])
+    )
+    assert "status: pass" in text.output
+
+
+def test_cli_prepare_text_output_lists_the_fields(tmp_path: Path) -> None:
+    doc = tmp_path / "doc.md"
+    doc.write_text(DOC, encoding="utf-8")
+    result = _run("prepare", str(doc), "--session", str(tmp_path / "s"), "--editable-lines", "5:5")
+    lines = dict(line.split(": ", 1) for line in result.output.splitlines())
+    assert lines["mode"] == "limited"
+    assert lines["source"] == str(doc.resolve())
+    assert set(lines) == {
+        "session",
+        "source",
+        "source_sha256",
+        "mode",
+        "candidate",
+        "brief",
+        "session_sha256",
+    }
+
+
+def test_cli_verify_edit_mismatch_exits_1(tmp_path: Path) -> None:
+    doc = tmp_path / "doc.md"
+    doc.write_text(DOC, encoding="utf-8")
+    payload = _prepare(doc, tmp_path / "s", *PROTECT_STEP)
+    _edit(payload, "Run the installer once.", "Changed.")
+    assert _verify(payload, expected=1)["status"] == "mismatch"
+
+
+def test_cli_bad_editable_lines_exits_2(tmp_path: Path) -> None:
+    doc = tmp_path / "doc.md"
+    doc.write_text(DOC, encoding="utf-8")
+    result = _run(
+        "prepare", str(doc), "--session", str(tmp_path / "s"), "--editable-lines", "5", expected=2
+    )
+    assert "Expected START:END" in result.stderr
+    assert not (tmp_path / "s").exists()
+
+
+def test_cli_apply_is_opt_in(tmp_path: Path) -> None:
+    doc = tmp_path / "doc.md"
+    doc.write_text(DOC, encoding="utf-8")
+    payload = _prepare(doc, tmp_path / "s")
+    _edit(payload, "once.", "one time.")
+    assert _verify(payload)["status"] == "pass"
+    assert doc.read_text(encoding="utf-8") == DOC
+    applied = _verify(payload, "--apply")
+    assert applied["applied"] is True
+    assert "one time." in doc.read_text(encoding="utf-8")
+
+
+def test_cli_old_session_schema_exits_2(tmp_path: Path) -> None:
+    doc = tmp_path / "doc.md"
+    doc.write_text(DOC, encoding="utf-8")
+    payload = _prepare(doc, tmp_path / "s")
+    session = tmp_path / "s"
+    manifest = json.loads((session / "manifest.json").read_text(encoding="utf-8"))
+    manifest["schema"] = 1
+    (session / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    result = _run(
+        "verify-edit",
+        str(session),
+        "--session-sha256",
+        session_digest(session),
+        expected=2,
+    )
+    assert (
+        "This session was written by the old writing-docs checker. "
+        "Run docgraph writing prepare again." in result.stderr
+    )
+    assert payload["session_sha256"] != session_digest(session)
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ("prepare", "doc.md", "--session", "s", "--contract", "c.json"),
+        ("prepare", "doc.md", "--session", "s", "--format", "json"),
+        ("prepare", "doc.md", "--session", "s", "--frozen-regions", "r.json"),
+        ("prepare", "doc.md", "--session", "s", "--reference-source", "r.md"),
+        ("verify-edit", "s", "--session-sha256", "0", "--repo", "r"),
+        ("verify-edit", "s"),
+    ],
+)
+def test_cli_rejects_unsupported_session_options(args: tuple[str, ...]) -> None:
+    assert runner.invoke(app, ["writing", *args]).exit_code == 2
+
+
+def _broken_repo(root: Path) -> Path:
+    """Return a repo whose ``.git`` folder is empty, so Git cannot list its files."""
+    (root / ".git").mkdir(parents=True)
+    return root
+
+
+def test_cli_prepare_unreadable_repo_exits_2(tmp_path: Path) -> None:
+    repo = _broken_repo(tmp_path / "broken")
+    doc = repo / "doc.md"
+    doc.write_text(DOC, encoding="utf-8")
+    result = _run("prepare", str(doc), "--session", str(tmp_path / "s"), expected=2)
+    assert "Could not list the repo's files" in result.stderr
+    assert "\n" not in result.stderr.strip()
+    assert not (tmp_path / "s").exists()
+
+
+def test_cli_verify_edit_unreadable_repo_exits_2(tmp_path: Path) -> None:
+    repo = make_git_repo(tmp_path / "repo", {"doc.md": DOC})
+    payload = _prepare(repo / "doc.md", tmp_path / "s")
+    _edit(payload, "once.", "one time.")
+    shutil.move(repo / ".git", tmp_path / "git-away")
+    (repo / ".git").mkdir()
+    result = _run(
+        "verify-edit",
+        str(payload["session"]),
+        "--session-sha256",
+        str(payload["session_sha256"]),
+        "--apply",
+        expected=2,
+    )
+    assert "Could not recheck inbound links" in result.stderr
+    assert (repo / "doc.md").read_text(encoding="utf-8") == DOC
+
+
+def test_cli_crlf_document_round_trips(tmp_path: Path) -> None:
+    crlf = DOC.replace("\n", "\r\n")
+    doc = tmp_path / "doc.md"
+    doc.write_bytes(crlf.encode())
+    payload = _prepare(doc, tmp_path / "s", *PROTECT_STEP)
+    candidate = tmp_path / "s" / "candidate.md"
+    assert candidate.read_bytes() == crlf.encode()
+    _edit(payload, "Open the app.", "Launch the app.")
+    data = _verify(payload, "--apply")
+    assert data["status"] == "pass", data
+    assert data["applied"] is True
+    assert doc.read_bytes() == crlf.replace("Open the app.", "Launch the app.").encode()
+    # The protected line still holds its CRLF bytes.
+    assert b"Run the installer once.\r\n" in doc.read_bytes()
+
+
+def test_session_folder_is_not_a_link_source(tmp_path: Path) -> None:
+    repo = make_git_repo(tmp_path / "repo", {"doc.md": "## Install\n\nRun it.\n"})
+    session = repo / "session"
+    session.mkdir()
+    (session / "candidate.md").write_text("[Install](../doc.md#install)\n", encoding="utf-8")
+    manifest = {"schema": 2, "source": str(repo / "doc.md")}
+    (session / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    nested = session / "deeper"
+    nested.mkdir()
+    (nested / "brief.md").write_text("[Install](../../doc.md#install)\n", encoding="utf-8")
+    source = (repo / "doc.md").read_bytes()
+    assert linked_headings(repo / "doc.md", source, repo, Config()).headings == ()
+    # A folder with an older manifest or no source key is an ordinary link source.
+    for stale in ({"schema": 1, "source": "x"}, {"schema": 2}):
+        (session / "manifest.json").write_text(json.dumps(stale), encoding="utf-8")
+        found = linked_headings(repo / "doc.md", source, repo, Config())
+        assert [h.slug for h in found.headings] == ["install"]
+
+
+def test_session_folder_inside_repo_is_not_a_link_source(tmp_path: Path) -> None:
+    repo = make_git_repo(tmp_path / "repo", {"doc.md": DOC})
+    payload = _prepare(repo / "doc.md", repo / "session")
+    # The author links to the document from inside the session folder.
+    _edit(payload, "Run the installer once.", "Run the installer once. See [Use](../doc.md#use).")
+    data = _verify(payload, expected=1)
+    assert "inbound links changed since prepare" not in strings(data["issues"])
+    assert data["status"] != "source-changed"
+
+
+def _git(repo: Path, *args: str) -> str:
+    done = subprocess.run(
+        ["git", "-C", str(repo), "-c", "user.name=F", "-c", "user.email=f@e.x", *args],
+        check=True,
+        capture_output=True,
+        env={
+            **os.environ,
+            "GIT_AUTHOR_DATE": "2026-01-01T00:00:00Z",
+            "GIT_COMMITTER_DATE": "2026-01-01T00:00:00Z",
+        },
+    )
+    return done.stdout.decode().strip()
+
+
+def _commits(path: Path) -> tuple[Path, str, str]:
+    repo = path / "gitrepo"
+    repo.mkdir()
+    _git(repo, "init", "-q", "--object-format=sha1")
+    for title in ("Record the approved draft", "Clarify the next action"):
+        _git(repo, "-c", "core.hooksPath=/dev/null", "commit", "-q", "--allow-empty", "-m", title)
+    return repo, _git(repo, "rev-parse", "HEAD^"), _git(repo, "rev-parse", "HEAD")
+
+
+def _link_commits(source: Path, repo: Path, *extra: str, expected: int = 0) -> Result:
+    return _run(
+        "link-commits",
+        str(source),
+        "--git-repo",
+        str(repo),
+        "--commit-url-template",
+        COMMIT_URL,
+        *extra,
+        expected=expected,
+    )
+
+
+def test_cli_link_commits_preview(tmp_path: Path) -> None:
+    repo, base, _ = _commits(tmp_path)
+    source = tmp_path / "plan.md"
+    source.write_text(f"Review base commit: `{base}`.\n", encoding="utf-8")
+    result = _link_commits(source, repo)
+    assert result.output == (
+        f"[Review base commit: `{base}`](https://forge.example/repo/commit/{base}).\n"
+    )
+    assert source.read_text(encoding="utf-8") == f"Review base commit: `{base}`.\n"
+    refused = runner.invoke(
+        app,
+        [
+            "writing",
+            "link-commits",
+            str(source),
+            "--git-repo",
+            str(repo),
+            "--commit-url-template",
+            "file://repo/{commit}",
+        ],
+    )
+    assert refused.exit_code == 2
+
+
+def test_link_preview_respects_scope_and_validates_templates(tmp_path: Path) -> None:
+    repo, base, head = _commits(tmp_path)
+    workspace = make_git_repo(
+        tmp_path / "docs",
+        {
+            "other.md": "[Rollback](plan.md#rollback-commit-" + head + ")\n",
+            "plan.md": f"Review base commit: `{base}`.\n\n## Rollback commit: `{head}`\n",
+        },
+    )
+    source = workspace / "plan.md"
+    preview = _link_commits(source, repo).output
+    assert f"[Review base commit: `{base}`](https://forge.example/repo/commit/{base})" in preview
+    # The heading that another file links to is frozen, so it gets no link.
+    assert preview.endswith(f"## Rollback commit: `{head}`\n")
+    refused = runner.invoke(
+        app,
+        ["writing", "link-commits", str(source), "--git-repo", str(repo)],
+    )
+    assert refused.exit_code == 2
+
+
+def test_trailing_named_role_links_the_full_name(tmp_path: Path) -> None:
+    repo, base, _ = _commits(tmp_path)
+    source = tmp_path / "plan.md"
+    label = f"`{base}` was the Git revision for the Agent Plugins review"
+    source.write_text(f"{label}.\n", encoding="utf-8")
+    assert _link_commits(source, repo).output == (
+        f"[{label}](https://forge.example/repo/commit/{base}).\n"
+    )
+
+
+def test_link_commits_preserves_source_bytes_and_is_idempotent(tmp_path: Path) -> None:
+    repo, base, _ = _commits(tmp_path)
+    source = tmp_path / "plan.md"
+    source.write_bytes(
+        f"Résumé. Review base commit: `{base}`.\r\n\r\n!Rollback commit: `{base}`.\r\n".encode()
+    )
+    first = _link_commits(source, repo).output
+    assert f"[Review base commit: `{base}`](https://forge.example/repo/commit/{base})" in first
+    assert f"!Rollback commit: `{base}`." in first
+    source.write_text(first, encoding="utf-8")
+    assert _link_commits(source, repo).output == first
+
+
+FAULTS = (
+    "edited-frozen-region",
+    "renamed-linked-heading",
+    "source-changed",
+    "added-code-fence",
+    "copied-frozen-bytes",
+    "unoffered-link",
+)
+
+
+def _fault_workspace(base: Path, *, in_repo: bool) -> Path:
+    if not in_repo:
+        base.mkdir()
+        doc = base / "doc.md"
+        doc.write_text(DOC, encoding="utf-8")
+        return doc
+    return (
+        make_git_repo(
+            base,
+            {"doc.md": DOC, "other.md": "[Install](doc.md#install)\n"},
+        )
+        / "doc.md"
+    )
+
+
+def _fault(fault: str, payload: JsonObject, doc: Path) -> str:
+    """Apply one handoff fault and return what the live file must still hold."""
+    live = doc.read_text(encoding="utf-8")
+    match fault:
+        case "edited-frozen-region":
+            _edit(payload, "Run the installer once.", "Run the installer twice.")
+        case "renamed-linked-heading":
+            _edit(payload, "## Install", "## Setup")
+        case "source-changed":
+            live = live.replace("Open the app.", "Open the app now.")
+            doc.write_text(live, encoding="utf-8")
+            _edit(payload, "once.", "one time.")
+        case "added-code-fence":
+            _edit(payload, "Open the app.", "Open the app.\n\n```\nrun\n```\n")
+        case "copied-frozen-bytes":
+            _edit(payload, "(#install).\n", "(#install). Run the installer once.\n")
+        case "unoffered-link":
+            _edit(payload, "Open the app.", "[Open the app](https://example.com/elsewhere)")
+        case _:
+            raise AssertionError(fault)
+    return live
+
+
+@pytest.mark.parametrize("fault", FAULTS)
+def test_cli_six_faults_refused(tmp_path: Path, fault: str) -> None:
+    doc = _fault_workspace(tmp_path / "repo", in_repo=True)
+    payload = _prepare(doc, tmp_path / "s", *PROTECT_STEP)
+    live = _fault(fault, payload, doc)
+    data = _verify(payload, "--apply", expected=1)
+    assert data["status"] in {"mismatch", "indeterminate", "source-changed"}
+    assert data["applied"] is False
+    assert doc.read_text(encoding="utf-8") == live
+
+
+@pytest.mark.parametrize("fault", FAULTS)
+def test_cli_six_faults_refused_off_repo(tmp_path: Path, fault: str) -> None:
+    doc = _fault_workspace(tmp_path / "loose", in_repo=False)
+    payload = _prepare(doc, tmp_path / "s", *PROTECT_STEP)
+    live = _fault(fault, payload, doc)
+    data = _verify(payload, "--apply", expected=1)
+    assert data["status"] in {"mismatch", "indeterminate", "source-changed"}
+    assert data["applied"] is False
+    assert doc.read_text(encoding="utf-8") == live

@@ -11,6 +11,7 @@ which slugs the heading's rendered text.
 
 from __future__ import annotations
 
+import json
 import os
 import posixpath
 import re
@@ -23,6 +24,7 @@ from typing import TYPE_CHECKING, override
 from urllib.parse import unquote, urlsplit
 
 from docgraph.references import discover_reference_sources, scan_reference_source
+from docgraph.type_defs import is_object
 from docgraph.writing.scope import Source, markdown, markdown_source
 
 if TYPE_CHECKING:
@@ -33,6 +35,7 @@ if TYPE_CHECKING:
     from docgraph.config import Config
 
 _MARKDOWN_SUFFIXES = frozenset({".md", ".markdown"})
+_SESSION_SCHEMA = 2
 
 
 class InboundUnavailableError(ValueError):
@@ -209,6 +212,38 @@ def _walked_markdown(root: Path) -> list[Path]:
     return found
 
 
+def _is_session_folder(directory: Path) -> bool:
+    """Tell whether ``directory`` holds the manifest of a prepared editing session."""
+    try:
+        manifest: object = json.loads((directory / "manifest.json").read_bytes())
+    except (OSError, ValueError):
+        return False
+    return (
+        is_object(manifest) and manifest.get("schema") == _SESSION_SCHEMA and "source" in manifest
+    )
+
+
+@dataclass
+class _SessionFolders:
+    """Remember which folders of one repo are session folders."""
+
+    root: Path
+    known: dict[Path, bool] = field(default_factory=dict)
+
+    def holds(self, path: Path) -> bool:
+        """Tell whether ``path`` sits under a session folder inside the repo."""
+        directory = path.parent
+        while directory.is_relative_to(self.root):
+            if directory not in self.known:
+                self.known[directory] = _is_session_folder(directory)
+            if self.known[directory]:
+                return True
+            if directory == self.root:
+                break
+            directory = directory.parent
+        return False
+
+
 def _label(path: Path, root: Path) -> str:
     return path.relative_to(root).as_posix() if path.is_relative_to(root) else path.name
 
@@ -218,6 +253,7 @@ def _markdown_sources(
 ) -> None:
     files = set(_git_markdown(root) if mode == "git" else _walked_markdown(root))
     files.add(target)
+    sessions = _SessionFolders(root)
     for path in sorted(files):
         label = _label(path, root)
         resolved = path.resolve()
@@ -226,6 +262,9 @@ def _markdown_sources(
             continue
         if resolved == target:
             collector.add(label, _matching_fragments(tokens, path, target, root))
+            continue
+        if sessions.holds(resolved):
+            # A session's candidate, brief and snapshot copy the document's links.
             continue
         try:
             data = path.read_bytes()
@@ -260,9 +299,12 @@ def _reference_sources(collector: _Collector, root: Path, target: Path, cfg: Con
         raise InboundUnavailableError(
             f"Could not list the repo's reference sources: {exc}"
         ) from exc
+    sessions = _SessionFolders(root)
     for relative in sources:
         if _is_markdown(relative.name):
             continue  # The Markdown reader already read it.
+        if sessions.holds((root / relative).resolve()):
+            continue
         label = relative.as_posix()
         # The extractor skips a file it cannot read; open it first so that a
         # read failure stops the caller instead of hiding a link.

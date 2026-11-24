@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from docgraph import __version__
 from docgraph.type_defs import is_integer, is_list, is_object, records
 from docgraph.writing import session as session_module
 from docgraph.writing.brief import render_brief
@@ -218,7 +219,8 @@ def test_prepare_writes_bound_session(tmp_path: Path) -> None:
     digest = sha256(doc.read_bytes()).hexdigest()
     assert contract["source_sha256"] == manifest["source_sha256"] == digest
     assert session.source_sha256 == digest
-    assert manifest["schema"] == 1
+    assert manifest["schema"] == 2
+    assert manifest["docgraph_version"] == __version__
     assert manifest["source"] == str(doc.resolve())
     assert manifest["mode"] == "whole"
     assert manifest["repo"] is None

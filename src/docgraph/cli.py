@@ -52,8 +52,15 @@ from docgraph.path_safety import PathSafetyError, ensure_docgraph_dir
 from docgraph.scaffold_doc import KIND_DIRS as _KIND_DIRS
 from docgraph.search import build_doc_payload, build_search_rows, search_docs_with_report
 from docgraph.type_defs import JsonValue, is_json_object
-from docgraph.writing.check import CheckOptions, ScanResult, coverage_of, scan_text
-from docgraph.writing.git_links import GitLinks
+from docgraph.writing.check import (
+    CheckOptions,
+    ScanResult,
+    coverage_of,
+    draft_scope,
+    inspect_git,
+    scan_text,
+)
+from docgraph.writing.git_links import GitLinks, preview_links
 from docgraph.writing.payload import (
     active_region_kinds,
     communication_standard_payload,
@@ -61,6 +68,15 @@ from docgraph.writing.payload import (
     repo_of,
     resolve_writing_repo,
     run_check,
+)
+from docgraph.writing.session import (
+    PrepareOptions,
+    Session,
+    Verification,
+    parse_editable_lines,
+    parse_protect_lines,
+    prepare,
+    verify,
 )
 from docgraph.writing.standard import (
     FrozenRegion,
@@ -1611,6 +1627,140 @@ def writing_check(
     result = scans[0]
     coverage = coverage_of(result, repo_root)
     typer.echo(scan_text(result, file, coverage, markdown_output=format is CheckFormat.markdown))
+
+
+def _session_fail(exc: Exception) -> NoReturn:
+    _fail(" ".join(str(exc).split()), code=2)
+
+
+def _session_fields(session: Session, *, limited: bool) -> dict[str, str]:
+    return {
+        "session": str(session.directory.resolve()),
+        "source": str(session.source),
+        "source_sha256": session.source_sha256,
+        "mode": "limited" if limited else "whole",
+        "candidate": str(session.candidate.resolve()),
+        "brief": str(session.brief.resolve()),
+        "session_sha256": session.session_sha256,
+    }
+
+
+@writing_app.command("prepare")
+def writing_prepare(
+    file: Path = typer.Argument(..., help="The Markdown file to edit."),
+    session: Path = typer.Option(..., "--session", help="The new, empty session folder."),
+    repo: Path | None = typer.Option(None, "--repo"),
+    json_output: bool = typer.Option(False, "--json"),
+    editable_lines: str | None = typer.Option(None, "--editable-lines", metavar="START:END"),
+    protect_lines: list[str] | None = typer.Option(
+        None, "--protect-lines", metavar="START:END:KEY"
+    ),
+    profile: Path | None = typer.Option(None, "--profile"),
+    definition_source: list[Path] | None = typer.Option(None, "--definition-source"),
+    git_repo: Path | None = typer.Option(None, "--git-repo"),
+    commit_url_template: str | None = typer.Option(None, "--commit-url-template"),
+    compare_url_template: str | None = typer.Option(None, "--compare-url-template"),
+) -> None:
+    """Write an editing session for FILE: a candidate copy, a brief and a freeze contract.
+
+    Exits 2 and writes nothing when the options are wrong, the file or the
+    repo's files cannot be read, or the source changes during the run.
+    """
+    if not file.is_file():
+        _fail(f"file not found: {file}", code=2)
+    try:
+        options = PrepareOptions(
+            check=CheckOptions(
+                repo=repo_of(file, repo),
+                git_repo=git_repo,
+                links=GitLinks(commit_url_template, compare_url_template),
+                profile=profile,
+                definition_sources=tuple(definition_source or ()),
+            ),
+            protect_lines=tuple(parse_protect_lines(value) for value in protect_lines or ()),
+            editable_lines=parse_editable_lines(editable_lines)
+            if editable_lines is not None
+            else None,
+        )
+        written = prepare(file, session, options)
+        fields = _session_fields(written, limited=options.editable_lines is not None)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        _session_fail(exc)
+    if json_output:
+        _echo_json({"schema": "docgraph.writing.session/1", **fields})
+        return
+    for key, value in fields.items():
+        typer.echo(f"{key}: {value}")
+
+
+def _verification_json(result: Verification) -> JsonObject:
+    return {
+        "schema": "docgraph.writing.verify-edit/1",
+        "status": result.status,
+        "issues": list(result.issues),
+        "integrity": _jsonable(result.integrity),
+        "candidate_sha256": result.candidate_sha256,
+        "advisories": result.advisories,
+        "applied": result.applied,
+        "accepted_links": list(result.accepted_links),
+    }
+
+
+def _verification_text(result: Verification) -> str:
+    lines = [f"status: {result.status}", f"applied: {'yes' if result.applied else 'no'}"]
+    if result.advisories is not None:
+        lines.append(f"advisories: {result.advisories}")
+    lines.extend(f"issue: {issue}" for issue in result.issues)
+    lines.extend(f"accepted link: {link}" for link in result.accepted_links)
+    return "\n".join(lines)
+
+
+@writing_app.command("verify-edit")
+def writing_verify_edit(
+    session: Path = typer.Argument(..., help="The session folder that prepare wrote."),
+    session_sha256: str = typer.Option(..., "--session-sha256"),
+    apply: bool = typer.Option(False, "--apply", help="Copy a passing candidate over the source."),
+    json_output: bool = typer.Option(False, "--json"),
+) -> None:
+    """Check an edited session candidate against its source, and copy it on a pass.
+
+    Exits 0 on pass and 1 on mismatch, indeterminate or source-changed. It
+    exits 2 when the session is missing, damaged, from an older format, or
+    its repo files cannot be read.
+    """
+    try:
+        result = verify(session, apply=apply, session_sha256=session_sha256)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        _session_fail(exc)
+    if json_output:
+        _echo_json(_verification_json(result))
+    else:
+        typer.echo(_verification_text(result))
+    if result.status != "pass":
+        raise typer.Exit(code=1)
+
+
+@writing_app.command("link-commits")
+def writing_link_commits(
+    file: Path = typer.Argument(..., help="The Markdown file to preview."),
+    git_repo: Path = typer.Option(..., "--git-repo"),
+    commit_url_template: str = typer.Option(..., "--commit-url-template"),
+    compare_url_template: str | None = typer.Option(None, "--compare-url-template"),
+    repo: Path | None = typer.Option(None, "--repo"),
+) -> None:
+    """Print FILE with verified Git links added. FILE itself is not changed."""
+    if not file.is_file():
+        _fail(f"file not found: {file}", code=2)
+    try:
+        source = file.read_bytes()
+        scope, _ = draft_scope(file, source, None, repo_of(file, repo))
+        references = inspect_git(
+            scope, git_repo, GitLinks(commit_url_template, compare_url_template)
+        )
+        preview = preview_links(source, references)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        _session_fail(exc)
+    typer.echo(preview, nl=False)
 
 
 @writing_app.command("frozen-regions")

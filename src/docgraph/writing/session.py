@@ -12,6 +12,7 @@ from itertools import pairwise
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
+from docgraph import __version__
 from docgraph.type_defs import is_integer, is_list, is_object
 from docgraph.writing.brief import decoded_json, render_brief
 from docgraph.writing.check import (
@@ -68,6 +69,17 @@ def parse_protect_lines(value: str) -> FrozenLines:
     if first < 1 or last < first:
         raise ValueError(f"Invalid line range in {value!r}.")
     return FrozenLines(key, first, last)
+
+
+def parse_editable_lines(value: str) -> tuple[int, int]:
+    """Read ``START:END`` as a 1-based inclusive line range."""
+    start, sep, end = value.partition(":")
+    if not (sep and start.isascii() and start.isdigit() and end.isascii() and end.isdigit()):
+        raise ValueError(f"Expected START:END, got {value!r}.")
+    first, last = int(start), int(end)
+    if first < 1 or last < first:
+        raise ValueError(f"Invalid line range in {value!r}.")
+    return first, last
 
 
 def region_lines(regions: Sequence[FrozenRegion]) -> tuple[FrozenLines, ...]:
@@ -152,6 +164,10 @@ class Session:
     session_sha256: str
 
 
+MANIFEST_SCHEMA = 2
+OLD_SESSION_MESSAGE = (
+    "This session was written by the old writing-docs checker. Run docgraph writing prepare again."
+)
 # The files that bind a session; verify refuses the folder if any changed.
 SESSION_FILES = ("manifest.json", "contract.json", "scan.json", "source.snapshot")
 # The files verify writes; each run starts without them.
@@ -264,7 +280,8 @@ def prepare(source: Path, directory: Path, options: PrepareOptions) -> Session:
     _write_json(
         directory / "manifest.json",
         {
-            "schema": 1,
+            "schema": MANIFEST_SCHEMA,
+            "docgraph_version": __version__,
             "source": str(source.resolve()),
             "source_sha256": digest,
             "mode": "limited" if editable_lines is not None else "whole",
@@ -462,7 +479,9 @@ def _load_session(directory: Path, session_sha256: str) -> _Loaded:
         raise ValueError("The session files do not match --session-sha256.")
     manifest = read_json(directory / "manifest.json")
     contract = read_json(directory / "contract.json")
-    if manifest.get("schema") != 1 or contract.get("schema") != 1:
+    if manifest.get("schema") == 1:
+        raise ValueError(OLD_SESSION_MESSAGE)
+    if manifest.get("schema") != MANIFEST_SCHEMA or contract.get("schema") != 1:
         raise ValueError("Unsupported session schema.")
     source = manifest.get("source")
     if not isinstance(source, str):
