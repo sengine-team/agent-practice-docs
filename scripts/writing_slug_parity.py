@@ -20,9 +20,13 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from docgraph.parse import parse_markdown
 from docgraph.writing.inbound import heading_slugs
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 _MARKDOWN_SUFFIXES = frozenset({".md", ".markdown"})
 
@@ -50,7 +54,7 @@ def differences(path: str, data: bytes) -> list[str]:
     return rows
 
 
-def main(argv: list[str]) -> int:
+def main(argv: Sequence[str]) -> int:
     repo = Path(argv[1]) if len(argv) > 1 else Path()
     for name in _markdown_files(repo):
         path = repo / name

@@ -140,3 +140,14 @@ def test_non_agent_index_convention_skips_agent_index_region() -> None:
     regions = compute_frozen_regions(_FRONTMATTER_AND_INDEX, cfg)
     assert "agent_index" not in _kinds(regions)
     assert "frontmatter" in _kinds(regions)
+
+
+def test_linked_agent_index_heading_gets_no_separate_region() -> None:
+    # "## Agent Index" is line 8, inside the agent_index block (lines 8-11).
+    regions = compute_frozen_regions(
+        _FRONTMATTER_AND_INDEX,
+        Config(),
+        linked_headings=[LinkedHeading("agent-index", 8, ("docs/a.md",))],
+    )
+    assert "linked_heading" not in _kinds(regions)
+    assert _kinds(regions) == {"frontmatter", "agent_index"}

@@ -125,10 +125,14 @@ def load_profile(path: Path | None) -> RuleProfile:
     )
 
 
+def repo_config(repo: Path | None) -> Config:
+    """Return the repo's docgraph config, or the defaults with no repo."""
+    return load_config(repo) if repo is not None else Config()
+
+
 def inbound_links(file: Path, source: bytes, repo: Path | None) -> InboundLinks:
     """Return the linked headings under the repo's config, or the self-links off-repo."""
-    cfg = load_config(repo) if repo is not None else Config()
-    return linked_headings(file, source, repo, cfg)
+    return linked_headings(file, source, repo, repo_config(repo))
 
 
 def draft_scope(

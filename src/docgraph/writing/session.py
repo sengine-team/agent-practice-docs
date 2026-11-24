@@ -12,13 +12,13 @@ from itertools import pairwise
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
-from docgraph.config import Config, load_config
 from docgraph.type_defs import is_integer, is_list, is_object
 from docgraph.writing.brief import decoded_json, render_brief
 from docgraph.writing.check import (
     CheckOptions,
     contract_from_data,
     read_json,
+    repo_config,
     scan_document,
 )
 from docgraph.writing.inbound import heading_slugs, linked_headings
@@ -42,6 +42,7 @@ from docgraph.writing.transfer import (
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from docgraph.config import Config
     from docgraph.writing.inbound import InboundLinks
     from docgraph.writing.integrity import IntegrityReport
     from docgraph.writing.links import OfferedLink
@@ -186,10 +187,6 @@ def _open_directory(directory: Path) -> None:
     directory.chmod(0o755)
 
 
-def _config(repo: Path | None) -> Config:
-    return load_config(repo) if repo is not None else Config()
-
-
 def _inbound(source: Path, data: bytes, repo: Path | None, cfg: Config) -> InboundLinks:
     inbound = linked_headings(source, data, repo, cfg)
     if source.read_bytes() != data:
@@ -206,13 +203,12 @@ def _frozen_lines(
     regions = compute_frozen_regions(
         data.decode("utf-8", "surrogateescape"), cfg, linked_headings=inbound.headings
     )
-    # A linked heading inside another frozen block, such as the Agent Index or
-    # caller-protected lines, is already frozen byte for byte. Inside the
-    # editable range its slug stays checked through anchor_lines, as before.
-    # A separate region there would overlap and refuse the session.
-    covers = [(r.line_start, r.line_end) for r in regions if r.kind != "linked_heading"] + [
-        (f.line_start, f.line_end) for f in options.protect_lines
-    ]
+    # A linked heading inside caller-protected lines is already frozen byte for
+    # byte. Inside the editable range its slug stays checked through
+    # anchor_lines, as before; a separate region there would refuse the session.
+    # Required headings have no slug fallback, so they keep their region and an
+    # overlapping editable range is refused: that is the safe choice.
+    covers = [(f.line_start, f.line_end) for f in options.protect_lines]
     if options.editable_lines is not None:
         covers.append(options.editable_lines)
     kept = [
@@ -240,7 +236,7 @@ def prepare(source: Path, directory: Path, options: PrepareOptions) -> Session:
     editable_lines = options.editable_lines
     data = source.read_bytes()
     _check_directory(directory)
-    cfg = _config(repo)
+    cfg = repo_config(repo)
     inbound = _inbound(source, data, repo, cfg)
     frozen = _frozen_lines(data, cfg, inbound, options)
     contract = build_contract(data, frozen, inbound, editable_lines)
@@ -503,12 +499,12 @@ def _source_issues(loaded: _Loaded) -> list[str]:
     if loaded.repo is None:
         return []
     try:
-        inbound = linked_headings(loaded.source, live, loaded.repo, load_config(loaded.repo))
+        inbound = linked_headings(loaded.source, live, loaded.repo, repo_config(loaded.repo))
     except (OSError, ValueError) as exc:
         raise ValueError(f"Could not recheck inbound links: {exc}") from exc
     recorded = {key: loaded.contract.get(key) for key in _INBOUND_KEYS}
     if inbound_record(inbound) != recorded:
-        return ["inbound links changed"]
+        return ["inbound links changed since prepare"]
     return []
 
 

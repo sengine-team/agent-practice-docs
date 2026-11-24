@@ -152,8 +152,9 @@ def compute_frozen_regions(
       slugs the heading's rendered text as GitHub does, not from
       ``parse_markdown``. This function stays pure and graph-free: the caller
       computes the linked headings. A heading that is both required and linked
-      gets one ``required_heading`` region that carries ``linked_from``, since
-      two regions on one line would overlap.
+      gets one ``required_heading`` region that carries ``linked_from``, and a
+      linked heading inside the ``frontmatter`` or ``agent_index`` block gets
+      no region of its own, since overlapping regions are refused.
     """
     regions: list[FrozenRegion] = []
 
@@ -183,6 +184,8 @@ def compute_frozen_regions(
             )
 
     parsed = parse_markdown(text)
+    linked_by_line = {linked.line: linked for linked in linked_headings}
+    blocks = [(r.line_start, r.line_end) for r in regions]
 
     if cfg.workflow.enabled and cfg.workflow.required_sections:
         kind = _doc_kind(text)
@@ -191,6 +194,7 @@ def compute_frozen_regions(
             required_slugs = {github_slug(title) for title in required}
             for heading in parsed.headings:
                 if heading.slug in required_slugs:
+                    linked = linked_by_line.pop(heading.line, None)
                     regions.append(
                         FrozenRegion(
                             kind="required_heading",
@@ -201,14 +205,14 @@ def compute_frozen_regions(
                                 f"required section heading for kind '{kind}' "
                                 "(workflow.missing_section)"
                             ),
+                            linked_from=linked.linked_from if linked is not None else (),
                         )
                     )
 
-    required_lines = {r.line_start: r for r in regions if r.kind == "required_heading"}
-    for linked in linked_headings:
-        required_region = required_lines.get(linked.line)
-        if required_region is not None:
-            required_region.linked_from = linked.linked_from
+    for linked in linked_by_line.values():
+        # A heading inside the frontmatter or Agent Index block is already
+        # frozen byte for byte; a second region would overlap it.
+        if any(start <= linked.line <= end for start, end in blocks):
             continue
         regions.append(
             FrozenRegion(

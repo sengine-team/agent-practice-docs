@@ -261,6 +261,42 @@ def test_prepare_freezes_linked_heading_as_a_region(tmp_path: Path) -> None:
     assert ranged["anchor_lines"] == [3]
 
 
+def test_linked_heading_in_editable_range_rejects_rename(tmp_path: Path) -> None:
+    repo = _git_repo(tmp_path / "repo")
+    doc = repo / "doc.md"
+    original = "# A\n\n## Steps\n\nBody.\n"
+    doc.write_text(original, encoding="utf-8")
+    (repo / "other.md").write_text("[s](doc.md#steps)\n", encoding="utf-8")
+    session = _prepare(doc, tmp_path / "s", repo=repo, editable_lines=(3, 5))
+    assert read_json(session.contract)["regions"] == []
+    _edit(session, "## Steps", "## Stages")
+    result = verify_session(session.directory, session.session_sha256, apply=True)
+    assert result.status == "mismatch"
+    assert "linked heading #steps missing" in result.issues
+    assert result.applied is False
+    assert doc.read_text("utf-8") == original
+
+
+def test_required_and_linked_heading_in_editable_range_is_refused(tmp_path: Path) -> None:
+    repo = _git_repo(tmp_path / "repo")
+    (repo / "docgraph.toml").write_text(
+        '[workflow]\nenabled = true\n\n[workflow.required_sections]\nspec = ["Steps"]\n',
+        encoding="utf-8",
+    )
+    doc = repo / "doc.md"
+    doc.write_text("---\nkind: spec\n---\n\n## Steps\n\nBody.\n", encoding="utf-8")
+    (repo / "other.md").write_text("[s](doc.md#steps)\n", encoding="utf-8")
+    contract = read_json(_prepare(doc, tmp_path / "whole", repo=repo).contract)
+    assert contract["regions"] == [
+        {"key": "frontmatter:1", "start": 0, "end": 19},
+        {"key": "required_heading:steps", "start": 20, "end": 29},
+    ]
+    directory = tmp_path / "s"
+    with pytest.raises(ValueError, match="editable range overlaps"):
+        _prepare(doc, directory, repo=repo, editable_lines=(5, 7))
+    assert not directory.exists()
+
+
 def test_prepare_refuses_nonempty_directory(tmp_path: Path) -> None:
     doc = tmp_path / "doc.md"
     doc.write_text("Body.\n", encoding="utf-8")
@@ -529,7 +565,7 @@ def test_verify_rechecks_links_from_manifest(tmp_path: Path) -> None:
     (repo / "other.md").write_text("[Use](doc.md#use)\n", encoding="utf-8")
     result = verify_session(session.directory, session.session_sha256, apply=True)
     assert result.status == "source-changed"
-    assert "inbound links changed" in result.issues
+    assert "inbound links changed since prepare" in result.issues
     assert result.applied is False
 
 

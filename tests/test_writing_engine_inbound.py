@@ -174,7 +174,7 @@ def test_new_inbound_link_after_prepare_is_source_changed(tmp_path: Path) -> Non
     session.candidate.write_text(text.replace("once", "one time"), encoding="utf-8")
     result = verify_session(session.directory, session.session_sha256, apply=True)
     assert result.status == "source-changed"
-    assert "inbound links changed" in result.issues
+    assert "inbound links changed since prepare" in result.issues
     assert result.applied is False
     assert doc.read_text("utf-8") == STEPS_DOC
 
