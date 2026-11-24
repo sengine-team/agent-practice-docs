@@ -28,7 +28,7 @@ from docgraph.type_defs import is_object
 from docgraph.writing.scope import Source, markdown, markdown_source
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Iterable, Sequence
 
     from markdown_it.token import Token
 
@@ -298,9 +298,15 @@ def _label(path: Path, root: Path) -> str:
 
 
 def _markdown_sources(
-    collector: _Collector, root: Path, target: Path, tokens: list[Token], mode: str
+    collector: _Collector,
+    root: Path,
+    target: Path,
+    tokens: list[Token],
+    mode: str,
+    declared: frozenset[Path],
 ) -> None:
     files = set(_git_markdown(root) if mode == "git" else _walked_markdown(root))
+    files.update(declared)
     files.add(target)
     sessions = _SessionFolders(root)
     for path in sorted(files):
@@ -312,12 +318,15 @@ def _markdown_sources(
         if resolved == target:
             collector.add(label, _matching_fragments(tokens, path, target, root))
             continue
-        if sessions.owns(resolved):
+        if path not in declared and sessions.owns(resolved):
             # A session's candidate and brief copy the document's links.
             continue
         try:
             data = path.read_bytes()
         except FileNotFoundError:
+            if path in declared:
+                # A declared source that is gone changes what was checked.
+                collector.issues.append(f"{label}: declared link source is missing.")
             # Git still lists a tracked file deleted from the working tree.
             continue
         except OSError as exc:
@@ -375,24 +384,39 @@ def _reference_sources(collector: _Collector, root: Path, target: Path, cfg: Con
 
 
 def _collect(
-    file: Path, source: bytes, repo: Path | None, cfg: Config, *, lenient: bool = False
+    file: Path,
+    source: bytes,
+    repo: Path | None,
+    cfg: Config,
+    *,
+    lenient: bool = False,
+    link_sources: Sequence[Path] = (),
 ) -> _Collector:
     target = file.resolve()
     tokens = _lenient_tokens(source) if lenient else _tokens(source)
     collector = _Collector(_headings(tokens))
     if repo is None:
+        if link_sources:
+            raise ValueError("Link sources need a repo.")
         collector.add(target.name, _matching_fragments(tokens, target, target, None))
         return collector
     root = repo.resolve()
     if not target.is_relative_to(root):
         raise ValueError("The target document is outside the supplied repository.")
-    _markdown_sources(collector, root, target, tokens, cfg.mode)
+    declared = frozenset(link_sources)
+    _markdown_sources(collector, root, target, tokens, cfg.mode, declared)
     _reference_sources(collector, root, target, cfg)
     return collector
 
 
 def linked_headings(
-    file: Path, source: bytes, repo: Path | None, cfg: Config, *, lenient: bool = False
+    file: Path,
+    source: bytes,
+    repo: Path | None,
+    cfg: Config,
+    *,
+    lenient: bool = False,
+    link_sources: Sequence[Path] = (),
 ) -> InboundLinks:
     """Return the headings of ``file`` that any link source names by fragment.
 
@@ -401,17 +425,51 @@ def linked_headings(
     be found. Raises InboundUnavailableError when the repo's files cannot be
     listed or read. ``lenient`` reads a document that is not valid UTF-8 or has
     an unclosed leading ``---`` instead of raising ValueError for it.
+    ``link_sources`` names more Markdown files to read, as absolute paths inside
+    the repo, even when Git ignores them; ``link_source_paths`` checks them.
     """
-    return _collect(file, source, repo, cfg, lenient=lenient).result()
+    return _collect(file, source, repo, cfg, lenient=lenient, link_sources=link_sources).result()
 
 
-def inbound_fragments(file: Path, source: bytes, repo: Path | None, cfg: Config) -> frozenset[str]:
+def inbound_fragments(
+    file: Path,
+    source: bytes,
+    repo: Path | None,
+    cfg: Config,
+    *,
+    link_sources: Sequence[Path] = (),
+) -> frozenset[str]:
     """Return every fragment a link source names in ``file``, matched or not.
 
     It comes from the same pass as ``linked_headings``, so a fragment that names
     no heading of ``source`` is included. Raises as ``linked_headings`` does.
     """
-    return frozenset(_collect(file, source, repo, cfg).fragments)
+    return frozenset(_collect(file, source, repo, cfg, link_sources=link_sources).fragments)
+
+
+def link_source_paths(repo: Path | None, values: Sequence[Path]) -> tuple[Path, ...]:
+    """Check each ``--link-source`` value and return it as an absolute path.
+
+    A value is relative to the repo. It must name an existing ``.md`` or
+    ``.markdown`` file inside the repo; Git may ignore it. Raises ValueError
+    with one sentence naming the value otherwise.
+    """
+    if not values:
+        return ()
+    if repo is None:
+        raise ValueError("--link-source needs a repo.")
+    root = repo.resolve()
+    paths: list[Path] = []
+    for value in values:
+        path = (root / value).resolve()
+        if not path.is_relative_to(root):
+            raise ValueError(f"--link-source {value} is outside the repository.")
+        if not _is_markdown(path.name):
+            raise ValueError(f"--link-source {value} is not a Markdown file.")
+        if not path.is_file():
+            raise ValueError(f"--link-source {value} is not a file.")
+        paths.append(path)
+    return tuple(dict.fromkeys(paths))
 
 
 def heading_slugs(source: bytes) -> dict[str, int]:

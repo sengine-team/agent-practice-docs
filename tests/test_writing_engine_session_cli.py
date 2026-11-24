@@ -7,17 +7,25 @@ import os
 import shutil
 import subprocess
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from typer.testing import CliRunner, Result
 
+import docgraph.cli as cli_module
 from docgraph.cli import app
 from docgraph.config import Config
 from docgraph.type_defs import JsonObject, is_list, is_object
+from docgraph.writing.check import draft_scope
 from docgraph.writing.inbound import linked_headings
 from docgraph.writing.session import session_digest
 from tests.conftest import json_object
 from tests.conftest import make_git_repo as _make_git_repo
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from docgraph.writing.scope import ProseScope, ScopeContract
 
 runner = CliRunner()
 
@@ -543,3 +551,129 @@ def test_in_repo_session_files_never_count_as_link_sources(tmp_path: Path) -> No
     ]
     assert not [name for name in sources if name.startswith("session/")], sources
     assert not [i for i in strings(protected["issues"]) if "session/" in i]
+
+
+_DRAFT = "## Overview\n\nThe service starts.\n"
+
+
+def _ignored_link_repo(tmp_path: Path) -> Path:
+    """Return a repo whose only link to draft.md#overview is in an ignored file."""
+    repo = make_git_repo(tmp_path / "repo", {".gitignore": "generated.md\n", "draft.md": _DRAFT})
+    (repo / "generated.md").write_text("[section](draft.md#overview)\n", encoding="utf-8")
+    return repo
+
+
+def _linked_from(payload: JsonObject) -> list[list[str]]:
+    protected = payload["protected"]
+    assert is_object(protected)
+    regions = protected["regions"]
+    assert is_list(regions)
+    return [
+        strings(region["linked_from"])
+        for region in regions
+        if is_object(region) and region["kind"] == "linked_heading"
+    ]
+
+
+def test_check_link_source_freezes_heading_an_ignored_file_links(tmp_path: Path) -> None:
+    repo = _ignored_link_repo(tmp_path)
+    draft = str(repo / "draft.md")
+    plain = json_object(json.loads(_run("check", draft, "--format", "json").output))
+    assert _linked_from(plain) == []
+    declared = _run("check", draft, "--link-source", "generated.md", "--format", "json")
+    assert _linked_from(json_object(json.loads(declared.output))) == [["generated.md"]]
+
+
+def test_frozen_regions_link_source_freezes_heading(tmp_path: Path) -> None:
+    repo = _ignored_link_repo(tmp_path)
+    args = ("frozen-regions", "draft.md", "--repo", str(repo), "--json")
+    assert json_object(json.loads(_run(*args).output))["regions"] == []
+    result = _run(*args, "--link-source", "generated.md")
+    regions = json_object(json.loads(result.output))["regions"]
+    assert is_list(regions)
+    assert [r["linked_from"] for r in regions if is_object(r)] == [["generated.md"]]
+
+
+def test_prepare_records_link_sources_and_verify_edit_rereads_them(tmp_path: Path) -> None:
+    repo = _ignored_link_repo(tmp_path)
+    payload = _prepare(repo / "draft.md", tmp_path / "s", "--link-source", "generated.md")
+    manifest = json_object(json.loads((tmp_path / "s" / "manifest.json").read_text()))
+    assert manifest["link_sources"] == [str((repo / "generated.md").resolve())]
+    contract = json_object(json.loads((tmp_path / "s" / "contract.json").read_text()))
+    assert contract["anchor_lines"] == [1]
+    # Renaming the heading the declared file links to is refused.
+    _edit(payload, "## Overview", "## Summary")
+    assert "linked heading #overview missing" in strings(_verify(payload, expected=1)["issues"])
+    _edit(payload, "## Summary", "## Overview")
+    assert _verify(payload)["status"] == "pass"
+    # verify-edit reads the declared file again: dropping its link is a change.
+    (repo / "generated.md").write_text("No links here.\n", encoding="utf-8")
+    data = _verify(payload, expected=1)
+    assert data["status"] == "source-changed"
+    assert "inbound links changed since prepare" in strings(data["issues"])
+
+
+def test_link_commits_reads_link_source(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    git_repo, base, _ = _commits(tmp_path)
+    repo = make_git_repo(
+        tmp_path / "docs",
+        {
+            ".gitignore": "generated.md\n",
+            "plan.md": f"## Overview\n\nReview base commit: `{base}`.\n",
+        },
+    )
+    (repo / "generated.md").write_text("[see](plan.md#overview)\n", encoding="utf-8")
+    anchors: list[frozenset[int]] = []
+
+    def spy(
+        file: Path,
+        source: bytes,
+        contract_path: Path | None,
+        repo: Path | None,
+        link_sources: Sequence[Path] = (),
+    ) -> tuple[ProseScope, ScopeContract]:
+        scope, contract = draft_scope(file, source, contract_path, repo, link_sources)
+        anchors.append(contract.anchor_lines)
+        return scope, contract
+
+    monkeypatch.setattr(cli_module, "draft_scope", spy)
+    plain = _link_commits(repo / "plan.md", git_repo).output
+    declared = _link_commits(repo / "plan.md", git_repo, "--link-source", "generated.md").output
+    assert plain == declared
+    assert f"(https://forge.example/repo/commit/{base})" in declared
+    # Declared, the ignored file's link freezes the heading it names.
+    assert anchors == [frozenset(), frozenset({1})]
+    _link_commits(repo / "plan.md", git_repo, "--link-source", "../x.md", expected=2)
+
+
+@pytest.mark.parametrize(
+    ("value", "reason"),
+    [
+        ("../outside.md", "outside the repository"),
+        ("notes.txt", "not a Markdown file"),
+        ("missing.md", "not a file"),
+    ],
+)
+def test_link_source_must_be_an_existing_markdown_file_in_the_repo(
+    tmp_path: Path, value: str, reason: str
+) -> None:
+    repo = _ignored_link_repo(tmp_path)
+    (tmp_path / "outside.md").write_text("[x](repo/draft.md#overview)\n", encoding="utf-8")
+    (repo / "notes.txt").write_text("draft.md#overview\n", encoding="utf-8")
+    draft = str(repo / "draft.md")
+    for args in (
+        ("check", draft),
+        ("prepare", draft, "--session", str(tmp_path / "s")),
+        ("frozen-regions", "draft.md", "--repo", str(repo)),
+    ):
+        result = _run(*args, "--link-source", value, expected=2)
+        assert reason in result.stderr
+    assert not (tmp_path / "s").exists()
+
+
+def test_link_source_needs_a_repo(tmp_path: Path) -> None:
+    doc = tmp_path / "doc.md"
+    doc.write_text(_DRAFT, encoding="utf-8")
+    (tmp_path / "other.md").write_text("[x](doc.md#overview)\n", encoding="utf-8")
+    result = _run("check", str(doc), "--link-source", "other.md", expected=2)
+    assert "--link-source needs a repo" in result.stderr

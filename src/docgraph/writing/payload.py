@@ -150,19 +150,22 @@ def region_json(region: FrozenRegion) -> dict[str, object]:
     }
 
 
-def file_frozen_regions(repo: Path, cfg: Config, path: Path) -> list[FrozenRegion]:
+def file_frozen_regions(
+    repo: Path, cfg: Config, path: Path, link_sources: Sequence[Path] = ()
+) -> list[FrozenRegion]:
     """Return the frozen regions of ``path``, including its linked headings.
 
     Inbound links come from the repo's working tree. A file outside the repo is
     read with only its own links. Like ``compute_frozen_regions``, it accepts a
-    file that is not valid UTF-8 or has an unclosed leading ``---``. Raises
+    file that is not valid UTF-8 or has an unclosed leading ``---``.
+    ``link_sources`` adds declared Markdown files that Git may ignore. Raises
     ValueError when the repo cannot be listed.
     """
     source = path.read_bytes()
     root = repo.resolve()
     scope = root if path.resolve().is_relative_to(root) else None
     try:
-        inbound = linked_headings(path, source, scope, cfg, lenient=True)
+        inbound = linked_headings(path, source, scope, cfg, lenient=True, link_sources=link_sources)
     except InboundUnavailableError as exc:
         raise ValueError("could not list the repository's documents for linked headings") from exc
     return compute_frozen_regions(

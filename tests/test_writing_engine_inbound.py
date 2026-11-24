@@ -247,3 +247,13 @@ def test_inbound_fragments_include_unmatched_and_skip_unrelated(tmp_path: Path) 
     assert found == frozenset({"steps", "renamed"})
     linked = linked_headings(doc, doc.read_bytes(), repo, Config())
     assert {h.slug for h in linked.headings} <= found
+
+
+def test_missing_declared_link_source_is_an_issue(tmp_path: Path) -> None:
+    repo = _git_repo(tmp_path / "repo")
+    doc = repo / "doc.md"
+    doc.write_text(STEPS_DOC, encoding="utf-8")
+    gone = repo / "generated.md"
+    found = linked_headings(doc, doc.read_bytes(), repo, Config(), link_sources=(gone,))
+    assert found.headings == ()
+    assert found.issues == ("generated.md: declared link source is missing.",)

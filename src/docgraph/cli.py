@@ -72,7 +72,12 @@ from docgraph.writing.payload import (
     resolve_writing_repo,
     run_check,
 )
-from docgraph.writing.inbound import InboundUnavailableError, heading_slugs, inbound_fragments
+from docgraph.writing.inbound import (
+    InboundUnavailableError,
+    heading_slugs,
+    inbound_fragments,
+    link_source_paths,
+)
 from docgraph.writing.session import (
     PrepareOptions,
     Session,
@@ -1587,6 +1592,11 @@ def writing_check(
     format: CheckFormat = typer.Option(CheckFormat.text, "--format"),
     profile: Path | None = typer.Option(None, "--profile"),
     definition_source: list[Path] | None = typer.Option(None, "--definition-source"),
+    link_source: list[Path] | None = typer.Option(
+        None,
+        "--link-source",
+        help="A Markdown file in the repo whose links count, even if Git ignores it.",
+    ),
     git_repo: Path | None = typer.Option(None, "--git-repo"),
     commit_url_template: str | None = typer.Option(None, "--commit-url-template"),
     compare_url_template: str | None = typer.Option(None, "--compare-url-template"),
@@ -1609,6 +1619,7 @@ def writing_check(
             links=GitLinks(commit_url_template, compare_url_template),
             profile=profile,
             definition_sources=tuple(definition_source or ()),
+            link_sources=link_source_paths(repo_root, link_source or ()),
         )
         scans: list[ScanResult] = []
         payload = run_check(file, repo_root, options, scans.append)
@@ -1655,6 +1666,11 @@ def writing_prepare(
     ),
     profile: Path | None = typer.Option(None, "--profile"),
     definition_source: list[Path] | None = typer.Option(None, "--definition-source"),
+    link_source: list[Path] | None = typer.Option(
+        None,
+        "--link-source",
+        help="A Markdown file in the repo whose links count, even if Git ignores it.",
+    ),
     git_repo: Path | None = typer.Option(None, "--git-repo"),
     commit_url_template: str | None = typer.Option(None, "--commit-url-template"),
     compare_url_template: str | None = typer.Option(None, "--compare-url-template"),
@@ -1667,13 +1683,15 @@ def writing_prepare(
     if not file.is_file():
         _fail(f"file not found: {file}", code=2)
     try:
+        repo_root = repo_of(file, repo)
         options = PrepareOptions(
             check=CheckOptions(
-                repo=repo_of(file, repo),
+                repo=repo_root,
                 git_repo=git_repo,
                 links=GitLinks(commit_url_template, compare_url_template),
                 profile=profile,
                 definition_sources=tuple(definition_source or ()),
+                link_sources=link_source_paths(repo_root, link_source or ()),
             ),
             protect_lines=tuple(parse_protect_lines(value) for value in protect_lines or ()),
             editable_lines=parse_editable_lines(editable_lines)
@@ -1745,13 +1763,20 @@ def writing_link_commits(
     commit_url_template: str = typer.Option(..., "--commit-url-template"),
     compare_url_template: str | None = typer.Option(None, "--compare-url-template"),
     repo: Path | None = typer.Option(None, "--repo"),
+    link_source: list[Path] | None = typer.Option(
+        None,
+        "--link-source",
+        help="A Markdown file in the repo whose links count, even if Git ignores it.",
+    ),
 ) -> None:
     """Print FILE with verified Git links added. FILE itself is not changed."""
     if not file.is_file():
         _fail(f"file not found: {file}", code=2)
     try:
         source = file.read_bytes()
-        scope, _ = draft_scope(file, source, None, repo_of(file, repo))
+        repo_root = repo_of(file, repo)
+        sources = link_source_paths(repo_root, link_source or ())
+        scope, _ = draft_scope(file, source, None, repo_root, sources)
         references = inspect_git(
             scope, git_repo, GitLinks(commit_url_template, compare_url_template)
         )
@@ -1766,6 +1791,11 @@ def writing_frozen_regions(
     file: str | None = typer.Argument(None),
     repo: Path = typer.Option(Path("."), "--repo"),
     json_output: bool = typer.Option(False, "--json"),
+    link_source: list[Path] | None = typer.Option(
+        None,
+        "--link-source",
+        help="A Markdown file in the repo whose links count, even if Git ignores it.",
+    ),
 ) -> None:
     """Print the frozen regions of a doc, or the active contract shape.
 
@@ -1807,7 +1837,8 @@ def writing_frozen_regions(
     if resolved_path.is_relative_to(repo_root):
         file_payload = resolved_path.relative_to(repo_root).as_posix()
     try:
-        regions = file_frozen_regions(repo_root, cfg, path)
+        sources = link_source_paths(repo_root, link_source or ())
+        regions = file_frozen_regions(repo_root, cfg, path, sources)
     except (OSError, ValueError) as exc:
         _fail(str(exc), code=2)
 

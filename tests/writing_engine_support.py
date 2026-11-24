@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 from docgraph.type_defs import is_object, records
 from docgraph.writing.check import CheckOptions, load_contract, scan_document
 from docgraph.writing.git_links import GitLinks
+from docgraph.writing.inbound import link_source_paths
 from docgraph.writing.integrity import compare
 from docgraph.writing.scope import extract_scope
 from docgraph.writing.session import PrepareOptions, parse_protect_lines, prepare, verify
@@ -28,6 +29,7 @@ _PATH_FLAGS = frozenset(
         "--git-repo",
         "--profile",
         "--definition-source",
+        "--link-source",
     }
 )
 _TEXT_FLAGS = frozenset(
@@ -77,6 +79,7 @@ def _check_options(flags: _Flags) -> CheckOptions:
         links=GitLinks(flags.text("--commit-url-template"), flags.text("--compare-url-template")),
         profile=flags.path("--profile"),
         definition_sources=tuple(flags.paths.get("--definition-source", [])),
+        link_sources=link_source_paths(flags.path("--repo"), flags.paths.get("--link-source", [])),
     )
 
 

@@ -137,9 +137,11 @@ def repo_config(repo: Path | None) -> Config:
     return load_config(repo) if repo is not None else Config()
 
 
-def inbound_links(file: Path, source: bytes, repo: Path | None) -> InboundLinks:
+def inbound_links(
+    file: Path, source: bytes, repo: Path | None, link_sources: Sequence[Path] = ()
+) -> InboundLinks:
     """Return the linked headings under the repo's config, or the self-links off-repo."""
-    return linked_headings(file, source, repo, repo_config(repo))
+    return linked_headings(file, source, repo, repo_config(repo), link_sources=link_sources)
 
 
 @dataclass(frozen=True)
@@ -155,11 +157,12 @@ def _draft(
     source: bytes,
     contract_path: Path | None,
     repo: Path | None,
+    link_sources: Sequence[Path] = (),
 ) -> _Draft:
     contract = load_contract(contract_path, source)
     inbound_error: str | None = None
     try:
-        inbound = inbound_links(file, source, repo)
+        inbound = inbound_links(file, source, repo, link_sources)
     except InboundUnavailableError as exc:
         # The scan is advisory: report partial coverage rather than fail.
         inbound_error = f"inbound links could not be checked: {exc}"
@@ -177,8 +180,9 @@ def draft_scope(
     source: bytes,
     contract_path: Path | None,
     repo: Path | None,
+    link_sources: Sequence[Path] = (),
 ) -> tuple[ProseScope, ScopeContract]:
-    draft = _draft(file, source, contract_path, repo)
+    draft = _draft(file, source, contract_path, repo, link_sources)
     return draft.scope, draft.contract
 
 
@@ -202,6 +206,8 @@ class CheckOptions:
     links: GitLinks = GitLinks()
     profile: Path | None = None
     definition_sources: tuple[Path, ...] = ()
+    # Declared Markdown link sources, as absolute paths that link_source_paths checked.
+    link_sources: tuple[Path, ...] = ()
     # Re-raise a repo that cannot be listed instead of scanning document-only.
     strict: bool = False
 
@@ -228,7 +234,7 @@ def scan_document(
 
     repo = options.repo
     git_repo = options.git_repo
-    draft = _draft(file, source, contract, repo)
+    draft = _draft(file, source, contract, repo, options.link_sources)
     scope, loaded = draft.scope, draft.contract
     git_references = inspect_git(scope, git_repo, options.links)
     rules = load_profile(options.profile)

@@ -207,8 +207,10 @@ def _open_directory(directory: Path) -> None:
     directory.chmod(0o755)
 
 
-def _inbound(source: Path, data: bytes, repo: Path | None, cfg: Config) -> InboundLinks:
-    inbound = linked_headings(source, data, repo, cfg)
+def _inbound(
+    source: Path, data: bytes, repo: Path | None, cfg: Config, link_sources: Sequence[Path]
+) -> InboundLinks:
+    inbound = linked_headings(source, data, repo, cfg, link_sources=link_sources)
     if source.read_bytes() != data:
         raise ValueError("The source changed during anchor discovery.")
     return inbound
@@ -257,7 +259,7 @@ def prepare(source: Path, directory: Path, options: PrepareOptions) -> Session:
     data = source.read_bytes()
     _check_directory(directory)
     cfg = repo_config(repo)
-    inbound = _inbound(source, data, repo, cfg)
+    inbound = _inbound(source, data, repo, cfg, check.link_sources)
     frozen = _frozen_lines(data, cfg, inbound, options)
     contract = build_contract(data, frozen, inbound, editable_lines)
     digest = sha256(data).hexdigest()
@@ -292,6 +294,7 @@ def prepare(source: Path, directory: Path, options: PrepareOptions) -> Session:
             "mode": mode,
             "repo": str(repo.resolve()) if repo is not None else None,
             "offered_links": offered,
+            "link_sources": [str(path) for path in check.link_sources],
         },
     )
     return Session(
@@ -469,6 +472,7 @@ class _Loaded:
     contract: dict[str, object]
     repo: Path | None
     offered: tuple[OfferedLink, ...] = ()
+    link_sources: tuple[Path, ...] = ()
 
 
 def _manifest_repo(manifest: dict[str, object]) -> Path | None:
@@ -478,6 +482,13 @@ def _manifest_repo(manifest: dict[str, object]) -> Path | None:
     if not isinstance(repo, str):
         raise ValueError("The manifest repo must be a path.")
     return Path(repo)
+
+
+def _manifest_link_sources(manifest: dict[str, object]) -> tuple[Path, ...]:
+    sources = manifest.get("link_sources", [])
+    if not is_list(sources) or not all(isinstance(path, str) for path in sources):
+        raise ValueError("The manifest link sources must be a list of paths.")
+    return tuple(Path(str(path)) for path in sources)
 
 
 def _load_session(directory: Path, session_sha256: str) -> _Loaded:
@@ -508,6 +519,7 @@ def _load_session(directory: Path, session_sha256: str) -> _Loaded:
         contract,
         repo,
         tuple(offered),
+        _manifest_link_sources(manifest),
     )
 
 
@@ -524,7 +536,13 @@ def _source_issues(loaded: _Loaded) -> list[str]:
     if loaded.repo is None:
         return []
     try:
-        inbound = linked_headings(loaded.source, live, loaded.repo, repo_config(loaded.repo))
+        inbound = linked_headings(
+            loaded.source,
+            live,
+            loaded.repo,
+            repo_config(loaded.repo),
+            link_sources=loaded.link_sources,
+        )
     except (OSError, ValueError) as exc:
         raise ValueError(f"Could not recheck inbound links: {exc}") from exc
     recorded = {key: loaded.contract.get(key) for key in _INBOUND_KEYS}
@@ -572,7 +590,7 @@ def _final_scan(
             loaded.source,
             candidate,
             contract,
-            CheckOptions(repo=loaded.repo, strict=True),
+            CheckOptions(repo=loaded.repo, link_sources=loaded.link_sources, strict=True),
         )
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         _write_json(directory / "final-scan.json", {"error": str(exc)})
