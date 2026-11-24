@@ -4,7 +4,12 @@ from typing import TYPE_CHECKING
 
 from docgraph.writing.rules import RuleProfile, scan
 from docgraph.writing.scope import ScopeContract, extract_scope
-from tests.writing_engine_support import contract_for, findings_in, scan_report
+from tests.writing_engine_support import (
+    compare_documents,
+    contract_for,
+    findings_in,
+    scan_report,
+)
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -339,3 +344,5 @@ def test_unmappable_table_cell_leaves_issues_coverage_and_compare_alone(
     result = scan_report(path)
     assert result["coverage"] == "complete"
     assert result["issues"] == []
+    contract = contract_for(path, tmp_path / "contract.json")
+    assert compare_documents(path, path, contract, contract).status == "pass"

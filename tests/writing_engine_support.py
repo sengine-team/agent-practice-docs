@@ -3,16 +3,23 @@
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from docgraph.type_defs import is_object, records
-from docgraph.writing.check import CheckOptions, scan_document
+from docgraph.writing.check import CheckOptions, load_contract, scan_document
 from docgraph.writing.git_links import GitLinks
+from docgraph.writing.integrity import compare
+from docgraph.writing.scope import extract_scope
+from docgraph.writing.session import PrepareOptions, parse_protect_lines, prepare, verify
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+
+    from docgraph.writing.integrity import IntegrityReport
+    from docgraph.writing.session import Session, Verification
 
 _PATH_FLAGS = frozenset(
     {
@@ -22,53 +29,107 @@ _PATH_FLAGS = frozenset(
         "--profile",
         "--definition-source",
         "--reference-source",
+        "--frozen-regions",
     }
 )
-_TEXT_FLAGS = frozenset({"--commit-url-template", "--compare-url-template"})
+_TEXT_FLAGS = frozenset(
+    {"--commit-url-template", "--compare-url-template", "--protect-lines", "--editable-lines"}
+)
 
 
-def _flags(args: Sequence[str]) -> tuple[dict[str, str], dict[str, list[Path]]]:
-    """Split the checker's old scan flags into single values and repeated paths."""
-    values: dict[str, str] = {}
+@dataclass(frozen=True)
+class _Flags:
+    values: dict[str, list[str]]
+    paths: dict[str, list[Path]]
+
+    def path(self, flag: str) -> Path | None:
+        found = self.paths.get(flag, [])
+        return found[-1] if found else None
+
+    def text(self, flag: str) -> str | None:
+        found = self.values.get(flag, [])
+        return found[-1] if found else None
+
+
+def _flags(args: Sequence[str]) -> _Flags:
+    """Split the checker's old flags into single values and repeated paths."""
+    values: dict[str, list[str]] = {}
     paths: dict[str, list[Path]] = {}
     pending: str | None = None
     for arg in args:
         if pending is None:
             if arg not in _PATH_FLAGS | _TEXT_FLAGS:
-                raise ValueError(f"Unsupported scan flag {arg!r}.")
+                raise ValueError(f"Unsupported flag {arg!r}.")
             pending = arg
         elif pending in _PATH_FLAGS:
             paths.setdefault(pending, []).append(Path(arg))
             pending = None
         else:
-            values[pending] = arg
+            values.setdefault(pending, []).append(arg)
             pending = None
     if pending is not None:
         raise ValueError(f"Flag {pending!r} needs a value.")
-    return values, paths
+    return _Flags(values, paths)
+
+
+def _check_options(flags: _Flags) -> CheckOptions:
+    return CheckOptions(
+        repo=flags.path("--repo"),
+        reference_sources=tuple(flags.paths.get("--reference-source", [])),
+        git_repo=flags.path("--git-repo"),
+        links=GitLinks(flags.text("--commit-url-template"), flags.text("--compare-url-template")),
+        profile=flags.path("--profile"),
+        definition_sources=tuple(flags.paths.get("--definition-source", [])),
+    )
+
+
+def _editable_lines(value: str | None) -> tuple[int, int] | None:
+    if value is None:
+        return None
+    start, sep, end = value.partition(":")
+    if not (sep and start.isascii() and start.isdigit() and end.isascii() and end.isdigit()):
+        raise ValueError(f"Expected START:END, got {value!r}.")
+    return int(start), int(end)
 
 
 def scan_report(file: Path, *args: str) -> dict[str, object]:
     """Scan ``file`` with the checker's old ``scan`` flags and return its JSON data."""
-    values, paths = _flags(args)
-
-    def one(flag: str) -> Path | None:
-        found = paths.get(flag, [])
-        return found[-1] if found else None
-
-    options = CheckOptions(
-        repo=one("--repo"),
-        reference_sources=tuple(paths.get("--reference-source", [])),
-        git_repo=one("--git-repo"),
-        links=GitLinks(values.get("--commit-url-template"), values.get("--compare-url-template")),
-        profile=one("--profile"),
-        definition_sources=tuple(paths.get("--definition-source", [])),
-    )
-    result = scan_document(file, file.read_bytes(), one("--contract"), options)
+    flags = _flags(args)
+    result = scan_document(file, file.read_bytes(), flags.path("--contract"), _check_options(flags))
     data: object = json.loads(json.dumps(result.data, ensure_ascii=False))
     if not is_object(data):
         raise TypeError("The scan data is not a JSON object.")
     return data
+
+
+def prepare_session(file: Path, session: Path, *args: str) -> Session:
+    """Prepare a session with the checker's old ``prepare`` flags."""
+    flags = _flags(args)
+    options = PrepareOptions(
+        check=_check_options(flags),
+        frozen_regions=flags.path("--frozen-regions"),
+        protect_lines=tuple(
+            parse_protect_lines(v) for v in flags.values.get("--protect-lines", [])
+        ),
+        editable_lines=_editable_lines(flags.text("--editable-lines")),
+    )
+    return prepare(file, session, options)
+
+
+def verify_session(session: Path, digest: str, *, apply: bool = False) -> Verification:
+    """Verify a prepared session the way ``verify --session-sha256`` does."""
+    return verify(session, apply=apply, session_sha256=digest)
+
+
+def compare_documents(
+    before: Path, after: Path, before_contract: Path, after_contract: Path
+) -> IntegrityReport:
+    """Compare two documents under their contracts, as the old ``compare`` command did."""
+    old, new = before.read_bytes(), after.read_bytes()
+    return compare(
+        extract_scope(old, load_contract(before_contract, old)),
+        extract_scope(new, load_contract(after_contract, new)),
+    )
 
 
 def contract_for(document: Path, contract: Path, **fields: object) -> Path:
