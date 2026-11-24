@@ -13,7 +13,7 @@ from docgraph.writing.definitions import group_references
 from docgraph.writing.git_links import GitLinks, GitResolver, inspect_references
 from docgraph.writing.inbound import InboundLinks, InboundUnavailableError, linked_headings
 from docgraph.writing.known_names import dependency_names
-from docgraph.writing.paths import tracked_paths
+from docgraph.writing.resolve import RepoUnavailableError, repo_paths, resolved_references
 from docgraph.writing.rules import RuleProfile, scan
 from docgraph.writing.scope import Region, ScopeContract, extract_scope
 
@@ -201,20 +201,32 @@ def scan_document(
     git_references = inspect_git(scope, git_repo, options.links)
     rules = load_profile(options.profile)
     paths = None
+    path_issue: str | None = None
     if repo is not None:
-        paths = tracked_paths(repo, file)
+        try:
+            paths = repo_paths(repo, file)
+        except RepoUnavailableError as exc:
+            # The scan is advisory: check the document alone and say so.
+            path_issue = f"paths could not be checked: {exc}"
         # The repository's own dependencies are names, not plan IDs.
         rules = replace(
             rules,
             plan_id_exceptions=rules.plan_id_exceptions | dependency_names(repo),
         )
     evidence = scan(scope, rules, paths=paths)
+    if path_issue is not None:
+        evidence = replace(evidence, coverage="partial", issues=(*evidence.issues, path_issue))
     groups = group_references(file, source, evidence.findings, options.definition_sources)
     data: dict[str, object] = {
         **asdict(evidence),
         "anchor_lines": sorted(loaded.anchor_lines),
         "anchor_issues": loaded.anchor_issues,
         "reference_groups": [asdict(group) for group in groups],
+        "resolved_references": (
+            resolved_references(scope, paths, file, repo)
+            if paths is not None and repo is not None
+            else []
+        ),
         **(
             {"git_references": [asdict(ref) for ref in git_references]}
             if git_repo is not None

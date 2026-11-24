@@ -6,7 +6,7 @@ import json
 import subprocess
 import tempfile
 from collections import Counter
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass
 from hashlib import sha256
 from itertools import pairwise
 from pathlib import Path
@@ -250,10 +250,10 @@ def prepare(source: Path, directory: Path, options: PrepareOptions) -> Session:
             source,
             data,
             staged,
-            replace(check, repo=None),
+            check,
         )
     brief = render_brief(result.data, contract, source)
-    offered = offered_links(decoded_json(result.data))
+    offered = offered_links(decoded_json(result.data), repo)
     candidate = directory / f"candidate{source.suffix}"
     _open_directory(directory)
     _write(directory / "source.snapshot", data)
@@ -473,7 +473,7 @@ def _load_session(directory: Path, session_sha256: str) -> _Loaded:
         raise ValueError("The source snapshot does not match the session record.")
     repo = _manifest_repo(manifest)
     offered = offered_from_manifest(manifest.get("offered_links"))
-    if offered != offered_links(read_json(directory / "scan.json")):
+    if offered != offered_links(read_json(directory / "scan.json"), repo):
         raise ValueError("The manifest's offered links do not match the scan.")
     return _Loaded(
         directory,

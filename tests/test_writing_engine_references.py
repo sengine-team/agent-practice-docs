@@ -21,10 +21,10 @@ def _tracked_repo(tmp_path: Path) -> Path:
     repo = tmp_path / "repo"
     for name in ("docs/issues/README.md", "src/index.ts", "docs/notes.md"):
         (repo / name).parent.mkdir(parents=True, exist_ok=True)
-        (repo / name).write_text("# Notes\n", encoding="utf-8")
+        (repo / name).write_text("# Notes\n\n## Open issues\n", encoding="utf-8")
     subprocess.run(["git", "init", "-q", str(repo)], check=True)
     subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
-    # A file on disk that Git does not track is not a stable target.
+    # An untracked file Git does not ignore still resolves, but gets no offered link.
     (repo / "docs" / "scratch.md").write_text("# Scratch\n", encoding="utf-8")
     return repo
 
@@ -41,7 +41,7 @@ PATH_DOC = (
     "`docs/scratch.md`\n\n"
     "`../../outside/notes.md`\n"
 )
-UNRESOLVED = ["docs/missing.md", "docs/scratch.md", "../../outside/notes.md"]
+UNRESOLVED = ["docs/missing.md", "../../outside/notes.md"]
 
 
 def test_paths_to_tracked_files_need_no_explanation(tmp_path: Path) -> None:
@@ -55,7 +55,14 @@ def test_paths_still_need_context_without_a_repository(tmp_path: Path) -> None:
     repo = _tracked_repo(tmp_path)
     doc = repo / "docs" / "plan.md"
     doc.write_text(PATH_DOC, encoding="utf-8")
-    assert _flagged(doc) == ["docs/issues/README.md", "/src/index.ts", *UNRESOLVED]
+    assert _flagged(doc) == [
+        "docs/issues/README.md",
+        "issues/README.md#open-issues",
+        "/src/index.ts",
+        "docs/missing.md",
+        "docs/scratch.md",
+        "../../outside/notes.md",
+    ]
 
 
 def test_issue_numbers_versions_and_lint_codes_are_not_plan_ids(

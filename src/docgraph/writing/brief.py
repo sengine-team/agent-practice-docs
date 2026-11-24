@@ -87,6 +87,16 @@ def _verified(groups: list[dict[str, object]], git: list[dict[str, object]]) -> 
     return [*lines, "- None."] if len(lines) == 2 else lines
 
 
+def _offers(resolved: list[dict[str, object]]) -> list[str]:
+    lines = ["## Links you may add", ""]
+    lines.extend(
+        f"- `{_text(ref, 'text')}`: {_text(ref, 'offer_link')} at {_places(ref)}."
+        for ref in resolved
+        if isinstance(ref.get("offer_link"), str)
+    )
+    return [*lines, "- None."] if len(lines) == 2 else lines
+
+
 def _git_question(ref: dict[str, object]) -> str | None:
     commits = records(ref.get("commits"))
     place = f"Line {ref.get('line')}:{ref.get('column')} {_text(ref, 'reference')}"
@@ -151,10 +161,12 @@ def render_brief(scan: dict[str, object], contract: dict[str, object], source: P
     findings = records(scan.get("findings"))
     groups = records(scan.get("reference_groups"))
     git = records(scan.get("git_references"))
+    resolved = records(scan.get("resolved_references"))
     sections = (
         _protected_section(contract, scan),
         _suggestions(findings),
         _verified(groups, git),
+        _offers(resolved),
         _questions(findings, groups, git),
         _unchanged(groups, scan),
     )

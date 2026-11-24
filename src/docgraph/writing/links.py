@@ -20,8 +20,12 @@ if TYPE_CHECKING:
 type OfferedLink = dict[str, str]
 
 
-def offered_links(scan: dict[str, object]) -> list[OfferedLink]:
-    """List the definition files and Git URLs that the brief cites."""
+def offered_links(scan: dict[str, object], repo: Path | None = None) -> list[OfferedLink]:
+    """List the definition files, repo paths and Git URLs that the brief cites.
+
+    A repo path is offered only when the scan recorded a link for it; ``repo``
+    turns its repo-relative target into an absolute file.
+    """
     files: dict[str, None] = {}
     urls: dict[str, None] = {}
     for group in records(scan.get("reference_groups")):
@@ -31,6 +35,13 @@ def offered_links(scan: dict[str, object]) -> list[OfferedLink]:
             path = definition.get("path")
             if isinstance(path, str):
                 files[str(Path(path).resolve())] = None
+    if repo is not None:
+        for resolved in records(scan.get("resolved_references")):
+            target = resolved.get("target")
+            if resolved.get("offer_link") is not None and is_object(target):
+                path = target.get("path")
+                if isinstance(path, str):
+                    files[str((repo.resolve() / path).resolve())] = None
     for ref in records(scan.get("git_references")):
         url = ref.get("url")
         if ref.get("replacement") is not None and isinstance(url, str):
@@ -70,6 +81,9 @@ def _accepts(destination: str, source: Path, offered: list[OfferedLink]) -> bool
         return False
     target = (source.parent / unquote(parts.path)).resolve()
     if not any("file" in item and Path(item["file"]).resolve() == target for item in offered):
+        return False
+    # A target deleted after prepare no longer backs the offer.
+    if not target.exists():
         return False
     if not parts.fragment:
         return True

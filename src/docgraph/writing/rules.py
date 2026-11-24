@@ -184,7 +184,10 @@ _PLAN_LABELS = frozenset(
 # short ID, as in PHASE_2 or D5_2.
 _ID_SEGMENT = re.compile(r"[0-9]+|(?=[A-Z0-9]{2,3}\Z)[A-Z]+[0-9]+")
 _HASH_RANGE = re.compile(r"[a-fA-F0-9]{7,64}\.{2,3}[a-fA-F0-9]{7,64}")
-_REFERENCE_TARGET = re.compile(r"(?:https?://[^\s]+|--[a-zA-Z][\w-]*|/?(?:[\w.~+-]+/)+[\w.~+-]+)")
+# A path may end in a heading fragment, such as ``docs/a.md#steps``.
+_REFERENCE_TARGET = re.compile(
+    r"(?:https?://[^\s]+|--[a-zA-Z][\w-]*|/?(?:[\w.~+-]+/)+[\w.~+-]+(?:#[\w.~%+-]+)?)"
+)
 _CONTEXT_FILLER = _ID_REFERENCE_WORDS | frozenset(
     {
         "a",
@@ -285,7 +288,7 @@ def sentence_spans(text: str) -> list[Span]:
     return [(left, right) for left, right in spans if _WORD.search(text, left, right)]
 
 
-def _location(source: bytes, position: int) -> tuple[int, int]:
+def location(source: bytes, position: int) -> tuple[int, int]:
     prefix = source[:position].decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
     return prefix.count("\n") + 1, len(prefix.rsplit("\n", 1)[-1].lstrip("\ufeff")) + 1
 
@@ -301,8 +304,8 @@ def _finding(
     context: str = "prose",
 ) -> Finding:
     start, end = block.span(*span)
-    line, column = _location(scope.source, start)
-    end_line, end_column = _location(scope.source, end)
+    line, column = location(scope.source, start)
+    end_line, end_column = location(scope.source, end)
     evidence = (
         literal
         if literal is not None

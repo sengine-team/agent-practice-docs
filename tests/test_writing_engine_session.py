@@ -365,6 +365,7 @@ def test_brief_separates_suggestions_from_questions(tmp_path: Path) -> None:
         "## Protected",
         "## Suggestions",
         "## Verified links and definitions",
+        "## Links you may add",
         "## Questions for the author",
         "## Leave unchanged",
     ]
