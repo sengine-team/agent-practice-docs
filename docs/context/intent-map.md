@@ -305,6 +305,12 @@ The [2026-10-15 review](../process/2026-10-15-backlog-review.md) reconciled the 
   its retire step always fails. See
   [the issue report](../issues/2026-08-01-host-bridge-read-only-mount-breaks-mutating-tools.md).
 
+- **The installed docgraph loses writing sessions outside `/mnt/work`** (`active` / Open,
+  High, 2026-11-25) — the native launcher's sandbox shows docgraph only `/mnt/work`, so
+  `writing prepare` exits 0 for a session folder in `/tmp`, the home folder or `/mnt/scratch`
+  that the caller never sees. The proposed fix is a plain refusal. See
+  [the issue report](../issues/2026-11-25-sandboxed-prepare-loses-sessions-outside-mnt-work.md).
+
 - **The parser slugs raw heading source** (`active` / Open, Medium, 2026-11-24) — a
   correct link to a heading that holds a link or emphasis is reported as
   `dangling`, and a link to the raw-source slug passes. See

@@ -79,6 +79,8 @@ can scope the fix without re-deriving it. See `TEMPLATE.md` (in this folder).
 These reports remain open until their own acceptance and deployment requirements are proved.
 A source repair does not establish that an installed consumer loaded the new behavior.
 
+- [2026-11-25 — the installed docgraph loses writing sessions outside `/mnt/work`](2026-11-25-sandboxed-prepare-loses-sessions-outside-mnt-work.md)
+  (`active` / **Open**, High) — `writing prepare` exits 0 for a session folder the sandbox throws away.
 - [2026-11-24 — the parser slugs raw heading source](2026-11-24-parser-slugs-raw-heading-source.md)
   (`active` / **Open**, Medium) — links to headings that hold links or emphasis resolve wrongly.
 - [2026-11-24 — the parser skips HTML links and encoded fragments](2026-11-24-parser-skips-html-links-and-encoded-fragments.md)
