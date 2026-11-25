@@ -61,6 +61,12 @@ from docgraph.writing.check import (
     scan_text,
 )
 from docgraph.writing.git_links import GitLinks, preview_links
+from docgraph.writing.inbound import (
+    InboundUnavailableError,
+    heading_slugs,
+    inbound_fragment_map,
+    link_source_paths,
+)
 from docgraph.writing.payload import (
     Coverage,
     active_region_kinds,
@@ -71,12 +77,6 @@ from docgraph.writing.payload import (
     repo_of,
     resolve_writing_repo,
     run_check,
-)
-from docgraph.writing.inbound import (
-    InboundUnavailableError,
-    heading_slugs,
-    inbound_fragment_map,
-    link_source_paths,
 )
 from docgraph.writing.session import (
     PrepareOptions,

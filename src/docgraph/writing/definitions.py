@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from markdown_it.token import Token
+
     from docgraph.writing.rules import Finding
 
 REFERENCE_RULES = frozenset({"bare-plan-id", "unexplained-reference"})

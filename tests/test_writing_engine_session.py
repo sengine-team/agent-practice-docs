@@ -19,7 +19,6 @@ from docgraph.writing.check import read_json
 from docgraph.writing.git_links import GitLinks
 from docgraph.writing.inbound import InboundLinks, LinkedHeading, heading_slugs
 from docgraph.writing.scope import inline_links
-from docgraph.writing.standard import FrozenRegion
 from docgraph.writing.session import (
     FrozenLines,
     build_contract,
@@ -29,6 +28,7 @@ from docgraph.writing.session import (
     region_lines,
     session_digest,
 )
+from docgraph.writing.standard import FrozenRegion
 from docgraph.writing.transfer import (
     TransferReadBackError,
     TransferRefusedError,

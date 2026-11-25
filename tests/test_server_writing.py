@@ -19,11 +19,11 @@ from mcp.server.fastmcp.exceptions import ToolError
 from mcp.types import TextContent
 from typer.testing import CliRunner
 
-from docgraph.cli import app
 import docgraph.writing.payload as payload_module
+from docgraph.cli import app
 from docgraph.server import build_server
-from docgraph.writing.inbound import InboundUnavailableError
 from docgraph.type_defs import JsonObject
+from docgraph.writing.inbound import InboundUnavailableError
 from docgraph.writing.standard import standard_version
 from tests.conftest import json_object, json_string, make_git_repo
 
