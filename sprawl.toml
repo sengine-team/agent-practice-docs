@@ -1,0 +1,51 @@
+[growth]
+mode = "observe"
+dup_min_lines = 8
+source = ["**/*.py", "**/*.sh"]
+tests = ["tests/**", "**/tests/**", "**/test_*.py", "**/*_test.py", "**/*.test.*", "**/*.spec.*"]
+generated = []
+vendor = []
+
+[hygiene]
+require_files = ["AGENTS.md"]
+pytest_timeout = true
+max_unpushed_commits = 30
+
+[[module]]
+name = "tests"
+paths = ["tests/**", "**/tests/**", "**/test_*.py", "**/*_test.py", "**/*.test.*", "**/*.spec.*"]
+budget_lines = 38951
+reason = "Set by sprawl init 2026-11-27: current size plus 15%. Owner to review."
+
+[[module]]
+name = "scripts"
+paths = ["scripts/**"]
+budget_lines = 6685
+reason = "Set by sprawl init 2026-11-27: current size plus 15%. Owner to review."
+owns = ""
+capabilities = ["database", "llm", "network", "subprocess"]
+consumers = []
+
+[[module]]
+name = "docgraph.writing"
+paths = ["src/docgraph/writing/**"]
+budget_lines = 4991
+reason = "Set by sprawl init 2026-11-27: current size plus 15%. Owner to review."
+owns = ""
+capabilities = ["network", "subprocess"]
+consumers = ["docgraph", "scripts"]
+
+[[module]]
+name = "docgraph"
+paths = ["src/docgraph/**", "src/**"]
+budget_lines = 22758
+reason = "Set by sprawl init 2026-11-27: current size plus 15%. Owner to review."
+owns = ""
+capabilities = ["database", "network", "subprocess"]
+consumers = ["docgraph.writing", "scripts"]
+
+[[module]]
+name = "unassigned"
+paths = []
+budget_lines = 638
+reason = "Set by sprawl init 2026-11-27: current size plus 15%. Owner to review."
