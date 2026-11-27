@@ -167,3 +167,36 @@ def test_context_budget_discipline_guidance_present():
     assert "current-state.md" in ad
     # A skill MAY widen the limit for inherently broad sweeps (D4).
     assert "widen" in ad or "broad" in ad
+
+
+def test_cleanup_offers_retirement_behind_user_question():
+    """Cleanup and curation offer found retirement candidates as a multiple-choice
+    question; doc-retirer runs only on the user's answer (2026-11-27)."""
+    root = Path(__file__).resolve().parent.parent
+    skills = root / "skills"
+
+    def text(path: Path) -> str:
+        return " ".join(path.read_text().lower().split())
+
+    dr = text(skills / "doc-retirer" / "SKILL.md")
+    assert "## retirement offer after cleanup" in dr
+    assert "multiple-choice question" in dr
+    assert "askuserquestion" in dr and "numbered list" in dr
+    assert "retire all listed" in dr and "choose which" in dr and "skip for now" in dr
+    assert "never retire without the user's answer" in dr
+    assert "can-retire" in dr and "superseded" in dr
+
+    for name in ("doc-cleanup", "context-curator", "superpowers-adapter"):
+        body = text(skills / name / "SKILL.md")
+        assert "retirement offer after cleanup" in body, name
+
+    # The adapter asks before retiring the session's own implemented spec.
+    ad = text(skills / "superpowers-adapter" / "SKILL.md")
+    assert "ask the user before retiring it" in ad
+    assert "never retire it without the user's answer" in ad
+
+    # doc-cleanup still never retires on its own.
+    assert "do not retire" in text(skills / "doc-cleanup" / "SKILL.md")
+
+    root_docgraph = text(root / "DOCGRAPH.md")
+    assert "multiple-choice question" in root_docgraph

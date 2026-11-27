@@ -121,9 +121,13 @@ legacy-unverified; require human-verified status.
   "what do we keep" decisions. For implemented specs, use its kind=spec profile.
 - Use `doc-cleanup` only for mechanical cleanup: formatting, metadata
   normalization, generated detritus, empty folders, or exact duplicates.
+- After `doc-cleanup` (and after `context-curator` when both run), ask the
+  user a multiple-choice question about any retirement candidates the pass
+  found: retire all listed, choose which, or skip for now. Run `doc-retirer`
+  only on their answer. See its "Retirement offer after cleanup" section.
 - After any Superpowers verification step: run doc-retirer if a spec was
-  implemented, then context-curator, then `docgraph check --strict`, then emit a
-  postflight manifest.
+  implemented and the user agrees, then context-curator, then
+  `docgraph check --strict`, then emit a postflight manifest.
 
 ## Write-safety rules
 

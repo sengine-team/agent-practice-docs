@@ -155,6 +155,40 @@ decision is new.
 - If no evidence proves the outcome, record a needs-owner-decision item instead
   of retiring the document.
 
+## Retirement offer after cleanup
+
+`doc-cleanup` and `context-curator` never retire, but they often find docs that
+should be retired. At the end of a cleanup pass they hand those candidates here
+through this offer, so the user can act on them in the same session. When both
+skills run in one pass, make one offer after `context-curator`, not two.
+
+1. Collect the candidates the pass found. Use docgraph findings and the pass's
+   own manifests, not a hand-built list:
+   - implemented specs and plans whose status still says `draft` or `active`;
+   - superseded docs;
+   - `legacy_unverified` docs that `context-curator` classified `can-retire` or
+     `superseded`.
+   Leave out docs with a `status` `field_conflict`; they go to
+   `status-reconciler` first. If no candidates remain, make no offer.
+2. Ask the user one multiple-choice question that lists each candidate with its
+   path and one-line reason. Offer these choices: **Retire all listed**,
+   **Choose which to retire**, and **Skip for now**. Use the host's question
+   tool: `AskUserQuestion` on Claude Code, or the equivalent on Codex or Grok.
+   If the host has no such tool, print the choices as a numbered list and wait
+   for the reply. For "Choose which to retire", ask a second question with one
+   option per candidate, or a numbered list.
+3. On a retire answer, run this skill on each chosen doc with every
+   precondition above: an isolated worktree for writes, the kind=spec profile
+   for implemented specs, the kind=plan profile for plans, and the evidence and
+   link-impact checks. A doc that fails a check is kept and reported, not
+   forced through.
+4. On **Skip for now**, change nothing. The candidates stay recorded where the
+   pass already put them: the cleanup manifest's rerouted items and the
+   `## Legacy-unverified sweep` notes in `docs/context/intent-map.md`.
+
+Never retire without the user's answer. In an unattended run with no one to
+answer, treat the offer as **Skip for now** and say so in the manifest.
+
 ## Tombstone Format
 
 Append tombstones to `docs/context/decisions.md`, or add this block to the

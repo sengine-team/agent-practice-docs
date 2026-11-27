@@ -106,11 +106,15 @@ declare its status.
   "what do we keep" decisions. For implemented specs, use its kind=spec profile.
 - Use `doc-cleanup` only for mechanical cleanup: formatting, metadata
   normalization, generated detritus, empty folders, or exact duplicates.
+- After `doc-cleanup` (and after `context-curator` when both run), ask the
+  user a multiple-choice question about any retirement candidates the pass
+  found: retire all listed, choose which, or skip for now. Run `doc-retirer`
+  only on their answer. See its "Retirement offer after cleanup" section.
 - A `field_conflict` finding (frontmatter vs Agent Index disagree) routes to `status-reconciler`.
 - After any Superpowers verification step: run status-reconciler (if
-  `field_conflict` findings exist), then doc-retirer if a spec was implemented,
-  then context-curator, then `docgraph check --strict`, then emit a postflight
-  manifest.
+  `field_conflict` findings exist), then doc-retirer if a spec was implemented
+  and the user agrees, then context-curator, then `docgraph check --strict`,
+  then emit a postflight manifest.
 - Completion verification: reindex + `docgraph check` (new-vs-session-baseline)
   after any `.md` change; a new `dangling` blocks completion. The docgraph plugin
   hooks enforce this; see the completion-gate spec.

@@ -95,6 +95,13 @@ CLEANUP MANIFEST
   Verification:    <commands + pass/fail>
 ```
 
+### Step 5 - Offer retirement
+
+If the pass found retirement candidates, run the retirement offer after cleanup
+in `doc-retirer`: ask the user with a multiple-choice question, and run
+`doc-retirer` only on their answer. When `context-curator` runs next in the
+same pass, let it make the single offer instead.
+
 ## Process reference
 
 For lifecycle boundaries, read `docs/process/spec-lifecycle.md`. For authored

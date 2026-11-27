@@ -97,9 +97,12 @@ If no `field_conflict` findings are reported by `docgraph check`, skip this step
 
 ### Postflight Step 2 — doc-retirer (if a spec was implemented)
 If the task implemented a spec (i.e., Superpowers verification passed for a
-spec-backed feature), invoke the `doc-retirer` skill with the kind=spec profile
-on that spec. Follow all doc-retirer prerequisites (adversarial review record
-must exist; run in isolated worktree).
+spec-backed feature), ask the user before retiring it, using the retirement
+offer after cleanup in `doc-retirer` with that spec as a candidate. On a retire
+answer, invoke the `doc-retirer` skill with the kind=spec profile on that spec.
+Follow all doc-retirer prerequisites (adversarial review record must exist; run
+in isolated worktree). On skip, leave the spec as it is and list it in the
+postflight manifest. Never retire it without the user's answer.
 
 If no spec was implemented, skip this step.
 
@@ -107,7 +110,9 @@ If no spec was implemented, skip this step.
 Invoke the `context-curator` skill. The curator will detect what changed via
 the `docgraph_check` / `docgraph_list_issues` MCP tools and update the authored context docs
 (`current-state.md`, `intent-map.md`, `decisions.md`) where durable truth
-changed.
+changed. The curator ends with the retirement offer after cleanup in
+`doc-retirer`: any other retirement candidates it found are put to the user as
+a multiple-choice question and retired only on their answer.
 
 ### Postflight Step 4 — docgraph_check strict (+ reindex)
 Call the `docgraph_check` MCP tool with `strict=true` (CLI fallback:

@@ -38,6 +38,7 @@ def test_context_init_delegates_canonical_agent_file_to_docgraph_rules(tmp_path:
     assert "doc-retirer" in docgraph_text
     assert "doc-cleanup" in docgraph_text
     assert "spec-retirer" not in docgraph_text
+    assert "multiple-choice question" in " ".join(docgraph_text.split())
 
     text = (tmp_path / "AGENTS.md").read_text()
     assert "Read `DOCGRAPH.md` before docgraph work" in text

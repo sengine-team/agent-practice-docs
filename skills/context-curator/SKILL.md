@@ -85,6 +85,14 @@ CURATION MANIFEST
 Propose — do not auto-apply — broad taxonomy moves (renaming directories,
 reorganizing doc trees). These require human review.
 
+### Step 7 — Offer retirement
+If this pass found retirement candidates (implemented specs or plans still
+marked `draft` or `active`, superseded docs, or legacy docs classified
+`can-retire` or `superseded` in Step 5), run the retirement offer after cleanup
+in `doc-retirer`. It asks the user a multiple-choice question and runs
+`doc-retirer` only on their answer. This step makes the one offer for the pass
+when `doc-cleanup` ran before it. On skip, the Step 5 notes stay as they are.
+
 ## Process reference
 See `docs/process/context-curation.md` for the full curation policy, the
 `legacy-unverified` classification criteria, and the authored-docs content
