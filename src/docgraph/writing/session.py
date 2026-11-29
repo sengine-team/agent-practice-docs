@@ -41,7 +41,7 @@ from docgraph.writing.transfer import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Callable, Sequence
 
     from docgraph.config import Config
     from docgraph.writing.inbound import InboundLinks
@@ -652,15 +652,34 @@ def _links(loaded: _Loaded, candidate: bytes) -> LinkCheck:
     )
 
 
-def verify(directory: Path, *, apply: bool, session_sha256: str) -> Verification:
+def verify(
+    directory: Path,
+    *,
+    apply: bool,
+    session_sha256: str,
+    validate_path: Callable[[Path, str], object] | None = None,
+) -> Verification:
     """Check the session candidate against its source and copy it on a pass.
 
     Raises ValueError or OSError when the session folder is missing, damaged
     or does not match ``session_sha256``.
     """
+    loaded = None
+    if validate_path is not None:
+        # A sandbox rejection must precede even cleanup of a prior verification.
+        for name in (*SESSION_FILES, *_OUTPUTS, "candidate-contract.json"):
+            validate_path(directory / name, "session file")
+        loaded = _load_session(directory, session_sha256)
+        validate_path(loaded.source, "source file")
+        if loaded.repo is not None:
+            validate_path(loaded.repo, "session repo")
+        for source in loaded.link_sources:
+            validate_path(source, "session link source")
+        validate_path(directory / f"candidate{loaded.source.suffix}", "session candidate")
     for name in _OUTPUTS:
         (directory / name).unlink(missing_ok=True)
-    loaded = _load_session(directory, session_sha256)
+    if loaded is None:
+        loaded = _load_session(directory, session_sha256)
     path = directory / f"candidate{loaded.source.suffix}"
     candidate = path.read_bytes()
     source_issues = _source_issues(loaded)

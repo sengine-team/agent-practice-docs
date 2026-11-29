@@ -1585,6 +1585,59 @@ def writing_standard(
     typer.echo("\n".join(lines))
 
 
+def _writing_path(path: Path, label: str) -> Path:
+    visible_roots = os.environ.get("DOCGRAPH_VISIBLE_ROOTS")
+    if visible_roots is None:
+        return path
+    # The launcher may use a different working directory if the caller's is hidden.
+    caller_cwd = None if path.is_absolute() else os.environ.get("DOCGRAPH_HOST_CWD")
+    if caller_cwd:
+        path = Path(caller_cwd) / path
+    try:
+        resolved = path.resolve()
+        roots = tuple(Path(root).resolve() for root in visible_roots.split(os.pathsep) if root)
+    except (OSError, ValueError) as exc:
+        _fail(f"could not resolve {label} {path}: {exc}", code=2)
+    if not any(resolved.is_relative_to(root) for root in roots):
+        locations = ", ".join(str(root) for root in roots)
+        _fail(
+            f"{label} {resolved} is outside what this docgraph can see. "
+            f"Use a path under one of the shared workspace roots ({locations}).",
+            code=2,
+        )
+    # Use the same resolved path when the launcher had to change directories.
+    return resolved if caller_cwd else path
+
+
+def _writing_optional_path(path: Path | None, label: str) -> Path | None:
+    return _writing_path(path, label) if path is not None else None
+
+
+def _writing_link_sources(repo: Path | None, values: Sequence[Path]) -> tuple[Path, ...]:
+    for value in values:
+        if repo is not None or value.is_absolute():
+            _writing_path(repo / value if repo is not None else value, "--link-source")
+    return link_source_paths(repo, values)
+
+
+def _writing_check_options(file: Path, options: CheckOptions) -> CheckOptions:
+    git_repo = _writing_optional_path(options.git_repo, "--git-repo")
+    profile = _writing_optional_path(options.profile, "--profile")
+    definitions = tuple(
+        _writing_path(path, "--definition-source") for path in options.definition_sources
+    )
+    # The CLI defaults to the file's repo, independently of the working directory.
+    repo = repo_of(file, options.repo)
+    return dataclasses.replace(
+        options,
+        repo=repo,
+        git_repo=git_repo,
+        profile=profile,
+        definition_sources=definitions,
+        link_sources=_writing_link_sources(repo, options.link_sources),
+    )
+
+
 @writing_app.command("check")
 def writing_check(
     file: Path = typer.Argument(..., help="The Markdown file to check."),
@@ -1607,26 +1660,26 @@ def writing_check(
     read the file or the options are wrong. Without ``--repo`` it uses the
     Git repository that holds FILE, and reads the file alone outside any repo.
     """
+    file = _writing_path(file, "source file")
+    repo = _writing_optional_path(repo, "--repo")
     if not file.is_file():
         _fail(f"file not found: {file}", code=2)
     try:
-        # The CLI takes the repo that holds the file, so a file's own repo wins
-        # over the working directory; the MCP server resolves from its own repo.
-        repo_root = repo_of(file, repo)
         options = CheckOptions(
-            repo=repo_root,
+            repo=repo,
             git_repo=git_repo,
             links=GitLinks(commit_url_template, compare_url_template),
             profile=profile,
             definition_sources=tuple(definition_source or ()),
-            link_sources=link_source_paths(repo_root, link_source or ()),
+            link_sources=tuple(link_source or ()),
         )
+        options = _writing_check_options(file, options)
         scans: list[tuple[ScanResult, Coverage]] = []
 
         def keep(result: ScanResult, coverage: Coverage) -> None:
             scans.append((result, coverage))
 
-        payload = run_check(file, repo_root, options, keep)
+        payload = run_check(file, options.repo, options, keep)
     except (OSError, ValueError) as exc:
         _fail(" ".join(str(exc).split()), code=2)
     if format is CheckFormat.json:
@@ -1683,19 +1736,22 @@ def writing_prepare(
     Exits 2 and writes nothing when the options are wrong, the file or the
     repo's files cannot be read, or the source changes during the run.
     """
+    file = _writing_path(file, "source file")
+    session = _writing_path(session, "session folder")
+    repo = _writing_optional_path(repo, "--repo")
     if not file.is_file():
         _fail(f"file not found: {file}", code=2)
     try:
-        repo_root = repo_of(file, repo)
+        check = CheckOptions(
+            repo=repo,
+            git_repo=git_repo,
+            links=GitLinks(commit_url_template, compare_url_template),
+            profile=profile,
+            definition_sources=tuple(definition_source or ()),
+            link_sources=tuple(link_source or ()),
+        )
         options = PrepareOptions(
-            check=CheckOptions(
-                repo=repo_root,
-                git_repo=git_repo,
-                links=GitLinks(commit_url_template, compare_url_template),
-                profile=profile,
-                definition_sources=tuple(definition_source or ()),
-                link_sources=link_source_paths(repo_root, link_source or ()),
-            ),
+            check=_writing_check_options(file, check),
             protect_lines=tuple(parse_protect_lines(value) for value in protect_lines or ()),
             editable_lines=parse_editable_lines(editable_lines)
             if editable_lines is not None
@@ -1747,8 +1803,14 @@ def writing_verify_edit(
     exits 2 when the session is missing, damaged, from an older format, or
     its repo files cannot be read.
     """
+    session = _writing_path(session, "session folder")
     try:
-        result = verify(session, apply=apply, session_sha256=session_sha256)
+        result = verify(
+            session,
+            apply=apply,
+            session_sha256=session_sha256,
+            validate_path=_writing_path if "DOCGRAPH_VISIBLE_ROOTS" in os.environ else None,
+        )
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         _session_fail(exc, "The session folder or the source file could not be read.")
     if json_output:
@@ -1773,12 +1835,15 @@ def writing_link_commits(
     ),
 ) -> None:
     """Print FILE with verified Git links added. FILE itself is not changed."""
+    file = _writing_path(file, "source file")
+    repo = _writing_optional_path(repo, "--repo")
+    git_repo = _writing_path(git_repo, "--git-repo")
     if not file.is_file():
         _fail(f"file not found: {file}", code=2)
     try:
         source = file.read_bytes()
         repo_root = repo_of(file, repo)
-        sources = link_source_paths(repo_root, link_source or ())
+        sources = _writing_link_sources(repo_root, link_source or ())
         scope, _ = draft_scope(file, source, None, repo_root, sources)
         references = inspect_git(
             scope, git_repo, GitLinks(commit_url_template, compare_url_template)
@@ -1787,6 +1852,15 @@ def writing_link_commits(
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         _session_fail(exc, "The file could not be read.")
     typer.echo(preview, nl=False)
+
+
+def _frozen_source_path(file: str, path: Path, repo: Path) -> Path:
+    if path.is_file():
+        return path
+    fallback = _writing_path(repo / file, "source file")
+    if not fallback.is_file():
+        _fail(f"file not found: {file}", code=2)
+    return fallback
 
 
 @writing_app.command("frozen-regions")
@@ -1813,10 +1887,11 @@ def writing_frozen_regions(
     name by fragment) are included as ``linked_heading`` regions, each with the
     files that link to it in ``linked_from``.
     """
-    repo_root = _resolve_repo(repo)
+    path = _writing_path(Path(file), "source file") if file is not None else None
+    repo_root = _resolve_repo(_writing_path(repo, "--repo"))
     cfg = load_config(repo_root)
 
-    if file is None:
+    if path is None or file is None:
         kinds = active_region_kinds(cfg)
         if json_output:
             _echo_json({"repo": str(repo_root), "active_region_kinds": kinds})
@@ -1830,17 +1905,13 @@ def writing_frozen_regions(
     # The CLI deliberately accepts an existing filesystem path outside ``--repo``.
     # Its documented caller-level access policy differs from the MCP surface,
     # which accepts only a repo-relative path and rejects symlink escapes.
-    path = Path(file)
-    if not path.is_file():
-        path = repo_root / file
-    if not path.is_file():
-        _fail(f"file not found: {file}", code=2)
+    path = _frozen_source_path(file, path, repo_root)
     file_payload = file
     resolved_path = path.resolve()
     if resolved_path.is_relative_to(repo_root):
         file_payload = resolved_path.relative_to(repo_root).as_posix()
     try:
-        sources = link_source_paths(repo_root, link_source or ())
+        sources = _writing_link_sources(repo_root, link_source or ())
         regions = file_frozen_regions(repo_root, cfg, path, sources)
     except (OSError, ValueError) as exc:
         _fail(str(exc), code=2)
