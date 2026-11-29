@@ -4,6 +4,9 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from docgraph.writing.check import draft_scope
+from docgraph.writing.scope import InlineReference, SectionPosition
+from tests.conftest import make_git_repo
 from tests.writing_engine_support import contract_for, findings_in, scan_report
 
 if TYPE_CHECKING:
@@ -112,3 +115,40 @@ def test_image_alt_markup_does_not_mask_earlier_prose(tmp_path: Path) -> None:
     findings = findings_in(scan_report(path))
     assert [item["evidence"] for item in findings] == ["Deep dive"]
     assert findings[0]["column"] == 1
+
+
+def test_protected_bytes_keep_source_order_and_section_positions(tmp_path: Path) -> None:
+    repo = make_git_repo(tmp_path, {"links.md": "[Café](draft.md#caf%C3%A9)\n"})
+    path = repo / "draft.md"
+    source = (
+        "\ufeffIntro.\r\n\r\n## Café ##\r\n\r\n> See `A5` and [go](/café) [B2].\r\n\r\n---\r\n"
+    ).encode()
+    path.write_bytes(source)
+
+    scope, contract = draft_scope(path, source, None, repo)
+
+    assert contract.anchor_lines == {3}
+    assert scope.issues == ()
+    assert scope.sections == ((), ((2, "Café"),))
+    assert [(r.key, source[r.start : r.end]) for r in scope.protected] == [
+        ("markdown:bom:1", b"\xef\xbb\xbf"),
+        ("markdown:linked-heading:1", "## Café ##\r\n".encode()),
+        ("markdown:container-prefix:1", b"> "),
+        ("markdown:backticks:1", b"`A5`"),
+        ("markdown:link-open:1", b"["),
+        ("markdown:link-target:1", "](/café)".encode()),
+        ("markdown:citation:1", b"[B2]"),
+        ("markdown:hr:1", b"---\r\n"),
+    ]
+    block_start = source.index(b"> ")
+    block_end = source.index(b"\r\n", block_start) + 2
+    assert [r.position for r in scope.protected] == [
+        None,
+        None,
+        None,
+        *([SectionPosition(1, (block_start, block_end))] * 4),
+        SectionPosition(1, (len(source) - len(b"---\r\n"), len(source))),
+    ]
+    assert [block.kind for block in scope.blocks] == ["paragraph", "paragraph"]
+    assert scope.blocks[-1].references == (InlineReference((4, 8), (5, 7), "A5"),)
+    assert scope.blocks[-1].link_labels == ((14, 16),)
