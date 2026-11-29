@@ -138,6 +138,8 @@ exceptions = []
 
 Add `retrieval-trials` and `runtime-trials` to the core charter’s existing consumers `docgraph.writing` and `scripts`. The slug parity check keeps the scripts-to-writing edge. Production-to-benchmark imports and imports between the three proposed groups are zero today and must remain zero. Removing these groups would again hide benchmark growth inside packaging work. Their separate budgets make that growth visible.
 
+The static AST contains 4 release-script imports of distinct Docgraph files (3 core, 1 writing), 18 retrieval-trial pairs with core, and 3 runtime-trial pairs with core. The proposal keeps those counts at 3, 1, 18 and 3 respectively. Each tracked script matches exactly one proposed path group.
+
 Before applying, run a scratch-charter measurement and verify all nine benchmark files have exactly one owner. Compare distinct importing-file/imported-file pairs with an AST inventory, including type-only imports. Inspect dynamic model loads and module-mode subprocess calls separately. Sprawl reports nine loose Python files in its baseline, so an empty measured edge table alone cannot prove independence. Generate rules from the approved charters, then compare full findings against the existing baseline before any update. Run `tests/test_model_trials.py`, `tests/test_original_rerank.py`, `tests/test_daemon_runtime_trial.py`, packaging and startup tests. Revert the charter commit if a shipped command, consumer rule or budget regresses.
 
 ### 3. Divide the core by state ownership
@@ -180,6 +182,12 @@ Inventory before each cutover with `git grep -n docgraph-mcp` across the reposit
 ### 5. Route documentation by reader and verify adoption
 
 Give people one quick start and a linked manual. Give agents a short root AGENTS.md pointing to those same maintained instructions, the project gate and DOCGRAPH.md. The audit counted 40 stale documents. Review each against current code and release evidence. The 91-file Markdown inventory and delegated cleanup dry run proposed zero operations. Keep Sprawl’s inventory read-only and let Docgraph own graph-aware cleanup. The staged November roadmap tracks release acceptance and documentation work separately.
+
+## First-slice evidence
+
+The project lint, formatting and type checks passed. The blocker-report slice passed 278 CLI, MCP and Markdown state tests. The reference cycle cut passed the same 121 reference, indexer, cache and equivalence tests before and after the change. Fresh import inspection confirmed the edge fell from one to zero. The rename passed 86 packaging and installer tests.
+
+Sprawl’s full check reports a new aggregate complexity warning in `md_state.py`. Consolidating the duplicate CLI and MCP rules raised its file complexity from 47 to 56 against a threshold of 50. Keep the shared rule in one place and retain the warning for review. The missing root AGENTS.md, missing pytest timeout and three module ceilings still appear. The baseline has not been updated.
 
 ## Verification and rollback
 
