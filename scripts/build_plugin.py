@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -18,11 +19,16 @@ if TYPE_CHECKING:
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN_NAME = "docgraph"
-PACKAGE_NAME = "docgraph-mcp"
+PACKAGE_NAME = "docgraph"
+LEGACY_PACKAGE_NAME = "docgraph-mcp"
+MCP_COMMAND = "docgraph-mcp"
+DISTRIBUTIONS = (PACKAGE_NAME, LEGACY_PACKAGE_NAME)
+# Keep the historical tag selection in sync with install.sh.
+LEGACY_TAG = re.compile(r"v?0\.([0-9]|1[012])\.[0-9]+([-.+][A-Za-z0-9.-]+)?")
 DEFAULT_REPO_URL = "https://github.com/sengine-team/docgraph-mcp"
 # Where an owner container publishes the base (torch-free) wheel that client
 # containers install from. Client containers cannot reach the private repo, so
-# they resolve docgraph-mcp from this shared directory and its base deps from
+# they install the wheel from this shared directory and its base deps from
 # the shared uv cache / PyPI. Override with --wheel-dir or DOCGRAPH_WHEEL_DIR.
 DEFAULT_WHEEL_DIR = "/cache/shared-ai/docgraph-dist"
 # The shared embedding daemon a client-mode server connects to (the owner publishes
@@ -38,7 +44,7 @@ CLIENT_DEVICE_CHOICES = ("cpu", "gpu")
 BUILD_MARKER = ".docgraph-plugin-build"
 MCP_STARTUP_TIMEOUT_SEC = 600
 MCP_TOOL_TIMEOUT_SEC = 600
-# docgraph-mcp requires Python >=3.13. Pin the uvx interpreter so an ephemeral tool env
+# Docgraph requires Python >=3.13. Pin the uvx interpreter so an ephemeral tool env
 # never lands on a stray uv-managed <3.13, which makes the wheel unsatisfiable and the
 # MCP server fail to start. Applies to repo mode's uvx launch. Client mode no longer
 # launches through uvx (see _mcp_config); its `uv tool install` runs ahead of time, outside
@@ -60,6 +66,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--local-source", type=Path, default=ROOT)
     parser.add_argument("--repo-url", default=DEFAULT_REPO_URL)
     parser.add_argument("--repo-ref", default=None)
+    parser.add_argument(
+        "--distribution",
+        choices=DISTRIBUTIONS,
+        default=os.environ.get("DOCGRAPH_DISTRIBUTION") or None,
+        help="Package name override for repo mode and client install guidance.",
+    )
     parser.add_argument(
         "--wheel-dir",
         default=os.environ.get("DOCGRAPH_WHEEL_DIR", DEFAULT_WHEEL_DIR),
@@ -104,6 +116,7 @@ def main(argv: list[str] | None = None) -> int:
         local_source=args.local_source,
         repo_url=args.repo_url,
         repo_ref=repo_ref,
+        distribution=args.distribution,
         wheel_dir=args.wheel_dir,
         tool_bin_dir=args.tool_bin_dir,
         local_bin_dir=args.local_bin_dir,
@@ -123,6 +136,7 @@ def build_plugin(
     local_source: Path,
     repo_url: str,
     repo_ref: str,
+    distribution: str | None = None,
     wheel_dir: str = DEFAULT_WHEEL_DIR,
     tool_bin_dir: str | None = None,
     local_bin_dir: str | None = None,
@@ -131,12 +145,14 @@ def build_plugin(
     cachebuster: str | None,
 ) -> None:
     _validate_client_device(client_device)
+    distribution = _resolve_distribution(mode, repo_ref, distribution)
     version = _plugin_version(mode=mode, repo_ref=repo_ref, cachebuster=cachebuster)
     mcp_config = _mcp_config(
         mode=mode,
         local_source=local_source,
         repo_url=repo_url,
         repo_ref=repo_ref,
+        distribution=distribution,
         wheel_dir=wheel_dir,
         tool_bin_dir=tool_bin_dir,
         local_bin_dir=local_bin_dir,
@@ -256,6 +272,7 @@ def _mcp_config(
     local_source: Path,
     repo_url: str,
     repo_ref: str,
+    distribution: str,
     wheel_dir: str = DEFAULT_WHEEL_DIR,
     tool_bin_dir: str | None = None,
     local_bin_dir: str | None = None,
@@ -278,9 +295,7 @@ def _mcp_config(
         command = str(entry_point)
         args: list[str] = []
     elif mode == "client":
-        # Base (torch-free) install from the owner-published wheel, done ahead of time by
-        # `uv tool install --find-links <wheel-dir> docgraph-mcp` (shell/docgraph/
-        # install-docgraph.sh). The manifest names that already-installed entry point
+        # The client installs a torch-free wheel ahead of time. The manifest names its entry point
         # directly instead of launching through uvx, so no uv process stays alive for the
         # life of the MCP server and the shared uv cache stays prunable. No repo access,
         # no local GPU: the server connects to the selected shared embedding daemon over the
@@ -290,7 +305,11 @@ def _mcp_config(
         # shell/docgraph/install-docgraph.sh.
         bin_dir = _resolve_tool_bin_dir(tool_bin_dir)
         entry_point = _verify_entry_point(
-            bin_dir, install_command=f"uv tool install {PACKAGE_NAME}"
+            bin_dir,
+            install_command=(
+                f"./install.sh client --host none --distribution {distribution}"
+                f" --wheel-dir {shlex.quote(wheel_dir)}"
+            ),
         )
         command = str(entry_point)
         args = []
@@ -315,8 +334,8 @@ def _mcp_config(
         _validate_repo_ref_shape(repo_ref)
         _reject_repo_url_userinfo(repo_url)
         git_url = repo_url if repo_url.startswith("git+") else f"git+{repo_url}"
-        from_spec = f"{PACKAGE_NAME}[semantic] @ {git_url}@{repo_ref}"
-        args = ["--python", UVX_PYTHON, "--from", from_spec, f"{PACKAGE_NAME}"]
+        from_spec = f"{distribution}[semantic] @ {git_url}@{repo_ref}"
+        args = ["--python", UVX_PYTHON, "--from", from_spec, MCP_COMMAND]
     server: dict[str, object] = {
         "command": command,
         "args": args,
@@ -326,6 +345,16 @@ def _mcp_config(
     if env:
         server["env"] = env
     return cast("JsonObject", {"mcpServers": {PLUGIN_NAME: server}})
+
+
+def _resolve_distribution(mode: str, repo_ref: str, override: str | None) -> str:
+    if override is not None:
+        if override not in DISTRIBUTIONS:
+            raise ValueError(f"distribution must be one of {', '.join(DISTRIBUTIONS)}: {override}")
+        return override
+    if mode == "repo" and LEGACY_TAG.fullmatch(repo_ref):
+        return LEGACY_PACKAGE_NAME
+    return PACKAGE_NAME
 
 
 def _validate_client_device(client_device: str) -> None:
@@ -381,7 +410,7 @@ def _verify_entry_point(bin_dir: Path, *, install_command: str) -> Path:
 
     `Path.is_file()` follows the symlink that `uv tool install` places in the tool bin dir.
     """
-    entry_point = bin_dir / PACKAGE_NAME
+    entry_point = bin_dir / MCP_COMMAND
     if not entry_point.is_file():
         raise ValueError(
             f"missing installed MCP entry point: {entry_point} does not exist; run "
@@ -393,7 +422,7 @@ def _verify_entry_point(bin_dir: Path, *, install_command: str) -> Path:
 def _plugin_version(*, mode: str, repo_ref: str, cachebuster: str | None) -> str:
     base = _project_version()
     if mode == "repo":
-        match = re.fullmatch(r"v?(\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?)", repo_ref)
+        match = re.fullmatch(r"v?(\d+\.\d+\.\d+(?:[-.+][A-Za-z0-9.-]+)?)", repo_ref)
         if match:
             return match.group(1)
         return f"{base}+repo.{_version_token(repo_ref)}"

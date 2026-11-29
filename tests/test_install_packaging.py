@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from docgraph import __version__
 from scripts import build_plugin
 from tests.conftest import json_list, json_object, json_string, load_json_object
 
@@ -117,8 +118,7 @@ def test_install_script_supports_dry_run_for_repo_and_local_modes() -> None:
         capture_output=True,
         text=True,
     )
-    assert "docgraph-mcp" in result.stdout
-    assert "semantic" in result.stdout
+    assert r"docgraph\[semantic\]" in result.stdout
     assert "git+https://github.com/sengine-team/docgraph-mcp@v9.9.9" in result.stdout
     assert "scripts/build_plugin.py" in result.stdout
     assert "--host codex" in result.stdout
@@ -136,6 +136,78 @@ def test_install_script_supports_dry_run_for_repo_and_local_modes() -> None:
     )
     assert "cd " in local.stdout
     assert "uv tool install --force --reinstall --editable" in local.stdout
+
+
+@pytest.mark.parametrize(
+    ("ref", "override", "expected"),
+    [
+        ("v0.12.0", None, "docgraph-mcp"),
+        ("v0.13.0.dev0", None, "docgraph"),
+        ("bd6475aa8d3c411b0ad641027ee4e760d79a2dd5", "docgraph-mcp", "docgraph-mcp"),
+    ],
+)
+def test_repo_installer_selects_distribution_for_cli_plugin_and_warmup(
+    ref: str, override: str | None, expected: str
+) -> None:
+    env = {**os.environ, "DOCGRAPH_DISTRIBUTION": override or ""}
+    repo_url = "https://example.com/renamed"
+    result = subprocess.run(
+        [
+            str(ROOT / "install.sh"),
+            "repo",
+            "--host",
+            "codex",
+            "--dry-run",
+            "--skip-ref-check",
+            "--repo-url",
+            repo_url,
+            "--ref",
+            ref,
+        ],
+        cwd=ROOT,
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert result.stdout.count(rf"{expected}\[semantic\]\ @\ git+{repo_url}@{ref}") == 2
+    assert f"--distribution {expected}" in result.stdout
+
+
+def test_client_installer_selects_exact_legacy_wheel(tmp_path: Path) -> None:
+    result = subprocess.run(
+        [
+            str(ROOT / "install.sh"),
+            "client",
+            "--host",
+            "none",
+            "--dry-run",
+            "--wheel-dir",
+            str(tmp_path),
+            "--wheel-version",
+            "0.12.0",
+            "--distribution",
+            "docgraph-mcp",
+        ],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert str(tmp_path / "docgraph_mcp-0.12.0-py3-none-any.whl") in result.stdout
+
+
+def test_client_installer_requires_the_selected_wheel(tmp_path: Path) -> None:
+    result = subprocess.run(
+        [str(ROOT / "install.sh"), "client", "--host", "none", "--wheel-dir", str(tmp_path)],
+        cwd=ROOT,
+        env={**os.environ, "DOCGRAPH_DISTRIBUTION": "", "DOCGRAPH_WHEEL_VERSION": ""},
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 1
+    assert f"docgraph-{PROJECT_VERSION}-py3-none-any.whl" in result.stderr
+    assert "uv tool install" not in result.stdout
 
 
 def test_install_script_dry_run_does_not_require_explicit_host_cli(tmp_path: Path) -> None:
@@ -304,7 +376,7 @@ def test_publish_wheel_skips_rebuild_when_same_version_exists(tmp_path: Path) ->
     # `uv build` is not byte-reproducible, and host clients pin the wheel by SHA-256, so a
     # rebuild that overwrites the same-version file would silently break every client. The
     # owner action must keep the published wheel instead of rebuilding it.
-    (tmp_path / f"docgraph_mcp-{PROJECT_VERSION}-py3-none-any.whl").write_bytes(b"pinned")
+    (tmp_path / f"docgraph-{PROJECT_VERSION}-py3-none-any.whl").write_bytes(b"pinned")
     result = subprocess.run(
         [str(ROOT / "install.sh"), "local", "--host", "none", "--dry-run", "--publish-wheel"],
         cwd=ROOT,
@@ -1218,7 +1290,7 @@ def test_build_plugin_generates_claude_repo_pinned_marketplace(tmp_path: Path) -
         "--python",
         "3.13",
         "--from",
-        "docgraph-mcp[semantic] @ git+https://github.com/sengine-team/docgraph-mcp@v9.9.9",
+        "docgraph[semantic] @ git+https://github.com/sengine-team/docgraph-mcp@v9.9.9",
         "docgraph-mcp",
     ]
     assert server["startup_timeout_sec"] == MCP_STARTUP_TIMEOUT_SEC
@@ -1540,7 +1612,7 @@ def test_sdist_excludes_dev_and_build_artifacts(tmp_path: Path) -> None:
     )
 
     archives = sorted(out_dir.glob("*.tar.gz"))
-    assert len(archives) == 1
+    assert [archive.name for archive in archives] == [f"docgraph-{PROJECT_VERSION}.tar.gz"]
     with tarfile.open(archives[0]) as archive:
         names = archive.getnames()
 
@@ -1561,6 +1633,17 @@ def test_sdist_excludes_dev_and_build_artifacts(tmp_path: Path) -> None:
         "/uv.lock",
     )
     assert not any(any(part in f"/{name}" for part in forbidden) for name in names)
+
+
+def test_package_reports_its_installed_version() -> None:
+    from importlib.metadata import distribution
+
+    installed = distribution("docgraph")
+    assert installed.version == __version__ == PROJECT_VERSION
+    assert {entry.name: entry.value for entry in installed.entry_points} == {
+        "docgraph": "docgraph.cli:app",
+        "docgraph-mcp": "docgraph.server:main",
+    }
 
 
 def test_pyproject_and_precommit_define_dev_gates() -> None:

@@ -1,6 +1,8 @@
 AI ?=
 LOG := .ci-ai.log
 VERSION := $(shell sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -1)
+DISTRIBUTION := $(shell sed -n 's/^name = "\(.*\)"/\1/p' pyproject.toml | head -1)
+ARCHIVE_NAME := $(subst -,_,$(DISTRIBUTION))-$(VERSION)
 DOCGRAPH_REPO_REF ?= v$(VERSION)
 DOCGRAPH_REPO_URL ?= https://github.com/sengine-team/docgraph-mcp
 # Where staged marketplace artifacts are written. One setting for install.sh, these
@@ -9,6 +11,7 @@ DOCGRAPH_REPO_URL ?= https://github.com/sengine-team/docgraph-mcp
 DOCGRAPH_DIST_DIR ?= dist
 export DOCGRAPH_REPO_REF
 export DOCGRAPH_REPO_URL
+export DOCGRAPH_DISTRIBUTION
 export DOCGRAPH_DIST_DIR
 
 ifdef AI
@@ -249,14 +252,13 @@ release-source-check: ## Verify release-critical files are tracked and archives 
 		skills/doc-migrator/SKILL.md \
 		skills/doc-migrator/agents/openai.yaml \
 		tests/test_mcp_startup_smoke.py >/dev/null
-	@if ls dist/*.tar.gz dist/*.whl >/dev/null 2>&1; then \
-		bad="$$(ls dist/*.tar.gz dist/*.whl | grep -v "docgraph_mcp-$(VERSION)" || true)"; \
-		if [ -n "$$bad" ]; then \
-			echo "dist contains artifacts that do not match $(VERSION):"; \
-			echo "$$bad"; \
-			exit 1; \
-		fi; \
-	fi
+	@for archive in dist/*.tar.gz dist/*.whl; do \
+		[ -f "$$archive" ] || continue; \
+		case "$$archive" in \
+			dist/$(ARCHIVE_NAME).tar.gz|dist/$(ARCHIVE_NAME)-py3-none-any.whl) ;; \
+			*) echo "Unexpected release archive for $(DISTRIBUTION) $(VERSION): $$archive"; exit 1 ;; \
+		esac; \
+	done
 
 semantic-smoke: ## Run hybrid smoke when semantic embeddings are available
 	@uv run python -c "import docgraph.embed as m; raise SystemExit(0 if m.is_available(load=True) else 77)"; status=$$?; \

@@ -20,9 +20,8 @@ ROOT = Path(__file__).resolve().parents[1]
 PLUGIN_VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"][
     "version"
 ]
-SEMANTIC_UVX_FROM = (
-    f"docgraph-mcp[semantic] @ git+https://github.com/sengine-team/docgraph-mcp@v{PLUGIN_VERSION}"
-)
+PUBLISHED_PLUGIN_VERSION = "0.12.0"
+SEMANTIC_UVX_FROM = f"docgraph-mcp[semantic] @ git+https://github.com/sengine-team/docgraph-mcp@v{PUBLISHED_PLUGIN_VERSION}"
 SEMANTIC_MCP_ARGS = ["--python", "3.13", "--from", SEMANTIC_UVX_FROM, "docgraph-mcp"]
 MCP_STARTUP_TIMEOUT_SEC = 600
 MCP_TOOL_TIMEOUT_SEC = 600
@@ -49,7 +48,7 @@ def test_codex_plugin_manifest_references_semantic_mcp_and_skills() -> None:
     server = json_object(mcp_servers["docgraph"])
 
     assert manifest["name"] == "docgraph"
-    assert manifest["version"] == PLUGIN_VERSION
+    assert manifest["version"] == PUBLISHED_PLUGIN_VERSION
     assert manifest["description"]
     assert manifest["skills"] == "./skills/"
     assert server["command"] == "uvx"
@@ -101,7 +100,7 @@ def test_claude_plugin_manifest_uses_published_semantic_uvx_target() -> None:
     server = json_object(mcp_servers["docgraph"])
 
     assert manifest["name"] == "docgraph"
-    assert manifest["version"] == PLUGIN_VERSION
+    assert manifest["version"] == PUBLISHED_PLUGIN_VERSION
     assert manifest["description"]
     assert server["command"] == "uvx"
     assert server["args"] == SEMANTIC_MCP_ARGS
@@ -109,6 +108,42 @@ def test_claude_plugin_manifest_uses_published_semantic_uvx_target() -> None:
     assert server["tool_timeout_sec"] == MCP_TOOL_TIMEOUT_SEC
     assert "cwd" not in server
     assert ".venv" not in json.dumps(server)
+
+
+@pytest.mark.parametrize(
+    ("ref", "override", "expected"),
+    [
+        ("v0.12.0", None, "docgraph-mcp"),
+        ("v0.11.4", None, "docgraph-mcp"),
+        ("v0.13.0.dev0", None, "docgraph"),
+        ("v0.12.0", "docgraph", "docgraph"),
+        ("bd6475aa8d3c411b0ad641027ee4e760d79a2dd5", "docgraph-mcp", "docgraph-mcp"),
+    ],
+)
+def test_repo_plugin_selects_distribution_independently_of_url(
+    tmp_path: Path, ref: str, override: str | None, expected: str
+) -> None:
+    target = tmp_path / "codex-repo"
+    repo_url = "https://example.com/renamed"
+    build_plugin.build_plugin(
+        host="codex",
+        mode="repo",
+        target=target,
+        local_source=ROOT,
+        repo_url=repo_url,
+        repo_ref=ref,
+        distribution=override,
+        cachebuster=None,
+    )
+    manifest = load_json_object(target / "plugins" / "docgraph" / ".codex-plugin/plugin.json")
+    server = json_object(json_object(manifest["mcpServers"])["docgraph"])
+    assert server["args"] == [
+        "--python",
+        "3.13",
+        "--from",
+        f"{expected}[semantic] @ git+{repo_url}@{ref}",
+        "docgraph-mcp",
+    ]
 
 
 def test_root_claude_marketplace_is_not_repo_root_source() -> None:
@@ -275,7 +310,7 @@ def test_client_mode_missing_entry_point_names_the_path_and_install_command(
             tool_bin_dir=str(empty_bin_dir),
             cachebuster=None,
         )
-    assert "uv tool install docgraph-mcp" in str(excinfo.value)
+    assert "./install.sh client --host none" in str(excinfo.value)
 
 
 def test_local_mode_missing_entry_point_names_the_path_and_install_command(

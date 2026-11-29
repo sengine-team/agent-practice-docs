@@ -1,6 +1,6 @@
 [project]
-name = "docgraph-mcp"
-version = "0.12.0"
+name = "docgraph"
+version = "0.13.0.dev0"
 description = "Docgraph indexes and searches repository Markdown through a CLI and MCP server."
 license = "MIT"
 requires-python = ">=3.13"
@@ -27,8 +27,6 @@ docgraph-mcp = "docgraph.server:main"
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
-# REQUIRED: without this, hatchling looks for `docgraph_mcp/` (the normalized
-# dist name) and `uv sync` aborts. Verified by running uv sync during red-team.
 [tool.hatch.build.targets.wheel]
 packages = ["src/docgraph"]
 
@@ -73,7 +71,7 @@ lint = [
 # optional in the published package, so the lean client/bridge base install remains
 # torch-free and connects to the shared embedding daemon instead of loading a model.
 semantic = [
-    "docgraph-mcp[semantic]",
+    "docgraph[semantic]",
 ]
 dev = [
     { include-group = "test" },

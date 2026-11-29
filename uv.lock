@@ -279,8 +279,8 @@ wheels = [
 ]
 
 [[package]]
-name = "docgraph-mcp"
-version = "0.12.0"
+name = "docgraph"
+version = "0.13.0.dev0"
 source = { editable = "." }
 dependencies = [
     { name = "markdown-it-py" },
@@ -300,7 +300,7 @@ semantic = [
 [package.dev-dependencies]
 all-dev = [
     { name = "basedpyright" },
-    { name = "docgraph-mcp", extra = ["semantic"] },
+    { name = "docgraph", extra = ["semantic"] },
     { name = "gitlint" },
     { name = "pre-commit" },
     { name = "pytest" },
@@ -310,7 +310,7 @@ all-dev = [
 ]
 dev = [
     { name = "basedpyright" },
-    { name = "docgraph-mcp", extra = ["semantic"] },
+    { name = "docgraph", extra = ["semantic"] },
     { name = "gitlint" },
     { name = "pre-commit" },
     { name = "pytest" },
@@ -326,7 +326,7 @@ lint = [
     { name = "types-pyyaml" },
 ]
 semantic = [
-    { name = "docgraph-mcp", extra = ["semantic"] },
+    { name = "docgraph", extra = ["semantic"] },
 ]
 test = [
     { name = "pytest" },
@@ -349,7 +349,7 @@ provides-extras = ["semantic"]
 [package.metadata.requires-dev]
 all-dev = [
     { name = "basedpyright", specifier = ">=1.39.8" },
-    { name = "docgraph-mcp", extras = ["semantic"] },
+    { name = "docgraph", extras = ["semantic"] },
     { name = "gitlint", specifier = ">=0.19.1" },
     { name = "pre-commit", specifier = ">=4.2.0" },
     { name = "pytest", specifier = ">=8" },
@@ -359,7 +359,7 @@ all-dev = [
 ]
 dev = [
     { name = "basedpyright", specifier = ">=1.39.8" },
-    { name = "docgraph-mcp", extras = ["semantic"] },
+    { name = "docgraph", extras = ["semantic"] },
     { name = "gitlint", specifier = ">=0.19.1" },
     { name = "pre-commit", specifier = ">=4.2.0" },
     { name = "pytest", specifier = ">=8" },
@@ -374,7 +374,7 @@ lint = [
     { name = "ruff", specifier = ">=0.15.18" },
     { name = "types-pyyaml", specifier = ">=6.0,<7" },
 ]
-semantic = [{ name = "docgraph-mcp", extras = ["semantic"] }]
+semantic = [{ name = "docgraph", extras = ["semantic"] }]
 test = [
     { name = "pytest", specifier = ">=8" },
     { name = "pytest-xdist", specifier = ">=3.8.0" },
