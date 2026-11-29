@@ -139,6 +139,8 @@ tags through v0.12.x select `docgraph-mcp` automatically. Pass
 `--distribution docgraph-mcp` for a legacy commit SHA. Both distributions
 provide the `docgraph` and `docgraph-mcp` commands. Use a separate virtual
 environment for each distribution because they install the same Python package.
+If a reused checkout environment loses either command after removing the old
+distribution, restore both with `uv sync --locked --reinstall-package docgraph`.
 
 For a client that uses the shared embedding daemon, select the wheel by
 distribution and version. This example installs the v0.12.0 wheel from the
