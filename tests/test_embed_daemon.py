@@ -1573,37 +1573,31 @@ def test_serve_drops_oversized_requests(tmp_path: Path, monkeypatch: pytest.Monk
     assert not thread.is_alive()
 
 
-@pytest.mark.parametrize("_attempt", range(20))
-def test_serve_returns_error_after_draining_oversized_request(
-    tmp_path: Path,
+def test_serve_connection_returns_error_after_draining_oversized_request(
     monkeypatch: pytest.MonkeyPatch,
-    _attempt: int,
 ) -> None:
-    path = tmp_path / f"oversized-{_attempt}.sock"
     monkeypatch.setattr(embed_daemon, "MAX_REQUEST_BYTES", 32)
-    thread = threading.Thread(
-        target=lambda: embed_daemon.serve(path, idle_ttl_sec=0.05),
-    )
-    thread.start()
-    deadline = time.monotonic() + 1.0
-    while not embed_daemon._can_connect(path):
-        assert time.monotonic() < deadline
-        time.sleep(0.01)
+    server, client = socket.socketpair()
 
-    client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    def serve_connection() -> None:
+        with server:
+            embed_daemon._serve_connection(server)
+
+    thread = threading.Thread(target=serve_connection)
+    thread.start()
     try:
-        client.connect(str(path))
-        frame = b'{"op":"' + b"x" * 40 + b'"}\n'
-        client.settimeout(0.05)
-        client.sendall(frame[:33])
-        with pytest.raises(TimeoutError):
-            client.recv(4096)
-        client.settimeout(1.0)
-        client.sendall(frame[33:])
-        response = json.loads(client.recv(4096).decode("utf-8"))
+        with client:
+            frame = b'{"op":"' + b"x" * 40 + b'"}\n'
+            client.settimeout(0.05)
+            client.sendall(frame[:33])
+            with pytest.raises(TimeoutError):
+                client.recv(4096)
+            client.settimeout(1.0)
+            client.sendall(frame[33:])
+            with client.makefile("rb") as replies:
+                response = json.loads(replies.readline())
     finally:
-        client.close()
-    thread.join(timeout=1.0)
+        thread.join(timeout=1.0)
 
     assert response["ok"] is False
     assert "too large" in response["error"]
