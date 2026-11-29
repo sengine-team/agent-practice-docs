@@ -305,3 +305,49 @@ def test_frozen_report_copies_mutable_constructor_inputs() -> None:
     assert report.counts == {"untracked_markdown_not_indexed": 1}
     assert report.findings == (finding,)
     assert report.to_json()["counts"] == {"untracked_markdown_not_indexed": 1}
+
+
+def test_indexing_blocked_envelope_contains_only_blockers() -> None:
+    from docgraph.md_state import (
+        MarkdownStateFinding,
+        MarkdownStateReport,
+        indexing_blocked_envelope,
+    )
+
+    report = MarkdownStateReport(
+        ok=False,
+        indexing_ok=False,
+        repo="/repo",
+        mode="git",
+        counts={"tracked_missing_from_worktree": 1, "untracked_markdown_not_indexed": 1},
+        findings=[
+            MarkdownStateFinding(
+                type="tracked_missing_from_worktree",
+                path="docs/missing.md",
+                severity="error",
+                detail="missing",
+                blocks_indexing=True,
+            ),
+            MarkdownStateFinding(
+                type="untracked_markdown_not_indexed",
+                path="docs/new.md",
+                severity="advisory",
+                detail="untracked",
+                blocks_indexing=False,
+            ),
+        ],
+    )
+
+    envelope = indexing_blocked_envelope(report)
+
+    assert envelope["ok"] is False
+    assert envelope["error"] == "markdown_state_blocked"
+    assert envelope["message"] == "Markdown state blocks indexing: docs/missing.md"
+    state = envelope["markdown_state"]
+    assert isinstance(state, dict)
+    assert state["counts"] == {"tracked_missing_from_worktree": 1}
+    findings = state["findings"]
+    assert isinstance(findings, list)
+    assert [finding["path"] for finding in findings if isinstance(finding, dict)] == [
+        "docs/missing.md"
+    ]

@@ -8,7 +8,6 @@ import logging
 import subprocess
 import threading
 import time
-from collections import Counter
 from collections.abc import Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, is_dataclass
@@ -40,6 +39,7 @@ from docgraph.issues import (
 from docgraph.md_state import (
     MarkdownStateInspectionError,
     MarkdownStateReport,
+    indexing_blocked_envelope,
     inspect_markdown_state,
 )
 from docgraph.migrate import build_migration_plan
@@ -217,37 +217,8 @@ def _as_mcp_object(value: object) -> McpObject:
     return cast(McpObject, data)
 
 
-def _markdown_state_blocker_report(report: MarkdownStateReport) -> MarkdownStateReport:
-    blockers = report.indexing_blockers()
-    counts = Counter(finding.type for finding in blockers)
-    return MarkdownStateReport(
-        ok=not any(finding.severity == "error" for finding in blockers),
-        indexing_ok=not any(finding.blocks_indexing for finding in blockers),
-        repo=report.repo,
-        mode=report.mode,
-        counts=dict(counts),
-        findings=blockers,
-    )
-
-
-def _markdown_state_blocked_message(report: MarkdownStateReport) -> str:
-    blockers = report.indexing_blockers()
-    if not blockers:
-        return "Markdown state blocks indexing"
-    paths = ", ".join(finding.path for finding in blockers[:3])
-    remaining = len(blockers) - 3
-    if remaining > 0:
-        paths = f"{paths}, +{remaining} more"
-    return f"Markdown state blocks indexing: {paths}"
-
-
 def _markdown_state_blocked_payload(report: MarkdownStateReport) -> McpObject:
-    return {
-        "ok": False,
-        "error": "markdown_state_blocked",
-        "message": _markdown_state_blocked_message(report),
-        "markdown_state": _markdown_state_blocker_report(report).to_json(),
-    }
+    return _as_mcp_object(indexing_blocked_envelope(report))
 
 
 def _markdown_state_inspection_failed_payload(exc: MarkdownStateInspectionError) -> McpObject:

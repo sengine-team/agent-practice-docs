@@ -8,7 +8,6 @@ import re
 import shlex
 import subprocess
 import sys
-from collections import Counter
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
@@ -46,6 +45,8 @@ from docgraph.issues import (
 from docgraph.md_state import (
     MarkdownStateInspectionError,
     MarkdownStateReport,
+    indexing_blocked_envelope,
+    indexing_blocked_message,
     inspect_markdown_state,
 )
 from docgraph.migrate import MigrationPlan, build_migration_plan
@@ -353,39 +354,6 @@ def _markdown_state_report(repo_root: Path) -> MarkdownStateReport:
     return _inspect_markdown_state_or_fail(repo_root, load_config(repo_root))
 
 
-def _markdown_state_blocker_report(report: MarkdownStateReport) -> MarkdownStateReport:
-    blockers = report.indexing_blockers()
-    counts = Counter(finding.type for finding in blockers)
-    return MarkdownStateReport(
-        ok=not any(finding.severity == "error" for finding in blockers),
-        indexing_ok=not any(finding.blocks_indexing for finding in blockers),
-        repo=report.repo,
-        mode=report.mode,
-        counts=dict(counts),
-        findings=blockers,
-    )
-
-
-def _markdown_state_blocked_message(report: MarkdownStateReport) -> str:
-    blockers = report.indexing_blockers()
-    if not blockers:
-        return "Markdown state blocks indexing"
-    paths = ", ".join(finding.path for finding in blockers[:3])
-    remaining = len(blockers) - 3
-    if remaining > 0:
-        paths = f"{paths}, +{remaining} more"
-    return f"Markdown state blocks indexing: {paths}"
-
-
-def _markdown_state_blocked_envelope(report: MarkdownStateReport) -> JsonObject:
-    return {
-        "ok": False,
-        "error": "markdown_state_blocked",
-        "message": _markdown_state_blocked_message(report),
-        "markdown_state": _markdown_state_blocker_report(report).to_json(),
-    }
-
-
 def _render_markdown_action(action: MarkdownStateAction) -> str:
     if action.argv:
         return f"  {action.label}: {shlex.join(action.argv)}"
@@ -418,7 +386,7 @@ def _markdown_state_text(report: MarkdownStateReport) -> str:
 
 def _emit_markdown_preflight_error(report: MarkdownStateReport) -> None:
     typer.echo("error: markdown_state_blocked", err=True)
-    typer.echo(_markdown_state_blocked_message(report), err=True)
+    typer.echo(indexing_blocked_message(report), err=True)
     for finding in sorted(report.indexing_blockers(), key=_markdown_finding_sort_key):
         typer.echo(f"BLOCKING {finding.type} {finding.path}", err=True)
         typer.echo(f"  {finding.detail}", err=True)
@@ -434,7 +402,7 @@ def _markdown_preflight(repo_root: Path, *, json_output: bool = False) -> None:
     if report.indexing_ok:
         return
     if json_output:
-        _echo_json(_markdown_state_blocked_envelope(report))
+        _echo_json(indexing_blocked_envelope(report))
     else:
         _emit_markdown_preflight_error(report)
     raise typer.Exit(code=1)
@@ -1295,7 +1263,7 @@ def check(
     repo_root = _resolve_repo(repo)
     markdown_state = _markdown_state_report(repo_root)
     if not markdown_state.indexing_ok:
-        envelope = _markdown_state_blocked_envelope(markdown_state)
+        envelope = indexing_blocked_envelope(markdown_state)
         if json_output:
             report_text = _json.dumps(_jsonable(envelope), indent=2)
             if output is not None:

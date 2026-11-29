@@ -103,6 +103,42 @@ class MarkdownStateInspectionError(RuntimeError):
     """Raised when Markdown state cannot be inspected reliably."""
 
 
+def indexing_blocker_report(report: MarkdownStateReport) -> MarkdownStateReport:
+    """Return the part of a report that prevents indexing."""
+    blockers = report.indexing_blockers()
+    counts = Counter(finding.type for finding in blockers)
+    return MarkdownStateReport(
+        ok=not any(finding.severity == "error" for finding in blockers),
+        indexing_ok=not any(finding.blocks_indexing for finding in blockers),
+        repo=report.repo,
+        mode=report.mode,
+        counts=dict(counts),
+        findings=blockers,
+    )
+
+
+def indexing_blocked_message(report: MarkdownStateReport) -> str:
+    """Describe the first indexing blockers in a stable response message."""
+    blockers = report.indexing_blockers()
+    if not blockers:
+        return "Markdown state blocks indexing"
+    paths = ", ".join(finding.path for finding in blockers[:3])
+    remaining = len(blockers) - 3
+    if remaining > 0:
+        paths = f"{paths}, +{remaining} more"
+    return f"Markdown state blocks indexing: {paths}"
+
+
+def indexing_blocked_envelope(report: MarkdownStateReport) -> JsonObject:
+    """Build the CLI and MCP failure payload for indexing blockers."""
+    return {
+        "ok": False,
+        "error": "markdown_state_blocked",
+        "message": indexing_blocked_message(report),
+        "markdown_state": indexing_blocker_report(report).to_json(),
+    }
+
+
 def inspect_markdown_state(repo_root: Path, config: Config) -> MarkdownStateReport:
     findings: list[MarkdownStateFinding] = []
     if config.mode == "git":
