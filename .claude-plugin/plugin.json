@@ -1,7 +1,7 @@
 {
   "name": "docgraph",
   "version": "0.12.0",
-  "description": "Queryable graph plus semantic search over a repo's markdown, with document workflow skills.",
+  "description": "Docgraph searches and governs repository Markdown through a CLI, MCP server, and workflow skills.",
   "author": {
     "name": "sengine-team",
     "url": "https://github.com/sengine-team"

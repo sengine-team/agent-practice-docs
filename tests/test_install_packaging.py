@@ -1496,7 +1496,7 @@ def test_build_plugin_marketplace_identity_comes_from_mode(tmp_path: Path) -> No
     marketplace = load_json_object(target / ".agents" / "plugins" / "marketplace.json")
     assert marketplace["name"] == "docgraph-local"
     interface = json_object(marketplace["interface"])
-    assert interface["displayName"] == "docgraph Local"
+    assert interface["displayName"] == "Docgraph Local"
 
 
 def test_build_plugin_default_local_cachebuster_changes(tmp_path: Path) -> None:

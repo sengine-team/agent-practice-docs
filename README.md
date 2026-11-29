@@ -1,8 +1,10 @@
 <!-- docgraph: ignore -->
 
-# docgraph
+# Docgraph
 
-Queryable graph + lexical search over a repo's markdown, exposed as an MCP server and a CLI.
+Docgraph indexes a repository’s Markdown so people and agents can search documents, follow links, and check document lifecycle through the CLI or MCP server.
+
+Use `docgraph` for the CLI and Python import. The current distribution and MCP server executable are named `docgraph-mcp`. The [refactor and rename plan](docs/plans/2026-11-29-docgraph-refactor.md) tracks the release transition.
 
 ## Install
 

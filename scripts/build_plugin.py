@@ -542,7 +542,7 @@ def _marketplace_display_name(mode: str) -> str:
         "repo": "Repo Pinned",
         "bridge": "Host Bridge",
     }.get(mode, "Repo Pinned")
-    return f"docgraph {label}"
+    return f"Docgraph {label}"
 
 
 def _version_token(value: str) -> str:

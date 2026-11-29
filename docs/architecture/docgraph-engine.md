@@ -31,6 +31,8 @@ below still need final serial testing, master integration and rollout. Earlier
 design work is preserved through retirement records in
 [decisions](../context/decisions.md); the scoped memory design remains active.
 
+The [Docgraph refactor and rename plan](../plans/2026-11-29-docgraph-refactor.md) maps current consumers to the proposed boundaries and release steps.
+
 ## Subsystem map
 
 | Subsystem | Detail doc |

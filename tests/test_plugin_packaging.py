@@ -65,7 +65,7 @@ def test_codex_plugin_manifest_references_semantic_mcp_and_skills() -> None:
     assert manifest["repository"] == "https://github.com/sengine-team/docgraph-mcp"
 
     interface = json_object(manifest["interface"])
-    assert interface["displayName"] == "docgraph"
+    assert interface["displayName"] == "Docgraph"
     assert interface["category"] == "Developer Tools"
     assert "Interactive" in json_list(interface["capabilities"])
     prompts = json_list(interface["defaultPrompt"])
