@@ -40,7 +40,22 @@ case "$2" in
     fi
     ;;
   grok)
-    grok plugin install "$plugin" --trust
+    # Grok keys local installs by source. Only update our own registration.
+    action=$(grok plugin list --json | python3 -c '
+import json, sys
+entries = [p for p in json.load(sys.stdin) if p["name"] == "writing-docs"]
+if not entries:
+    print("install")
+elif len(entries) == 1 and entries[0].get("source") == sys.argv[1]:
+    print("update")
+else:
+    sys.exit("Grok already has writing-docs from another source. Resolve the registration before installing.")
+' "$plugin")
+    if [[ $action == update ]]; then
+      grok plugin update writing-docs
+    else
+      grok plugin install "$plugin" --trust
+    fi
     ;;
   *)
     usage >&2

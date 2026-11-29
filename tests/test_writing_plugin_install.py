@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -31,8 +32,13 @@ def install(host: str, profile: Path) -> subprocess.CompletedProcess[str]:
 @pytest.mark.parametrize("host", ["claude", "codex", "grok"])
 def test_standalone_install_calls_only_selected_host(tmp_path: Path, host: str) -> None:
     cli = tmp_path / host
-    cli.write_text('#!/bin/sh\nprintf "%s\\n" "$@" >> "$HOME/calls"\n')
+    cli.write_text(
+        '#!/bin/sh\nprintf "%s\\n" "$@" >> "$HOME/calls"\n'
+        'if [ "$1 $2" = "plugin list" ]; then cat "$HOME/inventory"; fi\n'
+    )
     cli.chmod(0o755)
+    inventory = tmp_path / "inventory"
+    inventory.write_text("[]")
     instructions = tmp_path / ".claude" / "CLAUDE.md"
     instructions.parent.mkdir()
     instructions.write_bytes(b"my personal instructions\n")
@@ -55,7 +61,7 @@ def test_standalone_install_calls_only_selected_host(tmp_path: Path, host: str) 
             "--scope",
             "user",
         ],
-        "grok": ["plugin", "install", str(PLUGIN), "--trust"],
+        "grok": ["plugin", "list", "--json", "plugin", "install", str(PLUGIN), "--trust"],
     }
     assert calls == expected[host]
     profile = tmp_path / "codex home" / EDITOR
@@ -64,6 +70,25 @@ def test_standalone_install_calls_only_selected_host(tmp_path: Path, host: str) 
         assert install(host, tmp_path).returncode == 0
     else:
         assert not profile.exists()
+    if host == "grok":
+        log = tmp_path / "calls"
+        log.write_text("")
+        entry = {"name": "writing-docs", "source": str(PLUGIN)}
+        inventory.write_text(json.dumps([entry]))
+        assert install(host, tmp_path).returncode == 0
+        assert log.read_text().splitlines() == [
+            "plugin",
+            "list",
+            "--json",
+            "plugin",
+            "update",
+            "writing-docs",
+        ]
+        log.write_text("")
+        entry["source"] = str(tmp_path / "other provider")
+        inventory.write_text(json.dumps([entry]))
+        assert install(host, tmp_path).returncode != 0
+        assert log.read_text().splitlines() == ["plugin", "list", "--json"]
     assert instructions.read_bytes() == b"my personal instructions\n"
 
 
