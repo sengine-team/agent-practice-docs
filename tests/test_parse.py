@@ -288,3 +288,29 @@ def test_agent_index_stops_at_subsection_heading():
     assert "evidence" not in d.agent_index
     assert "decision" not in d.agent_index
     assert "context" not in d.agent_index
+
+
+def test_rendered_heading_slugs_match_writing_and_keep_source_text() -> None:
+    from docgraph.writing.inbound import heading_slugs
+
+    text = "# See [the *guide*](guide.md)\n\n## See the guide\n\n## See the guide-1\n"
+    parsed = parse_markdown(text)
+    assert parsed.title == parsed.headings[0].text == "See [the *guide*](guide.md)"
+    assert parsed.heading_slugs == ["see-the-guide", "see-the-guide-1", "see-the-guide-1-1"]
+    assert heading_slugs(text.encode()) == dict(zip(parsed.heading_slugs, [1, 3, 5], strict=True))
+
+
+def test_html_links_and_encoded_fragments() -> None:
+    parsed = parse_markdown(
+        'See <a HREF="caf%C3%A9.md#caf%C3%A9">the menu</a>.\n\n'
+        '<div>\n<!-- <a href="hidden.md">hidden</a> -->\n'
+        "<a href='#first&#45;item'>first item</a>\n</div>\n\n"
+        '`<a href="example.md">example</a>`\n\n'
+        "[encoded](menu.md#caf%C3%A9) [literal escape](menu.md#%252D)\n"
+    )
+    assert [(link.target, link.anchor, link.line) for link in parsed.links] == [
+        ("caf%C3%A9.md", "café", 1),
+        ("", "first-item", 5),
+        ("menu.md", "café", 10),
+        ("menu.md", "%2D", 10),
+    ]

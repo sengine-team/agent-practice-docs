@@ -25,7 +25,7 @@ class Graph:
         rev: list[Edge] = []
         for e in self.edges:
             mirror = _REVERSE.get(e.kind)
-            if mirror and e.resolved:
+            if mirror and e.resolved and not _is_same_document_anchor(e):
                 rev.append(Edge(src=e.dst, dst=e.src, kind=mirror, resolved=True))
         self.edges.extend(rev)
 
@@ -61,7 +61,9 @@ class Graph:
 
     def orphans(self, exempt: set[str]) -> list[str]:
         has_inbound: set[str] = {
-            e.dst for e in self.edges if e.kind == EdgeKind.refers_to and e.resolved
+            e.dst
+            for e in self.edges
+            if e.kind == EdgeKind.refers_to and e.resolved and not _is_same_document_anchor(e)
         }
         return sorted(p for p in self.nodes if p not in has_inbound and p not in exempt)
 
@@ -86,3 +88,13 @@ class Graph:
             if color.get(n, 0) == 0:
                 visit(n, [n])
         return found
+
+
+def _is_same_document_anchor(edge: Edge) -> bool:
+    """Identify fragment-only links, which add no inbound document reference."""
+    return (
+        edge.kind == EdgeKind.refers_to
+        and edge.src == edge.dst
+        and edge.raw_target is not None
+        and edge.raw_target.startswith("#")
+    )

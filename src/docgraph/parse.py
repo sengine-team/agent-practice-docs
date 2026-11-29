@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import override
+from html.parser import HTMLParser
+from typing import TYPE_CHECKING, override
+from urllib.parse import unquote
 
 from markdown_it import MarkdownIt
 from mdit_py_plugins.front_matter import front_matter_plugin
@@ -10,7 +12,10 @@ from mdit_py_plugins.front_matter import front_matter_plugin
 from docgraph.slug import SlugCounter
 from docgraph.type_defs import AgentAttrs
 
-_EXTERNAL = re.compile(r"^[a-z][a-z0-9+.\-]*://", re.IGNORECASE)
+if TYPE_CHECKING:
+    from markdown_it.token import Token
+
+_EXTERNAL = re.compile(r"^(?:[a-z][a-z0-9+.\-]*:|//)", re.IGNORECASE)
 _INDEX_ROW = re.compile(r"^[-*]\s*\*\*(?P<key>[^:*]+):\*\*\s*(?P<val>.+?)\s*$")
 _AGENT_INDEX_HEADING = re.compile(r"^\s{0,3}##\s+Agent Index\s*#*\s*$", re.IGNORECASE)
 _BLOCK_TERMINATOR = re.compile(r"^\s{0,3}#{2,6}\s+")
@@ -26,6 +31,22 @@ class _DocgraphMarkdownIt(MarkdownIt):
         # This parser analyzes links; it never renders or opens them. Keep file
         # URIs visible as external references without allowing repo path reads.
         return url.lower().startswith("file://") or super().validateLink(url)
+
+
+class HtmlLinkParser(HTMLParser):
+    """Collect anchor hrefs and their 1-based lines in the supplied HTML."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.links: list[tuple[str, int]] = []
+
+    @override
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "a":
+            line, _ = self.getpos()
+            self.links.extend(
+                (value, line) for key, value in attrs if key == "href" and value is not None
+            )
 
 
 @dataclass
@@ -59,11 +80,26 @@ class ParsedDoc:
     warnings: list[str] = field(default_factory=list)
 
 
-def _split_target(href: str) -> tuple[str, str | None]:
-    if "#" in href:
-        path, _, anchor = href.partition("#")
-        return path, (anchor or None)
-    return href, None
+def _parsed_link(href: str, line: int | None, *, is_image: bool = False) -> ParsedLink:
+    path, _, anchor = href.partition("#")
+    return ParsedLink(
+        path, unquote(anchor) if anchor else None, line, is_image, bool(_EXTERNAL.match(path))
+    )
+
+
+def _inline_links(token: Token, line: int | None) -> list[ParsedLink]:
+    links: list[ParsedLink] = []
+    for child in token.children or ():
+        if child.type == "html_inline":
+            html = HtmlLinkParser()
+            html.feed(child.content)
+            html.close()
+            links.extend(_parsed_link(href.strip(), line) for href, _ in html.links if href.strip())
+        elif child.type in ("link_open", "image"):
+            href = child.attrs.get("href") or child.attrs.get("src")
+            if href:
+                links.append(_parsed_link(str(href), line, is_image=child.type == "image"))
+    return links
 
 
 def parse_markdown(text: str) -> ParsedDoc:
@@ -83,7 +119,7 @@ def parse_markdown(text: str) -> ParsedDoc:
         if tok.type == "heading_open" and i + 1 < len(tokens):
             inline = tokens[i + 1]
             heading_text = inline.content
-            slug = slugger.slug(heading_text)
+            slug = slugger.heading_slug(inline)
             heading_slugs.append(slug)
             level = int(tok.tag[1]) if tok.tag.startswith("h") and tok.tag[1:].isdigit() else 1
             line = (tok.map[0] + 1) if tok.map else line_count + 1
@@ -98,23 +134,18 @@ def parse_markdown(text: str) -> ParsedDoc:
             )
             if tok.tag == "h1" and title is None:
                 title = heading_text
-        if tok.type == "inline" and tok.children:
+        if tok.type == "inline":
             line = tok.map[0] + 1 if tok.map else None
-            for child in tok.children:
-                if child.type in ("link_open", "image"):
-                    href = child.attrs.get("href") or child.attrs.get("src") or ""
-                    if not href:
-                        continue
-                    path, anchor = _split_target(str(href))
-                    links.append(
-                        ParsedLink(
-                            target=path,
-                            anchor=anchor,
-                            line=line,
-                            is_image=(child.type == "image"),
-                            is_external=bool(_EXTERNAL.match(path)),
-                        )
-                    )
+            links.extend(_inline_links(tok, line))
+        elif tok.type == "html_block" and tok.map:
+            html = HtmlLinkParser()
+            html.feed(tok.content)
+            html.close()
+            links.extend(
+                _parsed_link(href.strip(), tok.map[0] + offset)
+                for href, offset in html.links
+                if href.strip()
+            )
         i += 1
 
     # Section span: end_line is the start line of the next heading whose level is

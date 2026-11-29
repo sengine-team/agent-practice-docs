@@ -36,7 +36,7 @@ _MAX_FILE_BYTES = 1_000_000
 _LABELED_RE = re.compile(r"\b(?:Doc|Spec)\s*:\s*(\S+)")
 # Bare repo-relative ``.md`` token with optional ``#anchor``. The character class
 # intentionally excludes glob magic (``*?[]``) so patterns are not captured.
-_BARE_MD_RE = re.compile(r"[\w./\-]+\.md(?:#[\w./\-]+)?")
+_BARE_MD_RE = re.compile(r"[\w./\-]+\.md(?:#[\w./%\-]+)?")
 _URL_RE = re.compile(r"^[a-z][a-z0-9+.\-]*://", re.IGNORECASE)
 
 
