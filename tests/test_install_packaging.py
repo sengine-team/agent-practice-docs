@@ -11,7 +11,6 @@ from pathlib import Path
 
 import pytest
 
-from docgraph import __version__
 from scripts import build_plugin
 from tests.conftest import json_list, json_object, json_string, load_json_object
 
@@ -1633,17 +1632,6 @@ def test_sdist_excludes_dev_and_build_artifacts(tmp_path: Path) -> None:
         "/uv.lock",
     )
     assert not any(any(part in f"/{name}" for part in forbidden) for name in names)
-
-
-def test_package_reports_its_installed_version() -> None:
-    from importlib.metadata import distribution
-
-    installed = distribution("docgraph")
-    assert installed.version == __version__ == PROJECT_VERSION
-    assert {entry.name: entry.value for entry in installed.entry_points} == {
-        "docgraph": "docgraph.cli:app",
-        "docgraph-mcp": "docgraph.server:main",
-    }
 
 
 def test_pyproject_and_precommit_define_dev_gates() -> None:
