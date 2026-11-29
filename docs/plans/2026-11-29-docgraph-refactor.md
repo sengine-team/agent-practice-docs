@@ -199,9 +199,21 @@ targeted benchmark, packaging, and startup tests passed. The old scripts ceiling
 nine-file graph coverage warning cleared. Sprawl now reports twelve historical import targets
 that were outside its scan. The baseline stays intact.
 
+The writing slice reduces `extract_scope` complexity from 44 to 14. It passed 339 tests and
+1,920 comparisons against the previous extractor. Daemon client configuration now uses the
+shared model identity without importing the model runtime. Constructing the production
+provider loads that runtime. The static client-to-daemon file pair remains. Its focused
+gate passed 243 tests and confirmed that four pinned and unpinned configurations still
+produce the same socket names and launch commands.
+
+The [README](../../README.md) now gives a tested quick start and links to the
+[user manual](../user-manual.md). [AGENTS.md](../../AGENTS.md) points agents to those same
+instructions and the project checks. Sprawl cleared the missing agent file finding.
+
 The distribution rename passed a local artifact proof. A scratch build used `docgraph 0.13.0.dev0`,
 resolved its locked semantic dependencies, and retained both executable names. Both that wheel
 and the digest-verified published 0.12.0 wheel passed MCP startup in separate environments.
+The renamed wheel also returned a hybrid search result through the existing CPU service.
 Repository ownership, registry namespace, and managed activation are release checks.
 
 ## Verification and rollback
