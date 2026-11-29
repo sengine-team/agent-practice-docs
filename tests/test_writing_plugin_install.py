@@ -100,3 +100,41 @@ def test_custom_editor_stops_before_host_registration(tmp_path: Path) -> None:
     assert result.returncode != 0
     assert "Resolve the existing Codex editor profile" in result.stderr
     assert profile.read_bytes() == b"my customized editor\n"
+
+
+@pytest.mark.parametrize("validation_status", [0, 1])
+def test_agy_installs_only_validated_payload(tmp_path: Path, validation_status: int) -> None:
+    cli = tmp_path / "agy"
+    cli.write_text(
+        "#!/bin/sh\n"
+        'printf "%s\\n" "$@" >> "$HOME/calls"\n'
+        'if [ "$2" = validate ]; then\n'
+        '    cp -R "$3" "$HOME/payload"\n'
+        f"    exit {validation_status}\n"
+        "fi\n"
+    )
+    cli.chmod(0o755)
+    result = install("agy", tmp_path)
+    assert result.returncode == validation_status, result.stderr
+    calls = (tmp_path / "calls").read_text().splitlines()
+    stage = calls[2]
+    expected = ["plugin", "validate", stage, "--strict"]
+    if validation_status == 0:
+        expected.extend(["plugin", "install", stage])
+    assert calls == expected
+    assert not Path(stage).exists()
+    payload = tmp_path / "payload"
+    manifest = json.loads((payload / ".antigravity-plugin/plugin.json").read_bytes())
+    assert manifest == json.loads((PLUGIN / ".claude-plugin/plugin.json").read_bytes())
+    assert sorted(p.name for p in (payload / "skills").iterdir()) == [
+        "edit-for-readability",
+        "write-readably",
+    ]
+    source = (PLUGIN / "agents/readability-editor.md").read_text()
+    host_copy = (payload / "agents/readability-editor.md").read_text()
+    metadata, body = host_copy.split("\n---\n", 1)
+    assert "tools: [Read, Grep, Glob, Edit, Write]" in metadata
+    assert "model: inherit" in metadata
+    assert body == source.split("\n---\n", 1)[1]
+    for name in ("review-policy.json", "NOTICE"):
+        assert (payload / name).read_bytes() == (PLUGIN / name).read_bytes()

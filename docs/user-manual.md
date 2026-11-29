@@ -201,13 +201,19 @@ make mcp-dogfood
 
 ### Install writing-docs
 
-Install `writing-docs` from a checkout you intend to keep. Choose the command for your host.
+From a checkout you intend to keep, run the command for your host. Both `just` and the
+host CLI must be on your `PATH`.
 
 ```bash
-./install.sh writing-docs --host claude
-./install.sh writing-docs --host codex
-./install.sh writing-docs --host grok
+just install claude
+just install codex
+just install grok
+just install agy
 ```
+
+Without Just, run `./install.sh writing-docs --host` followed by the same host name.
+Antigravity (`agy`) validates and copies the two skills and the readability editor.
+The editor inherits the session model on that host.
 
 Claude and Codex register `writing-docs@docgraph-writing`. Grok takes the plugin directory
 directly.

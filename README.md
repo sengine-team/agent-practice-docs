@@ -43,8 +43,9 @@ targets, or `./install.sh`. These commands generate minimal `dist/claude-*` and
 development installs work without a published tag and do not copy the whole repo.
 
 See [installation options](docs/user-manual.md#install) for CLI-only,
-repo-pinned, and host-specific installs. To draft or edit prose with an agent,
-[install the separate writing-docs plugin](docs/user-manual.md#install-writing-docs).
+repo-pinned, and host-specific installs. For the separate writing-docs plugin, run
+`just install codex` from the checkout, or substitute `claude`, `grok` or `agy`.
+See [writing-docs installation](docs/user-manual.md#install-writing-docs).
 
 ## Entry points
 

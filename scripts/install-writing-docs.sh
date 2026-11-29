@@ -6,7 +6,7 @@ plugin="$marketplace/plugins/writing-docs"
 selector=writing-docs@docgraph-writing
 
 usage() {
-  echo 'Usage: ./install.sh writing-docs --host claude|codex|grok'
+  echo 'Usage: ./install.sh writing-docs --host claude|codex|grok|agy'
 }
 
 if [[ $# == 1 && ($1 == --help || $1 == -h) ]]; then
@@ -38,6 +38,20 @@ case "$2" in
     if [[ ! -e $dest ]]; then
       ln -sT "$editor" "$dest"
     fi
+    ;;
+  agy)
+    # Antigravity copies the payload on install. Adapt only the editor's host metadata.
+    stage="$(mktemp -d)"
+    trap 'rm -rf -- "$stage"' EXIT
+    mkdir -p "$stage/.antigravity-plugin" "$stage/agents"
+    cp -R "$plugin/skills" "$plugin/NOTICE" "$plugin/review-policy.json" "$stage/"
+    cp "$plugin/.claude-plugin/plugin.json" "$stage/.antigravity-plugin/plugin.json"
+    sed '1,/^---$/{
+      s/^tools: \(.*\)$/tools: [\1]/
+      s/^model: sonnet$/model: inherit/
+    }' "$plugin/agents/readability-editor.md" >"$stage/agents/readability-editor.md"
+    agy plugin validate "$stage" --strict
+    agy plugin install "$stage"
     ;;
   grok)
     # Grok keys local installs by source. Only update our own registration.

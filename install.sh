@@ -16,7 +16,7 @@ fi
 usage() {
   cat <<'EOF'
 Usage: ./install.sh [local|repo|client|bridge] [options]
-       ./install.sh writing-docs --host claude|codex|grok
+       ./install.sh writing-docs --host claude|codex|grok|agy
 
 Install the docgraph CLI and, optionally, local Codex/Claude plugins.
 
