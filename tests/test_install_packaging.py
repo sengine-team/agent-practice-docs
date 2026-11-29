@@ -797,6 +797,91 @@ PLUGIN                     STATUS              VERSION  PATH
 docgraph@docgraph-{mode}   installed, enabled  0.0.0    /somewhere/plugins/docgraph
 """
 
+
+@pytest.mark.parametrize(
+    ("marketplace", "plugin", "extra_rows", "list_status"),
+    [
+        pytest.param(True, True, 0, 0, id="present"),
+        pytest.param(True, True, 16_384, 0, id="present-in-large-list"),
+        pytest.param(True, False, 16_384, 0, id="missing-plugin-in-large-list"),
+        pytest.param(False, True, 0, 0, id="missing-marketplace"),
+        pytest.param(False, False, 0, 7, id="list-command-failed"),
+        pytest.param(True, True, 0, 7, id="list-command-failed-with-matching-rows"),
+    ],
+)
+def test_verify_codex_plugin_listing(
+    tmp_path: Path, marketplace: bool, plugin: bool, extra_rows: int, list_status: int
+) -> None:
+    # Load only the verifier and the installer's shell options. The mock supports
+    # only `plugin list`, so this test cannot attempt any installation.
+    installer = (ROOT / "install.sh").read_text(encoding="utf-8")
+    verifier = re.search(
+        r"^verify_codex_plugin\(\) \{\n.*?^\}$", installer, re.MULTILINE | re.DOTALL
+    )
+    assert verifier is not None
+    shell_options = installer.splitlines()[1]
+    assert shell_options == "set -euo pipefail"
+    header, plugin_row, _ = CODEX_PLUGIN_LIST_TEMPLATE.format(mode="local").rsplit("\n", 2)
+    listing = (f"{header}\n" if marketplace else "") + (f"{plugin_row}\n" if plugin else "")
+    listing += "fixture@other   installed, enabled  1.0.0    /fixture/plugins/other\n" * extra_rows
+    (tmp_path / "listing.txt").write_text(listing, encoding="utf-8")
+
+    mock_and_call = """
+codex() {
+  printf '%s\\n' "$@" > mock-args.txt
+  [[ $# -eq 2 && $1 == plugin && $2 == list ]] || return 99
+  cat listing.txt
+  if [[ $list_status -ne 0 ]]; then
+    printf 'mock listing error\\n' >&2
+  fi
+  return "$list_status"
+}
+list_status=$1
+DRY_RUN=0
+MODE=local
+verify_codex_plugin
+printf 'verification completed\\n'
+"""
+    result = subprocess.run(
+        [
+            "bash",
+            "-p",
+            "-c",
+            f"{shell_options}\n{verifier[0]}\n{mock_and_call}",
+            "bash",
+            str(list_status),
+        ],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+
+    assert (tmp_path / "mock-args.txt").read_text(encoding="utf-8") == "plugin\nlist\n"
+    if list_status:
+        assert result.returncode == 1
+        assert result.stdout == ""
+        assert result.stderr.splitlines() == [
+            "mock listing error",
+            f"ERROR: Codex registration verification failed: 'codex plugin list' exited with status {list_status}.",
+        ]
+    elif marketplace and plugin:
+        assert result.returncode == 0, result.stderr
+        assert "Verified Codex registration" in result.stdout
+        assert result.stdout.endswith("verification completed\n")
+        assert result.stderr == ""
+    else:
+        assert result.returncode == 1
+        assert result.stdout == ""
+        assert "Codex registration verification failed" in result.stderr
+        assert ("marketplace 'docgraph-local' is not registered" in result.stderr) == (
+            not marketplace
+        )
+        assert ("plugin docgraph@docgraph-local is not installed and enabled" in result.stderr) == (
+            not plugin
+        )
+
+
 CLAUDE_PLUGIN_LIST_TEMPLATE = """Installed plugins:
 
   ❯ docgraph@docgraph-{mode}

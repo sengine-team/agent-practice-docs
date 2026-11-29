@@ -384,14 +384,19 @@ verify_codex_plugin() {
     return
   fi
   marketplace="docgraph-${MODE}"
-  plugins_out="$(codex plugin list 2>/dev/null || true)"
+  plugins_out="$(codex plugin list)" || {
+    echo "ERROR: Codex registration verification failed: 'codex plugin list' exited with status $?." >&2
+    exit 1
+  }
   missing=""
   case "$plugins_out" in
     *"Marketplace \`${marketplace}\`"*) ;;
     *) missing="marketplace '${marketplace}' is not registered" ;;
   esac
-  if ! printf '%s\n' "$plugins_out" \
-    | grep -q "^docgraph@${marketplace}[[:space:]]\{1,\}installed, enabled"; then
+  # A here-string, not a pipe: grep -q exits at the first match, and with
+  # pipefail the writer's SIGPIPE (141) on a large listing would read as a miss.
+  if ! grep -q "^docgraph@${marketplace}[[:space:]]\{1,\}installed, enabled" \
+    <<<"$plugins_out"; then
     missing="${missing:+$missing; }plugin docgraph@${marketplace} is not installed and enabled"
   fi
   if [ -n "$missing" ]; then
