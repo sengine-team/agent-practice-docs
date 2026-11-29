@@ -31,7 +31,7 @@ reason = "Measured 1569 nonblank lines plus 15 percent."
 owns = "Build and validate plugins and run repository completion, startup and parity checks."
 capabilities = ["subprocess"]
 consumers = []
-may_import = ["docgraph", "docgraph.writing"]
+may_import = ["docgraph", "docgraph.writing", "document-inputs"]
 public = []
 external = ["mcp", "anyio"]
 exceptions = []
@@ -48,7 +48,7 @@ reason = "Measured 3479 nonblank lines plus 15 percent."
 owns = "Run retrieval experiments and write reproducible ranking and evaluation evidence."
 capabilities = ["database", "network", "llm", "subprocess"]
 consumers = []
-may_import = ["docgraph"]
+may_import = ["docgraph", "document-inputs"]
 public = []
 external = ["torch", "transformers"]
 exceptions = []
@@ -79,17 +79,98 @@ capabilities = ["network", "subprocess"]
 consumers = ["docgraph", "scripts"]
 
 [[module]]
+name = "document-inputs"
+paths = [
+  "src/docgraph/config.py",
+  "src/docgraph/discover.py",
+  "src/docgraph/issues.py",
+  "src/docgraph/model.py",
+  "src/docgraph/parse.py",
+  "src/docgraph/path_safety.py",
+  "src/docgraph/references.py",
+  "src/docgraph/safety.py",
+  "src/docgraph/slug.py",
+  "src/docgraph/type_defs.py",
+]
+budget_lines = 1361
+reason = "Measured 1183 nonblank lines plus 15 percent."
+owns = "Read repository configuration and document inputs, define shared values, and resolve document links and paths."
+capabilities = ["subprocess"]
+consumers = ["docgraph", "docgraph.writing", "retrieval-trials", "scripts"]
+may_import = []
+public = [
+  "src/docgraph/config.py",
+  "src/docgraph/discover.py",
+  "src/docgraph/issues.py",
+  "src/docgraph/model.py",
+  "src/docgraph/parse.py",
+  "src/docgraph/path_safety.py",
+  "src/docgraph/references.py",
+  "src/docgraph/safety.py",
+  "src/docgraph/slug.py",
+  "src/docgraph/type_defs.py",
+]
+external = ["markdown_it", "mdit_py_plugins", "pydantic"]
+exceptions = []
+
+[[module]]
 name = "docgraph"
-paths = ["src/docgraph/**", "src/**"]
-budget_lines = 22758
-reason = "Set by sprawl init 2026-11-27: current size plus 15%. Owner to review."
-owns = ""
+paths = [
+  "src/docgraph/abandonment.py",
+  "src/docgraph/backend.py",
+  "src/docgraph/checks.py",
+  "src/docgraph/chunk.py",
+  "src/docgraph/cleanup.py",
+  "src/docgraph/cli.py",
+  "src/docgraph/conflicts.py",
+  "src/docgraph/db_baseline.py",
+  "src/docgraph/db_health.py",
+  "src/docgraph/doc_retire.py",
+  "src/docgraph/embed.py",
+  "src/docgraph/embed_client.py",
+  "src/docgraph/embed_daemon.py",
+  "src/docgraph/embed_provider.py",
+  "src/docgraph/export.py",
+  "src/docgraph/gitdiff.py",
+  "src/docgraph/graph.py",
+  "src/docgraph/handoff.py",
+  "src/docgraph/hybrid.py",
+  "src/docgraph/index_health.py",
+  "src/docgraph/indexer.py",
+  "src/docgraph/infer.py",
+  "src/docgraph/md_state.py",
+  "src/docgraph/memory_config.py",
+  "src/docgraph/memory_identity.py",
+  "src/docgraph/memory_promotion.py",
+  "src/docgraph/memory_retrieval.py",
+  "src/docgraph/memory_service.py",
+  "src/docgraph/memory_sources.py",
+  "src/docgraph/memory_state.py",
+  "src/docgraph/memory_store.py",
+  "src/docgraph/memory_wakeup.py",
+  "src/docgraph/migrate.py",
+  "src/docgraph/operation_txn.py",
+  "src/docgraph/parse_cache.py",
+  "src/docgraph/plan_identity.py",
+  "src/docgraph/refactor_refs.py",
+  "src/docgraph/repo.py",
+  "src/docgraph/retrieval_core.py",
+  "src/docgraph/scaffold.py",
+  "src/docgraph/scaffold_doc.py",
+  "src/docgraph/search.py",
+  "src/docgraph/search_budget.py",
+  "src/docgraph/server.py",
+  "src/docgraph/sqlite_budget.py",
+]
+budget_lines = 21564
+reason = "Original limit less 1194 nonblank lines reassigned to document inputs and package metadata."
+owns = "Operate the remaining application transports, graph index, retrieval, lifecycle and scoped memory."
 capabilities = ["database", "network", "subprocess"]
 consumers = ["docgraph.writing", "scripts", "retrieval-trials", "runtime-trials"]
 
 [[module]]
 name = "unassigned"
 # Let import-linter scope each charter to its own modules within these packages.
-paths = ["scripts/__init__.py", "scripts/benchmarks/__init__.py"]
+paths = ["scripts/__init__.py", "scripts/benchmarks/__init__.py", "src/docgraph/__init__.py"]
 budget_lines = 638
 reason = "Set by sprawl init 2026-11-27: current size plus 15%. Owner to review."
