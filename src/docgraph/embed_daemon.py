@@ -22,7 +22,16 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, BinaryIO, TypeIs, cast
 
-from docgraph import search_budget
+from docgraph import embed_client, search_budget
+from docgraph.embed_client import (
+    DaemonBusyError as DaemonBusyError,
+)
+from docgraph.embed_client import (
+    DaemonUnavailableError as DaemonUnavailableError,
+)
+from docgraph.embed_client import (
+    JsonObject as JsonObject,
+)
 from docgraph.embed_provider import (
     PRODUCTION_DIM,
     PRODUCTION_MODEL_ID,
@@ -97,8 +106,6 @@ MAX_METADATA_BYTES = 16_384
 # actively encoding (which never blocks the lock-free heartbeat) never reads as stale.
 HEARTBEAT_INTERVAL_SEC = 2.0
 STATUS_STALE_SEC = 6.0
-
-type JsonObject = dict[str, object]
 
 
 def _is_object_list(value: object) -> TypeIs[list[object]]:
@@ -194,14 +201,6 @@ def _socket_path_for_configuration(configuration: DaemonConfiguration) -> Path:
     if configuration == _default_configuration():
         return socket_path()
     return socket_path(configuration)
-
-
-class DaemonUnavailableError(RuntimeError):
-    """The embedding daemon could not be started or contacted at all (empty)."""
-
-
-class DaemonBusyError(RuntimeError):
-    """The embedding daemon socket is alive but did not answer the request (busy)."""
 
 
 class DaemonRequestTooLargeError(ValueError):
@@ -1037,64 +1036,21 @@ def _send_embed_frame(
         )
 
 
+def _request_transport() -> embed_client.RequestTransport:
+    return embed_client.RequestTransport(
+        socket_path=socket_path,
+        ensure_daemon=ensure_daemon,
+        read_nonce=lambda path: _read_metadata(path).nonce,
+        can_connect=_can_connect,
+        timeout_sec=_client_timeout_sec,
+        deadline_sec=_client_deadline_sec,
+        send_frame=_send_embed_frame,
+        document_batches=_document_request_batches,
+    )
+
+
 def request(op: str, payload: JsonObject) -> object | None:
-    search_budget.check()
-    path = socket_path()
-    try:
-        ensure_daemon(path)
-    except search_budget.SearchDeadlineExceeded:
-        raise
-    except Exception as exc:
-        raise DaemonUnavailableError(f"embedding daemon could not be started: {exc}") from exc
-    message: JsonObject = {"op": op, **payload}
-    try:
-        nonce = _read_metadata(path).nonce
-    except Exception:
-        return None
-    timeout_sec = _client_timeout_sec(op, message, nonce=nonce)
-    deadline_sec = _client_deadline_sec(op)
-    started = time.monotonic()
-    try:
-        return _send_embed_frame(
-            path,
-            message,
-            nonce=nonce,
-            timeout_sec=timeout_sec,
-            deadline_sec=deadline_sec,
-            started=started,
-        )
-    except search_budget.SearchDeadlineExceeded:
-        raise
-    except (OSError, ValueError, json.JSONDecodeError) as exc:
-        search_budget.check()
-        # An alive (connectable) socket that fails the request is BUSY, not empty — surface
-        # it as DaemonBusyError so callers do not collapse a mid-load daemon to "no result".
-        if _can_connect(path):
-            raise DaemonBusyError(f"embedding daemon is not responding: {exc}") from exc
-        # Socket is dead: try a single respawn + retry; a still-dead socket is unavailable.
-        try:
-            ensure_daemon(path)
-        except search_budget.SearchDeadlineExceeded:
-            raise
-        except Exception as respawn_exc:
-            raise DaemonUnavailableError(
-                f"embedding daemon could not be restarted: {respawn_exc}"
-            ) from respawn_exc
-        try:
-            nonce = _read_metadata(path).nonce
-            return _send_embed_frame(
-                path,
-                message,
-                nonce=nonce,
-                timeout_sec=timeout_sec,
-                deadline_sec=deadline_sec,
-                started=started,
-            )
-        except search_budget.SearchDeadlineExceeded:
-            raise
-        except (OSError, ValueError, json.JSONDecodeError):
-            search_budget.check()
-            return None
+    return embed_client.request(_request_transport(), op, payload)
 
 
 def _encode_request(message: JsonObject, *, nonce: str | None) -> bytes:
@@ -1158,84 +1114,7 @@ def _document_request_batches(
 
 def request_document_embeddings(texts: Sequence[str]) -> list[object] | None:
     """Request ordered document vectors without ever returning a partial result."""
-    search_budget.check()
-    pending_texts = list(texts)
-    if not pending_texts:
-        return []
-
-    path = socket_path()
-    try:
-        ensure_daemon(path)
-    except search_budget.SearchDeadlineExceeded:
-        raise
-    except Exception as exc:
-        raise DaemonUnavailableError(f"embedding daemon could not be started: {exc}") from exc
-    try:
-        nonce = _read_metadata(path).nonce
-    except Exception:
-        return None
-
-    deadline_sec = _embed_request_deadline_sec()
-    started = time.monotonic()
-    completed: list[object] = []
-    pending_start_index = 0
-    recovered = False
-    while pending_texts:
-        batches = _document_request_batches(
-            pending_texts,
-            nonce=nonce,
-            start_index=pending_start_index,
-        )
-        consumed = 0
-        retry_with_replacement_nonce = False
-        for batch in batches:
-            search_budget.check()
-            message: JsonObject = {"op": "embed_documents", "texts": batch}
-            timeout_sec = _client_timeout_sec("embed_documents", message, nonce=nonce)
-            try:
-                result = _send_embed_frame(
-                    path,
-                    message,
-                    nonce=nonce,
-                    timeout_sec=timeout_sec,
-                    deadline_sec=deadline_sec,
-                    started=started,
-                )
-            except search_budget.SearchDeadlineExceeded:
-                raise
-            except (OSError, ValueError, json.JSONDecodeError) as exc:
-                search_budget.check()
-                if _can_connect(path):
-                    raise DaemonBusyError(f"embedding daemon is not responding: {exc}") from exc
-                if recovered:
-                    return None
-                recovered = True
-                pending_texts = pending_texts[consumed:]
-                pending_start_index += consumed
-                try:
-                    ensure_daemon(path)
-                except search_budget.SearchDeadlineExceeded:
-                    raise
-                except Exception as recovery_exc:
-                    raise DaemonUnavailableError(
-                        f"embedding daemon could not be restarted: {recovery_exc}"
-                    ) from recovery_exc
-                try:
-                    nonce = _read_metadata(path).nonce
-                except Exception:
-                    return None
-                retry_with_replacement_nonce = True
-                break
-            if not isinstance(result, list):
-                return None
-            batch_result = cast(list[object], result)
-            if len(batch_result) != len(batch):
-                return None
-            completed.extend(batch_result)
-            consumed += len(batch)
-        if not retry_with_replacement_nonce:
-            return completed
-    return completed
+    return embed_client.request_document_embeddings(_request_transport(), texts)
 
 
 _PROBE_TEXT = "docgraph embed daemon probe"
