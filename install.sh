@@ -31,12 +31,15 @@ Options:
                         auto reinstalls into whichever host CLIs are on PATH.
   --skip-cli            Only build/install host plugins. Required in a fleet container: the
                         manifest now launches the installed docgraph-mcp entry point
-                        directly, and this script's client-mode --force --reinstall is
-                        unversioned, so skipping it is what keeps it from silently replacing
-                        shared-devtools' hash-verified pinned install of docgraph-mcp.
+                        directly. Skipping CLI install preserves shared-devtools'
+                        hash-verified wheel installation.
   --ref REF             Repo semver tag or full commit SHA (default: v<pyproject version>).
   --repo-url URL        Repo URL for repo-pinned installs.
+  --distribution NAME   Package for repo or client mode: docgraph or docgraph-mcp.
+                        Repo tags through v0.12.x use docgraph-mcp by default.
+                        For a legacy commit SHA or a fork, pass its package name explicitly.
   --wheel-dir DIR       Shared dir holding the published base wheel (client mode).
+  --wheel-version VER   Version in the client wheel filename (default: checkout version).
   --client-device cpu|gpu
                         Shared embedding daemon selected by client mode (default: cpu).
   --publish-wheel       Build the base wheel into --wheel-dir (owner runs this so
@@ -50,6 +53,10 @@ Environment:
   DOCGRAPH_INSTALL_HOST auto|none|codex|claude|both
   DOCGRAPH_REPO_REF     Git semver tag or full commit SHA for repo-pinned installs.
   DOCGRAPH_REPO_URL     GitHub HTTPS URL or git+ URL.
+  DOCGRAPH_DISTRIBUTION
+                        Package name override for repo and client installs.
+  DOCGRAPH_WHEEL_VERSION
+                        Version in the client wheel filename.
   DOCGRAPH_WHEEL_DIR    Shared dir for the published base wheel (client mode / --publish-wheel).
   DOCGRAPH_TOOL_BIN_DIR Override the client-mode bin dir holding the installed docgraph-mcp
                         entry point (default: resolved via `uv tool dir --bin`).
@@ -66,17 +73,17 @@ Environment:
 EOF
 }
 
-project_version() {
-  sed -n 's/^version = "\(.*\)"/\1/p' "$ROOT/pyproject.toml" | head -1
-}
-
+PROJECT_VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' "$ROOT/pyproject.toml" | head -1)"
+PROJECT_DISTRIBUTION="$(sed -n 's/^name = "\(.*\)"/\1/p' "$ROOT/pyproject.toml" | head -1)"
 MODE="${DOCGRAPH_INSTALL_MODE:-repo}"
 HOST="${DOCGRAPH_INSTALL_HOST:-auto}"
 SKIP_CLI=0
 DRY_RUN=0
 SKIP_REF_CHECK=0
 DOCGRAPH_REPO_URL="${DOCGRAPH_REPO_URL:-https://github.com/sengine-team/docgraph-mcp}"
-DOCGRAPH_REPO_REF="${DOCGRAPH_REPO_REF:-v$(project_version)}"
+DOCGRAPH_REPO_REF="${DOCGRAPH_REPO_REF:-v$PROJECT_VERSION}"
+DISTRIBUTION="${DOCGRAPH_DISTRIBUTION:-}"
+WHEEL_VERSION="${DOCGRAPH_WHEEL_VERSION:-$PROJECT_VERSION}"
 DOCGRAPH_WHEEL_DIR="${DOCGRAPH_WHEEL_DIR:-/cache/shared-ai/docgraph-dist}"
 # Mirrors scripts/build_plugin.py's UVX_PYTHON; a test asserts the two stay equal.
 DOCGRAPH_PYTHON="${DOCGRAPH_PYTHON:-3.13}"
@@ -104,6 +111,14 @@ while [ "$#" -gt 0 ]; do
       ;;
     --repo-url)
       DOCGRAPH_REPO_URL="${2:?missing value for --repo-url}"
+      shift 2
+      ;;
+    --distribution)
+      DISTRIBUTION="${2:?missing value for --distribution}"
+      shift 2
+      ;;
+    --wheel-version)
+      WHEEL_VERSION="${2:?missing value for --wheel-version}"
       shift 2
       ;;
     --wheel-dir)
@@ -142,6 +157,22 @@ case "$MODE" in
   local|repo|client|bridge) ;;
   *)
     echo "Invalid mode: $MODE" >&2
+    exit 2
+    ;;
+esac
+
+if [ -z "$DISTRIBUTION" ]; then
+  DISTRIBUTION="$PROJECT_DISTRIBUTION"
+  # Keep the historical tag selection in sync with scripts/build_plugin.py.
+  if [ "$MODE" = "repo" ] && [[ "$DOCGRAPH_REPO_REF" =~ ^v?0\.([0-9]|1[012])\.[0-9]+([-.+][A-Za-z0-9.-]+)?$ ]]; then
+    DISTRIBUTION=docgraph-mcp
+  fi
+fi
+
+case "$DISTRIBUTION" in
+  docgraph | docgraph-mcp) ;;
+  *)
+    echo "Invalid distribution: $DISTRIBUTION (expected docgraph or docgraph-mcp)" >&2
     exit 2
     ;;
 esac
@@ -216,47 +247,35 @@ install_cli() {
   fi
 
   if [ "$MODE" = "client" ]; then
-    # Base (torch-free) CLI from the owner-published wheel. --find-links resolves
-    # docgraph-mcp from the wheel; base deps come from the shared uv cache / PyPI. --python
-    # pins the interpreter (DOCGRAPH_PYTHON default above) so the installed entry point
-    # never lands on a stray uv-managed <3.13, mirroring build_plugin.py's UVX_PYTHON.
-    #
-    # D8: on the fleet this branch must not run. setup-plugins.sh installs docgraph-mcp via
-    # shared-devtools' SHA-256-verified pinned install (shell/docgraph/install-docgraph.sh),
-    # and the manifest this script builds now launches that installed entry point directly.
-    # This --force --reinstall is unversioned, so running it here would silently replace the
-    # hash-verified install with an unpinned one. --skip-cli is what prevents that; it is
-    # required, not optional, whenever a fleet container's docgraph-mcp install must be
-    # left alone.
+    # Install the specific published wheel to avoid resolving the project from a package index.
+    # Fleet bootstrap uses --skip-cli to preserve its separate hash-verified installation.
+    if ! [[ "$WHEEL_VERSION" =~ ^[0-9][0-9A-Za-z.!+_-]*$ ]]; then
+      echo "Invalid client wheel version: $WHEEL_VERSION" >&2
+      exit 2
+    fi
+    wheel_path="$DOCGRAPH_WHEEL_DIR/${DISTRIBUTION//-/_}-$WHEEL_VERSION-py3-none-any.whl"
+    if [[ "$wheel_path" != /* ]]; then
+      wheel_path="$PWD/$wheel_path"
+    fi
+    if [ "$DRY_RUN" -eq 0 ] && [ ! -f "$wheel_path" ]; then
+      echo "Client wheel not found: $wheel_path" >&2
+      exit 1
+    fi
     run_cmd uv tool install --force --reinstall --python "$DOCGRAPH_PYTHON" \
-      --find-links "$DOCGRAPH_WHEEL_DIR" docgraph-mcp
+      --find-links "$DOCGRAPH_WHEEL_DIR" "$wheel_path"
     return
   fi
 
-  repo_url="${DOCGRAPH_REPO_URL#git+}"
-  package="docgraph-mcp[semantic] @ git+${repo_url}@${DOCGRAPH_REPO_REF}"
-  run_cmd uv tool install --force --reinstall "$package"
+  run_cmd uv tool install --force --reinstall "$REPO_PACKAGE"
 }
 
 publish_wheel() {
-  # Owner action: build the base wheel into the shared dir so client containers can
-  # install docgraph-mcp without repo access. The wheel is torch-free; clients simply
-  # omit the [semantic] extra.
-  #
-  # Skip the build when a wheel for this exact version already exists. `uv build` is not
-  # byte-reproducible, so rebuilding emits the same filename with a NEW hash every time.
-  # Host clients (docgraph-host-bridge) pin the wheel by SHA-256, so silently overwriting
-  # it breaks every client with "wheel hash mismatch, refusing to run" until its pin is
-  # updated. Bump the version, or delete the published wheel, to force a rebuild.
+  # Avoid changing the hash of a published wheel that managed clients may still pin.
   run_cmd mkdir -p "$DOCGRAPH_WHEEL_DIR"
-  wheel_version="$(sed -n 's/^version = "\(.*\)"/\1/p' "$ROOT/pyproject.toml" | head -1)"
-  if [ -n "$wheel_version" ]; then
-    published="$DOCGRAPH_WHEEL_DIR/docgraph_mcp-${wheel_version}-py3-none-any.whl"
-    if [ -e "$published" ]; then
-      echo "docgraph: wheel $wheel_version already published; keeping it so the client hash pin stays valid" >&2
-      echo "         (delete $published or bump the version in pyproject.toml to force a rebuild)" >&2
-      return
-    fi
+  published="$DOCGRAPH_WHEEL_DIR/${PROJECT_DISTRIBUTION//-/_}-$PROJECT_VERSION-py3-none-any.whl"
+  if [ -e "$published" ]; then
+    echo "docgraph: wheel $PROJECT_VERSION already published; keeping it so the client hash pin stays valid" >&2
+    return
   fi
   if [ "$DRY_RUN" -eq 1 ]; then
     print_cd_cmd "$ROOT" uv build --wheel --out-dir "$DOCGRAPH_WHEEL_DIR"
@@ -268,17 +287,12 @@ publish_wheel() {
 build_plugin() {
   host="$1"
   target="$DIST_DIR/${host}-${MODE}"
-  # scripts/build_plugin.py raises ValueError, uncaught, naming the exact missing
-  # docgraph-mcp path and the install command that creates it when client/local mode's
-  # entry point is not installed yet (e.g. `make install-claude-plugin-client` on a machine
-  # that never ran `uv tool install docgraph-mcp`). That is the missing-entry-point
-  # verification working as intended, not a bug; this function does not swallow it, so the
-  # traceback's final line (the actual error) reaches this script's stderr unchanged.
   set -- --host "$host" \
     --mode "$MODE" \
     --target "$target" \
     --repo-url "$DOCGRAPH_REPO_URL" \
     --repo-ref "$DOCGRAPH_REPO_REF" \
+    --distribution "$DISTRIBUTION" \
     --wheel-dir "$DOCGRAPH_WHEEL_DIR"
   if [ "$MODE" = "client" ]; then
     set -- "$@" --client-device "$CLIENT_DEVICE"
@@ -308,13 +322,11 @@ prewarm_plugin_env() {
   if [ "$MODE" = "local" ] || [ "$MODE" = "client" ] || [ "$MODE" = "bridge" ]; then
     return
   fi
-  repo_url="${DOCGRAPH_REPO_URL#git+}"
-  prewarm_spec="docgraph-mcp[semantic] @ git+${repo_url}@${DOCGRAPH_REPO_REF}"
   # `docgraph warm` builds the uvx env (Layer 1: torch/deps -> fast tool
   # registration) AND downloads the bge-m3 embedding model (Layer 2: instant
   # first semantic query). inproc mode loads the model in-process and exits,
   # so no daemon is left running after install.
-  print_cmd env DOCGRAPH_SEMANTIC_MODE=inproc uvx --from "$prewarm_spec" docgraph warm
+  print_cmd env DOCGRAPH_SEMANTIC_MODE=inproc uvx --from "$REPO_PACKAGE" docgraph warm
   if [ "$DRY_RUN" -eq 1 ]; then
     return
   fi
@@ -325,7 +337,7 @@ prewarm_plugin_env() {
   # Stream the download live (visible, blocking) AND capture it so we can report from
   # the actual `semantic_ready` result rather than the exit code (which is always 0).
   warm_log="$(mktemp)"
-  DOCGRAPH_SEMANTIC_MODE=inproc uvx --from "$prewarm_spec" docgraph warm 2>&1 | tee "$warm_log"
+  DOCGRAPH_SEMANTIC_MODE=inproc uvx --from "$REPO_PACKAGE" docgraph warm 2>&1 | tee "$warm_log"
   warm_rc="${PIPESTATUS[0]}"
   if grep -q '"semantic_ready": true' "$warm_log"; then
     echo "Pre-warm complete: [semantic] deps + bge-m3 model cached."
@@ -550,6 +562,7 @@ validate_repo_ref() {
 }
 
 reject_repo_url_userinfo
+REPO_PACKAGE="${DISTRIBUTION}[semantic] @ git+${DOCGRAPH_REPO_URL#git+}@$DOCGRAPH_REPO_REF"
 preflight_explicit_hosts
 validate_repo_ref
 

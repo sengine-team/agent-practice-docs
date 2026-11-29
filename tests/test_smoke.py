@@ -1,9 +1,15 @@
-from importlib.metadata import version
+from __future__ import annotations
+
+from importlib.metadata import distribution
 
 import docgraph
 
 
-def test_package_imports():
-    # __version__ must reflect the installed distribution (pyproject), not a hardcoded literal.
-    assert docgraph.__version__ == version("docgraph-mcp")
+def test_package_imports() -> None:
+    installed = distribution("docgraph")
+    assert docgraph.__version__ == installed.version
     assert docgraph.__version__ and docgraph.__version__[0].isdigit()
+    assert {entry.name: entry.value for entry in installed.entry_points} == {
+        "docgraph": "docgraph.cli:app",
+        "docgraph-mcp": "docgraph.server:main",
+    }
