@@ -1,0 +1,77 @@
+from __future__ import annotations
+
+import os
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+MARKETPLACE = ROOT / "marketplace"
+PLUGIN = MARKETPLACE / "plugins" / "writing-docs"
+EDITOR = Path("agents/readability-editor.toml")
+
+
+def install(host: str, profile: Path) -> subprocess.CompletedProcess[str]:
+    # All host commands go to a recorder. A call to uv or another installer fails.
+    return subprocess.run(
+        [str(ROOT / "install.sh"), "writing-docs", "--host", host],
+        cwd=profile,
+        env={
+            "HOME": str(profile),
+            "CODEX_HOME": str(profile / "codex home"),
+            "PATH": os.pathsep.join((str(profile), "/usr/bin", "/bin")),
+        },
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+
+
+@pytest.mark.parametrize("host", ["claude", "codex", "grok"])
+def test_standalone_install_calls_only_selected_host(tmp_path: Path, host: str) -> None:
+    cli = tmp_path / host
+    cli.write_text('#!/bin/sh\nprintf "%s\\n" "$@" >> "$HOME/calls"\n')
+    cli.chmod(0o755)
+    instructions = tmp_path / ".claude" / "CLAUDE.md"
+    instructions.parent.mkdir()
+    instructions.write_bytes(b"my personal instructions\n")
+    result = install(host, tmp_path)
+    assert result.returncode == 0, result.stderr
+    calls = (tmp_path / "calls").read_text().splitlines()
+    selector = "writing-docs@docgraph-writing"
+    expected = {
+        "codex": ["plugin", "marketplace", "add", str(MARKETPLACE), "plugin", "add", selector],
+        "claude": [
+            "plugin",
+            "marketplace",
+            "add",
+            str(MARKETPLACE),
+            "--scope",
+            "user",
+            "plugin",
+            "install",
+            selector,
+            "--scope",
+            "user",
+        ],
+        "grok": ["plugin", "install", str(PLUGIN), "--trust"],
+    }
+    assert calls == expected[host]
+    profile = tmp_path / "codex home" / EDITOR
+    if host == "codex":
+        assert profile.read_bytes() == (PLUGIN / EDITOR).read_bytes()
+        assert install(host, tmp_path).returncode == 0
+    else:
+        assert not profile.exists()
+    assert instructions.read_bytes() == b"my personal instructions\n"
+
+
+def test_custom_editor_stops_before_host_registration(tmp_path: Path) -> None:
+    profile = tmp_path / "codex home" / EDITOR
+    profile.parent.mkdir(parents=True)
+    profile.write_bytes(b"my customized editor\n")
+    result = install("codex", tmp_path)
+    assert result.returncode != 0
+    assert "Resolve the existing Codex editor profile" in result.stderr
+    assert profile.read_bytes() == b"my customized editor\n"

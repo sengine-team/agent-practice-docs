@@ -8,9 +8,15 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # session is loading its plugin from.
 DIST_DIR="${DOCGRAPH_DIST_DIR:-$ROOT/dist}"
 
+if [[ ${1:-} == writing-docs ]]; then
+  shift
+  exec "$ROOT/scripts/install-writing-docs.sh" "$@"
+fi
+
 usage() {
   cat <<'EOF'
 Usage: ./install.sh [local|repo|client|bridge] [options]
+       ./install.sh writing-docs --host claude|codex|grok
 
 Install the docgraph CLI and, optionally, local Codex/Claude plugins.
 

@@ -1,0 +1,7 @@
+{
+  "name": "writing-docs",
+  "version": "0.3.0",
+  "description": "Author durable prose through lightweight substantive review, author revision, and a final readability pass. Edit existing prose against the same shared standard while preserving every fact and frozen region.",
+  "author": { "name": "sengine-team", "url": "https://github.com/sengine-team" },
+  "skills": "./skills/"
+}

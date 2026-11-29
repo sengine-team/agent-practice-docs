@@ -94,11 +94,11 @@ extend-exclude = ["dist"]
 known-first-party = ["docgraph"]
 
 [tool.basedpyright]
-include = ["src", "tests", "scripts"]
+include = ["src", "tests", "scripts", "marketplace"]
 exclude = ["**/__pycache__", ".venv", "dist"]
 pythonVersion = "3.13"
 typeCheckingMode = "strict"
 
 [tool.pytest.ini_options]
 addopts = ["-ra", "--strict-config", "--strict-markers"]
-testpaths = ["tests"]
+testpaths = ["tests", "marketplace/tests"]

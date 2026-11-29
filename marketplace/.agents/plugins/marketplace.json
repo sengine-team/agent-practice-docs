@@ -1,0 +1,12 @@
+{
+  "name": "docgraph-writing",
+  "interface": { "displayName": "DocGraph writing tools" },
+  "plugins": [
+    {
+      "name": "writing-docs",
+      "source": { "source": "local", "path": "./plugins/writing-docs" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Developer Tools"
+    }
+  ]
+}

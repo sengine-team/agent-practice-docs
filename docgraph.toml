@@ -9,6 +9,7 @@ exclude = [
   "agent/**",
   "agents/**",
   "skills/**",
+  "marketplace/**",
   "prompts/**",
   ".claude/**",
   ".codex/**",

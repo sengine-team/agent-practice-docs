@@ -1,0 +1,7 @@
+{
+  "name": "docgraph-writing",
+  "owner": { "name": "sengine-team" },
+  "plugins": [
+    { "name": "writing-docs", "source": "./plugins/writing-docs", "description": "Draft, review and edit durable prose." }
+  ]
+}
