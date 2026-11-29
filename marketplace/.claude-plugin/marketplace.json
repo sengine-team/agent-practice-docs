@@ -1,5 +1,6 @@
 {
   "name": "docgraph-writing",
+  "description": "Standalone writing and readability tools from DocGraph.",
   "owner": { "name": "sengine-team" },
   "plugins": [
     { "name": "writing-docs", "source": "./plugins/writing-docs", "description": "Draft, review and edit durable prose." }

@@ -199,6 +199,49 @@ against this checkout with semantic indexing enabled, run the following command.
 make mcp-dogfood
 ```
 
+### Install writing-docs
+
+Install `writing-docs` from a checkout you intend to keep. Choose the command for your host.
+
+```bash
+./install.sh writing-docs --host claude
+./install.sh writing-docs --host codex
+./install.sh writing-docs --host grok
+```
+
+Claude and Codex register `writing-docs@docgraph-writing`. Grok takes the plugin directory
+directly.
+
+Codex also needs the `readability-editor` profile in its agents directory. The installer links
+the shipped profile there, accepts an identical copy and stops if yours differs.
+The Grok installer uses `python3` to read the plugin list. Running it again updates the registration
+from this checkout. If another source already provides writing-docs, the installer stops.
+Start a fresh agent session after installing.
+
+Use `write-readably` to draft a document, get a substantive review, revise and hand the draft to
+`readability-editor`. Use `edit-for-readability` to edit existing prose. Both skills preserve the
+project's required headings and any Superpowers plan structure.
+
+With DocGraph 0.12.0 or later on `PATH`, the engine can verify and apply a reviewed
+candidate. For a standalone install, run these commands from the checkout. The first command
+creates an isolated Python 3.13 environment. The second installs the fallback parser there.
+
+```bash
+uv venv --python 3.13 .venv-writing
+uv pip install --python .venv-writing/bin/python 'markdown-it-py>=4,<5'
+wrapper=marketplace/plugins/writing-docs/skills/write-readably/scripts/writing_engine.py
+.venv-writing/bin/python "$wrapper" mode --json
+.venv-writing/bin/python "$wrapper" check README.md --format json
+```
+
+Without DocGraph, the mode is `fallback` and the scan is advisory. Fallback verification
+reports `unverified` and keeps the edit in the candidate.
+
+If you already get writing-docs through agent-plugins, choose a single provider for the two skills
+and editor when migrating. Agent-plugins manages personal output styles, prompt reminders, and
+host-wide instructions. This standalone package registers zero prompt hooks. Check the active
+provider in your host's plugin list before retiring the old registration.
+
 ## Configure Markdown indexing
 
 Set indexing rules in `docgraph.toml` at the repository root. The default Git

@@ -206,8 +206,7 @@ agent-plugins `writing-docs` plugin. Paths now resolve through docgraph's repo
 discovery and config, and inbound links also come from the reference sources
 docgraph scans. The design is in the
 [engine spec](../specs/2026-11-24-writing-checker-engine.md). The owner approved
-it on 2026-11-24. It is built on branch `writing-engine` and is not released, so
-the installed runtime does not have it yet.
+it on 2026-11-24. The engine shipped in v0.12.0.
 
 The engine reads the working tree fresh on every call and never reads the stored
 index. A document outside any repo is read alone: only links inside it freeze
@@ -376,18 +375,23 @@ continuous gate that fails when a downstream vendored copy falls behind. A
 consumer that wants a `pin_sha256` must hash the body and enforce the match on
 its own side.
 
-The intended arrangement is runtime authority with a pinned offline fallback. A
+The earlier design called for runtime authority with a pinned offline fallback. A
 consumer queries docgraph when it is present, and falls back to a vendored copy
 stamped with the version and a hash it verifies itself. The pin snapshot below
 is verified. Runtime fallback behavior needs separate evidence for each
 consumer.
 
-The writing-docs consumer now lives under
-`agent-plugins/marketplace/plugins/writing-docs`. On 2026-10-16 its vendored
+On 2026-10-16 the writing-docs consumer lived under
+`agent-plugins/marketplace/plugins/writing-docs`. Its vendored
 communication body matched this repository byte for byte. Both SHA-256 values
 were `3ef32b886ed7d0647fb2655831c52c1401db25dd5d4c6d769aaaeda7c8c7e2c7`, and
-all four vendored-pin tests passed. This verifies the current snapshot; it does
-not create a continuous cross-repository pin gate.
+all four vendored-pin tests passed for that snapshot.
+
+DocGraph now owns the standalone writing-docs package in `marketplace/plugins/writing-docs`.
+When the engine is available, the package reads the live standard from the CLI. Its offline
+fallback uses the bundled readability rule and checker. Agent-plugins owns distribution and
+personal defaults.
+See the [writing-docs install instructions](../user-manual.md#install-writing-docs).
 
 ## Evidence
 
