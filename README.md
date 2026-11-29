@@ -8,6 +8,11 @@ last_verified: 2026-11-29
 
 Docgraph indexes a Git repository's Markdown so you can search documents, follow links, and check document health from the CLI or an MCP client.
 
+If you have a source archive and repository access, clone the
+[Docgraph repository](https://github.com/sengine-team/docgraph-mcp) for the
+manual, contributor guidance, and checkout commands. If you already installed
+Docgraph, run `docgraph --help` or `docgraph-mcp --help`.
+
 ## Quick start
 
 Run this from a Docgraph checkout with Git and uv 0.11.16 or later. uv uses
