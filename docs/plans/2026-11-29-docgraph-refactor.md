@@ -160,6 +160,11 @@ Use the following boundaries to select incremental cuts. File names refer to exi
 
 The private `references → indexer` dependency has been removed. Verify it in a fresh interpreter by importing `docgraph.references` and checking that `docgraph.indexer` is absent from `sys.modules`. Run `tests/test_references.py`, `tests/test_parse_cache.py`, `tests/test_indexer.py` and `tests/test_incremental_equivalence.py` to cover the link and cache behavior. The next slice characterizes the daemon protocol before moving client calls. Only after those checks pass, measure distinct imports and line counts for a disjoint core charter against the committed baseline. Budget the new groups at their measured sizes plus 15% and lower the old budget as files leave.
 
+The first charter now covers document inputs. Their existing Python paths serve as
+the public interfaces, and the charter bars imports back into the application. The
+[core charter proposal](../decisions/2026-11-29-core-charters.md) records the measured
+file map, call counts and dependency changes for the remaining cuts.
+
 ### Runtime and writing acceptance
 
 Trace `embed_daemon.py` next, beginning with its public listener and oversized-request drain. Preserve the terminal error, drain order, idle deadline, socket cleanup and concurrent client behavior. Require the daemon, multiprocess and cross-container tests and a managed hybrid-query fixture before moving runtime ownership. Then examine `indexer.py` graph builds and cache publication against the existing incremental and link tests. Retain the shared rendered-heading and href extraction introduced by the link fix.
