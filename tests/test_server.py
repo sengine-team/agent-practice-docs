@@ -493,15 +493,13 @@ def test_doc_neighbors_returns_backlink(tmp_path: Path) -> None:
 
 
 def test_find_docs_autoreindexes_on_change(tmp_path: Path) -> None:
-    from docgraph.embed import is_available
-
     repo = _repo(tmp_path)
-    tools = build_tools(repo)
-    if not is_available():
-        # BM25-only: "gamma" is absent so no results expected
-        assert not json_list(tools.find_docs("gamma")["results"])  # term absent at startup
-    (repo / "docs" / "a.md").write_text("# Alpha\n\ngamma gamma gamma\n")  # edit tracked file
-    hits = json_list(tools.find_docs("gamma")["results"])  # _ensure_fresh must rebuild from disk
+    with mock.patch.object(embed, "is_available", return_value=False):
+        tools = build_tools(repo)
+        assert not json_list(tools.find_docs("gamma")["results"])
+        (repo / "docs" / "a.md").write_text("# Alpha\n\ngamma gamma gamma\n")
+        hits = json_list(tools.find_docs("gamma")["results"])
+
     assert any(json_object(h)["path"] == "docs/a.md" for h in hits)
     assert json_object(hits[0])["reindexed_at"]  # freshness stamp present
 
