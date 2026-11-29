@@ -1,0 +1,390 @@
+---
+kind: process
+status: active
+last_verified: 2026-11-29
+---
+
+# Docgraph user manual
+
+Use this manual to search a repository's Markdown, check links and lifecycle
+metadata, or connect an MCP client. Start with the [README quick start](../README.md#quick-start)
+to run the CLI from this checkout.
+
+- [Install the CLI and host plugins](#install)
+- [Search and inspect a document](#search-and-inspect-a-document)
+- [Check a repository in CI](#check-a-repository-in-ci)
+- [Configure Markdown indexing](#configure-markdown-indexing)
+- [Connect an MCP client](#connect-an-mcp-client)
+- [Enable hybrid search](#hybrid-search-optional)
+
+## Search and inspect a document
+
+Run these steps from the Docgraph checkout. The remaining sections assume
+you have installed the CLI using one of the [installation options](#install).
+
+1. Search the Docgraph repository. Look for `docs/user-manual.md` in the
+   results for `document lifecycle`.
+
+   ```bash
+   DOCGRAPH_DISABLE_SEMANTIC=1 uv run --locked --no-default-groups docgraph search "document lifecycle" --repo . --limit 3
+   ```
+
+2. Inspect the result's metadata and links.
+
+   ```bash
+   uv run --locked --no-default-groups docgraph show docs/user-manual.md --repo .
+   uv run --locked --no-default-groups docgraph neighbors docs/user-manual.md --repo .
+   ```
+
+Each search result reports a path and status. A stale or retired result can
+help you research a past decision. Check the date and lifecycle metadata
+before using it as current guidance.
+
+## Check a repository in CI
+
+Run a strict check to fail CI on blocking issues. Use JSON when another program
+reads the report.
+
+```bash
+docgraph check --strict --summary --repo .
+docgraph check --strict --json --repo .
+```
+
+A strict check exits 1 when it finds a blocking issue. Warnings and advisories
+do not block it. In JSON output, `summary` gives counts and `issues` gives details.
+Each issue includes `id`, `rule`, `target`, `raw_target`,
+`blocking_in_strict`, and `blocking_in_this_run`.
+
+An existing repository can record its current findings in a baseline. Review and
+commit the baseline, then use it in CI to fail on new blockers.
+
+```bash
+docgraph check --json --update-baseline docgraph-issues-baseline.json --repo .
+docgraph check --strict --json --baseline docgraph-issues-baseline.json --repo .
+```
+
+The second report groups baseline matches as known, new, or resolved. An issue
+recorded as a warning that later becomes an error can still block the run.
+`--advisory` displays errors as `ADVISORY(error)`. Use
+`docgraph check --help` for the other output and filtering options.
+
+## Connect an MCP client
+
+Use the [host plugin installer](#install) or configure your client's stdio
+server to run `docgraph-mcp`. Pass the repo path if the client starts outside
+your Git checkout.
+
+```bash
+docgraph-mcp --repo /path/to/repo
+```
+
+After initialization, discover the available tools and their input schemas in
+the client. Use `docgraph_search` to find documents and `docgraph_show` to
+inspect a result. For example, call `docgraph_search` with
+`{"query": "document lifecycle", "view": "compact", "limit": 3}`. Results
+include document paths and lifecycle status. The retrieval information names
+the search backend and explains whether it had to fall back.
+
+Tools such as `docgraph_status` and `docgraph_check` accept
+`repo="/path/to/repo"` to select a repository for a single request. See the
+[CLI and MCP architecture](architecture/mcp-cli-parity.md) for how the two
+interfaces share the index and checks.
+
+## Install
+
+Use the local installer from the checkout to install the semantic CLI. It also
+reinstalls plugins for the `claude` and `codex` commands it finds on `PATH`.
+See the [README installation overview](../README.md#install).
+
+```bash
+make install
+```
+
+Repo-pinned installs use refs that already exist on the remote. The installer
+validates the ref before installing. The examples below use the published
+`v0.12.0` release.
+
+```bash
+make install-repo DOCGRAPH_REPO_REF=v0.12.0
+```
+
+Before publishing docs or manifests for a new pinned ref, publish the tag and
+verify it without installing anything.
+
+```bash
+make repo-ref-check DOCGRAPH_REPO_REF=v0.12.0
+```
+
+Both targets delegate to `./install.sh`. The shell installer defaults to
+repo-pinned mode. `make install` selects local mode.
+
+```bash
+./install.sh repo
+./install.sh local
+```
+
+Use `DOCGRAPH_REPO_REF` to pin a different published semver tag or full
+40-character commit SHA.
+
+```bash
+make install-repo DOCGRAPH_REPO_REF=v0.12.0
+./install.sh repo --ref v0.12.0
+```
+
+Use `./install.sh repo --dry-run --skip-ref-check` only for offline command
+preview. Release checks should validate the remote ref.
+
+Use host-specific targets when you do not want auto-detection.
+
+```bash
+make install-codex-plugin-local
+make install-claude-plugin-repo DOCGRAPH_REPO_REF=v0.12.0
+```
+
+Run the CLI once with `uvx` without installing a tool.
+
+```bash
+uvx --from "docgraph-mcp[semantic] @ git+https://github.com/sengine-team/docgraph-mcp@v0.12.0" docgraph --help
+```
+
+Run the MCP server the same way.
+
+```bash
+uvx --from "docgraph-mcp[semantic] @ git+https://github.com/sengine-team/docgraph-mcp@v0.12.0" docgraph-mcp
+```
+
+Use `make install-cli-local` when you only need the local semantic CLI.
+
+The MCP server initializes lazily after the host handshake. Generated plugin
+manifests include extended startup and tool timeouts for first semantic indexing
+work. Local and client plugin MCP entries name an installed console script by
+absolute path. Local entries use `<checkout>/.venv/bin/docgraph-mcp`. Client
+entries use the uv tool bin directory. Both pass no arguments.
+
+The local `.venv` holds an editable install of the checkout. The default
+development dependency group includes the semantic stack, which plain `uv sync`
+and `uv run` install. Starting the script directly lets you run `uv cache prune`
+while the server runs. A running uv process would hold a shared lock on the uv
+cache until the editor session ends. Repo-pinned entries specify the version pin
+in the `uvx` command.
+
+Use this target to verify generated local MCP startup without a host reload.
+
+```bash
+make mcp-startup-smoke
+```
+
+That target uses a temporary fixture repo and disables semantic embeddings so
+startup checks stay deterministic. To dogfood the generated local MCP manifests
+against this checkout with semantic indexing enabled, run the following command.
+
+```bash
+make mcp-dogfood
+```
+
+## Configure Markdown indexing
+
+Set indexing rules in `docgraph.toml` at the repository root. The default Git
+mode indexes top-level Markdown and Markdown under `docs/`. The configuration
+file can change the roots, include patterns, and exclusions.
+
+### Agent Index convention
+
+Each Markdown document may include an `## Agent Index` section that declares
+its metadata. The section is a bullet list of `**Key:** value` items.
+
+### Required keys
+
+| Key | Values |
+|---|---|
+| `kind` | `architecture`, `spec`, `plan`, `process`, `research`, `runbook`, `issue`, `decision`, `archive` |
+| `status` | `active`, `draft`, `partial`, `built`, `implemented`, `stale`, `retired`, `superseded`, `abandoned` |
+
+### Optional keys
+
+| Key | Notes |
+|---|---|
+| `level` | `I0`, `I1`, `I2`, `C1`, `C2` |
+| `search_terms` | comma-separated additional terms |
+| `last_verified` | ISO date (`YYYY-MM-DD`) |
+| `owner` | free-form owner/team string |
+
+### schema_version skew warning
+
+The `docgraph.toml` at the repo root carries a `schema_version` integer that must match the tool's built-in `SCHEMA_VERSION`. If they differ, `docgraph check` emits a `schema_skew` error. Keep `schema_version = 1` unless a migration note instructs otherwise.
+
+### Example
+
+```markdown
+## Agent Index
+
+- **Kind:** spec
+- **Status:** active
+- **Level:** I2
+- **Owner:** platform
+- **Last verified:** 2026-06-23
+- **Search terms:** docgraph, graph, index
+```
+
+### Check configuration
+
+`[checks]` controls checker noise and lifecycle severity.
+
+```toml
+[checks]
+required_section_exclude = ["docs/_archive/**"]
+required_section_dead_status_severity = "advisory"
+orphan_exclude = ["README.md", "docs/context/**", "docs/runbooks/**", "docs/process/**"]
+```
+
+`orphan_exclude` suppresses expected standalone-doc orphan advisories. Specs and
+other docs still report as orphans unless you explicitly add matching patterns.
+
+## Export the graph or preview a migration
+
+```bash
+docgraph graph --format json
+docgraph migrate-docs plan --ledger docs/specs/audit-ledger.md --repo .
+docgraph migrate-docs plan --ledger docs/specs/audit-ledger.md --repo . --json
+```
+
+The migration planner reads a ledger and reports proposed changes. Before
+migrating downstream repositories, test the planner's JSON, MCP repository
+selection, and strict check in Docgraph's own repository. Start an existing
+downstream repository with `check --json --summary`, then review its baseline
+before planning retirements.
+
+## Hybrid Search (optional)
+
+Install the `[semantic]` extra to run keyword and vector search together.
+
+```bash
+uv sync --extra semantic
+# or for end users:
+uvx --from "docgraph-mcp[semantic] @ git+https://github.com/sengine-team/docgraph-mcp@v0.12.0" docgraph search "graph indexer"
+```
+
+A semantic encoder adds vector matches to Docgraph's keyword search.
+
+- Documents are chunked at heading boundaries (max 1024 tokens per chunk).
+- The default encoder, `BAAI/bge-m3`, produces 1024-dimensional vectors.
+  It uses half precision on CUDA and full precision on CPU.
+- SQLite FTS5 ranks keyword matches with BM25. sqlite-vec finds nearest
+  vectors. Docgraph normalizes the two scores and gives them equal weight
+  by default (α=0.5).
+- The default `auto` device policy retries a failed CUDA model load on CPU.
+  Set `DOCGRAPH_EMBED_DEVICE=cuda` to require CUDA for model loading. If a single
+  text still runs out of GPU memory during encoding, Docgraph retries it on CPU.
+- Incremental indexing embeds only changed chunks.
+
+The base installation includes `sqlite-vec` for vector storage. It can use a
+shared embedding daemon without installing torch. If no encoder is available,
+Docgraph uses BM25 keyword search. Install the `[semantic]` extra to host the
+model in the CLI process or in the daemon.
+
+### Shared model cache
+
+In the agentic-docs-maintainer devcontainer, `BAAI/bge-m3` is cached under the shared
+Docker volume mounted at `/cache/shared-ai`.
+
+```bash
+HF_HOME=/cache/shared-ai/huggingface
+HF_HUB_CACHE=/cache/shared-ai/huggingface/hub
+SENTENCE_TRANSFORMERS_HOME=/cache/shared-ai/huggingface/hub
+TRANSFORMERS_CACHE=/cache/shared-ai/huggingface/hub
+```
+
+The plugin does not hardcode this path. Outside that devcontainer, `docgraph`
+uses the normal Hugging Face/SentenceTransformer cache defaults unless an
+environment variable overrides them. Set `DOCGRAPH_MODEL_CACHE=/path/to/cache`
+to override the model cache. Set `DOCGRAPH_SHARED_AI_CACHE=/path/to/shared-ai`
+to use the same shared-cache layout at a different mount point.
+
+### Shared daemon across containers
+
+Several containers on one host can share one `BAAI/bge-m3` copy in GPU RAM. The
+owner container holds the model and serves embeddings over a bind-mounted Unix
+socket. Client containers connect without model copies, GPU access, or torch.
+Read how the daemon manages the process and loaded model in
+[Retrieval & Semantic Stack](architecture/retrieval-semantic.md).
+
+| Setting | Owner container | Client container |
+|---|---|---|
+| Install | `docgraph-mcp[semantic]` + torch, run with `--gpus` | base `docgraph-mcp` (no GPU, no torch) |
+| `DOCGRAPH_EMBED_SOCKET_DIR` | bind-mounted host dir (e.g. `/run/docgraph`) | same bind-mounted dir |
+| `DOCGRAPH_EMBED_SOCKET_ID` | shared token (e.g. `team-gpu`) | same token |
+| `DOCGRAPH_SEMANTIC_MODE` | (default) | `daemon` |
+| `DOCGRAPH_EMBED_IDLE_TTL_SEC` | `-1` (process never exits) | — |
+| `DOCGRAPH_EMBED_MODEL_IDLE_SEC` | `900` (default; free VRAM after 15 min idle) | — |
+| `DOCGRAPH_EMBED_DEVICE` | `auto` | `auto` (match the owner when the socket ID is unset) |
+| `DOCGRAPH_EMBED_CONNECT_ONLY` | — | `1` (never spawn a daemon) |
+| `DOCGRAPH_EMBED_CONNECT_WAIT_SEC` | — | `30` (wait for the owner to boot) |
+| Bring-up | `docgraph embed-daemon warm` | — |
+
+`DOCGRAPH_EMBED_MODEL_IDLE_SEC` defaults to `900` for every daemon. An idle
+owner frees VRAM without exiting. Set it to `0` to keep the model resident.
+
+Use these settings to connect the containers to the same socket.
+
+- **Pin the rendezvous, or match install paths.** By default, the socket filename
+  hashes the resolved `embed_daemon.py` path and `sys.executable`
+  (`_install_identity`). Mismatched install paths therefore never rendezvous.
+  Set the same `DOCGRAPH_EMBED_SOCKET_ID` token on every container to pin the
+  rendezvous name explicitly and bypass that requirement. This is the
+  recommended approach when images differ.
+- **Same uid, default no-userns-remap.** `SO_PEERCRED` compares the peer uid, so
+  all sharers must run as the same uid and see host uids (no user-namespace
+  remapping). Connections otherwise report the daemon as unavailable.
+- **Device policy.** Without a pinned `SOCKET_ID`, the socket digest keys on the
+  requested device policy. All sharers must therefore set the same
+  `DOCGRAPH_EMBED_DEVICE`, normally `auto`, or they land on different sockets.
+  With a pinned `SOCKET_ID`, the token overrides device policy in the socket
+  name. A client with a different policy connects to the shared daemon and
+  receives a warning.
+
+Start the owner with `docgraph embed-daemon warm`. Connect-only clients wait for
+it, up to `DOCGRAPH_EMBED_CONNECT_WAIT_SEC`, without ever spawning their own
+model. `warm` blocks until the model is `ready` or the wait budget expires. The
+default budget is 300 seconds. When the first run has to download the model, it
+can time out and return a non-ready status with a nonzero exit code. Run it
+again after the download finishes.
+
+**Daemon control is owner-only.** `docgraph embed-daemon stop`/`kill` manage the
+local daemon via its recorded PID, which is meaningful only in the owner's
+process namespace. A connect-only client refuses these commands because that
+PID could name a different process in its namespace. Stop or restart the shared
+daemon from the owner container.
+
+When the model is unloaded after `DOCGRAPH_EMBED_MODEL_IDLE_SEC` of idle time,
+the daemon logs an INFO line. The next query then has a one-time cold-load
+stall.
+
+**Status file for external observers.** Each daemon publishes
+`embed-<digest>.sock.status.json` next to its socket in
+`DOCGRAPH_EMBED_SOCKET_DIR`. It atomically replaces the JSON snapshot, which
+includes the loader state, `pid`, `written_at`, and `schema_version`. A host
+supervisor can poll it to track readiness and VRAM without torch or
+`nvidia-smi`. Polling the daemon's `status` operation or reading the file leaves
+model loading alone. Use `docgraph embed-daemon warm` or
+`docgraph embed-daemon up` to load the model. See
+[Retrieval & Semantic Stack](architecture/retrieval-semantic.md) for the full
+field schema.
+
+**Reading loader state from a supervisor.** `docgraph embed-daemon loader-status`
+prints the existing daemon's loader snapshot as JSON. A host supervisor can use
+it to decide whether to warm, restart, or leave the daemon alone. Its five live
+states are `idle`, `loading`, `ready`, `unloaded`, and `error`. It exits
+`0` for every one of them. Only `state=unavailable`, meaning no reachable daemon
+answered, exits `1`. Read the state field to check daemon health. The `error`
+state means the command successfully read a failed load.
+
+Poll the command at any rate without torch. It leaves the daemon, the model,
+and stale sockets and metadata alone. Resolving the default socket path can
+create the runtime directory and change its permissions. Probing a non-private
+socket can set its permissions to `0o600`. If any step fails, including access
+to the runtime directory, the command reports `state=unavailable`.
+
+## Agent Index
+
+- **Read when:** Running Docgraph as a user or configuring an MCP client.
+- **Search terms:** user manual, quick start, CLI help, MCP setup, baseline, shared daemon
