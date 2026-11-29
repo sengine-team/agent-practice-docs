@@ -40,7 +40,7 @@ repos:
         language: system
         stages: [pre-commit]
         pass_filenames: false
-        files: ^(src/.*\.py|tests/.*\.py|scripts/.*\.py|pyproject\.toml)$
+        files: ^(src/.*\.py|tests/.*\.py|marketplace/.*\.py|scripts/.*\.py|pyproject\.toml)$
 -   repo: https://github.com/jorisroovers/gitlint
     rev: v0.19.1
     hooks:

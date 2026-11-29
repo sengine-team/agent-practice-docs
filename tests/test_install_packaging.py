@@ -1645,7 +1645,12 @@ def test_pyproject_and_precommit_define_dev_gates() -> None:
     assert "pre-commit" in lint_deps
     assert "gitlint" in lint_deps
     assert pyproject["tool"]["ruff"]["line-length"] == 100
-    assert pyproject["tool"]["basedpyright"]["include"] == ["src", "tests", "scripts"]
+    assert pyproject["tool"]["basedpyright"]["include"] == [
+        "src",
+        "tests",
+        "scripts",
+        "marketplace",
+    ]
     assert "/tests" in pyproject["tool"]["hatch"]["build"]["targets"]["sdist"]["exclude"]
     assert "/skills" in pyproject["tool"]["hatch"]["build"]["targets"]["sdist"]["include"]
 
