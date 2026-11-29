@@ -1,5 +1,5 @@
 ---
-Status: draft
+Status: active
 Owner: docgraph
 Created: 2026-11-29
 Last verified: 2026-11-29
@@ -7,12 +7,12 @@ Kind: decision
 Level: I1
 ---
 
-# Proposed ownership of scripts and benchmarks
+# Ownership of scripts and benchmarks
 
 ## Agent Index
 
 - **Kind:** decision
-- **Status:** draft
+- **Status:** active
 - **Level:** I1
 - **Last verified:** 2026-11-29
 - **Audience:** decision-record
@@ -26,11 +26,11 @@ The scripts charter assigns 5,813 nonblank lines to one owner. Release tooling a
 
 ## Decision
 
-Proposed for owner approval. Separate release and verification scripts, retrieval experiments, and runtime experiments in Sprawl. Assign the existing files in place. A single benchmark charter would contain 4,244 lines at birth, above the 4,000-line review threshold.
+The owner approved execution on 2026-11-29. Separate release and verification scripts, retrieval experiments, and runtime experiments in Sprawl. Keep the existing script paths. A single benchmark charter would hold 4,244 lines, above the 4,000-line review threshold.
 
 ## Consequences
 
-The proposal gives each group a measured budget and import contract. The current charter stays in force until approval. The plan lists the consumers to update and the checks required before adopting the rules.
+Commit `f1caaa7` assigns each group a measured budget and adds three generated import contracts. Empty package markers let the checker see the benchmark imports. Twelve previously unmeasured import targets now appear in observe mode. The baseline stays intact for review.
 
 ## Supersedes / Superseded-by
 

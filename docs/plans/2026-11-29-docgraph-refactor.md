@@ -189,6 +189,21 @@ The project lint, formatting and type checks passed. The blocker-report slice pa
 
 Sprawl’s full check reports a new aggregate complexity warning in `md_state.py`. Consolidating the duplicate CLI and MCP rules raised its file complexity from 47 to 56 against a threshold of 50. Keep the shared rule in one place and retain the warning for review. The missing root AGENTS.md, missing pytest timeout and three module ceilings still appear. The baseline has not been updated.
 
+## Parallel execution
+
+The [benchmark charter decision](../decisions/2026-11-29-benchmark-charters.md) is active.
+The implementation lists the release scripts explicitly and assigns both empty package markers
+to the unassigned module. It records the runtime trials' existing loopback network use.
+These details let the three generated import contracts check the benchmark files. All 222
+targeted benchmark, packaging, and startup tests passed. The old scripts ceiling and
+nine-file graph coverage warning cleared. Sprawl now reports twelve historical import targets
+that were outside its scan. The baseline stays intact.
+
+The distribution rename passed a local artifact proof. A scratch build used `docgraph 0.13.0.dev0`,
+resolved its locked semantic dependencies, and retained both executable names. Both that wheel
+and the digest-verified published 0.12.0 wheel passed MCP startup in separate environments.
+Repository ownership, registry namespace, and managed activation are release checks.
+
 ## Verification and rollback
 
 Review each code extraction, charter change, and managed rename as a separate commit. Run project lint, type checks, targeted tests, Docgraph reindex and strict check, and Sprawl plan lint, ADR lint and full check with baseline updates disabled. Compare new findings against the original worktree and report unavailable tools. Stop a release when an old pin, socket, private memory scope, visible-path write, or registry lookup fails. Restore the previous managed environment, rerun its smoke probes and record the failing consumer before retrying.
