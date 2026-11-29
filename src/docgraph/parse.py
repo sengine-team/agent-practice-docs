@@ -15,6 +15,8 @@ from docgraph.type_defs import AgentAttrs
 if TYPE_CHECKING:
     from markdown_it.token import Token
 
+# Scan link-shaped text in Agent Index values and non-Markdown source lines.
+INLINE_LINK_TARGET_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 _EXTERNAL = re.compile(r"^(?:[a-z][a-z0-9+.\-]*:|//)", re.IGNORECASE)
 _INDEX_ROW = re.compile(r"^[-*]\s*\*\*(?P<key>[^:*]+):\*\*\s*(?P<val>.+?)\s*$")
 _AGENT_INDEX_HEADING = re.compile(r"^\s{0,3}##\s+Agent Index\s*#*\s*$", re.IGNORECASE)

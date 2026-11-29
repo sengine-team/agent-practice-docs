@@ -18,7 +18,7 @@ from docgraph.discover import classify_doc_candidate, discover_docs
 from docgraph.graph import Graph
 from docgraph.infer import git_mtime, infer_attrs
 from docgraph.model import Edge, EdgeKind, Kind, Level, Node, Provenance, Status
-from docgraph.parse import ParsedDoc, parse_markdown
+from docgraph.parse import INLINE_LINK_TARGET_RE, ParsedDoc, parse_markdown
 from docgraph.safety import resolve_within
 from docgraph.search_budget import SearchDeadlineExceeded
 from docgraph.search_budget import check as check_search_budget
@@ -223,7 +223,6 @@ _CONVENTION_KIND_MAP: dict[str, EdgeKind] = {
     "evidence": EdgeKind.evidence,
 }
 
-_MD_LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 _BACKTICK_SPAN_RE = re.compile(r"`([^`]+)`")
 
 
@@ -337,7 +336,7 @@ def _convention_edges(
         is_evidence = edge_kind == EdgeKind.evidence
 
         # Extract targets from markdown links first
-        targets = _MD_LINK_RE.findall(value)
+        targets = INLINE_LINK_TARGET_RE.findall(value)
         markdown_targets = bool(targets)
 
         # Evidence values may list several backtick-quoted paths instead of
@@ -461,10 +460,8 @@ def build_index(
         # Incremental path: reuse raw ParsedDoc from cache on hash match.
         # Always runs discover_docs (adds/removes are seen immediately).
         # Falls back to parsing every doc when the cache is cold/corrupt.
-        # parse_cache is imported lazily to avoid the circular chain:
-        #   indexer → parse_cache → references → indexer._MD_LINK_RE
         # ----------------------------------------------------------------
-        from docgraph.parse_cache import (  # lazy: avoids circular import
+        from docgraph.parse_cache import (
             GitMtimeRow,
             ParseRow,
             current_version_key,
@@ -611,7 +608,7 @@ def build_index(
     # Second lazy import: safe because _do_write_cache is only True when the
     # first lazy import (inside if cache:) already ran and cached the module.
     if _do_write_cache:
-        from docgraph.parse_cache import current_version_key, write_cache  # lazy: see above
+        from docgraph.parse_cache import current_version_key, write_cache
 
         write_cache(db_path, current_version_key(), _parse_rows, _git_mtime_rows, [])
 

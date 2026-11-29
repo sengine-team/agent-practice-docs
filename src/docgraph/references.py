@@ -24,7 +24,7 @@ from docgraph.discover import (
     _matches_any,  # type: ignore[reportPrivateUsage]
     _normalize_patterns,  # type: ignore[reportPrivateUsage]
 )
-from docgraph.indexer import _MD_LINK_RE  # type: ignore[reportPrivateUsage]
+from docgraph.parse import INLINE_LINK_TARGET_RE
 
 logger = logging.getLogger(__name__)
 
@@ -129,7 +129,7 @@ def _line_candidates(line: str) -> list[str]:
 def _iter_raw_tokens(line: str) -> Iterator[str]:
     for labeled in _LABELED_RE.finditer(line):
         yield labeled.group(1)
-    for href in _MD_LINK_RE.findall(line):
+    for href in INLINE_LINK_TARGET_RE.findall(line):
         yield str(href)
     for bare in _BARE_MD_RE.finditer(line):
         yield bare.group(0)
