@@ -20,6 +20,31 @@ from docgraph import embed_daemon
 from docgraph.search_budget import SearchBudget, SearchDeadlineExceeded, use_search_budget
 
 
+def test_daemon_client_configuration_does_not_import_embed_runtime(tmp_path: Path) -> None:
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            """
+import sys
+from docgraph import embed_daemon
+
+target = embed_daemon.socket_path()
+status = embed_daemon.daemon_status()
+assert status["socket"] == str(target)
+assert status["running"] is False
+assert "docgraph.embed" not in sys.modules
+""",
+        ],
+        env={**os.environ, "DOCGRAPH_EMBED_SOCKET_DIR": str(tmp_path)},
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=10,
+    )
+    assert result.returncode == 0, result.stderr
+
+
 def test_interactive_budget_caps_a_silent_socket_read() -> None:
     reader, writer = socket.socketpair()
     budget = SearchBudget(time.monotonic() + 0.03, threading.Event())

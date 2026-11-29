@@ -22,8 +22,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, BinaryIO, TypeIs, cast
 
-from docgraph import embed, search_budget
+from docgraph import search_budget
 from docgraph.embed_provider import (
+    PRODUCTION_DIM,
+    PRODUCTION_MODEL_ID,
+    PRODUCTION_PINNED_REVISION,
     DaemonConfiguration,
     EmbeddingProvider,
     ModelIdentity,
@@ -105,11 +108,11 @@ def _is_object_list(value: object) -> TypeIs[list[object]]:
 def _production_identity() -> ModelIdentity:
     """Describe the unchanged sentence-transformers provider behind protocol 4."""
     return ModelIdentity(
-        model_id=embed.MODEL_ID,
-        revision=embed.PINNED_REVISION or "latest",
+        model_id=PRODUCTION_MODEL_ID,
+        revision=PRODUCTION_PINNED_REVISION or "latest",
         artifact_sha256=None,
         artifact_format="sentence-transformers",
-        dimensions=embed.DIM,
+        dimensions=PRODUCTION_DIM,
         preprocessing="normalize_embeddings=true",
     )
 
@@ -117,33 +120,46 @@ def _production_identity() -> ModelIdentity:
 class _ProductionEmbeddingProvider:
     """Adapter that preserves the original ``docgraph.embed`` behavior exactly."""
 
+    def __init__(self) -> None:
+        # Client-side daemon configuration only needs the shared model facts above.
+        from docgraph import embed
+
+        self._runtime = embed
+
     @property
     def identity(self) -> ModelIdentity:
         return _production_identity()
 
     def ensure_loaded(self) -> bool:
-        return embed.ensure_loaded()
+        return self._runtime.ensure_loaded()
 
     def embed_query(self, text: str) -> list[float] | None:
-        return embed.embed_query(text)
+        return self._runtime.embed_query(text)
 
     def embed_documents(self, texts: list[str]) -> list[list[float]] | None:
-        return embed.embed_documents(texts)
+        return self._runtime.embed_documents(texts)
 
     def unload(self) -> None:
-        embed.unload()
+        self._runtime.unload()
 
     def model_device(self) -> str | None:
-        return embed.model_device()
+        return self._runtime.model_device()
 
     def model_revision(self) -> str:
-        return embed.model_revision()
+        return self._runtime.model_revision()
 
     def last_error(self) -> str | None:
-        return embed.last_semantic_error()
+        return self._runtime.last_semantic_error()
 
     def degraded_reason(self) -> str | None:
-        return _safe_degraded_reason()
+        getter = getattr(self._runtime, "last_degraded_reason", None)
+        if not callable(getter):
+            return None
+        try:
+            value = getter()
+        except Exception:  # pragma: no cover - defensive
+            return None
+        return value if isinstance(value, str) and value else None
 
 
 def _production_command(socket_target: Path, idle_ttl_sec: float, nonce: str) -> list[str]:
@@ -253,18 +269,6 @@ def _device_policy() -> str:
     if raw in {"auto", "cuda", "cpu"}:
         return raw
     return "auto"
-
-
-def _safe_degraded_reason() -> str | None:
-    """Read the legacy provider's optional degraded-reason contract defensively."""
-    getter = getattr(embed, "last_degraded_reason", None)
-    if not callable(getter):
-        return None
-    try:
-        value = getter()
-    except Exception:  # pragma: no cover - defensive
-        return None
-    return value if isinstance(value, str) and value else None
 
 
 def _touch_last_embed() -> None:

@@ -15,6 +15,12 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
+PRODUCTION_MODEL_ID = "BAAI/bge-m3"
+# Pinned to the resolved HF commit SHA from the shared AI cache on first install.
+PRODUCTION_PINNED_REVISION: str | None = "5617a9f61b028005a4858fdac845db406aefb181"
+PRODUCTION_DIM = 1024
+
+
 @dataclass(frozen=True, slots=True)
 class ModelIdentity:
     """The model facts that must partition incompatible daemon sockets."""

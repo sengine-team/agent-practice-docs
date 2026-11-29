@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Protocol, TypedDict, TypeGuard, cast, overload, runtime_checkable
 
+from docgraph.embed_provider import PRODUCTION_DIM, PRODUCTION_MODEL_ID, PRODUCTION_PINNED_REVISION
 from docgraph.search_budget import (
     SearchDeadlineExceeded,
 )
@@ -34,12 +35,11 @@ from docgraph.search_budget import (
 
 logger = logging.getLogger(__name__)
 
-MODEL_ID = "BAAI/bge-m3"
-# Pinned to the resolved HF commit SHA from the shared AI cache on first install.
-_PINNED_REVISION: str | None = "5617a9f61b028005a4858fdac845db406aefb181"
+MODEL_ID = PRODUCTION_MODEL_ID
+_PINNED_REVISION: str | None = PRODUCTION_PINNED_REVISION
 PINNED_REVISION: str | None = _PINNED_REVISION
 
-DIM = 1024
+DIM = PRODUCTION_DIM
 EMBED_AVAILABLE: bool = False
 MODEL_REVISION: str = "unknown"
 
