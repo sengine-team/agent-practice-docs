@@ -806,6 +806,7 @@ docgraph@docgraph-{mode}   installed, enabled  0.0.0    /somewhere/plugins/docgr
         pytest.param(True, False, 16_384, 0, id="missing-plugin-in-large-list"),
         pytest.param(False, True, 0, 0, id="missing-marketplace"),
         pytest.param(False, False, 0, 7, id="list-command-failed"),
+        pytest.param(True, True, 0, 7, id="list-command-failed-with-matching-rows"),
     ],
 )
 def test_verify_codex_plugin_listing(
@@ -830,6 +831,9 @@ codex() {
   printf '%s\\n' "$@" > mock-args.txt
   [[ $# -eq 2 && $1 == plugin && $2 == list ]] || return 99
   cat listing.txt
+  if [[ $list_status -ne 0 ]]; then
+    printf 'mock listing error\\n' >&2
+  fi
   return "$list_status"
 }
 list_status=$1
@@ -854,7 +858,14 @@ printf 'verification completed\\n'
     )
 
     assert (tmp_path / "mock-args.txt").read_text(encoding="utf-8") == "plugin\nlist\n"
-    if marketplace and plugin:
+    if list_status:
+        assert result.returncode == 1
+        assert result.stdout == ""
+        assert result.stderr.splitlines() == [
+            "mock listing error",
+            f"ERROR: Codex registration verification failed: 'codex plugin list' exited with status {list_status}.",
+        ]
+    elif marketplace and plugin:
         assert result.returncode == 0, result.stderr
         assert "Verified Codex registration" in result.stdout
         assert result.stdout.endswith("verification completed\n")

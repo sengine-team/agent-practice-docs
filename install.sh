@@ -384,7 +384,10 @@ verify_codex_plugin() {
     return
   fi
   marketplace="docgraph-${MODE}"
-  plugins_out="$(codex plugin list 2>/dev/null || true)"
+  plugins_out="$(codex plugin list)" || {
+    echo "ERROR: Codex registration verification failed: 'codex plugin list' exited with status $?." >&2
+    exit 1
+  }
   missing=""
   case "$plugins_out" in
     *"Marketplace \`${marketplace}\`"*) ;;
