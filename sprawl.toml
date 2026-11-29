@@ -19,12 +19,55 @@ reason = "Set by sprawl init 2026-11-27: current size plus 15%. Owner to review.
 
 [[module]]
 name = "scripts"
-paths = ["scripts/**"]
-budget_lines = 6685
-reason = "Set by sprawl init 2026-11-27: current size plus 15%. Owner to review."
-owns = ""
-capabilities = ["database", "llm", "network", "subprocess"]
+paths = [
+  "scripts/build_plugin.py",
+  "scripts/completion_gate.py",
+  "scripts/mcp_startup_smoke.py",
+  "scripts/validate_plugin_artifacts.py",
+  "scripts/writing_slug_parity.py",
+]
+budget_lines = 1805
+reason = "Measured 1569 nonblank lines plus 15 percent."
+owns = "Build and validate plugins and run repository completion, startup and parity checks."
+capabilities = ["subprocess"]
 consumers = []
+may_import = ["docgraph", "docgraph.writing"]
+public = []
+external = ["mcp", "anyio"]
+exceptions = []
+
+[[module]]
+name = "retrieval-trials"
+paths = [
+  "scripts/benchmarks/baseline_rerank.py", "scripts/benchmarks/model_trials.py",
+  "scripts/benchmarks/original_rerank.py", "scripts/benchmarks/retrieval_diagnostic_capture.py",
+  "scripts/benchmarks/retrieval_eval.py",
+]
+budget_lines = 4001
+reason = "Measured 3479 nonblank lines plus 15 percent."
+owns = "Run retrieval experiments and write reproducible ranking and evaluation evidence."
+capabilities = ["database", "network", "llm", "subprocess"]
+consumers = []
+may_import = ["docgraph"]
+public = []
+external = ["torch", "transformers"]
+exceptions = []
+
+[[module]]
+name = "runtime-trials"
+paths = [
+  "scripts/benchmarks/cpu_embeddings.py", "scripts/benchmarks/daemon_runtime_trial.py",
+  "scripts/benchmarks/linux_child_supervisor.py", "scripts/benchmarks/linux_parent_death_exec.py",
+]
+budget_lines = 880
+reason = "Measured 765 nonblank lines plus 15 percent."
+owns = "Measure embedding runtime and supervise the benchmark child process lifetime."
+capabilities = ["network", "subprocess"]
+consumers = []
+may_import = ["docgraph"]
+public = []
+external = []
+exceptions = []
 
 [[module]]
 name = "docgraph.writing"
@@ -42,10 +85,11 @@ budget_lines = 22758
 reason = "Set by sprawl init 2026-11-27: current size plus 15%. Owner to review."
 owns = ""
 capabilities = ["database", "network", "subprocess"]
-consumers = ["docgraph.writing", "scripts"]
+consumers = ["docgraph.writing", "scripts", "retrieval-trials", "runtime-trials"]
 
 [[module]]
 name = "unassigned"
-paths = []
+# Let import-linter scope each charter to its own modules within these packages.
+paths = ["scripts/__init__.py", "scripts/benchmarks/__init__.py"]
 budget_lines = 638
 reason = "Set by sprawl init 2026-11-27: current size plus 15%. Owner to review."
