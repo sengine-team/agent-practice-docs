@@ -134,6 +134,21 @@ make install-repo DOCGRAPH_REPO_REF=v0.12.0
 Use `./install.sh repo --dry-run --skip-ref-check` only for offline command
 preview. Release checks should validate the remote ref.
 
+The source checkout builds the `docgraph` distribution. Repo installs for
+tags through v0.12.x select `docgraph-mcp` automatically. Pass
+`--distribution docgraph-mcp` for a legacy commit SHA. Both distributions
+provide the `docgraph` and `docgraph-mcp` commands. Use a separate virtual
+environment for each distribution because they install the same Python package.
+
+For a client that uses the shared embedding daemon, select the wheel by
+distribution and version. This example installs the v0.12.0 wheel from the
+specified directory and leaves host plugins alone.
+
+```bash
+./install.sh client --host none --wheel-dir /path/to/wheels \
+  --distribution docgraph-mcp --wheel-version 0.12.0
+```
+
 Use host-specific targets when you do not want auto-detection.
 
 ```bash

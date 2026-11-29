@@ -49,8 +49,8 @@ repo-pinned, and host-specific installs.
 
 | Entry point | Use |
 | --- | --- |
-| `docgraph` | CLI and Python import |
-| `docgraph-mcp` | Python distribution and MCP server executable |
+| `docgraph` | CLI, Python import, and distribution for this checkout |
+| `docgraph-mcp` | MCP server executable and distribution for published releases through v0.12.x |
 
 The [refactor and rename plan](docs/plans/2026-11-29-docgraph-refactor.md)
 tracks the release transition.
