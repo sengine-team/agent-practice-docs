@@ -221,6 +221,31 @@ and the digest-verified published 0.12.0 wheel passed MCP startup in separate en
 The renamed wheel also returned a hybrid search result through the existing CPU service.
 Repository ownership, registry namespace, and managed activation are release checks.
 
+The cutover branch builds the renamed package directly from the checkout. It
+keeps both executable names and selects the legacy distribution for published
+tags through v0.12.x. The combined branch passed 1,898 tests, with four skips.
+An isolated client image used the existing CPU service for hybrid search through
+the CLI and MCP. Separate native runtime preparation and container image builds
+verified both names. An isolated host image upgraded from v0.12.0 to the renamed
+build and rolled back to v0.12.0. The live pins and services did not change.
+
+The embedding client now owns request orchestration. `embed.py` still imports
+the daemon implementation. Move the remaining client-facing transport and startup
+operations before enforcing the runtime charter. The core charter decision gives
+the next cuts for lifecycle, memory, and the remaining core files.
+
+Sprawl's full observe run found 28 failures and 29 warnings, up from 15 and 20
+at `24b987c`. Four native import contracts passed. The new charter exposes 14
+existing edge identities and four boundary measurements. The moved batching
+function still has cyclomatic complexity 17 against a limit of 15. The baseline
+stays intact. Docgraph's strict check reports 41 stale-document warnings.
+
+For the release, publish and verify a stable artifact before switching the source
+ref, wheel digest, distribution, and environment constraints together. Verify the
+repository rename and old refs, then exercise staged activation and rollback on
+the real consumers. The Shared Devtools bootstrap suite still stops on an older
+plugin-list mismatch. The focused Docgraph bootstrap cases pass.
+
 ## Verification and rollback
 
 Review each code extraction, charter change, and managed rename as a separate commit. Run project lint, type checks, targeted tests, Docgraph reindex and strict check, and Sprawl plan lint, ADR lint and full check with baseline updates disabled. Compare new findings against the original worktree and report unavailable tools. Stop a release when an old pin, socket, private memory scope, visible-path write, or registry lookup fails. Restore the previous managed environment, rerun its smoke probes and record the failing consumer before retrying.
