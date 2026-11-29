@@ -204,3 +204,30 @@ def test_non_md_source_get_doc_returns_null_node(tmp_path: Path) -> None:
     got = tools.get_doc("src/x.py", include_body=True)
     assert got["node"] is None
     assert "body" not in got
+
+
+def test_encoded_fragment_is_not_truncated_or_counted_twice(tmp_path: Path) -> None:
+    from docgraph.config import Config
+    from docgraph.indexer import build_index
+    from docgraph.model import EdgeKind
+    from docgraph.writing.inbound import linked_headings
+
+    files = {
+        "docs/menu.md": "# Menu\n\n## Café\n",
+        "src/catalog.py": "# See [the café](docs/menu.md#caf%C3%A9)\n# docs/menu.md#caf%C3%A9\n",
+    }
+    make_git_repo(tmp_path, files)
+    cfg = Config(roots=["docs"], reference_include=["src/**"])
+    mentions = scan_reference_source(tmp_path, "src/catalog.py")
+    assert [(mention.anchor, mention.source_line) for mention in mentions] == [
+        ("caf%C3%A9", 1),
+        ("caf%C3%A9", 2),
+    ]
+    idx = build_index(tmp_path, cfg, tmp_path / "idx.db")
+    edges = idx.graph.neighbors("src/catalog.py", edge_kinds=[EdgeKind.refers_to])
+    assert [(edge.anchor, edge.source_line) for edge in edges] == [("café", 1), ("café", 2)]
+    links = linked_headings(
+        tmp_path / "docs/menu.md", files["docs/menu.md"].encode(), tmp_path, cfg
+    )
+    assert links.lines == {3}
+    assert links.issues == ()

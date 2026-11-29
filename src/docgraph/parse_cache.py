@@ -31,7 +31,7 @@ if TYPE_CHECKING:
 # Task 3 with the live config at build time; per-file HEAD invalidation uses
 # the per-row HEAD key in git_mtime_cache. Keeping the key config-independent
 # avoids spurious full-rebuilds when only a config value changes.
-_PARSE_SCHEMA_VERSION: int = 1
+_PARSE_SCHEMA_VERSION: int = 2
 
 _DDL_CACHE_META = "CREATE TABLE IF NOT EXISTS cache_meta (version_key TEXT NOT NULL)"
 

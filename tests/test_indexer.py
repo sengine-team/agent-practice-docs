@@ -933,3 +933,39 @@ def test_warm_no_change_zero_parse_and_git_mtime_calls(
 
     assert list_issues(warm) == list_issues(full)
     assert warm.graph.edges == full.graph.edges
+
+
+@pytest.mark.parametrize("cache", [False, True])
+def test_link_resolution_uses_rendered_slugs_and_checks_self_links(
+    tmp_path: Path, cache: bool
+) -> None:
+    make_git_repo(
+        tmp_path,
+        {
+            "docs/menu.md": "# Menu\n\n## *Café*\n\n## See [menu](menu.md) here\n",
+            "docs/guide.md": (
+                "# Guide\n\n[jump](#guide) [broken jump](#gone) [top](#)\n\n"
+                '<a href="menu.md#caf%C3%A9">menu</a>\n\n'
+                "[good](menu.md#see-menu-here) [bad](menu.md#see-menumenumd-here)\n\n"
+                '<div>\n<a href="menu.md#missing">broken</a>\n</div>\n'
+            ),
+        },
+    )
+    cfg = Config(roots=["docs"])
+    idx = build_index(tmp_path, cfg, tmp_path / "idx.db", cache=cache)
+    out = idx.graph.neighbors("docs/guide.md", edge_kinds=[EdgeKind.refers_to], direction="out")
+    assert [(edge.dst, edge.anchor, edge.resolved) for edge in out] == [
+        ("docs/guide.md", "guide", True),
+        ("docs/guide.md", "gone", False),
+        ("docs/menu.md", "café", True),
+        ("docs/menu.md", "see-menu-here", True),
+        ("docs/menu.md", "see-menumenumd-here", False),
+        ("docs/menu.md", "missing", False),
+    ]
+    assert idx.graph.orphans(set()) == ["docs/guide.md"]
+    assert not idx.graph.neighbors("docs/guide.md", direction="in")
+    assert {(issue.line, issue.raw_target) for issue in list_issues(idx, types=["dangling"])} == {
+        (3, "#gone"),
+        (7, "menu.md"),
+        (10, "menu.md"),
+    }

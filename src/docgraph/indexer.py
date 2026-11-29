@@ -227,6 +227,38 @@ _MD_LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 _BACKTICK_SPAN_RE = re.compile(r"`([^`]+)`")
 
 
+def _body_edges(
+    parsed_map: dict[str, ParsedDoc],
+    known: set[str],
+    heading_index: dict[str, set[str]],
+    repo_root: Path,
+    config: Config,
+) -> list[Edge]:
+    edges: list[Edge] = []
+    for rel, parsed in parsed_map.items():
+        for link in parsed.links:
+            if link.is_external or link.is_image or (not link.target and not link.anchor):
+                continue
+            dst = _markdown_destination(repo_root, rel, unquote(link.target))
+            if dst is None:
+                continue
+            resolved = _resolve_doc_link(
+                dst, link.anchor, known, heading_index, repo_root, config, allow_directory=True
+            )
+            edges.append(
+                Edge(
+                    src=rel,
+                    dst=dst,
+                    kind=EdgeKind.refers_to,
+                    source_line=link.line,
+                    raw_target=link.target or f"#{link.anchor}",
+                    anchor=link.anchor,
+                    resolved=resolved,
+                )
+            )
+    return edges
+
+
 def _extract_backtick_path_targets(value: str) -> list[str]:
     """Pull path-shaped backtick spans out of a multi-target Evidence value.
 
@@ -329,7 +361,7 @@ def _convention_edges(
             if markdown_targets and destination.startswith("<") and destination.endswith(">"):
                 destination = destination[1:-1]
             path_part, sep, anchor_part = destination.partition("#")
-            anchor = anchor_part or None if sep else None
+            anchor = unquote(anchor_part) if sep and anchor_part else None
 
             if is_evidence:
                 if markdown_targets:
@@ -499,28 +531,7 @@ def build_index(
     node_map = {n.path: n for n in nodes}
     heading_index = {rel: set(parsed_map[rel].heading_slugs) for rel in rels}
 
-    edges: list[Edge] = []
-    for rel in rels:
-        for link in parsed_map[rel].links:
-            if link.is_external or link.is_image or not link.target:
-                continue
-            dst = _markdown_destination(repo_root, rel, unquote(link.target))
-            if dst is None:
-                continue
-            resolved = _resolve_doc_link(
-                dst, link.anchor, known, heading_index, repo_root, config, allow_directory=True
-            )
-            edges.append(
-                Edge(
-                    src=rel,
-                    dst=dst,
-                    kind=EdgeKind.refers_to,
-                    source_line=link.line,
-                    raw_target=link.target,
-                    anchor=link.anchor,
-                    resolved=resolved,
-                )
-            )
+    edges = _body_edges(parsed_map, known, heading_index, repo_root, config)
 
     # Build convention edges from agent_index blocks
     if config.convention == "agent-index":
@@ -555,9 +566,8 @@ def build_index(
                 dst = mention.dst
                 if dst not in known:
                     continue
-                if mention.anchor is not None and mention.anchor not in heading_index.get(
-                    dst, set()
-                ):
+                anchor = unquote(mention.anchor) if mention.anchor is not None else None
+                if anchor is not None and anchor not in heading_index[dst]:
                     continue
                 edges.append(
                     Edge(
@@ -566,7 +576,7 @@ def build_index(
                         kind=EdgeKind.refers_to,
                         source_line=mention.source_line,
                         raw_target=mention.raw_target,
-                        anchor=mention.anchor,
+                        anchor=anchor,
                         resolved=True,
                         external=True,
                     )
@@ -666,7 +676,7 @@ def resolve_evidence_target(repo_root: Path, source_rel: str, path_part: str) ->
 def _markdown_destination(repo_root: Path, source_rel: str, target: str) -> str | None:
     """Map a decoded local Markdown destination to a path in the checkout."""
     if not target.startswith("/"):
-        return _norm_join(source_rel, target) or "."
+        return (_norm_join(source_rel, target) or ".") if target else source_rel
     if target.startswith("//"):
         return None
 

@@ -16,14 +16,14 @@ import os
 import posixpath
 import re
 import subprocess
-from collections import Counter
 from dataclasses import dataclass, field
-from html.parser import HTMLParser
 from pathlib import Path
-from typing import TYPE_CHECKING, override
+from typing import TYPE_CHECKING
 from urllib.parse import unquote, urlsplit
 
+from docgraph.parse import HtmlLinkParser
 from docgraph.references import discover_reference_sources, scan_reference_source
+from docgraph.slug import SlugCounter
 from docgraph.type_defs import is_object
 from docgraph.writing.scope import Source, markdown, markdown_source
 
@@ -64,20 +64,9 @@ class InboundLinks:
         return frozenset(heading.line for heading in self.headings)
 
 
-class _HtmlLinks(HTMLParser):
-    def __init__(self) -> None:
-        super().__init__()
-        self.links: list[str] = []
-
-    @override
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag == "a":
-            self.links.extend(value for key, value in attrs if key == "href" and value is not None)
-
-
 def _destinations(tokens: list[Token]) -> list[str]:
     links: list[str] = []
-    html = _HtmlLinks()
+    html = HtmlLinkParser()
     for token in tokens:
         if token.type == "html_block":
             html.feed(token.content)
@@ -88,7 +77,7 @@ def _destinations(tokens: list[Token]) -> list[str]:
             if isinstance(href, str):
                 links.append(href)
     html.close()
-    return [*links, *html.links]
+    return [*links, *(href for href, _ in html.links)]
 
 
 def _tokens(source: bytes) -> list[Token]:
@@ -118,23 +107,12 @@ def _lenient_tokens(source: bytes) -> list[Token]:
 
 
 def _headings(tokens: list[Token]) -> dict[str, int]:
-    counts: Counter[str] = Counter()
+    slugger = SlugCounter()
     headings: dict[str, int] = {}
     for index, token in enumerate(tokens):
         if token.type != "heading_open" or not token.map:
             continue
-        inline = tokens[index + 1]
-        label = "".join(
-            t.content for t in inline.children or () if t.type in {"text", "code_inline"}
-        )
-        slug = re.sub(r"[^\w\s-]", "", label.lower()).replace(" ", "-")
-        suffix = counts[slug]
-        candidate = slug if not suffix else f"{slug}-{suffix}"
-        while candidate in headings:
-            suffix += 1
-            candidate = f"{slug}-{suffix}"
-        counts[slug] = suffix + 1
-        headings[candidate] = token.map[0] + 1
+        headings[slugger.heading_slug(tokens[index + 1])] = token.map[0] + 1
     return headings
 
 
