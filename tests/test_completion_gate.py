@@ -537,7 +537,8 @@ def test_agentic_docs_command_skips_manifest_with_non_string_env(tmp_path: Path)
     )
 
     assert agentic_docs_command_from_plugin(plugin_root) == AgenticDocsInvocation(
-        ["/home/local-contributor/.local/bin/agentic-docs"], {"AGENTIC_DOCS_EMBED_SOCKET_ID": "shared-gpu"}
+        ["/home/local-contributor/.local/bin/agentic-docs"],
+        {"AGENTIC_DOCS_EMBED_SOCKET_ID": "shared-gpu"},
     )
 
 
@@ -619,7 +620,8 @@ def test_agentic_docs_commands_give_the_path_fallback_the_manifest_env(tmp_path:
 
     assert agentic_docs_commands(plugin_root) == [
         AgenticDocsInvocation(
-            ["/home/local-contributor/.local/bin/agentic-docs"], {"AGENTIC_DOCS_EMBED_CONNECT_ONLY": "1"}
+            ["/home/local-contributor/.local/bin/agentic-docs"],
+            {"AGENTIC_DOCS_EMBED_CONNECT_ONLY": "1"},
         ),
         AgenticDocsInvocation(["agentic-docs"], {"AGENTIC_DOCS_EMBED_CONNECT_ONLY": "1"}),
     ]
