@@ -15,6 +15,7 @@ to run the CLI from this checkout.
 - [Check a repository in CI](#check-a-repository-in-ci)
 - [Configure Markdown indexing](#configure-markdown-indexing)
 - [Connect an MCP client](#connect-an-mcp-client)
+- [Use DocGraph with Superpowers](#use-docgraph-with-superpowers)
 - [Enable hybrid search](#hybrid-search-optional)
 
 ## Search and inspect a document
@@ -90,6 +91,70 @@ Tools such as `docgraph_status` and `docgraph_check` accept
 `repo="/path/to/repo"` to select a repository for a single request. See the
 [CLI and MCP architecture](architecture/mcp-cli-parity.md) for how the two
 interfaces share the index and checks.
+
+## Use DocGraph with Superpowers
+
+Opt in separately for each repository. Install Superpowers if your host does
+not already have it. In Claude Code, run
+`/plugin install superpowers@claude-plugins-official`. In the Codex app, open
+Plugins and add Superpowers. In the Codex CLI, run `/plugins`, search for
+Superpowers, and select **Install Plugin**.
+[Superpowers installation](https://github.com/obra/superpowers#installation)
+
+[Connect DocGraph through MCP](#connect-an-mcp-client) or put the `docgraph`
+CLI on `PATH`. Then copy the block below into the project instructions that
+your host loads. Keep the existing instructions. Set the spec and plan
+directories in the block to match your repository.
+
+- **Codex.** Add the block to the root `AGENTS.md`. If `AGENTS.override.md` is
+  active at the root, add it there. Instructions closer to the working
+  directory can override root guidance. [Codex project instructions](https://learn.chatgpt.com/docs/agent-configuration/agents-md)
+
+- **Claude Code.** Add the block to the root `CLAUDE.md` or import the shared
+  instructions with `@AGENTS.md`. If `CLAUDE.md` already links to `AGENTS.md`,
+  edit the shared file once. Claude's default automatic `AGENTS.md` discovery
+  depends on whether Claude-specific instructions are present. [Claude Code project instructions](https://code.claude.com/docs/en/memory)
+
+```markdown
+## Superpowers in this repository
+
+- At the start of Superpowers brainstorming and writing-plans, use DocGraph to
+  retrieve the task's project context before proposing a design or drafting a
+  plan. Discover deferred MCP tools through the host, then call
+  docgraph_search with the task topic, limit=3, view="compact", and the
+  repository root as repo. Read relevant current results and follow their
+  links. Use repo instructions and the working tree as the authority.
+- If MCP search is unavailable or fails, check whether the CLI is available.
+  If it is, run docgraph search --repo . --limit 3 -- "<task topic>" from the
+  repository root. If neither search is usable or returns useful
+  context, inspect the local files with the host's file search. Say which
+  fallback you used. An empty search result can miss existing docs.
+- Follow DOCGRAPH.md if present. Read docs/context/current-state.md if it
+  exists, and docs/context/intent-map.md when the task concerns project
+  direction. Continue with the available project files when these are absent.
+  During discovery, leave missing context files uncreated.
+- Save approved designs and implementation plans in docs/specs/ and
+  docs/plans/, respectively. Follow the repository's templates and metadata
+  rules where present. Keep the stock Superpowers approval and review steps.
+  If a project names an optional writing or review companion and the host
+  cannot load it, report that gap and continue with the stock review steps.
+- After writing a spec or plan in a DocGraph project, run docgraph_check
+  with strict=true and the repository root as repo, or run
+  docgraph check --strict --summary --repo . when MCP is unavailable.
+  Report a failed or unavailable check explicitly. Honor any additional
+  indexing and validation steps required by the repository.
+```
+
+Start a fresh session at the repository root. Make a normal Superpowers
+request, such as “Use Superpowers to design a quiet mode for this CLI.” Then
+check the tool trace for the search or fallback. Check the saved document
+paths. Remove the instruction block to opt out.
+
+Project instructions override Superpowers default skill instructions. The
+agent interprets the block and decides when to call tools. This integration
+supplies no guaranteed per-skill callbacks. DocGraph's separate host
+completion hook runs at session events and has its own setup.
+[Superpowers instruction precedence](https://github.com/obra/superpowers/blob/main/skills/using-superpowers/SKILL.md#user-instructions)
 
 ## Install
 
