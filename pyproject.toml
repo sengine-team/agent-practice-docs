@@ -2,7 +2,8 @@
 name = "agentic-docs"
 version = "0.14.0"
 description = "Agentic Docs indexes and searches repository Markdown through a CLI and MCP server."
-license = "MIT"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.13"
 dependencies = [
     "mcp>=1.27.2,<2",
@@ -37,6 +38,7 @@ include = [
     "/.claude-plugin/plugin.json",
     "/README.md",
     "/LICENSE",
+    "/NOTICE",
     "/pyproject.toml",
 ]
 exclude = [

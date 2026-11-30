@@ -136,5 +136,5 @@ def test_agy_installs_only_validated_payload(tmp_path: Path, validation_status: 
     assert "tools: [Read, Grep, Glob, Edit, Write]" in metadata
     assert "model: inherit" in metadata
     assert body == source.split("\n---\n", 1)[1]
-    for name in ("review-policy.json", "NOTICE"):
+    for name in ("review-policy.json", "LICENSE", "NOTICE"):
         assert (payload / name).read_bytes() == (PLUGIN / name).read_bytes()

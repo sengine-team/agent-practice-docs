@@ -6,6 +6,7 @@
     "name": "sengine-team",
     "url": "https://github.com/sengine-team"
   },
+  "license": "Apache-2.0",
   "mcpServers": {
     "agentic-docs": {
       "command": "uvx",

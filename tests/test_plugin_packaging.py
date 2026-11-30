@@ -564,6 +564,18 @@ def test_process_doc_reference_extraction_accepts_markdown_links(tmp_path: Path)
     assert references == set(PROCESS_DOCS)
 
 
+@pytest.mark.parametrize("host", ["codex", "claude"])
+def test_plugin_bundles_license_and_notice(tmp_path: Path, host: str) -> None:
+    target = tmp_path / host
+    assert build_plugin.main(["--host", host, "--mode", "local", "--target", str(target)]) == 0
+    plugin_root = target / "plugins" / "agentic-docs"
+    manifest = load_json_object(plugin_root / f".{host}-plugin" / "plugin.json")
+
+    assert manifest["license"] == "Apache-2.0"
+    for name in ("LICENSE", "NOTICE"):
+        assert (plugin_root / name).read_bytes() == (ROOT / name).read_bytes()
+
+
 @pytest.mark.parametrize("mode", ["local", "repo"])
 def test_plugin_bundles_completion_gate_hook(tmp_path: Path, mode: str) -> None:
     for host in ("codex", "claude"):

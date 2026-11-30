@@ -7,7 +7,7 @@
     "url": "https://github.com/sengine-team"
   },
   "repository": "https://github.com/sengine-team/agentic-docs",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "keywords": [
     "docs",
     "mcp",

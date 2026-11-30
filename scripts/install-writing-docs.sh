@@ -44,7 +44,7 @@ case "$2" in
     stage="$(mktemp -d)"
     trap 'rm -rf -- "$stage"' EXIT
     mkdir -p "$stage/.antigravity-plugin" "$stage/agents"
-    cp -R "$plugin/skills" "$plugin/NOTICE" "$plugin/review-policy.json" "$stage/"
+    cp -R "$plugin/skills" "$plugin/LICENSE" "$plugin/NOTICE" "$plugin/review-policy.json" "$stage/"
     cp "$plugin/.claude-plugin/plugin.json" "$stage/.antigravity-plugin/plugin.json"
     sed '1,/^---$/{
       s/^tools: \(.*\)$/tools: [\1]/

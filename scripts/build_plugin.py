@@ -160,6 +160,8 @@ def build_plugin(
     _prepare_target(target)
     plugin_root = target / "plugins" / PLUGIN_NAME
     plugin_root.mkdir(parents=True)
+    for name in ("LICENSE", "NOTICE"):
+        shutil.copy2(ROOT / name, plugin_root / name)
     _copy_skills(plugin_root)
     _copy_process_docs(plugin_root)
     _copy_hooks(plugin_root, host=host)
