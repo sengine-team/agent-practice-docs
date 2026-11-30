@@ -140,7 +140,7 @@ def test_load_mcp_command_reads_startup_and_tool_timeouts(tmp_path: Path) -> Non
                 "mcpServers": {
                     "docgraph": {
                         "command": "uvx",
-                        "args": ["--from", "docgraph-mcp[semantic]", "docgraph-mcp"],
+                        "args": ["--from", "docgraph[semantic]", "docgraph", "mcp"],
                         "startup_timeout_sec": 180,
                         "tool_timeout_sec": 600,
                     }
@@ -153,7 +153,7 @@ def test_load_mcp_command_reads_startup_and_tool_timeouts(tmp_path: Path) -> Non
     command = mcp_startup_smoke.load_mcp_command(manifest)
 
     assert command.command == "uvx"
-    assert command.args == ["--from", "docgraph-mcp[semantic]", "docgraph-mcp"]
+    assert command.args == ["--from", "docgraph[semantic]", "docgraph", "mcp"]
     assert command.startup_timeout_sec == 180
     assert command.tool_timeout_sec == 600
 
@@ -166,7 +166,7 @@ def test_load_mcp_command_reads_manifest_env(tmp_path: Path) -> None:
                 "mcpServers": {
                     "docgraph": {
                         "command": "uvx",
-                        "args": ["docgraph-mcp"],
+                        "args": ["docgraph", "mcp"],
                         "startup_timeout_sec": 180,
                         "tool_timeout_sec": 600,
                         "env": {
@@ -196,7 +196,7 @@ def test_load_mcp_command_defaults_env_to_empty_when_absent(tmp_path: Path) -> N
                 "mcpServers": {
                     "docgraph": {
                         "command": "uvx",
-                        "args": ["docgraph-mcp"],
+                        "args": ["docgraph", "mcp"],
                         "startup_timeout_sec": 180,
                         "tool_timeout_sec": 600,
                     }
@@ -219,7 +219,7 @@ def test_load_mcp_command_rejects_non_string_env_values(tmp_path: Path) -> None:
                 "mcpServers": {
                     "docgraph": {
                         "command": "uvx",
-                        "args": ["docgraph-mcp"],
+                        "args": ["docgraph", "mcp"],
                         "startup_timeout_sec": 180,
                         "tool_timeout_sec": 600,
                         "env": {"DOCGRAPH_EMBED_CONNECT_WAIT_SEC": 30},
@@ -275,7 +275,7 @@ def test_manifest_env_reaches_built_stdio_server_parameters(
 
     command = mcp_startup_smoke.McpCommand(
         command="uvx",
-        args=["docgraph-mcp"],
+        args=["docgraph", "mcp"],
         startup_timeout_sec=30,
         tool_timeout_sec=30,
         env={"DOCGRAPH_SEMANTIC_MODE": "daemon", "DOCGRAPH_EMBED_CONNECT_ONLY": "1"},

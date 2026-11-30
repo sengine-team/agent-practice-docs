@@ -304,7 +304,7 @@ def test_docgraph_command_uses_legacy_uv_run_project_shape(tmp_path: Path) -> No
                         "args": [
                             "run",
                             "--project",
-                            "/tmp/docgraph-mcp",
+                            "/tmp/docgraph",
                             "--extra",
                             "semantic",
                             "docgraph-mcp",
@@ -320,7 +320,7 @@ def test_docgraph_command_uses_legacy_uv_run_project_shape(tmp_path: Path) -> No
             "uv",
             "run",
             "--project",
-            "/tmp/docgraph-mcp",
+            "/tmp/docgraph",
             "--extra",
             "semantic",
             "docgraph",
@@ -474,8 +474,8 @@ def test_docgraph_command_carries_manifest_env(tmp_path: Path) -> None:
             {
                 "mcpServers": {
                     "docgraph": {
-                        "command": "/home/local-contributor/.local/bin/docgraph-mcp",
-                        "args": [],
+                        "command": "/home/local-contributor/.local/bin/docgraph",
+                        "args": ["mcp"],
                         "env": {
                             "DOCGRAPH_EMBED_SOCKET_DIR": "/cache/shared-ai/embed-daemon",
                             "DOCGRAPH_EMBED_SOCKET_ID": "shared-gpu",
@@ -511,8 +511,8 @@ def test_docgraph_command_skips_manifest_with_non_string_env(tmp_path: Path) -> 
             {
                 "mcpServers": {
                     "docgraph": {
-                        "command": "/broken/bin/docgraph-mcp",
-                        "args": [],
+                        "command": "/broken/bin/docgraph",
+                        "args": ["mcp"],
                         "env": {"DOCGRAPH_EMBED_CONNECT_ONLY": 1},
                     }
                 }
@@ -526,8 +526,8 @@ def test_docgraph_command_skips_manifest_with_non_string_env(tmp_path: Path) -> 
             {
                 "mcpServers": {
                     "docgraph": {
-                        "command": "/home/local-contributor/.local/bin/docgraph-mcp",
-                        "args": [],
+                        "command": "/home/local-contributor/.local/bin/docgraph",
+                        "args": ["mcp"],
                         "env": {"DOCGRAPH_EMBED_SOCKET_ID": "shared-gpu"},
                     }
                 }
@@ -556,8 +556,8 @@ def test_docgraph_command_warns_when_it_skips_a_malformed_env(
             {
                 "mcpServers": {
                     "docgraph": {
-                        "command": "/home/local-contributor/.local/bin/docgraph-mcp",
-                        "args": [],
+                        "command": "/home/local-contributor/.local/bin/docgraph",
+                        "args": ["mcp"],
                         "env": {"DOCGRAPH_EMBED_CONNECT_ONLY": 1},
                     }
                 }
@@ -605,8 +605,8 @@ def test_docgraph_commands_give_the_path_fallback_the_manifest_env(tmp_path: Pat
             {
                 "mcpServers": {
                     "docgraph": {
-                        "command": "/home/local-contributor/.local/bin/docgraph-mcp",
-                        "args": [],
+                        "command": "/home/local-contributor/.local/bin/docgraph",
+                        "args": ["mcp"],
                         "env": {"DOCGRAPH_EMBED_CONNECT_ONLY": "1"},
                     }
                 }
