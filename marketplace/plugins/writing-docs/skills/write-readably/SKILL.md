@@ -51,8 +51,8 @@ facts.
 
 When prose hides a relationship, branch, state change or handoff, name the reader's concrete
 question. For example, “Who retries the request when the worker times out?” Answer it in the
-passage. If a diagram would make the answer easier to follow and the separate diagramming
-plugin is available, use its `illustrate-doc` skill during drafting. Render the diagram, verify
+passage. If a diagram would make the answer easier to follow and [agentic-diagramming](https://github.com/agentic-docs-maintainer/agentic-diagramming)
+is available, use its `agentic-diagramming:illustrate-doc` skill during drafting. Render the diagram, verify
 its labels and paths against the source, and check that the embedded result displays beside the
 passage. Give it a text alternative that answers the same question. When the skill is absent
 or the text already answers clearly, continue in prose.
