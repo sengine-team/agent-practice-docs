@@ -30,3 +30,26 @@ jobs:
           sh ./install.sh local --host none
           "$UV_TOOL_BIN_DIR/agentic-docs" --help
           sh ./scripts/install-writing-docs.sh --help
+  wsl-installer:
+    runs-on: windows-2025
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - name: Start Ubuntu in WSL
+        run: wsl --install --distribution Ubuntu-24.04 --web-download --no-launch
+      - name: Install and launch the wheel inside WSL
+        shell: pwsh
+        run: |
+          @'
+          set -eu
+          curl -fsSLo /tmp/install-uv.sh https://astral.sh/uv/install.sh
+          sh /tmp/install-uv.sh
+          export PATH="$HOME/.local/bin:$PATH"
+          export UV_PYTHON=3.13
+          uv python install 3.13
+          uv build --wheel --out-dir /tmp/wheels
+          sh ./install.sh client --wheel-dir /tmp/wheels --host none
+          agentic-docs --help
+          sh ./scripts/install-writing-docs.sh --help
+          '@.Replace("`r", "") | wsl -d Ubuntu-24.04 -u root --exec sh
+          exit $LASTEXITCODE
