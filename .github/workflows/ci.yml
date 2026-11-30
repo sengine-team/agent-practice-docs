@@ -12,3 +12,21 @@ jobs:
       - run: make repo-ref-check
         if: startsWith(github.ref, 'refs/tags/')
       - run: uv run agentic-docs check --strict --repo .
+  shell-installers:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Install the CLI in an isolated tool directory
+        shell: sh
+        run: |
+          export UV_TOOL_DIR="$RUNNER_TEMP/tools"
+          export UV_TOOL_BIN_DIR="$RUNNER_TEMP/bin"
+          uv python install 3.13
+          export UV_PYTHON=3.13
+          sh ./install.sh local --host none
+          "$UV_TOOL_BIN_DIR/agentic-docs" --help
+          sh ./scripts/install-writing-docs.sh --help

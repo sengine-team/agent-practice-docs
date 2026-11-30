@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# Accept "sh install.sh" from dash and ash. macOS ships a compatible Bash.
+if [ -z "${BASH_VERSION:-}" ]; then
+  exec bash "$0" "$@"
+fi
 set -euo pipefail
 
 marketplace="$(cd "$(dirname "${BASH_SOURCE[0]}")/../marketplace" && pwd -P)"
@@ -36,12 +40,12 @@ case "$2" in
     codex plugin marketplace add "$marketplace"
     codex plugin add "$selector"
     if [[ ! -e $dest ]]; then
-      ln -sT "$editor" "$dest"
+      ln -s "$editor" "$agents_dir/"
     fi
     ;;
   agy)
     # Antigravity copies the payload on install. Adapt only the editor's host metadata.
-    stage="$(mktemp -d)"
+    stage="$(mktemp -d "${TMPDIR:-/tmp}/writing-docs.XXXXXX")"
     trap 'rm -rf -- "$stage"' EXIT
     mkdir -p "$stage/.antigravity-plugin" "$stage/agents"
     cp -R "$plugin/skills" "$plugin/LICENSE" "$plugin/NOTICE" "$plugin/review-policy.json" "$stage/"

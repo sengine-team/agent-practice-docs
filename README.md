@@ -40,6 +40,17 @@ such as stale documents.
 Install from this checkout, an explicit Git ref, or a verified Agentic Docs
 wheel. The public PyPI package named `agentic-docs` is a separate project.
 
+From an authenticated checkout on macOS, Linux, or inside WSL, run the
+installer with Bash and uv available on your PATH. For a CLI-only install:
+
+```sh
+sh ./install.sh local --host none
+```
+
+For the standalone writing plugin, run `sh ./install.sh writing-docs --host codex`.
+Replace `codex` with `claude`, `grok`, or `agy` to select another installed host.
+In WSL, run the command inside the distribution that contains the host CLI.
+
 Run `just install-agentic-docs codex` or `just install-agentic-docs claude` for the
 Agentic Docs plugin. Use `just install-agentic-docs agy` to register the MCP tools in
 Antigravity or `just install-agentic-docs grok` to register them in Grok.

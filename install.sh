@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# Accept "sh install.sh" from dash and ash. macOS ships a compatible Bash.
+if [ -z "${BASH_VERSION:-}" ]; then
+  exec bash "$0" "$@"
+fi
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -337,7 +341,7 @@ prewarm_plugin_env() {
   echo "instant ..."
   # Stream the download live (visible, blocking) AND capture it so we can report from
   # the actual `semantic_ready` result rather than the exit code (which is always 0).
-  warm_log="$(mktemp)"
+  warm_log="$(mktemp "${TMPDIR:-/tmp}/agentic-docs-warm.XXXXXX")"
   AGENTIC_DOCS_SEMANTIC_MODE=inproc uvx --from "$REPO_PACKAGE" agentic-docs warm 2>&1 | tee "$warm_log"
   warm_rc="${PIPESTATUS[0]}"
   if grep -q '"semantic_ready": true' "$warm_log"; then

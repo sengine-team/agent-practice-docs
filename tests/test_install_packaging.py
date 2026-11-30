@@ -947,7 +947,7 @@ def test_verify_codex_plugin_listing(
         r"^verify_codex_plugin\(\) \{\n.*?^\}$", installer, re.MULTILINE | re.DOTALL
     )
     assert verifier is not None
-    shell_options = installer.splitlines()[1]
+    shell_options = next(line for line in installer.splitlines() if line.startswith("set "))
     assert shell_options == "set -euo pipefail"
     header, plugin_row, _ = CODEX_PLUGIN_LIST_TEMPLATE.format(mode="local").rsplit("\n", 2)
     listing = (f"{header}\n" if marketplace else "") + (f"{plugin_row}\n" if plugin else "")
