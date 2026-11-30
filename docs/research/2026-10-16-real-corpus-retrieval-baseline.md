@@ -24,7 +24,12 @@ Level: C1
 
 Measure lexical and hybrid retrieval on this repository before testing model replacements. The first run shows that stale metadata changes target ordering substantially. Its draft labels cannot yet support a replacement decision.
 
-The paths in the current reports use the new project name. To reproduce these measurements or compare a file against a recorded checksum, use the [original reports, fixtures and runner](https://github.com/sengine-team/agentic-docs/tree/5115f3655f1967ff794d5ec4bcf763517746a8ed) with the frozen corpus commit below.
+The paths in the current reports use the new project name. To reproduce these measurements or compare a file against a recorded checksum, use the [original reports, fixtures and runner](https://github.com/sengine-team/agentic-docs/tree/5115f3655f1967ff794d5ec4bcf763517746a8ed) with the frozen corpus commit below. From a full clone, extract the exact input bytes into an empty directory with the following commands.
+
+```sh
+mkdir evidence-5115f36
+git archive 5115f3655f1967ff794d5ec4bcf763517746a8ed docs/research/data tests/fixtures | tar -x -C evidence-5115f36
+```
 
 ## Method
 

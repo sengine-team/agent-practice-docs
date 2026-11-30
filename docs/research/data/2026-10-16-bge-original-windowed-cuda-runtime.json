@@ -1,4 +1,9 @@
 {
+  "archive_source": {
+    "note": "Names and paths in this copy use the current project spelling. Recorded commands, IDs and checksums refer to the original capture.",
+    "original_url": "https://github.com/sengine-team/agentic-docs/blob/5115f3655f1967ff794d5ec4bcf763517746a8ed/docs/research/data/2026-10-16-bge-original-windowed-cuda-runtime.json",
+    "original_sha256": "a8b220d9593dba48c5ef75b63c1522ab6f7543e83ca65a34ac87e04b022479a6"
+  },
   "observed_at": "2026-10-16T22:27:04.571196+00:00",
   "source_commit_runner": "e3acf78",
   "source_sha256": {

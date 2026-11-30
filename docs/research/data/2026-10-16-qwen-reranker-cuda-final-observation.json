@@ -1,4 +1,9 @@
 {
+  "archive_source": {
+    "note": "Names and paths in this copy use the current project spelling. Recorded commands, IDs and checksums refer to the original capture.",
+    "original_url": "https://github.com/sengine-team/agentic-docs/blob/5115f3655f1967ff794d5ec4bcf763517746a8ed/docs/research/data/2026-10-16-qwen-reranker-cuda-final-observation.json",
+    "original_sha256": "6b02d8cbefdf97334d38ed48cad6ea915cf9241bf7e7f2ff4bbfb9b04e98f1e9"
+  },
   "timestamp": "2026-10-16T19:36:53.474313+00:00",
   "status": "measured",
   "report": "/mnt/work/projects/.agentic-docs-retrieval-eval/20261016-reviewed-pooled-6be18c0/bge-qwen-rerank-cuda-reviewed-pooled-6be18c0.json",

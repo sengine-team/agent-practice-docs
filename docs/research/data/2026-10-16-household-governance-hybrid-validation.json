@@ -1,4 +1,9 @@
 {
+  "archive_source": {
+    "note": "Names and paths in this copy use the current project spelling. Recorded commands, IDs and checksums refer to the original capture.",
+    "original_url": "https://github.com/sengine-team/agentic-docs/blob/5115f3655f1967ff794d5ec4bcf763517746a8ed/docs/research/data/2026-10-16-household-governance-hybrid-validation.json",
+    "original_sha256": "7c7d09c3061e3f7d6e6730b7efd3fc8edfb29303a9d996f31580d5d27be5ca8b"
+  },
   "observed_at_utc": "2026-10-16T20:16:45Z",
   "scope": {
     "source_repo": "/mnt/work/projects/household",

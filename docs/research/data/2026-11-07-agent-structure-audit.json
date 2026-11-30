@@ -1,4 +1,9 @@
 {
+  "archive_source": {
+    "note": "Names and paths in this copy use the current project spelling. Recorded commands, IDs and checksums refer to the original capture.",
+    "original_url": "https://github.com/sengine-team/agentic-docs/blob/5115f3655f1967ff794d5ec4bcf763517746a8ed/docs/research/data/2026-11-07-agent-structure-audit.json",
+    "original_sha256": "61496766f0d394510ae212ddc45e11d5de7fe3358aa2ad1bdfd538b183efff04"
+  },
   "date": "2026-11-07",
   "scope": [
     "/mnt/work/projects/*/agentic-docs.toml",

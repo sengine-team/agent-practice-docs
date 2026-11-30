@@ -1,4 +1,9 @@
 {
+  "archive_source": {
+    "note": "Names and paths in this copy use the current project spelling. Recorded commands, IDs and checksums refer to the original capture.",
+    "original_url": "https://github.com/sengine-team/agentic-docs/blob/5115f3655f1967ff794d5ec4bcf763517746a8ed/docs/research/data/2026-10-16-embeddinggemma-bf16-dense-cuda-qwen-rerank-reviewed-pooled-6be18c0.json",
+    "original_sha256": "4e3a9474b4a5a15d2b1ebc3191c736274b9545e10a6810a34d36b81f0e27a986"
+  },
   "artifact_verification": {
     "candidate": {
       "path": "/mnt/work/projects/agentic-docs/.agentic-docs/model-trial-tools/models/embeddinggemma-300m-bf16-dense.gguf",

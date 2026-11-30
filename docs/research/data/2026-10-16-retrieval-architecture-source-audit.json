@@ -1,4 +1,9 @@
 {
+  "archive_source": {
+    "note": "Names and paths in this copy use the current project spelling. Recorded commands, IDs and checksums refer to the original capture.",
+    "original_url": "https://github.com/sengine-team/agentic-docs/blob/5115f3655f1967ff794d5ec4bcf763517746a8ed/docs/research/data/2026-10-16-retrieval-architecture-source-audit.json",
+    "original_sha256": "1bc514233e0818e2ef4617cde3b84403855d534bf521688b0f60eaa78920b7b9"
+  },
   "observed_at_utc": "2026-10-16T22:14:30.138337+00:00",
   "source_commit": "f7fcd207d7f59ca622c27fe5b0e7068752b84827",
   "source_sha256": {

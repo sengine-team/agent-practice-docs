@@ -1,4 +1,9 @@
 {
+  "archive_source": {
+    "note": "Names and paths in this copy use the current project spelling. Recorded commands, IDs and checksums refer to the original capture.",
+    "original_url": "https://github.com/sengine-team/agentic-docs/blob/5115f3655f1967ff794d5ec4bcf763517746a8ed/docs/research/data/2026-10-16-installed-native-mutations-and-consumers.json",
+    "original_sha256": "14d6e2b430a4eb263b3a1fc4c363c6d9400fe1a7fcf05a44e57a497a9acf5c95"
+  },
   "observed_at": "2026-10-16T22:38:08.702554+00:00",
   "installed_version": "0.10.1",
   "installed_runtime": "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e",

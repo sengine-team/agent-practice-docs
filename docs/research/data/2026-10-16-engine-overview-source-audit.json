@@ -1,4 +1,9 @@
 {
+  "archive_source": {
+    "note": "Names and paths in this copy use the current project spelling. Recorded commands, IDs and checksums refer to the original capture.",
+    "original_url": "https://github.com/sengine-team/agentic-docs/blob/5115f3655f1967ff794d5ec4bcf763517746a8ed/docs/research/data/2026-10-16-engine-overview-source-audit.json",
+    "original_sha256": "745ead6d64671e994b4e153e9be72151ce7e06967bc2ae206cf81a18d490765a"
+  },
   "observed_at_utc": "2026-10-16T21:58:44.493087+00:00",
   "source_commit": "4c81c89f8578b666b301da6277455374aad06146",
   "scope": "Source architecture overview; doc-only corrections. Final serial gate, remaining detailed audits, model decisions and rollout are not completed by this audit.",

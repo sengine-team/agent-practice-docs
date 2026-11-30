@@ -1,4 +1,9 @@
 {
+  "archive_source": {
+    "note": "Names and paths in this copy use the current project spelling. Recorded commands, IDs and checksums refer to the original capture.",
+    "original_url": "https://github.com/sengine-team/agentic-docs/blob/5115f3655f1967ff794d5ec4bcf763517746a8ed/docs/research/data/2026-10-16-claude-plugin-only-verification.json",
+    "original_sha256": "348af9e4c707d51d7f1f90aeae66006b8a79adea7c802d66e1076c60f7b37bb4"
+  },
   "verified_at": "2026-10-16T17:41:29.580225+00:00",
   "client_version": "2.1.301 (Claude Code)",
   "plugin_id": "agentic-docs@agentic-docs-local",

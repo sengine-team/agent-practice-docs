@@ -1,4 +1,9 @@
 {
+  "archive_source": {
+    "note": "Names and paths in this copy use the current project spelling. Recorded commands, IDs and checksums refer to the original capture.",
+    "original_url": "https://github.com/sengine-team/agentic-docs/blob/5115f3655f1967ff794d5ec4bcf763517746a8ed/docs/research/data/2026-10-16-lifecycle-architecture-source-audit.json",
+    "original_sha256": "28ddf1b32e72b2a9929b1dc18d4432f126058c295209c67a486fa479ce9f421d"
+  },
   "source_commit": "998c3d54fec3bf33d0f7a2145dd51fc96b8b9ec5",
   "source_sha256": {
     "src/agentic_docs/scaffold_doc.py": "0c380ce0904c929ac0a7f52b54deef8ce07183640f0f3380acf84d1cb2cf35e7",

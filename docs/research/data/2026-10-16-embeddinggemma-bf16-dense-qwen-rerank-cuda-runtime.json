@@ -1,4 +1,9 @@
 {
+  "archive_source": {
+    "note": "Names and paths in this copy use the current project spelling. Recorded commands, IDs and checksums refer to the original capture.",
+    "original_url": "https://github.com/sengine-team/agentic-docs/blob/5115f3655f1967ff794d5ec4bcf763517746a8ed/docs/research/data/2026-10-16-embeddinggemma-bf16-dense-qwen-rerank-cuda-runtime.json",
+    "original_sha256": "413e495126c877de9e57a8d0787752372186c712569fa874c4e66717b378de53"
+  },
   "observed_at_utc": "2026-10-16T21:11:10.982135+00:00",
   "server_pid": 4013907,
   "server_session": 41616,

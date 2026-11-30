@@ -1,4 +1,9 @@
 {
+  "archive_source": {
+    "note": "Names and paths in this copy use the current project spelling. Recorded commands, IDs and checksums refer to the original capture.",
+    "original_url": "https://github.com/sengine-team/agentic-docs/blob/5115f3655f1967ff794d5ec4bcf763517746a8ed/docs/research/data/2026-10-16-cache-lock-connected-mcp.json",
+    "original_sha256": "07ea0cc4e778c521a5a0d52b64e295e3db50727f4d3153cf934709e1b6591821"
+  },
   "observed_at": "2026-10-16T16:30:15.981025+00:00",
   "status": "passed",
   "manifest": "/home/local-user/.claude/plugins/cache/agentic-docs-local/agentic-docs/0.10.1-local.local-desktop-20261012/.claude-plugin/plugin.json",

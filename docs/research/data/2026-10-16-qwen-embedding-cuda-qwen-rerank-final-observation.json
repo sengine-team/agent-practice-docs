@@ -1,4 +1,9 @@
 {
+  "archive_source": {
+    "note": "Names and paths in this copy use the current project spelling. Recorded commands, IDs and checksums refer to the original capture.",
+    "original_url": "https://github.com/sengine-team/agentic-docs/blob/5115f3655f1967ff794d5ec4bcf763517746a8ed/docs/research/data/2026-10-16-qwen-embedding-cuda-qwen-rerank-final-observation.json",
+    "original_sha256": "cf119aa22bcfd98d5cb7f5a526b2183524c14d2d2330532b6d8369c2f5c33be8"
+  },
   "timestamp": "2026-10-16T19:58:10.066111+00:00",
   "status": "measured",
   "query_count": 40,

@@ -1,4 +1,9 @@
 {
+  "archive_source": {
+    "note": "Names and paths in this copy use the current project spelling. Recorded commands, IDs and checksums refer to the original capture.",
+    "original_url": "https://github.com/sengine-team/agentic-docs/blob/5115f3655f1967ff794d5ec4bcf763517746a8ed/docs/research/data/2026-10-16-packaged-offrepo-memory-acceptance.json",
+    "original_sha256": "5e0087e96d2d861f145105d88ace55037f60599a93dd7d4c59efa0694dccb8e7"
+  },
   "observed_at": "2026-10-16T23:26:54.171295+00:00",
   "source_commit": "222b18e",
   "master_merge_commit": "1816b4df0be26387ae4f2e8beb6c7f1a90ef54f0",

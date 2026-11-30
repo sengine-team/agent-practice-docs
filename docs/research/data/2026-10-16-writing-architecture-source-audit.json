@@ -1,4 +1,9 @@
 {
+  "archive_source": {
+    "note": "Names and paths in this copy use the current project spelling. Recorded commands, IDs and checksums refer to the original capture.",
+    "original_url": "https://github.com/sengine-team/agentic-docs/blob/5115f3655f1967ff794d5ec4bcf763517746a8ed/docs/research/data/2026-10-16-writing-architecture-source-audit.json",
+    "original_sha256": "e937a5c74f8ad4e0c1746fdef57cbe8acc9abaf12a5a6278179bf627f164f051"
+  },
   "source_commit": "93f29ffa859f8e571ecb92dad704e1e8b28b7dc7",
   "parser_observations": {
     "opening_whitespace": 1,

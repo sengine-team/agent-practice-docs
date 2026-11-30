@@ -1,4 +1,9 @@
 {
+  "archive_source": {
+    "note": "Names and paths in this copy use the current project spelling. Recorded commands, IDs and checksums refer to the original capture.",
+    "original_url": "https://github.com/sengine-team/agentic-docs/blob/5115f3655f1967ff794d5ec4bcf763517746a8ed/docs/research/data/2026-10-16-qwen-embedding-cuda-qwen-rerank-reviewed-pooled-6be18c0.json",
+    "original_sha256": "39496036b9824f98ffd15e2d003082404c65e6723e6418d9c0ca6f9b4608d747"
+  },
   "artifact_verification": {
     "candidate": {
       "path": "/mnt/work/projects/agentic-docs/.agentic-docs/model-trial-tools/models/qwen3-embedding-0.6b-f16.gguf",

@@ -1,4 +1,9 @@
 {
+  "archive_source": {
+    "note": "Names and paths in this copy use the current project spelling. Recorded commands, IDs and checksums refer to the original capture.",
+    "original_url": "https://github.com/sengine-team/agentic-docs/blob/5115f3655f1967ff794d5ec4bcf763517746a8ed/docs/research/data/2026-10-16-host-cache-prune-mcp-restart.json",
+    "original_sha256": "4d0010b6c4dae5100a2ec50c29fc8b1c7d11c8281a47507f4b4e8b9456db5563"
+  },
   "status": "passed",
   "manifest": "/home/local-user/.claude/plugins/cache/agentic-docs-local/agentic-docs/0.10.1-local.local-desktop-20261012/.claude-plugin/plugin.json",
   "command": "/home/local-user/.local/bin/agentic-docs-mcp",

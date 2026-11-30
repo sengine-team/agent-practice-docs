@@ -1,4 +1,9 @@
 {
+  "archive_source": {
+    "note": "Names and paths in this copy use the current project spelling. Recorded commands, IDs and checksums refer to the original capture.",
+    "original_url": "https://github.com/sengine-team/agentic-docs/blob/5115f3655f1967ff794d5ec4bcf763517746a8ed/docs/research/data/2026-10-16-qwen-reranker-cuda-runtime.json",
+    "original_sha256": "57ef1b7fabab2c87a9b1954aca7a8c4a6d924e038c706428e663c37db2a2049f"
+  },
   "observed_at": "2026-10-16T19:33:21.406269+00:00",
   "server_pid": 2986297,
   "command": [

@@ -1,4 +1,9 @@
 {
+  "archive_source": {
+    "note": "Names and paths in this copy use the current project spelling. Recorded commands, IDs and checksums refer to the original capture.",
+    "original_url": "https://github.com/sengine-team/agentic-docs/blob/5115f3655f1967ff794d5ec4bcf763517746a8ed/docs/research/data/2026-10-16-runtime-installation-footprint.json",
+    "original_sha256": "776e22bdac01adfe3d88cff63066822c0197f0f93989d28f2791de55b355ede4"
+  },
   "observed_at": "2026-10-16T23:05:44.381780+00:00",
   "method": "Read-only installed distribution RECORD stat sums, per-distribution unique inodes, and GNU du -sx; no installation/download/inference performed.",
   "packages": [

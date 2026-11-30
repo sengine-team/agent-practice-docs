@@ -1,4 +1,9 @@
 {
+  "archive_source": {
+    "note": "Names and paths in this copy use the current project spelling. Recorded commands, IDs and checksums refer to the original capture.",
+    "original_url": "https://github.com/sengine-team/agentic-docs/blob/5115f3655f1967ff794d5ec4bcf763517746a8ed/docs/research/data/2026-10-16-retrieval-query-vectors-reviewed-pooled-6be18c0.json",
+    "original_sha256": "0f712c170e63f320c9da8f10ebe2639ca7e712aa3e7a2f3e8c1225f48155383a"
+  },
   "identity": {
     "dimensions": 1024,
     "model_id": "BAAI/bge-m3",

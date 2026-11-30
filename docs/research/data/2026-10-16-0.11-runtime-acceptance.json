@@ -1,4 +1,9 @@
 {
+  "archive_source": {
+    "note": "Names and paths in this copy use the current project spelling. Recorded commands, IDs and checksums refer to the original capture.",
+    "original_url": "https://github.com/sengine-team/agentic-docs/blob/5115f3655f1967ff794d5ec4bcf763517746a8ed/docs/research/data/2026-10-16-0.11-runtime-acceptance.json",
+    "original_sha256": "c85b9347fcc4f76775113962644240c7662ddb9b5a8fd83d162ef731de35a379"
+  },
   "schema_version": 1,
   "captured_at": "2026-10-17T00:05:15Z",
   "initial_rollout_snapshot": {

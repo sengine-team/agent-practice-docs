@@ -1,4 +1,9 @@
 {
+  "archive_source": {
+    "note": "Names and paths in this copy use the current project spelling. Recorded commands, IDs and checksums refer to the original capture.",
+    "original_url": "https://github.com/sengine-team/agentic-docs/blob/5115f3655f1967ff794d5ec4bcf763517746a8ed/docs/research/data/2026-10-16-embeddinggemma-bf16-dense-cuda-runtime.json",
+    "original_sha256": "9c868b8c042e87b5b7e45bc3639b92a2036403bcadf5f0c6631223f528bbda2b"
+  },
   "observed_at_utc": "2026-10-16T21:10:17.868897+00:00",
   "server_pid": 4008213,
   "server_session": 8122,

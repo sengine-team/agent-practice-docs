@@ -1,4 +1,9 @@
 {
+  "archive_source": {
+    "note": "Names and paths in this copy use the current project spelling. Recorded commands, IDs and checksums refer to the original capture.",
+    "original_url": "https://github.com/sengine-team/agentic-docs/blob/5115f3655f1967ff794d5ec4bcf763517746a8ed/docs/research/data/2026-10-16-qwen-embedding-cuda-final-observation.json",
+    "original_sha256": "16444f8ca81f940ce65c3c8c4cfd377f6b388b72c008c4cafc003be54b1fdaa4"
+  },
   "timestamp": "2026-10-16T19:46:44.384006+00:00",
   "status": "measured",
   "query_count": 40,

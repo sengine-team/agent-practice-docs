@@ -1,4 +1,9 @@
 {
+  "archive_source": {
+    "note": "Names and paths in this copy use the current project spelling. Recorded commands, IDs and checksums refer to the original capture.",
+    "original_url": "https://github.com/sengine-team/agentic-docs/blob/5115f3655f1967ff794d5ec4bcf763517746a8ed/docs/research/data/2026-10-16-retrieval-baseline-6be18c0.json",
+    "original_sha256": "c94812db58e69640c26426b6706cae1b3a353d18ef4fb2f0408435c48e8f3ef4"
+  },
   "configuration": {
     "path": "/mnt/work/projects/agentic-docs/agentic-docs.toml",
     "sha256": "cdbabedc5fc1dc039cf5477de0bff18131f37fe708631c7b3125d191c61103e5"

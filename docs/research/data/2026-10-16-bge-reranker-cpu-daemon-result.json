@@ -1,4 +1,9 @@
 {
+  "archive_source": {
+    "note": "Names and paths in this copy use the current project spelling. Recorded commands, IDs and checksums refer to the original capture.",
+    "original_url": "https://github.com/sengine-team/agentic-docs/blob/5115f3655f1967ff794d5ec4bcf763517746a8ed/docs/research/data/2026-10-16-bge-reranker-cpu-daemon-result.json",
+    "original_sha256": "69f5366a6ae628c4d84bb0306afe52d8ed64de097bc68c3097066e61e0a46b36"
+  },
   "observed_at": "2026-10-16T23:12:34.976893+00:00",
   "scope": "Two short invented pairs through actual experimental reranker daemon; not corpus quality, controlled timing or accepted conversion.",
   "torch_available": false,

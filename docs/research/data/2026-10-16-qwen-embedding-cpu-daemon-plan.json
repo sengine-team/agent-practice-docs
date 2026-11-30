@@ -1,4 +1,9 @@
 {
+  "archive_source": {
+    "note": "Names and paths in this copy use the current project spelling. Recorded commands, IDs and checksums refer to the original capture.",
+    "original_url": "https://github.com/sengine-team/agentic-docs/blob/5115f3655f1967ff794d5ec4bcf763517746a8ed/docs/research/data/2026-10-16-qwen-embedding-cpu-daemon-plan.json",
+    "original_sha256": "ecfb0b63a7a9161b5b4516a2dedf9eb6737005369c31369cd141441b290f6812"
+  },
   "source_commit_before_fix": "298c1fe",
   "probe": "CPU Qwen embedding through experimental Agentic Docs daemon",
   "python": "/home/local-user/.local/share/uv/python/cpython-3.13.14-linux-x86_64-gnu/bin/python3.13",

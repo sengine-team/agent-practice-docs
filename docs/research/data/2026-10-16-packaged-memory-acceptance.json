@@ -1,4 +1,9 @@
 {
+  "archive_source": {
+    "note": "Names and paths in this copy use the current project spelling. Recorded commands, IDs and checksums refer to the original capture.",
+    "original_url": "https://github.com/sengine-team/agentic-docs/blob/5115f3655f1967ff794d5ec4bcf763517746a8ed/docs/research/data/2026-10-16-packaged-memory-acceptance.json",
+    "original_sha256": "9e3849d4b79aee3e32f0467f463966ebaf4c32451ea5b2f7498531e4bbd15f0b"
+  },
   "observed_at_utc": "2026-10-16T21:03:22.721070+00:00",
   "source_commit": "f9ec366014ffa95962ce5d91173d7c560aedaa51",
   "wheel_sha256": "5d884179e33c1932b576ea4f4ed86e7f696096987396c4cec7ff4d2dea6c068b",

@@ -1,4 +1,9 @@
 {
+  "archive_source": {
+    "note": "Names and paths in this copy use the current project spelling. Recorded commands, IDs and checksums refer to the original capture.",
+    "original_url": "https://github.com/sengine-team/agentic-docs/blob/5115f3655f1967ff794d5ec4bcf763517746a8ed/docs/research/data/2026-10-16-retrieval-diagnostics-reviewed-pooled-6be18c0.json",
+    "original_sha256": "4e135a8337e6bb4b2c61927d7467072b215d8dc84c392ecdd32c4f5cf98212aa"
+  },
   "baseline_report_sha256": "34e43e256ed282d8f53448ead8915e1682eee18511ab64aa5c520f9cbc79a556",
   "inputs": {
     "baseline_report_sha256": "34e43e256ed282d8f53448ead8915e1682eee18511ab64aa5c520f9cbc79a556",

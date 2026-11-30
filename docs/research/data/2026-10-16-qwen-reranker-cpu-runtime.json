@@ -1,4 +1,9 @@
 {
+  "archive_source": {
+    "note": "Names and paths in this copy use the current project spelling. Recorded commands, IDs and checksums refer to the original capture.",
+    "original_url": "https://github.com/sengine-team/agentic-docs/blob/5115f3655f1967ff794d5ec4bcf763517746a8ed/docs/research/data/2026-10-16-qwen-reranker-cpu-runtime.json",
+    "original_sha256": "2a6b2433fd332cca6b535b488e95b7cd4ee7b5370b7cf1014419a9d65b5fdac2"
+  },
   "observed_at": "2026-10-16T15:36:46.205876+00:00",
   "server_pid": 4098927,
   "command": [

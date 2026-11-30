@@ -1,4 +1,9 @@
 {
+  "archive_source": {
+    "note": "Names and paths in this copy use the current project spelling. Recorded commands, IDs and checksums refer to the original capture.",
+    "original_url": "https://github.com/sengine-team/agentic-docs/blob/5115f3655f1967ff794d5ec4bcf763517746a8ed/docs/research/data/2026-10-16-qwen-embedding-cuda-runtime.json",
+    "original_sha256": "9f12ef1d1f2be9e4566b5e495e0e660d4054358d0ac45ee1b9af341248ce93f8"
+  },
   "observed_at": "2026-10-16T19:45:16.155649+00:00",
   "server_pid": 3088277,
   "server_session": 81095,

@@ -1,4 +1,9 @@
 {
+  "archive_source": {
+    "note": "Names and paths in this copy use the current project spelling. Recorded commands, IDs and checksums refer to the original capture.",
+    "original_url": "https://github.com/sengine-team/agentic-docs/blob/5115f3655f1967ff794d5ec4bcf763517746a8ed/docs/research/data/2026-10-16-discovery-architecture-source-audit.json",
+    "original_sha256": "3e3b4c3441f01080f167e936583115fe9c4b18d6d06f0d9bd6003dd79a55de24"
+  },
   "observed_at_utc": "2026-10-16T21:48:10.300068+00:00",
   "source_commit": "cdadc1f3ba3f56c6e160d3a457e2a020f5f937dc",
   "untracked_policy_probe": {

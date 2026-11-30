@@ -1,4 +1,9 @@
 {
+  "archive_source": {
+    "note": "Names and paths in this copy use the current project spelling. Recorded commands, IDs and checksums refer to the original capture.",
+    "original_url": "https://github.com/sengine-team/agentic-docs/blob/5115f3655f1967ff794d5ec4bcf763517746a8ed/docs/research/data/2026-10-16-retrieval-diagnostics-6be18c0.json",
+    "original_sha256": "37060a41aabc18e588b658237ec5d22ec2570837e22f894e08084eaf2b31b2bb"
+  },
   "baseline_report": "/mnt/work/projects/.agentic-docs-retrieval-eval/20261016/lexical-hybrid-6be18c0.json",
   "baseline_report_sha256": "c94812db58e69640c26426b6706cae1b3a353d18ef4fb2f0408435c48e8f3ef4",
   "provisional": true,

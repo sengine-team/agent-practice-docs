@@ -1,4 +1,9 @@
 {
+  "archive_source": {
+    "note": "Names and paths in this copy use the current project spelling. Recorded commands, IDs and checksums refer to the original capture.",
+    "original_url": "https://github.com/sengine-team/agentic-docs/blob/5115f3655f1967ff794d5ec4bcf763517746a8ed/docs/research/data/2026-10-16-embeddinggemma-bf16-dense-cuda-reference-plan.json",
+    "original_sha256": "642620170caa23acffdaceb98d943658f757bedbbdcc607e2108a9d1c1613fb0"
+  },
   "source": "https://huggingface.co/google/embeddinggemma-300m",
   "source_example": "Sentence Transformers Usage query and four documents",
   "query": "Which planet is known as the Red Planet?",

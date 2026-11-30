@@ -1,4 +1,9 @@
 {
+  "archive_source": {
+    "note": "Names and paths in this copy use the current project spelling. Recorded commands, IDs and checksums refer to the original capture.",
+    "original_url": "https://github.com/sengine-team/agentic-docs/blob/5115f3655f1967ff794d5ec4bcf763517746a8ed/docs/research/data/2026-10-16-paired-cpu-installation-footprint.json",
+    "original_sha256": "4cd7fc3762dc78cce6d77c9bfe963a4e0cd43e4422696653eedaa1c5ed7c075f"
+  },
   "observed_at": "2026-10-16T23:18:50.096996+00:00",
   "uv_version": "uv 0.11.26 (x86_64-unknown-linux-gnu)",
   "wheel_sha256": "8c1634aab2a4159f0f020a3f34c31227ae48d1fb3e48f4aaa366de0809d6bd57",

@@ -1,4 +1,9 @@
 {
+  "archive_source": {
+    "note": "Names and paths in this copy use the current project spelling. Recorded commands, IDs and checksums refer to the original capture.",
+    "original_url": "https://github.com/sengine-team/agentic-docs/blob/5115f3655f1967ff794d5ec4bcf763517746a8ed/docs/research/data/2026-10-16-embeddinggemma-bf16-dense-batch512-failure.json",
+    "original_sha256": "fc15b66209a5c248ea2e9cab0aa20bc33dca61ca4459b85db8341998d15b4ddd"
+  },
   "observed_at_utc": "2026-10-16T21:09:54.046825+00:00",
   "status": "failed before corpus report",
   "server_pid": 3998948,

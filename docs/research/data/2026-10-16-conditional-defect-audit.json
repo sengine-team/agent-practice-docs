@@ -1,4 +1,9 @@
 {
+  "archive_source": {
+    "note": "Names and paths in this copy use the current project spelling. Recorded commands, IDs and checksums refer to the original capture.",
+    "original_url": "https://github.com/sengine-team/agentic-docs/blob/5115f3655f1967ff794d5ec4bcf763517746a8ed/docs/research/data/2026-10-16-conditional-defect-audit.json",
+    "original_sha256": "c76b301b252531de4f490dd72eab022903a88e0533526b89e38a46d55d287dd8"
+  },
   "source_commit": "cdf8bf56aa01c8834286573225f29f6ac0b35233",
   "scope": "current configured discovery roots/includes/excludes; no external repository corpus",
   "discovered_markdown_files": 42,

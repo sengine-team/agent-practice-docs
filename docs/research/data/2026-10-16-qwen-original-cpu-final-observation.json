@@ -1,4 +1,9 @@
 {
+  "archive_source": {
+    "note": "Names and paths in this copy use the current project spelling. Recorded commands, IDs and checksums refer to the original capture.",
+    "original_url": "https://github.com/sengine-team/agentic-docs/blob/5115f3655f1967ff794d5ec4bcf763517746a8ed/docs/research/data/2026-10-16-qwen-original-cpu-final-observation.json",
+    "original_sha256": "2b5ed52852daf7010fcb73e4640a5908de6dd4c81a8b669600ec13ed0c9f6683"
+  },
   "observed_at": "2026-10-16T22:50:17.940431+00:00",
   "runner_session": 39012,
   "runner_exit_code": 0,
