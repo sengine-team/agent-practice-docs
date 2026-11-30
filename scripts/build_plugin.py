@@ -22,6 +22,7 @@ PLUGIN_NAME = "agentic-docs"
 PACKAGE_NAME = "agentic-docs"
 DISTRIBUTIONS = (PACKAGE_NAME,)
 DEFAULT_REPO_URL = "https://github.com/sengine-team/agentic-docs"
+RELEASE_PIN_PATH = ROOT / "release-pin.txt"
 # Where an owner container publishes the base (torch-free) wheel that client
 # containers install from. Client containers cannot reach the private repo, so
 # they install the wheel from this shared directory and its base deps from
@@ -104,7 +105,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     target = args.target or ROOT / "dist" / f"{args.host}-{args.mode}"
-    repo_ref = args.repo_ref or f"v{_project_version()}"
+    repo_ref = args.repo_ref or _release_pin()
     build_plugin(
         host=args.host,
         mode=args.mode,
@@ -434,6 +435,12 @@ def _project_version() -> str:
     if not isinstance(version, str):
         raise TypeError("project.version must be a string")
     return version
+
+
+def _release_pin() -> str:
+    repo_ref = RELEASE_PIN_PATH.read_text(encoding="utf-8").strip()
+    _validate_repo_ref_shape(repo_ref)
+    return repo_ref
 
 
 def _local_cachebuster() -> str:

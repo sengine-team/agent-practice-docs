@@ -21,7 +21,10 @@ PLUGIN_VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf
     "version"
 ]
 PUBLISHED_PLUGIN_VERSION = PLUGIN_VERSION
-SEMANTIC_UVX_FROM = f"agentic-docs[semantic] @ git+https://github.com/sengine-team/agentic-docs@v{PUBLISHED_PLUGIN_VERSION}"
+RELEASE_PIN = (ROOT / "release-pin.txt").read_text(encoding="utf-8").strip()
+SEMANTIC_UVX_FROM = (
+    f"agentic-docs[semantic] @ git+https://github.com/sengine-team/agentic-docs@{RELEASE_PIN}"
+)
 SEMANTIC_MCP_ARGS = ["--python", "3.13", "--from", SEMANTIC_UVX_FROM, "agentic-docs", "mcp"]
 MCP_STARTUP_TIMEOUT_SEC = 600
 MCP_TOOL_TIMEOUT_SEC = 600
@@ -110,6 +113,25 @@ def test_claude_plugin_manifest_uses_published_semantic_uvx_target() -> None:
     assert server["tool_timeout_sec"] == MCP_TOOL_TIMEOUT_SEC
     assert "cwd" not in server
     assert ".venv" not in json.dumps(server)
+
+
+def test_default_repo_plugin_uses_the_release_pin(tmp_path: Path) -> None:
+    target = tmp_path / "codex-repo"
+
+    assert build_plugin.main(["--host", "codex", "--mode", "repo", "--target", str(target)]) == 0
+
+    manifest = load_json_object(
+        target / "plugins" / "agentic-docs" / ".codex-plugin" / "plugin.json"
+    )
+    server = json_object(json_object(manifest["mcpServers"])["agentic-docs"])
+    assert server["args"] == [
+        "--python",
+        "3.13",
+        "--from",
+        SEMANTIC_UVX_FROM,
+        "agentic-docs",
+        "mcp",
+    ]
 
 
 @pytest.mark.parametrize(

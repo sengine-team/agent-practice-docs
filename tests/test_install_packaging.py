@@ -20,6 +20,7 @@ PROJECT_VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="ut
 ]
 MCP_STARTUP_TIMEOUT_SEC = 600
 MCP_TOOL_TIMEOUT_SEC = 600
+RELEASE_PIN = (ROOT / "release-pin.txt").read_text(encoding="utf-8").strip()
 
 
 def _expected_local_entry_point() -> Path:
@@ -135,6 +136,18 @@ def test_install_script_supports_dry_run_for_repo_and_local_modes() -> None:
     )
     assert "cd " in local.stdout
     assert "uv tool install --force --reinstall --editable" in local.stdout
+
+
+def test_install_script_defaults_to_the_release_pin() -> None:
+    result = subprocess.run(
+        [str(ROOT / "install.sh"), "repo", "--host", "none", "--dry-run", "--skip-ref-check"],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    assert f"git+https://github.com/sengine-team/agentic-docs@{RELEASE_PIN}" in result.stdout
 
 
 @pytest.mark.parametrize(
@@ -405,6 +418,53 @@ def test_install_script_dry_run_validates_repo_ref_by_default(tmp_path: Path) ->
     assert result.returncode == 1
     assert "Repo-pinned ref 'v9.9.9' was not found" in result.stderr
     assert "uv tool install" not in result.stdout
+
+
+def _two_commit_remote(tmp_path: Path) -> tuple[Path, str]:
+    source = tmp_path / "source"
+    remote = tmp_path / "remote.git"
+    source.mkdir()
+    subprocess.run(["git", "init", "-q", str(source)], check=True)
+    subprocess.run(["git", "-C", str(source), "config", "user.name", "Test User"], check=True)
+    subprocess.run(
+        ["git", "-C", str(source), "config", "user.email", "test@example.invalid"], check=True
+    )
+    tracked_file = source / "tracked.txt"
+    tracked_file.write_text("first\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(source), "add", "tracked.txt"], check=True)
+    subprocess.run(["git", "-C", str(source), "commit", "-qm", "first"], check=True)
+    first_commit = subprocess.run(
+        ["git", "-C", str(source), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    tracked_file.write_text("second\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(source), "commit", "-am", "second", "-q"], check=True)
+    subprocess.run(["git", "init", "--bare", "-q", str(remote)], check=True)
+    subprocess.run(["git", "-C", str(source), "remote", "add", "origin", str(remote)], check=True)
+    subprocess.run(["git", "-C", str(source), "push", "-q", "origin", "HEAD:main"], check=True)
+    return remote, first_commit
+
+
+def test_install_script_validates_reachable_non_tip_full_sha(tmp_path: Path) -> None:
+    remote, first_commit = _two_commit_remote(tmp_path)
+    env = {
+        **os.environ,
+        "AGENTIC_DOCS_REPO_URL": remote.as_uri(),
+        "AGENTIC_DOCS_REPO_REF": first_commit,
+    }
+
+    result = subprocess.run(
+        [str(ROOT / "install.sh"), "repo", "--host", "none", "--dry-run"],
+        cwd=ROOT,
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    assert f"@{first_commit}" in result.stdout
 
 
 def test_install_script_rejects_branch_repo_ref_before_network() -> None:

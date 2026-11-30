@@ -3,7 +3,8 @@ LOG := .ci-ai.log
 VERSION := $(shell sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -1)
 DISTRIBUTION := $(shell sed -n 's/^name = "\(.*\)"/\1/p' pyproject.toml | head -1)
 ARCHIVE_NAME := $(subst -,_,$(DISTRIBUTION))-$(VERSION)
-AGENTIC_DOCS_REPO_REF ?= v$(VERSION)
+RELEASE_REF := $(shell tr -d '\r\n' < release-pin.txt)
+AGENTIC_DOCS_REPO_REF ?= $(RELEASE_REF)
 AGENTIC_DOCS_REPO_URL ?= https://github.com/sengine-team/agentic-docs
 # Where staged marketplace artifacts are written. One setting for install.sh, these
 # build targets and the validator, so a build never overwrites the marketplace root a

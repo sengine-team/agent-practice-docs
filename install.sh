@@ -39,7 +39,7 @@ Options:
                         manifest now launches the installed Agentic Docs entry point
                         directly. Skipping CLI install preserves shared-devtools'
                         hash-verified wheel installation.
-  --ref REF             Repo semver tag or full commit SHA (default: v<pyproject version>).
+  --ref REF             Repo semver tag or full commit SHA (default: release-pin.txt).
   --repo-url URL        Repo URL for repo-pinned installs.
   --distribution NAME   Package for repo or client mode. Must be agentic-docs.
   --wheel-dir DIR       Shared dir holding the published base wheel (client mode).
@@ -79,13 +79,14 @@ EOF
 
 PROJECT_VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' "$ROOT/pyproject.toml" | head -1)"
 PROJECT_DISTRIBUTION="$(sed -n 's/^name = "\(.*\)"/\1/p' "$ROOT/pyproject.toml" | head -1)"
+DEFAULT_REPO_REF="$(tr -d '\r\n' < "$ROOT/release-pin.txt")"
 MODE="${AGENTIC_DOCS_INSTALL_MODE:-repo}"
 HOST="${AGENTIC_DOCS_INSTALL_HOST:-auto}"
 SKIP_CLI=0
 DRY_RUN=0
 SKIP_REF_CHECK=0
 AGENTIC_DOCS_REPO_URL="${AGENTIC_DOCS_REPO_URL:-https://github.com/sengine-team/agentic-docs}"
-AGENTIC_DOCS_REPO_REF="${AGENTIC_DOCS_REPO_REF:-v$PROJECT_VERSION}"
+AGENTIC_DOCS_REPO_REF="${AGENTIC_DOCS_REPO_REF:-$DEFAULT_REPO_REF}"
 DISTRIBUTION="${AGENTIC_DOCS_DISTRIBUTION:-}"
 WHEEL_VERSION="${AGENTIC_DOCS_WHEEL_VERSION:-$PROJECT_VERSION}"
 AGENTIC_DOCS_WHEEL_DIR="${AGENTIC_DOCS_WHEEL_DIR:-/cache/shared-ai/agentic-docs-dist}"
@@ -552,9 +553,25 @@ validate_repo_ref() {
     "refs/tags/$AGENTIC_DOCS_REPO_REF" >/dev/null 2>&1; then
     return
   fi
-  if printf '%s' "$AGENTIC_DOCS_REPO_REF" | grep -Eq '^[0-9a-fA-F]{40}$' \
-    && git ls-remote "$repo_url" | grep -Eiq "^${AGENTIC_DOCS_REPO_REF}[0-9a-fA-F]*[[:space:]]"; then
-    return
+  if printf '%s' "$AGENTIC_DOCS_REPO_REF" | grep -Eq '^[0-9a-fA-F]{40}$'; then
+    if git ls-remote "$repo_url" | grep -Eiq "^${AGENTIC_DOCS_REPO_REF}[0-9a-fA-F]*[[:space:]]"; then
+      return
+    fi
+    temp_git_dir="$(mktemp -d "${TMPDIR:-/tmp}/agentic-docs-ref.XXXXXX")" || {
+      echo "Could not create a temporary repository to validate '$AGENTIC_DOCS_REPO_REF'." >&2
+      exit 1
+    }
+    if git init --bare --quiet "$temp_git_dir" \
+      && git -C "$temp_git_dir" fetch --quiet --depth=1 --no-tags "$repo_url" "$AGENTIC_DOCS_REPO_REF"; then
+      fetched_ref="$(git -C "$temp_git_dir" rev-parse FETCH_HEAD)"
+      rm -rf "$temp_git_dir"
+      if [ "$(printf '%s' "$fetched_ref" | tr '[:upper:]' '[:lower:]')" = \
+        "$(printf '%s' "$AGENTIC_DOCS_REPO_REF" | tr '[:upper:]' '[:lower:]')" ]; then
+        return
+      fi
+    else
+      rm -rf "$temp_git_dir"
+    fi
   fi
   echo "Repo-pinned ref '$AGENTIC_DOCS_REPO_REF' was not found in $repo_url." >&2
   echo "Publish that tag/ref first, or pass --ref/AGENTIC_DOCS_REPO_REF for an existing ref." >&2
