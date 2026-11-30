@@ -20,6 +20,7 @@ def install(host: str, profile: Path) -> subprocess.CompletedProcess[str]:
         cwd=profile,
         env={
             "HOME": str(profile),
+            "TMPDIR": str(profile),
             "CODEX_HOME": str(profile / "codex home"),
             "PATH": os.pathsep.join((str(profile), "/usr/bin", "/bin")),
         },
