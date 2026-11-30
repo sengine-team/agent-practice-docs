@@ -202,16 +202,16 @@ make install
 
 Repo-pinned installs use refs that already exist on the remote. The installer
 validates the ref before installing. The default release pin is
-`b5f77a07454323435d782d7e7d6edc8a88a92dd0`.
+`a6b1bd6eb271cf068db00e78ba022b8788e27ef6`.
 
 ```bash
-make install-repo AGENTIC_DOCS_REPO_REF=b5f77a07454323435d782d7e7d6edc8a88a92dd0
+make install-repo AGENTIC_DOCS_REPO_REF=a6b1bd6eb271cf068db00e78ba022b8788e27ef6
 ```
 
 Verify a changed pin without installing anything.
 
 ```bash
-make repo-ref-check AGENTIC_DOCS_REPO_REF=b5f77a07454323435d782d7e7d6edc8a88a92dd0
+make repo-ref-check AGENTIC_DOCS_REPO_REF=a6b1bd6eb271cf068db00e78ba022b8788e27ef6
 ```
 
 Both targets delegate to `./install.sh`. The shell installer defaults to
@@ -226,8 +226,8 @@ Use `AGENTIC_DOCS_REPO_REF` to pin a different published semver tag or full
 40-character commit SHA.
 
 ```bash
-make install-repo AGENTIC_DOCS_REPO_REF=b5f77a07454323435d782d7e7d6edc8a88a92dd0
-./install.sh repo --ref b5f77a07454323435d782d7e7d6edc8a88a92dd0
+make install-repo AGENTIC_DOCS_REPO_REF=a6b1bd6eb271cf068db00e78ba022b8788e27ef6
+./install.sh repo --ref a6b1bd6eb271cf068db00e78ba022b8788e27ef6
 ```
 
 Use `./install.sh repo --dry-run --skip-ref-check` only for offline command
@@ -251,19 +251,19 @@ Use host-specific targets when you do not want auto-detection.
 
 ```bash
 make install-codex-plugin-local
-make install-claude-plugin-repo AGENTIC_DOCS_REPO_REF=b5f77a07454323435d782d7e7d6edc8a88a92dd0
+make install-claude-plugin-repo AGENTIC_DOCS_REPO_REF=a6b1bd6eb271cf068db00e78ba022b8788e27ef6
 ```
 
 Run the CLI once with `uvx` without installing a tool.
 
 ```bash
-uvx --from "agentic-docs[semantic] @ git+https://github.com/sengine-team/agentic-docs@b5f77a07454323435d782d7e7d6edc8a88a92dd0" agentic-docs --help
+uvx --from "agentic-docs[semantic] @ git+https://github.com/sengine-team/agentic-docs@a6b1bd6eb271cf068db00e78ba022b8788e27ef6" agentic-docs --help
 ```
 
 Run the MCP server the same way.
 
 ```bash
-uvx --from "agentic-docs[semantic] @ git+https://github.com/sengine-team/agentic-docs@b5f77a07454323435d782d7e7d6edc8a88a92dd0" agentic-docs mcp
+uvx --from "agentic-docs[semantic] @ git+https://github.com/sengine-team/agentic-docs@a6b1bd6eb271cf068db00e78ba022b8788e27ef6" agentic-docs mcp
 ```
 
 Use `make install-cli-local` when you only need the local semantic CLI.
@@ -423,7 +423,7 @@ Install the `[semantic]` extra to run keyword and vector search together.
 ```bash
 uv sync --extra semantic
 # or for end users:
-uvx --from "agentic-docs[semantic] @ git+https://github.com/sengine-team/agentic-docs@b5f77a07454323435d782d7e7d6edc8a88a92dd0" agentic-docs search "graph indexer"
+uvx --from "agentic-docs[semantic] @ git+https://github.com/sengine-team/agentic-docs@a6b1bd6eb271cf068db00e78ba022b8788e27ef6" agentic-docs search "graph indexer"
 ```
 
 A semantic encoder adds vector matches to Agentic Docs's keyword search.

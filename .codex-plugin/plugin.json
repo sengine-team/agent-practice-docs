@@ -22,7 +22,7 @@
         "--python",
         "3.13",
         "--from",
-        "agentic-docs[semantic] @ git+https://github.com/sengine-team/agentic-docs@b5f77a07454323435d782d7e7d6edc8a88a92dd0",
+        "agentic-docs[semantic] @ git+https://github.com/sengine-team/agentic-docs@a6b1bd6eb271cf068db00e78ba022b8788e27ef6",
         "agentic-docs",
         "mcp"
       ],
