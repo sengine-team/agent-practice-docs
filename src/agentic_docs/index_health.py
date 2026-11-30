@@ -20,8 +20,8 @@ from agentic_docs.db_baseline import DbBaseline, read_db_baseline
 from agentic_docs.discover import (  # type: ignore[reportPrivateUsage]
     IGNORE_MARKER,
     _git_listed,
-    _normalize_patterns,
     classify_doc_candidate,
+    normalize_patterns,
 )
 from agentic_docs.infer import git_mtime, infer_attrs
 from agentic_docs.issues import IssueSeverity
@@ -397,13 +397,13 @@ def _safe_discover_docs(
     exclude: list[str] | None,
     include_untracked: bool = False,
 ) -> _DiscoveryResult:
-    include_patterns = _normalize_patterns(
+    include_patterns = normalize_patterns(
         include if include is not None else ["**/*.md"], "include"
     )
     if not include_patterns:
         return _DiscoveryResult(paths=())
 
-    exclude_patterns = _normalize_patterns(exclude or [], "exclude")
+    exclude_patterns = normalize_patterns(exclude or [], "exclude")
     candidates = _safe_candidates(repo_root, mode, include_untracked)
     paths: set[str] = set()
     findings: list[IndexHealthFinding] = []

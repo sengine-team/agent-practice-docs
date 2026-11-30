@@ -4,9 +4,9 @@ import json
 from pathlib import Path
 
 from agentic_docs import scaffold
-from agentic_docs.discover import (  # type: ignore[reportPrivateUsage]
-    _matches_any,
-    _normalize_patterns,
+from agentic_docs.discover import (
+    matches_any,
+    normalize_patterns,
 )
 from agentic_docs.gitdiff import base_resolves, touched_md
 from agentic_docs.indexer import Index
@@ -271,9 +271,9 @@ def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
                 out.append(Issue("stale", path, f"stale_since={node.stale_since}", None, "warning"))
 
     if want("orphan"):
-        orphan_exclude = _normalize_patterns(cfg.checks.orphan_exclude, "orphan_exclude")
+        orphan_exclude = normalize_patterns(cfg.checks.orphan_exclude, "orphan_exclude")
         for path in g.orphans(exempt=set()):
-            if _matches_any(path, orphan_exclude):
+            if matches_any(path, orphan_exclude):
                 continue
             out.append(Issue("orphan", path, "no inbound links", None, "advisory"))
 
@@ -398,7 +398,7 @@ def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
                 )
 
     if want("missing_section") and cfg.workflow.enabled and cfg.workflow.required_sections:
-        required_section_exclude = _normalize_patterns(
+        required_section_exclude = normalize_patterns(
             cfg.checks.required_section_exclude, "required_section_exclude"
         )
         dead_section_severity = cfg.checks.required_section_dead_status_severity
@@ -408,7 +408,7 @@ def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
         for path, node in g.nodes.items():
             if not node.kind:
                 continue
-            if _matches_any(path, required_section_exclude):
+            if matches_any(path, required_section_exclude):
                 continue
             required = cfg.workflow.required_sections.get(node.kind.value, [])
             have = set(node.headings)

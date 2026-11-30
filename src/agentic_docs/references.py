@@ -21,8 +21,8 @@ from agentic_docs.discover import (
     _excluded,  # type: ignore[reportPrivateUsage]
     _git_listed,  # type: ignore[reportPrivateUsage]
     _has_glob_magic,  # type: ignore[reportPrivateUsage]
-    _matches_any,  # type: ignore[reportPrivateUsage]
-    _normalize_patterns,  # type: ignore[reportPrivateUsage]
+    matches_any,
+    normalize_patterns,
 )
 from agentic_docs.parse import INLINE_LINK_TARGET_RE
 
@@ -67,10 +67,10 @@ def discover_reference_sources(
     files not yet committed (but not gitignored) are scanned too, so a new
     untracked source's doc references are indexed without a ``git add`` first.
     """
-    include_patterns = _normalize_patterns(reference_include, "reference_include")
+    include_patterns = normalize_patterns(reference_include, "reference_include")
     if not include_patterns:
         return []
-    extra = set(_normalize_patterns(reference_exclude, "reference_exclude"))
+    extra = set(normalize_patterns(reference_exclude, "reference_exclude"))
     if mode == "git":
         candidates = _git_listed(repo_root, include_untracked=include_untracked)
     else:
@@ -78,7 +78,7 @@ def discover_reference_sources(
     out = [
         rel
         for rel in candidates
-        if _matches_any(rel.as_posix(), include_patterns) and not _excluded(rel, extra)
+        if matches_any(rel.as_posix(), include_patterns) and not _excluded(rel, extra)
     ]
     return sorted(out)
 

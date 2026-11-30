@@ -86,7 +86,7 @@ def _has_glob_magic(pattern: str) -> bool:
     return any(ch in pattern for ch in _NON_GLOB_MARKERS)
 
 
-def _normalize_patterns(patterns: Iterable[object], label: str) -> list[str]:
+def normalize_patterns(patterns: Iterable[object], label: str) -> list[str]:
     normalized: list[str] = []
     for pattern in patterns:
         if not isinstance(pattern, str):
@@ -99,7 +99,7 @@ def _normalize_patterns(patterns: Iterable[object], label: str) -> list[str]:
     return normalized
 
 
-def _matches_any(path: str, patterns: Iterable[str]) -> bool:
+def matches_any(path: str, patterns: Iterable[str]) -> bool:
     return any(_glob_match(path, pattern) for pattern in patterns)
 
 
@@ -108,10 +108,10 @@ def _excluded(rel: Path, extra: Set[str]) -> bool:
     # Hard built-in: always exclude the live handoff directory, independent of
     # user config.  A repo that sets its own exclude list cannot accidentally
     # drop this rule (user config replaces, not extends, the extra set).
-    if _matches_any(rel_posix, HARD_EXCLUDE_GLOBS):
+    if matches_any(rel_posix, HARD_EXCLUDE_GLOBS):
         return True
     rel_path = PurePosixPath(rel_posix)
-    if _matches_any(rel_posix, extra):
+    if matches_any(rel_posix, extra):
         return True
     for pattern in extra:
         pattern_posix = pattern.rstrip(_PATH_SEP)
@@ -170,10 +170,10 @@ def classify_doc_candidate(
     exclude: Sequence[str] | None = None,
     check_ignore_marker: bool = True,
 ) -> DocCandidateClassification:
-    include_patterns = _normalize_patterns(
+    include_patterns = normalize_patterns(
         include if include is not None else ["**/*.md"], "include"
     )
-    extra = frozenset(_normalize_patterns(exclude or [], "exclude"))
+    extra = frozenset(normalize_patterns(exclude or [], "exclude"))
     return _classify_doc_candidate_normalized(
         repo_root,
         rel,
@@ -196,7 +196,7 @@ def _classify_doc_candidate_normalized(
     rel_posix = rel.as_posix()
     exists = (repo_root / rel).exists()
     under_roots = _under_roots(rel, roots)
-    included = bool(include_patterns) and _matches_any(rel_posix, include_patterns)
+    included = bool(include_patterns) and matches_any(rel_posix, include_patterns)
     excluded = _excluded(rel, exclude_patterns)
     ignored = False
     if check_ignore_marker and exists and under_roots and included and not excluded:
@@ -219,10 +219,10 @@ def discover_docs(
     include_untracked: bool = False,
     exclude: Sequence[str] | None = None,
 ) -> list[Path]:
-    include_patterns = _normalize_patterns(
+    include_patterns = normalize_patterns(
         include if include is not None else ["**/*.md"], "include"
     )
-    exclude_patterns = frozenset(_normalize_patterns(exclude or [], "exclude"))
+    exclude_patterns = frozenset(normalize_patterns(exclude or [], "exclude"))
 
     if include_patterns == []:
         return []
