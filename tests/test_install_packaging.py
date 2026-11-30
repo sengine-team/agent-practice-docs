@@ -106,7 +106,7 @@ def test_install_script_supports_dry_run_for_repo_and_local_modes() -> None:
 
     env = {
         **os.environ,
-        "DOCGRAPH_REPO_URL": "https://github.com/sengine-team/docgraph-mcp",
+        "DOCGRAPH_REPO_URL": "https://github.com/sengine-team/agentic-docs",
         "DOCGRAPH_REPO_REF": "v9.9.9",
     }
     result = subprocess.run(
@@ -117,8 +117,8 @@ def test_install_script_supports_dry_run_for_repo_and_local_modes() -> None:
         capture_output=True,
         text=True,
     )
-    assert r"docgraph\[semantic\]" in result.stdout
-    assert "git+https://github.com/sengine-team/docgraph-mcp@v9.9.9" in result.stdout
+    assert r"agentic-docs\[semantic\]" in result.stdout
+    assert "git+https://github.com/sengine-team/agentic-docs@v9.9.9" in result.stdout
     assert "scripts/build_plugin.py" in result.stdout
     assert "--host codex" in result.stdout
     assert "--mode repo" in result.stdout
@@ -141,7 +141,8 @@ def test_install_script_supports_dry_run_for_repo_and_local_modes() -> None:
     ("ref", "override", "expected"),
     [
         ("v0.12.0", None, "docgraph-mcp"),
-        ("v0.13.0.dev0", None, "docgraph"),
+        ("v0.13.0", None, "agentic-docs"),
+        ("v0.13.0.dev0", "docgraph", "docgraph"),
         ("bd6475aa8d3c411b0ad641027ee4e760d79a2dd5", "docgraph-mcp", "docgraph-mcp"),
     ],
 )
@@ -205,7 +206,7 @@ def test_client_installer_requires_the_selected_wheel(tmp_path: Path) -> None:
         text=True,
     )
     assert result.returncode == 1
-    assert f"docgraph-{PROJECT_VERSION}-py3-none-any.whl" in result.stderr
+    assert f"agentic_docs-{PROJECT_VERSION}-py3-none-any.whl" in result.stderr
     assert "uv tool install" not in result.stdout
 
 
@@ -375,7 +376,7 @@ def test_publish_wheel_skips_rebuild_when_same_version_exists(tmp_path: Path) ->
     # `uv build` is not byte-reproducible, and host clients pin the wheel by SHA-256, so a
     # rebuild that overwrites the same-version file would silently break every client. The
     # owner action must keep the published wheel instead of rebuilding it.
-    (tmp_path / f"docgraph-{PROJECT_VERSION}-py3-none-any.whl").write_bytes(b"pinned")
+    (tmp_path / f"agentic_docs-{PROJECT_VERSION}-py3-none-any.whl").write_bytes(b"pinned")
     result = subprocess.run(
         [str(ROOT / "install.sh"), "local", "--host", "none", "--dry-run", "--publish-wheel"],
         cwd=ROOT,
@@ -1289,8 +1290,8 @@ def test_build_plugin_generates_claude_repo_pinned_marketplace(tmp_path: Path) -
         "--python",
         "3.13",
         "--from",
-        "docgraph[semantic] @ git+https://github.com/sengine-team/docgraph-mcp@v9.9.9",
-        "docgraph",
+        "agentic-docs[semantic] @ git+https://github.com/sengine-team/agentic-docs@v9.9.9",
+        "agentic-docs",
         "mcp",
     ]
     assert server["startup_timeout_sec"] == MCP_STARTUP_TIMEOUT_SEC
@@ -1612,7 +1613,7 @@ def test_sdist_excludes_dev_and_build_artifacts(tmp_path: Path) -> None:
     )
 
     archives = sorted(out_dir.glob("*.tar.gz"))
-    assert [archive.name for archive in archives] == [f"docgraph-{PROJECT_VERSION}.tar.gz"]
+    assert [archive.name for archive in archives] == [f"agentic_docs-{PROJECT_VERSION}.tar.gz"]
     with tarfile.open(archives[0]) as archive:
         names = archive.getnames()
 

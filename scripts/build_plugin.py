@@ -19,12 +19,13 @@ if TYPE_CHECKING:
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN_NAME = "docgraph"
-PACKAGE_NAME = "docgraph"
+PACKAGE_NAME = "agentic-docs"
+PREVIOUS_PACKAGE_NAME = "docgraph"
 LEGACY_PACKAGE_NAME = "docgraph-mcp"
-DISTRIBUTIONS = (PACKAGE_NAME, LEGACY_PACKAGE_NAME)
+DISTRIBUTIONS = (PACKAGE_NAME, PREVIOUS_PACKAGE_NAME, LEGACY_PACKAGE_NAME)
 # Keep the historical tag selection in sync with install.sh.
 LEGACY_TAG = re.compile(r"v?0\.([0-9]|1[012])\.[0-9]+([-.+][A-Za-z0-9.-]+)?")
-DEFAULT_REPO_URL = "https://github.com/sengine-team/docgraph-mcp"
+DEFAULT_REPO_URL = "https://github.com/sengine-team/agentic-docs"
 # Where an owner container publishes the base (torch-free) wheel that client
 # containers install from. Client containers cannot reach the private repo, so
 # they install the wheel from this shared directory and its base deps from
@@ -279,11 +280,13 @@ def _mcp_config(
     client_device: str = DEFAULT_CLIENT_DEVICE,
 ) -> JsonObject:
     env: dict[str, str] = {}
-    launcher = (
-        [LEGACY_PACKAGE_NAME]
-        if mode in {"client", "repo"} and distribution == LEGACY_PACKAGE_NAME
-        else [PACKAGE_NAME, "mcp"]
-    )
+    # Local and managed client manifests keep the installed compatibility command.
+    # Repo mode can select the executable from the requested distribution.
+    launcher = ["docgraph", "mcp"]
+    if mode == "repo":
+        launcher = [distribution] if distribution == LEGACY_PACKAGE_NAME else [distribution, "mcp"]
+    elif mode == "client" and distribution == LEGACY_PACKAGE_NAME:
+        launcher = [LEGACY_PACKAGE_NAME]
     if mode == "local":
         # Names the checkout's own installed entry point (.venv/bin/docgraph by
         # default) instead of `uv run --project <checkout> --extra semantic`, so launching

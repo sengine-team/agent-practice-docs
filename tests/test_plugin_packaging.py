@@ -20,9 +20,9 @@ ROOT = Path(__file__).resolve().parents[1]
 PLUGIN_VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"][
     "version"
 ]
-PUBLISHED_PLUGIN_VERSION = "0.12.0"
-SEMANTIC_UVX_FROM = f"docgraph-mcp[semantic] @ git+https://github.com/sengine-team/docgraph-mcp@v{PUBLISHED_PLUGIN_VERSION}"
-SEMANTIC_MCP_ARGS = ["--python", "3.13", "--from", SEMANTIC_UVX_FROM, "docgraph-mcp"]
+PUBLISHED_PLUGIN_VERSION = "0.13.0"
+SEMANTIC_UVX_FROM = f"agentic-docs[semantic] @ git+https://github.com/sengine-team/agentic-docs@v{PUBLISHED_PLUGIN_VERSION}"
+SEMANTIC_MCP_ARGS = ["--python", "3.13", "--from", SEMANTIC_UVX_FROM, "agentic-docs", "mcp"]
 MCP_STARTUP_TIMEOUT_SEC = 600
 MCP_TOOL_TIMEOUT_SEC = 600
 PROCESS_DOCS = ("docs/process/context-curation.md", "docs/process/spec-lifecycle.md")
@@ -61,10 +61,10 @@ def test_codex_plugin_manifest_references_semantic_mcp_and_skills() -> None:
 
     author = json_object(manifest["author"])
     assert author["name"] == "sengine-team"
-    assert manifest["repository"] == "https://github.com/sengine-team/docgraph-mcp"
+    assert manifest["repository"] == "https://github.com/sengine-team/agentic-docs"
 
     interface = json_object(manifest["interface"])
-    assert interface["displayName"] == "Docgraph"
+    assert interface["displayName"] == "Agentic Docs"
     assert interface["category"] == "Developer Tools"
     assert "Interactive" in json_list(interface["capabilities"])
     prompts = json_list(interface["defaultPrompt"])
@@ -115,7 +115,8 @@ def test_claude_plugin_manifest_uses_published_semantic_uvx_target() -> None:
     [
         ("v0.12.0", None, "docgraph-mcp"),
         ("v0.11.4", None, "docgraph-mcp"),
-        ("v0.13.0.dev0", None, "docgraph"),
+        ("v0.13.0", None, "agentic-docs"),
+        ("v0.13.0.dev0", "docgraph", "docgraph"),
         ("v0.12.0", "docgraph", "docgraph"),
         ("bd6475aa8d3c411b0ad641027ee4e760d79a2dd5", "docgraph-mcp", "docgraph-mcp"),
     ],
@@ -142,7 +143,7 @@ def test_repo_plugin_selects_distribution_independently_of_url(
         "3.13",
         "--from",
         f"{expected}[semantic] @ git+{repo_url}@{ref}",
-        *(["docgraph-mcp"] if expected == "docgraph-mcp" else ["docgraph", "mcp"]),
+        *([expected] if expected == "docgraph-mcp" else [expected, "mcp"]),
     ]
 
 
@@ -178,7 +179,7 @@ def test_client_mode_plugin_names_installed_entry_point(
             distribution=distribution,
             target=target,
             local_source=ROOT,
-            repo_url="https://github.com/sengine-team/docgraph-mcp",
+            repo_url="https://github.com/sengine-team/agentic-docs",
             repo_ref=f"v{PLUGIN_VERSION}",
             tool_bin_dir=str(tool_bin_dir),
             cachebuster=None,
@@ -221,7 +222,7 @@ def test_client_mode_gpu_plugin_connects_to_the_gpu_owner(tmp_path: Path, host: 
         mode="client",
         target=target,
         local_source=ROOT,
-        repo_url="https://github.com/sengine-team/docgraph-mcp",
+        repo_url="https://github.com/sengine-team/agentic-docs",
         repo_ref=f"v{PLUGIN_VERSION}",
         tool_bin_dir=str(tool_bin_dir),
         client_device="gpu",
@@ -291,7 +292,7 @@ def test_client_mode_rejects_unknown_device_before_replacing_target(tmp_path: Pa
             mode="client",
             target=target,
             local_source=ROOT,
-            repo_url="https://github.com/sengine-team/docgraph-mcp",
+            repo_url="https://github.com/sengine-team/agentic-docs",
             repo_ref=f"v{PLUGIN_VERSION}",
             client_device="accelerator",
             cachebuster=None,
@@ -312,7 +313,7 @@ def test_client_mode_missing_entry_point_names_the_path_and_install_command(
             mode="client",
             target=tmp_path / "claude-client",
             local_source=ROOT,
-            repo_url="https://github.com/sengine-team/docgraph-mcp",
+            repo_url="https://github.com/sengine-team/agentic-docs",
             repo_ref=f"v{PLUGIN_VERSION}",
             tool_bin_dir=str(empty_bin_dir),
             cachebuster=None,
@@ -332,7 +333,7 @@ def test_local_mode_missing_entry_point_names_the_path_and_install_command(
             mode="local",
             target=tmp_path / "claude-local",
             local_source=ROOT,
-            repo_url="https://github.com/sengine-team/docgraph-mcp",
+            repo_url="https://github.com/sengine-team/agentic-docs",
             repo_ref="v0.2.3",
             local_bin_dir=str(empty_bin_dir),
             cachebuster=None,
@@ -356,7 +357,7 @@ def test_client_and_local_manifests_never_name_uv_or_uvx(tmp_path: Path, mode: s
         mode=mode,
         target=target,
         local_source=ROOT,
-        repo_url="https://github.com/sengine-team/docgraph-mcp",
+        repo_url="https://github.com/sengine-team/agentic-docs",
         repo_ref=f"v{PLUGIN_VERSION}",
         tool_bin_dir=tool_bin_dir,
         cachebuster=None,
@@ -377,7 +378,7 @@ def test_plugin_includes_process_docs_referenced_by_skills(tmp_path: Path, mode:
             mode=mode,
             target=target,
             local_source=ROOT,
-            repo_url="https://github.com/sengine-team/docgraph-mcp",
+            repo_url="https://github.com/sengine-team/agentic-docs",
             repo_ref="v0.2.3",
             cachebuster=None,
         )
@@ -424,7 +425,7 @@ def test_plugin_copies_using_docgraph_deferred_discovery_contract(
             mode=mode,
             target=target,
             local_source=ROOT,
-            repo_url="https://github.com/sengine-team/docgraph-mcp",
+            repo_url="https://github.com/sengine-team/agentic-docs",
             repo_ref="v0.2.3",
             cachebuster=None,
         )
@@ -546,7 +547,7 @@ def test_plugin_bundles_completion_gate_hook(tmp_path: Path, mode: str) -> None:
             mode=mode,
             target=target,
             local_source=ROOT,
-            repo_url="https://github.com/sengine-team/docgraph-mcp",
+            repo_url="https://github.com/sengine-team/agentic-docs",
             repo_ref="v0.2.3",
             cachebuster=None,
         )
@@ -570,7 +571,7 @@ def test_codex_completion_gate_hook_command_runs_from_session_cwd(
         mode=mode,
         target=target,
         local_source=ROOT,
-        repo_url="https://github.com/sengine-team/docgraph-mcp",
+        repo_url="https://github.com/sengine-team/agentic-docs",
         repo_ref="v0.2.3",
         cachebuster=None,
     )
@@ -620,7 +621,7 @@ def test_codex_hook_command_carries_no_build_time_absolute_path(tmp_path: Path, 
         mode=mode,
         target=target,
         local_source=ROOT,
-        repo_url="https://github.com/sengine-team/docgraph-mcp",
+        repo_url="https://github.com/sengine-team/agentic-docs",
         repo_ref="v0.2.3",
         cachebuster=None,
     )
@@ -645,7 +646,7 @@ def test_codex_hook_still_runs_after_the_plugin_tree_moves(tmp_path: Path) -> No
         mode="local",
         target=target,
         local_source=ROOT,
-        repo_url="https://github.com/sengine-team/docgraph-mcp",
+        repo_url="https://github.com/sengine-team/agentic-docs",
         repo_ref="v0.2.3",
         cachebuster=None,
     )

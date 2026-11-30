@@ -4,7 +4,7 @@ VERSION := $(shell sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -1)
 DISTRIBUTION := $(shell sed -n 's/^name = "\(.*\)"/\1/p' pyproject.toml | head -1)
 ARCHIVE_NAME := $(subst -,_,$(DISTRIBUTION))-$(VERSION)
 DOCGRAPH_REPO_REF ?= v$(VERSION)
-DOCGRAPH_REPO_URL ?= https://github.com/sengine-team/docgraph-mcp
+DOCGRAPH_REPO_URL ?= https://github.com/sengine-team/agentic-docs
 # Where staged marketplace artifacts are written. One setting for install.sh, these
 # build targets and the validator, so a build never overwrites the marketplace root a
 # live Claude or Codex session is reading.

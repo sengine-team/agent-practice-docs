@@ -4,23 +4,23 @@ status: active
 last_verified: 2026-11-29
 ---
 
-# Docgraph
+# Agentic Docs
 
-Docgraph indexes a Git repository's Markdown so you can search documents, follow links, and check document health from the CLI or an MCP client.
+Agentic Docs indexes a Git repository's Markdown so you can search documents, follow links, and check document health from the CLI or an MCP client.
 
 If you have a source archive and repository access, clone the
-[Docgraph repository](https://github.com/sengine-team/docgraph-mcp) for the
+[Agentic Docs repository](https://github.com/sengine-team/agentic-docs) for the
 manual, contributor guidance, and checkout commands. If you already installed
-Docgraph, run `docgraph --help` or `docgraph mcp --help`.
+Agentic Docs, run `agentic-docs --help` or `agentic-docs mcp --help`.
 
 ## Quick start
 
-Run this from a Docgraph checkout with Git and uv 0.11.16 or later. uv uses
+Run this from a Agentic Docs checkout with Git and uv 0.11.16 or later. uv uses
 Python 3.13 or later and installs the locked dependencies into the checkout's
 virtual environment.
 
 ```bash
-uv run --locked --no-default-groups docgraph check --strict --summary --repo .
+uv run --locked --no-default-groups agentic-docs check --strict --summary --repo .
 ```
 
 The report starts with `total=<count>` and groups findings by type and
@@ -31,15 +31,18 @@ such as stale documents.
 
 - [User manual](docs/user-manual.md) for search, check baselines, configuration, and MCP setup.
 - [Agent and contributor entry point](AGENTS.md) for project checks and documentation rules.
-- [Release notes and tags](https://github.com/sengine-team/docgraph-mcp/releases) for published versions.
-- Run `uv run --locked --no-default-groups docgraph --help` to see the available commands.
+- [Release notes and tags](https://github.com/sengine-team/agentic-docs/releases) for published versions.
+- Run `uv run --locked --no-default-groups agentic-docs --help` to see the available commands.
 
 ## Install
 
-Run `just install-docgraph codex` or `just install-docgraph claude` for the
-Docgraph plugin. Use `just install-docgraph agy` to register the MCP tools in
-Antigravity or `just install-docgraph grok` to register them in Grok.
-For an Agent Client Protocol client, `just install-docgraph acp` prints the server
+Install from this checkout, an explicit Git ref, or a verified Agentic Docs
+wheel. The public PyPI package named `agentic-docs` is a separate project.
+
+Run `just install-agentic-docs codex` or `just install-agentic-docs claude` for the
+Agentic Docs plugin. Use `just install-agentic-docs agy` to register the MCP tools in
+Antigravity or `just install-agentic-docs grok` to register them in Grok.
+For an Agent Client Protocol client, `just install-agentic-docs acp` prints the server
 entry to include in the session’s `mcpServers` list. These commands use the
 current checkout. Keep it available while the agent uses it.
 
@@ -58,8 +61,9 @@ See [writing-docs installation](docs/user-manual.md#install-writing-docs).
 
 | Entry point | Use |
 | --- | --- |
-| `docgraph` | CLI, Python import, and distribution for this checkout |
-| `docgraph mcp` | Run the MCP server over stdio. Published releases through v0.12.x use `docgraph-mcp`. |
+| `agentic-docs` | CLI and private Python distribution |
+| `docgraph` | Compatibility CLI and Python import |
+| `agentic-docs mcp` | Run the MCP server over stdio. `docgraph mcp` and `docgraph-mcp` remain available. |
 
 The [refactor and rename plan](docs/plans/2026-11-29-docgraph-refactor.md)
 tracks the release transition.

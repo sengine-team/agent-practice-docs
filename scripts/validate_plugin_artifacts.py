@@ -343,7 +343,13 @@ def _validate_repo_uvx_args(arg_strings: list[str], path: Path, errors: list[str
         errors.append(f"{path} MCP --from must have a package spec")
         return
     from_spec = arg_strings[from_index + 1]
-    launcher = ["docgraph-mcp"] if from_spec.startswith("docgraph-mcp[") else ["docgraph", "mcp"]
+    distribution = from_spec.split("[", 1)[0]
+    _expect(
+        distribution in {"agentic-docs", "docgraph", "docgraph-mcp"},
+        f"{path} unsupported MCP distribution",
+        errors,
+    )
+    launcher = [distribution] if distribution == "docgraph-mcp" else [distribution, "mcp"]
     _expect(arg_strings[from_index + 2 :] == launcher, f"{path} invalid MCP launcher", errors)
     _expect("[semantic]" in from_spec, f"{path} MCP from-spec must include [semantic]", errors)
     _expect(

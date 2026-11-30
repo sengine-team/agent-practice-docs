@@ -4,7 +4,7 @@ status: active
 last_verified: 2026-11-29
 ---
 
-# Docgraph user manual
+# Agentic Docs user manual
 
 Use this manual to search a repository's Markdown, check links and lifecycle
 metadata, or connect an MCP client. Start with the [README quick start](../README.md#quick-start)
@@ -27,14 +27,14 @@ you have installed the CLI using one of the [installation options](#install).
    results for `document lifecycle`.
 
    ```bash
-   DOCGRAPH_DISABLE_SEMANTIC=1 uv run --locked --no-default-groups docgraph search "document lifecycle" --repo . --limit 3
+   DOCGRAPH_DISABLE_SEMANTIC=1 uv run --locked --no-default-groups agentic-docs search "document lifecycle" --repo . --limit 3
    ```
 
 2. Inspect the result's metadata and links.
 
    ```bash
-   uv run --locked --no-default-groups docgraph show docs/user-manual.md --repo .
-   uv run --locked --no-default-groups docgraph neighbors docs/user-manual.md --repo .
+   uv run --locked --no-default-groups agentic-docs show docs/user-manual.md --repo .
+   uv run --locked --no-default-groups agentic-docs neighbors docs/user-manual.md --repo .
    ```
 
 Each search result reports a path and status. A stale or retired result can
@@ -72,12 +72,12 @@ recorded as a warning that later becomes an error can still block the run.
 ## Connect an MCP client
 
 Use the [host plugin installer](#install) or configure your client's stdio
-server with command `docgraph` and argument `mcp`. When upgrading a manually
+server with command `agentic-docs` and argument `mcp`. When upgrading a manually
 configured host from v0.12.x, replace its `docgraph-mcp` command with this pair.
 Pass the repo path if the client starts outside your Git checkout.
 
 ```bash
-docgraph mcp --repo /path/to/repo
+agentic-docs mcp --repo /path/to/repo
 ```
 
 After initialization, discover the available tools and their input schemas in
@@ -200,14 +200,15 @@ make install-repo DOCGRAPH_REPO_REF=v0.12.0
 Use `./install.sh repo --dry-run --skip-ref-check` only for offline command
 preview. Release checks should validate the remote ref.
 
-The source checkout builds the `docgraph` distribution. Repo installs for
-tags through v0.12.x select `docgraph-mcp` automatically. Pass
-`--distribution docgraph-mcp` for a legacy commit SHA. Both distributions
-provide the `docgraph` CLI. This checkout starts the server with `docgraph mcp`.
-For v0.12.x, the server executable is `docgraph-mcp`. Use a separate virtual
-environment for each distribution because they install the same Python package.
-If removing the old distribution also removes the CLI from a reused checkout
-environment, restore it with `uv sync --locked --reinstall-package docgraph`.
+The source checkout builds the private `agentic-docs` distribution. Install
+it from an explicit Git ref or a verified wheel. The PyPI project with that
+name belongs to a different maintainer. Repo installs for v0.12.x and older
+tags still select `docgraph-mcp`. Use `--distribution docgraph` to select an
+intermediate development checkout that used that distribution name. The
+Python import and compatibility CLI remain `docgraph`, and the legacy
+`docgraph-mcp` command starts the server. Install each distribution in its
+own environment because they use the same Python import. Restore a checkout
+environment with `uv sync --locked --reinstall-package agentic-docs`.
 
 For a client that uses the shared embedding daemon, select the wheel by
 distribution and version. This example installs the v0.12.0 wheel from the
@@ -228,13 +229,13 @@ make install-claude-plugin-repo DOCGRAPH_REPO_REF=v0.12.0
 Run the CLI once with `uvx` without installing a tool.
 
 ```bash
-uvx --from "docgraph-mcp[semantic] @ git+https://github.com/sengine-team/docgraph-mcp@v0.12.0" docgraph --help
+uvx --from "docgraph-mcp[semantic] @ git+https://github.com/sengine-team/agentic-docs@v0.12.0" docgraph --help
 ```
 
 Run the MCP server the same way.
 
 ```bash
-uvx --from "docgraph-mcp[semantic] @ git+https://github.com/sengine-team/docgraph-mcp@v0.12.0" docgraph-mcp
+uvx --from "docgraph-mcp[semantic] @ git+https://github.com/sengine-team/agentic-docs@v0.12.0" docgraph-mcp
 ```
 
 Use `make install-cli-local` when you only need the local semantic CLI.
@@ -395,7 +396,7 @@ Install the `[semantic]` extra to run keyword and vector search together.
 ```bash
 uv sync --extra semantic
 # or for end users:
-uvx --from "docgraph-mcp[semantic] @ git+https://github.com/sengine-team/docgraph-mcp@v0.12.0" docgraph search "graph indexer"
+uvx --from "docgraph-mcp[semantic] @ git+https://github.com/sengine-team/agentic-docs@v0.12.0" docgraph search "graph indexer"
 ```
 
 A semantic encoder adds vector matches to Docgraph's keyword search.
@@ -444,7 +445,7 @@ Read how the daemon manages the process and loaded model in
 
 | Setting | Owner container | Client container |
 |---|---|---|
-| Install | `docgraph[semantic]` + torch, run with `--gpus` | base `docgraph` (no GPU, no torch) |
+| Install | Verified Agentic Docs build with the `semantic` extra, run with `--gpus` | Base Agentic Docs wheel (no GPU, no torch) |
 | `DOCGRAPH_EMBED_SOCKET_DIR` | bind-mounted host dir (e.g. `/run/docgraph`) | same bind-mounted dir |
 | `DOCGRAPH_EMBED_SOCKET_ID` | shared token (e.g. `team-gpu`) | same token |
 | `DOCGRAPH_SEMANTIC_MODE` | (default) | `daemon` |

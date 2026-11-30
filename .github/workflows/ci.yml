@@ -11,4 +11,4 @@ jobs:
       - run: make ci
       - run: make repo-ref-check
         if: startsWith(github.ref, 'refs/tags/')
-      - run: uv run docgraph check --strict --repo .
+      - run: uv run agentic-docs check --strict --repo .

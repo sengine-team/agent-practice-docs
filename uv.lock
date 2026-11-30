@@ -9,6 +9,108 @@ resolution-markers = [
 ]
 
 [[package]]
+name = "agentic-docs"
+version = "0.13.0"
+source = { editable = "." }
+dependencies = [
+    { name = "markdown-it-py" },
+    { name = "mcp" },
+    { name = "mdit-py-plugins" },
+    { name = "pyyaml" },
+    { name = "sqlite-vec" },
+    { name = "typer" },
+]
+
+[package.optional-dependencies]
+semantic = [
+    { name = "sentence-transformers" },
+    { name = "torch" },
+]
+
+[package.dev-dependencies]
+all-dev = [
+    { name = "agentic-docs", extra = ["semantic"] },
+    { name = "basedpyright" },
+    { name = "gitlint" },
+    { name = "pre-commit" },
+    { name = "pytest" },
+    { name = "pytest-xdist" },
+    { name = "ruff" },
+    { name = "types-pyyaml" },
+]
+dev = [
+    { name = "agentic-docs", extra = ["semantic"] },
+    { name = "basedpyright" },
+    { name = "gitlint" },
+    { name = "pre-commit" },
+    { name = "pytest" },
+    { name = "pytest-xdist" },
+    { name = "ruff" },
+    { name = "types-pyyaml" },
+]
+lint = [
+    { name = "basedpyright" },
+    { name = "gitlint" },
+    { name = "pre-commit" },
+    { name = "ruff" },
+    { name = "types-pyyaml" },
+]
+semantic = [
+    { name = "agentic-docs", extra = ["semantic"] },
+]
+test = [
+    { name = "pytest" },
+    { name = "pytest-xdist" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "markdown-it-py", specifier = ">=4.2,<5" },
+    { name = "mcp", specifier = ">=1.27.2,<2" },
+    { name = "mdit-py-plugins", specifier = ">=0.6.1,<1" },
+    { name = "pyyaml", specifier = ">=6.0.3,<7" },
+    { name = "sentence-transformers", marker = "extra == 'semantic'", specifier = ">=5.6.0" },
+    { name = "sqlite-vec", specifier = ">=0.1.9" },
+    { name = "torch", marker = "extra == 'semantic'", specifier = ">=2.0" },
+    { name = "typer", specifier = ">=0.26,<1" },
+]
+provides-extras = ["semantic"]
+
+[package.metadata.requires-dev]
+all-dev = [
+    { name = "agentic-docs", extras = ["semantic"] },
+    { name = "basedpyright", specifier = ">=1.39.8" },
+    { name = "gitlint", specifier = ">=0.19.1" },
+    { name = "pre-commit", specifier = ">=4.2.0" },
+    { name = "pytest", specifier = ">=8" },
+    { name = "pytest-xdist", specifier = ">=3.8.0" },
+    { name = "ruff", specifier = ">=0.15.18" },
+    { name = "types-pyyaml", specifier = ">=6.0,<7" },
+]
+dev = [
+    { name = "agentic-docs", extras = ["semantic"] },
+    { name = "basedpyright", specifier = ">=1.39.8" },
+    { name = "gitlint", specifier = ">=0.19.1" },
+    { name = "pre-commit", specifier = ">=4.2.0" },
+    { name = "pytest", specifier = ">=8" },
+    { name = "pytest-xdist", specifier = ">=3.8.0" },
+    { name = "ruff", specifier = ">=0.15.18" },
+    { name = "types-pyyaml", specifier = ">=6.0,<7" },
+]
+lint = [
+    { name = "basedpyright", specifier = ">=1.39.8" },
+    { name = "gitlint", specifier = ">=0.19.1" },
+    { name = "pre-commit", specifier = ">=4.2.0" },
+    { name = "ruff", specifier = ">=0.15.18" },
+    { name = "types-pyyaml", specifier = ">=6.0,<7" },
+]
+semantic = [{ name = "agentic-docs", extras = ["semantic"] }]
+test = [
+    { name = "pytest", specifier = ">=8" },
+    { name = "pytest-xdist", specifier = ">=3.8.0" },
+]
+
+[[package]]
 name = "annotated-doc"
 version = "0.0.4"
 source = { registry = "https://pypi.org/simple" }
@@ -276,108 +378,6 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/c9/02/bd72be9134d25ed783ecbbc38a539ffaefbf90c78418c7fb7229600dbac7/distlib-0.4.3.tar.gz", hash = "sha256:f152097224a0ae24be5a0f6bae1b9359af82133bce63f98a95f86cae1aede9ed", size = 615141, upload-time = "2026-06-12T08:04:52.847Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/02/08/9c41fb51ab5b43eb21674aff13df270e8ba6c4b29c8624e328dc7a9482af/distlib-0.4.3-py2.py3-none-any.whl", hash = "sha256:4b0ce306c966eb73bc3a7b6abad017c556dadd92c44701562cd528ac7fde4d5b", size = 470628, upload-time = "2026-06-12T08:04:50.506Z" },
-]
-
-[[package]]
-name = "docgraph"
-version = "0.13.0.dev0"
-source = { editable = "." }
-dependencies = [
-    { name = "markdown-it-py" },
-    { name = "mcp" },
-    { name = "mdit-py-plugins" },
-    { name = "pyyaml" },
-    { name = "sqlite-vec" },
-    { name = "typer" },
-]
-
-[package.optional-dependencies]
-semantic = [
-    { name = "sentence-transformers" },
-    { name = "torch" },
-]
-
-[package.dev-dependencies]
-all-dev = [
-    { name = "basedpyright" },
-    { name = "docgraph", extra = ["semantic"] },
-    { name = "gitlint" },
-    { name = "pre-commit" },
-    { name = "pytest" },
-    { name = "pytest-xdist" },
-    { name = "ruff" },
-    { name = "types-pyyaml" },
-]
-dev = [
-    { name = "basedpyright" },
-    { name = "docgraph", extra = ["semantic"] },
-    { name = "gitlint" },
-    { name = "pre-commit" },
-    { name = "pytest" },
-    { name = "pytest-xdist" },
-    { name = "ruff" },
-    { name = "types-pyyaml" },
-]
-lint = [
-    { name = "basedpyright" },
-    { name = "gitlint" },
-    { name = "pre-commit" },
-    { name = "ruff" },
-    { name = "types-pyyaml" },
-]
-semantic = [
-    { name = "docgraph", extra = ["semantic"] },
-]
-test = [
-    { name = "pytest" },
-    { name = "pytest-xdist" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "markdown-it-py", specifier = ">=4.2,<5" },
-    { name = "mcp", specifier = ">=1.27.2,<2" },
-    { name = "mdit-py-plugins", specifier = ">=0.6.1,<1" },
-    { name = "pyyaml", specifier = ">=6.0.3,<7" },
-    { name = "sentence-transformers", marker = "extra == 'semantic'", specifier = ">=5.6.0" },
-    { name = "sqlite-vec", specifier = ">=0.1.9" },
-    { name = "torch", marker = "extra == 'semantic'", specifier = ">=2.0" },
-    { name = "typer", specifier = ">=0.26,<1" },
-]
-provides-extras = ["semantic"]
-
-[package.metadata.requires-dev]
-all-dev = [
-    { name = "basedpyright", specifier = ">=1.39.8" },
-    { name = "docgraph", extras = ["semantic"] },
-    { name = "gitlint", specifier = ">=0.19.1" },
-    { name = "pre-commit", specifier = ">=4.2.0" },
-    { name = "pytest", specifier = ">=8" },
-    { name = "pytest-xdist", specifier = ">=3.8.0" },
-    { name = "ruff", specifier = ">=0.15.18" },
-    { name = "types-pyyaml", specifier = ">=6.0,<7" },
-]
-dev = [
-    { name = "basedpyright", specifier = ">=1.39.8" },
-    { name = "docgraph", extras = ["semantic"] },
-    { name = "gitlint", specifier = ">=0.19.1" },
-    { name = "pre-commit", specifier = ">=4.2.0" },
-    { name = "pytest", specifier = ">=8" },
-    { name = "pytest-xdist", specifier = ">=3.8.0" },
-    { name = "ruff", specifier = ">=0.15.18" },
-    { name = "types-pyyaml", specifier = ">=6.0,<7" },
-]
-lint = [
-    { name = "basedpyright", specifier = ">=1.39.8" },
-    { name = "gitlint", specifier = ">=0.19.1" },
-    { name = "pre-commit", specifier = ">=4.2.0" },
-    { name = "ruff", specifier = ">=0.15.18" },
-    { name = "types-pyyaml", specifier = ">=6.0,<7" },
-]
-semantic = [{ name = "docgraph", extras = ["semantic"] }]
-test = [
-    { name = "pytest", specifier = ">=8" },
-    { name = "pytest-xdist", specifier = ">=3.8.0" },
 ]
 
 [[package]]

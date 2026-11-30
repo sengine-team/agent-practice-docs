@@ -18,7 +18,7 @@ usage() {
 Usage: ./install.sh [local|repo|client|bridge] [options]
        ./install.sh writing-docs --host claude|codex|grok|agy
 
-Install the docgraph CLI and, optionally, local Codex/Claude plugins.
+Install Agentic Docs and, optionally, its local Codex or Claude plugin.
 
 Modes:
   local                 Install from this checkout.
@@ -41,7 +41,8 @@ Options:
                         hash-verified wheel installation.
   --ref REF             Repo semver tag or full commit SHA (default: v<pyproject version>).
   --repo-url URL        Repo URL for repo-pinned installs.
-  --distribution NAME   Package for repo or client mode: docgraph or docgraph-mcp.
+  --distribution NAME   Package for repo or client mode: agentic-docs, docgraph,
+                        or docgraph-mcp.
                         Repo tags through v0.12.x use docgraph-mcp by default.
                         For a legacy commit SHA or a fork, pass its package name explicitly.
   --wheel-dir DIR       Shared dir holding the published base wheel (client mode).
@@ -86,7 +87,7 @@ HOST="${DOCGRAPH_INSTALL_HOST:-auto}"
 SKIP_CLI=0
 DRY_RUN=0
 SKIP_REF_CHECK=0
-DOCGRAPH_REPO_URL="${DOCGRAPH_REPO_URL:-https://github.com/sengine-team/docgraph-mcp}"
+DOCGRAPH_REPO_URL="${DOCGRAPH_REPO_URL:-https://github.com/sengine-team/agentic-docs}"
 DOCGRAPH_REPO_REF="${DOCGRAPH_REPO_REF:-v$PROJECT_VERSION}"
 DISTRIBUTION="${DOCGRAPH_DISTRIBUTION:-}"
 WHEEL_VERSION="${DOCGRAPH_WHEEL_VERSION:-$PROJECT_VERSION}"
@@ -176,9 +177,9 @@ if [ -z "$DISTRIBUTION" ]; then
 fi
 
 case "$DISTRIBUTION" in
-  docgraph | docgraph-mcp) ;;
+  agentic-docs | docgraph | docgraph-mcp) ;;
   *)
-    echo "Invalid distribution: $DISTRIBUTION (expected docgraph or docgraph-mcp)" >&2
+    echo "Invalid distribution: $DISTRIBUTION (expected agentic-docs, docgraph, or docgraph-mcp)" >&2
     exit 2
     ;;
 esac

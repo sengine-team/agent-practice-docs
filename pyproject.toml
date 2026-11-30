@@ -1,7 +1,7 @@
 [project]
-name = "docgraph"
-version = "0.13.0.dev0"
-description = "Docgraph indexes and searches repository Markdown through a CLI and MCP server."
+name = "agentic-docs"
+version = "0.13.0"
+description = "Agentic Docs indexes and searches repository Markdown through a CLI and MCP server."
 license = "MIT"
 requires-python = ">=3.13"
 dependencies = [
@@ -20,7 +20,9 @@ semantic = [
 ]
 
 [project.scripts]
+agentic-docs = "docgraph.cli:app"
 docgraph = "docgraph.cli:app"
+docgraph-mcp = "docgraph.server:main"
 
 [build-system]
 requires = ["hatchling"]
@@ -70,7 +72,7 @@ lint = [
 # optional in the published package, so the lean client/bridge base install remains
 # torch-free and connects to the shared embedding daemon instead of loading a model.
 semantic = [
-    "docgraph[semantic]",
+    "agentic-docs[semantic]",
 ]
 dev = [
     { include-group = "test" },
