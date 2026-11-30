@@ -37,7 +37,8 @@ such as stale documents.
 ## Install
 
 Run `just install-docgraph codex` or `just install-docgraph claude` for the
-Docgraph plugin. For Grok, `just install-docgraph grok` registers the MCP tools.
+Docgraph plugin. Use `just install-docgraph agy` to register the MCP tools in
+Antigravity or `just install-docgraph grok` to register them in Grok.
 For an Agent Client Protocol client, `just install-docgraph acp` prints the server
 entry to include in the session’s `mcpServers` list. These commands use the
 current checkout. Keep it available while the agent uses it.
