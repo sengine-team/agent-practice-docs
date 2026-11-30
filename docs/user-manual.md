@@ -95,7 +95,7 @@ interfaces share the index and checks.
 ## Upgrade an existing repository
 
 Move an Agentic Docs checkout and its clients to Agent Practice Docs together.
-Finish open writing sessions and pending cleanup, retirement, and promotion
+Switch each active client to the canonical names and paths. Finish open writing sessions and pending cleanup, retirement, and promotion
 operations with the version that created them. Stop the clients and daemon
 before moving state. For first-time adoption in a Git repository, run
 `agent-practice-docs context-init --repo .`.
