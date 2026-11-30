@@ -205,16 +205,16 @@ make install
 
 Repo-pinned installs use refs that already exist on the remote. The installer
 validates the ref before installing. The default release pin is
-`a6b1bd6eb271cf068db00e78ba022b8788e27ef6`.
+`b1063fde3d65fa04999707225d421a28ad283449`.
 
 ```bash
-make install-repo AGENT_PRACTICE_DOCS_REPO_REF=a6b1bd6eb271cf068db00e78ba022b8788e27ef6
+make install-repo AGENT_PRACTICE_DOCS_REPO_REF=b1063fde3d65fa04999707225d421a28ad283449
 ```
 
 Verify a changed pin without installing anything.
 
 ```bash
-make repo-ref-check AGENT_PRACTICE_DOCS_REPO_REF=a6b1bd6eb271cf068db00e78ba022b8788e27ef6
+make repo-ref-check AGENT_PRACTICE_DOCS_REPO_REF=b1063fde3d65fa04999707225d421a28ad283449
 ```
 
 Both targets delegate to `./install.sh`. The shell installer defaults to
@@ -229,8 +229,8 @@ Use `AGENT_PRACTICE_DOCS_REPO_REF` to pin a different published semver tag or fu
 40-character commit SHA.
 
 ```bash
-make install-repo AGENT_PRACTICE_DOCS_REPO_REF=a6b1bd6eb271cf068db00e78ba022b8788e27ef6
-./install.sh repo --ref a6b1bd6eb271cf068db00e78ba022b8788e27ef6
+make install-repo AGENT_PRACTICE_DOCS_REPO_REF=b1063fde3d65fa04999707225d421a28ad283449
+./install.sh repo --ref b1063fde3d65fa04999707225d421a28ad283449
 ```
 
 Use `./install.sh repo --dry-run --skip-ref-check` only for offline command
@@ -253,19 +253,19 @@ Use host-specific targets when you do not want auto-detection.
 
 ```bash
 make install-codex-plugin-local
-make install-claude-plugin-repo AGENT_PRACTICE_DOCS_REPO_REF=a6b1bd6eb271cf068db00e78ba022b8788e27ef6
+make install-claude-plugin-repo AGENT_PRACTICE_DOCS_REPO_REF=b1063fde3d65fa04999707225d421a28ad283449
 ```
 
 Run the CLI once with `uvx` without installing a tool.
 
 ```bash
-uvx --from "agent-practice-docs[semantic] @ git+https://github.com/sengine-team/agent-practice-docs@a6b1bd6eb271cf068db00e78ba022b8788e27ef6" agent-practice-docs --help
+uvx --from "agent-practice-docs[semantic] @ git+https://github.com/sengine-team/agent-practice-docs@b1063fde3d65fa04999707225d421a28ad283449" agent-practice-docs --help
 ```
 
 Run the MCP server the same way.
 
 ```bash
-uvx --from "agent-practice-docs[semantic] @ git+https://github.com/sengine-team/agent-practice-docs@a6b1bd6eb271cf068db00e78ba022b8788e27ef6" agent-practice-docs mcp
+uvx --from "agent-practice-docs[semantic] @ git+https://github.com/sengine-team/agent-practice-docs@b1063fde3d65fa04999707225d421a28ad283449" agent-practice-docs mcp
 ```
 
 Use `make install-cli-local` when you only need the local semantic CLI.
@@ -425,7 +425,7 @@ Install the `[semantic]` extra to run keyword and vector search together.
 ```bash
 uv sync --extra semantic
 # or for end users:
-uvx --from "agent-practice-docs[semantic] @ git+https://github.com/sengine-team/agent-practice-docs@a6b1bd6eb271cf068db00e78ba022b8788e27ef6" agent-practice-docs search "graph indexer"
+uvx --from "agent-practice-docs[semantic] @ git+https://github.com/sengine-team/agent-practice-docs@b1063fde3d65fa04999707225d421a28ad283449" agent-practice-docs search "graph indexer"
 ```
 
 A semantic encoder adds vector matches to Agent Practice Docs's keyword search.
