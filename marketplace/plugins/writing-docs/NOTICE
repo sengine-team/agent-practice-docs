@@ -1,5 +1,7 @@
 writing-docs
 
+The writing-docs plugin is licensed under the Apache License, Version 2.0.
+
 The readability standard, the edit-for-readability skill, and the readability-editor
 agent in this plugin are adapted from the "han-core" readability system in
 testdouble/han (https://github.com/testdouble/han), which is MIT licensed:
