@@ -19,7 +19,7 @@ Read `../../review-policy.json` for the review lenses and reviewer limits. Read
 policy in a dispatch prompt.
 
 Run `writing_engine.py mode --json` (see [checker workflow](references/checker-workflow.md)) once
-before the first scan, and say which mode applies. Without docgraph's engine the checker is a
+before the first scan, and say which mode applies. Without agentic-docs's engine the checker is a
 fallback: its scan is advisory, and nothing it reports is verified.
 
 ## Exclude work that does not need durable review
@@ -61,17 +61,17 @@ or the text already answers clearly, continue in prose.
 
 Discover every active authority before drafting. Superpowers owns its required headings,
 plan headers, blockquotes, checkbox syntax, task structure, workflow instructions, and technical
-decisions. In a docgraph repo, obtain the live standard before drafting:
+decisions. In an agentic-docs repo, obtain the live standard before drafting:
 
 ```
-docgraph writing standard --scope doc --format json
+agentic-docs writing standard --scope doc --format json
 ```
 
-Identify authority-required headings and project-defined metadata before writing. Do not call `docgraph writing frozen-regions` before the file exists.
+Identify authority-required headings and project-defined metadata before writing. Do not call `agentic-docs writing frozen-regions` before the file exists.
 That command parses a concrete file, so a new document has no valid file-specific frozen regions
 yet.
 
-Do not modify Superpowers or docgraph. If authorities conflict, preserve both where possible,
+Do not modify Superpowers or agentic-docs. If authorities conflict, preserve both where possible,
 report the conflict, and leave the affected content unchanged. A reviewer may identify a problem
 inside frozen structure, but the author must resolve it within the owning authority or disclose it
 as unresolved.
@@ -111,16 +111,16 @@ unreviewed edit or recursive review. A verdict covers the changed prose only, no
 historical entries.
 
 1. **Write the initial draft.** Create the durable file against
-   `../edit-for-readability/readability-rule.md` or docgraph's live standard. Preserve the required
+   `../edit-for-readability/readability-rule.md` or agentic-docs's live standard. Preserve the required
    headings and other structural authority discovered above. If the initial file cannot be created,
    mark the durable workflow `incomplete`; do not guess file-specific frozen regions.
-2. After the file exists, run `docgraph writing frozen-regions <file> --json` where Docgraph
+2. After the file exists, run `agentic-docs writing frozen-regions <file> --json` where Agentic Docs
    applies. Add those spans, project and workflow constraints, protected non-prose, and linked
    headings to the combined frozen contract. For standalone files, collect the applicable
    protections from the local Markdown and project rules. **Run the initial prose scan**
    (`writing_engine.py check`) and
    the standard's discrete self-check using [checker workflow](references/checker-workflow.md).
-   If the draft cites Git commits and the engine is present, use `docgraph writing link-commits`,
+   If the draft cites Git commits and the engine is present, use `agentic-docs writing link-commits`,
    which is engine only (see the checker workflow).
    Refresh the contract and report if you revise before substantive review.
 3. **Request lightweight substantive review.** Dispatch one reviewer by default, using the
@@ -152,11 +152,11 @@ historical entries.
    until it is fixed or rejected with evidence.
 6. **Revise the document.** Address every accepted finding under the active authorities and the
    combined frozen contract. Record each disposition. Recompute frozen regions after every artifact-changing revision
-   by running `docgraph writing frozen-regions <file> --json` where applicable and rebuilding
+   by running `agentic-docs writing frozen-regions <file> --json` where applicable and rebuilding
    the combined frozen contract. In standalone mode, refresh local protections. For each material fix, request a focused recheck of the
    changed area with current locations and the refreshed contract.
 7. **Recompute frozen regions.** After the final substantive revision and any focused recheck, run
-   `docgraph writing frozen-regions <file> --json` again where applicable and rebuild the combined
+   `agentic-docs writing frozen-regions <file> --json` again where applicable and rebuild the combined
    frozen contract. In standalone mode, refresh local protections.
    This captures line shifts and any authority-preserving structure introduced during revision.
    **Refresh the pre-editor prose scan** and require the report to match the current source SHA-256
@@ -172,7 +172,7 @@ historical entries.
    and reasons for retaining flagged wording. Pass the standard inline. The editor has no shell.
    Editing the candidate and transferring those exact approved bytes form the final editing step.
 9. **Verify final integrity read-only.** Validate the fact-preservation ledger against the
-   candidate and source facts. Run `docgraph writing frozen-regions <file> --json` again where
+   candidate and source facts. Run `agentic-docs writing frozen-regions <file> --json` again where
    applicable. For scratch, map authority ranges and inbound headings from the original. In
    standalone mode, refresh local protections. Match each region against the pre-edit combined
    frozen contract by stable protected identity: kind, authority, and slug, or an equivalent

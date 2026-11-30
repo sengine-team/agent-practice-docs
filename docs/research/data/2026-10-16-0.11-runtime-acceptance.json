@@ -111,40 +111,40 @@
   "publication": {
     "assets": [
       {
-        "apiUrl": "https://api.github.com/repos/sengine-team/docgraph-mcp/releases/assets/648982366",
+        "apiUrl": "https://api.github.com/repos/sengine-team/agentic-docs/releases/assets/648982366",
         "contentType": "application/octet-stream",
         "createdAt": "2026-10-16T23:52:12Z",
         "digest": "sha256:00b57ae26f01a82ffe1ba4258c59aef2e504a44e6bcfde6b549f24570889ff19",
         "downloadCount": 0,
         "id": "RA_kwDOTDb5-s4mrq9e",
         "label": "",
-        "name": "docgraph_mcp-0.11.0-py3-none-any.whl",
+        "name": "agentic_docs_mcp-0.11.0-py3-none-any.whl",
         "size": 222584,
         "state": "uploaded",
         "updatedAt": "2026-10-16T23:52:12Z",
-        "url": "https://github.com/sengine-team/docgraph-mcp/releases/download/v0.11.0/docgraph_mcp-0.11.0-py3-none-any.whl"
+        "url": "https://github.com/sengine-team/agentic-docs/releases/download/v0.11.0/agentic_docs_mcp-0.11.0-py3-none-any.whl"
       },
       {
-        "apiUrl": "https://api.github.com/repos/sengine-team/docgraph-mcp/releases/assets/648982364",
+        "apiUrl": "https://api.github.com/repos/sengine-team/agentic-docs/releases/assets/648982364",
         "contentType": "application/x-gtar",
         "createdAt": "2026-10-16T23:52:12Z",
         "digest": "sha256:2f76bd25f8904898c8025312556bcc2a95f64d99c19b6f7053a1a76a36116b7d",
         "downloadCount": 0,
         "id": "RA_kwDOTDb5-s4mrq9c",
         "label": "",
-        "name": "docgraph_mcp-0.11.0.tar.gz",
+        "name": "agentic_docs_mcp-0.11.0.tar.gz",
         "size": 221332,
         "state": "uploaded",
         "updatedAt": "2026-10-16T23:52:12Z",
-        "url": "https://github.com/sengine-team/docgraph-mcp/releases/download/v0.11.0/docgraph_mcp-0.11.0.tar.gz"
+        "url": "https://github.com/sengine-team/agentic-docs/releases/download/v0.11.0/agentic_docs_mcp-0.11.0.tar.gz"
       }
     ],
     "tagName": "v0.11.0",
-    "url": "https://github.com/sengine-team/docgraph-mcp/releases/tag/v0.11.0"
+    "url": "https://github.com/sengine-team/agentic-docs/releases/tag/v0.11.0"
   },
   "additional_consumer_source": {
     "series_engine_master": "302861c221d16e52417d7002167ccdb16287d708",
-    "docgraph_development_master": "5fe21ce90f82e4c77b3cf01692af58c3e4b203ab",
+    "agentic_docs_development_master": "5fe21ce90f82e4c77b3cf01692af58c3e4b203ab",
     "runtime_acceptance": "pending"
   },
   "fleet_preview": {
@@ -166,41 +166,41 @@
     "Generic native and container acceptance does not prove fleet-profile rollout or a reboot."
   ],
   "rollback_retention": {
-    "owner_backup": "/mnt/tools/docgraph-cpu/rollback-0.11.0-20261016T235310",
+    "owner_backup": "/mnt/tools/agentic-docs-cpu/rollback-0.11.0-20261016T235310",
     "owner_image": "sha256:879cf7bf08f15f30ec675df5b929e9484e2885e8683e81912abc918d46539df8",
     "client_image": "sha256:b4684d0df29c73f498194549481ae8fec1d90028788795e04078ab699a83b3f5",
-    "previous_native_runtime": "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e",
-    "native_activation_backup": "/home/local-user/.local/state/docgraph-host/20261016T235332-1138770",
+    "previous_native_runtime": "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e",
+    "native_activation_backup": "/home/local-user/.local/state/agentic-docs-host/20261016T235332-1138770",
     "native_rollback_command": [
-      "/mnt/tools/docgraph-cpu/releases/0.11.0/rollback-host-client.sh",
+      "/mnt/tools/agentic-docs-cpu/releases/0.11.0/rollback-host-client.sh",
       "--rollback",
-      "/home/local-user/.local/state/docgraph-host/20261016T235332-1138770"
+      "/home/local-user/.local/state/agentic-docs-host/20261016T235332-1138770"
     ],
-    "previous_claude_marketplace": "/mnt/work/projects/docgraph-mcp/dist/local-desktop-0.10.1/claude-local",
+    "previous_claude_marketplace": "/mnt/work/projects/agentic-docs/dist/local-desktop-0.10.1/claude-local",
     "previous_claude_plugin_version": "0.10.1+local.local-desktop-20261012",
     "native_backup_matches_current_activation": true,
     "retained_file_sha256": {
-      "/mnt/tools/docgraph-cpu/rollback-0.11.0-20261016T235310/.env": "735609f663e1a0f292d4634f5295f0e096fe6a8770489ea78b7de50f6a64f7f2",
-      "/mnt/tools/docgraph-cpu/rollback-0.11.0-20261016T235310/compose.yaml": "c3c0f66ea28dc176dbbd6f3d6e88d240477dbf5130c9434101e70d7de606da1a",
-      "/mnt/tools/docgraph-cpu/rollback-0.11.0-20261016T235310/docgraph-container.before": "047f0d9d18b7150b9abcd022f0fb2467c4d96ec0c1dfdbc402bb1d191947c432",
-      "/mnt/tools/docgraph-cpu/releases/0.11.0/rollback-host-client.sh": "19317f0b603701ae263ab9075848eb19a331d645569eb7238f14a063c74a3f7b",
-      "/home/local-user/.local/state/docgraph-host/20261016T235332-1138770/activation-complete": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
-      "/home/local-user/.local/state/docgraph-host/20261016T235332-1138770/after/complete": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
-      "/home/local-user/.local/state/docgraph-host/20261016T235332-1138770/after/current-target": "de5d394bffde2b3cec61d6f1edba4c636b06a70e2c98d3e70b297b36c66d241d",
-      "/home/local-user/.local/state/docgraph-host/20261016T235332-1138770/after/docgraph": "c72d15551ae0df5c3521e1cbd69075f344058497078d737b3c007a5f5e197d30",
-      "/home/local-user/.local/state/docgraph-host/20261016T235332-1138770/after/docgraph-host": "b072e56df0671e0caf8f26f7d73a5b26eb66e3a65b6fb63715f5def01d0d1109",
-      "/home/local-user/.local/state/docgraph-host/20261016T235332-1138770/after/docgraph-mcp": "82ff9f1a6952806ff1ea13057ad7fc04ab6e9f9494ec22a4f6af5071265e1422",
-      "/home/local-user/.local/state/docgraph-host/20261016T235332-1138770/before/complete": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
-      "/home/local-user/.local/state/docgraph-host/20261016T235332-1138770/before/current-target": "f28b832d74fefa0e98fc01df6b787d285617c570a6b3e37a7ab48674e588bbc6",
-      "/home/local-user/.local/state/docgraph-host/20261016T235332-1138770/before/docgraph": "c72d15551ae0df5c3521e1cbd69075f344058497078d737b3c007a5f5e197d30",
-      "/home/local-user/.local/state/docgraph-host/20261016T235332-1138770/before/docgraph-host": "b072e56df0671e0caf8f26f7d73a5b26eb66e3a65b6fb63715f5def01d0d1109",
-      "/home/local-user/.local/state/docgraph-host/20261016T235332-1138770/before/docgraph-mcp": "82ff9f1a6952806ff1ea13057ad7fc04ab6e9f9494ec22a4f6af5071265e1422"
+      "/mnt/tools/agentic-docs-cpu/rollback-0.11.0-20261016T235310/.env": "735609f663e1a0f292d4634f5295f0e096fe6a8770489ea78b7de50f6a64f7f2",
+      "/mnt/tools/agentic-docs-cpu/rollback-0.11.0-20261016T235310/compose.yaml": "c3c0f66ea28dc176dbbd6f3d6e88d240477dbf5130c9434101e70d7de606da1a",
+      "/mnt/tools/agentic-docs-cpu/rollback-0.11.0-20261016T235310/agentic-docs-container.before": "047f0d9d18b7150b9abcd022f0fb2467c4d96ec0c1dfdbc402bb1d191947c432",
+      "/mnt/tools/agentic-docs-cpu/releases/0.11.0/rollback-host-client.sh": "19317f0b603701ae263ab9075848eb19a331d645569eb7238f14a063c74a3f7b",
+      "/home/local-user/.local/state/agentic-docs-host/20261016T235332-1138770/activation-complete": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+      "/home/local-user/.local/state/agentic-docs-host/20261016T235332-1138770/after/complete": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+      "/home/local-user/.local/state/agentic-docs-host/20261016T235332-1138770/after/current-target": "de5d394bffde2b3cec61d6f1edba4c636b06a70e2c98d3e70b297b36c66d241d",
+      "/home/local-user/.local/state/agentic-docs-host/20261016T235332-1138770/after/agentic-docs": "c72d15551ae0df5c3521e1cbd69075f344058497078d737b3c007a5f5e197d30",
+      "/home/local-user/.local/state/agentic-docs-host/20261016T235332-1138770/after/agentic-docs-host": "b072e56df0671e0caf8f26f7d73a5b26eb66e3a65b6fb63715f5def01d0d1109",
+      "/home/local-user/.local/state/agentic-docs-host/20261016T235332-1138770/after/agentic-docs-mcp": "82ff9f1a6952806ff1ea13057ad7fc04ab6e9f9494ec22a4f6af5071265e1422",
+      "/home/local-user/.local/state/agentic-docs-host/20261016T235332-1138770/before/complete": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+      "/home/local-user/.local/state/agentic-docs-host/20261016T235332-1138770/before/current-target": "f28b832d74fefa0e98fc01df6b787d285617c570a6b3e37a7ab48674e588bbc6",
+      "/home/local-user/.local/state/agentic-docs-host/20261016T235332-1138770/before/agentic-docs": "c72d15551ae0df5c3521e1cbd69075f344058497078d737b3c007a5f5e197d30",
+      "/home/local-user/.local/state/agentic-docs-host/20261016T235332-1138770/before/agentic-docs-host": "b072e56df0671e0caf8f26f7d73a5b26eb66e3a65b6fb63715f5def01d0d1109",
+      "/home/local-user/.local/state/agentic-docs-host/20261016T235332-1138770/before/agentic-docs-mcp": "82ff9f1a6952806ff1ea13057ad7fc04ab6e9f9494ec22a4f6af5071265e1422"
     },
     "live_restore_executed": false,
     "restore_regression_tests_passed": true,
-    "active_runtime_manifest": "/mnt/tools/docgraph-cpu/releases/0.11.0/active-runtime.sha256",
+    "active_runtime_manifest": "/mnt/tools/agentic-docs-cpu/releases/0.11.0/active-runtime.sha256",
     "active_runtime_manifest_sha256": "767af9379a7b6d8fd805392a556e6e89125dd06fe40127c41889cdd1d33dd570",
-    "retained_rollback_manifest": "/mnt/tools/docgraph-cpu/releases/0.11.0/retained-rollback.sha256",
+    "retained_rollback_manifest": "/mnt/tools/agentic-docs-cpu/releases/0.11.0/retained-rollback.sha256",
     "retained_rollback_manifest_sha256": "47ab328061da7e529829d99c15a85f696c29916fc37cd9fac7b3711b3a8d2ebe"
   },
   "owner_embedding_observation": {
@@ -216,7 +216,7 @@
     }
   },
   "socket_mount_observation": {
-    "unit": "run-docgraph\\x2dembed\\x2ddaemon.mount",
+    "unit": "run-agentic-docs\\x2dembed\\x2ddaemon.mount",
     "active_state": "active",
     "unit_file_state": "enabled",
     "mountpoint_exists": true,
@@ -229,7 +229,7 @@
     "active_memory_promotion": {
       "native": {
         "runtime": "installed native 0.11.0",
-        "fixture": "/mnt/work/.docgraph-memory-promotion-0.11.0/native-active",
+        "fixture": "/mnt/work/.agentic-docs-memory-promotion-0.11.0/native-active",
         "synthetic_approval_only": true,
         "source_anchor_evidence_approval_unchanged": true,
         "output_matches_plan": true,
@@ -253,7 +253,7 @@
       },
       "container": {
         "runtime": "installed container 0.11.0 MCP",
-        "fixture": "/mnt/work/.docgraph-memory-promotion-0.11.0/container-active",
+        "fixture": "/mnt/work/.agentic-docs-memory-promotion-0.11.0/container-active",
         "synthetic_approval_only": true,
         "source_anchor_evidence_approval_unchanged": true,
         "output_matches_plan": true,
@@ -282,12 +282,12 @@
       "memory_tools": 7,
       "old_cache_preserved": true,
       "fresh_installed_manifest_started": true,
-      "grok_docgraph_enabled": false,
+      "grok_agentic_docs_enabled": false,
       "hybrid_retrieval_healthy": true,
       "expected_fixture_first": true,
       "old_cache_installer_removal_restored": true
     },
-    "grok_host_docgraph_registration_present": false,
+    "grok_host_agentic_docs_registration_present": false,
     "controlled_fleet": {
       "profile_count": 14,
       "acceptance_scope": "controlled CPU-only profile containers; lifecycle hooks skipped",
@@ -401,7 +401,7 @@
           "gpu_requests": null
         },
         {
-          "profile": "docgraph",
+          "profile": "agentic-docs",
           "container_id": "1a26114716b46d2fdc022cbc8303e09266324c447e9ef31c3a75545def7e2c20",
           "version": "0.11.0",
           "exact_published_wheel_modules": 56,

@@ -17,8 +17,8 @@ Level: I1
 - **Last verified:** 2026-10-16
 - **Audience:** how-to
 - **Read when:** 0.10.0 is misbehaving in the fleet and you need to go back to 0.9.6, or you are deciding whether rolling back is safe with a mixed-version fleet
-- **Search terms:** rollback, revert release, PROTOCOL_VERSION 4, socket cutover, search envelope, mixed fleet, docgraph-pins.sh, resident VRAM
-- **Relates to:** [rolling a release into the fleet](2026-08-30-rolling-a-docgraph-release-into-the-fleet.md); [the release spec](../specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md); [retrieval & semantic stack](../architecture/retrieval-semantic.md); [MCP / CLI parity](../architecture/mcp-cli-parity.md)
+- **Search terms:** rollback, revert release, PROTOCOL_VERSION 4, socket cutover, search envelope, mixed fleet, agentic-docs-pins.sh, resident VRAM
+- **Relates to:** [rolling a release into the fleet](2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md); [the release spec](../specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md); [retrieval & semantic stack](../architecture/retrieval-semantic.md); [MCP / CLI parity](../architecture/mcp-cli-parity.md)
 
 ## Trigger
 
@@ -31,7 +31,7 @@ source-checkout clients; native installations require a separate tested rollback
 
 Use it when 0.10.0 is installed somewhere in the fleet and either breaking change causes trouble:
 
-- A consumer of `docgraph_search` or `docgraph search --json` breaks because the result is now
+- A consumer of `agentic_docs_search` or `agentic-docs search --json` breaks because the result is now
   `{"retrieval": ..., "results": [...]}` rather than a flat list of rows.
 - The embedding daemon misbehaves in a way traced to the busy reply, the scaled request budgets, or
   `PROTOCOL_VERSION = "4"`.
@@ -42,7 +42,7 @@ That is the release working: it is reporting a degradation that 0.9.6 hid.
 ## Preconditions
 
 - You can restore a compatible ref, full commit and wheel SHA in
-  `shared-devtools/shell/docgraph/docgraph-pins.sh`, and can access the preserved wheel.
+  `shared-devtools/shell/agentic-docs/agentic-docs-pins.sh`, and can access the preserved wheel.
   Inventory wheel and source-checkout installations separately; pins do not move
   every install method. Native installations are outside this procedure.
 - You can reach the host that owns the shared embedding daemon, to stop a stranded one.
@@ -55,23 +55,23 @@ That is the release working: it is reporting a degradation that 0.9.6 hid.
    the repository's working tree.
 
    ```
-   docgraph status
+   agentic-docs status
    ```
 
-2. Restore the compatible `DOCGRAPH_REF`, `DOCGRAPH_COMMIT` and `DOCGRAPH_WHEEL_SHA256`
+2. Restore the compatible `AGENTIC_DOCS_REF`, `AGENTIC_DOCS_COMMIT` and `AGENTIC_DOCS_WHEEL_SHA256`
    together for the preserved 0.9.6 artifact, then reinstall affected wheel clients. Move
    source-checkout clients to the older ref separately. A pin change alone does not move
    those checkouts or replace already-loaded processes. Do not use this step for native
    host rollback. The native installer restores a failed activation, but it exposes no
    general rollback command. Test a separate native rollback before a native release.
 
-3. Before stopping a protocol-4 owner, use the [rollout last-client check](2026-08-30-rolling-a-docgraph-release-into-the-fleet.md#when-the-release-changes-protocol_version)
+3. Before stopping a protocol-4 owner, use the [rollout last-client check](2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md#when-the-release-changes-protocol_version)
    to prove no remaining consumer needs it. Keep the owner available during a mixed-version
    rollout while any client still uses it.
 
    ```
-   docgraph embed-daemon status
-   docgraph embed-daemon stop
+   agentic-docs embed-daemon status
+   agentic-docs embed-daemon stop
    ```
 
    Once the last client has moved, stop that owner using its matching socket configuration.
@@ -92,7 +92,7 @@ Both versions can therefore run in the fleet at once, which means you can roll b
 without touching the rest.
 
 ```
-docgraph embed-daemon up
+agentic-docs embed-daemon up
 ```
 
 Expect `state: "ready"`. On 0.9.6 there is no `probe` field; its absence is the signal that the
@@ -106,14 +106,14 @@ the canary from the historical checkout or use an explicitly version-aware check
 old-version acceptance.
 
 ```
-docgraph search "anything" --json
+agentic-docs search "anything" --json
 ```
 
 Expect a bare JSON list on 0.9.6, and an object with `retrieval` and `results` on 0.10.0.
 
 ## Rollback
 
-A container running docgraph from a checkout uses its checked-out ref and files. Moving
+A container running agentic-docs from a checkout uses its checked-out ref and files. Moving
 the pin does not move that checkout or reload a process. Observed 2026-08-30, before
 any pin bump: the shared container had already followed
 `master` onto the `"4"` socket with a resident model, while every wheel-installed client stayed on

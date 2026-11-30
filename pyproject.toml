@@ -1,6 +1,6 @@
 [project]
 name = "agentic-docs"
-version = "0.13.0"
+version = "0.14.0"
 description = "Agentic Docs indexes and searches repository Markdown through a CLI and MCP server."
 license = "MIT"
 requires-python = ">=3.13"
@@ -20,20 +20,18 @@ semantic = [
 ]
 
 [project.scripts]
-agentic-docs = "docgraph.cli:app"
-docgraph = "docgraph.cli:app"
-docgraph-mcp = "docgraph.server:main"
+agentic-docs = "agentic_docs.cli:app"
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/docgraph"]
+packages = ["src/agentic_docs"]
 
 [tool.hatch.build.targets.sdist]
 include = [
-    "/src/docgraph",
+    "/src/agentic_docs",
     "/skills",
     "/.codex-plugin/plugin.json",
     "/.claude-plugin/plugin.json",
@@ -92,7 +90,7 @@ target-version = "py313"
 extend-exclude = ["dist"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["docgraph"]
+known-first-party = ["agentic_docs"]
 
 [tool.basedpyright]
 include = ["src", "tests", "scripts", "marketplace"]

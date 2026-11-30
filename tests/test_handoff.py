@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from docgraph.cli import app
-from docgraph.handoff import (
+from agentic_docs.cli import app
+from agentic_docs.handoff import (
     HandoffError,
     extract_pointers,
     handoff_filename,

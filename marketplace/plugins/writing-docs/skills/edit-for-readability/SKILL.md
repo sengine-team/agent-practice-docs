@@ -44,10 +44,10 @@ session's flagship model.
 
 When the target was produced under a Superpowers skill, discover and freeze its required headings,
 plan headers, blockquotes, checkbox syntax, task structure, and workflow instructions. Combine
-those regions with docgraph's exact frozen regions, project-defined metadata and required headings,
+those regions with agentic-docs's exact frozen regions, project-defined metadata and required headings,
 and the non-prose regions protected by the rule. Pass this combined frozen contract to the editor.
 
-Do not modify Superpowers, docgraph, or project authority. If two authorities conflict, report the
+Do not modify Superpowers, agentic-docs, or project authority. If two authorities conflict, report the
 conflict and leave the affected content unchanged. The editing skill improves prose only; it does
 not reinterpret technical decisions or broaden into authoring.
 
@@ -61,17 +61,17 @@ Before Step 3, run it once and say which mode applies:
 writing_engine.py mode --json
 ```
 
-- **Engine mode** (docgraph 0.12.0 or later). docgraph is the authority. Get the live standard
-  with `docgraph writing standard --scope doc --format json`. Pass the editor both its `body` and
+- **Engine mode** (agentic-docs 0.12.0 or later). agentic-docs is the authority. Get the live standard
+  with `agentic-docs writing standard --scope doc --format json`. Pass the editor both its `body` and
   `addendum`. The body is the standard, and the addendum is a separate field with the rules for
   editing documents. Together they supersede `./readability-rule.md` where they differ. Note the
   `standard_version` when you report the result. If that command fails, use
   `./readability-rule.md` for the standard only, and keep the mode the wrapper reported.
-- **Fallback mode** (docgraph missing, older, or failing). Point the editor at
+- **Fallback mode** (agentic-docs missing, older, or failing). Point the editor at
   `./readability-rule.md`. The fallback cannot verify an edit, so every result is unverified. This
-  is also what pasted text and conversation drafts get outside a docgraph repo.
+  is also what pasted text and conversation drafts get outside an agentic-docs repo.
 
-Do not call `docgraph writing frozen-regions` here. `prepare` computes the freeze contract,
+Do not call `agentic-docs writing frozen-regions` here. `prepare` computes the freeze contract,
 including headings that other files link to.
 
 ## Step 1: Resolve the target and the reader
@@ -148,8 +148,8 @@ Dispatch the `readability-editor` agent (`agents/readability-editor.md`) over th
 - The `candidate` path, and the `brief.md` from the session when there is one.
 - The readability rule path: `./readability-rule.md` (in this skill's directory). If the project
   defines its own writing-style, name that too; the rule defers to it.
-- **In engine mode:** docgraph's live standard, both its `body` and `addendum`. Tell the editor
-  to freeze exactly the spans in the session's `contract.json` and `brief.md`, since docgraph
+- **In engine mode:** agentic-docs's live standard, both its `body` and `addendum`. Tell the editor
+  to freeze exactly the spans in the session's `contract.json` and `brief.md`, since agentic-docs
   computed them. **In fallback mode:** rely on the rule, and on the frozen regions you collected
   yourself.
 - The reader frame from Step 1.
@@ -174,12 +174,12 @@ Read `applied` in the result. With `applied: false`, the live file is untouched.
 the live file was changed but not confirmed. Check it against the candidate, and tell the user
 that the session's `source.snapshot` holds the original bytes to restore it.
 
-If `verify` exits 2, docgraph found the session damaged, from an older format, or not matching its
+If `verify` exits 2, agentic-docs found the session damaged, from an older format, or not matching its
 `session_sha256`. The live file is untouched. Present the existing candidate as unverified and say
 why `verify` could not check it. Do not run the editor again.
 
 In fallback mode `verify` reports `unverified` with `applied: false` and exits 1. The wrapper
-does the same for a missing manifest, a manifest docgraph did not write, or a tampered fallback
+does the same for a missing manifest, a manifest agentic-docs did not write, or a tampered fallback
 manifest. Present the candidate as unverified and say why. Do not run the editor again.
 
 Final flags never start a second editing pass. Report the advisories and let the author decide.

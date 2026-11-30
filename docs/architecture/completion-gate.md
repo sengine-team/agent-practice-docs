@@ -1,6 +1,6 @@
 ---
 Status: active
-Owner: docgraph
+Owner: agentic-docs
 Created: 2026-06-30
 Last verified: 2026-10-16
 Kind: architecture
@@ -15,14 +15,14 @@ Level: C1
 - **Status:** active
 - **Level:** C1
 - **Last verified:** 2026-10-16
-- **Read when:** you need how the docgraph plugin's SessionStart+Stop hook pair
+- **Read when:** you need how the agentic-docs plugin's SessionStart+Stop hook pair
   keeps the index honest before "done" is claimed, what blocks a stop, and how it
   degrades.
 - **Search terms:** completion gate, SessionStart Stop hooks, completion_gate.py,
   session baseline, new dangling blocks, stop_hook_active, changed-markdown set,
   manifest env block, shared embedding daemon, stray private daemon.
 
-Part of the [docgraph engine architecture](docgraph-engine.md); see the overview
+Part of the [agentic-docs engine architecture](agentic-docs-engine.md); see the overview
 for the subsystem map.
 
 The completion hook blocks a stop only when Markdown changes introduce dangling references.
@@ -37,7 +37,7 @@ Both call the stdlib-only `scripts/completion_gate.py`.
 The plugin builder packages that script with the hook configuration.
 
 At SessionStart, the hook records the current Git commit and a baseline under the
-repository's ignored `.docgraph/` directory. It creates the baseline with
+repository's ignored `.agentic-docs/` directory. It creates the baseline with
 `check --blocking-only`.
 
 At Stop, the hook combines committed Markdown changes since that commit with
@@ -73,16 +73,16 @@ prove that a fresh session baseline was captured.
 
 ## The manifest chooses the CLI command
 
-The hook derives its CLI command from the installed plugin manifest's Docgraph MCP entry.
+The hook derives its CLI command from the installed plugin manifest's Agentic Docs MCP entry.
 For current manifests, the hook removes the final `mcp` argument from the
-installed `docgraph mcp` or repo-pinned `uvx --from <pin> docgraph mcp` invocation.
+installed `agentic-docs mcp` or repo-pinned `uvx --from <pin> agentic-docs mcp` invocation.
 It retains the selected executable, package pin and environment.
-In older manifests, an absolute `docgraph-mcp` command with no arguments maps to its sibling `docgraph`
-console script. Repo-pinned `uvx --from <pin> docgraph-mcp` maps to the corresponding
-`docgraph` command. The older `uv run --project <checkout> ... docgraph-mcp` shape
+In older manifests, an absolute `agentic-docs-mcp` command with no arguments maps to its sibling `agentic-docs`
+console script. Repo-pinned `uvx --from <pin> agentic-docs-mcp` maps to the corresponding
+`agentic-docs` command. The older `uv run --project <checkout> ... agentic-docs-mcp` shape
 remains supported for plugin caches predating August 4, 2026.
 
-If no manifest command can be translated, the hook uses bare `docgraph` from `PATH`.
+If no manifest command can be translated, the hook uses bare `agentic-docs` from `PATH`.
 After a successful translation, it tries that same fallback only when the chosen
 command cannot start or returns nonzero without stdout.
 
@@ -93,13 +93,13 @@ check payload when no CLI exists.
 ## The manifest env block travels with the command
 
 The hook overlays the MCP entry's environment on every CLI subprocess. Fleet manifests
-use this to select the shared embedding owner through `DOCGRAPH_EMBED_SOCKET_DIR`,
-`DOCGRAPH_EMBED_SOCKET_ID` and `DOCGRAPH_EMBED_CONNECT_ONLY`.
+use this to select the shared embedding owner through `AGENTIC_DOCS_EMBED_SOCKET_DIR`,
+`AGENTIC_DOCS_EMBED_SOCKET_ID` and `AGENTIC_DOCS_EMBED_CONNECT_ONLY`.
 
 The hook calls the CLI directly, so it must carry any connection settings supplied by
 the manifest.
 
-Command and environment travel together in `DocgraphInvocation`. The bare `PATH`
+Command and environment travel together in `AgenticDocsInvocation`. The bare `PATH`
 fallback retains the same environment.
 
 Without shared-owner settings, a CLI whose defaults allow local semantic startup can
@@ -123,7 +123,7 @@ fails `make plugin-check`, before it reaches a container. The validator is
 - Code: `scripts/completion_gate.py`, `hooks/hooks.json`, `scripts/build_plugin.py`
   (`_copy_hooks`), `scripts/validate_plugin_artifacts.py` (`_validate_mcp_env`).
 - Tests: `tests/test_completion_gate.py`.
-- Verified: 2026-06-30 via `docgraph check --strict` (clean) on this repo and
+- Verified: 2026-06-30 via `agentic-docs check --strict` (clean) on this repo and
   installed Codex hook `--snapshot` / `--gate` smoke tests.
 - Verified: 2026-08-24 via `uv run pytest tests/test_completion_gate.py`
   (46 passed with `tests/test_plugin_packaging.py`), `uv run basedpyright`

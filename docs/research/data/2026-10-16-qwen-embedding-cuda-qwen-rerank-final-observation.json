@@ -2,7 +2,7 @@
   "timestamp": "2026-10-16T19:58:10.066111+00:00",
   "status": "measured",
   "query_count": 40,
-  "report": "/mnt/work/projects/.docgraph-retrieval-eval/20261016-reviewed-pooled-6be18c0/qwen-embedding-cuda-qwen-rerank-reviewed-pooled-6be18c0.json",
+  "report": "/mnt/work/projects/.agentic-docs-retrieval-eval/20261016-reviewed-pooled-6be18c0/qwen-embedding-cuda-qwen-rerank-reviewed-pooled-6be18c0.json",
   "report_sha256": "39496036b9824f98ffd15e2d003082404c65e6723e6418d9c0ca6f9b4608d747",
   "document_encoding": {
     "cache_hit": true,

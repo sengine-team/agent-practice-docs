@@ -1,6 +1,6 @@
 ---
 Status: active
-Owner: docgraph
+Owner: agentic-docs
 Created: 2026-06-25
 Last verified: 2026-10-16
 Kind: process
@@ -40,22 +40,22 @@ Level: I1
 - **Context:** 3 plans were `legacy_unverified` (no metadata) and several shipped docs still read `active`.
 - **Decision:** Declare `implemented` on 6 plans + 2 specs, `partial` on the repo-wide-discovery spec; leave `0001-self` active, process docs active, and CT's token-efficient draft `draft`.
 - **Rationale:** Status should reflect shipped reality, not path inference; `implemented`/`partial` remove shipped docs from "current truth" while keeping them as record.
-- **Evidence:** `src/docgraph/hybrid.py` + `tests/test_hybrid.py`; `src/docgraph/embed_daemon.py` + `tests/test_embed_daemon.py`; `src/docgraph/index_health.py`, `src/docgraph/cleanup.py`, `src/docgraph/doc_retire.py` + tests; non-md referral deferred per `docs/specs/2026-06-24-repo-wide-doc-discovery-design.md` Adversarial Review.
+- **Evidence:** `src/agentic_docs/hybrid.py` + `tests/test_hybrid.py`; `src/agentic_docs/embed_daemon.py` + `tests/test_embed_daemon.py`; `src/agentic_docs/index_health.py`, `src/agentic_docs/cleanup.py`, `src/agentic_docs/doc_retire.py` + tests; non-md referral deferred per `docs/specs/2026-06-24-repo-wide-doc-discovery-design.md` Adversarial Review.
 - **Remaining work:** None for status; retirement tracked below.
 
 ### 2026-06-25 — Defer, then execute, retirement of the two implemented specs
 - **Context:** The single-semantic-model-daemon design spec and the doc-cleanup / index-health / MCP-parity spec are fully implemented and retire-eligible.
-- **Decision:** First marked `implemented`; then (owner-approved) promoted durable behavior to `docs/architecture/docgraph-engine.md` and retired both in place via `doc-retirer apply`.
+- **Decision:** First marked `implemented`; then (owner-approved) promoted durable behavior to `docs/architecture/agentic-docs-engine.md` and retired both in place via `doc-retirer apply`.
 - **Rationale:** The `doc-retirer` plan engine returned `action: defer` (blocker `worktree_not_clean`) on the uncommitted tree — committing first cleared it; runbook also requires an architecture promotion target before removing a spec.
-- **Evidence:** `docs/architecture/docgraph-engine.md`; `doc-retirer` plan/apply manifests; implementing code under `src/docgraph/`. See the engine's auto-appended retirement entries below.
+- **Evidence:** `docs/architecture/agentic-docs-engine.md`; `doc-retirer` plan/apply manifests; implementing code under `src/agentic_docs/`. See the engine's auto-appended retirement entries below.
 - **Remaining work:** None.
 
 ### 2026-06-25 — Durable insights live in the repo, not per-machine memory
 - **Context:** Session insights were first written to harness memory files under `~/.claude/.../memory/`, which are per-machine and not version-controlled.
-- **Decision:** Treat `docs/context/decisions.md` and `docs/context/intent-map.md` as the durable home for cross-session truth; keep harness memories only as thin pointers. Propose a first-class docgraph durable-memory surface.
-- **Rationale:** Owner noted harness memories "while useful are not durable"; durable truth should travel with the repo and be docgraph-governed.
+- **Decision:** Treat `docs/context/decisions.md` and `docs/context/intent-map.md` as the durable home for cross-session truth; keep harness memories only as thin pointers. Propose a first-class agentic-docs durable-memory surface.
+- **Rationale:** Owner noted harness memories "while useful are not durable"; durable truth should travel with the repo and be agentic-docs-governed.
 - **Evidence:** This decisions log; the proposed bet in `docs/context/intent-map.md` § Active bets.
-- **Remaining work:** Spec the docgraph durable-memory surface if pursued.
+- **Remaining work:** Spec the agentic-docs durable-memory surface if pursued.
 
 ### 2026-06-25 — doc-migrator classify step should fan out subagents
 - **Context:** Evidence-based classification of 13 docs ran in a single serial agent (~244s).
@@ -65,11 +65,11 @@ Level: I1
 - **Remaining work:** Apply the improvement to the `doc-migrator` source skill (not the dist copy).
 
 ### 2026-06-25 — Use repo-root-relative code-span paths in decisions.md field bullets
-- **Context:** A `- **Evidence:** [..](../architecture/docgraph-engine.md)` bullet produced a strict-blocking `dangling` error.
-- **Decision:** In `decisions.md`, write field-bullet paths as repo-root-relative code spans (e.g. `` `docs/architecture/docgraph-engine.md` ``), never `../` markdown links.
+- **Context:** A `- **Evidence:** [..](../architecture/agentic-docs-engine.md)` bullet produced a strict-blocking `dangling` error.
+- **Decision:** In `decisions.md`, write field-bullet paths as repo-root-relative code spans (e.g. `` `docs/architecture/agentic-docs-engine.md` ``), never `../` markdown links.
 - **Rationale:** `indexer.py` parses `- **Key:** value` rows anywhere in a doc; `Evidence` maps to an `evidence` edge whose target is resolved repo-root-relative (`repo_root / path_part`), so a `../`-relative path resolves outside the repo and dangles. The last `**Evidence:**` value in the file wins.
-- **Evidence:** `src/docgraph/indexer.py` lines ~228-265 (evidence branch: `dst = path_part`, `resolved = (repo_root / path_part).exists()`); strict check `links.dangling` on this file before the fix.
-- **Remaining work:** Consider hardening docgraph to normalize evidence-edge paths or scope field parsing to the Agent Index block.
+- **Evidence:** `src/agentic_docs/indexer.py` lines ~228-265 (evidence branch: `dst = path_part`, `resolved = (repo_root / path_part).exists()`); strict check `links.dangling` on this file before the fix.
+- **Remaining work:** Consider hardening agentic-docs to normalize evidence-edge paths or scope field parsing to the Agent Index block.
 
 
 ## 2026-06-25 Doc Retirement
@@ -77,9 +77,9 @@ Level: I1
 - Plan ID: `dd20bd82ad54adaa8819a2a86c318c10156cda068c0c4c0237d6e42f5664d128`
 - Retired: `docs/specs/2026-06-24-single-semantic-model-daemon-design.md`
 - Action: `retire_with_decision`
-- Replacement: `docs/architecture/docgraph-engine.md`
-- Decision: Fully implemented; durable behavior promoted to docs/architecture/docgraph-engine.md.
-- Retained evidence: `docs/architecture/docgraph-engine.md`
+- Replacement: `docs/architecture/agentic-docs-engine.md`
+- Decision: Fully implemented; durable behavior promoted to docs/architecture/agentic-docs-engine.md.
+- Retained evidence: `docs/architecture/agentic-docs-engine.md`
 
 
 ## 2026-06-25 Doc Retirement
@@ -87,15 +87,15 @@ Level: I1
 - Plan ID: `dd20bd82ad54adaa8819a2a86c318c10156cda068c0c4c0237d6e42f5664d128`
 - Retired: `docs/specs/2026-06-25-doc-cleanup-index-health-mcp-parity.md`
 - Action: `retire_with_decision`
-- Replacement: `docs/architecture/docgraph-engine.md`
-- Decision: Fully implemented; durable behavior promoted to docs/architecture/docgraph-engine.md.
-- Retained evidence: `docs/architecture/docgraph-engine.md`
+- Replacement: `docs/architecture/agentic-docs-engine.md`
+- Decision: Fully implemented; durable behavior promoted to docs/architecture/agentic-docs-engine.md.
+- Retained evidence: `docs/architecture/agentic-docs-engine.md`
 
 ### 2026-06-26 — Authored docs are indexable by default
 - **Context:** New docs repeatedly landed as `orphan`/`dangling`/untracked until linked + staged, costing strict-check churn across this session.
-- **Decision:** Any `docs/**`/`.md` authored as documentation must be made indexable AS it is written — a metadata block (`status` + `last verified`), a link from a governed doc, and `git add` before reindex. Build-consumption markdown (templates, generated fragments, fixtures) is kept OUT of the index via a `docgraph.toml` `exclude` glob or `<!-- docgraph: ignore -->`.
-- **Rationale:** Frontloading the rule prevents the orphan/dangling/untracked friction instead of discovering it at `docgraph check`.
-- **Evidence:** `DOCGRAPH.md` "Authoring docs (indexable by default)" section; the recurring orphan/dangling fixes this session.
+- **Decision:** Any `docs/**`/`.md` authored as documentation must be made indexable AS it is written — a metadata block (`status` + `last verified`), a link from a governed doc, and `git add` before reindex. Build-consumption markdown (templates, generated fragments, fixtures) is kept OUT of the index via a `agentic-docs.toml` `exclude` glob or `<!-- agentic-docs: ignore -->`.
+- **Rationale:** Frontloading the rule prevents the orphan/dangling/untracked friction instead of discovering it at `agentic-docs check`.
+- **Evidence:** `AGENTIC-DOCS.md` "Authoring docs (indexable by default)" section; the recurring orphan/dangling fixes this session.
 - **Remaining work:** None for guidance; existing checks (`legacy_unverified`, `orphan`, `missing_frontmatter`, `dangling`) already surface violations.
 
 ### 2026-06-26 — Superpowers writes to canonical doc folders, not docs/superpowers/
@@ -106,23 +106,23 @@ Level: I1
 - **Remaining work:** None.
 
 ### 2026-06-26 — Why token-efficient + 2 execution plans escaped lifecycle detection
-- **Context:** A dogfood retirement sweep found `index_health` flagged 11 implemented/retired docs but missed 4 that were also done: the token-efficient summary-mode spec + plan, and the `docgraph-specs-execution` and `doc-cleanup-index-health-doc-retirer-mcp-parity` execution plans.
-- **Decision:** Treat this as two distinct causes. (1) The token-efficient spec+plan declared `Status: implemented` in YAML frontmatter but kept a stale Agent Index `- **Status:** draft`/`active`; the indexer resolves status with precedence Agent Index → frontmatter and emits no conflict warning, so docgraph classified them live and lifecycle detection (implemented/dead only) skipped them. (2) The 2 execution plans were genuinely `active` in both places — their work shipped but status was never bumped.
+- **Context:** A dogfood retirement sweep found `index_health` flagged 11 implemented/retired docs but missed 4 that were also done: the token-efficient summary-mode spec + plan, and the `agentic-docs-specs-execution` and `doc-cleanup-index-health-doc-retirer-mcp-parity` execution plans.
+- **Decision:** Treat this as two distinct causes. (1) The token-efficient spec+plan declared `Status: implemented` in YAML frontmatter but kept a stale Agent Index `- **Status:** draft`/`active`; the indexer resolves status with precedence Agent Index → frontmatter and emits no conflict warning, so agentic-docs classified them live and lifecycle detection (implemented/dead only) skipped them. (2) The 2 execution plans were genuinely `active` in both places — their work shipped but status was never bumped.
 - **Rationale:** The miss was a silent status-source conflict plus an authoring lag, not randomness. Record it so the engine gap is not rediscovered.
-- **Evidence:** `src/docgraph/indexer.py` `_first_key` (Agent Index block resolved before frontmatter); `src/docgraph/index_health.py` `_LIFECYCLE_CANDIDATE_STATUSES`.
+- **Evidence:** `src/agentic_docs/indexer.py` `_first_key` (Agent Index block resolved before frontmatter); `src/agentic_docs/index_health.py` `_LIFECYCLE_CANDIDATE_STATUSES`.
 - **Remaining work:** Engine hardening — warn on conflicting status declarations (tracked in `docs/context/intent-map.md` § Active bets).
 
 ### 2026-06-26 — Bulk-retire all implemented specs and plans into the architecture doc
 - **Context:** After the v0.4.0 release every design spec and implementation plan that produced the engine was implemented (or, for two execution plans, fully shipped). They lingered as non-current-truth clutter with live inbound links.
-- **Decision:** Promote all plan/spec-unique durable behavior into `docs/architecture/docgraph-engine.md` (skill-specific behavior stays in the `doc-migrator`/`doc-retirer` skills), repoint every inbound link at the architecture doc, then `git rm` 15 docs — leaving `docs/specs/0001-self.md` the only spec and `docs/plans/` empty.
+- **Decision:** Promote all plan/spec-unique durable behavior into `docs/architecture/agentic-docs-engine.md` (skill-specific behavior stays in the `doc-migrator`/`doc-retirer` skills), repoint every inbound link at the architecture doc, then `git rm` 15 docs — leaving `docs/specs/0001-self.md` the only spec and `docs/plans/` empty.
 - **Rationale:** Implemented specs/plans are not current truth; the architecture doc + skills + these tombstones hold the durable knowledge. A single source removes drift (this sweep also corrected stale `partial`/`draft`/`deferred` framing in the context docs).
-- **Evidence:** `docs/architecture/docgraph-engine.md` (promotion target with its own Evidence block); the per-doc tombstones below; implementing code under `src/docgraph/` and tests under `tests/`.
+- **Evidence:** `docs/architecture/agentic-docs-engine.md` (promotion target with its own Evidence block); the per-doc tombstones below; implementing code under `src/agentic_docs/` and tests under `tests/`.
 - **Remaining work:** None; residual risks tracked in `docs/context/intent-map.md`.
 
 ## 2026-06-26 Doc Retirement (bulk: implemented specs & plans)
 
 All entries: outcome `implemented` (durable content promoted), superseded by
-`docs/architecture/docgraph-engine.md` (skill-design specs also by their skill);
+`docs/architecture/agentic-docs-engine.md` (skill-design specs also by their skill);
 removal on branch `retire/implemented-docs-2026-06-26`.
 
 Plans retired + removed:
@@ -130,17 +130,17 @@ Plans retired + removed:
 - `docs/plans/2026-06-24-single-semantic-model-daemon.md` — arch § Retrieval & semantic stack.
 - `docs/plans/2026-06-24-embed-daemon-red-team-hardening.md` — arch § Retrieval & semantic stack.
 - `docs/plans/2026-06-24-semantic-daemon-release-hardening-v3.md` — arch § Retrieval & semantic stack.
-- `docs/plans/2026-06-24-docgraph-migration-engine-hardening.md` — arch § Governance & lifecycle engines.
+- `docs/plans/2026-06-24-agentic-docs-migration-engine-hardening.md` — arch § Governance & lifecycle engines.
 - `docs/plans/2026-06-25-token-efficient-summary-mode.md` — arch § Token-efficient read surface.
 - `docs/plans/2026-06-25-doc-cleanup-index-health-doc-retirer-mcp-parity.md` — execution plan, no unique durable content; arch § Governance & lifecycle engines.
-- `docs/plans/2026-06-25-docgraph-specs-execution.md` — execution plan, no unique durable content; all sequenced specs implemented.
+- `docs/plans/2026-06-25-agentic-docs-specs-execution.md` — execution plan, no unique durable content; all sequenced specs implemented.
 
 Specs retired + removed:
 - `docs/specs/2026-06-24-repo-wide-doc-discovery-design.md` — arch § Repo-wide discovery & indexing.
 - `docs/specs/2026-06-24-token-efficient-summary-mode-design.md` — arch § Token-efficient read surface.
 - `docs/specs/2026-06-24-single-semantic-model-daemon-design.md` — arch § Retrieval & semantic stack (was already retired in place).
 - `docs/specs/2026-06-25-doc-cleanup-index-health-mcp-parity.md` — arch § Governance & lifecycle engines (was already retired in place).
-- `docs/specs/2026-06-25-docgraph-dogfood-hardening-design.md` — arch § Governance & lifecycle engines (Parsing & resolution hardening).
+- `docs/specs/2026-06-25-agentic-docs-dogfood-hardening-design.md` — arch § Governance & lifecycle engines (Parsing & resolution hardening).
 - `docs/specs/2026-06-25-doc-migrator-fanout-design.md` — durable home `skills/doc-migrator/SKILL.md`; summary in arch § Governance (Bulk migration).
 - `docs/specs/2026-06-25-doc-retirer-promote-plans-design.md` — durable home `skills/doc-retirer/SKILL.md` (kind=plan profile); summary in arch § Governance.
 
@@ -148,15 +148,15 @@ Remaining work: none.
 
 ### 2026-06-26 — Bulk-retire the v0.5.0/v0.5.4 governance & semantic-serving specs and plans
 - **Context:** The second wave of dated specs/plans — status-conflict detection, the `field_conflict` `last_verified` fix, abandonment detection, the completion-verification gate (shipped in v0.5.0), and the semantic-serving diagnosability + empty-chunk fix (shipped in v0.5.4, commit `897dbdd`) — were all `implemented` with `draft` plans and lingered as non-current-truth with live inbound links. The v0.5.4 set was independently verified green before this pass.
-- **Decision:** Promote each spec/plan's durable, present-tense behavior into `docs/architecture/docgraph-engine.md` (status-conflict was already covered; field-conflict got a temporal-comparison refinement; abandonment, completion-gate, and the semantic-serving truths/inertness/fallbacks/reaper were added), repoint every inbound link at the architecture doc, then `git rm` all 10 docs. `docs/specs/0001-self.md` remains the only spec; `docs/plans/` is left empty.
+- **Decision:** Promote each spec/plan's durable, present-tense behavior into `docs/architecture/agentic-docs-engine.md` (status-conflict was already covered; field-conflict got a temporal-comparison refinement; abandonment, completion-gate, and the semantic-serving truths/inertness/fallbacks/reaper were added), repoint every inbound link at the architecture doc, then `git rm` all 10 docs. `docs/specs/0001-self.md` remains the only spec; `docs/plans/` is left empty.
 - **Rationale:** `implemented` means "built; awaiting formal retirement via doc-retirer" (`docs/process/spec-lifecycle.md`). The architecture doc + skills + these tombstones now hold the durable knowledge; one source removes drift. Every spec carried an `## Adversarial Review` section, satisfying the `kind=spec` retirement prerequisite.
-- **Evidence:** `docs/architecture/docgraph-engine.md` (promotion target + its Evidence block); implementing code under `src/docgraph/` (`abandonment.py`, `conflicts.py`, `db_health.py`, `chunk.py`, `embed.py`, `hybrid.py`, `embed_daemon.py`, `server.py`, `index_health.py`) and `scripts/completion_gate.py` + `hooks/hooks.json`; tests under `tests/` (`test_abandonment.py`, `test_conflicts.py`, `test_db_health.py`, `test_chunk.py`, `test_completion_gate.py`, `test_server.py`, `test_hybrid.py`, `test_embed_daemon.py`); the per-doc tombstones below.
+- **Evidence:** `docs/architecture/agentic-docs-engine.md` (promotion target + its Evidence block); implementing code under `src/agentic_docs/` (`abandonment.py`, `conflicts.py`, `db_health.py`, `chunk.py`, `embed.py`, `hybrid.py`, `embed_daemon.py`, `server.py`, `index_health.py`) and `scripts/completion_gate.py` + `hooks/hooks.json`; tests under `tests/` (`test_abandonment.py`, `test_conflicts.py`, `test_db_health.py`, `test_chunk.py`, `test_completion_gate.py`, `test_server.py`, `test_hybrid.py`, `test_embed_daemon.py`); the per-doc tombstones below.
 - **Remaining work:** None; residual forward-looking intent tracked in `docs/context/intent-map.md` § Deferred work.
 
 ## 2026-06-26 Doc Retirement (bulk: v0.5.0/v0.5.4 governance & semantic specs/plans)
 
 All entries: outcome `implemented` (durable content promoted), superseded by
-`docs/architecture/docgraph-engine.md`; removal on branch
+`docs/architecture/agentic-docs-engine.md`; removal on branch
 `docs/retire-implemented-specs`.
 
 Plans retired + removed:
@@ -178,10 +178,10 @@ Remaining work: none.
 ### 2026-06-30 — Retire the implemented MCP/CLI parity plan
 
 `docs/plans/2026-06-30-mcp-cli-parity.md` shipped in full: the handoff MCP tools
-(`name`/`active`/`check-pointers`/`scan`/`retire`/`prune`), `docgraph_list_issues`,
+(`name`/`active`/`check-pointers`/`scan`/`retire`/`prune`), `agentic_docs_list_issues`,
 and the prefer-MCP-with-CLI-fallback skill steering. Evidence-backed (commits
 `202b7f0`..`c642f15`, 736 passing tests, whole-repo basedpyright clean). Durable
-design promoted into [architecture](../architecture/docgraph-engine.md)
+design promoted into [architecture](../architecture/agentic-docs-engine.md)
 § Governance & lifecycle engines (the MCP/CLI parity bullet); plan deleted with the
 tombstone below. kind=plan needs no `## Adversarial Review`. One residual security
 item (no path-traversal guard on handoff path args, consistent with the existing
@@ -190,7 +190,7 @@ read-only handoff tools) recorded in [intent-map](intent-map.md) § Deferred wor
 ## 2026-06-30 Doc Retirement
 
 Outcome `implemented` (durable content promoted), superseded by
-`docs/architecture/docgraph-engine.md`; removal on branch `main`.
+`docs/architecture/agentic-docs-engine.md`; removal on branch `main`.
 
 Plans retired + removed:
 - `docs/plans/2026-06-30-mcp-cli-parity.md` — arch § Governance & lifecycle engines (MCP/CLI parity bullet: handoff lifecycle tools, `list_issues`, confirm-gating, structured fields vs CLI exit codes, prefer-MCP steering).
@@ -201,12 +201,12 @@ Remaining work: none (one deferred security item tracked in intent-map § Deferr
 
 `docs/specs/2026-06-29-handoff-skills-design.md` (the handoff session-continuity
 DESIGN) and `docs/plans/2026-06-29-handoff-skills.md` (its TDD implementation plan)
-shipped in full: the `docs/handoff/` convention, the `docgraph handoff` CLI group +
-`docgraph_handoff_*` MCP tools (`src/docgraph/handoff.py`, `src/docgraph/server.py`),
+shipped in full: the `docs/handoff/` convention, the `agentic-docs handoff` CLI group +
+`agentic_docs_handoff_*` MCP tools (`src/agentic_docs/handoff.py`, `src/agentic_docs/server.py`),
 and the `create-handoff` / `pickup-handoff` skills. The spec sat at a stale
 `Status: draft` despite being built (an authoring-lag, not a field-conflict — both
 sources read `draft`); the implementation evidence governs. Durable design promoted
-into [architecture](../architecture/docgraph-engine.md) § Session-continuity
+into [architecture](../architecture/agentic-docs-engine.md) § Session-continuity
 handoffs (new section; the implementing tools were already in § Governance &
 lifecycle engines, MCP/CLI parity bullet). The two skills' authority lines were
 repointed from the dead spec `§2/§5/§6` to that architecture section. The plan
@@ -218,7 +218,7 @@ spec had one, satisfying the kind=spec prerequisite. Both deleted.
 ## 2026-06-30 Doc Retirement
 
 Outcome `implemented` (durable content promoted), superseded by
-`docs/architecture/docgraph-engine.md`; removal on branch `main`.
+`docs/architecture/agentic-docs-engine.md`; removal on branch `main`.
 
 Specs retired + removed:
 - `docs/specs/2026-06-29-handoff-skills-design.md` — arch § Session-continuity handoffs (handoff document/lifecycle/skills design); implementing tools in § Governance & lifecycle engines.
@@ -232,7 +232,7 @@ Remaining work: none.
 
 Closes the accepted-risk deferred item recorded when MCP/CLI parity shipped (was
 `docs/context/intent-map.md` § Deferred work, "No path-traversal guard on handoff
-MCP path args"). Every path-typed arg of `docgraph_handoff_active`/`_check_pointers`/
+MCP path args"). Every path-typed arg of `agentic_docs_handoff_active`/`_check_pointers`/
 `_scan`/`_retire`/`_prune` is now validated repo-relative BEFORE the
 `resolved_repo / <arg>` join, reusing the canonical `path_safety` guard
 (`validate_repo_relative_path`) that `doc_retire`/`refactor_refs`/`plan_identity`/
@@ -243,12 +243,12 @@ absolute/drive/`..` rejection but permits `""`/`"."`. The shared lexical logic i
 factored into a private `_check_absolute_and_traversal` (no copy-paste). Guards run
 before any `read_text`/`prune_archive` and before the `confirm` check, so an
 arbitrary-file read or arbitrary-dir delete is rejected unconditionally. The CLI
-`docgraph handoff` group is intentionally left unguarded: it runs at the caller's own
+`agentic-docs handoff` group is intentionally left unguarded: it runs at the caller's own
 shell privilege, whereas the MCP surface is the one a less-trusted agent drives.
 - **Rationale:** the deferred note flagged "revisit if the args ever become untrusted
   input"; the MCP tools ARE the untrusted-agent surface, so the guard belongs there.
-- **Evidence:** `src/docgraph/path_safety.py` (`validate_repo_relative_base`, shared
-  `_check_absolute_and_traversal`); `src/docgraph/server.py` (handoff tool guards);
+- **Evidence:** `src/agentic_docs/path_safety.py` (`validate_repo_relative_base`, shared
+  `_check_absolute_and_traversal`); `src/agentic_docs/server.py` (handoff tool guards);
   `tests/test_path_safety.py` (5 base-validator tests) + `tests/test_server.py`
   (17 guard tests, 4 existing handoff tests repointed to repo-relative paths); full
   suite 756 passed / 2 skipped, ruff + basedpyright clean, 2026-06-30.
@@ -257,10 +257,10 @@ shell privilege, whereas the MCP surface is the one a less-trusted agent drives.
 ### 2026-06-30 — Exclude the live handoff dir by a hard engine built-in (not per-repo config)
 
 - **Context:** The handoff convention requires the live `docs/handoff/` dir to be
-  docgraph-excluded (live handoffs use `kind: handoff`/`status: active`, not valid
+  agentic-docs-excluded (live handoffs use `kind: handoff`/`status: active`, not valid
   enums — harmless only because unindexed). This was opt-in per repo via
-  `docgraph.toml` `exclude = ["docs/handoff/**"]`. The footgun already misfired in 2 of
-  3 docgraph repos here — `detailed-notes` and `docgraph-mcp` itself (its live handoff
+  `agentic-docs.toml` `exclude = ["docs/handoff/**"]`. The footgun already misfired in 2 of
+  3 agentic-docs repos here — `detailed-notes` and `agentic-docs-mcp` itself (its live handoff
   surfaced as a perpetual advisory `orphan` in every `check`). Because the `exclude`
   config field REPLACES the default list when a repo sets it, listing any other exclude
   silently dropped the handoff one.
@@ -271,45 +271,45 @@ shell privilege, whereas the MCP surface is the one a less-trusted agent drives.
   `docs/_archive/handoff/` is a different path, NOT matched, so retired handoffs stay
   indexed/searchable. No change to `config.DEFAULT_EXCLUDE` (the built-in covers all
   repos regardless of config; duplicating it there would be redundant). Shipped in v0.5.7.
-- **Rationale:** Exclusion is a *correctness requirement* of a docgraph-shipped feature,
+- **Rationale:** Exclusion is a *correctness requirement* of an agentic-docs-shipped feature,
   not a per-repo preference — so it belongs in the engine, not in every consumer's config.
   One built-in fixes all current and future repos with zero per-repo edits (verified: this
   repo's `check --strict` went from a standing advisory orphan to 0 issues after reindex,
-  with no `docgraph.toml` change). Redundant `exclude = ["docs/handoff/**"]` entries left
+  with no `agentic-docs.toml` change). Redundant `exclude = ["docs/handoff/**"]` entries left
   in consumer tomls (e.g. agentic-docs-maintainer) are harmless no-ops.
-- **Evidence:** `src/docgraph/discover.py` (`HARD_EXCLUDE_GLOBS` + the unconditional check
+- **Evidence:** `src/agentic_docs/discover.py` (`HARD_EXCLUDE_GLOBS` + the unconditional check
   in `_excluded`); `tests/test_discover.py` (6 new tests, incl. the survives-custom-user-
   exclude regression + archive-stays-discoverable); full suite 762 passed / 2 skipped,
-  ruff + basedpyright clean; live `docgraph check --strict` → 0 issues on this repo, 2026-06-30.
+  ruff + basedpyright clean; live `agentic-docs check --strict` → 0 issues on this repo, 2026-06-30.
 - **Remaining work:** none.
 
 ### 2026-06-30 — Decompose the architecture monolith + retire the third implemented spec/plan set
 
-- **Context:** `docs/architecture/docgraph-engine.md` had grown to a ~320-line
+- **Context:** `docs/architecture/agentic-docs-engine.md` had grown to a ~320-line
   monolith covering six unevenly-sized subsystems, and three `draft` specs/plans
   still sat in `docs/specs/`/`docs/plans/` describing behavior whose code had since
   shipped — contradicting the architecture's own "historical sources retired" claim
   and a stale `current-state.md` (which asserted v0.5.4 + empty plans).
-- **Decision:** (1) Decompose `docgraph-engine.md` into a C1 overview/map plus seven
+- **Decision:** (1) Decompose `agentic-docs-engine.md` into a C1 overview/map plus seven
   subsystem docs (retrieval-semantic, read-surface, discovery-indexing,
   lifecycle-engines, mcp-cli-parity, completion-gate, handoffs), content-preserving,
   each with its own Agent Index + Evidence; the overview keeps the original H2
   heading names so existing `§` references still resolve. (2) Verify implementation
   per cluster against code/tests, then promote-and-retire only the genuinely shipped
   set: the async-semantic-daemon spec (covered by `retrieval-semantic.md`) and the
-  `docgraph check` reference-scan-gating spec + its P1/P2 plans (promoted into
+  `agentic-docs check` reference-scan-gating spec + its P1/P2 plans (promoted into
   `discovery-indexing.md` § Check performance, newly authored from their durable
-  content). (3) Mark the `docgraph check` fixed-cost issue `retired`/Resolved.
+  content). (3) Mark the `agentic-docs check` fixed-cost issue `retired`/Resolved.
   (4) Leave the **Agent doc templates / taxonomy** spec + its P1 plan ACTIVE — only
-  `docs/issues/TEMPLATE.md` exists; `docgraph new`, first-class `issue`/`decision`
+  `docs/issues/TEMPLATE.md` exists; `agentic-docs new`, first-class `issue`/`decision`
   kinds, the per-kind template set, and the conformance validator are unbuilt
   (`scaffold.py` serves `context-init`, not this feature). Tracked in intent-map.
 - **Rationale:** Smaller, well-bounded docs are easier to read and maintain, and the
   per-doc Evidence keeps each subsystem independently verifiable. Retiring only
   evidence-backed implemented docs (not the unbuilt design) follows the doc-retirer
   policy; leaving the templates work active prevents losing real deferred intent.
-- **Evidence:** `docs/architecture/{docgraph-engine,retrieval-semantic,read-surface,discovery-indexing,lifecycle-engines,mcp-cli-parity,completion-gate,handoffs}.md`;
-  implementing code under `src/docgraph/` (`embed_daemon.py`; `indexer.py`
+- **Evidence:** `docs/architecture/{agentic-docs-engine,retrieval-semantic,read-surface,discovery-indexing,lifecycle-engines,mcp-cli-parity,completion-gate,handoffs}.md`;
+  implementing code under `src/agentic_docs/` (`embed_daemon.py`; `indexer.py`
   `reference_edges`, `cli.py` `--blocking-only`/`cache=True`, `checks.py`
   `blocking_capable_types`, `parse_cache.py`, `db_baseline.py`) + tests
   (`test_embed_daemon.py`, `test_checks.py`, `test_parse_cache.py`,
@@ -322,14 +322,14 @@ shell privilege, whereas the MCP surface is the one a less-trusted agent drives.
 
 ### 2026-06-30 Retired: Async Semantic via Background Daemon — Design
 - Old path: `docs/specs/2026-06-26-async-semantic-daemon-design.md`
-- Outcome: implemented (daemon shipped; `embed_daemon.py`, `DOCGRAPH_SEMANTIC_MODE`, split extras)
+- Outcome: implemented (daemon shipped; `embed_daemon.py`, `AGENTIC_DOCS_SEMANTIC_MODE`, split extras)
 - Superseded by: `docs/architecture/retrieval-semantic.md`
 - Removal commit: branch `chore/retire-implemented-arch-source` (merged to `main`)
 - Rationale kept: `docs/architecture/retrieval-semantic.md` (§ Single shared embedding daemon) + its Evidence block
 - Remaining work: none (residual risks already in intent-map § Deferred work)
 
-### 2026-06-30 Retired: Faster `docgraph check` — Reference-Scan Gating & Incremental CLI Build — Design
-- Old path: `docs/specs/2026-06-27-docgraph-check-incremental-and-scan-gating-design.md`
+### 2026-06-30 Retired: Faster `agentic-docs check` — Reference-Scan Gating & Incremental CLI Build — Design
+- Old path: `docs/specs/2026-06-27-agentic-docs-check-incremental-and-scan-gating-design.md`
 - Outcome: implemented (reference_edges gate, `--blocking-only`, incremental parse-cache build)
 - Superseded by: `docs/architecture/discovery-indexing.md` § Check performance
 - Removal commit: branch `chore/retire-implemented-arch-source` (merged to `main`)
@@ -352,7 +352,7 @@ shell privilege, whereas the MCP surface is the one a less-trusted agent drives.
 - Rationale kept: `docs/architecture/discovery-indexing.md` § Check performance (no plan-unique durable content beyond the spec)
 - Remaining work: none
 
-### 2026-06-30 Retired: P1 — Doc Templates, `docgraph new` & Routing — Implementation Plan
+### 2026-06-30 Retired: P1 — Doc Templates, `agentic-docs new` & Routing — Implementation Plan
 - Old path: `docs/plans/2026-06-27-doc-templates-p1.md`
 - Outcome: implemented
 - Superseded by: `docs/architecture/lifecycle-engines.md` § Engines
@@ -385,7 +385,7 @@ shell privilege, whereas the MCP surface is the one a less-trusted agent drives.
 - Replacement: `docs/architecture/lifecycle-engines.md`
 - Decision: P4 conformance-migration profile shipped 2026-07-01; durable behavior promoted to docs/architecture/lifecycle-engines.md § Engines (Conformance-migration profile bullet) and locked by tests in tests/test_workflow_checks.py and tests/test_skills_present.py. Plan had no unique durable content beyond the promotion.
 - Residual intent: Run the conformance-migration batches over this repo's 26 advisory missing_section findings (owner-gated per batch); decide build-vs-defer for the provisional Audience field (D7).
-- Retained evidence: `docs/plans/skills/doc-migrator/SKILL.md`, `docs/plans/src/docgraph/checks.py`, `docs/architecture/lifecycle-engines.md`
+- Retained evidence: `docs/plans/skills/doc-migrator/SKILL.md`, `docs/plans/src/agentic_docs/checks.py`, `docs/architecture/lifecycle-engines.md`
 
 ## 2026-07-01 Conformance Migration & Severity Lock-in
 
@@ -403,7 +403,7 @@ shell privilege, whereas the MCP surface is the one a less-trusted agent drives.
   (`Goal`/`Method`/`Evidence`/`Conclusions`/`Next steps`/`What this does NOT
   establish` as missing) summarizing what each research doc already establishes.
 - Lock-in (owner-approved): flipped `required_section_live_status_severity` from
-  `"advisory"` to `"error"` in `docgraph.toml`; verified `docgraph check
+  `"advisory"` to `"error"` in `agentic-docs.toml`; verified `agentic-docs check
   --strict` reports 0 issues and `would_block_strict=false` after the flip. New
   live docs missing required sections now block strict. Generated-scaffold
   defaults for new repos stay advisory.
@@ -425,10 +425,10 @@ shell privilege, whereas the MCP surface is the one a less-trusted agent drives.
 - Plan ID: `920e597716ba922f0b768c42b6eaa97bd80271299c0dfd14d5bfae4a3621fb7a`
 - Retired: `docs/specs/2026-06-27-agent-doc-templates-and-taxonomy-design.md`
 - Action: `retire_with_decision`
-- Replacement: `docs/architecture/docgraph-engine.md`
+- Replacement: `docs/architecture/agentic-docs-engine.md`
 - Decision: implemented
 - Residual intent: Audience stays provisional in use: cut the field later if corpus use shows it never diverges from Kind.
-- Retained evidence: `docs/architecture/docgraph-engine.md`
+- Retained evidence: `docs/architecture/agentic-docs-engine.md`
 
 
 ## 2026-07-01 D7 Audience Field Shipped
@@ -444,9 +444,9 @@ shell privilege, whereas the MCP surface is the one a less-trusted agent drives.
   `find_docs` row and filterable via `audiences` (MCP) / `--audience` (CLI),
   five kind templates offer a suggested value with parse-safe guidance
   comments. No conformance finding, no default-injection, no inference.
-- **Evidence:** `src/docgraph/{model,indexer,conflicts,search,server,cli}.py`;
+- **Evidence:** `src/agentic_docs/{model,indexer,conflicts,search,server,cli}.py`;
   16 new tests across `tests/test_{parse,model,indexer,conflicts,search,server,cli}.py`;
-  merge `c8b0efd`; full suite 846 passed / 2 skipped; `docgraph check --strict` 0.
+  merge `c8b0efd`; full suite 846 passed / 2 skipped; `agentic-docs check --strict` 0.
   Durable behavior: `docs/architecture/read-surface.md`.
 - **Residual:** the field stays provisional in use — cut it later if corpus
   use shows it never diverges from `Kind`.
@@ -468,15 +468,15 @@ shell privilege, whereas the MCP surface is the one a less-trusted agent drives.
 - **Context:** Agents diagnosing strict-check failures could mistake a
   tracked-but-missing Markdown file for SQLite/cache corruption because
   Git-mode discovery saw the path and indexing crashed on file read.
-- **Decision:** Ship a read-only Markdown state inspector, `docgraph doctor md`,
+- **Decision:** Ship a read-only Markdown state inspector, `agentic-docs doctor md`,
   and CLI/MCP preflight gates for Git-mode index builds. Keep untracked Markdown
   advisory-only, keep canonical-location findings from blocking normal indexing,
   and make all suggested mutating actions exact per-path argv arrays.
 - **Rationale:** The tool can explain the actual Git/worktree problem before
   indexing, while preserving the safety boundary that agents must explicitly
   stage, move, ignore, or exclude files themselves.
-- **Evidence:** `src/docgraph/md_state.py`, `src/docgraph/discover.py`,
-  `src/docgraph/cli.py`, `src/docgraph/server.py`,
+- **Evidence:** `src/agentic_docs/md_state.py`, `src/agentic_docs/discover.py`,
+  `src/agentic_docs/cli.py`, `src/agentic_docs/server.py`,
   `docs/architecture/discovery-indexing.md`,
   `docs/architecture/mcp-cli-parity.md`, `tests/test_md_state.py`,
   `tests/test_discover.py`, `tests/test_cli.py`, `tests/test_server.py`.
@@ -513,8 +513,8 @@ Remaining work: none.
   reachability, model residency, and fallback answer whether that request can run
   semantically now. Mixing those questions made an unloaded or disconnected
   daemon look like semantic search was disabled.
-- **Evidence:** `src/docgraph/embed.py`, `src/docgraph/cli.py`,
-  `src/docgraph/server.py`, `tests/test_embed.py`, `tests/test_cli.py`,
+- **Evidence:** `src/agentic_docs/embed.py`, `src/agentic_docs/cli.py`,
+  `src/agentic_docs/server.py`, `tests/test_embed.py`, `tests/test_cli.py`,
   `tests/test_server.py`, and `docs/architecture/retrieval-semantic.md`; focused
   tests and live CLI/MCP mappings verified 2026-08-09.
 - **Remaining work:** Integrate `feat/configured-semantic-status`, release the
@@ -625,7 +625,7 @@ Remaining work: none.
 - **The directory stays a live destination.** `docs/_archive/handoff/` is where
   `handoff retire` still moves a retired handoff. `skills/create-handoff`,
   `skills/pickup-handoff`, and `docs/architecture/handoffs.md` all name that
-  path, and `docgraph.toml` still excludes it from the index. Emptying it does
+  path, and `agentic-docs.toml` still excludes it from the index. Emptying it does
   not retire the path.
 - **Remaining work:** none.
 
@@ -648,12 +648,12 @@ Remaining work: none.
 - **Consequence:** the log will keep growing. Revisit if reaching a single
   decision through section mode stops being practical, which is a retrieval
   problem, not a line count.
-- **Evidence:** `docgraph search` against this repo on 2026-08-26;
+- **Evidence:** `agentic-docs search` against this repo on 2026-08-26;
   `docs/issues/2026-08-13-decisions-append-only-guidance-contradicts-decision-kind.md`.
 
-### 2026-08-26 `docgraph new` gains `decision`, and `issue` waits
+### 2026-08-26 `agentic-docs new` gains `decision`, and `issue` waits
 
-- **Decision:** wire `decision` into `docgraph new`. Leave `issue` out.
+- **Decision:** wire `decision` into `agentic-docs new`. Leave `issue` out.
 - **Rationale:** everything `decision` needs already exists. Its template
   carries exactly the four placeholder tokens the renderer substitutes, the kind
   is first-class in `model.py`, and `config.py` already infers it for
@@ -662,7 +662,7 @@ Remaining work: none.
   template first, which is a separate piece of work with its own choices.
 - **Consequence:** filing an issue stays a copy-the-template job until someone
   decides what the issue template's tokens should be.
-- **Evidence:** `src/docgraph/scaffold_doc.py` `KIND_DIRS` and
+- **Evidence:** `src/agentic_docs/scaffold_doc.py` `KIND_DIRS` and
   `KIND_STATUS_DEFAULT`; `docs/decisions/TEMPLATE.md` versus
   `docs/issues/TEMPLATE.md`.
 
@@ -673,7 +673,7 @@ Remaining work: none.
 - Retired: `docs/specs/2026-07-11-cross-container-embed-daemon-sharing.md`
 - Action: `retire_with_decision`
 - Replacement: `docs/architecture/retrieval-semantic.md`
-- Decision: Shipped in 0.7.0. The two-tier daemon lifecycle, the honest DOCGRAPH_EMBED_DEVICE policy with CPU fallback, connect-only clients that never spawn a rogue model, and the DOCGRAPH_EMBED_SOCKET_ID rendezvous pin are all durable behaviour in retrieval-semantic.md.
+- Decision: Shipped in 0.7.0. The two-tier daemon lifecycle, the honest AGENTIC_DOCS_EMBED_DEVICE policy with CPU fallback, connect-only clients that never spawn a rogue model, and the AGENTIC_DOCS_EMBED_SOCKET_ID rendezvous pin are all durable behaviour in retrieval-semantic.md.
 - Retained evidence: `docs/architecture/retrieval-semantic.md`
 
 
@@ -724,7 +724,7 @@ Remaining work: none.
 - Retired: `docs/specs/2026-07-18-shared-semantic-daemon-supervision.md`
 - Action: `retire_with_decision`
 - Replacement: `docs/architecture/retrieval-semantic.md`
-- Decision: Both phases deployed. The product phase shipped docgraph embed-daemon loader-status on 2026-07-19; the host phase runs as a user service in machine-configuration.
+- Decision: Both phases deployed. The product phase shipped agentic-docs embed-daemon loader-status on 2026-07-19; the host phase runs as a user service in machine-configuration.
 - Residual intent: Supervision, Docker, devcontainer and systemd behaviour stay out of this repository by design. The host side is not verifiable from here.
 - Retained evidence: `docs/architecture/retrieval-semantic.md`
 
@@ -787,7 +787,7 @@ Remaining work: none.
 - Retired: `docs/specs/2026-07-13-deferred-mcp-tool-discovery-design.md`
 - Action: `retire_with_decision`
 - Replacement: `docs/architecture/mcp-cli-parity.md`
-- Decision: Implemented 2026-08-26 in 5ee0c8b. The ordered discovery gate lives in skills/using-docgraph/SKILL.md and its durable contract is now recorded in docs/architecture/mcp-cli-parity.md: absence from the initial catalog is not evidence the server is down, and the CLI fallback is permitted only after deferred discovery returns nothing. Two tests pin it, one on the source skill and one on the packaged copy.
+- Decision: Implemented 2026-08-26 in 5ee0c8b. The ordered discovery gate lives in skills/using-agentic-docs/SKILL.md and its durable contract is now recorded in docs/architecture/mcp-cli-parity.md: absence from the initial catalog is not evidence the server is down, and the CLI fallback is permitted only after deferred discovery returns nothing. Two tests pin it, one on the source skill and one on the packaged copy.
 - Retained evidence: `docs/architecture/mcp-cli-parity.md`
 
 
@@ -812,18 +812,18 @@ Remaining work: none.
 - **What was upgraded into architecture first.** Coverage was verified per
   document, not assumed from the tombstones, and four gaps were filled before
   anything was deleted:
-  - `lifecycle-engines.md` said `docgraph new` was limited to the four P1 kinds
+  - `lifecycle-engines.md` said `agentic-docs new` was limited to the four P1 kinds
     and that the `decision` template had to be copied by hand. It scaffolds all
     six kinds; `KIND_DIRS` and `KIND_STATUS_DEFAULT` are the source of truth.
   - `lifecycle-engines.md` said this repo opts into
     `required_section_live_status_severity = "advisory"`. It has been locked at
     `"error"` since the 2026-07-01 conformance migration; advisory remains what
-    generated `docgraph.toml` writes for a new repo.
+    generated `agentic-docs.toml` writes for a new repo.
   - `lifecycle-engines.md` gained § Link resolution stays inside the repo, the
     `_norm_join` leading-`/` and `_resolve_doc_link` `is_file()` behavior that
     previously existed only in the deleted link-resolution issue.
   - `handoffs.md` gained the two pieces the timing work deliberately did not
-    build — a `context_state` field and a `docgraph handoff should-create`
+    build — a `context_state` field and a `agentic-docs handoff should-create`
     helper — and why, which previously existed only in the deleted feature
     request.
 - **Removal commit:** the single commit on branch `docs/retire-and-remove`,
@@ -836,10 +836,10 @@ Remaining work: none.
   `docs/process/2026-08-26-host-and-shared-devtools-work.md`.
 - **Evidence:** `docs/process/spec-lifecycle.md` lines 132 and 158-162;
   the 2026-08-26 entry "Keep-in-place retirement rewrites no inbound
-  references" above; `src/docgraph/scaffold_doc.py` (`KIND_DIRS`,
-  `KIND_STATUS_DEFAULT`); `docgraph.toml`
+  references" above; `src/agentic_docs/scaffold_doc.py` (`KIND_DIRS`,
+  `KIND_STATUS_DEFAULT`); `agentic-docs.toml`
   (`required_section_live_status_severity = "error"`);
-  `src/docgraph/indexer.py` (`_norm_join`, `_resolve_doc_link`).
+  `src/agentic_docs/indexer.py` (`_norm_join`, `_resolve_doc_link`).
 
 #### 2026-08-28 Deleted documents and where their content now lives
 
@@ -861,11 +861,11 @@ Remaining work: none.
 | `docs/plans/2026-07-18-shared-semantic-daemon-product-work.md` | `docs/architecture/retrieval-semantic.md` |
 | `docs/feature-requests/2026-07-03-context-aware-handoff-timing.md` | `docs/architecture/handoffs.md` § Timing |
 | `docs/issues/2026-06-26-semantic-search-falls-back-to-lexical.md` | `docs/architecture/retrieval-semantic.md` |
-| `docs/issues/2026-06-27-docgraph-check-fixed-cost-and-advisory-noise.md` | `docs/architecture/discovery-indexing.md` § Check performance |
-| `docs/issues/2026-06-27-using-docgraph-no-fallback-when-docgraph-md-absent.md` | `DOCGRAPH.md`; `skills/using-docgraph/SKILL.md` |
+| `docs/issues/2026-06-27-agentic-docs-check-fixed-cost-and-advisory-noise.md` | `docs/architecture/discovery-indexing.md` § Check performance |
+| `docs/issues/2026-06-27-using-agentic-docs-no-fallback-when-agentic-docs-md-absent.md` | `AGENTIC-DOCS.md`; `skills/using-agentic-docs/SKILL.md` |
 | `docs/issues/2026-07-01-doc-retirer-apply-defects.md` | `docs/architecture/lifecycle-engines.md` |
 | `docs/issues/2026-07-14-link-resolution-absolute-target-probe.md` | `docs/architecture/lifecycle-engines.md` |
-| `docs/issues/2026-08-13-decisions-append-only-guidance-contradicts-decision-kind.md` | `DOCGRAPH.md` § Injected ground truth; the 2026-08-26 entry above |
+| `docs/issues/2026-08-13-decisions-append-only-guidance-contradicts-decision-kind.md` | `AGENTIC-DOCS.md` § Injected ground truth; the 2026-08-26 entry above |
 | `docs/_archive/handoff/2026-07-02-102336-d7-shipped-and-closed-next-agentic-docs-maintainer-feature-request-migration.md` | git history (archive prune, per `docs/architecture/handoffs.md`) |
 
 

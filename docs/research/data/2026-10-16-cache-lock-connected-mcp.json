@@ -1,10 +1,10 @@
 {
   "observed_at": "2026-10-16T16:30:15.981025+00:00",
   "status": "passed",
-  "manifest": "/home/local-user/.claude/plugins/cache/docgraph-local/docgraph/0.10.1-local.local-desktop-20261012/.claude-plugin/plugin.json",
+  "manifest": "/home/local-user/.claude/plugins/cache/agentic-docs-local/agentic-docs/0.10.1-local.local-desktop-20261012/.claude-plugin/plugin.json",
   "manifest_sha256": "a3ec326dd346b410f2f29519477edebb63ebdde0f9aa22bf99760f553da2e190",
-  "command": "/home/local-user/.local/bin/docgraph-mcp",
-  "fixture": "/mnt/work/projects/docgraph-mcp/.docgraph/roadmap-host-fixture",
+  "command": "/home/local-user/.local/bin/agentic-docs-mcp",
+  "fixture": "/mnt/work/projects/agentic-docs/.agentic-docs/roadmap-host-fixture",
   "tool_count": 28,
   "cache_lock": "/mnt/work/caches/uv/.lock",
   "lock_mode": "exclusive nonblocking flock",

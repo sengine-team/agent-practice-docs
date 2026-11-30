@@ -7,15 +7,15 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from docgraph.type_defs import is_list, records
-from docgraph.writing import resolve
-from docgraph.writing.check import read_json
+from agentic_docs.type_defs import is_list, records
+from agentic_docs.writing import resolve
+from agentic_docs.writing.check import read_json
 from tests.writing_engine_support import findings_in, prepare_session, scan_report, verify_session
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from docgraph.writing.session import Session
+    from agentic_docs.writing.session import Session
 
 LONG_WORDS = (
     "the nightly job should run twice a day without any further delay or change at all today"

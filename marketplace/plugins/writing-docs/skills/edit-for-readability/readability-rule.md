@@ -15,14 +15,14 @@ after the draft exists. Stacking it all at once reproduces the failure it exists
 
 ## Canonical source and offline fallback
 
-The communication criteria below are consumed from docgraph, not authored here. docgraph owns the
+The communication criteria below are consumed from agentic_docs, not authored here. agentic-docs owns the
 canonical communication standard at `standard_version: 1`; its CLI emits the live text with
-`docgraph writing standard --scope doc`. When docgraph's writing engine is present, that live copy
-is authoritative and wins over this file. When docgraph is absent or older, this file is the
+`agentic-docs writing standard --scope doc`. When agentic-docs's writing engine is present, that live copy
+is authoritative and wins over this file. When agentic-docs is absent or older, this file is the
 standard. The communication sections of this rule (What the standard requires, Length guidance,
-Prose only, Fidelity wins, The self-check) restate docgraph's communication core and must stay
+Prose only, Fidelity wins, The self-check) restate agentic-docs's communication core and must stay
 consistent with it. The plugin-specific sections (staging above, the convention-deferral below,
-and Provenance) are the plugin header and do not belong in docgraph's core.
+and Provenance) are the plugin header and do not belong in agentic-docs's core.
 
 ## Defer to a project's own writing standard
 

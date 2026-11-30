@@ -39,7 +39,7 @@
         "uvicorn": "0.54.0",
         "httpx": "0.28.1",
         "httpcore": "1.0.9",
-        "docgraph-mcp": "0.11.0",
+        "agentic-docs-mcp": "0.11.0",
         "jsonschema": "4.26.0",
         "markdown-it-py": "4.2.0",
         "mdit-py-plugins": "0.6.1",
@@ -49,7 +49,7 @@
         "cryptography": "50.0.2",
         "pygments": "2.21.0"
       },
-      "path": "/mnt/work/projects/docgraph-mcp/.worktrees/roadmap-completion/.docgraph/runtime-installation-cost-20261016/base",
+      "path": "/mnt/work/projects/agentic-docs/.worktrees/roadmap-completion/.agentic-docs/runtime-installation-cost-20261016/base",
       "package_count": 40,
       "apparent_bytes": 40345970,
       "allocated_bytes": 44539904,
@@ -88,7 +88,7 @@
         "uvicorn": "0.54.0",
         "certifi": "2026.7.22",
         "pyyaml": "6.0.3",
-        "docgraph-mcp": "0.11.0",
+        "agentic-docs-mcp": "0.11.0",
         "pyjwt": "2.15.1",
         "sqlite-vec": "0.1.9",
         "mdurl": "0.1.2",
@@ -124,15 +124,15 @@
         "sympy": "1.14.0",
         "transformers": "5.19.0"
       },
-      "path": "/mnt/work/projects/docgraph-mcp/.worktrees/roadmap-completion/.docgraph/runtime-installation-cost-20261016/semantic",
+      "path": "/mnt/work/projects/agentic-docs/.worktrees/roadmap-completion/.agentic-docs/runtime-installation-cost-20261016/semantic",
       "package_count": 65,
       "apparent_bytes": 1083549266,
       "allocated_bytes": 1140228096,
       "dependency_check_exit_code": 0
     }
   },
-  "same_docgraph_python_modules": true,
-  "docgraph_module_count": 56,
+  "same_agentic_docs_python_modules": true,
+  "agentic_docs_module_count": 56,
   "all_base_package_versions_match": true,
   "method": "Two fresh venvs, same pinned wheel/Python/constraints; base vs semantic extra using CPU-only Torch. uv pip check both exit0. GNU du -sx measures installed directories without importing models.",
   "installation_observations": [

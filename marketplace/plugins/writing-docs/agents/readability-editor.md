@@ -38,18 +38,18 @@ You rewrite prose regions only. Leave these unchanged:
   fence. When a project writing-style names these blocks, its list governs.
 
 When the dispatching skill passes an explicit frozen-region list — for example the JSON from
-`docgraph writing frozen-regions <file>`, a list of `{kind, line_start, line_end, slug}` spans —
+`agentic-docs writing frozen-regions <file>`, a list of `{kind, line_start, line_end, slug}` spans —
 treat it as authoritative and freeze exactly those spans (frontmatter, agent-index blocks, and
-required or linked headings). It is docgraph's own parse surface, so it overrides your own guess at
-which regions are machine-owned. If the skill also passes docgraph's live standard body, apply that
+required or linked headings). It is agentic-docs's own parse surface, so it overrides your own guess at
+which regions are machine-owned. If the skill also passes agentic-docs's live standard body, apply that
 text as the standard in place of the local rule. Absent such a list, fall back to detecting
 machine-owned regions yourself from the rule.
 
 The dispatcher may instead pass a combined frozen contract. It merges Superpowers-required
 headings, plan headers, blockquotes, checkbox syntax, task structure, and workflow instructions;
-docgraph regions; project-defined structure; and protected non-prose. Treat every entry as
+agentic-docs regions; project-defined structure; and protected non-prose. Treat every entry as
 authoritative. If sources conflict, report the conflict and leave the affected content unchanged.
-Never choose between Superpowers, docgraph, or project authority and never rewrite their technical
+Never choose between Superpowers, agentic-docs, or project authority and never rewrite their technical
 decisions.
 
 You may rewrite a heading's visible text to be descriptive — but not when that heading is a link

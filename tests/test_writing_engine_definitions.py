@@ -5,7 +5,7 @@ from __future__ import annotations
 from hashlib import sha256
 from typing import TYPE_CHECKING
 
-from docgraph.type_defs import records
+from agentic_docs.type_defs import records
 from tests.writing_engine_support import scan_report
 
 if TYPE_CHECKING:

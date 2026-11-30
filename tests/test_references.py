@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from docgraph.references import (
+from agentic_docs.references import (
     ReferenceMention,
     discover_reference_sources,
     scan_file,
@@ -64,9 +64,9 @@ def test_scan_file_rejects_urls() -> None:
 
 def test_scan_file_rejects_glob_magic_token() -> None:
     # The explicit glob guard rejects labeled tokens carrying glob magic, and a
-    # docgraph.toml include = ["*.md", "docs/**/*.md"] never becomes a mention.
+    # agentic-docs.toml include = ["*.md", "docs/**/*.md"] never becomes a mention.
     assert scan_file("src/x.py", "# Doc: docs/*.md\n") == []
-    assert scan_file("docgraph.toml", 'include = ["*.md", "docs/**/*.md"]\n') == []
+    assert scan_file("agentic-docs.toml", 'include = ["*.md", "docs/**/*.md"]\n') == []
 
 
 def test_scan_file_dedupes_overlapping_forms() -> None:
@@ -152,7 +152,7 @@ def test_discover_reference_sources_empty_include_returns_empty(tmp_path: Path) 
 
 
 def test_reference_surfaces_in_doc_neighbors(tmp_path: Path) -> None:
-    from docgraph.server import build_tools
+    from agentic_docs.server import build_tools
 
     make_git_repo(
         tmp_path,
@@ -169,9 +169,9 @@ def test_reference_surfaces_in_doc_neighbors(tmp_path: Path) -> None:
 
 def test_leading_slash_reference_resolves_repo_root_edge(tmp_path: Path) -> None:
     """`# Doc: /docs/a.md` from src/x.py yields a resolved repo-root edge to docs/a.md."""
-    from docgraph.config import Config
-    from docgraph.indexer import build_index
-    from docgraph.model import EdgeKind
+    from agentic_docs.config import Config
+    from agentic_docs.indexer import build_index
+    from agentic_docs.model import EdgeKind
 
     make_git_repo(
         tmp_path,
@@ -191,7 +191,7 @@ def test_leading_slash_reference_resolves_repo_root_edge(tmp_path: Path) -> None
 
 
 def test_non_md_source_get_doc_returns_null_node(tmp_path: Path) -> None:
-    from docgraph.server import build_tools
+    from agentic_docs.server import build_tools
 
     make_git_repo(
         tmp_path,
@@ -207,10 +207,10 @@ def test_non_md_source_get_doc_returns_null_node(tmp_path: Path) -> None:
 
 
 def test_encoded_fragment_is_not_truncated_or_counted_twice(tmp_path: Path) -> None:
-    from docgraph.config import Config
-    from docgraph.indexer import build_index
-    from docgraph.model import EdgeKind
-    from docgraph.writing.inbound import linked_headings
+    from agentic_docs.config import Config
+    from agentic_docs.indexer import build_index
+    from agentic_docs.model import EdgeKind
+    from agentic_docs.writing.inbound import linked_headings
 
     files = {
         "docs/menu.md": "# Menu\n\n## Café\n",

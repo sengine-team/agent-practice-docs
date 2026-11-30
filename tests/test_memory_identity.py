@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from docgraph.memory_config import MemoryRepoConfig
-from docgraph.memory_identity import (
+from agentic_docs.memory_config import MemoryRepoConfig
+from agentic_docs.memory_identity import (
     MemoryIdentityError,
     canonicalize_origin_remote,
     memory_entry_id,

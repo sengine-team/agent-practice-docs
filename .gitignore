@@ -1,7 +1,7 @@
 __pycache__/
 *.pyc
 .venv/
-.docgraph/
+.agentic-docs/
 dist/
 .claude/
 .worktrees/

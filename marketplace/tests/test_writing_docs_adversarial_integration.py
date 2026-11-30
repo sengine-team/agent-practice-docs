@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from writing_plugin_support import AUTHORING_SKILL_DIR, PLUGIN_DIR, load_json
 
-from docgraph.type_defs import is_list, is_object
+from agentic_docs.type_defs import is_list, is_object
 
 POLICY = PLUGIN_DIR / "review-policy.json"
 DOCUMENT_FAMILIES = {

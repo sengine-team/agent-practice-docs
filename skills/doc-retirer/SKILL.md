@@ -22,16 +22,16 @@ Use `doc-cleanup` instead only when the task is purely mechanical cleanup.
    emit a retention plan, but do not edit, retire, delete, or tombstone docs.
 2. Run `git status --porcelain` before touching files. Refuse to modify dirty
    files that were not created or explicitly touched by this retirement.
-3. Read `DOCGRAPH.md`, the target document, inbound references, and the relevant
+3. Read `AGENTIC-DOCS.md`, the target document, inbound references, and the relevant
    process docs: `docs/process/spec-lifecycle.md` and
    `docs/process/context-curation.md`.
-4. Call the `docgraph_neighbors` MCP tool for link-impact analysis (CLI fallback:
-   `docgraph neighbors <path>`). Do not guess inbound references.
-5. Call the `docgraph_check` (or `docgraph_list_issues`) MCP tool as the source of
+4. Call the `agentic_docs_neighbors` MCP tool for link-impact analysis (CLI fallback:
+   `agentic-docs neighbors <path>`). Do not guess inbound references.
+5. Call the `agentic_docs_check` (or `agentic_docs_list_issues`) MCP tool as the source of
    truth for lifecycle issues such as `legacy_unverified`, stale docs, missing
    metadata, missing sections, and dangling references (CLI fallback:
-   `docgraph check`).
-6. If `index_health`/`docgraph check` reports a `field_conflict` on `status` for a
+   `agentic-docs check`).
+6. If `index_health`/`agentic-docs check` reports a `field_conflict` on `status` for a
    candidate doc, do NOT classify or retire it. Run `status-reconciler` first; a
    status-conflicted doc's resolved status is unreliable.
 
@@ -59,7 +59,7 @@ This profile owns the former spec-retirer policy.
 Refuse to retire a spec unless both are true:
 
 1. The target spec has a YAML/HTML metadata block with Status, Owner, Created,
-   and Last verified or equivalent docgraph fields.
+   and Last verified or equivalent agentic-docs fields.
 2. The target spec has an `## Adversarial Review` section. The adversarial
    quality gate must be recorded before the spec becomes retrievable truth.
 
@@ -89,10 +89,10 @@ For fully implemented specs:
    repo already uses; when it uses both, prefer the per-decision kind, because
    a decision that is later reversed needs a `Superseded-by` line the single-file
    log has nowhere to put.
-5. Run the link-impact check (the `docgraph_neighbors` MCP tool). Update inbound references so they
+5. Run the link-impact check (the `agentic_docs_neighbors` MCP tool). Update inbound references so they
    point to the architecture doc or tombstone and do not become dangling.
-6. Call the `docgraph_reindex` then `docgraph_check` (`strict=true`) MCP tools
-   (CLI fallback: `docgraph reindex` and `docgraph check --strict`); fix dangling
+6. Call the `agentic_docs_reindex` then `agentic_docs_check` (`strict=true`) MCP tools
+   (CLI fallback: `agentic-docs reindex` and `agentic-docs check --strict`); fix dangling
    references before proceeding.
 7. Set spec status to `retired`, set associated plan status only when evidence
    proves the outcome, delete the spec by default, and write a tombstone entry
@@ -162,7 +162,7 @@ should be retired. At the end of a cleanup pass they hand those candidates here
 through this offer, so the user can act on them in the same session. When both
 skills run in one pass, make one offer after `context-curator`, not two.
 
-1. Collect the candidates the pass found. Use docgraph findings and the pass's
+1. Collect the candidates the pass found. Use agentic-docs findings and the pass's
    own manifests, not a hand-built list:
    - implemented specs and plans whose status still says `draft` or `active`;
    - superseded docs;
@@ -218,12 +218,12 @@ RETIREMENT MANIFEST
   Decision:              <retired|deleted|superseded|abandoned|kept|needs-owner-decision>
   Superseding doc:       <path or N/A>
   Evidence inspected:    <list>
-  Link-impact result:    <doc_neighbors/docgraph neighbors summary>
+  Link-impact result:    <doc_neighbors/agentic-docs neighbors summary>
   Tombstone:             <path or N/A>
   Retained files:        <list>
   Deleted files:         <list>
   Remaining work:        <summary or "none">
-  Checker result:        <docgraph check --strict exit code + issue count>
+  Checker result:        <agentic-docs check --strict exit code + issue count>
 ```
 
 ## Process reference

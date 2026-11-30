@@ -1,7 +1,7 @@
 """Tests for parse_cache — persisted raw-parse cache (Task 2, P2).
 
 TDD: all tests written before the implementation; they start RED and go GREEN
-once src/docgraph/parse_cache.py is implemented.
+once src/agentic_docs/parse_cache.py is implemented.
 """
 
 from __future__ import annotations
@@ -12,10 +12,10 @@ from pathlib import Path
 
 import pytest
 
-from docgraph.backend import SqliteFtsBackend
-from docgraph.model import Node, Status
-from docgraph.parse import ParsedDoc, ParsedHeading, ParsedLink
-from docgraph.parse_cache import (
+from agentic_docs.backend import SqliteFtsBackend
+from agentic_docs.model import Node, Status
+from agentic_docs.parse import ParsedDoc, ParsedHeading, ParsedLink
+from agentic_docs.parse_cache import (
     CacheView,
     GitMtimeRow,
     MentionsRow,
@@ -24,7 +24,7 @@ from docgraph.parse_cache import (
     load_cache,
     write_cache,
 )
-from docgraph.references import ReferenceMention
+from agentic_docs.references import ReferenceMention
 
 # ---------------------------------------------------------------------------
 # Shared rich fixtures

@@ -11,15 +11,15 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from docgraph import __version__
-from docgraph.type_defs import is_integer, is_list, is_object, records
-from docgraph.writing import session as session_module
-from docgraph.writing.brief import render_brief
-from docgraph.writing.check import read_json
-from docgraph.writing.git_links import GitLinks
-from docgraph.writing.inbound import InboundLinks, LinkedHeading, heading_slugs
-from docgraph.writing.scope import inline_links
-from docgraph.writing.session import (
+from agentic_docs import __version__
+from agentic_docs.type_defs import is_integer, is_list, is_object, records
+from agentic_docs.writing import session as session_module
+from agentic_docs.writing.brief import render_brief
+from agentic_docs.writing.check import read_json
+from agentic_docs.writing.git_links import GitLinks
+from agentic_docs.writing.inbound import InboundLinks, LinkedHeading, heading_slugs
+from agentic_docs.writing.scope import inline_links
+from agentic_docs.writing.session import (
     FrozenLines,
     build_contract,
     line_span,
@@ -28,8 +28,8 @@ from docgraph.writing.session import (
     region_lines,
     session_digest,
 )
-from docgraph.writing.standard import FrozenRegion
-from docgraph.writing.transfer import (
+from agentic_docs.writing.standard import FrozenRegion
+from agentic_docs.writing.transfer import (
     TransferReadBackError,
     TransferRefusedError,
     TransferSyncError,
@@ -40,7 +40,7 @@ from tests.writing_engine_support import prepare_session, scan_report, verify_se
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from docgraph.writing.session import Session
+    from agentic_docs.writing.session import Session
 
 
 SCAN_DOC = (
@@ -78,7 +78,7 @@ def test_line_span_rejects_out_of_range() -> None:
         line_span(b"a\n", 1, 3)
 
 
-def test_docgraph_keys_are_unique() -> None:
+def test_agentic_docs_keys_are_unique() -> None:
     regions = region_lines(
         [
             _region("frontmatter", 1, 2, None),
@@ -235,7 +235,7 @@ def test_prepare_writes_bound_session(tmp_path: Path) -> None:
     assert contract["source_sha256"] == manifest["source_sha256"] == digest
     assert session.source_sha256 == digest
     assert manifest["schema"] == 2
-    assert manifest["docgraph_version"] == __version__
+    assert manifest["agentic_docs_version"] == __version__
     assert manifest["source"] == str(doc.resolve())
     assert manifest["mode"] == "whole"
     assert manifest["repo"] is None
@@ -253,7 +253,7 @@ def test_prepare_records_repo_and_limited_mode(tmp_path: Path) -> None:
     assert "reference_sources" not in manifest
 
 
-def test_prepare_applies_computed_docgraph_regions(tmp_path: Path) -> None:
+def test_prepare_applies_computed_agentic_docs_regions(tmp_path: Path) -> None:
     doc = tmp_path / "doc.md"
     doc.write_text("---\ntitle: x\n---\n\nBody text here.\n", encoding="utf-8")
     session = _prepare(doc, tmp_path / "s")
@@ -296,7 +296,7 @@ def test_linked_heading_in_editable_range_rejects_rename(tmp_path: Path) -> None
 
 def test_required_and_linked_heading_in_editable_range_is_refused(tmp_path: Path) -> None:
     repo = _git_repo(tmp_path / "repo")
-    (repo / "docgraph.toml").write_text(
+    (repo / "agentic-docs.toml").write_text(
         '[workflow]\nenabled = true\n\n[workflow.required_sections]\nspec = ["Steps"]\n',
         encoding="utf-8",
     )

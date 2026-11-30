@@ -1,24 +1,24 @@
 {
   "source_commit": "998c3d54fec3bf33d0f7a2145dd51fc96b8b9ec5",
   "source_sha256": {
-    "src/docgraph/scaffold_doc.py": "0c380ce0904c929ac0a7f52b54deef8ce07183640f0f3380acf84d1cb2cf35e7",
-    "src/docgraph/cli.py": "9d2d00e0137ecb3ae015cd6e0b0a05abd76332b90a40442d70e332fb047bef2b",
-    "src/docgraph/model.py": "b93ad4bfeb27be4a3566538a8266b11af79afc0c6017cf09fe35141e5c6fcf95",
-    "src/docgraph/config.py": "2f9dc512cc2e02452354359ff3be363c7fd0a0847d05789316f026ba32431301",
-    "src/docgraph/scaffold.py": "52025ee07939e2e13839d9d78d1717eb838e075eb48da03d3f7166537798aecc",
-    "src/docgraph/index_health.py": "692d8488fe11831bd941372b0beaabd11fae0fe9721b1cc8a0ebd89386d31aad",
-    "src/docgraph/cleanup.py": "c2d269ee50df9409955a9a32fdef8f93e4a89baad21edf36d2326f97c5ab1860",
-    "src/docgraph/doc_retire.py": "6da1b9be8bd8315f723327676407fa6fb9b0c7731f9492a82fdf2966341b147e",
-    "src/docgraph/conflicts.py": "3fd1b9860465c3a559baa204672b35e31fe59bb282872521451fd4ddfa2d1518",
-    "src/docgraph/abandonment.py": "a7315df9cc88556333c7ade9c3523df183745ed782b490ec9a04d6da12a61ad8",
-    "src/docgraph/checks.py": "1b4e18e65ad37025e7f88659db8ae9d38272649f1197a35413ad94669d8a78d9",
-    "src/docgraph/migrate.py": "0ab327eb5de641a01b2ac9df7f8a59fdc2697c07bc1dca86d577ff372dee8b37",
-    "src/docgraph/issues.py": "bf8e9c651191fb3efe5ff01a7d0232151dca5b837c42eb7d7f6dc7199f0985d4",
-    "src/docgraph/indexer.py": "07a90bd0a9f72e593121dc2403de0016bd3b9b93462bf15df9b05350b7ac9605",
-    "src/docgraph/parse.py": "2f62ada94e779d3fa4f2ac036ca8ac3bad52496b3ab9f0dba8e1a76942871c43"
+    "src/agentic_docs/scaffold_doc.py": "0c380ce0904c929ac0a7f52b54deef8ce07183640f0f3380acf84d1cb2cf35e7",
+    "src/agentic_docs/cli.py": "9d2d00e0137ecb3ae015cd6e0b0a05abd76332b90a40442d70e332fb047bef2b",
+    "src/agentic_docs/model.py": "b93ad4bfeb27be4a3566538a8266b11af79afc0c6017cf09fe35141e5c6fcf95",
+    "src/agentic_docs/config.py": "2f9dc512cc2e02452354359ff3be363c7fd0a0847d05789316f026ba32431301",
+    "src/agentic_docs/scaffold.py": "52025ee07939e2e13839d9d78d1717eb838e075eb48da03d3f7166537798aecc",
+    "src/agentic_docs/index_health.py": "692d8488fe11831bd941372b0beaabd11fae0fe9721b1cc8a0ebd89386d31aad",
+    "src/agentic_docs/cleanup.py": "c2d269ee50df9409955a9a32fdef8f93e4a89baad21edf36d2326f97c5ab1860",
+    "src/agentic_docs/doc_retire.py": "6da1b9be8bd8315f723327676407fa6fb9b0c7731f9492a82fdf2966341b147e",
+    "src/agentic_docs/conflicts.py": "3fd1b9860465c3a559baa204672b35e31fe59bb282872521451fd4ddfa2d1518",
+    "src/agentic_docs/abandonment.py": "a7315df9cc88556333c7ade9c3523df183745ed782b490ec9a04d6da12a61ad8",
+    "src/agentic_docs/checks.py": "1b4e18e65ad37025e7f88659db8ae9d38272649f1197a35413ad94669d8a78d9",
+    "src/agentic_docs/migrate.py": "0ab327eb5de641a01b2ac9df7f8a59fdc2697c07bc1dca86d577ff372dee8b37",
+    "src/agentic_docs/issues.py": "bf8e9c651191fb3efe5ff01a7d0232151dca5b837c42eb7d7f6dc7199f0985d4",
+    "src/agentic_docs/indexer.py": "07a90bd0a9f72e593121dc2403de0016bd3b9b93462bf15df9b05350b7ac9605",
+    "src/agentic_docs/parse.py": "2f62ada94e779d3fa4f2ac036ca8ac3bad52496b3ab9f0dba8e1a76942871c43"
   },
   "scoped_gate": {
-    "command": "DOCGRAPH_DISABLE_SEMANTIC=1 uv run pytest -q tests/test_doc_retire.py tests/test_cleanup.py tests/test_index_health.py tests/test_conflicts.py tests/test_abandonment.py tests/test_workflow_checks.py tests/test_scaffold_doc.py tests/test_migrate.py",
+    "command": "AGENTIC_DOCS_DISABLE_SEMANTIC=1 uv run pytest -q tests/test_doc_retire.py tests/test_cleanup.py tests/test_index_health.py tests/test_conflicts.py tests/test_abandonment.py tests/test_workflow_checks.py tests/test_scaffold_doc.py tests/test_migrate.py",
     "passed": 225,
     "elapsed_seconds": 4.4
   },
@@ -104,7 +104,7 @@
     "readability": "Pass after pre-application duplicate-code rejection and corrected editor C. Single final document mutation; all seven fact ledgers validated, exact metadata/headings/inline code (including multiline formula)/links/historical Evidence preserved."
   },
   "additional_gate": {
-    "command": "DOCGRAPH_DISABLE_SEMANTIC=1 uv run pytest -q tests/test_config.py tests/test_model.py tests/test_infer.py tests/test_scaffold.py tests/test_checks.py tests/test_indexer.py",
+    "command": "AGENTIC_DOCS_DISABLE_SEMANTIC=1 uv run pytest -q tests/test_config.py tests/test_model.py tests/test_infer.py tests/test_scaffold.py tests/test_checks.py tests/test_indexer.py",
     "passed": 84,
     "elapsed_seconds": 1.34
   },

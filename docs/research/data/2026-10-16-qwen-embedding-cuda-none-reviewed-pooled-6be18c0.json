@@ -1,7 +1,7 @@
 {
   "artifact_verification": {
     "candidate": {
-      "path": "/mnt/work/projects/docgraph-mcp/.docgraph/model-trial-tools/models/qwen3-embedding-0.6b-f16.gguf",
+      "path": "/mnt/work/projects/agentic-docs/.agentic-docs/model-trial-tools/models/qwen3-embedding-0.6b-f16.gguf",
       "sha256_verified": true
     },
     "reranker": null
@@ -62,7 +62,7 @@
         "pre_rerank": [
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.8303307838339218
           },
           {
@@ -137,17 +137,17 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.4607483420389725
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.43585418355241484
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.3984700576141868
           },
           {
@@ -207,7 +207,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 1.039775870756351e-06
           }
         ],
@@ -234,7 +234,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.8303307838339218
           },
           {
@@ -289,7 +289,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.4607483420389725
           },
           {
@@ -299,12 +299,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.43585418355241484
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.3984700576141868
           },
           {
@@ -369,7 +369,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 1.039775870756351e-06
           }
         ],
@@ -404,7 +404,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.37583644667073196
           },
           {
@@ -444,7 +444,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.5535127187372304
           },
           {
@@ -499,12 +499,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.30424116354946895
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.2907211035182167
           },
           {
@@ -514,7 +514,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.2727623853556195
           },
           {
@@ -586,7 +586,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.5535127187372304
           },
           {
@@ -626,7 +626,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.37583644667073196
           },
           {
@@ -656,12 +656,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.30424116354946895
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.2907211035182167
           },
           {
@@ -676,7 +676,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.2727623853556195
           },
           {
@@ -736,7 +736,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.4370368451557455
           },
           {
@@ -776,7 +776,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.5346939215540291
           },
           {
@@ -796,7 +796,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.4855138332388127
           },
           {
@@ -826,7 +826,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.38798164207477326
           },
           {
@@ -836,7 +836,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.3811629978413185
           },
           {
@@ -913,7 +913,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.5346939215540291
           },
           {
@@ -938,7 +938,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.4855138332388127
           },
           {
@@ -953,7 +953,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.4370368451557455
           },
           {
@@ -983,7 +983,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.38798164207477326
           },
           {
@@ -993,7 +993,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.3811629978413185
           },
           {
@@ -1068,7 +1068,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.6320538768564187
           },
           {
@@ -1113,7 +1113,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.6619611983852041
           },
           {
@@ -1123,7 +1123,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.6281449679935922
           },
           {
@@ -1158,7 +1158,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.4340103151741232
           },
           {
@@ -1193,7 +1193,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.4069668365134811
           },
           {
@@ -1260,7 +1260,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.6619611983852041
           },
           {
@@ -1275,12 +1275,12 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.6320538768564187
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.6281449679935922
           },
           {
@@ -1315,7 +1315,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.4340103151741232
           },
           {
@@ -1355,7 +1355,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.4069668365134811
           },
           {
@@ -1394,7 +1394,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.6737824090652287
           },
           {
@@ -1444,12 +1444,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.43058181663232914
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.42301322673464903
           },
           {
@@ -1499,12 +1499,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.3059580759757374
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.2992045581142657
           },
           {
@@ -1561,7 +1561,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.6737824090652287
           },
           {
@@ -1606,12 +1606,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.43058181663232914
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.42301322673464903
           },
           {
@@ -1661,12 +1661,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.3059580759757374
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.2992045581142657
           },
           {
@@ -1735,7 +1735,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.637184191188775
           },
           {
@@ -1780,7 +1780,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.6504352504614388
           },
           {
@@ -1805,12 +1805,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.53848588274986
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.5197916199037479
           },
           {
@@ -1820,7 +1820,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.4670748866890497
           },
           {
@@ -1932,12 +1932,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.6504352504614388
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.637184191188775
           },
           {
@@ -1967,12 +1967,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.53848588274986
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.5197916199037479
           },
           {
@@ -1982,7 +1982,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.4670748866890497
           },
           {
@@ -2057,7 +2057,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.48745208500367315
           },
           {
@@ -2102,7 +2102,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.5777278747581744
           },
           {
@@ -2147,12 +2147,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.34060480073341576
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.3366926594441313
           },
           {
@@ -2239,7 +2239,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.5777278747581744
           },
           {
@@ -2254,7 +2254,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.48745208500367315
           },
           {
@@ -2304,12 +2304,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.34060480073341576
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.3366926594441313
           },
           {
@@ -2393,7 +2393,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.35782565279230294
           },
           {
@@ -2428,7 +2428,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.6976304934043325
           },
           {
@@ -2443,7 +2443,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.5131974062020479
           },
           {
@@ -2453,7 +2453,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.49469689414372287
           },
           {
@@ -2493,7 +2493,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.3383436316575008
           },
           {
@@ -2575,7 +2575,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.6976304934043325
           },
           {
@@ -2590,7 +2590,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.5131974062020479
           },
           {
@@ -2600,7 +2600,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.49469689414372287
           },
           {
@@ -2645,7 +2645,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.35782565279230294
           },
           {
@@ -2655,7 +2655,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.3383436316575008
           },
           {
@@ -2695,7 +2695,7 @@
           }
         ],
         "relevance": {
-          "DOCGRAPH.md": 3,
+          "AGENTIC-DOCS.md": 3,
           "docs/architecture/read-surface.md": 3
         },
         "rerank_latency_ms": null,
@@ -2720,7 +2720,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.3739840671705859
           },
           {
@@ -2740,12 +2740,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.774513090857599
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.622043034954103
           },
           {
@@ -2765,7 +2765,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.48017548791556963
           },
           {
@@ -2805,7 +2805,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.3492503768682682
           },
           {
@@ -2882,12 +2882,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.774513090857599
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.622043034954103
           },
           {
@@ -2912,7 +2912,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.48017548791556963
           },
           {
@@ -2932,7 +2932,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.3739840671705859
           },
           {
@@ -2962,7 +2962,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.3492503768682682
           },
           {
@@ -3061,7 +3061,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.5005504445027356
           },
           {
@@ -3091,7 +3091,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.5546950442749983
           },
           {
@@ -3116,7 +3116,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.4352532299936839
           },
           {
@@ -3126,7 +3126,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.3961258818248583
           },
           {
@@ -3156,7 +3156,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.34922657967575343
           },
           {
@@ -3233,7 +3233,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.5546950442749983
           },
           {
@@ -3263,7 +3263,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.5005504445027356
           },
           {
@@ -3273,7 +3273,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.4352532299936839
           },
           {
@@ -3283,7 +3283,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.3961258818248583
           },
           {
@@ -3313,7 +3313,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.34922657967575343
           },
           {
@@ -3379,7 +3379,7 @@
         "pre_rerank": [
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.8726080775954321
           },
           {
@@ -3429,7 +3429,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.6647203667401422
           },
           {
@@ -3444,7 +3444,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.5396093505204227
           },
           {
@@ -3479,7 +3479,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.3278776056482055
           },
           {
@@ -3504,7 +3504,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.30076054693701354
           },
           {
@@ -3546,7 +3546,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.8726080775954321
           },
           {
@@ -3571,7 +3571,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.6647203667401422
           },
           {
@@ -3591,7 +3591,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.5396093505204227
           },
           {
@@ -3641,7 +3641,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.3278776056482055
           },
           {
@@ -3666,7 +3666,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.30076054693701354
           },
           {
@@ -3717,7 +3717,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.4712101980163974
           },
           {
@@ -3747,12 +3747,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.7507727189107735
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.6963648620068295
           },
           {
@@ -3792,7 +3792,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.5553071054185788
           },
           {
@@ -3837,7 +3837,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.38924341637342763
           },
           {
@@ -3889,12 +3889,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.7507727189107735
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.6963648620068295
           },
           {
@@ -3939,7 +3939,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.5553071054185788
           },
           {
@@ -3949,7 +3949,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.4712101980163974
           },
           {
@@ -3999,7 +3999,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.38924341637342763
           },
           {
@@ -4048,7 +4048,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.3587102064557594
           },
           {
@@ -4068,7 +4068,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.9821067591669317
           },
           {
@@ -4123,7 +4123,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.4163136619750841
           },
           {
@@ -4173,12 +4173,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.33781489432332557
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.3072330112419272
           },
           {
@@ -4205,7 +4205,7 @@
         "raw_pre_rerank": [
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.9821067591669317
           },
           {
@@ -4265,7 +4265,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.4163136619750841
           },
           {
@@ -4300,7 +4300,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.3587102064557594
           },
           {
@@ -4320,7 +4320,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.33781489432332557
           },
           {
@@ -4340,7 +4340,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.3072330112419272
           },
           {
@@ -4355,7 +4355,7 @@
           }
         ],
         "relevance": {
-          "DOCGRAPH.md": 2,
+          "AGENTIC-DOCS.md": 2,
           "docs/architecture/discovery-indexing.md": 3
         },
         "rerank_latency_ms": null,
@@ -4375,7 +4375,7 @@
         "pre_rerank": [
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.5777769514516203
           },
           {
@@ -4420,7 +4420,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.5820277598279995
           },
           {
@@ -4440,7 +4440,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.5059693901730283
           },
           {
@@ -4485,7 +4485,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.34613576075332636
           },
           {
@@ -4520,7 +4520,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.3165075088585953
           }
         ],
@@ -4557,12 +4557,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.5820277598279995
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.5777769514516203
           },
           {
@@ -4582,7 +4582,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.5059693901730283
           },
           {
@@ -4642,7 +4642,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.34613576075332636
           },
           {
@@ -4682,7 +4682,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.3165075088585953
           }
         ],
@@ -4711,7 +4711,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.40000063424924837
           },
           {
@@ -4741,7 +4741,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.6176622780317438
           },
           {
@@ -4776,7 +4776,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.43498425291112197
           },
           {
@@ -4811,7 +4811,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.3265309016590702
           },
           {
@@ -4841,7 +4841,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.2778941567595731
           },
           {
@@ -4878,7 +4878,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.6176622780317438
           },
           {
@@ -4918,7 +4918,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.43498425291112197
           },
           {
@@ -4933,7 +4933,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.40000063424924837
           },
           {
@@ -4963,7 +4963,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.3265309016590702
           },
           {
@@ -4998,7 +4998,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.2778941567595731
           },
           {
@@ -5047,7 +5047,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.46489593398123746
           },
           {
@@ -5062,7 +5062,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.9382604372944073
           },
           {
@@ -5097,7 +5097,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.5394710643584093
           },
           {
@@ -5147,7 +5147,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.38401528218549813
           },
           {
@@ -5167,7 +5167,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.3071349755917078
           },
           {
@@ -5199,7 +5199,7 @@
         "raw_pre_rerank": [
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.9382604372944073
           },
           {
@@ -5239,7 +5239,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.5394710643584093
           },
           {
@@ -5269,7 +5269,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.46489593398123746
           },
           {
@@ -5299,7 +5299,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.38401528218549813
           },
           {
@@ -5319,7 +5319,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.3071349755917078
           },
           {
@@ -5378,7 +5378,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.48161331754464876
           },
           {
@@ -5393,7 +5393,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.715785456183866
           },
           {
@@ -5408,7 +5408,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.6014151507585628
           },
           {
@@ -5433,7 +5433,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.4435631122841306
           },
           {
@@ -5503,7 +5503,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 5.655051703469953e-07
           },
           {
@@ -5540,7 +5540,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.715785456183866
           },
           {
@@ -5560,7 +5560,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.6014151507585628
           },
           {
@@ -5580,7 +5580,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.48161331754464876
           },
           {
@@ -5595,7 +5595,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.4435631122841306
           },
           {
@@ -5665,7 +5665,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 5.655051703469953e-07
           },
           {
@@ -5710,7 +5710,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.34438833215799886
           },
           {
@@ -5765,7 +5765,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.5086434934631587
           },
           {
@@ -5785,7 +5785,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.3988035294370221
           },
           {
@@ -5795,7 +5795,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.3856173230225503
           },
           {
@@ -5820,7 +5820,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.3134712105053046
           },
           {
@@ -5912,7 +5912,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.5086434934631587
           },
           {
@@ -5937,7 +5937,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.3988035294370221
           },
           {
@@ -5947,7 +5947,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.3856173230225503
           },
           {
@@ -5967,7 +5967,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.34438833215799886
           },
           {
@@ -5977,7 +5977,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.3134712105053046
           },
           {
@@ -6046,7 +6046,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.33382746672778335
           },
           {
@@ -6066,7 +6066,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.5741029652945676
           },
           {
@@ -6116,12 +6116,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.3838818874272828
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.37716292429484016
           },
           {
@@ -6208,7 +6208,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.5741029652945676
           },
           {
@@ -6263,12 +6263,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.3838818874272828
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.37716292429484016
           },
           {
@@ -6293,7 +6293,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.33382746672778335
           },
           {
@@ -6367,7 +6367,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.6090421853335526
           },
           {
@@ -6412,7 +6412,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.6512263148893563
           },
           {
@@ -6442,7 +6442,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.522584980726384
           },
           {
@@ -6452,7 +6452,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.4999455097913702
           },
           {
@@ -6467,7 +6467,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.47662516706456964
           },
           {
@@ -6554,7 +6554,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.6512263148893563
           },
           {
@@ -6574,7 +6574,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.6090421853335526
           },
           {
@@ -6594,7 +6594,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.522584980726384
           },
           {
@@ -6604,7 +6604,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.4999455097913702
           },
           {
@@ -6619,7 +6619,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.47662516706456964
           },
           {
@@ -6693,7 +6693,7 @@
         "pre_rerank": [
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.8196544788472169
           },
           {
@@ -6743,12 +6743,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.6044163936895535
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.5543102787730887
           },
           {
@@ -6798,7 +6798,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.3341796585997405
           },
           {
@@ -6813,7 +6813,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.3134328291647868
           },
           {
@@ -6865,7 +6865,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.8196544788472169
           },
           {
@@ -6890,12 +6890,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.6044163936895535
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.5543102787730887
           },
           {
@@ -6950,7 +6950,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.3341796585997405
           },
           {
@@ -6970,7 +6970,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.3134328291647868
           },
           {
@@ -7039,7 +7039,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.4126817982970206
           },
           {
@@ -7069,7 +7069,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.5978089796067277
           },
           {
@@ -7079,7 +7079,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.5154215197863483
           },
           {
@@ -7139,7 +7139,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.26439723885026584
           },
           {
@@ -7159,7 +7159,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.22755009900999024
           },
           {
@@ -7206,7 +7206,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.5978089796067277
           },
           {
@@ -7221,7 +7221,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.5154215197863483
           },
           {
@@ -7256,7 +7256,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.4126817982970206
           },
           {
@@ -7301,7 +7301,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.26439723885026584
           },
           {
@@ -7321,7 +7321,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.22755009900999024
           },
           {
@@ -7370,7 +7370,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.6009607031212673
           },
           {
@@ -7400,7 +7400,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.5453488130382754
           },
           {
@@ -7410,7 +7410,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.4843004997207697
           },
           {
@@ -7450,7 +7450,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.36924493525656643
           },
           {
@@ -7547,7 +7547,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.6009607031212673
           },
           {
@@ -7562,7 +7562,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.5453488130382754
           },
           {
@@ -7572,7 +7572,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.4843004997207697
           },
           {
@@ -7612,7 +7612,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.36924493525656643
           },
           {
@@ -7702,7 +7702,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.46971286873110674
           },
           {
@@ -7727,7 +7727,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.6790001878290459
           },
           {
@@ -7757,7 +7757,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.43748634022703536
           },
           {
@@ -7787,7 +7787,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.3512154814064363
           },
           {
@@ -7879,7 +7879,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.6790001878290459
           },
           {
@@ -7904,7 +7904,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.46971286873110674
           },
           {
@@ -7919,7 +7919,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.43748634022703536
           },
           {
@@ -7949,7 +7949,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.3512154814064363
           },
           {
@@ -8024,7 +8024,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.7057270472251207
           },
           {
@@ -8069,12 +8069,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.499139859103783
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.49559381406815584
           },
           {
@@ -8124,7 +8124,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.32082750487112577
           },
           {
@@ -8201,7 +8201,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.7057270472251207
           },
           {
@@ -8226,12 +8226,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.499139859103783
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.49559381406815584
           },
           {
@@ -8286,7 +8286,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.32082750487112577
           },
           {
@@ -8360,7 +8360,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.630688366903873
           },
           {
@@ -8375,7 +8375,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.8211374159700524
           },
           {
@@ -8425,12 +8425,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.52698708900396
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.5053094943915064
           },
           {
@@ -8522,7 +8522,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.8211374159700524
           },
           {
@@ -8552,7 +8552,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.630688366903873
           },
           {
@@ -8582,12 +8582,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.52698708900396
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.5053094943915064
           },
           {
@@ -8697,7 +8697,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.40435813769408774
           },
           {
@@ -8717,7 +8717,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.7021451503126183
           },
           {
@@ -8757,7 +8757,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.4765681828249153
           },
           {
@@ -8782,7 +8782,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.3853389760032707
           },
           {
@@ -8797,7 +8797,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.35312709755294813
           },
           {
@@ -8854,7 +8854,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.7021451503126183
           },
           {
@@ -8904,7 +8904,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.4765681828249153
           },
           {
@@ -8929,7 +8929,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.40435813769408774
           },
           {
@@ -8944,7 +8944,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.3853389760032707
           },
           {
@@ -8959,7 +8959,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.35312709755294813
           },
           {
@@ -9024,7 +9024,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.42086854210870694
           },
           {
@@ -9059,12 +9059,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.5408386086155815
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.5174091606569718
           },
           {
@@ -9084,7 +9084,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.41934932643881634
           },
           {
@@ -9149,7 +9149,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.33814108251042074
           },
           {
@@ -9211,12 +9211,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.5408386086155815
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.5174091606569718
           },
           {
@@ -9236,12 +9236,12 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.42086854210870694
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.41934932643881634
           },
           {
@@ -9311,7 +9311,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.33814108251042074
           },
           {
@@ -9356,7 +9356,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.3321005635825098
           },
           {
@@ -9381,12 +9381,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.529521193021584
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.47737540298833747
           },
           {
@@ -9411,7 +9411,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.38825267927148827
           },
           {
@@ -9476,7 +9476,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.32148942208279546
           },
           {
@@ -9528,12 +9528,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.529521193021584
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.47737540298833747
           },
           {
@@ -9558,7 +9558,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.38825267927148827
           },
           {
@@ -9603,7 +9603,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.3321005635825098
           },
           {
@@ -9628,7 +9628,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.32148942208279546
           },
           {
@@ -9678,7 +9678,7 @@
         "pre_rerank": [
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.6407451091857698
           },
           {
@@ -9738,12 +9738,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.43737157106592683
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.413846367892823
           },
           {
@@ -9798,7 +9798,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.31561224347409483
           },
           {
@@ -9808,7 +9808,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.07719830205242736
           },
           {
@@ -9865,7 +9865,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.6407451091857698
           },
           {
@@ -9900,12 +9900,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.43737157106592683
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.413846367892823
           },
           {
@@ -9960,7 +9960,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.31561224347409483
           },
           {
@@ -9970,7 +9970,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.07719830205242736
           },
           {
@@ -10014,7 +10014,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.6292490145733121
           },
           {
@@ -10039,7 +10039,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.6377378648345909
           },
           {
@@ -10054,7 +10054,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.5006133780259788
           },
           {
@@ -10064,7 +10064,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.4875629277854811
           },
           {
@@ -10104,7 +10104,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.3842741816115556
           },
           {
@@ -10186,12 +10186,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.6377378648345909
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.6292490145733121
           },
           {
@@ -10216,7 +10216,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.5006133780259788
           },
           {
@@ -10226,7 +10226,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.4875629277854811
           },
           {
@@ -10266,7 +10266,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.3842741816115556
           },
           {
@@ -10341,7 +10341,7 @@
         "pre_rerank": [
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.6923794752744657
           },
           {
@@ -10406,12 +10406,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.5942831296279343
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.5745924739964683
           },
           {
@@ -10446,7 +10446,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.42118058625297145
           },
           {
@@ -10456,7 +10456,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.15069999977570134
           },
           {
@@ -10523,7 +10523,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.6923794752744657
           },
           {
@@ -10553,12 +10553,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.5942831296279343
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.5745924739964683
           },
           {
@@ -10603,7 +10603,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.42118058625297145
           },
           {
@@ -10618,7 +10618,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.15069999977570134
           },
           {
@@ -10688,7 +10688,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.3806565485757467
           },
           {
@@ -10713,12 +10713,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.4857638726426947
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.4820260691234774
           },
           {
@@ -10748,7 +10748,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.4156006669538093
           },
           {
@@ -10778,7 +10778,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.3870160735870796
           },
           {
@@ -10850,12 +10850,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.4857638726426947
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.4820260691234774
           },
           {
@@ -10895,7 +10895,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.4156006669538093
           },
           {
@@ -10930,12 +10930,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.3870160735870796
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.3806565485757467
           },
           {
@@ -11010,7 +11010,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.4305436252289647
           },
           {
@@ -11115,7 +11115,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.3739381898042183
           },
           {
@@ -11125,12 +11125,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.37166171909675283
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.3695351540167338
           },
           {
@@ -11232,7 +11232,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.4305436252289647
           },
           {
@@ -11272,7 +11272,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.3739381898042183
           },
           {
@@ -11282,12 +11282,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.37166171909675283
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.3695351540167338
           },
           {
@@ -11347,7 +11347,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.3762148504278662
           },
           {
@@ -11372,7 +11372,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.5309865618721819
           },
           {
@@ -11412,7 +11412,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.332093822621152
           },
           {
@@ -11437,7 +11437,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.29459343402845944
           },
           {
@@ -11472,7 +11472,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.25927664742641915
           },
           {
@@ -11509,7 +11509,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.5309865618721819
           },
           {
@@ -11539,7 +11539,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.3762148504278662
           },
           {
@@ -11569,7 +11569,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.332093822621152
           },
           {
@@ -11594,7 +11594,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.29459343402845944
           },
           {
@@ -11634,7 +11634,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.25927664742641915
           },
           {
@@ -11649,7 +11649,7 @@
           }
         ],
         "relevance": {
-          "DOCGRAPH.md": 3,
+          "AGENTIC-DOCS.md": 3,
           "docs/process/context-curation.md": 3
         },
         "rerank_latency_ms": null,
@@ -11669,7 +11669,7 @@
         "pre_rerank": [
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.8238435991974288
           },
           {
@@ -11709,7 +11709,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.5313338646343224
           },
           {
@@ -11749,7 +11749,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.3422148090996024
           },
           {
@@ -11799,7 +11799,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.2727224921236178
           },
           {
@@ -11814,7 +11814,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.014093149972635322
           }
         ],
@@ -11831,7 +11831,7 @@
         "raw_pre_rerank": [
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.8238435991974288
           },
           {
@@ -11861,7 +11861,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.5313338646343224
           },
           {
@@ -11906,7 +11906,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.3422148090996024
           },
           {
@@ -11961,7 +11961,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.2727224921236178
           },
           {
@@ -11976,7 +11976,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.014093149972635322
           }
         ],
@@ -12015,7 +12015,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.2551101708542641
           },
           {
@@ -12065,12 +12065,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.3627692192713479
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.3471025164923806
           },
           {
@@ -12110,7 +12110,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.29551015403824227
           },
           {
@@ -12130,7 +12130,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.268411167832889
           },
           {
@@ -12222,12 +12222,12 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.3627692192713479
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.3471025164923806
           },
           {
@@ -12267,7 +12267,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.29551015403824227
           },
           {
@@ -12287,7 +12287,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.268411167832889
           },
           {
@@ -12297,7 +12297,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.2551101708542641
           },
           {
@@ -12347,12 +12347,12 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.42898275792613894
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.999999999126437
           },
           {
@@ -12422,7 +12422,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.35869218905482636
           },
           {
@@ -12452,7 +12452,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.2697542698518806
           },
           {
@@ -12494,7 +12494,7 @@
         "raw_pre_rerank": [
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.999999999126437
           },
           {
@@ -12559,7 +12559,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.42898275792613894
           },
           {
@@ -12584,7 +12584,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.35869218905482636
           },
           {
@@ -12614,7 +12614,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.2697542698518806
           },
           {
@@ -12644,7 +12644,7 @@
           }
         ],
         "relevance": {
-          "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md": 3,
+          "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md": 3,
           "docs/runbooks/2026-08-30-rolling-back-the-0-10-0-breaking-release.md": 3
         },
         "rerank_latency_ms": null,
@@ -12664,7 +12664,7 @@
         "pre_rerank": [
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.4341520740775058
           },
           {
@@ -12694,7 +12694,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.7249817691770257
           },
           {
@@ -12779,7 +12779,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.33158392175931684
           },
           {
@@ -12789,7 +12789,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.31979269185069215
           },
           {
@@ -12831,7 +12831,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.7249817691770257
           },
           {
@@ -12866,7 +12866,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.4341520740775058
           },
           {
@@ -12936,7 +12936,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.33158392175931684
           },
           {
@@ -12946,7 +12946,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.31979269185069215
           },
           {
@@ -13010,7 +13010,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.3506705960952249
           },
           {
@@ -13020,7 +13020,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.9753009374497694
           },
           {
@@ -13060,7 +13060,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.473366065051096
           },
           {
@@ -13105,7 +13105,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.3241011504480746
           },
           {
@@ -13120,7 +13120,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.2671326146375971
           },
           {
@@ -13157,7 +13157,7 @@
         "raw_pre_rerank": [
           {
             "excluded_reason": "stale_since=2026-08-26",
-            "path": "DOCGRAPH.md",
+            "path": "AGENTIC-DOCS.md",
             "score": 0.9753009374497694
           },
           {
@@ -13202,7 +13202,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-25",
-            "path": "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "path": "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "score": 0.473366065051096
           },
           {
@@ -13242,7 +13242,7 @@
           },
           {
             "excluded_reason": null,
-            "path": "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "path": "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "score": 0.3506705960952249
           },
           {
@@ -13262,7 +13262,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-06-30",
-            "path": "docs/architecture/docgraph-engine.md",
+            "path": "docs/architecture/agentic-docs-engine.md",
             "score": 0.3241011504480746
           },
           {
@@ -13282,7 +13282,7 @@
           },
           {
             "excluded_reason": "stale_since=2026-08-30",
-            "path": "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "path": "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "score": 0.2671326146375971
           },
           {
@@ -13307,7 +13307,7 @@
           }
         ],
         "relevance": {
-          "DOCGRAPH.md": 3
+          "AGENTIC-DOCS.md": 3
         },
         "rerank_latency_ms": null,
         "vector_candidate_count": 26
@@ -13321,21 +13321,21 @@
     "reranking": null
   },
   "locators": {
-    "baseline_index": "/mnt/work/projects/.docgraph-retrieval-eval/20261016-reviewed-pooled-6be18c0/indexes-batch4-after-idle/hybrid/index.sqlite",
-    "baseline_query_vectors": "/mnt/work/projects/.docgraph-retrieval-eval/20261016-reviewed-pooled-6be18c0/bge-query-vectors-reviewed-pooled-6be18c0.json",
-    "baseline_report": "/mnt/work/projects/.docgraph-retrieval-eval/20261016-reviewed-pooled-6be18c0/lexical-hybrid-reviewed-pooled-6be18c0.json",
-    "diagnostic": "/mnt/work/projects/.docgraph-retrieval-eval/20261016-reviewed-pooled-6be18c0/retrieval-diagnostics-reviewed-pooled-6be18c0.json",
-    "queries": "/mnt/work/projects/docgraph-mcp/tests/fixtures/docgraph_eval_queries.jsonl",
-    "repo": "/mnt/work/projects/docgraph-mcp/.worktrees/retrieval-eval-corpus-6be18c0"
+    "baseline_index": "/mnt/work/projects/.agentic-docs-retrieval-eval/20261016-reviewed-pooled-6be18c0/indexes-batch4-after-idle/hybrid/index.sqlite",
+    "baseline_query_vectors": "/mnt/work/projects/.agentic-docs-retrieval-eval/20261016-reviewed-pooled-6be18c0/bge-query-vectors-reviewed-pooled-6be18c0.json",
+    "baseline_report": "/mnt/work/projects/.agentic-docs-retrieval-eval/20261016-reviewed-pooled-6be18c0/lexical-hybrid-reviewed-pooled-6be18c0.json",
+    "diagnostic": "/mnt/work/projects/.agentic-docs-retrieval-eval/20261016-reviewed-pooled-6be18c0/retrieval-diagnostics-reviewed-pooled-6be18c0.json",
+    "queries": "/mnt/work/projects/agentic-docs/tests/fixtures/agentic_docs_eval_queries.jsonl",
+    "repo": "/mnt/work/projects/agentic-docs/.worktrees/retrieval-eval-corpus-6be18c0"
   },
   "runtime_observation": {
     "sha256": "9f12ef1d1f2be9e4566b5e495e0e660d4054358d0ac45ee1b9af341248ce93f8",
     "source": "externally supplied active-machine observation",
     "values": {
       "command": [
-        "/mnt/work/projects/docgraph-mcp/.docgraph/model-trial-tools/llama.cpp/build-cuda/bin/llama-server",
+        "/mnt/work/projects/agentic-docs/.agentic-docs/model-trial-tools/llama.cpp/build-cuda/bin/llama-server",
         "--model",
-        "/mnt/work/projects/docgraph-mcp/.docgraph/model-trial-tools/models/qwen3-embedding-0.6b-f16.gguf",
+        "/mnt/work/projects/agentic-docs/.agentic-docs/model-trial-tools/models/qwen3-embedding-0.6b-f16.gguf",
         "--host",
         "127.0.0.1",
         "--port",

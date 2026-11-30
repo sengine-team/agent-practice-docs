@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from docgraph.backend import RetrievalReport
+from agentic_docs.backend import RetrievalReport
 from scripts.benchmarks import retrieval_eval
 
 
@@ -205,7 +205,7 @@ def test_dataset_and_configuration_change_detection_rejects_mismatched_provenanc
     config_before = retrieval_eval.build_configuration_manifest(repo)
 
     _write_queries(queries, judgment="changed-primary-source-label")
-    (repo / "docgraph.toml").write_text('mode = "filesystem"\n', encoding="utf-8")
+    (repo / "agentic-docs.toml").write_text('mode = "filesystem"\n', encoding="utf-8")
 
     with pytest.raises(RuntimeError, match="evaluation dataset changed"):
         retrieval_eval.ensure_dataset_unchanged(dataset_before, queries.read_bytes())
@@ -217,7 +217,7 @@ def test_dataset_and_configuration_change_detection_rejects_mismatched_provenanc
 
 @pytest.mark.parametrize(
     "output_name",
-    ("queries.jsonl", "docs/guide.md", "docgraph.toml", ".docgraph/index.sqlite"),
+    ("queries.jsonl", "docs/guide.md", "agentic-docs.toml", ".agentic-docs/index.sqlite"),
 )
 def test_output_destination_cannot_overwrite_benchmark_inputs(
     tmp_path: Path, output_name: str
@@ -239,7 +239,7 @@ def test_symlinked_benchmark_database_cannot_reach_live_index(tmp_path: Path, si
     repo = _initialize_repo(tmp_path / "repo")
     queries = tmp_path / "queries.jsonl"
     _write_queries(queries)
-    live_database = repo / ".docgraph" / "index.sqlite"
+    live_database = repo / ".agentic-docs" / "index.sqlite"
     live_database.parent.mkdir()
     sentinel = b"live index must remain unchanged"
     live_database.write_bytes(sentinel)
@@ -263,7 +263,7 @@ def test_hardlinked_benchmark_database_cannot_reach_live_index(tmp_path: Path) -
     repo = _initialize_repo(tmp_path / "repo")
     queries = tmp_path / "queries.jsonl"
     _write_queries(queries)
-    live_database = repo / ".docgraph" / "index.sqlite"
+    live_database = repo / ".agentic-docs" / "index.sqlite"
     live_database.parent.mkdir()
     sentinel = b"live index must remain unchanged"
     live_database.write_bytes(sentinel)
@@ -377,4 +377,4 @@ def test_main_runs_hermetic_lexical_evaluation(tmp_path: Path) -> None:
     assert (work_dir / "lexical" / ".nobackup").is_file()
     assert (output.parent / ".nobackup").is_file()
     assert not (tmp_path / ".nobackup").exists()
-    assert not (repo / ".docgraph").exists()
+    assert not (repo / ".agentic-docs").exists()

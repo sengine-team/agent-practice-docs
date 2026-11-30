@@ -9,8 +9,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from docgraph.memory_config import MemorySourceConfig
-from docgraph.memory_sources import (
+from agentic_docs.memory_config import MemorySourceConfig
+from agentic_docs.memory_sources import (
     MAX_MEMORY_SOURCE_FILE_BYTES,
     MemorySourceDiagnostic,
     scan_memory_source,
@@ -175,7 +175,7 @@ def test_scan_memory_source_reports_deep_yaml_loader_recursion(tmp_path: Path) -
 def test_scan_memory_source_reports_walk_errors_as_partial_scans(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from docgraph import memory_sources
+    from agentic_docs import memory_sources
 
     root = tmp_path / "memory"
     root.mkdir()
@@ -246,7 +246,7 @@ def test_scan_memory_source_enforces_the_exact_one_mib_file_boundary(
 def test_scan_memory_source_stops_before_aggregate_limit(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from docgraph import memory_sources
+    from agentic_docs import memory_sources
 
     root = tmp_path / "memory"
     root.mkdir()
@@ -271,7 +271,7 @@ def test_scan_memory_sources_shares_one_cross_source_byte_budget(
     (first_root / "first.md").write_text("12345", encoding="utf-8")
     (second_root / "second.md").write_text("678901", encoding="utf-8")
 
-    from docgraph import memory_sources
+    from agentic_docs import memory_sources
 
     monkeypatch.setattr(memory_sources, "MAX_MEMORY_SOURCE_SCAN_BYTES", 10)
     first_scan, second_scan = scan_memory_sources((_source(first_root), _source(second_root)))

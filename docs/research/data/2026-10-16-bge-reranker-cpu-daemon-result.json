@@ -11,7 +11,7 @@
   "socket": "/tmp/dg-rerank-trial-dlf12vzx/embed-8c55c6f194e5c7880d078d76.sock",
   "production_changed": false,
   "source_sha256": {
-    "src/docgraph/embed_daemon.py": "c424de3b2a9ec845e223524f2e6c89a802293ab82287e18211dbc2a8cb0ee221",
+    "src/agentic_docs/embed_daemon.py": "c424de3b2a9ec845e223524f2e6c89a802293ab82287e18211dbc2a8cb0ee221",
     "scripts/benchmarks/daemon_runtime_trial.py": "b7890e9629b93ecd031a1c954bb56c967a464d972ee619767922ccece37a8b57",
     "scripts/benchmarks/linux_child_supervisor.py": "3f5460632f11fbee94e4f5eccb0e4a7491471c46b1565e443f4feb75b916dbd3",
     "scripts/benchmarks/linux_parent_death_exec.py": "393ff72047f3fd30237fd3fb175c533a5b6bcedf3a260fbd4382edb3a273d16b"

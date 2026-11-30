@@ -4,10 +4,10 @@ from typing import TYPE_CHECKING, Literal
 
 import pytest
 
-from docgraph.backend import SqliteFtsBackend
-from docgraph.checks import list_issues
-from docgraph.parse import parse_markdown
-from docgraph.server import build_tools
+from agentic_docs.backend import SqliteFtsBackend
+from agentic_docs.checks import list_issues
+from agentic_docs.parse import parse_markdown
+from agentic_docs.server import build_tools
 from tests.conftest import json_string, make_git_repo
 
 if TYPE_CHECKING:

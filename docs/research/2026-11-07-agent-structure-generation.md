@@ -1,6 +1,6 @@
 ---
 Status: active
-Owner: docgraph
+Owner: agentic-docs
 Created: 2026-11-07
 Last verified: 2026-11-07
 Kind: research
@@ -28,8 +28,8 @@ Explain the source-data CODEX.md stub and prevent new bootstraps from repeating 
 Read scaffold history, CLI and MCP entry points, tests, and the installed repo-setup skill. Compare the source-data foundation commit with the generator template. Inspect only root agent files in configured repositories found by these shallow patterns:
 
 ```text
-/mnt/work/projects/*/docgraph.toml
-/mnt/work/projects/pdomain/*/docgraph.toml
+/mnt/work/projects/*/agentic-docs.toml
+/mnt/work/projects/pdomain/*/agentic-docs.toml
 ```
 
 The [63-root snapshot](data/2026-11-07-agent-structure-audit.json) records file kinds, symlink targets, and exact CODEX template matches. It does not classify differing content as redundant.
@@ -40,21 +40,21 @@ The [63-root snapshot](data/2026-11-07-agent-structure-audit.json) records file 
 
 Commit `613b16d` introduced context-init on June 24, 2026, with separate AGENTS.md and CLAUDE.md files. It did not generate CODEX.md.
 
-Commit `a12a497` added DOCGRAPH.md and CODEX.md on June 25, 2026. It replaced the agent-file bodies with the same DOCGRAPH.md delegation sentence. The package version at that commit was 0.2.3. Tag v0.2.3 predates this change; v0.3.0 is the first release tag containing it. The behavior persists through v0.11.1 and investigation HEAD `9472d9a`.
+Commit `a12a497` added AGENTIC-DOCS.md and CODEX.md on June 25, 2026. It replaced the agent-file bodies with the same AGENTIC-DOCS.md delegation sentence. The package version at that commit was 0.2.3. Tag v0.2.3 predates this change; v0.3.0 is the first release tag containing it. The behavior persists through v0.11.1 and investigation HEAD `9472d9a`.
 
 Reproduce the distinction with:
 
 ```sh
-git show a12a497 -- src/docgraph/scaffold.py
-git show v0.2.3:src/docgraph/scaffold.py
-git show v0.3.0:src/docgraph/scaffold.py
+git show a12a497 -- src/agentic_docs/scaffold.py
+git show v0.2.3:src/agentic_docs/scaffold.py
+git show v0.3.0:src/agentic_docs/scaffold.py
 ```
 
 Both CLI and MCP context-init consume the scaffold mapping. Existing tests explicitly required CODEX.md. This was deliberate generator behavior, not merely migration drift.
 
 ### Source-data committed an exact template match
 
-Source-data foundation commit `1669968` contains the exact generated CODEX stub, including its heading, generator attribution, and DOCGRAPH.md delegation sentence. That establishes template identity, not which executable or agent wrote it.
+Source-data foundation commit `1669968` contains the exact generated CODEX stub, including its heading, generator attribution, and AGENTIC-DOCS.md delegation sentence. That establishes template identity, not which executable or agent wrote it.
 
 The separately handled cleanup is committed as `ec4edd3`. On November 7, CODEX.md was absent, AGENTS.md was a regular file, and CLAUDE.md was a relative symlink to AGENTS.md. This session made no changes there.
 
@@ -62,7 +62,7 @@ The separately handled cleanup is committed as `ec4edd3`. On November 7, CODEX.m
 
 The installed repo-setup `agents-md` skill defines AGENTS.md as canonical. Agent-specific sections belong there; CLAUDE.md points to it through a relative symlink. Its `ensure_pointer` implementation accepts `AGENTS.md` and `./AGENTS.md`. It preserves foreign symlinks and proposes merging richer files rather than overwriting them.
 
-This convention belongs to repo-setup. Docgraph management alone does not prove that every repository adopted it. Legacy delegation files remain valid retrieval fallbacks; diagnosing them must not erase their content.
+This convention belongs to repo-setup. Agentic Docs management alone does not prove that every repository adopted it. Legacy delegation files remain valid retrieval fallbacks; diagnosing them must not erase their content.
 
 ### Seven other roots contain exact generated CODEX stubs
 
@@ -78,22 +78,22 @@ The snapshot found exact matches in these repositories under `/mnt/work/projects
 
 These are owner-review candidates. An exact match proves the file contains only the known bootstrap text. It does not prove that removal preserves every local dependency or that AGENTS.md already carries the delegation sentence.
 
-Other CODEX files differ from the template. Review their content before any consolidation. The snapshot also records missing AGENTS files and separate CLAUDE files. A separate CLAUDE file alone does not establish a convention violation. Docgraph's own checkout lacks both root AGENTS.md and CLAUDE.md; this fix reports that condition without authoring repository guidance.
+Other CODEX files differ from the template. Review their content before any consolidation. The snapshot also records missing AGENTS files and separate CLAUDE files. A separate CLAUDE file alone does not establish a convention violation. Agentic Docs's own checkout lacks both root AGENTS.md and CLAUDE.md; this fix reports that condition without authoring repository guidance.
 
-Nine audited roots lacked AGENTS.md. They need an owner decision about canonical guidance, rather than an automatic rewrite. Under `/mnt/work/projects`, these are `.jellyfin-red-primary-20261018`, `docgraph-mcp`, `host-python-tools`, `immich-config`, `jellyfin-config`, `outlook-cli`, `standardebooks-corpus`, `standardebooks-corpus-docs-20261018`, and `yazi-config`. Some are worktrees or copies; the count describes audited roots, not nine independent projects.
+Nine audited roots lacked AGENTS.md. They need an owner decision about canonical guidance, rather than an automatic rewrite. Under `/mnt/work/projects`, these are `.jellyfin-red-primary-20261018`, `agentic-docs-mcp`, `host-python-tools`, `immich-config`, `jellyfin-config`, `outlook-cli`, `standardebooks-corpus`, `standardebooks-corpus-docs-20261018`, and `yazi-config`. Some are worktrees or copies; the count describes audited roots, not nine independent projects.
 
 ## Conclusions
 
-The root cause is a mismatch between docgraph's still-current scaffolding and repo-setup's canonical agent-file convention. The fix must change generation and add advisory diagnostics. It must preserve existing files and distinguish exact legacy stubs from custom guidance.
+The root cause is a mismatch between agentic-docs's still-current scaffolding and repo-setup's canonical agent-file convention. The fix must change generation and add advisory diagnostics. It must preserve existing files and distinguish exact legacy stubs from custom guidance.
 
-The focused change makes new CLI and MCP bootstraps create AGENTS.md, DOCGRAPH.md, docgraph.toml, and a relative CLAUDE.md symlink. It preserves existing files and symlinks, including broken symlinks. It no longer creates CODEX.md.
+The focused change makes new CLI and MCP bootstraps create AGENTS.md, AGENTIC-DOCS.md, agentic-docs.toml, and a relative CLAUDE.md symlink. It preserves existing files and symlinks, including broken symlinks. It no longer creates CODEX.md.
 
 The new `agent_structure` check examines managed roots even when agent files are excluded from the document index. Missing or unusable AGENTS.md produces an advisory. CLAUDE.md structure checks require evidence of the canonical convention or an exact legacy template. Custom CODEX guidance under that convention receives manual-review wording. None of these advisories authorizes deletion or blocks strict checks.
 
 Run the focused diagnostic with:
 
 ```sh
-docgraph check --repo /path/to/repo --types agent_structure --json
+agentic-docs check --repo /path/to/repo --types agent_structure --json
 ```
 
 ## Next steps
@@ -106,4 +106,4 @@ Review the focused source and tests on branch `fix/agent-structure`. Review the 
 - That a custom per-agent file is invalid or safe to remove.
 - That every separate CLAUDE.md violates an adopted repository convention.
 - Complete coverage of project worktrees, deeper directories, or other machines.
-- Deployment of the source fix to the running docgraph service.
+- Deployment of the source fix to the running agentic-docs service.

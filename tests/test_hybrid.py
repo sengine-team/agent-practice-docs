@@ -21,8 +21,8 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
-from docgraph.hybrid import HybridBackend
-from docgraph.model import Node, Status
+from agentic_docs.hybrid import HybridBackend
+from agentic_docs.model import Node, Status
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -30,7 +30,7 @@ if TYPE_CHECKING:
 
 @pytest.fixture(autouse=True)
 def reset_serving_fallback() -> Generator[None, None, None]:
-    from docgraph import embed
+    from agentic_docs import embed
 
     embed.record_serving_fallback(None)
     yield
@@ -40,7 +40,7 @@ def reset_serving_fallback() -> Generator[None, None, None]:
 def _small_hybrid_backend(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> HybridBackend:
     pytest.importorskip("sqlite_vec")
 
-    from docgraph import embed
+    from agentic_docs import embed
 
     def unavailable(*, load: bool = False) -> bool:
         return False
@@ -97,7 +97,7 @@ def _large_test_bodies(prefix: str, count: int, repetitions: int) -> dict[str, s
 
 
 def _chunk_texts(body: str) -> list[str]:
-    from docgraph.chunk import chunk_doc
+    from agentic_docs.chunk import chunk_doc
 
     return [text for _heading, text in chunk_doc(body)]
 
@@ -166,9 +166,9 @@ def _assert_bounded_whole_document_groups(
 
 
 def _skip_if_no_semantic() -> None:
-    from docgraph.embed import is_available
+    from agentic_docs.embed import is_available
 
-    if os.environ.get("DOCGRAPH_DISABLE_SEMANTIC") == "1":
+    if os.environ.get("AGENTIC_DOCS_DISABLE_SEMANTIC") == "1":
         pytest.skip("real semantic model explicitly disabled")
     if not is_available():
         pytest.skip("real semantic embeddings are not available in this test process")
@@ -180,9 +180,9 @@ def test_hybrid_index_keeps_all_vectors_across_batched_daemon_requests(
     """A bounded daemon transport still selects HybridBackend and stores every chunk vector."""
     pytest.importorskip("sqlite_vec")
 
-    from docgraph import embed, embed_daemon
-    from docgraph.config import Config
-    from docgraph.indexer import build_index
+    from agentic_docs import embed, embed_daemon
+    from agentic_docs.config import Config
+    from agentic_docs.indexer import build_index
 
     socket_path = tmp_path / "embed.sock"
     nonce = "hybrid-batched-nonce"
@@ -268,8 +268,8 @@ def test_hybrid_index_keeps_all_vectors_across_batched_daemon_requests(
         transport.setattr(embed, "_STATE", replace(previous_state))
         transport.setattr(embed, "EMBED_AVAILABLE", previous_available)
         transport.setattr(embed, "MODEL_REVISION", previous_revision)
-        transport.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
-        transport.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
+        transport.delenv("AGENTIC_DOCS_DISABLE_SEMANTIC", raising=False)
+        transport.setenv("AGENTIC_DOCS_SEMANTIC_MODE", "daemon")
         transport.setattr(embed, "_daemon_ipc_supported", lambda: True)
         transport.setattr(embed_daemon, "socket_path", lambda: socket_path)
         transport.setattr(embed_daemon, "MAX_REQUEST_BYTES", request_limit)
@@ -302,10 +302,10 @@ def test_hybrid_lexical_fallback(tmp_path: Path) -> None:
     """When semantic availability is forced off, HybridBackend behaves like FTS5."""
     import unittest.mock as mock
 
-    from docgraph import embed
+    from agentic_docs import embed
 
     with mock.patch.object(embed, "is_available", return_value=False):
-        from docgraph.hybrid import HybridBackend
+        from agentic_docs.hybrid import HybridBackend
 
         be = HybridBackend(tmp_path / "idx.db")
         nodes = [
@@ -325,10 +325,10 @@ def test_hybrid_status_filter_lexical(tmp_path: Path) -> None:
     """Status filter works in lexical-only mode."""
     import unittest.mock as mock
 
-    from docgraph import embed
+    from agentic_docs import embed
 
     with mock.patch.object(embed, "is_available", return_value=False):
-        from docgraph.hybrid import HybridBackend
+        from agentic_docs.hybrid import HybridBackend
 
         be = HybridBackend(tmp_path / "idx.db")
         nodes = [
@@ -350,8 +350,8 @@ def test_hybrid_query_vector_failure_returns_bm25_results(
 ) -> None:
     pytest.importorskip("sqlite_vec")
 
-    from docgraph import embed
-    from docgraph.hybrid import HybridBackend
+    from agentic_docs import embed
+    from agentic_docs.hybrid import HybridBackend
 
     be = HybridBackend(tmp_path / "idx.db")
     nodes = [
@@ -387,7 +387,7 @@ def test_hybrid_query_vector_failure_returns_bm25_results(
 def test_forced_daemon_search_propagates_semantic_daemon_error(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from docgraph import embed
+    from agentic_docs import embed
 
     be = _small_hybrid_backend(tmp_path, monkeypatch)
 
@@ -404,7 +404,7 @@ def test_forced_daemon_search_propagates_semantic_daemon_error(
 def test_non_forced_daemon_search_error_returns_bm25_results(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from docgraph import embed
+    from agentic_docs import embed
 
     be = _small_hybrid_backend(tmp_path, monkeypatch)
 
@@ -422,7 +422,7 @@ def test_non_forced_daemon_search_error_returns_bm25_results(
 def test_forced_daemon_search_propagates_wrong_dimension(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from docgraph import embed
+    from agentic_docs import embed
 
     be = _small_hybrid_backend(tmp_path, monkeypatch)
 
@@ -442,8 +442,8 @@ def test_forced_daemon_index_propagates_document_embedding_error(
 ) -> None:
     pytest.importorskip("sqlite_vec")
 
-    from docgraph import embed
-    from docgraph.hybrid import HybridBackend
+    from agentic_docs import embed
+    from agentic_docs.hybrid import HybridBackend
 
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
     monkeypatch.setattr(embed, "daemon_mode_forced", lambda: True)
@@ -468,8 +468,8 @@ def test_forced_daemon_index_rejects_vector_count_mismatch(
 ) -> None:
     pytest.importorskip("sqlite_vec")
 
-    from docgraph import embed
-    from docgraph.hybrid import HybridBackend
+    from agentic_docs import embed
+    from agentic_docs.hybrid import HybridBackend
 
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
     monkeypatch.setattr(embed, "daemon_mode_forced", lambda: True)
@@ -494,8 +494,8 @@ def test_forced_daemon_index_rejects_vector_dimension_mismatch(
 ) -> None:
     pytest.importorskip("sqlite_vec")
 
-    from docgraph import embed
-    from docgraph.hybrid import HybridBackend
+    from agentic_docs import embed
+    from agentic_docs.hybrid import HybridBackend
 
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
     monkeypatch.setattr(embed, "daemon_mode_forced", lambda: True)
@@ -520,8 +520,8 @@ def test_non_forced_invalid_embedding_result_cleans_stale_vectors(
 ) -> None:
     pytest.importorskip("sqlite_vec")
 
-    from docgraph import embed
-    from docgraph.hybrid import HybridBackend
+    from agentic_docs import embed
+    from agentic_docs.hybrid import HybridBackend
 
     vec = _fake_vector(embed.DIM)
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
@@ -568,7 +568,7 @@ def test_hybrid_surfaces_semantic_match_missed_by_lexical(tmp_path: Path) -> Non
     in the doc. This MUST pass with the GPU model available.
     """
     _skip_if_no_semantic()
-    from docgraph.hybrid import HybridBackend
+    from agentic_docs.hybrid import HybridBackend
 
     be = HybridBackend(tmp_path / "idx.db")
 
@@ -594,7 +594,7 @@ def test_hybrid_surfaces_semantic_match_missed_by_lexical(tmp_path: Path) -> Non
     be.index(nodes, bodies)
 
     # Lexical search for "staleness" should miss fresh.md
-    from docgraph.backend import SqliteFtsBackend
+    from agentic_docs.backend import SqliteFtsBackend
 
     fts = SqliteFtsBackend(tmp_path / "lex.db")
     fts.index(nodes, bodies)
@@ -618,7 +618,7 @@ def test_model_revision_mismatch_triggers_rebuild(tmp_path: Path) -> None:
     _skip_if_no_semantic()
     import sqlite3
 
-    from docgraph.hybrid import HybridBackend
+    from agentic_docs.hybrid import HybridBackend
 
     db_path = tmp_path / "idx.db"
     be = HybridBackend(db_path)
@@ -641,7 +641,7 @@ def test_model_revision_mismatch_triggers_rebuild(tmp_path: Path) -> None:
     be2.index(nodes, bodies)
 
     # Verify the revision was updated to current
-    from docgraph.embed import model_revision
+    from agentic_docs.embed import model_revision
 
     con2 = sqlite3.connect(str(db_path))
     row = con2.execute("SELECT revision FROM vec_meta").fetchone()
@@ -657,7 +657,7 @@ def test_hybrid_fusion_does_not_penalize_semantic_only_docs(tmp_path: Path) -> N
     the vector-only doc must appear in results (non-negative score).
     """
     _skip_if_no_semantic()
-    from docgraph.hybrid import HybridBackend
+    from agentic_docs.hybrid import HybridBackend
 
     be = HybridBackend(tmp_path / "idx.db")
 
@@ -693,7 +693,7 @@ def test_hybrid_fusion_does_not_penalize_semantic_only_docs(tmp_path: Path) -> N
 def test_hybrid_search_returns_scored_tuples(tmp_path: Path) -> None:
     """Search must return list of (path, score) floats."""
     _skip_if_no_semantic()
-    from docgraph.hybrid import HybridBackend
+    from agentic_docs.hybrid import HybridBackend
 
     be = HybridBackend(tmp_path / "idx.db")
     nodes = [Node(path="x.md", title="Graph indexer doc", status=Status.active)]
@@ -725,7 +725,7 @@ def test_hybrid_fusion_four_doc_ranking(tmp_path: Path) -> None:
     5. strong_both outranks weak when weak appears
     """
     _skip_if_no_semantic()
-    from docgraph.hybrid import HybridBackend
+    from agentic_docs.hybrid import HybridBackend
 
     be = HybridBackend(tmp_path / "idx.db")
 
@@ -843,7 +843,7 @@ def test_index_does_not_store_duplicate_empty_chunk_vectors(
 def test_search_fallback_records_serving_reason(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from docgraph import embed
+    from agentic_docs import embed
 
     be = _small_hybrid_backend(tmp_path, monkeypatch)
 
@@ -856,7 +856,7 @@ def test_search_fallback_records_serving_reason(
 
 
 def test_clean_serve_clears_prior_fallback(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from docgraph import embed
+    from agentic_docs import embed
 
     embed.record_serving_fallback("stale reason")
     be = _small_hybrid_backend(tmp_path, monkeypatch)
@@ -876,9 +876,9 @@ def test_search_fallback_records_serving_reason_when_embed_query_returns_none(
 
     This is distinct from test_search_fallback_records_serving_reason which tests
     the exception (raise) path. This tests the silent-None return path that was
-    previously invisible in docgraph_status.semantic_error.
+    previously invisible in agentic_docs_status.semantic_error.
     """
-    from docgraph import embed
+    from agentic_docs import embed
 
     be = _small_hybrid_backend(tmp_path, monkeypatch)
 
@@ -901,13 +901,13 @@ def test_edited_document_keeps_prior_vectors_when_embed_fails(
 ) -> None:
     """A document's OLD vectors must survive editing it when the re-embed fails.
 
-    With DOCGRAPH_SEMANTIC_MODE unset (daemon_mode_forced() == False), a failed
+    With AGENTIC_DOCS_SEMANTIC_MODE unset (daemon_mode_forced() == False), a failed
     embed must never delete a document's existing chunk_meta/chunks_vec rows —
     the delete may only run once a valid replacement is already in hand.
     """
     pytest.importorskip("sqlite_vec")
 
-    from docgraph import embed
+    from agentic_docs import embed
 
     vec = _fake_vector(embed.DIM)
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
@@ -959,7 +959,7 @@ def test_rebuild_all_commits_earlier_groups_when_a_later_group_fails(
     """
     pytest.importorskip("sqlite_vec")
 
-    from docgraph import embed, hybrid
+    from agentic_docs import embed, hybrid
 
     monkeypatch.setattr(hybrid, "VECTOR_GROUP_TARGET_BYTES", 10)
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
@@ -1027,7 +1027,7 @@ def test_rebuild_all_production_groups_commit_before_third_failure_and_retry(
     """A fresh index persists its first two production-sized groups before group three fails."""
     pytest.importorskip("sqlite_vec")
 
-    from docgraph import embed, hybrid
+    from agentic_docs import embed, hybrid
 
     assert hybrid.VECTOR_GROUP_TARGET_BYTES == 262144
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
@@ -1103,7 +1103,7 @@ def test_cached_vectors_survive_reopen_and_only_changed_document_embeds(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     pytest.importorskip("sqlite_vec")
-    from docgraph import embed
+    from agentic_docs import embed
 
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
     monkeypatch.setattr(embed, "model_revision", lambda: "stable-test-revision")
@@ -1164,7 +1164,7 @@ def test_incremental_midway_group_failure_keeps_other_docs_prior_vectors(
     """
     pytest.importorskip("sqlite_vec")
 
-    from docgraph import embed, hybrid
+    from agentic_docs import embed, hybrid
 
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
     monkeypatch.setattr(embed, "daemon_mode_forced", lambda: False)
@@ -1232,7 +1232,7 @@ def test_incremental_production_groups_over_one_mib_keep_uncommitted_prior_vecto
     """A large incremental failure keeps failed and unattempted documents byte-for-byte intact."""
     pytest.importorskip("sqlite_vec")
 
-    from docgraph import embed, hybrid
+    from agentic_docs import embed, hybrid
 
     assert hybrid.VECTOR_GROUP_TARGET_BYTES == 262144
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
@@ -1325,7 +1325,7 @@ def test_orphan_purge_commits_even_when_every_embed_fails(
 
     import sqlite3
 
-    from docgraph import embed
+    from agentic_docs import embed
 
     vec = _fake_vector(embed.DIM)
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
@@ -1375,7 +1375,7 @@ def test_search_completes_during_multi_group_build(
     """
     pytest.importorskip("sqlite_vec")
 
-    from docgraph import embed, hybrid
+    from agentic_docs import embed, hybrid
 
     monkeypatch.setattr(hybrid, "VECTOR_GROUP_TARGET_BYTES", 10)
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
@@ -1441,14 +1441,14 @@ def test_failed_group_logs_document_paths_at_warning(
     """A failed group must log the document paths it covered, at warning level."""
     pytest.importorskip("sqlite_vec")
 
-    from docgraph import embed
+    from agentic_docs import embed
 
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
     monkeypatch.setattr(embed, "daemon_mode_forced", lambda: False)
     monkeypatch.setattr(embed, "embed_documents", _fail_documents)
 
     be = HybridBackend(tmp_path / "idx.db")
-    with caplog.at_level(logging.WARNING, logger="docgraph.hybrid"):
+    with caplog.at_level(logging.WARNING, logger="agentic_docs.hybrid"):
         be.index(
             [Node(path="failing.md", title="Failing", status=Status.active)],
             {"failing.md": "content that will fail to embed"},
@@ -1471,9 +1471,9 @@ def test_separate_processes_share_build_lock(tmp_path: Path, crash_first: bool) 
     code = """
 import json, sys, time
 from pathlib import Path
-from docgraph import embed
-from docgraph.hybrid import HybridBackend
-from docgraph.model import Node
+from agentic_docs import embed
+from agentic_docs.hybrid import HybridBackend
+from agentic_docs.model import Node
 root = Path(sys.argv[1])
 embed.is_available = lambda **kwargs: True
 embed.model_revision = lambda: 'process-test-revision'
@@ -1536,8 +1536,8 @@ def test_editing_multichunk_document_preserves_other_document(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     pytest.importorskip("sqlite_vec")
-    from docgraph import embed
-    from docgraph.chunk import chunk_doc
+    from agentic_docs import embed
+    from agentic_docs.chunk import chunk_doc
 
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
     monkeypatch.setattr(embed, "model_revision", lambda: "stable-test-revision")
@@ -1581,7 +1581,7 @@ def test_two_builds_cannot_interleave_their_group_writes(
     """
     pytest.importorskip("sqlite_vec")
 
-    from docgraph import embed, hybrid
+    from agentic_docs import embed, hybrid
 
     monkeypatch.setattr(hybrid, "VECTOR_GROUP_TARGET_BYTES", 10)
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)

@@ -1,6 +1,6 @@
 ---
 Status: active
-Owner: docgraph
+Owner: agentic-docs
 Created: 2026-06-30
 Last verified: 2026-10-16
 Kind: architecture
@@ -16,27 +16,27 @@ Level: C1
 - **Level:** C1
 - **Last verified:** 2026-10-16
 - **Read when:** you need the tested release contract that keeps the MCP tools and
-  the `docgraph` CLI at parity — shared repo resolution, issue shape, the
+  the `agentic-docs` CLI at parity — shared repo resolution, issue shape, the
   canonical tool/command set, the handoff-tool surface, and its path-arg safety
   guards.
 - **Search terms:** MCP CLI parity, CANONICAL_MCP_TOOLS, handoff tools,
-  docgraph_handoff_list, handoff scope, confirm-gated, path_safety,
-  validate_repo_relative_path, docgraph warm, exit-codes-as-data,
+  agentic_docs_handoff_list, handoff scope, confirm-gated, path_safety,
+  validate_repo_relative_path, agentic-docs warm, exit-codes-as-data,
   doc-retirer --candidates-file, RetirementRequest, retirement_request_from_json.
 
-Part of the [docgraph engine architecture](docgraph-engine.md); see the overview
+Part of the [agentic-docs engine architecture](agentic-docs-engine.md); see the overview
 for the subsystem map. The handoff *convention* (document shape, lifecycle, the
 two skills) lives in [handoffs](handoffs.md); this doc covers the *tool* contract.
 
 **MCP/CLI parity** is the tested release contract: both surfaces share repo
 resolution, issue shape, and the canonical tool/command set
-(`src/docgraph/server.py`, `src/docgraph/cli.py`). The MCP surface covers the
-full handoff lifecycle — `docgraph_handoff_name`/`_active`/`_list`/
-`_check_pointers`/`_scan`/`_retire`/`_prune` — plus `docgraph_list_issues`, each
-wrapping the same pure functions (`src/docgraph/handoff.py`,
+(`src/agentic_docs/server.py`, `src/agentic_docs/cli.py`). The MCP surface covers the
+full handoff lifecycle — `agentic_docs_handoff_name`/`_active`/`_list`/
+`_check_pointers`/`_scan`/`_retire`/`_prune` — plus `agentic_docs_list_issues`, each
+wrapping the same pure functions (`src/agentic_docs/handoff.py`,
 `Tools.list_issues_tool`) the CLI calls; the mutating handoff tools
 (`_retire`/`_prune`) are `confirm=True`-gated
-like `docgraph_cleanup` and `docgraph_doc_retirer_apply` (raise before any
+like `agentic_docs_cleanup` and `agentic_docs_doc_retirer_apply` (raise before any
 filesystem mutation). Every handoff tool validates its path args repo-relative via
 `path_safety` (`validate_repo_relative_path` for file args;
 `validate_repo_relative_base` for directory-base args that default to the repo
@@ -44,20 +44,20 @@ root) before the `resolved_repo / <arg>` join, so no absolute or `..` arg can
 escape the repo root — the guard runs before any read or filesystem mutation. The
 CLI handoff group is intentionally left at the caller's own shell privilege. Where
 the CLI smuggled state through exit codes, the MCP tool exposes it as data:
-`docgraph_handoff_active` returns `{selected, others, malformed}` as fields (CLI
-exit 2/3), `docgraph_handoff_list` returns active handoffs with path/scope/worktree/
-branch fields, and `docgraph_handoff_scan` returns a list of masked hits, one per
+`agentic_docs_handoff_active` returns `{selected, others, malformed}` as fields (CLI
+exit 2/3), `agentic_docs_handoff_list` returns active handoffs with path/scope/worktree/
+branch fields, and `agentic_docs_handoff_scan` returns a list of masked hits, one per
 flagged line, non-empty meaning a secret (CLI non-zero exit). Every registered tool
 is asserted in `build_server` and pinned by the `CANONICAL_MCP_TOOLS` test set.
 Skills prefer the MCP tools and keep the CLI as a documented fallback for the two
 contexts that lack MCP — Bash-only subagents (the doc-migrator analyzer fan-out)
-and a disconnected/absent server; `docgraph warm` is CLI-only (no MCP equivalent).
+and a disconnected/absent server; `agentic-docs warm` is CLI-only (no MCP equivalent).
 
 An agent has to find the tools before parity matters, and a connected server
 does not guarantee its tools are visible. Codex and Claude can both defer
 connected MCP tools out of the catalog a session is built with, so absence at
-session start is **not** evidence the docgraph server is down. The ordered gate
-lives in `skills/using-docgraph/SKILL.md`: call visible `docgraph_*` tools; if
+session start is **not** evidence the agentic-docs server is down. The ordered gate
+lives in `skills/using-agentic-docs/SKILL.md`: call visible `agentic_docs_*` tools; if
 none are visible, search the host's deferred catalog; use MCP if discovery
 surfaces them; fall back to the CLI only when discovery returns nothing,
 discovery itself is unavailable, the server is disconnected, or there is no MCP
@@ -65,7 +65,7 @@ equivalent, naming which of those states caused the fallback. That search is a
 capability, not one tool, because the enumeration mechanism varies by host. It
 is the `ToolSearch` tool on Claude, a `tool_search` tool on Codex builds that
 have one, and otherwise the `ALL_TOOLS` array inside the Codex execution
-wrapper, filtered for names beginning `mcp__docgraph__`. Naming one of those as
+wrapper, filtered for names beginning `mcp__agentic_docs__`. Naming one of those as
 *the* mechanism is what broke the gate on a Codex host that had no
 `tool_search` tool at all. If discovery surfaces a tool and *calling*
 it then fails, that is an MCP failure to diagnose, not grounds to reclassify
@@ -79,7 +79,7 @@ about — is documented in the skill's troubleshooting section, reachable only
 after discovery has run and found nothing.
 
 Search returns an envelope on both surfaces, not a flat list of rows.
-`docgraph_search` and `docgraph search --json` both emit
+`agentic_docs_search` and `agentic-docs search --json` both emit
 `{"retrieval": {"backend", "degraded"}, "results": [...]}`. The single shared
 `build_search_rows` builds both responses, so they stay identical by construction.
 Healthy retrieval explicitly reports `degraded: false` and omits `degraded_reason`.
@@ -96,23 +96,23 @@ The report comes from the backend's own search call, never from the process-glob
 `embed.last_serving_fallback()`. That value is shared by every repository through
 `LazyTools`, so using it would let one query's degradation be attributed to another.
 
-Two deliberate asymmetries. `docgraph_semantic_daemon_ensure` and `docgraph
+Two deliberate asymmetries. `agentic_docs_semantic_daemon_ensure` and `agentic-docs
 embed-daemon up` both attach a `probe`, so that pair stays at parity. But
 `last_query_backend` is on the MCP `status` only: each CLI invocation is a fresh
 process with no prior search, so the field would always be `null` there — parity in
 shape and nonsense in substance. The CLI's `backend` likewise stays `"lexical"`,
-because `docgraph status` deliberately builds its index with `semantic=False` for
+because `agentic-docs status` deliberately builds its index with `semantic=False` for
 speed; it reports what that status process bound, never how searches are served. Its
 `embeddings_available`, `vector_count`, `model_id` and `revision` are real, read from
 plain sqlite tables without importing torch.
 
 Doc-retirer parity covers the full `RetirementRequest` shape, not just a path.
-`docgraph_doc_retirer_plan`/`_apply`'s `candidates` argument and the CLI's
+`agentic_docs_doc_retirer_plan`/`_apply`'s `candidates` argument and the CLI's
 `doc-retirer plan|apply --candidates-file <path|->` both accept the same JSON
 list of candidate objects (`path`, `target_status`, `replacement`, `delete`,
 `move_to`, `decision`, `residual_intent`) and parse it through one shared
 function, `retirement_request_from_json`/`retirement_requests_from_json` in
-`src/docgraph/doc_retire.py` — the CLI no longer has its own copy that can
+`src/agentic_docs/doc_retire.py` — the CLI no longer has its own copy that can
 drift from the MCP tool's. An unknown or mistyped candidate field raises
 `RetirementRequestError` naming the field, on both surfaces, rather than being
 silently dropped. `--only <path>` remains as the path-only shortcut for the
@@ -147,16 +147,16 @@ measured improvement in agent success rate.
 
 ## Evidence
 
-- Code: `src/docgraph/server.py`, `cli.py`, `handoff.py`, `path_safety.py`,
+- Code: `src/agentic_docs/server.py`, `cli.py`, `handoff.py`, `path_safety.py`,
   `issues.py`, `md_state.py`, `doc_retire.py` (`retirement_request_from_json`,
   `retirement_requests_from_json`, `RetirementRequestError`).
 - Tests: `tests/test_server.py` (handoff CLI + MCP tools; `CANONICAL_MCP_TOOLS`;
-  `test_docgraph_doc_retirer_plan_and_apply_express_full_candidate_via_mcp`),
+  `test_agentic_docs_doc_retirer_plan_and_apply_express_full_candidate_via_mcp`),
   `test_cli.py` (`test_doc_retire_candidates_file_*`), `test_doc_retire.py`
   (`test_retirement_request*`), `test_md_state.py`, `test_handoff.py`,
   `test_path_safety.py`.
 - Verified: 2026-08-27 via the doc-retirer CLI/MCP candidate-shape tests plus
-  final docgraph check; 2026-07-03 via targeted handoff CLI/MCP tests.
+  final agentic-docs check; 2026-07-03 via targeted handoff CLI/MCP tests.
 
 - Artifacts: [October 16 source registration and validation probe](../research/data/2026-10-16-consolidation-retirement-verification.json).
 - Verified: 2026-10-16, 31 scoped server tests passed with 109 deselected; four direct FastMCP invalid-option calls failed before indexing. This is source verification, not installed-client or token-cost measurement.

@@ -5,10 +5,10 @@ import inspect
 import json
 from pathlib import Path
 
-from docgraph.checks import Issue, blocking_capable_types, has_blocking, list_issues
-from docgraph.config import CheckConfig, Config, WorkflowConfig
-from docgraph.indexer import build_index
-from docgraph.issues import make_issue_id
+from agentic_docs.checks import Issue, blocking_capable_types, has_blocking, list_issues
+from agentic_docs.config import CheckConfig, Config, WorkflowConfig
+from agentic_docs.indexer import build_index
+from agentic_docs.issues import make_issue_id
 from tests.conftest import make_git_repo
 
 # Positional index of the severity argument in Issue() call sites — used by the
@@ -83,21 +83,21 @@ def test_contradiction_detected(tmp_path: Path):
 
 
 def test_schema_skew_emits_issue(tmp_path: Path):
-    from docgraph.config import load_config
+    from agentic_docs.config import load_config
 
-    (tmp_path / "docgraph.toml").write_text('schema_version = 999\nroots = ["docs"]\n')
+    (tmp_path / "agentic-docs.toml").write_text('schema_version = 999\nroots = ["docs"]\n')
     repo = _repo(tmp_path, {"docs/a.md": "# A\n"})
     idx = build_index(repo, load_config(repo), tmp_path / "idx.db")
     assert any(i.type == "schema_skew" for i in list_issues(idx, types=["schema_skew"]))
 
 
 def test_agent_structure_reports_legacy_context_init_stubs(tmp_path: Path) -> None:
-    from docgraph.scaffold import CLAUDE_STUB, CODEX_STUB
+    from agentic_docs.scaffold import CLAUDE_STUB, CODEX_STUB
 
     repo = _repo(
         tmp_path,
         {
-            "DOCGRAPH.md": "# Rules\n",
+            "AGENTIC-DOCS.md": "# Rules\n",
             "CLAUDE.md": CLAUDE_STUB,
             "CODEX.md": CODEX_STUB,
         },
@@ -118,7 +118,7 @@ def test_agent_structure_preserves_custom_codex_as_manual_review(tmp_path: Path)
     repo = _repo(
         tmp_path,
         {
-            "DOCGRAPH.md": "# Rules\n",
+            "AGENTIC-DOCS.md": "# Rules\n",
             "AGENTS.md": "# Canonical\n",
             "CODEX.md": "# Codex instructions\n\nKeep this custom rule.\n",
         },
@@ -138,7 +138,7 @@ def test_agent_structure_does_not_assume_convention_without_evidence(tmp_path: P
     repo = _repo(
         tmp_path,
         {
-            "DOCGRAPH.md": "# Rules\n",
+            "AGENTIC-DOCS.md": "# Rules\n",
             "CODEX.md": "# Custom Codex guidance\n",
         },
     )
@@ -156,7 +156,7 @@ def test_agent_structure_allows_custom_agents_and_claude_without_convention_evid
     repo = _repo(
         tmp_path,
         {
-            "DOCGRAPH.md": "# Rules\n",
+            "AGENTIC-DOCS.md": "# Rules\n",
             "AGENTS.md": "# Project agent guidance\n",
             "CLAUDE.md": "# Project Claude guidance\n",
         },
@@ -170,7 +170,7 @@ def test_agent_structure_reports_invalid_agents_and_foreign_claude_link(tmp_path
     repo = _repo(
         tmp_path,
         {
-            "DOCGRAPH.md": "# Rules\n",
+            "AGENTIC-DOCS.md": "# Rules\n",
             ".repo-setup.json": '{"written_sections": []}\n',
             "AGENTS.md": "\n",
         },
@@ -187,19 +187,19 @@ def test_agent_structure_reports_invalid_agents_and_foreign_claude_link(tmp_path
 
 
 def test_agent_structure_is_not_returned_by_another_type_filter(tmp_path: Path) -> None:
-    repo = _repo(tmp_path, {"DOCGRAPH.md": "# Rules\n"})
+    repo = _repo(tmp_path, {"AGENTIC-DOCS.md": "# Rules\n"})
     idx = build_index(repo, Config(roots=["."]), tmp_path / "idx.db")
 
     assert not list_issues(idx, types=["dangling"])
 
 
 def test_agent_structure_accepts_fresh_context_init_layout(tmp_path: Path) -> None:
-    from docgraph.scaffold import AGENTS_STUB
+    from agentic_docs.scaffold import AGENTS_STUB
 
     repo = _repo(
         tmp_path,
         {
-            "DOCGRAPH.md": "# Rules\n",
+            "AGENTIC-DOCS.md": "# Rules\n",
             "AGENTS.md": AGENTS_STUB,
         },
     )
@@ -213,7 +213,7 @@ def test_agent_structure_allows_agents_link_to_shared_guidance(tmp_path: Path) -
     repo = _repo(
         tmp_path,
         {
-            "DOCGRAPH.md": "# Rules\n",
+            "AGENTIC-DOCS.md": "# Rules\n",
             "shared-guidance.md": "# Shared agent guidance\n",
         },
     )
@@ -227,7 +227,7 @@ def test_agent_structure_reports_agents_link_to_claude_as_inverted(tmp_path: Pat
     repo = _repo(
         tmp_path,
         {
-            "DOCGRAPH.md": "# Rules\n",
+            "AGENTIC-DOCS.md": "# Rules\n",
             "CLAUDE.md": "# Claude guidance\n",
         },
     )
@@ -244,7 +244,7 @@ def test_agent_structure_reports_agents_link_to_claude_as_inverted(tmp_path: Pat
 def test_convention_edge_promotes_to_and_level_violation(tmp_path: Path):
     """C1->I0 via Promotes: in agent_index should produce a promotes_to edge
     AND trigger a level_violation issue (C1 is deeper than I0 on the lattice)."""
-    from docgraph.model import EdgeKind
+    from agentic_docs.model import EdgeKind
 
     repo = _repo(
         tmp_path,
@@ -283,7 +283,7 @@ def test_convention_edge_promotes_to_and_level_violation(tmp_path: Path):
 # M3: cycle case -- X supersedes Y, Y supersedes X -> cycle issue
 def test_convention_edge_cycle_detected(tmp_path: Path):
     """Bidirectional Supersedes via agent_index should produce a cycle issue."""
-    from docgraph.model import EdgeKind
+    from agentic_docs.model import EdgeKind
 
     repo = _repo(
         tmp_path,
@@ -389,7 +389,7 @@ def test_field_conflict_surfaces_in_cli(tmp_path: Path):
     # CLI parity (spec §Testing). CliRunner pattern per tests/test_dogfood.py.
     from typer.testing import CliRunner
 
-    from docgraph.cli import app
+    from agentic_docs.cli import app
 
     repo = _repo(tmp_path, {"docs/a.md": _FM + _AI})
     result = CliRunner().invoke(app, ["check", "--types", "field_conflict", "--repo", str(repo)])
@@ -398,12 +398,12 @@ def test_field_conflict_surfaces_in_cli(tmp_path: Path):
 
 
 def test_field_conflict_surfaces_in_mcp(tmp_path: Path):
-    # MCP parity (spec §Testing). build_tools(repo) uses load_config from docgraph.toml.
+    # MCP parity (spec §Testing). build_tools(repo) uses load_config from agentic-docs.toml.
     # Tools.check returns {"issues": [issue_to_json(...)], ...} (server.py:301-305).
     # build_tools signature: build_tools(repo: Path, *, semantic: bool = False).
-    from docgraph.server import build_tools
+    from agentic_docs.server import build_tools
 
-    repo = _repo(tmp_path, {"docs/a.md": _FM + _AI, "docgraph.toml": 'roots = ["docs"]\n'})
+    repo = _repo(tmp_path, {"docs/a.md": _FM + _AI, "agentic-docs.toml": 'roots = ["docs"]\n'})
     tools = build_tools(repo)
     result = tools.check(types=["field_conflict"])
     # Serialize to JSON string to avoid fighting recursive JsonValue / McpObject typing.
@@ -457,7 +457,7 @@ def test_blocking_capable_types_drift_guard() -> None:
     - The ``severity`` argument is always the fifth positional arg (no keyword
       form is currently used in list_issues).
     """
-    import docgraph.checks as checks_mod
+    import agentic_docs.checks as checks_mod
 
     src = inspect.getsource(checks_mod)
     tree = ast.parse(src)

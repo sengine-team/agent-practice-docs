@@ -1,6 +1,6 @@
 ---
 Status: active
-Owner: docgraph
+Owner: agentic-docs
 Created: 2026-10-16
 Last verified: 2026-10-16
 Kind: decision
@@ -56,7 +56,7 @@ A later [paired CPU installation](../research/data/2026-10-16-paired-cpu-install
 
 The 40-package base has 40,345,970 apparent bytes. The 65-package semantic environment has 1,083,549,266 apparent bytes.
 
-Both pass dependency validation, all common package versions match, and all 56 Docgraph Python modules are identical. The semantic environment uses CPU-only Torch.
+Both pass dependency validation, all common package versions match, and all 56 Agentic Docs Python modules are identical. The semantic environment uses CPU-only Torch.
 
 These totals exclude model weights, the shared interpreter, and system libraries. The base still needs the separately measured llama.cpp runtime for local inference.
 

@@ -1,13 +1,13 @@
 ---
 Status: active
-Owner: docgraph
+Owner: agentic-docs
 Created: 2026-11-24
 Last verified: 2026-11-24
 Kind: spec
 Level: C1
 Supersedes: N/A
 Promotes to: docs/architecture/writing-standard.md
-Disposition: Approved 2026-11-24 design for moving the writing checker's deterministic engine into docgraph; build on branch writing-engine.
+Disposition: Approved 2026-11-24 design for moving the writing checker's deterministic engine into agentic-docs; build on branch writing-engine.
 ---
 
 # Writing Checker Engine
@@ -19,21 +19,21 @@ Disposition: Approved 2026-11-24 design for moving the writing checker's determi
 - **Level:** C1
 - **Last verified:** 2026-11-24
 - **Audience:** reference
-- **Read when:** building or reviewing `docgraph writing check`, `prepare` or
-  `verify-edit`; changing how writing-docs calls docgraph; or deciding which
+- **Read when:** building or reviewing `agentic-docs writing check`, `prepare` or
+  `verify-edit`; changing how writing-docs calls agentic-docs; or deciding which
   headings an edit must not rename.
 - **Search terms:** writing check, prose scan, prepare, verify, editing session,
   byte contract, linked heading, offered link, readability checker, writing-docs
 - **Relates to:** [writing standard & freeze contract](../architecture/writing-standard.md)
-- **Evidence:** `src/docgraph/writing/standard.py`, `src/docgraph/writing/payload.py`,
-  `src/docgraph/indexer.py`; the write-readably scripts folder on agent-plugins
+- **Evidence:** `src/agentic_docs/writing/standard.py`, `src/agentic_docs/writing/payload.py`,
+  `src/agentic_docs/indexer.py`; the write-readably scripts folder on agent-plugins
   branch `writing-checker`
 
 ## Problem
 
 The writing checker lives in the writing-docs plugin, but much of what it needs
-is already in docgraph. The owner decided on 2026-11-24 to move its
-deterministic half into docgraph (agentic-building decision 46). writing-docs
+is already in agentic-docs. The owner decided on 2026-11-24 to move its
+deterministic half into agentic-docs (agentic-building decision 46). writing-docs
 keeps the agent workflow.
 
 Three gaps follow from the split as it stands:
@@ -41,17 +41,17 @@ Three gaps follow from the split as it stands:
 - **The checker does not know the repo's documents.** On throwaway copies of
   four pdomain repos it flagged 343 file paths that exist. A fix that reads
   `git ls-files` brought that to 12. It still cannot offer a link to a path it
-  resolved. docgraph already knows the repo's documents, their headings and
+  resolved. agentic-docs already knows the repo's documents, their headings and
   its config.
-- **docgraph's own freeze contract is incomplete.** `docgraph writing
+- **agentic-docs's own freeze contract is incomplete.** `agentic-docs writing
   frozen-regions` never emits `linked_heading` regions. Its code says that kind
   needs the full graph, so nothing passes it the linked headings (see
   `compute_frozen_regions` in
-  [standard.py](../../src/docgraph/writing/standard.py)). The checker fills that
+  [standard.py](../../src/agentic_docs/writing/standard.py)). The checker fills that
   gap itself, by reading every Markdown file in the repo.
 - **The standard exists twice.** writing-docs keeps a vendored copy,
   `communication-standard.vendored.md`, pinned by hash. It can drift from
-  docgraph's package data.
+  agentic-docs's package data.
 
 The code to move is on agent-plugins branch `writing-checker`, in the scripts
 folder of the write-readably skill, checked out at
@@ -61,7 +61,7 @@ That branch merges into agent-plugins unchanged. This work is the follow-up.
 
 ## Goals
 
-1. docgraph serves three new writing commands on the CLI: `check` scans a
+1. agentic-docs serves three new writing commands on the CLI: `check` scans a
    document, `prepare` opens an editing session, and `verify-edit` checks the
    edited copy and applies it. A fourth, `link-commits`, previews Git links.
    The existing `standard`, `frozen-regions` and `verify` commands keep their
@@ -85,7 +85,7 @@ That branch merges into agent-plugins unchanged. This work is the follow-up.
 7. CLI and MCP return the same JSON for the same request, built by one payload
    function.
 8. Text and Markdown output name rules in plain words, never by rule key.
-9. writing-docs can tell from one call whether the installed docgraph has the
+9. writing-docs can tell from one call whether the installed agentic-docs has the
    engine, and it falls back cleanly when it does not.
 
 ## Non-goals
@@ -93,14 +93,14 @@ That branch merges into agent-plugins unchanged. This work is the follow-up.
 - The skills `edit-for-readability` and `write-readably`, the
   `readability-editor` agent and its brief wording, the hooks and the output
   styles stay in writing-docs. This spec only says what they must change to
-  call docgraph.
+  call agentic-docs.
 - No new readability rules. The rules, thresholds and exemptions port as they
   are on the `writing-checker` branch.
 - `prepare` and `verify-edit` are not offered over MCP in this version. See
   [MCP surface](#mcp-surface) for why.
-- docgraph's own link parser and `dangling` check do not change. The gaps this
+- agentic-docs's own link parser and `dangling` check do not change. The gaps this
   design found in them are listed under [Follow-up defects](#follow-up-defects).
-- No push, release or install. The owner rolls docgraph out, as with 0.11.4.
+- No push, release or install. The owner rolls agentic-docs out, as with 0.11.4.
   The version bump to 0.12.0 happens at release time.
 - The writing-checker branch in agent-plugins does not change.
 - The parked items from the build report stay parked. Examples: the session
@@ -110,10 +110,10 @@ That branch merges into agent-plugins unchanged. This work is the follow-up.
 
 ## Design
 
-docgraph gains a writing engine under `src/docgraph/writing/`. It is a port of
-the checker's scripts. Two parts change: path resolution now uses docgraph's
+agentic-docs gains a writing engine under `src/agentic_docs/writing/`. It is a port of
+the checker's scripts. Two parts change: path resolution now uses agentic-docs's
 discovery and config, and inbound links also come from the reference sources
-docgraph scans. Everything else ports with its tests.
+agentic-docs scans. Everything else ports with its tests.
 
 The engine reads the working tree fresh on every call. It does not read the
 stored index database. That keeps CLI and MCP answers current, and a stale
@@ -124,31 +124,31 @@ index can never leave a linked heading unfrozen.
 The four commands accept any Markdown file. What they can see depends on
 where the file is:
 
-- **In a repo with `docgraph.toml`:** they use its config.
-- **In a Git repo without `docgraph.toml`:** they use docgraph's default
+- **In a repo with `agentic-docs.toml`:** they use its config.
+- **In a Git repo without `agentic-docs.toml`:** they use agentic-docs's default
   config.
 - **Outside any repo:** they read the document alone. No other file can link
   to it, so only links within the document freeze headings. No repo paths
   resolve. This is how the checker treats pasted text and drafts today.
 
 ```text
-docgraph writing check <file> [--repo PATH] [--format text|json|markdown]
+agentic-docs writing check <file> [--repo PATH] [--format text|json|markdown]
     [--profile FILE] [--definition-source FILE]... [--link-source PATH]...
     [--git-repo PATH] [--commit-url-template URL] [--compare-url-template URL]
 
-docgraph writing prepare <file> --session DIR [--repo PATH] [--json]
+agentic-docs writing prepare <file> --session DIR [--repo PATH] [--json]
     [--editable-lines START:END] [--protect-lines START:END:KEY]...
     [--profile FILE] [--definition-source FILE]... [--link-source PATH]...
     [--git-repo PATH] [--commit-url-template URL] [--compare-url-template URL]
 
-docgraph writing verify-edit <session-dir> --session-sha256 HEX [--apply] [--json]
+agentic-docs writing verify-edit <session-dir> --session-sha256 HEX [--apply] [--json]
 
-docgraph writing link-commits <file> --git-repo PATH
+agentic-docs writing link-commits <file> --git-repo PATH
     --commit-url-template URL [--compare-url-template URL] [--repo PATH]
     [--link-source PATH]...
 ```
 
-The session check is named `verify-edit` because `docgraph writing verify`
+The session check is named `verify-edit` because `agentic-docs writing verify`
 already exists. That command compares each frozen region in the Markdown files
 touched since a Git ref, and other tools call it as a gate. It stays as it is.
 
@@ -157,12 +157,12 @@ touched since a Git ref, and other tools call it as a gate. It stays as it is.
 
 The commands change the current script interface in four places:
 
-- **`--frozen-regions` is gone from `prepare`.** docgraph computes the frozen
+- **`--frozen-regions` is gone from `prepare`.** agentic-docs computes the frozen
   regions itself, including linked headings. `--protect-lines` stays for
   structure that only the caller knows, such as Superpowers plan headings and
   checkbox lines.
 - **`--reference-source` is renamed `--link-source`.** Inbound links come from
-  every Markdown file in the repo, plus the reference sources docgraph scans.
+  every Markdown file in the repo, plus the reference sources agentic-docs scans.
   `--link-source PATH` adds a declared Markdown file inside the repo that Git
   may ignore. See [Inbound links](#inbound-links-and-linked-headings).
 - **`scan` becomes `check`, and the script's `verify` becomes `verify-edit`.**
@@ -183,7 +183,7 @@ The exit codes match the scripts' exit codes today:
 
 `check` resolves each path-shaped reference before deciding whether to flag
 it. Today the checker answers only "is this a path Git tracks?" and then stays
-silent. docgraph also says which file or heading the reference names, and
+silent. agentic-docs also says which file or heading the reference names, and
 offers a link to it.
 
 A written reference resolves when it names one of these:
@@ -193,7 +193,7 @@ A written reference resolves when it names one of these:
 2. **A heading in a tracked Markdown file**, written as `path#slug`. The slug
    must match a heading in that file under the slug rule in
    [Inbound links](#inbound-links-and-linked-headings).
-3. **A file Git lists as untracked but not ignored.** This matches docgraph's
+3. **A file Git lists as untracked but not ignored.** This matches agentic-docs's
    Git discovery mode, which indexes such files by default. The checker today
    flags these, so a path to a new, uncommitted document stops being flagged.
 
@@ -203,7 +203,7 @@ A path that leaves the repo never resolves. Neither does a URL. A trailing
 Only the first two kinds get an offered link. A path to an untracked file
 resolves but gets no offer, because the file may never be committed and the
 link would then break. This is a choice for the owner to confirm. The
-alternative is to offer those links too and rely on `docgraph check` to
+alternative is to offer those links too and rely on `agentic-docs check` to
 report them once they break.
 
 An offered link is the relative path from the document to the target, with
@@ -232,26 +232,26 @@ the document itself. Renaming a linked heading breaks those links, so the
 heading line is frozen.
 
 The checker finds these links with its own reader, in `prose_anchors.py`. The
-reader sees more than docgraph's parser does:
+reader sees more than agentic-docs's parser does:
 
 - It reads `<a href>` links in HTML blocks and inline HTML.
 - It counts self-links such as `[x](#slug)`.
 - It decodes percent-encoded fragments.
 - It reads `.markdown` files as well as `.md` files.
 
-docgraph's parser misses all four. Its index also leaves out files matched by
-`exclude` or marked `<!-- docgraph: ignore -->`. So the engine does not build
+agentic-docs's parser misses all four. Its index also leaves out files matched by
+`exclude` or marked `<!-- agentic-docs: ignore -->`. So the engine does not build
 the inbound-link set from index edges. It ports the checker's reader and runs
 it over three sources:
 
 1. **The document itself.**
-2. **Every `.md` and `.markdown` file in the repo**, whether docgraph indexes
+2. **Every `.md` and `.markdown` file in the repo**, whether agentic-docs indexes
    it or not. In Git mode that is every file Git lists, tracked or untracked
    but not ignored, as the checker reads today. In filesystem mode it is a walk
    of the repo root that skips `.git`.
 3. **The non-Markdown reference sources the repo's config names** in
    `reference_include`. These are not read with the Markdown reader, which
-   would misparse code. The engine uses docgraph's own extractor:
+   would misparse code. The engine uses agentic-docs's own extractor:
    `discover_reference_sources` lists the files, and `scan_reference_source`
    returns each repo-relative `.md` mention with its fragment and line. A
    mention whose path is this document and whose fragment names a heading
@@ -266,15 +266,15 @@ not frozen. That matches today's behavior.
 **The slug rule is the checker's.** Fragments are matched to headings the way
 the checker does it today: the slug comes from the heading's rendered text,
 with link and emphasis markup removed. That is the text GitHub slugs, so it is
-the fragment people write. docgraph's parser slugs the raw heading source.
+the fragment people write. agentic-docs's parser slugs the raw heading source.
 For `## See [the guide](guide.md)` that gives a different slug than GitHub
-does. Using docgraph's rule would freeze the wrong line for such headings and
+does. Using agentic-docs's rule would freeze the wrong line for such headings and
 leave the linked one unfrozen.
 
 The port includes a parity test. It runs both slug rules over the checker's
 fixtures and every Markdown file in this repo, and lists each heading where
 they differ. The list goes in the build report for the owner. A difference is
-evidence of the follow-up defect in docgraph's slugs, not a change to the
+evidence of the follow-up defect in agentic-docs's slugs, not a change to the
 freeze.
 
 `compute_frozen_regions` keeps its pure, graph-free design. Its unused
@@ -284,7 +284,7 @@ and slugs that the new `writing/inbound.py` module computes. No caller passes
 list in:
 
 - `writing frozen-regions <file>`;
-- `docgraph_writing_frozen_regions` over MCP;
+- `agentic_docs_writing_frozen_regions` over MCP;
 - `check` and `prepare`.
 
 The `active_region_kinds` summary says which kinds the contract can contain.
@@ -292,7 +292,7 @@ After this change `linked_heading` is always `true` there, because the engine
 can always compute linked headings for a file. Off-repo the set may be only
 the document's own links, but the kind is still active. The summary appears in
 three places that have no file: `writing standard --scope doc`, the no-file
-form of `frozen-regions`, and the `docgraph://writing/frozen-regions` MCP
+form of `frozen-regions`, and the `agentic-docs://writing/frozen-regions` MCP
 resource, including its off-repo fallback. The `communication` scope carries
 no summary and does not change.
 
@@ -312,7 +312,7 @@ not know.
 
 ```json
 {
-  "schema": "docgraph.writing.check/1",
+  "schema": "agentic_docs.writing.check/1",
   "file": "docs/guide.md",
   "repo": "/abs/repo",
   "source_sha256": "…",
@@ -370,7 +370,7 @@ The field meanings:
 
 ```json
 {
-  "schema": "docgraph.writing.session/1",
+  "schema": "agentic_docs.writing.session/1",
   "session": "/abs/session",
   "source": "/abs/repo/docs/guide.md",
   "source_sha256": "…",
@@ -384,7 +384,7 @@ The field meanings:
 `mode` is `whole`, or `limited` when `--editable-lines` is given. The caller
 keeps `session_sha256` outside the session folder and passes it to
 `verify-edit`, as today. The folder holds the same files as today, under a
-version 2 manifest that records the docgraph version that wrote it:
+version 2 manifest that records the agentic-docs version that wrote it:
 
 - `source.snapshot`
 - `candidate.md`
@@ -397,7 +397,7 @@ version 2 manifest that records the docgraph version that wrote it:
 
 ```json
 {
-  "schema": "docgraph.writing.verify-edit/1",
+  "schema": "agentic_docs.writing.verify-edit/1",
   "status": "pass",
   "issues": [],
   "integrity": {"status": "pass", "changed": [], "removed": [], "added": []},
@@ -415,14 +415,14 @@ change the status.
 
 ### MCP surface
 
-MCP gains one tool, `docgraph_writing_check`. It returns the same payload as
+MCP gains one tool, `agentic_docs_writing_check`. It returns the same payload as
 `check --format json`, built by the same function in `payload.py`. Its `file`
 argument is a repo-relative safe path, as for
-`docgraph_writing_frozen_regions`.
+`agentic_docs_writing_frozen_regions`.
 
 Both MCP tools read the working tree on each call, like the CLI. Neither uses
 the server's stored index for linked headings. A caller can therefore use
-`docgraph_writing_frozen_regions` as a freeze contract, as the old
+`agentic_docs_writing_frozen_regions` as a freeze contract, as the old
 `--frozen-regions` flow did.
 
 `prepare` and `verify-edit` stay CLI-only in this version, for two reasons:
@@ -438,7 +438,7 @@ recorded as a follow-up, not designed here.
 
 ### Discovery by writing-docs
 
-`docgraph writing standard --format json` gains an `engine` field in both
+`agentic-docs writing standard --format json` gains an `engine` field in both
 scopes:
 
 ```json
@@ -447,20 +447,20 @@ scopes:
 
 The field is static package data, so the `communication` scope stays self-contained.
 writing-docs makes one call and reads the field. If the command fails or the
-field is absent, docgraph is missing or older than this change, and writing-docs
+field is absent, agentic-docs is missing or older than this change, and writing-docs
 uses its fallback.
 
 ### Module layout
 
-Each script becomes a module under `src/docgraph/writing/`. Two are replaced,
+Each script becomes a module under `src/agentic_docs/writing/`. Two are replaced,
 and one is dropped.
 
-| Checker script on the `writing-checker` branch | docgraph module | Change |
+| Checker script on the `writing-checker` branch | agentic-docs module | Change |
 |---|---|---|
 | `check_prose.py` | `cli.py` writing commands and `writing/payload.py` | Typer commands replace argparse. One payload builder serves CLI and MCP. |
-| `prose_scope.py` | `writing/scope.py` | Port as is. It already uses markdown-it-py, a docgraph dependency. |
+| `prose_scope.py` | `writing/scope.py` | Port as is. It already uses markdown-it-py, an agentic-docs dependency. |
 | `prose_rules.py`, `prose_known.py`, `prose_git_refs.py` | `writing/rules.py`, `writing/known_names.py`, `writing/git_refs.py` | Port as is. Text output uses `rule_name`. |
-| `prose_paths.py` | `writing/resolve.py` | Replaced: resolution through docgraph's discovery and config, plus heading targets and offered links. |
+| `prose_paths.py` | `writing/resolve.py` | Replaced: resolution through agentic-docs's discovery and config, plus heading targets and offered links. |
 | `prose_anchors.py` | `writing/inbound.py` | Port the link reader and slug rule. Add filesystem mode and non-Markdown reference sources. |
 | `prose_definitions.py` | `writing/definitions.py` | Port as is. |
 | `prose_git.py` | `writing/git_links.py` | Port as is. |
@@ -468,7 +468,7 @@ and one is dropped.
 | `prose_session.py` | `writing/session.py` | Port, with brief rendering moved out. That clears the 800-line warning. |
 | `prose_brief.py` | `writing/brief.py` | Port, plus a section for offered path links. |
 | `prose_integrity.py`, `prose_links.py`, `prose_transfer.py` | `writing/integrity.py`, `writing/links.py`, `writing/transfer.py` | Port as is. `links.py` also accepts offered path links. |
-| `prose_types.py` | none | Dropped. Use docgraph's JSON narrowing helpers in `type_defs.py`, adding what is missing there. |
+| `prose_types.py` | none | Dropped. Use agentic-docs's JSON narrowing helpers in `type_defs.py`, adding what is missing there. |
 
 All code passes this repo's gate: ruff, basedpyright strict and pytest.
 
@@ -477,13 +477,13 @@ All code passes this repo's gate: ruff, basedpyright strict and pytest.
 writing-docs makes these changes in a later branch of its own, after this
 lands:
 
-1. **Detect the engine** with `docgraph writing standard --format json`, as
+1. **Detect the engine** with `agentic-docs writing standard --format json`, as
    above.
 2. **With the engine,** `edit-for-readability` and `write-readably` call:
-   - `docgraph writing prepare` in place of `check_prose.py prepare`;
-   - `docgraph writing verify-edit` in place of `check_prose.py verify`;
-   - `docgraph writing check` in place of `check_prose.py scan`;
-   - `docgraph writing link-commits` in place of `check_prose.py link-commits`.
+   - `agentic-docs writing prepare` in place of `check_prose.py prepare`;
+   - `agentic-docs writing verify-edit` in place of `check_prose.py verify`;
+   - `agentic-docs writing check` in place of `check_prose.py scan`;
+   - `agentic-docs writing link-commits` in place of `check_prose.py link-commits`.
 
    They stop passing `--frozen-regions` and `--reference-source`.
    `checker-workflow.md` is rewritten around the new options and JSON.
@@ -493,20 +493,20 @@ lands:
    - A scan-only copy of the checker gives the editor advisory flags.
    - The editor works on a scratch copy, and the result is marked unverified.
      The skill never writes the live file. This is the build report's ruling
-     7, applied to every run without docgraph.
+     7, applied to every run without agentic-docs.
 
    The fallback scan keeps `check_prose.py scan` and the modules it needs. Its
    rules are frozen at the version that merges with the writing-checker
-   branch. New rules land in docgraph only.
+   branch. New rules land in agentic-docs only.
 4. **Remove the session code:** `prose_session.py`, `prose_integrity.py`,
    `prose_transfer.py`, `prose_links.py` and `prose_brief.py`, with their tests.
-   docgraph now owns those tests.
+   agentic-docs now owns those tests.
 5. **Remove the vendored standard,** `communication-standard.vendored.md` and
    `test_vendored_pin.py`.
 
 ### Follow-up defects
 
-The design found three gaps in docgraph's own link handling. Each affects the
+The design found three gaps in agentic-docs's own link handling. Each affects the
 `dangling` check today. They are out of scope here and get issue reports in
 `docs/issues/` during the build:
 
@@ -536,7 +536,7 @@ The design found three gaps in docgraph's own link handling. Each affects the
 - **The source changes during `prepare`:** exit 2, and the session folder is
   not created. The staged-scan approach ports unchanged.
 - **Session from the old scripts** (manifest version 1): `verify-edit` exits 2
-  and says to run `prepare` again with docgraph.
+  and says to run `prepare` again with agentic-docs.
 - **Apply failures** keep today's handling:
   - a refused copy gives `source-changed`, not applied;
   - a failed read-back gives `mismatch`, applied, with a restore instruction;
@@ -547,7 +547,7 @@ The design found three gaps in docgraph's own link handling. Each affects the
 The checker's own tests port first and must pass before any behavior changes.
 These are `test_prose_checker`, `_references`, `_definitions`, `_git`,
 `_integrity`, `_scope`, `_session` and `_anchors`. They are rewritten against
-the docgraph modules and CLI. The skill, agent, manifest and hook tests stay in
+the agentic-docs modules and CLI. The skill, agent, manifest and hook tests stay in
 writing-docs.
 
 The six injected faults from the handoff each keep a named test that asserts
@@ -567,13 +567,13 @@ New tests cover what changes.
 **Inbound links.** Each case below freezes the heading, and renaming it gives
 `mismatch`:
 
-- a heading linked only from a file docgraph excludes or ignore-marks;
+- a heading linked only from a file agentic-docs excludes or ignore-marks;
 - a heading linked only from a `.markdown` file;
 - a heading linked only by an HTML `<a href>`;
 - a heading linked only by a percent-encoded fragment;
 - a heading linked only by a self-link in the document;
 - a heading linked only from a non-Markdown reference source, found by
-  docgraph's reference extractor;
+  agentic-docs's reference extractor;
 - a heading that contains a link, linked by its GitHub fragment.
 
 A link added between `prepare` and `verify-edit` gives `source-changed`.
@@ -618,7 +618,7 @@ A link added between `prepare` and `verify-edit` gives `source-changed`.
   outside `reference_include` freezes nothing.
 
 **Measurement before the owner rolls it out.** These runs repeat the build
-report's measurements against the docgraph engine:
+report's measurements against the agentic-docs engine:
 
 - Replay the two OCR cleanup cases: the README, and the CLI orchestration
   guide in limited and whole modes.
@@ -636,7 +636,7 @@ report's measurements against the docgraph engine:
   encoded fragments and `.markdown` files. The design ports the checker's
   reader over every Markdown file instead, and a named test pins each case.
   The freeze can only grow: reference sources are new inputs.
-- **The two slug rules disagree on some headings.** docgraph's rule slugs raw
+- **The two slug rules disagree on some headings.** agentic-docs's rule slugs raw
   source, so it would freeze the wrong line for a heading that contains a link.
   The checker's rule wins for freezing, and the parity test lists every
   difference. The frozen set therefore matches today's on every heading.
@@ -657,21 +657,21 @@ report's measurements against the docgraph engine:
   scratch file stops being flagged. It gets no offered link, so no edit can
   add a link to a file that may never be committed. Ignored files still do
   not resolve.
-- **The fallback scan will drift from docgraph's.** That is accepted. The
-  fallback is advisory, frozen and used only without docgraph. It never writes
+- **The fallback scan will drift from agentic_docs's.** That is accepted. The
+  fallback is advisory, frozen and used only without agentic-docs. It never writes
   the live file.
 - **A session path is trusted on the CLI.** `verify-edit --apply` writes the
   file that the sealed manifest names. The digest check stops an edited
   manifest, as today. The CLI runs with the caller's own rights, the policy
   `frozen-regions` already documents.
 - **Rejected: building inbound links from the index.** See the first item.
-- **Rejected: fixing docgraph's parser in this change.** It would change what
-  `dangling` reports across every repo docgraph serves. That needs its own
+- **Rejected: fixing agentic-docs's parser in this change.** It would change what
+  `dangling` reports across every repo agentic-docs serves. That needs its own
   review, so the defects are filed separately.
 - **Rejected: renaming the existing `writing verify`.** Other tools call it as
   a gate. A new name for the session check costs nothing.
 - **Rejected: a shared library imported by both repos.** writing-docs would
-  need docgraph installed as a Python package in the plugin's environment. The
+  need agentic-docs installed as a Python package in the plugin's environment. The
   CLI boundary is simpler, and the plugin already calls the CLI.
 - **Rejected: porting `compare` as a command.** Nothing calls it, and
   `verify-edit` covers it. Keeping the function keeps its tests.

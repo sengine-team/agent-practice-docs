@@ -1,6 +1,6 @@
 ---
 Status: active
-Owner: docgraph
+Owner: agentic-docs
 Created: 2026-06-26
 Last verified: 2026-06-26
 Kind: research
@@ -14,13 +14,13 @@ Level: I1
 - **Kind:** research
 - **Status:** active
 - **Level:** I1
-- **Owner:** docgraph
+- **Owner:** agentic-docs
 - **Last verified:** 2026-06-26
-- **Read when:** evaluating a future docgraph extension that can search how
+- **Read when:** evaluating a future agentic-docs extension that can search how
   markdown documents changed over Git history, recover claims that were true in
   past revisions, or show the evolution of a governed document.
 - **Do not read when:** looking for current repo truth. Use the normal
-  docgraph search, show, graph, check, and lifecycle documents for the live
+  agentic-docs search, show, graph, check, and lifecycle documents for the live
   state of the repository.
 - **Search terms:** Git document history, historical doc search, object
   history, commit snapshots, blob dedupe, diff hunks, reflog, temporal search,
@@ -28,9 +28,9 @@ Level: I1
 
 ## Research Question
 
-How should docgraph-mcp model and expose a future Git-backed document history
+How should agentic-docs-mcp model and expose a future Git-backed document history
 extension so an agent can search documentation claims that may no longer be
-current, while preserving docgraph's existing role as a current-truth governed
+current, while preserving agentic-docs's existing role as a current-truth governed
 documentation index?
 
 The target user need is not generic artifact history. The user wants an agent to
@@ -45,9 +45,9 @@ ask questions such as:
 
 ## Goal
 
-Determine how docgraph-mcp should model and expose a future Git-backed
+Determine how agentic-docs-mcp should model and expose a future Git-backed
 document-history extension that lets an agent search documentation claims which
-may no longer be current, without eroding docgraph's role as a current-truth
+may no longer be current, without eroding agentic-docs's role as a current-truth
 index. The research aims to unblock a design decision on whether and how to
 build such a historical retrieval subsystem, as elaborated in the Research
 Question above.
@@ -55,7 +55,7 @@ Question above.
 ## Summary
 
 Doc history should be a separate index and search mode, not a new default
-behavior in current docgraph search. Current docgraph search is optimized around
+behavior in current agentic-docs search. Current agentic-docs search is optimized around
 the live working tree and lifecycle-aware truth labels. A history extension
 would deliberately index facts that may be obsolete, contradicted, or deleted.
 Mixing those result sets would make stale truth confusion the default failure
@@ -80,48 +80,48 @@ tables and tools:
 - explicit temporal, ref, path, lifecycle-status, and change-status filters;
 - CLI/MCP commands named as history operations, not aliases of current search.
 
-This preserves docgraph's current "what is true now?" surface while adding a
+This preserves agentic-docs's current "what is true now?" surface while adding a
 clearly labeled "what did the docs say then?" surface.
 
 ## Method
 
-The research was conducted by inspecting the current docgraph codebase and docs
-(README, the docgraph-engine architecture doc, and the indexer, hybrid, search,
+The research was conducted by inspecting the current agentic-docs codebase and docs
+(README, the agentic-docs-engine architecture doc, and the indexer, hybrid, search,
 gitdiff, server, and cli modules) and by reviewing external primary Git
 documentation for reflog, gc, log, pretty-formats, diff, ls-tree, cat-file, and
 rev-list, all enumerated under Sources Used. It is a design and
 source-inspection study; no implementation, migration, or benchmarking was
 performed.
 
-## Local docgraph Context
+## Local agentic-docs Context
 
 The existing repo already has most retrieval primitives needed for a future
 history index, but those primitives are wired today around current markdown
 documents:
 
-- `README.md` defines docgraph as a queryable graph plus lexical search over a
+- `README.md` defines agentic-docs as a queryable graph plus lexical search over a
   repo's markdown, with CLI and MCP entry points. It also documents the Agent
   Index convention and required `kind` and `status` metadata.
-- `docs/architecture/docgraph-engine.md` states the current architecture:
+- `docs/architecture/agentic-docs-engine.md` states the current architecture:
   lexical SQLite FTS5 is the default, optional hybrid retrieval uses
   sqlite-vec, and the lifecycle model separates live docs from `retired`,
   `superseded`, and `abandoned` docs.
-- `src/docgraph/indexer.py` discovers current markdown files, parses the
+- `src/agentic_docs/indexer.py` discovers current markdown files, parses the
   Agent Index block or frontmatter, builds `Node` objects, derives current
   staleness from `last_verified`, builds graph edges, and chooses FTS or hybrid
   backend.
-- `src/docgraph/hybrid.py` is explicitly doc-shaped: it has `docs`,
+- `src/agentic_docs/hybrid.py` is explicitly doc-shaped: it has `docs`,
   `chunk_meta`, `chunks_vec`, and `vec_meta` tables, chunks markdown at heading
   boundaries, hashes chunks, embeds changed chunks, and fuses BM25 and vector
   scores.
-- `src/docgraph/search.py` returns lifecycle-aware `SearchHit` objects,
+- `src/agentic_docs/search.py` returns lifecycle-aware `SearchHit` objects,
   including `status`, `provenance`, `stale_since`, `excluded_reason`, and
   `caution`. It sorts results so deprioritized current docs trail normal live
   hits.
-- `src/docgraph/gitdiff.py` is narrow today: it verifies a base ref and reports
+- `src/agentic_docs/gitdiff.py` is narrow today: it verifies a base ref and reports
   touched markdown paths from a base diff, working tree diff, and staged diff.
   It is useful precedent for Git integration, but not a history subsystem.
-- `src/docgraph/server.py` and `src/docgraph/cli.py` expose current docgraph
+- `src/agentic_docs/server.py` and `src/agentic_docs/cli.py` expose current agentic-docs
   surfaces: search, show, graph, check, reindex, index health, cleanup,
   migration planning, and doc-retirer workflows.
 - The adjacent memory research memo recommends a similar separation principle:
@@ -130,7 +130,7 @@ documents:
   truth.
 
 The key local design constraint is therefore separation rather than invention.
-Docgraph already has useful indexing, chunking, FTS, optional vector retrieval,
+Agentic Docs already has useful indexing, chunking, FTS, optional vector retrieval,
 daemonized embeddings, repo resolution, path safety, and MCP/CLI patterns. The
 future extension should reuse these where they remain semantically correct, but
 not insert old snapshots into the existing `docs` current-truth table or current
@@ -138,8 +138,8 @@ not insert old snapshots into the existing `docs` current-truth table or current
 
 ## Evidence
 
-The evidence base is the survey of existing docgraph retrieval primitives above
-(Local docgraph Context) together with the Git source model, proposed data
+The evidence base is the survey of existing agentic-docs retrieval primitives above
+(Local agentic-docs Context) together with the Git source model, proposed data
 model, retrieval-mode, and boundary analyses in the sections that follow, all
 grounded in the local repo modules and external Git documentation listed under
 Sources Used. The findings are analytical and design-level rather than
@@ -147,7 +147,7 @@ experimental measurements.
 
 ## Why History Must Be a Separate Search Mode
 
-Current docgraph search answers "what should an agent read to understand the
+Current agentic-docs search answers "what should an agent read to understand the
 repo now?" It reads the current working tree, parses current Agent Index
 metadata, and uses lifecycle status to keep stale or dead material visible but
 deprioritized. That model is appropriate for current truth.
@@ -164,7 +164,7 @@ may be:
 - true only for a specific commit range or branch;
 - contradicted by later docs.
 
-If historical snapshots were mixed into current `docgraph search`, every query
+If historical snapshots were mixed into current `agentic-docs search`, every query
 would need to defend against obsolete answers. Agents could quote an old
 runbook as if it were live, retrieve superseded specs ahead of current docs, or
 miss that a result was an as-of claim rather than current guidance.
@@ -172,14 +172,14 @@ miss that a result was an as-of claim rather than current guidance.
 A separate mode gives the UI and API room to make the authority boundary
 visible:
 
-| Question | Current docgraph search | History search |
+| Question | Current agentic-docs search | History search |
 |---|---|---|
 | Corpus | Current discovered markdown files | Historical snapshots and diffs from Git |
 | Truth label | Current lifecycle status | As-of commit/ref/time plus current comparison |
 | Primary key | Current repo-relative path | Commit id, path at commit, blob id, snapshot id |
 | Default ranking | Current relevance, stale deprioritized | Historical relevance plus temporal/ref filters |
 | Safe default | Helps find current docs | Must warn that hits may be obsolete |
-| Typical command | `docgraph search` | `docgraph history search` |
+| Typical command | `agentic-docs search` | `agentic-docs history search` |
 
 The separation should be visible in table names, command names, MCP tool names,
 result payloads, and snippets. A history hit should never look like a normal
@@ -191,7 +191,7 @@ authority label.
 
 ### Durable Backbone: Commits, Trees, Blobs, and Diffs
 
-Git's durable model is object-based. For docgraph history, the relevant durable
+Git's durable model is object-based. For agentic-docs history, the relevant durable
 objects are:
 
 - **Commit objects.** A commit has an object id, parent ids, author and
@@ -213,7 +213,7 @@ objects are:
   broken-pairing paths.
 
 The indexer should treat Git object ids as source identity, not merely as a way
-to shell out for text. That lets docgraph answer both content questions and
+to shell out for text. That lets agentic-docs answer both content questions and
 provenance questions:
 
 - "Which commits introduced this text?"
@@ -392,7 +392,7 @@ Historical search needs several time concepts:
 
 - author time: when the author says the change was authored;
 - committer time: when the commit was created or applied in this repo;
-- index time: when docgraph observed/indexed the commit;
+- index time: when agentic-docs observed/indexed the commit;
 - ref time: when a ref was observed pointing to the commit, if tracked;
 - declared document dates: frontmatter `Created`, `Last verified`, Agent Index
   `last_verified`, and any retirement tombstone dates;
@@ -526,20 +526,20 @@ These are surface concepts, not a command implementation plan.
 Potential CLI names should preserve the authority boundary:
 
 ```text
-docgraph history index --repo . --scope HEAD|all|ref --semantic
-docgraph history status --repo .
-docgraph history search "query" --as-of main --path docs/**
-docgraph history diff-search "removed phrase" --side removed
-docgraph history show docs/path.md --at <commit>
-docgraph history timeline docs/path.md --follow-renames
-docgraph history refs
-docgraph history reflog import --local --dry-run
+agentic-docs history index --repo . --scope HEAD|all|ref --semantic
+agentic-docs history status --repo .
+agentic-docs history search "query" --as-of main --path docs/**
+agentic-docs history diff-search "removed phrase" --side removed
+agentic-docs history show docs/path.md --at <commit>
+agentic-docs history timeline docs/path.md --follow-renames
+agentic-docs history refs
+agentic-docs history reflog import --local --dry-run
 ```
 
 Important UX defaults:
 
-- `docgraph search` remains current-truth search.
-- `docgraph history search` defaults to durable commits only.
+- `agentic-docs search` remains current-truth search.
+- `agentic-docs history search` defaults to durable commits only.
 - Reflog search requires an explicit flag, such as `--include-reflog`.
 - Results show `HISTORICAL` or equivalent in text output.
 - JSON output includes machine-readable authority fields.
@@ -569,7 +569,7 @@ Example JSON fields:
   "committer_time": "2025-11-04T12:20:01Z",
   "declared_status": "active",
   "current_status": "retired",
-  "current_path": "docs/architecture/docgraph-engine.md",
+  "current_path": "docs/architecture/agentic-docs-engine.md",
   "match_kind": "snapshot_chunk",
   "snippet": "..."
 }
@@ -579,16 +579,16 @@ Example JSON fields:
 
 MCP tools should be explicitly named. Candidate tool concepts:
 
-- `docgraph_history_status(repo=None)`
-- `docgraph_history_index(repo=None, scope=None, semantic=False)`
-- `docgraph_history_search(query, repo=None, limit=10, as_of=None,
+- `agentic_docs_history_status(repo=None)`
+- `agentic_docs_history_index(repo=None, scope=None, semantic=False)`
+- `agentic_docs_history_search(query, repo=None, limit=10, as_of=None,
   since=None, until=None, paths=None, refs=None, declared_statuses=None,
   current_statuses=None, semantic=True)`
-- `docgraph_history_diff_search(query, repo=None, side="all",
+- `agentic_docs_history_diff_search(query, repo=None, side="all",
   change_statuses=None, paths=None, refs=None)`
-- `docgraph_history_show(path=None, snapshot_id=None, commit=None,
+- `agentic_docs_history_show(path=None, snapshot_id=None, commit=None,
   include_body=False, repo=None)`
-- `docgraph_history_timeline(path, repo=None, follow_renames=True,
+- `agentic_docs_history_timeline(path, repo=None, follow_renames=True,
   first_parent=False, include_diffs=False)`
 
 The MCP result contract should be conservative:
@@ -626,7 +626,7 @@ detection is heuristic.
 
 ## Boundaries with Lifecycle Status and Stale/Retired Docs
 
-Current docgraph lifecycle statuses are document-state metadata for the current
+Current agentic-docs lifecycle statuses are document-state metadata for the current
 working tree. They should not be retroactively applied as if they were the
 status at every historical commit.
 
@@ -636,7 +636,7 @@ History search needs three status concepts:
    commit.
 2. `derived_snapshot_state`: what the history index can infer, such as
    "deleted after this commit" or "no declared status."
-3. `current_status`: what current docgraph says about the path or resolved
+3. `current_status`: what current agentic-docs says about the path or resolved
    replacement now.
 
 Examples:
@@ -652,32 +652,32 @@ Examples:
 
 History search should help governance but not bypass it. If a historical result
 appears relevant to current work, the agent should use it as evidence to update,
-retire, or create a governed current doc through existing docgraph workflows.
+retire, or create a governed current doc through existing agentic-docs workflows.
 It should not treat the old snapshot as promoted current truth.
 
 ## Relationship to Series Engine Librarian Artifact History
 
-This docgraph extension is intentionally narrower than a Series Engine Librarian
+This agentic-docs extension is intentionally narrower than a Series Engine Librarian
 artifact-history feature.
 
-Docgraph scope:
+Agentic Docs scope:
 
 - markdown documentation in a Git repo;
 - evolution of docs, doc metadata, doc graph edges, and doc claims;
-- current-truth boundary with docgraph lifecycle statuses;
+- current-truth boundary with agentic-docs lifecycle statuses;
 - CLI/MCP retrieval for agents working in a repo;
 - derived indexes that can be rebuilt from Git and current config.
 
 Librarian artifact-history scope, if built elsewhere, would likely involve:
 
 - broader artifact types beyond markdown docs;
-- product or domain objects, not docgraph `Node` records;
+- product or domain objects, not agentic-docs `Node` records;
 - Git history projected into Series Engine artifact semantics;
-- artifact provenance and lifecycle outside docgraph governance;
+- artifact provenance and lifecycle outside agentic-docs governance;
 - Series Engine-specific workflows and semantics.
 
 The two can share ideas such as temporal indexing, diffs, and provenance, but
-docgraph should not import Librarian domain semantics into its core history
+agentic-docs should not import Librarian domain semantics into its core history
 index. Its question is "how did this doc evolve?" not "what is the complete
 artifact lineage for Series Engine?"
 
@@ -687,27 +687,27 @@ The existing code suggests several seams for a future extension:
 
 | Existing module | Relevance to history extension | Boundary |
 |---|---|---|
-| `docgraph.indexer` | Current doc discovery, parsing, node construction, backend selection | Do not overload current `build_index` with historical snapshots by default |
-| `docgraph.search` | Current `SearchHit` shape and lifecycle-aware sorting | Add a separate history result type; do not reuse `SearchHit` without authority fields |
-| `docgraph.hybrid` | FTS5 plus sqlite-vec schema, chunk hashes, normalized weighted fusion | Reuse ideas, not the current `docs`/`chunk_meta` tables |
-| `docgraph.chunk` | Markdown-aware chunking | Good reusable primitive for snapshot chunks |
-| `docgraph.embed` and `embed_daemon` | Shared embedding model and daemon | Reuse to avoid a second semantic stack |
-| `docgraph.gitdiff` | Small Git wrapper for touched markdown paths | Could grow adjacent helpers, but history likely needs a richer module |
-| `docgraph.server` | Lazy tool construction, repo resolution, MCP parity | Add history tools with explicit names and history index freshness |
-| `docgraph.cli` | Typer command grouping for subcommands | Add `history` subapp rather than expanding current `search` |
-| `docgraph.doc_retire` | Current doc retirement and tombstone semantics | History can read retirements but should not apply lifecycle changes |
+| `agentic_docs.indexer` | Current doc discovery, parsing, node construction, backend selection | Do not overload current `build_index` with historical snapshots by default |
+| `agentic_docs.search` | Current `SearchHit` shape and lifecycle-aware sorting | Add a separate history result type; do not reuse `SearchHit` without authority fields |
+| `agentic_docs.hybrid` | FTS5 plus sqlite-vec schema, chunk hashes, normalized weighted fusion | Reuse ideas, not the current `docs`/`chunk_meta` tables |
+| `agentic_docs.chunk` | Markdown-aware chunking | Good reusable primitive for snapshot chunks |
+| `agentic_docs.embed` and `embed_daemon` | Shared embedding model and daemon | Reuse to avoid a second semantic stack |
+| `agentic_docs.gitdiff` | Small Git wrapper for touched markdown paths | Could grow adjacent helpers, but history likely needs a richer module |
+| `agentic_docs.server` | Lazy tool construction, repo resolution, MCP parity | Add history tools with explicit names and history index freshness |
+| `agentic_docs.cli` | Typer command grouping for subcommands | Add `history` subapp rather than expanding current `search` |
+| `agentic_docs.doc_retire` | Current doc retirement and tombstone semantics | History can read retirements but should not apply lifecycle changes |
 
 Possible future modules, at research level:
 
-- `docgraph.history_git`: Git object traversal, ref scope, tree/blob access.
-- `docgraph.history_model`: typed commit, snapshot, diff, hunk, and result
+- `agentic-docs.history_git`: Git object traversal, ref scope, tree/blob access.
+- `agentic-docs.history_model`: typed commit, snapshot, diff, hunk, and result
   models.
-- `docgraph.history_indexer`: builds or refreshes history tables.
-- `docgraph.history_backend`: FTS/vector tables and ranking for historical
+- `agentic-docs.history_indexer`: builds or refreshes history tables.
+- `agentic-docs.history_backend`: FTS/vector tables and ranking for historical
   chunks and hunks.
-- `docgraph.history_search`: search orchestration and result shaping.
-- `docgraph.history_timeline`: path/blob lineage and interpreted doc events.
-- `docgraph.history_reflog`: optional local reflog import and labeling.
+- `agentic-docs.history_search`: search orchestration and result shaping.
+- `agentic-docs.history_timeline`: path/blob lineage and interpreted doc events.
+- `agentic-docs.history_reflog`: optional local reflog import and labeling.
 
 The important seam is not the exact filenames. The important seam is a separate
 authority model and table namespace, with shared low-level primitives where they
@@ -786,7 +786,7 @@ deleted. A history index makes old text easier to find.
 
 Mitigations to research:
 
-- honor existing docgraph include/exclude config;
+- honor existing agentic-docs include/exclude config;
 - allow explicit history excludes for paths or refs;
 - do not index reflog by default;
 - provide a history index purge command for local derived indexes;
@@ -826,7 +826,7 @@ Mitigations:
 - current-status comparison in every result where possible;
 - warnings in text output;
 - no automatic promotion of history hits into current docs;
-- current docgraph search remains default for unqualified searches.
+- current agentic-docs search remains default for unqualified searches.
 
 Open question: should MCP clients require an explicit `history_intent=true` or
 similar parameter before returning historical body snippets?
@@ -842,9 +842,9 @@ that this research does not yet decide.
 
 ## Research Position
 
-Docgraph should pursue Git-backed document history as a separate historical
+Agentic Docs should pursue Git-backed document history as a separate historical
 retrieval subsystem if the product goal is to help agents reason about doc
-evolution. The extension is a strong fit because docgraph already owns
+evolution. The extension is a strong fit because agentic-docs already owns
 markdown parsing, lifecycle metadata, SQLite FTS5, optional sqlite-vec semantic
 retrieval, MCP/CLI surfaces, and governance boundaries.
 
@@ -861,7 +861,7 @@ which old snapshot contained them.
 
 ## Conclusions
 
-The research concludes that docgraph should pursue Git-backed document history
+The research concludes that agentic-docs should pursue Git-backed document history
 as a separate historical retrieval subsystem, with authority separation
 (distinct tables, result types, commands, MCP tools, and labels) as the
 non-negotiable constraint, a Git object-history backbone, reflog only as an
@@ -873,27 +873,27 @@ remains conceptual rather than an implementation commitment.
 
 ### Local repo sources
 
-- `README.md` - docgraph purpose, CLI/MCP entry points, Agent Index convention,
+- `README.md` - agentic-docs purpose, CLI/MCP entry points, Agent Index convention,
   required metadata keys, schema skew warning, and hybrid search summary.
-- `docs/architecture/docgraph-engine.md` - current retrieval architecture,
+- `docs/architecture/agentic-docs-engine.md` - current retrieval architecture,
   semantic daemon behavior, governance engines, MCP/CLI parity, and lifecycle
   model defining dead statuses.
-- `src/docgraph/indexer.py` - current markdown discovery, Agent Index and
+- `src/agentic_docs/indexer.py` - current markdown discovery, Agent Index and
   frontmatter parsing, stale derivation, graph edge construction, backend
   selection, and current `Index` shape.
-- `src/docgraph/hybrid.py` - current FTS5 plus sqlite-vec backend schema,
+- `src/agentic_docs/hybrid.py` - current FTS5 plus sqlite-vec backend schema,
   heading chunking, chunk hash dedupe, vector metadata, and score fusion.
-- `src/docgraph/search.py` - current lifecycle-aware search result fields,
+- `src/agentic_docs/search.py` - current lifecycle-aware search result fields,
   status filters, stale/deprioritized handling, and result ordering.
-- `src/docgraph/gitdiff.py` - current narrow Git diff helpers for base
+- `src/agentic_docs/gitdiff.py` - current narrow Git diff helpers for base
   resolution and touched markdown files.
-- `src/docgraph/server.py` - MCP tool set, lazy per-repo tools, freshness
+- `src/agentic_docs/server.py` - MCP tool set, lazy per-repo tools, freshness
   checks, reindex/status/search/show/check surfaces, and doc-retirer MCP shape.
-- `src/docgraph/cli.py` - Typer CLI command groups and current search, show,
+- `src/agentic_docs/cli.py` - Typer CLI command groups and current search, show,
   reindex, index-health, cleanup, check, migration, and doc-retirer surfaces.
-- `docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md` -
+- `docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md` -
   precedent for keeping non-current recall data in separate scoped tables while
-  reusing docgraph's semantic primitives.
+  reusing agentic-docs's semantic primitives.
 
 ### External primary sources
 
@@ -924,4 +924,4 @@ the proposed tables, commands, and MCP tools are explicitly conceptual — and i
 does not decide that the feature will be built, nor does it benchmark its index
 or embedding cost. It also does not cover a Series Engine Librarian
 artifact-history feature, which is scoped here as intentionally broader and
-separate from this docgraph extension.
+separate from this agentic-docs extension.

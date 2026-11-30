@@ -1,4 +1,4 @@
-"""Frozen fallback prose scan, used when docgraph's writing engine is absent."""
+"""Frozen fallback prose scan, used when agentic-docs's writing engine is absent."""
 
 from __future__ import annotations
 

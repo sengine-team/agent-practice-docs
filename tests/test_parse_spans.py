@@ -1,4 +1,4 @@
-from docgraph.parse import agent_index_span, metadata_span
+from agentic_docs.parse import agent_index_span, metadata_span
 
 FRONTMATTER_DOC = """---
 Status: active

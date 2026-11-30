@@ -18,7 +18,7 @@ Level: I1
   when to set `status: implemented` vs `status: retired`, or auditing the
   adversarial-review requirement.
 - **Do not read when:** drafting a new spec (start from `docs/specs/TEMPLATE.md`
-  or run `docgraph new spec <slug>`, and read `DOCGRAPH.md` § Authoring by kind).
+  or run `agentic-docs new spec <slug>`, and read `AGENTIC-DOCS.md` § Authoring by kind).
 - **Primary paths:** `skills/doc-retirer/SKILL.md`, `docs/context/decisions.md`
 - **Search terms:** spec lifecycle, retire, retire spec, status retired,
   adversarial review, tombstone, promotion, evidence block.
@@ -52,7 +52,7 @@ The engine includes `implemented` in its lifecycle-candidate set. It excludes
 implementation retirement.
 
 Agents MUST NOT treat `retired`, `superseded`, `abandoned`, or `stale` nodes
-as current truth. See `DOCGRAPH.md § Lifecycle semantics`.
+as current truth. See `AGENTIC-DOCS.md § Lifecycle semantics`.
 
 Age-based freshness is a separate advisory. The indexer compares the resolved
 verification date with configured `freshness_days`, whose default is 30 days.
@@ -141,10 +141,10 @@ durable content (its design is wholly covered by the spec's architecture doc),
 retire it with a tombstone pointing at that arch doc rather than authoring a
 redundant one.
 
-Downstream migration gate: dogfood lifecycle checks on Docgraph before
+Downstream migration gate: dogfood lifecycle checks on Agentic Docs before
 running them on downstream repos. Do not retire downstream specs until CLI JSON
 output, MCP repo selection, and strict dogfood all pass. Start noisy downstream
-repos with `docgraph check --json --summary` and an optional baseline before any
+repos with `agentic-docs check --json --summary` and an optional baseline before any
 destructive retirement.
 
 Summary:
@@ -155,8 +155,8 @@ Summary:
    rationale and evidence using the repo's existing convention. When both the
    log and governed `docs/decisions/` records are used, prefer per-decision
    records so supersession remains explicit.
-4. Link-impact check: `docgraph neighbors <spec>`.
-5. `docgraph reindex`; confirm zero dangling refs.
+4. Link-impact check: `agentic-docs neighbors <spec>`.
+5. `agentic-docs reindex`; confirm zero dangling refs.
 6. Set `status: retired`; delete spec (archive only if durable rationale present);
    write the tombstone where the retirement workflow records decisions.
 7. Emit retirement manifest.

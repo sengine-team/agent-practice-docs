@@ -63,8 +63,7 @@ See [writing-docs installation](docs/user-manual.md#install-writing-docs).
 | Entry point | Use |
 | --- | --- |
 | `agentic-docs` | CLI and private Python distribution |
-| `docgraph` | Compatibility CLI and Python import |
-| `agentic-docs mcp` | Run the MCP server over stdio. `docgraph mcp` and `docgraph-mcp` remain available. |
+| `agentic-docs mcp` | Run the MCP server over stdio. |
 
-The [refactor and rename plan](docs/plans/2026-11-29-docgraph-refactor.md)
+The [refactor and rename plan](docs/plans/2026-11-29-agentic-docs-refactor.md)
 tracks the release transition.

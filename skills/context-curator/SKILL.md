@@ -2,7 +2,7 @@
 name: context-curator
 description: >
   Update the per-repo authored context docs (current-state.md, intent-map.md,
-  decisions.md) after changes in a session. Uses the docgraph_check / docgraph_list_issues
+  decisions.md) after changes in a session. Uses the agentic_docs_check / agentic_docs_list_issues
   MCP tools for detection — never re-derives stale-doc lists by hand. Performs the
   first-sweep classification of legacy-unverified docs. Emits a curation
   manifest.
@@ -12,7 +12,7 @@ description: >
 
 **When to invoke:** as part of the `superpowers-adapter` postflight (after
 `doc-retirer` with the kind=spec profile if applicable, before
-`docgraph check --strict`), or any time the per-repo context docs may be out of
+`agentic-docs check --strict`), or any time the per-repo context docs may be out of
 date after significant work.
 
 ## Steps
@@ -23,18 +23,18 @@ or explicitly touched in the current session. List the dirty files and confirm
 which ones this session owns. If none are session-owned, emit a one-line
 manifest and stop.
 
-### Step 2 — Detection via docgraph (do not re-derive by hand)
-Call the `docgraph_check` (or `docgraph_list_issues`) MCP tool — CLI fallback:
-`docgraph check`. The docgraph checker
+### Step 2 — Detection via agentic-docs (do not re-derive by hand)
+Call the `agentic_docs_check` (or `agentic_docs_list_issues`) MCP tool — CLI fallback:
+`agentic-docs check`. The agentic-docs checker
 produces the authoritative list of: dangling refs, stale nodes, status
 mismatches, `legacy_unverified` flags, frontmatter gaps, and contradictions.
-**Do not re-derive this list by reading files manually** — the docgraph output
+**Do not re-derive this list by reading files manually** — the agentic-docs output
 is the ground truth for what needs curation. Read and parse the issue list.
 
 ### Step 3 — Diff-first inspection
 Before doing any broad reading, inspect only:
 - The files changed in the current session (from `git diff --name-only`)
-- The docgraph-implicated nodes (from Step 2)
+- The agentic-docs-implicated nodes (from Step 2)
 
 Do not read the full docs tree. Only widen the read scope if a specific issue
 requires it.
@@ -54,13 +54,13 @@ For each session change that represents durable truth:
   one governed doc per decision with a `Supersedes / Superseded-by` section),
   prefer that per-decision lifecycle over adding to the single-file log. Each
   entry must have a date and rationale.
-- **Memory-index nodes:** set `status` on any docgraph node that the session's
+- **Memory-index nodes:** set `status` on any agentic-docs node that the session's
   work made stale, superseded, or implemented.
 
 Only update what actually changed. Do not touch files this session did not affect.
 
 ### Step 5 — First-sweep: classify legacy-unverified docs
-For pre-migration docs that docgraph flagged as `legacy_unverified` (Step 2):
+For pre-migration docs that agentic-docs flagged as `legacy_unverified` (Step 2):
 - Classify each as: `still-active`, `superseded`, `needs-owner-review`, or
   `can-retire`.
 - Add classifications as comments in `docs/context/intent-map.md` under a
@@ -73,7 +73,7 @@ Output a structured curation manifest:
 CURATION MANIFEST
   Git range:           <base..HEAD or session description>
   Docs inspected:      <list from diff + implicated nodes>
-  Checker result:      <docgraph check exit code + issue count>
+  Checker result:      <agentic-docs check exit code + issue count>
   Status transitions:  <list of node path + old → new status>
   Intent updates:      <list>
   Decisions added:     <count>

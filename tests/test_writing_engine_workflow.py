@@ -9,9 +9,9 @@ from typing import TYPE_CHECKING
 import pytest
 from typer.testing import CliRunner
 
-from docgraph.cli import app
-from docgraph.writing.check import CheckOptions, scan_document
-from docgraph.writing.payload import check_payload
+from agentic_docs.cli import app
+from agentic_docs.writing.check import CheckOptions, scan_document
+from agentic_docs.writing.payload import check_payload
 from tests.writing_engine_support import compare_documents, contract_for, findings_in, scan_report
 
 if TYPE_CHECKING:

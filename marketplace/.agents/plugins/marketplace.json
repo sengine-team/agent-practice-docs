@@ -1,6 +1,6 @@
 {
-  "name": "docgraph-writing",
-  "interface": { "displayName": "DocGraph writing tools" },
+  "name": "agentic-docs-writing",
+  "interface": { "displayName": "Agentic Docs writing tools" },
   "plugins": [
     {
       "name": "writing-docs",

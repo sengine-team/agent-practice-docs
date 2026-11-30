@@ -9,8 +9,8 @@
   "production_socket_distinct": true,
   "source_sha256": {
     "scripts/benchmarks/daemon_runtime_trial.py": "605e946e965ac163704e9b2b504567605541f776d2dc9b6bdad2a3c4e59c4fef",
-    "src/docgraph/embed_daemon.py": "543fc16c64634fe4e81bf8222f1a3d1fea8f8e8a60e1711f754e915e3b08d361",
-    "src/docgraph/embed_provider.py": "9c89b163bd047cfc31f735d617bc452709ec0b0d91c0be30cdd1fd477c2325d1"
+    "src/agentic_docs/embed_daemon.py": "543fc16c64634fe4e81bf8222f1a3d1fea8f8e8a60e1711f754e915e3b08d361",
+    "src/agentic_docs/embed_provider.py": "9c89b163bd047cfc31f735d617bc452709ec0b0d91c0be30cdd1fd477c2325d1"
   },
   "passed": true,
   "owner_pid": 3772411,
@@ -83,9 +83,9 @@
     "pooling": "last"
   },
   "child_arguments_before_alias": [
-    "/mnt/work/projects/docgraph-mcp/.docgraph/model-trial-tools/llama.cpp/build/bin/llama-server",
+    "/mnt/work/projects/agentic-docs/.agentic-docs/model-trial-tools/llama.cpp/build/bin/llama-server",
     "--model",
-    "/mnt/work/projects/docgraph-mcp/.docgraph/model-trial-tools/models/qwen3-embedding-0.6b-f16.gguf",
+    "/mnt/work/projects/agentic-docs/.agentic-docs/model-trial-tools/models/qwen3-embedding-0.6b-f16.gguf",
     "--host",
     "127.0.0.1",
     "--port",

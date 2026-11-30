@@ -1,6 +1,6 @@
 ---
 Status: active
-Owner: docgraph
+Owner: agentic-docs
 Created: 2026-06-25
 Last verified: 2026-11-29
 Kind: process
@@ -22,13 +22,17 @@ Level: I1
 
 ## What matters now
 
-### Docgraph refactor and package rename, 2026-11-29
+### Agentic Docs source migration, 2026-11-30
 
-The `refactor/cutover-integration` branch builds the `docgraph 0.13.0.dev0`
-distribution. Both executable names still work, and installer tests cover the
-published `docgraph-mcp` v0.12.0 pin. The development package is for local
-verification. See the [refactor plan](../plans/2026-11-29-docgraph-refactor.md)
-for the source changes, [Agentic Sprawl](https://github.com/agentic-docs-maintainer/agentic-sprawl) findings, and remaining release work.
+The checkout uses `agentic-docs` for the CLI and MCP server, `agentic_docs` for
+the Python package and MCP tool prefix, and `AGENTIC_DOCS_` for environment
+variables. Hosts and existing repositories need the
+[user manual](../user-manual.md) upgrade steps when moving from 0.13.
+The 0.13 release remains pinned to its original source and interfaces.
+
+The [refactor plan](../plans/2026-11-29-agentic-docs-refactor.md) records the
+source changes and [Agentic Sprawl](https://github.com/agentic-docs-maintainer/agentic-sprawl)
+findings.
 
 The core now has a separate document-inputs charter. The embedding client owns
 request orchestration. `embed.py` still calls the daemon implementation, so the
@@ -38,8 +42,8 @@ runtime boundary and the larger lifecycle and memory charters need further work.
 
 The writing checker engine is built on branch `writing-engine` and is not
 released. The owner approved the [design](../specs/2026-11-24-writing-checker-engine.md)
-on 2026-11-24. The branch adds `docgraph writing check`, `prepare`, `verify-edit`
-and `link-commits`, the `docgraph_writing_check` MCP tool, and frozen linked
+on 2026-11-24. The branch adds `agentic-docs writing check`, `prepare`, `verify-edit`
+and `link-commits`, the `agentic_docs_writing_check` MCP tool, and frozen linked
 headings. `writing verify` now warns, without failing, when a linked heading is
 renamed. A whole-branch review, the measurement run and the release are still to
 do. Behavior is in
@@ -53,13 +57,13 @@ A fresh installed connection completed the earlier stalled query in 0.91 seconds
 
 The [agent-structure investigation](../research/2026-11-07-agent-structure-generation.md) traces redundant CODEX.md stubs to current context-init scaffolding. Its shallow audit records seven other exact-stub candidates for individual owner review. The focused source fix remains isolated and unreleased.
 
-Docgraph 0.11.0 is published and installed in the native host client, shared CPU embedding owner and container client. The release uses source `5cab515` and consumer pins `7eace91`. The [runtime acceptance receipt](../research/data/2026-10-16-0.11-runtime-acceptance.json) records the published artifact digests, exact installed-module matches and real retrieval results. The CPU owner is healthy and retains the same bge-m3 revision. Previous runtime and configuration copies remain available for rollback.
+Agentic Docs 0.11.0 is published and installed in the native host client, shared CPU embedding owner and container client. The release uses source `5cab515` and consumer pins `7eace91`. The [runtime acceptance receipt](../research/data/2026-10-16-0.11-runtime-acceptance.json) records the published artifact digests, exact installed-module matches and real retrieval results. The CPU owner is healthy and retains the same bge-m3 revision. Previous runtime and configuration copies remain available for rollback.
 
 Release validation passed on `cb75cfc`. That commit adds an explicit Git identity to a test fixture that failed on GitHub while passing locally. Product source, version and lockfile match the immutable release tag. GitHub CI passed. The final local serial suite passed 1,515 tests, and all three opt-in model tests passed separately.
 
 Fresh native and container MCP processes expose 35 tools, including seven memory operations. Both passed scoped user-memory recall, unchanged-entry reuse and source-immutability checks outside Git. Native CLI and both MCP paths also passed invented draft promotion with strict publication and stable receipts on replay. The container rejected active promotion without approval and an incorrect confirmation digest before publication. These checks cover the generic clients; they do not establish fleet-profile acceptance or a successful active promotion through an installed client.
 
-The reviewed SeriesEngine client fix is on its remote master at `302861c`. The Docgraph development-container client fix is on its remote master at `5fe21ce`.
+The reviewed SeriesEngine client fix is on its remote master at `302861c`. The Agentic Docs development-container client fix is on its remote master at `5fe21ce`.
 
 A private mount table resolves all 14 maintained fleet profiles and 60 mounts without registry drift or missing bind sources. The rollout preview passes.
 
@@ -93,7 +97,7 @@ Continue the [roadmap](../plans/2026-10-16-roadmap-completion.md), including hos
 
 Both packaged Codex and Claude source-plugin MCP checks now pass startup and hybrid retrieval through the existing CPU owner with four-document batches. Their catalog contains 35 tools, including seven memory operations. A private 0.11.0 wheel from `222b18e` matches all 56 source Python modules. No tag, publication, production package or registration was changed. Earlier failed probes and candidate artifacts remain preserved.
 
-Fresh Claude plugin-only verification now passes through the actual installed registration. The catalog includes nine workflow skills and 28 MCP tools, and the invented fixture query used hybrid retrieval without degradation. Its duplicate standalone registration is removed. The [host verification record](../issues/2026-10-12-local-desktop-docgraph-setup.md#claude-plugin-only-verification-on-2026-10-16) preserves the process controls and remaining household, updater and fleet obligations.
+Fresh Claude plugin-only verification now passes through the actual installed registration. The catalog includes nine workflow skills and 28 MCP tools, and the invented fixture query used hybrid retrieval without degradation. Its duplicate standalone registration is removed. The [host verification record](../issues/2026-10-12-local-desktop-agentic-docs-setup.md#claude-plugin-only-verification-on-2026-10-16) preserves the process controls and remaining household, updater and fleet obligations.
 
 
 The installed native client now also passes cleanup and retirement apply through
@@ -126,7 +130,7 @@ migration remain open in the [bridge report](../issues/2026-08-01-host-bridge-re
   statements below are historical evidence.
 
 - **The 2026-08-29 issue is fixed on `fix/deferred-discovery-and-worktree-semantic-vectors`,
-  and the fix is breaking.** Two independent defects: `using-docgraph` told Codex to run
+  and the fix is breaking.** Two independent defects: `using-agentic-docs` told Codex to run
   `tool_search`, which the observed host does not expose, so agents dropped to the CLI; and
   the embedding path abandoned work the daemon was still doing, then discarded vectors when
   it did. The daemon now answers busy instead of holding a connection, client budgets scale
@@ -146,19 +150,19 @@ migration remain open in the [bridge report](../issues/2026-08-01-host-bridge-re
   [rollback runbook](../runbooks/2026-08-30-rolling-back-the-0-10-0-breaking-release.md).
   How a release reaches the containers at all, including why a checkout-based container
   ignores the pin, is in
-  [rolling a docgraph release into the fleet](../runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md).
+  [rolling an agentic-docs release into the fleet](../runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md).
 
 - **Version 0.9.6 clears the open issue backlog and lands two fixes that sat
   unmerged for two weeks.** Full serial suite: 1188 passed, 3 skipped. `make ci`
   passes, including both MCP startup smokes and the semantic smoke.
-  `docgraph check --strict` exits 0 with no dangling and no `field_conflict`.
+  `agentic-docs check --strict` exits 0 with no dangling and no `field_conflict`.
   Run this suite serially — `test_embed_daemon_multiprocess.py` spawns real
   processes and fails under `pytest -n 4`.
 
   **0.9.6 is rolled out.** Verified 2026-08-30:
-  `shared-devtools/shell/docgraph/docgraph-pins.sh` pins `DOCGRAPH_REF=v0.9.6` and
-  `DOCGRAPH_COMMIT=c1a8ee71fa0ef82762a5a4c4f2b319be3c192467`, and this container's
-  installed tool reports `docgraph-mcp v0.9.6`. That closes the v0.9.4 lag described
+  `shared-devtools/shell/agentic-docs/agentic-docs-pins.sh` pins `AGENTIC_DOCS_REF=v0.9.6` and
+  `AGENTIC_DOCS_COMMIT=c1a8ee71fa0ef82762a5a4c4f2b319be3c192467`, and this container's
+  installed tool reports `agentic-docs-mcp v0.9.6`. That closes the v0.9.4 lag described
   in [work this repository cannot finish](../process/2026-08-26-host-and-shared-devtools-work.md),
   whose rollout section is now historical. 0.10.0 is the release awaiting a pin bump.
 
@@ -170,25 +174,25 @@ migration remain open in the [bridge report](../issues/2026-08-01-host-bridge-re
   exposed a second defect, so `daemon_status` no longer reaps or probes the
   recorded pid in connect-only mode, where that pid belongs to the owner's
   namespace and can name an unrelated local process. An independent review then
-  found the same hazard on `reap_recorded_daemon_if_any`, which `docgraph_status`
+  found the same hazard on `reap_recorded_daemon_if_any`, which `agentic_docs_status`
   calls on every health check; it is guarded too.
 
   Two fixes from 2026-08-08 had never reached `main`. The Codex SessionStart hook
   stamped a container-only absolute path into the artifact and failed on the host
   with exit 2; it now resolves the path when the hook runs. `make test` rewrote
   `dist/claude-bridge` and `dist/codex-bridge` in place, which are the roots a
-  live session loads from; `DOCGRAPH_DIST_DIR` now names the staging location.
+  live session loads from; `AGENTIC_DOCS_DIST_DIR` now names the staging location.
   Both need a fleet reinstall before they take effect anywhere.
 
   Four open issues closed. `doc-retirer` apply no longer splices at stale byte
   offsets, no longer half-flips status into a `field_conflict`, and no longer
   rewrites references to a document that is not moving. Link resolution no longer
-  probes outside the repository or resolves a directory. `using-docgraph` gained
+  probes outside the repository or resolves a directory. `using-agentic-docs` gained
   the deferred tool discovery gate its accepted spec had specified with no
-  implementation, and a real fallback when `DOCGRAPH.md` is absent. The
+  implementation, and a real fallback when `AGENTIC-DOCS.md` is absent. The
   append-only decisions guidance no longer contradicts the `decision` kind.
 
-  It also wired `decision` into `docgraph new`, typed nine MCP tool parameters
+  It also wired `decision` into `agentic-docs new`, typed nine MCP tool parameters
   as `Literal`, and shipped handoff timing guidance. Typing the parameters made
   the tool surface 687 characters *larger*, not smaller, which is recorded in
   [the retained consolidation rationale](../decisions/2026-10-16-handoff-tool-family.md#retained-consolidation-rationale);
@@ -199,10 +203,10 @@ migration remain open in the [bridge report](../issues/2026-08-01-host-bridge-re
   seven items needing the host, the shared-devtools repo, the host bridge or
   another container. All six owner questions are now decided.
 - **Version 0.9.5 fixes a stray private embedding daemon.** The completion gate
-  read `command` and `args` from the plugin manifest's docgraph MCP server entry
+  read `command` and `args` from the plugin manifest's agentic-docs MCP server entry
   and ignored the `env` block beside them, so the shared-daemon pins never
-  reached the `docgraph` CLI it shells out to. The CLI fell back to its defaults
-  and loaded a second copy of the model on `/tmp/docgraph-<uid>`, which showed up
+  reached the `agentic-docs` CLI it shells out to. The CLI fell back to its defaults
+  and loaded a second copy of the model on `/tmp/agentic-docs-<uid>`, which showed up
   as a stray daemon holding GPU memory even in containers whose Claude, Codex and
   Grok registrations were all correct. Command and env now travel together, a
   malformed env block is skipped with a stderr warning, and
@@ -222,7 +226,7 @@ migration remain open in the [bridge report](../issues/2026-08-01-host-bridge-re
   [Retrieval and Semantic Stack](../architecture/retrieval-semantic.md); the
   request-framing design was deleted on 2026-08-28 after promotion there.
 - **CLI and MCP status now report configured semantic-search intent.** Normal
-  `docgraph status` and registered `docgraph_status` results add
+  `agentic-docs status` and registered `agentic_docs_status` results add
   `semantic_search_configured`, `semantic_search_backend`, `semantic_mode`,
   `semantic_connect_only`, and `semantic_device_policy`. Semantic search reports
   configured `hybrid` unless it is explicitly disabled. Daemon reachability,
@@ -233,29 +237,29 @@ migration remain open in the [bridge report](../issues/2026-08-01-host-bridge-re
 - **Architecture is the single source of truth.** How the engine works today —
   retrieval, semantic daemon, repo-wide discovery, the token-efficient read
   surface, governance/lifecycle engines, and the lifecycle model — lives under
-  [docs/architecture/](../architecture/docgraph-engine.md). As of 2026-06-30 it is
-  a C1 **overview/map** (`docgraph-engine.md`) plus seven focused subsystem docs
+  [docs/architecture/](../architecture/agentic-docs-engine.md). As of 2026-06-30 it is
+  a C1 **overview/map** (`agentic-docs-engine.md`) plus seven focused subsystem docs
   (retrieval-semantic, read-surface, discovery-indexing, lifecycle-engines,
   mcp-cli-parity, completion-gate, handoffs), each with its own Agent Index and
   Evidence block. The design specs and implementation plans that produced it have
   been promoted there and retired (see [decisions](decisions.md) § Doc Retirement).
 - **v0.5.13 added Markdown/Git state preflight.** It added a read-only
-  preflight for Git-mode index builds and a read-only `docgraph doctor md` so
+  preflight for Git-mode index builds and a read-only `agentic-docs doctor md` so
   agents get exact tracked-missing, untracked, ignored/excluded, and misplaced
   `docs/superpowers/**` diagnostics instead of low-level indexing tracebacks.
   Durable behavior lives in
   [discovery-indexing](../architecture/discovery-indexing.md) and
   [MCP/CLI parity](../architecture/mcp-cli-parity.md).
 - **v0.5.8 was the prior documented release baseline.** It carries the post-v0.5.7 doc-template
-  P1/P2 work and fixes the completion gate to run the plugin-pinned docgraph
-  command instead of relying on `docgraph` from `PATH`. The prior release line
+  P1/P2 work and fixes the completion gate to run the plugin-pinned agentic-docs
+  command instead of relying on `agentic-docs` from `PATH`. The prior release line
   (v0.5.5–v0.5.7) delivered the MCP/CLI handoff parity surface and hardened it:
-  v0.5.5 added the `docgraph_handoff_*` MCP tools + `docgraph_list_issues`;
+  v0.5.5 added the `agentic_docs_handoff_*` MCP tools + `agentic_docs_list_issues`;
   **v0.5.6** added path-traversal guards (`validate_repo_relative_path`/`_base`)
   on every handoff MCP tool arg; **v0.5.7** made live-handoff-dir exclusion a
   hard engine built-in (`discover.HARD_EXCLUDE_GLOBS`), replacing the per-repo
   `exclude` footgun. The plugin is installed at v0.5.8 on the Claude + Codex
-  hosts. Full suite 813 passed / 2 skipped; `docgraph check --strict` -> 0 issues.
+  hosts. Full suite 813 passed / 2 skipped; `agentic-docs check --strict` -> 0 issues.
 - **v0.5.4** fixed semantic search silently serving lexical-only despite a
   fully-built embedding index: `chunk_doc` emitted empty heading-only sections the
   indexer embedded as identical `embed("")` vectors, poisoning vector KNN so
@@ -266,17 +270,17 @@ migration remain open in the [bridge report](../issues/2026-08-01-host-bridge-re
   [retrieval-semantic](../architecture/retrieval-semantic.md).
 - **v0.5.3** was the cold-start fix, made honest: `install.sh` pre-warms the
   plugin's `uvx [semantic]` env (torch) **and** downloads the bge-m3 model at
-  install time via `docgraph warm`, streaming the download live and reporting from
+  install time via `agentic-docs warm`, streaming the download live and reporting from
   the real `semantic_ready` result. Root cause: Claude gates MCP startup on
   `MCP_TIMEOUT` (~30s default); a cold `[semantic]` install is ~43s/5GB, so tools
   were dropped ("connected but no tools"). NOTE: v0.5.1's `startup_timeout_sec`
   180→600 is honored by **Codex** but **ignored by Claude**. v0.5.0 (`3a4bcd4`) shipped status/field-conflict
   detection, conflict-aware lifecycle, the `last_verified` fix, abandonment
   detection, and the completion-verification gate.
-- The **canonical docgraph MCP toolset + CLI parity** is the tested release
-  contract (`docgraph_search/check/status/reindex/show/...` plus the governance
+- The **canonical agentic-docs MCP toolset + CLI parity** is the tested release
+  contract (`agentic_docs_search/check/status/reindex/show/...` plus the governance
   tools); both surfaces share repo-root resolution and issue shape — see the
-  [architecture doc](../architecture/docgraph-engine.md).
+  [architecture doc](../architecture/agentic-docs-engine.md).
 - The [product architecture contract](../specs/0001-self.md) now covers the
   subsystem boundaries, failure paths and verification requirements in place of
   the former self-spec placeholder. Its October 16 review corrected discovery
@@ -305,15 +309,15 @@ Current work is memory promotion planning, apply and recovery, plus baseline-rer
   uv-launched MCP servers against that same shared cache; the spec reports two such
   processes observed in the agentic-docs-maintainer devcontainer, which is a separate
   container — that side needs its own change, and its launch mechanism is not
-  verifiable from here. And existing fleet containers keep launching docgraph
+  verifiable from here. And existing fleet containers keep launching agentic-docs
   through `uvx` until their client plugins are rebuilt — the plugin is rebuilt from
-  a commit-pinned source cache, so `DOCGRAPH_COMMIT` in
-  `shared-devtools/shell/docgraph/docgraph-pins.sh` must bump and
+  a commit-pinned source cache, so `AGENTIC_DOCS_COMMIT` in
+  `shared-devtools/shell/agentic-docs/agentic-docs-pins.sh` must bump and
   `setup-plugins.sh` must rerun before the new manifest reaches them. Shipping this
   change does not fix a running container.
 - **Shared semantic daemon supervision is deployed.** The supervision design
   split into a product phase and a host phase. The product phase
-  completed on 2026-07-19: `docgraph embed-daemon loader-status` ships as a
+  completed on 2026-07-19: `agentic-docs embed-daemon loader-status` ships as a
   torch-free read of the existing daemon's loader state. The five live states
   (`idle`, `loading`, `ready`, `unloaded`, `error`) exit `0`; only
   `state=unavailable` exits `1`. It never spawns a daemon, loads the model, cleans
@@ -329,30 +333,30 @@ Current work is memory promotion planning, apply and recovery, plus baseline-rer
   devcontainer, or systemd behavior.
 - **Deferred MCP tool discovery is accepted for implementation.** Codex and Claude
   must search their deferred tool catalogs before treating initially hidden
-  docgraph tools as unavailable or falling back to the CLI. The contract is in
+  agentic-docs tools as unavailable or falling back to the CLI. The contract is in
   [MCP / CLI parity](../architecture/mcp-cli-parity.md); the design spec was
   deleted on 2026-08-28 after promotion there.
 - **No implemented spec/plan is left un-retired.** Retirement sweeps have
   promoted every shipped spec/plan into the architecture docs and removed them: the
   first (15 docs), a second (the v0.5.0 governance + v0.5.4 semantic-serving sets,
   10 docs), and a third on 2026-06-30 (the async-semantic-daemon spec and the
-  `docgraph check` reference-scan-gating spec + its P1/P2 plans, 4 docs) alongside
+  `agentic-docs check` reference-scan-gating spec + its P1/P2 plans, 4 docs) alongside
   decomposing the architecture monolith. See [decisions](decisions.md)
   § Doc Retirement; the 2026-07-03 Markdown preflight spec/plan was promoted and
   retired into architecture on this branch.
 - **Doc-templates P1/P2 shipped and P1 was promoted** (2026-06-30).
   Delivered: five per-kind authoring templates (`docs/{research,specs,plans,runbooks,decisions}/TEMPLATE.md`,
-  each `docgraph: ignore`-marked); the `docgraph new <kind> <slug>` scaffolder
-  (`src/docgraph/scaffold_doc.py` + CLI wired in `cli.py`), valid kinds
+  each `agentic-docs: ignore`-marked); the `agentic-docs new <kind> <slug>` scaffolder
+  (`src/agentic_docs/scaffold_doc.py` + CLI wired in `cli.py`), valid kinds
   `{research, spec, plan, runbook}`; and an "Authoring by kind" routing table in
-  `DOCGRAPH.md` + `skills/using-docgraph/SKILL.md`. P2 shipped first-class
+  `AGENTIC-DOCS.md` + `skills/using-agentic-docs/SKILL.md`. P2 shipped first-class
   `issue`/`decision` `Kind` values plus default inference for `docs/issues/**`
-  and `docs/decisions/**`; `docgraph new issue/decision` remains out of scope.
-  Full suite 808 passed / 2 skipped; `docgraph check --strict` → 0 issues.
+  and `docs/decisions/**`; `agentic-docs new issue/decision` remains out of scope.
+  Full suite 808 passed / 2 skipped; `agentic-docs check --strict` → 0 issues.
   P3 shipped on 2026-07-01: `required_section_live_status_severity` controls live
   `missing_section` severity, and this repo/generated configs set broad
   `research`/`plan`/`runbook`/`decision`/`issue` required sections to advisory so
-  `docgraph check --strict` exits 0 while surfacing D6's migration work-list.
+  `agentic-docs check --strict` exits 0 while surfacing D6's migration work-list.
   P4 shipped on 2026-07-01: the conformance-migration profile lives in
   `skills/doc-migrator/SKILL.md` § Profiles (queue = `missing_section` findings,
   read-only analyzer fan-out, single-writer human-gated batches, optional
@@ -362,7 +366,7 @@ Current work is memory promotion planning, apply and recovery, plus baseline-rer
   advisory findings closed in two owner-approved batches (issue-doc heading
   renames + research-doc stub sections), and this repo's
   `required_section_live_status_severity` is now `"error"` — new live docs
-  missing required sections block `docgraph check --strict`. Generated-scaffold
+  missing required sections block `agentic-docs check --strict`. Generated-scaffold
   defaults for new repos stay advisory.
   Durable behavior lives in [lifecycle-engines](../architecture/lifecycle-engines.md)
   § Engines. D7 shipped on 2026-07-01: the optional unvalidated `Audience`
@@ -390,7 +394,7 @@ The current source gate is 1,399 passed and three opt-in semantic tests skipped 
   Agent Index bullet silently override frontmatter and hide implemented docs is
   fixed — `detect_field_conflicts` emits an advisory `field_conflict` and
   lifecycle-candidate detection is now conflict-aware (any declared lifecycle
-  status flags the doc). See [architecture](../architecture/docgraph-engine.md)
+  status flags the doc). See [architecture](../architecture/agentic-docs-engine.md)
   § Governance & lifecycle engines.
 - **Legacy location removed:** `docs/superpowers/**` no longer exists; remaining
   docs live under `docs/{architecture,context,process,research,specs}/`.

@@ -1,6 +1,6 @@
 ---
 Status: active
-Owner: docgraph
+Owner: agentic-docs
 Created: 2026-06-27
 Last verified: 2026-06-27
 Kind: research
@@ -16,7 +16,7 @@ Level: I1
 - **Level:** I1
 - **Last verified:** 2026-06-27
 - **Read when:** deciding what authoring templates, taxonomy axes, or conventions
-  docgraph should add; sizing the gap vs 2025–26 context-engineering practice; or
+  agentic-docs should add; sizing the gap vs 2025–26 context-engineering practice; or
   grounding the doc-templates-and-taxonomy design, which shipped and now lives in
   [governance & lifecycle engines](../architecture/lifecycle-engines.md).
 - **Search terms:** doc templates, taxonomy, Diátaxis, context engineering, issue
@@ -24,15 +24,15 @@ Level: I1
   reader-need axis, schema over prose, research doc template.
 - **Relates to:** [governance & lifecycle engines](../architecture/lifecycle-engines.md)
   and [token-efficient read surface](../architecture/read-surface.md), which carry
-  what the design this research grounded actually shipped; [docgraph engine
-  architecture](../architecture/docgraph-engine.md) for the subsystem map.
+  what the design this research grounded actually shipped; [agentic-docs engine
+  architecture](../architecture/agentic-docs-engine.md) for the subsystem map.
 - **Evidence:** durable record of the deep-research run conducted this session
   (5 search angles, 22 sources, 25 claims adversarially verified — 21 confirmed,
   4 refuted). Source URLs are listed in [Sources](#sources) below.
 
 ## Research Question
 
-Where does docgraph-mcp have **gaps** in the document templates, taxonomies, and
+Where does agentic-docs-mcp have **gaps** in the document templates, taxonomies, and
 authoring conventions it recommends to AI coding agents, versus current best
 practice in context management / context engineering for agentic systems —
 especially around (a) issue templates, (b) research-doc templates, and (c)
@@ -40,7 +40,7 @@ taxonomies?
 
 ## Goal
 
-Identify where docgraph-mcp's recommended document templates, taxonomies, and
+Identify where agentic-docs-mcp's recommended document templates, taxonomies, and
 authoring conventions have gaps versus current context-engineering best practice
 for AI coding agents — focusing on (a) issue templates, (b) research-doc
 templates, and (c) taxonomies. The finding grounded the doc-templates-and-taxonomy
@@ -53,7 +53,7 @@ A fan-out research pass over five angles (canonical doc taxonomies & templates;
 agent-readable doc conventions; context-engineering theory; issue/research
 templates; opinionated process-skill suites). 22 sources fetched; 101 candidate
 claims extracted; the top 25 adversarially verified by a 3-vote refute panel (a
-claim is killed on ≥2 refutes). 21 confirmed, 4 killed. The docgraph baseline (five
+claim is killed on ≥2 refutes). 21 confirmed, 4 killed. The agentic-docs baseline (five
 doc kinds, issue-only `TEMPLATE.md`, the Agent Index block, decisions/intent-map
 context docs) was supplied as the comparison anchor and confirmed against the repo.
 
@@ -78,7 +78,7 @@ primary/canonical source.
    Engineering Fundamentals **technical-spike** template:
    `Goal (the question[s] + why) → Method → Evidence → Conclusions → Next Steps`
    plus a metadata header. The Goal-up-front + Evidence split is exactly what aids
-   agent grounding/disambiguation, and `Evidence` aligns with docgraph's existing
+   agent grounding/disambiguation, and `Evidence` aligns with agentic-docs's existing
    Agent Index `Evidence` field. *(This very doc follows that shape.)* [primary]
 2. **Plan/spec scaffold gap (3-0).** `plan`/`spec` are kinds with no fill-in
    templates; only `spec` mandates a section. superpowers' `writing-plans` shows the
@@ -88,45 +88,45 @@ primary/canonical source.
 3. **Issue-template gap (hunch a — partially confirmed, 3-0).** Industry standard is
    *structured, field-typed* issue capture (GitHub issue **forms**: YAML schema,
    typed body elements, standardized auto-populating metadata). **Nuance from the
-   repo check:** docgraph's `issues/TEMPLATE.md` is already strong and structured
+   repo check:** agentic-docs's `issues/TEMPLATE.md` is already strong and structured
    (evidence-first, ranked hypotheses, "What is NOT broken"); the real gaps are
    narrower — `issue` is not a first-class *kind*, and it is the *only* scaffold
    that ships. [primary]
-4. **Taxonomy gap (hunch c — confirmed, 3-0).** docgraph's kinds are
+4. **Taxonomy gap (hunch c — confirmed, 3-0).** agentic-docs's kinds are
    *artifact-type* (architecture/spec/plan/process/research) with no *reader-need*
    axis. The canonical frames are **Diátaxis** (tutorial/how-to/reference/
    explanation, on action-vs-cognition × acquisition-vs-application axes) and the
    **Context-Engineering-2.0** three-stage frame (collection → management → usage).
    A reader-need or usage-stage tag positions a doc for retrieval, not just for
    classification by what produced it. [primary]
-5. **ADR/decision gap (partial, 3-0; field-set refuted).** docgraph has an
+5. **ADR/decision gap (partial, 3-0; field-set refuted).** agentic-docs has an
    append-only decisions log but no per-decision scaffold. ADR = one decision +
    context + consequences; the collection is the decision log. The append-only/
-   supersede discipline docgraph already follows *is* the standard. **Caveat:** the
+   supersede discipline agentic-docs already follows *is* the standard. **Caveat:** the
    specific "canonical ADR field set" claims were **refuted** — prescribe ADR fields
    conservatively.
-6. **Process-discipline gap (3-0).** docgraph governs lifecycle *after* authoring
+6. **Process-discipline gap (3-0).** agentic-docs governs lifecycle *after* authoring
    but embeds little in-template process discipline. superpowers shows two
-   high-value conventions docgraph lacks: a hard **pre-implementation approval gate**
+   high-value conventions agentic-docs lacks: a hard **pre-implementation approval gate**
    and an inline **self-review checklist** (placeholder / consistency / scope /
-   ambiguity) run before review. docgraph's single required `## Adversarial Review`
+   ambiguity) run before review. agentic-docs's single required `## Adversarial Review`
    is narrower. [primary]
 7. **Doc-as-first-class-unit / scaffold-per-kind (3-0).** superpowers ships process
    skills as first-class units with embedded mandatory structure and an opinionated
    `SKILL.md` template, and mandates a "When to Use = *triggering conditions*"
-   field for discovery. This **validates docgraph's existing `Read when` field as
+   field for discovery. This **validates agentic-docs's existing `Read when` field as
    best practice**, and argues every kind should get a fill-in scaffold, not just an
    index block. [primary]
 
-### Not gaps / docgraph is on par or ahead
+### Not gaps / agentic-docs is on par or ahead
 
 - **`Read when` / `Search terms`** map directly to superpowers' retrieval-optimized
   "When to Use" — **ahead of or on par** with the field. [primary]
 - **Append-only decisions log + tombstone/supersession** already implement the ADR
   discipline the literature endorses.
-- **`DOCGRAPH.md` root convention** fits the **AGENTS.md / CLAUDE.md** entry-point
+- **`AGENTIC-DOCS.md` root convention** fits the **AGENTS.md / CLAUDE.md** entry-point
   pattern (AGENTS.md is the de-facto cross-agent standard; CLAUDE.md is read at the
-  start of every Claude Code session). Actionable note, not a gap: ensure docgraph
+  start of every Claude Code session). Actionable note, not a gap: ensure agentic-docs
   is reachable from an `AGENTS.md`/`CLAUDE.md` root pointer. [primary]
 
 ### Refuted / do-not-build (important honesty)
@@ -137,17 +137,17 @@ primary/canonical source.
   enforced *structure*, not syntax — keep Markdown (also best for FTS5/vector
   indexing).
 - **No canonical rigid ADR/RFC field schema** — four field-set claims refuted. The
-  consensus supports only the ADR *concept* + append-only/supersede, which docgraph
+  consensus supports only the ADR *concept* + append-only/supersede, which agentic-docs
   already has.
 - **"Taxonomy is load-bearing at scale" is weak** — the one scale-empirical claim
   was refuted (1-2). Lead the taxonomy case with *reader-need* framing, not scale.
 
 ## Conclusions
 
-The evidence establishes that docgraph's principal gap is the
+The evidence establishes that agentic-docs's principal gap is the
 authoring-scaffold layer, not governance: `research` is a first-class kind with
 no scaffold, most kinds lack fill-in templates, and there is no reader-need
-taxonomy axis, whereas docgraph's governance discipline (append-only decisions
+taxonomy axis, whereas agentic-docs's governance discipline (append-only decisions
 log, `Read when`/`Search terms` fields) is on par with or ahead of the
 literature. It also confirms that serialization format barely moves agent
 accuracy and that no canonical rigid ADR field schema exists — so the win is
@@ -161,7 +161,7 @@ enforced structure, not YAML syntax.
 - Which doc types should become first-class **kinds** vs remain conventions or
   become orthogonal **tags**? Evidence favors `issue`/`decision` as kinds and a
   reader-need axis as a tag; the cost tradeoff was not researched.
-- How should a Diátaxis-style reader-need axis interact with docgraph's existing
+- How should a Diátaxis-style reader-need axis interact with agentic-docs's existing
   `Level` (C/I) altitude — redundant, orthogonal, or composable?
 - What is the empirical retrieval/grounding benefit of fixed-section scaffolds vs
   free-form prose *for agents specifically*? Asserted by the literature, not
@@ -172,7 +172,7 @@ enforced structure, not YAML syntax.
 Close the **authoring-scaffold** gap (the governance layer is already ahead).
 Highest value-to-risk, in order: (1) ship a **research** template (the starkest
 gap), plus `spec`/`plan`/`runbook`/`decision` scaffolds; (2) add active+passive
-**discovery** so agents know which template to use (a `docgraph new` command +
+**discovery** so agents know which template to use (a `agentic-docs new` command +
 routing); (3) make conformance **advisory-capable** before enforcing it; (4) defer
 or gate the **reader-need taxonomy** on evidence it diverges from `Kind`. Do **not**
 convert to YAML or invent a rigid ADR schema. All four shipped; the behavior is in
@@ -183,7 +183,7 @@ convert to YAML or invent a rigid ADR schema. All four shipped; the behavior is 
 
 1. Ship a `research` template (the starkest gap) plus
    `spec`/`plan`/`runbook`/`decision` scaffolds.
-2. Add active and passive template discovery (a `docgraph new` command +
+2. Add active and passive template discovery (a `agentic-docs new` command +
    routing) and make conformance advisory-capable before enforcing it.
 3. Defer or gate the reader-need taxonomy on evidence it diverges from `Kind`;
    do not convert templates to YAML or invent a rigid ADR schema. All three

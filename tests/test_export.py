@@ -1,8 +1,8 @@
 import json
 
-from docgraph.export import to_dot, to_json, to_mermaid
-from docgraph.graph import Graph
-from docgraph.model import Edge, EdgeKind, Node
+from agentic_docs.export import to_dot, to_json, to_mermaid
+from agentic_docs.graph import Graph
+from agentic_docs.model import Edge, EdgeKind, Node
 
 
 def _g():

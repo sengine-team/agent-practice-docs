@@ -1,7 +1,7 @@
 ---
 name: doc-migrator
 description: >
-  Run a docgraph-governed documentation migration for a repo. Use when the user
+  Run an agentic-docs-governed documentation migration for a repo. Use when the user
   asks to migrate docs, execute a doc migration runbook, clear legacy_unverified
   docs, retire superseded or implemented docs in bulk, re-derive context docs,
   prune needs-owner-decision lists, or produce a cited migration manifest.
@@ -24,14 +24,14 @@ serialized gates. Per-doc classification is fanned out; per-doc writes are not.
 controller/worker mechanics — fresh subagent per unit, inputs curated precisely,
 records handed back as files, model chosen per role.
 
-**Tool access:** the controller runs in the main loop and prefers the `docgraph_*`
-MCP tools (see using-docgraph § Tool access). The fanned-out analyzer subagents are
-Bash-only and lack MCP tools, so any docgraph call inside a subagent prompt uses the
-`docgraph` CLI — the controller still attaches each path's `docgraph_check` issues to
-the work-list itself, so analyzers normally need no docgraph call at all.
+**Tool access:** the controller runs in the main loop and prefers the `agentic_docs_*`
+MCP tools (see using-agentic-docs § Tool access). The fanned-out analyzer subagents are
+Bash-only and lack MCP tools, so any agentic-docs call inside a subagent prompt uses the
+`agentic-docs` CLI — the controller still attaches each path's `agentic_docs_check` issues to
+the work-list itself, so analyzers normally need no agentic-docs call at all.
 
 **Analyzer fan-out (Steps 1–2, read-only, parallel).** Once Step 1 has assembled
-the in-scope doc set with each path's `docgraph check` issues attached, dispatch
+the in-scope doc set with each path's `agentic-docs check` issues attached, dispatch
 one read-only analyzer subagent per doc (or small batch), concurrently. Each
 returns exactly this record and nothing else:
 
@@ -53,7 +53,7 @@ reads see consistent edges:
 1. Per-doc status declarations and link fixes.
 2. Retirement via `doc-retirer` (whose internal reindex also writes the index).
 3. `context-curator` write-back to `intent-map.md` / `decisions.md`.
-4. The final reindex + `docgraph check --strict`.
+4. The final reindex + `agentic-docs check --strict`.
 
 ### Red flag: STOP if you are classifying serially
 
@@ -70,16 +70,16 @@ serial loop over docs, stop and fan out the analyzer.
 2. Run `git status --porcelain` before edits. Do not modify dirty files that
    were not created or explicitly touched by the migration.
 3. Read the migration runbook if the user names one. If no runbook is named,
-   use this skill plus `docgraph check` as the migration plan.
-4. From the controller, call the `docgraph_check` (or `docgraph_list_issues`) MCP
+   use this skill plus `agentic-docs check` as the migration plan.
+4. From the controller, call the `agentic_docs_check` (or `agentic_docs_list_issues`) MCP
    tool as the source of truth for `dangling`, `stale`, `contradiction`,
    `legacy_unverified`, `missing_frontmatter`, `missing_section`, `schema_skew`,
-   and `workflow_config` findings (CLI fallback: `docgraph check`). Do not recreate
+   and `workflow_config` findings (CLI fallback: `agentic-docs check`). Do not recreate
    those issue lists manually.
-5. Inspect `docgraph.toml`. If `[workflow]` is absent or disabled, do not claim
+5. Inspect `agentic-docs.toml`. If `[workflow]` is absent or disabled, do not claim
    a legacy migration is complete; either add the workflow config under the
    runbook's authorization or emit the required config changes in the plan.
-6. If `index_health`/`docgraph check` reports a `field_conflict` on `status` for a
+6. If `index_health`/`agentic-docs check` reports a `field_conflict` on `status` for a
    candidate doc, do NOT classify or retire it. Run `status-reconciler` first; a
    status-conflicted doc's resolved status is unreliable.
 
@@ -89,8 +89,8 @@ serial loop over docs, stop and fan out the analyzer.
 
 Collect:
 - Git base/range for the migration branch or worktree.
-- Configured doc roots from `docgraph.toml`.
-- Current `docgraph_check` output (MCP tool; CLI fallback: `docgraph check`).
+- Configured doc roots from `agentic-docs.toml`.
+- Current `agentic_docs_check` output (MCP tool; CLI fallback: `agentic-docs check`).
 - Any ledger, decision log, or runbook named by the user.
 
 Emit the initial counts before editing: indexed docs, legacy-unverified docs,
@@ -109,7 +109,7 @@ For each legacy-unverified or inferred-status doc:
 - If no evidence is available, add an item to `needs-owner-decision` in
   `docs/context/intent-map.md` with a citation explaining what is missing.
 
-Document `status` values are limited to docgraph statuses: `active`, `draft`,
+Document `status` values are limited to agentic-docs statuses: `active`, `draft`,
 `partial`, `built`, `implemented`, `stale`, `retired`, `superseded`, and
 `abandoned`. `needs-owner-decision` is an intent-map state, not document
 metadata.
@@ -176,14 +176,14 @@ evidence-backed as decided, superseded, abandoned, retired, or implemented.
 Each remaining item must include:
 - Path
 - Question requiring owner input
-- Why docgraph/ledger evidence was insufficient
+- Why agentic-docs/ledger evidence was insufficient
 - Citation to the relevant doc line, ledger entry, or checker issue
 
 ### Step 6 - Verify and emit manifest
 
 Run (from the controller, preferring MCP):
-- the `docgraph_reindex` MCP tool (CLI fallback: `docgraph reindex`)
-- the `docgraph_check` MCP tool with `strict=true` (CLI fallback: `docgraph check --strict`)
+- the `agentic_docs_reindex` MCP tool (CLI fallback: `agentic-docs reindex`)
+- the `agentic_docs_check` MCP tool with `strict=true` (CLI fallback: `agentic-docs check --strict`)
 - A parsed final issue count for migration-relevant non-error issues:
   `legacy_unverified`, `stale`, `contradiction`, `missing_frontmatter`,
   `missing_section`, and `workflow_config`
@@ -206,7 +206,7 @@ MIGRATION MANIFEST
   Commit:                <sha or "not committed">
 ```
 
-If `docgraph check --strict` fails, stop with the issue list. If targeted
+If `agentic-docs check --strict` fails, stop with the issue list. If targeted
 advisories or warnings remain, report them explicitly as incomplete migration
 work rather than presenting the migration as complete.
 
@@ -220,8 +220,8 @@ phase of the templates & taxonomy design. It reuses this skill's execution
 model end-to-end; only the queue and the edit shape are specific.
 
 **Queue (findings, never a hand-list).** From the controller, call the
-`docgraph_check` or `docgraph_list_issues` MCP tool with
-`types=["missing_section"]` (CLI fallback: `docgraph check --types
+`agentic_docs_check` or `agentic_docs_list_issues` MCP tool with
+`types=["missing_section"]` (CLI fallback: `agentic-docs check --types
 missing_section --json`) and group findings by `path`. Each finding's
 `target` names one missing section, so a doc with three gaps is three queue
 rows. The queue is re-derived from findings at the start of every batch —
@@ -244,16 +244,16 @@ default one batch per kind, smallest debt first. Present each batch to the
 owner as `{path, missing sections, proposed stub text}` and apply only on
 approval. Apply serially in one isolated worktree with the reindex barrier
 between batches (single-writer worktree + index, as above); after each batch
-run the `docgraph_reindex` then `docgraph_check` MCP tools and confirm the
+run the `agentic_docs_reindex` then `agentic_docs_check` MCP tools and confirm the
 `missing_section` count shrank by exactly the batch size and
 `would_block_strict` stayed `false`.
 
 **Lock-in (per-repo, optional).** When a kind's docs are fully conforming,
 the repo MAY set `required_section_live_status_severity = "error"` in
-`docgraph.toml` to lock conformance in — either globally once all kinds
+`agentic-docs.toml` to lock conformance in — either globally once all kinds
 conform, or incrementally by keeping the severity `"error"` and listing the
 still-nonconforming paths in `required_section_exclude` carve-outs, shrinking
-the carve-out list batch by batch. Before committing a flip, run `docgraph
+the carve-out list batch by batch. Before committing a flip, run `agentic-docs
 check --strict` and require `would_block_strict == false`; if the flip would
 block, the debt is not closed — revert the flip, do not widen excludes to
 hide live debt the owner has not seen. Record the flip (or the decision to

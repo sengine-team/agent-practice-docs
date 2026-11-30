@@ -1,4 +1,4 @@
-from docgraph.slug import SlugCounter, github_slug
+from agentic_docs.slug import SlugCounter, github_slug
 
 
 def test_basic_slug():

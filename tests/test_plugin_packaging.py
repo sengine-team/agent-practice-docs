@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 import scripts.validate_plugin_artifacts as validate_plugin_artifacts
-from docgraph.type_defs import JsonObject
+from agentic_docs.type_defs import JsonObject
 from scripts import build_plugin
 from tests.conftest import json_list, json_object, json_string, load_json_object
 
@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PLUGIN_VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"][
     "version"
 ]
-PUBLISHED_PLUGIN_VERSION = "0.13.0"
+PUBLISHED_PLUGIN_VERSION = PLUGIN_VERSION
 SEMANTIC_UVX_FROM = f"agentic-docs[semantic] @ git+https://github.com/sengine-team/agentic-docs@v{PUBLISHED_PLUGIN_VERSION}"
 SEMANTIC_MCP_ARGS = ["--python", "3.13", "--from", SEMANTIC_UVX_FROM, "agentic-docs", "mcp"]
 MCP_STARTUP_TIMEOUT_SEC = 600
@@ -35,7 +35,7 @@ WORKFLOW_SKILLS = (
     "skills/superpowers-adapter/SKILL.md",
     "skills/status-reconciler/SKILL.md",
 )
-ENTRYPOINT_SKILL = "skills/using-docgraph/SKILL.md"
+ENTRYPOINT_SKILL = "skills/using-agentic-docs/SKILL.md"
 
 
 def load_json(path: str) -> JsonObject:
@@ -45,9 +45,9 @@ def load_json(path: str) -> JsonObject:
 def test_codex_plugin_manifest_references_semantic_mcp_and_skills() -> None:
     manifest = load_json(".codex-plugin/plugin.json")
     mcp_servers = json_object(manifest["mcpServers"])
-    server = json_object(mcp_servers["docgraph"])
+    server = json_object(mcp_servers["agentic-docs"])
 
-    assert manifest["name"] == "docgraph"
+    assert manifest["name"] == "agentic-docs"
     assert manifest["version"] == PUBLISHED_PLUGIN_VERSION
     assert manifest["description"]
     assert manifest["skills"] == "./skills/"
@@ -72,17 +72,19 @@ def test_codex_plugin_manifest_references_semantic_mcp_and_skills() -> None:
     assert all(isinstance(prompt, str) and len(prompt) <= 128 for prompt in prompts)
 
 
-def test_docgraph_plugin_includes_using_docgraph_entrypoint_skill() -> None:
+def test_agentic_docs_plugin_includes_using_agentic_docs_entrypoint_skill() -> None:
     skill_path = ROOT / ENTRYPOINT_SKILL
 
     assert skill_path.is_file()
     text = skill_path.read_text(encoding="utf-8")
-    assert "name: using-docgraph" in text
-    assert "Use when starting work in a repo containing DOCGRAPH.md or docgraph.toml" in text
-    assert "Read `DOCGRAPH.md`" in text
+    assert "name: using-agentic-docs" in text
+    assert (
+        "Use when starting work in a repo containing AGENTIC-DOCS.md or agentic-docs.toml" in text
+    )
+    assert "Read `AGENTIC-DOCS.md`" in text
     assert "doc-retirer" in text
     assert "doc-cleanup" in text
-    assert "docgraph check" in text
+    assert "agentic-docs check" in text
 
 
 def test_readme_documents_codex_generated_artifact_install_path() -> None:
@@ -97,9 +99,9 @@ def test_readme_documents_codex_generated_artifact_install_path() -> None:
 def test_claude_plugin_manifest_uses_published_semantic_uvx_target() -> None:
     manifest = load_json(".claude-plugin/plugin.json")
     mcp_servers = json_object(manifest["mcpServers"])
-    server = json_object(mcp_servers["docgraph"])
+    server = json_object(mcp_servers["agentic-docs"])
 
-    assert manifest["name"] == "docgraph"
+    assert manifest["name"] == "agentic-docs"
     assert manifest["version"] == PUBLISHED_PLUGIN_VERSION
     assert manifest["description"]
     assert server["command"] == "uvx"
@@ -111,18 +113,14 @@ def test_claude_plugin_manifest_uses_published_semantic_uvx_target() -> None:
 
 
 @pytest.mark.parametrize(
-    ("ref", "override", "expected"),
+    ("ref", "override"),
     [
-        ("v0.12.0", None, "docgraph-mcp"),
-        ("v0.11.4", None, "docgraph-mcp"),
-        ("v0.13.0", None, "agentic-docs"),
-        ("v0.13.0.dev0", "docgraph", "docgraph"),
-        ("v0.12.0", "docgraph", "docgraph"),
-        ("bd6475aa8d3c411b0ad641027ee4e760d79a2dd5", "docgraph-mcp", "docgraph-mcp"),
+        ("v0.14.0", None),
+        ("v0.14.0.dev0", "agentic-docs"),
     ],
 )
 def test_repo_plugin_selects_distribution_independently_of_url(
-    tmp_path: Path, ref: str, override: str | None, expected: str
+    tmp_path: Path, ref: str, override: str | None
 ) -> None:
     target = tmp_path / "codex-repo"
     repo_url = "https://example.com/renamed"
@@ -136,14 +134,15 @@ def test_repo_plugin_selects_distribution_independently_of_url(
         distribution=override,
         cachebuster=None,
     )
-    manifest = load_json_object(target / "plugins" / "docgraph" / ".codex-plugin/plugin.json")
-    server = json_object(json_object(manifest["mcpServers"])["docgraph"])
+    manifest = load_json_object(target / "plugins" / "agentic-docs" / ".codex-plugin/plugin.json")
+    server = json_object(json_object(manifest["mcpServers"])["agentic-docs"])
     assert server["args"] == [
         "--python",
         "3.13",
         "--from",
-        f"{expected}[semantic] @ git+{repo_url}@{ref}",
-        *([expected] if expected == "docgraph-mcp" else [expected, "mcp"]),
+        f"agentic-docs[semantic] @ git+{repo_url}@{ref}",
+        "agentic-docs",
+        "mcp",
     ]
 
 
@@ -152,8 +151,7 @@ def test_root_claude_marketplace_is_not_repo_root_source() -> None:
 
 
 @pytest.mark.parametrize(
-    ("distribution", "executable", "arguments"),
-    [("docgraph", "docgraph", ["mcp"]), ("docgraph-mcp", "docgraph-mcp", [])],
+    ("distribution", "executable", "arguments"), [("agentic-docs", "agentic-docs", ["mcp"])]
 )
 def test_client_mode_plugin_names_installed_entry_point(
     tmp_path: Path, distribution: str, executable: str, arguments: list[str]
@@ -162,12 +160,12 @@ def test_client_mode_plugin_names_installed_entry_point(
 
     Isolated client containers cannot reach the private repo, and no uv process may
     outlive the launch, so the command must be the absolute path to a `uv tool install`ed
-    `docgraph mcp` entry point rather than a `uvx` invocation.
+    `agentic-docs mcp` entry point rather than a `uvx` invocation.
     """
     tool_bin_dir = tmp_path / "tool-bin"
     tool_bin_dir.mkdir()
     entry_point = tool_bin_dir / executable
-    entry_point.write_text("#!/usr/bin/env sh\necho docgraph\n", encoding="utf-8")
+    entry_point.write_text("#!/usr/bin/env sh\necho agentic-docs\n", encoding="utf-8")
     entry_point.chmod(0o755)
 
     for host in ("codex", "claude"):
@@ -184,19 +182,21 @@ def test_client_mode_plugin_names_installed_entry_point(
             tool_bin_dir=str(tool_bin_dir),
             cachebuster=None,
         )
-        manifest = load_json_object(target / "plugins" / "docgraph" / manifest_dir / "plugin.json")
-        server = json_object(json_object(manifest["mcpServers"])["docgraph"])
+        manifest = load_json_object(
+            target / "plugins" / "agentic-docs" / manifest_dir / "plugin.json"
+        )
+        server = json_object(json_object(manifest["mcpServers"])["agentic-docs"])
         assert server["command"] == str(entry_point)
         assert json_list(server["args"]) == arguments
 
         env = json_object(server["env"])
         assert env == {
-            "DOCGRAPH_EMBED_SOCKET_DIR": "/cache/shared-ai/embed-daemon",
-            "DOCGRAPH_EMBED_SOCKET_ID": "shared-cpu",
-            "DOCGRAPH_EMBED_DEVICE": "cpu",
-            "DOCGRAPH_SEMANTIC_MODE": "daemon",
-            "DOCGRAPH_EMBED_CONNECT_ONLY": "1",
-            "DOCGRAPH_EMBED_CONNECT_WAIT_SEC": "30",
+            "AGENTIC_DOCS_EMBED_SOCKET_DIR": "/cache/shared-ai/embed-daemon",
+            "AGENTIC_DOCS_EMBED_SOCKET_ID": "shared-cpu",
+            "AGENTIC_DOCS_EMBED_DEVICE": "cpu",
+            "AGENTIC_DOCS_SEMANTIC_MODE": "daemon",
+            "AGENTIC_DOCS_EMBED_CONNECT_ONLY": "1",
+            "AGENTIC_DOCS_EMBED_CONNECT_WAIT_SEC": "30",
         }
 
         # No uv process is launched to serve the client-mode MCP server.
@@ -211,7 +211,7 @@ def test_client_mode_plugin_names_installed_entry_point(
 def test_client_mode_gpu_plugin_connects_to_the_gpu_owner(tmp_path: Path, host: str) -> None:
     tool_bin_dir = tmp_path / "tool-bin"
     tool_bin_dir.mkdir()
-    entry_point = tool_bin_dir / "docgraph"
+    entry_point = tool_bin_dir / "agentic-docs"
     entry_point.write_text("#!/usr/bin/env sh\n", encoding="utf-8")
     entry_point.chmod(0o755)
     target = tmp_path / f"{host}-gpu-client"
@@ -229,11 +229,11 @@ def test_client_mode_gpu_plugin_connects_to_the_gpu_owner(tmp_path: Path, host: 
         cachebuster=None,
     )
 
-    manifest = load_json_object(target / "plugins" / "docgraph" / manifest_dir / "plugin.json")
-    server = json_object(json_object(manifest["mcpServers"])["docgraph"])
+    manifest = load_json_object(target / "plugins" / "agentic-docs" / manifest_dir / "plugin.json")
+    server = json_object(json_object(manifest["mcpServers"])["agentic-docs"])
     env = json_object(server["env"])
-    assert env["DOCGRAPH_EMBED_SOCKET_ID"] == "shared-gpu"
-    assert env["DOCGRAPH_EMBED_DEVICE"] == "cuda"
+    assert env["AGENTIC_DOCS_EMBED_SOCKET_ID"] == "shared-gpu"
+    assert env["AGENTIC_DOCS_EMBED_DEVICE"] == "cuda"
 
 
 @pytest.mark.parametrize(
@@ -248,7 +248,7 @@ def test_client_mode_cli_selects_the_requested_daemon(
 ) -> None:
     tool_bin_dir = tmp_path / "tool-bin"
     tool_bin_dir.mkdir()
-    entry_point = tool_bin_dir / "docgraph"
+    entry_point = tool_bin_dir / "agentic-docs"
     entry_point.write_text("#!/usr/bin/env sh\n", encoding="utf-8")
     entry_point.chmod(0o755)
     target = tmp_path / f"claude-client-{client_device}"
@@ -273,11 +273,13 @@ def test_client_mode_cli_selects_the_requested_daemon(
         text=True,
     )
 
-    manifest = load_json_object(target / "plugins" / "docgraph" / ".claude-plugin" / "plugin.json")
-    server = json_object(json_object(manifest["mcpServers"])["docgraph"])
+    manifest = load_json_object(
+        target / "plugins" / "agentic-docs" / ".claude-plugin" / "plugin.json"
+    )
+    server = json_object(json_object(manifest["mcpServers"])["agentic-docs"])
     env = json_object(server["env"])
-    assert env["DOCGRAPH_EMBED_SOCKET_ID"] == socket_id
-    assert env["DOCGRAPH_EMBED_DEVICE"] == device
+    assert env["AGENTIC_DOCS_EMBED_SOCKET_ID"] == socket_id
+    assert env["AGENTIC_DOCS_EMBED_DEVICE"] == device
 
 
 def test_client_mode_rejects_unknown_device_before_replacing_target(tmp_path: Path) -> None:
@@ -307,7 +309,7 @@ def test_client_mode_missing_entry_point_names_the_path_and_install_command(
     empty_bin_dir = tmp_path / "empty-tool-bin"
     empty_bin_dir.mkdir()
 
-    with pytest.raises(ValueError, match=re.escape(str(empty_bin_dir / "docgraph"))) as excinfo:
+    with pytest.raises(ValueError, match=re.escape(str(empty_bin_dir / "agentic-docs"))) as excinfo:
         build_plugin.build_plugin(
             host="claude",
             mode="client",
@@ -327,7 +329,7 @@ def test_local_mode_missing_entry_point_names_the_path_and_install_command(
     empty_bin_dir = tmp_path / "empty-local-bin"
     empty_bin_dir.mkdir()
 
-    with pytest.raises(ValueError, match=re.escape(str(empty_bin_dir / "docgraph"))) as excinfo:
+    with pytest.raises(ValueError, match=re.escape(str(empty_bin_dir / "agentic-docs"))) as excinfo:
         build_plugin.build_plugin(
             host="claude",
             mode="local",
@@ -348,7 +350,7 @@ def test_client_and_local_manifests_never_name_uv_or_uvx(tmp_path: Path, mode: s
     if mode == "client":
         client_tool_bin_dir = tmp_path / "tool-bin"
         client_tool_bin_dir.mkdir()
-        (client_tool_bin_dir / "docgraph").write_text("#!/usr/bin/env sh\n", encoding="utf-8")
+        (client_tool_bin_dir / "agentic-docs").write_text("#!/usr/bin/env sh\n", encoding="utf-8")
         tool_bin_dir = str(client_tool_bin_dir)
 
     target = tmp_path / f"claude-{mode}"
@@ -362,8 +364,10 @@ def test_client_and_local_manifests_never_name_uv_or_uvx(tmp_path: Path, mode: s
         tool_bin_dir=tool_bin_dir,
         cachebuster=None,
     )
-    manifest = load_json_object(target / "plugins" / "docgraph" / ".claude-plugin" / "plugin.json")
-    server = json_object(json_object(manifest["mcpServers"])["docgraph"])
+    manifest = load_json_object(
+        target / "plugins" / "agentic-docs" / ".claude-plugin" / "plugin.json"
+    )
+    server = json_object(json_object(manifest["mcpServers"])["agentic-docs"])
     assert server["command"] not in {"uv", "uvx"}
     assert Path(json_string(server["command"])).is_absolute()
     assert json_list(server["args"]) == ["mcp"]
@@ -382,7 +386,7 @@ def test_plugin_includes_process_docs_referenced_by_skills(tmp_path: Path, mode:
             repo_ref="v0.2.3",
             cachebuster=None,
         )
-        plugin_root = target / "plugins" / "docgraph"
+        plugin_root = target / "plugins" / "agentic-docs"
 
         references = _skill_process_references(plugin_root)
         assert references, f"{host} plugin has no process doc references"
@@ -410,7 +414,7 @@ def test_plugin_includes_process_docs_referenced_by_skills(tmp_path: Path, mode:
 
 
 @pytest.mark.parametrize("mode", ["local", "repo"])
-def test_plugin_copies_using_docgraph_deferred_discovery_contract(
+def test_plugin_copies_using_agentic_docs_deferred_discovery_contract(
     tmp_path: Path, mode: str
 ) -> None:
     """Contract: docs/architecture/mcp-cli-parity.md (deferred tool discovery).
@@ -429,7 +433,7 @@ def test_plugin_copies_using_docgraph_deferred_discovery_contract(
             repo_ref="v0.2.3",
             cachebuster=None,
         )
-        plugin_root = target / "plugins" / "docgraph"
+        plugin_root = target / "plugins" / "agentic-docs"
         raw = (plugin_root / ENTRYPOINT_SKILL).read_text(encoding="utf-8").lower()
         text = " ".join(raw.split())
 
@@ -439,7 +443,7 @@ def test_plugin_copies_using_docgraph_deferred_discovery_contract(
         assert "not evidence" in text
         assert "already visible, call them directly" in text
         assert "search the host's deferred tool catalog" in text
-        assert "fall back to the `docgraph` cli only when discovery" in text
+        assert "fall back to the `agentic-docs` cli only when discovery" in text
         assert "reach for this section only after step 2 of the discovery gate" in text
 
         # Discovery names a capability, not one tool: the Codex execution
@@ -464,7 +468,7 @@ def test_validate_skill_payload_rejects_missing_process_docs(tmp_path: Path) -> 
         capture_output=True,
         text=True,
     )
-    plugin_root = plugin_root / "plugins" / "docgraph"
+    plugin_root = plugin_root / "plugins" / "agentic-docs"
 
     errors: list[str] = []
     validate_plugin_artifacts.validate_skill_payload(plugin_root, errors)
@@ -494,7 +498,7 @@ def test_validate_skill_payload_requires_new_public_skills_and_rejects_spec_reti
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("# Skill\n", encoding="utf-8")
 
-    assert "skills/using-docgraph/SKILL.md" in validate_plugin_artifacts.REQUIRED_SKILL_FILES
+    assert "skills/using-agentic-docs/SKILL.md" in validate_plugin_artifacts.REQUIRED_SKILL_FILES
     assert "skills/doc-cleanup/SKILL.md" in validate_plugin_artifacts.REQUIRED_SKILL_FILES
     assert "skills/doc-retirer/SKILL.md" in validate_plugin_artifacts.REQUIRED_SKILL_FILES
     assert "skills/spec-retirer/SKILL.md" not in validate_plugin_artifacts.REQUIRED_SKILL_FILES
@@ -551,7 +555,7 @@ def test_plugin_bundles_completion_gate_hook(tmp_path: Path, mode: str) -> None:
             repo_ref="v0.2.3",
             cachebuster=None,
         )
-        plugin_root = target / "plugins" / "docgraph"
+        plugin_root = target / "plugins" / "agentic-docs"
 
         assert (plugin_root / "hooks" / "hooks.json").is_file(), (
             f"{host}/{mode} plugin missing hooks/hooks.json"
@@ -576,12 +580,12 @@ def test_codex_completion_gate_hook_command_runs_from_session_cwd(
         cachebuster=None,
     )
     hooks = json.loads(
-        (target / "plugins" / "docgraph" / "hooks" / "hooks.json").read_text(encoding="utf-8")
+        (target / "plugins" / "agentic-docs" / "hooks" / "hooks.json").read_text(encoding="utf-8")
     )
     session_repo = tmp_path / "session-repo"
     session_repo.mkdir()
 
-    plugin_root = target / "plugins" / "docgraph"
+    plugin_root = target / "plugins" / "agentic-docs"
 
     for event in ("SessionStart", "Stop"):
         hook = hooks["hooks"][event][0]["hooks"][0]
@@ -626,7 +630,7 @@ def test_codex_hook_command_carries_no_build_time_absolute_path(tmp_path: Path, 
         cachebuster=None,
     )
     hooks = json.loads(
-        (target / "plugins" / "docgraph" / "hooks" / "hooks.json").read_text(encoding="utf-8")
+        (target / "plugins" / "agentic-docs" / "hooks" / "hooks.json").read_text(encoding="utf-8")
     )
     for event in ("SessionStart", "Stop"):
         command = hooks["hooks"][event][0]["hooks"][0]["command"]
@@ -656,7 +660,7 @@ def test_codex_hook_still_runs_after_the_plugin_tree_moves(tmp_path: Path) -> No
     session_repo.mkdir()
 
     stop_hook = json.loads(
-        (moved / "plugins" / "docgraph" / "hooks" / "hooks.json").read_text(encoding="utf-8")
+        (moved / "plugins" / "agentic-docs" / "hooks" / "hooks.json").read_text(encoding="utf-8")
     )["hooks"]["Stop"][0]["hooks"][0]
     result = subprocess.run(
         stop_hook["command"],
@@ -666,17 +670,17 @@ def test_codex_hook_still_runs_after_the_plugin_tree_moves(tmp_path: Path) -> No
         capture_output=True,
         shell=True,
         check=False,
-        env={**os.environ, "CLAUDE_PLUGIN_ROOT": str(moved / "plugins" / "docgraph")},
+        env={**os.environ, "CLAUDE_PLUGIN_ROOT": str(moved / "plugins" / "agentic-docs")},
     )
     assert result.returncode == 0, result.stderr
 
 
-def test_build_plugin_runs_without_the_docgraph_package_installed(tmp_path: Path) -> None:
+def test_build_plugin_runs_without_the_agentic_docs_package_installed(tmp_path: Path) -> None:
     """The script that builds the distribution must not need it already installed.
 
     The checkout's .venv sits inside the repo and is shared across the same two
-    mount paths, and docgraph is installed into it as an editable pointing at the
-    host path. Inside a container that path does not exist, so `import docgraph`
+    mount paths, and agentic-docs is installed into it as an editable pointing at the
+    host path. Inside a container that path does not exist, so `import agentic_docs`
     fails and the plugin install dies with ModuleNotFoundError before it builds
     anything. Nothing in the builder needs the package at runtime.
     """
@@ -685,8 +689,8 @@ def test_build_plugin_runs_without_the_docgraph_package_installed(tmp_path: Path
     program = "\n".join(
         [
             "import runpy, sys",
-            "sys.modules['docgraph'] = None",
-            "sys.modules['docgraph.type_defs'] = None",
+            "sys.modules['agentic-docs'] = None",
+            "sys.modules['agentic_docs.type_defs'] = None",
             "sys.argv = ['build_plugin.py', '--host', 'codex', '--mode', 'local',"
             f" '--target', {str(target)!r}, '--local-source', {str(ROOT)!r}]",
             f"runpy.run_path({str(script)!r}, run_name='__main__')",
@@ -699,7 +703,7 @@ def test_build_plugin_runs_without_the_docgraph_package_installed(tmp_path: Path
         check=False,
     )
     assert result.returncode == 0, result.stderr
-    assert (target / "plugins" / "docgraph" / "hooks" / "hooks.json").is_file()
+    assert (target / "plugins" / "agentic-docs" / "hooks" / "hooks.json").is_file()
 
 
 def _skill_process_references(plugin_root: Path) -> set[str]:

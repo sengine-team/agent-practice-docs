@@ -1,6 +1,6 @@
 ---
 Status: active
-Owner: docgraph
+Owner: agentic-docs
 Created: 2026-11-24
 Last verified: 2026-11-24
 Kind: plan
@@ -24,7 +24,7 @@ Disposition: Build plan for the writing checker engine; executing on branch writ
 - **Search terms:** writing check, prepare, verify-edit, link-commits, inbound
   links, linked heading, offered link, writing engine port
 - **Relates to:** [writing checker engine design](../specs/2026-11-24-writing-checker-engine.md)
-- **Evidence:** `src/docgraph/writing/`, `src/docgraph/cli.py`, `src/docgraph/server.py`;
+- **Evidence:** `src/agentic_docs/writing/`, `src/agentic_docs/cli.py`, `src/agentic_docs/server.py`;
   checker scripts on agent-plugins branch `writing-checker` at commit `a83097f`
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development
@@ -37,7 +37,7 @@ wins, then this plan.
 
 ## Goal
 
-Port the writing-docs prose checker into docgraph as `docgraph writing check`, `prepare`,
+Port the writing-docs prose checker into agentic-docs as `agentic-docs writing check`, `prepare`,
 `verify-edit` and `link-commits`. Linked headings are frozen on every surface. Paths that
 resolve get offered links. The existing `writing verify` gate warns on a renamed linked
 heading.
@@ -46,7 +46,7 @@ heading.
 
 The build runs in two phases.
 
-Tasks 1 and 2 port the checker faithfully into `src/docgraph/writing/` and port its
+Tasks 1 and 2 port the checker faithfully into `src/agentic_docs/writing/` and port its
 module-level tests. No behavior changes in that phase. The checker's own test suite is the
 proof that the port is faithful.
 
@@ -63,7 +63,7 @@ Task 8 updates the docs.
 The engine reads the working tree fresh on every call and never reads the stored index
 database. The session folder's internal `scan.json` keeps the checker's current internal shape,
 so the brief and link code port unchanged. The public `check` payload, schema
-`docgraph.writing.check/1`, is built from it by one function in `payload.py`. The CLI and MCP
+`agentic_docs.writing.check/1`, is built from it by one function in `payload.py`. The CLI and MCP
 both call that function.
 
 ## Tech Stack
@@ -87,7 +87,7 @@ both call that function.
   print a rule key such as `long-sentence` there. JSON keeps the key in `rule` and adds
   `rule_name`.
 - Untracked files: they resolve and get no offered link. The rule lives in exactly one
-  setting, `OFFER_LINKS_TO_UNTRACKED: Final = False` in `src/docgraph/writing/resolve.py`.
+  setting, `OFFER_LINKS_TO_UNTRACKED: Final = False` in `src/agentic_docs/writing/resolve.py`.
 - `writing verify` reports a renamed linked heading as a warning. Its exit code and `ok` stay
   as they are today.
 - The existing `writing verify` and `standard` commands keep their current output fields. New
@@ -118,18 +118,18 @@ both call that function.
 ## Task 1 — Port the scan engine without changing behavior
 
 **Files:**
-- created: `src/docgraph/writing/scope.py` from `prose_scope.py`
-- created: `src/docgraph/writing/rules.py` from `prose_rules.py`
-- created: `src/docgraph/writing/known_names.py` from `prose_known.py`
-- created: `src/docgraph/writing/git_refs.py` from `prose_git_refs.py`
-- created: `src/docgraph/writing/git_links.py` from `prose_git.py`
-- created: `src/docgraph/writing/definitions.py` from `prose_definitions.py`
-- created: `src/docgraph/writing/anchors.py` from `prose_anchors.py`. This is temporary; Task 3
+- created: `src/agentic_docs/writing/scope.py` from `prose_scope.py`
+- created: `src/agentic_docs/writing/rules.py` from `prose_rules.py`
+- created: `src/agentic_docs/writing/known_names.py` from `prose_known.py`
+- created: `src/agentic_docs/writing/git_refs.py` from `prose_git_refs.py`
+- created: `src/agentic_docs/writing/git_links.py` from `prose_git.py`
+- created: `src/agentic_docs/writing/definitions.py` from `prose_definitions.py`
+- created: `src/agentic_docs/writing/anchors.py` from `prose_anchors.py`. This is temporary; Task 3
   replaces it with `inbound.py`.
-- created: `src/docgraph/writing/paths.py` from `prose_paths.py`. This is temporary; Task 4
+- created: `src/agentic_docs/writing/paths.py` from `prose_paths.py`. This is temporary; Task 4
   replaces it with `resolve.py`.
-- created: `src/docgraph/writing/check.py` from `prose_report.py`
-- modified: `src/docgraph/type_defs.py`, to add `is_list`, `is_integer` and `records` if missing
+- created: `src/agentic_docs/writing/check.py` from `prose_report.py`
+- modified: `src/agentic_docs/type_defs.py`, to add `is_list`, `is_integer` and `records` if missing
 - created: `tests/writing_engine_support.py`, the shared test helpers
 - created: `tests/test_writing_engine_scope.py`, `test_writing_engine_scan.py`,
   `test_writing_engine_references.py`, `test_writing_engine_definitions.py`,
@@ -138,7 +138,7 @@ both call that function.
 **Interfaces:**
 - in: nothing from other tasks.
 - out:
-  - `docgraph.writing.check.scan_document(file: Path, source: bytes, contract: Path | None, options: CheckOptions) -> ScanResult`
+  - `agentic_docs.writing.check.scan_document(file: Path, source: bytes, contract: Path | None, options: CheckOptions) -> ScanResult`
   - `CheckOptions`, a frozen dataclass with these fields:
     - `repo: Path | None = None`
     - `reference_sources: tuple[Path, ...] = ()`
@@ -158,7 +158,7 @@ both call that function.
 
 **Steps:**
 - [x] Copy each script to its module. Replace `from prose_x import` with
-  `from docgraph.writing.x import`. Replace `prose_types` helpers with `docgraph.type_defs`.
+  `from agentic_docs.writing.x import`. Replace `prose_types` helpers with `agentic_docs.type_defs`.
   Change nothing else in behavior.
 - [x] Replace `scan_document`'s keyword arguments with `CheckOptions`. Type `paths` with
   `PathResolver`.
@@ -174,11 +174,11 @@ both call that function.
 ## Task 2 — Port the session engine without changing behavior
 
 **Files:**
-- created: `src/docgraph/writing/session.py` from `prose_session.py`, without the brief code
-- created: `src/docgraph/writing/brief.py` from `prose_brief.py`
-- created: `src/docgraph/writing/links.py` from `prose_links.py`
-- created: `src/docgraph/writing/integrity.py` from `prose_integrity.py`
-- created: `src/docgraph/writing/transfer.py` from `prose_transfer.py`
+- created: `src/agentic_docs/writing/session.py` from `prose_session.py`, without the brief code
+- created: `src/agentic_docs/writing/brief.py` from `prose_brief.py`
+- created: `src/agentic_docs/writing/links.py` from `prose_links.py`
+- created: `src/agentic_docs/writing/integrity.py` from `prose_integrity.py`
+- created: `src/agentic_docs/writing/transfer.py` from `prose_transfer.py`
 - created: `tests/test_writing_engine_session.py`, `test_writing_engine_integrity.py` and
   `test_writing_engine_workflow.py`
 
@@ -217,9 +217,9 @@ both call that function.
 ## Task 3 — Inbound links and linked headings
 
 **Files:**
-- created: `src/docgraph/writing/inbound.py`, which replaces `anchors.py`; delete `anchors.py`
-- modified: `src/docgraph/writing/standard.py`, at `compute_frozen_regions`
-- modified: `src/docgraph/writing/check.py` and `session.py`, to drop `reference_sources` and
+- created: `src/agentic_docs/writing/inbound.py`, which replaces `anchors.py`; delete `anchors.py`
+- modified: `src/agentic_docs/writing/standard.py`, at `compute_frozen_regions`
+- modified: `src/agentic_docs/writing/check.py` and `session.py`, to drop `reference_sources` and
   `frozen_regions` and use `inbound.py` and `compute_frozen_regions` directly
 - modified: the ported tests that passed `--frozen-regions` or `--reference-source`
 - created: `tests/test_writing_engine_inbound.py`
@@ -271,14 +271,14 @@ both call that function.
 - [x] Implement `inbound.py`. In Git mode, list the files with
   `git ls-files -z --cached --others --exclude-standard`, keeping names ending `.md` or
   `.markdown` in any case. In `fs` mode, walk the repo root and skip `.git`. Read reference
-  sources with `docgraph.references.discover_reference_sources` and
+  sources with `agentic_docs.references.discover_reference_sources` and
   `scan_reference_source`, using the config's `reference_include` and `reference_exclude`. Note
   that `reference_include` has non-empty defaults in `config.py`.
 - [x] Wire `check.py`, `session.py` and `verify` to it. `verify` compares the `InboundLinks` it
   records in `contract.json` against a fresh call, as the branch does today.
 - [x] Add `scripts/writing_slug_parity.py`. It runs `inbound.heading_slugs` and
   `parse_markdown(...).headings` over every Markdown file Git lists in a repo, and prints each
-  heading where the slugs differ as `path:line<TAB>checker-slug<TAB>docgraph-slug`. Run it on
+  heading where the slugs differ as `path:line<TAB>checker-slug<TAB>agentic-docs-slug`. Run it on
   this repo, and save the output in the commit message.
 - [x] Run the task tests and the ported tests. Expected: all pass.
 - [x] Run the task gate, then commit: `feat(writing): freeze linked headings from every repo link source`.
@@ -286,7 +286,7 @@ both call that function.
 ## Task 4 — Path resolution and offered links
 
 **Files:**
-- created: `src/docgraph/writing/resolve.py`, which replaces `paths.py`; delete `paths.py`
+- created: `src/agentic_docs/writing/resolve.py`, which replaces `paths.py`; delete `paths.py`
 - modified: `check.py`, `links.py`, `brief.py` and `session.py`
 - created: `tests/test_writing_engine_resolve.py`
 
@@ -342,8 +342,8 @@ both call that function.
 ## Task 5 — Public `check` payload, CLI and MCP tool
 
 **Files:**
-- modified: `src/docgraph/writing/payload.py`, `src/docgraph/cli.py` and `src/docgraph/server.py`
-- modified: `src/docgraph/writing/check.py`, for text and Markdown rendering moved from
+- modified: `src/agentic_docs/writing/payload.py`, `src/agentic_docs/cli.py` and `src/agentic_docs/server.py`
+- modified: `src/agentic_docs/writing/check.py`, for text and Markdown rendering moved from
   `check_prose.py`
 - created: `tests/test_writing_engine_check_cli.py`
 
@@ -352,20 +352,20 @@ both call that function.
 - out:
   - `payload.RULE_NAMES: Mapping[str, str]`, which maps each rule key to its plain name
   - `payload.check_payload(file: Path, repo: Path | None, result: ScanResult, coverage_issues: Sequence[str]) -> JsonObject`,
-    with exactly the `docgraph.writing.check/1` shape in the spec
+    with exactly the `agentic_docs.writing.check/1` shape in the spec
   - `payload.run_check(file: Path, repo: Path | None, options: CheckOptions) -> JsonObject`.
     It reads the file and runs the scan. When the repo is unreadable, it falls back to a
     document-only scan with `coverage: "partial"`.
-  - CLI: `docgraph writing check FILE [--repo] [--format text|json|markdown] [--profile]
+  - CLI: `agentic-docs writing check FILE [--repo] [--format text|json|markdown] [--profile]
     [--definition-source ...] [--git-repo] [--commit-url-template] [--compare-url-template]`.
     It exits 0, or 2 with one sentence on stderr.
-  - MCP: `docgraph_writing_check(file: str, repo: str | None = None, profile: str | None = None, git_repo: str | None = None) -> McpObject`.
+  - MCP: `agentic_docs_writing_check(file: str, repo: str | None = None, profile: str | None = None, git_repo: str | None = None) -> McpObject`.
     `file` must pass `validate_repo_relative_path` and `validate_source_path`.
 
 **Steps:**
 - [x] Write the failing tests:
   - `test_check_json_matches_schema`, which asserts the top-level keys and
-    `schema == "docgraph.writing.check/1"`
+    `schema == "agentic_docs.writing.check/1"`
   - `test_check_text_has_no_rule_keys`, which asserts that no `RULE_NAMES` key appears in the
     text or Markdown output and that the plain names do
   - `test_check_off_repo_is_partial`
@@ -379,30 +379,30 @@ both call that function.
 - [x] Implement the payload, the CLI command and the MCP tool, so that both call
   `payload.run_check`.
 - [x] Run the tests and the task gate. Time
-  `uv run docgraph writing check DOCGRAPH.md --format json` on a warm second run in this repo,
+  `uv run agentic-docs writing check AGENTIC-DOCS.md --format json` on a warm second run in this repo,
   and put the time in the commit message.
-- [x] Commit: `feat(writing): add docgraph writing check on the CLI and MCP`.
+- [x] Commit: `feat(writing): add agentic-docs writing check on the CLI and MCP`.
 
 ## Task 6 — Session CLI: `prepare`, `verify-edit` and `link-commits`
 
 **Files:**
-- modified: `src/docgraph/cli.py` and `src/docgraph/writing/session.py`
+- modified: `src/agentic_docs/cli.py` and `src/agentic_docs/writing/session.py`
 - created: `tests/test_writing_engine_session_cli.py`
 
 **Interfaces:**
 - in: `session.prepare`, `session.verify`, `PrepareOptions` and `git_links.preview_links`.
 - out:
-  - CLI `docgraph writing prepare FILE --session DIR [--repo] [--json] [--editable-lines START:END]
+  - CLI `agentic-docs writing prepare FILE --session DIR [--repo] [--json] [--editable-lines START:END]
     [--protect-lines START:END:KEY ...] [--profile] [--definition-source ...] [--git-repo]
     [--commit-url-template] [--compare-url-template]`. With `--json`, it prints the
-    `docgraph.writing.session/1` object; without it, the same fields as `key: value` lines.
-  - CLI `docgraph writing verify-edit SESSION --session-sha256 HEX [--apply] [--json]`. With
-    `--json`, it prints `docgraph.writing.verify-edit/1`.
-  - CLI `docgraph writing link-commits FILE --git-repo PATH --commit-url-template URL
+    `agentic_docs.writing.session/1` object; without it, the same fields as `key: value` lines.
+  - CLI `agentic-docs writing verify-edit SESSION --session-sha256 HEX [--apply] [--json]`. With
+    `--json`, it prints `agentic_docs.writing.verify-edit/1`.
+  - CLI `agentic-docs writing link-commits FILE --git-repo PATH --commit-url-template URL
     [--compare-url-template URL] [--repo PATH]`, which writes the preview bytes to stdout.
-  - The manifest is `"schema": 2`, with `"docgraph_version"` set to `docgraph.__version__`
+  - The manifest is `"schema": 2`, with `"agentic_docs_version"` set to `agentic_docs.__version__`
     or the package metadata version. `verify` refuses `schema: 1` with the message
-    "This session was written by the old writing-docs checker. Run docgraph writing prepare again."
+    "This session was written by the old writing-docs checker. Run agentic-docs writing prepare again."
   - The exit codes follow the table in the spec.
 
 **Steps:**
@@ -431,11 +431,11 @@ both call that function.
 ## Task 7 — Freeze surfaces, the `writing verify` warning, and the engine field
 
 **Files:**
-- modified: `src/docgraph/cli.py`, for `writing frozen-regions`, `writing verify` and
+- modified: `src/agentic_docs/cli.py`, for `writing frozen-regions`, `writing verify` and
   `writing standard`
-- modified: `src/docgraph/server.py`, for `docgraph_writing_frozen_regions`, the
-  `docgraph://writing/frozen-regions` resource and `docgraph_writing_standard`
-- modified: `src/docgraph/writing/payload.py`
+- modified: `src/agentic_docs/server.py`, for `agentic_docs_writing_frozen_regions`, the
+  `agentic-docs://writing/frozen-regions` resource and `agentic_docs_writing_standard`
+- modified: `src/agentic_docs/writing/payload.py`
 - modified: `tests/test_cli_writing.py` and `tests/test_server_writing.py`
 
 **Interfaces:**
@@ -484,12 +484,12 @@ both call that function.
 
 **Interfaces:**
 - in: the shipped behavior of Tasks 1 to 7.
-- out: the docs, with `docgraph check --strict` passing and no new `dangling` issues.
+- out: the docs, with `agentic-docs check --strict` passing and no new `dangling` issues.
 
 **Steps:**
 - [x] Write each document from the shipped code, not from the spec. Each issue report gives a
   failing example input.
-- [x] Run `docgraph reindex` and `docgraph check --strict`. Expected: no errors.
+- [x] Run `agentic-docs reindex` and `agentic-docs check --strict`. Expected: no errors.
 - [x] Commit: `docs(writing): document the writing checker engine`.
 
 ## After the tasks
@@ -498,5 +498,5 @@ The controller runs these steps, not a task implementer:
 
 1. A whole-branch review.
 2. The measurement in the spec's Testing section, against the dev build with
-   `uv run docgraph`.
+   `uv run agentic-docs`.
 3. The build report at `/mnt/scratch/morning-2026-11-24/writing-engine/build-report.md`.

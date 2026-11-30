@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from docgraph.writing.integrity import LiteralChanges
+from agentic_docs.writing.integrity import LiteralChanges
 from tests.writing_engine_support import compare_documents, contract_for
 
 if TYPE_CHECKING:

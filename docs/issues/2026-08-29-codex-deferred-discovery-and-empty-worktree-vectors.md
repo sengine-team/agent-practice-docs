@@ -7,7 +7,7 @@ Kind: issue
 Level: I1
 ---
 
-# Codex agents miss deferred docgraph tools, and worktree semantic indexing never commits a vector
+# Codex agents miss deferred agentic-docs tools, and worktree semantic indexing never commits a vector
 
 ## Agent Index
 
@@ -17,20 +17,20 @@ Level: I1
 - **Last verified:** 2026-08-29
 - **Resolution:** Open
 - **Severity:** High — agents silently leave the required MCP path, and one failed embed either strands a worktree at zero vectors or deletes the vectors of the documents it just edited
-- **Affected version:** docgraph 0.9.6; plugin build `0.9.6+client.20260827T210855.1787864935387586994.c1a8ee7`
-- **Read when:** debugging missing docgraph MCP tools, unwanted CLI fallback, a lexical-only worktree index, `vector_count: 0`, or a semantic daemon that reports ready and then times out
-- **Search terms:** ALL_TOOLS, tool_search, deferred MCP discovery, docgraph_search, embeddings_available false, vector_count zero, embedding daemon is not responding, timed out, CLIENT_REQUEST_TIMEOUT_SEC, EMBED_LOADER_WAIT_SEC, worktree index, lost vectors after edit
+- **Affected version:** agentic-docs 0.9.6; plugin build `0.9.6+client.20260827T210855.1787864935387586994.c1a8ee7`
+- **Read when:** debugging missing agentic-docs MCP tools, unwanted CLI fallback, a lexical-only worktree index, `vector_count: 0`, or a semantic daemon that reports ready and then times out
+- **Search terms:** ALL_TOOLS, tool_search, deferred MCP discovery, agentic_docs_search, embeddings_available false, vector_count zero, embedding daemon is not responding, timed out, CLIENT_REQUEST_TIMEOUT_SEC, EMBED_LOADER_WAIT_SEC, worktree index, lost vectors after edit
 - **Relates to:** [retrieval & semantic stack](../architecture/retrieval-semantic.md); [MCP/CLI parity](../architecture/mcp-cli-parity.md); [current state](../context/current-state.md)
 
 ## Summary
 
-Two independent defects make docgraph retrieval unreliable, and each one hides the other. The
-`using-docgraph` skill tells a Codex agent to find deferred MCP tools by running `tool_search`. The
+Two independent defects make agentic-docs retrieval unreliable, and each one hides the other. The
+`using-agentic-docs` skill tells a Codex agent to find deferred MCP tools by running `tool_search`. The
 observed Codex host has no such tool, so the agent concludes MCP is unavailable and falls back to the
 CLI.
 
 When an agent instead discovers the tools correctly, semantic search fails anyway. A fresh worktree
-holds a healthy lexical graph of 632 nodes and 3,369 edges, but zero vectors. Every `docgraph_search`
+holds a healthy lexical graph of 632 nodes and 3,369 edges, but zero vectors. Every `agentic_docs_search`
 call times out during document embedding, even though the shared daemon reports ready on `cuda:0`.
 
 The reported symptom was first blamed on oversized embedding batches. Source inspection rules that
@@ -43,15 +43,15 @@ doomed work.
 
 ## Impact
 
-- Agents ignore the repository's MCP-first rule even when all 28 docgraph MCP tools are reachable.
+- Agents ignore the repository's MCP-first rule even when all 28 agentic-docs MCP tools are reachable.
   The mistake repeats across sessions because the skill names a mechanism the host does not provide.
 - A worktree whose first semantic index build times out never recovers on its own. It stays lexical
   indefinitely, so new and semantically related documents are not found.
-- On a repository that never sets `DOCGRAPH_SEMANTIC_MODE`, which is the default, the same failure
+- On a repository that never sets `AGENTIC_DOCS_SEMANTIC_MODE`, which is the default, the same failure
   destroys coverage that already existed. The index build deletes the vectors of every edited
   document before it embeds, so a failed embed leaves those documents with no vectors at all. A
   healthy index degrades on an ordinary edit, not only on a first build.
-- Nothing in the output says retrieval degraded. `docgraph_search` returns no backend label, so a
+- Nothing in the output says retrieval degraded. `agentic_docs_search` returns no backend label, so a
   lexical result from a hybrid-configured repo is indistinguishable from a healthy one.
 - `embeddings_available: false` with `vector_count: 0` cannot tell a reader whether vectors were
   never built, whether the build failed, or whether the daemon failed after reporting ready.
@@ -64,39 +64,39 @@ Reporting workspace: /workspaces/agentic-docs-maintainer (Codex)
 Worktree under test: /workspaces/agentic-docs-maintainer/.claude/worktrees/sdd-pd-notes
 Branch: sdd/pd-editions-notes
 Commit: cfd637090fed10b04a53821f89b00b74a5637aa7
-Plugin: docgraph 0.9.6+client.20260827T210855.1787864935387586994.c1a8ee7
-MCP command: /home/local-contributor/.local/bin/docgraph-mcp
+Plugin: agentic-docs 0.9.6+client.20260827T210855.1787864935387586994.c1a8ee7
+MCP command: /home/local-contributor/.local/bin/agentic-docs-mcp
 Semantic mode: daemon; connect_only: true; device policy: auto
 Shared socket directory: /cache/shared-ai/embed-daemon
 Observed device: cuda:0
 
-Source inspected: docgraph-mcp @ 0.9.6 (tag v0.9.6), this repository
+Source inspected: agentic-docs-mcp @ 0.9.6 (tag v0.9.6), this repository
 ```
 
-The reporting repository leaves `semantic = true` commented out in its `docgraph.toml`; the plugin
-supplies daemon settings through the MCP environment. `docgraph_status` there reports
+The reporting repository leaves `semantic = true` commented out in its `agentic-docs.toml`; the plugin
+supplies daemon settings through the MCP environment. `agentic_docs_status` there reports
 `semantic_search_configured: true`, `semantic_search_backend: "hybrid"`, and
 `semantic_mode: "daemon"`.
 
 ## Evidence
 
-### 1. The Codex host exposes every docgraph tool, but not the tool the skill names
+### 1. The Codex host exposes every agentic-docs tool, but not the tool the skill names
 
-Inside the Codex execution wrapper, the deferred catalog held all 28 docgraph tools:
+Inside the Codex execution wrapper, the deferred catalog held all 28 agentic-docs tools:
 
 ```javascript
-ALL_TOOLS.filter((tool) => tool.name.startsWith("mcp__docgraph__"))
+ALL_TOOLS.filter((tool) => tool.name.startsWith("mcp__agentic_docs__"))
 ```
 
 ```text
 count: 28
 includes:
-  mcp__docgraph__docgraph_search
-  mcp__docgraph__docgraph_show
-  mcp__docgraph__docgraph_neighbors
-  mcp__docgraph__docgraph_status
-  mcp__docgraph__docgraph_reindex
-  mcp__docgraph__docgraph_writing_frozen_regions
+  mcp__agentic_docs__agentic_docs_search
+  mcp__agentic_docs__agentic_docs_show
+  mcp__agentic_docs__agentic_docs_neighbors
+  mcp__agentic_docs__agentic_docs_status
+  mcp__agentic_docs__agentic_docs_reindex
+  mcp__agentic_docs__agentic_docs_writing_frozen_regions
 ```
 
 The same host exposed nothing matching the name the skill tells the agent to run:
@@ -114,11 +114,11 @@ catalog was only deferred loading, which is exactly the case the discovery gate 
 
 ### 2. The shipped skill hard-codes the wrong discovery name
 
-`skills/using-docgraph/SKILL.md:33` instructs:
+`skills/using-agentic-docs/SKILL.md:33` instructs:
 
 ```text
 If none are visible, search the host's deferred tool catalog for
-`docgraph`: run `tool_search` on Codex, `ToolSearch` on Claude.
+`agentic-docs`: run `tool_search` on Codex, `ToolSearch` on Claude.
 ```
 
 The name recurs at `SKILL.md:98` and `SKILL.md:107`, and two tests pin it:
@@ -128,7 +128,7 @@ forbids.
 
 ### 3. The worktree is indexed lexically and holds no vectors
 
-`docgraph_status` against the worktree returned:
+`agentic_docs_status` against the worktree returned:
 
 ```json
 {
@@ -153,7 +153,7 @@ Only the semantic index is missing. The lexical graph is complete.
 
 ### 4. The daemon reports ready, then the next search times out
 
-`docgraph_semantic_daemon_ensure(timeout_sec=45)` returned a fully loaded model:
+`agentic_docs_semantic_daemon_ensure(timeout_sec=45)` returned a fully loaded model:
 
 ```json
 {
@@ -168,14 +168,14 @@ Only the semantic index is missing. The lexical graph is complete.
 }
 ```
 
-The next `docgraph_search` failed:
+The next `agentic_docs_search` failed:
 
 ```text
-Error executing tool docgraph_search: semantic daemon request failed during
+Error executing tool agentic_docs_search: semantic daemon request failed during
 document embedding: embedding daemon is not responding: timed out
 ```
 
-A later `docgraph_status` kept the lexical counts and added the error:
+A later `agentic_docs_status` kept the lexical counts and added the error:
 
 ```json
 {
@@ -191,7 +191,7 @@ Readiness does not predict that an embedding request will finish.
 
 ### 5. Oversized batches are already ruled out at 0.9.6
 
-`_document_request_batches` at `src/docgraph/embed_daemon.py:657` splits a document request into
+`_document_request_batches` at `src/agentic_docs/embed_daemon.py:657` splits a document request into
 frames that each encode below `MAX_REQUEST_BYTES = 1_048_576` (`embed_daemon.py:44`). It raises a
 distinct `DaemonRequestTooLargeError` naming the offending index when one document alone cannot fit.
 That batching landed in `e8e6883`, before the 0.9.6 tag. An oversized frame would surface that error,
@@ -200,7 +200,7 @@ version.
 
 ### 6. The client gives up ten times sooner than the server is willing to block
 
-Two constants in `src/docgraph/embed_daemon.py` disagree by an order of magnitude:
+Two constants in `src/agentic_docs/embed_daemon.py` disagree by an order of magnitude:
 
 ```python
 CLIENT_REQUEST_TIMEOUT_SEC = 30.0   # line 38
@@ -225,7 +225,7 @@ The unit of persistence is the whole corpus, not each batch. `request_document_e
 accumulates results in a local `completed` list and returns them only after every batch succeeds
 (`embed_daemon.py:701`); the `DaemonBusyError` raised at line 734 discards that list before it reaches
 the caller. Upstream, `hybrid._index_locked` gathers the missing chunks for the entire corpus into one
-`texts_to_embed` list and makes a single call at `src/docgraph/hybrid.py:219`. Vector rows are written
+`texts_to_embed` list and makes a single call at `src/agentic_docs/hybrid.py:219`. Vector rows are written
 only when that one call returns.
 
 A 632-node worktree must therefore embed everything inside one 30-second client budget, or keep
@@ -235,12 +235,12 @@ indefinitely. Step 8 shows the same write path can also remove coverage that alr
 ### 8. Outside daemon mode, a failed embed deletes vectors that already existed
 
 The incremental branch of `_index_locked` deletes before it writes. For every document whose chunks
-changed, it removes the matching `chunks_vec` and `chunk_meta` rows at `src/docgraph/hybrid.py:251`
+changed, it removes the matching `chunks_vec` and `chunk_meta` rows at `src/agentic_docs/hybrid.py:251`
 and `hybrid.py:252`. It inserts replacements only when the embed call returned vectors
 (`hybrid.py:276`). Whether a failure reaches those deletes depends on one environment variable:
 
-- With `DOCGRAPH_SEMANTIC_MODE=daemon`, as in the environment reported here, `_handle_daemon_failure`
-  raises `SemanticDaemonError` (`src/docgraph/embed.py:366`). The exception escapes the embed call at
+- With `AGENTIC_DOCS_SEMANTIC_MODE=daemon`, as in the environment reported here, `_handle_daemon_failure`
+  raises `SemanticDaemonError` (`src/agentic_docs/embed.py:366`). The exception escapes the embed call at
   `hybrid.py:219`, so the deletes never run and the stored index survives intact.
 - With the variable unset, the same failure is recorded and swallowed. `vecs` is set to `None`
   (`hybrid.py:230`), the deletes run anyway, and nothing replaces them.
@@ -260,7 +260,7 @@ needs its own regression test.
 
 ### 9. Status derives availability from disk alone, so it cannot name the failure
 
-`read_semantic_index_health` in `src/docgraph/db_health.py` returns the unavailable sentinel whenever
+`read_semantic_index_health` in `src/agentic_docs/db_health.py` returns the unavailable sentinel whenever
 `vector_count == 0` (line 36). `embeddings_available: false` therefore means only "no vectors on
 disk". It says nothing about whether a build was attempted, whether the daemon answered, or whether
 the model matched. The reported `semantic_error: null` in step 3 and the populated one in step 4 come
@@ -290,8 +290,8 @@ from a separate marker file, so the two fields can disagree about the same workt
 ## Defects to fix
 
 1. **Codex deferred discovery names a tool that does not exist.** (Primary for the discovery half.)
-   Replace the `tool_search` instruction in `using-docgraph` with each host's real mechanism,
-   including filtering `ALL_TOOLS` for `mcp__docgraph__*` on Codex, and update the two tests that pin
+   Replace the `tool_search` instruction in `using-agentic-docs` with each host's real mechanism,
+   including filtering `ALL_TOOLS` for `mcp__agentic_docs__*` on Codex, and update the two tests that pin
    the old string.
 2. **The client request timeout ignores how much work the request carries.** (Primary for the
    embedding half.) Scale the per-request budget to the batch, and keep it at least as large as the
@@ -302,11 +302,11 @@ from a separate marker file, so the two fields can disagree about the same workt
    hand, so a failed embed can never leave an already-indexed document with no vectors.
 4. **A failed embedding leaves no bounded retry state.** After a failure, the next attempt must not
    re-queue the identical full-corpus batch with the identical budget.
-5. **Search results carry no backend label.** `docgraph_search` returns rows with no indication of
+5. **Search results carry no backend label.** `agentic_docs_search` returns rows with no indication of
    the backend used, the configured backend, vector coverage, or the current semantic error. A
    hybrid-configured query must either report that it served hybrid results or report an explicit
    degradation.
-6. **Daemon readiness is not proof of usable embedding.** `docgraph_semantic_daemon_ensure` reports
+6. **Daemon readiness is not proof of usable embedding.** `agentic_docs_semantic_daemon_ensure` reports
    socket state and model residency only. Add a small end-to-end embedding probe, or state plainly
    that readiness does not cover throughput.
 7. **Status cannot distinguish never-built from failed.** Report the attempted build, its outcome,
@@ -321,29 +321,29 @@ from a separate marker file, so the two fields can disagree about the same workt
 3. Add a regression that embeds more than 1 MiB of missing text through several batches and asserts
    that a failure part-way leaves the earlier batches committed.
 4. Add a regression for the unpinned path in step 8. With semantic enabled and
-   `DOCGRAPH_SEMANTIC_MODE` unset, a failing embed during an incremental build must leave the
+   `AGENTIC_DOCS_SEMANTIC_MODE` unset, a failing embed during an incremental build must leave the
    previously stored vectors of the edited documents in place.
 5. Add a worktree regression: lexical indexing completes, semantic coverage reaches a nonzero vector
    count, and a semantic query succeeds with no manual daemon repair.
-6. Update the Codex branch of `using-docgraph` with an `ALL_TOOLS` example, and exercise the packaged
-   skill in a session where the docgraph schemas are deferred.
+6. Update the Codex branch of `using-agentic-docs` with an `ALL_TOOLS` example, and exercise the packaged
+   skill in a session where the agentic-docs schemas are deferred.
 7. Add an MCP-use diagnostic reporting `visible`, `deferred`, `disconnected`, or `call_failed`, so a
    CLI fallback has to name the state that caused it.
 
 ## What is NOT broken (to scope the fix)
 
-- The docgraph MCP server registers correctly, and all 28 tools reach the deferred catalog.
+- The agentic-docs MCP server registers correctly, and all 28 tools reach the deferred catalog.
 - Document request batching is bounded under the 1 MiB socket cap and has been since `e8e6883`.
 - The worktree path resolves correctly and its lexical index is complete at 632 nodes and 3,369
   edges.
 - The shared daemon socket exists, accepts connections, and loads the model onto `cuda:0`.
-- `docgraph_neighbors`, `docgraph_show`, and `docgraph_check` need no embedding and stay usable.
+- `agentic_docs_neighbors`, `agentic_docs_show`, and `agentic_docs_check` need no embedding and stay usable.
 - The `agentic-docs-maintainer` report cited a `docs/PROBLEMS.md` entry that has no counterpart here; that
   pointer belongs to the reporting repository, not to this one.
 
 ## Acceptance criteria
 
-- A fresh Codex session discovers deferred docgraph MCP tools without depending on a `tool_search`
+- A fresh Codex session discovers deferred agentic-docs MCP tools without depending on a `tool_search`
   tool, and the skill states the exact mechanism for each supported host.
 - A fresh worktree reaches nonzero semantic vector coverage with no manual CLI fallback.
 - More than 1 MiB of missing document text indexes through bounded requests, and a failure part-way
@@ -351,7 +351,7 @@ from a separate marker file, so the two fields can disagree about the same workt
 - No index build reduces a document's stored vector coverage. A failed embed leaves the document's
   existing vectors exactly as they were, in every semantic mode.
 - No client request abandons a daemon that is still inside its own wait budget for that request.
-- `docgraph_semantic_daemon_ensure` is followed by a successful small embedding probe, or it reports
+- `agentic_docs_semantic_daemon_ensure` is followed by a successful small embedding probe, or it reports
   that embeddings are unusable.
 - A hybrid-configured search returns either a labelled hybrid result or an explicit failure, never an
   unlabelled lexical result.

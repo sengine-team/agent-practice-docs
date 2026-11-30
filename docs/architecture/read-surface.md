@@ -1,6 +1,6 @@
 ---
 Status: active
-Owner: docgraph
+Owner: agentic-docs
 Created: 2026-06-30
 Last verified: 2026-10-16
 Kind: architecture
@@ -23,13 +23,13 @@ Level: C1
 
 Read tools offer graduated views so agents load only what a decision needs instead of whole bodies. They expand one surface through parameters, not new tools, and keep MCP and CLI at parity.
 
-Part of the [docgraph engine architecture](docgraph-engine.md); see the overview for the subsystem map.
+Part of the [agentic-docs engine architecture](agentic-docs-engine.md); see the overview for the subsystem map.
 
-- **`find_docs` / `docgraph_search` views.** `view = snippet` is the default. `compact` returns path, title, kind, level, status, score, and caution, with **no** snippet. `agent_index` adds the Agent Index map and headings, with no prose body. `max_snippet_chars` caps the snippet window. `src/docgraph/search.py` owns the shared view builders.
+- **`find_docs` / `agentic_docs_search` views.** `view = snippet` is the default. `compact` returns path, title, kind, level, status, score, and caution, with **no** snippet. `agent_index` adds the Agent Index map and headings, with no prose body. `max_snippet_chars` caps the snippet window. `src/agentic_docs/search.py` owns the shared view builders.
 - **The result is an envelope, not a bare list.** Every view returns `{"retrieval": {"backend", "degraded"}, "results": [...]}`. `backend` names the ranking backend. `degraded: false` reports normal retrieval and omits `degraded_reason`. A fallback returns `degraded: true` with a non-empty `degraded_reason`. Intentional lexical retrieval is not a fallback. `hybrid` means the vector path contributed to ranking. The envelope retains its labels when results are empty, so callers can distinguish a degraded empty search from normal retrieval. This describes integration source. Installed 0.10.1 still returns the older nullable-reason envelope. See [MCP / CLI parity](mcp-cli-parity.md).
-- **`get_doc` / `docgraph_show` body modes.** `body_mode = none | agent_index | headings | agent_index+headings | section` (with `heading`) | `range` (with `start_line`/`end_line`) | `full`. The parser gains a **heading substrate** so sections are addressable by slug. It re-parses the Agent Index on demand instead of persisting it on the node.
+- **`get_doc` / `agentic_docs_show` body modes.** `body_mode = none | agent_index | headings | agent_index+headings | section` (with `heading`) | `range` (with `start_line`/`end_line`) | `full`. The parser gains a **heading substrate** so sections are addressable by slug. It re-parses the Agent Index on demand instead of persisting it on the node.
 - **Truncation metadata.** Section and range bodies honor `max_chars`. They return `returned_chars`/`total_chars`/`truncated` so callers know when output was capped. The default view stays `snippet`; skills own the budget ladder.
-- **`Audience` reader-need field.** The node has an optional, unvalidated string. By convention, its values are `reference | how-to | explanation | investigation | decision-record`. It describes reader need, unlike `Kind`, which describes what produced the document. Docgraph parses the field from the Agent Index or frontmatter, and the Agent Index wins. A mismatch between both sources produces only an advisory `field_conflict` through `CONFLICT_FIELDS`. If the field is absent, it does nothing: there is no default injection, inference, or conformance finding. Every `find_docs` row surfaces it, including `snippet`, `compact`, and `agent_index`. It is filterable through `audiences` on `search_docs`/`find_docs`/`docgraph_search` and `--audience` on the CLI. When the filter is set, documents without the field are excluded, mirroring the `kinds` filter. Kind templates offer a suggested value. The field ships provisionally and should be cut if corpus use shows it never diverges from `Kind`.
+- **`Audience` reader-need field.** The node has an optional, unvalidated string. By convention, its values are `reference | how-to | explanation | investigation | decision-record`. It describes reader need, unlike `Kind`, which describes what produced the document. Agentic Docs parses the field from the Agent Index or frontmatter, and the Agent Index wins. A mismatch between both sources produces only an advisory `field_conflict` through `CONFLICT_FIELDS`. If the field is absent, it does nothing: there is no default injection, inference, or conformance finding. Every `find_docs` row surfaces it, including `snippet`, `compact`, and `agent_index`. It is filterable through `audiences` on `search_docs`/`find_docs`/`agentic_docs_search` and `--audience` on the CLI. When the filter is set, documents without the field are excluded, mirroring the `kinds` filter. Kind templates offer a suggested value. The field ships provisionally and should be cut if corpus use shows it never diverges from `Kind`.
 
 ## Verification on 2026-10-16
 
@@ -55,12 +55,12 @@ uv run pytest -q tests/test_search.py tests/test_parse.py tests/test_server.py t
 
 ## Evidence
 
-- Code: `src/docgraph/search.py` (shared view builders), `parse.py` (heading
+- Code: `src/agentic_docs/search.py` (shared view builders), `parse.py` (heading
   substrate + on-demand Agent Index parse), `server.py`, `cli.py` (MCP/CLI parity
   on the read surface); `model.py`/`indexer.py`/`conflicts.py` (`Audience`
   node field, promotion, advisory conflict membership).
 - Tests: `tests/test_search.py`, `test_parse.py`, `test_server.py`,
   `test_cli.py`; `test_model.py`, `test_indexer.py`, `test_conflicts.py`
   (`Audience` field).
-- Verified: 2026-07-01 via `docgraph check --strict` (clean) and the full test
+- Verified: 2026-07-01 via `agentic-docs check --strict` (clean) and the full test
   suite (846 passed) on this repo.

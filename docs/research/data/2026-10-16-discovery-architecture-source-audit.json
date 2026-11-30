@@ -35,7 +35,7 @@
     "skipped": 5,
     "elapsed_seconds": 2.33,
     "environment": {
-      "DOCGRAPH_DISABLE_SEMANTIC": "1"
+      "AGENTIC_DOCS_DISABLE_SEMANTIC": "1"
     },
     "scope": "Discovery/cache source audit before the diagnostic correction; skips are explicit semantic checks, not missing packages."
   },
@@ -48,23 +48,23 @@
     "focused_review": "No actionable findings."
   },
   "source_sha256": {
-    "src/docgraph/discover.py": "2a056169c06065c7b497987e1e15ab7cbca64d5d2ec9c7eced9752962048fc34",
-    "src/docgraph/md_state.py": "073e39dabedb265e419d48c6eb1c9b854741879c6dc2091970f61adaeee3b704",
-    "src/docgraph/config.py": "2f9dc512cc2e02452354359ff3be363c7fd0a0847d05789316f026ba32431301",
-    "src/docgraph/references.py": "53636cf26a76065b6f9b8c9aa3d7c609b4f11f508f0edf1e00f3f78ae2415631",
-    "src/docgraph/indexer.py": "07a90bd0a9f72e593121dc2403de0016bd3b9b93462bf15df9b05350b7ac9605",
-    "src/docgraph/search.py": "b18432422f68beba2441972e33b0f17f51c3e7438e4e113ec966c0de2edf3807",
-    "src/docgraph/safety.py": "27e4464b56f8e62b3525b7437507f88af52878ce7fe6c804521fd0eb8308e9ab",
-    "src/docgraph/path_safety.py": "dde4967afde8559c883153465749b7f7ed23721f61359bb7a7f418e182eedbce",
-    "src/docgraph/checks.py": "1b4e18e65ad37025e7f88659db8ae9d38272649f1197a35413ad94669d8a78d9",
-    "src/docgraph/cli.py": "9d2d00e0137ecb3ae015cd6e0b0a05abd76332b90a40442d70e332fb047bef2b",
-    "src/docgraph/server.py": "caa38a359f725c5b8fc9ebc4a8bab0503843df468aa953f40176b8b27f6518be",
-    "src/docgraph/parse_cache.py": "ac114d84de90a919fb112d1b4a04efd4038d18918652a54659287e24cfd23aea",
-    "src/docgraph/db_baseline.py": "102dbc5c83e3cd6fb12770490138ae1e3b38bd2566b8155f01cb326735eb195f"
+    "src/agentic_docs/discover.py": "2a056169c06065c7b497987e1e15ab7cbca64d5d2ec9c7eced9752962048fc34",
+    "src/agentic_docs/md_state.py": "073e39dabedb265e419d48c6eb1c9b854741879c6dc2091970f61adaeee3b704",
+    "src/agentic_docs/config.py": "2f9dc512cc2e02452354359ff3be363c7fd0a0847d05789316f026ba32431301",
+    "src/agentic_docs/references.py": "53636cf26a76065b6f9b8c9aa3d7c609b4f11f508f0edf1e00f3f78ae2415631",
+    "src/agentic_docs/indexer.py": "07a90bd0a9f72e593121dc2403de0016bd3b9b93462bf15df9b05350b7ac9605",
+    "src/agentic_docs/search.py": "b18432422f68beba2441972e33b0f17f51c3e7438e4e113ec966c0de2edf3807",
+    "src/agentic_docs/safety.py": "27e4464b56f8e62b3525b7437507f88af52878ce7fe6c804521fd0eb8308e9ab",
+    "src/agentic_docs/path_safety.py": "dde4967afde8559c883153465749b7f7ed23721f61359bb7a7f418e182eedbce",
+    "src/agentic_docs/checks.py": "1b4e18e65ad37025e7f88659db8ae9d38272649f1197a35413ad94669d8a78d9",
+    "src/agentic_docs/cli.py": "9d2d00e0137ecb3ae015cd6e0b0a05abd76332b90a40442d70e332fb047bef2b",
+    "src/agentic_docs/server.py": "caa38a359f725c5b8fc9ebc4a8bab0503843df468aa953f40176b8b27f6518be",
+    "src/agentic_docs/parse_cache.py": "ac114d84de90a919fb112d1b4a04efd4038d18918652a54659287e24cfd23aea",
+    "src/agentic_docs/db_baseline.py": "102dbc5c83e3cd6fb12770490138ae1e3b38bd2566b8155f01cb326735eb195f"
   },
   "scope_limit": "Source correction is in isolated integration; master integration and rollout to production0.10.1 remain open. Invented fixtures only.",
   "packaged_negative_first_access": {
-    "repo": "/mnt/work/.docgraph-doctor-fixture-c9aca69/pre-fix-first-access",
+    "repo": "/mnt/work/.agentic-docs-doctor-fixture-c9aca69/pre-fix-first-access",
     "candidate": "f9ec366",
     "index_exists_before": false,
     "payload": {
@@ -74,7 +74,7 @@
       "markdown_state": {
         "ok": false,
         "indexing_ok": false,
-        "repo": "/mnt/work/.docgraph-doctor-fixture-c9aca69/pre-fix-first-access",
+        "repo": "/mnt/work/.agentic-docs-doctor-fixture-c9aca69/pre-fix-first-access",
         "mode": "git",
         "counts": {
           "tracked_missing_from_worktree": 1
@@ -84,7 +84,7 @@
             "type": "tracked_missing_from_worktree",
             "path": "docs/missing.md",
             "severity": "error",
-            "detail": "tracked in Git but missing from the worktree; stage the deletion before docgraph indexes",
+            "detail": "tracked in Git but missing from the worktree; stage the deletion before agentic-docs indexes",
             "blocks_indexing": true,
             "actions": [
               {
@@ -135,7 +135,7 @@
     "wheel_sha256": "8c1634aab2a4159f0f020a3f34c31227ae48d1fb3e48f4aaa366de0809d6bd57",
     "sdist_sha256": "13273c87e59bee0354ac91799e2fd9f74ec3d8ba7c9b39f6058125dea3d21109",
     "all_python_modules_exact": 56,
-    "maintained_constraints": "Private copy changes only docgraph-mcp0.10.1 to0.11.0; maintained source unchanged.",
+    "maintained_constraints": "Private copy changes only agentic-docs-mcp0.10.1 to0.11.0; maintained source unchanged.",
     "report": {
       "source_commit": "cdadc1f3ba3f56c6e160d3a457e2a020f5f937dc",
       "observed_at_utc": "2026-10-16T21:48:03.694921+00:00",
@@ -146,7 +146,7 @@
             "payload": {
               "ok": true,
               "indexing_ok": true,
-              "repo": "/mnt/work/.docgraph-doctor-fixture-c9aca69/default",
+              "repo": "/mnt/work/.agentic-docs-doctor-fixture-c9aca69/default",
               "mode": "git",
               "counts": {},
               "findings": []
@@ -160,7 +160,7 @@
             "payload": {
               "ok": true,
               "indexing_ok": true,
-              "repo": "/mnt/work/.docgraph-doctor-fixture-c9aca69/disabled",
+              "repo": "/mnt/work/.agentic-docs-doctor-fixture-c9aca69/disabled",
               "mode": "git",
               "counts": {
                 "untracked_markdown_not_indexed": 1
@@ -203,7 +203,7 @@
             "payload": {
               "ok": false,
               "indexing_ok": false,
-              "repo": "/mnt/work/.docgraph-doctor-fixture-c9aca69/missing-empty",
+              "repo": "/mnt/work/.agentic-docs-doctor-fixture-c9aca69/missing-empty",
               "mode": "git",
               "counts": {
                 "tracked_missing_from_worktree": 1
@@ -213,7 +213,7 @@
                   "type": "tracked_missing_from_worktree",
                   "path": "docs/missing.md",
                   "severity": "error",
-                  "detail": "tracked in Git but missing from the worktree; stage the deletion before docgraph indexes",
+                  "detail": "tracked in Git but missing from the worktree; stage the deletion before agentic-docs indexes",
                   "blocks_indexing": true,
                   "actions": [
                     {
@@ -235,23 +235,23 @@
           },
           "mcp_doctor_matches_cli": true,
           "blocked_operations": {
-            "docgraph_search{'query': 'invented'}": {
+            "agentic_docs_search{'query': 'invented'}": {
               "structured_error": "markdown_state_blocked",
               "health_absent": true
             },
-            "docgraph_status{}": {
+            "agentic_docs_status{}": {
               "structured_error": "markdown_state_blocked",
               "health_absent": true
             },
-            "docgraph_check{'summary': True}": {
+            "agentic_docs_check{'summary': True}": {
               "structured_error": "markdown_state_blocked",
               "health_absent": true
             },
-            "docgraph_reindex{'semantic': False}": {
+            "agentic_docs_reindex{'semantic': False}": {
               "structured_error": "markdown_state_blocked",
               "health_absent": true
             },
-            "docgraph_reindex{'semantic': False, 'health': True}": {
+            "agentic_docs_reindex{'semantic': False, 'health': True}": {
               "structured_error": "markdown_state_blocked",
               "health_absent": true
             }
@@ -263,7 +263,7 @@
             "payload": {
               "ok": false,
               "indexing_ok": false,
-              "repo": "/mnt/work/.docgraph-doctor-fixture-c9aca69/missing-persisted",
+              "repo": "/mnt/work/.agentic-docs-doctor-fixture-c9aca69/missing-persisted",
               "mode": "git",
               "counts": {
                 "tracked_missing_from_worktree": 1
@@ -273,7 +273,7 @@
                   "type": "tracked_missing_from_worktree",
                   "path": "docs/missing.md",
                   "severity": "error",
-                  "detail": "tracked in Git but missing from the worktree; stage the deletion before docgraph indexes",
+                  "detail": "tracked in Git but missing from the worktree; stage the deletion before agentic-docs indexes",
                   "blocks_indexing": true,
                   "actions": [
                     {
@@ -295,23 +295,23 @@
           },
           "mcp_doctor_matches_cli": true,
           "blocked_operations": {
-            "docgraph_search{'query': 'invented'}": {
+            "agentic_docs_search{'query': 'invented'}": {
               "structured_error": "markdown_state_blocked",
               "health_absent": true
             },
-            "docgraph_status{}": {
+            "agentic_docs_status{}": {
               "structured_error": "markdown_state_blocked",
               "health_absent": true
             },
-            "docgraph_check{'summary': True}": {
+            "agentic_docs_check{'summary': True}": {
               "structured_error": "markdown_state_blocked",
               "health_absent": true
             },
-            "docgraph_reindex{'semantic': False}": {
+            "agentic_docs_reindex{'semantic': False}": {
               "structured_error": "markdown_state_blocked",
               "health_absent": true
             },
-            "docgraph_reindex{'semantic': False, 'health': True}": {
+            "agentic_docs_reindex{'semantic': False, 'health': True}": {
               "structured_error": "markdown_state_blocked",
               "health_absent": true
             }

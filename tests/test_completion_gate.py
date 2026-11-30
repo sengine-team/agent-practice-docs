@@ -10,13 +10,13 @@ from pathlib import Path
 import pytest
 
 from scripts.completion_gate import (
-    DocgraphInvocation,
+    AgenticDocsInvocation,
     GateResult,
+    agentic_docs_command_from_plugin,
+    agentic_docs_commands,
+    agentic_docs_runner_from_commands,
     changed_md,
-    docgraph_command_from_plugin,
-    docgraph_commands,
-    docgraph_runner_from_commands,
-    run_docgraph_command,
+    run_agentic_docs_command,
     run_gate,
     run_snapshot,
 )
@@ -87,7 +87,7 @@ def test_gate_blocks_on_new_dangling(tmp_path: Path) -> None:
 
 
 def test_gate_check_argv_includes_blocking_only(tmp_path: Path) -> None:
-    """The docgraph check invocation must carry --blocking-only to skip the reference scan."""
+    """The agentic-docs check invocation must carry --blocking-only to skip the reference scan."""
     repo, start = _repo(tmp_path)
     (repo / "a.md").write_text("# a")
     bl = tmp_path / "bl.json"
@@ -107,9 +107,9 @@ def test_gate_check_argv_includes_blocking_only(tmp_path: Path) -> None:
 
 
 def test_gate_orphan_not_surfaced_with_blocking_only(tmp_path: Path) -> None:
-    """Documented tradeoff: --blocking-only means docgraph never emits orphan findings.
+    """Documented tradeoff: --blocking-only means agentic-docs never emits orphan findings.
 
-    The mock simulates real docgraph --blocking-only behaviour (no orphan returned
+    The mock simulates real agentic-docs --blocking-only behaviour (no orphan returned
     when the flag is present).  The gate must not surface orphan on its result.
     """
     repo, start = _repo(tmp_path)
@@ -118,7 +118,7 @@ def test_gate_orphan_not_surfaced_with_blocking_only(tmp_path: Path) -> None:
     bl.write_text("{}")
 
     def runner(args: list[str]) -> tuple[int, str]:
-        # Simulate docgraph: --blocking-only suppresses advisory computation.
+        # Simulate agentic-docs: --blocking-only suppresses advisory computation.
         if "--blocking-only" in args:
             return (0, _check_json([]))
         return (0, _check_json(["orphan"]))
@@ -178,7 +178,7 @@ def test_gate_noop_when_no_md(tmp_path: Path) -> None:
         return (0, "{}")
 
     res = run_gate(repo, tmp_path / "bl.json", start, False, runner)
-    assert res.block is False and called == []  # docgraph never invoked
+    assert res.block is False and called == []  # agentic-docs never invoked
 
 
 def test_gate_degrades_on_stop_hook_active(tmp_path: Path) -> None:
@@ -205,7 +205,7 @@ def test_gate_noop_when_baseline_missing(tmp_path: Path) -> None:
     assert res.block is False
 
 
-def test_gate_degrades_when_docgraph_binary_absent(tmp_path: Path) -> None:
+def test_gate_degrades_when_agentic_docs_binary_absent(tmp_path: Path) -> None:
     """Runner returning (127, "") simulates OSError degrade — gate must not block."""
     repo, start = _repo(tmp_path)
     (repo / "a.md").write_text("# a")
@@ -219,8 +219,8 @@ def test_gate_degrades_when_docgraph_binary_absent(tmp_path: Path) -> None:
     assert res.block is False
 
 
-def test_gate_degrades_when_docgraph_json_is_not_object(tmp_path: Path) -> None:
-    """Unexpected JSON shape from docgraph must not crash the hook process."""
+def test_gate_degrades_when_agentic_docs_json_is_not_object(tmp_path: Path) -> None:
+    """Unexpected JSON shape from agentic_docs must not crash the hook process."""
     repo, start = _repo(tmp_path)
     (repo / "a.md").write_text("# a")
     bl = tmp_path / "bl.json"
@@ -253,7 +253,7 @@ def test_gate_main_degrades_when_hook_input_is_not_object(tmp_path: Path) -> Non
 def test_gate_main_degrades_when_start_sha_path_is_directory(tmp_path: Path) -> None:
     repo, _ = _repo(tmp_path)
     script = Path(__file__).parents[1] / "scripts" / "completion_gate.py"
-    repo.joinpath(".docgraph", "session-start-sha").mkdir(parents=True)
+    repo.joinpath(".agentic-docs", "session-start-sha").mkdir(parents=True)
 
     result = subprocess.run(
         [sys.executable, str(script), "--gate"],
@@ -267,10 +267,10 @@ def test_gate_main_degrades_when_start_sha_path_is_directory(tmp_path: Path) -> 
     assert result.returncode == 0, result.stderr
 
 
-def test_snapshot_main_degrades_when_docgraph_path_is_file(tmp_path: Path) -> None:
+def test_snapshot_main_degrades_when_agentic_docs_path_is_file(tmp_path: Path) -> None:
     repo, _ = _repo(tmp_path)
     script = Path(__file__).parents[1] / "scripts" / "completion_gate.py"
-    repo.joinpath(".docgraph").write_text("not a directory", encoding="utf-8")
+    repo.joinpath(".agentic-docs").write_text("not a directory", encoding="utf-8")
 
     result = subprocess.run(
         [sys.executable, str(script), "--snapshot"],
@@ -283,10 +283,10 @@ def test_snapshot_main_degrades_when_docgraph_path_is_file(tmp_path: Path) -> No
     assert result.returncode == 0, result.stderr
 
 
-def test_docgraph_command_uses_legacy_uv_run_project_shape(tmp_path: Path) -> None:
+def test_agentic_docs_command_uses_legacy_uv_run_project_shape(tmp_path: Path) -> None:
     """Coverage of the pre-entry-point local-mode manifest (``uv run --project ...``).
 
-    Renamed from ``test_docgraph_command_uses_local_plugin_mcp_project``: once the
+    Renamed from ``test_agentic_docs_command_uses_local_plugin_mcp_project``: once the
     builder emits the installed-entry-point shape for local mode (a later task), this
     ``uv run --project`` shape is no longer what "local" produces — it is only a cached
     older manifest that must still translate (Task 2 Decisions, legacy `uv`/`uvx`
@@ -299,15 +299,16 @@ def test_docgraph_command_uses_legacy_uv_run_project_shape(tmp_path: Path) -> No
         json.dumps(
             {
                 "mcpServers": {
-                    "docgraph": {
+                    "agentic-docs": {
                         "command": "uv",
                         "args": [
                             "run",
                             "--project",
-                            "/tmp/docgraph",
+                            "/tmp/agentic-docs",
                             "--extra",
                             "semantic",
-                            "docgraph-mcp",
+                            "agentic-docs",
+                            "mcp",
                         ],
                     }
                 }
@@ -315,22 +316,22 @@ def test_docgraph_command_uses_legacy_uv_run_project_shape(tmp_path: Path) -> No
         )
     )
 
-    assert docgraph_command_from_plugin(plugin_root) == DocgraphInvocation(
+    assert agentic_docs_command_from_plugin(plugin_root) == AgenticDocsInvocation(
         [
             "uv",
             "run",
             "--project",
-            "/tmp/docgraph",
+            "/tmp/agentic-docs",
             "--extra",
             "semantic",
-            "docgraph",
+            "agentic-docs",
         ],
         {},
     )
 
 
-@pytest.mark.parametrize(("executable", "arguments"), [("docgraph", ["mcp"]), ("docgraph-mcp", [])])
-def test_docgraph_command_uses_client_entry_point_shape(
+@pytest.mark.parametrize(("executable", "arguments"), [("agentic-docs", ["mcp"])])
+def test_agentic_docs_command_uses_client_entry_point_shape(
     tmp_path: Path, executable: str, arguments: list[str]
 ) -> None:
     """The gate must use the client manifest’s installed CLI even when PATH differs."""
@@ -341,7 +342,7 @@ def test_docgraph_command_uses_client_entry_point_shape(
         json.dumps(
             {
                 "mcpServers": {
-                    "docgraph": {
+                    "agentic-docs": {
                         "command": f"/home/local-contributor/.local/bin/{executable}",
                         "args": arguments,
                     }
@@ -350,12 +351,12 @@ def test_docgraph_command_uses_client_entry_point_shape(
         )
     )
 
-    assert docgraph_command_from_plugin(plugin_root) == DocgraphInvocation(
-        ["/home/local-contributor/.local/bin/docgraph"], {}
+    assert agentic_docs_command_from_plugin(plugin_root) == AgenticDocsInvocation(
+        ["/home/local-contributor/.local/bin/agentic-docs"], {}
     )
 
 
-def test_docgraph_command_uses_local_entry_point_shape(tmp_path: Path) -> None:
+def test_agentic_docs_command_uses_local_entry_point_shape(tmp_path: Path) -> None:
     """The local manifest selects the CLI in the checkout virtual environment."""
     plugin_root = tmp_path / "plugin"
     manifest_dir = plugin_root / ".codex-plugin"
@@ -364,8 +365,8 @@ def test_docgraph_command_uses_local_entry_point_shape(tmp_path: Path) -> None:
         json.dumps(
             {
                 "mcpServers": {
-                    "docgraph": {
-                        "command": "/workspaces/docgraph/.venv/bin/docgraph",
+                    "agentic-docs": {
+                        "command": "/workspaces/agentic-docs/.venv/bin/agentic-docs",
                         "args": ["mcp"],
                     }
                 }
@@ -373,16 +374,16 @@ def test_docgraph_command_uses_local_entry_point_shape(tmp_path: Path) -> None:
         )
     )
 
-    assert docgraph_command_from_plugin(plugin_root) == DocgraphInvocation(
-        ["/workspaces/docgraph/.venv/bin/docgraph"], {}
+    assert agentic_docs_command_from_plugin(plugin_root) == AgenticDocsInvocation(
+        ["/workspaces/agentic-docs/.venv/bin/agentic-docs"], {}
     )
 
 
 @pytest.mark.parametrize(
     ("distribution", "launcher"),
-    [("docgraph", ["docgraph", "mcp"]), ("docgraph-mcp", ["docgraph-mcp"])],
+    [("agentic-docs", ["agentic-docs", "mcp"])],
 )
-def test_docgraph_command_uses_repo_plugin_uvx_from(
+def test_agentic_docs_command_uses_repo_plugin_uvx_from(
     tmp_path: Path, distribution: str, launcher: list[str]
 ) -> None:
     plugin_root = tmp_path / "plugin"
@@ -392,7 +393,7 @@ def test_docgraph_command_uses_repo_plugin_uvx_from(
         json.dumps(
             {
                 "mcpServers": {
-                    "docgraph": {
+                    "agentic-docs": {
                         "command": "uvx",
                         "args": [
                             "--from",
@@ -405,18 +406,18 @@ def test_docgraph_command_uses_repo_plugin_uvx_from(
         )
     )
 
-    assert docgraph_command_from_plugin(plugin_root) == DocgraphInvocation(
+    assert agentic_docs_command_from_plugin(plugin_root) == AgenticDocsInvocation(
         [
             "uvx",
             "--from",
             f"{distribution}[semantic] @ git+https://example.test/repo@v1",
-            "docgraph",
+            "agentic-docs",
         ],
         {},
     )
 
 
-def test_docgraph_runner_falls_back_when_command_fails_without_stdout() -> None:
+def test_agentic_docs_runner_falls_back_when_command_fails_without_stdout() -> None:
     calls: list[list[str]] = []
 
     def run_command(argv: list[str], env: Mapping[str, str]) -> tuple[int, str]:
@@ -426,19 +427,19 @@ def test_docgraph_runner_falls_back_when_command_fails_without_stdout() -> None:
             return (2, "")
         return (0, '{"ok": true}')
 
-    runner = docgraph_runner_from_commands(
+    runner = agentic_docs_runner_from_commands(
         [
-            DocgraphInvocation(["uv", "run", "docgraph"], {}),
-            DocgraphInvocation(["docgraph"], {}),
+            AgenticDocsInvocation(["uv", "run", "agentic-docs"], {}),
+            AgenticDocsInvocation(["agentic-docs"], {}),
         ],
         run_command,
     )
 
     assert runner(["check"]) == (0, '{"ok": true}')
-    assert calls == [["uv", "run", "docgraph", "check"], ["docgraph", "check"]]
+    assert calls == [["uv", "run", "agentic-docs", "check"], ["agentic-docs", "check"]]
 
 
-def test_docgraph_runner_keeps_nonzero_json_result() -> None:
+def test_agentic_docs_runner_keeps_nonzero_json_result() -> None:
     calls: list[list[str]] = []
 
     def run_command(argv: list[str], env: Mapping[str, str]) -> tuple[int, str]:
@@ -446,19 +447,19 @@ def test_docgraph_runner_keeps_nonzero_json_result() -> None:
         calls.append(argv)
         return (1, '{"baseline_issues": {"new": [{"type": "dangling"}]}}')
 
-    runner = docgraph_runner_from_commands(
+    runner = agentic_docs_runner_from_commands(
         [
-            DocgraphInvocation(["uv", "run", "docgraph"], {}),
-            DocgraphInvocation(["docgraph"], {}),
+            AgenticDocsInvocation(["uv", "run", "agentic-docs"], {}),
+            AgenticDocsInvocation(["agentic-docs"], {}),
         ],
         run_command,
     )
 
     assert runner(["check"]) == (1, '{"baseline_issues": {"new": [{"type": "dangling"}]}}')
-    assert calls == [["uv", "run", "docgraph", "check"]]
+    assert calls == [["uv", "run", "agentic-docs", "check"]]
 
 
-def test_docgraph_command_carries_manifest_env(tmp_path: Path) -> None:
+def test_agentic_docs_command_carries_manifest_env(tmp_path: Path) -> None:
     """The shared-daemon env block travels with the argv.
 
     Why this matters: the MCP manifest is where the fleet pins the shared embedding
@@ -473,13 +474,13 @@ def test_docgraph_command_carries_manifest_env(tmp_path: Path) -> None:
         json.dumps(
             {
                 "mcpServers": {
-                    "docgraph": {
-                        "command": "/home/local-contributor/.local/bin/docgraph",
+                    "agentic-docs": {
+                        "command": "/home/local-contributor/.local/bin/agentic-docs",
                         "args": ["mcp"],
                         "env": {
-                            "DOCGRAPH_EMBED_SOCKET_DIR": "/cache/shared-ai/embed-daemon",
-                            "DOCGRAPH_EMBED_SOCKET_ID": "shared-gpu",
-                            "DOCGRAPH_EMBED_CONNECT_ONLY": "1",
+                            "AGENTIC_DOCS_EMBED_SOCKET_DIR": "/cache/shared-ai/embed-daemon",
+                            "AGENTIC_DOCS_EMBED_SOCKET_ID": "shared-gpu",
+                            "AGENTIC_DOCS_EMBED_CONNECT_ONLY": "1",
                         },
                     }
                 }
@@ -487,17 +488,17 @@ def test_docgraph_command_carries_manifest_env(tmp_path: Path) -> None:
         )
     )
 
-    assert docgraph_command_from_plugin(plugin_root) == DocgraphInvocation(
-        ["/home/local-contributor/.local/bin/docgraph"],
+    assert agentic_docs_command_from_plugin(plugin_root) == AgenticDocsInvocation(
+        ["/home/local-contributor/.local/bin/agentic-docs"],
         {
-            "DOCGRAPH_EMBED_SOCKET_DIR": "/cache/shared-ai/embed-daemon",
-            "DOCGRAPH_EMBED_SOCKET_ID": "shared-gpu",
-            "DOCGRAPH_EMBED_CONNECT_ONLY": "1",
+            "AGENTIC_DOCS_EMBED_SOCKET_DIR": "/cache/shared-ai/embed-daemon",
+            "AGENTIC_DOCS_EMBED_SOCKET_ID": "shared-gpu",
+            "AGENTIC_DOCS_EMBED_CONNECT_ONLY": "1",
         },
     )
 
 
-def test_docgraph_command_skips_manifest_with_non_string_env(tmp_path: Path) -> None:
+def test_agentic_docs_command_skips_manifest_with_non_string_env(tmp_path: Path) -> None:
     """A malformed env block skips the manifest instead of running the CLI bare.
 
     Running without the env is the exact failure this env block prevents, so falling
@@ -510,10 +511,10 @@ def test_docgraph_command_skips_manifest_with_non_string_env(tmp_path: Path) -> 
         json.dumps(
             {
                 "mcpServers": {
-                    "docgraph": {
-                        "command": "/broken/bin/docgraph",
+                    "agentic-docs": {
+                        "command": "/broken/bin/agentic-docs",
                         "args": ["mcp"],
-                        "env": {"DOCGRAPH_EMBED_CONNECT_ONLY": 1},
+                        "env": {"AGENTIC_DOCS_EMBED_CONNECT_ONLY": 1},
                     }
                 }
             }
@@ -525,27 +526,27 @@ def test_docgraph_command_skips_manifest_with_non_string_env(tmp_path: Path) -> 
         json.dumps(
             {
                 "mcpServers": {
-                    "docgraph": {
-                        "command": "/home/local-contributor/.local/bin/docgraph",
+                    "agentic-docs": {
+                        "command": "/home/local-contributor/.local/bin/agentic-docs",
                         "args": ["mcp"],
-                        "env": {"DOCGRAPH_EMBED_SOCKET_ID": "shared-gpu"},
+                        "env": {"AGENTIC_DOCS_EMBED_SOCKET_ID": "shared-gpu"},
                     }
                 }
             }
         )
     )
 
-    assert docgraph_command_from_plugin(plugin_root) == DocgraphInvocation(
-        ["/home/local-contributor/.local/bin/docgraph"], {"DOCGRAPH_EMBED_SOCKET_ID": "shared-gpu"}
+    assert agentic_docs_command_from_plugin(plugin_root) == AgenticDocsInvocation(
+        ["/home/local-contributor/.local/bin/agentic-docs"], {"AGENTIC_DOCS_EMBED_SOCKET_ID": "shared-gpu"}
     )
 
 
-def test_docgraph_command_warns_when_it_skips_a_malformed_env(
+def test_agentic_docs_command_warns_when_it_skips_a_malformed_env(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """A skipped manifest is announced, because the fallback is the bug being fixed.
 
-    With every manifest malformed the caller drops to a bare ``docgraph`` on PATH with
+    With every manifest malformed the caller drops to a bare ``agentic-docs`` on PATH with
     no env, which spawns the private daemon. That must not happen silently.
     """
     plugin_root = tmp_path / "plugin"
@@ -555,23 +556,23 @@ def test_docgraph_command_warns_when_it_skips_a_malformed_env(
         json.dumps(
             {
                 "mcpServers": {
-                    "docgraph": {
-                        "command": "/home/local-contributor/.local/bin/docgraph",
+                    "agentic-docs": {
+                        "command": "/home/local-contributor/.local/bin/agentic-docs",
                         "args": ["mcp"],
-                        "env": {"DOCGRAPH_EMBED_CONNECT_ONLY": 1},
+                        "env": {"AGENTIC_DOCS_EMBED_CONNECT_ONLY": 1},
                     }
                 }
             }
         )
     )
 
-    assert docgraph_command_from_plugin(plugin_root) is None
+    assert agentic_docs_command_from_plugin(plugin_root) is None
     stderr = capsys.readouterr().err
     assert "plugin.json" in stderr
     assert "string-to-string mapping" in stderr
 
 
-def test_docgraph_runner_passes_env_to_each_command() -> None:
+def test_agentic_docs_runner_passes_env_to_each_command() -> None:
     calls: list[tuple[list[str], dict[str, str]]] = []
 
     def run_command(argv: list[str], env: Mapping[str, str]) -> tuple[int, str]:
@@ -580,22 +581,24 @@ def test_docgraph_runner_passes_env_to_each_command() -> None:
             return (2, "")
         return (0, '{"ok": true}')
 
-    runner = docgraph_runner_from_commands(
+    runner = agentic_docs_runner_from_commands(
         [
-            DocgraphInvocation(["uv", "run", "docgraph"], {"DOCGRAPH_EMBED_SOCKET_ID": "shared"}),
-            DocgraphInvocation(["docgraph"], {"DOCGRAPH_EMBED_SOCKET_ID": "shared"}),
+            AgenticDocsInvocation(
+                ["uv", "run", "agentic-docs"], {"AGENTIC_DOCS_EMBED_SOCKET_ID": "shared"}
+            ),
+            AgenticDocsInvocation(["agentic-docs"], {"AGENTIC_DOCS_EMBED_SOCKET_ID": "shared"}),
         ],
         run_command,
     )
 
     assert runner(["check"]) == (0, '{"ok": true}')
     assert calls == [
-        (["uv", "run", "docgraph", "check"], {"DOCGRAPH_EMBED_SOCKET_ID": "shared"}),
-        (["docgraph", "check"], {"DOCGRAPH_EMBED_SOCKET_ID": "shared"}),
+        (["uv", "run", "agentic-docs", "check"], {"AGENTIC_DOCS_EMBED_SOCKET_ID": "shared"}),
+        (["agentic-docs", "check"], {"AGENTIC_DOCS_EMBED_SOCKET_ID": "shared"}),
     ]
 
 
-def test_docgraph_commands_give_the_path_fallback_the_manifest_env(tmp_path: Path) -> None:
+def test_agentic_docs_commands_give_the_path_fallback_the_manifest_env(tmp_path: Path) -> None:
     """The bare-PATH fallback keeps the env: it picks the daemon, not the binary."""
     plugin_root = tmp_path / "plugin"
     manifest_dir = plugin_root / ".claude-plugin"
@@ -604,42 +607,42 @@ def test_docgraph_commands_give_the_path_fallback_the_manifest_env(tmp_path: Pat
         json.dumps(
             {
                 "mcpServers": {
-                    "docgraph": {
-                        "command": "/home/local-contributor/.local/bin/docgraph",
+                    "agentic-docs": {
+                        "command": "/home/local-contributor/.local/bin/agentic-docs",
                         "args": ["mcp"],
-                        "env": {"DOCGRAPH_EMBED_CONNECT_ONLY": "1"},
+                        "env": {"AGENTIC_DOCS_EMBED_CONNECT_ONLY": "1"},
                     }
                 }
             }
         )
     )
 
-    assert docgraph_commands(plugin_root) == [
-        DocgraphInvocation(
-            ["/home/local-contributor/.local/bin/docgraph"], {"DOCGRAPH_EMBED_CONNECT_ONLY": "1"}
+    assert agentic_docs_commands(plugin_root) == [
+        AgenticDocsInvocation(
+            ["/home/local-contributor/.local/bin/agentic-docs"], {"AGENTIC_DOCS_EMBED_CONNECT_ONLY": "1"}
         ),
-        DocgraphInvocation(["docgraph"], {"DOCGRAPH_EMBED_CONNECT_ONLY": "1"}),
+        AgenticDocsInvocation(["agentic-docs"], {"AGENTIC_DOCS_EMBED_CONNECT_ONLY": "1"}),
     ]
 
 
 def test_run_command_overlays_env_on_the_parent_environment() -> None:
     """The overlay adds to the inherited environment rather than replacing it."""
-    os.environ["DOCGRAPH_GATE_TEST_INHERITED"] = "inherited"
+    os.environ["AGENTIC_DOCS_GATE_TEST_INHERITED"] = "inherited"
     try:
-        returncode, stdout = run_docgraph_command(
+        returncode, stdout = run_agentic_docs_command(
             [
                 sys.executable,
                 "-c",
                 (
                     "import os;"
-                    "print(os.environ.get('DOCGRAPH_GATE_TEST_INHERITED'),"
-                    "os.environ.get('DOCGRAPH_EMBED_SOCKET_ID'))"
+                    "print(os.environ.get('AGENTIC_DOCS_GATE_TEST_INHERITED'),"
+                    "os.environ.get('AGENTIC_DOCS_EMBED_SOCKET_ID'))"
                 ),
             ],
-            {"DOCGRAPH_EMBED_SOCKET_ID": "shared-gpu"},
+            {"AGENTIC_DOCS_EMBED_SOCKET_ID": "shared-gpu"},
         )
     finally:
-        del os.environ["DOCGRAPH_GATE_TEST_INHERITED"]
+        del os.environ["AGENTIC_DOCS_GATE_TEST_INHERITED"]
 
     assert returncode == 0
     assert stdout.strip() == "inherited shared-gpu"

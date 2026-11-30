@@ -1,6 +1,6 @@
 {
   "observed_at": "2026-10-16T16:42:58.563765+00:00",
-  "wheel": "/mnt/tools/docgraph-cpu/docgraph_mcp-0.10.1-py3-none-any.whl",
+  "wheel": "/mnt/tools/agentic-docs-cpu/agentic_docs_mcp-0.10.1-py3-none-any.whl",
   "wheel_sha256": "fe600c4d350be5bdd1c0d09d232aefc27baba9b2abae08e2ca632da59e69c38a",
   "wheel_python_file_count": 44,
   "host": {
@@ -20,8 +20,8 @@
     "wheel_python_files_match": true
   },
   "container": {
-    "name": "/docgraph-embeddings-cpu",
-    "image_name": "docgraph-cpu:0.10.1",
+    "name": "/agentic-docs-embeddings-cpu",
+    "image_name": "agentic-docs-cpu:0.10.1",
     "image_id": "sha256:879cf7bf08f15f30ec675df5b929e9484e2885e8683e81912abc918d46539df8",
     "revision_label": "15f7b28040f5425d1bc3b20cab3daad419d812b0",
     "running": true,
@@ -29,11 +29,11 @@
     "mount_destinations": [
       "/cache/shared-ai"
     ],
-    "docgraph_environment": {
-      "DOCGRAPH_EMBED_SOCKET_DIR": "/cache/shared-ai/embed-daemon",
-      "DOCGRAPH_EMBED_SOCKET_ID": "shared-cpu",
-      "DOCGRAPH_EMBED_MODEL_IDLE_SEC": "0",
-      "DOCGRAPH_EMBED_DEVICE": "cpu"
+    "agentic_docs_environment": {
+      "AGENTIC_DOCS_EMBED_SOCKET_DIR": "/cache/shared-ai/embed-daemon",
+      "AGENTIC_DOCS_EMBED_SOCKET_ID": "shared-cpu",
+      "AGENTIC_DOCS_EMBED_MODEL_IDLE_SEC": "0",
+      "AGENTIC_DOCS_EMBED_DEVICE": "cpu"
     }
   },
   "limits": "read-only installed-file fingerprints and container ownership metadata; no reload/restart/inference, and not an in-memory Python bytecode attestation"

@@ -4,13 +4,13 @@ from pathlib import Path
 
 import pytest
 
-from docgraph.operation_txn import (
+from agentic_docs.operation_txn import (
     InverseOperation,
     OperationTransactionManifest,
     capture_manifest_operation,
     file_sha256,
 )
-from docgraph.path_safety import PathSafetyError
+from agentic_docs.path_safety import PathSafetyError
 from tests.conftest import json_list, json_object, json_string
 
 
@@ -32,12 +32,12 @@ def test_capture_manifest_operation_records_inverse_preimage_and_backup(
         source="docs/a.md",
         destination="docs/archive/a.md",
         inverse=inverse,
-        backup_path=".docgraph/operations/tx-1/docs/a.md",
+        backup_path=".agentic-docs/operations/tx-1/docs/a.md",
     )
 
     assert operation.inverse == inverse
     assert operation.preimage_sha256 == file_sha256(source)
-    assert operation.backup_path == ".docgraph/operations/tx-1/docs/a.md"
+    assert operation.backup_path == ".agentic-docs/operations/tx-1/docs/a.md"
 
 
 def test_capture_manifest_operation_can_record_destination_preimage(
@@ -54,10 +54,10 @@ def test_capture_manifest_operation_can_record_destination_preimage(
         destination="docs/a.md",
         inverse=InverseOperation(
             action="restore",
-            source=".docgraph/operations/tx-1/docs/a.md",
+            source=".agentic-docs/operations/tx-1/docs/a.md",
             destination="docs/a.md",
         ),
-        backup_path=".docgraph/operations/tx-1/docs/a.md",
+        backup_path=".agentic-docs/operations/tx-1/docs/a.md",
         preimage_path="destination",
     )
 
@@ -123,7 +123,7 @@ def test_capture_manifest_operation_rejects_absolute_outside_destination(tmp_pat
 
 
 def test_capture_manifest_operation_rejects_absolute_backup_path(tmp_path: Path) -> None:
-    backup = tmp_path / ".docgraph" / "operations" / "tx-1" / "docs" / "a.md"
+    backup = tmp_path / ".agentic-docs" / "operations" / "tx-1" / "docs" / "a.md"
 
     with pytest.raises(PathSafetyError, match="absolute"):
         capture_manifest_operation(
@@ -149,10 +149,10 @@ def test_operation_transaction_manifest_serializes_phase_rollback_and_recovery_n
         destination=None,
         inverse=InverseOperation(
             action="restore",
-            source=".docgraph/operations/tx-1/docs/a.md",
+            source=".agentic-docs/operations/tx-1/docs/a.md",
             destination="docs/a.md",
         ),
-        backup_path=".docgraph/operations/tx-1/docs/a.md",
+        backup_path=".agentic-docs/operations/tx-1/docs/a.md",
     )
 
     manifest = OperationTransactionManifest(

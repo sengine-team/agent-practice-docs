@@ -1,4 +1,4 @@
-<!-- docgraph: ignore -->
+<!-- agentic-docs: ignore -->
 
 # Run the prose checker during authoring
 
@@ -19,16 +19,16 @@ Install `markdown-it-py` 4.x in that interpreter to enable the fallback scan.
 
 This prints `{"mode": "engine" | "fallback", "reason": "..."}` and exits 0. Say which mode you are in.
 
-- **Engine mode.** docgraph 0.12.0 or later is installed. The wrapper passes your arguments to
-  `docgraph writing check`, `prepare` and `verify-edit`, and returns docgraph's output and exit
+- **Engine mode.** agentic-docs 0.12.0 or later is installed. The wrapper passes your arguments to
+  `agentic-docs writing check`, `prepare` and `verify-edit`, and returns agentic-docs's output and exit
   code unchanged. Only this mode can verify an edit.
-- **Fallback mode.** docgraph is missing, too old, slow or failing. `reason` says which. The
+- **Fallback mode.** agentic-docs is missing, too old, slow or failing. `reason` says which. The
   wrapper runs a frozen, read-only scan of the text. It never verifies and never writes the live
   file, so every result is unverified. If Markdown-it-py is also missing, the scan reports
   `checker unavailable`. Then apply the standard's self-check and the existing read-only
   protection and fidelity checks.
 
-Set `WRITING_DOCS_DOCGRAPH` to use a docgraph that is not on `PATH`.
+Set `WRITING_DOCS_AGENTIC_DOCS` to use an agentic-docs that is not on `PATH`.
 
 ## Scan a document
 
@@ -36,9 +36,9 @@ Set `WRITING_DOCS_DOCGRAPH` to use a docgraph that is not on `PATH`.
 "$pilot_python" "$wrapper" check "$document" --format json
 ```
 
-Options are docgraph's: `--repo`, `--format text|json|markdown`, `--profile`,
+Options are agentic-docs's: `--repo`, `--format text|json|markdown`, `--profile`,
 `--definition-source` (repeatable), `--link-source` (repeatable), `--git-repo`,
-`--commit-url-template` and `--compare-url-template`. Without `--repo`, docgraph uses the Git
+`--commit-url-template` and `--compare-url-template`. Without `--repo`, agentic-docs uses the Git
 repository that holds the file, or reads a standalone document alone. A standalone document still
 checks same-file links. Use `--link-source` for a Markdown file in the repository that Git
 ignores but whose links still count.
@@ -94,12 +94,12 @@ supporting evidence when the target is verified.
 
 ## Link Git commits
 
-`docgraph writing link-commits` previews links for commit-shaped references. It is engine only.
-The wrapper has no subcommand for it, so run docgraph directly and only when `mode` says engine.
+`agentic-docs writing link-commits` previews links for commit-shaped references. It is engine only.
+The wrapper has no subcommand for it, so run agentic-docs directly and only when `mode` says engine.
 Without the engine, name the commit's role in prose and leave the literal unlinked.
 
 ```sh
-docgraph writing link-commits "$document" --git-repo "$commit_repo" \
+agentic-docs writing link-commits "$document" --git-repo "$commit_repo" \
   --commit-url-template 'https://forge.example/team/project/commit/{commit}' \
   --compare-url-template 'https://forge.example/team/project/compare/{base}{operator}{head}'
 ```
@@ -121,14 +121,14 @@ session="$(git -C "$(dirname "$document")" rev-parse --path-format=absolute --gi
 ```
 
 `$name` is a new name for this cleanup, such as the document's file name. This folder is never
-untracked and never committed. docgraph's walk skips it, so a session's `candidate.md` never
+untracked and never committed. agentic-docs's walk skips it, so a session's `candidate.md` never
 counts as a file that links to the document. A worktree shares it with its main checkout. The
-engine can verify only when both the file and the session folder are where docgraph can see them.
-On a sandboxed host that means inside docgraph's workspace root, and the repository's Git folder
+engine can verify only when both the file and the session folder are where agentic-docs can see them.
+On a sandboxed host that means inside agentic-docs's workspace root, and the repository's Git folder
 is inside it whenever the repository is. Otherwise the wrapper falls back, and the result is
 unverified.
 
-Outside a Git repository, docgraph cannot verify the file anyway. Use a new scratch folder, and
+Outside a Git repository, agentic-docs cannot verify the file anyway. Use a new scratch folder, and
 treat the run as unverified.
 
 `prepare` creates the `writing-sessions` folder when it is missing. The session folder itself
@@ -140,7 +140,7 @@ symlink too. Delete the session folder when the cleanup ends.
   --protect-lines START:END:KEY --editable-lines START:END --repo "$repo"
 ```
 
-- In engine mode, docgraph computes the freeze contract itself. That includes headings that other
+- In engine mode, agentic-docs computes the freeze contract itself. That includes headings that other
   files link to. Do not pass frozen regions.
 - Pass one `--protect-lines START:END:KEY` for each Superpowers or project region that must stay
   byte for byte. The key names the authority, such as `superpowers-task-header`. This is the only
@@ -182,7 +182,7 @@ Relay the questions to the author. Do not guess answers to them.
 Add `--apply` only for a confirmed file target. It copies the candidate onto the live file, and
 only after a `pass`. Pasted text and conversation drafts never take `--apply`. In fallback mode
 `verify` always prints `status: "unverified"` with `applied: false` and exits 1, so the live file
-stays untouched. A session that fallback `prepare` wrote stays unverified even if docgraph
+stays untouched. A session that fallback `prepare` wrote stays unverified even if agentic-docs
 appears later.
 
 | Exit | Status | What to do |
@@ -191,8 +191,8 @@ appears later.
 | 1 | `mismatch` | A protected region changed. Keep the candidate, report the cleanup incomplete. With `applied: true`, the live file was changed but not confirmed. Check it against the candidate and report it. The session's `source.snapshot` holds the original bytes to restore it. |
 | 1 | `indeterminate` | Verify the affected regions with independent authority, else report incomplete. |
 | 1 | `source-changed` | The live file changed since `prepare`, or the copy could not be written. The live file is untouched. Keep the candidate and report it. |
-| 1 | `unverified` | Fallback mode, or the engine is absent. The wrapper also gives this for a missing manifest, a manifest docgraph did not write, or a tampered fallback manifest, such as one that does not match `session_sha256`. The live file is untouched. Present the candidate as unverified. |
-| 2 | session error | docgraph found an engine session damaged, from an older format or not matching `session_sha256`, or it cannot read the repository files. Present the candidate as unverified. Do not run the editor again. |
+| 1 | `unverified` | Fallback mode, or the engine is absent. The wrapper also gives this for a missing manifest, a manifest agentic-docs did not write, or a tampered fallback manifest, such as one that does not match `session_sha256`. The live file is untouched. Present the candidate as unverified. |
+| 2 | session error | agentic-docs found an engine session damaged, from an older format or not matching `session_sha256`, or it cannot read the repository files. Present the candidate as unverified. Do not run the editor again. |
 
 With `--json`, `verify` prints `schema`, `status`, `issues`, `integrity`, `candidate_sha256`,
 `advisories`, `applied` and `accepted_links`. `issues` holds plain sentences. Advisories never

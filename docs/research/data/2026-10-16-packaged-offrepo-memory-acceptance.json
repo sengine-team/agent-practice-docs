@@ -6,8 +6,8 @@
   "version": "0.11.0",
   "torch_available": false,
   "sentence_transformers_available": false,
-  "fixture": "/mnt/work/.docgraph-memory-acceptance-222b18e",
-  "launcher": "/home/local-user/.docgraph-candidate-0.11.0-222b18e/native-host-candidate",
+  "fixture": "/mnt/work/.agentic-docs-memory-acceptance-222b18e",
+  "launcher": "/home/local-user/.agentic-docs-candidate-0.11.0-222b18e/native-host-candidate",
   "cli": {
     "status": {
       "ok": true,

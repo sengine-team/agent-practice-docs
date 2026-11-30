@@ -1,7 +1,7 @@
 """Measure shared-daemon embedding calls with synthetic workflow text.
 
 Warm the daemon before running this script. Timing excludes process startup and model loading.
-Run with the client's connect-only environment and DOCGRAPH_EMBED_DOCUMENT_BATCH_SIZE=4.
+Run with the client's connect-only environment and AGENTIC_DOCS_EMBED_DOCUMENT_BATCH_SIZE=4.
 Sample daemon cgroup memory externally after execution; client RSS is not model memory.
 """
 
@@ -12,7 +12,7 @@ import statistics
 import time
 from typing import TypedDict
 
-from docgraph import embed
+from agentic_docs import embed
 
 
 class QueryResult(TypedDict):

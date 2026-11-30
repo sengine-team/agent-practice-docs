@@ -7,7 +7,7 @@ Kind: research
 Level: I1
 ---
 
-# Docgraph session delivery and remaining work
+# Agentic Docs session delivery and remaining work
 
 ## Agent Index
 
@@ -21,7 +21,7 @@ Level: I1
 
 ## Goal
 
-Docgraph 0.11.1 shipped, but the original repository, documentation, Obsidian and rollout cleanup remains unfinished. This report records the delivered work and the remaining obligations. The user paused implementation and requested this report, a handoff, and pane closure.
+Agentic Docs 0.11.1 shipped, but the original repository, documentation, Obsidian and rollout cleanup remains unfinished. This report records the delivered work and the remaining obligations. The user paused implementation and requested this report, a handoff, and pane closure.
 
 ## Method
 
@@ -31,7 +31,7 @@ This report consolidates session results, published source, release artifacts an
 
 ### Released source and memory features
 
-Published master and tag v0.11.1 point to `e1d95022e779c718551f115bba47df44ecb8a573`. The preceding source fix is `b14b4cb99ac7403efd92c940c5fad4583a6fb972`. The [GitHub release](https://github.com/sengine-team/docgraph-mcp/releases/tag/v0.11.1) includes a wheel and source archive. No PyPI publication is claimed.
+Published master and tag v0.11.1 point to `e1d95022e779c718551f115bba47df44ecb8a573`. The preceding source fix is `b14b4cb99ac7403efd92c940c5fad4583a6fb972`. The [GitHub release](https://github.com/sengine-team/agentic-docs/releases/tag/v0.11.1) includes a wheel and source archive. No PyPI publication is claimed.
 
 The release adds scoped private Markdown memory. Explicit read-only Claude and Codex adapters support profile and repository isolation. Seven CLI/MCP operations cover status, reindex, search, show, bounded cited wakeup, and promotion plan/apply. Promotion uses hash-bound plans, receipts, replay and recovery after failed publication. Evidence-free research/spec drafts are allowed; active promotion still requires evidence and approval.
 
@@ -41,23 +41,23 @@ Follow-up fixes prevent YAML diagnostics from echoing private source text. Missi
 
 The final source gate passed 1,529 tests with three opt-in skips. Scoped checks, lint, format, typing, plugin validation and independent source review passed. Master CI run 38991396736 and tag CI run 38991401261 passed. The optional Codex validator was absent and skipped.
 
-Fresh prepared native and container clients passed synthetic memory acceptance. Checks covered missing, empty and incomplete indexes; private diagnostic suppression; source immutability; vector reuse; hybrid retrieval; six promotion apply/replay cases; and rejected unsupported active promotion. These used invented notes, not personal memory. Receipts live under `.docgraph/release-0.11.1/`, especially `prepared-memory-acceptance.json`.
+Fresh prepared native and container clients passed synthetic memory acceptance. Checks covered missing, empty and incomplete indexes; private diagnostic suppression; source immutability; vector reuse; hybrid retrieval; six promotion apply/replay cases; and rejected unsupported active promotion. These used invented notes, not personal memory. Receipts live under `.agentic-docs/release-0.11.1/`, especially `prepared-memory-acceptance.json`.
 
 The wheel SHA256 is `5896e201614e8cc1ae04a5ec1da860beaa1b5a595ab1ac8a2ce37ae734d3b117`. The source archive SHA256 is `6be0cb06aa57b1878284dd85b2f96dfe1353a9be8d330e0a1b9e8bb0dd0215b4`. Prepared native and container clients matched all 56 packaged modules and contained neither Torch nor Sentence Transformers.
 
 ### Actual runtime activation
 
-The maintained native updater activated `/home/local-user/.local/share/docgraph-host/0.11.1-a066a5efbe84`. Claude registration now selects 0.11.1. A fresh installed Claude manifest exposed 35 MCP tools and returned the solar fixture first through hybrid search. All 34 older Claude cached asset files were preserved byte-for-byte. Busy older processes were left running.
+The maintained native updater activated `/home/local-user/.local/share/agentic-docs-host/0.11.1-a066a5efbe84`. Claude registration now selects 0.11.1. A fresh installed Claude manifest exposed 35 MCP tools and returned the solar fixture first through hybrid search. All 34 older Claude cached asset files were preserved byte-for-byte. Busy older processes were left running.
 
 The shared CPU owner was activated and became healthy with loaded package 0.11.1. It uses BAAI/bge-m3, revision `5617a9f61b028005a4858fdac845db406aefb181`, 1,024 dimensions and protocol 4. It requests no GPU. The global container selector now points at the prepared 0.11.1 client image. A fresh global container acceptance check after owner restart remains outstanding.
 
-The CPU image is `sha256:109001081d25ba2202484acd1283cd6b6b54feecc6c8415cd6af7afc3fbf3a27`. The client image is `sha256:96ff908119f335f40ba85e1bf0103caebbb44775b65fe1512fbecbb37ec341c9`. Rollback assets remain in `/mnt/tools/docgraph-cpu/rollback-0.11.1-sgijmk00`. Native transaction records remain in `/home/local-user/.local/state/docgraph-host/updates/transaction.VmwzH5`. Other running containers were preserved.
+The CPU image is `sha256:109001081d25ba2202484acd1283cd6b6b54feecc6c8415cd6af7afc3fbf3a27`. The client image is `sha256:96ff908119f335f40ba85e1bf0103caebbb44775b65fe1512fbecbb37ec341c9`. Rollback assets remain in `/mnt/tools/agentic-docs-cpu/rollback-0.11.1-sgijmk00`. Native transaction records remain in `/home/local-user/.local/state/agentic-docs-host/updates/transaction.VmwzH5`. Other running containers were preserved.
 
 ### Codex registration stopped before replacement
 
-Codex still selects 0.11.0. The 0.11.1 marketplace was prepared, but adding it failed because `docgraph-local` already points at another source. The CLI required removing that marketplace before adding the replacement. Plugin installation never ran after that failure.
+Codex still selects 0.11.0. The 0.11.1 marketplace was prepared, but adding it failed because `agentic-docs-local` already points at another source. The CLI required removing that marketplace before adding the replacement. Plugin installation never ran after that failure.
 
-Backups are in `.docgraph/release-0.11.1/codex-before-update/`. Before another attempt, compare the current configuration and old cache hashes against that backup. Replace the marketplace through a guarded transaction with rollback. Preserve unrelated settings, enabled state and all old cache assets. Do not remove the plugin itself to refresh it.
+Backups are in `.agentic-docs/release-0.11.1/codex-before-update/`. Before another attempt, compare the current configuration and old cache hashes against that backup. Replace the marketplace through a guarded transaction with rollback. Preserve unrelated settings, enabled state and all old cache assets. Do not remove the plugin itself to refresh it.
 
 ### Deployment source and preserved user work
 

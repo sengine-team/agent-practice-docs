@@ -54,7 +54,7 @@ def test_skill_composes_frozen_authorities_without_changing_them() -> None:
     text = _skill_text()
     for phrase in (
         "Superpowers",
-        "docgraph writing frozen-regions",
+        "agentic-docs writing frozen-regions",
         "combined frozen contract",
         "plan headers",
         "blockquotes",
@@ -64,7 +64,7 @@ def test_skill_composes_frozen_authorities_without_changing_them() -> None:
         "leave the affected content unchanged",
     ):
         assert phrase in text, f"missing authority contract: {phrase}"
-    assert "Do not modify Superpowers or docgraph" in text
+    assert "Do not modify Superpowers or agentic-docs" in text
 
 
 def test_skill_excludes_non_durable_and_recursive_artifacts() -> None:
@@ -87,11 +87,11 @@ def test_writing_docs_does_not_ship_a_private_content_reviewer() -> None:
     assert not (AGENTS_DIR / "content-reviewer.toml").exists()
 
 
-def test_docgraph_file_lifecycle_orders_standard_freezes_and_reviews() -> None:
+def test_agentic_docs_file_lifecycle_orders_standard_freezes_and_reviews() -> None:
     text = _skill_text()
-    standard = text.index("docgraph writing standard --scope doc --format json")
+    standard = text.index("agentic-docs writing standard --scope doc --format json")
     draft = text.index("Write the initial draft")
-    first_freeze = text.index("docgraph writing frozen-regions <file> --json", draft)
+    first_freeze = text.index("agentic-docs writing frozen-regions <file> --json", draft)
     review = text.index("Request lightweight substantive review", first_freeze)
     revision = text.index("Revise the document", review)
     recompute = text.index("Recompute frozen regions", revision)
@@ -99,9 +99,9 @@ def test_docgraph_file_lifecycle_orders_standard_freezes_and_reviews() -> None:
     assert standard < draft < first_freeze < review < revision < recompute < final_editor
 
 
-def test_docgraph_never_freezes_a_nonexistent_file() -> None:
+def test_agentic_docs_never_freezes_a_nonexistent_file() -> None:
     text = _skill_text()
-    assert "Do not call `docgraph writing frozen-regions` before the file exists" in text
+    assert "Do not call `agentic-docs writing frozen-regions` before the file exists" in text
     assert "If the initial file cannot be created" in text
     assert "mark the durable workflow `incomplete`" in text
 
@@ -125,7 +125,7 @@ def test_final_editor_is_followed_by_read_only_integrity_verification() -> None:
     integrity = " ".join(text[verification:].split())
     assert "fact-preservation ledger" in integrity
     ledger = text.index("fact-preservation", verification)
-    recompute = text.index("docgraph writing frozen-regions <file> --json", ledger)
+    recompute = text.index("agentic-docs writing frozen-regions <file> --json", ledger)
     compare = text.index("protected bytes", recompute)
     assert editor < verification < ledger < recompute < compare
 
@@ -179,7 +179,7 @@ def test_authoring_skill_calls_the_wrapper_and_names_the_mode() -> None:
     text = _skill_text()
     assert "writing_engine.py mode --json" in text
     assert "check_prose.py" not in text
-    assert "docgraph writing link-commits" in text
+    assert "agentic-docs writing link-commits" in text
 
 
 def test_checker_reference_covers_limited_edits_and_standalone_fallback() -> None:

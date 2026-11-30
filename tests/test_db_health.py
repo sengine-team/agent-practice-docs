@@ -3,8 +3,8 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from docgraph import embed
-from docgraph.db_health import SemanticHealth, read_semantic_index_health
+from agentic_docs import embed
+from agentic_docs.db_health import SemanticHealth, read_semantic_index_health
 
 
 def _make_db(path: Path, *, model_id: str | None, chunk_rows: int) -> None:

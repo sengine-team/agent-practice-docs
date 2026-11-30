@@ -16,8 +16,8 @@ from typing import Any, NoReturn, cast
 
 import pytest
 
-from docgraph import embed_daemon
-from docgraph.search_budget import SearchBudget, SearchDeadlineExceeded, use_search_budget
+from agentic_docs import embed_daemon
+from agentic_docs.search_budget import SearchBudget, SearchDeadlineExceeded, use_search_budget
 
 
 def test_daemon_client_configuration_does_not_import_embed_runtime(tmp_path: Path) -> None:
@@ -27,16 +27,16 @@ def test_daemon_client_configuration_does_not_import_embed_runtime(tmp_path: Pat
             "-c",
             """
 import sys
-from docgraph import embed_daemon
+from agentic_docs import embed_daemon
 
 target = embed_daemon.socket_path()
 status = embed_daemon.daemon_status()
 assert status["socket"] == str(target)
 assert status["running"] is False
-assert "docgraph.embed" not in sys.modules
+assert "agentic_docs.embed" not in sys.modules
 """,
         ],
-        env={**os.environ, "DOCGRAPH_EMBED_SOCKET_DIR": str(tmp_path)},
+        env={**os.environ, "AGENTIC_DOCS_EMBED_SOCKET_DIR": str(tmp_path)},
         capture_output=True,
         text=True,
         check=False,
@@ -110,7 +110,7 @@ def test_interactive_budget_caps_busy_document_retry(
 def test_interactive_budget_caps_connect_only_wait(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("DOCGRAPH_EMBED_CONNECT_WAIT_SEC", "0.2")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_CONNECT_WAIT_SEC", "0.2")
     budget = SearchBudget(time.monotonic() + 0.03, threading.Event())
     started = time.monotonic()
     with use_search_budget(budget), pytest.raises(SearchDeadlineExceeded):
@@ -155,7 +155,7 @@ def test_interactive_budget_caps_daemon_startup_lock_wait(
     import fcntl
 
     target = tmp_path / "daemon.sock"
-    monkeypatch.delenv("DOCGRAPH_EMBED_CONNECT_ONLY", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_EMBED_CONNECT_ONLY", raising=False)
     monkeypatch.setattr(embed_daemon, "_can_connect", _never_can_connect)
     monkeypatch.setattr(subprocess, "Popen", _forbidden_call("spawn after budget expiry"))
     with embed_daemon._open_private_lock(target.with_suffix(".lock")) as held_lock:
@@ -297,8 +297,8 @@ def _busy(*, state: str = "loading", retry_after_sec: float = 0.01) -> embed_dae
 def test_socket_path_is_stable_and_keyed_by_device(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(tmp_path))
-    monkeypatch.setenv("DOCGRAPH_EMBED_DEVICE", "cuda:0")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_SOCKET_DIR", str(tmp_path))
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_DEVICE", "cuda:0")
 
     first = embed_daemon.socket_path()
     second = embed_daemon.socket_path()
@@ -308,16 +308,16 @@ def test_socket_path_is_stable_and_keyed_by_device(
     assert first.name.startswith("embed-")
     assert first.suffix == ".sock"
 
-    monkeypatch.setenv("DOCGRAPH_EMBED_DEVICE", "cpu")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_DEVICE", "cpu")
     assert embed_daemon.socket_path() != first
 
 
 def test_socket_id_pins_rendezvous_across_differing_installs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """DOCGRAPH_EMBED_SOCKET_ID makes the socket name stable even when install identity differs."""
-    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(tmp_path))
-    monkeypatch.setenv("DOCGRAPH_EMBED_DEVICE", "auto")
+    """AGENTIC_DOCS_EMBED_SOCKET_ID makes the socket name stable even when install identity differs."""
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_SOCKET_DIR", str(tmp_path))
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_DEVICE", "auto")
 
     # Without a pinned id, a different install identity yields a different socket.
     monkeypatch.setattr(embed_daemon, "_install_identity", lambda: "/opt/a:/usr/bin/python")
@@ -326,17 +326,17 @@ def test_socket_id_pins_rendezvous_across_differing_installs(
     assert embed_daemon.socket_path() != install_a
 
     # With a pinned id, both installs rendezvous on the same socket.
-    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_ID", "shared-owner")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_SOCKET_ID", "shared-owner")
     monkeypatch.setattr(embed_daemon, "_install_identity", lambda: "/opt/a:/usr/bin/python")
     pinned_a = embed_daemon.socket_path()
     monkeypatch.setattr(embed_daemon, "_install_identity", lambda: "/opt/b:/usr/local/bin/python")
     assert embed_daemon.socket_path() == pinned_a
     # A pinned id also subsumes the device policy: differing DEVICE still rendezvous (a client
     # whose policy differs is warned, not split onto a separate socket).
-    monkeypatch.setenv("DOCGRAPH_EMBED_DEVICE", "cpu")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_DEVICE", "cpu")
     assert embed_daemon.socket_path() == pinned_a
     # A different pinned id is a different rendezvous.
-    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_ID", "other-owner")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_SOCKET_ID", "other-owner")
     assert embed_daemon.socket_path() != pinned_a
 
 
@@ -344,7 +344,7 @@ def test_socket_dir_creates_private_runtime_directory(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     runtime_dir = tmp_path / "runtime"
-    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(runtime_dir))
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_SOCKET_DIR", str(runtime_dir))
 
     path = embed_daemon.socket_path()
 
@@ -359,7 +359,7 @@ def test_socket_dir_repairs_overly_permissive_directory(
     runtime_dir = tmp_path / "runtime"
     runtime_dir.mkdir(mode=0o777)
     os.chmod(runtime_dir, 0o777)
-    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(runtime_dir))
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_SOCKET_DIR", str(runtime_dir))
 
     embed_daemon.socket_path()
 
@@ -372,7 +372,7 @@ def test_socket_dir_rejects_symlink(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     real_dir.mkdir()
     runtime_dir = tmp_path / "runtime-link"
     runtime_dir.symlink_to(real_dir, target_is_directory=True)
-    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(runtime_dir))
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_SOCKET_DIR", str(runtime_dir))
 
     with pytest.raises(PermissionError):
         embed_daemon.socket_path()
@@ -405,10 +405,10 @@ def test_ensure_daemon_starts_once_under_lock(
 
     assert len(starts) == 1
     start = starts[0]
-    assert start["command"][:3] == [embed_daemon.sys.executable, "-m", "docgraph.embed_daemon"]
+    assert start["command"][:3] == [embed_daemon.sys.executable, "-m", "agentic_docs.embed_daemon"]
     env = start["env"]
-    assert env["DOCGRAPH_EMBED_DAEMON"] == "1"
-    assert env["DOCGRAPH_SEMANTIC_MODE"] == "inproc"
+    assert env["AGENTIC_DOCS_EMBED_DAEMON"] == "1"
+    assert env["AGENTIC_DOCS_SEMANTIC_MODE"] == "inproc"
 
 
 def test_ensure_daemon_does_not_unlink_non_socket_path(
@@ -821,7 +821,7 @@ def test_encode_request_uses_exact_json_frame_with_nonce() -> None:
 def test_document_request_batches_respect_configured_count_and_order(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("DOCGRAPH_EMBED_DOCUMENT_BATCH_SIZE", "3")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_DOCUMENT_BATCH_SIZE", "3")
     texts = [f"document {index}" for index in range(7)]
 
     batches = embed_daemon._document_request_batches(texts, nonce="secret")
@@ -839,7 +839,7 @@ def test_document_request_batches_respect_configured_count_and_order(
 def test_document_request_batches_reject_invalid_count(
     monkeypatch: pytest.MonkeyPatch, limit: str
 ) -> None:
-    monkeypatch.setenv("DOCGRAPH_EMBED_DOCUMENT_BATCH_SIZE", limit)
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_DOCUMENT_BATCH_SIZE", limit)
 
     with pytest.raises(ValueError):
         embed_daemon._document_request_batches(["document"], nonce=None)
@@ -1126,7 +1126,7 @@ def test_request_document_embeddings_recovers_a_dead_socket_once(
 def test_status_op_reports_state_without_synchronous_model_load(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from docgraph import embed
+    from agentic_docs import embed
 
     started: list[bool] = []
     monkeypatch.setattr(embed_daemon, "_start_loader", _record_loader_start(started))
@@ -1152,7 +1152,7 @@ def test_status_op_reports_state_without_synchronous_model_load(
 def test_ensure_op_kicks_loader_without_blocking(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from docgraph import embed
+    from agentic_docs import embed
 
     started: list[bool] = []
     monkeypatch.setattr(embed_daemon, "_start_loader", _record_loader_start(started))
@@ -1189,7 +1189,7 @@ def test_default_protocol_four_configuration_rejects_experimental_rerank() -> No
 
 
 def test_status_op_reports_ready_state(monkeypatch: pytest.MonkeyPatch) -> None:
-    from docgraph import embed
+    from agentic_docs import embed
 
     monkeypatch.setattr(embed_daemon, "_start_loader", _noop_loader_start)
     monkeypatch.setattr(embed_daemon, "_loader_snapshot", lambda: ("ready", None))
@@ -1222,8 +1222,8 @@ def test_status_op_reports_error_state_with_message(monkeypatch: pytest.MonkeyPa
 def test_read_semantic_error_returns_none_when_no_marker(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
-    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
+    monkeypatch.delenv("AGENTIC_DOCS_DISABLE_SEMANTIC", raising=False)
 
     assert embed_daemon.read_semantic_error() is None
 
@@ -1231,8 +1231,8 @@ def test_read_semantic_error_returns_none_when_no_marker(
 def test_persist_and_read_semantic_error_round_trips(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
-    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
+    monkeypatch.delenv("AGENTIC_DOCS_DISABLE_SEMANTIC", raising=False)
 
     embed_daemon._persist_semantic_error("model load failed: kaboom")
     assert embed_daemon.read_semantic_error() == "model load failed: kaboom"
@@ -1245,9 +1245,9 @@ def test_loader_semantic_marker_uses_experimental_socket_and_preserves_productio
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, loader_reset: None
 ) -> None:
     """Experimental loader failures and recovery never mutate the production marker."""
-    from docgraph import embed
+    from agentic_docs import embed
 
-    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
     production_marker = embed_daemon._semantic_error_path()
     embed_daemon._persist_semantic_error("production failure")
     production = embed_daemon._default_configuration()
@@ -1285,9 +1285,9 @@ def test_loader_semantic_marker_uses_experimental_socket_and_preserves_productio
 def test_read_semantic_error_is_none_when_semantic_disabled(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
     embed_daemon._persist_semantic_error("stale error")
-    monkeypatch.setenv("DOCGRAPH_DISABLE_SEMANTIC", "1")
+    monkeypatch.setenv("AGENTIC_DOCS_DISABLE_SEMANTIC", "1")
 
     assert embed_daemon.read_semantic_error() is None
 
@@ -1301,9 +1301,9 @@ def test_read_semantic_error_heals_stale_marker(
     idle TTL and a later lexical reindex never refreshes it. read_semantic_error
     self-heals by ignoring a marker older than the idle TTL.
     """
-    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
-    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
-    monkeypatch.delenv("DOCGRAPH_EMBED_IDLE_TTL_SEC", raising=False)
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
+    monkeypatch.delenv("AGENTIC_DOCS_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_EMBED_IDLE_TTL_SEC", raising=False)
 
     embed_daemon._persist_semantic_error("model load failed: transient")
     # Fresh marker still surfaces.
@@ -1320,9 +1320,9 @@ def test_read_semantic_error_surfaces_fresh_marker_within_ttl(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A marker written within the idle TTL still surfaces (no false healing)."""
-    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
-    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
-    monkeypatch.delenv("DOCGRAPH_EMBED_IDLE_TTL_SEC", raising=False)
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
+    monkeypatch.delenv("AGENTIC_DOCS_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_EMBED_IDLE_TTL_SEC", raising=False)
 
     embed_daemon._persist_semantic_error("model load failed: recent")
     marker = embed_daemon._semantic_error_path()
@@ -1334,16 +1334,16 @@ def test_read_semantic_error_surfaces_fresh_marker_within_ttl(
 def test_idle_ttl_negative_means_never_exit(monkeypatch: pytest.MonkeyPatch) -> None:
     """A negative idle TTL resolves to +inf, not 0.
 
-    The documented owner recipe sets DOCGRAPH_EMBED_IDLE_TTL_SEC=-1 to keep the daemon
+    The documented owner recipe sets AGENTIC_DOCS_EMBED_IDLE_TTL_SEC=-1 to keep the daemon
     process alive as a stable rendezvous. The old parser clamped -1 to 0.0, which
     serve() reads as "exit after 0s idle" — the daemon died on startup. Guard against
     that regression: -1 must mean never exit.
     """
-    monkeypatch.setenv("DOCGRAPH_EMBED_IDLE_TTL_SEC", "-1")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_IDLE_TTL_SEC", "-1")
     assert embed_daemon._idle_ttl_sec() == float("inf")
     # serve()'s idle-exit guard (idle_ttl_sec >= 0 and idle_for >= idle_ttl_sec) can
     # never fire against +inf, so the process stays up.
-    monkeypatch.setenv("DOCGRAPH_EMBED_IDLE_TTL_SEC", "-0.5")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_IDLE_TTL_SEC", "-0.5")
     assert embed_daemon._idle_ttl_sec() == float("inf")
 
 
@@ -1356,9 +1356,9 @@ def test_idle_ttl_never_exit_marker_is_not_stale(
     daemon has since exited). A never-exit daemon has an infinite lifetime, so its errors
     are never stale and must keep surfacing.
     """
-    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
-    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
-    monkeypatch.setenv("DOCGRAPH_EMBED_IDLE_TTL_SEC", "-1")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
+    monkeypatch.delenv("AGENTIC_DOCS_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_IDLE_TTL_SEC", "-1")
 
     embed_daemon._persist_semantic_error("model load failed: persistent")
     marker = embed_daemon._semantic_error_path()
@@ -1771,7 +1771,7 @@ def test_stop_daemon_refuses_metadata_for_different_source(tmp_path: Path) -> No
                 "pid": None,
                 "protocol": embed_daemon.PROTOCOL_VERSION,
                 "socket": str(path),
-                "source": "/tmp/other-docgraph/embed_daemon.py",
+                "source": "/tmp/other-agentic-docs/embed_daemon.py",
             }
         ),
         encoding="utf-8",
@@ -1872,7 +1872,7 @@ def test_daemon_status_source_mismatch_reports_no_binding_error(tmp_path: Path) 
                 "pid": None,
                 "protocol": embed_daemon.PROTOCOL_VERSION,
                 "socket": str(path),
-                "source": "/tmp/other-docgraph/embed_daemon.py",
+                "source": "/tmp/other-agentic-docs/embed_daemon.py",
             }
         ),
         encoding="utf-8",
@@ -1908,7 +1908,7 @@ def test_daemon_status_connect_only_never_reaps_or_probes_recorded_pid(
     command = embed_daemon._process_command(os.getpid())
     assert command is not None
     embed_daemon._write_metadata(path, nonce="secret", pid=os.getpid(), command=command)
-    monkeypatch.setenv("DOCGRAPH_EMBED_CONNECT_ONLY", "1")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_CONNECT_ONLY", "1")
     monkeypatch.setattr(embed_daemon, "_can_connect", _always_can_connect)
 
     def _fail(name: str) -> Callable[..., NoReturn]:
@@ -1942,7 +1942,7 @@ def test_daemon_status_connect_only_running_not_inferred_from_foreign_pid(
     command = embed_daemon._process_command(os.getpid())
     assert command is not None
     embed_daemon._write_metadata(path, nonce="secret", pid=os.getpid(), command=command)
-    monkeypatch.setenv("DOCGRAPH_EMBED_CONNECT_ONLY", "1")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_CONNECT_ONLY", "1")
 
     def _fail(name: str) -> Callable[..., NoReturn]:
         def _raise(*_args: object, **_kwargs: object) -> NoReturn:
@@ -2153,7 +2153,7 @@ def test_loader_status_metadata_source_mismatch_is_not_a_binding_error(
                 "pid": None,
                 "protocol": embed_daemon.PROTOCOL_VERSION,
                 "socket": str(path),
-                "source": "/tmp/other-docgraph/embed_daemon.py",
+                "source": "/tmp/other-agentic-docs/embed_daemon.py",
             }
         ),
         encoding="utf-8",
@@ -2313,7 +2313,7 @@ def test_loader_status_runtime_dir_permission_error_reports_unavailable(
     """
     blocked_dir = tmp_path / "not-a-directory"
     blocked_dir.write_text("not a directory", encoding="utf-8")
-    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(blocked_dir))
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_SOCKET_DIR", str(blocked_dir))
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS, "_request_once")
 
     result = embed_daemon.loader_status()
@@ -2559,7 +2559,7 @@ def test_kill_daemon_force_cleans_dead_metadata_from_old_source(
                 "pid": 4242,
                 "protocol": embed_daemon.PROTOCOL_VERSION,
                 "socket": str(path),
-                "source": "/tmp/old-docgraph/embed_daemon.py",
+                "source": "/tmp/old-agentic-docs/embed_daemon.py",
             }
         ),
         encoding="utf-8",
@@ -2687,7 +2687,7 @@ def test_kill_daemon_refuses_metadata_for_different_source(
                 "pid": 4242,
                 "protocol": embed_daemon.PROTOCOL_VERSION,
                 "socket": str(path),
-                "source": "/tmp/other-docgraph/embed_daemon.py",
+                "source": "/tmp/other-agentic-docs/embed_daemon.py",
             }
         ),
         encoding="utf-8",
@@ -2801,7 +2801,7 @@ def test_serve_exits_after_idle_without_requests(tmp_path: Path) -> None:
 def test_embed_availability_uses_daemon_by_default(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from docgraph import embed
+    from agentic_docs import embed
 
     calls: list[tuple[str, dict[str, object]]] = []
 
@@ -2812,9 +2812,9 @@ def test_embed_availability_uses_daemon_by_default(
     def fail_inproc_load() -> bool:
         raise AssertionError("caller process must not load the model in daemon mode")
 
-    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
-    monkeypatch.delenv("DOCGRAPH_SEMANTIC_MODE", raising=False)
-    monkeypatch.delenv("DOCGRAPH_EMBED_DAEMON", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_SEMANTIC_MODE", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_EMBED_DAEMON", raising=False)
     monkeypatch.setattr(embed_daemon, "request", fake_request)
     monkeypatch.setattr(embed, "_load", fail_inproc_load)
     monkeypatch.setattr(embed, "_load_attempted", False)
@@ -2829,7 +2829,7 @@ def test_embed_availability_uses_daemon_by_default(
 
 
 def test_embed_query_uses_daemon_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
-    from docgraph import embed
+    from agentic_docs import embed
 
     calls: list[tuple[str, dict[str, object]]] = []
 
@@ -2840,9 +2840,9 @@ def test_embed_query_uses_daemon_by_default(monkeypatch: pytest.MonkeyPatch) -> 
     def fail_inproc_load() -> bool:
         raise AssertionError("caller process must not load the model in daemon mode")
 
-    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
-    monkeypatch.delenv("DOCGRAPH_SEMANTIC_MODE", raising=False)
-    monkeypatch.delenv("DOCGRAPH_EMBED_DAEMON", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_SEMANTIC_MODE", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_EMBED_DAEMON", raising=False)
     monkeypatch.setattr(embed_daemon, "request", fake_request)
     monkeypatch.setattr(embed, "_load", fail_inproc_load)
     monkeypatch.setattr(embed, "_load_attempted", False)
@@ -2856,21 +2856,21 @@ def test_embed_query_uses_daemon_by_default(monkeypatch: pytest.MonkeyPatch) -> 
 
 def _semantic_inproc_available() -> bool:
     """Detect whether the in-process semantic stack can load (requires --extra semantic)."""
-    old_mode = os.environ.get("DOCGRAPH_SEMANTIC_MODE")
-    os.environ["DOCGRAPH_SEMANTIC_MODE"] = "inproc"
+    old_mode = os.environ.get("AGENTIC_DOCS_SEMANTIC_MODE")
+    os.environ["AGENTIC_DOCS_SEMANTIC_MODE"] = "inproc"
     try:
-        from docgraph import embed
+        from agentic_docs import embed
 
         return embed.is_available(load=True)
     finally:
         if old_mode is None:
-            os.environ.pop("DOCGRAPH_SEMANTIC_MODE", None)
+            os.environ.pop("AGENTIC_DOCS_SEMANTIC_MODE", None)
         else:
-            os.environ["DOCGRAPH_SEMANTIC_MODE"] = old_mode
+            os.environ["AGENTIC_DOCS_SEMANTIC_MODE"] = old_mode
 
 
 @pytest.mark.skipif(
-    not _semantic_inproc_available() and os.environ.get("DOCGRAPH_REQUIRE_SEMANTIC") != "1",
+    not _semantic_inproc_available() and os.environ.get("AGENTIC_DOCS_REQUIRE_SEMANTIC") != "1",
     reason="semantic extra not installed",
 )
 def test_build_index_semantic_recovers_via_daemon_shared_model(
@@ -2879,26 +2879,26 @@ def test_build_index_semantic_recovers_via_daemon_shared_model(
     """A slow first load must WAIT on the daemon's one shared model, not fall to lexical."""
     import tempfile
 
-    from docgraph import embed, embed_daemon
-    from docgraph.config import load_config
-    from docgraph.hybrid import HybridBackend
-    from docgraph.indexer import build_index
+    from agentic_docs import embed, embed_daemon
+    from agentic_docs.config import load_config
+    from agentic_docs.hybrid import HybridBackend
+    from agentic_docs.indexer import build_index
     from tests.conftest import make_git_repo
 
     # A short AF_UNIX runtime dir: deep pytest tmp paths exceed the ~108-char socket limit.
     runtime = Path(tempfile.mkdtemp(prefix="dgsock-"))
-    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(runtime))
-    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
-    monkeypatch.delenv("DOCGRAPH_SEMANTIC_MODE", raising=False)
-    monkeypatch.delenv("DOCGRAPH_EMBED_DAEMON", raising=False)
-    monkeypatch.delenv("DOCGRAPH_SEMANTIC_FALLBACK", raising=False)
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_SOCKET_DIR", str(runtime))
+    monkeypatch.delenv("AGENTIC_DOCS_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_SEMANTIC_MODE", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_EMBED_DAEMON", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_SEMANTIC_FALLBACK", raising=False)
     monkeypatch.setattr(embed, "_inproc_fallback_active", False)
 
     repo_root = tmp_path / "repo"
     repo_root.mkdir()
     repo = make_git_repo(repo_root, {"docs/a.md": "# Alpha\n\nshared model body\n"})
     cfg = load_config(repo)
-    db = repo / ".docgraph" / "index.db"
+    db = repo / ".agentic-docs" / "index.db"
     db.parent.mkdir(exist_ok=True)
 
     try:
@@ -2973,10 +2973,10 @@ def _install_fake_loader(
     semantic_error: str | None = "semantic embeddings unavailable",
 ) -> dict[str, list[object]]:
     """Stub the embed contract so the daemon loader runs torch-free; return a call log."""
-    from docgraph import embed
+    from agentic_docs import embed
 
-    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
-    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
+    monkeypatch.delenv("AGENTIC_DOCS_DISABLE_SEMANTIC", raising=False)
     calls: dict[str, list[object]] = {"load": [], "unload": []}
 
     def fake_ensure_loaded() -> bool:
@@ -3126,9 +3126,9 @@ def test_in_flight_encode_is_never_unloaded(
 
 def test_model_idle_sec_defaults_to_fifteen_minutes(monkeypatch: pytest.MonkeyPatch) -> None:
     """Unset MODEL_IDLE_SEC frees VRAM after 15 min idle; an invalid value falls back to it."""
-    monkeypatch.delenv("DOCGRAPH_EMBED_MODEL_IDLE_SEC", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_EMBED_MODEL_IDLE_SEC", raising=False)
     assert embed_daemon._model_idle_sec() == 900.0
-    monkeypatch.setenv("DOCGRAPH_EMBED_MODEL_IDLE_SEC", "not-a-number")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_MODEL_IDLE_SEC", "not-a-number")
     assert embed_daemon._model_idle_sec() == 900.0
 
 
@@ -3136,7 +3136,7 @@ def test_model_idle_sec_zero_never_unloads(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, loader_reset: None
 ) -> None:
     """Explicit idle 0 preserves the always-resident behavior for the process lifetime."""
-    monkeypatch.setenv("DOCGRAPH_EMBED_MODEL_IDLE_SEC", "0")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_MODEL_IDLE_SEC", "0")
     assert embed_daemon._model_idle_sec() == 0.0
 
     calls = _install_fake_loader(monkeypatch, tmp_path)
@@ -3152,9 +3152,9 @@ def test_status_fields_present_at_each_state(
     monkeypatch: pytest.MonkeyPatch, loader_reset: None
 ) -> None:
     """status carries state/resident/device_policy/degraded_reason/device at every edge."""
-    from docgraph import embed
+    from agentic_docs import embed
 
-    monkeypatch.setenv("DOCGRAPH_EMBED_DEVICE", "auto")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_DEVICE", "auto")
     monkeypatch.setattr(embed_daemon, "_start_loader", _noop_loader_start)
     monkeypatch.setattr(embed, "model_device", lambda: "cuda:0")
     monkeypatch.setattr(embed, "model_revision", lambda: "rev-1")
@@ -3208,7 +3208,7 @@ def test_status_snapshot_available_is_alias_of_resident(
     Guards against a future refactor silently dropping ``available`` (still read by embed.py and
     asserted across the status tests).
     """
-    from docgraph import embed
+    from agentic_docs import embed
 
     monkeypatch.setattr(embed, "model_device", lambda: "cpu")
     monkeypatch.setattr(embed, "model_revision", lambda: "rev-1")
@@ -3226,7 +3226,7 @@ def test_status_snapshot_stays_torch_free_off_cuda_resident_path(
     """idle/loading/unloaded/error (and a non-cuda ready) snapshots never import torch."""
     import builtins
 
-    from docgraph import embed
+    from agentic_docs import embed
 
     monkeypatch.setattr(embed, "model_device", lambda: "cpu")
     monkeypatch.setattr(embed, "model_revision", lambda: "rev-1")
@@ -3299,8 +3299,8 @@ def test_connect_only_ensure_daemon_never_spawns(
 ) -> None:
     """Connect-only never spawns, writes metadata, or touches pids when the owner is absent."""
     path = tmp_path / "embed.sock"
-    monkeypatch.setenv("DOCGRAPH_EMBED_CONNECT_ONLY", "1")
-    monkeypatch.delenv("DOCGRAPH_EMBED_CONNECT_WAIT_SEC", raising=False)
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_CONNECT_ONLY", "1")
+    monkeypatch.delenv("AGENTIC_DOCS_EMBED_CONNECT_WAIT_SEC", raising=False)
 
     class FailPopen:
         def __init__(self, *_args: object, **_kwargs: object) -> None:
@@ -3320,8 +3320,8 @@ def test_connect_wait_picks_up_socket_appearing_mid_wait(
 ) -> None:
     """A connect-only client waits up to CONNECT_WAIT_SEC for an owner socket that appears."""
     path = tmp_path / "embed.sock"
-    monkeypatch.setenv("DOCGRAPH_EMBED_CONNECT_ONLY", "1")
-    monkeypatch.setenv("DOCGRAPH_EMBED_CONNECT_WAIT_SEC", "3")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_CONNECT_ONLY", "1")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_CONNECT_WAIT_SEC", "3")
 
     class FailPopen:
         def __init__(self, *_args: object, **_kwargs: object) -> None:
@@ -3357,8 +3357,8 @@ def test_connect_only_absent_socket_raises_unavailable(
 ) -> None:
     """With no owner and a short wait, connect-only raises DaemonUnavailableError."""
     path = tmp_path / "embed.sock"
-    monkeypatch.setenv("DOCGRAPH_EMBED_CONNECT_ONLY", "1")
-    monkeypatch.setenv("DOCGRAPH_EMBED_CONNECT_WAIT_SEC", "0.2")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_CONNECT_ONLY", "1")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_CONNECT_WAIT_SEC", "0.2")
 
     start = time.monotonic()
     with pytest.raises(embed_daemon.DaemonUnavailableError, match="not reachable"):
@@ -3433,8 +3433,8 @@ def test_ensure_ready_connect_only_never_spawns_and_reports_unavailable(
     """ensure_ready under connect-only resolves spawn=False and never spawns; reports unavailable."""
     target = tmp_path / "embed.sock"
     monkeypatch.setattr(embed_daemon, "socket_path", lambda: target)
-    monkeypatch.setenv("DOCGRAPH_EMBED_CONNECT_ONLY", "1")
-    monkeypatch.setenv("DOCGRAPH_EMBED_CONNECT_WAIT_SEC", "0")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_CONNECT_ONLY", "1")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_CONNECT_WAIT_SEC", "0")
 
     class FailPopen:
         def __init__(self, *_args: object, **_kwargs: object) -> None:
@@ -3480,7 +3480,7 @@ def test_ensure_ready_warns_on_device_policy_mismatch_but_proceeds(
     """A shared daemon whose device policy differs from the client's request warns, then serves."""
     target = tmp_path / "embed.sock"
     monkeypatch.setattr(embed_daemon, "socket_path", lambda: target)
-    monkeypatch.setenv("DOCGRAPH_EMBED_DEVICE", "cpu")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_DEVICE", "cpu")
 
     def _no_ensure(_path: Path | None = None) -> None:
         return None
@@ -3504,7 +3504,7 @@ def test_ensure_ready_no_warning_when_device_policy_matches(
     """No mismatch warning when the daemon's policy equals the client's requested policy."""
     target = tmp_path / "embed.sock"
     monkeypatch.setattr(embed_daemon, "socket_path", lambda: target)
-    monkeypatch.setenv("DOCGRAPH_EMBED_DEVICE", "auto")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_DEVICE", "auto")
 
     def _no_ensure(_path: Path | None = None) -> None:
         return None
@@ -3525,7 +3525,7 @@ def test_stop_daemon_refuses_in_connect_only_mode(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A connect-only client must refuse to control the shared owner's daemon, poking no pid."""
-    monkeypatch.setenv("DOCGRAPH_EMBED_CONNECT_ONLY", "1")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_CONNECT_ONLY", "1")
     monkeypatch.setattr(embed_daemon, "socket_path", lambda: tmp_path / "shared.sock")
 
     def _fail_status(_path: Path | None = None) -> dict[str, object]:
@@ -3543,7 +3543,7 @@ def test_kill_daemon_refuses_in_connect_only_mode(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """kill from a connect-only client must never os.kill a foreign-namespace pid."""
-    monkeypatch.setenv("DOCGRAPH_EMBED_CONNECT_ONLY", "1")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_CONNECT_ONLY", "1")
     monkeypatch.setattr(embed_daemon, "socket_path", lambda: tmp_path / "shared.sock")
 
     def _boom(*_args: object, **_kwargs: object) -> None:
@@ -3565,7 +3565,7 @@ def test_model_idle_sec_warns_on_unparseable_value(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     """An unparseable MODEL_IDLE_SEC logs a warning and falls back to the default (not silent)."""
-    monkeypatch.setenv("DOCGRAPH_EMBED_MODEL_IDLE_SEC", "off")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_MODEL_IDLE_SEC", "off")
     with caplog.at_level("WARNING"):
         assert embed_daemon._model_idle_sec() == 900.0
     assert any("unparseable" in record.getMessage() for record in caplog.records)
@@ -3608,11 +3608,11 @@ def test_status_file_tracks_loader_transitions_and_matches_status_op(
 ) -> None:
     """The status file appears at ``idle`` and follows loading -> ready -> unloaded, and its
     state fields equal the ``status`` op's at every point (one producer, C3)."""
-    from docgraph import embed
+    from agentic_docs import embed
 
-    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
-    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
-    monkeypatch.setenv("DOCGRAPH_EMBED_DEVICE", "auto")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
+    monkeypatch.delenv("AGENTIC_DOCS_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_DEVICE", "auto")
 
     release = threading.Event()
 
@@ -3687,7 +3687,7 @@ def test_status_file_is_atomic_and_private(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, loader_reset: None
 ) -> None:
     """A concurrent reader never parses a partial file, and the file mode is 0o600."""
-    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
 
     embed_daemon._persist_status_file()
     status_path = embed_daemon._status_file_path()
@@ -3736,9 +3736,9 @@ def _drive_heartbeat_advance(
     """Assert the dedicated heartbeat thread advances ``written_at`` with state unchanged."""
     monkeypatch.setattr(embed_daemon, "HEARTBEAT_INTERVAL_SEC", 0.05)
     if model_idle_sec is None:
-        monkeypatch.delenv("DOCGRAPH_EMBED_MODEL_IDLE_SEC", raising=False)
+        monkeypatch.delenv("AGENTIC_DOCS_EMBED_MODEL_IDLE_SEC", raising=False)
     else:
-        monkeypatch.setenv("DOCGRAPH_EMBED_MODEL_IDLE_SEC", model_idle_sec)
+        monkeypatch.setenv("AGENTIC_DOCS_EMBED_MODEL_IDLE_SEC", model_idle_sec)
 
     path = tmp_path / "heartbeat.sock"
     embed_daemon._write_metadata(path, nonce="secret", pid=None, command=None)
@@ -3794,7 +3794,7 @@ def test_heartbeat_is_not_stalled_by_model_lock(
     """A long operation holding ``_model_lock`` must not stall the heartbeat into staleness."""
     monkeypatch.setattr(embed_daemon, "HEARTBEAT_INTERVAL_SEC", 0.05)
     # Isolate the heartbeat: no reaper (which also takes _model_lock) should be involved.
-    monkeypatch.setenv("DOCGRAPH_EMBED_MODEL_IDLE_SEC", "0")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_MODEL_IDLE_SEC", "0")
 
     path = tmp_path / "locked.sock"
     embed_daemon._write_metadata(path, nonce="secret", pid=None, command=None)
@@ -3836,7 +3836,7 @@ def test_status_file_goes_stale_when_writes_stop(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, loader_reset: None
 ) -> None:
     """With no further writes, ``now - written_at`` crosses STATUS_STALE_SEC in a bounded window."""
-    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
     # STATUS_STALE_SEC has no daemon-side reader; the observer (this test) owns the threshold.
     monkeypatch.setattr(embed_daemon, "STATUS_STALE_SEC", 0.3)
 
@@ -3884,7 +3884,7 @@ def test_status_file_not_resurrected_after_shutdown(
 ) -> None:
     """A loader thread completing during/after teardown must not recreate the status file once
     serve() has begun shutdown — the _status_shutdown latch suppresses late writes (regression)."""
-    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
     embed_daemon._persist_status_file()
     status_path = embed_daemon._status_file_path()
     assert status_path.exists()
@@ -3904,7 +3904,7 @@ def test_reap_recorded_daemon_if_any_is_a_noop_for_a_connect_only_client(
 ) -> None:
     """The periodic health reaper must skip the recorded pid in connect-only mode.
 
-    ``docgraph_status`` calls this on every health check. The recorded pid belongs to
+    ``agentic_docs_status`` calls this on every health check. The recorded pid belongs to
     the owner's PID namespace, so waiting on that number here could reap a real child
     this process spawned, taking it from asyncio's SIGCHLD watcher. A client never has
     a daemon child to reap, so the whole call is skipped. This mirrors the guard in
@@ -3912,7 +3912,7 @@ def test_reap_recorded_daemon_if_any_is_a_noop_for_a_connect_only_client(
     """
     path = tmp_path / "reaper-connect-only.sock"
     embed_daemon._write_metadata(path, nonce="secret", pid=os.getpid(), command=None)
-    monkeypatch.setenv("DOCGRAPH_EMBED_CONNECT_ONLY", "1")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_CONNECT_ONLY", "1")
     monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
 
     def _fail_reap(_pid: int | None) -> NoReturn:
@@ -3929,7 +3929,7 @@ def test_reap_recorded_daemon_if_any_still_reaps_for_the_owner(
     """The owner keeps reaping: it does share the namespace and can leave a zombie."""
     path = tmp_path / "reaper-owner.sock"
     embed_daemon._write_metadata(path, nonce="secret", pid=4321, command=None)
-    monkeypatch.delenv("DOCGRAPH_EMBED_CONNECT_ONLY", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_EMBED_CONNECT_ONLY", raising=False)
     monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
     reaped: list[int | None] = []
     monkeypatch.setattr(embed_daemon, "_reap_recorded_daemon", reaped.append)
@@ -3949,9 +3949,9 @@ def test_embed_query_returns_busy_within_server_busy_wait_sec_when_loader_not_re
     envelope instead of holding the connection open for the full ``EMBED_LOADER_WAIT_SEC`` —
     the production failure this feature fixes.
     """
-    from docgraph import embed
+    from agentic_docs import embed
 
-    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
     monkeypatch.setattr(embed_daemon, "SERVER_BUSY_WAIT_SEC", 0.05)
     release = threading.Event()
 
@@ -4134,7 +4134,7 @@ def test_socket_path_differs_between_protocol_versions(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The protocol bump changes the socket digest so an old client never meets a new daemon."""
-    monkeypatch.setenv("DOCGRAPH_EMBED_SOCKET_DIR", str(tmp_path))
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_SOCKET_DIR", str(tmp_path))
 
     monkeypatch.setattr(embed_daemon, "PROTOCOL_VERSION", "3")
     path_v3 = embed_daemon.socket_path()
@@ -4159,10 +4159,10 @@ def test_query_busy_deadline_is_shorter_than_the_document_deadline() -> None:
 
 
 def test_query_busy_deadline_honors_its_env_override(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("DOCGRAPH_EMBED_QUERY_DEADLINE_SEC", "5")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_QUERY_DEADLINE_SEC", "5")
     assert embed_daemon._client_deadline_sec("embed_query") == 5.0
 
-    monkeypatch.setenv("DOCGRAPH_EMBED_QUERY_DEADLINE_SEC", "not-a-number")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_QUERY_DEADLINE_SEC", "not-a-number")
     assert embed_daemon._client_deadline_sec("embed_query") == embed_daemon.EMBED_QUERY_DEADLINE_SEC
 
 

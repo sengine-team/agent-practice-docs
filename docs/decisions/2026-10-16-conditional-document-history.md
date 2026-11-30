@@ -1,6 +1,6 @@
 ---
 Status: active
-Owner: docgraph
+Owner: agentic-docs
 Created: 2026-10-16
 Last verified: 2026-10-16
 Kind: decision
@@ -22,7 +22,7 @@ Level: I1
 
 ## Context
 
-Git-backed historical retrieval remains conditional research in this roadmap run. The owner's current request is to finish the remaining Docgraph roadmap. The roadmap requires an explicit decision about whether that request activates the history proposal's conditional product goal; it does not record a prior history build decision. Implementation is required if that goal is active.
+Git-backed historical retrieval remains conditional research in this roadmap run. The owner's current request is to finish the remaining Agentic Docs roadmap. The roadmap requires an explicit decision about whether that request activates the history proposal's conditional product goal; it does not record a prior history build decision. Implementation is required if that goal is active.
 
 The [intent map](../context/intent-map.md) calls Git-backed document history research-level work, recommended if document-evolution reasoning becomes a product goal. The research's “Research Position” states the same condition. Its “Conclusions” remains conceptual, and “What this does NOT establish” explicitly withholds a build decision, committed schema and cost benchmark. The accepted memory V1 scope separately excludes Git-history retrieval.
 

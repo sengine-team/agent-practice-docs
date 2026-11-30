@@ -2,10 +2,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from docgraph.config import Config
-from docgraph.conflicts import CONFLICT_FIELDS, detect_field_conflicts
-from docgraph.indexer import build_index
-from docgraph.model import FieldConflict, Node
+from agentic_docs.config import Config
+from agentic_docs.conflicts import CONFLICT_FIELDS, detect_field_conflicts
+from agentic_docs.indexer import build_index
+from agentic_docs.model import FieldConflict, Node
 from tests.conftest import make_git_repo
 
 

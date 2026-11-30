@@ -1,4 +1,4 @@
-from docgraph.parse import parse_markdown
+from agentic_docs.parse import parse_markdown
 
 DOC = """# Title Here
 
@@ -80,13 +80,13 @@ def test_agent_index_multiword_keys_are_normalized():
 - **Kind:** spec
 - **Status:** active
 - **Last verified:** 2026-06-24
-- **Search terms:** migration, docgraph
+- **Search terms:** migration, agentic-docs
 """
     )
     assert d.agent_index is not None
     assert "last_verified" in d.agent_index
     assert d.agent_index.get("last_verified") == "2026-06-24"
-    assert d.agent_index.get("search_terms") == "migration, docgraph"
+    assert d.agent_index.get("search_terms") == "migration, agentic-docs"
     assert "last" not in d.agent_index
     assert "search" not in d.agent_index
 
@@ -162,7 +162,7 @@ def test_doc_with_no_headings_has_empty_heading_lists():
 
 
 def test_heading_text_preserves_inline_content_and_slug_matches_github_slug():
-    from docgraph.slug import github_slug
+    from agentic_docs.slug import github_slug
 
     d = parse_markdown("# 1. Problem\n\n## Open Questions\n")
     first = d.headings[0]
@@ -221,8 +221,8 @@ def test_agent_index_wrapped_field_value_joins_continuation_lines():
 - **Read when:** implementing or reviewing the D6 conformance-migration profile
   for `doc-migrator`; deciding when a repo may flip
   `required_section_live_status_severity` to `"error"`
-- **Evidence:** `skills/doc-migrator/SKILL.md`; `src/docgraph/checks.py`
-  (`workflow.missing_section` rule); `src/docgraph/config.py`
+- **Evidence:** `skills/doc-migrator/SKILL.md`; `src/agentic_docs/checks.py`
+  (`workflow.missing_section` rule); `src/agentic_docs/config.py`
   (`required_section_live_status_severity`, `required_section_exclude`);
   `tests/test_workflow_checks.py`; `tests/test_skills_present.py`
 """
@@ -236,7 +236,7 @@ def test_agent_index_wrapped_field_value_joins_continuation_lines():
     evidence = d.agent_index.get("evidence")
     assert evidence is not None
     assert "`skills/doc-migrator/SKILL.md`" in evidence
-    assert "`src/docgraph/config.py`" in evidence
+    assert "`src/agentic_docs/config.py`" in evidence
     assert "`tests/test_workflow_checks.py`" in evidence
     assert "`tests/test_skills_present.py`" in evidence
 
@@ -291,7 +291,7 @@ def test_agent_index_stops_at_subsection_heading():
 
 
 def test_rendered_heading_slugs_match_writing_and_keep_source_text() -> None:
-    from docgraph.writing.inbound import heading_slugs
+    from agentic_docs.writing.inbound import heading_slugs
 
     text = "# See [the *guide*](guide.md)\n\n## See the guide\n\n## See the guide-1\n"
     parsed = parse_markdown(text)

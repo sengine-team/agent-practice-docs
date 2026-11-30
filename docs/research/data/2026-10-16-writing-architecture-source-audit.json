@@ -31,12 +31,12 @@
     "elapsed_seconds": 15.97
   },
   "inspected_files": [
-    "src/docgraph/writing/standard.py",
-    "src/docgraph/writing/payload.py",
-    "src/docgraph/cli.py",
-    "src/docgraph/server.py",
-    "src/docgraph/parse.py",
-    "src/docgraph/config.py"
+    "src/agentic_docs/writing/standard.py",
+    "src/agentic_docs/writing/payload.py",
+    "src/agentic_docs/cli.py",
+    "src/agentic_docs/server.py",
+    "src/agentic_docs/parse.py",
+    "src/agentic_docs/config.py"
   ],
   "source_claim_corrections": [
     "Version reader accepts stripped opening fence and does not require closing fence.",

@@ -1,4 +1,4 @@
-"""Provisional llama.cpp GGUF provider for the shared Docgraph daemon.
+"""Provisional llama.cpp GGUF provider for the shared Agentic Docs daemon.
 
 This experiment does not select a production model or extend protocol 4.  Its
 configuration carries a distinct wire version and socket partition, and its
@@ -21,8 +21,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, Protocol, TypeIs
 
-from docgraph import embed_daemon
-from docgraph.embed_provider import DaemonConfiguration, ModelIdentity
+from agentic_docs import embed_daemon
+from agentic_docs.embed_provider import DaemonConfiguration, ModelIdentity
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -351,7 +351,7 @@ class LlamaCppTrialProvider:
         self._launch_alias = None
         try:
             self._verify_artifact()
-            alias = f"docgraph-trial-{secrets.token_hex(16)}"
+            alias = f"agentic-docs-trial-{secrets.token_hex(16)}"
             self._child = self.launcher(self._server_command(alias))
             self._launch_alias = alias
         except (OSError, DaemonRuntimeTrialError) as exc:

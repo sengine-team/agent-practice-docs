@@ -17,19 +17,19 @@
       "resident": true,
       "state": "ready"
     },
-    "preprocessing": "docgraph.embed.embed_query raw query",
+    "preprocessing": "agentic_docs.embed.embed_query raw query",
     "revision": "5617a9f61b028005a4858fdac845db406aefb181",
     "transport_status_after_capture": {
       "command_matches": null,
       "connectable": true,
       "has_nonce": true,
-      "metadata": "/run/docgraph-embed-daemon/embed-68c7bf2521d98b58e0c69619.sock.meta",
+      "metadata": "/run/agentic-docs-embed-daemon/embed-68c7bf2521d98b58e0c69619.sock.meta",
       "metadata_binding_error": "daemon metadata does not match socket",
       "metadata_exists": true,
       "pid": 8,
       "pid_alive": null,
       "running": true,
-      "socket": "/run/docgraph-embed-daemon/embed-68c7bf2521d98b58e0c69619.sock",
+      "socket": "/run/agentic-docs-embed-daemon/embed-68c7bf2521d98b58e0c69619.sock",
       "socket_exists": true
     }
   },

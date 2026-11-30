@@ -1,6 +1,6 @@
 {
   "configuration": {
-    "path": "/mnt/work/projects/docgraph-mcp/.worktrees/retrieval-eval-corpus-6be18c0/docgraph.toml",
+    "path": "/mnt/work/projects/agentic-docs/.worktrees/retrieval-eval-corpus-6be18c0/agentic-docs.toml",
     "sha256": "cdbabedc5fc1dc039cf5477de0bff18131f37fe708631c7b3125d191c61103e5"
   },
   "corpus": {
@@ -9,10 +9,10 @@
     "git_dirty": false,
     "git_head": "6be18c095013fbd421154806dea6d1c88498fe9c",
     "paths": [
-      "DOCGRAPH.md",
+      "AGENTIC-DOCS.md",
       "docs/architecture/completion-gate.md",
       "docs/architecture/discovery-indexing.md",
-      "docs/architecture/docgraph-engine.md",
+      "docs/architecture/agentic-docs-engine.md",
       "docs/architecture/handoffs.md",
       "docs/architecture/lifecycle-engines.md",
       "docs/architecture/mcp-cli-parity.md",
@@ -27,7 +27,7 @@
       "docs/issues/2026-08-27-doc-retirer-tombstone-format-breaks-heading-retrieval.md",
       "docs/issues/2026-08-27-writing-scope-doc-shapes-diverge-across-cli-and-mcp.md",
       "docs/issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md",
-      "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+      "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
       "docs/issues/README.md",
       "docs/plans/2026-08-04-mcp-launch-without-uv-cache-lock.md",
       "docs/plans/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
@@ -36,22 +36,22 @@
       "docs/process/2026-10-15-backlog-review.md",
       "docs/process/context-curation.md",
       "docs/process/spec-lifecycle.md",
-      "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+      "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
       "docs/research/2026-06-26-git-backed-doc-history-research.md",
       "docs/research/2026-06-27-agent-doc-context-management-gaps.md",
       "docs/research/2026-10-04-retrieval-stack-alternatives.md",
-      "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+      "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
       "docs/runbooks/2026-08-30-rolling-back-the-0-10-0-breaking-release.md",
       "docs/specs/0001-self.md",
       "docs/specs/2026-08-03-mcp-launch-without-uv-cache-lock.md",
       "docs/specs/2026-08-08-mcp-tool-surface-consolidation-design.md",
       "docs/specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md"
     ],
-    "repo": "/mnt/work/projects/docgraph-mcp/.worktrees/retrieval-eval-corpus-6be18c0"
+    "repo": "/mnt/work/projects/agentic-docs/.worktrees/retrieval-eval-corpus-6be18c0"
   },
   "dataset": {
     "has_draft_judgments": true,
-    "path": "/mnt/work/projects/docgraph-mcp/.worktrees/roadmap-completion/tests/fixtures/docgraph_eval_queries.jsonl",
+    "path": "/mnt/work/projects/agentic-docs/.worktrees/roadmap-completion/tests/fixtures/agentic_docs_eval_queries.jsonl",
     "query_count": 40,
     "sha256": "9b4c0be0d44a98f0b28de035e121fd6f05b4c7c109a67e6c61b3b2409953173f"
   },
@@ -77,7 +77,7 @@
           },
           "query": "How do I prevent a failed embedding request from erasing existing vectors?",
           "ranked_paths": [
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/specs/0001-self.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
@@ -114,13 +114,13 @@
             "docs/specs/0001-self.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
             "docs/process/2026-10-15-backlog-review.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/architecture/retrieval-semantic.md",
             "docs/specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
             "docs/issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md",
             "docs/plans/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
             "docs/runbooks/2026-08-30-rolling-back-the-0-10-0-breaking-release.md",
-            "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md"
+            "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md"
           ],
           "relevance": {
             "docs/architecture/retrieval-semantic.md": 3,
@@ -147,7 +147,7 @@
           "ranked_paths": [
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/specs/0001-self.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/architecture/retrieval-semantic.md",
@@ -181,7 +181,7 @@
           "ranked_paths": [
             "docs/specs/0001-self.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/architecture/retrieval-semantic.md",
             "docs/research/2026-06-26-git-backed-doc-history-research.md",
@@ -212,7 +212,7 @@
           },
           "query": "Why does CPU inference select float32 instead of float16?",
           "ranked_paths": [
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/specs/0001-self.md",
@@ -248,7 +248,7 @@
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/specs/0001-self.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md",
             "docs/specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
@@ -279,7 +279,7 @@
           },
           "query": "What happens when the embedding model unloads but its socket remains alive?",
           "ranked_paths": [
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/process/2026-10-15-backlog-review.md",
@@ -314,17 +314,17 @@
           "ranked_paths": [
             "docs/specs/0001-self.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md",
             "docs/architecture/retrieval-semantic.md",
             "docs/issues/2026-08-27-doc-retirer-tombstone-format-breaks-heading-retrieval.md",
             "docs/research/2026-06-26-git-backed-doc-history-research.md",
-            "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "docs/research/2026-06-27-agent-doc-context-management-gaps.md",
             "docs/specs/2026-08-08-mcp-tool-surface-consolidation-design.md"
           ],
           "relevance": {
-            "DOCGRAPH.md": 3,
+            "AGENTIC-DOCS.md": 3,
             "docs/architecture/read-surface.md": 3
           },
           "retrieval": {
@@ -348,11 +348,11 @@
           "ranked_paths": [
             "docs/specs/0001-self.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/architecture/read-surface.md",
-            "docs/architecture/docgraph-engine.md",
-            "DOCGRAPH.md",
+            "docs/architecture/agentic-docs-engine.md",
+            "AGENTIC-DOCS.md",
             "docs/specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
             "docs/plans/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
             "docs/specs/2026-08-08-mcp-tool-surface-consolidation-design.md"
@@ -382,7 +382,7 @@
             "docs/specs/0001-self.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/architecture/read-surface.md",
             "docs/architecture/mcp-cli-parity.md",
@@ -414,7 +414,7 @@
           },
           "query": "How does the search envelope explain an empty degraded result?",
           "ranked_paths": [
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/specs/0001-self.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/process/2026-10-15-backlog-review.md",
@@ -450,15 +450,15 @@
           "query": "Which argument limits the amount of prose in a search snippet?",
           "ranked_paths": [
             "docs/plans/2026-10-16-roadmap-completion.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
             "docs/specs/0001-self.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/architecture/read-surface.md",
             "docs/architecture/writing-standard.md",
             "docs/specs/2026-08-08-mcp-tool-surface-consolidation-design.md",
-            "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
-            "docs/architecture/docgraph-engine.md"
+            "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
+            "docs/architecture/agentic-docs-engine.md"
           ],
           "relevance": {
             "docs/architecture/read-surface.md": 3
@@ -484,9 +484,9 @@
           "ranked_paths": [
             "docs/specs/0001-self.md",
             "docs/process/2026-10-15-backlog-review.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
-            "DOCGRAPH.md",
+            "AGENTIC-DOCS.md",
             "docs/context/decisions.md",
             "docs/architecture/discovery-indexing.md",
             "docs/research/2026-06-26-git-backed-doc-history-research.md",
@@ -494,7 +494,7 @@
             "docs/specs/2026-08-08-mcp-tool-surface-consolidation-design.md"
           ],
           "relevance": {
-            "DOCGRAPH.md": 2,
+            "AGENTIC-DOCS.md": 2,
             "docs/architecture/discovery-indexing.md": 3
           },
           "retrieval": {
@@ -516,7 +516,7 @@
           },
           "query": "How can I diagnose a tracked Markdown file missing from disk?",
           "ranked_paths": [
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/specs/0001-self.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
@@ -551,12 +551,12 @@
           "ranked_paths": [
             "docs/specs/0001-self.md",
             "docs/process/2026-10-15-backlog-review.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/specs/2026-08-08-mcp-tool-surface-consolidation-design.md",
             "docs/architecture/retrieval-semantic.md",
-            "DOCGRAPH.md",
+            "AGENTIC-DOCS.md",
             "docs/architecture/discovery-indexing.md",
             "docs/context/decisions.md"
           ],
@@ -584,8 +584,8 @@
           "ranked_paths": [
             "docs/process/2026-10-15-backlog-review.md",
             "docs/specs/0001-self.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
-            "DOCGRAPH.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
+            "AGENTIC-DOCS.md",
             "docs/process/spec-lifecycle.md",
             "docs/specs/2026-08-03-mcp-launch-without-uv-cache-lock.md",
             "docs/plans/2026-08-04-mcp-launch-without-uv-cache-lock.md",
@@ -618,11 +618,11 @@
             "docs/specs/0001-self.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/process/2026-10-15-backlog-review.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
-            "DOCGRAPH.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
+            "AGENTIC-DOCS.md",
             "docs/context/decisions.md",
             "docs/architecture/lifecycle-engines.md",
-            "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "docs/process/spec-lifecycle.md",
             "docs/context/intent-map.md"
           ],
@@ -652,7 +652,7 @@
             "docs/specs/0001-self.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/architecture/lifecycle-engines.md",
             "docs/architecture/handoffs.md",
             "docs/architecture/read-surface.md",
@@ -684,13 +684,13 @@
           "ranked_paths": [
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/process/2026-10-15-backlog-review.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/specs/0001-self.md",
             "docs/architecture/lifecycle-engines.md",
             "docs/context/decisions.md",
             "docs/context/intent-map.md",
             "docs/context/current-state.md",
-            "docs/architecture/docgraph-engine.md",
+            "docs/architecture/agentic-docs-engine.md",
             "docs/research/2026-06-26-git-backed-doc-history-research.md"
           ],
           "relevance": {
@@ -715,7 +715,7 @@
           },
           "query": "How does retirement apply avoid stale byte offsets and partial status updates?",
           "ranked_paths": [
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/specs/0001-self.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
@@ -748,7 +748,7 @@
           },
           "query": "Why are absolute document links constrained to the repository root?",
           "ranked_paths": [
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/specs/0001-self.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
@@ -783,12 +783,12 @@
           "ranked_paths": [
             "docs/process/2026-10-15-backlog-review.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/specs/0001-self.md",
             "docs/architecture/handoffs.md",
             "docs/issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md",
             "docs/process/2026-08-26-host-and-shared-devtools-work.md",
-            "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "docs/context/intent-map.md",
             "docs/plans/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md"
           ],
@@ -817,7 +817,7 @@
             "docs/specs/0001-self.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/context/intent-map.md",
             "docs/research/2026-06-26-git-backed-doc-history-research.md",
             "docs/architecture/mcp-cli-parity.md",
@@ -851,12 +851,12 @@
             "docs/specs/0001-self.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/process/2026-10-15-backlog-review.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/architecture/handoffs.md",
             "docs/context/decisions.md",
             "docs/process/2026-08-26-host-and-shared-devtools-work.md",
             "docs/issues/2026-08-01-host-bridge-read-only-mount-breaks-mutating-tools.md",
-            "docs/architecture/docgraph-engine.md",
+            "docs/architecture/agentic-docs-engine.md",
             "docs/context/intent-map.md"
           ],
           "relevance": {
@@ -882,7 +882,7 @@
           },
           "query": "How do I check whether a handoff points to files that have moved?",
           "ranked_paths": [
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/specs/0001-self.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
@@ -891,7 +891,7 @@
             "docs/architecture/handoffs.md",
             "docs/context/decisions.md",
             "docs/specs/2026-08-08-mcp-tool-surface-consolidation-design.md",
-            "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md"
+            "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md"
           ],
           "relevance": {
             "docs/architecture/handoffs.md": 3
@@ -916,12 +916,12 @@
           "query": "Which Markdown regions must remain byte-identical during a readability edit?",
           "ranked_paths": [
             "docs/specs/0001-self.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
             "docs/architecture/writing-standard.md",
-            "docs/architecture/docgraph-engine.md",
+            "docs/architecture/agentic-docs-engine.md",
             "docs/plans/2026-08-04-mcp-launch-without-uv-cache-lock.md",
             "docs/issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md",
             "docs/process/context-curation.md"
@@ -952,11 +952,11 @@
             "docs/specs/0001-self.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/process/2026-10-15-backlog-review.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
             "docs/architecture/writing-standard.md",
             "docs/issues/2026-08-27-writing-scope-doc-shapes-diverge-across-cli-and-mcp.md",
-            "docs/architecture/docgraph-engine.md",
+            "docs/architecture/agentic-docs-engine.md",
             "docs/research/2026-06-27-agent-doc-context-management-gaps.md",
             "docs/issues/README.md"
           ],
@@ -985,14 +985,14 @@
           "ranked_paths": [
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/specs/0001-self.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/architecture/writing-standard.md",
             "docs/process/2026-08-26-host-and-shared-devtools-work.md",
             "docs/issues/2026-08-27-writing-scope-doc-shapes-diverge-across-cli-and-mcp.md",
             "docs/context/decisions.md",
             "docs/context/intent-map.md",
-            "DOCGRAPH.md"
+            "AGENTIC-DOCS.md"
           ],
           "relevance": {
             "docs/architecture/writing-standard.md": 3,
@@ -1019,14 +1019,14 @@
           "ranked_paths": [
             "docs/specs/0001-self.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
             "docs/architecture/writing-standard.md",
             "docs/issues/2026-08-27-writing-scope-doc-shapes-diverge-across-cli-and-mcp.md",
-            "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "docs/context/intent-map.md",
             "docs/issues/README.md",
-            "docs/architecture/docgraph-engine.md"
+            "docs/architecture/agentic-docs-engine.md"
           ],
           "relevance": {
             "docs/architecture/writing-standard.md": 3,
@@ -1051,7 +1051,7 @@
           },
           "query": "Why must a completion hook inherit the MCP manifest environment?",
           "ranked_paths": [
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/specs/0001-self.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
@@ -1085,15 +1085,15 @@
           "query": "Which new documentation errors block completion compared with a session baseline?",
           "ranked_paths": [
             "docs/specs/0001-self.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/architecture/completion-gate.md",
             "docs/plans/2026-08-04-mcp-launch-without-uv-cache-lock.md",
-            "DOCGRAPH.md",
+            "AGENTIC-DOCS.md",
             "docs/context/decisions.md",
             "docs/research/2026-06-26-git-backed-doc-history-research.md",
             "docs/specs/2026-08-08-mcp-tool-surface-consolidation-design.md",
-            "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md"
+            "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md"
           ],
           "relevance": {
             "docs/architecture/completion-gate.md": 3,
@@ -1118,7 +1118,7 @@
           },
           "query": "Why did a completion hook start a private embedding daemon?",
           "ranked_paths": [
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/specs/0001-self.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/process/2026-10-15-backlog-review.md",
@@ -1155,7 +1155,7 @@
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
             "docs/specs/0001-self.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/architecture/writing-standard.md",
             "docs/research/2026-06-26-git-backed-doc-history-research.md",
@@ -1187,7 +1187,7 @@
           "query": "How should an agent discover deferred MCP tools before falling back to the CLI?",
           "ranked_paths": [
             "docs/specs/0001-self.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
@@ -1221,18 +1221,18 @@
           "query": "Which authored context document records rejected directions?",
           "ranked_paths": [
             "docs/specs/0001-self.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/process/context-curation.md",
             "docs/context/intent-map.md",
-            "DOCGRAPH.md",
+            "AGENTIC-DOCS.md",
             "docs/architecture/lifecycle-engines.md",
             "docs/context/decisions.md",
             "docs/process/spec-lifecycle.md"
           ],
           "relevance": {
-            "DOCGRAPH.md": 3,
+            "AGENTIC-DOCS.md": 3,
             "docs/process/context-curation.md": 3
           },
           "retrieval": {
@@ -1254,7 +1254,7 @@
           },
           "query": "What should a curator do when a context file contains someone else\u2019s uncommitted edits?",
           "ranked_paths": [
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/specs/0001-self.md",
@@ -1262,7 +1262,7 @@
             "docs/context/decisions.md",
             "docs/architecture/writing-standard.md",
             "docs/specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
-            "DOCGRAPH.md",
+            "AGENTIC-DOCS.md",
             "docs/issues/README.md"
           ],
           "relevance": {
@@ -1290,7 +1290,7 @@
             "docs/process/2026-10-15-backlog-review.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/specs/0001-self.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/process/spec-lifecycle.md",
             "docs/process/context-curation.md",
             "docs/issues/2026-08-27-doc-retirer-tombstone-format-breaks-heading-retrieval.md",
@@ -1323,17 +1323,17 @@
           "ranked_paths": [
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/specs/0001-self.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
-            "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "docs/runbooks/2026-08-30-rolling-back-the-0-10-0-breaking-release.md",
             "docs/specs/2026-08-03-mcp-launch-without-uv-cache-lock.md",
             "docs/plans/2026-08-04-mcp-launch-without-uv-cache-lock.md",
             "docs/context/current-state.md"
           ],
           "relevance": {
-            "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md": 3,
+            "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md": 3,
             "docs/runbooks/2026-08-30-rolling-back-the-0-10-0-breaking-release.md": 3
           },
           "retrieval": {
@@ -1355,14 +1355,14 @@
           },
           "query": "How do I roll back the protocol and search-envelope breaking release?",
           "ranked_paths": [
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
             "docs/specs/0001-self.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/runbooks/2026-08-30-rolling-back-the-0-10-0-breaking-release.md",
             "docs/specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
-            "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "docs/plans/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
             "docs/context/intent-map.md"
           ],
@@ -1389,9 +1389,9 @@
           "query": "How do I choose the canonical folder and template for a new governed document?",
           "ranked_paths": [
             "docs/plans/2026-10-16-roadmap-completion.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/specs/0001-self.md",
-            "DOCGRAPH.md",
+            "AGENTIC-DOCS.md",
             "docs/issues/README.md",
             "docs/research/2026-06-27-agent-doc-context-management-gaps.md",
             "docs/architecture/handoffs.md",
@@ -1400,7 +1400,7 @@
             "docs/feature-requests/README.md"
           ],
           "relevance": {
-            "DOCGRAPH.md": 3
+            "AGENTIC-DOCS.md": 3
           },
           "retrieval": {
             "backend": "hybrid",
@@ -1432,7 +1432,7 @@
           },
           "query": "How do I prevent a failed embedding request from erasing existing vectors?",
           "ranked_paths": [
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/specs/0001-self.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
@@ -1469,7 +1469,7 @@
             "docs/specs/0001-self.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
             "docs/process/2026-10-15-backlog-review.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/architecture/retrieval-semantic.md",
             "docs/specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
@@ -1502,7 +1502,7 @@
           "ranked_paths": [
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/specs/0001-self.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/architecture/retrieval-semantic.md",
@@ -1536,7 +1536,7 @@
           "ranked_paths": [
             "docs/specs/0001-self.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/architecture/retrieval-semantic.md",
             "docs/research/2026-06-26-git-backed-doc-history-research.md",
@@ -1567,7 +1567,7 @@
           },
           "query": "Why does CPU inference select float32 instead of float16?",
           "ranked_paths": [
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
@@ -1603,7 +1603,7 @@
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/specs/0001-self.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md",
             "docs/runbooks/2026-08-30-rolling-back-the-0-10-0-breaking-release.md",
@@ -1634,7 +1634,7 @@
           },
           "query": "What happens when the embedding model unloads but its socket remains alive?",
           "ranked_paths": [
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/process/2026-10-15-backlog-review.md",
@@ -1673,13 +1673,13 @@
             "docs/architecture/retrieval-semantic.md",
             "docs/issues/2026-08-27-doc-retirer-tombstone-format-breaks-heading-retrieval.md",
             "docs/research/2026-06-26-git-backed-doc-history-research.md",
-            "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "docs/research/2026-06-27-agent-doc-context-management-gaps.md",
             "docs/specs/2026-08-08-mcp-tool-surface-consolidation-design.md",
             "docs/process/2026-08-26-host-and-shared-devtools-work.md"
           ],
           "relevance": {
-            "DOCGRAPH.md": 3,
+            "AGENTIC-DOCS.md": 3,
             "docs/architecture/read-surface.md": 3
           },
           "retrieval": {
@@ -1703,14 +1703,14 @@
           "ranked_paths": [
             "docs/specs/0001-self.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/architecture/read-surface.md",
-            "docs/architecture/docgraph-engine.md",
+            "docs/architecture/agentic-docs-engine.md",
             "docs/architecture/handoffs.md",
             "docs/specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
             "docs/plans/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
-            "DOCGRAPH.md"
+            "AGENTIC-DOCS.md"
           ],
           "relevance": {
             "docs/architecture/read-surface.md": 3
@@ -1735,7 +1735,7 @@
           "query": "Does intentional lexical ranking count as degraded retrieval?",
           "ranked_paths": [
             "docs/specs/0001-self.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
             "docs/process/2026-10-15-backlog-review.md",
@@ -1769,7 +1769,7 @@
           },
           "query": "How does the search envelope explain an empty degraded result?",
           "ranked_paths": [
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/specs/0001-self.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/process/2026-10-15-backlog-review.md",
@@ -1805,13 +1805,13 @@
           "query": "Which argument limits the amount of prose in a search snippet?",
           "ranked_paths": [
             "docs/plans/2026-10-16-roadmap-completion.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
             "docs/architecture/writing-standard.md",
             "docs/architecture/read-surface.md",
             "docs/specs/2026-08-08-mcp-tool-surface-consolidation-design.md",
-            "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
-            "docs/architecture/docgraph-engine.md",
+            "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
+            "docs/architecture/agentic-docs-engine.md",
             "docs/issues/2026-08-27-writing-scope-doc-shapes-diverge-across-cli-and-mcp.md",
             "docs/specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md"
           ],
@@ -1839,8 +1839,8 @@
           "ranked_paths": [
             "docs/specs/0001-self.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
-            "DOCGRAPH.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
+            "AGENTIC-DOCS.md",
             "docs/architecture/discovery-indexing.md",
             "docs/research/2026-06-26-git-backed-doc-history-research.md",
             "docs/context/decisions.md",
@@ -1849,7 +1849,7 @@
             "docs/context/current-state.md"
           ],
           "relevance": {
-            "DOCGRAPH.md": 2,
+            "AGENTIC-DOCS.md": 2,
             "docs/architecture/discovery-indexing.md": 3
           },
           "retrieval": {
@@ -1871,7 +1871,7 @@
           },
           "query": "How can I diagnose a tracked Markdown file missing from disk?",
           "ranked_paths": [
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md",
@@ -1906,12 +1906,12 @@
           "ranked_paths": [
             "docs/specs/0001-self.md",
             "docs/process/2026-10-15-backlog-review.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/specs/2026-08-08-mcp-tool-surface-consolidation-design.md",
             "docs/architecture/retrieval-semantic.md",
-            "DOCGRAPH.md",
+            "AGENTIC-DOCS.md",
             "docs/architecture/discovery-indexing.md",
             "docs/context/intent-map.md"
           ],
@@ -1939,9 +1939,9 @@
           "ranked_paths": [
             "docs/specs/0001-self.md",
             "docs/process/2026-10-15-backlog-review.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
-            "DOCGRAPH.md",
+            "AGENTIC-DOCS.md",
             "docs/process/spec-lifecycle.md",
             "docs/plans/2026-08-04-mcp-launch-without-uv-cache-lock.md",
             "docs/specs/2026-08-03-mcp-launch-without-uv-cache-lock.md",
@@ -1973,11 +1973,11 @@
             "docs/specs/0001-self.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/process/2026-10-15-backlog-review.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
-            "DOCGRAPH.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
+            "AGENTIC-DOCS.md",
             "docs/context/decisions.md",
             "docs/architecture/lifecycle-engines.md",
-            "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "docs/context/intent-map.md",
             "docs/architecture/retrieval-semantic.md"
           ],
@@ -2006,7 +2006,7 @@
           "ranked_paths": [
             "docs/specs/0001-self.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/architecture/lifecycle-engines.md",
             "docs/architecture/handoffs.md",
             "docs/architecture/read-surface.md",
@@ -2039,13 +2039,13 @@
           "ranked_paths": [
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/process/2026-10-15-backlog-review.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/specs/0001-self.md",
             "docs/architecture/lifecycle-engines.md",
             "docs/context/intent-map.md",
             "docs/context/decisions.md",
             "docs/context/current-state.md",
-            "docs/architecture/docgraph-engine.md",
+            "docs/architecture/agentic-docs-engine.md",
             "docs/research/2026-06-26-git-backed-doc-history-research.md"
           ],
           "relevance": {
@@ -2070,7 +2070,7 @@
           },
           "query": "How does retirement apply avoid stale byte offsets and partial status updates?",
           "ranked_paths": [
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/specs/0001-self.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
@@ -2103,7 +2103,7 @@
           },
           "query": "Why are absolute document links constrained to the repository root?",
           "ranked_paths": [
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/specs/0001-self.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/issues/README.md",
@@ -2138,12 +2138,12 @@
           "ranked_paths": [
             "docs/process/2026-10-15-backlog-review.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
             "docs/specs/0001-self.md",
             "docs/architecture/handoffs.md",
             "docs/issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md",
-            "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "docs/process/2026-08-26-host-and-shared-devtools-work.md",
             "docs/context/intent-map.md"
           ],
@@ -2172,13 +2172,13 @@
             "docs/specs/0001-self.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/context/intent-map.md",
             "docs/research/2026-06-26-git-backed-doc-history-research.md",
             "docs/plans/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
             "docs/architecture/retrieval-semantic.md",
             "docs/architecture/mcp-cli-parity.md",
-            "DOCGRAPH.md"
+            "AGENTIC-DOCS.md"
           ],
           "relevance": {
             "docs/architecture/handoffs.md": 3,
@@ -2206,13 +2206,13 @@
             "docs/specs/0001-self.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/process/2026-10-15-backlog-review.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/architecture/handoffs.md",
             "docs/issues/2026-08-01-host-bridge-read-only-mount-breaks-mutating-tools.md",
             "docs/context/decisions.md",
             "docs/process/2026-08-26-host-and-shared-devtools-work.md",
             "docs/context/intent-map.md",
-            "docs/architecture/docgraph-engine.md"
+            "docs/architecture/agentic-docs-engine.md"
           ],
           "relevance": {
             "docs/architecture/handoffs.md": 3,
@@ -2237,7 +2237,7 @@
           },
           "query": "How do I check whether a handoff points to files that have moved?",
           "ranked_paths": [
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/specs/0001-self.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
@@ -2271,14 +2271,14 @@
           "query": "Which Markdown regions must remain byte-identical during a readability edit?",
           "ranked_paths": [
             "docs/specs/0001-self.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
             "docs/plans/2026-08-04-mcp-launch-without-uv-cache-lock.md",
             "docs/issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md",
             "docs/architecture/writing-standard.md",
-            "docs/architecture/docgraph-engine.md",
+            "docs/architecture/agentic-docs-engine.md",
             "docs/process/context-curation.md"
           ],
           "relevance": {
@@ -2307,12 +2307,12 @@
             "docs/specs/0001-self.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/process/2026-10-15-backlog-review.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/architecture/writing-standard.md",
             "docs/issues/2026-08-27-writing-scope-doc-shapes-diverge-across-cli-and-mcp.md",
             "docs/issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md",
             "docs/research/2026-06-27-agent-doc-context-management-gaps.md",
-            "docs/architecture/docgraph-engine.md",
+            "docs/architecture/agentic-docs-engine.md",
             "docs/issues/README.md"
           ],
           "relevance": {
@@ -2340,14 +2340,14 @@
           "ranked_paths": [
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/specs/0001-self.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/architecture/writing-standard.md",
             "docs/process/2026-08-26-host-and-shared-devtools-work.md",
             "docs/issues/2026-08-27-writing-scope-doc-shapes-diverge-across-cli-and-mcp.md",
             "docs/context/decisions.md",
             "docs/context/intent-map.md",
-            "DOCGRAPH.md"
+            "AGENTIC-DOCS.md"
           ],
           "relevance": {
             "docs/architecture/writing-standard.md": 3,
@@ -2377,10 +2377,10 @@
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
             "docs/architecture/writing-standard.md",
             "docs/issues/2026-08-27-writing-scope-doc-shapes-diverge-across-cli-and-mcp.md",
-            "docs/research/2026-06-25-agent-memory-systems-and-docgraph-extension.md",
+            "docs/research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md",
             "docs/context/intent-map.md",
             "docs/issues/README.md",
-            "docs/architecture/docgraph-engine.md",
+            "docs/architecture/agentic-docs-engine.md",
             "docs/issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md"
           ],
           "relevance": {
@@ -2406,7 +2406,7 @@
           },
           "query": "Why must a completion hook inherit the MCP manifest environment?",
           "ranked_paths": [
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/specs/0001-self.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
@@ -2440,13 +2440,13 @@
           "query": "Which new documentation errors block completion compared with a session baseline?",
           "ranked_paths": [
             "docs/specs/0001-self.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
             "docs/architecture/completion-gate.md",
             "docs/plans/2026-08-04-mcp-launch-without-uv-cache-lock.md",
-            "DOCGRAPH.md",
+            "AGENTIC-DOCS.md",
             "docs/context/decisions.md",
             "docs/research/2026-06-26-git-backed-doc-history-research.md"
           ],
@@ -2474,7 +2474,7 @@
           "query": "Why did a completion hook start a private embedding daemon?",
           "ranked_paths": [
             "docs/specs/0001-self.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
@@ -2509,14 +2509,14 @@
           "ranked_paths": [
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/specs/0001-self.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
             "docs/architecture/writing-standard.md",
             "docs/research/2026-06-26-git-backed-doc-history-research.md",
             "docs/issues/2026-08-27-writing-scope-doc-shapes-diverge-across-cli-and-mcp.md",
             "docs/architecture/mcp-cli-parity.md",
-            "docs/architecture/docgraph-engine.md"
+            "docs/architecture/agentic-docs-engine.md"
           ],
           "relevance": {
             "docs/architecture/mcp-cli-parity.md": 3,
@@ -2543,7 +2543,7 @@
           "ranked_paths": [
             "docs/specs/0001-self.md",
             "docs/process/2026-10-15-backlog-review.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
             "docs/context/current-state.md",
             "docs/context/decisions.md",
@@ -2577,17 +2577,17 @@
           "ranked_paths": [
             "docs/specs/0001-self.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
             "docs/process/context-curation.md",
             "docs/context/intent-map.md",
-            "DOCGRAPH.md",
+            "AGENTIC-DOCS.md",
             "docs/architecture/lifecycle-engines.md",
             "docs/feature-requests/README.md"
           ],
           "relevance": {
-            "DOCGRAPH.md": 3,
+            "AGENTIC-DOCS.md": 3,
             "docs/process/context-curation.md": 3
           },
           "retrieval": {
@@ -2609,7 +2609,7 @@
           },
           "query": "What should a curator do when a context file contains someone else\u2019s uncommitted edits?",
           "ranked_paths": [
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
@@ -2618,7 +2618,7 @@
             "docs/architecture/writing-standard.md",
             "docs/context/decisions.md",
             "docs/specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
-            "DOCGRAPH.md"
+            "AGENTIC-DOCS.md"
           ],
           "relevance": {
             "docs/process/context-curation.md": 3
@@ -2645,7 +2645,7 @@
             "docs/process/2026-10-15-backlog-review.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/specs/0001-self.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/process/spec-lifecycle.md",
             "docs/process/context-curation.md",
             "docs/issues/2026-08-27-doc-retirer-tombstone-format-breaks-heading-retrieval.md",
@@ -2678,17 +2678,17 @@
           "ranked_paths": [
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/specs/0001-self.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
-            "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "docs/runbooks/2026-08-30-rolling-back-the-0-10-0-breaking-release.md",
             "docs/specs/2026-08-03-mcp-launch-without-uv-cache-lock.md",
             "docs/plans/2026-08-04-mcp-launch-without-uv-cache-lock.md",
             "docs/context/current-state.md"
           ],
           "relevance": {
-            "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md": 3,
+            "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md": 3,
             "docs/runbooks/2026-08-30-rolling-back-the-0-10-0-breaking-release.md": 3
           },
           "retrieval": {
@@ -2710,14 +2710,14 @@
           },
           "query": "How do I roll back the protocol and search-envelope breaking release?",
           "ranked_paths": [
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/specs/0001-self.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/process/2026-10-15-backlog-review.md",
             "docs/runbooks/2026-08-30-rolling-back-the-0-10-0-breaking-release.md",
             "docs/specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
-            "docs/runbooks/2026-08-30-rolling-a-docgraph-release-into-the-fleet.md",
+            "docs/runbooks/2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md",
             "docs/plans/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md",
             "docs/context/intent-map.md"
           ],
@@ -2746,16 +2746,16 @@
             "docs/plans/2026-10-16-roadmap-completion.md",
             "docs/research/2026-10-04-retrieval-stack-alternatives.md",
             "docs/process/2026-10-15-backlog-review.md",
-            "docs/issues/2026-10-12-local-desktop-docgraph-setup.md",
+            "docs/issues/2026-10-12-local-desktop-agentic-docs-setup.md",
             "docs/issues/README.md",
-            "DOCGRAPH.md",
+            "AGENTIC-DOCS.md",
             "docs/research/2026-06-27-agent-doc-context-management-gaps.md",
             "docs/architecture/handoffs.md",
             "docs/context/intent-map.md",
             "docs/feature-requests/README.md"
           ],
           "relevance": {
-            "DOCGRAPH.md": 3
+            "AGENTIC-DOCS.md": 3
           },
           "retrieval": {
             "backend": "lexical",

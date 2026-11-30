@@ -1,6 +1,6 @@
 ---
 Status: active
-Owner: docgraph deployment
+Owner: agentic-docs deployment
 Created: 2026-08-04
 Last verified: 2026-10-16
 Kind: plan
@@ -26,7 +26,7 @@ Disposition: Active execution plan; remaining host and fleet acceptance must be 
 - **Relates to:** [Launch the MCP Server Without Holding the Shared uv Cache Lock](../specs/2026-08-03-mcp-launch-without-uv-cache-lock.md)
 - **Evidence:** `scripts/build_plugin.py` (`_mcp_config`, lines 218-287);
   `scripts/validate_plugin_artifacts.py` (`_validate_mcp_server`, line 221);
-  `scripts/completion_gate.py` (`_docgraph_cli_command`, line 78); `install.sh`
+  `scripts/completion_gate.py` (`_agentic_docs_cli_command`, line 78); `install.sh`
   (`install_cli` line 167, `build_plugin` line 221); `Makefile` (lines 88-98, 164, 215-233)
 
 ## Goal
@@ -37,15 +37,15 @@ uv cache stays prunable. Repo mode and bridge mode are unchanged.
 
 ## Architecture
 
-`scripts/build_plugin.py` `_mcp_config` produces the `mcpServers.docgraph` block for four
+`scripts/build_plugin.py` `_mcp_config` produces the `mcpServers.agentic-docs` block for four
 modes. Today three of the four name `uv` or `uvx`. This plan changes two of them to
-`{"command": "<abs>/docgraph-mcp", "args": []}` and leaves repo and bridge alone.
+`{"command": "<abs>/agentic-docs-mcp", "args": []}` and leaves repo and bridge alone.
 
 Three consumers read that block:
 
 - `scripts/validate_plugin_artifacts.py` gates `make plugin-check` / `ci` / `release-check`
   and currently hard-rejects any command that is not `uv` or `uvx`.
-- `scripts/completion_gate.py` translates the MCP entry point into a `docgraph` CLI command
+- `scripts/completion_gate.py` translates the MCP entry point into a `agentic-docs` CLI command
   for the Stop hook, and currently returns `None` for any other shape.
 - `scripts/mcp_startup_smoke.py` already accepts any command and empty args; no change.
 
@@ -62,7 +62,7 @@ fails its own test run.
 - **Key libraries:** stdlib only in `completion_gate.py` (hook constraint); `argparse`,
   `subprocess`, `pathlib` in `build_plugin.py`
 - **Test harness:** pytest
-- **Other tooling:** ruff, basedpyright, `docgraph check --strict`, uv 0.11.32
+- **Other tooling:** ruff, basedpyright, `agentic-docs check --strict`, uv 0.11.32
 
 ## Global Constraints
 
@@ -70,8 +70,8 @@ fails its own test run.
   assertions (`SEMANTIC_MCP_ARGS`, `_validate_repo_uvx_args`, the bridge `"uvx" not in blob`
   check at `tests/test_install_packaging.py:926`) must pass unmodified. Do not touch the
   checked-in root manifests `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json`.
-- **C2 — The client-mode `env` block is unchanged:** five `DOCGRAPH_EMBED_*` keys plus
-  `DOCGRAPH_SEMANTIC_MODE`, six in all. It is what puts the client in connect-only mode
+- **C2 — The client-mode `env` block is unchanged:** five `AGENTIC_DOCS_EMBED_*` keys plus
+  `AGENTIC_DOCS_SEMANTIC_MODE`, six in all. It is what puts the client in connect-only mode
   against the shared daemon.
 - **C3 — A manifest naming a missing entry point is a build failure, not a runtime
   mystery.** Verification happens at build time and names the missing path.
@@ -86,44 +86,44 @@ fails its own test run.
 D1-D3 implement the spec. D4-D9 correct it; each is recorded back into the spec in Task 7.
 
 - **D1 — `--tool-bin-dir` ships as the spec specifies, mirroring `--wheel-dir`.** A
-  `--tool-bin-dir` flag with a `DOCGRAPH_TOOL_BIN_DIR` environment override, threaded
+  `--tool-bin-dir` flag with a `AGENTIC_DOCS_TOOL_BIN_DIR` environment override, threaded
   through the same call chain as `wheel_dir`.
 - **D2 — The builder also resolves the directory itself when the flag is absent.** The
   manifest is always built in the container that will run it, so `uv tool dir --bin`
   answers the question locally. This matters for shipping order, not for design: shared-devtools
-  builds docgraph from a commit-pinned source cache (`DOCGRAPH_COMMIT` in
-  `shell/docgraph/docgraph-pins.sh:5`), so a docgraph release must land *and* the pin must
+  builds agentic-docs from a commit-pinned source cache (`AGENTIC_DOCS_COMMIT` in
+  `shell/agentic-docs/agentic-docs-pins.sh:5`), so an agentic-docs release must land *and* the pin must
   bump before `setup-plugins.sh` can pass a new flag. With a working default, the two repos
   do not have to ship in the same change.
 - **D3 — The spec's install-before-manifest ordering already holds on the fleet, with no
-  shared-devtools edit.** `setup-plugins.sh:287-290` runs `shell/docgraph/install-docgraph.sh`,
-  whose line 60 is `uv tool install --python "$DOCGRAPH_PYTHON" --force --find-links
-  "$DOCGRAPH_WHEEL_DIR" "docgraph-mcp==${DOCGRAPH_VERSION}"` with SHA-256 wheel
+  shared-devtools edit.** `setup-plugins.sh:287-290` runs `shell/agentic-docs/install-agentic-docs.sh`,
+  whose line 60 is `uv tool install --python "$AGENTIC_DOCS_PYTHON" --force --find-links
+  "$AGENTIC_DOCS_WHEEL_DIR" "agentic-docs-mcp==${AGENTIC_DOCS_VERSION}"` with SHA-256 wheel
   verification, and only then `setup-plugins.sh:296` runs `./install.sh client --host both
   --skip-cli`. Install precedes manifest build today. Adding a second `uv tool install` in
   `setup-plugins.sh` would duplicate it and bypass that hash check.
 - **D4 — There is no `git` mode.** `--mode` accepts `local`, `repo`, `client`, `bridge`.
   The spec's "repo / git mode" is one mode, `repo`, whose `--from` happens to be a git URL.
-- **D5 — `/opt/docgraph/bin` is the host-bridge Docker image, not a client devcontainer.**
-  It comes from `shared-devtools/shell/docgraph/install-host-client-image.sh:304-306`, which
-  sets `UV_TOOL_BIN_DIR=/opt/docgraph/bin` in a Dockerfile. In a client devcontainer the
+- **D5 — `/opt/agentic-docs/bin` is the host-bridge Docker image, not a client devcontainer.**
+  It comes from `shared-devtools/shell/agentic-docs/install-host-client-image.sh:304-306`, which
+  sets `UV_TOOL_BIN_DIR=/opt/agentic-docs/bin` in a Dockerfile. In a client devcontainer the
   tool bin dir is `~/.local/bin`. Never hardcode either — resolve it.
 - **D6 — Local mode does not need a build-time `uv sync --extra semantic`.**
   `pyproject.toml:73-79` defines a `semantic` dependency group included in `dev`, which is
   uv's default group, so any `uv run` or `uv sync` already installs torch and populates
-  `.venv/bin/docgraph-mcp`. The launch-time `--extra semantic` this change removes was
+  `.venv/bin/agentic-docs-mcp`. The launch-time `--extra semantic` this change removes was
   redundant with the dev group, not load-bearing. Adding a `sync-semantic` make target
   would also nest a venv-mutating `uv sync` inside a running pytest, via
   `test_repo_owned_plugin_artifact_validator_passes` → `make build-plugins-local`.
 - **D7 — The `--python` pin on `install.sh`'s client install is inert on the fleet.**
   `setup-plugins.sh:296` passes `--skip-cli`, so `install_cli` (`install.sh:167`) never runs
-  there; the fleet pin comes from `install-docgraph.sh:60`. Add the pin anyway for a
+  there; the fleet pin comes from `install-agentic-docs.sh:60`. Add the pin anyway for a
   standalone `./install.sh client`, but do not claim it satisfies the spec's
   interpreter-pin goal on the fleet.
 - **D8 — On the fleet, shared-devtools' install wins; `install.sh`'s loses.** This is now
   load-bearing: the manifest points at exactly the installed tool, so
   `install.sh:185`'s unversioned `--force --reinstall` would silently replace the
-  SHA-256-verified `docgraph-mcp==$DOCGRAPH_VERSION` that the manifest then launches.
+  SHA-256-verified `agentic-docs-mcp==$AGENTIC_DOCS_VERSION` that the manifest then launches.
   `--skip-cli` is what keeps that from happening, and it must be documented as required in
   fleet containers rather than left as a convention.
 - **D9 — Client and bridge artifacts stay outside `validate_plugin_artifacts.py`'s mode
@@ -156,10 +156,10 @@ Additive: nothing emits the new shape yet, so the full suite must stay green.
       `_validate_repo_uvx_args` (unchanged), otherwise → a new
       `_validate_entry_point_command`.
 - [x] `_validate_entry_point_command` asserts: the command is an absolute path; its
-      basename is `docgraph-mcp`; `args == []`. When `mode == "local"`, additionally assert
+      basename is `agentic-docs-mcp`; `args == []`. When `mode == "local"`, additionally assert
       the path is under `ROOT` (line 10) — this replaces what `_validate_local_uv_args`
       protected once `--project` and `--extra semantic` stop appearing in the manifest.
-- [x] Move the `arg_strings[-1:] == ["docgraph-mcp"]` check (line 229) into the uv and uvx
+- [x] Move the `arg_strings[-1:] == ["agentic-docs-mcp"]` check (line 229) into the uv and uvx
       branches only. `[][-1:]` is `[]`, so at line 229 it fails unconditionally on the new
       shape.
 - [x] Keep the `startup_timeout_sec` / `tool_timeout_sec` assertions for every shape.
@@ -180,27 +180,27 @@ Additive, and independent of Task 1. Can run concurrently with it.
 
 **Interfaces:**
 - in: a plugin manifest in either the uv/uvx shape or the new entry-point shape
-- out: a `docgraph` CLI argv, never `None`, for all four modes
+- out: a `agentic-docs` CLI argv, never `None`, for all four modes
 
 **Steps:**
-- [x] Extend `_docgraph_cli_command` (line 78): when `command` is an absolute path whose
-      basename is `docgraph-mcp` and `args == []`, return
-      `[str(Path(command).with_name(_CLI_COMMAND))]`. Both install shapes place `docgraph`
-      as a sibling: `/home/local-contributor/.local/bin/docgraph` (symlink into the tool env) and
-      `/workspaces/docgraph-mcp/.venv/bin/docgraph` (regular file). Confirm both before
+- [x] Extend `_agentic_docs_cli_command` (line 78): when `command` is an absolute path whose
+      basename is `agentic-docs-mcp` and `args == []`, return
+      `[str(Path(command).with_name(_CLI_COMMAND))]`. Both install shapes place `agentic-docs`
+      as a sibling: `/home/local-contributor/.local/bin/agentic-docs` (symlink into the tool env) and
+      `/workspaces/agentic-docs-mcp/.venv/bin/agentic-docs` (regular file). Confirm both before
       relying on it.
 - [x] Keep the existing `uv`/`uvx` branch intact so repo mode, bridge mode, and any cached
       older manifest still translate.
 - [x] Keep the module stdlib-only (C4); `pathlib` is already imported.
 - [x] Add a regression test for the client shape (absolute tool-bin path) and one for the
-      local shape (`.venv/bin`), each asserting the derived argv is the sibling `docgraph`.
-      Keep `test_docgraph_command_uses_local_plugin_mcp_project` (line 279) and
-      `test_docgraph_command_uses_repo_plugin_uvx_from` (line 314) as coverage of the
+      local shape (`.venv/bin`), each asserting the derived argv is the sibling `agentic-docs`.
+      Keep `test_agentic_docs_command_uses_local_plugin_mcp_project` (line 279) and
+      `test_agentic_docs_command_uses_repo_plugin_uvx_from` (line 314) as coverage of the
       legacy shapes; rename the local one if its name now misleads.
 - [x] Record the correct rationale in the test module. Without this branch,
-      `docgraph_command_from_plugin` returns `None` and `_docgraph_commands` (line 181)
-      falls back to a bare `docgraph` on `PATH`. In a fleet client container that binary
-      *does* exist — `install-docgraph.sh` installs it beside `docgraph-mcp` — so the
+      `agentic_docs_command_from_plugin` returns `None` and `_agentic_docs_commands` (line 181)
+      falls back to a bare `agentic-docs` on `PATH`. In a fleet client container that binary
+      *does* exist — `install-agentic-docs.sh` installs it beside `agentic-docs-mcp` — so the
       failure there is a silently wrong version, not a crash. The
       `FileNotFoundError → (127, "") → json.loads("{}") → gate stops gating` path
       (lines 190-206, 149) applies to environments without it. State both; do not overclaim
@@ -217,12 +217,12 @@ Additive, and independent of Task 1. Can run concurrently with it.
 
 **Interfaces:**
 - in: `--mode client|local`, optional `--tool-bin-dir` / `--local-bin-dir`
-- out: an `mcpServers.docgraph` block whose `command` is an absolute path and whose `args`
+- out: an `mcpServers.agentic-docs` block whose `command` is an absolute path and whose `args`
   is `[]`, for client and local mode only
 
 **Steps:**
-- [x] Add `--tool-bin-dir` (default `os.environ.get("DOCGRAPH_TOOL_BIN_DIR")`) and
-      `--local-bin-dir` (default `os.environ.get("DOCGRAPH_LOCAL_BIN_DIR")`) to `main`'s
+- [x] Add `--tool-bin-dir` (default `os.environ.get("AGENTIC_DOCS_TOOL_BIN_DIR")`) and
+      `--local-bin-dir` (default `os.environ.get("AGENTIC_DOCS_LOCAL_BIN_DIR")`) to `main`'s
       parser, mirroring the `--wheel-dir` shape at lines 60-64. (D1)
 - [x] Thread both through `main` (line 52) → `build_plugin` (line 90) → `_mcp_config`
       (line 218). There is no `_build` function; the spec's name for this chain is wrong.
@@ -234,7 +234,7 @@ Additive, and independent of Task 1. Can run concurrently with it.
       relative value against the workspace root, and this project declares no
       `[tool.uv.workspace]`, so workspace root is `local_source`); else
       `local_source / ".venv"`. Append `bin`.
-- [x] Add `_verify_entry_point(bin_dir)`: `<bin_dir>/docgraph-mcp` must be an existing file
+- [x] Add `_verify_entry_point(bin_dir)`: `<bin_dir>/agentic-docs-mcp` must be an existing file
       (`Path.is_file()` follows the symlink in the tool-env shape). Otherwise raise
       `ValueError` naming the exact missing path and the install command that creates it.
       (C3)
@@ -245,17 +245,17 @@ Additive, and independent of Task 1. Can run concurrently with it.
 - [x] Leave the `repo` and `bridge` branches untouched (C1).
 - [x] Update the `UVX_PYTHON` comment (lines 40-44): it now describes repo mode's uvx
       launch and the client-mode `uv tool install`, not a client-mode uvx launch. While
-      there, fix the pre-existing error on line 43 — `DOCGRAPH_PYTHON` is defined in
-      `shell/docgraph/docgraph-pins.sh:9`, not in `install-docgraph.sh`. Rewrite the
+      there, fix the pre-existing error on line 43 — `AGENTIC_DOCS_PYTHON` is defined in
+      `shell/agentic-docs/agentic-docs-pins.sh:9`, not in `install-agentic-docs.sh`. Rewrite the
       client-branch comment (lines 239-246) to explain the installed-entry-point shape and
       why no uv process may outlive the launch.
 - [x] **Client-mode test must not depend on the ambient machine.** `tests/test_plugin_packaging.py:116`
       is the only client-mode build. It must pass an explicit `tool_bin_dir` pointing at a
-      tmp dir and **create a real `docgraph-mcp` file there**, or C3's verification will
+      tmp dir and **create a real `agentic-docs-mcp` file there**, or C3's verification will
       fail in CI (`.github/workflows/ci.yml` runs `uv sync` and never
-      `uv tool install docgraph-mcp`).
+      `uv tool install agentic-docs-mcp`).
 - [x] Rewrite `test_client_mode_plugin_uses_find_links_base_wheel` (line 116) for the new
-      shape: command is `<tmp bin>/docgraph-mcp`, `args == []`, six env keys unchanged.
+      shape: command is `<tmp bin>/agentic-docs-mcp`, `args == []`, six env keys unchanged.
       Rename it to match what it now asserts.
 - [x] Add a test that the builder raises when the entry point is missing, naming the path.
 - [x] Add a test that neither the client nor the local manifest names `uv` or `uvx` as its
@@ -280,7 +280,7 @@ Additive, and independent of Task 1. Can run concurrently with it.
 
 Local-mode builders elsewhere in that file (lines 401, 422, 587, 611, 632, 653, 1108, 1136,
 1161) and in `tests/test_plugin_packaging.py` (155, 194, 286, 309) all invoke a real build
-and so gain a dependency on `.venv/bin/docgraph-mcp`. That file exists after any `uv run`
+and so gain a dependency on `.venv/bin/agentic-docs-mcp`. That file exists after any `uv run`
 because of the `semantic` dev group (D6), so none of them need edits — but if any fails,
 the cause is C3's verification, not the shape change.
 
@@ -296,26 +296,26 @@ the cause is C3's verification, not the shape change.
 - out: a pinned standalone client install, and usage text covering the new behavior
 
 **Steps:**
-- [x] Define `DOCGRAPH_PYTHON="${DOCGRAPH_PYTHON:-3.13}"` beside the other defaults near
-      line 57, and add `--python "$DOCGRAPH_PYTHON"` to the client `uv tool install` at
+- [x] Define `AGENTIC_DOCS_PYTHON="${AGENTIC_DOCS_PYTHON:-3.13}"` beside the other defaults near
+      line 57, and add `--python "$AGENTIC_DOCS_PYTHON"` to the client `uv tool install` at
       line 185. (D7)
 - [x] Bind the pin to the builder's: add a test asserting `install.sh`'s default
-      `DOCGRAPH_PYTHON` equals `build_plugin.UVX_PYTHON`, so the two do not drift. The repo
+      `AGENTIC_DOCS_PYTHON` equals `build_plugin.UVX_PYTHON`, so the two do not drift. The repo
       already has precedent for asserting on script text
       (`tests/test_install_packaging.py:23-83` asserts Makefile substrings).
 - [x] Extend `build_plugin()` (line 221) to forward `--tool-bin-dir` / `--local-bin-dir`
       only when the corresponding environment variable is set, so the default path stays
       auto-resolution. (D2)
-- [x] Document in `usage()` (Environment block, lines 37-44) the new `DOCGRAPH_TOOL_BIN_DIR`,
-      `DOCGRAPH_LOCAL_BIN_DIR`, and `DOCGRAPH_PYTHON` overrides, alongside the existing
-      `DOCGRAPH_WHEEL_DIR` and `DOCGRAPH_BIN_DIR`.
+- [x] Document in `usage()` (Environment block, lines 37-44) the new `AGENTIC_DOCS_TOOL_BIN_DIR`,
+      `AGENTIC_DOCS_LOCAL_BIN_DIR`, and `AGENTIC_DOCS_PYTHON` overrides, alongside the existing
+      `AGENTIC_DOCS_WHEEL_DIR` and `AGENTIC_DOCS_BIN_DIR`.
 - [x] Update the `--skip-cli` help text (line 27) and the client `install_cli` comment
       (lines 183-185) to record D8: in a fleet container `--skip-cli` is required, because
       shared-devtools' hash-verified pinned install is the one the manifest now launches,
       and an unversioned `--force --reinstall` here would replace it.
 - [x] Note that `make install-claude-plugin-client` / `install-codex-plugin-client`
       (`Makefile:70-71`, `:81-82`) now fail loudly on a machine with no installed
-      `docgraph-mcp`. That is C3 working as intended; make the failure message say so.
+      `agentic-docs-mcp`. That is C3 working as intended; make the failure message say so.
 - [x] Do not add a `sync-semantic` make target (D6). The Makefile is unchanged by this task.
 
 ---
@@ -383,9 +383,9 @@ remaining consumer checks. No unfinished checklist item is marked complete here.
 
 **Steps:**
 - [x] `README.md:77-79` claims local entries run `uv run --project <checkout> --extra
-      semantic docgraph-mcp` "so Codex and Claude execute the checkout source directly
+      semantic agentic-docs-mcp` "so Codex and Claude execute the checkout source directly
       instead of reusing an older cached wheel". Rewrite: local entries name
-      `<checkout>/.venv/bin/docgraph-mcp`; the checkout is still what executes because
+      `<checkout>/.venv/bin/agentic-docs-mcp`; the checkout is still what executes because
       `.venv` holds an editable install of it; the semantic stack comes from the `semantic`
       dev dependency group, not from a launch-time extra (D6). Do not write "the build step
       guarantees the extra" — that was the plan's own error.
@@ -394,8 +394,8 @@ remaining consumer checks. No unfinished checklist item is marked complete here.
 - [x] `docs/context/current-state.md`: record that client and local MCP launches no longer
       hold the shared uv cache lock; that the agentic-docs-maintainer server in the same container
       still launches through `uv run`, so the cache is not prunable until that side changes;
-      and that existing fleet containers keep the old `uvx` manifest until `DOCGRAPH_COMMIT`
-      in `shared-devtools/shell/docgraph/docgraph-pins.sh:5` is bumped and `setup-plugins.sh`
+      and that existing fleet containers keep the old `uvx` manifest until `AGENTIC_DOCS_COMMIT`
+      in `shared-devtools/shell/agentic-docs/agentic-docs-pins.sh:5` is bumped and `setup-plugins.sh`
       reruns.
 - [x] Leave `docs/context/intent-map.md:193-199` alone: that entry is `retired` and records
       history.
@@ -410,11 +410,11 @@ remaining consumer checks. No unfinished checklist item is marked complete here.
 
 **Steps:**
 - [x] Correct the factual errors: there is no `git` mode (D4); the env block is five
-      `DOCGRAPH_EMBED_*` plus `DOCGRAPH_SEMANTIC_MODE`; the call chain is `main` →
-      `build_plugin` → `_mcp_config`, not `_build`; `/opt/docgraph/bin` is the host-bridge
+      `AGENTIC_DOCS_EMBED_*` plus `AGENTIC_DOCS_SEMANTIC_MODE`; the call chain is `main` →
+      `build_plugin` → `_mcp_config`, not `_build`; `/opt/agentic-docs/bin` is the host-bridge
       image, not a client devcontainer (D5); `install.sh`'s foreign-binary warning is
       bridge-mode-only (`install.sh:280`, `:295-299`, gated at `:493`) and concerns the
-      `docgraph` CLI, not `docgraph-mcp`.
+      `agentic-docs` CLI, not `agentic-docs-mcp`.
 - [x] Rewrite "Name the install trigger": the ordering it requires already holds on the
       fleet with no shared-devtools edit (D3), and the builder resolves the directory when
       the flag is absent so the two repos need not ship together (D2).
@@ -430,4 +430,4 @@ remaining consumer checks. No unfinished checklist item is marked complete here.
 - [x] Set `Status: accepted` in both frontmatter and Agent Index, and fill in Resolution
       with the session and a pointer to this plan.
 - [x] Link this plan from `docs/context/intent-map.md` so it is not an orphan, then
-      `docgraph reindex` and `docgraph check --strict`.
+      `agentic-docs reindex` and `agentic-docs check --strict`.

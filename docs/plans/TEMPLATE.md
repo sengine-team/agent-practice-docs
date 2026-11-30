@@ -1,11 +1,11 @@
-<!-- docgraph: ignore -->
+<!-- agentic-docs: ignore -->
 <!--
   PLAN TEMPLATE — copy to docs/plans/YYYY-MM-DD-short-slug.md and fill in.
-  This file is excluded from the docgraph index (the marker above). The COPY you
+  This file is excluded from the agentic-docs index (the marker above). The COPY you
   create is a real governed node, so keep its frontmatter + Agent Index and link it
   from a governed doc (e.g. the intent-map or the spec this plan implements).
 
-  Auto-filled by `docgraph new plan <slug>`:
+  Auto-filled by `agentic-docs new plan <slug>`:
     Status, Kind, Created, Last verified — replaced by tokens before rendering.
   Author fills by hand: Owner, title, and all angle-bracket placeholders.
 

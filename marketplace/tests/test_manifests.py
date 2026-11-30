@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from writing_plugin_support import PLUGIN_DIR, load_json
 
-from docgraph.type_defs import is_object
+from agentic_docs.type_defs import is_object
 
 
 @pytest.mark.parametrize("host", ["claude", "codex"])

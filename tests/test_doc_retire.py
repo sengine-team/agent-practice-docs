@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from docgraph.backend import SqliteFtsBackend
-from docgraph.config import load_config
-from docgraph.doc_retire import (
+from agentic_docs.backend import SqliteFtsBackend
+from agentic_docs.config import load_config
+from agentic_docs.doc_retire import (
     ApplyConfirmationError,
     DocRetireService,
     PlanChangedError,
@@ -22,10 +22,10 @@ from docgraph.doc_retire import (
     retirement_request_from_json,
     retirement_requests_from_json,
 )
-from docgraph.indexer import build_index
-from docgraph.model import Node, Status
-from docgraph.path_safety import PathSafetyError
-from docgraph.search import build_doc_payload
+from agentic_docs.indexer import build_index
+from agentic_docs.model import Node, Status
+from agentic_docs.path_safety import PathSafetyError
+from agentic_docs.search import build_doc_payload
 from tests.conftest import git_run, make_git_repo
 
 
@@ -66,7 +66,7 @@ def _service(
 ) -> DocRetireService:
     return DocRetireService(
         repo_root=repo,
-        db_path=repo / ".docgraph" / "index.db",
+        db_path=repo / ".agentic-docs" / "index.db",
         worktree_state_fn=lambda _repo: WorktreeState(
             clean=True,
             isolated=True,
@@ -78,7 +78,7 @@ def _service(
 
 
 def _db_with_paths(repo: Path, paths: list[str]) -> None:
-    db_path = repo / ".docgraph" / "index.db"
+    db_path = repo / ".agentic-docs" / "index.db"
     db_path.parent.mkdir(parents=True, exist_ok=True)
     backend = SqliteFtsBackend(db_path)
     try:
@@ -89,7 +89,7 @@ def _db_with_paths(repo: Path, paths: list[str]) -> None:
 
 
 def _indexed_paths(repo: Path) -> list[str]:
-    con = sqlite3.connect(repo / ".docgraph" / "index.db")
+    con = sqlite3.connect(repo / ".agentic-docs" / "index.db")
     try:
         return [
             str(row[0]) for row in con.execute("SELECT path FROM docs ORDER BY path").fetchall()
@@ -99,7 +99,7 @@ def _indexed_paths(repo: Path) -> list[str]:
 
 
 def _indexed_doc(repo: Path, path: str) -> tuple[str, str]:
-    con = sqlite3.connect(repo / ".docgraph" / "index.db")
+    con = sqlite3.connect(repo / ".agentic-docs" / "index.db")
     try:
         row = con.execute("SELECT status, body FROM docs WHERE path = ?", (path,)).fetchone()
     finally:
@@ -574,7 +574,9 @@ def test_two_retirements_have_unique_retrievable_decision_sections(tmp_path: Pat
     assert decisions.startswith("# Decisions\n\n### Existing Decision\n\nPreserved history.\n")
     assert any(operation.action == "append_decision" for operation in result.manifest.operations)
 
-    index = build_index(repo, load_config(repo), repo / ".docgraph" / "index.db", semantic=False)
+    index = build_index(
+        repo, load_config(repo), repo / ".agentic-docs" / "index.db", semantic=False
+    )
     for path in ("docs/one/legacy.md", "docs/two/legacy.md"):
         heading = f"{date.today().isoformat()} Retired: {path}"
         assert decisions.count(f"### {heading}") == 1
@@ -688,7 +690,7 @@ def test_apply_rejects_stale_plan_when_governance_ref_is_added_after_review(
     repo = _repo(
         tmp_path,
         {
-            "DOCGRAPH.md": "# Governance\n\nNo retirement references yet.\n",
+            "AGENTIC-DOCS.md": "# Governance\n\nNo retirement references yet.\n",
             "docs/architecture/old.md": _doc(
                 "Old Architecture",
                 kind="architecture",
@@ -711,7 +713,7 @@ def test_apply_rejects_stale_plan_when_governance_ref_is_added_after_review(
             )
         ]
     )
-    (repo / "DOCGRAPH.md").write_text(
+    (repo / "AGENTIC-DOCS.md").write_text(
         "# Governance\n\nNew ref to [old architecture](docs/architecture/old.md).\n",
         encoding="utf-8",
     )
@@ -874,9 +876,9 @@ def test_default_health_uses_index_health_without_rebuilding(
     def forbidden_local_baseline(*_args: object, **_kwargs: object) -> None:
         raise AssertionError("doc-retirer default health must use build_index_health")
 
-    monkeypatch.setattr("docgraph.doc_retire.build_index", forbidden_build_index)
+    monkeypatch.setattr("agentic_docs.doc_retire.build_index", forbidden_build_index)
     monkeypatch.setattr(
-        "docgraph.doc_retire.read_db_baseline",
+        "agentic_docs.doc_retire.read_db_baseline",
         forbidden_local_baseline,
         raising=False,
     )
@@ -944,9 +946,9 @@ def test_apply_refuses_when_plan_identity_inputs_change(
         git_run(repo, "add", "docs/unrelated.md")
         git_run(repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-m", "change-head")
     elif mutation == "config":
-        (repo / "docgraph.toml").write_text("freshness_days = 7\n", encoding="utf-8")
+        (repo / "agentic-docs.toml").write_text("freshness_days = 7\n", encoding="utf-8")
     elif mutation == "db":
-        con = sqlite3.connect(repo / ".docgraph" / "index.db")
+        con = sqlite3.connect(repo / ".agentic-docs" / "index.db")
         try:
             con.execute(
                 "INSERT INTO docs(path, status, title, terms, body) VALUES (?,?,?,?,?)",
@@ -1132,7 +1134,7 @@ def test_include_stale_plan_rejects_new_stale_candidate_after_review(
     repo = _repo(
         tmp_path,
         {
-            "docgraph.toml": 'mode = "filesystem"\n',
+            "agentic-docs.toml": 'mode = "filesystem"\n',
             "docs/stale-a.md": _doc("Stale A", kind="process", status="stale"),
         },
     )
@@ -1247,7 +1249,7 @@ def test_strict_check_failure_after_reindex_rolls_back_db_to_file_state(
     assert (repo / "docs" / "architecture" / "old.md").read_text(encoding="utf-8") == original_old
     status, body = _indexed_doc(repo, "docs/architecture/old.md")
     assert status == "superseded"
-    assert "docgraph-retired" not in body
+    assert "agentic-docs-retired" not in body
 
 
 def test_no_self_link_when_replacement_references_target(tmp_path: Path) -> None:
@@ -1416,8 +1418,8 @@ def test_implemented_plan_retires_through_promotion_profile(tmp_path: Path) -> N
     service.apply(plan, apply=True, confirm=True, reviewed_plan_id=plan.plan_id)
 
     retired = (repo / "docs" / "plans" / "token-budget.md").read_text(encoding="utf-8")
-    assert "<!-- docgraph-retired" in retired
-    tombstone = retired[retired.index("<!-- docgraph-retired") :]
+    assert "<!-- agentic-docs-retired" in retired
+    tombstone = retired[retired.index("<!-- agentic-docs-retired") :]
     assert "replacement: docs/architecture/built.md" in tombstone
     assert "- **Status:** retired" in retired
 
@@ -1473,7 +1475,7 @@ def test_retained_evidence_records_repo_root_relative_bare_token(tmp_path: Path)
     service.apply(plan, apply=True, confirm=True, reviewed_plan_id=plan.plan_id)
 
     retired = (repo / "docs" / "plans" / "token-budget.md").read_text(encoding="utf-8")
-    tombstone = retired[retired.index("<!-- docgraph-retired") :]
+    tombstone = retired[retired.index("<!-- agentic-docs-retired") :]
     assert "evidence: src/pkg/mod.py, docs/architecture/built.md" in tombstone
     assert "docs/plans/src/pkg/mod.py" not in tombstone
 
@@ -1567,7 +1569,7 @@ def test_plan_retires_with_tombstone_pointing_at_spec_arch_doc(tmp_path: Path) -
 
     assert arch_docs_before == arch_docs_after == ["spec-built.md"]
     retired = (repo / "docs" / "plans" / "redundant.md").read_text(encoding="utf-8")
-    tombstone = retired[retired.index("<!-- docgraph-retired") :]
+    tombstone = retired[retired.index("<!-- agentic-docs-retired") :]
     assert "replacement: docs/architecture/spec-built.md" in tombstone
 
 
@@ -1700,7 +1702,7 @@ def test_reference_rewrite_recomputes_offsets_after_same_file_status_edit(
     service.apply(plan, apply=True, confirm=True, reviewed_plan_id=plan.plan_id)
 
     retired = (repo / "docs" / "plans" / "audience-field.md").read_text(encoding="utf-8")
-    tombstone_index = retired.index("<!-- docgraph-retired")
+    tombstone_index = retired.index("<!-- agentic-docs-retired")
     body, tombstone = retired[:tombstone_index], retired[tombstone_index:]
     assert body == (
         "# Audience Field Plan\n"
@@ -1817,7 +1819,7 @@ def test_retirement_adds_missing_agent_index_with_lint_safe_spacing(tmp_path: Pa
 
     retired = (repo / "docs" / "architecture" / "legacy.md").read_text(encoding="utf-8")
     assert "## Agent Index\n\n- **Status:** retired\n" in retired
-    assert "- **Status:** retired\n\n<!-- docgraph-retired\n" in retired
+    assert "- **Status:** retired\n\n<!-- agentic-docs-retired\n" in retired
 
 
 def test_bare_keep_in_place_retirement_plans_clean_and_applies_without_crash(

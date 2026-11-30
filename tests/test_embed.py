@@ -17,8 +17,8 @@ import pytest
 
 ROOT_SRC = Path(__file__).resolve().parents[1] / "src"
 HF_CACHE_ENV = (
-    "DOCGRAPH_MODEL_CACHE",
-    "DOCGRAPH_SHARED_AI_CACHE",
+    "AGENTIC_DOCS_MODEL_CACHE",
+    "AGENTIC_DOCS_SHARED_AI_CACHE",
     "HF_HOME",
     "HF_HUB_CACHE",
     "SENTENCE_TRANSFORMERS_HOME",
@@ -27,36 +27,36 @@ HF_CACHE_ENV = (
 
 
 def _semantic_available() -> bool:
-    old_mode = os.environ.get("DOCGRAPH_SEMANTIC_MODE")
-    os.environ["DOCGRAPH_SEMANTIC_MODE"] = "inproc"
-    import docgraph.embed as m
+    old_mode = os.environ.get("AGENTIC_DOCS_SEMANTIC_MODE")
+    os.environ["AGENTIC_DOCS_SEMANTIC_MODE"] = "inproc"
+    import agentic_docs.embed as m
 
     try:
         return m.is_available(load=True)
     finally:
         if old_mode is None:
-            os.environ.pop("DOCGRAPH_SEMANTIC_MODE", None)
+            os.environ.pop("AGENTIC_DOCS_SEMANTIC_MODE", None)
         else:
-            os.environ["DOCGRAPH_SEMANTIC_MODE"] = old_mode
+            os.environ["AGENTIC_DOCS_SEMANTIC_MODE"] = old_mode
 
 
 @pytest.fixture(autouse=True)
 def _legacy_embed_tests_use_inproc(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "inproc")
+    monkeypatch.setenv("AGENTIC_DOCS_SEMANTIC_MODE", "inproc")
 
 
 def test_embed_available_flag() -> None:
     """Embedding availability must be a bool; True when semantic extra is installed."""
-    import docgraph.embed as m
+    import agentic_docs.embed as m
 
     assert isinstance(m.is_available(), bool)
 
 
 def test_required_semantic_available_when_requested() -> None:
-    if os.environ.get("DOCGRAPH_REQUIRE_SEMANTIC") != "1":
-        pytest.skip("DOCGRAPH_REQUIRE_SEMANTIC is not set")
+    if os.environ.get("AGENTIC_DOCS_REQUIRE_SEMANTIC") != "1":
+        pytest.skip("AGENTIC_DOCS_REQUIRE_SEMANTIC is not set")
 
-    import docgraph.embed as m
+    import agentic_docs.embed as m
 
     assert m.is_available(load=True)
     assert m.embed_query("semantic smoke") is not None
@@ -66,12 +66,12 @@ def test_semantic_load_unload_reload_cycle() -> None:
     """Real hardware: load -> unload (frees the device) -> reload serves valid vectors again.
 
     This is the only coverage of the actual torch/CUDA residency cycle behind
-    DOCGRAPH_EMBED_MODEL_IDLE_SEC; the daemon-side reaper tests all stub embed.
+    AGENTIC_DOCS_EMBED_MODEL_IDLE_SEC; the daemon-side reaper tests all stub embed.
     """
-    if os.environ.get("DOCGRAPH_REQUIRE_SEMANTIC") != "1":
-        pytest.skip("DOCGRAPH_REQUIRE_SEMANTIC is not set")
+    if os.environ.get("AGENTIC_DOCS_REQUIRE_SEMANTIC") != "1":
+        pytest.skip("AGENTIC_DOCS_REQUIRE_SEMANTIC is not set")
 
-    import docgraph.embed as m
+    import agentic_docs.embed as m
 
     assert m.ensure_loaded() is True
     first = m.embed_query("reload cycle")
@@ -94,7 +94,7 @@ def test_semantic_load_unload_reload_cycle() -> None:
 
 
 def test_public_legacy_embed_flags_are_readable() -> None:
-    code = "from docgraph.embed import EMBED_AVAILABLE, MODEL_REVISION; print(type(EMBED_AVAILABLE).__name__, type(MODEL_REVISION).__name__)"
+    code = "from agentic_docs.embed import EMBED_AVAILABLE, MODEL_REVISION; print(type(EMBED_AVAILABLE).__name__, type(MODEL_REVISION).__name__)"
     result = subprocess.run(
         [sys.executable, "-c", code],
         check=True,
@@ -107,11 +107,11 @@ def test_public_legacy_embed_flags_are_readable() -> None:
 
 def _clear_semantic_configuration(monkeypatch: pytest.MonkeyPatch) -> None:
     for name in (
-        "DOCGRAPH_DISABLE_SEMANTIC",
-        "DOCGRAPH_SEMANTIC_MODE",
-        "DOCGRAPH_EMBED_DAEMON",
-        "DOCGRAPH_EMBED_CONNECT_ONLY",
-        "DOCGRAPH_EMBED_DEVICE",
+        "AGENTIC_DOCS_DISABLE_SEMANTIC",
+        "AGENTIC_DOCS_SEMANTIC_MODE",
+        "AGENTIC_DOCS_EMBED_DAEMON",
+        "AGENTIC_DOCS_EMBED_CONNECT_ONLY",
+        "AGENTIC_DOCS_EMBED_DEVICE",
     ):
         monkeypatch.delenv(name, raising=False)
 
@@ -119,7 +119,7 @@ def _clear_semantic_configuration(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_semantic_search_configuration_defaults_to_hybrid_auto(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import docgraph.embed as m
+    import agentic_docs.embed as m
 
     _clear_semantic_configuration(monkeypatch)
 
@@ -136,22 +136,22 @@ def test_semantic_search_configuration_defaults_to_hybrid_auto(
     ("environment", "expected_mode", "expected_backend"),
     [
         (
-            {"DOCGRAPH_DISABLE_SEMANTIC": "1", "DOCGRAPH_SEMANTIC_MODE": "daemon"},
+            {"AGENTIC_DOCS_DISABLE_SEMANTIC": "1", "AGENTIC_DOCS_SEMANTIC_MODE": "daemon"},
             "disabled",
             "lexical",
         ),
-        ({"DOCGRAPH_SEMANTIC_MODE": "disabled"}, "disabled", "lexical"),
-        ({"DOCGRAPH_SEMANTIC_MODE": " DAEMON "}, "daemon", "hybrid"),
-        ({"DOCGRAPH_SEMANTIC_MODE": "INPROC"}, "inproc", "hybrid"),
-        ({"DOCGRAPH_SEMANTIC_MODE": "invalid"}, "auto", "hybrid"),
-        ({"DOCGRAPH_EMBED_DAEMON": "1"}, "inproc", "hybrid"),
+        ({"AGENTIC_DOCS_SEMANTIC_MODE": "disabled"}, "disabled", "lexical"),
+        ({"AGENTIC_DOCS_SEMANTIC_MODE": " DAEMON "}, "daemon", "hybrid"),
+        ({"AGENTIC_DOCS_SEMANTIC_MODE": "INPROC"}, "inproc", "hybrid"),
+        ({"AGENTIC_DOCS_SEMANTIC_MODE": "invalid"}, "auto", "hybrid"),
+        ({"AGENTIC_DOCS_EMBED_DAEMON": "1"}, "inproc", "hybrid"),
         (
-            {"DOCGRAPH_SEMANTIC_MODE": "auto", "DOCGRAPH_EMBED_DAEMON": "1"},
+            {"AGENTIC_DOCS_SEMANTIC_MODE": "auto", "AGENTIC_DOCS_EMBED_DAEMON": "1"},
             "inproc",
             "hybrid",
         ),
         (
-            {"DOCGRAPH_SEMANTIC_MODE": "invalid", "DOCGRAPH_EMBED_DAEMON": "1"},
+            {"AGENTIC_DOCS_SEMANTIC_MODE": "invalid", "AGENTIC_DOCS_EMBED_DAEMON": "1"},
             "inproc",
             "hybrid",
         ),
@@ -163,7 +163,7 @@ def test_semantic_search_configuration_mode_precedence(
     expected_mode: str,
     expected_backend: str,
 ) -> None:
-    import docgraph.embed as m
+    import agentic_docs.embed as m
 
     _clear_semantic_configuration(monkeypatch)
     for name, value in environment.items():
@@ -185,12 +185,12 @@ def test_semantic_search_configuration_reports_connect_only_and_device_policy(
     raw_policy: str,
     expected_policy: str,
 ) -> None:
-    import docgraph.embed as m
+    import agentic_docs.embed as m
 
     _clear_semantic_configuration(monkeypatch)
-    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "inproc")
-    monkeypatch.setenv("DOCGRAPH_EMBED_CONNECT_ONLY", "1")
-    monkeypatch.setenv("DOCGRAPH_EMBED_DEVICE", raw_policy)
+    monkeypatch.setenv("AGENTIC_DOCS_SEMANTIC_MODE", "inproc")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_CONNECT_ONLY", "1")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_DEVICE", raw_policy)
 
     result = m.semantic_search_configuration()
 
@@ -203,7 +203,7 @@ def test_semantic_search_configuration_reports_connect_only_and_device_policy(
 def test_semantic_search_configuration_ignores_runtime_state(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import docgraph.embed as m
+    import agentic_docs.embed as m
 
     _clear_semantic_configuration(monkeypatch)
     monkeypatch.setattr(m, "_inproc_fallback_active", True)
@@ -215,18 +215,18 @@ def test_semantic_search_configuration_ignores_runtime_state(
 
     assert m.semantic_search_configuration()["semantic_mode"] == "auto"
 
-    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
+    monkeypatch.setenv("AGENTIC_DOCS_SEMANTIC_MODE", "daemon")
     assert m.semantic_search_configuration()["semantic_mode"] == "daemon"
 
 
 def test_default_mode_falls_back_to_inproc_when_daemon_ipc_is_unsupported(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import docgraph.embed as m
+    import agentic_docs.embed as m
 
-    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
-    monkeypatch.delenv("DOCGRAPH_SEMANTIC_MODE", raising=False)
-    monkeypatch.delenv("DOCGRAPH_EMBED_DAEMON", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_SEMANTIC_MODE", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_EMBED_DAEMON", raising=False)
     monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: False, raising=False)
 
     assert m._semantic_mode() == "inproc"
@@ -235,11 +235,11 @@ def test_default_mode_falls_back_to_inproc_when_daemon_ipc_is_unsupported(
 def test_default_mode_falls_back_to_inproc_without_peer_credentials(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import docgraph.embed as m
+    import agentic_docs.embed as m
 
-    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
-    monkeypatch.delenv("DOCGRAPH_SEMANTIC_MODE", raising=False)
-    monkeypatch.delenv("DOCGRAPH_EMBED_DAEMON", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_SEMANTIC_MODE", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_EMBED_DAEMON", raising=False)
     monkeypatch.delattr(m.socket, "SO_PEERCRED", raising=False)
 
     assert m._daemon_ipc_supported() is False
@@ -249,10 +249,10 @@ def test_default_mode_falls_back_to_inproc_without_peer_credentials(
 def test_explicit_daemon_mode_errors_when_daemon_ipc_is_unsupported(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import docgraph.embed as m
+    import agentic_docs.embed as m
 
-    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
-    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
+    monkeypatch.delenv("AGENTIC_DOCS_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.setenv("AGENTIC_DOCS_SEMANTIC_MODE", "daemon")
     monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: False, raising=False)
 
     with pytest.raises(RuntimeError, match="daemon IPC"):
@@ -262,11 +262,11 @@ def test_explicit_daemon_mode_errors_when_daemon_ipc_is_unsupported(
 def test_explicit_daemon_mode_raises_when_request_fails(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import docgraph.embed as m
-    from docgraph import embed_daemon
+    import agentic_docs.embed as m
+    from agentic_docs import embed_daemon
 
-    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
-    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
+    monkeypatch.delenv("AGENTIC_DOCS_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.setenv("AGENTIC_DOCS_SEMANTIC_MODE", "daemon")
     monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: True)
 
     def fail_request(_op: str, _payload: dict[str, object]) -> object:
@@ -281,11 +281,11 @@ def test_explicit_daemon_mode_raises_when_request_fails(
 def test_explicit_daemon_mode_raises_when_request_returns_none(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import docgraph.embed as m
-    from docgraph import embed_daemon
+    import agentic_docs.embed as m
+    from agentic_docs import embed_daemon
 
-    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
-    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
+    monkeypatch.delenv("AGENTIC_DOCS_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.setenv("AGENTIC_DOCS_SEMANTIC_MODE", "daemon")
     monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: True)
 
     def unavailable_request(_op: str, _payload: dict[str, object]) -> object | None:
@@ -300,11 +300,11 @@ def test_explicit_daemon_mode_raises_when_request_returns_none(
 def test_explicit_daemon_mode_raises_when_status_missing_available(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import docgraph.embed as m
-    from docgraph import embed_daemon
+    import agentic_docs.embed as m
+    from agentic_docs import embed_daemon
 
-    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
-    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
+    monkeypatch.delenv("AGENTIC_DOCS_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.setenv("AGENTIC_DOCS_SEMANTIC_MODE", "daemon")
     monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: True)
 
     def malformed_status(_op: str, _payload: dict[str, object]) -> object:
@@ -319,10 +319,10 @@ def test_explicit_daemon_mode_raises_when_status_missing_available(
 def test_daemon_mode_forced_respects_disable_precedence(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import docgraph.embed as m
+    import agentic_docs.embed as m
 
-    monkeypatch.setenv("DOCGRAPH_DISABLE_SEMANTIC", "1")
-    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
+    monkeypatch.setenv("AGENTIC_DOCS_DISABLE_SEMANTIC", "1")
+    monkeypatch.setenv("AGENTIC_DOCS_SEMANTIC_MODE", "daemon")
 
     assert hasattr(m, "daemon_mode_forced")
     assert m.daemon_mode_forced() is False
@@ -333,11 +333,11 @@ def test_daemon_mode_forced_respects_disable_precedence(
 def test_embed_documents_empty_list_does_not_call_daemon(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import docgraph.embed as m
-    from docgraph import embed_daemon
+    import agentic_docs.embed as m
+    from agentic_docs import embed_daemon
 
-    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
-    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
+    monkeypatch.delenv("AGENTIC_DOCS_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.setenv("AGENTIC_DOCS_SEMANTIC_MODE", "daemon")
     monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: True)
 
     def fail_request(_op: str, _payload: dict[str, object]) -> object:
@@ -351,11 +351,11 @@ def test_embed_documents_empty_list_does_not_call_daemon(
 def test_daemon_embed_documents_uses_batched_transport(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import docgraph.embed as m
-    from docgraph import embed_daemon
+    import agentic_docs.embed as m
+    from agentic_docs import embed_daemon
 
     _enter_daemon_mode(monkeypatch)
-    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
+    monkeypatch.setenv("AGENTIC_DOCS_SEMANTIC_MODE", "daemon")
 
     def fail_single_request(_op: str, _payload: dict[str, object]) -> object:
         pytest.fail("single-frame request must not be used")
@@ -385,11 +385,11 @@ def test_forced_daemon_embed_query_rejects_invalid_results(
     monkeypatch: pytest.MonkeyPatch,
     result: object,
 ) -> None:
-    import docgraph.embed as m
-    from docgraph import embed_daemon
+    import agentic_docs.embed as m
+    from agentic_docs import embed_daemon
 
-    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
-    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
+    monkeypatch.delenv("AGENTIC_DOCS_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.setenv("AGENTIC_DOCS_SEMANTIC_MODE", "daemon")
     monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: True)
 
     def invalid_request(_op: str, _payload: dict[str, object]) -> object:
@@ -415,11 +415,11 @@ def test_forced_daemon_embed_documents_rejects_invalid_results(
     monkeypatch: pytest.MonkeyPatch,
     result: object,
 ) -> None:
-    import docgraph.embed as m
-    from docgraph import embed_daemon
+    import agentic_docs.embed as m
+    from agentic_docs import embed_daemon
 
-    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
-    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
+    monkeypatch.delenv("AGENTIC_DOCS_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.setenv("AGENTIC_DOCS_SEMANTIC_MODE", "daemon")
     monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: True)
 
     def invalid_request(_texts: list[str]) -> object:
@@ -436,13 +436,13 @@ def test_daemon_embed_documents_reports_individually_oversized_text(
     monkeypatch: pytest.MonkeyPatch,
     forced: bool,
 ) -> None:
-    import docgraph.embed as m
-    from docgraph import embed_daemon
+    import agentic_docs.embed as m
+    from agentic_docs import embed_daemon
 
     _enter_daemon_mode(monkeypatch)
     m.record_serving_fallback(None)
     if forced:
-        monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
+        monkeypatch.setenv("AGENTIC_DOCS_SEMANTIC_MODE", "daemon")
 
     detail = "embedding daemon document at index 0 needs 123 bytes; maximum request is 122 bytes"
 
@@ -465,16 +465,16 @@ def test_daemon_embed_documents_reports_individually_oversized_text(
 def test_default_daemon_result_validation_propagates_unexpected_errors(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import docgraph.embed as m
-    from docgraph import embed_daemon
+    import agentic_docs.embed as m
+    from agentic_docs import embed_daemon
 
     class BrokenToList:
         def tolist(self) -> object:
             raise AssertionError("unexpected validator regression")
 
-    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
-    monkeypatch.delenv("DOCGRAPH_SEMANTIC_MODE", raising=False)
-    monkeypatch.delenv("DOCGRAPH_EMBED_DAEMON", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_SEMANTIC_MODE", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_EMBED_DAEMON", raising=False)
     monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: True)
 
     def broken_request(_op: str, _payload: dict[str, object]) -> object:
@@ -491,10 +491,10 @@ def test_disable_semantic_env_disables_embeddings_before_optional_imports(tmp_pa
     (tmp_path / "sentence_transformers.py").write_text(
         "raise RuntimeError('sentence_transformers should not import')\n"
     )
-    code = "import docgraph.embed as m; print(m.is_available(), m.embed_query('x'))"
+    code = "import agentic_docs.embed as m; print(m.is_available(), m.embed_query('x'))"
     env = {
         **os.environ,
-        "DOCGRAPH_DISABLE_SEMANTIC": "1",
+        "AGENTIC_DOCS_DISABLE_SEMANTIC": "1",
         "PYTHONPATH": f"{tmp_path}:{ROOT_SRC}",
     }
 
@@ -511,8 +511,8 @@ def test_disable_semantic_env_disables_embeddings_before_optional_imports(tmp_pa
 
 def test_broken_optional_semantic_stack_disables_embeddings(tmp_path: Path) -> None:
     (tmp_path / "torch.py").write_text("# fake torch without cuda\n", encoding="utf-8")
-    code = "import docgraph.embed as m; print(m.is_available(), m.embed_query('x'))"
-    env = {"PYTHONPATH": f"{tmp_path}:{ROOT_SRC}", "DOCGRAPH_SEMANTIC_MODE": "inproc"}
+    code = "import agentic_docs.embed as m; print(m.is_available(), m.embed_query('x'))"
+    env = {"PYTHONPATH": f"{tmp_path}:{ROOT_SRC}", "AGENTIC_DOCS_SEMANTIC_MODE": "inproc"}
 
     result = subprocess.run(
         [sys.executable, "-c", code],
@@ -560,8 +560,8 @@ def test_bad_sentence_transformer_model_disables_embeddings(tmp_path: Path) -> N
         ),
         encoding="utf-8",
     )
-    code = "import docgraph.embed as m; print(m.is_available(), m.embed_query('x'))"
-    env = {"PYTHONPATH": f"{tmp_path}:{ROOT_SRC}", "DOCGRAPH_SEMANTIC_MODE": "inproc"}
+    code = "import agentic_docs.embed as m; print(m.is_available(), m.embed_query('x'))"
+    env = {"PYTHONPATH": f"{tmp_path}:{ROOT_SRC}", "AGENTIC_DOCS_SEMANTIC_MODE": "inproc"}
 
     result = subprocess.run(
         [sys.executable, "-c", code],
@@ -631,7 +631,7 @@ def test_huggingface_default_cache_is_used_when_no_cache_env_is_set(tmp_path: Pa
         import json
         import os
         import sentence_transformers
-        import docgraph.embed
+        import agentic_docs.embed
 
         print(json.dumps({
             "cache_folder": sentence_transformers.last_kwargs.get("cache_folder"),
@@ -668,17 +668,17 @@ def test_shared_ai_cache_env_uses_container_cache_layout(tmp_path: Path) -> None
     shared_cache = tmp_path / "shared-ai"
     shared_cache.mkdir()
     env = _cache_test_env(tmp_path)
-    env["DOCGRAPH_SHARED_AI_CACHE"] = str(shared_cache)
+    env["AGENTIC_DOCS_SHARED_AI_CACHE"] = str(shared_cache)
     code = textwrap.dedent(
         """
         import json
         import os
         import sentence_transformers
-        import docgraph.embed
+        import agentic_docs.embed
 
-        docgraph.embed.is_available(load=True)
+        agentic_docs.embed.is_available(load=True)
         print(json.dumps({
-            "available": docgraph.embed.is_available(),
+            "available": agentic_docs.embed.is_available(),
             "cache_folder": sentence_transformers.last_kwargs["cache_folder"],
             "hf_home": os.environ["HF_HOME"],
             "hf_hub_cache": os.environ["HF_HUB_CACHE"],
@@ -716,16 +716,16 @@ def test_explicit_model_cache_overrides_shared_cache(tmp_path: Path) -> None:
     shared_cache.mkdir()
     model_cache = tmp_path / "custom-model-cache"
     env = _cache_test_env(tmp_path)
-    env["DOCGRAPH_SHARED_AI_CACHE"] = str(shared_cache)
-    env["DOCGRAPH_MODEL_CACHE"] = str(model_cache)
+    env["AGENTIC_DOCS_SHARED_AI_CACHE"] = str(shared_cache)
+    env["AGENTIC_DOCS_MODEL_CACHE"] = str(model_cache)
     code = textwrap.dedent(
         """
         import json
         import os
         import sentence_transformers
-        import docgraph.embed
+        import agentic_docs.embed
 
-        docgraph.embed.is_available(load=True)
+        agentic_docs.embed.is_available(load=True)
         print(json.dumps({
             "cache_folder": sentence_transformers.last_kwargs["cache_folder"],
             "hf_hub_cache": os.environ["HF_HUB_CACHE"],
@@ -758,15 +758,15 @@ def test_legacy_transformers_cache_is_respected_when_no_hf_home(tmp_path: Path) 
     shared_cache.mkdir()
     transformers_cache = tmp_path / "legacy-transformers-cache"
     env = _cache_test_env(tmp_path)
-    env["DOCGRAPH_SHARED_AI_CACHE"] = str(shared_cache)
+    env["AGENTIC_DOCS_SHARED_AI_CACHE"] = str(shared_cache)
     env["TRANSFORMERS_CACHE"] = str(transformers_cache)
     code = textwrap.dedent(
         """
         import json
         import sentence_transformers
-        import docgraph.embed
+        import agentic_docs.embed
 
-        docgraph.embed.is_available(load=True)
+        agentic_docs.embed.is_available(load=True)
         print(json.dumps({
             "cache_folder": sentence_transformers.last_kwargs["cache_folder"],
         }, sort_keys=True))
@@ -792,7 +792,7 @@ def test_legacy_transformers_cache_is_respected_when_no_hf_home(tmp_path: Path) 
     reason="semantic extra not installed",
 )
 def test_embed_documents_returns_1024_dim() -> None:
-    import docgraph.embed as m
+    import agentic_docs.embed as m
 
     vecs = m.embed_documents(["The quick brown fox", "staleness and freshness"])
     assert vecs is not None
@@ -806,7 +806,7 @@ def test_embed_documents_returns_1024_dim() -> None:
     reason="semantic extra not installed",
 )
 def test_embed_query_returns_1024_dim() -> None:
-    import docgraph.embed as m
+    import agentic_docs.embed as m
 
     vec = m.embed_query("document freshness and staleness")
     assert vec is not None
@@ -819,7 +819,7 @@ def test_embed_query_returns_1024_dim() -> None:
 )
 def test_cuda_is_used_when_available() -> None:
     """Assert the model is on CUDA (the box has an RTX 3070 Ti)."""
-    import docgraph.embed as m
+    import agentic_docs.embed as m
 
     device_str = m.model_device()
     if device_str is None or "cuda" not in device_str:
@@ -833,7 +833,7 @@ def test_cuda_is_used_when_available() -> None:
     reason="semantic extra not installed",
 )
 def test_model_revision_is_recorded() -> None:
-    import docgraph.embed as m
+    import agentic_docs.embed as m
 
     assert m.model_revision() != ""
     assert m.MODEL_ID == "BAAI/bge-m3"
@@ -842,7 +842,7 @@ def test_model_revision_is_recorded() -> None:
 
 def test_embed_returns_none_when_disabled(monkeypatch: pytest.MonkeyPatch) -> None:
     """Forcing availability off must make functions return None."""
-    import docgraph.embed as m
+    import agentic_docs.embed as m
 
     def unavailable(*, load: bool = False) -> bool:
         return False
@@ -860,7 +860,7 @@ def test_embeddings_are_normalized() -> None:
     """bge-m3 with normalize_embeddings=True; each vec should have unit norm."""
     import math
 
-    import docgraph.embed as m
+    import agentic_docs.embed as m
 
     vecs = m.embed_documents(["hello world"])
     assert vecs is not None
@@ -875,7 +875,7 @@ def test_embeddings_are_normalized() -> None:
 )
 def test_encode_batches_large_input(monkeypatch: pytest.MonkeyPatch) -> None:
     """Large inputs must call the model encode method more than once."""
-    import docgraph.embed as m
+    import agentic_docs.embed as m
 
     model = m.current_model()
     assert model is not None
@@ -920,12 +920,12 @@ def test_encode_batches_large_input(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _enter_daemon_mode(monkeypatch: pytest.MonkeyPatch) -> None:
-    import docgraph.embed as m
+    import agentic_docs.embed as m
 
-    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
-    monkeypatch.delenv("DOCGRAPH_SEMANTIC_MODE", raising=False)
-    monkeypatch.delenv("DOCGRAPH_EMBED_DAEMON", raising=False)
-    monkeypatch.delenv("DOCGRAPH_SEMANTIC_FALLBACK", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_SEMANTIC_MODE", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_EMBED_DAEMON", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_SEMANTIC_FALLBACK", raising=False)
     monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: True)
     monkeypatch.setattr(m, "_inproc_fallback_active", False)
     monkeypatch.setattr(m, "_load_attempted", False)
@@ -938,11 +938,11 @@ def _enter_daemon_mode(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_availability_waits_for_loading_daemon_then_reports_ready(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import docgraph.embed as m
-    from docgraph import embed_daemon
+    import agentic_docs.embed as m
+    from agentic_docs import embed_daemon
 
     _enter_daemon_mode(monkeypatch)
-    monkeypatch.setenv("DOCGRAPH_EMBED_LOAD_TIMEOUT_SEC", "5")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_LOAD_TIMEOUT_SEC", "5")
 
     states: list[dict[str, object]] = [
         {"state": "loading", "available": False},
@@ -975,11 +975,11 @@ def test_availability_cold_idle_daemon_loads_via_ensure_then_ready(
     until an `ensure` arms the loader; subsequent `status` polls then report loading -> ready.
     Without the ensure kick this cold daemon would sit at `idle` forever and fall to lexical.
     """
-    import docgraph.embed as m
-    from docgraph import embed_daemon
+    import agentic_docs.embed as m
+    from agentic_docs import embed_daemon
 
     _enter_daemon_mode(monkeypatch)
-    monkeypatch.setenv("DOCGRAPH_EMBED_LOAD_TIMEOUT_SEC", "5")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_LOAD_TIMEOUT_SEC", "5")
     monkeypatch.setattr(m, "_DAEMON_POLL_INTERVAL_SEC", 0.01, raising=False)
 
     calls: list[str] = []
@@ -1026,11 +1026,11 @@ def test_availability_cold_idle_daemon_loads_via_ensure_then_ready(
 def test_availability_busy_daemon_is_not_collapsed_to_unavailable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import docgraph.embed as m
-    from docgraph import embed_daemon
+    import agentic_docs.embed as m
+    from agentic_docs import embed_daemon
 
     _enter_daemon_mode(monkeypatch)
-    monkeypatch.setenv("DOCGRAPH_EMBED_LOAD_TIMEOUT_SEC", "5")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_LOAD_TIMEOUT_SEC", "5")
     monkeypatch.setattr(m, "_DAEMON_POLL_INTERVAL_SEC", 0.01, raising=False)
 
     calls: list[str] = []
@@ -1051,8 +1051,8 @@ def test_availability_busy_daemon_is_not_collapsed_to_unavailable(
 def test_availability_captures_last_semantic_error_on_error_state(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import docgraph.embed as m
-    from docgraph import embed_daemon
+    import agentic_docs.embed as m
+    from agentic_docs import embed_daemon
 
     _enter_daemon_mode(monkeypatch)
 
@@ -1072,11 +1072,11 @@ def test_availability_captures_last_semantic_error_on_error_state(
 def test_availability_still_loading_after_budget_reports_unavailable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import docgraph.embed as m
-    from docgraph import embed_daemon
+    import agentic_docs.embed as m
+    from agentic_docs import embed_daemon
 
     _enter_daemon_mode(monkeypatch)
-    monkeypatch.setenv("DOCGRAPH_EMBED_LOAD_TIMEOUT_SEC", "0")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_LOAD_TIMEOUT_SEC", "0")
     monkeypatch.setattr(m, "_DAEMON_POLL_INTERVAL_SEC", 0.01, raising=False)
 
     def fake_request(_op: str, _payload: dict[str, object]) -> object:
@@ -1091,14 +1091,14 @@ def test_embed_load_timeout_default_is_300_seconds(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The availability/model-load wait budget defaults to 300s (env override honored)."""
-    import docgraph.embed as m
+    import agentic_docs.embed as m
 
-    monkeypatch.delenv("DOCGRAPH_EMBED_LOAD_TIMEOUT_SEC", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_EMBED_LOAD_TIMEOUT_SEC", raising=False)
     assert m._EMBED_LOAD_TIMEOUT_DEFAULT_SEC == 300.0
     assert m._embed_load_timeout_sec() == 300.0
     # An explicit override is still honored (raise it for cold CI where the first
     # model download must complete within a single invocation).
-    monkeypatch.setenv("DOCGRAPH_EMBED_LOAD_TIMEOUT_SEC", "12.5")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_LOAD_TIMEOUT_SEC", "12.5")
     assert m._embed_load_timeout_sec() == 12.5
 
 
@@ -1112,8 +1112,8 @@ def test_budget_bounds_one_client_then_self_heals_on_reprobe(
     next invocation re-probes and finds the model ready (self-heal). This is why the
     default budget can be shorter than a cold download yet remain safe.
     """
-    import docgraph.embed as m
-    from docgraph import embed_daemon
+    import agentic_docs.embed as m
+    from agentic_docs import embed_daemon
 
     _enter_daemon_mode(monkeypatch)
     monkeypatch.setattr(m, "_DAEMON_POLL_INTERVAL_SEC", 0.01, raising=False)
@@ -1128,7 +1128,7 @@ def test_budget_bounds_one_client_then_self_heals_on_reprobe(
     monkeypatch.setattr(embed_daemon, "request", fake_request)
 
     # First client: budget exhausted while still loading -> unavailable, no raise.
-    monkeypatch.setenv("DOCGRAPH_EMBED_LOAD_TIMEOUT_SEC", "0")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_LOAD_TIMEOUT_SEC", "0")
     assert m.is_available(load=True) is False
     assert m.last_semantic_error() == "semantic model still loading"
 
@@ -1142,11 +1142,11 @@ def test_budget_bounds_one_client_then_self_heals_on_reprobe(
 def test_inproc_fallback_flips_mode_when_daemon_unstartable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import docgraph.embed as m
-    from docgraph import embed_daemon
+    import agentic_docs.embed as m
+    from agentic_docs import embed_daemon
 
     _enter_daemon_mode(monkeypatch)
-    monkeypatch.setenv("DOCGRAPH_SEMANTIC_FALLBACK", "inproc")
+    monkeypatch.setenv("AGENTIC_DOCS_SEMANTIC_FALLBACK", "inproc")
 
     def unstartable(_op: str, _payload: dict[str, object]) -> object:
         raise embed_daemon.DaemonUnavailableError("daemon could not be started")
@@ -1168,11 +1168,11 @@ def test_inproc_fallback_flips_mode_when_daemon_unstartable(
 def test_no_fallback_without_flag_reports_unavailable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import docgraph.embed as m
-    from docgraph import embed_daemon
+    import agentic_docs.embed as m
+    from agentic_docs import embed_daemon
 
     _enter_daemon_mode(monkeypatch)
-    monkeypatch.delenv("DOCGRAPH_SEMANTIC_FALLBACK", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_SEMANTIC_FALLBACK", raising=False)
 
     def unstartable(_op: str, _payload: dict[str, object]) -> object:
         raise embed_daemon.DaemonUnavailableError("daemon could not be started")
@@ -1191,12 +1191,12 @@ def test_no_fallback_without_flag_reports_unavailable(
 def test_forced_daemon_mode_does_not_fall_back_even_with_flag(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import docgraph.embed as m
-    from docgraph import embed_daemon
+    import agentic_docs.embed as m
+    from agentic_docs import embed_daemon
 
-    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
-    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
-    monkeypatch.setenv("DOCGRAPH_SEMANTIC_FALLBACK", "inproc")
+    monkeypatch.delenv("AGENTIC_DOCS_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.setenv("AGENTIC_DOCS_SEMANTIC_MODE", "daemon")
+    monkeypatch.setenv("AGENTIC_DOCS_SEMANTIC_FALLBACK", "inproc")
     monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: True)
     monkeypatch.setattr(m, "_inproc_fallback_active", False)
 
@@ -1249,7 +1249,7 @@ class _FakeTorch:
 
 @pytest.mark.parametrize(("device", "dtype"), [("cpu", "float32"), ("cuda", "float16")])
 def test_construct_model_uses_device_appropriate_precision(device: str, dtype: str) -> None:
-    import docgraph.embed as m
+    import agentic_docs.embed as m
 
     received: dict[str, object] = {}
 
@@ -1274,9 +1274,9 @@ def _setup_inproc_load(
     Returns the list of device strings the factory was constructed with, in order, so a
     test can assert which devices were attempted (e.g. ["cuda", "cpu"] for a fallback).
     """
-    import docgraph.embed as m
+    import agentic_docs.embed as m
 
-    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_DISABLE_SEMANTIC", raising=False)
     monkeypatch.setattr(m, "_STATE", m._EmbedState())
     monkeypatch.setattr(m, "_load_attempted", False)
     monkeypatch.setattr(m, "_configure_model_cache", lambda: None)
@@ -1297,22 +1297,22 @@ def _setup_inproc_load(
 
 
 def test_device_policy_reads_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    import docgraph.embed as m
+    import agentic_docs.embed as m
 
-    monkeypatch.delenv("DOCGRAPH_EMBED_DEVICE", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_EMBED_DEVICE", raising=False)
     assert m.device_policy() == "auto"
-    monkeypatch.setenv("DOCGRAPH_EMBED_DEVICE", "CUDA")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_DEVICE", "CUDA")
     assert m.device_policy() == "cuda"
-    monkeypatch.setenv("DOCGRAPH_EMBED_DEVICE", " cpu ")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_DEVICE", " cpu ")
     assert m.device_policy() == "cpu"
-    monkeypatch.setenv("DOCGRAPH_EMBED_DEVICE", "gpu")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_DEVICE", "gpu")
     assert m.device_policy() == "auto"  # unknown → auto (warned)
 
 
 def test_device_policy_cuda_without_cuda_errors(monkeypatch: pytest.MonkeyPatch) -> None:
-    import docgraph.embed as m
+    import agentic_docs.embed as m
 
-    monkeypatch.setenv("DOCGRAPH_EMBED_DEVICE", "cuda")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_DEVICE", "cuda")
     devices = _setup_inproc_load(monkeypatch, cuda_available=False)
 
     assert m.ensure_loaded() is False
@@ -1326,9 +1326,9 @@ def test_device_policy_cuda_without_cuda_errors(monkeypatch: pytest.MonkeyPatch)
 def test_device_policy_cuda_load_failure_does_not_fall_back(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import docgraph.embed as m
+    import agentic_docs.embed as m
 
-    monkeypatch.setenv("DOCGRAPH_EMBED_DEVICE", "cuda")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_DEVICE", "cuda")
     devices = _setup_inproc_load(monkeypatch, cuda_available=True, fail_on_cuda=True)
 
     assert m.ensure_loaded() is False
@@ -1339,9 +1339,9 @@ def test_device_policy_cuda_load_failure_does_not_fall_back(
 
 
 def test_device_policy_auto_falls_back_to_cpu(monkeypatch: pytest.MonkeyPatch) -> None:
-    import docgraph.embed as m
+    import agentic_docs.embed as m
 
-    monkeypatch.setenv("DOCGRAPH_EMBED_DEVICE", "auto")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_DEVICE", "auto")
     devices = _setup_inproc_load(monkeypatch, cuda_available=True, fail_on_cuda=True)
 
     assert m.ensure_loaded() is True
@@ -1353,9 +1353,9 @@ def test_device_policy_auto_falls_back_to_cpu(monkeypatch: pytest.MonkeyPatch) -
 
 
 def test_device_policy_cpu_forces_cpu(monkeypatch: pytest.MonkeyPatch) -> None:
-    import docgraph.embed as m
+    import agentic_docs.embed as m
 
-    monkeypatch.setenv("DOCGRAPH_EMBED_DEVICE", "cpu")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_DEVICE", "cpu")
     # CUDA is "available" but the cpu policy must ignore it.
     devices = _setup_inproc_load(monkeypatch, cuda_available=True)
 
@@ -1368,10 +1368,10 @@ def test_device_policy_cpu_forces_cpu(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_device_policy_unset_uses_cuda_when_available(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Unset DOCGRAPH_EMBED_DEVICE must behave exactly as today: cuda-if-available."""
-    import docgraph.embed as m
+    """Unset AGENTIC_DOCS_EMBED_DEVICE must behave exactly as today: cuda-if-available."""
+    import agentic_docs.embed as m
 
-    monkeypatch.delenv("DOCGRAPH_EMBED_DEVICE", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_EMBED_DEVICE", raising=False)
     devices = _setup_inproc_load(monkeypatch, cuda_available=True)
 
     assert m.ensure_loaded() is True
@@ -1383,10 +1383,10 @@ def test_device_policy_unset_uses_cuda_when_available(
 def test_device_policy_unset_uses_cpu_without_cuda(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Unset DOCGRAPH_EMBED_DEVICE with no CUDA falls to cpu, as today — not a degrade."""
-    import docgraph.embed as m
+    """Unset AGENTIC_DOCS_EMBED_DEVICE with no CUDA falls to cpu, as today — not a degrade."""
+    import agentic_docs.embed as m
 
-    monkeypatch.delenv("DOCGRAPH_EMBED_DEVICE", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_EMBED_DEVICE", raising=False)
     devices = _setup_inproc_load(monkeypatch, cuda_available=False)
 
     assert m.ensure_loaded() is True
@@ -1396,9 +1396,9 @@ def test_device_policy_unset_uses_cpu_without_cuda(
 
 
 def test_unload_clears_model_and_allows_reload(monkeypatch: pytest.MonkeyPatch) -> None:
-    import docgraph.embed as m
+    import agentic_docs.embed as m
 
-    monkeypatch.setenv("DOCGRAPH_EMBED_DEVICE", "cpu")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_DEVICE", "cpu")
     devices = _setup_inproc_load(monkeypatch, cuda_available=False)
 
     assert m.ensure_loaded() is True
@@ -1419,9 +1419,9 @@ def test_unload_clears_model_and_allows_reload(monkeypatch: pytest.MonkeyPatch) 
 def test_unload_calls_empty_cache_and_is_noop_when_unloaded(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import docgraph.embed as m
+    import agentic_docs.embed as m
 
-    monkeypatch.setenv("DOCGRAPH_EMBED_DEVICE", "cpu")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_DEVICE", "cpu")
     _setup_inproc_load(monkeypatch, cuda_available=True)
     torch = _FakeTorch(True)
     monkeypatch.setattr(m, "_import_torch", lambda: torch)
@@ -1436,9 +1436,9 @@ def test_unload_calls_empty_cache_and_is_noop_when_unloaded(
 
 
 def test_unload_preserves_last_semantic_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    import docgraph.embed as m
+    import agentic_docs.embed as m
 
-    monkeypatch.setenv("DOCGRAPH_EMBED_DEVICE", "cpu")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_DEVICE", "cpu")
     _setup_inproc_load(monkeypatch, cuda_available=False)
 
     assert m.ensure_loaded() is True
@@ -1456,11 +1456,11 @@ def test_busy_exhaustion_surfaces_the_daemons_wait_rather_than_a_generic_failure
     saw. That detail is the difference between "the daemon is saturated" and "the daemon is
     broken", so it has to reach the recorded serving fallback intact.
     """
-    import docgraph.embed as m
-    from docgraph import embed_daemon
+    import agentic_docs.embed as m
+    from agentic_docs import embed_daemon
 
     _enter_daemon_mode(monkeypatch)
-    monkeypatch.delenv("DOCGRAPH_SEMANTIC_MODE", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_SEMANTIC_MODE", raising=False)
     m.record_serving_fallback(None)
 
     def busy_request(_op: str, _payload: dict[str, object]) -> object:
@@ -1481,11 +1481,11 @@ def test_forced_daemon_mode_still_raises_when_the_daemon_stays_busy(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Forced daemon mode must fail loudly, so an index build writes nothing on a busy daemon."""
-    import docgraph.embed as m
-    from docgraph import embed_daemon
+    import agentic_docs.embed as m
+    from agentic_docs import embed_daemon
 
     _enter_daemon_mode(monkeypatch)
-    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
+    monkeypatch.setenv("AGENTIC_DOCS_SEMANTIC_MODE", "daemon")
 
     def busy_batch(_texts: object) -> object:
         raise embed_daemon.DaemonBusyError("embedding daemon is busy: 600.0s elapsed")
@@ -1500,11 +1500,11 @@ def test_daemon_error_text_survives_into_the_recorded_fallback(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A non-busy daemon error keeps the daemon's own words, not a generic substitute."""
-    import docgraph.embed as m
-    from docgraph import embed_daemon
+    import agentic_docs.embed as m
+    from agentic_docs import embed_daemon
 
     _enter_daemon_mode(monkeypatch)
-    monkeypatch.delenv("DOCGRAPH_SEMANTIC_MODE", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_SEMANTIC_MODE", raising=False)
     m.record_serving_fallback(None)
 
     def failing_request(_op: str, _payload: dict[str, object]) -> object:

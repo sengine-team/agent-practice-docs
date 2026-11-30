@@ -1,6 +1,6 @@
 ---
 Status: active
-Owner: docgraph
+Owner: agentic-docs
 Created: 2026-06-30
 Last verified: 2026-10-16
 Kind: architecture
@@ -22,15 +22,15 @@ Level: C1
   migration, field_conflict, abandonment_candidate, lifecycle model, status
   precedence, provenance.
 
-Part of the [docgraph engine architecture](docgraph-engine.md); see the overview
+Part of the [agentic-docs engine architecture](agentic-docs-engine.md); see the overview
 for the subsystem map. The MCP/CLI parity contract (including the handoff tools)
 lives in [mcp-cli-parity](mcp-cli-parity.md); the completion-verification gate
 lives in [completion-gate](completion-gate.md).
 
 ## Engines
 
-- **Authoring scaffolds** (`src/docgraph/scaffold_doc.py`, `src/docgraph/cli.py`)
-  provide `docgraph new <kind> <slug>` for all six authored kinds: `research`,
+- **Authoring scaffolds** (`src/agentic_docs/scaffold_doc.py`, `src/agentic_docs/cli.py`)
+  provide `agentic-docs new <kind> <slug>` for all six authored kinds: `research`,
   `spec`, `plan`, `runbook`, `decision`, and `issue`. The renderer owns the
   irregular kind-to-folder map `KIND_DIRS`: `research` → `docs/research`,
   `spec` → `docs/specs`, `plan` → `docs/plans`, `runbook` →
@@ -39,7 +39,7 @@ lives in [completion-gate](completion-gate.md).
 
   `KIND_STATUS_DEFAULT` defines the status defaults. `spec` and `plan` default
   to draft; the other four kinds default to active. The renderer removes the
-  `docgraph: ignore` template marker and substitutes metadata tokens. It refuses
+  `agentic-docs: ignore` template marker and substitutes metadata tokens. It refuses
   overwrites, supports `--dry-run`, and can append a best-effort inbound link.
 
   A kind becomes scaffoldable when its template contains the four substitutable
@@ -47,24 +47,24 @@ lives in [completion-gate](completion-gate.md).
   map. Explicit status overrides must belong to `Status`. Unsupported values,
   including `accepted`, fail before template lookup or file writes. Review
   acceptance remains separate from lifecycle metadata.
-- **Kind and path inference** (`src/docgraph/model.py`, `src/docgraph/config.py`,
-  `src/docgraph/scaffold.py`) treats `issue` and `decision` as first-class kinds.
+- **Kind and path inference** (`src/agentic_docs/model.py`, `src/agentic_docs/config.py`,
+  `src/agentic_docs/scaffold.py`) treats `issue` and `decision` as first-class kinds.
   Default inference maps `docs/issues/**` to `kind=issue,status=active` and
   `docs/decisions/**` to `kind=decision,status=active`, and generated
-  `docgraph.toml` carries the same defaults for new repos.
-- **Required-section conformance** (`src/docgraph/config.py`,
-  `src/docgraph/checks.py`, `src/docgraph/scaffold.py`) validates configured
+  `agentic-docs.toml` carries the same defaults for new repos.
+- **Required-section conformance** (`src/agentic_docs/config.py`,
+  `src/agentic_docs/checks.py`, `src/agentic_docs/scaffold.py`) validates configured
   section headings per `node.kind`. Live-doc missing-section severity is controlled
   by `CheckConfig.required_section_live_status_severity` (default `error`,
   preserving legacy behavior); dead statuses continue to use
   `required_section_dead_status_severity` (default `advisory`), and
   `required_section_exclude` suppresses configured paths. A repo adopting
   required sections starts at `required_section_live_status_severity =
-  "advisory"`, which is what generated `docgraph.toml` still writes for a new
+  "advisory"`, which is what generated `agentic-docs.toml` still writes for a new
   repo: existing legacy-shaped docs then surface as advisory `missing_section`
-  findings and `docgraph check --strict` stays non-blocking. Those advisories are
+  findings and `agentic-docs check --strict` stays non-blocking. Those advisories are
   the work-list for the conformance-migration profile (next bullet). This repo
-  finished that migration on 2026-07-01 and its `docgraph.toml` is locked at
+  finished that migration on 2026-07-01 and its `agentic-docs.toml` is locked at
   `"error"`, so a new live doc missing a required section blocks strict here.
   The default exclude list suppresses `docs/feature-requests/**` because feature requests are
   an `issue` subtype with a different section contract; subtype-aware conformance
@@ -84,7 +84,7 @@ lives in [completion-gate](completion-gate.md).
   incrementally with `required_section_exclude` carve-outs for the remaining
   debt; a flip that would block strict is reverted, and the flip decision is
   recorded in `docs/context/decisions.md`.
-- **Index health** (`src/docgraph/index_health.py`) compares the DB baseline
+- **Index health** (`src/agentic_docs/index_health.py`) compares the DB baseline
   with current discovery before rebuilding. It is non-mutating. Lifecycle
   candidates include documents whose resolved status is `implemented`,
   `retired`, `superseded`, or `abandoned`.
@@ -92,7 +92,7 @@ lives in [completion-gate](completion-gate.md).
   A lifecycle status declared in frontmatter also qualifies. Under the
   agent-index convention, an Agent Index declaration also qualifies, even when
   the other declaration resolves to a live status.
-- **Cleanup** (`src/docgraph/cleanup.py`) does mechanical-only tidy-up and
+- **Cleanup** (`src/agentic_docs/cleanup.py`) does mechanical-only tidy-up and
   **cannot delete** — destructive lifecycle changes route to doc-retirer.
 - **Retirement decision headings** identify each retired document separately.
   New entries use `### <date> Retired: <repo-relative-path>`, preserving H3 log
@@ -100,9 +100,9 @@ lives in [completion-gate](completion-gate.md).
   Existing historical entries stay unchanged. Two-document tests in
   `tests/test_doc_retire.py` verify section retrieval, retained decision/evidence
   fields and rollback after a strict-check failure.
-- **Doc-retirer** (`src/docgraph/doc_retire.py`) uses a read-only plan and
+- **Doc-retirer** (`src/agentic_docs/doc_retire.py`) uses a read-only plan and
   applies it only after confirmation. It captures `retained_knowledge`. It can
-  write an in-place tombstone (`<!-- docgraph-retired ... replacement: ... -->`),
+  write an in-place tombstone (`<!-- agentic-docs-retired ... replacement: ... -->`),
   move a file, or delete a file after retirement.
 
   Keep-file actions write the tombstone. Move-only actions move the file without
@@ -146,7 +146,7 @@ lives in [completion-gate](completion-gate.md).
   block; field-edge targets (`evidence`/`supersedes`/`promotes`) resolve so that
   both `../`-relative and repo-root-relative forms reach the same node; semantic
   availability is reported honestly rather than silently downgraded.
-- **Markdown link targets stay inside the checkout.** Docgraph decodes the
+- **Markdown link targets stay inside the checkout.** Agentic Docs decodes the
   path once after separating the heading fragment. Both
   `[x](<Growth checks/a.md>)` and `[x](Growth%20checks/a.md)` point to the same file.
   The issue target shows the decoded path, and `raw_target` keeps the path
@@ -165,12 +165,12 @@ lives in [completion-gate](completion-gate.md).
   subagents (one per doc/batch) for classification; all writes stay single-writer
   (one worktree, one index DB, the inter-wave reindex barrier, and the
   `intent-map`/`decisions` writes) to protect shared state.
-- **Migration & checks** (`src/docgraph/migrate.py`, `checks.py`, `issues.py`)
+- **Migration & checks** (`src/agentic_docs/migrate.py`, `checks.py`, `issues.py`)
   provide structured issue output, baselines, and shared repo-root resolution.
 
 ## Field-conflict detection
 
-`src/docgraph/conflicts.py` `detect_field_conflicts` flags when the Agent Index
+`src/agentic_docs/conflicts.py` `detect_field_conflicts` flags when the Agent Index
 and frontmatter disagree on `status`/`kind`/`level`/`last_verified`/`audience`.
 `status`/`kind`/`audience` compare by normalized scalar; `level` compares as a token **set**
 (`_level_set`), so `C1-C2` == `C1, C2` and an inverted `C2-C1` == `C1-C2` are not
@@ -196,7 +196,7 @@ conflicts behind a human gate.
 `spec`/`plan` whose *subject area* moved on while the document remained
 unverified.
 
-`src/docgraph/abandonment.py` counts non-merge commits to the subject pathspec.
+`src/agentic_docs/abandonment.py` counts non-merge commits to the subject pathspec.
 It uses explicit `subject_paths` when configured. Otherwise, it uses the
 repository minus the docs roots. It counts commits since the document's anchor.
 
@@ -251,9 +251,9 @@ rather than being silently swallowed.
 
 ## Evidence
 
-- Code: `src/docgraph/scaffold_doc.py`, `cli.py`; `src/docgraph/index_health.py`,
+- Code: `src/agentic_docs/scaffold_doc.py`, `cli.py`; `src/agentic_docs/index_health.py`,
   `abandonment.py`, `conflicts.py`, `cleanup.py`, `doc_retire.py`, `migrate.py`,
-  `checks.py`, `issues.py`, `indexer.py`; `src/docgraph/model.py` (`issue` and
+  `checks.py`, `issues.py`, `indexer.py`; `src/agentic_docs/model.py` (`issue` and
   `decision` `Kind` values), `config.py` and `scaffold.py` (default
   `issues/**`/`decisions/**` inference, advisory live required-section severity,
   and required-section defaults for authored kinds).
@@ -263,15 +263,15 @@ rather than being silently swallowed.
   `test_infer.py`, `test_indexer.py`, `test_config.py`,
   `test_workflow_checks.py`, `test_scaffold.py`.
 - Artifacts: `docs/{research,specs,plans,runbooks,issues,decisions}/TEMPLATE.md`
-  authoring templates, each excluded from indexing by `<!-- docgraph: ignore -->`.
+  authoring templates, each excluded from indexing by `<!-- agentic-docs: ignore -->`.
 - Verified: 2026-06-30 via `make test` (808 passed / 2 skipped) and
-  `docgraph check --strict` (clean) on this repo.
+  `agentic-docs check --strict` (clean) on this repo.
 - Verified P3: 2026-07-01 via `make test` (787 passed / 35 skipped) and
-  `docgraph check --strict --json` (`total=26`, all `advisory`,
+  `agentic-docs check --strict --json` (`total=26`, all `advisory`,
   `would_block_strict=false`) on this repo.
-- Verified 2026-08-28 against source while retiring the doc corpus: `docgraph new`
+- Verified 2026-08-28 against source while retiring the doc corpus: `agentic-docs new`
   covers all six kinds (`scaffold_doc.py` `KIND_DIRS`/`KIND_STATUS_DEFAULT`), this
-  repo's `docgraph.toml` is locked at
+  repo's `agentic-docs.toml` is locked at
   `required_section_live_status_severity = "error"`, and the link-resolution
   behavior matches `indexer.py` `_norm_join` / `_resolve_doc_link`.
 - Verified P4: 2026-07-01 via `tests/test_workflow_checks.py`

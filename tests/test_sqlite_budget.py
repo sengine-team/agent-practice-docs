@@ -8,8 +8,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from docgraph.search_budget import SearchBudget, SearchDeadlineExceeded, use_search_budget
-from docgraph.sqlite_budget import connect
+from agentic_docs.search_budget import SearchBudget, SearchDeadlineExceeded, use_search_budget
+from agentic_docs.sqlite_budget import connect
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -139,7 +139,7 @@ def test_search_budget_preserves_non_contention_sql_errors(tmp_path: Path) -> No
 def test_search_budget_caps_fts_constructor_ddl(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from docgraph import backend
+    from agentic_docs import backend
 
     path = tmp_path / "index.db"
     monkeypatch.setattr(backend, "SQLITE_BUSY_TIMEOUT_MS", 150)
@@ -157,7 +157,7 @@ def test_search_budget_caps_fts_constructor_ddl(
 
 
 def test_search_budget_does_not_hide_a_timed_out_health_read_as_empty(tmp_path: Path) -> None:
-    from docgraph.db_health import read_semantic_index_health
+    from agentic_docs.db_health import read_semantic_index_health
 
     path = tmp_path / "index.db"
     with closing(sqlite3.connect(path)) as owner:

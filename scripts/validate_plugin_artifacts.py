@@ -6,15 +6,15 @@ import re
 import sys
 from pathlib import Path
 
-from docgraph.type_defs import JsonObject, JsonValue, is_json_object
+from agentic_docs.type_defs import JsonObject, JsonValue, is_json_object
 
 ROOT = Path(__file__).resolve().parents[1]
-PLUGIN_NAME = "docgraph"
+PLUGIN_NAME = "agentic-docs"
 MCP_STARTUP_TIMEOUT_SEC = 600
 MCP_TOOL_TIMEOUT_SEC = 600
 PROCESS_DOC_REFERENCE_RE = re.compile(r"`?((?:\./)?docs/process/[A-Za-z0-9._/-]+\.md)`?")
 REQUIRED_SKILL_FILES = (
-    "skills/using-docgraph/SKILL.md",
+    "skills/using-agentic-docs/SKILL.md",
     "skills/context-curator/SKILL.md",
     "skills/doc-cleanup/SKILL.md",
     "skills/doc-retirer/SKILL.md",
@@ -74,17 +74,19 @@ def _validate_source_plugins(errors: list[str]) -> None:
 def _dist_dir() -> Path:
     """Where the build targets staged their artifacts.
 
-    Reads the same DOCGRAPH_DIST_DIR that install.sh and the Makefile honour, so the
+    Reads the same AGENTIC_DOCS_DIST_DIR that install.sh and the Makefile honour, so the
     validator looks where the build actually wrote rather than assuming dist/.
     """
-    override = os.environ.get("DOCGRAPH_DIST_DIR")
+    override = os.environ.get("AGENTIC_DOCS_DIST_DIR")
     return Path(override) if override else ROOT / "dist"
 
 
 def _validate_staged_marketplace(*, host: str, mode: str, errors: list[str]) -> None:
     target = _dist_dir() / f"{host}-{mode}"
     plugin_root = target / "plugins" / PLUGIN_NAME
-    _expect((target / ".docgraph-plugin-build").is_file(), f"{target} missing build marker", errors)
+    _expect(
+        (target / ".agentic-docs-plugin-build").is_file(), f"{target} missing build marker", errors
+    )
     _expect(
         not (plugin_root / ".mcp.json").exists(),
         f"{plugin_root} must not contain .mcp.json",
@@ -130,7 +132,9 @@ def _validate_codex_marketplace(
         return
     _expect(source.get("source") == "local", f"{target} Codex source must be local", errors)
     _expect(
-        source.get("path") == "./plugins/docgraph", f"{target} Codex source path is wrong", errors
+        source.get("path") == "./plugins/agentic-docs",
+        f"{target} Codex source path is wrong",
+        errors,
     )
 
 
@@ -146,7 +150,7 @@ def _validate_claude_marketplace(
     if plugin is None:
         return
     _expect(
-        plugin.get("source") == "./plugins/docgraph",
+        plugin.get("source") == "./plugins/agentic-docs",
         f"{target} Claude marketplace must source the minimal plugin directory",
         errors,
     )
@@ -176,7 +180,7 @@ def _validate_manifest(
     mcp_servers = _json_object(manifest.get("mcpServers"), f"{path} mcpServers", errors)
     if mcp_servers is None:
         return
-    server = _json_object(mcp_servers.get(PLUGIN_NAME), f"{path} docgraph MCP server", errors)
+    server = _json_object(mcp_servers.get(PLUGIN_NAME), f"{path} agentic-docs MCP server", errors)
     if server is None:
         return
     _validate_mcp_server(server, path, mode, errors)
@@ -259,8 +263,8 @@ def _validate_mcp_server(
     )
     if command == "uv":
         _expect(
-            arg_strings[-2:] == ["docgraph", "mcp"],
-            f"{path} MCP args must run docgraph mcp",
+            arg_strings[-2:] == ["agentic-docs", "mcp"],
+            f"{path} MCP args must run agentic-docs mcp",
             errors,
         )
         _validate_local_uv_args(arg_strings, path, errors)
@@ -274,7 +278,7 @@ def _validate_mcp_env(value: JsonValue | None, path: Path, errors: list[str]) ->
     """Check the env block the completion gate reads back out of this manifest.
 
     scripts/completion_gate.py skips a manifest whose env is not a string-to-string
-    mapping, and a skipped manifest means the docgraph CLI runs without the shared
+    mapping, and a skipped manifest means the agentic-docs CLI runs without the shared
     daemon settings and spawns its own embedding daemon. Catch the shape at build time.
     """
     if value is None:
@@ -298,13 +302,13 @@ def _validate_entry_point_command(
     errors: list[str],
 ) -> None:
     if not isinstance(command, str):
-        errors.append(f"{path} MCP command must be uv, uvx, or an installed docgraph path")
+        errors.append(f"{path} MCP command must be uv, uvx, or an installed agentic-docs path")
         return
     command_path = Path(command)
     _expect(command_path.is_absolute(), f"{path} MCP command must be an absolute path", errors)
     _expect(
-        command_path.name == "docgraph",
-        f"{path} MCP command must be an installed docgraph entry point",
+        command_path.name == "agentic-docs",
+        f"{path} MCP command must be an installed agentic-docs entry point",
         errors,
     )
     _expect(
@@ -345,11 +349,11 @@ def _validate_repo_uvx_args(arg_strings: list[str], path: Path, errors: list[str
     from_spec = arg_strings[from_index + 1]
     distribution = from_spec.split("[", 1)[0]
     _expect(
-        distribution in {"agentic-docs", "docgraph", "docgraph-mcp"},
+        distribution == "agentic-docs",
         f"{path} unsupported MCP distribution",
         errors,
     )
-    launcher = [distribution] if distribution == "docgraph-mcp" else [distribution, "mcp"]
+    launcher = [distribution, "mcp"]
     _expect(arg_strings[from_index + 2 :] == launcher, f"{path} invalid MCP launcher", errors)
     _expect("[semantic]" in from_spec, f"{path} MCP from-spec must include [semantic]", errors)
     _expect(

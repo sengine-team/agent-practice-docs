@@ -2,21 +2,21 @@
   "observed_at_utc": "2026-10-16T22:14:30.138337+00:00",
   "source_commit": "f7fcd207d7f59ca622c27fe5b0e7068752b84827",
   "source_sha256": {
-    "src/docgraph/hybrid.py": "7b96c3bd04a292ee93748b1c6e30ea7f8a4825599e26519db316a310b2fc3001",
-    "src/docgraph/retrieval_core.py": "e6630a97f8acdb1944324c4b9a985ca01e1569661e892a706e06342e93210fa7",
-    "src/docgraph/embed.py": "a8c0c69205b732399ca976016f6dbf955afad65bf165560a1492e7a43dbdff7b",
-    "src/docgraph/embed_daemon.py": "543fc16c64634fe4e81bf8222f1a3d1fea8f8e8a60e1711f754e915e3b08d361",
-    "src/docgraph/embed_provider.py": "9c89b163bd047cfc31f735d617bc452709ec0b0d91c0be30cdd1fd477c2325d1",
-    "src/docgraph/db_health.py": "5cf01c13d374adc9c2e17eb8fd981ff71e70c27a93e9120e92bfc4a399541705",
-    "src/docgraph/chunk.py": "26c7a6a7c5da7027ea8236b691260bab0298de156a5a4b46167a40e2515aba2e",
-    "src/docgraph/indexer.py": "07a90bd0a9f72e593121dc2403de0016bd3b9b93462bf15df9b05350b7ac9605",
-    "src/docgraph/server.py": "caa38a359f725c5b8fc9ebc4a8bab0503843df468aa953f40176b8b27f6518be",
-    "src/docgraph/cli.py": "9d2d00e0137ecb3ae015cd6e0b0a05abd76332b90a40442d70e332fb047bef2b",
+    "src/agentic_docs/hybrid.py": "7b96c3bd04a292ee93748b1c6e30ea7f8a4825599e26519db316a310b2fc3001",
+    "src/agentic_docs/retrieval_core.py": "e6630a97f8acdb1944324c4b9a985ca01e1569661e892a706e06342e93210fa7",
+    "src/agentic_docs/embed.py": "a8c0c69205b732399ca976016f6dbf955afad65bf165560a1492e7a43dbdff7b",
+    "src/agentic_docs/embed_daemon.py": "543fc16c64634fe4e81bf8222f1a3d1fea8f8e8a60e1711f754e915e3b08d361",
+    "src/agentic_docs/embed_provider.py": "9c89b163bd047cfc31f735d617bc452709ec0b0d91c0be30cdd1fd477c2325d1",
+    "src/agentic_docs/db_health.py": "5cf01c13d374adc9c2e17eb8fd981ff71e70c27a93e9120e92bfc4a399541705",
+    "src/agentic_docs/chunk.py": "26c7a6a7c5da7027ea8236b691260bab0298de156a5a4b46167a40e2515aba2e",
+    "src/agentic_docs/indexer.py": "07a90bd0a9f72e593121dc2403de0016bd3b9b93462bf15df9b05350b7ac9605",
+    "src/agentic_docs/server.py": "caa38a359f725c5b8fc9ebc4a8bab0503843df468aa953f40176b8b27f6518be",
+    "src/agentic_docs/cli.py": "9d2d00e0137ecb3ae015cd6e0b0a05abd76332b90a40442d70e332fb047bef2b",
     "scripts/benchmarks/daemon_runtime_trial.py": "605e946e965ac163704e9b2b504567605541f776d2dc9b6bdad2a3c4e59c4fef"
   },
   "scope": "Source architecture correction only. Concurrent original-reranker benchmark implementation is separate. No production inference/restart or full serial suite.",
   "initial_gate_attempt": {
-    "command": "DOCGRAPH_DISABLE_SEMANTIC=1 uv run pytest -q tests/test_db_health.py tests/test_chunk.py tests/test_backend.py tests/test_hybrid.py tests/test_embed.py",
+    "command": "AGENTIC_DOCS_DISABLE_SEMANTIC=1 uv run pytest -q tests/test_db_health.py tests/test_chunk.py tests/test_backend.py tests/test_hybrid.py tests/test_embed.py",
     "passed": 127,
     "skipped": 14,
     "failed": 3,
@@ -26,24 +26,24 @@
       "test_explicit_model_cache_overrides_shared_cache",
       "test_legacy_transformers_cache_is_respected_when_no_hf_home"
     ],
-    "cause": "The cache-test subprocess helper retains DOCGRAPH_DISABLE_SEMANTIC=1; that flag prevents its fake SentenceTransformer constructor from running. Corrected scopes below cover every case without loading real models. No source changed for this test setup."
+    "cause": "The cache-test subprocess helper retains AGENTIC_DOCS_DISABLE_SEMANTIC=1; that flag prevents its fake SentenceTransformer constructor from running. Corrected scopes below cover every case without loading real models. No source changed for this test setup."
   },
   "final_scoped_gates": [
     {
-      "command": "DOCGRAPH_DISABLE_SEMANTIC=1 uv run pytest -q tests/test_db_health.py tests/test_chunk.py tests/test_backend.py tests/test_hybrid.py tests/test_embed.py -k 'not shared_ai_cache_env_uses_container_cache_layout and not explicit_model_cache_overrides_shared_cache and not legacy_transformers_cache_is_respected_when_no_hf_home'",
+      "command": "AGENTIC_DOCS_DISABLE_SEMANTIC=1 uv run pytest -q tests/test_db_health.py tests/test_chunk.py tests/test_backend.py tests/test_hybrid.py tests/test_embed.py -k 'not shared_ai_cache_env_uses_container_cache_layout and not explicit_model_cache_overrides_shared_cache and not legacy_transformers_cache_is_respected_when_no_hf_home'",
       "passed": 127,
       "skipped": 14,
       "deselected": 3,
       "elapsed_seconds": 3.03
     },
     {
-      "command": "env -u DOCGRAPH_DISABLE_SEMANTIC uv run pytest -q tests/test_embed.py::test_shared_ai_cache_env_uses_container_cache_layout tests/test_embed.py::test_explicit_model_cache_overrides_shared_cache tests/test_embed.py::test_legacy_transformers_cache_is_respected_when_no_hf_home",
+      "command": "env -u AGENTIC_DOCS_DISABLE_SEMANTIC uv run pytest -q tests/test_embed.py::test_shared_ai_cache_env_uses_container_cache_layout tests/test_embed.py::test_explicit_model_cache_overrides_shared_cache tests/test_embed.py::test_legacy_transformers_cache_is_respected_when_no_hf_home",
       "passed": 3,
       "elapsed_seconds": 6.03,
       "model_loading": "Fixture-supplied fake Torch/SentenceTransformer modules only."
     },
     {
-      "command": "DOCGRAPH_DISABLE_SEMANTIC=1 uv run pytest -q tests/test_embed_daemon.py -k 'status or heartbeat or busy or batches or framing or oversized or probe or cpu'",
+      "command": "AGENTIC_DOCS_DISABLE_SEMANTIC=1 uv run pytest -q tests/test_embed_daemon.py -k 'status or heartbeat or busy or batches or framing or oversized or probe or cpu'",
       "passed": 84,
       "deselected": 88,
       "elapsed_seconds": 3.76
@@ -59,7 +59,7 @@
   },
   "source_probe": {
     "observed_at_utc": "2026-10-16T22:11:16.425887+00:00",
-    "fixture": "/mnt/work/projects/docgraph-mcp/.worktrees/roadmap-completion/.docgraph/retrieval-source-probe-v60y9fvr",
+    "fixture": "/mnt/work/projects/agentic-docs/.worktrees/roadmap-completion/.agentic-docs/retrieval-source-probe-v60y9fvr",
     "metadata_health": {
       "embeddings_available": true,
       "vector_count": 1,
@@ -95,7 +95,7 @@
   },
   "mounted_status_file_snapshot": [
     {
-      "file": "/run/docgraph-embed-daemon/embed-114c8fcf7b2e42421a09fd52.sock.status.json",
+      "file": "/run/agentic-docs-embed-daemon/embed-114c8fcf7b2e42421a09fd52.sock.status.json",
       "schema_version": 1,
       "protocol": "4",
       "state": "ready",
@@ -103,7 +103,7 @@
       "written_age_seconds": 337524.743
     },
     {
-      "file": "/run/docgraph-embed-daemon/embed-68c7bf2521d98b58e0c69619.sock.status.json",
+      "file": "/run/agentic-docs-embed-daemon/embed-68c7bf2521d98b58e0c69619.sock.status.json",
       "schema_version": 1,
       "protocol": "4",
       "state": "ready",

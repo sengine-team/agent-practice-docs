@@ -1,13 +1,13 @@
 ---
 Status: active
-Owner: docgraph
+Owner: agentic-docs
 Created: 2026-10-15
 Last verified: 2026-10-15
 Kind: process
 Level: I1
 ---
 
-# Docgraph backlog review and cleanup record
+# Agentic Docs backlog review and cleanup record
 
 ## Agent Index
 
@@ -48,13 +48,13 @@ repository validation, startup and retrieval checks.
 
 ## Current priorities
 
-Preserve the unmerged CPU deployment fix and reconcile it with master before planning another release. Local branch `release/cpu-shared-index-0.10.1` contains commit `15f7b28`, which is absent from master. Its worktree is `/mnt/tools/docgraph-cpu/release-source`. Master is at `226e53b` and declares version 0.10.0. The [October setup issue](../issues/2026-10-12-local-desktop-docgraph-setup.md) records deployed 0.10.1; that is recorded evidence, not a runtime check in this review.
+Preserve the unmerged CPU deployment fix and reconcile it with master before planning another release. Local branch `release/cpu-shared-index-0.10.1` contains commit `15f7b28`, which is absent from master. Its worktree is `/mnt/tools/agentic-docs-cpu/release-source`. Master is at `226e53b` and declares version 0.10.0. The [October setup issue](../issues/2026-10-12-local-desktop-agentic-docs-setup.md) records deployed 0.10.1; that is recorded evidence, not a runtime check in this review.
 
 The current checkout contains pre-existing source, test, packaging and staged documentation changes. This review preserves them. It does not establish that those changes pass the product tests.
 
 ## Handoff inventory
 
-There is one open handoff: `docs/handoff/2026-08-26-213551-backlog-cleared-renamed-to-master-four-decisions-made.md`. Its scope is master, but its recorded worktree is `/workspaces/docgraph-mcp`, rather than this host checkout. Its base commit `9883745` predates substantial product and documentation changes. Its instructions to consider releasing 0.9.6 are historical: master already contains the 0.10.0 release commit `ab2f22e` and merge `ec0fdbf`.
+There is one open handoff: `docs/handoff/2026-08-26-213551-backlog-cleared-renamed-to-master-four-decisions-made.md`. Its scope is master, but its recorded worktree is `/workspaces/agentic-docs-mcp`, rather than this host checkout. Its base commit `9883745` predates substantial product and documentation changes. Its instructions to consider releasing 0.9.6 are historical: master already contains the 0.10.0 release commit `ab2f22e` and merge `ec0fdbf`.
 
 Pointer checking finds one missing target: `docs/feature-requests/2026-07-03-context-aware-handoff-timing.md`. The request was removed after promotion; current behavior lives in [handoffs](../architecture/handoffs.md). Preserve the handoff as history until a successor is written for its scope. Do not follow its clean-checkout assumption or outdated rollout instructions.
 
@@ -62,10 +62,10 @@ Pointer checking finds one missing target: `docs/feature-requests/2026-07-03-con
 
 | Record | Evidence and disposition |
 | --- | --- |
-| [October host setup](../issues/2026-10-12-local-desktop-docgraph-setup.md) | Keep open. The report records successful synthetic retrieval and Codex plugin verification. Claude authentication, household latency and sibling-repository link policy remain unresolved. No household retrieval was run here. |
+| [October host setup](../issues/2026-10-12-local-desktop-agentic-docs-setup.md) | Keep open. The report records successful synthetic retrieval and Codex plugin verification. Claude authentication, household latency and sibling-repository link policy remain unresolved. No household retrieval was run here. |
 | [August discovery and vectors](../issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md) | Product fixes merged in `ec0fdbf`; architecture promotion landed in `28c0030`. The issue still says Open, its spec says accepted, and its plan says draft. Retirement candidates, with rollout and cross-container evidence to separate from product completion before closure. |
 | [Writing payload parity](../issues/2026-08-27-writing-scope-doc-shapes-diverge-across-cli-and-mcp.md) | Keep open. CLI still emits `freeze_contract` and list-valued region kinds; MCP emits dict-valued `active_region_kinds`. The CLI doc-standard command reproduces its side of the mismatch. |
-| [Tombstone headings](../issues/2026-08-27-doc-retirer-tombstone-format-breaks-heading-retrieval.md) | Keep open. `src/docgraph/doc_retire.py` still generates `## <date> Doc Retirement`. Preserve existing decision entries as reproduction evidence. |
+| [Tombstone headings](../issues/2026-08-27-doc-retirer-tombstone-format-breaks-heading-retrieval.md) | Keep open. `src/agentic_docs/doc_retire.py` still generates `## <date> Doc Retirement`. Preserve existing decision entries as reproduction evidence. |
 | [Read-only bridge](../issues/2026-08-01-host-bridge-read-only-mount-breaks-mutating-tools.md) | Keep open pending current bridge verification. Historical mount evidence does not prove today's behavior. This session's MCP check and handoff-list calls both failed with Transport closed, before any mutation could be tested. |
 
 ## Requests, specs and plans
@@ -86,19 +86,19 @@ One stash remains. The historical handoff calls it redundant, but this review di
 
 ## Obsidian reconciliation
 
-The registered active vault is `vault` at `/home/local-user/obsidian/vault`. Its Docgraph project card previously presented the August fleet pin as the main next action. This review updated it to distinguish the deployed CPU branch, the product backlog and fresh-session MCP failure.
+The registered active vault is `vault` at `/home/local-user/obsidian/vault`. Its Agentic Docs project card previously presented the August fleet pin as the main next action. This review updated it to distinguish the deployed CPU branch, the product backlog and fresh-session MCP failure.
 
-Keep the separate shared-tool installation follow-up active: it covers multiple tools and cannot close on Docgraph evidence alone.
+Keep the separate shared-tool installation follow-up active: it covers multiple tools and cannot close on Agentic Docs evidence alone.
 
 ## Runtime inventory
 
-A read-only Docker listing found 38 running `docgraph-client:0.10.1` containers and one `docgraph-cpu:0.10.1` owner. The desktop project note recorded 73 clients earlier on October 15; counts have changed, so do not infer all remaining clients are abandoned. None were stopped.
+A read-only Docker listing found 38 running `agentic-docs-client:0.10.1` containers and one `agentic-docs-cpu:0.10.1` owner. The desktop project note recorded 73 clients earlier on October 15; counts have changed, so do not infer all remaining clients are abandoned. None were stopped.
 
-The current user MCP launcher now delegates to `docgraph-host`, whose installed wrapper runs a host runtime through bubblewrap. The older `docgraph-container` wrapper still launches Docker clients. This establishes two available launch paths, not which path every running agent uses. Inspect client ownership before stopping containers.
+The current user MCP launcher now delegates to `agentic-docs-host`, whose installed wrapper runs a host runtime through bubblewrap. The older `agentic-docs-container` wrapper still launches Docker clients. This establishes two available launch paths, not which path every running agent uses. Inspect client ownership before stopping containers.
 
 ## Verification and remaining work
 
-Initial `docgraph check` reports 33 stale warnings, with no other issue types. These age warnings do not justify blanket date refreshes. No document was retired or deleted in this review. Retirement writes require an isolated worktree and evidence-backed lifecycle decisions under [the lifecycle process](spec-lifecycle.md).
+Initial `agentic-docs check` reports 33 stale warnings, with no other issue types. These age warnings do not justify blanket date refreshes. No document was retired or deleted in this review. Retirement writes require an isolated worktree and evidence-backed lifecycle decisions under [the lifecycle process](spec-lifecycle.md).
 
 MCP discovery succeeded, but both attempted MCP calls returned Transport closed. CLI fallback was used for that specific failure.
 

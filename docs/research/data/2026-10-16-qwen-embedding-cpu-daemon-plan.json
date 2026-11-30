@@ -1,6 +1,6 @@
 {
   "source_commit_before_fix": "298c1fe",
-  "probe": "CPU Qwen embedding through experimental Docgraph daemon",
+  "probe": "CPU Qwen embedding through experimental Agentic Docs daemon",
   "python": "/home/local-user/.local/share/uv/python/cpython-3.13.14-linux-x86_64-gnu/bin/python3.13",
   "torch_available": false,
   "sentence_transformers_available": false,

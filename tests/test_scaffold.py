@@ -6,8 +6,8 @@ from pathlib import Path
 
 from typer.testing import CliRunner
 
-from docgraph.cli import app
-from docgraph.config import load_config
+from agentic_docs.cli import app
+from agentic_docs.config import load_config
 
 runner = CliRunner()
 
@@ -20,28 +20,28 @@ def test_context_init_creates_stubs(tmp_path: Path):
     assert (tmp_path / "CLAUDE.md").is_symlink()
     assert (tmp_path / "CLAUDE.md").readlink() == Path("AGENTS.md")
     assert not (tmp_path / "CODEX.md").exists()
-    assert (tmp_path / "DOCGRAPH.md").exists()
-    assert (tmp_path / "docgraph.toml").exists()
-    toml_text = (tmp_path / "docgraph.toml").read_text()
+    assert (tmp_path / "AGENTIC-DOCS.md").exists()
+    assert (tmp_path / "agentic-docs.toml").exists()
+    toml_text = (tmp_path / "agentic-docs.toml").read_text()
     assert "[workflow]" in toml_text
     assert "enabled = true" in toml_text
 
 
-def test_context_init_delegates_canonical_agent_file_to_docgraph_rules(tmp_path: Path):
+def test_context_init_delegates_canonical_agent_file_to_agentic_docs_rules(tmp_path: Path):
     res = runner.invoke(app, ["context-init", "--repo", str(tmp_path)])
     assert res.exit_code == 0, res.output
 
-    docgraph_text = (tmp_path / "DOCGRAPH.md").read_text()
-    assert "## Retrieval — fallback ladder" in docgraph_text
-    assert "## Lifecycle semantics" in docgraph_text
-    assert "## Write-safety rules" in docgraph_text
-    assert "doc-retirer" in docgraph_text
-    assert "doc-cleanup" in docgraph_text
-    assert "spec-retirer" not in docgraph_text
-    assert "multiple-choice question" in " ".join(docgraph_text.split())
+    agentic_docs_text = (tmp_path / "AGENTIC-DOCS.md").read_text()
+    assert "## Retrieval — fallback ladder" in agentic_docs_text
+    assert "## Lifecycle semantics" in agentic_docs_text
+    assert "## Write-safety rules" in agentic_docs_text
+    assert "doc-retirer" in agentic_docs_text
+    assert "doc-cleanup" in agentic_docs_text
+    assert "spec-retirer" not in agentic_docs_text
+    assert "multiple-choice question" in " ".join(agentic_docs_text.split())
 
     text = (tmp_path / "AGENTS.md").read_text()
-    assert "Read `DOCGRAPH.md` before docgraph work" in text
+    assert "Read `AGENTIC-DOCS.md` before agentic-docs work" in text
     assert "## Retrieval — fallback ladder" not in text
     assert "## Write-safety rules" not in text
     assert (tmp_path / "CLAUDE.md").read_text() == text
@@ -64,14 +64,14 @@ def test_context_init_never_overwrites(tmp_path: Path):
     (tmp_path / "AGENTS.md").write_text("MINE")
     (tmp_path / "CLAUDE.md").write_text("CLAUDE MINE")
     (tmp_path / "CODEX.md").write_text("CODEX MINE")
-    (tmp_path / "DOCGRAPH.md").write_text("DOCGRAPH MINE")
-    (tmp_path / "docgraph.toml").write_text("schema_version = 1\nroots = ['docs']\n")
+    (tmp_path / "AGENTIC-DOCS.md").write_text("AGENTIC_DOCS MINE")
+    (tmp_path / "agentic-docs.toml").write_text("schema_version = 1\nroots = ['docs']\n")
     runner.invoke(app, ["context-init", "--repo", str(tmp_path)])
     assert (tmp_path / "AGENTS.md").read_text() == "MINE"
     assert (tmp_path / "CLAUDE.md").read_text() == "CLAUDE MINE"
     assert (tmp_path / "CODEX.md").read_text() == "CODEX MINE"
-    assert (tmp_path / "DOCGRAPH.md").read_text() == "DOCGRAPH MINE"
-    assert (tmp_path / "docgraph.toml").read_text() == "schema_version = 1\nroots = ['docs']\n"
+    assert (tmp_path / "AGENTIC-DOCS.md").read_text() == "AGENTIC_DOCS MINE"
+    assert (tmp_path / "agentic-docs.toml").read_text() == "schema_version = 1\nroots = ['docs']\n"
 
 
 def test_context_init_preserves_broken_symlinks(tmp_path: Path) -> None:
@@ -88,10 +88,10 @@ def test_context_init_omits_archive_conventions(tmp_path: Path) -> None:
     res = runner.invoke(app, ["context-init", "--repo", str(tmp_path)])
     assert res.exit_code == 0, res.output
 
-    docgraph_text = (tmp_path / "DOCGRAPH.md").read_text()
-    toml_text = (tmp_path / "docgraph.toml").read_text()
+    agentic_docs_text = (tmp_path / "AGENTIC-DOCS.md").read_text()
+    toml_text = (tmp_path / "agentic-docs.toml").read_text()
 
-    assert "docs/_archive" not in docgraph_text
+    assert "docs/_archive" not in agentic_docs_text
     assert "docs/_archive" not in toml_text
     assert "archive/**" not in toml_text
 
@@ -123,7 +123,7 @@ def test_scaffold_toml_roundtrips_through_load_config(tmp_path: Path):
         ".claude/**",
         ".codex/**",
         ".cursor/**",
-        ".docgraph/**",
+        ".agentic-docs/**",
     ]
     # reference scanning fields
     assert cfg.reference_include == [
@@ -147,7 +147,7 @@ def test_scaffold_toml_roundtrips_through_load_config(tmp_path: Path):
         ".claude/**",
         ".codex/**",
         ".cursor/**",
-        ".docgraph/**",
+        ".agentic-docs/**",
         ".venv/**",
         "node_modules/**",
     ]

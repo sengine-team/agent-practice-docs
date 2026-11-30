@@ -165,17 +165,17 @@
   ],
   "paths": [
     {
-      "path": "/home/local-user/.docgraph-candidate-0.11.0-cdadc1f/venv",
+      "path": "/home/local-user/.agentic-docs-candidate-0.11.0-cdadc1f/venv",
       "allocated_bytes": 51142656,
       "apparent_bytes": 46061503
     },
     {
-      "path": "/mnt/work/projects/docgraph-mcp/.docgraph/model-trial-tools/llama.cpp/build/bin",
+      "path": "/mnt/work/projects/agentic-docs/.agentic-docs/model-trial-tools/llama.cpp/build/bin",
       "allocated_bytes": 24383488,
       "apparent_bytes": 24316455
     },
     {
-      "path": "/mnt/work/projects/docgraph-mcp/.docgraph/model-trial-tools/llama.cpp/build-cuda/bin",
+      "path": "/mnt/work/projects/agentic-docs/.agentic-docs/model-trial-tools/llama.cpp/build-cuda/bin",
       "allocated_bytes": 75489280,
       "apparent_bytes": 75413974
     }

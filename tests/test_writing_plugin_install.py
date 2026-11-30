@@ -45,7 +45,7 @@ def test_standalone_install_calls_only_selected_host(tmp_path: Path, host: str) 
     result = install(host, tmp_path)
     assert result.returncode == 0, result.stderr
     calls = (tmp_path / "calls").read_text().splitlines()
-    selector = "writing-docs@docgraph-writing"
+    selector = "writing-docs@agentic-docs-writing"
     expected = {
         "codex": ["plugin", "marketplace", "add", str(MARKETPLACE), "plugin", "add", selector],
         "claude": [

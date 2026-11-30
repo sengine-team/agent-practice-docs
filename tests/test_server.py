@@ -16,58 +16,58 @@ import pytest
 from mcp.server.fastmcp.exceptions import ToolError
 from typer.testing import CliRunner
 
-from docgraph import embed
-from docgraph.config import Config
-from docgraph.indexer import Index
-from docgraph.md_state import MarkdownStateInspectionError
-from docgraph.repo import RepoResolutionError, resolve_repo
-from docgraph.server import build_tools
+from agentic_docs import embed
+from agentic_docs.config import Config
+from agentic_docs.indexer import Index
+from agentic_docs.md_state import MarkdownStateInspectionError
+from agentic_docs.repo import RepoResolutionError, resolve_repo
+from agentic_docs.server import build_tools
 from tests.conftest import json_list, json_object, json_string, make_git_repo
 
 if TYPE_CHECKING:
     from collections.abc import Generator, Mapping
 
-    from docgraph.md_state import MarkdownStateReport
-    from docgraph.server import Tools
+    from agentic_docs.md_state import MarkdownStateReport
+    from agentic_docs.server import Tools
 
 ROOT_SRC = Path(__file__).resolve().parents[1] / "src"
 CANONICAL_MCP_TOOLS = {
-    "docgraph_memory_status",
-    "docgraph_memory_reindex",
-    "docgraph_memory_search",
-    "docgraph_memory_show",
-    "docgraph_memory_wakeup",
-    "docgraph_memory_promote_plan",
-    "docgraph_memory_promote_apply",
-    "docgraph_search",
-    "docgraph_neighbors",
-    "docgraph_show",
-    "docgraph_graph",
-    "docgraph_status",
-    "docgraph_doctor_md",
-    "docgraph_context_init",
-    "docgraph_reindex",
-    "docgraph_check",
-    "docgraph_migrate_plan",
-    "docgraph_index_health",
-    "docgraph_cleanup",
-    "docgraph_doc_retirer_plan",
-    "docgraph_doc_retirer_apply",
-    "docgraph_semantic_daemon_status",
-    "docgraph_semantic_daemon_ensure",
-    "docgraph_semantic_daemon_stop",
-    "docgraph_semantic_daemon_kill",
-    "docgraph_handoff_name",
-    "docgraph_handoff_active",
-    "docgraph_handoff_list",
-    "docgraph_handoff_check_pointers",
-    "docgraph_handoff_scan",
-    "docgraph_handoff_retire",
-    "docgraph_handoff_prune",
-    "docgraph_list_issues",
-    "docgraph_writing_standard",
-    "docgraph_writing_frozen_regions",
-    "docgraph_writing_check",
+    "agentic_docs_memory_status",
+    "agentic_docs_memory_reindex",
+    "agentic_docs_memory_search",
+    "agentic_docs_memory_show",
+    "agentic_docs_memory_wakeup",
+    "agentic_docs_memory_promote_plan",
+    "agentic_docs_memory_promote_apply",
+    "agentic_docs_search",
+    "agentic_docs_neighbors",
+    "agentic_docs_show",
+    "agentic_docs_graph",
+    "agentic_docs_status",
+    "agentic_docs_doctor_md",
+    "agentic_docs_context_init",
+    "agentic_docs_reindex",
+    "agentic_docs_check",
+    "agentic_docs_migrate_plan",
+    "agentic_docs_index_health",
+    "agentic_docs_cleanup",
+    "agentic_docs_doc_retirer_plan",
+    "agentic_docs_doc_retirer_apply",
+    "agentic_docs_semantic_daemon_status",
+    "agentic_docs_semantic_daemon_ensure",
+    "agentic_docs_semantic_daemon_stop",
+    "agentic_docs_semantic_daemon_kill",
+    "agentic_docs_handoff_name",
+    "agentic_docs_handoff_active",
+    "agentic_docs_handoff_list",
+    "agentic_docs_handoff_check_pointers",
+    "agentic_docs_handoff_scan",
+    "agentic_docs_handoff_retire",
+    "agentic_docs_handoff_prune",
+    "agentic_docs_list_issues",
+    "agentic_docs_writing_standard",
+    "agentic_docs_writing_frozen_regions",
+    "agentic_docs_writing_check",
 }
 
 
@@ -199,7 +199,7 @@ def test_get_doc_excludes_body_for_safe_non_indexed_file(tmp_path: Path) -> None
             "docs/_archive/legacy.md": "# Legacy\n\narchive body\n",
         },
     )
-    (repo / "docgraph.toml").write_text(
+    (repo / "agentic-docs.toml").write_text(
         """
         roots = ["."]
         mode = "git"
@@ -360,7 +360,7 @@ def test_get_doc_node_gating_holds_for_every_body_mode(tmp_path: Path) -> None:
             "docs/_archive/legacy.md": "# Legacy\n\narchive body\n",
         },
     )
-    (repo / "docgraph.toml").write_text(
+    (repo / "agentic-docs.toml").write_text(
         """
         roots = ["."]
         mode = "git"
@@ -413,7 +413,7 @@ def test_get_doc_include_body_still_returns_full_body(tmp_path: Path) -> None:
 def test_read_only_mcp_tools_do_not_request_semantic_index(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import docgraph.server as _srv
+    import agentic_docs.server as _srv
 
     repo = _repo(tmp_path)
     calls: list[bool] = []
@@ -442,14 +442,14 @@ def test_read_only_mcp_tools_do_not_request_semantic_index(
 def test_find_docs_requests_semantic_index_by_default(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import docgraph.server as _srv
-    from docgraph.backend import SqliteFtsBackend
-    from docgraph.graph import Graph
+    import agentic_docs.server as _srv
+    from agentic_docs.backend import SqliteFtsBackend
+    from agentic_docs.graph import Graph
 
     repo = make_git_repo(
         tmp_path,
         {
-            "docgraph.toml": 'roots = ["docs"]\n',
+            "agentic-docs.toml": 'roots = ["docs"]\n',
             "docs/a.md": "# Alpha\n",
         },
     )
@@ -685,32 +685,32 @@ def test_find_docs_max_snippet_chars_caps_snippet(tmp_path: Path) -> None:
     assert len(json_string(long_row["snippet"])) <= 20
 
 
-def test_docgraph_search_unknown_view_surfaces_validation_error(tmp_path: Path) -> None:
+def test_agentic_docs_search_unknown_view_surfaces_validation_error(tmp_path: Path) -> None:
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = _repo(tmp_path)
     mcp = build_server(repo)
     with pytest.raises(ToolError):
         asyncio.run(
             mcp.call_tool(
-                "docgraph_search",
+                "agentic_docs_search",
                 {"repo": str(repo), "query": "reader", "view": "bogus"},
             )
         )
 
 
-def test_docgraph_search_compact_view_through_tool(tmp_path: Path) -> None:
+def test_agentic_docs_search_compact_view_through_tool(tmp_path: Path) -> None:
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = _repo(tmp_path)
     mcp = build_server(repo)
     raw = asyncio.run(
         mcp.call_tool(
-            "docgraph_search",
+            "agentic_docs_search",
             {"repo": str(repo), "query": "reader state", "view": "compact"},
         )
     )
@@ -723,18 +723,18 @@ def test_docgraph_search_compact_view_through_tool(tmp_path: Path) -> None:
         assert "reindexed_at" in obj
 
 
-def test_docgraph_search_does_not_block_the_mcp_event_loop(
+def test_agentic_docs_search_does_not_block_the_mcp_event_loop(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A slow search leaves the event loop free for an independent status request."""
     import asyncio
     import time
 
-    from docgraph.server import McpObject, Tools, build_server
+    from agentic_docs.server import McpObject, Tools, build_server
 
     repo = _repo(tmp_path)
     mcp = build_server(repo)
-    asyncio.run(mcp.call_tool("docgraph_status", {"repo": str(repo)}))
+    asyncio.run(mcp.call_tool("agentic_docs_status", {"repo": str(repo)}))
     original_find_docs = Tools.find_docs
 
     def slow_find_docs(
@@ -766,11 +766,11 @@ def test_docgraph_search_does_not_block_the_mcp_event_loop(
     async def call_tools() -> object:
         started = time.monotonic()
         search_task = asyncio.create_task(
-            mcp.call_tool("docgraph_search", {"repo": str(repo), "query": "reader"})
+            mcp.call_tool("agentic_docs_search", {"repo": str(repo), "query": "reader"})
         )
         await asyncio.sleep(0.02)
-        status_task = asyncio.create_task(mcp.call_tool("docgraph_status", {"repo": str(repo)}))
-        graph_task = asyncio.create_task(mcp.call_tool("docgraph_graph", {"repo": str(repo)}))
+        status_task = asyncio.create_task(mcp.call_tool("agentic_docs_status", {"repo": str(repo)}))
+        graph_task = asyncio.create_task(mcp.call_tool("agentic_docs_graph", {"repo": str(repo)}))
         await asyncio.sleep(0.02)
         assert time.monotonic() - started < 0.1
         status = await status_task
@@ -783,20 +783,20 @@ def test_docgraph_search_does_not_block_the_mcp_event_loop(
     assert _mcp_object(status)["node_count"] == 1
 
 
-def test_docgraph_status_returns_snapshot_while_search_holds_repository_lock(
+def test_agentic_docs_status_returns_snapshot_while_search_holds_repository_lock(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Status does not wait for a warm search that is executing its query under the lock."""
     import asyncio
     import time
 
-    import docgraph.server as server
-    from docgraph.backend import RetrievalReport
-    from docgraph.search import SearchHit
+    import agentic_docs.server as server
+    from agentic_docs.backend import RetrievalReport
+    from agentic_docs.search import SearchHit
 
     repo = _repo(tmp_path)
     mcp = server.build_server(repo)
-    asyncio.run(mcp.call_tool("docgraph_status", {"repo": str(repo)}))
+    asyncio.run(mcp.call_tool("agentic_docs_status", {"repo": str(repo)}))
     entered = threading.Event()
     lexical_index = server.build_tools(repo).index
     original_build_index = server.build_index
@@ -854,11 +854,11 @@ def test_docgraph_status_returns_snapshot_while_search_holds_repository_lock(
 
     async def search_then_status() -> tuple[object, float]:
         search = asyncio.create_task(
-            mcp.call_tool("docgraph_search", {"repo": str(repo), "query": "reader"})
+            mcp.call_tool("agentic_docs_search", {"repo": str(repo), "query": "reader"})
         )
         await asyncio.wait_for(asyncio.to_thread(entered.wait), timeout=0.5)
         started = time.monotonic()
-        status = await mcp.call_tool("docgraph_status", {"repo": str(repo)})
+        status = await mcp.call_tool("agentic_docs_status", {"repo": str(repo)})
         elapsed = time.monotonic() - started
         await search
         return status, elapsed
@@ -875,7 +875,7 @@ def test_status_keeps_published_vector_health_during_reindex(
     """Status never combines the prior graph with a partially rewritten vector table."""
     import sqlite3
 
-    import docgraph.server as server
+    import agentic_docs.server as server
 
     repo = _repo(tmp_path)
     initial_tools = server.build_tools(repo)
@@ -946,7 +946,7 @@ def test_status_snapshot_is_not_torn_after_index_assignment(
     """Status keeps the old index and health together until one snapshot is published."""
     import sqlite3
 
-    import docgraph.server as server
+    import agentic_docs.server as server
 
     repo = _repo(tmp_path)
     first_tools = server.build_tools(repo)
@@ -1011,7 +1011,7 @@ def test_cold_status_returns_initializing_while_search_builds_tools(
     """A concurrent cold status responds instead of waiting for another tool's initialization."""
     import asyncio
 
-    import docgraph.server as server
+    import agentic_docs.server as server
 
     repo = _repo(tmp_path)
     mcp = server.build_server(repo)
@@ -1028,11 +1028,11 @@ def test_cold_status_returns_initializing_while_search_builds_tools(
 
     async def search_then_status() -> tuple[object, float]:
         search = asyncio.create_task(
-            mcp.call_tool("docgraph_search", {"repo": str(repo), "query": "reader"})
+            mcp.call_tool("agentic_docs_search", {"repo": str(repo), "query": "reader"})
         )
         await asyncio.wait_for(asyncio.to_thread(initialization_started.wait), timeout=0.5)
         started = time.monotonic()
-        status = await mcp.call_tool("docgraph_status", {"repo": str(repo)})
+        status = await mcp.call_tool("agentic_docs_status", {"repo": str(repo)})
         elapsed = time.monotonic() - started
         finish_initialization.set()
         await search
@@ -1054,7 +1054,7 @@ def test_cold_initialization_is_scoped_to_its_repository(
     """A cold build in one repository does not mark another repository as initializing."""
     import asyncio
 
-    import docgraph.server as server
+    import agentic_docs.server as server
 
     repo_a_path = tmp_path / "repo-a"
     repo_b_path = tmp_path / "repo-b"
@@ -1079,11 +1079,11 @@ def test_cold_initialization_is_scoped_to_its_repository(
 
     async def initialize_a_and_check_b() -> tuple[object, object]:
         search_a = asyncio.create_task(
-            mcp.call_tool("docgraph_search", {"repo": str(repo_a), "query": "alpha"})
+            mcp.call_tool("agentic_docs_search", {"repo": str(repo_a), "query": "alpha"})
         )
         await asyncio.wait_for(asyncio.to_thread(initialization_started.wait), timeout=0.5)
-        status_a = await mcp.call_tool("docgraph_status", {"repo": str(repo_a)})
-        status_b = await mcp.call_tool("docgraph_status", {"repo": str(repo_b)})
+        status_a = await mcp.call_tool("agentic_docs_status", {"repo": str(repo_a)})
+        status_b = await mcp.call_tool("agentic_docs_status", {"repo": str(repo_b)})
         finish_initialization.set()
         await search_a
         return status_a, status_b
@@ -1094,18 +1094,18 @@ def test_cold_initialization_is_scoped_to_its_repository(
     assert _mcp_object(status_b)["node_count"] == 1
 
 
-def test_docgraph_search_deadline_returns_current_lexical_filtered_results(
+def test_agentic_docs_search_deadline_returns_current_lexical_filtered_results(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A slow semantic refresh reports lexical results from the edited document."""
     import asyncio
 
-    import docgraph.server as server
-    from docgraph.search_budget import sleep as sleep_search_budget
+    import agentic_docs.server as server
+    from agentic_docs.search_budget import sleep as sleep_search_budget
 
     repo = _repo(tmp_path)
     mcp = server.build_server(repo)
-    asyncio.run(mcp.call_tool("docgraph_status", {"repo": str(repo)}))
+    asyncio.run(mcp.call_tool("agentic_docs_status", {"repo": str(repo)}))
     (repo / "docs" / "a.md").write_text(
         "# Alpha\n\n## Agent Index\n- **Kind:** spec\n\ncurrent deadline reader state\n"
     )
@@ -1137,7 +1137,7 @@ def test_docgraph_search_deadline_returns_current_lexical_filtered_results(
     started = time.monotonic()
     raw = asyncio.run(
         mcp.call_tool(
-            "docgraph_search",
+            "agentic_docs_search",
             {"repo": str(repo), "query": "current deadline", "kinds": ["spec"]},
         )
     )
@@ -1160,12 +1160,12 @@ def test_cancelled_search_releases_repository_admission(
     """Cancelling one request does not strand the next search behind its worker."""
     import asyncio
 
-    import docgraph.server as server
-    from docgraph.search_budget import sleep as sleep_search_budget
+    import agentic_docs.server as server
+    from agentic_docs.search_budget import sleep as sleep_search_budget
 
     repo = _repo(tmp_path)
     mcp = server.build_server(repo)
-    asyncio.run(mcp.call_tool("docgraph_status", {"repo": str(repo)}))
+    asyncio.run(mcp.call_tool("agentic_docs_status", {"repo": str(repo)}))
     calls = 0
     entered = threading.Event()
 
@@ -1195,13 +1195,13 @@ def test_cancelled_search_releases_repository_admission(
 
     async def cancel_then_retry() -> object:
         first = asyncio.create_task(
-            mcp.call_tool("docgraph_search", {"repo": str(repo), "query": "reader"})
+            mcp.call_tool("agentic_docs_search", {"repo": str(repo), "query": "reader"})
         )
         await asyncio.wait_for(asyncio.to_thread(entered.wait), timeout=0.5)
         first.cancel()
         with pytest.raises(asyncio.CancelledError):
             await first
-        return await mcp.call_tool("docgraph_search", {"repo": str(repo), "query": "reader"})
+        return await mcp.call_tool("agentic_docs_search", {"repo": str(repo), "query": "reader"})
 
     result = asyncio.run(cancel_then_retry())
 
@@ -1218,11 +1218,11 @@ def test_uncooperative_search_returns_deadline_and_holds_repository_admission(
     import asyncio
     import time
 
-    import docgraph.server as server
+    import agentic_docs.server as server
 
     repo = _repo(tmp_path)
     mcp = server.build_server(repo)
-    asyncio.run(mcp.call_tool("docgraph_status", {"repo": str(repo)}))
+    asyncio.run(mcp.call_tool("agentic_docs_status", {"repo": str(repo)}))
     calls = 0
 
     def uncooperative_find_docs(
@@ -1247,8 +1247,8 @@ def test_uncooperative_search_returns_deadline_and_holds_repository_admission(
 
     async def search_twice() -> tuple[object, object, float]:
         started = time.monotonic()
-        first = await mcp.call_tool("docgraph_search", {"repo": str(repo), "query": "reader"})
-        second = await mcp.call_tool("docgraph_search", {"repo": str(repo), "query": "reader"})
+        first = await mcp.call_tool("agentic_docs_search", {"repo": str(repo), "query": "reader"})
+        second = await mcp.call_tool("agentic_docs_search", {"repo": str(repo), "query": "reader"})
         return first, second, time.monotonic() - started
 
     first, second, elapsed = asyncio.run(search_twice())
@@ -1269,12 +1269,12 @@ def test_same_mcp_instance_recovers_after_deadline_fallback(
     """A semantic deadline does not poison a later healthy search on that server."""
     import asyncio
 
-    import docgraph.server as server
-    from docgraph.search_budget import sleep as sleep_search_budget
+    import agentic_docs.server as server
+    from agentic_docs.search_budget import sleep as sleep_search_budget
 
     repo = _repo(tmp_path)
     mcp = server.build_server(repo)
-    asyncio.run(mcp.call_tool("docgraph_status", {"repo": str(repo)}))
+    asyncio.run(mcp.call_tool("agentic_docs_status", {"repo": str(repo)}))
     calls = 0
 
     def slow_then_healthy_find_docs(
@@ -1299,10 +1299,10 @@ def test_same_mcp_instance_recovers_after_deadline_fallback(
     monkeypatch.setattr(server.Tools, "find_docs", slow_then_healthy_find_docs)
 
     first = _mcp_object(
-        asyncio.run(mcp.call_tool("docgraph_search", {"repo": str(repo), "query": "reader"}))
+        asyncio.run(mcp.call_tool("agentic_docs_search", {"repo": str(repo), "query": "reader"}))
     )
     second = _mcp_object(
-        asyncio.run(mcp.call_tool("docgraph_search", {"repo": str(repo), "query": "reader"}))
+        asyncio.run(mcp.call_tool("agentic_docs_search", {"repo": str(repo), "query": "reader"}))
     )
 
     assert json_object(first["retrieval"])["degraded"] is True
@@ -1310,10 +1310,10 @@ def test_same_mcp_instance_recovers_after_deadline_fallback(
     assert calls == 2
 
 
-def test_docgraph_search_audiences_filter_through_tool(tmp_path: Path) -> None:
+def test_agentic_docs_search_audiences_filter_through_tool(tmp_path: Path) -> None:
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = make_git_repo(
         tmp_path,
@@ -1330,7 +1330,7 @@ def test_docgraph_search_audiences_filter_through_tool(tmp_path: Path) -> None:
     mcp = build_server(repo)
     raw = asyncio.run(
         mcp.call_tool(
-            "docgraph_search",
+            "agentic_docs_search",
             {"repo": str(repo), "query": "reader state", "audiences": ["reference"]},
         )
     )
@@ -1342,7 +1342,7 @@ def test_docgraph_search_audiences_filter_through_tool(tmp_path: Path) -> None:
 
 def test_ensure_fresh_lock_limits_rebuilds(tmp_path: Path) -> None:
     """Concurrent calls after a file change should trigger ≤1 build_index (D-2)."""
-    import docgraph.server as _srv
+    import agentic_docs.server as _srv
 
     repo = _repo(tmp_path)
     tools = build_tools(repo)
@@ -1428,7 +1428,7 @@ def test_mcp_tools_accept_explicit_repo_when_server_cwd_is_not_git(
 ) -> None:
     import asyncio
 
-    import docgraph.server as _srv
+    import agentic_docs.server as _srv
 
     repo_root = tmp_path / "repo"
     repo_root.mkdir()
@@ -1445,8 +1445,8 @@ def test_mcp_tools_accept_explicit_repo_when_server_cwd_is_not_git(
     monkeypatch.chdir(host)
 
     mcp = _srv.build_server(Path("."))
-    status_result = asyncio.run(mcp.call_tool("docgraph_status", {"repo": str(repo)}))
-    issues_result = asyncio.run(mcp.call_tool("docgraph_check", {"repo": str(repo)}))
+    status_result = asyncio.run(mcp.call_tool("agentic_docs_status", {"repo": str(repo)}))
+    issues_result = asyncio.run(mcp.call_tool("agentic_docs_check", {"repo": str(repo)}))
 
     status = _mcp_object(status_result)
     assert status["node_count"] == 2
@@ -1461,7 +1461,7 @@ def test_mcp_tools_use_env_repo_when_no_explicit_repo_is_provided(
 ) -> None:
     import asyncio
 
-    import docgraph.server as _srv
+    import agentic_docs.server as _srv
 
     repo_root = tmp_path / "repo"
     repo_root.mkdir()
@@ -1475,10 +1475,10 @@ def test_mcp_tools_use_env_repo_when_no_explicit_repo_is_provided(
     host.mkdir()
 
     monkeypatch.chdir(host)
-    monkeypatch.setenv("DOCGRAPH_REPO", str(repo))
+    monkeypatch.setenv("AGENTIC_DOCS_REPO", str(repo))
 
     mcp = _srv.build_server(Path("."))
-    status_result = asyncio.run(mcp.call_tool("docgraph_status", {}))
+    status_result = asyncio.run(mcp.call_tool("agentic_docs_status", {}))
 
     status = _mcp_object(status_result)
     assert status["node_count"] == 1
@@ -1488,7 +1488,7 @@ def test_mcp_repo_cache_canonicalizes_equivalent_absolute_paths(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import docgraph.server as _srv
+    import agentic_docs.server as _srv
 
     repo_root = tmp_path / "repo"
     repo_root.mkdir()
@@ -1504,7 +1504,7 @@ def test_mcp_repo_cache_canonicalizes_equivalent_absolute_paths(
         build_count["n"] += 1
         return original_build_tools(repo_path)
 
-    monkeypatch.delenv("DOCGRAPH_REPO", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_REPO", raising=False)
     with mock.patch.object(_srv, "build_tools", counting_build_tools):
         first = lazy.get(repo)
         second = lazy.get(equivalent)
@@ -1519,27 +1519,29 @@ def test_mcp_tools_fail_when_no_repo_can_be_resolved(
 ) -> None:
     import asyncio
 
-    import docgraph.server as _srv
+    import agentic_docs.server as _srv
 
     host = tmp_path / "host"
     host.mkdir()
 
     monkeypatch.chdir(host)
-    monkeypatch.delenv("DOCGRAPH_REPO", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_REPO", raising=False)
 
     mcp = _srv.build_server(Path("."))
 
     with pytest.raises(ToolError, match="could not resolve git repository root"):
-        asyncio.run(mcp.call_tool("docgraph_status", {}))
+        asyncio.run(mcp.call_tool("agentic_docs_status", {}))
 
 
-@pytest.mark.parametrize("tool_name", ["docgraph_check", "docgraph_status", "docgraph_reindex"])
+@pytest.mark.parametrize(
+    "tool_name", ["agentic_docs_check", "agentic_docs_status", "agentic_docs_reindex"]
+)
 def test_broken_before_tool_construction_returns_structured_error(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tool_name: str
 ) -> None:
     import asyncio
 
-    import docgraph.server as _srv
+    import agentic_docs.server as _srv
 
     repo = _tracked_missing_markdown_repo(tmp_path)
     build_tools_mock = mock.Mock(side_effect=AssertionError("tool construction skipped"))
@@ -1557,7 +1559,7 @@ def test_blocked_reindex_health_skips_tool_construction(
 ) -> None:
     import asyncio
 
-    import docgraph.server as _srv
+    import agentic_docs.server as _srv
 
     repo = _tracked_missing_markdown_repo(tmp_path)
     build_tools_mock = mock.Mock(side_effect=AssertionError("tool construction skipped"))
@@ -1565,7 +1567,7 @@ def test_blocked_reindex_health_skips_tool_construction(
     mcp = _srv.build_server(repo)
 
     payload = _mcp_object(
-        asyncio.run(mcp.call_tool("docgraph_reindex", {"repo": str(repo), "health": True}))
+        asyncio.run(mcp.call_tool("agentic_docs_reindex", {"repo": str(repo), "health": True}))
     )
 
     _assert_markdown_state_blocked(payload)
@@ -1575,11 +1577,11 @@ def test_blocked_reindex_health_skips_tool_construction(
 @pytest.mark.parametrize(
     ("tool_name", "arguments"),
     [
-        ("docgraph_search", {"query": "Missing"}),
-        ("docgraph_show", {"path": "docs/missing.md"}),
-        ("docgraph_graph", {"format": "json"}),
-        ("docgraph_neighbors", {"path": "docs/missing.md"}),
-        ("docgraph_list_issues", {}),
+        ("agentic_docs_search", {"query": "Missing"}),
+        ("agentic_docs_show", {"path": "docs/missing.md"}),
+        ("agentic_docs_graph", {"format": "json"}),
+        ("agentic_docs_neighbors", {"path": "docs/missing.md"}),
+        ("agentic_docs_list_issues", {}),
     ],
 )
 def test_index_reading_mcp_tools_return_structured_error_when_markdown_is_blocked(
@@ -1587,7 +1589,7 @@ def test_index_reading_mcp_tools_return_structured_error_when_markdown_is_blocke
 ) -> None:
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = make_git_repo(tmp_path, {"docs/missing.md": "# Missing\n"})
     mcp = build_server(repo)
@@ -1601,9 +1603,9 @@ def test_index_reading_mcp_tools_return_structured_error_when_markdown_is_blocke
 @pytest.mark.parametrize(
     ("tool_name", "arguments"),
     [
-        ("docgraph_search", {"query": "Missing"}),
-        ("docgraph_reindex", {"semantic": False}),
-        ("docgraph_reindex", {"semantic": False, "health": True}),
+        ("agentic_docs_search", {"query": "Missing"}),
+        ("agentic_docs_reindex", {"semantic": False}),
+        ("agentic_docs_reindex", {"semantic": False, "health": True}),
     ],
 )
 def test_first_mcp_index_access_blocks_before_creating_index_directory(
@@ -1614,11 +1616,11 @@ def test_first_mcp_index_access_blocks_before_creating_index_directory(
 ) -> None:
     import asyncio
 
-    import docgraph.server as _srv
+    import agentic_docs.server as _srv
 
     repo = _tracked_missing_markdown_repo(tmp_path)
-    docgraph_dir = repo / ".docgraph"
-    assert not docgraph_dir.exists()
+    agentic_docs_dir = repo / ".agentic-docs"
+    assert not agentic_docs_dir.exists()
     build_index_mock = mock.Mock(side_effect=AssertionError("build_index must not run"))
     monkeypatch.setattr(_srv, "build_index", build_index_mock)
     mcp = _srv.build_server(repo)
@@ -1627,15 +1629,15 @@ def test_first_mcp_index_access_blocks_before_creating_index_directory(
 
     _assert_markdown_state_blocked(payload)
     build_index_mock.assert_not_called()
-    assert not docgraph_dir.exists()
+    assert not agentic_docs_dir.exists()
 
 
 @pytest.mark.parametrize(
     ("tool_name", "arguments"),
     [
-        ("docgraph_search", {"query": "Present"}),
-        ("docgraph_reindex", {"semantic": False}),
-        ("docgraph_reindex", {"semantic": False, "health": True}),
+        ("agentic_docs_search", {"query": "Present"}),
+        ("agentic_docs_reindex", {"semantic": False}),
+        ("agentic_docs_reindex", {"semantic": False, "health": True}),
     ],
 )
 def test_first_mcp_index_access_keeps_existing_index_and_source_unchanged(
@@ -1646,7 +1648,7 @@ def test_first_mcp_index_access_keeps_existing_index_and_source_unchanged(
 ) -> None:
     import asyncio
 
-    import docgraph.server as _srv
+    import agentic_docs.server as _srv
 
     repo = make_git_repo(
         tmp_path,
@@ -1656,7 +1658,7 @@ def test_first_mcp_index_access_keeps_existing_index_and_source_unchanged(
         },
     )
     _srv.build_tools(repo)
-    db_path = repo / ".docgraph" / "index.db"
+    db_path = repo / ".agentic-docs" / "index.db"
     source_path = repo / "docs" / "present.md"
     before_db = db_path.read_bytes()
     before_source = source_path.read_bytes()
@@ -1676,10 +1678,10 @@ def test_first_mcp_index_access_keeps_existing_index_and_source_unchanged(
 @pytest.mark.parametrize(
     ("tool_name", "arguments"),
     [
-        ("docgraph_status", {}),
-        ("docgraph_check", {}),
-        ("docgraph_reindex", {"semantic": False}),
-        ("docgraph_reindex", {"semantic": False, "health": True}),
+        ("agentic_docs_status", {}),
+        ("agentic_docs_check", {}),
+        ("agentic_docs_reindex", {"semantic": False}),
+        ("agentic_docs_reindex", {"semantic": False, "health": True}),
     ],
 )
 def test_mcp_preflight_race_returns_structured_markdown_state_error(
@@ -1690,7 +1692,7 @@ def test_mcp_preflight_race_returns_structured_markdown_state_error(
 ) -> None:
     import asyncio
 
-    import docgraph.server as _srv
+    import agentic_docs.server as _srv
 
     repo = make_git_repo(tmp_path, {"docs/missing.md": "# Missing\n"})
     missing_path = repo / "docs" / "missing.md"
@@ -1717,7 +1719,7 @@ def test_mcp_preflight_race_returns_structured_markdown_state_error(
     _assert_markdown_state_blocked(payload)
     assert inspection_calls == 2
     build_index_mock.assert_not_called()
-    assert not (repo / ".docgraph").exists()
+    assert not (repo / ".agentic-docs").exists()
     assert "health" not in payload
 
 
@@ -1726,14 +1728,16 @@ def test_cached_mcp_reindex_race_does_not_add_health_to_blocked_payload(
 ) -> None:
     import asyncio
 
-    import docgraph.server as _srv
+    import agentic_docs.server as _srv
 
     repo = make_git_repo(tmp_path, {"docs/missing.md": "# Missing\n"})
     missing_path = repo / "docs" / "missing.md"
     mcp = _srv.build_server(repo)
-    warm_payload = _mcp_object(asyncio.run(mcp.call_tool("docgraph_status", {"repo": str(repo)})))
+    warm_payload = _mcp_object(
+        asyncio.run(mcp.call_tool("agentic_docs_status", {"repo": str(repo)}))
+    )
     assert "backend" in warm_payload
-    db_path = repo / ".docgraph" / "index.db"
+    db_path = repo / ".agentic-docs" / "index.db"
     before_db = db_path.read_bytes()
     build_index_mock = mock.Mock(side_effect=AssertionError("build_index must not run"))
     monkeypatch.setattr(_srv, "build_index", build_index_mock)
@@ -1755,7 +1759,7 @@ def test_cached_mcp_reindex_race_does_not_add_health_to_blocked_payload(
     payload = _mcp_object(
         asyncio.run(
             mcp.call_tool(
-                "docgraph_reindex",
+                "agentic_docs_reindex",
                 {"repo": str(repo), "semantic": False, "health": True},
             )
         )
@@ -1773,13 +1777,15 @@ def test_cached_mcp_reindex_inspection_failure_does_not_add_health(
 ) -> None:
     import asyncio
 
-    import docgraph.server as _srv
+    import agentic_docs.server as _srv
 
     repo = make_git_repo(tmp_path, {"docs/a.md": "# Alpha\n"})
     mcp = _srv.build_server(repo)
-    warm_payload = _mcp_object(asyncio.run(mcp.call_tool("docgraph_status", {"repo": str(repo)})))
+    warm_payload = _mcp_object(
+        asyncio.run(mcp.call_tool("agentic_docs_status", {"repo": str(repo)}))
+    )
     assert "backend" in warm_payload
-    db_path = repo / ".docgraph" / "index.db"
+    db_path = repo / ".agentic-docs" / "index.db"
     before_db = db_path.read_bytes()
     build_index_mock = mock.Mock(side_effect=AssertionError("build_index must not run"))
     monkeypatch.setattr(_srv, "build_index", build_index_mock)
@@ -1799,7 +1805,7 @@ def test_cached_mcp_reindex_inspection_failure_does_not_add_health(
     payload = _mcp_object(
         asyncio.run(
             mcp.call_tool(
-                "docgraph_reindex",
+                "agentic_docs_reindex",
                 {"repo": str(repo), "semantic": False, "health": True},
             )
         )
@@ -1815,11 +1821,11 @@ def test_cached_mcp_reindex_inspection_failure_does_not_add_health(
 @pytest.mark.parametrize(
     ("tool_name", "arguments"),
     [
-        ("docgraph_search", {"query": "Alpha"}),
-        ("docgraph_show", {"path": "docs/a.md"}),
-        ("docgraph_graph", {"format": "json"}),
-        ("docgraph_neighbors", {"path": "docs/a.md"}),
-        ("docgraph_list_issues", {}),
+        ("agentic_docs_search", {"query": "Alpha"}),
+        ("agentic_docs_show", {"path": "docs/a.md"}),
+        ("agentic_docs_graph", {"format": "json"}),
+        ("agentic_docs_neighbors", {"path": "docs/a.md"}),
+        ("agentic_docs_list_issues", {}),
     ],
 )
 def test_index_reading_mcp_tools_return_structured_error_when_markdown_inspection_fails(
@@ -1830,7 +1836,7 @@ def test_index_reading_mcp_tools_return_structured_error_when_markdown_inspectio
 ) -> None:
     import asyncio
 
-    import docgraph.server as _srv
+    import agentic_docs.server as _srv
 
     repo = _repo(tmp_path)
     mcp = _srv.build_server(repo)
@@ -1847,14 +1853,14 @@ def test_index_reading_mcp_tools_return_structured_error_when_markdown_inspectio
 
 @pytest.mark.parametrize(
     "tool_name",
-    ["docgraph_status", "docgraph_check", "docgraph_reindex", "docgraph_doctor_md"],
+    ["agentic_docs_status", "agentic_docs_check", "agentic_docs_reindex", "agentic_docs_doctor_md"],
 )
 def test_markdown_inspection_failure_returns_structured_error(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tool_name: str
 ) -> None:
     import asyncio
 
-    import docgraph.server as _srv
+    import agentic_docs.server as _srv
 
     repo = _repo(tmp_path)
     mcp = _srv.build_server(repo)
@@ -1872,11 +1878,11 @@ def test_markdown_inspection_failure_returns_structured_error(
 @pytest.mark.parametrize(
     ("tool_name", "arguments", "patched_name"),
     [
-        ("docgraph_migrate_plan", {"ledger": "docs/ledger.md"}, "build_migration_plan"),
-        ("docgraph_cleanup", {}, "build_cleanup_plan"),
-        ("docgraph_doc_retirer_plan", {}, "DocRetireService"),
+        ("agentic_docs_migrate_plan", {"ledger": "docs/ledger.md"}, "build_migration_plan"),
+        ("agentic_docs_cleanup", {}, "build_cleanup_plan"),
+        ("agentic_docs_doc_retirer_plan", {}, "DocRetireService"),
         (
-            "docgraph_doc_retirer_apply",
+            "agentic_docs_doc_retirer_apply",
             {"apply": True, "confirm": True, "plan_id": "reviewed-plan"},
             "DocRetireService",
         ),
@@ -1891,7 +1897,7 @@ def test_maintenance_mcp_tools_preflight_markdown_state_before_service_work(
 ) -> None:
     import asyncio
 
-    import docgraph.server as _srv
+    import agentic_docs.server as _srv
 
     repo = _tracked_missing_markdown_repo(tmp_path)
     service_mock = mock.Mock(side_effect=AssertionError("service work skipped"))
@@ -1907,7 +1913,7 @@ def test_maintenance_mcp_tools_preflight_markdown_state_before_service_work(
 def test_mcp_doctor_md_returns_full_report(tmp_path: Path) -> None:
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = make_git_repo(
         tmp_path,
@@ -1915,7 +1921,7 @@ def test_mcp_doctor_md_returns_full_report(tmp_path: Path) -> None:
     )
     mcp = build_server(repo)
 
-    payload = _mcp_object(asyncio.run(mcp.call_tool("docgraph_doctor_md", {"repo": str(repo)})))
+    payload = _mcp_object(asyncio.run(mcp.call_tool("agentic_docs_doctor_md", {"repo": str(repo)})))
 
     assert payload["ok"] is False
     assert payload["indexing_ok"] is True
@@ -1929,13 +1935,13 @@ def test_mcp_doctor_md_returns_full_report(tmp_path: Path) -> None:
 def test_mcp_doctor_md_default_omits_not_indexed_advisory(tmp_path: Path) -> None:
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = make_git_repo(tmp_path, {"docs/index.md": "# Index\n"})
     (repo / "docs" / "new.md").write_text("# New\n", encoding="utf-8")
     mcp = build_server(repo)
 
-    payload = _mcp_object(asyncio.run(mcp.call_tool("docgraph_doctor_md", {"repo": str(repo)})))
+    payload = _mcp_object(asyncio.run(mcp.call_tool("agentic_docs_doctor_md", {"repo": str(repo)})))
 
     assert payload["ok"] is True
     assert payload["indexing_ok"] is True
@@ -1947,7 +1953,7 @@ def test_resolve_repo_raises_when_no_git_repo_is_available(
 ) -> None:
     host = tmp_path / "host"
     host.mkdir()
-    monkeypatch.delenv("DOCGRAPH_REPO", raising=False)
+    monkeypatch.delenv("AGENTIC_DOCS_REPO", raising=False)
 
     with pytest.raises(RepoResolutionError):
         resolve_repo(default=None, cwd=host)
@@ -1974,19 +1980,19 @@ def test_doc_neighbors_edge_kinds_filter(tmp_path: Path) -> None:
 def test_build_server_registers_CANONICAL_MCP_TOOLS(tmp_path: Path) -> None:
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     mcp = build_server(_repo(tmp_path))
     names = {t.name for t in asyncio.run(mcp.list_tools())}
     assert names == CANONICAL_MCP_TOOLS
 
 
-def test_docgraph_index_health_uses_db_baseline_before_building_index(
+def test_agentic_docs_index_health_uses_db_baseline_before_building_index(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import asyncio
 
-    import docgraph.server as _srv
+    import agentic_docs.server as _srv
 
     repo = make_git_repo(
         tmp_path,
@@ -2004,7 +2010,7 @@ def test_docgraph_index_health_uses_db_baseline_before_building_index(
         check=True,
         capture_output=True,
     )
-    _docs_db(repo / ".docgraph" / "index.db", ["docs/missing.md", "docs/present.md"])
+    _docs_db(repo / ".agentic-docs" / "index.db", ["docs/missing.md", "docs/present.md"])
 
     monkeypatch.setattr(
         _srv,
@@ -2013,21 +2019,23 @@ def test_docgraph_index_health_uses_db_baseline_before_building_index(
     )
 
     mcp = _srv.build_server(repo)
-    report = _mcp_object(asyncio.run(mcp.call_tool("docgraph_index_health", {"repo": str(repo)})))
+    report = _mcp_object(
+        asyncio.run(mcp.call_tool("agentic_docs_index_health", {"repo": str(repo)}))
+    )
 
     assert json_object(report["counts"])["missing_from_files"] == 1
 
 
-def test_docgraph_index_health_on_cold_repo_does_not_create_docgraph_dir(
+def test_agentic_docs_index_health_on_cold_repo_does_not_create_agentic_docs_dir(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import asyncio
 
-    import docgraph.server as _srv
+    import agentic_docs.server as _srv
 
     repo = make_git_repo(tmp_path, {"docs/a.md": "# Alpha\n"})
-    docgraph_dir = repo / ".docgraph"
-    assert not docgraph_dir.exists()
+    agentic_docs_dir = repo / ".agentic-docs"
+    assert not agentic_docs_dir.exists()
     monkeypatch.setattr(
         _srv,
         "build_index",
@@ -2035,18 +2043,20 @@ def test_docgraph_index_health_on_cold_repo_does_not_create_docgraph_dir(
     )
 
     mcp = _srv.build_server(repo)
-    report = _mcp_object(asyncio.run(mcp.call_tool("docgraph_index_health", {"repo": str(repo)})))
+    report = _mcp_object(
+        asyncio.run(mcp.call_tool("agentic_docs_index_health", {"repo": str(repo)}))
+    )
     baseline = json_object(report["db_baseline"])
 
     assert baseline["available"] is False
     assert baseline["reason"] == "missing_db"
-    assert not docgraph_dir.exists()
+    assert not agentic_docs_dir.exists()
 
 
-def test_docgraph_reindex_health_captures_baseline_before_rebuild(tmp_path: Path) -> None:
+def test_agentic_docs_reindex_health_captures_baseline_before_rebuild(tmp_path: Path) -> None:
     import asyncio
 
-    import docgraph.server as _srv
+    import agentic_docs.server as _srv
 
     repo = make_git_repo(
         tmp_path,
@@ -2064,7 +2074,7 @@ def test_docgraph_reindex_health_captures_baseline_before_rebuild(tmp_path: Path
         check=True,
         capture_output=True,
     )
-    db_path = repo / ".docgraph" / "index.db"
+    db_path = repo / ".agentic-docs" / "index.db"
     _docs_db(db_path, ["docs/missing.md", "docs/present.md"])
 
     original = _srv.build_index
@@ -2084,7 +2094,7 @@ def test_docgraph_reindex_health_captures_baseline_before_rebuild(tmp_path: Path
     with mock.patch.object(_srv, "build_index", wrapped_build_index):
         mcp = _srv.build_server(repo)
         result = _mcp_object(
-            asyncio.run(mcp.call_tool("docgraph_reindex", {"repo": str(repo), "health": True}))
+            asyncio.run(mcp.call_tool("agentic_docs_reindex", {"repo": str(repo), "health": True}))
         )
 
     health = json_object(result["health"])
@@ -2092,27 +2102,27 @@ def test_docgraph_reindex_health_captures_baseline_before_rebuild(tmp_path: Path
     assert baseline_seen_by_build[0] is True
 
 
-def test_docgraph_reindex_reloads_include_in_the_same_server(tmp_path: Path) -> None:
+def test_agentic_docs_reindex_reloads_include_in_the_same_server(tmp_path: Path) -> None:
     import asyncio
 
-    from docgraph.cli import app
-    from docgraph.server import build_server
+    from agentic_docs.cli import app
+    from agentic_docs.server import build_server
 
     repo = make_git_repo(
         tmp_path,
         {
-            "docgraph.toml": 'include = ["docs/a.md"]\n',
+            "agentic-docs.toml": 'include = ["docs/a.md"]\n',
             "docs/a.md": "# Alpha\n",
             "docs/b.md": "# Beta\n",
         },
     )
     mcp = build_server(repo)
-    first = _mcp_object(asyncio.run(mcp.call_tool("docgraph_reindex", {})))
+    first = _mcp_object(asyncio.run(mcp.call_tool("agentic_docs_reindex", {})))
     assert first["nodes"] == 1
 
-    (repo / "docgraph.toml").write_text('include = ["docs/*.md"]\n', encoding="utf-8")
-    refreshed = _mcp_object(asyncio.run(mcp.call_tool("docgraph_reindex", {})))
-    status = _mcp_object(asyncio.run(mcp.call_tool("docgraph_status", {})))
+    (repo / "agentic-docs.toml").write_text('include = ["docs/*.md"]\n', encoding="utf-8")
+    refreshed = _mcp_object(asyncio.run(mcp.call_tool("agentic_docs_reindex", {})))
+    status = _mcp_object(asyncio.run(mcp.call_tool("agentic_docs_status", {})))
     cli = CliRunner().invoke(app, ["reindex", "--repo", str(repo)])
     assert cli.exit_code == 0, cli.output
     assert json_object(json.loads(cli.output))["nodes"] == 2
@@ -2120,10 +2130,10 @@ def test_docgraph_reindex_reloads_include_in_the_same_server(tmp_path: Path) -> 
     assert status["node_count"] == 2
 
 
-def test_docgraph_reindex_is_lexical_by_default(tmp_path: Path) -> None:
+def test_agentic_docs_reindex_is_lexical_by_default(tmp_path: Path) -> None:
     import asyncio
 
-    import docgraph.server as _srv
+    import agentic_docs.server as _srv
 
     repo = _repo(tmp_path)
     calls: list[bool] = []
@@ -2137,16 +2147,16 @@ def test_docgraph_reindex_is_lexical_by_default(tmp_path: Path) -> None:
 
     with mock.patch.object(_srv, "build_index", wrapped_build_index):
         mcp = _srv.build_server(repo)
-        asyncio.run(mcp.call_tool("docgraph_reindex", {"repo": str(repo)}))
+        asyncio.run(mcp.call_tool("agentic_docs_reindex", {"repo": str(repo)}))
 
     assert calls == [False, False]
 
 
-def test_docgraph_status_stays_lexical_after_semantic_reindex(tmp_path: Path) -> None:
+def test_agentic_docs_status_stays_lexical_after_semantic_reindex(tmp_path: Path) -> None:
     """After reindex(semantic=True) then status() on an unchanged corpus, no trailing rebuild."""
     import asyncio
 
-    import docgraph.server as _srv
+    import agentic_docs.server as _srv
 
     repo = _repo(tmp_path)
     calls: list[bool] = []
@@ -2160,9 +2170,9 @@ def test_docgraph_status_stays_lexical_after_semantic_reindex(tmp_path: Path) ->
 
     with mock.patch.object(_srv, "build_index", wrapped_build_index):
         mcp = _srv.build_server(repo)
-        asyncio.run(mcp.call_tool("docgraph_reindex", {"repo": str(repo), "semantic": True}))
+        asyncio.run(mcp.call_tool("agentic_docs_reindex", {"repo": str(repo), "semantic": True}))
         count_after_reindex = len(calls)
-        status = _mcp_object(asyncio.run(mcp.call_tool("docgraph_status", {"repo": str(repo)})))
+        status = _mcp_object(asyncio.run(mcp.call_tool("agentic_docs_status", {"repo": str(repo)})))
 
     # status() on an unchanged corpus must not trigger another build_index call
     assert len(calls) == count_after_reindex
@@ -2175,21 +2185,21 @@ def test_cli_and_mcp_status_share_semantic_configuration(
 ) -> None:
     import asyncio
 
-    from docgraph.cli import app
-    from docgraph.server import build_server
+    from agentic_docs.cli import app
+    from agentic_docs.server import build_server
 
     repo = _repo(tmp_path)
-    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
-    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
-    monkeypatch.setenv("DOCGRAPH_EMBED_CONNECT_ONLY", "1")
-    monkeypatch.setenv("DOCGRAPH_EMBED_DEVICE", "auto")
+    monkeypatch.delenv("AGENTIC_DOCS_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.setenv("AGENTIC_DOCS_SEMANTIC_MODE", "daemon")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_CONNECT_ONLY", "1")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_DEVICE", "auto")
 
     cli_result = CliRunner().invoke(app, ["status", "--repo", str(repo)])
     assert cli_result.exit_code == 0, cli_result.output
     cli_status = json_object(json.loads(cli_result.output))
 
     mcp = build_server(repo)
-    mcp_status = _mcp_object(asyncio.run(mcp.call_tool("docgraph_status", {"repo": str(repo)})))
+    mcp_status = _mcp_object(asyncio.run(mcp.call_tool("agentic_docs_status", {"repo": str(repo)})))
 
     expected = {
         "semantic_search_configured": True,
@@ -2208,14 +2218,14 @@ def test_mcp_status_reports_configured_lexical_when_semantic_is_disabled(
 ) -> None:
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = _repo(tmp_path)
-    monkeypatch.setenv("DOCGRAPH_DISABLE_SEMANTIC", "1")
-    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
+    monkeypatch.setenv("AGENTIC_DOCS_DISABLE_SEMANTIC", "1")
+    monkeypatch.setenv("AGENTIC_DOCS_SEMANTIC_MODE", "daemon")
 
     status = _mcp_object(
-        asyncio.run(build_server(repo).call_tool("docgraph_status", {"repo": str(repo)}))
+        asyncio.run(build_server(repo).call_tool("agentic_docs_status", {"repo": str(repo)}))
     )
 
     assert status["semantic_search_configured"] is False
@@ -2223,10 +2233,10 @@ def test_mcp_status_reports_configured_lexical_when_semantic_is_disabled(
     assert status["semantic_mode"] == "disabled"
 
 
-def test_repeated_docgraph_status_calls_do_not_rebuild_unchanged_repo(tmp_path: Path) -> None:
+def test_repeated_agentic_docs_status_calls_do_not_rebuild_unchanged_repo(tmp_path: Path) -> None:
     import asyncio
 
-    import docgraph.server as _srv
+    import agentic_docs.server as _srv
 
     repo = _repo(tmp_path)
     calls: list[bool] = []
@@ -2240,8 +2250,8 @@ def test_repeated_docgraph_status_calls_do_not_rebuild_unchanged_repo(tmp_path: 
 
     with mock.patch.object(_srv, "build_index", wrapped_build_index):
         mcp = _srv.build_server(repo)
-        asyncio.run(mcp.call_tool("docgraph_status", {"repo": str(repo)}))
-        asyncio.run(mcp.call_tool("docgraph_status", {"repo": str(repo)}))
+        asyncio.run(mcp.call_tool("agentic_docs_status", {"repo": str(repo)}))
+        asyncio.run(mcp.call_tool("agentic_docs_status", {"repo": str(repo)}))
 
     assert calls == [False]
 
@@ -2249,10 +2259,10 @@ def test_repeated_docgraph_status_calls_do_not_rebuild_unchanged_repo(tmp_path: 
 def test_status_does_not_tear_down_hybrid_on_unchanged_corpus(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import docgraph.server as build_index_module
+    import agentic_docs.server as build_index_module
 
     pytest.importorskip("sqlite_vec")
-    from docgraph.hybrid import HybridBackend
+    from agentic_docs.hybrid import HybridBackend
 
     tools = build_tools(_repo(tmp_path))
     tools.index.backend = HybridBackend(tools.db)
@@ -2267,7 +2277,7 @@ def test_status_does_not_tear_down_hybrid_on_unchanged_corpus(
         calls.append(True)
         return real_build(repo_root, config, db_path, semantic=semantic)
 
-    monkeypatch.setattr("docgraph.server.build_index", spy_build)
+    monkeypatch.setattr("agentic_docs.server.build_index", spy_build)
     out = json_object(tools.status())
     assert tools.index.backend is bound  # not rebuilt
     assert tools.semantic is True  # not downgraded
@@ -2313,27 +2323,29 @@ def test_mcp_status_tool_reports_last_query_backend(tmp_path: Path) -> None:
     """
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = _repo(tmp_path)
     mcp = build_server(repo)
 
-    before = _mcp_object(asyncio.run(mcp.call_tool("docgraph_status", {"repo": str(repo)})))
+    before = _mcp_object(asyncio.run(mcp.call_tool("agentic_docs_status", {"repo": str(repo)})))
     assert before["last_query_backend"] is None
 
     search_result = _mcp_object(
-        asyncio.run(mcp.call_tool("docgraph_search", {"query": "reader state", "repo": str(repo)}))
+        asyncio.run(
+            mcp.call_tool("agentic_docs_search", {"query": "reader state", "repo": str(repo)})
+        )
     )
     retrieval = json_object(search_result["retrieval"])
 
-    after = _mcp_object(asyncio.run(mcp.call_tool("docgraph_status", {"repo": str(repo)})))
+    after = _mcp_object(asyncio.run(mcp.call_tool("agentic_docs_status", {"repo": str(repo)})))
     assert after["last_query_backend"] == retrieval["backend"]
 
 
-def test_docgraph_graph_json_returns_structured_payload(tmp_path: Path) -> None:
+def test_agentic_docs_graph_json_returns_structured_payload(tmp_path: Path) -> None:
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = make_git_repo(
         tmp_path,
@@ -2344,7 +2356,7 @@ def test_docgraph_graph_json_returns_structured_payload(tmp_path: Path) -> None:
     )
     mcp = build_server(repo)
     graph = _mcp_object(
-        asyncio.run(mcp.call_tool("docgraph_graph", {"repo": str(repo), "format": "json"}))
+        asyncio.run(mcp.call_tool("agentic_docs_graph", {"repo": str(repo), "format": "json"}))
     )
 
     assert isinstance(graph["nodes"], list)
@@ -2353,23 +2365,25 @@ def test_docgraph_graph_json_returns_structured_payload(tmp_path: Path) -> None:
     assert any(json_object(node)["path"] == "docs/a.md" for node in nodes)
 
 
-def test_docgraph_context_init_is_dry_run_until_confirmed(tmp_path: Path) -> None:
+def test_agentic_docs_context_init_is_dry_run_until_confirmed(tmp_path: Path) -> None:
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = make_git_repo(tmp_path, {"docs/a.md": "# Alpha\n"})
     mcp = build_server(repo)
 
-    dry_run = _mcp_object(asyncio.run(mcp.call_tool("docgraph_context_init", {"repo": str(repo)})))
+    dry_run = _mcp_object(
+        asyncio.run(mcp.call_tool("agentic_docs_context_init", {"repo": str(repo)}))
+    )
     assert dry_run["applied"] is False
-    assert not (repo / "DOCGRAPH.md").exists()
+    assert not (repo / "AGENTIC-DOCS.md").exists()
     dry_run_files = json_list(dry_run["files"])
     assert {json_string(json_object(row)["path"]) for row in dry_run_files} == {
         "AGENTS.md",
         "CLAUDE.md",
-        "DOCGRAPH.md",
-        "docgraph.toml",
+        "AGENTIC-DOCS.md",
+        "agentic-docs.toml",
     }
     claude_entry = next(
         json_object(row)
@@ -2379,27 +2393,27 @@ def test_docgraph_context_init_is_dry_run_until_confirmed(tmp_path: Path) -> Non
     assert claude_entry["symlink_target"] == "AGENTS.md"
 
     with pytest.raises(ToolError, match="confirm=True"):
-        asyncio.run(mcp.call_tool("docgraph_context_init", {"repo": str(repo), "apply": True}))
+        asyncio.run(mcp.call_tool("agentic_docs_context_init", {"repo": str(repo), "apply": True}))
 
     applied = _mcp_object(
         asyncio.run(
             mcp.call_tool(
-                "docgraph_context_init",
+                "agentic_docs_context_init",
                 {"repo": str(repo), "apply": True, "confirm": True},
             )
         )
     )
     assert applied["applied"] is True
-    assert (repo / "DOCGRAPH.md").exists()
+    assert (repo / "AGENTIC-DOCS.md").exists()
     assert (repo / "CLAUDE.md").is_symlink()
     assert (repo / "CLAUDE.md").readlink() == Path("AGENTS.md")
     assert not (repo / "CODEX.md").exists()
 
 
-def test_docgraph_context_init_preserves_broken_claude_link(tmp_path: Path) -> None:
+def test_agentic_docs_context_init_preserves_broken_claude_link(tmp_path: Path) -> None:
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = make_git_repo(tmp_path, {"docs/a.md": "# Alpha\n"})
     (repo / "CLAUDE.md").symlink_to("missing-agent-guidance.md")
@@ -2408,7 +2422,7 @@ def test_docgraph_context_init_preserves_broken_claude_link(tmp_path: Path) -> N
     result = _mcp_object(
         asyncio.run(
             mcp.call_tool(
-                "docgraph_context_init",
+                "agentic_docs_context_init",
                 {"repo": str(repo), "apply": True, "confirm": True},
             )
         )
@@ -2424,22 +2438,22 @@ def test_docgraph_context_init_preserves_broken_claude_link(tmp_path: Path) -> N
     assert (repo / "CLAUDE.md").readlink() == Path("missing-agent-guidance.md")
 
 
-def test_docgraph_cleanup_apply_requires_confirmed_current_plan_id(tmp_path: Path) -> None:
+def test_agentic_docs_cleanup_apply_requires_confirmed_current_plan_id(tmp_path: Path) -> None:
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = make_git_repo(tmp_path, {"docs/a.md": "# Alpha\n"})
     mcp = build_server(repo)
 
-    plan = _mcp_object(asyncio.run(mcp.call_tool("docgraph_cleanup", {"repo": str(repo)})))
+    plan = _mcp_object(asyncio.run(mcp.call_tool("agentic_docs_cleanup", {"repo": str(repo)})))
     assert plan["applied"] is False
     plan_id = json_string(plan["plan_id"])
 
     with pytest.raises(ToolError, match="confirm=True"):
         asyncio.run(
             mcp.call_tool(
-                "docgraph_cleanup",
+                "agentic_docs_cleanup",
                 {"repo": str(repo), "apply": True, "plan_id": plan_id},
             )
         )
@@ -2447,7 +2461,7 @@ def test_docgraph_cleanup_apply_requires_confirmed_current_plan_id(tmp_path: Pat
     with pytest.raises(ToolError, match="plan id"):
         asyncio.run(
             mcp.call_tool(
-                "docgraph_cleanup",
+                "agentic_docs_cleanup",
                 {
                     "repo": str(repo),
                     "apply": True,
@@ -2458,21 +2472,23 @@ def test_docgraph_cleanup_apply_requires_confirmed_current_plan_id(tmp_path: Pat
         )
 
 
-def test_docgraph_doc_retirer_apply_requires_confirmed_current_plan_id(tmp_path: Path) -> None:
+def test_agentic_docs_doc_retirer_apply_requires_confirmed_current_plan_id(tmp_path: Path) -> None:
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = make_git_repo(tmp_path, {"docs/a.md": "# Alpha\n"})
     mcp = build_server(repo)
 
-    plan = _mcp_object(asyncio.run(mcp.call_tool("docgraph_doc_retirer_plan", {"repo": str(repo)})))
+    plan = _mcp_object(
+        asyncio.run(mcp.call_tool("agentic_docs_doc_retirer_plan", {"repo": str(repo)}))
+    )
     plan_id = json_string(plan["plan_id"])
 
     with pytest.raises(ToolError, match="confirm=True"):
         asyncio.run(
             mcp.call_tool(
-                "docgraph_doc_retirer_apply",
+                "agentic_docs_doc_retirer_apply",
                 {"repo": str(repo), "apply": True, "plan_id": plan_id},
             )
         )
@@ -2480,7 +2496,7 @@ def test_docgraph_doc_retirer_apply_requires_confirmed_current_plan_id(tmp_path:
     with pytest.raises(ToolError, match="plan_id"):
         asyncio.run(
             mcp.call_tool(
-                "docgraph_doc_retirer_apply",
+                "agentic_docs_doc_retirer_apply",
                 {
                     "repo": str(repo),
                     "apply": True,
@@ -2491,12 +2507,12 @@ def test_docgraph_doc_retirer_apply_requires_confirmed_current_plan_id(tmp_path:
         )
 
 
-def test_docgraph_doc_retirer_plan_and_apply_express_full_candidate_via_mcp(
+def test_agentic_docs_doc_retirer_plan_and_apply_express_full_candidate_via_mcp(
     tmp_path: Path,
 ) -> None:
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = make_git_repo(
         tmp_path,
@@ -2523,7 +2539,7 @@ def test_docgraph_doc_retirer_plan_and_apply_express_full_candidate_via_mcp(
     plan = _mcp_object(
         asyncio.run(
             mcp.call_tool(
-                "docgraph_doc_retirer_plan",
+                "agentic_docs_doc_retirer_plan",
                 {"repo": str(repo), "candidates": [candidate]},
             )
         )
@@ -2538,7 +2554,7 @@ def test_docgraph_doc_retirer_plan_and_apply_express_full_candidate_via_mcp(
     result = _mcp_object(
         asyncio.run(
             mcp.call_tool(
-                "docgraph_doc_retirer_apply",
+                "agentic_docs_doc_retirer_apply",
                 {
                     "repo": str(repo),
                     "apply": True,
@@ -2557,12 +2573,12 @@ def test_docgraph_doc_retirer_plan_and_apply_express_full_candidate_via_mcp(
     assert "Superseded by the new architecture doc" in decisions
 
 
-def test_docgraph_doc_retirer_plan_rejects_unknown_candidate_field_naming_it(
+def test_agentic_docs_doc_retirer_plan_rejects_unknown_candidate_field_naming_it(
     tmp_path: Path,
 ) -> None:
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = make_git_repo(tmp_path, {"docs/a.md": "# Alpha\n"})
     mcp = build_server(repo)
@@ -2570,7 +2586,7 @@ def test_docgraph_doc_retirer_plan_rejects_unknown_candidate_field_naming_it(
     with pytest.raises(ToolError, match="taget_status"):
         asyncio.run(
             mcp.call_tool(
-                "docgraph_doc_retirer_plan",
+                "agentic_docs_doc_retirer_plan",
                 {
                     "repo": str(repo),
                     "candidates": [{"path": "docs/a.md", "taget_status": "retired"}],
@@ -2579,18 +2595,18 @@ def test_docgraph_doc_retirer_plan_rejects_unknown_candidate_field_naming_it(
         )
 
 
-def test_docgraph_check_baseline_update_is_limited_to_docgraph_dir(tmp_path: Path) -> None:
+def test_agentic_docs_check_baseline_update_is_limited_to_agentic_docs_dir(tmp_path: Path) -> None:
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = _repo(tmp_path)
     mcp = build_server(repo)
 
-    with pytest.raises(ToolError, match=r"\.docgraph/"):
+    with pytest.raises(ToolError, match=r"\.agentic-docs/"):
         asyncio.run(
             mcp.call_tool(
-                "docgraph_check",
+                "agentic_docs_check",
                 {
                     "repo": str(repo),
                     "baseline": "baseline.json",
@@ -2603,10 +2619,10 @@ def test_docgraph_check_baseline_update_is_limited_to_docgraph_dir(tmp_path: Pat
     result = _mcp_object(
         asyncio.run(
             mcp.call_tool(
-                "docgraph_check",
+                "agentic_docs_check",
                 {
                     "repo": str(repo),
-                    "baseline": ".docgraph/check-baseline.json",
+                    "baseline": ".agentic-docs/check-baseline.json",
                     "apply": True,
                     "confirm": True,
                     "summary": True,
@@ -2615,13 +2631,13 @@ def test_docgraph_check_baseline_update_is_limited_to_docgraph_dir(tmp_path: Pat
         )
     )
     assert json_object(result["baseline"])["updated"] is True
-    assert (repo / ".docgraph" / "check-baseline.json").exists()
+    assert (repo / ".agentic-docs" / "check-baseline.json").exists()
 
 
 def test_mcp_daemon_lifecycle_tools_delegate_without_repo_index(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from docgraph import embed_daemon
+    from agentic_docs import embed_daemon
 
     tools = build_tools(_repo(tmp_path))
     calls: list[str] = []
@@ -2642,9 +2658,9 @@ def test_mcp_daemon_lifecycle_tools_delegate_without_repo_index(
     monkeypatch.setattr(embed_daemon, "stop_daemon", fake_stop)
     monkeypatch.setattr(embed_daemon, "kill_daemon", fake_kill)
 
-    assert tools.docgraph_semantic_daemon_status() == {"running": False}
-    assert tools.docgraph_semantic_daemon_stop() == {"ok": True, "stopped": True}
-    assert tools.docgraph_semantic_daemon_kill(force=True)["signal"] == "SIGKILL"
+    assert tools.agentic_docs_semantic_daemon_status() == {"running": False}
+    assert tools.agentic_docs_semantic_daemon_stop() == {"ok": True, "stopped": True}
+    assert tools.agentic_docs_semantic_daemon_kill(force=True)["signal"] == "SIGKILL"
     assert calls == ["status", "stop", "kill:True"]
 
 
@@ -2653,8 +2669,8 @@ def test_mcp_daemon_lifecycle_registered_tools_do_not_build_repo_index(
 ) -> None:
     import asyncio
 
-    import docgraph.server as _srv
-    from docgraph import embed_daemon
+    import agentic_docs.server as _srv
+    from agentic_docs import embed_daemon
 
     calls: list[str] = []
 
@@ -2676,9 +2692,9 @@ def test_mcp_daemon_lifecycle_registered_tools_do_not_build_repo_index(
     monkeypatch.setattr(_srv, "build_tools", mock.Mock(side_effect=AssertionError("no index")))
 
     mcp = _srv.build_server(_repo(tmp_path))
-    status_result = asyncio.run(mcp.call_tool("docgraph_semantic_daemon_status", {}))
-    stop_result = asyncio.run(mcp.call_tool("docgraph_semantic_daemon_stop", {}))
-    kill_result = asyncio.run(mcp.call_tool("docgraph_semantic_daemon_kill", {"force": True}))
+    status_result = asyncio.run(mcp.call_tool("agentic_docs_semantic_daemon_status", {}))
+    stop_result = asyncio.run(mcp.call_tool("agentic_docs_semantic_daemon_stop", {}))
+    kill_result = asyncio.run(mcp.call_tool("agentic_docs_semantic_daemon_kill", {"force": True}))
 
     status_payload = json_object(cast(tuple[object, dict[str, object]], status_result)[1])
     stop_payload = json_object(cast(tuple[object, dict[str, object]], stop_result)[1])
@@ -2692,7 +2708,7 @@ def test_mcp_daemon_lifecycle_registered_tools_do_not_build_repo_index(
 def test_mcp_daemon_ensure_returns_status_dict(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from docgraph import embed_daemon
+    from agentic_docs import embed_daemon
 
     tools = build_tools(_repo(tmp_path))
     calls: list[float] = []
@@ -2710,7 +2726,7 @@ def test_mcp_daemon_ensure_returns_status_dict(
 
     monkeypatch.setattr(embed_daemon, "ensure_ready", fake_ensure_ready, raising=False)
 
-    payload = tools.docgraph_semantic_daemon_ensure()
+    payload = tools.agentic_docs_semantic_daemon_ensure()
     assert payload["state"] == "ready"
     assert payload["resident"] is True
     assert calls == [300.0]
@@ -2721,8 +2737,8 @@ def test_mcp_daemon_ensure_registered_tool_returns_status(
 ) -> None:
     import asyncio
 
-    import docgraph.server as _srv
-    from docgraph import embed_daemon
+    import agentic_docs.server as _srv
+    from agentic_docs import embed_daemon
 
     calls: list[float] = []
 
@@ -2735,7 +2751,7 @@ def test_mcp_daemon_ensure_registered_tool_returns_status(
 
     mcp = _srv.build_server(_repo(tmp_path))
     ensure_result = asyncio.run(
-        mcp.call_tool("docgraph_semantic_daemon_ensure", {"timeout_sec": 12.5})
+        mcp.call_tool("agentic_docs_semantic_daemon_ensure", {"timeout_sec": 12.5})
     )
     ensure_payload = json_object(cast(tuple[object, dict[str, object]], ensure_result)[1])
     assert json_object(ensure_payload["result"])["state"] == "unavailable"
@@ -2746,7 +2762,7 @@ def test_daemon_ensure_probes_when_ready_and_preserves_state_on_probe_failure(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A ready-but-unable-to-embed daemon reports the probe failure without downgrading state."""
-    from docgraph import embed_daemon
+    from agentic_docs import embed_daemon
 
     tools = build_tools(_repo(tmp_path))
 
@@ -2766,7 +2782,7 @@ def test_daemon_ensure_probes_when_ready_and_preserves_state_on_probe_failure(
     monkeypatch.setattr(embed_daemon, "ensure_ready", fake_ensure_ready, raising=False)
     monkeypatch.setattr(embed_daemon, "probe_embedding", fake_probe_embedding, raising=False)
 
-    payload = tools.docgraph_semantic_daemon_ensure()
+    payload = tools.agentic_docs_semantic_daemon_ensure()
 
     assert payload["state"] == "ready"
     probe = json_object(payload["probe"])
@@ -2777,7 +2793,7 @@ def test_daemon_ensure_probes_when_ready_and_preserves_state_on_probe_failure(
 def test_daemon_ensure_probe_is_null_when_not_ready(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from docgraph import embed_daemon
+    from agentic_docs import embed_daemon
 
     tools = build_tools(_repo(tmp_path))
 
@@ -2790,16 +2806,16 @@ def test_daemon_ensure_probe_is_null_when_not_ready(
     monkeypatch.setattr(embed_daemon, "ensure_ready", fake_ensure_ready, raising=False)
     monkeypatch.setattr(embed_daemon, "probe_embedding", forbidden_probe, raising=False)
 
-    payload = tools.docgraph_semantic_daemon_ensure()
+    payload = tools.agentic_docs_semantic_daemon_ensure()
 
     assert payload["state"] == "unavailable"
     assert payload["probe"] is None
 
 
-def test_docgraph_status_does_not_invoke_ensure_ready(
+def test_agentic_docs_status_does_not_invoke_ensure_ready(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from docgraph import embed, embed_daemon
+    from agentic_docs import embed, embed_daemon
 
     def forbidden(*args: object, **kwargs: object) -> object:
         raise AssertionError("status must not probe or load semantic runtime state")
@@ -2838,13 +2854,13 @@ def test_registered_mcp_status_configuration_ignores_runtime_health(
 ) -> None:
     import asyncio
 
-    from docgraph import embed, embed_daemon
-    from docgraph.server import build_server
+    from agentic_docs import embed, embed_daemon
+    from agentic_docs.server import build_server
 
-    monkeypatch.delenv("DOCGRAPH_DISABLE_SEMANTIC", raising=False)
-    monkeypatch.setenv("DOCGRAPH_SEMANTIC_MODE", "daemon")
-    monkeypatch.setenv("DOCGRAPH_EMBED_CONNECT_ONLY", "1")
-    monkeypatch.setenv("DOCGRAPH_EMBED_DEVICE", "auto")
+    monkeypatch.delenv("AGENTIC_DOCS_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.setenv("AGENTIC_DOCS_SEMANTIC_MODE", "daemon")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_CONNECT_ONLY", "1")
+    monkeypatch.setenv("AGENTIC_DOCS_EMBED_DEVICE", "auto")
     if runtime_state is None:
         monkeypatch.delattr(embed_daemon, "_loader_state", raising=False)
     else:
@@ -2863,7 +2879,7 @@ def test_registered_mcp_status_configuration_ignores_runtime_health(
 
     repo = _repo(tmp_path)
     status = _mcp_object(
-        asyncio.run(build_server(repo).call_tool("docgraph_status", {"repo": str(repo)}))
+        asyncio.run(build_server(repo).call_tool("agentic_docs_status", {"repo": str(repo)}))
     )
 
     assert status["semantic_error"] == marker_error
@@ -2888,13 +2904,13 @@ def test_registered_mcp_status_configuration_ignores_runtime_health(
 def test_build_server_lists_tools_without_building_index(tmp_path: Path) -> None:
     import asyncio
 
-    import docgraph.server as _srv
+    import agentic_docs.server as _srv
 
     with mock.patch.object(_srv, "build_tools", side_effect=AssertionError("eager index build")):
         mcp = _srv.build_server(_repo(tmp_path))
         names = {t.name for t in asyncio.run(mcp.list_tools())}
 
-    assert "docgraph_search" in names
+    assert "agentic_docs_search" in names
 
 
 def test_build_server_list_tools_does_not_import_embed_in_fresh_process(tmp_path: Path) -> None:
@@ -2902,10 +2918,10 @@ def test_build_server_list_tools_does_not_import_embed_in_fresh_process(tmp_path
     code = (
         "import asyncio, sys; "
         "from pathlib import Path; "
-        "from docgraph.server import build_server; "
+        "from agentic_docs.server import build_server; "
         "mcp = build_server(Path(sys.argv[1])); "
         "asyncio.run(mcp.list_tools()); "
-        "print('docgraph.embed' in sys.modules)"
+        "print('agentic_docs.embed' in sys.modules)"
     )
     result = subprocess.run(
         [sys.executable, "-c", code, str(repo)],
@@ -2926,7 +2942,7 @@ def test_status_does_not_load_embedder_for_lexical_backend(tmp_path: Path) -> No
         textwrap.dedent(
             """
             import os
-            with open(os.environ["DOCGRAPH_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
+            with open(os.environ["AGENTIC_DOCS_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
                 marker.write("torch\\n")
             raise RuntimeError("torch should not import")
             """
@@ -2936,7 +2952,7 @@ def test_status_does_not_load_embedder_for_lexical_backend(tmp_path: Path) -> No
         textwrap.dedent(
             """
             import os
-            with open(os.environ["DOCGRAPH_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
+            with open(os.environ["AGENTIC_DOCS_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
                 marker.write("sentence_transformers\\n")
             raise RuntimeError("sentence_transformers should not import")
             """
@@ -2947,7 +2963,7 @@ def test_status_does_not_load_embedder_for_lexical_backend(tmp_path: Path) -> No
         """
         import sys
         from pathlib import Path
-        from docgraph.server import build_tools
+        from agentic_docs.server import build_tools
 
         repo = Path("REPO")
         tools = build_tools(repo)
@@ -2968,9 +2984,9 @@ def test_status_does_not_load_embedder_for_lexical_backend(tmp_path: Path) -> No
     code = code.replace("REPO", str(repo))
     env = {
         **os.environ,
-        "DOCGRAPH_DISABLE_SEMANTIC": "1",
+        "AGENTIC_DOCS_DISABLE_SEMANTIC": "1",
         "PYTHONPATH": f"{fake_modules}:{ROOT_SRC}",
-        "DOCGRAPH_EMBEDDING_IMPORT_MARKER": marker,
+        "AGENTIC_DOCS_EMBEDDING_IMPORT_MARKER": marker,
     }
     result = subprocess.run(
         [sys.executable, "-c", code],
@@ -2993,7 +3009,7 @@ def test_status_does_not_load_embedder_for_lexical_backend(tmp_path: Path) -> No
 def test_build_server_initializes_tools_once_on_first_call(tmp_path: Path) -> None:
     import asyncio
 
-    import docgraph.server as _srv
+    import agentic_docs.server as _srv
 
     repo = _repo(tmp_path)
     original_build_tools = _srv.build_tools
@@ -3010,8 +3026,8 @@ def test_build_server_initializes_tools_once_on_first_call(tmp_path: Path) -> No
         mcp = _srv.build_server(repo)
         assert build_count["n"] == 0
 
-        asyncio.run(mcp.call_tool("docgraph_status", {}))
-        asyncio.run(mcp.call_tool("docgraph_status", {}))
+        asyncio.run(mcp.call_tool("agentic_docs_status", {}))
+        asyncio.run(mcp.call_tool("agentic_docs_status", {}))
 
     assert build_count["n"] == 1
 
@@ -3019,7 +3035,7 @@ def test_build_server_initializes_tools_once_on_first_call(tmp_path: Path) -> No
 def test_build_server_concurrent_first_calls_initialize_tools_once(tmp_path: Path) -> None:
     import asyncio
 
-    import docgraph.server as _srv
+    import agentic_docs.server as _srv
 
     repo = _repo(tmp_path)
     original_build_tools = _srv.build_tools
@@ -3041,7 +3057,7 @@ def test_build_server_concurrent_first_calls_initialize_tools_once(tmp_path: Pat
         def worker() -> None:
             try:
                 barrier.wait()
-                asyncio.run(mcp.call_tool("docgraph_status", {}))
+                asyncio.run(mcp.call_tool("agentic_docs_status", {}))
             except BaseException as exc:
                 errors.append(exc)
 
@@ -3058,7 +3074,7 @@ def test_build_server_concurrent_first_calls_initialize_tools_once(tmp_path: Pat
 def test_build_server_tool_output_schemas_resolve(tmp_path: Path) -> None:
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     mcp = build_server(_repo(tmp_path))
     tools = asyncio.run(mcp.list_tools())
@@ -3075,7 +3091,7 @@ def _fake_semantic_modules_dir(tmp_path: Path) -> Path:
         textwrap.dedent(
             """
             import os
-            with open(os.environ["DOCGRAPH_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
+            with open(os.environ["AGENTIC_DOCS_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
                 marker.write("torch\\n")
             raise RuntimeError("torch should not import")
             """
@@ -3085,7 +3101,7 @@ def _fake_semantic_modules_dir(tmp_path: Path) -> Path:
         textwrap.dedent(
             """
             import os
-            with open(os.environ["DOCGRAPH_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
+            with open(os.environ["AGENTIC_DOCS_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
                 marker.write("sentence_transformers\\n")
             raise RuntimeError("sentence_transformers should not import")
             """
@@ -3094,7 +3110,7 @@ def _fake_semantic_modules_dir(tmp_path: Path) -> Path:
     return fake_modules
 
 
-def test_docgraph_status_stays_lexical_without_importing_semantic_deps(tmp_path: Path) -> None:
+def test_agentic_docs_status_stays_lexical_without_importing_semantic_deps(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
     fake_modules = _fake_semantic_modules_dir(tmp_path)
     import_marker = tmp_path / "embedding-import-marker.txt"
@@ -3104,10 +3120,10 @@ def test_docgraph_status_stays_lexical_without_importing_semantic_deps(tmp_path:
         import asyncio
         import sys
         from pathlib import Path
-        from docgraph.server import build_server
+        from agentic_docs.server import build_server
 
         mcp = build_server(Path(sys.argv[1]))
-        raw = asyncio.run(mcp.call_tool("docgraph_status", {"repo": sys.argv[1]}))
+        raw = asyncio.run(mcp.call_tool("agentic_docs_status", {"repo": sys.argv[1]}))
         status = raw[1]["result"]
         print(status["backend"])
         print("semantic_error" in status)
@@ -3125,8 +3141,8 @@ def test_docgraph_status_stays_lexical_without_importing_semantic_deps(tmp_path:
     env = {
         **os.environ,
         "PYTHONPATH": f"{fake_modules}:{ROOT_SRC}",
-        "DOCGRAPH_EMBEDDING_IMPORT_MARKER": str(import_marker),
-        "DOCGRAPH_EMBED_SOCKET_DIR": str(tmp_path / "runtime"),
+        "AGENTIC_DOCS_EMBEDDING_IMPORT_MARKER": str(import_marker),
+        "AGENTIC_DOCS_EMBED_SOCKET_DIR": str(tmp_path / "runtime"),
     }
     result = subprocess.run(
         [sys.executable, "-c", code, str(repo)],
@@ -3138,7 +3154,7 @@ def test_docgraph_status_stays_lexical_without_importing_semantic_deps(tmp_path:
 
     lines = [line.strip() for line in result.stdout.splitlines()]
     assert lines[0] == "lexical", result.stdout
-    assert lines[1] == "True"  # docgraph_status exposes a semantic_error field
+    assert lines[1] == "True"  # agentic_docs_status exposes a semantic_error field
     assert lines[2] == "True"
     assert lines[3] == "False"
     assert lines[4] == "False"
@@ -3146,7 +3162,7 @@ def test_docgraph_status_stays_lexical_without_importing_semantic_deps(tmp_path:
 
 
 def test_semantic_reindex_pinned_disabled_does_not_import_torch(tmp_path: Path) -> None:
-    # reindex(semantic=True) is semantic-by-default; pinned with DOCGRAPH_DISABLE_SEMANTIC=1
+    # reindex(semantic=True) is semantic-by-default; pinned with AGENTIC_DOCS_DISABLE_SEMANTIC=1
     # it must stay lexical without importing the (fake) torch stack or spawning the daemon.
     repo = _repo(tmp_path)
     fake_modules = _fake_semantic_modules_dir(tmp_path)
@@ -3156,7 +3172,7 @@ def test_semantic_reindex_pinned_disabled_does_not_import_torch(tmp_path: Path) 
         """
         import sys
         from pathlib import Path
-        from docgraph.server import build_tools
+        from agentic_docs.server import build_tools
 
         tools = build_tools(Path(sys.argv[1]))
         tools.reindex(semantic=True)
@@ -3167,9 +3183,9 @@ def test_semantic_reindex_pinned_disabled_does_not_import_torch(tmp_path: Path) 
     env = {
         **os.environ,
         "PYTHONPATH": f"{fake_modules}:{ROOT_SRC}",
-        "DOCGRAPH_EMBEDDING_IMPORT_MARKER": str(import_marker),
-        "DOCGRAPH_DISABLE_SEMANTIC": "1",
-        "DOCGRAPH_EMBED_SOCKET_DIR": str(tmp_path / "runtime"),
+        "AGENTIC_DOCS_EMBEDDING_IMPORT_MARKER": str(import_marker),
+        "AGENTIC_DOCS_DISABLE_SEMANTIC": "1",
+        "AGENTIC_DOCS_EMBED_SOCKET_DIR": str(tmp_path / "runtime"),
     }
     result = subprocess.run(
         [sys.executable, "-c", code, str(repo)],
@@ -3193,7 +3209,7 @@ def test_reindex_reports_selected_backend(tmp_path: Path) -> None:
 
 
 def test_reindex_clears_stale_serving_fallback(tmp_path: Path) -> None:
-    from docgraph import embed as _embed
+    from agentic_docs import embed as _embed
 
     tools = build_tools(_repo(tmp_path))
     _embed.record_serving_fallback("prior search failure")  # stale from an earlier search
@@ -3201,10 +3217,10 @@ def test_reindex_clears_stale_serving_fallback(tmp_path: Path) -> None:
     assert out["semantic_warning"] is None  # this build had no semantic issue
 
 
-def test_docgraph_handoff_active_returns_structured_fields(tmp_path: Path) -> None:
+def test_agentic_docs_handoff_active_returns_structured_fields(tmp_path: Path) -> None:
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = _repo(tmp_path)
     hdir = repo / "docs" / "handoff"
@@ -3212,30 +3228,30 @@ def test_docgraph_handoff_active_returns_structured_fields(tmp_path: Path) -> No
     (hdir / "2026-06-30-000000-old.md").write_text("---\nstatus: retired\n---\n\nold\n")
     (hdir / "2026-06-30-010000-now.md").write_text("---\nstatus: active\n---\n\nnow\n")
     mcp = build_server(repo)
-    raw = asyncio.run(mcp.call_tool("docgraph_handoff_active", {"repo": str(repo)}))
+    raw = asyncio.run(mcp.call_tool("agentic_docs_handoff_active", {"repo": str(repo)}))
     obj = _mcp_object(raw)
     assert obj["selected"] == "docs/handoff/2026-06-30-010000-now.md"
     assert obj["others"] == []
     assert obj["malformed"] == []
 
 
-def test_docgraph_handoff_active_empty_dir_selected_is_none(tmp_path: Path) -> None:
+def test_agentic_docs_handoff_active_empty_dir_selected_is_none(tmp_path: Path) -> None:
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = _repo(tmp_path)
     (repo / "docs" / "handoff").mkdir(parents=True)
     mcp = build_server(repo)
-    raw = asyncio.run(mcp.call_tool("docgraph_handoff_active", {"repo": str(repo)}))
+    raw = asyncio.run(mcp.call_tool("agentic_docs_handoff_active", {"repo": str(repo)}))
     obj = _mcp_object(raw)
     assert obj["selected"] is None
 
 
-def test_docgraph_handoff_active_filters_scope_and_worktree(tmp_path: Path) -> None:
+def test_agentic_docs_handoff_active_filters_scope_and_worktree(tmp_path: Path) -> None:
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = _repo(tmp_path)
     hdir = repo / "docs" / "handoff"
@@ -3252,7 +3268,7 @@ def test_docgraph_handoff_active_filters_scope_and_worktree(tmp_path: Path) -> N
     mcp = build_server(repo)
     raw = asyncio.run(
         mcp.call_tool(
-            "docgraph_handoff_active",
+            "agentic_docs_handoff_active",
             {"repo": str(repo), "scope": "docs", "worktree": "/worktrees/main"},
         )
     )
@@ -3262,10 +3278,10 @@ def test_docgraph_handoff_active_filters_scope_and_worktree(tmp_path: Path) -> N
     assert obj["others"] == ["docs/handoff/2026-06-30-010000-docs-old.md"]
 
 
-def test_docgraph_handoff_list_returns_active_records(tmp_path: Path) -> None:
+def test_agentic_docs_handoff_list_returns_active_records(tmp_path: Path) -> None:
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = _repo(tmp_path)
     hdir = repo / "docs" / "handoff"
@@ -3277,7 +3293,7 @@ def test_docgraph_handoff_list_returns_active_records(tmp_path: Path) -> None:
         '---\nstatus: active\nscope: "release"\n---\n\n# H\n'
     )
     mcp = build_server(repo)
-    raw = asyncio.run(mcp.call_tool("docgraph_handoff_list", {"repo": str(repo)}))
+    raw = asyncio.run(mcp.call_tool("agentic_docs_handoff_list", {"repo": str(repo)}))
     records = json_list(_mcp_result(raw))
 
     assert records == [
@@ -3296,10 +3312,10 @@ def test_docgraph_handoff_list_returns_active_records(tmp_path: Path) -> None:
     ]
 
 
-def test_docgraph_handoff_check_pointers_reports_missing(tmp_path: Path) -> None:
+def test_agentic_docs_handoff_check_pointers_reports_missing(tmp_path: Path) -> None:
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = _repo(tmp_path)
     f = repo / "docs" / "handoff" / "h.md"
@@ -3308,7 +3324,7 @@ def test_docgraph_handoff_check_pointers_reports_missing(tmp_path: Path) -> None
     mcp = build_server(repo)
     raw = asyncio.run(
         mcp.call_tool(
-            "docgraph_handoff_check_pointers",
+            "agentic_docs_handoff_check_pointers",
             {"repo": str(repo), "file": "docs/handoff/h.md", "root": "."},
         )
     )
@@ -3316,10 +3332,10 @@ def test_docgraph_handoff_check_pointers_reports_missing(tmp_path: Path) -> None
     assert obj["missing"] == ["docs/gone.md"]
 
 
-def test_docgraph_handoff_scan_masks_secrets(tmp_path: Path) -> None:
+def test_agentic_docs_handoff_scan_masks_secrets(tmp_path: Path) -> None:
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = _repo(tmp_path)
     f = repo / "docs" / "handoff" / "h.md"
@@ -3327,7 +3343,7 @@ def test_docgraph_handoff_scan_masks_secrets(tmp_path: Path) -> None:
     f.write_text("token: AKIAIOSFODNN7EXAMPLE\nplain line\n")
     mcp = build_server(repo)
     raw = asyncio.run(
-        mcp.call_tool("docgraph_handoff_scan", {"repo": str(repo), "file": "docs/handoff/h.md"})
+        mcp.call_tool("agentic_docs_handoff_scan", {"repo": str(repo), "file": "docs/handoff/h.md"})
     )
     hits = json_list(_mcp_result(raw))
     assert len(hits) == 1
@@ -3336,24 +3352,24 @@ def test_docgraph_handoff_scan_masks_secrets(tmp_path: Path) -> None:
     assert "AKIA" not in str(hit["snippet"])
 
 
-def test_docgraph_handoff_name_uses_slug(tmp_path: Path) -> None:
+def test_agentic_docs_handoff_name_uses_slug(tmp_path: Path) -> None:
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = _repo(tmp_path)
     mcp = build_server(repo)
     raw = asyncio.run(
-        mcp.call_tool("docgraph_handoff_name", {"repo": str(repo), "slug": "My Topic"})
+        mcp.call_tool("agentic_docs_handoff_name", {"repo": str(repo), "slug": "My Topic"})
     )
     obj = _mcp_object(raw)
     assert str(obj["filename"]).endswith("-my-topic.md")
 
 
-def test_docgraph_handoff_retire_requires_confirm(tmp_path: Path) -> None:
+def test_agentic_docs_handoff_retire_requires_confirm(tmp_path: Path) -> None:
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = _repo(tmp_path)
     pred = repo / "docs" / "handoff" / "old.md"
@@ -3363,17 +3379,17 @@ def test_docgraph_handoff_retire_requires_confirm(tmp_path: Path) -> None:
     with pytest.raises(ToolError, match="confirm=True"):
         asyncio.run(
             mcp.call_tool(
-                "docgraph_handoff_retire",
+                "agentic_docs_handoff_retire",
                 {"repo": str(repo), "predecessor": "docs/handoff/old.md", "successor": "new.md"},
             )
         )
     assert pred.exists()  # not mutated without confirm
 
 
-def test_docgraph_handoff_retire_archives_with_confirm(tmp_path: Path) -> None:
+def test_agentic_docs_handoff_retire_archives_with_confirm(tmp_path: Path) -> None:
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = _repo(tmp_path)
     pred = repo / "docs" / "handoff" / "old.md"
@@ -3382,7 +3398,7 @@ def test_docgraph_handoff_retire_archives_with_confirm(tmp_path: Path) -> None:
     mcp = build_server(repo)
     raw = asyncio.run(
         mcp.call_tool(
-            "docgraph_handoff_retire",
+            "agentic_docs_handoff_retire",
             {
                 "repo": str(repo),
                 "predecessor": "docs/handoff/old.md",
@@ -3397,10 +3413,10 @@ def test_docgraph_handoff_retire_archives_with_confirm(tmp_path: Path) -> None:
     assert (repo / "docs/_archive/handoff/old.md").exists()
 
 
-def test_docgraph_handoff_prune_requires_confirm(tmp_path: Path) -> None:
+def test_agentic_docs_handoff_prune_requires_confirm(tmp_path: Path) -> None:
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = _repo(tmp_path)
     adir = repo / "docs" / "_archive" / "handoff"
@@ -3409,14 +3425,14 @@ def test_docgraph_handoff_prune_requires_confirm(tmp_path: Path) -> None:
         (adir / f"a{i}.md").write_text("x")
     mcp = build_server(repo)
     with pytest.raises(ToolError, match="confirm=True"):
-        asyncio.run(mcp.call_tool("docgraph_handoff_prune", {"repo": str(repo), "keep": 1}))
+        asyncio.run(mcp.call_tool("agentic_docs_handoff_prune", {"repo": str(repo), "keep": 1}))
     assert len(list(adir.glob("*.md"))) == 3
 
 
-def test_docgraph_handoff_prune_deletes_with_confirm(tmp_path: Path) -> None:
+def test_agentic_docs_handoff_prune_deletes_with_confirm(tmp_path: Path) -> None:
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = _repo(tmp_path)
     adir = repo / "docs" / "_archive" / "handoff"
@@ -3426,7 +3442,7 @@ def test_docgraph_handoff_prune_deletes_with_confirm(tmp_path: Path) -> None:
     mcp = build_server(repo)
     raw = asyncio.run(
         mcp.call_tool(
-            "docgraph_handoff_prune",
+            "agentic_docs_handoff_prune",
             {"repo": str(repo), "keep": 1, "confirm": True},
         )
     )
@@ -3438,14 +3454,14 @@ def test_docgraph_handoff_prune_deletes_with_confirm(tmp_path: Path) -> None:
     assert len(list(adir.glob("*.md"))) == 1
 
 
-def test_docgraph_list_issues_returns_issue_rows(tmp_path: Path) -> None:
+def test_agentic_docs_list_issues_returns_issue_rows(tmp_path: Path) -> None:
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = make_git_repo(tmp_path, {"docs/orphan.md": "---\nkind: note\n---\n\n# Orphan\n\nbody\n"})
     mcp = build_server(repo)
-    raw = asyncio.run(mcp.call_tool("docgraph_list_issues", {"repo": str(repo)}))
+    raw = asyncio.run(mcp.call_tool("agentic_docs_list_issues", {"repo": str(repo)}))
     rows = json_list(_mcp_result(raw))
     assert isinstance(rows, list)
 
@@ -3455,79 +3471,79 @@ def test_docgraph_list_issues_returns_issue_rows(tmp_path: Path) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_docgraph_handoff_active_rejects_absolute_handoff_dir(tmp_path: Path) -> None:
+def test_agentic_docs_handoff_active_rejects_absolute_handoff_dir(tmp_path: Path) -> None:
     """Absolute handoff_dir must be rejected before any filesystem access."""
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = _repo(tmp_path)
     mcp = build_server(repo)
     with pytest.raises(ToolError):
         asyncio.run(
             mcp.call_tool(
-                "docgraph_handoff_active",
+                "agentic_docs_handoff_active",
                 {"repo": str(repo), "handoff_dir": "/etc"},
             )
         )
 
 
-def test_docgraph_handoff_active_rejects_traversal_handoff_dir(tmp_path: Path) -> None:
+def test_agentic_docs_handoff_active_rejects_traversal_handoff_dir(tmp_path: Path) -> None:
     """`..`-laden handoff_dir must be rejected."""
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = _repo(tmp_path)
     mcp = build_server(repo)
     with pytest.raises(ToolError):
         asyncio.run(
             mcp.call_tool(
-                "docgraph_handoff_active",
+                "agentic_docs_handoff_active",
                 {"repo": str(repo), "handoff_dir": "../../etc"},
             )
         )
 
 
-def test_docgraph_handoff_check_pointers_rejects_absolute_file(tmp_path: Path) -> None:
+def test_agentic_docs_handoff_check_pointers_rejects_absolute_file(tmp_path: Path) -> None:
     """Absolute file arg must be rejected BEFORE the file is read."""
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = _repo(tmp_path)
     mcp = build_server(repo)
     with pytest.raises(ToolError):
         asyncio.run(
             mcp.call_tool(
-                "docgraph_handoff_check_pointers",
+                "agentic_docs_handoff_check_pointers",
                 {"repo": str(repo), "file": "/etc/passwd"},
             )
         )
 
 
-def test_docgraph_handoff_check_pointers_rejects_traversal_file(tmp_path: Path) -> None:
+def test_agentic_docs_handoff_check_pointers_rejects_traversal_file(tmp_path: Path) -> None:
     """Traversal file arg must be rejected BEFORE the file is read."""
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = _repo(tmp_path)
     mcp = build_server(repo)
     with pytest.raises(ToolError):
         asyncio.run(
             mcp.call_tool(
-                "docgraph_handoff_check_pointers",
+                "agentic_docs_handoff_check_pointers",
                 {"repo": str(repo), "file": "../../etc/passwd"},
             )
         )
 
 
-def test_docgraph_handoff_check_pointers_rejects_absolute_root(tmp_path: Path) -> None:
+def test_agentic_docs_handoff_check_pointers_rejects_absolute_root(tmp_path: Path) -> None:
     """Absolute root arg must be rejected."""
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = _repo(tmp_path)
     hdir = repo / "docs" / "handoff"
@@ -3537,17 +3553,17 @@ def test_docgraph_handoff_check_pointers_rejects_absolute_root(tmp_path: Path) -
     with pytest.raises(ToolError):
         asyncio.run(
             mcp.call_tool(
-                "docgraph_handoff_check_pointers",
+                "agentic_docs_handoff_check_pointers",
                 {"repo": str(repo), "file": "docs/handoff/h.md", "root": "/tmp"},
             )
         )
 
 
-def test_docgraph_handoff_check_pointers_rejects_traversal_root(tmp_path: Path) -> None:
+def test_agentic_docs_handoff_check_pointers_rejects_traversal_root(tmp_path: Path) -> None:
     """Traversal root arg must be rejected."""
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = _repo(tmp_path)
     hdir = repo / "docs" / "handoff"
@@ -3557,17 +3573,17 @@ def test_docgraph_handoff_check_pointers_rejects_traversal_root(tmp_path: Path) 
     with pytest.raises(ToolError):
         asyncio.run(
             mcp.call_tool(
-                "docgraph_handoff_check_pointers",
+                "agentic_docs_handoff_check_pointers",
                 {"repo": str(repo), "file": "docs/handoff/h.md", "root": "../../etc"},
             )
         )
 
 
-def test_docgraph_handoff_check_pointers_default_root_still_works(tmp_path: Path) -> None:
+def test_agentic_docs_handoff_check_pointers_default_root_still_works(tmp_path: Path) -> None:
     """Default root='.' must not be rejected by the base-dir guard (regression)."""
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = _repo(tmp_path)
     hdir = repo / "docs" / "handoff"
@@ -3576,7 +3592,7 @@ def test_docgraph_handoff_check_pointers_default_root_still_works(tmp_path: Path
     mcp = build_server(repo)
     raw = asyncio.run(
         mcp.call_tool(
-            "docgraph_handoff_check_pointers",
+            "agentic_docs_handoff_check_pointers",
             {"repo": str(repo), "file": "docs/handoff/h.md"},
         )
     )
@@ -3584,52 +3600,52 @@ def test_docgraph_handoff_check_pointers_default_root_still_works(tmp_path: Path
     assert obj["missing"] == []
 
 
-def test_docgraph_handoff_scan_rejects_absolute_file(tmp_path: Path) -> None:
+def test_agentic_docs_handoff_scan_rejects_absolute_file(tmp_path: Path) -> None:
     """Absolute file path must be rejected BEFORE read_text is called."""
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = _repo(tmp_path)
     mcp = build_server(repo)
     with pytest.raises(ToolError):
         asyncio.run(
             mcp.call_tool(
-                "docgraph_handoff_scan",
+                "agentic_docs_handoff_scan",
                 {"repo": str(repo), "file": "/etc/passwd"},
             )
         )
 
 
-def test_docgraph_handoff_scan_rejects_traversal_file(tmp_path: Path) -> None:
+def test_agentic_docs_handoff_scan_rejects_traversal_file(tmp_path: Path) -> None:
     """Traversal file path must be rejected BEFORE read_text is called."""
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = _repo(tmp_path)
     mcp = build_server(repo)
     with pytest.raises(ToolError):
         asyncio.run(
             mcp.call_tool(
-                "docgraph_handoff_scan",
+                "agentic_docs_handoff_scan",
                 {"repo": str(repo), "file": "../../etc/passwd"},
             )
         )
 
 
-def test_docgraph_handoff_retire_rejects_absolute_predecessor(tmp_path: Path) -> None:
+def test_agentic_docs_handoff_retire_rejects_absolute_predecessor(tmp_path: Path) -> None:
     """Absolute predecessor path must be rejected even without confirm."""
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = _repo(tmp_path)
     mcp = build_server(repo)
     with pytest.raises(ToolError):
         asyncio.run(
             mcp.call_tool(
-                "docgraph_handoff_retire",
+                "agentic_docs_handoff_retire",
                 {
                     "repo": str(repo),
                     "predecessor": "/etc/passwd",
@@ -3640,18 +3656,18 @@ def test_docgraph_handoff_retire_rejects_absolute_predecessor(tmp_path: Path) ->
         )
 
 
-def test_docgraph_handoff_retire_rejects_traversal_predecessor(tmp_path: Path) -> None:
+def test_agentic_docs_handoff_retire_rejects_traversal_predecessor(tmp_path: Path) -> None:
     """Traversal predecessor path must be rejected even without confirm."""
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = _repo(tmp_path)
     mcp = build_server(repo)
     with pytest.raises(ToolError):
         asyncio.run(
             mcp.call_tool(
-                "docgraph_handoff_retire",
+                "agentic_docs_handoff_retire",
                 {
                     "repo": str(repo),
                     "predecessor": "../../etc/passwd",
@@ -3662,11 +3678,11 @@ def test_docgraph_handoff_retire_rejects_traversal_predecessor(tmp_path: Path) -
         )
 
 
-def test_docgraph_handoff_retire_rejects_absolute_archive_dir(tmp_path: Path) -> None:
+def test_agentic_docs_handoff_retire_rejects_absolute_archive_dir(tmp_path: Path) -> None:
     """Absolute archive_dir must be rejected before any file move."""
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = _repo(tmp_path)
     pred = repo / "docs" / "handoff" / "old.md"
@@ -3676,7 +3692,7 @@ def test_docgraph_handoff_retire_rejects_absolute_archive_dir(tmp_path: Path) ->
     with pytest.raises(ToolError):
         asyncio.run(
             mcp.call_tool(
-                "docgraph_handoff_retire",
+                "agentic_docs_handoff_retire",
                 {
                     "repo": str(repo),
                     "predecessor": "docs/handoff/old.md",
@@ -3689,11 +3705,11 @@ def test_docgraph_handoff_retire_rejects_absolute_archive_dir(tmp_path: Path) ->
     assert pred.exists()  # no mutation happened
 
 
-def test_docgraph_handoff_retire_rejects_traversal_archive_dir(tmp_path: Path) -> None:
+def test_agentic_docs_handoff_retire_rejects_traversal_archive_dir(tmp_path: Path) -> None:
     """Traversal archive_dir must be rejected before any file move."""
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = _repo(tmp_path)
     pred = repo / "docs" / "handoff" / "old.md"
@@ -3703,7 +3719,7 @@ def test_docgraph_handoff_retire_rejects_traversal_archive_dir(tmp_path: Path) -
     with pytest.raises(ToolError):
         asyncio.run(
             mcp.call_tool(
-                "docgraph_handoff_retire",
+                "agentic_docs_handoff_retire",
                 {
                     "repo": str(repo),
                     "predecessor": "docs/handoff/old.md",
@@ -3716,11 +3732,11 @@ def test_docgraph_handoff_retire_rejects_traversal_archive_dir(tmp_path: Path) -
     assert pred.exists()  # no mutation happened
 
 
-def test_docgraph_handoff_prune_rejects_absolute_archive_dir(tmp_path: Path) -> None:
+def test_agentic_docs_handoff_prune_rejects_absolute_archive_dir(tmp_path: Path) -> None:
     """Absolute archive_dir must be rejected BEFORE any unlink (even with confirm)."""
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = _repo(tmp_path)
     evil = tmp_path / "outside"
@@ -3731,25 +3747,25 @@ def test_docgraph_handoff_prune_rejects_absolute_archive_dir(tmp_path: Path) -> 
     with pytest.raises(ToolError):
         asyncio.run(
             mcp.call_tool(
-                "docgraph_handoff_prune",
+                "agentic_docs_handoff_prune",
                 {"repo": str(repo), "archive_dir": str(evil), "keep": 1, "confirm": True},
             )
         )
     assert len(list(evil.glob("*.md"))) == 3  # nothing was deleted
 
 
-def test_docgraph_handoff_prune_rejects_traversal_archive_dir(tmp_path: Path) -> None:
+def test_agentic_docs_handoff_prune_rejects_traversal_archive_dir(tmp_path: Path) -> None:
     """Traversal archive_dir must be rejected BEFORE any unlink."""
     import asyncio
 
-    from docgraph.server import build_server
+    from agentic_docs.server import build_server
 
     repo = _repo(tmp_path)
     mcp = build_server(repo)
     with pytest.raises(ToolError):
         asyncio.run(
             mcp.call_tool(
-                "docgraph_handoff_prune",
+                "agentic_docs_handoff_prune",
                 {
                     "repo": str(repo),
                     "archive_dir": "../../outside",

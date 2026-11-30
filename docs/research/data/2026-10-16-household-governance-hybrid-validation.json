@@ -3,16 +3,16 @@
   "scope": {
     "source_repo": "/mnt/work/projects/household",
     "included_files": [
-      "DOCGRAPH.md",
+      "AGENTIC-DOCS.md",
       "FILING.md"
     ],
-    "scratch_repo": "/mnt/work/projects/docgraph-mcp/.docgraph/household-governance-hybrid-20261016",
+    "scratch_repo": "/mnt/work/projects/agentic-docs/.agentic-docs/household-governance-hybrid-20261016",
     "discovery_mode": "filesystem",
     "exact_include": true,
     "record_roots_copied_or_read": false
   },
   "source_hashes": {
-    "DOCGRAPH.md": "68fd739192e583bfeb79108a4d33eaf1b47ba2763c450da12838387b67500904",
+    "AGENTIC-DOCS.md": "68fd739192e583bfeb79108a4d33eaf1b47ba2763c450da12838387b67500904",
     "FILING.md": "a9b9cd3a5b86b0be73b1859b03958cd094421cbfd56c5422d3037277dbf92f7d"
   },
   "original_index": {
@@ -27,10 +27,10 @@
     "reindex_seconds": 0.361
   },
   "consumer": {
-    "launcher": "/home/local-user/.local/bin/docgraph",
-    "runtime": "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e",
+    "launcher": "/home/local-user/.local/bin/agentic-docs",
+    "runtime": "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e",
     "socket_id": "shared-cpu",
-    "owner": "docgraph-embeddings-cpu",
+    "owner": "agentic-docs-embeddings-cpu",
     "owner_restarted": false,
     "private_model_owner_started": false
   },
@@ -45,7 +45,7 @@
       "degraded_reason": null
     },
     "paths": [
-      "DOCGRAPH.md",
+      "AGENTIC-DOCS.md",
       "FILING.md"
     ]
   },
@@ -57,7 +57,7 @@
       "degraded_reason": null
     },
     "paths": [
-      "DOCGRAPH.md",
+      "AGENTIC-DOCS.md",
       "FILING.md"
     ]
   },
@@ -67,5 +67,5 @@
     "Original CPU Qwen corpus trial and scoped development gates ran concurrently; timing is active-host evidence.",
     "Does not explain the earlier full-repository stall or prove original vector completeness."
   ],
-  "initial_instrumentation_failure": "/usr/bin/time missing; command exited127 before invoking Docgraph. Retried with Bash time."
+  "initial_instrumentation_failure": "/usr/bin/time missing; command exited127 before invoking Agentic Docs. Retried with Bash time."
 }

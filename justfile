@@ -9,7 +9,6 @@ install agent:
     @./install.sh writing-docs --host "$1"
 
 # Install the Agentic Docs plugin for codex/claude, register MCP for grok/agy, or print its ACP session entry.
-alias install-docgraph := install-agentic-docs
 
 install-agentic-docs agent:
     #!/bin/sh
@@ -22,7 +21,7 @@ install-agentic-docs agent:
     esac
     server=$(uv run --locked python -c 'from pathlib import Path; import sys; print(Path(sys.executable).with_name("agentic-docs"))')
     case "$1" in
-        grok) exec grok mcp add --scope user docgraph -- "$server" mcp ;;
-        agy) exec agy mcp add docgraph "$server" mcp ;;
+        grok) exec grok mcp add --scope user agentic-docs -- "$server" mcp ;;
+        agy) exec agy mcp add agentic-docs "$server" mcp ;;
     esac
-    python3 -c 'import json, sys; print(json.dumps({"name": "docgraph", "command": sys.argv[1], "args": ["mcp"], "env": []}))' "$server"
+    python3 -c 'import json, sys; print(json.dumps({"name": "agentic-docs", "command": sys.argv[1], "args": ["mcp"], "env": []}))' "$server"

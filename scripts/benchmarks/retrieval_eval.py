@@ -1,7 +1,7 @@
 """Run a provenance-preserving lexical and hybrid retrieval evaluation.
 
 The runner keeps every index in a caller-designated scratch directory.  It
-never opens a repository's live ``.docgraph`` database.
+never opens a repository's live ``.agentic-docs`` database.
 """
 
 from __future__ import annotations
@@ -16,12 +16,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, TypedDict
 
-from docgraph.backend import RetrievalReport
-from docgraph.config import Config, load_config
-from docgraph.discover import classify_doc_candidate, discover_docs
-from docgraph.embed import semantic_search_configuration
-from docgraph.indexer import Index, build_index
-from docgraph.search import search_docs_with_report
+from agentic_docs.backend import RetrievalReport
+from agentic_docs.config import Config, load_config
+from agentic_docs.discover import classify_doc_candidate, discover_docs
+from agentic_docs.embed import semantic_search_configuration
+from agentic_docs.indexer import Index, build_index
+from agentic_docs.search import search_docs_with_report
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -315,7 +315,7 @@ def _git_value(repo: Path, *args: str) -> str | None:
 
 
 def build_corpus_manifest(repo: Path, document_paths: Sequence[str]) -> CorpusManifest:
-    """Fingerprint the documents actually selected by the loaded docgraph config."""
+    """Fingerprint the documents actually selected by the loaded agentic-docs config."""
     digest = hashlib.sha256()
     for relative_path in document_paths:
         digest.update(relative_path.encode("utf-8"))
@@ -358,7 +358,7 @@ def ensure_dataset_unchanged(before: DatasetManifest, dataset_bytes: bytes) -> N
 
 
 def build_configuration_manifest(repo: Path) -> ConfigurationManifest:
-    config_path = repo / "docgraph.toml"
+    config_path = repo / "agentic-docs.toml"
     source = config_path.read_bytes() if config_path.exists() else b""
     return {"path": str(config_path), "sha256": hashlib.sha256(source).hexdigest()}
 
@@ -368,7 +368,7 @@ def ensure_configuration_unchanged(
 ) -> None:
     if before != after:
         raise RuntimeError(
-            "docgraph configuration changed during evaluation; discard the partial comparison"
+            "agentic-docs configuration changed during evaluation; discard the partial comparison"
         )
 
 
@@ -377,7 +377,7 @@ def _validate_hybrid_configuration() -> None:
     if configuration["semantic_mode"] != "daemon" or not configuration["semantic_connect_only"]:
         raise HybridConfigurationError(
             "hybrid evaluation requires a caller-managed shared semantic daemon: set "
-            "DOCGRAPH_SEMANTIC_MODE=daemon and DOCGRAPH_EMBED_CONNECT_ONLY=1"
+            "AGENTIC_DOCS_SEMANTIC_MODE=daemon and AGENTIC_DOCS_EMBED_CONNECT_ONLY=1"
         )
 
 
@@ -408,11 +408,11 @@ def _create_output_parent(path: Path) -> None:
 
 def _prepare_work_directory(repo: Path, work_dir: Path) -> Path:
     resolved_work_dir = work_dir.resolve()
-    live_index_dir = (repo / ".docgraph").resolve()
+    live_index_dir = (repo / ".agentic-docs").resolve()
     if resolved_work_dir == repo:
         raise ValueError("--work-dir must be a dedicated scratch directory, not --repo")
     if resolved_work_dir == live_index_dir or live_index_dir in resolved_work_dir.parents:
-        raise ValueError("--work-dir must be outside the repository's live .docgraph directory")
+        raise ValueError("--work-dir must be outside the repository's live .agentic-docs directory")
     return _prepare_directory(resolved_work_dir)
 
 
@@ -421,7 +421,7 @@ def _prepare_mode_directory(*, repo: Path, work_dir: Path, mode: str) -> Path:
     mode_dir = work_dir / mode
     if mode_dir.is_symlink():
         raise ValueError(f"benchmark mode directory must not be a symlink: {mode_dir}")
-    live_index_dir = (repo / ".docgraph").resolve()
+    live_index_dir = (repo / ".agentic-docs").resolve()
     index_path = mode_dir / "index.sqlite"
     database_paths = (index_path, index_path.with_name(index_path.name + ".build-lock.sqlite"))
     for database_path in database_paths:
@@ -434,7 +434,7 @@ def _prepare_mode_directory(*, repo: Path, work_dir: Path, mode: str) -> Path:
             resolved_candidate = candidate.resolve()
             if resolved_candidate == live_index_dir or live_index_dir in resolved_candidate.parents:
                 raise ValueError(
-                    "benchmark database path must be outside the repository's live .docgraph directory"
+                    "benchmark database path must be outside the repository's live .agentic-docs directory"
                 )
     return _prepare_directory(mode_dir)
 
@@ -479,14 +479,14 @@ def validate_output_destination(*, output: Path, repo: Path, queries_path: Path)
     """Reject output locations that could overwrite benchmark inputs or a live index."""
     destination = output.resolve()
     resolved_queries = queries_path.resolve()
-    live_index_dir = (repo / ".docgraph").resolve()
-    config_path = (repo / "docgraph.toml").resolve()
+    live_index_dir = (repo / ".agentic-docs").resolve()
+    config_path = (repo / "agentic-docs.toml").resolve()
     if destination == resolved_queries:
         raise ValueError("--output must not overwrite --queries")
     if destination == config_path:
-        raise ValueError("--output must not overwrite docgraph.toml")
+        raise ValueError("--output must not overwrite agentic-docs.toml")
     if destination == live_index_dir or live_index_dir in destination.parents:
-        raise ValueError("--output must be outside the repository's live .docgraph directory")
+        raise ValueError("--output must be outside the repository's live .agentic-docs directory")
     if destination.exists() and destination.is_dir():
         raise ValueError("--output must name a report file, not a directory")
     if destination.exists() and destination.stat().st_nlink > 1:

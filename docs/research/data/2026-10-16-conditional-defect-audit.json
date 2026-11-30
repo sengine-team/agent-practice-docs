@@ -6,16 +6,16 @@
   "non_zero_padded_date_hits": [],
   "known_scalar_false_positive_reproduced": true,
   "source_sha256": {
-    "/mnt/work/projects/docgraph-mcp/src/docgraph/conflicts.py": "3fd1b9860465c3a559baa204672b35e31fe59bb282872521451fd4ddfa2d1518",
-    "/mnt/work/projects/docgraph-mcp/src/docgraph/embed_daemon.py": "04ffc244631119c37ea50ae50374c431164a43200544b8e5c5459d86ee9b5c69",
-    "/mnt/work/projects/docgraph-mcp/src/docgraph/index_health.py": "692d8488fe11831bd941372b0beaabd11fae0fe9721b1cc8a0ebd89386d31aad"
+    "/mnt/work/projects/agentic-docs/src/agentic_docs/conflicts.py": "3fd1b9860465c3a559baa204672b35e31fe59bb282872521451fd4ddfa2d1518",
+    "/mnt/work/projects/agentic-docs/src/agentic_docs/embed_daemon.py": "04ffc244631119c37ea50ae50374c431164a43200544b8e5c5459d86ee9b5c69",
+    "/mnt/work/projects/agentic-docs/src/agentic_docs/index_health.py": "692d8488fe11831bd941372b0beaabd11fae0fe9721b1cc8a0ebd89386d31aad"
   },
   "decision_limits": "absence applies only to this discovered corpus; no universal absence or history/fleet scan claimed",
   "two_worktree_shared_owner_probe": {
     "results": [
       {
-        "cwd": "/mnt/work/projects/docgraph-mcp/.worktrees/roadmap-completion",
-        "socket": "/run/docgraph-embed-daemon/embed-68c7bf2521d98b58e0c69619.sock",
+        "cwd": "/mnt/work/projects/agentic-docs/.worktrees/roadmap-completion",
+        "socket": "/run/agentic-docs-embed-daemon/embed-68c7bf2521d98b58e0c69619.sock",
         "probe": {
           "ok": true,
           "duration_ms": 57.45398401631974,
@@ -23,8 +23,8 @@
         }
       },
       {
-        "cwd": "/mnt/work/projects/docgraph-mcp/.worktrees/retrieval-eval-corpus-6be18c0",
-        "socket": "/run/docgraph-embed-daemon/embed-68c7bf2521d98b58e0c69619.sock",
+        "cwd": "/mnt/work/projects/agentic-docs/.worktrees/retrieval-eval-corpus-6be18c0",
+        "socket": "/run/agentic-docs-embed-daemon/embed-68c7bf2521d98b58e0c69619.sock",
         "probe": {
           "ok": true,
           "duration_ms": 115.97044600057416,

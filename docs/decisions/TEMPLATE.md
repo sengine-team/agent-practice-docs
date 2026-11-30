@@ -1,8 +1,8 @@
-<!-- docgraph: ignore -->
+<!-- agentic-docs: ignore -->
 <!--
-  DECISION TEMPLATE — scaffold with `docgraph new decision <slug>`, or copy to
+  DECISION TEMPLATE — scaffold with `agentic-docs new decision <slug>`, or copy to
   docs/decisions/YYYY-MM-DD-short-slug.md by hand. This file is excluded from
-  the docgraph index (the marker above). The rendered/copied doc is a real
+  the agentic-docs index (the marker above). The rendered/copied doc is a real
   governed node, so keep its frontmatter + Agent Index and link it from a
   governed doc (e.g. the relevant spec or architecture doc).
 

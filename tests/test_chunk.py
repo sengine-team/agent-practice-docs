@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from docgraph.chunk import chunk_doc
+from agentic_docs.chunk import chunk_doc
 
 
 def test_multi_heading_doc_yields_one_section_per_heading():

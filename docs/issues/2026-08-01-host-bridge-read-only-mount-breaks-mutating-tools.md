@@ -1,6 +1,6 @@
 ---
 Status: active
-Owner: docgraph
+Owner: agentic-docs
 Created: 2026-08-01
 Last verified: 2026-10-16
 Kind: issue
@@ -17,15 +17,15 @@ Level: I1
 - **Last verified:** 2026-10-16
 - **Resolution:** Open
 - **Severity:** High — a whole class of tools is unusable, and the error points at a path the caller can write
-- **Affected version:** `docgraph-mcp 0.9.1`, host bridge `docgraph-host-bridge`
-- **Read when:** a docgraph command fails with `OSError: [Errno 30] Read-only file system`, or a handoff retire, prune, cleanup, or doc-retirer apply appears to do nothing
-- **Search terms:** Errno 30, EROFS, read-only file system, host bridge, handoff retire, handoff prune, doc_retirer_apply, cleanup, readonly mount, docgraph-host-bridge
-- **Relates to:** [docgraph engine architecture](../architecture/docgraph-engine.md) § Session-continuity handoffs
+- **Affected version:** `agentic-docs-mcp 0.9.1`, host bridge `agentic-docs-host-bridge`
+- **Read when:** an agentic-docs command fails with `OSError: [Errno 30] Read-only file system`, or a handoff retire, prune, cleanup, or doc-retirer apply appears to do nothing
+- **Search terms:** Errno 30, EROFS, read-only file system, host bridge, handoff retire, handoff prune, doc_retirer_apply, cleanup, readonly mount, agentic-docs-host-bridge
+- **Relates to:** [agentic-docs engine architecture](../architecture/agentic-docs-engine.md) § Session-continuity handoffs
 
 ## Summary
 
-The recorded 0.9.1 `docgraph-host-bridge` setup ran the CLI and MCP server in a container with the
-repository bind-mounted **read-only**. Every docgraph operation that writes
+The recorded 0.9.1 `agentic-docs-host-bridge` setup ran the CLI and MCP server in a container with the
+repository bind-mounted **read-only**. Every agentic-docs operation that writes
 inside the repository therefore fails, including `handoff retire`, `handoff
 prune`, `cleanup`, and `doc-retirer apply`.
 
@@ -38,7 +38,7 @@ Found while running the `create-handoff` skill, whose step 5 is a retire. The
 skill cannot complete as written.
 
 The Environment and Evidence sections preserve the August 1 observations. They do not
-describe the current native host. The October 16 [host setup audit](2026-10-12-local-desktop-docgraph-setup.md)
+describe the current native host. The October 16 [host setup audit](2026-10-12-local-desktop-agentic-docs-setup.md)
 verified the installed native path for context initialization, handoff retirement and
 archive pruning on invented fixture data. This bypass does not establish that every
 legacy consumer migrated or that bridge-specific errors and documentation were repaired.
@@ -48,19 +48,19 @@ legacy consumer migrated or that bridge-specific errors and documentation were r
 The following impact describes the recorded legacy bridge setup.
 
 - **A documented workflow cannot be completed by its own tooling.** The
-  `create-handoff` skill instructs `docgraph_handoff_retire`; it always fails.
+  `create-handoff` skill instructs `agentic_docs_handoff_retire`; it always fails.
 - **Silent-looking, not silent-but-close.** The MCP tool returns an error the
   agent must interpret; the CLI prints a rich traceback. Neither says "the repo
   is mounted read-only". A caller who verifies by hand finds the path writable,
   which actively misleads.
-- The workaround is to bypass docgraph entirely and move files with `git mv`,
+- The workaround is to bypass agentic-docs entirely and move files with `git mv`,
   which skips whatever invariants the tool maintains.
 
 ## Environment / versions
 
 ```
-docgraph-mcp 0.9.1  (/mnt/workspace/workspaces/docgraph-mcp/pyproject.toml)
-docgraph            -> exec docgraph-host-bridge cli "$@"   (~/.local/bin/docgraph)
+agentic-docs-mcp 0.9.1  (/mnt/workspace/workspaces/agentic-docs-mcp/pyproject.toml)
+agentic-docs            -> exec agentic-docs-host-bridge cli "$@"   (~/.local/bin/agentic-docs)
 host                Linux Mint 22.3, docker rootless
 repo under test     /mnt/workspace/workspaces/finances (git worktree, branch master)
 ```
@@ -69,20 +69,20 @@ repo under test     /mnt/workspace/workspaces/finances (git worktree, branch mas
 
 ### 1. The bridge mounts the repository read-only
 
-`docgraph-host-bridge`, line 91:
+`agentic-docs-host-bridge`, line 91:
 
 ```
 --mount "type=bind,src=${repo},dst=${repo},readonly"
 ```
 
-Line 93 mounts `${repo}/.docgraph` as a writable volume. So the index is
+Line 93 mounts `${repo}/.agentic-docs` as a writable volume. So the index is
 writable and **everything else in the repository is not**. That is the whole
 cause; the rest of this issue is confirmation and consequence.
 
 ### 2. The MCP tool fails, twice, on different paths
 
 ```
-docgraph_handoff_retire(predecessor=..., successor=..., confirm=true)
+agentic_docs_handoff_retire(predecessor=..., successor=..., confirm=true)
 -> Error: [Errno 30] Read-only file system: '/mnt/workspace/workspaces/finances/docs/_archive'
 ```
 
@@ -99,7 +99,7 @@ Proving the directory was never the problem.
 ### 3. The CLI fails identically, so it is not an MCP-server problem
 
 ```
-$ docgraph handoff retire docs/handoff/zz-probe-handoff.md zz-successor.md
+$ agentic-docs handoff retire docs/handoff/zz-probe-handoff.md zz-successor.md
 OSError: [Errno 30] Read-only file system: 'docs/_archive/handoff/zz-probe-handoff.md'
 $ echo $?
 1
@@ -120,8 +120,8 @@ is fine.
 
 ### 5. Read-only tools are unaffected
 
-`docgraph check --repo . --strict`, `docgraph_handoff_scan`,
-`docgraph_handoff_list` and `docgraph_handoff_name` all work normally. The split
+`agentic-docs check --repo . --strict`, `agentic_docs_handoff_scan`,
+`agentic_docs_handoff_list` and `agentic_docs_handoff_name` all work normally. The split
 is exactly reads-succeed / writes-fail.
 
 ## Root-cause hypotheses
@@ -145,7 +145,7 @@ or an oversight that predates them. That decides which fix below is right.
 2. **The failure is a raw errno.** A mutating operation should check writability
    before it starts and fail with a message naming the bridge and the read-only
    mount, not an `OSError` on a path the caller can write.
-3. **The limitation is undocumented.** `docker/docgraph-provisioning.md`
+3. **The limitation is undocumented.** `docker/agentic-docs-provisioning.md`
    describes read-only *tokens* at length and never mentions that the repository
    itself is mounted read-only, nor what that costs.
 4. **The `create-handoff` skill cannot complete.** Its step 5 calls a tool that
@@ -155,8 +155,8 @@ or an oversight that predates them. That decides which fix below is right.
 ## Next steps
 
 The current [roadmap](../plans/2026-10-16-roadmap-completion.md) keeps legacy consumer
-inventory and repair or replacement open. `shared-devtools/shell/docgraph/host-update-docgraph.sh`
-still builds bridge mode and requires the absent `docgraph-host-bridge` executable.
+inventory and repair or replacement open. `shared-devtools/shell/agentic-docs/host-update-agentic-docs.sh`
+still builds bridge mode and requires the absent `agentic-docs-host-bridge` executable.
 The native fixture proof now covers `cleanup` and `doc-retirer apply` as
 recorded below. Legacy updater integration and fleet migration remain open.
 
@@ -167,11 +167,11 @@ recorded below. Legacy updater integration and fleet migration remain open.
    one.
 3. Enumerate every mutating entry point and confirm which are affected. At least
    `handoff retire`, `handoff prune`, `cleanup`, `doc-retirer apply` and
-   `context init` write outside `.docgraph`.
+   `context init` write outside `.agentic-docs`.
 
 ## What is NOT broken (to scope the fix)
 
-- **The index.** `.docgraph` is a writable volume, so `reindex` and the semantic
+- **The index.** `.agentic-docs` is a writable volume, so `reindex` and the semantic
   daemon are unaffected.
 - **Every read path.** `check`, `search`, `graph`, `neighbors`, `show`, `status`,
   `list-issues`, and the handoff `list`/`active`/`name`/`scan` tools all work.
@@ -200,7 +200,7 @@ Retirement wrote both status declarations and a tombstone. It then appended a de
 
 The final strict check passed with one orphan advisory and no blocking findings. The [acceptance receipt](../research/data/2026-10-16-installed-native-mutations-and-consumers.json) records the launcher hashes, fixture inputs, operations and limits.
 
-The local process inventory found 41 Docgraph MCP clients using installed native runtime paths. No client was classified as a legacy bridge. All 14 fleet profile directories exist.
+The local process inventory found 41 Agentic Docs MCP clients using installed native runtime paths. No client was classified as a legacy bridge. All 14 fleet profile directories exist.
 
 This local snapshot does not establish migration on other machines or acceptance for inactive profiles. The maintained primary updater still selects bridge mode. Its reviewed native replacement remains isolated. The report stays open for updater integration and migration verification.
 

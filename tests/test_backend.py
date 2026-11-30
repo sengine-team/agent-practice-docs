@@ -6,9 +6,9 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from docgraph.backend import RetrievalReport, SqliteFtsBackend, fts5_available, fts_query
-from docgraph.hybrid import HybridBackend
-from docgraph.model import Node, Status
+from agentic_docs.backend import RetrievalReport, SqliteFtsBackend, fts5_available, fts_query
+from agentic_docs.hybrid import HybridBackend
+from agentic_docs.model import Node, Status
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator
@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 
 @pytest.fixture(autouse=True)
 def reset_serving_fallback() -> Generator[None, None, None]:
-    from docgraph import embed
+    from agentic_docs import embed
 
     embed.record_serving_fallback(None)
     yield
@@ -184,7 +184,7 @@ def test_retrieval_report_rejects_an_ambiguous_degradation_state(
 def _indexed_without_vectors(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> HybridBackend:
     """A HybridBackend indexed while embeddings were unavailable, so no vectors exist."""
     pytest.importorskip("sqlite_vec")
-    from docgraph import embed
+    from agentic_docs import embed
 
     be = HybridBackend(tmp_path / "idx.db")
     nodes = [Node(path="a.md", title="Reader state rolling", status=Status.active)]
@@ -228,7 +228,7 @@ def _embed_documents_with(vec: list[float]) -> Callable[[list[str]], list[list[f
 def test_hybrid_search_with_report_reason_vector_matched_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from docgraph import embed
+    from agentic_docs import embed
 
     be = _indexed_without_vectors(tmp_path, monkeypatch)  # chunks_vec stays empty
 
@@ -248,7 +248,7 @@ def test_hybrid_search_with_report_success_is_hybrid_undegraded(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     pytest.importorskip("sqlite_vec")
-    from docgraph import embed
+    from agentic_docs import embed
 
     fake_vec = [1.0] + [0.0] * (embed.DIM - 1)
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
@@ -276,7 +276,7 @@ def test_two_hybrid_backends_report_their_own_reason_not_the_process_global(
     correct even after a second, differently-degraded backend runs afterward.
     """
     pytest.importorskip("sqlite_vec")
-    from docgraph import embed
+    from agentic_docs import embed
 
     nodes = [Node(path="a.md", title="Reader state rolling", status=Status.active)]
     bodies = {"a.md": "rolling reader state design document"}

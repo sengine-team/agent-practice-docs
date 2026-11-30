@@ -1,10 +1,10 @@
 ---
 name: superpowers-adapter
 description: >
-  Adapter skill that wires the Superpowers skill suite into the docgraph
+  Adapter skill that wires the Superpowers skill suite into the agentic-docs
   workflow. Enforces path overrides, runs a context preflight before task
   actions, and runs a governance postflight (status-reconciler + doc-retirer +
-  context-curator + docgraph check) after Superpowers verification steps complete.
+  context-curator + agentic-docs check) after Superpowers verification steps complete.
 ---
 
 # superpowers-adapter
@@ -37,10 +37,10 @@ Communicate these overrides to the Superpowers skill when invoking it.
 The preflight loads the context the task needs. Run these steps in order:
 
 ### Preflight Step 1 — Run the retrieval fallback ladder for the task topic
-Use the three-tier ladder from `DOCGRAPH.md` to find the most relevant docs:
+Use the three-tier ladder from `AGENTIC-DOCS.md` to find the most relevant docs:
 1. MCP `find_docs` with the task's topic keywords (preferred).
-2. `docgraph search <topic>` via Bash if MCP is absent.
-3. `rg` over `docs/` reading each hit's `## Agent Index` if docgraph is absent.
+2. `agentic-docs search <topic>` via Bash if MCP is absent.
+3. `rg` over `docs/` reading each hit's `## Agent Index` if agentic-docs is absent.
 
 Read the top results. Honor lifecycle: skip `retired`, `superseded`,
 `abandoned`, and `legacy-unverified` nodes unless explicitly investigating
@@ -76,7 +76,7 @@ when evidence says the task needs it. Default ladder (low output first):
 4. `get_doc(body_mode="full")` only when sectioned context is insufficient.
 
 Read whole bodies only when the whole body is needed for the decision or edit.
-After editing docgraph-indexed docs, reindex once same-turn before handback;
+After editing agentic-docs-indexed docs, reindex once same-turn before handback;
 avoid repeated reindexes inside one turn unless a later edit invalidated an
 earlier one.
 
@@ -93,7 +93,7 @@ The postflight writes back the updated context. Run these steps in order:
 - Run `status-reconciler` if `field_conflict` findings exist, before doc-retirer,
   so retirement decisions use reconciled statuses.
 
-If no `field_conflict` findings are reported by `docgraph check`, skip this step.
+If no `field_conflict` findings are reported by `agentic-docs check`, skip this step.
 
 ### Postflight Step 2 — doc-retirer (if a spec was implemented)
 If the task implemented a spec (i.e., Superpowers verification passed for a
@@ -108,15 +108,15 @@ If no spec was implemented, skip this step.
 
 ### Postflight Step 3 — context-curator
 Invoke the `context-curator` skill. The curator will detect what changed via
-the `docgraph_check` / `docgraph_list_issues` MCP tools and update the authored context docs
+the `agentic_docs_check` / `agentic_docs_list_issues` MCP tools and update the authored context docs
 (`current-state.md`, `intent-map.md`, `decisions.md`) where durable truth
 changed. The curator ends with the retirement offer after cleanup in
 `doc-retirer`: any other retirement candidates it found are put to the user as
 a multiple-choice question and retired only on their answer.
 
-### Postflight Step 4 — docgraph_check strict (+ reindex)
-Call the `docgraph_check` MCP tool with `strict=true` (CLI fallback:
-`docgraph check --strict`). This is the integrity gate — the write is not
+### Postflight Step 4 — agentic_docs_check strict (+ reindex)
+Call the `agentic_docs_check` MCP tool with `strict=true` (CLI fallback:
+`agentic-docs check --strict`). This is the integrity gate — the write is not
 durable until this passes (zero blocking issues). If issues are found, fix
 them before proceeding.
 
@@ -127,7 +127,7 @@ POSTFLIGHT MANIFEST
   Task:               <description>
   Spec retired:       <path or N/A>
   Curation run:       yes/no
-  Checker result:     <docgraph check --strict exit code + issue count>
+  Checker result:     <agentic-docs check --strict exit code + issue count>
   Files considered:   <list>
   Context updated:    <yes — files changed / no — no durable change>
   Manifest type:      full / no-impact
@@ -139,11 +139,11 @@ emit a one-line manifest naming the files considered.
 ### Postflight Step 6 — Completion verification
 
 - Completion verification: after any `.md` change, reindex same-turn (the
-  `docgraph_reindex` MCP tool) and call `docgraph_check` with `baseline=<session
-  snapshot>` (CLI fallback: `docgraph check --baseline <session snapshot>`); a
+  `agentic_docs_reindex` MCP tool) and call `agentic_docs_check` with `baseline=<session
+  snapshot>` (CLI fallback: `agentic-docs check --baseline <session snapshot>`); a
   newly introduced `dangling`
   blocks the completion claim, new advisories (field_conflict, orphan,
-  legacy_unverified) must be surfaced and acknowledged. The docgraph plugin
+  legacy_unverified) must be surfaced and acknowledged. The agentic-docs plugin
   SessionStart/Stop hooks enforce this automatically; this clause is the manual
   fallback when not running under the plugin.
 

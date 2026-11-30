@@ -6,7 +6,7 @@ created_at: "2026-10-17T02:01:23Z"
 owner: "codex"
 branch: "master"
 scope: "roadmap-completion"
-worktree: "/mnt/work/projects/docgraph-mcp"
+worktree: "/mnt/work/projects/agentic-docs"
 base_commit: "e1d95022e779c718551f115bba47df44ecb8a573"
 supersedes: ""
 handoff_reason: "user_requested"
@@ -17,7 +17,7 @@ host: "codex"
 
 ## Goal
 
-Finish the original Docgraph handoff, issue/request, repository, documentation and Obsidian cleanup. The user paused work after a long session, then requested this handoff, a delivery report and closure of this pane. Do not resume implementation merely because this handoff exists.
+Finish the original Agentic Docs handoff, issue/request, repository, documentation and Obsidian cleanup. The user paused work after a long session, then requested this handoff, a delivery report and closure of this pane. Do not resume implementation merely because this handoff exists.
 
 ## Done
 
@@ -47,9 +47,9 @@ Keep BGE on CPU and no default reranker. Keep base/native/container clients free
 
 Master/tag v0.11.1 are at the base commit above. The roadmap worktree is at `7df839f`, behind the release version bump. The release worktree is frozen at the tagged source. The original August handoff belongs to another scope and was not superseded.
 
-Native runtime is `/home/local-user/.local/share/docgraph-host/0.11.1-a066a5efbe84`. Claude's actual cache uses `0.11.1-local.e1d95022e779c718551f115bba47df44ecb8a573`, with a hyphen instead of a plus. Its fresh installed MCP manifest passed 35 tools and hybrid fixture retrieval.
+Native runtime is `/home/local-user/.local/share/agentic-docs-host/0.11.1-a066a5efbe84`. Claude's actual cache uses `0.11.1-local.e1d95022e779c718551f115bba47df44ecb8a573`, with a hyphen instead of a plus. Its fresh installed MCP manifest passed 35 tools and hybrid fixture retrieval.
 
-Rollback assets remain at `/mnt/tools/docgraph-cpu/rollback-0.11.1-sgijmk00` and native transaction records at `/home/local-user/.local/state/docgraph-host/updates/transaction.VmwzH5`. Both directories exist on the host; the MCP pointer checker cannot see them.
+Rollback assets remain at `/mnt/tools/agentic-docs-cpu/rollback-0.11.1-sgijmk00` and native transaction records at `/home/local-user/.local/state/agentic-docs-host/updates/transaction.VmwzH5`. Both directories exist on the host; the MCP pointer checker cannot see them.
 
 The CPU owner loaded 0.11.1 and was healthy. The selector points at the new client. Prepared clients passed memory acceptance, but the final global container check after activation did not run.
 
@@ -61,11 +61,11 @@ No execution handle was known live at pause. No reboot, image prune, private ind
 
 - `docs/research/2026-10-17-session-delivery-and-remaining-work.md`
 - `docs/plans/2026-10-16-roadmap-completion.md`
-- `.docgraph/release-0.11.1/`
-- `.docgraph/release-0.11.1/codex-before-update/manifest.json`
-- `.docgraph/release-0.11.1/document-cache-before-owner.json`
-- `.docgraph/release-0.11.1/owner-activation.json`
-- `.docgraph/release-0.11.1/prepared-memory-acceptance.json`
+- `.agentic-docs/release-0.11.1/`
+- `.agentic-docs/release-0.11.1/codex-before-update/manifest.json`
+- `.agentic-docs/release-0.11.1/document-cache-before-owner.json`
+- `.agentic-docs/release-0.11.1/owner-activation.json`
+- `.agentic-docs/release-0.11.1/prepared-memory-acceptance.json`
 - `docs/research/data/2026-10-16-0.11-runtime-acceptance.json`
 - `.worktrees/roadmap-completion/.superpowers/sdd/2026-10-16-roadmap-completion/progress.md`
 - `/home/local-user/obsidian/vault/Projects/Code/Documentation search and graph.md`
@@ -75,13 +75,13 @@ No execution handle was known live at pause. No reboot, image prune, private ind
 1. Wait for an explicit resume request. Inspect Git drift and pointer existence before acting.
 2. Read the report and local receipts. Verify Codex configuration/cache against backups. Consult installed CLI help for marketplace replacement and provide rollback before mutation.
 3. Test the new installed Codex manifest. Preserve all older assets; prior plugin installs have pruned old caches.
-4. Run the actual global container MCP/hybrid check using the existing solar/cooking fixture. Compare its `.docgraph/index.db` vectors, IDs, sequence, model and source hashes against the snapshot. Use the snapshot's hash method rather than older receipts' different method.
+4. Run the actual global container MCP/hybrid check using the existing solar/cooking fixture. Compare its `.agentic-docs/index.db` vectors, IDs, sequence, model and source hashes against the snapshot. Use the snapshot's hash method rather than older receipts' different method.
 5. Audit the original plan and remaining criteria. Finish bounded obligations, then reconcile docs and Obsidian. Use guarded cleanup only after classifying worktrees and preserving rollback evidence.
 
 ## Setup & warnings
 
 Use applicable repository and skill instructions. Root commands use pkexec-queued, never sudo. Do not print credentials, private source text or full environment/container configurations. The approved Hugging Face account still lacked saved local authentication at the last checkpoint.
 
-The acceptance scratch directory `/mnt/work/.docgraph-0.11.1-acceptance-xvn9usgp` contains invented fixtures and private receipts. Do not confuse it with real user memory. The document fixture is under `.docgraph/setup-2026-10-12/fixture`; its document database is `.docgraph/index.db`. Memory state uses separate profile databases.
+The acceptance scratch directory `/mnt/work/.agentic-docs-0.11.1-acceptance-xvn9usgp` contains invented fixtures and private receipts. Do not confuse it with real user memory. The document fixture is under `.agentic-docs/setup-2026-10-12/fixture`; its document database is `.agentic-docs/index.db`. Memory state uses separate profile databases.
 
 Only close the requesting session's verified Herdr pane. The inherited pane identifier and reported working directory must be checked before closure; do not close another agent's pane based on a stale environment value.

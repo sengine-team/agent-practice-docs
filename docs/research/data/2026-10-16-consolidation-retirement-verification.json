@@ -3,17 +3,17 @@
   "source_checkpoint": "8272cbd",
   "registered_tool_count": 33,
   "handoff_tools": [
-    "docgraph_handoff_name",
-    "docgraph_handoff_active",
-    "docgraph_handoff_list",
-    "docgraph_handoff_check_pointers",
-    "docgraph_handoff_scan",
-    "docgraph_handoff_retire",
-    "docgraph_handoff_prune"
+    "agentic_docs_handoff_name",
+    "agentic_docs_handoff_active",
+    "agentic_docs_handoff_list",
+    "agentic_docs_handoff_check_pointers",
+    "agentic_docs_handoff_scan",
+    "agentic_docs_handoff_retire",
+    "agentic_docs_handoff_prune"
   ],
   "invalid_option_results": [
     {
-      "tool": "docgraph_neighbors",
+      "tool": "agentic_docs_neighbors",
       "arguments": {
         "path": "docs/a.md",
         "direction": "bogus"
@@ -22,7 +22,7 @@
       "error_class": "ToolError"
     },
     {
-      "tool": "docgraph_search",
+      "tool": "agentic_docs_search",
       "arguments": {
         "query": "test",
         "kinds": [
@@ -33,7 +33,7 @@
       "error_class": "ToolError"
     },
     {
-      "tool": "docgraph_neighbors",
+      "tool": "agentic_docs_neighbors",
       "arguments": {
         "path": "docs/a.md",
         "edge_kinds": [
@@ -44,7 +44,7 @@
       "error_class": "ToolError"
     },
     {
-      "tool": "docgraph_graph",
+      "tool": "agentic_docs_graph",
       "arguments": {
         "format": "bogus"
       },

@@ -1,19 +1,19 @@
 {
   "observed_at": "2026-10-16T22:38:08.702554+00:00",
   "installed_version": "0.10.1",
-  "installed_runtime": "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e",
+  "installed_runtime": "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e",
   "launcher_sha256": {
-    "/home/local-user/.local/bin/docgraph-host": "b072e56df0671e0caf8f26f7d73a5b26eb66e3a65b6fb63715f5def01d0d1109",
-    "/home/local-user/.local/bin/docgraph-mcp": "82ff9f1a6952806ff1ea13057ad7fc04ab6e9f9494ec22a4f6af5071265e1422",
-    "/home/local-user/.local/bin/docgraph": "c72d15551ae0df5c3521e1cbd69075f344058497078d737b3c007a5f5e197d30"
+    "/home/local-user/.local/bin/agentic-docs-host": "b072e56df0671e0caf8f26f7d73a5b26eb66e3a65b6fb63715f5def01d0d1109",
+    "/home/local-user/.local/bin/agentic-docs-mcp": "82ff9f1a6952806ff1ea13057ad7fc04ab6e9f9494ec22a4f6af5071265e1422",
+    "/home/local-user/.local/bin/agentic-docs": "c72d15551ae0df5c3521e1cbd69075f344058497078d737b3c007a5f5e197d30"
   },
   "fixture": {
-    "source": "/mnt/work/.docgraph-native-mutations-20261016/source",
-    "worktree": "/mnt/work/.docgraph-native-mutations-20261016/worktree",
+    "source": "/mnt/work/.agentic-docs-native-mutations-20261016/source",
+    "worktree": "/mnt/work/.agentic-docs-native-mutations-20261016/worktree",
     "source_head": "8ec19cca0552dafd3263cec3e2edd8fd64a50083",
     "source_file_hashes": {
       ".gitignore": "dc74985c6e4cd72a20ffdb0e89955560362c45d7fdf0a18af735c9337d1ba30e",
-      "docgraph.toml": "f0816844a5b98c9e55a07f3327075933742952e6e10394f2df1b9f94fa045436",
+      "agentic-docs.toml": "f0816844a5b98c9e55a07f3327075933742952e6e10394f2df1b9f94fa045436",
       "docs/index.md": "4b2890f599efe03ca6e2c1539f0f5c9ee8bc85492a2a0265d8005d3de4106a51",
       "docs/superpowers/notes/mechanical.md": "65fe6a1f987e108fedcb4c9e4d676e1efd128791b435b8cb52caf9a92c6c6c47",
       "docs/retire.md": "c488d6eb7c599ee3ba2b2429a8ee1dee3d37998c7b2f2c0d2d1baf585dd165d1",
@@ -23,13 +23,13 @@
     "source_files_unchanged": true,
     "worktree_isolated": true,
     "initial_worktree_clean": true,
-    "raw_receipt": "/mnt/work/.docgraph-native-mutations-20261016/acceptance.json",
+    "raw_receipt": "/mnt/work/.agentic-docs-native-mutations-20261016/acceptance.json",
     "raw_receipt_sha256": "7079e4cdc74e2ef4821b75423f8fdb2cab652845ddaacfcd3bc70d2ce54fc558",
     "final_git_status": " M docs/context/decisions.md\n M docs/retire.md\n"
   },
-  "transport": "Fresh stdio MCP via actual installed /home/local-user/.local/bin/docgraph-mcp",
+  "transport": "Fresh stdio MCP via actual installed /home/local-user/.local/bin/agentic-docs-mcp",
   "server_info": {
-    "name": "docgraph",
+    "name": "agentic-docs",
     "title": null,
     "version": "1.30.0",
     "websiteUrl": null,
@@ -46,7 +46,7 @@
   "cleanup_result": {
     "ok": true,
     "applied": true,
-    "repo": "/mnt/work/.docgraph-native-mutations-20261016/worktree",
+    "repo": "/mnt/work/.agentic-docs-native-mutations-20261016/worktree",
     "plan_id": "06b7c3707203b50bac545e66d4dd9fa15db799add7ba6a53b843489f0a04d540",
     "moved": [
       {
@@ -72,7 +72,7 @@
     ],
     "rollback": {
       "available": true,
-      "manifest": ".docgraph/operations/cleanup-06b7c3707203b50bac545e66d4dd9fa15db799add7ba6a53b843489f0a04d540.json",
+      "manifest": ".agentic-docs/operations/cleanup-06b7c3707203b50bac545e66d4dd9fa15db799add7ba6a53b843489f0a04d540.json",
       "performed": false
     },
     "check": {
@@ -93,12 +93,12 @@
           "destination": "docs/retire.md",
           "inverse": {
             "action": "restore",
-            "source": ".docgraph/operations/doc-retire-c30111dd18a142a3a456d3453408f35a/docs/retire.md",
+            "source": ".agentic-docs/operations/doc-retire-c30111dd18a142a3a456d3453408f35a/docs/retire.md",
             "destination": "docs/retire.md"
           },
           "preimage_path": "docs/retire.md",
           "preimage_sha256": "sha256:c488d6eb7c599ee3ba2b2429a8ee1dee3d37998c7b2f2c0d2d1baf585dd165d1",
-          "backup_path": ".docgraph/operations/doc-retire-c30111dd18a142a3a456d3453408f35a/docs/retire.md"
+          "backup_path": ".agentic-docs/operations/doc-retire-c30111dd18a142a3a456d3453408f35a/docs/retire.md"
         },
         {
           "action": "append_decision",
@@ -106,12 +106,12 @@
           "destination": "docs/context/decisions.md",
           "inverse": {
             "action": "restore",
-            "source": ".docgraph/operations/doc-retire-c30111dd18a142a3a456d3453408f35a/docs/context/decisions.md",
+            "source": ".agentic-docs/operations/doc-retire-c30111dd18a142a3a456d3453408f35a/docs/context/decisions.md",
             "destination": "docs/context/decisions.md"
           },
           "preimage_path": "docs/context/decisions.md",
           "preimage_sha256": "sha256:39752cb63ec77dfe9d100a803b921fb24c08ebdc8dedd9088cb71b8bca51fdc5",
-          "backup_path": ".docgraph/operations/doc-retire-c30111dd18a142a3a456d3453408f35a/docs/context/decisions.md"
+          "backup_path": ".agentic-docs/operations/doc-retire-c30111dd18a142a3a456d3453408f35a/docs/context/decisions.md"
         }
       ],
       "rollback_result": "not_needed",
@@ -154,14 +154,14 @@
   },
   "local_consumer_inventory": {
     "observed_at": "2026-10-16T22:37:29.248425+00:00",
-    "scope": "Local host only. Live docgraph-mcp command identities, fleet registry path existence, and current Docker container labels/images. No consumer restarts or writes.",
+    "scope": "Local host only. Live agentic-docs-mcp command identities, fleet registry path existence, and current Docker container labels/images. No consumer restarts or writes.",
     "processes": [
       {
         "pid": 166120,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -169,8 +169,8 @@
         "pid": 166336,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -178,8 +178,8 @@
         "pid": 166980,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -187,8 +187,8 @@
         "pid": 167084,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -196,8 +196,8 @@
         "pid": 167189,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -205,8 +205,8 @@
         "pid": 167454,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -214,8 +214,8 @@
         "pid": 260172,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -223,8 +223,8 @@
         "pid": 286079,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -232,8 +232,8 @@
         "pid": 436897,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -241,8 +241,8 @@
         "pid": 524208,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -250,8 +250,8 @@
         "pid": 524216,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -259,8 +259,8 @@
         "pid": 524297,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -268,8 +268,8 @@
         "pid": 569625,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -277,8 +277,8 @@
         "pid": 576542,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -286,8 +286,8 @@
         "pid": 865624,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -295,8 +295,8 @@
         "pid": 1099535,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -304,8 +304,8 @@
         "pid": 1099842,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -313,8 +313,8 @@
         "pid": 1099949,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -322,8 +322,8 @@
         "pid": 1100460,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -331,8 +331,8 @@
         "pid": 1631348,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -340,8 +340,8 @@
         "pid": 1934540,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -349,8 +349,8 @@
         "pid": 2005001,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -358,8 +358,8 @@
         "pid": 2013333,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -367,8 +367,8 @@
         "pid": 2019617,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -376,8 +376,8 @@
         "pid": 2096926,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -385,8 +385,8 @@
         "pid": 2128305,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -394,8 +394,8 @@
         "pid": 2292773,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -403,8 +403,8 @@
         "pid": 2292795,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -412,8 +412,8 @@
         "pid": 2633429,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -421,8 +421,8 @@
         "pid": 2634768,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -430,8 +430,8 @@
         "pid": 2652086,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -439,8 +439,8 @@
         "pid": 3142127,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -448,8 +448,8 @@
         "pid": 3142202,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -457,8 +457,8 @@
         "pid": 3445384,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -466,8 +466,8 @@
         "pid": 3512867,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -475,8 +475,8 @@
         "pid": 3677581,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -484,8 +484,8 @@
         "pid": 3811953,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -493,8 +493,8 @@
         "pid": 4046640,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -502,8 +502,8 @@
         "pid": 4061075,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -511,8 +511,8 @@
         "pid": 4137512,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       },
@@ -520,8 +520,8 @@
         "pid": 4188845,
         "kind": "installed native",
         "runtime_paths": [
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/python",
-          "/home/local-user/.local/share/docgraph-host/0.10.1-130b3f0ee83e/tools/docgraph-mcp/bin/docgraph-mcp"
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/python",
+          "/home/local-user/.local/share/agentic-docs-host/0.10.1-130b3f0ee83e/tools/agentic-docs-mcp/bin/agentic-docs-mcp"
         ],
         "argv_sha256": "d90e3accc9c8ee41847ff4216f5f1f6c823ab40c9508bb4c53653c3f203fcc5a"
       }
@@ -543,8 +543,8 @@
         "directory": "/mnt/work/projects/_dc-colony",
         "exists": true
       },
-      "docgraph": {
-        "directory": "/mnt/work/projects/_dc-docgraph-mcp",
+      "agentic-docs": {
+        "directory": "/mnt/work/projects/_dc-agentic-docs-mcp",
         "exists": true
       },
       "image-opt": {
@@ -596,12 +596,12 @@
     ],
     "maintained_updater": {
       "primary": {
-        "path": "/mnt/work/projects/shared-devtools/shell/docgraph/host-update-docgraph.sh",
+        "path": "/mnt/work/projects/shared-devtools/shell/agentic-docs/host-update-agentic-docs.sh",
         "sha256": "8956eae9b169bb637a9611fb350550486a097418e23055871d5c5cf3d55e0312",
         "mode": "legacy bridge"
       },
       "isolated": {
-        "path": "/mnt/work/projects/shared-devtools/.worktrees/native-host-rollback/shell/docgraph/host-update-docgraph.sh",
+        "path": "/mnt/work/projects/shared-devtools/.worktrees/native-host-rollback/shell/agentic-docs/host-update-agentic-docs.sh",
         "sha256": "914080ffb622b9e1fae3a234bfbd8b8be42f7dc29747c6a0ab20125a1ac548f9",
         "supports_native": true,
         "integrated": false
@@ -615,7 +615,7 @@
     "Original CPU Qwen benchmark remained live; narrow fixture operations are shared-load activity."
   ],
   "version_components": {
-    "installed_version": "docgraph-mcp distribution Version field from installed docgraph_mcp-0.10.1.dist-info/METADATA",
+    "installed_version": "agentic-docs-mcp distribution Version field from installed agentic_docs_mcp-0.10.1.dist-info/METADATA",
     "server_info.version": "MCP SDK distribution version. With no product-specific version set, mcp/server/lowlevel/server.py create_initialization_options uses pkg_version(\"mcp\").",
     "mcp_sdk_version": "1.30.0",
     "source_sha256": "1e8df33dc1c8084891cabaa94a6c9ffb46ea054126433e0f8596d290b79ccc24"

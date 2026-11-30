@@ -1,41 +1,41 @@
 {
   "verified_at": "2026-10-16T17:41:29.580225+00:00",
   "client_version": "2.1.301 (Claude Code)",
-  "plugin_id": "docgraph@docgraph-local",
-  "plugin_cache": "/home/local-user/.claude/plugins/cache/docgraph-local/docgraph/0.10.1-local.local-desktop-20261012",
+  "plugin_id": "agentic-docs@agentic-docs-local",
+  "plugin_cache": "/home/local-user/.claude/plugins/cache/agentic-docs-local/agentic-docs/0.10.1-local.local-desktop-20261012",
   "plugin_manifest_sha256": "a3ec326dd346b410f2f29519477edebb63ebdde0f9aa22bf99760f553da2e190",
   "plugin_manifest_version": "0.10.1+local.local-desktop-20261012",
   "binding_source": "actual installed user registration; no --plugin-dir override",
-  "docgraph_server": {
-    "name": "plugin:docgraph:docgraph",
+  "agentic_docs_server": {
+    "name": "plugin:agentic-docs:agentic-docs",
     "status": "connected",
     "standalone_present_in_test": false
   },
   "skill_catalog": [
-    "docgraph:context-curator",
-    "docgraph:create-handoff",
-    "docgraph:doc-cleanup",
-    "docgraph:doc-migrator",
-    "docgraph:doc-retirer",
-    "docgraph:pickup-handoff",
-    "docgraph:status-reconciler",
-    "docgraph:superpowers-adapter",
-    "docgraph:using-docgraph"
+    "agentic-docs:context-curator",
+    "agentic-docs:create-handoff",
+    "agentic-docs:doc-cleanup",
+    "agentic-docs:doc-migrator",
+    "agentic-docs:doc-retirer",
+    "agentic-docs:pickup-handoff",
+    "agentic-docs:status-reconciler",
+    "agentic-docs:superpowers-adapter",
+    "agentic-docs:using-agentic-docs"
   ],
-  "docgraph_tool_count": 28,
+  "agentic_docs_tool_count": 28,
   "observed_tool_calls": [
     {
       "name": "ToolSearch",
       "input": {
-        "query": "select:mcp__plugin_docgraph_docgraph__docgraph_search",
+        "query": "select:mcp__plugin_agentic_docs_agentic_docs__agentic_docs_search",
         "max_results": 1
       }
     },
     {
-      "name": "mcp__plugin_docgraph_docgraph__docgraph_search",
+      "name": "mcp__plugin_agentic_docs_agentic_docs__agentic_docs_search",
       "input": {
         "query": "synthetic solar boundary thermal collector",
-        "repo": "/mnt/work/projects/docgraph-mcp/.docgraph/roadmap-host-fixture",
+        "repo": "/mnt/work/projects/agentic-docs/.agentic-docs/roadmap-host-fixture",
         "limit": 1
       }
     }
@@ -86,9 +86,9 @@
   "limits": [
     "Invented fixture only; no household records searched.",
     "Confirms skill discovery, not execution of context-curator or its mutations.",
-    "Other account connector servers appeared in initialization; none was called. Plugin-only refers to the Docgraph binding, not every server in the account.",
+    "Other account connector servers appeared in initialization; none was called. Plugin-only refers to the Agentic Docs binding, not every server in the account.",
     "Other local plugins and hooks were disabled for this test; full coexistence and hook behavior were not tested.",
-    "Installed Docgraph remains0.10.1; this does not validate unreleased source or fleet rollout.",
+    "Installed Agentic Docs remains0.10.1; this does not validate unreleased source or fleet rollout.",
     "Active-host observation, not controlled retrieval latency or model-quality evidence."
   ]
 }

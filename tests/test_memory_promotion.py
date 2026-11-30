@@ -20,12 +20,12 @@ import pytest
 from mcp.types import TextContent
 from typer.testing import CliRunner
 
-from docgraph.cli import app
-from docgraph.config import load_config
-from docgraph.discover import discover_docs
-from docgraph.memory_config import load_memory_config, select_memory_profile
-from docgraph.memory_identity import memory_entry_id, resolve_memory_repo_identity
-from docgraph.memory_promotion import (
+from agentic_docs.cli import app
+from agentic_docs.config import load_config
+from agentic_docs.discover import discover_docs
+from agentic_docs.memory_config import load_memory_config, select_memory_profile
+from agentic_docs.memory_identity import memory_entry_id, resolve_memory_repo_identity
+from agentic_docs.memory_promotion import (
     MemoryPromotionError,
     MemoryPromotionRecoveryRequiredError,
     MemoryPromotionService,
@@ -35,10 +35,10 @@ from docgraph.memory_promotion import (
     promotion_request_from_json,
     render_promotion_output,
 )
-from docgraph.memory_state import MemoryStateBusyError, open_memory_connection
-from docgraph.memory_store import MemoryIndex, MemoryModelIdentity
-from docgraph.server import build_server
-from docgraph.type_defs import JsonObject, JsonValue, is_json_object, is_json_value
+from agentic_docs.memory_state import MemoryStateBusyError, open_memory_connection
+from agentic_docs.memory_store import MemoryIndex, MemoryModelIdentity
+from agentic_docs.server import build_server
+from agentic_docs.type_defs import JsonObject, JsonValue, is_json_object, is_json_value
 from tests.conftest import make_git_repo
 
 if TYPE_CHECKING:
@@ -89,7 +89,7 @@ def promotion_fixture(tmp_path: Path) -> Generator[PromotionFixture]:
     )
     evidence = repo / "docs" / "evidence.md"
     evidence.write_text("# Evidence\n\nverified repository evidence\n", encoding="utf-8")
-    (repo / "docgraph.toml").write_text(
+    (repo / "agentic-docs.toml").write_text(
         'schema_version = 1\nroots = ["docs"]\nmode = "filesystem"\nconvention = "agent-index"\n',
         encoding="utf-8",
     )
@@ -97,7 +97,7 @@ def promotion_fixture(tmp_path: Path) -> Generator[PromotionFixture]:
     source = tmp_path / "source"
     source.mkdir()
     (source / "note.md").write_text("# Private note\n\nprivate promoted fact\n", encoding="utf-8")
-    private_root = Path.home() / f".docgraph-memory-promotion-{uuid4().hex}"
+    private_root = Path.home() / f".agentic-docs-memory-promotion-{uuid4().hex}"
     private_root.mkdir(mode=0o700)
     config_path = private_root / "memory.toml"
     config_path.write_text(
@@ -144,7 +144,7 @@ def _write_templates(repo: Path) -> None:
         template = repo / "docs" / folder / "TEMPLATE.md"
         template.parent.mkdir(parents=True, exist_ok=True)
         template.write_text(
-            "<!-- docgraph: ignore -->\n"
+            "<!-- agentic-docs: ignore -->\n"
             "---\nStatus: {{STATUS}}\nOwner: <Owner>\nCreated: {{DATE}}\n"
             "Last verified: {{DATE}}\nKind: {{KIND}}\nLevel: "
             + level
@@ -516,7 +516,7 @@ def test_apply_rejects_unsafe_existing_staging_directory_without_repairing_it(
 ) -> None:
     service = _service(promotion_fixture)
     plan = service.plan(promotion_request_from_json(_request_json(promotion_fixture)))
-    staging = promotion_fixture.repo / "docs/research/.docgraph-memory-promotion-staging"
+    staging = promotion_fixture.repo / "docs/research/.agentic-docs-memory-promotion-staging"
     staging.mkdir(mode=0o755)
     with pytest.raises(MemoryPromotionRecoveryRequiredError, match="not private"):
         service.apply(plan, confirmation_digest=plan.plan_digest)
@@ -621,7 +621,7 @@ def test_crash_after_checked_phase_recovers_before_a_later_apply(
     published = promotion_fixture.repo / plan.destination
     assert published.exists()
     stage = next(
-        (promotion_fixture.repo / "docs/research/.docgraph-memory-promotion-staging").glob(
+        (promotion_fixture.repo / "docs/research/.agentic-docs-memory-promotion-staging").glob(
             "*.stage"
         )
     )
@@ -889,7 +889,7 @@ def test_apply_reports_a_bounded_worktree_lock_conflict(
 ) -> None:
     service = _service(promotion_fixture)
     plan = service.plan(promotion_request_from_json(_request_json(promotion_fixture)))
-    lock_path = promotion_fixture.repo / ".docgraph" / "memory-promotion.lock"
+    lock_path = promotion_fixture.repo / ".agentic-docs" / "memory-promotion.lock"
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     descriptor = os.open(lock_path, os.O_RDWR | os.O_CREAT, 0o600)
     try:
@@ -910,7 +910,7 @@ def test_worktree_lock_rejects_a_control_directory_symlink_without_external_writ
     plan = service.plan(promotion_request_from_json(_request_json(promotion_fixture)))
     external = promotion_fixture.repo.parent / "external-lock-target"
     external.mkdir()
-    control = promotion_fixture.repo / ".docgraph"
+    control = promotion_fixture.repo / ".agentic-docs"
     assert not control.exists()
     control.symlink_to(external, target_is_directory=True)
     with pytest.raises(MemoryPromotionRecoveryRequiredError, match="control directory is unsafe"):
@@ -943,7 +943,7 @@ def test_replaced_staging_path_blocks_recovery_without_deleting_publication(
 
     def replace_stage_and_fail(instance: MemoryPromotionService) -> str:
         staging = tuple(
-            (instance.repo / "docs/research/.docgraph-memory-promotion-staging").glob("*.stage")
+            (instance.repo / "docs/research/.agentic-docs-memory-promotion-staging").glob("*.stage")
         )
         assert len(staging) == 1
         staging[0].unlink()
@@ -1040,7 +1040,7 @@ def test_cli_and_mcp_promotion_plan_apply_share_the_real_service(
     mcp_plan = _mcp_payload(
         asyncio.run(
             mcp.call_tool(
-                "docgraph_memory_promote_plan",
+                "agentic_docs_memory_promote_plan",
                 {
                     "request_json": request_json,
                     "profile": promotion_fixture.profile,
@@ -1065,7 +1065,7 @@ def test_cli_and_mcp_promotion_plan_apply_share_the_real_service(
     mcp_apply = _mcp_payload(
         asyncio.run(
             mcp.call_tool(
-                "docgraph_memory_promote_apply",
+                "agentic_docs_memory_promote_apply",
                 {
                     "plan_json": plan_json,
                     "confirmation_digest": _string(plan["plan_digest"]),

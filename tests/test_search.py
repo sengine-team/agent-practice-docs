@@ -2,12 +2,12 @@ from pathlib import Path
 
 import pytest
 
-from docgraph.backend import RetrievalReport
-from docgraph.config import Config
-from docgraph.graph import Graph
-from docgraph.indexer import Index, build_index
-from docgraph.model import Node, Status
-from docgraph.search import build_search_rows, search_docs, search_docs_with_report
+from agentic_docs.backend import RetrievalReport
+from agentic_docs.config import Config
+from agentic_docs.graph import Graph
+from agentic_docs.indexer import Index, build_index
+from agentic_docs.model import Node, Status
+from agentic_docs.search import build_search_rows, search_docs, search_docs_with_report
 from tests.conftest import json_list, json_object, make_git_repo
 
 

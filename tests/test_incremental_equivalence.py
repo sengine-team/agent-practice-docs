@@ -46,13 +46,13 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from docgraph.checks import list_issues
-from docgraph.config import Config
-from docgraph.indexer import build_index
+from agentic_docs.checks import list_issues
+from agentic_docs.config import Config
+from agentic_docs.indexer import build_index
 from tests.conftest import git_run, make_git_repo
 
 if TYPE_CHECKING:
-    from docgraph.indexer import Index
+    from agentic_docs.indexer import Index
 
 
 # ---------------------------------------------------------------------------
@@ -125,7 +125,7 @@ def _assert_warm_equals_full(warm: Index, full: Index) -> None:
 
 
 class _FixedToday:
-    """Drop-in for the ``date`` name in docgraph.indexer with a pinned ``today()``.
+    """Drop-in for the ``date`` name in agentic_docs.indexer with a pinned ``today()``.
 
     Only ``today()`` and ``fromisoformat()`` are called on ``date`` inside
     _node_from; both are satisfied here.  monkeypatch replaces the module-level
@@ -496,9 +496,9 @@ def test_warm_equals_full(
         pass  # edit is purely the Config change (cfg_warm != cfg_cold)
 
     elif shape == "version_bump":
-        import docgraph
+        import agentic_docs
 
-        monkeypatch.setattr(docgraph, "__version__", "99.0.0")
+        monkeypatch.setattr(agentic_docs, "__version__", "99.0.0")
 
     elif shape == "git_head_change_byte_identical_file":
         # Add an unrelated file and commit; docs/a.md is NOT touched
@@ -509,7 +509,7 @@ def test_warm_equals_full(
     elif shape == "day_boundary_stale_since":
         # Inject a far-future date so the doc becomes stale
         fake_today = date.today() + timedelta(days=10_000)
-        monkeypatch.setattr("docgraph.indexer.date", _FixedToday(fake_today))
+        monkeypatch.setattr("agentic_docs.indexer.date", _FixedToday(fake_today))
 
     elif shape == "mtime_backward":
         fpath = repo / "docs/a.md"

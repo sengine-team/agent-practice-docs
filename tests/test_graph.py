@@ -1,5 +1,5 @@
-from docgraph.graph import Graph
-from docgraph.model import Edge, EdgeKind, Node
+from agentic_docs.graph import Graph
+from agentic_docs.model import Edge, EdgeKind, Node
 
 
 def _g():

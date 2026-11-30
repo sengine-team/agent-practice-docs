@@ -1,7 +1,7 @@
 {
   "timestamp": "2026-10-16T19:36:53.474313+00:00",
   "status": "measured",
-  "report": "/mnt/work/projects/.docgraph-retrieval-eval/20261016-reviewed-pooled-6be18c0/bge-qwen-rerank-cuda-reviewed-pooled-6be18c0.json",
+  "report": "/mnt/work/projects/.agentic-docs-retrieval-eval/20261016-reviewed-pooled-6be18c0/bge-qwen-rerank-cuda-reviewed-pooled-6be18c0.json",
   "report_sha256": "69bfb12dd7c4ed730e4099e8661e5defe2bac0fca4d7ee50760b83401b1ce246",
   "query_count": 40,
   "latency_ms": {

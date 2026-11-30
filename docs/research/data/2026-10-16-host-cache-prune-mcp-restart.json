@@ -1,7 +1,7 @@
 {
   "status": "passed",
-  "manifest": "/home/local-user/.claude/plugins/cache/docgraph-local/docgraph/0.10.1-local.local-desktop-20261012/.claude-plugin/plugin.json",
-  "command": "/home/local-user/.local/bin/docgraph-mcp",
+  "manifest": "/home/local-user/.claude/plugins/cache/agentic-docs-local/agentic-docs/0.10.1-local.local-desktop-20261012/.claude-plugin/plugin.json",
+  "command": "/home/local-user/.local/bin/agentic-docs-mcp",
   "installed_contract": "0.10.1 nullable degraded_reason",
   "retrieval": {
     "backend": "hybrid",

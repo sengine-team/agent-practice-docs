@@ -1,7 +1,7 @@
 """Benchmark the original local BGE reranker against frozen BGE candidate pools.
 
 This is an experiment sidecar.  It never starts an HTTP service and never changes
-Docgraph's runtime configuration.  The loopback URL given to ``OpenAiRerankClient``
+Agentic Docs's runtime configuration.  The loopback URL given to ``OpenAiRerankClient``
 is an inert adapter identity: :class:`OriginalRerankTransport` scores every request
 in this process with the verified local Transformers checkpoint.
 """
@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, Protocol, TypedDict, runtime_checkable
 
-from docgraph.type_defs import is_json_object, is_json_value
+from agentic_docs.type_defs import is_json_object, is_json_value
 from scripts.benchmarks import baseline_rerank, model_trials
 
 if TYPE_CHECKING:
@@ -750,7 +750,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             args.baseline_index.resolve(),
             args.baseline_query_vectors.resolve(),
             args.model_path.resolve(),
-            repo / "docgraph.toml",
+            repo / "agentic-docs.toml",
         )
         output = args.output.resolve()
         devices: tuple[Literal["cpu", "cuda"], ...]

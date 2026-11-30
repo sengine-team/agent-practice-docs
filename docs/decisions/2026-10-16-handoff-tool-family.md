@@ -1,6 +1,6 @@
 ---
 Status: active
-Owner: docgraph
+Owner: agentic-docs
 Created: 2026-10-16
 Last verified: 2026-10-16
 Kind: decision
@@ -35,13 +35,13 @@ The existing names make each operation and its arguments visible to tool selecti
 The tested names remain:
 
 ```text
-docgraph_handoff_name
-docgraph_handoff_active
-docgraph_handoff_list
-docgraph_handoff_check_pointers
-docgraph_handoff_scan
-docgraph_handoff_retire
-docgraph_handoff_prune
+agentic_docs_handoff_name
+agentic_docs_handoff_active
+agentic_docs_handoff_list
+agentic_docs_handoff_check_pointers
+agentic_docs_handoff_scan
+agentic_docs_handoff_retire
+agentic_docs_handoff_prune
 ```
 
 ## Consequences
@@ -64,7 +64,7 @@ The same review recorded that parameter schema accounted for 62% of the surface.
 The repeated `repo` parameter appeared 24 times at 82 characters each, about 13%
 of the whole surface. It estimated only 152 characters saved by collapsing the
 writing pair. The three tools targeted by the second lever held 244 docstring
-tokens combined, below its claimed 500-token saving. `docgraph_check` had no enum
+tokens combined, below its claimed 500-token saving. `agentic_docs_check` had no enum
 prose to move, and adding parameter-description keys could add bytes.
 
 The separate change that typed nine enum parameters across five tools increased

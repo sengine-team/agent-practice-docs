@@ -26,7 +26,7 @@ git history and must not decide whether a document remains authoritative.
   (`docs/superpowers/<kind>/<file>` -> `docs/<kind>/<file>`). This is a
   mechanical move for any doc kind (plans, specs, research, notes, and so on),
   including a file directly under `docs/superpowers/`; it never decides whether
-  the doc stays authoritative. `docgraph cleanup` rewrites inbound references as
+  the doc stays authoritative. `agentic-docs cleanup` rewrites inbound references as
   part of the move.
 - Move cleanup-only findings into a manifest for a migration owner.
 
@@ -46,9 +46,9 @@ semantic lifecycle decision.
 ## Preconditions
 
 1. Run `git status --porcelain` and identify dirty files before edits.
-2. Read `DOCGRAPH.md` and the relevant `docgraph.toml` roots/excludes.
-3. Call the `docgraph_check` (or `docgraph_list_issues`) MCP tool when cleanup
-   responds to docgraph findings (CLI fallback: `docgraph check`). Do not recreate
+2. Read `AGENTIC-DOCS.md` and the relevant `agentic-docs.toml` roots/excludes.
+3. Call the `agentic_docs_check` (or `agentic_docs_list_issues`) MCP tool when cleanup
+   responds to agentic-docs findings (CLI fallback: `agentic-docs check`). Do not recreate
    issue lists manually.
 4. If a cleanup candidate may require retirement or retention judgment, stop
    and reroute to `doc-retirer`.
@@ -77,8 +77,8 @@ rewrites, lifecycle declarations, or context updates into cleanup.
 
 Run the narrow check that proves the cleanup did not change meaning:
 
-- Call the `docgraph_check` MCP tool (`advisory=true` or `strict=true`) for
-  docgraph-managed docs — CLI fallback: `docgraph check --advisory` / `--strict`.
+- Call the `agentic_docs_check` MCP tool (`advisory=true` or `strict=true`) for
+  agentic-docs-managed docs — CLI fallback: `agentic-docs check --advisory` / `--strict`.
 - Targeted tests or packaging validation when plugin artifacts changed.
 - `git diff --check` for whitespace cleanup.
 

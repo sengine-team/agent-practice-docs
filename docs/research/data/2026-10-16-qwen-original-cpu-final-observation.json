@@ -6,9 +6,9 @@
   "runner_absent": true,
   "server_pid": 4098927,
   "server_argv": [
-    "/mnt/work/projects/docgraph-mcp/.docgraph/model-trial-tools/llama.cpp/build/bin/llama-server",
+    "/mnt/work/projects/agentic-docs/.agentic-docs/model-trial-tools/llama.cpp/build/bin/llama-server",
     "--model",
-    "/mnt/work/projects/docgraph-mcp/.docgraph/model-trial-tools/models/qwen3-reranker-0.6b-f16.gguf",
+    "/mnt/work/projects/agentic-docs/.agentic-docs/model-trial-tools/models/qwen3-reranker-0.6b-f16.gguf",
     "--host",
     "127.0.0.1",
     "--port",

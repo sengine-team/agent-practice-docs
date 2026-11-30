@@ -58,7 +58,7 @@ def test_both_forms_preserve_the_combined_authority_contract() -> None:
     for text in texts:
         for phrase in (
             "Superpowers",
-            "docgraph",
+            "agentic-docs",
             "combined frozen contract",
             "plan headers",
             "blockquotes",

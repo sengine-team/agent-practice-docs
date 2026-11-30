@@ -6,14 +6,14 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from docgraph.config import Config
-from docgraph.discover import discover_docs
+from agentic_docs.config import Config
+from agentic_docs.discover import discover_docs
 from tests.conftest import git_run
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-    from docgraph.md_state import MarkdownStateFinding, MarkdownStateReport
+    from agentic_docs.md_state import MarkdownStateFinding, MarkdownStateReport
 
 
 def _repo(root: Path, files: dict[str, str]) -> Path:
@@ -38,9 +38,9 @@ def _repo(root: Path, files: dict[str, str]) -> Path:
 
 def _inspect(repo: Path, config: Config) -> MarkdownStateReport:
     try:
-        from docgraph.md_state import inspect_markdown_state
+        from agentic_docs.md_state import inspect_markdown_state
     except ModuleNotFoundError:
-        pytest.fail("docgraph.md_state is missing")
+        pytest.fail("agentic_docs.md_state is missing")
 
     return inspect_markdown_state(repo, config)
 
@@ -185,7 +185,7 @@ def test_filesystem_mode_skips_git_specific_findings(tmp_path: Path) -> None:
 def test_ignored_excluded_and_handoff_markdown_do_not_block(tmp_path: Path) -> None:
     repo = _repo(tmp_path, {"docs/a.md": "# A\n"})
     (repo / "docs" / "ignored.md").write_text(
-        "<!-- docgraph: ignore -->\n# Ignored\n", encoding="utf-8"
+        "<!-- agentic-docs: ignore -->\n# Ignored\n", encoding="utf-8"
     )
     generated = repo / "docs" / "generated" / "out.md"
     generated.parent.mkdir(parents=True)
@@ -246,7 +246,7 @@ def test_report_to_json_runs_without_type_checking_imports(tmp_path: Path) -> No
             "severity": "error",
             "detail": (
                 "tracked in Git but missing from the worktree; "
-                "stage the deletion before docgraph indexes"
+                "stage the deletion before agentic-docs indexes"
             ),
             "blocks_indexing": True,
             "actions": [
@@ -262,7 +262,7 @@ def test_report_to_json_runs_without_type_checking_imports(tmp_path: Path) -> No
 
 
 def test_frozen_report_copies_mutable_constructor_inputs() -> None:
-    from docgraph.md_state import (
+    from agentic_docs.md_state import (
         MarkdownStateAction,
         MarkdownStateFinding,
         MarkdownStateReport,
@@ -308,7 +308,7 @@ def test_frozen_report_copies_mutable_constructor_inputs() -> None:
 
 
 def test_indexing_blocked_envelope_contains_only_blockers() -> None:
-    from docgraph.md_state import (
+    from agentic_docs.md_state import (
         MarkdownStateFinding,
         MarkdownStateReport,
         indexing_blocked_envelope,

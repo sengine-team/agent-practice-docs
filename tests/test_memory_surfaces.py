@@ -15,14 +15,14 @@ import pytest
 from mcp.types import TextContent
 from typer.testing import CliRunner
 
-from docgraph.cli import app
-from docgraph.memory_config import load_memory_config, select_memory_profile
-from docgraph.memory_identity import resolve_memory_repo_identity
-from docgraph.memory_service import memory_service
-from docgraph.memory_state import open_memory_connection
-from docgraph.memory_store import MemoryIndex, MemoryModelIdentity
-from docgraph.server import build_server
-from docgraph.type_defs import is_json_object, is_json_value
+from agentic_docs.cli import app
+from agentic_docs.memory_config import load_memory_config, select_memory_profile
+from agentic_docs.memory_identity import resolve_memory_repo_identity
+from agentic_docs.memory_service import memory_service
+from agentic_docs.memory_state import open_memory_connection
+from agentic_docs.memory_store import MemoryIndex, MemoryModelIdentity
+from agentic_docs.server import build_server
+from agentic_docs.type_defs import is_json_object, is_json_value
 from tests.conftest import make_git_repo
 
 if TYPE_CHECKING:
@@ -30,7 +30,7 @@ if TYPE_CHECKING:
 
     from typer.testing import Result
 
-    from docgraph.type_defs import JsonObject, JsonValue
+    from agentic_docs.type_defs import JsonObject, JsonValue
 
 
 runner = CliRunner()
@@ -95,7 +95,7 @@ def memory_surface(
     for path in (repo_source / "tie-a.md", repo_source / "tie-b.md"):
         os.utime(path, ns=(shared_mtime_ns, shared_mtime_ns))
     (user_source / "user.md").write_text("# User\n\nuser-only reminder beta\n", encoding="utf-8")
-    private_root = Path.home() / f".docgraph-memory-surfaces-{uuid4().hex}"
+    private_root = Path.home() / f".agentic-docs-memory-surfaces-{uuid4().hex}"
     private_root.mkdir(mode=0o700)
     state_root = private_root / "state"
     config = private_root / "memory.toml"
@@ -124,12 +124,13 @@ def memory_surface(
     config.chmod(0o600)
 
     monkeypatch.setattr(
-        "docgraph.memory_service.DefaultMemoryEmbeddingTransport", FakeMemoryEmbeddingTransport
+        "agentic_docs.memory_service.DefaultMemoryEmbeddingTransport", FakeMemoryEmbeddingTransport
     )
     monkeypatch.setattr(
-        "docgraph.memory_retrieval.DefaultMemoryEmbeddingTransport", FakeMemoryEmbeddingTransport
+        "agentic_docs.memory_retrieval.DefaultMemoryEmbeddingTransport",
+        FakeMemoryEmbeddingTransport,
     )
-    monkeypatch.setattr("docgraph.memory_retrieval._now_ns", _fixed_retrieval_now_ns)
+    monkeypatch.setattr("agentic_docs.memory_retrieval._now_ns", _fixed_retrieval_now_ns)
     try:
         yield MemorySurfaceFixture(repo, config, "alice", repo_id)
     finally:
@@ -234,11 +235,11 @@ def test_cli_and_mcp_memory_surfaces_match_scopes_and_envelopes(
 
     mcp = build_server(fixture.repo)
     mcp_reindex = _mcp_json(
-        asyncio.run(mcp.call_tool("docgraph_memory_reindex", _mcp_arguments(fixture)))
+        asyncio.run(mcp.call_tool("agentic_docs_memory_reindex", _mcp_arguments(fixture)))
     )
     assert mcp_reindex == _cli_json("memory", "reindex", *_cli_base(fixture))
     mcp_status = _mcp_json(
-        asyncio.run(mcp.call_tool("docgraph_memory_status", _mcp_arguments(fixture)))
+        asyncio.run(mcp.call_tool("agentic_docs_memory_status", _mcp_arguments(fixture)))
     )
     assert mcp_status == _cli_json("memory", "status", *_cli_base(fixture))
 
@@ -250,7 +251,7 @@ def test_cli_and_mcp_memory_surfaces_match_scopes_and_envelopes(
     mcp_user_search = _mcp_json(
         asyncio.run(
             mcp.call_tool(
-                "docgraph_memory_search",
+                "agentic_docs_memory_search",
                 {**_mcp_arguments(fixture), "query": "user-only", "scope": "user"},
             )
         )
@@ -259,7 +260,7 @@ def test_cli_and_mcp_memory_surfaces_match_scopes_and_envelopes(
     mcp_all_search = _mcp_json(
         asyncio.run(
             mcp.call_tool(
-                "docgraph_memory_search",
+                "agentic_docs_memory_search",
                 {**_mcp_arguments(fixture), "query": "reminder", "scope": "all"},
             )
         )
@@ -279,7 +280,7 @@ def test_cli_and_mcp_memory_surfaces_match_scopes_and_envelopes(
     mcp_show = _mcp_json(
         asyncio.run(
             mcp.call_tool(
-                "docgraph_memory_show",
+                "agentic_docs_memory_show",
                 {**_mcp_arguments(fixture), "entry_id": entry_id},
             )
         )
@@ -381,7 +382,7 @@ def test_memory_surfaces_reject_invalid_scope_without_disclosing_content(
     mcp_result = _mcp_json(
         asyncio.run(
             mcp.call_tool(
-                "docgraph_memory_search",
+                "agentic_docs_memory_search",
                 {**_mcp_arguments(fixture), "query": "repository", "scope": "everywhere"},
             )
         )
@@ -410,7 +411,7 @@ def test_off_repo_user_memory_surfaces_do_not_require_git_identity(
     assert "repo_identity" not in cli_status
     mcp = build_server(off_repo)
     arguments = {**_mcp_arguments(fixture), "repo": str(off_repo)}
-    mcp_status = _mcp_json(asyncio.run(mcp.call_tool("docgraph_memory_status", arguments)))
+    mcp_status = _mcp_json(asyncio.run(mcp.call_tool("agentic_docs_memory_status", arguments)))
     assert mcp_status == cli_status
     cli_reindex = _cli_json("memory", "reindex", *cli_base)
     assert cli_reindex["ok"] is True
@@ -420,12 +421,12 @@ def test_off_repo_user_memory_surfaces_do_not_require_git_identity(
     assert cli_repo["ok"] is False
     assert cli_repo["error"] == "MemoryIdentityError"
 
-    mcp_reindex = _mcp_json(asyncio.run(mcp.call_tool("docgraph_memory_reindex", arguments)))
+    mcp_reindex = _mcp_json(asyncio.run(mcp.call_tool("agentic_docs_memory_reindex", arguments)))
     assert mcp_reindex == _cli_json("memory", "reindex", *cli_base)
     mcp_user = _mcp_json(
         asyncio.run(
             mcp.call_tool(
-                "docgraph_memory_search",
+                "agentic_docs_memory_search",
                 {**arguments, "query": "user-only", "scope": "user"},
             )
         )
@@ -442,8 +443,8 @@ def test_status_does_not_scan_sources_or_load_an_embedding_model(
     def forbidden(*args: object, **kwargs: object) -> object:
         raise AssertionError("status must not scan sources or load a model")
 
-    monkeypatch.setattr("docgraph.memory_store.scan_memory_sources", forbidden)
-    monkeypatch.setattr("docgraph.memory_store.DefaultMemoryEmbeddingTransport", forbidden)
+    monkeypatch.setattr("agentic_docs.memory_store.scan_memory_sources", forbidden)
+    monkeypatch.setattr("agentic_docs.memory_store.DefaultMemoryEmbeddingTransport", forbidden)
     result = memory_service(
         "status",
         repo=fixture.repo,
@@ -458,9 +459,9 @@ def test_profile_and_config_precedence_and_degraded_empty_search(
 ) -> None:
     """Explicit CLI values beat ambient configuration, and empty fallback stays labelled."""
     fixture = memory_surface
-    monkeypatch.setenv("DOCGRAPH_MEMORY_CONFIG", "/not/a/memory-config.toml")
+    monkeypatch.setenv("AGENTIC_DOCS_MEMORY_CONFIG", "/not/a/memory-config.toml")
     _cli_json("memory", "reindex", *_cli_base(fixture))
-    monkeypatch.setenv("DOCGRAPH_MEMORY_PROFILE", fixture.profile)
+    monkeypatch.setenv("AGENTIC_DOCS_MEMORY_PROFILE", fixture.profile)
     env_profile_status = _cli_json(
         "memory", "status", "--repo", str(fixture.repo), "--config", str(fixture.config)
     )
@@ -476,13 +477,13 @@ def test_profile_and_config_precedence_and_degraded_empty_search(
     mcp_degraded = _mcp_json(
         asyncio.run(
             mcp.call_tool(
-                "docgraph_memory_search",
+                "agentic_docs_memory_search",
                 {**_mcp_arguments(fixture), "query": "semantic-unavailable"},
             )
         )
     )
     assert mcp_degraded == degraded_empty
-    monkeypatch.delenv("DOCGRAPH_MEMORY_PROFILE")
+    monkeypatch.delenv("AGENTIC_DOCS_MEMORY_PROFILE")
     missing_profile = _cli_json(
         "memory", "status", "--repo", str(fixture.repo), "--config", str(fixture.config)
     )
@@ -503,7 +504,7 @@ def test_wakeup_is_bounded_cited_deterministic_and_excludes_expired_memory(
     mcp_wakeup = _mcp_json(
         asyncio.run(
             mcp.call_tool(
-                "docgraph_memory_wakeup",
+                "agentic_docs_memory_wakeup",
                 {**_mcp_arguments(fixture), "limit": 8, "max_characters": 650},
             )
         )

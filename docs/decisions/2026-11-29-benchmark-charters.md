@@ -1,6 +1,6 @@
 ---
 Status: active
-Owner: docgraph
+Owner: agentic-docs
 Created: 2026-11-29
 Last verified: 2026-11-29
 Kind: decision
@@ -16,9 +16,9 @@ Level: I1
 - **Level:** I1
 - **Last verified:** 2026-11-29
 - **Audience:** decision-record
-- **Read when:** reviewing Docgraph identity or module ownership.
+- **Read when:** reviewing Agentic Docs identity or module ownership.
 - **Search terms:** branding, compatibility, benchmark charters, refactor
-- **Relates to:** [refactor plan](../plans/2026-11-29-docgraph-refactor.md)
+- **Relates to:** [refactor plan](../plans/2026-11-29-agentic-docs-refactor.md)
 
 ## Context
 

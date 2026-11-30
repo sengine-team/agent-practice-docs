@@ -1,4 +1,4 @@
-"""Exercise ``docgraph writing check`` and its MCP twin through their public output."""
+"""Exercise ``agentic-docs writing check`` and its MCP twin through their public output."""
 
 from __future__ import annotations
 
@@ -11,10 +11,10 @@ import pytest
 from mcp.server.fastmcp.exceptions import ToolError
 from typer.testing import CliRunner
 
-from docgraph.cli import app
-from docgraph.server import build_server
-from docgraph.type_defs import JsonObject, is_object, records
-from docgraph.writing.payload import RULE_NAMES
+from agentic_docs.cli import app
+from agentic_docs.server import build_server
+from agentic_docs.type_defs import JsonObject, is_object, records
+from agentic_docs.writing.payload import RULE_NAMES
 from tests.conftest import json_object, make_git_repo
 
 if TYPE_CHECKING:
@@ -55,7 +55,7 @@ def _check_json(*args: str) -> JsonObject:
 
 def _mcp_check(repo: Path, arguments: dict[str, str]) -> JsonObject:
     raw = asyncio.run(
-        build_server(repo).call_tool("docgraph_writing_check", {"repo": str(repo), **arguments})
+        build_server(repo).call_tool("agentic_docs_writing_check", {"repo": str(repo), **arguments})
     )
     assert isinstance(raw, tuple)
     structured = raw[1]
@@ -75,7 +75,7 @@ def test_check_json_matches_schema(tmp_path: Path) -> None:
     )
     data = _check_json(str(repo / "docs/guide.md"), "--repo", str(repo))
     assert set(data) == _TOP_LEVEL_KEYS
-    assert data["schema"] == "docgraph.writing.check/1"
+    assert data["schema"] == "agentic_docs.writing.check/1"
     assert data["file"] == "docs/guide.md"
     assert data["repo"] == str(repo)
     assert data["source_sha256"] == sha256((repo / "docs/guide.md").read_bytes()).hexdigest()
@@ -300,7 +300,7 @@ def test_mcp_git_repo_must_be_a_repo_relative_directory(tmp_path: Path) -> None:
         with pytest.raises(ToolError) as caught:
             _mcp_check(repo, {**base, "git_repo": bad})
         assert str(tmp_path) not in str(caught.value)
-    assert _mcp_check(repo, {**base, "git_repo": "."})["schema"] == "docgraph.writing.check/1"
+    assert _mcp_check(repo, {**base, "git_repo": "."})["schema"] == "agentic_docs.writing.check/1"
 
 
 def test_mcp_errors_do_not_leak_absolute_paths(tmp_path: Path) -> None:

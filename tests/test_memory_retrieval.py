@@ -10,17 +10,17 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from docgraph.memory_config import MemoryConfig, MemoryProfileConfig, parse_memory_config
-from docgraph.memory_retrieval import MemoryRetrieval, MemoryRetrievalError, MemoryScopeRequest
-from docgraph.memory_sources import MemorySourceDiagnostic, MemorySourceScan
-from docgraph.memory_state import (
+from agentic_docs.memory_config import MemoryConfig, MemoryProfileConfig, parse_memory_config
+from agentic_docs.memory_retrieval import MemoryRetrieval, MemoryRetrievalError, MemoryScopeRequest
+from agentic_docs.memory_sources import MemorySourceDiagnostic, MemorySourceScan
+from agentic_docs.memory_state import (
     MemoryStateBusyError,
     MemoryStatePaths,
     open_memory_connection,
     prepare_memory_state,
     profile_write_lock,
 )
-from docgraph.memory_store import MemoryIndex, MemoryModelIdentity
+from agentic_docs.memory_store import MemoryIndex, MemoryModelIdentity
 
 if TYPE_CHECKING:
     from pytest import MonkeyPatch
@@ -113,7 +113,7 @@ def _allow_temporary_state(_path: Path) -> None:
 
 
 def test_private_state_accepts_a_normal_home_descendant_without_ancestor_monkeypatch() -> None:
-    directory = Path.home() / ".local" / "state" / f"docgraph-memory-test-{uuid.uuid4().hex}"
+    directory = Path.home() / ".local" / "state" / f"agentic-docs-memory-test-{uuid.uuid4().hex}"
     paths = MemoryStatePaths(directory, directory / "index.sqlite", directory / "index.lock")
     try:
         prepare_memory_state(paths)
@@ -127,7 +127,7 @@ def test_private_state_accepts_a_normal_home_descendant_without_ancestor_monkeyp
 def test_readonly_state_uri_escapes_special_path_characters(
     tmp_path: Path, monkeypatch: MonkeyPatch
 ) -> None:
-    from docgraph import memory_state
+    from agentic_docs import memory_state
 
     monkeypatch.setattr(
         memory_state, "_validate_existing_private_ancestors", _allow_temporary_state
@@ -149,7 +149,7 @@ def test_readonly_state_uri_escapes_special_path_characters(
 
 @pytest.fixture
 def index(tmp_path: Path, monkeypatch: MonkeyPatch) -> MemoryIndex:
-    from docgraph import memory_config, memory_state
+    from agentic_docs import memory_config, memory_state
 
     monkeypatch.setattr(memory_config, "_validate_existing_state_ancestors", _allow_temporary_state)
     monkeypatch.setattr(
@@ -198,7 +198,7 @@ def test_show_hides_known_cross_namespace_entry(index: MemoryIndex) -> None:
 def test_absent_index_still_rejects_default_repo_without_identity(
     tmp_path: Path, monkeypatch: MonkeyPatch
 ) -> None:
-    from docgraph import memory_config, memory_state
+    from agentic_docs import memory_config, memory_state
 
     monkeypatch.setattr(memory_config, "_validate_existing_state_ancestors", _allow_temporary_state)
     monkeypatch.setattr(
@@ -214,7 +214,7 @@ def test_absent_index_still_rejects_default_repo_without_identity(
 def test_absent_index_returns_a_degraded_empty_search(
     tmp_path: Path, monkeypatch: MonkeyPatch
 ) -> None:
-    from docgraph import memory_config, memory_state
+    from agentic_docs import memory_config, memory_state
 
     monkeypatch.setattr(memory_config, "_validate_existing_state_ancestors", _allow_temporary_state)
     monkeypatch.setattr(
@@ -252,7 +252,7 @@ def test_schema_incomplete_index_returns_a_degraded_empty_search(index: MemoryIn
 def test_partial_scan_does_not_delete_prior_entries(
     index: MemoryIndex, monkeypatch: MonkeyPatch
 ) -> None:
-    from docgraph import memory_store
+    from agentic_docs import memory_store
 
     first = MemoryRetrieval(index, _FakeEmbedding()).search(
         "near", request=MemoryScopeRequest("user"), current_repo_id=None, limit=1
@@ -452,7 +452,8 @@ def test_rebuilding_deleted_derived_index_preserves_scoped_recall_and_source_mar
     assert all(before_citations)
     assert all(backend == "hybrid" for backend in before_backends)
     assert all(
-        not (source.root / ".docgraph" / "index.db").exists() for source in index.profile.sources
+        not (source.root / ".agentic-docs" / "index.db").exists()
+        for source in index.profile.sources
     )
 
     archived_database = tmp_path / "archived-derived-memory-index.sqlite"
@@ -496,7 +497,8 @@ def test_rebuilding_deleted_derived_index_preserves_scoped_recall_and_source_mar
     assert tuple(result.report.backend for result in after) == before_backends
     assert {path: path.read_bytes() for path in source_files} == source_bytes
     assert all(
-        not (source.root / ".docgraph" / "index.db").exists() for source in rebuilt.profile.sources
+        not (source.root / ".agentic-docs" / "index.db").exists()
+        for source in rebuilt.profile.sources
     )
 
 
@@ -522,7 +524,7 @@ def test_rebound_source_id_does_not_expose_old_namespace_entries(index: MemoryIn
 def test_rebound_source_keeps_prior_binding_until_a_complete_replacement_scan(
     index: MemoryIndex, monkeypatch: MonkeyPatch
 ) -> None:
-    from docgraph import memory_store
+    from agentic_docs import memory_store
 
     old_source = index.profile.sources[0]
     old_binding = memory_store.source_binding(old_source)
@@ -616,7 +618,7 @@ def test_rebound_source_keeps_prior_binding_until_a_complete_replacement_scan(
 def test_busy_writer_returns_before_scanning_sources(
     index: MemoryIndex, monkeypatch: MonkeyPatch
 ) -> None:
-    from docgraph import memory_store
+    from agentic_docs import memory_store
 
     @contextmanager
     def immediate_lock(paths: MemoryStatePaths):

@@ -20,7 +20,7 @@ Level: I1
 - **Read when:** implementing or validating bounded MCP search.
 - **Search terms:** MCP search, deadline, cancellation, event loop, lexical fallback
 - **Relates to:** [Read surface](../architecture/read-surface.md)
-- **Evidence:** `src/docgraph/server.py`, `src/docgraph/hybrid.py`, `src/docgraph/embed_daemon.py`
+- **Evidence:** `src/agentic_docs/server.py`, `src/agentic_docs/hybrid.py`, `src/agentic_docs/embed_daemon.py`
 
 ## Goal
 
@@ -72,9 +72,9 @@ An in-process model call may not stop immediately when its caller cancels. Keep 
 ## Task 1 — Bound search without blocking MCP
 
 **Files:**
-- Modify: `src/docgraph/server.py` and the deadline boundaries it calls in the embedding and indexing modules.
-- Add: `src/docgraph/search_budget.py` and `src/docgraph/sqlite_budget.py` with dedicated tests.
-- Modify: `src/docgraph/backend.py` and `src/docgraph/db_health.py` to respect SQLite wait budgets.
+- Modify: `src/agentic_docs/server.py` and the deadline boundaries it calls in the embedding and indexing modules.
+- Add: `src/agentic_docs/search_budget.py` and `src/agentic_docs/sqlite_budget.py` with dedicated tests.
+- Modify: `src/agentic_docs/backend.py` and `src/agentic_docs/db_health.py` to respect SQLite wait budgets.
 - Add or extend: scoped MCP, embedding, and indexing tests.
 
 **Interfaces:**
@@ -100,7 +100,7 @@ An in-process model call may not stop immediately when its caller cancels. Keep 
 **Steps:**
 - [x] Run the complete test suite with fixture locations suited to its existing path assumptions.
 - [x] Verify healthy hybrid search and slow-daemon behavior through fresh MCP processes.
-- [x] Run the final docgraph integrity check and leave the patch reviewable.
+- [x] Run the final agentic-docs integrity check and leave the patch reviewable.
 
 ## Fresh MCP probe results
 

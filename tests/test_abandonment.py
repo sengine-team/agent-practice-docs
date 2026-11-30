@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from datetime import date
 
-from docgraph.abandonment import AbandonmentMetric, compute_abandonment, subject_pathspec
-from docgraph.config import AbandonmentConfig
+from agentic_docs.abandonment import AbandonmentMetric, compute_abandonment, subject_pathspec
+from agentic_docs.config import AbandonmentConfig
 
 
 def _m(

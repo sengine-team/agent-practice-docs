@@ -3,7 +3,7 @@ set -euo pipefail
 
 marketplace="$(cd "$(dirname "${BASH_SOURCE[0]}")/../marketplace" && pwd -P)"
 plugin="$marketplace/plugins/writing-docs"
-selector=writing-docs@docgraph-writing
+selector=writing-docs@agentic-docs-writing
 
 usage() {
   echo 'Usage: ./install.sh writing-docs --host claude|codex|grok|agy'

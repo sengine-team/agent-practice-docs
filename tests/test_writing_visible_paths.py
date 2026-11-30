@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 import pytest
 from typer.testing import CliRunner
 
-from docgraph.cli import app
+from agentic_docs.cli import app
 from tests.conftest import json_object, make_git_repo
 
 if TYPE_CHECKING:
@@ -24,7 +24,7 @@ def visible(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (tmp_path / "visible").mkdir()
     repo = make_git_repo(tmp_path / "visible", {"doc.md": _TEXT})
     monkeypatch.chdir(repo)
-    monkeypatch.setenv("DOCGRAPH_VISIBLE_ROOTS", str(repo))
+    monkeypatch.setenv("AGENTIC_DOCS_VISIBLE_ROOTS", str(repo))
     return repo
 
 
@@ -56,7 +56,7 @@ def test_invisible_paths_are_rejected(visible: Path, args: tuple[str, ...], labe
 
     assert result.exit_code == 2, result.output
     assert label in result.stderr
-    assert "outside what this docgraph can see" in result.stderr
+    assert "outside what this agentic-docs can see" in result.stderr
     assert str(visible) in result.stderr
     assert sorted(p.name for p in hidden.iterdir()) == ["doc.md"]
     assert not (visible / "session").exists()
@@ -97,7 +97,7 @@ def test_visible_paths_keep_their_resolution(
 def test_verify_rejects_invisible_recorded_source_before_writes(
     visible: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.delenv("DOCGRAPH_VISIBLE_ROOTS")
+    monkeypatch.delenv("AGENTIC_DOCS_VISIBLE_ROOTS")
     source = visible.parent / "off-repo.md"
     source.write_text(_TEXT)
     session = visible / "session"
@@ -109,7 +109,7 @@ def test_verify_rejects_invisible_recorded_source_before_writes(
     prior = session / "verification.json"
     prior.write_text("prior result")
     before = {path.name: path.read_bytes() for path in session.iterdir()}
-    monkeypatch.setenv("DOCGRAPH_VISIBLE_ROOTS", str(visible))
+    monkeypatch.setenv("AGENTIC_DOCS_VISIBLE_ROOTS", str(visible))
 
     verify = runner.invoke(
         app,
@@ -132,7 +132,7 @@ def test_verify_rejects_invisible_recorded_source_before_writes(
 def test_unmanaged_prepare_can_write_outside_workspace(
     visible: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.delenv("DOCGRAPH_VISIBLE_ROOTS")
+    monkeypatch.delenv("AGENTIC_DOCS_VISIBLE_ROOTS")
     result = runner.invoke(
         app, ["writing", "prepare", "doc.md", "--session", "../off-repo/session"]
     )
@@ -143,7 +143,7 @@ def test_unmanaged_prepare_can_write_outside_workspace(
 def test_managed_relative_destination_uses_the_callers_directory(
     visible: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("DOCGRAPH_HOST_CWD", str(visible.parent))
+    monkeypatch.setenv("AGENTIC_DOCS_HOST_CWD", str(visible.parent))
     result = runner.invoke(
         app, ["writing", "prepare", str(visible / "doc.md"), "--session", "session"]
     )

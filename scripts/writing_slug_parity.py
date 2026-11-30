@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Print each heading where the checker's slug and docgraph's slug differ.
+"""Print each heading where the checker's slug and agentic-docs's slug differ.
 
 The writing engine freezes linked headings by the checker's slug rule, which
-slugs a heading's rendered text. docgraph's parser slugs the raw heading
+slugs a heading's rendered text. agentic-docs's parser slugs the raw heading
 source. This script runs both rules over every Markdown file Git lists in a
 repo and prints one line per difference:
 
-    path:line<TAB>checker-slug<TAB>docgraph-slug
+    path:line<TAB>checker-slug<TAB>agentic-docs-slug
 
 A heading that only one rule sees prints ``-`` for the other slug. A file the
 checker cannot parse prints ``path<TAB>unreadable<TAB>reason``.
@@ -22,8 +22,8 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from docgraph.parse import parse_markdown
-from docgraph.writing.inbound import heading_slugs
+from agentic_docs.parse import parse_markdown
+from agentic_docs.writing.inbound import heading_slugs
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -45,10 +45,10 @@ def differences(path: str, data: bytes) -> list[str]:
     """Return the difference lines for one file's bytes."""
     checker = {line: slug for slug, line in heading_slugs(data).items()}
     text = data.decode("utf-8", "surrogateescape")
-    docgraph = {heading.line: heading.slug for heading in parse_markdown(text).headings}
+    agentic_docs = {heading.line: heading.slug for heading in parse_markdown(text).headings}
     rows: list[str] = []
-    for line in sorted(checker.keys() | docgraph.keys()):
-        ours, theirs = checker.get(line, "-"), docgraph.get(line, "-")
+    for line in sorted(checker.keys() | agentic_docs.keys()):
+        ours, theirs = checker.get(line, "-"), agentic_docs.get(line, "-")
         if ours != theirs:
             rows.append(f"{path}:{line}\t{ours}\t{theirs}")
     return rows

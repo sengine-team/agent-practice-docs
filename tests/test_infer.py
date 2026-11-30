@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from docgraph.config import Config
-from docgraph.infer import infer_attrs
+from agentic_docs.config import Config
+from agentic_docs.infer import infer_attrs
 
 
 def test_infer_from_path():

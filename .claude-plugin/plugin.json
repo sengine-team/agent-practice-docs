@@ -1,19 +1,19 @@
 {
-  "name": "docgraph",
-  "version": "0.13.0",
+  "name": "agentic-docs",
+  "version": "0.14.0",
   "description": "Agentic Docs searches and governs repository Markdown through a CLI, MCP server, and workflow skills.",
   "author": {
     "name": "sengine-team",
     "url": "https://github.com/sengine-team"
   },
   "mcpServers": {
-    "docgraph": {
+    "agentic-docs": {
       "command": "uvx",
       "args": [
         "--python",
         "3.13",
         "--from",
-        "agentic-docs[semantic] @ git+https://github.com/sengine-team/agentic-docs@v0.13.0",
+        "agentic-docs[semantic] @ git+https://github.com/sengine-team/agentic-docs@v0.14.0",
         "agentic-docs",
         "mcp"
       ],

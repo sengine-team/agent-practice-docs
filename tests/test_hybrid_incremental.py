@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from docgraph.config import Config
+from agentic_docs.config import Config
 
 
 def _git(root: Path, *a: str) -> None:
@@ -29,13 +29,13 @@ def _make_repo(tmp_path: Path) -> Path:
 
 def test_build_index_selects_hybrid_when_available(tmp_path: Path) -> None:
     """build_index must return an Index whose backend is HybridBackend when semantic is installed."""
-    from docgraph.embed import is_available
+    from agentic_docs.embed import is_available
 
     if not is_available():
         pytest.skip("semantic extra not installed")
 
-    from docgraph.hybrid import HybridBackend
-    from docgraph.indexer import build_index
+    from agentic_docs.hybrid import HybridBackend
+    from agentic_docs.indexer import build_index
 
     repo = _make_repo(tmp_path)
     idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
@@ -45,12 +45,12 @@ def test_build_index_selects_hybrid_when_available(tmp_path: Path) -> None:
 
 
 def test_required_semantic_build_uses_hybrid_when_requested(tmp_path: Path) -> None:
-    if os.environ.get("DOCGRAPH_REQUIRE_SEMANTIC") != "1":
-        pytest.skip("DOCGRAPH_REQUIRE_SEMANTIC is not set")
+    if os.environ.get("AGENTIC_DOCS_REQUIRE_SEMANTIC") != "1":
+        pytest.skip("AGENTIC_DOCS_REQUIRE_SEMANTIC is not set")
 
-    from docgraph.embed import is_available
-    from docgraph.hybrid import HybridBackend
-    from docgraph.indexer import build_index
+    from agentic_docs.embed import is_available
+    from agentic_docs.hybrid import HybridBackend
+    from agentic_docs.indexer import build_index
 
     # load=True so the assertion is deterministic in isolation: is_available()
     # without a load only reflects the lazy per-process flag, which makes this
@@ -67,15 +67,15 @@ def test_build_index_selects_fts_when_semantic_unavailable(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """build_index falls back to SqliteFtsBackend when semantic availability is false."""
-    from docgraph import embed
+    from agentic_docs import embed
 
     def unavailable(*, load: bool = False) -> bool:
         return False
 
     monkeypatch.setattr(embed, "is_available", unavailable)
 
-    from docgraph.backend import SqliteFtsBackend
-    from docgraph.indexer import build_index
+    from agentic_docs.backend import SqliteFtsBackend
+    from agentic_docs.indexer import build_index
 
     repo = _make_repo(tmp_path)
     idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
@@ -87,9 +87,9 @@ def test_build_index_selects_fts_when_semantic_unavailable(
 def test_build_index_falls_back_when_hybrid_backend_unavailable(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from docgraph import embed
-    from docgraph.backend import SqliteFtsBackend
-    from docgraph.indexer import build_index
+    from agentic_docs import embed
+    from agentic_docs.backend import SqliteFtsBackend
+    from agentic_docs.indexer import build_index
 
     def available(*, load: bool = False) -> bool:
         return True
@@ -108,9 +108,9 @@ def test_build_index_falls_back_when_hybrid_backend_unavailable(
 def test_build_index_falls_back_when_hybrid_indexing_fails(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from docgraph import embed
-    from docgraph.backend import SqliteFtsBackend
-    from docgraph.indexer import build_index
+    from agentic_docs import embed
+    from agentic_docs.backend import SqliteFtsBackend
+    from agentic_docs.indexer import build_index
 
     class FailingHybridBackend:
         def __init__(self, db_path: Path) -> None:
@@ -124,7 +124,7 @@ def test_build_index_falls_back_when_hybrid_indexing_fails(
         ) -> list[tuple[str, float]]:
             return []
 
-    import docgraph.hybrid as hybrid
+    import agentic_docs.hybrid as hybrid
 
     def available(*, load: bool = False) -> bool:
         return True
@@ -142,13 +142,13 @@ def test_build_index_falls_back_when_hybrid_indexing_fails(
 
 def test_search_docs_filters_apply_on_hybrid_results(tmp_path: Path) -> None:
     """search_docs lifecycle/kind/level filters still work on top of hybrid results."""
-    from docgraph.embed import is_available
+    from agentic_docs.embed import is_available
 
     if not is_available():
         pytest.skip("semantic extra not installed")
 
-    from docgraph.indexer import build_index
-    from docgraph.search import search_docs
+    from agentic_docs.indexer import build_index
+    from agentic_docs.search import search_docs
 
     _git(tmp_path, "init")
     d = tmp_path / "docs"
@@ -172,14 +172,14 @@ def test_search_docs_filters_apply_on_hybrid_results(tmp_path: Path) -> None:
 
 def test_incremental_reindex_only_reembeds_changed_chunks(tmp_path: Path) -> None:
     """On second build_index with same db_path, only changed chunks are re-embedded."""
-    from docgraph.embed import is_available
+    from agentic_docs.embed import is_available
 
     if not is_available():
         pytest.skip("semantic extra not installed")
 
     import sqlite3
 
-    from docgraph.indexer import build_index
+    from agentic_docs.indexer import build_index
 
     repo = _make_repo(tmp_path)
     db_path = tmp_path / "idx.db"
@@ -225,14 +225,14 @@ def test_incremental_reindex_only_reembeds_changed_chunks(tmp_path: Path) -> Non
 
 def test_incremental_reindex_purges_removed_heading_chunks(tmp_path: Path) -> None:
     """Removing a heading in a doc must purge the old section's chunk from chunk_meta/chunks_vec."""
-    from docgraph.embed import is_available
+    from agentic_docs.embed import is_available
 
     if not is_available():
         pytest.skip("semantic extra not installed")
 
     import sqlite3
 
-    from docgraph.indexer import build_index
+    from agentic_docs.indexer import build_index
 
     repo = _make_repo(tmp_path)
     # Overwrite a.md with two headings

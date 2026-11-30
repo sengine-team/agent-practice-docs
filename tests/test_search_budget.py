@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from docgraph.search_budget import (
+from agentic_docs.search_budget import (
     SearchBudget,
     SearchDeadlineExceeded,
     check,

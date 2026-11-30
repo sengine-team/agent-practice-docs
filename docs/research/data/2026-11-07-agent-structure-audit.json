@@ -1,8 +1,8 @@
 {
   "date": "2026-11-07",
   "scope": [
-    "/mnt/work/projects/*/docgraph.toml",
-    "/mnt/work/projects/pdomain/*/docgraph.toml"
+    "/mnt/work/projects/*/agentic-docs.toml",
+    "/mnt/work/projects/pdomain/*/agentic-docs.toml"
   ],
   "recursive": false,
   "roots": [
@@ -22,19 +22,19 @@
       "repo": "/mnt/work/projects/basement-git-server",
       "AGENTS.md": "regular-file-unreviewed",
       "CLAUDE.md": "symlink:AGENTS.md",
-      "CODEX.md": "exact-docgraph-stub"
+      "CODEX.md": "exact-agentic-docs-stub"
     },
     {
       "repo": "/mnt/work/projects/book-processor",
       "AGENTS.md": "regular-file-unreviewed",
       "CLAUDE.md": "regular-file-unreviewed",
-      "CODEX.md": "exact-docgraph-stub"
+      "CODEX.md": "exact-agentic-docs-stub"
     },
     {
       "repo": "/mnt/work/projects/book-workbench",
       "AGENTS.md": "regular-file-unreviewed",
       "CLAUDE.md": "symlink:AGENTS.md",
-      "CODEX.md": "exact-docgraph-stub"
+      "CODEX.md": "exact-agentic-docs-stub"
     },
     {
       "repo": "/mnt/work/projects/character-style-lab",
@@ -70,10 +70,10 @@
       "repo": "/mnt/work/projects/disc-to-jellyfin",
       "AGENTS.md": "regular-file-unreviewed",
       "CLAUDE.md": "symlink:AGENTS.md",
-      "CODEX.md": "exact-docgraph-stub"
+      "CODEX.md": "exact-agentic-docs-stub"
     },
     {
-      "repo": "/mnt/work/projects/docgraph-mcp",
+      "repo": "/mnt/work/projects/agentic-docs",
       "AGENTS.md": "absent",
       "CLAUDE.md": "absent",
       "CODEX.md": "absent"
@@ -94,13 +94,13 @@
       "repo": "/mnt/work/projects/gmail-cli",
       "AGENTS.md": "regular-file-unreviewed",
       "CLAUDE.md": "symlink:AGENTS.md",
-      "CODEX.md": "exact-docgraph-stub"
+      "CODEX.md": "exact-agentic-docs-stub"
     },
     {
       "repo": "/mnt/work/projects/gpu-task-coordinator",
       "AGENTS.md": "regular-file-unreviewed",
       "CLAUDE.md": "symlink:AGENTS.md",
-      "CODEX.md": "exact-docgraph-stub"
+      "CODEX.md": "exact-agentic-docs-stub"
     },
     {
       "repo": "/mnt/work/projects/host-python-tools",
@@ -298,7 +298,7 @@
       "repo": "/mnt/work/projects/prose-metrics",
       "AGENTS.md": "regular-file-unreviewed",
       "CLAUDE.md": "symlink:AGENTS.md",
-      "CODEX.md": "exact-docgraph-stub"
+      "CODEX.md": "exact-agentic-docs-stub"
     },
     {
       "repo": "/mnt/work/projects/protonmail-cli",

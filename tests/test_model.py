@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from docgraph.model import Edge, EdgeKind, Kind, Level, Node, Provenance, Status
+from agentic_docs.model import Edge, EdgeKind, Kind, Level, Node, Provenance, Status
 
 
 def test_kind_includes_issue_and_decision() -> None:

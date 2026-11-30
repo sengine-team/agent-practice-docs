@@ -1,6 +1,6 @@
 ---
 Status: active
-Owner: docgraph
+Owner: agentic-docs
 Created: 2026-06-26
 Last verified: 2026-10-16
 Kind: process
@@ -24,8 +24,8 @@ Level: I1
 
 `docs/issues/` holds **governed, evidence-bearing issue reports** — bugs, silent
 failures, regressions, and investigations that need a durable, citable record
-(not a throwaway chat summary). Each report is a docgraph node so it is
-retrievable (`docgraph_search`), linkable from specs/plans/context, and carried in
+(not a throwaway chat summary). Each report is an agentic-docs node so it is
+retrievable (`agentic_docs_search`), linkable from specs/plans/context, and carried in
 the repo rather than in per-machine harness memory.
 
 For requested capabilities that are not defects, use the sibling
@@ -33,8 +33,8 @@ For requested capabilities that are not defects, use the sibling
 requests still use `Kind: issue`, but their template centers user need,
 acceptance criteria, constraints, and handoff into a spec or plan.
 
-This is a **repo-agnostic convention**: it does not depend on docgraph itself and
-can be copied into any docgraph-governed repo (e.g. `agentic-docs-maintainer`). The
+This is a **repo-agnostic convention**: it does not depend on agentic-docs itself and
+can be copied into any agentic-docs-governed repo (e.g. `agentic-docs-maintainer`). The
 `TEMPLATE.md` in this folder is the example to copy.
 
 ## Convention
@@ -47,7 +47,7 @@ can be copied into any docgraph-governed repo (e.g. `agentic-docs-maintainer`). 
   - `Kind: issue`
   - `Level:` informational scope — `I1` repo-wide, `I2` narrow/local.
   - `Status:` governed lifecycle, **not** the issue's open/closed state (see below).
-- **Issue state vs governed status:** the docgraph lifecycle is
+- **Issue state vs governed status:** the agentic-docs lifecycle is
   `draft → active → implemented → retired`. Express the *issue's* resolution state
   as a separate **`Resolution:`** line in the Agent Index (`Open` / `Resolved` /
   `Won't fix` / `Duplicate`) and a final `## Resolution` section. Map the governed
@@ -59,8 +59,8 @@ can be copied into any docgraph-governed repo (e.g. `agentic-docs-maintainer`). 
   default an **Open issues** bullet in [`../context/intent-map.md`](../context/intent-map.md),
   or a Risk in [`../context/current-state.md`](../context/current-state.md). This
   `README` links the live issues below, which also satisfies the no-orphan rule.
-- **Stage + reindex:** Stage the authored patch. Then run `docgraph reindex` and
-  `docgraph check --strict` in the same turn. A new `dangling` blocks completion.
+- **Stage + reindex:** Stage the authored patch. Then run `agentic-docs reindex` and
+  `agentic-docs check --strict` in the same turn. A new `dangling` blocks completion.
   Git mode includes unignored, untracked docs by default. When `index_untracked = false`,
   a new doc must be staged before discovery. Staging remains the authoring rule.
 
@@ -79,7 +79,7 @@ can scope the fix without re-deriving it. See `TEMPLATE.md` (in this folder).
 These reports remain open until their own acceptance and deployment requirements are proved.
 A source repair does not establish that an installed consumer loaded the new behavior.
 
-- [2026-11-25 — the installed docgraph loses writing sessions outside `/mnt/work`](2026-11-25-sandboxed-prepare-loses-sessions-outside-mnt-work.md)
+- [2026-11-25 — the installed agentic-docs loses writing sessions outside `/mnt/work`](2026-11-25-sandboxed-prepare-loses-sessions-outside-mnt-work.md)
   (`active` / **Open**, High) — `writing prepare` exits 0 for a session folder the sandbox throws away.
 - [2026-11-24 — the parser slugs raw heading source](2026-11-24-parser-slugs-raw-heading-source.md)
   (`active` / **Open**, Medium) — links to headings that hold links or emphasis resolve wrongly.
@@ -87,12 +87,12 @@ A source repair does not establish that an installed consumer loaded the new beh
   (`active` / **Open**, Medium) — broken `<a href>` links go unreported and encoded fragments fail.
 - [2026-11-24 — self-links produce no edge](2026-11-24-self-links-produce-no-edge.md)
   (`active` / **Open**, Low) — a broken same-document link is never reported.
-- [2026-10-12 — local-desktop docgraph setup](2026-10-12-local-desktop-docgraph-setup.md)
+- [2026-10-12 — local-desktop agentic-docs setup](2026-10-12-local-desktop-agentic-docs-setup.md)
   (`active` / **Open**, Medium) — Household ranked-search diagnosis, remaining consumer checks,
   and new-release rollout remain open. Fresh installed Claude plugin discovery and hybrid fixture
   retrieval passed. The duplicate standalone binding was removed after verification. The sibling-link
   policy is decided. Installed parser and opener acceptance remain separate.
-- [2026-08-29 — Codex agents miss deferred docgraph tools, and worktree semantic indexing never
+- [2026-08-29 — Codex agents miss deferred agentic-docs tools, and worktree semantic indexing never
   commits a vector](2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md)
   (`active` / **Open**, High) — Version 0.10.0 shipped the discovery, busy-response, grouped
   vector-commit, and search-envelope changes. Original fresh-session and fresh-worktree acceptance
@@ -119,11 +119,11 @@ stays in git history. That is why these entries carry no link.
 
 - **2026-08-13 — Append-only decisions guidance contradicted the `decision` kind**
   (Resolved, Medium) — all four defects fixed across `5ee0c8b`, `d3f9d85` and
-  `b87b5b9`. `context-curator`, the scaffolded stub, this repo's `DOCGRAPH.md`
+  `b87b5b9`. `context-curator`, the scaffolded stub, this repo's `AGENTIC-DOCS.md`
   and `doc-retirer` all describe supersession instead of forbidding any edit, and
   `_APPEND_ONLY_CONTEXT_DOCS` is renamed. The single-file log is not legacy: both
   mechanisms stay and supersession is what promotes an entry into
-  `docs/decisions/`. `docgraph new` now scaffolds `decision` and `issue`.
+  `docs/decisions/`. `agentic-docs new` now scaffolds `decision` and `issue`.
 - **2026-07-01 — doc-retirer apply corrupted spliced lines and half-flipped
   status** (Resolved, Medium) — keep-in-place retirement apply corrupted a
   retained doc's Agent Index via stale byte offsets, flipped status in the Agent
@@ -137,20 +137,20 @@ stays in git history. That is why these entries carry no link.
   and `_resolve_doc_link` uses `is_file()` so a directory no longer resolves.
   Fixed in `09fa7d8`; described in
   [governance & lifecycle engines](../architecture/lifecycle-engines.md).
-- **2026-06-27 — `using-docgraph` had no fallback when `DOCGRAPH.md` is absent**
-  (Resolved, Medium) — the skill now degrades to `docgraph.toml` plus the
+- **2026-06-27 — `using-agentic-docs` had no fallback when `AGENTIC-DOCS.md` is absent**
+  (Resolved, Medium) — the skill now degrades to `agentic-docs.toml` plus the
   delegating host file, and to this README and `TEMPLATE.md` for authoring shape.
-  Fixed in `5ee0c8b`. The issue's claim that this repo has no root `DOCGRAPH.md`
+  Fixed in `5ee0c8b`. The issue's claim that this repo has no root `AGENTIC-DOCS.md`
   was false.
-- **2026-06-27 — `docgraph check` rebuilt the whole index every CLI run**
+- **2026-06-27 — `agentic-docs check` rebuilt the whole index every CLI run**
   (Resolved, Medium) — roughly 7–8s of fixed cost per run plus a large advisory
   baseline slowed orchestrated review loops. Resolved 2026-06-30 by
   reference-scan gating and the incremental parse-cache build, described in
   [discovery & indexing](../architecture/discovery-indexing.md)
-  § Check performance; the orchestrator guidance is in `DOCGRAPH.md`.
+  § Check performance; the orchestrator guidance is in `AGENTIC-DOCS.md`.
 - **2026-06-26 — Semantic search silently fell back to lexical** (Resolved, High)
   — the root cause was empty-chunk embedding poisoning vector KNN, not a lexical
-  fallback, masked by a blind and destructive `docgraph_status`. Fixed in
+  fallback, masked by a blind and destructive `agentic_docs_status`. Fixed in
   `chunk.py` (`12cde98`) plus the diagnosability changes, shipped in v0.5.4 and
   described in
   [retrieval & semantic stack](../architecture/retrieval-semantic.md).

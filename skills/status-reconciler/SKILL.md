@@ -1,22 +1,22 @@
 ---
 name: status-reconciler
-description: Use to resolve docgraph field_conflict findings — a doc whose frontmatter and Agent Index disagree on status (or kind/level/last_verified). Adjudicates the authoritative status from evidence and writes it to both sources behind a human gate. Routes non-status conflicts to needs-owner-decision.
+description: Use to resolve agentic-docs field_conflict findings — a doc whose frontmatter and Agent Index disagree on status (or kind/level/last_verified). Adjudicates the authoritative status from evidence and writes it to both sources behind a human gate. Routes non-status conflicts to needs-owner-decision.
 ---
 
 # status-reconciler
 
-Use when `docgraph check` / `index_health` report `field_conflict` findings, or a
+Use when `agentic-docs check` / `index_health` report `field_conflict` findings, or a
 lifecycle candidate is flagged "status conflict — reconcile before acting".
 
 ## Preconditions
 
 1. Isolated worktree for any write. `git status --porcelain` must be clean;
    refuse to modify dirty files not created by this task.
-2. Read `DOCGRAPH.md`, the target doc, and its evidence. Consult
+2. Read `AGENTIC-DOCS.md`, the target doc, and its evidence. Consult
    `docs/process/spec-lifecycle.md` for lifecycle policy and
    `docs/process/context-curation.md` for authored context updates.
-3. Call the `docgraph_check` / `docgraph_index_health` MCP tools as the source of
-   truth for conflicts (CLI fallback: `docgraph check` / `index_health`) — never
+3. Call the `agentic_docs_check` / `agentic_docs_index_health` MCP tools as the source of
+   truth for conflicts (CLI fallback: `agentic-docs check` / `index_health`) — never
    hand-list them.
 
 ## Scope
@@ -37,7 +37,7 @@ lifecycle candidate is flagged "status conflict — reconcile before acting".
    `null` whenever the signals conflict or are silent.
 3. Emit a proposal manifest (per doc: both declared values, proposed value,
    evidence). **Write nothing until a human approves** — the post-write
-   `docgraph check` is green by construction and is NOT the correctness gate.
+   `agentic-docs check` is green by construction and is NOT the correctness gate.
 4. On approval, write the resolved value to BOTH the YAML frontmatter line and the
    Agent Index `- **Status:**` bullet at the parser-identified positions (assert
    exactly one match outside fenced blocks; verify it round-trips through

@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from docgraph.config import Config
-from docgraph.writing.inbound import LinkedHeading
-from docgraph.writing.standard import FrozenRegion, compute_frozen_regions
+from agentic_docs.config import Config
+from agentic_docs.writing.inbound import LinkedHeading
+from agentic_docs.writing.standard import FrozenRegion, compute_frozen_regions
 
 _FRONTMATTER_AND_INDEX = """\
 ---

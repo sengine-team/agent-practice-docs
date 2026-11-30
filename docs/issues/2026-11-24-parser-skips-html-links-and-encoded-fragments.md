@@ -1,6 +1,6 @@
 ---
 Status: active
-Owner: docgraph
+Owner: agentic-docs
 Created: 2026-11-24
 Last verified: 2026-11-24
 Kind: issue
@@ -17,7 +17,7 @@ Level: I1
 - **Last verified:** 2026-11-24
 - **Resolution:** Open
 - **Severity:** Medium — broken HTML links go unreported, and valid encoded links fail
-- **Affected version:** docgraph 0.11.x on branch `writing-engine` (commit `cb95864`)
+- **Affected version:** agentic-docs 0.11.x on branch `writing-engine` (commit `cb95864`)
 - **Read when:** a link written as `<a href>` is never checked, a link with `%`-escapes in its
   fragment is reported as `dangling`, or a reference source gives an "unresolved backlink
   fragment" issue for a fragment that has `%` in the link.
@@ -36,15 +36,15 @@ narrower gap affects reference sources: the reference extractor cuts a fragment 
 ## Impact
 
 - A broken HTML link is never reported.
-- A valid link with an encoded fragment fails `docgraph check --strict`.
+- A valid link with an encoded fragment fails `agentic-docs check --strict`.
 - For reference sources, the false failure appears in the writing engine, as a coverage issue
-  on `docgraph writing check`. The heading is still frozen. Only the `coverage` field drops to
+  on `agentic-docs writing check`. The heading is still frozen. Only the `coverage` field drops to
   `partial` and an issue is listed.
 
 ## Environment / versions
 
 ```
-docgraph 0.11.x, dev build (uv run docgraph), branch writing-engine at cb95864
+agentic-docs 0.11.x, dev build (uv run agentic-docs), branch writing-engine at cb95864
 Scratch git repos, each with documents under docs/ that have frontmatter and an Agent Index
 ```
 
@@ -74,7 +74,7 @@ Last verified: 2026-11-24
 ```
 
 ```text
-$ uv run docgraph check
+$ uv run agentic-docs check
 ADVISORY orphan docs/b.md no inbound links
 ```
 
@@ -104,33 +104,33 @@ Last verified: 2026-11-24
 ```
 
 ```text
-$ uv run docgraph check
+$ uv run agentic-docs check
 ERROR dangling docs/b.md -> a.md
 ADVISORY orphan docs/b.md no inbound links
 ```
 
 The error is for line 15.
-The link is valid on GitHub, which decodes the fragment before matching. docgraph compares
+The link is valid on GitHub, which decodes the fragment before matching. agentic-docs compares
 the fragment as written.
 
 ### 3. A reference source is cut at `%`
 
 `docs/a.md` has the heading `## Café`. `src/x.py` holds `# see [x](docs/a.md#caf%C3%A9)`.
-`docgraph.toml` sets `reference_include = ["src/**"]`. The commands run from the repo root.
+`agentic-docs.toml` sets `reference_include = ["src/**"]`. The commands run from the repo root.
 
 ```text
 $ uv run python -c "
 from pathlib import Path
-from docgraph.references import scan_reference_source
+from agentic_docs.references import scan_reference_source
 for m in scan_reference_source(Path('.'), 'src/x.py'): print(m.raw_target, m.anchor)"
 docs/a.md#caf%C3%A9 caf%C3%A9      # from the Markdown-link pattern
 docs/a.md#caf caf                  # from the bare-path pattern
-$ uv run docgraph writing check docs/a.md --format json
+$ uv run agentic-docs writing check docs/a.md --format json
 coverage: partial
 coverage_issues: ['src/x.py: unresolved backlink fragment #caf.']
 ```
 
-The bare-path pattern `[\w./\-]+\.md(?:#[\w./\-]+)?` in `src/docgraph/references.py` stops at
+The bare-path pattern `[\w./\-]+\.md(?:#[\w./\-]+)?` in `src/agentic_docs/references.py` stops at
 `%`, so it yields the fragment `caf`. The writing engine decodes the correct mention and also
 receives the cut one, and the cut one names no heading.
 
@@ -153,7 +153,7 @@ receives the cut one, and the cut one names no heading.
 
 1. Add parser tests for an HTML link and for a percent-encoded fragment.
 2. Fix the reference regex and add the `Café` example above as a test.
-3. Run `docgraph check --strict` on this repo and review any new `dangling` findings, since
+3. Run `agentic-docs check --strict` on this repo and review any new `dangling` findings, since
    HTML links that are broken today will start to report.
 
 ## What is NOT broken (to scope the fix)

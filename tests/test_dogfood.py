@@ -2,7 +2,7 @@ from pathlib import Path
 
 from typer.testing import CliRunner
 
-from docgraph.cli import app
+from agentic_docs.cli import app
 
 runner = CliRunner()
 

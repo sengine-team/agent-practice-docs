@@ -3,9 +3,9 @@
   "server_pid": 3173369,
   "server_session": 89778,
   "command": [
-    "/mnt/work/projects/docgraph-mcp/.docgraph/model-trial-tools/llama.cpp/build-cuda/bin/llama-server",
+    "/mnt/work/projects/agentic-docs/.agentic-docs/model-trial-tools/llama.cpp/build-cuda/bin/llama-server",
     "--model",
-    "/mnt/work/projects/docgraph-mcp/.docgraph/model-trial-tools/models/qwen3-reranker-0.6b-f16.gguf",
+    "/mnt/work/projects/agentic-docs/.agentic-docs/model-trial-tools/models/qwen3-reranker-0.6b-f16.gguf",
     "--host",
     "127.0.0.1",
     "--port",
@@ -35,7 +35,7 @@
   "llama_cpp_commit": "f3363593f457169cdfbdfe22ea399b1cc139ba18",
   "encoding_policy": "Reuse saved Qwen CUDA candidate vector cache from completed no-reranker run. Original embedding endpoint is offline. Any cache miss fails instead of re-embedding.",
   "encoding_source_report": {
-    "path": "/mnt/work/projects/.docgraph-retrieval-eval/20261016-reviewed-pooled-6be18c0/qwen-embedding-cuda-none-reviewed-pooled-6be18c0.json",
+    "path": "/mnt/work/projects/.agentic-docs-retrieval-eval/20261016-reviewed-pooled-6be18c0/qwen-embedding-cuda-none-reviewed-pooled-6be18c0.json",
     "sha256": "93f9f43e86281b1d8827ee94fe8ad6308e509c1ca027ba6bdcd459b6e532b53b"
   },
   "timing_limits": "Active host with original CPU reranker still running. Fresh GPU reranking timing only; no fresh encoding timing or controlled CPU/GPU speed claim.",

@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from docgraph.safety import resolve_within
+from agentic_docs.safety import resolve_within
 
 
 def test_allows_path_within_root(tmp_path: Path):

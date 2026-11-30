@@ -1,6 +1,6 @@
 ---
 Status: active
-Owner: docgraph
+Owner: agentic-docs
 Created: 2026-10-16
 Last verified: 2026-10-16
 Kind: decision

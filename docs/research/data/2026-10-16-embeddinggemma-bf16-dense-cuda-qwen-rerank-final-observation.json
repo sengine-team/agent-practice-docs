@@ -2,7 +2,7 @@
   "observed_at_utc": "2026-10-16T21:13:52.344030+00:00",
   "status": "measured",
   "query_count": 40,
-  "report": "/mnt/work/projects/.docgraph-retrieval-eval/20261016-reviewed-pooled-6be18c0/embeddinggemma-bf16-dense-cuda-qwen-rerank-reviewed-pooled-6be18c0.json",
+  "report": "/mnt/work/projects/.agentic-docs-retrieval-eval/20261016-reviewed-pooled-6be18c0/embeddinggemma-bf16-dense-cuda-qwen-rerank-reviewed-pooled-6be18c0.json",
   "report_sha256": "4e3a9474b4a5a15d2b1ebc3191c736274b9545e10a6810a34d36b81f0e27a986",
   "public_metrics": {
     "ndcg@10": 0.4298631889819478,
