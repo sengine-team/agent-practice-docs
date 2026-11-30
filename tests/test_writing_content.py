@@ -2,15 +2,15 @@ from __future__ import annotations
 
 from importlib.resources import files
 
-from agentic_docs.config import DEFAULT_INCLUDE, DEFAULT_ROOTS
-from agentic_docs.writing.standard import (
+from agent_practice_docs.config import DEFAULT_INCLUDE, DEFAULT_ROOTS
+from agent_practice_docs.writing.standard import (
     load_avoided_words,
     load_communication_standard,
     load_doc_addendum,
     standard_version,
 )
 
-_DATA_PACKAGE = "agentic_docs.writing.data"
+_DATA_PACKAGE = "agent_practice_docs.writing.data"
 _DATA_FILES = (
     "communication-standard.md",
     "avoided-words.md",
@@ -69,8 +69,8 @@ def test_data_files_resolve_via_importlib_resources() -> None:
 
 
 def test_data_files_are_out_of_index_discovery_range() -> None:
-    # agentic-docs's default discovery is roots=["."] with include ["*.md",
-    # "docs/**/*.md"]; nothing under src/agentic_docs/writing/data matches, so the
+    # agent-practice-docs's default discovery is roots=["."] with include ["*.md",
+    # "docs/**/*.md"]; nothing under src/agent_practice_docs/writing/data matches, so the
     # vendored standard is never indexed as repo content.
     assert DEFAULT_ROOTS == ["."]
     assert DEFAULT_INCLUDE == ["*.md", "docs/**/*.md"]

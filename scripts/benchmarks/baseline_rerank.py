@@ -18,7 +18,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, TypedDict
 
-from agentic_docs.type_defs import JsonObject, JsonValue, is_json_object, is_json_value
+from agent_practice_docs.type_defs import JsonObject, JsonValue, is_json_object, is_json_value
 from scripts.benchmarks import model_trials, retrieval_eval
 
 if TYPE_CHECKING:
@@ -30,7 +30,7 @@ _RAW_CANDIDATE_LIMIT = 30
 _REPORT_SCHEMA_VERSION = 1
 _BGE_DIMENSIONS = 1024
 _BGE_MODEL_ID = "BAAI/bge-m3"
-_BGE_QUERY_PREPROCESSING = "agentic_docs.embed.embed_query raw query"
+_BGE_QUERY_PREPROCESSING = "agent_practice_docs.embed.embed_query raw query"
 
 
 class BaselineRerankError(RuntimeError):
@@ -509,7 +509,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             baseline_index,
             vectors,
             artifact,
-            repo / "agentic-docs.toml",
+            repo / "agent-practice-docs.toml",
             *((runtime_observation,) if runtime_observation is not None else ()),
         )
         output_path = args.output.resolve()

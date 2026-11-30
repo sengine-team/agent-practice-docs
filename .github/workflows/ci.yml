@@ -11,7 +11,7 @@ jobs:
       - run: make ci
       - run: make repo-ref-check
         if: startsWith(github.ref, 'refs/tags/')
-      - run: uv run agentic-docs check --strict --repo .
+      - run: uv run agent-practice-docs check --strict --repo .
   shell-installers:
     strategy:
       matrix:
@@ -28,7 +28,7 @@ jobs:
           uv python install 3.13
           export UV_PYTHON=3.13
           sh ./install.sh local --host none
-          "$UV_TOOL_BIN_DIR/agentic-docs" --help
+          "$UV_TOOL_BIN_DIR/agent-practice-docs" --help
           sh ./scripts/install-writing-docs.sh --help
   wsl-installer:
     runs-on: windows-2025

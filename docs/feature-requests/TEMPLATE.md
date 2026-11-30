@@ -1,7 +1,7 @@
-<!-- agentic-docs: ignore -->
+<!-- agent-practice-docs: ignore -->
 <!--
   FEATURE REQUEST TEMPLATE - copy to docs/feature-requests/YYYY-MM-DD-short-slug.md and fill in.
-  This file is excluded from the agentic-docs index (the marker above). The COPY you
+  This file is excluded from the agent-practice-docs index (the marker above). The COPY you
   create is a real governed node, so keep its frontmatter + Agent Index and link it
   from a governed doc (intent-map active/deferred bets, current-state risks/next
   work, or the spec/plan that will consume it).

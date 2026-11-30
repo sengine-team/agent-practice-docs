@@ -65,7 +65,7 @@ Level: I1
 - **Remaining work:** Apply the improvement to the `doc-migrator` source skill (not the dist copy).
 
 ### 2026-06-25 — Use repo-root-relative code-span paths in decisions.md field bullets
-- **Context:** A `- **Evidence:** [..](../architecture/agentic-docs-engine.md)` bullet produced a strict-blocking `dangling` error.
+- **Context:** A `- **Evidence:** [..](../architecture/agent-practice-docs-engine.md)` bullet produced a strict-blocking `dangling` error.
 - **Decision:** In `decisions.md`, write field-bullet paths as repo-root-relative code spans (e.g. `` `docs/architecture/agentic-docs-engine.md` ``), never `../` markdown links.
 - **Rationale:** `indexer.py` parses `- **Key:** value` rows anywhere in a doc; `Evidence` maps to an `evidence` edge whose target is resolved repo-root-relative (`repo_root / path_part`), so a `../`-relative path resolves outside the repo and dangles. The last `**Evidence:**` value in the file wins.
 - **Evidence:** `src/agentic_docs/indexer.py` lines ~228-265 (evidence branch: `dst = path_part`, `resolved = (repo_root / path_part).exists()`); strict check `links.dangling` on this file before the fix.
@@ -181,7 +181,7 @@ Remaining work: none.
 (`name`/`active`/`check-pointers`/`scan`/`retire`/`prune`), `agentic_docs_list_issues`,
 and the prefer-MCP-with-CLI-fallback skill steering. Evidence-backed (commits
 `202b7f0`..`c642f15`, 736 passing tests, whole-repo basedpyright clean). Durable
-design promoted into [architecture](../architecture/agentic-docs-engine.md)
+design promoted into [architecture](../architecture/agent-practice-docs-engine.md)
 § Governance & lifecycle engines (the MCP/CLI parity bullet); plan deleted with the
 tombstone below. kind=plan needs no `## Adversarial Review`. One residual security
 item (no path-traversal guard on handoff path args, consistent with the existing
@@ -206,7 +206,7 @@ shipped in full: the `docs/handoff/` convention, the `agentic-docs handoff` CLI 
 and the `create-handoff` / `pickup-handoff` skills. The spec sat at a stale
 `Status: draft` despite being built (an authoring-lag, not a field-conflict — both
 sources read `draft`); the implementation evidence governs. Durable design promoted
-into [architecture](../architecture/agentic-docs-engine.md) § Session-continuity
+into [architecture](../architecture/agent-practice-docs-engine.md) § Session-continuity
 handoffs (new section; the implementing tools were already in § Governance &
 lifecycle engines, MCP/CLI parity bullet). The two skills' authority lines were
 repointed from the dead spec `§2/§5/§6` to that architecture section. The plan

@@ -8,10 +8,10 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from agentic_docs.config import Config
-from agentic_docs.type_defs import is_list, is_object
-from agentic_docs.writing.check import draft_scope, read_json
-from agentic_docs.writing.inbound import (
+from agent_practice_docs.config import Config
+from agent_practice_docs.type_defs import is_list, is_object
+from agent_practice_docs.writing.check import draft_scope, read_json
+from agent_practice_docs.writing.inbound import (
     InboundLinks,
     InboundUnavailableError,
     LinkedHeading,
@@ -24,7 +24,7 @@ from tests.writing_engine_support import prepare_session, verify_session
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from agentic_docs.writing.session import Session
+    from agent_practice_docs.writing.session import Session
 
 GIT_ENV = {
     "GIT_CONFIG_GLOBAL": "/dev/null",
@@ -81,7 +81,7 @@ def _linked_from(session: Session, line: int) -> list[object]:
 
 def test_heading_linked_from_excluded_file_is_frozen(tmp_path: Path) -> None:
     repo = _git_repo(tmp_path / "repo")
-    _write(repo / "agentic-docs.toml", 'exclude = ["notes/**"]\n')
+    _write(repo / "agent-practice-docs.toml", 'exclude = ["notes/**"]\n')
     doc = _write(repo / "doc.md", STEPS_DOC)
     _write(repo / "notes" / "n.md", "[Steps](../doc.md#steps)\n")
     session = _prepare(doc, tmp_path / "session", repo)
@@ -93,7 +93,7 @@ def test_heading_linked_from_excluded_file_is_frozen(tmp_path: Path) -> None:
 def test_heading_linked_from_ignore_marked_file_is_frozen(tmp_path: Path) -> None:
     repo = _git_repo(tmp_path / "repo")
     doc = _write(repo / "doc.md", STEPS_DOC)
-    _write(repo / "other.md", "<!-- agentic-docs: ignore -->\n\n[Steps](doc.md#steps)\n")
+    _write(repo / "other.md", "<!-- agent-practice-docs: ignore -->\n\n[Steps](doc.md#steps)\n")
     session = _prepare(doc, tmp_path / "session", repo)
     assert _anchor_lines(session) == [3]
     _rename_is_mismatch(session, "## Steps", "## Stages")
@@ -138,7 +138,7 @@ def test_heading_linked_by_self_link_is_frozen(tmp_path: Path) -> None:
 
 def test_heading_linked_from_reference_source_is_frozen(tmp_path: Path) -> None:
     repo = _git_repo(tmp_path / "repo")
-    _write(repo / "agentic-docs.toml", 'reference_include = ["src/**"]\n')
+    _write(repo / "agent-practice-docs.toml", 'reference_include = ["src/**"]\n')
     doc = _write(repo / "docs" / "doc.md", STEPS_DOC)
     _write(repo / "src" / "tool.py", "# See docs/doc.md#steps for the order.\n")
     session = _prepare(doc, tmp_path / "session", repo)
@@ -183,7 +183,7 @@ def test_new_inbound_link_after_prepare_is_source_changed(tmp_path: Path) -> Non
 
 def test_filesystem_mode_walks_tree(tmp_path: Path) -> None:
     repo = tmp_path / "repo"
-    _write(repo / "agentic-docs.toml", 'mode = "fs"\n')
+    _write(repo / "agent-practice-docs.toml", 'mode = "fs"\n')
     doc = _write(repo / "doc.md", STEPS_DOC)
     _write(repo / "deep" / "nested" / "n.md", "[Steps](../../doc.md#steps)\n")
     _write(repo / ".git" / "stale.md", "[Use](../doc.md#use)\n")
@@ -221,7 +221,7 @@ def test_off_repo_uses_self_links_only(tmp_path: Path) -> None:
 
 def test_reference_source_mention_of_other_file_freezes_nothing(tmp_path: Path) -> None:
     repo = _git_repo(tmp_path / "repo")
-    _write(repo / "agentic-docs.toml", 'reference_include = ["src/**"]\n')
+    _write(repo / "agent-practice-docs.toml", 'reference_include = ["src/**"]\n')
     doc = _write(repo / "docs" / "doc.md", STEPS_DOC)
     _write(repo / "docs" / "other.md", STEPS_DOC)
     _write(repo / "src" / "tool.py", "# See docs/other.md#steps for the order.\n")

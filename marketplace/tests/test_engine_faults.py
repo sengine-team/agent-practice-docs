@@ -24,7 +24,7 @@ writing_engine = importlib.import_module("writing_engine")
 
 PROTECTED_SENTENCE = "Never edit the generated files by hand."
 PROTECT = ("--protect-lines", "16:16:generated-note")
-UNVERIFIED = "agentic-docs's writing engine was not available, so the edit was not verified"
+UNVERIFIED = "agent-practice-docs's writing engine was not available, so the edit was not verified"
 
 README = f"""---
 title: Sample project
@@ -147,15 +147,15 @@ def build_repo(base: Path) -> Path:
 @pytest.fixture
 def engine_base(tmp_path: Path) -> Path:
     if not writing_engine.detect().present:
-        pytest.skip("agentic-docs's writing engine is not installed")
+        pytest.skip("agent-practice-docs's writing engine is not installed")
     return tmp_path
 
 
 @pytest.fixture(params=["missing", "older"])
-def fallback_agentic_docs(request: pytest.FixtureRequest, tmp_path: Path) -> Path:
+def fallback_agent_practice_docs(request: pytest.FixtureRequest, tmp_path: Path) -> Path:
     if request.param == "missing":
-        return tmp_path / "no-such-agentic-docs"
-    script = tmp_path / "older-agentic-docs"
+        return tmp_path / "no-such-agent-practice-docs"
+    script = tmp_path / "older-agent-practice-docs"
     script.write_text(
         f"#!{sys.executable}\nimport json\nprint(json.dumps({{'schema': 1}}))\n",
         encoding="utf-8",
@@ -164,11 +164,13 @@ def fallback_agentic_docs(request: pytest.FixtureRequest, tmp_path: Path) -> Pat
     return script
 
 
-def wrapper(repo: Path, agentic_docs: Path | None, *args: str) -> subprocess.CompletedProcess[str]:
+def wrapper(
+    repo: Path, agent_practice_docs: Path | None, *args: str
+) -> subprocess.CompletedProcess[str]:
     env = dict(os.environ)
-    env.pop("WRITING_DOCS_AGENTIC_DOCS", None)
-    if agentic_docs is not None:
-        env["WRITING_DOCS_AGENTIC_DOCS"] = str(agentic_docs)
+    env.pop("WRITING_DOCS_AGENT_PRACTICE_DOCS", None)
+    if agent_practice_docs is not None:
+        env["WRITING_DOCS_AGENT_PRACTICE_DOCS"] = str(agent_practice_docs)
     return subprocess.run(
         [sys.executable, "-B", str(WRAPPER), *args],
         cwd=repo,
@@ -180,7 +182,7 @@ def wrapper(repo: Path, agentic_docs: Path | None, *args: str) -> subprocess.Com
 
 
 def run_fault(
-    fault: Fault, base: Path, agentic_docs: Path | None
+    fault: Fault, base: Path, agent_practice_docs: Path | None
 ) -> tuple[dict[str, object], bytes, bytes]:
     """Run one fault; return the verify payload, live bytes and expected live bytes."""
     repo = build_repo(base)
@@ -188,7 +190,7 @@ def run_fault(
     session = base / "session"
     prepared = wrapper(
         repo,
-        agentic_docs,
+        agent_practice_docs,
         "prepare",
         str(live),
         "--session",
@@ -207,7 +209,7 @@ def run_fault(
     expected = live.read_bytes()
     verified = wrapper(
         repo,
-        agentic_docs,
+        agent_practice_docs,
         "verify",
         str(session),
         "--session-sha256",
@@ -266,9 +268,9 @@ def test_unchanged_candidate_passes_and_applies(engine_base: Path) -> None:
 
 @pytest.mark.parametrize("fault", FAULTS, ids=FAULT_IDS)
 def test_fallback_marks_fault_unverified_and_unwritten(
-    fault: Fault, tmp_path: Path, fallback_agentic_docs: Path
+    fault: Fault, tmp_path: Path, fallback_agent_practice_docs: Path
 ) -> None:
-    payload, live, expected = run_fault(fault, tmp_path, fallback_agentic_docs)
+    payload, live, expected = run_fault(fault, tmp_path, fallback_agent_practice_docs)
     assert payload["status"] == "unverified"
     assert payload["applied"] is False
     assert payload["issues"] == [UNVERIFIED]

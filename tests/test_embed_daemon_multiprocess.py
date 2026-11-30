@@ -7,7 +7,7 @@ real OS processes. This module proves it with actual ``subprocess`` processes.
 
 It never needs real torch or the real model: tiny ``torch`` / ``sentence_transformers``
 stub modules are written to a tmp dir and put FIRST on the DAEMON's ``PYTHONPATH``, so the
-real daemon code (``agentic_docs.embed._load``) loads a fake model that records every load to a
+real daemon code (``agent_practice_docs.embed._load``) loads a fake model that records every load to a
 shared counter file. The "connect-only never spawns" invariant is proved directly, not by
 relying on torch being absent: the counter file must show exactly ONE load and the socket
 dir must hold exactly ONE ``*.sock`` — a wrongly-spawned second daemon would bind a second
@@ -27,7 +27,7 @@ from typing import cast
 
 import pytest
 
-from agentic_docs import embed, embed_daemon
+from agent_practice_docs import embed, embed_daemon
 
 # AF_UNIX + SO_PEERCRED IPC is POSIX-only; mirror tests/test_embed_daemon.py's guard.
 pytestmark = pytest.mark.skipif(
@@ -36,14 +36,14 @@ pytestmark = pytest.mark.skipif(
 )
 
 # --- stub modules loaded by the REAL daemon in place of torch / sentence_transformers ---
-# Shapes are pinned to agentic_docs.embed's runtime_checkable Protocols:
+# Shapes are pinned to agent_practice_docs.embed's runtime_checkable Protocols:
 #   torch:                 module-level ``cuda`` with is_available()/empty_cache()  (_TorchModule)
 #   SentenceTransformer:   ``.device`` (str), ``.tokenizer.name_or_path`` (str),
 #                          ``encode(...)`` returning a plain list[list[float]]       (_SentenceModel)
 # Each SentenceTransformer construction appends ONE byte to $STUB_LOAD_COUNT_FILE — that
 # file is how we count model loads across independent processes.
 _STUB_TORCH = '''\
-"""Stub torch: just enough surface for agentic_docs.embed._import_torch / _select_device."""
+"""Stub torch: just enough surface for agent_practice_docs.embed._import_torch / _select_device."""
 
 
 class _Cuda:
@@ -94,7 +94,7 @@ class SentenceTransformer:
         show_progress_bar,
         device=None,
     ):
-        from agentic_docs.embed import DIM
+        from agent_practice_docs.embed import DIM
 
         return [[0.0] * DIM for _ in texts]
 '''
@@ -102,7 +102,7 @@ class SentenceTransformer:
 # Connect-only client body: NO torch on its path, daemon mode. It must reach the shared
 # daemon over IPC and get a full-dimension vector back, or exit non-zero.
 _CLIENT_CODE = (
-    "from agentic_docs import embed\n"
+    "from agent_practice_docs import embed\n"
     "vector = embed.embed_query('b')\n"
     "import sys\n"
     "sys.exit(0 if (vector is not None and len(vector) == embed.DIM) else 3)\n"
@@ -154,28 +154,30 @@ def test_single_shared_model_across_real_processes(
     # Pinned rendezvous: SOCKET_ID makes the socket name identical for every process regardless
     # of install path, so the test process, the daemon, and the connect-only client all meet on
     # one socket. socket_path() is computed HERE and passed to the daemon explicitly via --socket.
-    monkeypatch.setenv("AGENTIC_DOCS_EMBED_SOCKET_DIR", str(socket_dir))
-    monkeypatch.setenv("AGENTIC_DOCS_EMBED_SOCKET_ID", "mptest")
-    monkeypatch.delenv("AGENTIC_DOCS_EMBED_CONNECT_ONLY", raising=False)
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(socket_dir))
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID", "mptest")
+    monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", raising=False)
     path = embed_daemon.socket_path()
 
     daemon_env = dict(os.environ)
     daemon_env["PYTHONPATH"] = f"{stub_dir}{os.pathsep}{os.environ.get('PYTHONPATH', '')}"
-    daemon_env["AGENTIC_DOCS_SEMANTIC_MODE"] = "inproc"
-    daemon_env["AGENTIC_DOCS_EMBED_DEVICE"] = "cpu"
-    daemon_env["AGENTIC_DOCS_EMBED_MODEL_IDLE_SEC"] = "0"  # keep resident, no unload/reload races
-    daemon_env["AGENTIC_DOCS_EMBED_SOCKET_DIR"] = str(socket_dir)
-    daemon_env["AGENTIC_DOCS_EMBED_SOCKET_ID"] = "mptest"
+    daemon_env["AGENT_PRACTICE_DOCS_SEMANTIC_MODE"] = "inproc"
+    daemon_env["AGENT_PRACTICE_DOCS_EMBED_DEVICE"] = "cpu"
+    daemon_env["AGENT_PRACTICE_DOCS_EMBED_MODEL_IDLE_SEC"] = (
+        "0"  # keep resident, no unload/reload races
+    )
+    daemon_env["AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR"] = str(socket_dir)
+    daemon_env["AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID"] = "mptest"
     daemon_env["STUB_LOAD_COUNT_FILE"] = str(count_file)
-    daemon_env.pop("AGENTIC_DOCS_EMBED_CONNECT_ONLY", None)
-    daemon_env.pop("AGENTIC_DOCS_DISABLE_SEMANTIC", None)
+    daemon_env.pop("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", None)
+    daemon_env.pop("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", None)
 
     log_handle = daemon_log.open("wb")
     proc = subprocess.Popen(
         [
             sys.executable,
             "-m",
-            "agentic_docs.embed_daemon",
+            "agent_practice_docs.embed_daemon",
             "serve",
             "--socket",
             str(path),
@@ -200,14 +202,14 @@ def test_single_shared_model_across_real_processes(
         # Client 2 = a SEPARATE process with NO torch stub on its path, proving a client needs no
         # torch/model of its own — it connects to the shared daemon (connect-only, never spawns).
         client_env = dict(os.environ)
-        client_env["AGENTIC_DOCS_SEMANTIC_MODE"] = "daemon"
-        client_env["AGENTIC_DOCS_EMBED_CONNECT_ONLY"] = "1"
-        client_env["AGENTIC_DOCS_EMBED_CONNECT_WAIT_SEC"] = "5"
-        client_env["AGENTIC_DOCS_EMBED_SOCKET_DIR"] = str(socket_dir)
-        client_env["AGENTIC_DOCS_EMBED_SOCKET_ID"] = "mptest"
-        client_env["AGENTIC_DOCS_EMBED_DEVICE"] = "cpu"
+        client_env["AGENT_PRACTICE_DOCS_SEMANTIC_MODE"] = "daemon"
+        client_env["AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY"] = "1"
+        client_env["AGENT_PRACTICE_DOCS_EMBED_CONNECT_WAIT_SEC"] = "5"
+        client_env["AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR"] = str(socket_dir)
+        client_env["AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID"] = "mptest"
+        client_env["AGENT_PRACTICE_DOCS_EMBED_DEVICE"] = "cpu"
         client_env.pop("STUB_LOAD_COUNT_FILE", None)
-        client_env.pop("AGENTIC_DOCS_DISABLE_SEMANTIC", None)
+        client_env.pop("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", None)
 
         client = subprocess.run(
             [sys.executable, "-c", _CLIENT_CODE],

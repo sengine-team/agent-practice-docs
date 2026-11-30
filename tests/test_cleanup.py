@@ -5,15 +5,15 @@ from pathlib import Path
 
 import pytest
 
-from agentic_docs.cleanup import (
+from agent_practice_docs.cleanup import (
     CleanupApplyError,
     apply_cleanup_plan,
     build_cleanup_plan,
     cleanup_manifest_relpath,
 )
-from agentic_docs.config import load_config
-from agentic_docs.indexer import build_index
-from agentic_docs.path_safety import PathSafetyError
+from agent_practice_docs.config import load_config
+from agent_practice_docs.indexer import build_index
+from agent_practice_docs.path_safety import PathSafetyError
 from tests.conftest import git_run, load_json_object, make_git_repo
 
 
@@ -24,7 +24,7 @@ def _repo(tmp_path: Path, files: dict[str, str]) -> Path:
 def test_cleanup_discovery_includes_untracked_docs_like_the_index(tmp_path: Path) -> None:
     """cleanup.discover_doc_paths must see the same doc set the index does (index_untracked),
     or it would rewrite/flag references inconsistently for freshly authored, uncommitted docs."""
-    from agentic_docs.cleanup import discover_doc_paths
+    from agent_practice_docs.cleanup import discover_doc_paths
 
     repo = make_git_repo(tmp_path, {"docs/committed.md": "# Committed\n"})
     (repo / "docs" / "untracked.md").write_text("# Untracked\n", encoding="utf-8")
@@ -41,7 +41,7 @@ def _commit_all(repo: Path) -> None:
 
 
 def _indexed_paths(repo: Path) -> list[str]:
-    connection = sqlite3.connect(repo / ".agentic-docs" / "index.db")
+    connection = sqlite3.connect(repo / ".agent-practice-docs" / "index.db")
     try:
         rows = connection.execute("SELECT path FROM docs ORDER BY path").fetchall()
     finally:
@@ -189,7 +189,9 @@ def test_apply_with_stale_plan_id_fails_after_head_changes(tmp_path: Path) -> No
 def test_apply_with_stale_plan_id_fails_after_config_changes(tmp_path: Path) -> None:
     repo = _repo(tmp_path, {"docs/superpowers/plans/a.md": "# A\n"})
     plan = build_cleanup_plan(repo)
-    (repo / "agentic-docs.toml").write_text('exclude = ["docs/superpowers/**"]\n', encoding="utf-8")
+    (repo / "agent-practice-docs.toml").write_text(
+        'exclude = ["docs/superpowers/**"]\n', encoding="utf-8"
+    )
 
     with pytest.raises(CleanupApplyError, match="plan id"):
         apply_cleanup_plan(repo, plan=plan, plan_id=plan.plan_id, confirm=True)
@@ -201,7 +203,7 @@ def test_apply_with_stale_plan_id_fails_after_config_changes(tmp_path: Path) -> 
 def test_apply_with_stale_plan_id_fails_after_db_baseline_changes(tmp_path: Path) -> None:
     repo = _repo(tmp_path, {"docs/superpowers/plans/a.md": "# A\n"})
     plan = build_cleanup_plan(repo)
-    db_path = repo / ".agentic-docs" / "index.db"
+    db_path = repo / ".agent-practice-docs" / "index.db"
     db_path.parent.mkdir()
     build_index(repo, load_config(repo), db_path, semantic=False)
 
@@ -299,7 +301,7 @@ def test_cleanup_rejects_symlink_manifest_path(tmp_path: Path) -> None:
     assert not (repo / "docs/plans/a.md").exists()
 
 
-def test_cleanup_rejects_db_path_outside_repo_agentic_docs(tmp_path: Path) -> None:
+def test_cleanup_rejects_db_path_outside_repo_agent_practice_docs(tmp_path: Path) -> None:
     repo = _repo(tmp_path, {"docs/superpowers/plans/a.md": "# A\n"})
     bad_paths = [
         Path("../outside.db"),
@@ -434,7 +436,9 @@ def test_forced_strict_check_failure_rolls_back_reference_rewrites_and_moves(
     def fail_post_apply_checks(repo_root: Path, db_path: Path) -> object:
         raise CleanupApplyError("forced strict check failure")
 
-    monkeypatch.setattr("agentic_docs.cleanup._run_post_apply_checks", fail_post_apply_checks)
+    monkeypatch.setattr(
+        "agent_practice_docs.cleanup._run_post_apply_checks", fail_post_apply_checks
+    )
 
     with pytest.raises(CleanupApplyError, match="forced strict check failure"):
         apply_cleanup_plan(repo, plan=plan, plan_id=plan.plan_id, confirm=True)

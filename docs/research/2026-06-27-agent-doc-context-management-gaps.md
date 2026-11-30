@@ -25,7 +25,7 @@ Level: I1
 - **Relates to:** [governance & lifecycle engines](../architecture/lifecycle-engines.md)
   and [token-efficient read surface](../architecture/read-surface.md), which carry
   what the design this research grounded actually shipped; [agentic-docs engine
-  architecture](../architecture/agentic-docs-engine.md) for the subsystem map.
+  architecture](../architecture/agent-practice-docs-engine.md) for the subsystem map.
 - **Evidence:** durable record of the deep-research run conducted this session
   (5 search angles, 22 sources, 25 claims adversarially verified — 21 confirmed,
   4 refuted). Source URLs are listed in [Sources](#sources) below.

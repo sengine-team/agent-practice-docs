@@ -1,4 +1,4 @@
-"""Exercise ``agentic-docs writing prepare``, ``verify-edit`` and ``link-commits`` end to end."""
+"""Exercise ``agent-practice-docs writing prepare``, ``verify-edit`` and ``link-commits`` end to end."""
 
 from __future__ import annotations
 
@@ -12,20 +12,20 @@ from typing import TYPE_CHECKING
 import pytest
 from typer.testing import CliRunner, Result
 
-import agentic_docs.cli as cli_module
-from agentic_docs.cli import app
-from agentic_docs.config import Config
-from agentic_docs.type_defs import JsonObject, is_list, is_object
-from agentic_docs.writing.check import draft_scope
-from agentic_docs.writing.inbound import linked_headings
-from agentic_docs.writing.session import session_digest
+import agent_practice_docs.cli as cli_module
+from agent_practice_docs.cli import app
+from agent_practice_docs.config import Config
+from agent_practice_docs.type_defs import JsonObject, is_list, is_object
+from agent_practice_docs.writing.check import draft_scope
+from agent_practice_docs.writing.inbound import linked_headings
+from agent_practice_docs.writing.session import session_digest
 from tests.conftest import json_object
 from tests.conftest import make_git_repo as _make_git_repo
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from agentic_docs.writing.scope import ProseScope, ScopeContract
+    from agent_practice_docs.writing.scope import ProseScope, ScopeContract
 
 runner = CliRunner()
 
@@ -84,7 +84,7 @@ def test_cli_prepare_then_verify_edit_pass(tmp_path: Path) -> None:
     doc = tmp_path / "doc.md"
     doc.write_text(DOC, encoding="utf-8")
     payload = _prepare(doc, tmp_path / "s")
-    assert payload["schema"] == "agentic_docs.writing.session/1"
+    assert payload["schema"] == "agent_practice_docs.writing.session/1"
     assert payload["mode"] == "whole"
     assert payload["source"] == str(doc.resolve())
     assert set(payload) == {
@@ -99,7 +99,7 @@ def test_cli_prepare_then_verify_edit_pass(tmp_path: Path) -> None:
     }
     _edit(payload, "once.", "one time.")
     data = _verify(payload)
-    assert data["schema"] == "agentic_docs.writing.verify-edit/1"
+    assert data["schema"] == "agent_practice_docs.writing.verify-edit/1"
     assert data["status"] == "pass"
     assert data["applied"] is False
     assert data["issues"] == []
@@ -175,7 +175,7 @@ def test_cli_old_session_schema_exits_2(tmp_path: Path) -> None:
     )
     assert (
         "This session was written by the old writing-docs checker. "
-        "Run agentic-docs writing prepare again." in result.stderr
+        "Run agent-practice-docs writing prepare again." in result.stderr
     )
     assert payload["session_sha256"] != session_digest(session)
 
@@ -255,7 +255,7 @@ def _fake_session(
     folder.mkdir(parents=True, exist_ok=True)
     manifest: dict[str, object] = {
         "schema": 2,
-        "agentic_docs_version": "0",
+        "agent_practice_docs_version": "0",
         "source": "/elsewhere/doc.md",
         "source_sha256": "0",
         "mode": "whole",

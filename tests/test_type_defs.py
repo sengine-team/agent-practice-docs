@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 from collections import UserDict
 
-from agentic_docs.type_defs import is_json_object, is_json_value
+from agent_practice_docs.type_defs import is_json_object, is_json_value
 
 
 def test_json_guard_rejects_non_finite_float() -> None:

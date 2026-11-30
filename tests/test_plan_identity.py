@@ -5,15 +5,15 @@ from pathlib import Path
 
 import pytest
 
-from agentic_docs.config import Config
-from agentic_docs.db_baseline import DbBaseline
-from agentic_docs.path_safety import PathSafetyError
-from agentic_docs.plan_identity import (
+from agent_practice_docs.config import Config
+from agent_practice_docs.db_baseline import DbBaseline
+from agent_practice_docs.path_safety import PathSafetyError
+from agent_practice_docs.plan_identity import (
     compute_config_fingerprint,
     compute_plan_id,
     fingerprint_write_set,
 )
-from agentic_docs.type_defs import JsonObject
+from agent_practice_docs.type_defs import JsonObject
 
 
 @dataclass(frozen=True)
@@ -31,7 +31,7 @@ class PlanInputSet:
 def _baseline(identity: str) -> DbBaseline:
     return DbBaseline(
         available=True,
-        db_path=".agentic-docs/index.db",
+        db_path=".agent-practice-docs/index.db",
         db_identity=identity,
         doc_paths=("docs/a.md",),
         reason=None,

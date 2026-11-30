@@ -27,8 +27,8 @@ def test_skills_present_and_substantive():
 
     cc = (skills / "context-curator" / "SKILL.md").read_text().lower()
     assert (
-        "dirty" in cc and "agentic-docs" in cc
-    )  # dirty-state check + agentic-docs-driven detection
+        "dirty" in cc and "agent-practice-docs" in cc
+    )  # dirty-state check + agent-practice-docs-driven detection
     assert "spec-retirer" not in cc
     assert "doc-retirer" in cc and "kind=spec" in cc
 
@@ -61,14 +61,14 @@ def test_skills_present_and_substantive():
     assert "decisions.md" in sr  # originals preserved on every resolution
     assert "isolated worktree" in sr  # write-safety
 
-    ud = (skills / "using-agentic-docs" / "SKILL.md").read_text().lower()
-    assert "agentic-docs.md" in ud
-    assert "agentic-docs.toml" in ud
-    assert "mcp" in ud and "agentic-docs check" in ud
+    ud = (skills / "using-agent-practice-docs" / "SKILL.md").read_text().lower()
+    assert "agent-practice-docs.md" in ud
+    assert "agent-practice-docs.toml" in ud
+    assert "mcp" in ud and "agent-practice-docs check" in ud
 
-    root_agentic_docs = (root / "AGENTIC-DOCS.md").read_text().lower()
-    assert "spec-retirer" not in root_agentic_docs
-    assert "doc-retirer" in root_agentic_docs
+    root_agent_practice_docs = (root / "AGENT-PRACTICE-DOCS.md").read_text().lower()
+    assert "spec-retirer" not in root_agent_practice_docs
+    assert "doc-retirer" in root_agent_practice_docs
 
 
 def test_conformance_migration_profile_present():
@@ -95,15 +95,15 @@ def test_conformance_migration_profile_present():
     assert "would_block_strict" in dm
 
 
-def test_using_agentic_docs_states_deferred_tool_discovery_gate():
+def test_using_agent_practice_docs_states_deferred_tool_discovery_gate():
     """Contract: docs/architecture/mcp-cli-parity.md (deferred tool discovery).
 
     The skill must require a deferred-catalog lookup before an agent may treat
-    an initially hidden agentic-docs MCP tool as unavailable, name both hosts'
+    an initially hidden agent-practice-docs MCP tool as unavailable, name both hosts'
     discovery surfaces, and order discovery before CLI fallback.
     """
     root = Path(__file__).resolve().parent.parent
-    raw = (root / "skills" / "using-agentic-docs" / "SKILL.md").read_text().lower()
+    raw = (root / "skills" / "using-agent-practice-docs" / "SKILL.md").read_text().lower()
     ud = " ".join(raw.split())  # collapse line wraps so phrases can span lines
 
     # Both host discovery surfaces are named.
@@ -118,7 +118,7 @@ def test_using_agentic_docs_states_deferred_tool_discovery_gate():
     # discovery, then CLI fallback only once discovery fails.
     assert "already visible, call them directly" in ud
     assert "search the host's deferred tool catalog" in ud
-    assert "fall back to the `agentic-docs` cli only when discovery" in ud
+    assert "fall back to the `agent-practice-docs` cli only when discovery" in ud
 
     # Discovery names a capability, not one tool: the Codex execution
     # wrapper's `ALL_TOOLS` array is a named mechanism alongside `tool_search`.
@@ -129,19 +129,19 @@ def test_using_agentic_docs_states_deferred_tool_discovery_gate():
     assert "reach for this section only after step 2 of the discovery gate" in ud
 
 
-def test_using_agentic_docs_states_absent_agentic_docs_md_fallback():
-    """Contract: AGENTIC-DOCS.md fallback rule, mirrored in skills/using-agentic-docs/SKILL.md.
+def test_using_agent_practice_docs_states_absent_agent_practice_docs_md_fallback():
+    """Contract: AGENT-PRACTICE-DOCS.md fallback rule, mirrored in skills/using-agent-practice-docs/SKILL.md.
 
-    The skill must not silently no-op rule loading when `AGENTIC-DOCS.md` is
-    absent; it must degrade to `agentic-docs.toml` + the delegating host file, and
+    The skill must not silently no-op rule loading when `AGENT-PRACTICE-DOCS.md` is
+    absent; it must degrade to `agent-practice-docs.toml` + the delegating host file, and
     to the issues README/TEMPLATE + docs/context/ set for authoring shape.
     """
     root = Path(__file__).resolve().parent.parent
-    raw = (root / "skills" / "using-agentic-docs" / "SKILL.md").read_text().lower()
+    raw = (root / "skills" / "using-agent-practice-docs" / "SKILL.md").read_text().lower()
     ud = " ".join(raw.split())  # collapse line wraps so phrases can span lines
 
-    assert "if `agentic-docs.md` is absent, do not skip rule-loading" in ud
-    assert "agentic-docs.toml" in ud
+    assert "if `agent-practice-docs.md` is absent, do not skip rule-loading" in ud
+    assert "agent-practice-docs.toml" in ud
     assert "agents.md" in ud and "claude.md" in ud and "codex.md" in ud
     assert "docs/issues/readme.md" in ud
     assert "docs/issues/template.md" in ud
@@ -149,15 +149,15 @@ def test_using_agentic_docs_states_absent_agentic_docs_md_fallback():
 
 
 def test_context_budget_discipline_guidance_present():
-    """Token-efficient summary mode guidance ships in the relevant skills + AGENTIC-DOCS.md."""
+    """Token-efficient summary mode guidance ships in the relevant skills + AGENT-PRACTICE-DOCS.md."""
     root = Path(__file__).resolve().parent.parent
     skills = root / "skills"
 
     ad = (skills / "superpowers-adapter" / "SKILL.md").read_text().lower()
-    ud = (skills / "using-agentic-docs" / "SKILL.md").read_text().lower()
-    agentic_docs_md = (root / "AGENTIC-DOCS.md").read_text().lower()
+    ud = (skills / "using-agent-practice-docs" / "SKILL.md").read_text().lower()
+    agent_practice_docs_md = (root / "AGENT-PRACTICE-DOCS.md").read_text().lower()
 
-    for text in (ad, ud, agentic_docs_md):
+    for text in (ad, ud, agent_practice_docs_md):
         assert "context budget" in text
         assert 'view="compact"' in text
         assert "limit=3" in text
@@ -200,5 +200,5 @@ def test_cleanup_offers_retirement_behind_user_question():
     # doc-cleanup still never retires on its own.
     assert "do not retire" in text(skills / "doc-cleanup" / "SKILL.md")
 
-    root_agentic_docs = text(root / "AGENTIC-DOCS.md")
-    assert "multiple-choice question" in root_agentic_docs
+    root_agent_practice_docs = text(root / "AGENT-PRACTICE-DOCS.md")
+    assert "multiple-choice question" in root_agent_practice_docs

@@ -4,17 +4,17 @@ status: active
 last_verified: 2026-11-29
 ---
 
-# Working on Agentic Docs
+# Working on Agent Practice Docs
 
-Read [AGENTIC-DOCS.md](AGENTIC-DOCS.md) before retrieving or editing repository
+Read [AGENT-PRACTICE-DOCS.md](AGENT-PRACTICE-DOCS.md) before retrieving or editing repository
 documentation. It links to the maintained current state, intent, and decision
 records. Follow those links when you need project context.
 
 <!-- >>> repo-setup:repo-facts sha256:ed34646f7a6398b5904e8a9c7a4008f1e117ec109e02ecb48840fc1f2f391247 -->
 ## Source and user documentation
 
-Agentic Docs is a Python 3.13+ CLI and MCP server. Source lives in
-[`src/agentic_docs/`](src/agentic_docs/) and tests live in [`tests/`](tests/).
+Agent Practice Docs is a Python 3.13+ CLI and MCP server. Source lives in
+[`src/agent_practice_docs/`](src/agent_practice_docs/) and tests live in [`tests/`](tests/).
 The [README](README.md) has the quick start. Use the
 [user manual](docs/user-manual.md) for CLI, configuration, and MCP usage.
 <!-- <<< repo-setup:repo-facts -->

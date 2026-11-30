@@ -20,7 +20,7 @@ Level: I1
 - **Read when:** implementing or validating bounded MCP search.
 - **Search terms:** MCP search, deadline, cancellation, event loop, lexical fallback
 - **Relates to:** [Read surface](../architecture/read-surface.md)
-- **Evidence:** `src/agentic_docs/server.py`, `src/agentic_docs/hybrid.py`, `src/agentic_docs/embed_daemon.py`
+- **Evidence:** `src/agent_practice_docs/server.py`, `src/agent_practice_docs/hybrid.py`, `src/agent_practice_docs/embed_daemon.py`
 
 ## Goal
 

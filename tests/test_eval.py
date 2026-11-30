@@ -17,8 +17,8 @@ from typing import TypedDict, cast
 
 import pytest
 
-from agentic_docs.config import Config
-from agentic_docs.indexer import build_index
+from agent_practice_docs.config import Config
+from agent_practice_docs.indexer import build_index
 
 FIXTURES = Path(__file__).parent / "fixtures" / "eval_corpus"
 QUERIES = Path(__file__).parent / "fixtures" / "eval_queries.jsonl"
@@ -98,7 +98,7 @@ def _recall_at_k(top_k_paths: list[str], expected: list[str]) -> float:
 
 
 @pytest.mark.skipif(
-    not __import__("agentic_docs.embed", fromlist=["is_available"]).is_available(),
+    not __import__("agent_practice_docs.embed", fromlist=["is_available"]).is_available(),
     reason="semantic extra not installed — eval requires hybrid",
 )
 def test_eval_recall_hybrid_vs_lexical(tmp_path: Path) -> None:
@@ -115,7 +115,7 @@ def test_eval_recall_hybrid_vs_lexical(tmp_path: Path) -> None:
     # Build lexical-only index (forced)
     import unittest.mock as mock
 
-    from agentic_docs import embed as _embed
+    from agent_practice_docs import embed as _embed
 
     with mock.patch.object(_embed, "is_available", return_value=False):
         lex_idx = build_index(repo, Config(roots=["docs"]), tmp_path / "lex.db")

@@ -8,19 +8,19 @@ from hashlib import sha256
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from agentic_docs.type_defs import is_object, records
-from agentic_docs.writing.check import CheckOptions, load_contract, scan_document
-from agentic_docs.writing.git_links import GitLinks
-from agentic_docs.writing.inbound import link_source_paths
-from agentic_docs.writing.integrity import compare
-from agentic_docs.writing.scope import extract_scope
-from agentic_docs.writing.session import PrepareOptions, parse_protect_lines, prepare, verify
+from agent_practice_docs.type_defs import is_object, records
+from agent_practice_docs.writing.check import CheckOptions, load_contract, scan_document
+from agent_practice_docs.writing.git_links import GitLinks
+from agent_practice_docs.writing.inbound import link_source_paths
+from agent_practice_docs.writing.integrity import compare
+from agent_practice_docs.writing.scope import extract_scope
+from agent_practice_docs.writing.session import PrepareOptions, parse_protect_lines, prepare, verify
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from agentic_docs.writing.integrity import IntegrityReport
-    from agentic_docs.writing.session import Session, Verification
+    from agent_practice_docs.writing.integrity import IntegrityReport
+    from agent_practice_docs.writing.session import Session, Verification
 
 _PATH_FLAGS = frozenset(
     {

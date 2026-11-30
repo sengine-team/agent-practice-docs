@@ -15,48 +15,48 @@ from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 if TYPE_CHECKING:
-    from agentic_docs.type_defs import JsonObject
+    from agent_practice_docs.type_defs import JsonObject
 
 ROOT = Path(__file__).resolve().parents[1]
-PLUGIN_NAME = "agentic-docs"
-PACKAGE_NAME = "agentic-docs"
+PLUGIN_NAME = "agent-practice-docs"
+PACKAGE_NAME = "agent-practice-docs"
 DISTRIBUTIONS = (PACKAGE_NAME,)
-DEFAULT_REPO_URL = "https://github.com/sengine-team/agentic-docs"
+DEFAULT_REPO_URL = "https://github.com/sengine-team/agent-practice-docs"
 RELEASE_PIN_PATH = ROOT / "release-pin.txt"
 # Where an owner container publishes the base (torch-free) wheel that client
 # containers install from. Client containers cannot reach the private repo, so
 # they install the wheel from this shared directory and its base deps from
-# the shared uv cache / PyPI. Override with --wheel-dir or AGENTIC_DOCS_WHEEL_DIR.
-DEFAULT_WHEEL_DIR = "/cache/shared-ai/agentic-docs-dist"
+# the shared uv cache / PyPI. Override with --wheel-dir or AGENT_PRACTICE_DOCS_WHEEL_DIR.
+DEFAULT_WHEEL_DIR = "/cache/shared-ai/agent-practice-docs-dist"
 # The shared embedding daemon a client-mode server connects to (the owner publishes
-# it on the same volume). These mirror shell/agentic-docs/install-agentic-docs.sh so the plugin
+# it on the same volume). These mirror shell/agent-practice-docs/install-agent-practice-docs.sh so the plugin
 # and the raw-stdio installer agree on one socket. They are baked into the client MCP
 # env below because a plugin-spawned MCP subprocess does not reliably inherit the
-# container's AGENTIC_DOCS_EMBED_* vars (containerEnv reaches the daemon launcher, not the
+# container's AGENT_PRACTICE_DOCS_EMBED_* vars (containerEnv reaches the daemon launcher, not the
 # Claude/Codex MCP child); without the env the server falls back to a private daemon in
 # the default socket dir and never finds the shared one.
 DAEMON_SOCKET_DIR = "/cache/shared-ai/embed-daemon"
 DEFAULT_CLIENT_DEVICE = "cpu"
 CLIENT_DEVICE_CHOICES = ("cpu", "gpu")
-BUILD_MARKER = ".agentic-docs-plugin-build"
+BUILD_MARKER = ".agent-practice-docs-plugin-build"
 MCP_STARTUP_TIMEOUT_SEC = 600
 MCP_TOOL_TIMEOUT_SEC = 600
-# Agentic Docs requires Python >=3.13. Pin the uvx interpreter so an ephemeral tool env
+# Agent Practice Docs requires Python >=3.13. Pin the uvx interpreter so an ephemeral tool env
 # never lands on a stray uv-managed <3.13, which makes the wheel unsatisfiable and the
 # MCP server fail to start. Applies to repo mode's uvx launch. Client mode no longer
 # launches through uvx (see _mcp_config); its `uv tool install` runs ahead of time, outside
-# this script, pinned the same way. Mirrors AGENTIC_DOCS_PYTHON in
-# shell/agentic-docs/agentic-docs-pins.sh:9, not install-agentic-docs.sh.
+# this script, pinned the same way. Mirrors AGENT_PRACTICE_DOCS_PYTHON in
+# shell/agent-practice-docs/agent-practice-docs-pins.sh:9, not install-agent-practice-docs.sh.
 UVX_PYTHON = "3.13"
 # Host bridge mode launches this wrapper instead of uv/uvx. The wrapper (installed by
 # machine-configuration) starts a short-lived read-only client container that connects
 # to the owner container's shared embedding daemon, so it owns the whole uv/uvx,
 # [semantic], and daemon-env runtime setup that the other modes bake into the manifest.
-DEFAULT_BRIDGE_COMMAND = "/home/user/.local/bin/agentic-docs-host-bridge"
+DEFAULT_BRIDGE_COMMAND = "/home/user/.local/bin/agent-practice-docs-host-bridge"
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Stage agentic-docs host plugin artifacts.")
+    parser = argparse.ArgumentParser(description="Stage agent-practice-docs host plugin artifacts.")
     parser.add_argument("--host", choices=("codex", "claude"), required=True)
     parser.add_argument("--mode", choices=("local", "repo", "client", "bridge"), required=True)
     parser.add_argument("--target", type=Path, default=None)
@@ -66,27 +66,27 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--distribution",
         choices=DISTRIBUTIONS,
-        default=os.environ.get("AGENTIC_DOCS_DISTRIBUTION") or None,
+        default=os.environ.get("AGENT_PRACTICE_DOCS_DISTRIBUTION") or None,
         help="Package name override for repo mode and client install guidance.",
     )
     parser.add_argument(
         "--wheel-dir",
-        default=os.environ.get("AGENTIC_DOCS_WHEEL_DIR", DEFAULT_WHEEL_DIR),
+        default=os.environ.get("AGENT_PRACTICE_DOCS_WHEEL_DIR", DEFAULT_WHEEL_DIR),
         help="Shared directory holding the published base wheel (client mode).",
     )
     parser.add_argument(
         "--tool-bin-dir",
-        default=os.environ.get("AGENTIC_DOCS_TOOL_BIN_DIR"),
+        default=os.environ.get("AGENT_PRACTICE_DOCS_TOOL_BIN_DIR"),
         help=(
-            "Directory holding the installed Agentic Docs entry point (client mode). "
+            "Directory holding the installed Agent Practice Docs entry point (client mode). "
             "Defaults to `uv tool dir --bin`."
         ),
     )
     parser.add_argument(
         "--local-bin-dir",
-        default=os.environ.get("AGENTIC_DOCS_LOCAL_BIN_DIR"),
+        default=os.environ.get("AGENT_PRACTICE_DOCS_LOCAL_BIN_DIR"),
         help=(
-            "Directory holding the checkout's installed Agentic Docs entry point (local "
+            "Directory holding the checkout's installed Agent Practice Docs entry point (local "
             "mode). Defaults to the project venv's bin dir."
         ),
     )
@@ -247,7 +247,7 @@ def _stage_claude(
         {
             "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
             "name": _marketplace_name(mode),
-            "description": "Local agentic-docs plugin marketplace.",
+            "description": "Local agent-practice-docs plugin marketplace.",
             "owner": {
                 "name": "sengine-team",
             },
@@ -255,7 +255,7 @@ def _stage_claude(
                 {
                     "name": PLUGIN_NAME,
                     "source": f"./plugins/{PLUGIN_NAME}",
-                    "description": "agentic-docs semantic MCP server plus document workflow skills",
+                    "description": "agent-practice-docs semantic MCP server plus document workflow skills",
                     "author": {
                         "name": "sengine-team",
                     },
@@ -280,9 +280,9 @@ def _mcp_config(
 ) -> JsonObject:
     env: dict[str, str] = {}
     # Every installation mode uses the canonical CLI and its MCP subcommand.
-    launcher = ["agentic-docs", "mcp"]
+    launcher = ["agent-practice-docs", "mcp"]
     if mode == "local":
-        # Names the checkout's own installed entry point (.venv/bin/agentic-docs by
+        # Names the checkout's own installed entry point (.venv/bin/agent-practice-docs by
         # default) instead of `uv run --project <checkout> --extra semantic`, so launching
         # the local server no longer starts a uv process that holds the shared uv cache
         # lock for the life of the MCP server. The `semantic` dependency group is part of
@@ -301,9 +301,9 @@ def _mcp_config(
         # life of the MCP server and the shared uv cache stays prunable. No repo access,
         # no local GPU: the server connects to the selected shared embedding daemon over the
         # Unix socket named below and degrades to lexical when the daemon is down. The daemon-connect
-        # env is set HERE, not left to the container's AGENTIC_DOCS_EMBED_* vars, because a
+        # env is set HERE, not left to the container's AGENT_PRACTICE_DOCS_EMBED_* vars, because a
         # plugin-spawned MCP subprocess does not reliably inherit them; it mirrors
-        # shell/agentic-docs/install-agentic-docs.sh.
+        # shell/agent-practice-docs/install-agent-practice-docs.sh.
         bin_dir = _resolve_tool_bin_dir(tool_bin_dir)
         entry_point = _verify_entry_point(
             bin_dir,
@@ -317,12 +317,12 @@ def _mcp_config(
         args = launcher[1:]
         socket_id, device = _client_daemon_connection(client_device)
         env = {
-            "AGENTIC_DOCS_EMBED_SOCKET_DIR": DAEMON_SOCKET_DIR,
-            "AGENTIC_DOCS_EMBED_SOCKET_ID": socket_id,
-            "AGENTIC_DOCS_EMBED_DEVICE": device,
-            "AGENTIC_DOCS_SEMANTIC_MODE": "daemon",
-            "AGENTIC_DOCS_EMBED_CONNECT_ONLY": "1",
-            "AGENTIC_DOCS_EMBED_CONNECT_WAIT_SEC": "30",
+            "AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR": DAEMON_SOCKET_DIR,
+            "AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID": socket_id,
+            "AGENT_PRACTICE_DOCS_EMBED_DEVICE": device,
+            "AGENT_PRACTICE_DOCS_SEMANTIC_MODE": "daemon",
+            "AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY": "1",
+            "AGENT_PRACTICE_DOCS_EMBED_CONNECT_WAIT_SEC": "30",
         }
     elif mode == "bridge":
         # Host bridge: launch the wrapper, which starts a short-lived read-only client
@@ -371,7 +371,7 @@ def _client_daemon_connection(client_device: str) -> tuple[str, str]:
 
 
 def _resolve_tool_bin_dir(explicit: str | None) -> Path:
-    """Resolve the directory holding the client's installed Agentic Docs entry point.
+    """Resolve the directory holding the client's installed Agent Practice Docs entry point.
 
     The manifest is always built in the container that will run it, so `uv tool dir --bin`
     answers this locally when no explicit override is given.
@@ -390,7 +390,7 @@ def _resolve_tool_bin_dir(explicit: str | None) -> Path:
 
 
 def _resolve_local_bin_dir(explicit: str | None, local_source: Path) -> Path:
-    """Resolve the directory holding the checkout's installed Agentic Docs entry point."""
+    """Resolve the directory holding the checkout's installed Agent Practice Docs entry point."""
     if explicit:
         return Path(explicit)
     env_value = os.environ.get("UV_PROJECT_ENVIRONMENT")
@@ -549,7 +549,9 @@ def _prepare_target(target: Path) -> None:
 
 
 def _write_build_marker(target: Path) -> None:
-    (target / BUILD_MARKER).write_text("agentic-docs plugin build artifact\n", encoding="utf-8")
+    (target / BUILD_MARKER).write_text(
+        "agent-practice-docs plugin build artifact\n", encoding="utf-8"
+    )
 
 
 def _is_dangerous_target(path: Path) -> bool:
@@ -577,7 +579,7 @@ def _marketplace_display_name(mode: str) -> str:
         "repo": "Repo Pinned",
         "bridge": "Host Bridge",
     }.get(mode, "Repo Pinned")
-    return f"Agentic Docs {label}"
+    return f"Agent Practice Docs {label}"
 
 
 def _version_token(value: str) -> str:
@@ -613,7 +615,7 @@ def _reject_json_constant(constant: str) -> object:
     """json.loads calls this for NaN, Infinity and -Infinity, which are not JSON.
 
     Rejecting them here keeps the strictness the shared is_json_object TypeGuard
-    used to provide, without needing the agentic-docs package importable. Everything
+    used to provide, without needing the agent-practice-docs package importable. Everything
     else that guard checked is already guaranteed by json.loads: a parsed object
     is a dict, its keys are str, and its values are JSON values.
     """

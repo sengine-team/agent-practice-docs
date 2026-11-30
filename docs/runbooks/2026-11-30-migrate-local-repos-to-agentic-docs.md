@@ -22,7 +22,7 @@ Level: I1
 
 ## Trigger
 
-Use this runbook to adopt Agentic Docs in one existing Git repository. It covers both a checkout with Docgraph settings and a checkout that has never used either tool.
+This runbook records the earlier Docgraph to Agentic Docs migration. For the current cutover, use the [Agent Practice Docs upgrade steps](../user-manual.md#upgrade-an-existing-repository).
 
 Install or select the CLI before starting. See the [installation guide](../user-manual.md#install).
 

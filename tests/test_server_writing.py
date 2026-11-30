@@ -19,12 +19,12 @@ from mcp.server.fastmcp.exceptions import ToolError
 from mcp.types import TextContent
 from typer.testing import CliRunner
 
-import agentic_docs.writing.payload as payload_module
-from agentic_docs.cli import app
-from agentic_docs.server import build_server
-from agentic_docs.type_defs import JsonObject
-from agentic_docs.writing.inbound import InboundUnavailableError
-from agentic_docs.writing.standard import standard_version
+import agent_practice_docs.writing.payload as payload_module
+from agent_practice_docs.cli import app
+from agent_practice_docs.server import build_server
+from agent_practice_docs.type_defs import JsonObject
+from agent_practice_docs.writing.inbound import InboundUnavailableError
+from agent_practice_docs.writing.standard import standard_version
 from tests.conftest import json_object, json_string, make_git_repo
 
 runner = CliRunner()
@@ -55,13 +55,15 @@ def _mcp_standard(mcp: FastMCP, scope: str, repo: Path | None = None) -> JsonObj
     arguments = {"scope": scope}
     if repo is not None:
         arguments["repo"] = str(repo)
-    return _tool_object(asyncio.run(mcp.call_tool("agentic_docs_writing_standard", arguments)))
+    return _tool_object(
+        asyncio.run(mcp.call_tool("agent_practice_docs_writing_standard", arguments))
+    )
 
 
 def test_communication_tool_is_hermetic_off_repo(tmp_path: Path) -> None:
     # Build over an EMPTY, NON-git dir: the communication path must not raise.
     mcp = build_server(tmp_path)
-    result = _tool_object(asyncio.run(mcp.call_tool("agentic_docs_writing_standard", {})))
+    result = _tool_object(asyncio.run(mcp.call_tool("agent_practice_docs_writing_standard", {})))
     assert result["scope"] == "communication"
     assert result["standard_version"] == standard_version()
     assert json_string(result["body"]).strip()
@@ -70,7 +72,7 @@ def test_communication_tool_is_hermetic_off_repo(tmp_path: Path) -> None:
 def test_communication_payload_matches_cli_off_repo(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.delenv("AGENTIC_DOCS_REPO", raising=False)
+    monkeypatch.delenv("AGENT_PRACTICE_DOCS_REPO", raising=False)
     monkeypatch.chdir(tmp_path)
 
     cli_payload = _cli_json("writing", "standard", "--scope", "communication", "--format", "json")
@@ -81,9 +83,9 @@ def test_communication_payload_matches_cli_off_repo(
 
 def test_static_resources_return_content_off_repo(tmp_path: Path) -> None:
     mcp = build_server(tmp_path)
-    body = _read_resource_text(mcp, "agentic-docs://writing/communication-standard")
+    body = _read_resource_text(mcp, "agent-practice-docs://writing/communication-standard")
     assert body.strip()
-    avoided = _read_resource_text(mcp, "agentic-docs://writing/avoided-words")
+    avoided = _read_resource_text(mcp, "agent-practice-docs://writing/avoided-words")
     assert avoided.strip()
 
 
@@ -98,14 +100,14 @@ def test_prompt_returns_communication_body_off_repo(tmp_path: Path) -> None:
 
 def test_doc_scope_degrades_off_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # Force a truly off-repo resolution: chdir into the non-git tmp dir and clear
-    # AGENTIC_DOCS_REPO so resolve_repo has no git ancestor to fall back to.
-    monkeypatch.delenv("AGENTIC_DOCS_REPO", raising=False)
+    # AGENT_PRACTICE_DOCS_REPO so resolve_repo has no git ancestor to fall back to.
+    monkeypatch.delenv("AGENT_PRACTICE_DOCS_REPO", raising=False)
     monkeypatch.chdir(tmp_path)
     mcp = build_server(tmp_path)
     result = _tool_object(
         asyncio.run(
             mcp.call_tool(
-                "agentic_docs_writing_standard",
+                "agent_practice_docs_writing_standard",
                 {"scope": "doc", "repo": str(tmp_path)},
             )
         )
@@ -117,7 +119,7 @@ def test_doc_scope_degrades_off_repo(tmp_path: Path, monkeypatch: pytest.MonkeyP
 
 
 def test_doc_payload_matches_cli_off_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("AGENTIC_DOCS_REPO", raising=False)
+    monkeypatch.delenv("AGENT_PRACTICE_DOCS_REPO", raising=False)
     monkeypatch.chdir(tmp_path)
 
     cli_payload = _cli_json("writing", "standard", "--scope", "doc", "--format", "json")
@@ -136,7 +138,7 @@ def test_doc_payload_matches_cli_from_nested_repo_with_changed_config(
     repo = make_git_repo(
         repo_path,
         {
-            "agentic-docs.toml": (
+            "agent-practice-docs.toml": (
                 'convention = "frontmatter"\n\n'
                 "[workflow]\n"
                 "enabled = true\n\n"
@@ -162,7 +164,7 @@ def test_doc_payload_matches_cli_from_nested_repo_with_changed_config(
     }
 
 
-def test_doc_payload_matches_cli_through_agentic_docs_repo_env(
+def test_doc_payload_matches_cli_through_agent_practice_docs_repo_env(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     repo_path = tmp_path / "repo"
@@ -171,7 +173,7 @@ def test_doc_payload_matches_cli_through_agentic_docs_repo_env(
     off_repo = tmp_path / "off-repo"
     off_repo.mkdir()
     monkeypatch.chdir(off_repo)
-    monkeypatch.setenv("AGENTIC_DOCS_REPO", str(repo))
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_REPO", str(repo))
 
     cli_payload = _cli_json("writing", "standard", "--scope", "doc", "--format", "json")
     mcp_payload = _mcp_standard(build_server(off_repo), "doc")
@@ -206,7 +208,7 @@ def test_frozen_regions_tool_reads_fixture_doc(tmp_path: Path) -> None:
     result = _tool_object(
         asyncio.run(
             mcp.call_tool(
-                "agentic_docs_writing_frozen_regions",
+                "agent_practice_docs_writing_frozen_regions",
                 {"repo": str(repo), "file": "docs/test.md"},
             )
         )
@@ -242,7 +244,7 @@ def test_frozen_regions_file_payload_matches_cli_with_normalized_path(
     mcp_payload = _tool_object(
         asyncio.run(
             build_server(repo).call_tool(
-                "agentic_docs_writing_frozen_regions",
+                "agent_practice_docs_writing_frozen_regions",
                 {"repo": str(repo), "file": "docs/./test.md"},
             )
         )
@@ -287,7 +289,7 @@ def test_frozen_regions_tool_rejects_symlink_escape(tmp_path: Path) -> None:
     with pytest.raises(Exception):
         asyncio.run(
             mcp.call_tool(
-                "agentic_docs_writing_frozen_regions",
+                "agent_practice_docs_writing_frozen_regions",
                 {"repo": str(repo), "file": "docs/link.md"},
             )
         )
@@ -304,7 +306,7 @@ def test_frozen_regions_reports_linked_heading(tmp_path: Path) -> None:
     mcp_payload = _tool_object(
         asyncio.run(
             build_server(repo).call_tool(
-                "agentic_docs_writing_frozen_regions",
+                "agent_practice_docs_writing_frozen_regions",
                 {"repo": str(repo), "file": "docs/target.md"},
             )
         )
@@ -329,24 +331,28 @@ def test_active_region_kinds_linked_heading_true(
     assert json_object(doc["active_region_kinds"])["linked_heading"] is True
 
     shape = _tool_object(
-        asyncio.run(mcp.call_tool("agentic_docs_writing_frozen_regions", {"repo": str(repo)}))
+        asyncio.run(
+            mcp.call_tool("agent_practice_docs_writing_frozen_regions", {"repo": str(repo)})
+        )
     )
     assert json_object(shape["active_region_kinds"])["linked_heading"] is True
     cli_shape = _cli_json("writing", "frozen-regions", "--repo", str(repo), "--json")
     assert json_object(cli_shape["active_region_kinds"])["linked_heading"] is True
 
     resource = json_object(
-        json.loads(_read_resource_text(mcp, "agentic-docs://writing/frozen-regions"))
+        json.loads(_read_resource_text(mcp, "agent-practice-docs://writing/frozen-regions"))
     )
     assert json_object(resource["active_region_kinds"])["linked_heading"] is True
 
     off_repo = tmp_path / "off"
     off_repo.mkdir()
-    monkeypatch.delenv("AGENTIC_DOCS_REPO", raising=False)
+    monkeypatch.delenv("AGENT_PRACTICE_DOCS_REPO", raising=False)
     monkeypatch.chdir(off_repo)
     off_resource = json_object(
         json.loads(
-            _read_resource_text(build_server(off_repo), "agentic-docs://writing/frozen-regions")
+            _read_resource_text(
+                build_server(off_repo), "agent-practice-docs://writing/frozen-regions"
+            )
         )
     )
     assert json_object(off_resource["active_region_kinds"])["linked_heading"] is True
@@ -375,7 +381,7 @@ def test_frozen_regions_tool_unlistable_repo_error_is_path_free(
     with pytest.raises(ToolError) as caught:
         asyncio.run(
             build_server(repo).call_tool(
-                "agentic_docs_writing_frozen_regions",
+                "agent_practice_docs_writing_frozen_regions",
                 {"repo": str(repo), "file": "docs/target.md"},
             )
         )
@@ -397,7 +403,7 @@ def test_frozen_regions_tool_accepts_what_the_base_accepted(tmp_path: Path, targ
     payload = _tool_object(
         asyncio.run(
             build_server(repo).call_tool(
-                "agentic_docs_writing_frozen_regions",
+                "agent_practice_docs_writing_frozen_regions",
                 {"repo": str(repo), "file": "docs/target.md"},
             )
         )

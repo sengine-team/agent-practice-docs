@@ -20,7 +20,7 @@ Level: I1
 - **Affected version:** `agentic-docs-mcp 0.9.1`, host bridge `agentic-docs-host-bridge`
 - **Read when:** an agentic-docs command fails with `OSError: [Errno 30] Read-only file system`, or a handoff retire, prune, cleanup, or doc-retirer apply appears to do nothing
 - **Search terms:** Errno 30, EROFS, read-only file system, host bridge, handoff retire, handoff prune, doc_retirer_apply, cleanup, readonly mount, agentic-docs-host-bridge
-- **Relates to:** [agentic-docs engine architecture](../architecture/agentic-docs-engine.md) § Session-continuity handoffs
+- **Relates to:** [agentic-docs engine architecture](../architecture/agent-practice-docs-engine.md) § Session-continuity handoffs
 
 ## Summary
 

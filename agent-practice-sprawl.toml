@@ -1,0 +1,176 @@
+[growth]
+mode = "observe"
+dup_min_lines = 8
+source = ["**/*.py", "**/*.sh"]
+tests = ["tests/**", "**/tests/**", "**/test_*.py", "**/*_test.py", "**/*.test.*", "**/*.spec.*"]
+generated = []
+vendor = []
+
+[hygiene]
+require_files = ["AGENTS.md"]
+pytest_timeout = true
+max_unpushed_commits = 30
+
+[[module]]
+name = "tests"
+paths = ["tests/**", "**/tests/**", "**/test_*.py", "**/*_test.py", "**/*.test.*", "**/*.spec.*"]
+budget_lines = 38951
+reason = "Set by sprawl init 2026-11-27: current size plus 15%. Owner to review."
+
+[[module]]
+name = "scripts"
+paths = [
+  "scripts/build_plugin.py",
+  "scripts/completion_gate.py",
+  "scripts/mcp_startup_smoke.py",
+  "scripts/validate_plugin_artifacts.py",
+  "scripts/writing_slug_parity.py",
+]
+budget_lines = 1805
+reason = "Measured 1569 nonblank lines plus 15 percent."
+owns = "Build and validate plugins and run repository completion, startup and parity checks."
+capabilities = ["subprocess"]
+consumers = []
+may_import = ["agent_practice_docs", "agent_practice_docs.writing", "document-inputs"]
+public = []
+external = ["mcp", "anyio"]
+exceptions = []
+
+[[module]]
+name = "retrieval-trials"
+paths = [
+  "scripts/benchmarks/baseline_rerank.py", "scripts/benchmarks/model_trials.py",
+  "scripts/benchmarks/original_rerank.py", "scripts/benchmarks/retrieval_diagnostic_capture.py",
+  "scripts/benchmarks/retrieval_eval.py",
+]
+budget_lines = 4001
+reason = "Measured 3479 nonblank lines plus 15 percent."
+owns = "Run retrieval experiments and write reproducible ranking and evaluation evidence."
+capabilities = ["database", "network", "llm", "subprocess"]
+consumers = []
+may_import = ["agent_practice_docs", "document-inputs"]
+public = []
+external = ["torch", "transformers"]
+exceptions = []
+
+[[module]]
+name = "runtime-trials"
+paths = [
+  "scripts/benchmarks/cpu_embeddings.py", "scripts/benchmarks/daemon_runtime_trial.py",
+  "scripts/benchmarks/linux_child_supervisor.py", "scripts/benchmarks/linux_parent_death_exec.py",
+]
+budget_lines = 880
+reason = "Measured 765 nonblank lines plus 15 percent."
+owns = "Measure embedding runtime and supervise the benchmark child process lifetime."
+capabilities = ["network", "subprocess"]
+consumers = []
+may_import = ["agent_practice_docs"]
+public = []
+external = []
+exceptions = []
+
+[[module]]
+name = "agent_practice_docs.writing"
+paths = ["src/agent_practice_docs/writing/**"]
+budget_lines = 4991
+reason = "Set by sprawl init 2026-11-27: current size plus 15%. Owner to review."
+owns = ""
+capabilities = ["network", "subprocess"]
+consumers = ["agent_practice_docs", "scripts"]
+
+[[module]]
+name = "document-inputs"
+paths = [
+  "src/agent_practice_docs/config.py",
+  "src/agent_practice_docs/discover.py",
+  "src/agent_practice_docs/issues.py",
+  "src/agent_practice_docs/model.py",
+  "src/agent_practice_docs/parse.py",
+  "src/agent_practice_docs/path_safety.py",
+  "src/agent_practice_docs/references.py",
+  "src/agent_practice_docs/safety.py",
+  "src/agent_practice_docs/slug.py",
+  "src/agent_practice_docs/type_defs.py",
+]
+budget_lines = 1361
+reason = "Measured 1183 nonblank lines plus 15 percent."
+owns = "Read repository configuration and document inputs, define shared values, and resolve document links and paths."
+capabilities = ["subprocess"]
+consumers = ["agent_practice_docs", "agent_practice_docs.writing", "retrieval-trials", "scripts"]
+may_import = []
+public = [
+  "src/agent_practice_docs/config.py",
+  "src/agent_practice_docs/discover.py",
+  "src/agent_practice_docs/issues.py",
+  "src/agent_practice_docs/model.py",
+  "src/agent_practice_docs/parse.py",
+  "src/agent_practice_docs/path_safety.py",
+  "src/agent_practice_docs/references.py",
+  "src/agent_practice_docs/safety.py",
+  "src/agent_practice_docs/slug.py",
+  "src/agent_practice_docs/type_defs.py",
+]
+external = ["markdown_it", "mdit_py_plugins", "pydantic"]
+exceptions = []
+
+[[module]]
+name = "agent_practice_docs"
+paths = [
+  "src/agent_practice_docs/abandonment.py",
+  "src/agent_practice_docs/backend.py",
+  "src/agent_practice_docs/checks.py",
+  "src/agent_practice_docs/chunk.py",
+  "src/agent_practice_docs/cleanup.py",
+  "src/agent_practice_docs/cli.py",
+  "src/agent_practice_docs/conflicts.py",
+  "src/agent_practice_docs/db_baseline.py",
+  "src/agent_practice_docs/db_health.py",
+  "src/agent_practice_docs/doc_retire.py",
+  "src/agent_practice_docs/embed.py",
+  "src/agent_practice_docs/embed_client.py",
+  "src/agent_practice_docs/embed_daemon.py",
+  "src/agent_practice_docs/embed_provider.py",
+  "src/agent_practice_docs/export.py",
+  "src/agent_practice_docs/gitdiff.py",
+  "src/agent_practice_docs/graph.py",
+  "src/agent_practice_docs/handoff.py",
+  "src/agent_practice_docs/hybrid.py",
+  "src/agent_practice_docs/index_health.py",
+  "src/agent_practice_docs/indexer.py",
+  "src/agent_practice_docs/infer.py",
+  "src/agent_practice_docs/md_state.py",
+  "src/agent_practice_docs/memory_config.py",
+  "src/agent_practice_docs/memory_identity.py",
+  "src/agent_practice_docs/memory_promotion.py",
+  "src/agent_practice_docs/memory_retrieval.py",
+  "src/agent_practice_docs/memory_service.py",
+  "src/agent_practice_docs/memory_sources.py",
+  "src/agent_practice_docs/memory_state.py",
+  "src/agent_practice_docs/memory_store.py",
+  "src/agent_practice_docs/memory_wakeup.py",
+  "src/agent_practice_docs/migrate.py",
+  "src/agent_practice_docs/operation_txn.py",
+  "src/agent_practice_docs/parse_cache.py",
+  "src/agent_practice_docs/plan_identity.py",
+  "src/agent_practice_docs/refactor_refs.py",
+  "src/agent_practice_docs/repo.py",
+  "src/agent_practice_docs/retrieval_core.py",
+  "src/agent_practice_docs/scaffold.py",
+  "src/agent_practice_docs/scaffold_doc.py",
+  "src/agent_practice_docs/search.py",
+  "src/agent_practice_docs/search_budget.py",
+  "src/agent_practice_docs/server.py",
+  "src/agent_practice_docs/sqlite_budget.py",
+]
+budget_lines = 21564
+reason = "Original limit less 1194 nonblank lines reassigned to document inputs and package metadata."
+owns = "Operate the remaining application transports, graph index, retrieval, lifecycle and scoped memory."
+capabilities = ["database", "network", "subprocess"]
+consumers = ["agent_practice_docs.writing", "scripts", "retrieval-trials", "runtime-trials"]
+
+[[module]]
+name = "unassigned"
+# Let import-linter scope each charter to its own modules within these packages.
+paths = ["scripts/__init__.py", "scripts/benchmarks/__init__.py", "src/agent_practice_docs/__init__.py"]
+budget_lines = 638
+reason = "Set by sprawl init 2026-11-27: current size plus 15%. Owner to review."

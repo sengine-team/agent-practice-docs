@@ -22,7 +22,7 @@ Disposition: Core implementation released in 0.10.0; original acceptance work re
 - **Read when:** changing the deferred tool discovery gate, the embedding daemon's request timeouts or wire protocol, the hybrid index write path, the search result shape, or the semantic fields on `status` and `embed-daemon up`
 - **Search terms:** deferred discovery, ALL_TOOLS, tool_search, embedding timeout, busy response, PROTOCOL_VERSION 4, incremental vector commit, delete before embed, rebuild_all, search envelope, retrieval report, daemon probe
 - **Relates to:** [the issue this fixes](../issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md); [retrieval & semantic stack](../architecture/retrieval-semantic.md); [MCP/CLI parity](../architecture/mcp-cli-parity.md)
-- **Evidence:** `src/agentic_docs/embed_daemon.py`, `src/agentic_docs/embed.py`, `src/agentic_docs/hybrid.py`, `src/agentic_docs/search.py`, `src/agentic_docs/server.py`, `src/agentic_docs/cli.py`, `src/agentic_docs/db_health.py`, `skills/using-agentic-docs/SKILL.md`
+- **Evidence:** `src/agent_practice_docs/embed_daemon.py`, `src/agent_practice_docs/embed.py`, `src/agent_practice_docs/hybrid.py`, `src/agent_practice_docs/search.py`, `src/agent_practice_docs/server.py`, `src/agent_practice_docs/cli.py`, `src/agent_practice_docs/db_health.py`, `skills/using-agent-practice-docs/SKILL.md`
 
 ## Problem
 

@@ -24,7 +24,7 @@ Disposition: Build plan for the writing checker engine; executing on branch writ
 - **Search terms:** writing check, prepare, verify-edit, link-commits, inbound
   links, linked heading, offered link, writing engine port
 - **Relates to:** [writing checker engine design](../specs/2026-11-24-writing-checker-engine.md)
-- **Evidence:** `src/agentic_docs/writing/`, `src/agentic_docs/cli.py`, `src/agentic_docs/server.py`;
+- **Evidence:** `src/agent_practice_docs/writing/`, `src/agent_practice_docs/cli.py`, `src/agent_practice_docs/server.py`;
   checker scripts on agent-plugins branch `writing-checker` at commit `a83097f`
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development

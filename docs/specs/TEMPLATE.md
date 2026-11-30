@@ -1,11 +1,11 @@
-<!-- agentic-docs: ignore -->
+<!-- agent-practice-docs: ignore -->
 <!--
   SPEC TEMPLATE — copy to docs/specs/YYYY-MM-DD-short-slug.md and fill in.
-  This file is excluded from the agentic-docs index (the marker above). The COPY you
+  This file is excluded from the agent-practice-docs index (the marker above). The COPY you
   create is a real governed node, so keep its frontmatter + Agent Index and link it
   from a governed doc (e.g. the intent-map or a plan that implements this spec).
 
-  Auto-filled by `agentic-docs new spec <slug>`:
+  Auto-filled by `agent-practice-docs new spec <slug>`:
     Status, Kind, Created, Last verified — replaced by tokens before rendering.
   Author fills by hand: Owner, title, and all angle-bracket placeholders.
 
@@ -16,7 +16,7 @@
     - draft while being written ; active when approved ; retire through doc-retirer
 
   Validator note: "Adversarial Review" is the spec-specific required-section
-  heading today (agentic-docs.toml [workflow.required_sections] spec). A spec missing
+  heading today (agent-practice-docs.toml [workflow.required_sections] spec). A spec missing
   it emits a missing_section finding; whether that finding blocks depends on
   [checks].required_section_live_status_severity. New scaffolded configs use
   advisory during migration. This repo completed its migration on 2026-07-01

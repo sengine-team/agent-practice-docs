@@ -7,7 +7,7 @@ Kind: runbook
 Level: I1
 ---
 
-# Rolling an agentic-docs release into the fleet
+# Rolling an agent-practice-docs release into the fleet
 
 ## Agent Index
 
@@ -16,8 +16,8 @@ Level: I1
 - **Level:** I1
 - **Last verified:** 2026-10-16
 - **Audience:** how-to
-- **Read when:** a tagged agentic-docs version needs to reach native hosts, daemon owners or container clients, or a consumer reports an unexpected version
-- **Search terms:** fleet rollout, agentic-docs-pins.sh, AGENTIC_DOCS_REF, AGENTIC_DOCS_WHEEL_SHA256, setup-plugins.sh, publish wheel, checkout ref, native host, CPU owner, two sockets, PROTOCOL_VERSION cutover, profiles.toml
+- **Read when:** a tagged agent-practice-docs version needs to reach native hosts, daemon owners or container clients, or a consumer reports an unexpected version
+- **Search terms:** fleet rollout, agent-practice-docs-pins.sh, AGENT_PRACTICE_DOCS_REF, AGENT_PRACTICE_DOCS_WHEEL_SHA256, setup-plugins.sh, publish wheel, checkout ref, native host, CPU owner, two sockets, PROTOCOL_VERSION cutover, profiles.toml
 - **Relates to:** [rolling back 0.10.0](2026-08-30-rolling-back-the-0-10-0-breaking-release.md); [retrieval & semantic stack](../architecture/retrieval-semantic.md); [work this repository cannot finish](../process/2026-08-26-host-and-shared-devtools-work.md)
 
 ## Trigger
@@ -33,8 +33,8 @@ still requires final source gates, a new immutable release and per-consumer acce
 ## Preconditions
 
 - The tag exists on `origin` and the working tree at that tag passes its own gate.
-- You can write `/cache/shared-ai/agentic-docs-dist` and edit
-  `shared-devtools/shell/agentic-docs/agentic-docs-pins.sh`.
+- You can write `/cache/shared-ai/agent-practice-docs-dist` and edit
+  `shared-devtools/shell/agent-practice-docs/agent-practice-docs-pins.sh`.
 - Inventory the intended consumers and their install methods. On 2026-10-16,
   `shared-devtools/fleet/profiles.toml` defines 14 profiles; this is source inventory,
   not proof that all are running. Include native host plugins and the CPU daemon owner.
@@ -45,39 +45,39 @@ still requires final source gates, a new immutable release and per-consumer acce
 
 ## Steps
 
-1. Publish the base wheel from an Agentic Docs checkout at the tag.
+1. Publish the base wheel from an Agent Practice Docs checkout at the tag.
 
    ```
    ./install.sh --publish-wheel
    ```
 
-   By default it writes `/cache/shared-ai/agentic-docs-dist/agentic_docs_mcp-<version>-py3-none-any.whl`;
-   `AGENTIC_DOCS_WHEEL_DIR` selects another publication directory. The script keeps an existing
+   By default it writes `/cache/shared-ai/agent-practice-docs-dist/agent_practice_docs-<version>-py3-none-any.whl`;
+   `AGENT_PRACTICE_DOCS_WHEEL_DIR` selects another publication directory. The script keeps an existing
    same-version wheel and skips the build. Builds are not byte-reproducible, so a rebuild can
    produce a different hash under the same filename. Preserve published bytes. Use a new
    version for changed release bytes, then record the artifact hash and full source commit.
 
-2. Bump three values in `shared-devtools/shell/agentic-docs/agentic-docs-pins.sh`.
+2. Bump three values in `shared-devtools/shell/agent-practice-docs/agent-practice-docs-pins.sh`.
 
    ```
-   AGENTIC_DOCS_REF="v<version>"
-   AGENTIC_DOCS_COMMIT="<full sha of the tagged commit>"
-   AGENTIC_DOCS_WHEEL_SHA256="<sha256sum of the new wheel>"
+   AGENT_PRACTICE_DOCS_REF="v<version>"
+   AGENT_PRACTICE_DOCS_COMMIT="<full sha of the tagged commit>"
+   AGENT_PRACTICE_DOCS_WHEEL_SHA256="<sha256sum of the new wheel>"
    ```
 
-   Leave `AGENTIC_DOCS_VERSION` alone. It derives from `AGENTIC_DOCS_REF`. Leave `AGENTIC_DOCS_WHEEL_DIR` and
-   `AGENTIC_DOCS_PYTHON` alone unless the release changes them.
+   Leave `AGENT_PRACTICE_DOCS_VERSION` alone. It derives from `AGENT_PRACTICE_DOCS_REF`. Leave `AGENT_PRACTICE_DOCS_WHEEL_DIR` and
+   `AGENT_PRACTICE_DOCS_PYTHON` alone unless the release changes them.
 
    Merge the pin change into the configured integration branch before fleet installation.
-   Resolve `AGENTIC_DOCS_PIN_BRANCH` (default `master`) and compare its
-   `shell/agentic-docs/agentic-docs-pins.sh` bytes with the checkout pin. Stop if the branch pin
+   Resolve `AGENT_PRACTICE_DOCS_PIN_BRANCH` (default `master`) and compare its
+   `shell/agent-practice-docs/agent-practice-docs-pins.sh` bytes with the checkout pin. Stop if the branch pin
    cannot be read or differs. The installer rejects a mismatch only when it can read
-   the branch pin; its guard does not reject a missing branch. `AGENTIC_DOCS_PIN_ALLOW_BRANCH=1`
+   the branch pin; its guard does not reject a missing branch. `AGENT_PRACTICE_DOCS_PIN_ALLOW_BRANCH=1`
    is an explicit branch-install override, not evidence that the integration branch
    carries the release.
 
 3. Run the plugin bootstrap in every container. `shell/setup-plugins.sh` is the per-container
-   bootstrap: it sources the pins and reconciles that container's plugin set and agentic-docs install.
+   bootstrap: it sources the pins and reconciles that container's plugin set and agent-practice-docs install.
    It is idempotent, so running it on a container that is already current is cheap and safe.
 
    Use the configured devcontainer lifecycle to run its setup hooks. A plain `docker start`
@@ -87,23 +87,23 @@ still requires final source gates, a new immutable release and per-consumer acce
 4. Verify per container, not once.
 
    ```
-   agentic-docs status
+   agent-practice-docs status
    ```
 
-   `install-agentic-docs.sh` uses `uv tool install --force` and rejects a present wheel whose
-   digest differs from `AGENTIC_DOCS_WHEEL_SHA256`. It can also install explicitly prepared,
+   `install-agent-practice-docs.sh` uses `uv tool install --force` and rejects a present wheel whose
+   digest differs from `AGENT_PRACTICE_DOCS_WHEEL_SHA256`. It can also install explicitly prepared,
    commit-verified local source when the verified wheel is unavailable. Record which path
    actually installed. Verify the installed artifact, executable and source fingerprint;
    version output alone cannot distinguish different bytes with the same version.
 
 5. Update native hosts and daemon owners through their maintained installers. The container
    bootstrap does not cover them. On local-desktop,
-   `shared-devtools/services/agentic-docs-cpu/install-host-client.sh` prepares or activates the
+   `shared-devtools/services/agent-practice-docs-cpu/install-host-client.sh` prepares or activates the
    native host runtime, and the CPU service owns the shared model. These paths need their
    own package, wrapper, socket-mount, plugin and loaded-process checks.
 
-   The legacy `shell/agentic-docs/host-update-agentic-docs.sh` still builds bridge mode and requires
-   `agentic-docs-host-bridge`. Its native replacement remains unresolved. Do not treat a successful
+   The legacy `shell/agent-practice-docs/host-update-agent-practice-docs.sh` still builds bridge mode and requires
+   `agent-practice-docs-host-bridge`. Its native replacement remains unresolved. Do not treat a successful
    container bootstrap as proof that this updater or every legacy consumer was migrated.
    See the [host setup evidence](../issues/2026-10-12-local-desktop-agentic-docs-setup.md).
 
@@ -127,8 +127,8 @@ consumer evidence open rather than inferring it from another host's success.
 
 Check the consumer's installed source location and checked-out ref before diagnosing a pin failure.
 
-A container that runs agentic-docs from a source checkout follows that checkout's `git` state, not
-`agentic-docs-pins.sh`. A checkout runs its checked-out ref and current files. Merging a release
+A container that runs agent-practice-docs from a source checkout follows that checkout's `git` state, not
+`agent-practice-docs-pins.sh`. A checkout runs its checked-out ref and current files. Merging a release
 to `master` affects a consumer only if that consumer actually uses the updated checkout.
 It does not move a detached or different checkout, reinstall wheel clients, or reload an
 already-running process. Published-wheel clients move through installation from the pin.
@@ -149,7 +149,7 @@ new daemon can never meet, so containers can move one at a time and a rollback i
 Two consequences to plan for.
 
 Both daemons can hold a model at once. Budget CPU RAM or GPU VRAM for the actual owners.
-Verify the split rather than assuming it: `AGENTIC_DOCS_EMBED_SOCKET_ID` contributes to the socket
+Verify the split rather than assuming it: `AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID` contributes to the socket
 digest. The following is the historical shared-GPU example. Use the actual owner's configuration
 when inspecting a shared-CPU deployment:
 
@@ -164,8 +164,8 @@ moved. A shared owner configured with `--idle-ttl-sec inf` never exits from idle
 Run control commands in that owner's environment with its socket configuration:
 
 ```
-agentic-docs embed-daemon status
-agentic-docs embed-daemon stop
+agent-practice-docs embed-daemon status
+agent-practice-docs embed-daemon stop
 ```
 
 Daemon control is owner-only. A connect-only client refuses rather than signal another container's
@@ -175,7 +175,7 @@ graceful stop just makes its owner respawn it.
 ## When the release changes a tool's response shape
 
 Search for consumers before moving the pin. The historical 0.10.0 search-envelope audit searched
-`shared-devtools` for `agentic_docs_search`, `agentic-docs search` and `find_docs` in `.py`, `.sh`,
+`shared-devtools` for `agent_practice_docs_search`, `agent-practice-docs search` and `find_docs` in `.py`, `.sh`,
 `.js` and `.ts`, and recorded none. Repeat the audit for the actual release and every
 requested consumer; that historical result does not establish current compatibility. Check
 repositories from an environment that can see their source.

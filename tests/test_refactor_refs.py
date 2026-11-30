@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from agentic_docs.path_safety import PathSafetyError
-from agentic_docs.refactor_refs import ReferenceOccurrence, scan_references
+from agent_practice_docs.path_safety import PathSafetyError
+from agent_practice_docs.refactor_refs import ReferenceOccurrence, scan_references
 
 
 def _by_raw(occurrences: list[ReferenceOccurrence]) -> dict[str, ReferenceOccurrence]:

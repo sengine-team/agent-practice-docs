@@ -1,12 +1,12 @@
-"""Pick agentic-docs's writing engine, or fall back to the unverified scan.
+"""Pick agent-practice-docs's writing engine, or fall back to the unverified scan.
 
-The wrapper runs ``agentic-docs writing standard`` once to learn whether agentic-docs
+The wrapper runs ``agent-practice-docs writing standard`` once to learn whether agent-practice-docs
 0.12.0 or later is installed. In engine mode it passes arguments, output and
 exit code through untouched. In fallback mode it runs the bundled scan and
 never verifies or writes the live file.
 
 For the engine to verify, both the file and the session folder must be where
-agentic-docs can see them, which on sandboxed hosts means its workspace root.
+agent-practice-docs can see them, which on sandboxed hosts means its workspace root.
 """
 
 from __future__ import annotations
@@ -26,11 +26,13 @@ if TYPE_CHECKING:
     from typing import TypeIs
 
 DETECT_TIMEOUT_SECONDS = 10.0
-AGENTIC_DOCS_ENV = "WRITING_DOCS_AGENTIC_DOCS"
+AGENT_PRACTICE_DOCS_ENV = "WRITING_DOCS_AGENT_PRACTICE_DOCS"
 REQUIRED_COMMANDS = ("check", "prepare", "verify-edit")
 SESSION_SCHEMA = "writing-docs.fallback-session/1"
 VERIFY_SCHEMA = "writing-docs.fallback-verify/1"
-UNVERIFIED_ISSUE = "agentic-docs's writing engine was not available, so the edit was not verified"
+UNVERIFIED_ISSUE = (
+    "agent-practice-docs's writing engine was not available, so the edit was not verified"
+)
 SCAN = Path(__file__).resolve().parent / "check_prose.py"
 SCAN_OPTIONS = (
     "--repo",
@@ -44,7 +46,7 @@ SCAN_OPTIONS = (
 
 @dataclass(frozen=True)
 class Engine:
-    """Whether agentic-docs's writing engine can be used, and why not."""
+    """Whether agent-practice-docs's writing engine can be used, and why not."""
 
     present: bool
     reason: str
@@ -67,15 +69,15 @@ def _json_object(text: str) -> dict[str, object] | None:
     return data if _is_object_dict(data) else None
 
 
-def _agentic_docs_path(agentic_docs: str | None) -> str:
-    return agentic_docs or os.environ.get(AGENTIC_DOCS_ENV) or "agentic-docs"
+def _agent_practice_docs_path(agent_practice_docs: str | None) -> str:
+    return agent_practice_docs or os.environ.get(AGENT_PRACTICE_DOCS_ENV) or "agent-practice-docs"
 
 
 def _engine_field_reason(payload: dict[str, object]) -> str | None:
     """Return why the payload's engine field is unusable, or None when fine."""
     engine = payload.get("engine")
     if engine is None:
-        return "no engine field (agentic-docs older than 0.12.0)"
+        return "no engine field (agent-practice-docs older than 0.12.0)"
     if not _is_object_dict(engine):
         return "unknown engine schema"
     commands = engine.get("commands")
@@ -87,10 +89,10 @@ def _engine_field_reason(payload: dict[str, object]) -> str | None:
     return None
 
 
-def detect(agentic_docs: str | None = None) -> Engine:
-    """Ask agentic-docs whether its writing engine is available."""
+def detect(agent_practice_docs: str | None = None) -> Engine:
+    """Ask agent-practice-docs whether its writing engine is available."""
     command = [
-        _agentic_docs_path(agentic_docs),
+        _agent_practice_docs_path(agent_practice_docs),
         "writing",
         "standard",
         "--scope",
@@ -107,28 +109,28 @@ def detect(agentic_docs: str | None = None) -> Engine:
             timeout=DETECT_TIMEOUT_SECONDS,
         )
     except FileNotFoundError:
-        return Engine(present=False, reason="agentic-docs not found")
+        return Engine(present=False, reason="agent-practice-docs not found")
     except subprocess.TimeoutExpired:
-        return Engine(present=False, reason="agentic-docs timed out")
+        return Engine(present=False, reason="agent-practice-docs timed out")
     except OSError:
-        return Engine(present=False, reason="agentic-docs failed")
+        return Engine(present=False, reason="agent-practice-docs failed")
     if done.returncode != 0:
-        return Engine(present=False, reason="agentic-docs failed")
+        return Engine(present=False, reason="agent-practice-docs failed")
     payload = _json_object(done.stdout)
     if payload is None:
-        return Engine(present=False, reason="agentic-docs failed")
+        return Engine(present=False, reason="agent-practice-docs failed")
     problem = _engine_field_reason(payload)
     if problem is not None:
         return Engine(present=False, reason=problem)
-    return Engine(present=True, reason="agentic-docs writing engine found")
+    return Engine(present=True, reason="agent-practice-docs writing engine found")
 
 
 def _run_engine(args: Sequence[str]) -> subprocess.CompletedProcess[bytes]:
-    command = [_agentic_docs_path(None), "writing", *args]
+    command = [_agent_practice_docs_path(None), "writing", *args]
     try:
         return subprocess.run(command, check=False, capture_output=True)
     except OSError as error:
-        message = f"agentic-docs could not be run: {error}\n".encode()
+        message = f"agent-practice-docs could not be run: {error}\n".encode()
         return subprocess.CompletedProcess(command, 2, b"", message)
 
 
@@ -147,7 +149,7 @@ def _through_engine(args: Sequence[str]) -> int:
 
 
 def _cannot_see(done: subprocess.CompletedProcess[bytes], file: str) -> bool:
-    """True when agentic-docs exited 2 saying it cannot find a file that exists here."""
+    """True when agent-practice-docs exited 2 saying it cannot find a file that exists here."""
     message = f"error: file not found: {file}".encode()
     return done.returncode == 2 and message in done.stderr.splitlines() and Path(file).is_file()
 
@@ -188,7 +190,7 @@ def _check(file: str, rest: Sequence[str], engine: Engine) -> int:
         engine_done = _run_engine(["check", file, *rest])
         if not _cannot_see(engine_done, file):
             return _emit(engine_done)
-        reason = f"agentic-docs cannot see {file}"
+        reason = f"agent-practice-docs cannot see {file}"
     done = _run_scan(file, rest)
     sys.stdout.write(done.stdout)
     sys.stderr.write(done.stderr)
@@ -216,14 +218,14 @@ def _prepare(file: str, rest: Sequence[str], engine: Engine) -> int:
     if engine.present:
         engine_done = _run_engine(["prepare", file, *rest])
         if _cannot_see(engine_done, file):
-            reason = f"agentic-docs cannot see {file}"
+            reason = f"agent-practice-docs cannot see {file}"
         elif engine_done.returncode != 0:
             return _emit(engine_done)
         else:
             session = _printed_session(engine_done.stdout, _option_value(rest, "--session"))
             if session is not None and (Path(session) / "manifest.json").is_file():
                 return _emit(engine_done)
-            reason = "agentic-docs wrote the session where this host cannot see it"
+            reason = "agent-practice-docs wrote the session where this host cannot see it"
     return _fallback_prepare(file, rest, reason)
 
 
@@ -291,16 +293,16 @@ def _read_manifest(session: Path) -> tuple[bytes, dict[str, object]] | None:
 
 
 def _is_engine_session(session: Path, manifest: dict[str, object]) -> bool:
-    """Match what agentic-docs's prepare writes: an integer schema, a version, its files.
+    """Match what agent-practice-docs's prepare writes: an integer schema, a version, its files.
 
     The fallback writes no contract.json or brief.md, so a fallback session whose
-    manifest was edited to look like agentic-docs's still fails this test.
+    manifest was edited to look like agent-practice-docs's still fails this test.
     """
     schema = manifest.get("schema")
     return (
         isinstance(schema, int)
         and not isinstance(schema, bool)
-        and isinstance(manifest.get("agentic_docs_version"), str)
+        and isinstance(manifest.get("agent_practice_docs_version"), str)
         and (session / "contract.json").is_file()
         and (session / "brief.md").is_file()
     )
@@ -338,7 +340,7 @@ def _verify(session: str, rest: Sequence[str], engine: Engine) -> int:
         expected = _option_value(rest, "--session-sha256")
         return _unverified(_fallback_tampering(raw, manifest, expected))
     if not _is_engine_session(Path(session), manifest):
-        return _unverified(["the session manifest is not one agentic-docs wrote"])
+        return _unverified(["the session manifest is not one agent-practice-docs wrote"])
     if not engine.present:
         return _unverified()
     return _through_engine(["verify-edit", session, *rest])

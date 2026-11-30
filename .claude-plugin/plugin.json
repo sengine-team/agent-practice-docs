@@ -1,21 +1,21 @@
 {
-  "name": "agentic-docs",
+  "name": "agent-practice-docs",
   "version": "0.14.0",
-  "description": "Agentic Docs searches and governs repository Markdown through a CLI, MCP server, and workflow skills.",
+  "description": "Agent Practice Docs searches and governs repository Markdown through a CLI, MCP server, and workflow skills.",
   "author": {
     "name": "sengine-team",
     "url": "https://github.com/sengine-team"
   },
   "license": "Apache-2.0",
   "mcpServers": {
-    "agentic-docs": {
+    "agent-practice-docs": {
       "command": "uvx",
       "args": [
         "--python",
         "3.13",
         "--from",
-        "agentic-docs[semantic] @ git+https://github.com/sengine-team/agentic-docs@a6b1bd6eb271cf068db00e78ba022b8788e27ef6",
-        "agentic-docs",
+        "agent-practice-docs[semantic] @ git+https://github.com/sengine-team/agent-practice-docs@a6b1bd6eb271cf068db00e78ba022b8788e27ef6",
+        "agent-practice-docs",
         "mcp"
       ],
       "startup_timeout_sec": 600,

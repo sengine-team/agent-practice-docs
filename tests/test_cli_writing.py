@@ -6,12 +6,12 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-import agentic_docs.cli as cli_module
-import agentic_docs.writing.inbound as inbound_module
-import agentic_docs.writing.payload as payload_module
-from agentic_docs.cli import app
-from agentic_docs.writing.inbound import InboundUnavailableError
-from agentic_docs.writing.standard import standard_version
+import agent_practice_docs.cli as cli_module
+import agent_practice_docs.writing.inbound as inbound_module
+import agent_practice_docs.writing.payload as payload_module
+from agent_practice_docs.cli import app
+from agent_practice_docs.writing.inbound import InboundUnavailableError
+from agent_practice_docs.writing.standard import standard_version
 from tests.conftest import git_run, json_object
 
 runner = CliRunner()
@@ -64,7 +64,7 @@ def test_standard_communication_text(tmp_path: Path, monkeypatch: pytest.MonkeyP
 
 
 def test_standard_doc_includes_addendum(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from agentic_docs.writing.standard import load_doc_addendum
+    from agent_practice_docs.writing.standard import load_doc_addendum
 
     non_git = tmp_path / "nowhere"
     non_git.mkdir()
@@ -109,7 +109,7 @@ def test_frozen_regions_no_file_prints_shape(tmp_path: Path) -> None:
 
 
 def test_frozen_regions_text_omits_inactive_kinds(tmp_path: Path) -> None:
-    (tmp_path / "agentic-docs.toml").write_text(
+    (tmp_path / "agent-practice-docs.toml").write_text(
         'convention = "frontmatter"\n\n'
         "[workflow]\n"
         "enabled = true\n\n"
@@ -190,7 +190,7 @@ def test_verify_default_unresolvable_base_is_advisory(tmp_path: Path) -> None:
     repo = tmp_path / "repo"
     repo.mkdir()
     # Configure a bogus default frontmatter_base; omit --base so it is inherited.
-    (repo / "agentic-docs.toml").write_text(
+    (repo / "agent-practice-docs.toml").write_text(
         '[workflow]\nfrontmatter_base = "no-such-ref"\n', encoding="utf-8"
     )
     _init_repo(repo, _FRONTMATTER_DOC)
@@ -226,7 +226,7 @@ def test_verify_passes_with_unicode_line_separator_in_prose(tmp_path: Path) -> N
     )
     repo = tmp_path / "repo"
     repo.mkdir()
-    (repo / "agentic-docs.toml").write_text(
+    (repo / "agent-practice-docs.toml").write_text(
         '[workflow]\nenabled = true\n[workflow.required_sections]\nspec = ["Body"]\n',
         encoding="utf-8",
     )
@@ -249,7 +249,7 @@ def test_verify_added_required_section_does_not_fail(tmp_path: Path) -> None:
     """Adding a previously-missing required section is not a violation (exit 0)."""
     repo = tmp_path / "repo"
     repo.mkdir()
-    (repo / "agentic-docs.toml").write_text(
+    (repo / "agent-practice-docs.toml").write_text(
         '[workflow]\nenabled = true\n[workflow.required_sections]\nspec = ["Body", "Decision"]\n',
         encoding="utf-8",
     )

@@ -12,10 +12,10 @@ from typing import cast
 import pytest
 from typer.testing import CliRunner
 
-import agentic_docs.cli as cli
-from agentic_docs.cli import app
-from agentic_docs.config import Config
-from agentic_docs.indexer import Index
+import agent_practice_docs.cli as cli
+from agent_practice_docs.cli import app
+from agent_practice_docs.config import Config
+from agent_practice_docs.indexer import Index
 from tests.conftest import json_object, json_string, make_git_repo
 
 runner = CliRunner()
@@ -84,7 +84,7 @@ def _strip_stamp(rows: object) -> object:
 
 
 def test_search_json_parity_with_mcp_tool(tmp_path: Path):
-    from agentic_docs.server import build_tools
+    from agent_practice_docs.server import build_tools
 
     repo = _repo(tmp_path, _PARITY_FILES)
     result = runner.invoke(
@@ -124,7 +124,7 @@ def test_search_audience_flag_filters(tmp_path: Path):
 
 
 def test_search_json_parity_default_snippet_view(tmp_path: Path):
-    from agentic_docs.server import build_tools
+    from agent_practice_docs.server import build_tools
 
     repo = _repo(tmp_path, _PARITY_FILES)
     result = runner.invoke(app, ["search", "reader state", "--json", "--repo", str(repo)])
@@ -137,7 +137,7 @@ def test_search_json_parity_default_snippet_view(tmp_path: Path):
 
 
 def test_show_json_parity_with_mcp_tool(tmp_path: Path):
-    from agentic_docs.server import build_tools
+    from agent_practice_docs.server import build_tools
 
     repo = _repo(tmp_path, _PARITY_FILES)
     args = ["docs/a.md", "--section", "Open Questions", "--max-chars", "12"]
@@ -153,7 +153,7 @@ def test_show_json_parity_with_mcp_tool(tmp_path: Path):
 
 
 def test_show_json_parity_full_body(tmp_path: Path):
-    from agentic_docs.server import build_tools
+    from agent_practice_docs.server import build_tools
 
     repo = _repo(tmp_path, _PARITY_FILES)
     result = runner.invoke(
@@ -265,8 +265,8 @@ def test_read_only_graph_commands_do_not_request_semantic_index(
 def test_search_is_semantic_capable_by_default(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agentic_docs.backend import SqliteFtsBackend
-    from agentic_docs.graph import Graph
+    from agent_practice_docs.backend import SqliteFtsBackend
+    from agent_practice_docs.graph import Graph
 
     calls: list[bool] = []
 
@@ -302,12 +302,12 @@ def test_search_is_semantic_capable_by_default(
 
 
 def test_embed_daemon_status_command_reports_json(monkeypatch: pytest.MonkeyPatch) -> None:
-    from agentic_docs import embed_daemon
+    from agent_practice_docs import embed_daemon
 
     monkeypatch.setattr(
         embed_daemon,
         "daemon_status",
-        lambda: {"running": False, "socket": "/tmp/agentic-docs.sock"},
+        lambda: {"running": False, "socket": "/tmp/agent-practice-docs.sock"},
     )
 
     result = runner.invoke(app, ["embed-daemon", "status"])
@@ -315,7 +315,7 @@ def test_embed_daemon_status_command_reports_json(monkeypatch: pytest.MonkeyPatc
     assert result.exit_code == 0, result.output
     payload = json.loads(result.output)
     assert payload["running"] is False
-    assert payload["socket"] == "/tmp/agentic-docs.sock"
+    assert payload["socket"] == "/tmp/agent-practice-docs.sock"
 
 
 def test_embed_daemon_start_spawns_socket_and_reports_without_loading(
@@ -323,7 +323,7 @@ def test_embed_daemon_start_spawns_socket_and_reports_without_loading(
 ) -> None:
     """`start` brings the socket up via ensure_daemon and reports status; it never loads
     the model (no embed.ensure_loaded / no status op that kicks the loader)."""
-    from agentic_docs import embed, embed_daemon
+    from agent_practice_docs import embed, embed_daemon
 
     calls = {"ensure": 0}
 
@@ -338,7 +338,7 @@ def test_embed_daemon_start_spawns_socket_and_reports_without_loading(
     monkeypatch.setattr(
         embed_daemon,
         "daemon_status",
-        lambda: {"running": True, "connectable": True, "socket": "/tmp/agentic-docs.sock"},
+        lambda: {"running": True, "connectable": True, "socket": "/tmp/agent-practice-docs.sock"},
     )
 
     result = runner.invoke(app, ["embed-daemon", "start"])
@@ -353,7 +353,7 @@ def test_embed_daemon_start_spawns_socket_and_reports_without_loading(
 def test_embed_daemon_start_exits_nonzero_when_unreachable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from agentic_docs import embed_daemon
+    from agent_practice_docs import embed_daemon
 
     def boom(path: object = None) -> None:
         raise embed_daemon.DaemonUnavailableError("connect-only: daemon not reachable")
@@ -369,7 +369,7 @@ def test_embed_daemon_start_exits_nonzero_when_unreachable(
 
 
 def test_warm_reports_semantic_ready(monkeypatch: pytest.MonkeyPatch) -> None:
-    from agentic_docs import embed
+    from agent_practice_docs import embed
 
     monkeypatch.setattr(embed, "ensure_loaded", lambda: True)
     monkeypatch.setattr(embed, "model_revision", lambda: "rev-abc")
@@ -387,7 +387,7 @@ def test_warm_reports_semantic_ready(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_warm_degrades_gracefully_when_semantic_unavailable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from agentic_docs import embed
+    from agent_practice_docs import embed
 
     monkeypatch.setattr(embed, "ensure_loaded", lambda: False)
 
@@ -406,7 +406,7 @@ def test_embed_daemon_status_command_does_not_spawn_or_load_model(tmp_path: Path
         textwrap.dedent(
             """
             import os
-            with open(os.environ["AGENTIC_DOCS_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
+            with open(os.environ["AGENT_PRACTICE_DOCS_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
                 marker.write("torch\\n")
             raise RuntimeError("torch should not import")
             """
@@ -416,7 +416,7 @@ def test_embed_daemon_status_command_does_not_spawn_or_load_model(tmp_path: Path
         textwrap.dedent(
             """
             import os
-            with open(os.environ["AGENTIC_DOCS_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
+            with open(os.environ["AGENT_PRACTICE_DOCS_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
                 marker.write("sentence_transformers\\n")
             raise RuntimeError("sentence_transformers should not import")
             """
@@ -426,7 +426,7 @@ def test_embed_daemon_status_command_does_not_spawn_or_load_model(tmp_path: Path
         """
         import json
         from typer.testing import CliRunner
-        from agentic_docs.cli import app
+        from agent_practice_docs.cli import app
 
         result = CliRunner().invoke(app, ["embed-daemon", "status"])
         print(result.exit_code)
@@ -436,8 +436,8 @@ def test_embed_daemon_status_command_does_not_spawn_or_load_model(tmp_path: Path
     env = {
         **os.environ,
         "PYTHONPATH": f"{fake_modules}:{ROOT_SRC}",
-        "AGENTIC_DOCS_EMBEDDING_IMPORT_MARKER": str(import_marker),
-        "AGENTIC_DOCS_EMBED_SOCKET_DIR": str(socket_dir),
+        "AGENT_PRACTICE_DOCS_EMBEDDING_IMPORT_MARKER": str(import_marker),
+        "AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR": str(socket_dir),
     }
 
     result = subprocess.run(
@@ -463,7 +463,7 @@ def test_embed_daemon_status_command_does_not_spawn_or_load_model(tmp_path: Path
 def test_embed_daemon_loader_status_command_reports_observed_state(
     monkeypatch: pytest.MonkeyPatch, state: str
 ) -> None:
-    from agentic_docs import embed_daemon
+    from agent_practice_docs import embed_daemon
 
     payload = {
         "state": state,
@@ -486,7 +486,7 @@ def test_embed_daemon_loader_status_command_reports_observed_state(
 def test_embed_daemon_loader_status_command_exits_nonzero_when_unavailable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from agentic_docs import embed_daemon
+    from agent_practice_docs import embed_daemon
 
     payload = {
         "state": "unavailable",
@@ -516,7 +516,7 @@ def test_embed_daemon_loader_status_command_does_not_spawn_or_load_model(
         textwrap.dedent(
             """
             import os
-            with open(os.environ["AGENTIC_DOCS_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
+            with open(os.environ["AGENT_PRACTICE_DOCS_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
                 marker.write("torch\\n")
             raise RuntimeError("torch should not import")
             """
@@ -526,7 +526,7 @@ def test_embed_daemon_loader_status_command_does_not_spawn_or_load_model(
         textwrap.dedent(
             """
             import os
-            with open(os.environ["AGENTIC_DOCS_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
+            with open(os.environ["AGENT_PRACTICE_DOCS_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
                 marker.write("sentence_transformers\\n")
             raise RuntimeError("sentence_transformers should not import")
             """
@@ -536,7 +536,7 @@ def test_embed_daemon_loader_status_command_does_not_spawn_or_load_model(
         """
         import json
         from typer.testing import CliRunner
-        from agentic_docs.cli import app
+        from agent_practice_docs.cli import app
 
         result = CliRunner().invoke(app, ["embed-daemon", "loader-status"])
         print(result.exit_code)
@@ -546,8 +546,8 @@ def test_embed_daemon_loader_status_command_does_not_spawn_or_load_model(
     env = {
         **os.environ,
         "PYTHONPATH": f"{fake_modules}:{ROOT_SRC}",
-        "AGENTIC_DOCS_EMBEDDING_IMPORT_MARKER": str(import_marker),
-        "AGENTIC_DOCS_EMBED_SOCKET_DIR": str(socket_dir),
+        "AGENT_PRACTICE_DOCS_EMBEDDING_IMPORT_MARKER": str(import_marker),
+        "AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR": str(socket_dir),
     }
 
     result = subprocess.run(
@@ -568,7 +568,7 @@ def test_embed_daemon_loader_status_command_does_not_spawn_or_load_model(
 
 
 def test_embed_daemon_stop_command_reports_json(monkeypatch: pytest.MonkeyPatch) -> None:
-    from agentic_docs import embed_daemon
+    from agent_practice_docs import embed_daemon
 
     monkeypatch.setattr(
         embed_daemon,
@@ -586,7 +586,7 @@ def test_embed_daemon_stop_command_reports_json(monkeypatch: pytest.MonkeyPatch)
 def test_embed_daemon_stop_command_exits_nonzero_on_failure(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from agentic_docs import embed_daemon
+    from agent_practice_docs import embed_daemon
 
     monkeypatch.setattr(
         embed_daemon,
@@ -607,7 +607,7 @@ def test_embed_daemon_stop_command_exits_nonzero_on_failure(
 
 
 def test_embed_daemon_kill_command_supports_force(monkeypatch: pytest.MonkeyPatch) -> None:
-    from agentic_docs import embed_daemon
+    from agent_practice_docs import embed_daemon
 
     calls: list[bool] = []
 
@@ -628,7 +628,7 @@ def test_embed_daemon_kill_command_supports_force(monkeypatch: pytest.MonkeyPatc
 def test_embed_daemon_kill_command_exits_nonzero_on_failure(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from agentic_docs import embed_daemon
+    from agent_practice_docs import embed_daemon
 
     monkeypatch.setattr(
         embed_daemon,
@@ -662,7 +662,7 @@ def _ready_status() -> dict[str, object]:
 def test_embed_daemon_up_echoes_status_and_exits_zero_when_ready(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from agentic_docs import embed_daemon
+    from agent_practice_docs import embed_daemon
 
     def _ensure_ready(wait: float, *, spawn: bool | None = None) -> dict[str, object]:
         return _ready_status()
@@ -681,7 +681,7 @@ def test_embed_daemon_up_echoes_status_and_exits_zero_when_ready(
 def test_embed_daemon_up_exits_nonzero_on_terminal_state(
     monkeypatch: pytest.MonkeyPatch, terminal_state: str
 ) -> None:
-    from agentic_docs import embed_daemon
+    from agent_practice_docs import embed_daemon
 
     def _ensure_ready(wait: float, *, spawn: bool | None = None) -> dict[str, object]:
         return {"state": terminal_state, "resident": False, "error": "boom"}
@@ -700,7 +700,7 @@ def test_embed_daemon_up_probes_when_ready_and_preserves_state_on_probe_failure(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A ready-but-unable-to-embed daemon reports the probe failure without downgrading state."""
-    from agentic_docs import embed_daemon
+    from agent_practice_docs import embed_daemon
 
     def fake_ensure_ready(wait: float, *, spawn: object = None) -> dict[str, object]:
         return _ready_status()
@@ -724,7 +724,7 @@ def test_embed_daemon_up_probes_when_ready_and_preserves_state_on_probe_failure(
 
 
 def test_embed_daemon_up_probe_is_null_when_not_ready(monkeypatch: pytest.MonkeyPatch) -> None:
-    from agentic_docs import embed_daemon
+    from agent_practice_docs import embed_daemon
 
     def fake_ensure_ready(wait: float, *, spawn: object = None) -> dict[str, object]:
         return {"state": "unavailable", "resident": False, "error": "no socket"}
@@ -744,7 +744,7 @@ def test_embed_daemon_up_probe_is_null_when_not_ready(monkeypatch: pytest.Monkey
 
 
 def test_embed_daemon_up_passes_wait_and_default_spawn(monkeypatch: pytest.MonkeyPatch) -> None:
-    from agentic_docs import embed_daemon
+    from agent_practice_docs import embed_daemon
 
     calls: list[tuple[float, object]] = []
 
@@ -761,7 +761,7 @@ def test_embed_daemon_up_passes_wait_and_default_spawn(monkeypatch: pytest.Monke
 
 
 def test_embed_daemon_up_no_spawn_passes_spawn_false(monkeypatch: pytest.MonkeyPatch) -> None:
-    from agentic_docs import embed_daemon
+    from agent_practice_docs import embed_daemon
 
     calls: list[tuple[float, object]] = []
 
@@ -778,7 +778,7 @@ def test_embed_daemon_up_no_spawn_passes_spawn_false(monkeypatch: pytest.MonkeyP
 
 
 def test_embed_daemon_warm_waits_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
-    from agentic_docs import embed_daemon
+    from agent_practice_docs import embed_daemon
 
     calls: list[tuple[float, object]] = []
 
@@ -902,7 +902,7 @@ def test_doctor_md_json_reports_misplaced_superpowers_doc(tmp_path: Path) -> Non
 def test_doctor_md_advisory_only_exits_zero(tmp_path: Path) -> None:
     repo = _repo(tmp_path, {"docs/index.md": "# Index\n"})
     (repo / "docs" / "new note.md").write_text("# New\n", encoding="utf-8")
-    (repo / "agentic-docs.toml").write_text("index_untracked = false\n", encoding="utf-8")
+    (repo / "agent-practice-docs.toml").write_text("index_untracked = false\n", encoding="utf-8")
 
     result = runner.invoke(app, ["doctor", "md", "--repo", str(repo)])
 
@@ -951,7 +951,7 @@ def test_doctor_md_text_renders_blocking_before_advisory_and_quotes_paths(
     )
     (repo / "docs" / "missing path.md").unlink()
     (repo / "docs" / "new note.md").write_text("# New\n", encoding="utf-8")
-    (repo / "agentic-docs.toml").write_text("index_untracked = false\n", encoding="utf-8")
+    (repo / "agent-practice-docs.toml").write_text("index_untracked = false\n", encoding="utf-8")
 
     result = runner.invoke(app, ["doctor", "md", "--repo", str(repo)])
 
@@ -1093,7 +1093,7 @@ def test_search_markdown_preflight_reports_error_without_traceback(tmp_path: Pat
 
 def test_check_baseline_classifies_known_and_new_issues(tmp_path: Path):
     _repo(tmp_path, {"docs/a.md": "# A\n\n[x](missing-a.md)\n"})
-    baseline = tmp_path / ".agentic-docs/issues-baseline.json"
+    baseline = tmp_path / ".agent-practice-docs/issues-baseline.json"
 
     create_baseline = runner.invoke(
         app,
@@ -1154,7 +1154,7 @@ def test_check_baseline_missing_file_errors(tmp_path: Path):
             "check",
             "--json",
             "--baseline",
-            str(tmp_path / ".agentic-docs/missing-baseline.json"),
+            str(tmp_path / ".agent-practice-docs/missing-baseline.json"),
             "--repo",
             str(tmp_path),
         ],
@@ -1166,7 +1166,7 @@ def test_check_baseline_missing_file_errors(tmp_path: Path):
 
 def test_check_strict_baseline_fails_when_known_issue_becomes_blocking(tmp_path: Path):
     _repo(tmp_path, {"docs/a.md": "# A\n\n[x](missing-a.md)\n"})
-    baseline = tmp_path / ".agentic-docs/issues-baseline.json"
+    baseline = tmp_path / ".agent-practice-docs/issues-baseline.json"
 
     current = runner.invoke(
         app,
@@ -1223,7 +1223,7 @@ def test_check_strict_baseline_fails_when_known_issue_becomes_blocking(tmp_path:
 
 def test_check_strict_with_baseline_only_fails_on_new_blocking_issues(tmp_path: Path):
     _repo(tmp_path, {"docs/a.md": "# A\n\n[x](missing-a.md)\n"})
-    baseline = tmp_path / ".agentic-docs/issues-baseline.json"
+    baseline = tmp_path / ".agent-practice-docs/issues-baseline.json"
 
     baseline_run = runner.invoke(
         app,
@@ -1312,9 +1312,9 @@ def test_reindex_exits_zero_and_has_node_count(tmp_path: Path):
 def test_reindex_health_reports_pre_reindex_missing_and_final_current_disk(
     tmp_path: Path,
 ) -> None:
-    from agentic_docs.backend import SqliteFtsBackend
-    from agentic_docs.config import load_config
-    from agentic_docs.indexer import build_index
+    from agent_practice_docs.backend import SqliteFtsBackend
+    from agent_practice_docs.config import load_config
+    from agent_practice_docs.indexer import build_index
 
     _repo(
         tmp_path,
@@ -1323,7 +1323,7 @@ def test_reindex_health_reports_pre_reindex_missing_and_final_current_disk(
             "docs/deleted.md": "# Deleted\n\nremove me\n",
         },
     )
-    db_path = tmp_path / ".agentic-docs" / "index.db"
+    db_path = tmp_path / ".agent-practice-docs" / "index.db"
     db_path.parent.mkdir(parents=True, exist_ok=True)
     idx = build_index(tmp_path, load_config(tmp_path), db_path, semantic=False)
     assert isinstance(idx.backend, SqliteFtsBackend)
@@ -1347,9 +1347,9 @@ def test_reindex_health_reports_pre_reindex_missing_and_final_current_disk(
 
 
 def test_index_health_json_reports_filtered_findings(tmp_path: Path) -> None:
-    from agentic_docs.backend import SqliteFtsBackend
-    from agentic_docs.config import load_config
-    from agentic_docs.indexer import build_index
+    from agent_practice_docs.backend import SqliteFtsBackend
+    from agent_practice_docs.config import load_config
+    from agent_practice_docs.indexer import build_index
 
     _repo(
         tmp_path,
@@ -1358,7 +1358,7 @@ def test_index_health_json_reports_filtered_findings(tmp_path: Path) -> None:
             "docs/deleted.md": "# Deleted\n",
         },
     )
-    db_path = tmp_path / ".agentic-docs" / "index.db"
+    db_path = tmp_path / ".agent-practice-docs" / "index.db"
     db_path.parent.mkdir(parents=True, exist_ok=True)
     idx = build_index(tmp_path, load_config(tmp_path), db_path, semantic=False)
     assert isinstance(idx.backend, SqliteFtsBackend)
@@ -1924,7 +1924,7 @@ def test_governance_read_paths_do_not_import_semantic_dependencies(tmp_path: Pat
         textwrap.dedent(
             """
             import os
-            with open(os.environ["AGENTIC_DOCS_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
+            with open(os.environ["AGENT_PRACTICE_DOCS_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
                 marker.write("torch\\n")
             raise RuntimeError("torch should not import")
             """
@@ -1934,7 +1934,7 @@ def test_governance_read_paths_do_not_import_semantic_dependencies(tmp_path: Pat
         textwrap.dedent(
             """
             import os
-            with open(os.environ["AGENTIC_DOCS_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
+            with open(os.environ["AGENT_PRACTICE_DOCS_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
                 marker.write("sentence_transformers\\n")
             raise RuntimeError("sentence_transformers should not import")
             """
@@ -1943,7 +1943,7 @@ def test_governance_read_paths_do_not_import_semantic_dependencies(tmp_path: Pat
     code = textwrap.dedent(
         """
         from typer.testing import CliRunner
-        from agentic_docs.cli import app
+        from agent_practice_docs.cli import app
         import sys
 
         commands = [
@@ -1965,7 +1965,7 @@ def test_governance_read_paths_do_not_import_semantic_dependencies(tmp_path: Pat
     env = {
         **os.environ,
         "PYTHONPATH": f"{fake_modules}:{ROOT_SRC}",
-        "AGENTIC_DOCS_EMBEDDING_IMPORT_MARKER": str(import_marker),
+        "AGENT_PRACTICE_DOCS_EMBEDDING_IMPORT_MARKER": str(import_marker),
     }
 
     result = subprocess.run(
@@ -1984,9 +1984,9 @@ def test_check_uses_lexical_backend_not_embedder(tmp_path: Path):
     """check command must use SqliteFtsBackend (semantic=False), not HybridBackend."""
     _repo(tmp_path, {"docs/a.md": "# A\n\nsome content\n"})
 
-    import agentic_docs.cli as _cli
-    from agentic_docs.backend import SqliteFtsBackend
-    from agentic_docs.indexer import build_index
+    import agent_practice_docs.cli as _cli
+    from agent_practice_docs.backend import SqliteFtsBackend
+    from agent_practice_docs.indexer import build_index
 
     captured: list[tuple[bool, object]] = []
 
@@ -2034,7 +2034,7 @@ def test_check_lexical_mode_does_not_load_embedder(tmp_path: Path) -> None:
         textwrap.dedent(
             """
             import os
-            with open(os.environ["AGENTIC_DOCS_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
+            with open(os.environ["AGENT_PRACTICE_DOCS_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
                 marker.write("torch\\n")
             raise RuntimeError("torch should not import")
             """
@@ -2044,7 +2044,7 @@ def test_check_lexical_mode_does_not_load_embedder(tmp_path: Path) -> None:
         textwrap.dedent(
             """
             import os
-            with open(os.environ["AGENTIC_DOCS_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
+            with open(os.environ["AGENT_PRACTICE_DOCS_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
                 marker.write("sentence_transformers\\n")
             raise RuntimeError("sentence_transformers should not import")
             """
@@ -2054,7 +2054,7 @@ def test_check_lexical_mode_does_not_load_embedder(tmp_path: Path) -> None:
     code = textwrap.dedent(
         """
         from typer.testing import CliRunner
-        from agentic_docs.cli import app
+        from agent_practice_docs.cli import app
         import sys
 
         result = CliRunner().invoke(app, ["check", "--strict", "--repo", sys.argv[1]])
@@ -2066,7 +2066,7 @@ def test_check_lexical_mode_does_not_load_embedder(tmp_path: Path) -> None:
     env = {
         **os.environ,
         "PYTHONPATH": f"{fake_modules}:{ROOT_SRC}",
-        "AGENTIC_DOCS_EMBEDDING_IMPORT_MARKER": marker,
+        "AGENT_PRACTICE_DOCS_EMBEDDING_IMPORT_MARKER": marker,
     }
     result = subprocess.run(
         [sys.executable, "-c", code, str(tmp_path)],
@@ -2089,7 +2089,7 @@ def _write_fake_semantic_modules(fake_modules: Path) -> None:
         textwrap.dedent(
             """
             import os
-            with open(os.environ["AGENTIC_DOCS_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
+            with open(os.environ["AGENT_PRACTICE_DOCS_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
                 marker.write("torch\\n")
             raise RuntimeError("torch should not import")
             """
@@ -2099,7 +2099,7 @@ def _write_fake_semantic_modules(fake_modules: Path) -> None:
         textwrap.dedent(
             """
             import os
-            with open(os.environ["AGENTIC_DOCS_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
+            with open(os.environ["AGENT_PRACTICE_DOCS_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
                 marker.write("sentence_transformers\\n")
             raise RuntimeError("sentence_transformers should not import")
             """
@@ -2120,7 +2120,7 @@ def test_status_command_stays_lexical_without_importing_semantic_dependencies(
         import json
         import sys
         from typer.testing import CliRunner
-        from agentic_docs.cli import app
+        from agent_practice_docs.cli import app
 
         result = CliRunner().invoke(app, ["status", "--repo", sys.argv[1]])
         print(result.exit_code)
@@ -2143,8 +2143,8 @@ def test_status_command_stays_lexical_without_importing_semantic_dependencies(
     env = {
         **os.environ,
         "PYTHONPATH": f"{fake_modules}:{ROOT_SRC}",
-        "AGENTIC_DOCS_EMBEDDING_IMPORT_MARKER": str(import_marker),
-        "AGENTIC_DOCS_EMBED_SOCKET_DIR": str(tmp_path / "runtime"),
+        "AGENT_PRACTICE_DOCS_EMBEDDING_IMPORT_MARKER": str(import_marker),
+        "AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR": str(tmp_path / "runtime"),
     }
     result = subprocess.run(
         [sys.executable, "-c", code, str(tmp_path)],
@@ -2166,10 +2166,10 @@ def test_status_command_stays_lexical_without_importing_semantic_dependencies(
 
 def test_status_reports_real_embeddings_health_and_stays_lexical(tmp_path: Path) -> None:
     """Vector fields reflect real on-disk state even though ``backend`` stays lexical."""
-    from agentic_docs.embed import MODEL_ID
+    from agent_practice_docs.embed import MODEL_ID
 
     repo = _repo(tmp_path, {"docs/a.md": "# A\n\nbody\n"})
-    _seed_vectors(repo / ".agentic-docs" / "index.db", MODEL_ID, 42)
+    _seed_vectors(repo / ".agent-practice-docs" / "index.db", MODEL_ID, 42)
 
     result = runner.invoke(app, ["status", "--repo", str(repo)])
 
@@ -2195,10 +2195,10 @@ def test_status_with_vectors_stays_lexical_without_importing_semantic_dependenci
     tmp_path: Path,
 ) -> None:
     """The real-embeddings-health read must not pull in torch or build a semantic index."""
-    from agentic_docs.embed import MODEL_ID
+    from agent_practice_docs.embed import MODEL_ID
 
     repo = _repo(tmp_path, {"docs/a.md": "# A\n\nbody\n"})
-    _seed_vectors(repo / ".agentic-docs" / "index.db", MODEL_ID, 7)
+    _seed_vectors(repo / ".agent-practice-docs" / "index.db", MODEL_ID, 7)
     fake_modules = tmp_path / "fake_modules"
     _write_fake_semantic_modules(fake_modules)
     import_marker = tmp_path / "embedding-import-marker.txt"
@@ -2208,7 +2208,7 @@ def test_status_with_vectors_stays_lexical_without_importing_semantic_dependenci
         import json
         import sys
         from typer.testing import CliRunner
-        from agentic_docs.cli import app
+        from agent_practice_docs.cli import app
 
         result = CliRunner().invoke(app, ["status", "--repo", sys.argv[1]])
         print(result.exit_code)
@@ -2226,8 +2226,8 @@ def test_status_with_vectors_stays_lexical_without_importing_semantic_dependenci
     env = {
         **os.environ,
         "PYTHONPATH": f"{fake_modules}:{ROOT_SRC}",
-        "AGENTIC_DOCS_EMBEDDING_IMPORT_MARKER": str(import_marker),
-        "AGENTIC_DOCS_EMBED_SOCKET_DIR": str(tmp_path / "runtime"),
+        "AGENT_PRACTICE_DOCS_EMBEDDING_IMPORT_MARKER": str(import_marker),
+        "AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR": str(tmp_path / "runtime"),
     }
     result = subprocess.run(
         [sys.executable, "-c", code, str(repo)],
@@ -2249,7 +2249,7 @@ def test_status_with_vectors_stays_lexical_without_importing_semantic_dependenci
 
 
 def test_reindex_command_pinned_disabled_does_not_import_torch(tmp_path: Path) -> None:
-    # The `reindex` CLI command is lexical-only and, pinned with AGENTIC_DOCS_DISABLE_SEMANTIC=1,
+    # The `reindex` CLI command is lexical-only and, pinned with AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC=1,
     # must never import the (fake) torch stack or spawn the embedding daemon.
     _repo(tmp_path, {"docs/a.md": "# A\n\nbody\n"})
     fake_modules = tmp_path / "fake_modules"
@@ -2260,7 +2260,7 @@ def test_reindex_command_pinned_disabled_does_not_import_torch(tmp_path: Path) -
         """
         import sys
         from typer.testing import CliRunner
-        from agentic_docs.cli import app
+        from agent_practice_docs.cli import app
 
         result = CliRunner().invoke(app, ["reindex", "--repo", sys.argv[1]])
         print(result.exit_code)
@@ -2273,9 +2273,9 @@ def test_reindex_command_pinned_disabled_does_not_import_torch(tmp_path: Path) -
     env = {
         **os.environ,
         "PYTHONPATH": f"{fake_modules}:{ROOT_SRC}",
-        "AGENTIC_DOCS_EMBEDDING_IMPORT_MARKER": str(import_marker),
-        "AGENTIC_DOCS_DISABLE_SEMANTIC": "1",
-        "AGENTIC_DOCS_EMBED_SOCKET_DIR": str(tmp_path / "runtime"),
+        "AGENT_PRACTICE_DOCS_EMBEDDING_IMPORT_MARKER": str(import_marker),
+        "AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC": "1",
+        "AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR": str(tmp_path / "runtime"),
     }
     result = subprocess.run(
         [sys.executable, "-c", code, str(tmp_path)],
@@ -2295,7 +2295,7 @@ def test_reindex_command_pinned_disabled_does_not_import_torch(tmp_path: Path) -
 # ---------------------------------------------------------------------------
 # --blocking-only: reference-scan spy tests
 # ---------------------------------------------------------------------------
-# All spy tests monkeypatch ``agentic_docs.references.discover_reference_sources``
+# All spy tests monkeypatch ``agent_practice_docs.references.discover_reference_sources``
 # — the module-level attribute the indexer calls via
 # ``_references.discover_reference_sources(…)`` — so the spy captures calls
 # regardless of whether the function returns an empty list (default config has
@@ -2307,7 +2307,7 @@ def _make_spy(
     monkeypatch: pytest.MonkeyPatch,
 ) -> list[bool]:
     """Patch discover_reference_sources with a spy; return the call-log list."""
-    import agentic_docs.references as _refs
+    import agent_practice_docs.references as _refs
 
     calls: list[bool] = []
     original = _refs.discover_reference_sources
@@ -2333,7 +2333,7 @@ def _make_spy(
 
 
 def test_check_bare_runs_reference_scan(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A bare ``agentic-docs check`` (no --types / --blocking-only) calls the scan.
+    """A bare ``agent-practice-docs check`` (no --types / --blocking-only) calls the scan.
 
     ``want_orphan`` is True when types is None, so ``reference_edges=True`` is
     passed to build_index and ``discover_reference_sources`` is invoked.

@@ -15,14 +15,14 @@ after the draft exists. Stacking it all at once reproduces the failure it exists
 
 ## Canonical source and offline fallback
 
-The communication criteria below are consumed from agentic_docs, not authored here. agentic-docs owns the
+The communication criteria below are consumed from agent_practice_docs, not authored here. agent-practice-docs owns the
 canonical communication standard at `standard_version: 1`; its CLI emits the live text with
-`agentic-docs writing standard --scope doc`. When agentic-docs's writing engine is present, that live copy
-is authoritative and wins over this file. When agentic-docs is absent or older, this file is the
+`agent-practice-docs writing standard --scope doc`. When agent-practice-docs's writing engine is present, that live copy
+is authoritative and wins over this file. When agent-practice-docs is absent or older, this file is the
 standard. The communication sections of this rule (What the standard requires, Length guidance,
-Prose only, Fidelity wins, The self-check) restate agentic-docs's communication core and must stay
+Prose only, Fidelity wins, The self-check) restate agent-practice-docs's communication core and must stay
 consistent with it. The plugin-specific sections (staging above, the convention-deferral below,
-and Provenance) are the plugin header and do not belong in agentic-docs's core.
+and Provenance) are the plugin header and do not belong in agent-practice-docs's core.
 
 ## Defer to a project's own writing standard
 

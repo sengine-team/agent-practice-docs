@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from agentic_docs.safety import resolve_within
+from agent_practice_docs.safety import resolve_within
 
 
 def test_allows_path_within_root(tmp_path: Path):

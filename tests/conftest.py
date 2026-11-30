@@ -1,4 +1,4 @@
-"""Shared pytest fixtures and helpers for agentic-docs tests."""
+"""Shared pytest fixtures and helpers for agent-practice-docs tests."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from typing import cast
 
 import pytest
 
-from agentic_docs.type_defs import JsonObject, JsonValue, is_json_object, is_json_value
+from agent_practice_docs.type_defs import JsonObject, JsonValue, is_json_object, is_json_value
 
 
 @pytest.fixture(autouse=True)
@@ -30,21 +30,21 @@ def isolate_install_dist_dir(
     from os.environ, so no test has to remember to set this, and a new one cannot
     reintroduce the problem by forgetting.
     """
-    monkeypatch.setenv("AGENTIC_DOCS_DIST_DIR", str(tmp_path_factory.mktemp("dist")))
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_DIST_DIR", str(tmp_path_factory.mktemp("dist")))
     yield
 
 
 @pytest.fixture(autouse=True)
 def isolate_embed_daemon_env(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """Clear ambient ``AGENTIC_DOCS_EMBED_*`` settings so tests observe documented defaults.
+    """Clear ambient ``AGENT_PRACTICE_DOCS_EMBED_*`` settings so tests observe documented defaults.
 
     Deployments that share an embed daemon export these (notably
-    ``AGENTIC_DOCS_EMBED_SOCKET_ID``, which by design subsumes the device policy and install
+    ``AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID``, which by design subsumes the device policy and install
     identity in the socket digest). Inheriting them makes socket-derivation tests assert
     against the host's rendezvous pin rather than the branch under test. Tests that need a
     value still set it explicitly via ``monkeypatch.setenv``.
     """
-    for name in [key for key in os.environ if key.startswith("AGENTIC_DOCS_EMBED_")]:
+    for name in [key for key in os.environ if key.startswith("AGENT_PRACTICE_DOCS_EMBED_")]:
         monkeypatch.delenv(name, raising=False)
     yield
 

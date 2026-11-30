@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from agentic_docs import embed
-from agentic_docs.retrieval_core import load_sqlite_vec, pack_vector
+from agent_practice_docs import embed
+from agent_practice_docs.retrieval_core import load_sqlite_vec, pack_vector
 from scripts.benchmarks import model_trials, retrieval_diagnostic_capture, retrieval_eval
 
 if TYPE_CHECKING:
@@ -256,8 +256,8 @@ def test_cli_refuses_to_replace_baseline_report_before_any_daemon_contact(
     )
     monkeypatch.setenv("HF_HUB_OFFLINE", "1")
     monkeypatch.setenv("TRANSFORMERS_OFFLINE", "1")
-    monkeypatch.setenv("AGENTIC_DOCS_EMBED_DOCUMENT_BATCH_SIZE", "4")
-    monkeypatch.delenv("AGENTIC_DOCS_SEMANTIC_FALLBACK", raising=False)
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_DOCUMENT_BATCH_SIZE", "4")
+    monkeypatch.delenv("AGENT_PRACTICE_DOCS_SEMANTIC_FALLBACK", raising=False)
 
     with pytest.raises(SystemExit):
         retrieval_diagnostic_capture.main(

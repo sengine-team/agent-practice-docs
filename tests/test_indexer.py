@@ -6,15 +6,15 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-import agentic_docs.indexer as _idx_mod
-from agentic_docs.checks import list_issues
-from agentic_docs.config import Config
-from agentic_docs.indexer import build_index
-from agentic_docs.model import EdgeKind
+import agent_practice_docs.indexer as _idx_mod
+from agent_practice_docs.checks import list_issues
+from agent_practice_docs.config import Config
+from agent_practice_docs.indexer import build_index
+from agent_practice_docs.model import EdgeKind
 from tests.conftest import make_git_repo
 
 if TYPE_CHECKING:
-    from agentic_docs.parse import ParsedDoc
+    from agent_practice_docs.parse import ParsedDoc
 
 
 def test_build_index_resolves_and_infers(tmp_path: Path):
@@ -138,7 +138,7 @@ def test_body_link_to_ignore_marker_md_file_resolves(tmp_path: Path) -> None:
         tmp_path,
         {
             "docs/a.md": "# A\n\nSee [scratch](scratch.md).\n",
-            "docs/scratch.md": "<!-- agentic-docs: ignore -->\n\nscratch notes\n",
+            "docs/scratch.md": "<!-- agent-practice-docs: ignore -->\n\nscratch notes\n",
         },
     )
     idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
@@ -411,7 +411,7 @@ def test_inverted_level_range_emits_warning(tmp_path: Path):
 def test_agent_index_overrides_metadata_per_field(tmp_path: Path):
     from datetime import date
 
-    from agentic_docs.model import Status
+    from agent_practice_docs.model import Status
 
     make_git_repo(
         tmp_path,
@@ -438,7 +438,7 @@ def test_metadata_owner_and_search_terms_flow_to_node(tmp_path: Path):
         tmp_path,
         {
             "docs/a.md": (
-                "---\nOwner: CT\nSearch terms: migration, agentic-docs hardening\n---\n# A\n"
+                "---\nOwner: CT\nSearch terms: migration, agent-practice-docs hardening\n---\n# A\n"
             )
         },
     )
@@ -447,7 +447,7 @@ def test_metadata_owner_and_search_terms_flow_to_node(tmp_path: Path):
     node = idx.graph.nodes["docs/a.md"]
 
     assert node.owner == "CT"
-    assert node.search_terms == ["migration", "agentic-docs hardening"]
+    assert node.search_terms == ["migration", "agent-practice-docs hardening"]
 
 
 def test_agent_index_audience_promotes_to_node(tmp_path: Path):
@@ -658,13 +658,13 @@ def test_evidence_wrapped_multi_target_backtick_list_extracts_all_paths(
                 "## Agent Index\n"
                 "- **Kind:** spec\n"
                 "- **Status:** active\n"
-                "- **Evidence:** `src/agentic_docs/model.py` (`Kind`/`Level` enums);\n"
-                "  `src/agentic_docs/checks.py` (`missing_section` finding, 176-204);\n"
-                "  `src/agentic_docs/conflicts.py` (`CONFLICT_FIELDS`).\n"
+                "- **Evidence:** `src/agent_practice_docs/model.py` (`Kind`/`Level` enums);\n"
+                "  `src/agent_practice_docs/checks.py` (`missing_section` finding, 176-204);\n"
+                "  `src/agent_practice_docs/conflicts.py` (`CONFLICT_FIELDS`).\n"
             ),
-            "src/agentic_docs/model.py": "x = 1\n",
-            "src/agentic_docs/checks.py": "x = 1\n",
-            "src/agentic_docs/conflicts.py": "x = 1\n",
+            "src/agent_practice_docs/model.py": "x = 1\n",
+            "src/agent_practice_docs/checks.py": "x = 1\n",
+            "src/agent_practice_docs/conflicts.py": "x = 1\n",
         },
     )
     idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
@@ -674,9 +674,9 @@ def test_evidence_wrapped_multi_target_backtick_list_extracts_all_paths(
         e.dst for e in idx.graph.edges if e.kind is EdgeKind.evidence and e.src == "docs/specs/a.md"
     }
     assert evid == {
-        "src/agentic_docs/model.py",
-        "src/agentic_docs/checks.py",
-        "src/agentic_docs/conflicts.py",
+        "src/agent_practice_docs/model.py",
+        "src/agent_practice_docs/checks.py",
+        "src/agent_practice_docs/conflicts.py",
     }
 
 
@@ -741,7 +741,7 @@ def test_build_index_reraises_semantic_daemon_error_in_forced_mode(
 ) -> None:
     pytest.importorskip("sqlite_vec")
 
-    from agentic_docs import embed
+    from agent_practice_docs import embed
 
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
     monkeypatch.setattr(embed, "daemon_mode_forced", lambda: True)
@@ -759,8 +759,8 @@ def test_build_index_reraises_semantic_daemon_error_in_forced_mode(
 def test_build_index_non_forced_hybrid_failure_falls_back_to_fts(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agentic_docs import embed, hybrid
-    from agentic_docs.backend import SqliteFtsBackend
+    from agent_practice_docs import embed, hybrid
+    from agent_practice_docs.backend import SqliteFtsBackend
 
     class FailingHybridBackend:
         def __init__(self, _db_path: Path) -> None:

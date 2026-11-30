@@ -1,6 +1,6 @@
 """Run a provenance-preserving, offline retrieval-model trial.
 
-This is an experiment runner, not an Agentic Docs backend.  It reads the frozen
+This is an experiment runner, not an Agent Practice Docs backend.  It reads the frozen
 baseline index with SQLite URI ``mode=ro`` and sends candidate requests only to
 an explicitly supplied loopback HTTP endpoint.  A completed report therefore
 records one machine's observations; it does not make a deployment decision.
@@ -23,12 +23,16 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from agentic_docs.backend import fts_query
-from agentic_docs.chunk import chunk_doc
-from agentic_docs.config import load_config
-from agentic_docs.indexer import build_index
-from agentic_docs.retrieval_core import load_sqlite_vec, normalized_weighted_fusion, pack_vector
-from agentic_docs.type_defs import JsonObject, JsonValue, is_json_object, is_json_value
+from agent_practice_docs.backend import fts_query
+from agent_practice_docs.chunk import chunk_doc
+from agent_practice_docs.config import load_config
+from agent_practice_docs.indexer import build_index
+from agent_practice_docs.retrieval_core import (
+    load_sqlite_vec,
+    normalized_weighted_fusion,
+    pack_vector,
+)
+from agent_practice_docs.type_defs import JsonObject, JsonValue, is_json_object, is_json_value
 from scripts.benchmarks import retrieval_eval
 
 if TYPE_CHECKING:
@@ -93,7 +97,7 @@ class TimedVectors:
 
 @dataclass(frozen=True)
 class RankedPath:
-    """One raw result before Agentic Docs's lifecycle presentation order."""
+    """One raw result before Agent Practice Docs's lifecycle presentation order."""
 
     path: str
     score: float
@@ -752,7 +756,7 @@ def fuse_and_present(
     candidate_limit: int,
     alpha: float = 0.5,
 ) -> tuple[RankedPath, ...]:
-    """Use Agentic Docs's exact fusion helper, then its public lifecycle order.
+    """Use Agent Practice Docs's exact fusion helper, then its public lifecycle order.
 
     The candidate budget is imposed before the presentation sort.  This
     matches the baseline's raw-control boundary, so lifecycle deprioritization
@@ -1294,7 +1298,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 diagnostic,
                 baseline_index,
                 baseline_vectors,
-                repo / "agentic-docs.toml",
+                repo / "agent-practice-docs.toml",
                 *((runtime_observation,) if runtime_observation is not None else ()),
             ),
         )

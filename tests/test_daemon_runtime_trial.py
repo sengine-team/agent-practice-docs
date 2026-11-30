@@ -16,8 +16,8 @@ from typing import TYPE_CHECKING, TypeIs
 
 import pytest
 
-from agentic_docs import embed_daemon
-from agentic_docs.embed_provider import ModelIdentity
+from agent_practice_docs import embed_daemon
+from agent_practice_docs.embed_provider import ModelIdentity
 from scripts.benchmarks import daemon_runtime_trial
 
 if TYPE_CHECKING:
@@ -252,7 +252,7 @@ def running_candidate(tmp_path: Path) -> Iterator[tuple[_RunningDaemon, _Provide
 def test_candidate_configuration_partitions_identity_socket_and_entrypoint(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("AGENTIC_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
     configuration = _configuration(tmp_path)
     daemon_configuration = configuration.daemon_configuration()
 
@@ -267,7 +267,7 @@ def test_candidate_configuration_partitions_identity_socket_and_entrypoint(
     assert daemon_configuration.supports_embeddings is True
     assert daemon_configuration.supports_rerank is False
     assert "scripts.benchmarks.daemon_runtime_trial" in command
-    assert "agentic_docs.embed_daemon" not in command
+    assert "agent_practice_docs.embed_daemon" not in command
     assert command[command.index("--request-timeout-sec") + 1] == "1800.0"
     assert command[command.index("--context-size") + 1] == "32768"
     assert command[command.index("--operation") + 1] == "embedding"
@@ -460,7 +460,7 @@ def test_candidate_busy_response_is_bounded_by_existing_daemon_budget(
 def test_candidate_unload_reloads_through_existing_idle_reaper(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("AGENTIC_DOCS_EMBED_MODEL_IDLE_SEC", "0.05")
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_MODEL_IDLE_SEC", "0.05")
     configuration = _configuration(tmp_path)
     provider = _Provider(configuration.model.identity)
     daemon = _start_daemon(tmp_path, provider, configuration=configuration)
@@ -509,7 +509,7 @@ def test_trial_provider_uses_only_its_recorded_child_and_checks_artifact(tmp_pat
     assert len(set(transport.ready_aliases)) == 1
     launch_alias_position = launched[0].index("--alias") + 1
     assert launched[0][launch_alias_position] == transport.ready_aliases[0]
-    assert transport.ready_aliases[0].startswith("agentic-docs-trial-")
+    assert transport.ready_aliases[0].startswith("agent-practice-docs-trial-")
     assert child.terminate_calls == 1
     assert unrelated_child.terminate_calls == 0
 

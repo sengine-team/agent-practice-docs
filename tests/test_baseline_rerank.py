@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from agentic_docs.retrieval_core import load_sqlite_vec, pack_vector
+from agent_practice_docs.retrieval_core import load_sqlite_vec, pack_vector
 from scripts.benchmarks import baseline_rerank, model_trials, retrieval_eval
 
 if TYPE_CHECKING:
@@ -154,7 +154,7 @@ def _write_receipts(
                     "model_id": "BAAI/bge-m3",
                     "revision": "baseline-revision",
                     "dimensions": 1024,
-                    "preprocessing": "agentic_docs.embed.embed_query raw query",
+                    "preprocessing": "agent_practice_docs.embed.embed_query raw query",
                 },
                 "vectors": {"q1": [0.0] * 1024},
             }

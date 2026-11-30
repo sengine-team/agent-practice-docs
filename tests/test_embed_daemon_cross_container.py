@@ -19,7 +19,7 @@ from typing import cast
 
 import pytest
 
-from agentic_docs import embed, embed_daemon
+from agent_practice_docs import embed, embed_daemon
 
 NONCE = "secret"
 
@@ -113,9 +113,9 @@ def test_shared_daemon_single_load_across_owner_and_connect_only_client(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, loader_reset: None
 ) -> None:
     """One owner + one connect-only client share exactly one model load over the socket."""
-    monkeypatch.setenv("AGENTIC_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
-    monkeypatch.setenv("AGENTIC_DOCS_EMBED_DEVICE", "auto")
-    monkeypatch.delenv("AGENTIC_DOCS_EMBED_MODEL_IDLE_SEC", raising=False)
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_DEVICE", "auto")
+    monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_MODEL_IDLE_SEC", raising=False)
     calls = _stub_embed(monkeypatch)
     path = tmp_path / "embed.sock"
     thread = _serve_in_thread(path, monkeypatch)
@@ -134,8 +134,8 @@ def test_shared_daemon_single_load_across_owner_and_connect_only_client(
         assert owner["resident"] is True
 
         # Connect-only client: never spawns; connects to the shared daemon.
-        monkeypatch.setenv("AGENTIC_DOCS_EMBED_CONNECT_ONLY", "1")
-        monkeypatch.setenv("AGENTIC_DOCS_EMBED_CONNECT_WAIT_SEC", "2")
+        monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", "1")
+        monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_WAIT_SEC", "2")
         client = embed_daemon.ensure_ready(5.0)
         assert client["state"] == "ready"
 
@@ -155,7 +155,7 @@ def test_shared_daemon_single_load_across_owner_and_connect_only_client(
         assert len(calls["load"]) == 1
         assert calls["unload"] == []
     finally:
-        monkeypatch.delenv("AGENTIC_DOCS_EMBED_CONNECT_ONLY", raising=False)
+        monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", raising=False)
         _shutdown(path, thread)
 
 
@@ -163,7 +163,7 @@ def test_shared_daemon_idle_unload_then_reload_serves_vectors(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, loader_reset: None
 ) -> None:
     """The shared model unloads when idle, then transparently reloads on the next embed."""
-    monkeypatch.setenv("AGENTIC_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
     calls = _stub_embed(monkeypatch)
     path = tmp_path / "embed.sock"
     thread = _serve_in_thread(path, monkeypatch)
@@ -195,8 +195,8 @@ def test_shared_daemon_status_reports_cpu_fallback(
     snapshot carries the full field set (``available`` alias, ``last_embed_age_sec``, and no
     ``resident_vram_bytes`` off CUDA).
     """
-    monkeypatch.setenv("AGENTIC_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
-    monkeypatch.setenv("AGENTIC_DOCS_EMBED_DEVICE", "auto")
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_DEVICE", "auto")
     reason = "cuda load failed: out of memory; running on CPU"
     _stub_embed(monkeypatch, device="cpu", degraded=reason)
     path = tmp_path / "embed.sock"

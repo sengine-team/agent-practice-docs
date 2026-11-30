@@ -62,9 +62,9 @@ def test_edit_skill_runs_the_wrapper_not_the_old_scripts() -> None:
     assert "--reference-source" not in text
 
 
-def test_standard_comes_from_agentic_docs_or_the_rule_not_a_vendored_copy() -> None:
+def test_standard_comes_from_agent_practice_docs_or_the_rule_not_a_vendored_copy() -> None:
     text = (SKILL_DIR / "SKILL.md").read_text()
-    assert "agentic-docs writing standard --scope doc --format json" in text
+    assert "agent-practice-docs writing standard --scope doc --format json" in text
     assert "./readability-rule.md" in text
     rule = (SKILL_DIR / "readability-rule.md").read_text()
     for body in (text, rule):
@@ -112,13 +112,13 @@ def test_workflow_states_session_folder_and_freeze_options() -> None:
     assert "--link-source" in text
     assert "--frozen-regions" not in text
     assert "--reference-source" not in text
-    assert "agentic-docs writing frozen-regions" not in text
+    assert "agent-practice-docs writing frozen-regions" not in text
 
 
 def test_workflow_names_link_commits_as_engine_only() -> None:
     workflow = AUTHORING_SKILL_DIR / "references" / "checker-workflow.md"
     text = workflow.read_text()
-    assert "agentic-docs writing link-commits" in text
+    assert "agent-practice-docs writing link-commits" in text
     assert "engine only" in text
     assert "check_prose.py" not in text
 
@@ -144,10 +144,10 @@ def test_edit_skill_keeps_citation_id_inside_offered_link() -> None:
     assert "stays literally inside the label" in text
 
 
-def test_workflow_puts_session_where_agentic_docs_can_see_it() -> None:
+def test_workflow_puts_session_where_agent_practice_docs_can_see_it() -> None:
     workflow = AUTHORING_SKILL_DIR / "references" / "checker-workflow.md"
     section = workflow.read_text().split("## Clean up an existing document", 1)[1]
-    assert "where agentic-docs can see" in section
+    assert "where agent-practice-docs can see" in section
     assert "unverified" in section
     assert "session_sha256" in section
     assert '--session-sha256 "$session_sha256"' in section
@@ -187,7 +187,7 @@ def test_workflow_lists_wrapper_unverified_session_faults_under_exit_1() -> None
     unverified = next(row for row in rows if "`unverified`" in row)
     for phrase in (
         "missing manifest",
-        "agentic-docs did not write",
+        "agent-practice-docs did not write",
         "tampered fallback manifest",
     ):
         assert phrase in unverified

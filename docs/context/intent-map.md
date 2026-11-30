@@ -1,6 +1,6 @@
 ---
 Status: active
-Owner: agentic-docs
+Owner: agent-practice-docs
 Created: 2026-06-25
 Last verified: 2026-11-24
 Kind: process
@@ -28,21 +28,21 @@ host verification, memory/history proposals, retrieval experiments, rollout and
 final closure. Historical shipped entries below are evidence to reconcile, not
 proof that the remaining work is finished.
 
-The writing checker's engine is moving into agentic-docs, as the owner decided on
+The writing checker's engine is moving into agent-practice-docs, as the owner decided on
 2026-11-24. The [writing checker engine design](../specs/2026-11-24-writing-checker-engine.md)
 was approved on 2026-11-24 and is built on branch `writing-engine`. It is not
-released, installed or pushed. It adds `agentic-docs writing check`, `prepare`,
+released, installed or pushed. It adds `agent-practice-docs writing check`, `prepare`,
 `verify-edit` and `link-commits`, freezes linked headings on every surface and
 makes `writing verify` warn when a linked heading is renamed. Durable behavior
 is in [writing standard and freeze contract](../architecture/writing-standard.md#the-writing-checker-engine).
-The build found three gaps in agentic-docs's own link handling, now open issues
+The build found three gaps in agent-practice-docs's own link handling, now open issues
 below.
 
 ### Verified source checkpoint on 2026-10-16
 
 The 0.11.0 release is published and installed in the native host, shared CPU owner and generic container client. The [runtime receipt](../research/data/2026-10-16-0.11-runtime-acceptance.json) proves matching packaged modules, fresh 35-tool MCP catalogs, hybrid retrieval, scoped memory reuse and invented draft promotion. Native and container MCP replay returned stable promotion receipts. Active promotion success through an installed client, fleet-profile acceptance and the remaining V1 audit stay open.
 
-The consumer pin commit is `7eace91`. Reviewed SeriesEngine and Agentic Docs development-client fixes are on their remote masters at `302861c` and `5fe21ce`.
+The consumer pin commit is `7eace91`. Reviewed SeriesEngine and Agent Practice Docs development-client fixes are on their remote masters at `302861c` and `5fe21ce`.
 
 The 14-profile rollout preview passes against a private table derived from the maintained registry. This verifies resolution, not live profile installation.
 
@@ -95,17 +95,17 @@ The [handoff-family decision](../decisions/2026-10-16-handoff-tool-family.md) cl
   [implementation plan](../plans/2026-08-04-mcp-launch-without-uv-cache-lock.md).
   Code landed on 2026-08-04 and every repo gate passes. The bet stays **active**
   because rollout is not done: fleet containers keep the old `uvx` manifest until
-  `AGENTIC_DOCS_COMMIT` in shared-devtools bumps, the agentic-docs-maintainer MCP server in the
+  `AGENT_PRACTICE_DOCS_COMMIT` in shared-devtools bumps, the agentic-docs-maintainer MCP server in the
   same container still launches through `uv run`, and the spec's three host-side
   checks (exclusive lock, cleanup worker, restart after prune) are unrun.
 - **Shared semantic daemon supervision** (`shipped`, 2026-08-12) — the host
-  supervisor selects the single `_dc-agentic-docs-mcp` owner, recreates or restarts
+  supervisor selects the single `_dc-agent-practice-docs-mcp` owner, recreates or restarts
   that container without VS Code, warms only after daemon failure, and preserves
   idle model unload. Durable behavior lives in
   [retrieval & semantic stack](../architecture/retrieval-semantic.md); the design
   and its product plan were deleted on 2026-08-28 (tombstones in
   [decisions](decisions.md)).
-  The product phase shipped on 2026-07-19: `agentic-docs embed-daemon loader-status` is
+  The product phase shipped on 2026-07-19: `agent-practice-docs embed-daemon loader-status` is
   implemented, tested, and documented. The separate `machine-configuration`
   host phase is also deployed: the user service refuses ambiguous owners,
   preserves UID 1000, GPU access, `shared-gpu`, `shared-ai-cache`, and the
@@ -114,7 +114,7 @@ The [handoff-family decision](../decisions/2026-10-16-handoff-tool-family.md) cl
   stay out of this repository by design.
 - **Deferred MCP tool discovery** (`done`, 2026-07-13 → 2026-08-27) — an agent
   must search its host's deferred tool catalog before treating a hidden
-  `agentic_docs_*` tool as unavailable. `skills/using-agentic-docs/SKILL.md` carries the
+  `agent_practice_docs_*` tool as unavailable. `skills/using-agent-practice-docs/SKILL.md` carries the
   ordered gate, names `tool_search` on Codex and `ToolSearch` on Claude, and says
   plainly that absence from the initial catalog is not evidence the server is
   down. The troubleshooting section that made exactly that mistake is rewritten.
@@ -141,18 +141,18 @@ The [handoff-family decision](../decisions/2026-10-16-handoff-tool-family.md) cl
 - **Cross-container embed daemon sharing** (`shipped 0.7.0`, 2026-07-11) — several
   containers on one host share a single bge-m3 copy in GPU RAM: a two-tier daemon
   lifecycle (a long-lived socket-owner process, model residency freed
-  independently on an idle timer), an honest `AGENTIC_DOCS_EMBED_DEVICE` policy with
+  independently on an idle timer), an honest `AGENT_PRACTICE_DOCS_EMBED_DEVICE` policy with
   CPU fallback, connect-only clients that never spawn a rogue model, an explicit
-  "bring it up and wait" surface, and a `AGENTIC_DOCS_EMBED_SOCKET_ID` rendezvous pin.
+  "bring it up and wait" surface, and a `AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID` rendezvous pin.
   Landed and released in 0.7.0. Durable behavior lives in
   [retrieval & semantic stack](../architecture/retrieval-semantic.md); the design
   spec and its plan were deleted on 2026-08-28 (tombstones in
   [decisions](decisions.md)).
 - **Native writing standard + freeze contract** (`done`, 2026-07-11 → 2026-08-27) — make
-  agentic-docs the source of truth for the writing standard: ship the standard as
+  agent-practice-docs the source of truth for the writing standard: ship the standard as
   package data, derive the machine-region freeze contract from parser spans +
   config, and expose `communication` (zero-config) and `doc` scopes over CLI +
-  MCP. The agentic-docs side (Tasks 1–6) landed 2026-07-11 and every box in the plan
+  MCP. The agent-practice-docs side (Tasks 1–6) landed 2026-07-11 and every box in the plan
   is ticked; the plan itself said `draft` until 2026-08-26. Task 7, the
   writing-docs plugin becoming a pinned consumer, lives in shared-devtools. The
   spec records it as landed, but the plugin could not be located on that repo's
@@ -170,14 +170,14 @@ The [handoff-family decision](../decisions/2026-10-16-handoff-tool-family.md) cl
   2026-08-28) — teach agents that a commit alone does not require a successor
   handoff. Shipped as prose guidance in `skills/create-handoff/SKILL.md` plus two
   self-reported frontmatter fields, `handoff_reason` and `host`. A `context_state`
-  field and a `agentic-docs handoff should-create` helper were both dropped; the
+  field and a `agent-practice-docs handoff should-create` helper were both dropped; the
   reasons are in [session-continuity handoffs](../architecture/handoffs.md)
   § Timing. The feature request was deleted on 2026-08-28 (tombstone in
   [decisions](decisions.md)).
 - **Agent doc templates, taxonomy & conformance** (`done`, 2026-06-27 → 2026-07-01) — close
   the authoring-scaffold gap surfaced by
   [the gap research](../research/2026-06-27-agent-doc-context-management-gaps.md).
-  P1 shipped on 2026-06-30: per-kind fill-in templates, `agentic-docs new <kind>
+  P1 shipped on 2026-06-30: per-kind fill-in templates, `agent-practice-docs new <kind>
   <slug>` for `research`/`spec`/`plan`/`runbook`, and passive authoring routing.
   P2 shipped on 2026-06-30: first-class `issue`/`decision` kinds and default
   inference for `docs/issues/**` and `docs/decisions/**`. P3 shipped on
@@ -201,8 +201,8 @@ The [handoff-family decision](../decisions/2026-10-16-handoff-tool-family.md) cl
   Residual watch item: `Audience`
   stays provisional in use — cut the field later if corpus use shows it never
   diverges from `Kind`.
-- **Agentic Docs-provided durable memory surface** (`active`, proposed 2026-06-25) —
-  a repo-committed, agentic-docs-governed memory store that agents write durable
+- **Agent Practice Docs-provided durable memory surface** (`active`, proposed 2026-06-25) —
+  a repo-committed, agent-practice-docs-governed memory store that agents write durable
   insights to, instead of per-machine harness memory files that are not
   version-controlled and do not travel with the repo. Rationale: durable
   cross-session truth belongs in the graph (`decisions.md`/`intent-map.md` today;
@@ -220,11 +220,11 @@ The [handoff-family decision](../decisions/2026-10-16-handoff-tool-family.md) cl
 
 > Status-conflict detection, the `field_conflict` `last_verified` fix,
 > abandonment detection, and the completion-verification gate shipped (v0.5.0) and
-> were retired into [architecture](../architecture/agentic-docs-engine.md) § Governance
+> were retired into [architecture](../architecture/agent-practice-docs-engine.md) § Governance
 > & lifecycle engines on 2026-06-26; their forward-looking residue is in Deferred
 > work below.
 >
-> The **async semantic daemon** and the **`agentic-docs check` reference-scan gating +
+> The **async semantic daemon** and the **`agent-practice-docs check` reference-scan gating +
 > incremental CLI build** both shipped and were retired into architecture on
 > 2026-06-30 — the daemon into
 > [retrieval-semantic](../architecture/retrieval-semantic.md), the check-perf work
@@ -262,7 +262,7 @@ The [October 16 conditional-defect audit](../decisions/2026-10-16-conditional-de
 
 - **RRF (k=60) fusion for hybrid retrieval** — rejected in favor of
   normalized-weighted fusion (`score = α·bm25_norm + (1-α)·vec_norm`, α=0.5).
-  See [architecture](../architecture/agentic-docs-engine.md) § Retrieval & semantic
+  See [architecture](../architecture/agent-practice-docs-engine.md) § Retrieval & semantic
   stack ("deliberately **not** RRF").
 
 - **Single action-dispatched handoff tool** — rejected by the [October 16 decision](../decisions/2026-10-16-handoff-tool-family.md). Retain the tested seven-tool contract; reopening requires measured client benefit and a compatible tested migration.
@@ -288,7 +288,7 @@ query does not close it.
 The [2026-10-15 review](../process/2026-10-15-backlog-review.md) reconciled the five issue records present at that review. The August 29 product fix is merged. Original acceptance work remains open. Fresh Claude plugin-only discovery and retrieval are now verified. The October host-setup issue retains household latency and installed navigation checks. Entries below preserve the historical reported defects. Each issue's Resolution records its current source and runtime dispositions. Earlier rollout statements remain historical until independently checked.
 
 - **Codex misses deferred tools; worktree semantic indexing loses vectors**
-  (`active` / Open, High, 2026-08-29) — `using-agentic-docs` tells Codex to run
+  (`active` / Open, High, 2026-08-29) — `using-agent-practice-docs` tells Codex to run
   `tool_search`, which the observed host does not expose, so agents drop to the
   CLI. Separately `CLIENT_REQUEST_TIMEOUT_SEC = 30.0` collides with the daemon's
   own `EMBED_LOADER_WAIT_SEC = 300.0`, and `hybrid._index_locked` embeds the whole
@@ -298,15 +298,15 @@ The [2026-10-15 review](../process/2026-10-15-backlog-review.md) reconciled the 
   [the issue report](../issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md).
 
 - **Host bridge mounts the repository read-only** (`active` / Open, High,
-  2026-08-01) — `agentic-docs-host-bridge` bind-mounts the repo read-only, so every
+  2026-08-01) — `agent-practice-docs-host-bridge` bind-mounts the repo read-only, so every
   mutating tool fails with a raw `Errno 30`: handoff retire and prune, cleanup,
   doc-retirer apply, context init. The message names a path the caller can write
   from their own shell, and the `create-handoff` skill cannot complete because
   its retire step always fails. See
   [the issue report](../issues/2026-08-01-host-bridge-read-only-mount-breaks-mutating-tools.md).
 
-- **The installed agentic-docs loses writing sessions outside `/mnt/work`** (`active` / Open,
-  High, 2026-11-25) — the native launcher's sandbox shows agentic-docs only `/mnt/work`, so
+- **The installed agent-practice-docs loses writing sessions outside `/mnt/work`** (`active` / Open,
+  High, 2026-11-25) — the native launcher's sandbox shows agent-practice-docs only `/mnt/work`, so
   `writing prepare` exits 0 for a session folder in `/tmp`, the home folder or `/mnt/scratch`
   that the caller never sees. The proposed fix is a plain refusal. See
   [the issue report](../issues/2026-11-25-sandboxed-prepare-loses-sessions-outside-mnt-work.md).
@@ -347,8 +347,8 @@ The [2026-10-15 review](../process/2026-10-15-backlog-review.md) reconciled the 
   was Medium, 2026-08-13) — all four defects fixed across `5ee0c8b`, `d3f9d85`
   and `b87b5b9`, and both owner questions answered on 2026-08-26. The single-file
   log is not legacy; supersession promotes an entry into `docs/decisions/`. And
-  `agentic-docs new` now scaffolds `decision` and `issue`. The rules are in
-  `AGENTIC-DOCS.md` § Injected ground truth; the report was deleted on 2026-08-28.
+  `agent-practice-docs new` now scaffolds `decision` and `issue`. The rules are in
+  `AGENT-PRACTICE-DOCS.md` § Injected ground truth; the report was deleted on 2026-08-28.
 
 - **doc-retirer apply defects** (`retired` / Resolved, was Medium, 2026-07-01) —
   all four fixed on 2026-08-26 in `b87b5b9`. Apply now rescans each source file
@@ -367,23 +367,23 @@ The [2026-10-15 review](../process/2026-10-15-backlog-review.md) reconciled the 
   [lifecycle-engines](../architecture/lifecycle-engines.md) § Link resolution
   stays inside the repo; the report was deleted on 2026-08-28.
 
-- **`using-agentic-docs` had no absent-`AGENTIC-DOCS.md` fallback** (`retired` /
+- **`using-agent-practice-docs` had no absent-`AGENT-PRACTICE-DOCS.md` fallback** (`retired` /
   Resolved, was Medium, 2026-06-27) — fixed on 2026-08-26 in `5ee0c8b`. The skill
-  now degrades to `agentic-docs.toml` plus whichever host file delegates to it, and
+  now degrades to `agent-practice-docs.toml` plus whichever host file delegates to it, and
   to the issues README and template for authoring shape. The issue's claim that
-  this repo has no root `AGENTIC-DOCS.md` was false. The rule is in `AGENTIC-DOCS.md`
-  and `skills/using-agentic-docs/SKILL.md`, pinned by a test; the report was deleted
+  this repo has no root `AGENT-PRACTICE-DOCS.md` was false. The rule is in `AGENT-PRACTICE-DOCS.md`
+  and `skills/using-agent-practice-docs/SKILL.md`, pinned by a test; the report was deleted
   on 2026-08-28.
 
 - **Markdown worktree preflight + doctor** (`retired` / Resolved in **v0.5.13**,
   was Draft, 2026-07-03) — Git-mode index builds now preflight Markdown/Git state
-  before reading candidate files, `agentic-docs doctor md` reports blocking and
+  before reading candidate files, `agent-practice-docs doctor md` reports blocking and
   advisory Markdown state, and MCP/CLI surfaces return structured
   `markdown_state_blocked` / `markdown_state_inspection_failed` payloads. Durable
   behavior lives in [discovery-indexing](../architecture/discovery-indexing.md)
   and [MCP/CLI parity](../architecture/mcp-cli-parity.md).
 
-- **`agentic-docs check` fixed cost + advisory noise** (`retired` / Resolved, was
+- **`agent-practice-docs check` fixed cost + advisory noise** (`retired` / Resolved, was
   Medium, 2026-06-27) — `check` rebuilt the whole index every CLI run and ran a
   repo-wide reference scan as dead work for error-only runs. Resolved by the
   reference-scan gate (`reference_edges`/`--blocking-only`) and the incremental
@@ -393,16 +393,16 @@ The [2026-10-15 review](../process/2026-10-15-backlog-review.md) reconciled the 
 
 - **Completion-gate uvx pin + live hook smoke test** (`retired` / Resolved in
   **v0.5.8**, was Deferred, 2026-06-30) — `scripts/completion_gate.py` now derives
-  the agentic-docs CLI runner from the installed plugin MCP manifest, translating the
-  `agentic-docs-mcp` server entry point to the `agentic-docs` CLI entry point for both
+  the agent-practice-docs CLI runner from the installed plugin MCP manifest, translating the
+  `agent-practice-docs-mcp` server entry point to the `agent-practice-docs` CLI entry point for both
   local `uv run --project ...` and repo-pinned `uvx --from ...` installs. The
   installed Codex Stop hook was smoke-tested with `--snapshot` and `--gate`
   exiting 0.
 
 - **Semantic search falls back to lexical despite a built embedding index**
   (`retired` / Resolved in **v0.5.4**, was High, 2026-06-26) — found under
-  `agentic-docs-mcp 0.5.3`. Root cause was empty-chunk embedding poisoning vector KNN
-  (not a lexical fallback), masked by a blind/destructive `agentic_docs_status`. Fixed
+  `agent-practice-docs-mcp 0.5.3`. Root cause was empty-chunk embedding poisoning vector KNN
+  (not a lexical fallback), masked by a blind/destructive `agent_practice_docs_status`. Fixed
   on branch `fix/semantic-serving-diagnosability` and shipped in v0.5.4. The
   durable behavior is in
   [retrieval & semantic stack](../architecture/retrieval-semantic.md); the report
@@ -425,7 +425,7 @@ Six were opened on 2026-08-26 and all six are now decided. All are recorded with
 2. ~~Is the single-file `decisions.md` log legacy?~~ **Decided 2026-08-26: no.**
    Both mechanisms stay, and supersession is the trigger to promote a decision
    out of the log into `docs/decisions/`. See [decisions](decisions.md).
-3. ~~Should `agentic-docs new` scaffold `docs/decisions/`?~~ **Decided 2026-08-26:
+3. ~~Should `agent-practice-docs new` scaffold `docs/decisions/`?~~ **Decided 2026-08-26:
    yes for `decision`, not yet for `issue`.** The decision template already
    carries the four tokens the renderer substitutes; the issue template carries
    none and needs authoring first.
@@ -444,7 +444,7 @@ Six were opened on 2026-08-26 and all six are now decided. All are recorded with
 
 Resolved earlier:
   - Retire vs. retain the implemented specs/plans → **bulk-retired 2026-06-26**;
-    durable behavior promoted to [architecture](../architecture/agentic-docs-engine.md).
+    durable behavior promoted to [architecture](../architecture/agent-practice-docs-engine.md).
     See [decisions](decisions.md).
   - Superpowers output location → canonical `docs/<kind>/`, never
     `docs/superpowers/` (2026-06-26).

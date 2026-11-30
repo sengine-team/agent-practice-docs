@@ -1,8 +1,8 @@
-<!-- agentic-docs: ignore -->
+<!-- agent-practice-docs: ignore -->
 <!--
-  DECISION TEMPLATE — scaffold with `agentic-docs new decision <slug>`, or copy to
+  DECISION TEMPLATE — scaffold with `agent-practice-docs new decision <slug>`, or copy to
   docs/decisions/YYYY-MM-DD-short-slug.md by hand. This file is excluded from
-  the agentic-docs index (the marker above). The rendered/copied doc is a real
+  the agent-practice-docs index (the marker above). The rendered/copied doc is a real
   governed node, so keep its frontmatter + Agent Index and link it from a
   governed doc (e.g. the relevant spec or architecture doc).
 

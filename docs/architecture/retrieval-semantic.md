@@ -1,6 +1,6 @@
 ---
 Status: active
-Owner: agentic-docs
+Owner: agent-practice-docs
 Created: 2026-06-30
 Last verified: 2026-10-16
 Kind: architecture
@@ -15,7 +15,7 @@ Level: C1
 - **Status:** active
 - **Level:** C1
 - **Last verified:** 2026-10-16
-- **Read when:** you need how agentic-docs retrieval ranks results, how the optional
+- **Read when:** you need how agent-practice-docs retrieval ranks results, how the optional
   hybrid (lexical + vector) backend fuses scores, how the shared embedding daemon
   works, and how status reports embedding availability honestly.
 - **Search terms:** hybrid retrieval, BM25, sqlite-vec, bge-m3, embedding daemon,
@@ -23,7 +23,7 @@ Level: C1
   op, ensure op, status file, status.json, heartbeat, staleness, PROTOCOL_VERSION,
   busy reply, grouped vector commits, retrieval report, readiness probe.
 
-Part of the [agentic-docs engine architecture](agentic-docs-engine.md); see the overview
+Part of the [agent-practice-docs engine architecture](agent-practice-docs-engine.md); see the overview
 for the subsystem map. Candidate changes to this stack (a reranking stage, newer
 embedders, a torch-free backend) are surveyed in the
 [retrieval stack alternatives research](../research/2026-10-04-retrieval-stack-alternatives.md).
@@ -33,17 +33,17 @@ embedders, a torch-free backend) are surveyed in the
   Default search still requests semantic retrieval unless explicitly disabled.
 - **Optional hybrid retrieval.** A shared embedding owner can serve base-only
   clients. The `[semantic]` extra supplies local model dependencies.
-  `HybridBackend` (`src/agentic_docs/hybrid.py`) adds sqlite-vec chunk vectors
-  (`src/agentic_docs/chunk.py`, `src/agentic_docs/embed.py`, BAAI/bge-m3, 1024-dim).
+  `HybridBackend` (`src/agent_practice_docs/hybrid.py`) adds sqlite-vec chunk vectors
+  (`src/agent_practice_docs/chunk.py`, `src/agent_practice_docs/embed.py`, BAAI/bge-m3, 1024-dim).
   It fuses per-doc scores with **normalized-weighted fusion**
   (`score = α·bm25_norm + (1-α)·vec_norm`, α=0.5). This is deliberately **not**
   RRF. When semantic indexing is requested, `build_index` selects the backend
   through `embed.is_available(load=True)`. It falls back to lexical when
   embeddings are unavailable, including when neither local ML dependencies nor a
   shared owner can provide them.
-- **Single shared embedding daemon.** `src/agentic_docs/embed_daemon.py` is a
-  per-user/device/model Unix-socket broker so parallel agentic-docs processes share
-  one CPU or CUDA model instead of each loading their own. `AGENTIC_DOCS_SEMANTIC_MODE`
+- **Single shared embedding daemon.** `src/agent_practice_docs/embed_daemon.py` is a
+  per-user/device/model Unix-socket broker so parallel agent-practice-docs processes share
+  one CPU or CUDA model instead of each loading their own. `AGENT_PRACTICE_DOCS_SEMANTIC_MODE`
   selects `auto | daemon | inproc | disabled`; forced daemon mode fails loudly through
   indexing/search; idle TTL unloads the model. Status probes do not start or load
   a model. Explicit ensure/up operations can test readiness with an embedding.
@@ -55,7 +55,7 @@ embedders, a torch-free backend) are surveyed in the
   daemon is reaped by recorded pid: a best-effort `os.waitpid(recorded_pid,
   WNOHANG)` (`_reap_recorded_daemon`) — never `-1`, so it cannot steal the
   children asyncio's own SIGCHLD watcher owns — runs from `ensure_daemon`
-  (socket-dead path), `daemon_status`, and `agentic_docs_status`; no-op on non-POSIX
+  (socket-dead path), `daemon_status`, and `agent_practice_docs_status`; no-op on non-POSIX
   and for a living pid, so an idle-TTL self-exit no longer leaves a lingering
   zombie past the next health/serve call. **A connect-only client skips the reap
   entirely**, in `daemon_status` and in `reap_recorded_daemon_if_any`: the
@@ -131,11 +131,11 @@ embedders, a torch-free backend) are surveyed in the
   indexes use the existing thread lock.
 - **CPU encoding uses float32 and bounded document counts.** CPU model loading
   selects float32; other devices retain float16. The optional positive integer
-  `AGENTIC_DOCS_EMBED_DOCUMENT_BATCH_SIZE` caps documents per request alongside the
+  `AGENT_PRACTICE_DOCS_EMBED_DOCUMENT_BATCH_SIZE` caps documents per request alongside the
   existing encoded-frame byte limit. The installed CPU host launcher sets it to
   four. This count cap does not change the frame-size safety bound.
 - **Readiness is proved by an embedding.** The MCP
-  `agentic_docs_semantic_daemon_ensure` tool and CLI `embed-daemon up` each probe a
+  `agent_practice_docs_semantic_daemon_ensure` tool and CLI `embed-daemon up` each probe a
   `ready` daemon once. The probe uses a short, non-retrying `embed_query` bounded
   by `PROBE_TIMEOUT_SEC`. It reports `{"ok", "duration_ms", "error"}` under
   `probe` (`null` when not ready). A failed probe never rewrites `state`.
@@ -144,20 +144,20 @@ embedders, a torch-free backend) are surveyed in the
 - **Cross-container sharing, two-tier lifecycle (shipped 0.7.0).** The daemon lets
   several containers on one host share one bge-m3 copy in GPU RAM. It splits
   two independent lifetimes: the daemon **process** owns the Unix socket and stays
-  the stable rendezvous point (`AGENTIC_DOCS_EMBED_IDLE_TTL_SEC`, set `-1` on a shared
+  the stable rendezvous point (`AGENT_PRACTICE_DOCS_EMBED_IDLE_TTL_SEC`, set `-1` on a shared
   owner so the socket never disappears), while **model residency** on the device is
-  freed on its own timer after `AGENTIC_DOCS_EMBED_MODEL_IDLE_SEC` of embed inactivity
+  freed on its own timer after `AGENT_PRACTICE_DOCS_EMBED_MODEL_IDLE_SEC` of embed inactivity
   (default `900`; `0` keeps it resident) — so VRAM is held only while work flows
   plus a grace window, and the process (and socket) outlive it.
-  `AGENTIC_DOCS_EMBED_DEVICE=auto|cuda|cpu` is honored by the loader: `auto` uses CUDA
+  `AGENT_PRACTICE_DOCS_EMBED_DEVICE=auto|cuda|cpu` is honored by the loader: `auto` uses CUDA
   when present and falls back to CPU on any load failure (recording a degraded
   reason), `cuda` refuses to fall back (loud), `cpu` forces CPU. Client containers
-  set `AGENTIC_DOCS_EMBED_CONNECT_ONLY=1` to connect to (and optionally wait for) the
+  set `AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY=1` to connect to (and optionally wait for) the
   shared daemon but never spawn one — when it is absent they degrade honestly to
   lexical (or fail loudly in forced mode), never starting a rogue second model.
   `status` gains `state` (`idle|loading|ready|unloaded|error`), `resident`,
   `device_policy` (requested), and `degraded_reason`; `device` stays the realized
-  device string. `AGENTIC_DOCS_EMBED_SOCKET_ID` pins the rendezvous name explicitly
+  device string. `AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID` pins the rendezvous name explicitly
   (bypassing the install-identity digest and subsuming device policy) so containers
   from differing images still share one daemon; a client whose device policy
   differs is warned, then proceeds. Daemon control (`embed-daemon stop`/`kill`) is
@@ -168,12 +168,12 @@ embedders, a torch-free backend) are surveyed in the
   split, the `SOCKET_ID`/same-uid requirements, and the bring-up.
 - **Side-effect-free pollable status + `ensure` load-trigger (shipped 0.8.0).**
   Polling readiness no longer pins VRAM. The `status` op is a **pure read** built by
-  `_build_status_snapshot()` (`src/agentic_docs/embed_daemon.py`). It reports the loader
+  `_build_status_snapshot()` (`src/agent_practice_docs/embed_daemon.py`). It reports the loader
   state but **never loads the model**. An observer can therefore poll it at any rate
   without defeating idle-unload. A separate **`ensure`** op triggers loading. It
   starts the background loader without blocking and returns `loading`. Embedding
   requests can also start or re-arm the loader after an unload. `ensure_ready`
-  (behind `agentic-docs embed-daemon up`/`warm`) sends one `ensure`, then polls the pure
+  (behind `agent-practice-docs embed-daemon up`/`warm`) sends one `ensure`, then polls the pure
   `status` until it reaches terminal `ready` or `error`. Both ops serialize one snapshot, whose fields are: `state`
   (`idle|loading|ready|unloaded|error`), `resident` (true only in `ready`),
   `available` (retained back-compat alias of `resident`), `device` (realized device,
@@ -189,7 +189,7 @@ embedders, a torch-free backend) are surveyed in the
   reason.
 - **Daemon-maintained status file for host-side observers.** The daemon also
   publishes a lock-free, torch-free status file: `embed-<digest>.sock.status.json`.
-  It is a sibling of the socket in `AGENTIC_DOCS_EMBED_SOCKET_DIR`. A host-side tool,
+  It is a sibling of the socket in `AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR`. A host-side tool,
   such as a status tray on the other side of the mount, can read readiness and VRAM
   without importing torch or scraping `nvidia-smi`. `_status_file_body` and
   `_persist_status_file` build the file. It uses the same `_build_status_snapshot()`
@@ -207,7 +207,7 @@ embedders, a torch-free backend) are surveyed in the
   clean shutdown. An observer can mark the snapshot stale when
   `now - written_at > STATUS_STALE_SEC` (`6.0`s). Staleness does not prove process
   death. `STATUS_STALE_SEC` has no daemon-side reader; it is the observer's window.
-- **Supervisor-facing loader read (`loader-status`).** `agentic-docs embed-daemon
+- **Supervisor-facing loader read (`loader-status`).** `agent-practice-docs embed-daemon
   loader-status` exposes the existing daemon's loader snapshot to a host supervisor
   that must decide whether to warm, restart, or stand down. It prints the snapshot as
   JSON and separates "the daemon answered" from "the daemon is healthy": the five live
@@ -215,7 +215,7 @@ embedders, a torch-free backend) are surveyed in the
   synthesized `state=unavailable` exits `1`. A supervisor therefore branches on the
   `state` field, treating `error` as a successful read of a failed load rather than a
   failed read. Backed by `embed_daemon.loader_status()`
-  (`src/agentic_docs/embed_daemon.py`), which connects only when the socket is reachable
+  (`src/agent_practice_docs/embed_daemon.py`), which connects only when the socket is reachable
   and then sends the pure `status` op with the metadata nonce.
   The command is torch-free and safe to poll at any rate: it never spawns a daemon,
   never loads the model, never removes stale sockets or metadata, and never kills
@@ -225,14 +225,14 @@ embedders, a torch-free backend) are surveyed in the
   can `chmod` a non-private socket to `0o600`. It never raises; every failure — an
   unconnectable socket, a metadata binding mismatch, a missing nonce, an unusable runtime
   directory, or a non-dict reply — degrades to `_unavailable_status(...)`.
-- **No empty-chunk embeddings.** `chunk_doc` (`src/agentic_docs/chunk.py`) never emits
+- **No empty-chunk embeddings.** `chunk_doc` (`src/agent_practice_docs/chunk.py`) never emits
   a section whose body is empty after strip: heading-only sections are dropped and
   a wholly-empty body yields no sections, so the indexer never embeds `""`. This
   prevents a block of identical `embed("")` vectors from collapsing vector-KNN
   top-k and driving hybrid fusion to a constant score; an index built before this
   fix self-heals on the next semantic reindex (changed chunk counts re-embed the
   affected docs).
-- **Truthful, inert status.** `agentic_docs_status` reports configured default-search
+- **Truthful, inert status.** `agent_practice_docs_status` reports configured default-search
   intent, the backend bound to the status process, and compatible semantic index data
   on disk. `semantic_search_backend` reports configured default-search intent.
   `backend` reports the backend currently bound to the status process (`"hybrid"` |
@@ -241,7 +241,7 @@ embedders, a torch-free backend) are surveyed in the
   from successful serving.
 
   `embeddings_available` comes from `read_semantic_index_health`
-  (`src/agentic_docs/db_health.py`). It reads the regular `vec_meta`/`chunk_meta` tables
+  (`src/agent_practice_docs/db_health.py`). It reads the regular `vec_meta`/`chunk_meta` tables
   over a short-lived read-only connection, without a `sqlite_vec` extension or torch.
   It reads unavailable for a different model ID (`model_id` ≠ `embed.MODEL_ID`),
   absent metadata, zero chunk rows, or a SQLite error. The count comes from
@@ -258,15 +258,15 @@ embedders, a torch-free backend) are surveyed in the
     `"lexical"` when it is explicitly disabled.
   - `semantic_mode`: configured `"auto"`, `"daemon"`, `"inproc"`, or `"disabled"`
     intent, rather than runtime state.
-  - `semantic_connect_only`: whether `AGENTIC_DOCS_EMBED_CONNECT_ONLY=1`.
+  - `semantic_connect_only`: whether `AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY=1`.
   - `semantic_device_policy`: the normalized requested `"auto"`, `"cuda"`, or
     `"cpu"` device policy.
 
-  `semantic_mode` trims and lowercases `AGENTIC_DOCS_SEMANTIC_MODE` before applying
-  this precedence. `AGENTIC_DOCS_DISABLE_SEMANTIC=1` or mode `disabled` reports
+  `semantic_mode` trims and lowercases `AGENT_PRACTICE_DOCS_SEMANTIC_MODE` before applying
+  this precedence. `AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC=1` or mode `disabled` reports
   `"disabled"`. Explicit `daemon` or `inproc` reports that mode. Empty, `auto`,
   and unrecognized values report `"inproc"` when the legacy
-  `AGENTIC_DOCS_EMBED_DAEMON=1` process marker is set; otherwise they report
+  `AGENT_PRACTICE_DOCS_EMBED_DAEMON=1` process marker is set; otherwise they report
   `"auto"`. This configuration mapping does not inspect daemon IPC support or
   the process-local in-process fallback latch.
 
@@ -290,7 +290,7 @@ embedders, a torch-free backend) are surveyed in the
   therefore not a complete account of the last query. MCP status also reports
   `last_query_backend` from that repository's last search in the current process.
 
-  `_index_locked` records invalid-embedding skips. `agentic_docs_status.semantic_error`
+  `_index_locked` records invalid-embedding skips. `agent_practice_docs_status.semantic_error`
   prefers the in-process latch over the daemon marker. `reindex` clears the latch
   before building and reports `semantic_backend` plus `semantic_warning`, so a
   stale search error cannot leak into a clean rebuild.
@@ -304,7 +304,7 @@ embedders, a torch-free backend) are surveyed in the
 
 ## Evidence
 
-- Code: `src/agentic_docs/hybrid.py`, `chunk.py`, `embed.py`, `embed_daemon.py`,
+- Code: `src/agent_practice_docs/hybrid.py`, `chunk.py`, `embed.py`, `embed_daemon.py`,
   `db_health.py`, `indexer.py`, `cli.py`, `server.py`.
 - Tests: `tests/test_hybrid.py`, `test_embed_daemon.py`, `test_db_health.py`,
   `test_chunk.py`, `test_search.py`, `test_cli.py`, `test_server.py`, including
@@ -315,7 +315,7 @@ embedders, a torch-free backend) are surveyed in the
   `tests/test_embed_daemon.py`, `tests/test_embed_daemon_cross_container.py`,
   `tests/test_embed.py`, and `tests/test_hybrid.py`.
 - Verified: 2026-08-12 with Ruff, BasedPyright, focused pytest, the full serial
-  suite, live CLI and registered MCP calls, and the agentic-docs session-baseline
+  suite, live CLI and registered MCP calls, and the agent-practice-docs session-baseline
   check. The full serial suite had 1,158 passes and 3 skips. The clean serial
   suite had no failures. The v0.5.4 semantic-serving fixes were independently
   verified at commit `897dbdd`.

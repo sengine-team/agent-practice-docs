@@ -8,8 +8,8 @@ from pathlib import Path
 
 from typer.testing import CliRunner
 
-from agentic_docs.cli import app
-from agentic_docs.migrate import build_migration_plan, parse_ledger
+from agent_practice_docs.cli import app
+from agent_practice_docs.migrate import build_migration_plan, parse_ledger
 from tests.conftest import make_git_repo
 
 runner = CliRunner()

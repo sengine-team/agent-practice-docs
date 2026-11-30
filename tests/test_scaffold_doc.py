@@ -1,4 +1,4 @@
-"""TDD tests for the `agentic-docs new <kind> <slug>` scaffolder command.
+"""TDD tests for the `agent-practice-docs new <kind> <slug>` scaffolder command.
 
 Inject a fixed FIXED_TODAY so tests never depend on real dates.
 Typer's CliRunner exposes both ``result.stdout`` (stdout only) and
@@ -14,9 +14,9 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from agentic_docs.cli import app
-from agentic_docs.model import Status
-from agentic_docs.scaffold_doc import (
+from agent_practice_docs.cli import app
+from agent_practice_docs.model import Status
+from agent_practice_docs.scaffold_doc import (
     KIND_DIRS,
     KIND_STATUS_DEFAULT,
     InvalidStatusError,
@@ -257,7 +257,7 @@ def test_happy_path_no_raw_tokens_remain(template_repo: Path) -> None:
 def test_happy_path_ignore_marker_stripped(template_repo: Path) -> None:
     for kind in KIND_DIRS:
         _, text = render(kind, "test-slug", FIXED_TODAY, None, repo=template_repo)
-        assert "<!-- agentic-docs: ignore -->" not in text, (
+        assert "<!-- agent-practice-docs: ignore -->" not in text, (
             f"ignore marker not stripped in {kind!r} template"
         )
 
@@ -307,8 +307,8 @@ def test_happy_path_cli_prints_path_then_followup(template_repo: Path) -> None:
     followup = lines[1]
     assert "git add" in followup
     assert path_line in followup
-    assert "agentic-docs reindex" in followup
-    assert "agentic-docs check --strict" in followup
+    assert "agent-practice-docs reindex" in followup
+    assert "agent-practice-docs check --strict" in followup
 
 
 # ─── Missing template ─────────────────────────────────────────────────────────
@@ -390,9 +390,9 @@ def test_spec_render_has_adversarial_review_section(template_repo: Path) -> None
 
 
 def test_decision_render_has_required_sections(template_repo: Path) -> None:
-    """decision templates must carry every section agentic-docs.toml's
+    """decision templates must carry every section agent-practice-docs.toml's
     workflow.required_sections["decision"] demands, or a freshly scaffolded
-    doc immediately fails `agentic-docs check --strict` with missing_section.
+    doc immediately fails `agent-practice-docs check --strict` with missing_section.
     """
     _, text = render("decision", "test-slug", FIXED_TODAY, None, repo=template_repo)
     for heading in ("Context", "Decision", "Consequences", "Supersedes / Superseded-by"):
@@ -400,9 +400,9 @@ def test_decision_render_has_required_sections(template_repo: Path) -> None:
 
 
 def test_issue_render_has_required_sections(template_repo: Path) -> None:
-    """issue templates must carry every section agentic-docs.toml's
+    """issue templates must carry every section agent-practice-docs.toml's
     workflow.required_sections["issue"] demands, or a freshly scaffolded
-    doc immediately fails `agentic-docs check --strict` with missing_section.
+    doc immediately fails `agent-practice-docs check --strict` with missing_section.
     """
     _, text = render("issue", "test-slug", FIXED_TODAY, None, repo=template_repo)
     for heading in (
@@ -420,9 +420,9 @@ def test_issue_render_has_required_sections(template_repo: Path) -> None:
 
 def test_decision_scaffolded_doc_passes_check_strict_missing_section(tmp_path: Path) -> None:
     """End-to-end: a freshly scaffolded decision doc must not trip `missing_section`
-    under `agentic-docs check --strict` against the real governed agentic-docs.toml, which
+    under `agent-practice-docs check --strict` against the real governed agent-practice-docs.toml, which
     is the failure mode this task exists to close (decision was left off `new`
-    while agentic-docs.toml already required its four sections).
+    while agent-practice-docs.toml already required its four sections).
 
     Scoped to --types missing_section: every P1 template's Agent Index carries an
     unfilled ``[<governed doc>](<relative/path.md>)`` placeholder that check
@@ -432,12 +432,12 @@ def test_decision_scaffolded_doc_passes_check_strict_missing_section(tmp_path: P
     from tests.conftest import make_git_repo
 
     template_text = (REAL_REPO / "docs" / "decisions" / "TEMPLATE.md").read_text(encoding="utf-8")
-    toml_text = (REAL_REPO / "agentic-docs.toml").read_text(encoding="utf-8")
+    toml_text = (REAL_REPO / "agent-practice-docs.toml").read_text(encoding="utf-8")
     make_git_repo(
         tmp_path,
         {
             "docs/decisions/TEMPLATE.md": template_text,
-            "agentic-docs.toml": toml_text,
+            "agent-practice-docs.toml": toml_text,
         },
     )
 
@@ -453,8 +453,8 @@ def test_decision_scaffolded_doc_passes_check_strict_missing_section(tmp_path: P
 
 def test_issue_scaffolded_doc_passes_check_strict_missing_section(tmp_path: Path) -> None:
     """End-to-end: a freshly scaffolded issue doc must not trip `missing_section`
-    under `agentic-docs check --strict` against the real governed agentic-docs.toml —
-    `issue` was left off `new` while agentic-docs.toml already required its eight
+    under `agent-practice-docs check --strict` against the real governed agent-practice-docs.toml —
+    `issue` was left off `new` while agent-practice-docs.toml already required its eight
     sections, and `docs/issues/TEMPLATE.md` carried no `{{TOKEN}}` placeholders
     at all before this task.
 
@@ -466,12 +466,12 @@ def test_issue_scaffolded_doc_passes_check_strict_missing_section(tmp_path: Path
     from tests.conftest import make_git_repo
 
     template_text = (REAL_REPO / "docs" / "issues" / "TEMPLATE.md").read_text(encoding="utf-8")
-    toml_text = (REAL_REPO / "agentic-docs.toml").read_text(encoding="utf-8")
+    toml_text = (REAL_REPO / "agent-practice-docs.toml").read_text(encoding="utf-8")
     make_git_repo(
         tmp_path,
         {
             "docs/issues/TEMPLATE.md": template_text,
-            "agentic-docs.toml": toml_text,
+            "agent-practice-docs.toml": toml_text,
         },
     )
 

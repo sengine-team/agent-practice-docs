@@ -2,13 +2,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from agentic_docs.config import SCHEMA_VERSION, load_config
+from agent_practice_docs.config import SCHEMA_VERSION, load_config
 
 
 def test_workflow_abandonment_config_parses(tmp_path: Path):
-    from agentic_docs.config import load_config
+    from agent_practice_docs.config import load_config
 
-    (tmp_path / "agentic-docs.toml").write_text(
+    (tmp_path / "agent-practice-docs.toml").write_text(
         "[workflow.abandonment]\nenabled = true\ncommit_floor = 40\nmax_age_days = 200\n"
     )
     cfg = load_config(tmp_path)
@@ -19,7 +19,7 @@ def test_workflow_abandonment_config_parses(tmp_path: Path):
 
 
 def test_workflow_config_defaults_off(tmp_path: Path):
-    from agentic_docs.config import load_config
+    from agent_practice_docs.config import load_config
 
     cfg = load_config(tmp_path)
     assert cfg.workflow.enabled is False
@@ -27,9 +27,9 @@ def test_workflow_config_defaults_off(tmp_path: Path):
 
 
 def test_workflow_config_parsed(tmp_path: Path):
-    from agentic_docs.config import load_config
+    from agent_practice_docs.config import load_config
 
-    (tmp_path / "agentic-docs.toml").write_text(
+    (tmp_path / "agent-practice-docs.toml").write_text(
         "[workflow]\nenabled = true\nenforce_frontmatter_on_touched = true\n"
         'legacy_unverified = true\n[workflow.required_sections]\nspec = ["Adversarial Review"]\n'
     )
@@ -65,7 +65,7 @@ def test_defaults_when_absent(tmp_path: Path):
         ".claude/**",
         ".codex/**",
         ".cursor/**",
-        ".agentic-docs/**",
+        ".agent-practice-docs/**",
     ]
     assert cfg.checks.required_section_exclude == [
         "docs/_archive/**",
@@ -98,14 +98,14 @@ def test_reference_config_defaults_when_absent(tmp_path: Path):
         ".claude/**",
         ".codex/**",
         ".cursor/**",
-        ".agentic-docs/**",
+        ".agent-practice-docs/**",
         ".venv/**",
         "node_modules/**",
     ]
 
 
 def test_reference_config_roundtrips_through_toml(tmp_path: Path):
-    (tmp_path / "agentic-docs.toml").write_text(
+    (tmp_path / "agent-practice-docs.toml").write_text(
         'reference_include = ["**/*.py", "**/*.rs"]\n'
         'reference_exclude = ["vendor/**", ".venv/**"]\n'
     )
@@ -115,7 +115,7 @@ def test_reference_config_roundtrips_through_toml(tmp_path: Path):
 
 
 def test_checks_config_parsed_from_toml(tmp_path: Path):
-    (tmp_path / "agentic-docs.toml").write_text(
+    (tmp_path / "agent-practice-docs.toml").write_text(
         "[checks]\n"
         'required_section_exclude = ["docs/tmp/**"]\n'
         'required_section_dead_status_severity = "ignore"\n'
@@ -130,7 +130,7 @@ def test_checks_config_parsed_from_toml(tmp_path: Path):
 
 
 def test_reads_toml_and_detects_skew(tmp_path: Path):
-    (tmp_path / "agentic-docs.toml").write_text(
+    (tmp_path / "agent-practice-docs.toml").write_text(
         'schema_version = 999\nroots = ["d"]\nfreshness_days = 7\n'
     )
     cfg = load_config(tmp_path)

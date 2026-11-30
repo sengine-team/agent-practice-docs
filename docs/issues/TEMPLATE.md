@@ -1,8 +1,8 @@
-<!-- agentic-docs: ignore -->
+<!-- agent-practice-docs: ignore -->
 <!--
-  ISSUE REPORT TEMPLATE — scaffold with `agentic-docs new issue <slug>`, or copy to
+  ISSUE REPORT TEMPLATE — scaffold with `agent-practice-docs new issue <slug>`, or copy to
   docs/issues/YYYY-MM-DD-short-slug.md by hand. This file is excluded from the
-  agentic-docs index (the marker above). The rendered/copied doc is a real governed
+  agent-practice-docs index (the marker above). The rendered/copied doc is a real governed
   node, so keep its frontmatter + Agent Index and link it from a governed doc
   (intent-map "Open issues" or current-state "Risks").
 

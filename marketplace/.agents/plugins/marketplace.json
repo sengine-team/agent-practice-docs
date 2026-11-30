@@ -1,6 +1,6 @@
 {
-  "name": "agentic-docs-writing",
-  "interface": { "displayName": "Agentic Docs writing tools" },
+  "name": "agent-practice-docs-writing",
+  "interface": { "displayName": "Agent Practice Docs writing tools" },
   "plugins": [
     {
       "name": "writing-docs",

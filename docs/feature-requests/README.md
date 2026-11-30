@@ -1,6 +1,6 @@
 ---
 Status: active
-Owner: agentic-docs
+Owner: agent-practice-docs
 Created: 2026-07-01
 Last verified: 2026-10-16
 Kind: process
@@ -17,7 +17,7 @@ Level: I1
 - **Last verified:** 2026-10-16
 - **Read when:** filing or migrating a requested capability that is not yet a bug, spec, or implementation plan.
 - **Search terms:** feature request, capability request, product request, issue subtype, request template.
-- **Relates to:** [issues convention](../issues/README.md); [authoring by kind](../../AGENTIC-DOCS.md)
+- **Relates to:** [issues convention](../issues/README.md); [authoring by kind](../../AGENT-PRACTICE-DOCS.md)
 
 ## Purpose
 
@@ -40,7 +40,7 @@ This is a configurable path exclusion, not subtype-aware conformance.
 - **Filename:** `YYYY-MM-DD-short-slug.md`.
 - **Metadata:** use `Kind: issue`, matching frontmatter and Agent Index `Status`,
   and `Request type: Feature request`.
-- **Request state:** track request workflow separately from agentic_docs lifecycle:
+- **Request state:** track request workflow separately from agent_practice_docs lifecycle:
   `Proposed`, `Accepted`, `Deferred`, `Shipped`, `Rejected`, or `Duplicate`.
 - **Lifecycle mapping:** `Proposed`, `Accepted`, and `Deferred` stay
   `Status: active`; `Shipped`, `Rejected`, and `Duplicate` become
@@ -49,8 +49,8 @@ This is a configurable path exclusion, not subtype-aware conformance.
   [`../context/intent-map.md`](../context/intent-map.md),
   [`../context/current-state.md`](../context/current-state.md), or the accepting
   spec/plan.
-- **Stage + reindex:** stage the new request, then run `agentic-docs reindex` and
-  `agentic-docs check --strict` in the same turn.
+- **Stage + reindex:** stage the new request, then run `agent-practice-docs reindex` and
+  `agent-practice-docs check --strict` in the same turn.
 
 ## Recommended Structure
 

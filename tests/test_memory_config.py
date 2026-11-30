@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from agentic_docs.memory_config import (
+from agent_practice_docs.memory_config import (
     MemoryConfigError,
     MemoryProfileRequiredError,
     default_memory_config_path,
@@ -107,14 +107,14 @@ def test_parse_memory_config_rejects_repo_scope_without_exact_repo_id() -> None:
 def test_config_path_precedence_is_argument_then_environment_then_default() -> None:
     explicit = Path("/chosen/memory.toml")
     environ = {
-        "AGENTIC_DOCS_MEMORY_CONFIG": "/environment/memory.toml",
+        "AGENT_PRACTICE_DOCS_MEMORY_CONFIG": "/environment/memory.toml",
         "XDG_CONFIG_HOME": "/xdg/config",
     }
 
     assert resolve_memory_config_path(explicit, environ=environ) == explicit
     assert resolve_memory_config_path(environ=environ) == Path("/environment/memory.toml")
     assert default_memory_config_path({"XDG_CONFIG_HOME": "/xdg/config"}) == Path(
-        "/xdg/config/agentic-docs/memory.toml"
+        "/xdg/config/agent-practice-docs/memory.toml"
     )
 
 
@@ -124,7 +124,7 @@ def test_profile_selection_requires_explicit_argument_or_environment() -> None:
     with pytest.raises(MemoryProfileRequiredError):
         select_memory_profile(config, environ={})
     assert (
-        select_memory_profile(config, environ={"AGENTIC_DOCS_MEMORY_PROFILE": "owner"}).name
+        select_memory_profile(config, environ={"AGENT_PRACTICE_DOCS_MEMORY_PROFILE": "owner"}).name
         == "owner"
     )
 
@@ -152,7 +152,7 @@ def test_memory_profile_state_dir_rejects_unsafe_existing_ancestor(tmp_path: Pat
 
 
 def test_load_memory_repo_config_reads_only_memory_table(tmp_path: Path) -> None:
-    path = tmp_path / "agentic-docs.toml"
+    path = tmp_path / "agent-practice-docs.toml"
     path.write_text(
         "roots = ['docs']\n[memory]\nrepo_id = 'repo:shared'\nproject_marker = 'main'\n",
         encoding="utf-8",
@@ -165,21 +165,21 @@ def test_load_memory_repo_config_reads_only_memory_table(tmp_path: Path) -> None
 def test_load_memory_repo_config_rejects_symlink(tmp_path: Path) -> None:
     target = tmp_path / "target.toml"
     target.write_text("[memory]\nrepo_id = 'repo:shared'\n", encoding="utf-8")
-    (tmp_path / "agentic-docs.toml").symlink_to(target)
+    (tmp_path / "agent-practice-docs.toml").symlink_to(target)
 
     with pytest.raises(MemoryConfigError, match="regular file"):
         load_memory_repo_config(tmp_path)
 
 
 def test_load_memory_repo_config_rejects_a_dangling_symlink(tmp_path: Path) -> None:
-    (tmp_path / "agentic-docs.toml").symlink_to(tmp_path / "missing.toml")
+    (tmp_path / "agent-practice-docs.toml").symlink_to(tmp_path / "missing.toml")
 
     with pytest.raises(MemoryConfigError, match="regular file"):
         load_memory_repo_config(tmp_path)
 
 
 def test_load_memory_repo_config_rejects_control_characters(tmp_path: Path) -> None:
-    (tmp_path / "agentic-docs.toml").write_text(
+    (tmp_path / "agent-practice-docs.toml").write_text(
         '[memory]\nrepo_id = "bad\\u0000value"\n', encoding="utf-8"
     )
 

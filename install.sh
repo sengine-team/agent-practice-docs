@@ -10,7 +10,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # (non-dry-run) install tests run this script from the checkout, and building into
 # the default dist/ would overwrite the marketplace roots a live Claude or Codex
 # session is loading its plugin from.
-DIST_DIR="${AGENTIC_DOCS_DIST_DIR:-$ROOT/dist}"
+DIST_DIR="${AGENT_PRACTICE_DOCS_DIST_DIR:-$ROOT/dist}"
 
 if [[ ${1:-} == writing-docs ]]; then
   shift
@@ -22,7 +22,7 @@ usage() {
 Usage: ./install.sh [local|repo|client|bridge] [options]
        ./install.sh writing-docs --host claude|codex|grok|agy
 
-Install Agentic Docs and, optionally, its local Codex or Claude plugin.
+Install Agent Practice Docs and, optionally, its local Codex or Claude plugin.
 
 Modes:
   local                 Install from this checkout.
@@ -40,12 +40,12 @@ Options:
                         Host plugin to install after CLI install (default: auto).
                         auto reinstalls into whichever host CLIs are on PATH.
   --skip-cli            Only build/install host plugins. Required in a fleet container: the
-                        manifest now launches the installed Agentic Docs entry point
+                        manifest now launches the installed Agent Practice Docs entry point
                         directly. Skipping CLI install preserves shared-devtools'
                         hash-verified wheel installation.
   --ref REF             Repo semver tag or full commit SHA (default: release-pin.txt).
   --repo-url URL        Repo URL for repo-pinned installs.
-  --distribution NAME   Package for repo or client mode. Must be agentic-docs.
+  --distribution NAME   Package for repo or client mode. Must be agent-practice-docs.
   --wheel-dir DIR       Shared dir holding the published base wheel (client mode).
   --wheel-version VER   Version in the client wheel filename (default: checkout version).
   --client-device cpu|gpu
@@ -57,25 +57,25 @@ Options:
   -h, --help            Show this help.
 
 Environment:
-  AGENTIC_DOCS_INSTALL_MODE local|repo|client|bridge
-  AGENTIC_DOCS_INSTALL_HOST auto|none|codex|claude|both
-  AGENTIC_DOCS_REPO_REF     Git semver tag or full commit SHA for repo-pinned installs.
-  AGENTIC_DOCS_REPO_URL     GitHub HTTPS URL or git+ URL.
-  AGENTIC_DOCS_DISTRIBUTION
+  AGENT_PRACTICE_DOCS_INSTALL_MODE local|repo|client|bridge
+  AGENT_PRACTICE_DOCS_INSTALL_HOST auto|none|codex|claude|both
+  AGENT_PRACTICE_DOCS_REPO_REF     Git semver tag or full commit SHA for repo-pinned installs.
+  AGENT_PRACTICE_DOCS_REPO_URL     GitHub HTTPS URL or git+ URL.
+  AGENT_PRACTICE_DOCS_DISTRIBUTION
                         Package name override for repo and client installs.
-  AGENTIC_DOCS_WHEEL_VERSION
+  AGENT_PRACTICE_DOCS_WHEEL_VERSION
                         Version in the client wheel filename.
-  AGENTIC_DOCS_WHEEL_DIR    Shared dir for the published base wheel (client mode / --publish-wheel).
-  AGENTIC_DOCS_TOOL_BIN_DIR Override the client-mode bin dir holding the installed Agentic Docs
+  AGENT_PRACTICE_DOCS_WHEEL_DIR    Shared dir for the published base wheel (client mode / --publish-wheel).
+  AGENT_PRACTICE_DOCS_TOOL_BIN_DIR Override the client-mode bin dir holding the installed Agent Practice Docs
                         entry point (default: resolved via `uv tool dir --bin`).
-  AGENTIC_DOCS_LOCAL_BIN_DIR
+  AGENT_PRACTICE_DOCS_LOCAL_BIN_DIR
                         Override the local-mode bin dir holding the checkout's installed
-                        agentic-docs entry point (default: <checkout>/.venv/bin).
-  AGENTIC_DOCS_PYTHON       Interpreter pin for the client-mode `uv tool install` (default:
+                        agent-practice-docs entry point (default: <checkout>/.venv/bin).
+  AGENT_PRACTICE_DOCS_PYTHON       Interpreter pin for the client-mode `uv tool install` (default:
                         3.13; must match scripts/build_plugin.py's UVX_PYTHON).
-  AGENTIC_DOCS_BIN_DIR      Where bridge mode places the forwarding agentic-docs shim
+  AGENT_PRACTICE_DOCS_BIN_DIR      Where bridge mode places the forwarding agent-practice-docs shim
                         (default: ~/.local/bin).
-  AGENTIC_DOCS_DIST_DIR     Where staged marketplace artifacts are built (default:
+  AGENT_PRACTICE_DOCS_DIST_DIR     Where staged marketplace artifacts are built (default:
                         <checkout>/dist). Point this elsewhere to build without
                         overwriting the marketplace roots a live session is reading.
 EOF
@@ -84,18 +84,18 @@ EOF
 PROJECT_VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' "$ROOT/pyproject.toml" | head -1)"
 PROJECT_DISTRIBUTION="$(sed -n 's/^name = "\(.*\)"/\1/p' "$ROOT/pyproject.toml" | head -1)"
 DEFAULT_REPO_REF="$(tr -d '\r\n' < "$ROOT/release-pin.txt")"
-MODE="${AGENTIC_DOCS_INSTALL_MODE:-repo}"
-HOST="${AGENTIC_DOCS_INSTALL_HOST:-auto}"
+MODE="${AGENT_PRACTICE_DOCS_INSTALL_MODE:-repo}"
+HOST="${AGENT_PRACTICE_DOCS_INSTALL_HOST:-auto}"
 SKIP_CLI=0
 DRY_RUN=0
 SKIP_REF_CHECK=0
-AGENTIC_DOCS_REPO_URL="${AGENTIC_DOCS_REPO_URL:-https://github.com/sengine-team/agentic-docs}"
-AGENTIC_DOCS_REPO_REF="${AGENTIC_DOCS_REPO_REF:-$DEFAULT_REPO_REF}"
-DISTRIBUTION="${AGENTIC_DOCS_DISTRIBUTION:-}"
-WHEEL_VERSION="${AGENTIC_DOCS_WHEEL_VERSION:-$PROJECT_VERSION}"
-AGENTIC_DOCS_WHEEL_DIR="${AGENTIC_DOCS_WHEEL_DIR:-/cache/shared-ai/agentic-docs-dist}"
+AGENT_PRACTICE_DOCS_REPO_URL="${AGENT_PRACTICE_DOCS_REPO_URL:-https://github.com/sengine-team/agent-practice-docs}"
+AGENT_PRACTICE_DOCS_REPO_REF="${AGENT_PRACTICE_DOCS_REPO_REF:-$DEFAULT_REPO_REF}"
+DISTRIBUTION="${AGENT_PRACTICE_DOCS_DISTRIBUTION:-}"
+WHEEL_VERSION="${AGENT_PRACTICE_DOCS_WHEEL_VERSION:-$PROJECT_VERSION}"
+AGENT_PRACTICE_DOCS_WHEEL_DIR="${AGENT_PRACTICE_DOCS_WHEEL_DIR:-/cache/shared-ai/agent-practice-docs-dist}"
 # Mirrors scripts/build_plugin.py's UVX_PYTHON; a test asserts the two stay equal.
-AGENTIC_DOCS_PYTHON="${AGENTIC_DOCS_PYTHON:-3.13}"
+AGENT_PRACTICE_DOCS_PYTHON="${AGENT_PRACTICE_DOCS_PYTHON:-3.13}"
 PUBLISH_WHEEL=0
 CLIENT_DEVICE=cpu
 
@@ -115,11 +115,11 @@ while [ "$#" -gt 0 ]; do
       shift
       ;;
     --ref)
-      AGENTIC_DOCS_REPO_REF="${2:?missing value for --ref}"
+      AGENT_PRACTICE_DOCS_REPO_REF="${2:?missing value for --ref}"
       shift 2
       ;;
     --repo-url)
-      AGENTIC_DOCS_REPO_URL="${2:?missing value for --repo-url}"
+      AGENT_PRACTICE_DOCS_REPO_URL="${2:?missing value for --repo-url}"
       shift 2
       ;;
     --distribution)
@@ -131,7 +131,7 @@ while [ "$#" -gt 0 ]; do
       shift 2
       ;;
     --wheel-dir)
-      AGENTIC_DOCS_WHEEL_DIR="${2:?missing value for --wheel-dir}"
+      AGENT_PRACTICE_DOCS_WHEEL_DIR="${2:?missing value for --wheel-dir}"
       shift 2
       ;;
     --client-device)
@@ -175,9 +175,9 @@ if [ -z "$DISTRIBUTION" ]; then
 fi
 
 case "$DISTRIBUTION" in
-  agentic-docs) ;;
+  agent-practice-docs) ;;
   *)
-    echo "Invalid distribution: $DISTRIBUTION (expected agentic-docs)" >&2
+    echo "Invalid distribution: $DISTRIBUTION (expected agent-practice-docs)" >&2
     exit 2
     ;;
 esac
@@ -191,7 +191,7 @@ case "$CLIENT_DEVICE" in
 esac
 
 if [ "$MODE" = "bridge" ]; then
-  # The host wrapper owns the agentic-docs runtime: there is no host CLI to install and no
+  # The host wrapper owns the agent-practice-docs runtime: there is no host CLI to install and no
   # local model to prewarm. Force both off regardless of flags.
   SKIP_CLI=1
 fi
@@ -258,7 +258,7 @@ install_cli() {
       echo "Invalid client wheel version: $WHEEL_VERSION" >&2
       exit 2
     fi
-    wheel_path="$AGENTIC_DOCS_WHEEL_DIR/${DISTRIBUTION//-/_}-$WHEEL_VERSION-py3-none-any.whl"
+    wheel_path="$AGENT_PRACTICE_DOCS_WHEEL_DIR/${DISTRIBUTION//-/_}-$WHEEL_VERSION-py3-none-any.whl"
     if [[ "$wheel_path" != /* ]]; then
       wheel_path="$PWD/$wheel_path"
     fi
@@ -266,8 +266,8 @@ install_cli() {
       echo "Client wheel not found: $wheel_path" >&2
       exit 1
     fi
-    run_cmd uv tool install --force --reinstall --python "$AGENTIC_DOCS_PYTHON" \
-      --find-links "$AGENTIC_DOCS_WHEEL_DIR" "$wheel_path"
+    run_cmd uv tool install --force --reinstall --python "$AGENT_PRACTICE_DOCS_PYTHON" \
+      --find-links "$AGENT_PRACTICE_DOCS_WHEEL_DIR" "$wheel_path"
     return
   fi
 
@@ -276,16 +276,16 @@ install_cli() {
 
 publish_wheel() {
   # Avoid changing the hash of a published wheel that managed clients may still pin.
-  run_cmd mkdir -p "$AGENTIC_DOCS_WHEEL_DIR"
-  published="$AGENTIC_DOCS_WHEEL_DIR/${PROJECT_DISTRIBUTION//-/_}-$PROJECT_VERSION-py3-none-any.whl"
+  run_cmd mkdir -p "$AGENT_PRACTICE_DOCS_WHEEL_DIR"
+  published="$AGENT_PRACTICE_DOCS_WHEEL_DIR/${PROJECT_DISTRIBUTION//-/_}-$PROJECT_VERSION-py3-none-any.whl"
   if [ -e "$published" ]; then
-    echo "agentic-docs: wheel $PROJECT_VERSION already published; keeping it so the client hash pin stays valid" >&2
+    echo "agent-practice-docs: wheel $PROJECT_VERSION already published; keeping it so the client hash pin stays valid" >&2
     return
   fi
   if [ "$DRY_RUN" -eq 1 ]; then
-    print_cd_cmd "$ROOT" uv build --wheel --out-dir "$AGENTIC_DOCS_WHEEL_DIR"
+    print_cd_cmd "$ROOT" uv build --wheel --out-dir "$AGENT_PRACTICE_DOCS_WHEEL_DIR"
   else
-    (cd "$ROOT" && uv build --wheel --out-dir "$AGENTIC_DOCS_WHEEL_DIR")
+    (cd "$ROOT" && uv build --wheel --out-dir "$AGENT_PRACTICE_DOCS_WHEEL_DIR")
   fi
 }
 
@@ -295,21 +295,21 @@ build_plugin() {
   set -- --host "$host" \
     --mode "$MODE" \
     --target "$target" \
-    --repo-url "$AGENTIC_DOCS_REPO_URL" \
-    --repo-ref "$AGENTIC_DOCS_REPO_REF" \
+    --repo-url "$AGENT_PRACTICE_DOCS_REPO_URL" \
+    --repo-ref "$AGENT_PRACTICE_DOCS_REPO_REF" \
     --distribution "$DISTRIBUTION" \
-    --wheel-dir "$AGENTIC_DOCS_WHEEL_DIR"
+    --wheel-dir "$AGENT_PRACTICE_DOCS_WHEEL_DIR"
   if [ "$MODE" = "client" ]; then
     set -- "$@" --client-device "$CLIENT_DEVICE"
   fi
   # --tool-bin-dir / --local-bin-dir are forwarded only when explicitly overridden; the
   # default path lets build_plugin.py auto-resolve the tool bin dir (`uv tool dir --bin`)
   # or the checkout venv bin dir itself. (D2)
-  if [ -n "${AGENTIC_DOCS_TOOL_BIN_DIR:-}" ]; then
-    set -- "$@" --tool-bin-dir "$AGENTIC_DOCS_TOOL_BIN_DIR"
+  if [ -n "${AGENT_PRACTICE_DOCS_TOOL_BIN_DIR:-}" ]; then
+    set -- "$@" --tool-bin-dir "$AGENT_PRACTICE_DOCS_TOOL_BIN_DIR"
   fi
-  if [ -n "${AGENTIC_DOCS_LOCAL_BIN_DIR:-}" ]; then
-    set -- "$@" --local-bin-dir "$AGENTIC_DOCS_LOCAL_BIN_DIR"
+  if [ -n "${AGENT_PRACTICE_DOCS_LOCAL_BIN_DIR:-}" ]; then
+    set -- "$@" --local-bin-dir "$AGENT_PRACTICE_DOCS_LOCAL_BIN_DIR"
   fi
   run_cmd uv run python "$ROOT/scripts/build_plugin.py" "$@"
 }
@@ -318,7 +318,7 @@ prewarm_plugin_env() {
   # Build the exact uvx tool-run environment the plugin's MCP server uses, so the
   # one-time heavy [semantic] (torch) install lands here at install time rather
   # than inside a session's MCP tool-enumeration window — the cold-install that
-  # can leave agentic-docs "connected but no tools". Best-effort: never fail the
+  # can leave agent-practice-docs "connected but no tools". Best-effort: never fail the
   # install. Local mode reuses the editable install that install_cli already
   # warmed, so there is nothing extra to pre-warm. Client mode installs no torch
   # and loads no model (it connects to the shared daemon), so there is nothing to warm.
@@ -327,22 +327,22 @@ prewarm_plugin_env() {
   if [ "$MODE" = "local" ] || [ "$MODE" = "client" ] || [ "$MODE" = "bridge" ]; then
     return
   fi
-  # `agentic-docs warm` builds the uvx env (Layer 1: torch/deps -> fast tool
+  # `agent-practice-docs warm` builds the uvx env (Layer 1: torch/deps -> fast tool
   # registration) AND downloads the bge-m3 embedding model (Layer 2: instant
   # first semantic query). inproc mode loads the model in-process and exits,
   # so no daemon is left running after install.
-  print_cmd env AGENTIC_DOCS_SEMANTIC_MODE=inproc uvx --from "$REPO_PACKAGE" agentic-docs warm
+  print_cmd env AGENT_PRACTICE_DOCS_SEMANTIC_MODE=inproc uvx --from "$REPO_PACKAGE" agent-practice-docs warm
   if [ "$DRY_RUN" -eq 1 ]; then
     return
   fi
-  echo "Pre-warming agentic-docs: installing [semantic] deps and downloading the bge-m3"
+  echo "Pre-warming agent-practice-docs: installing [semantic] deps and downloading the bge-m3"
   echo "model (~5GB on a cold cache; one time). This BLOCKS until the download finishes"
   echo "(progress streamed below) so tool registration AND the first semantic query are"
   echo "instant ..."
   # Stream the download live (visible, blocking) AND capture it so we can report from
   # the actual `semantic_ready` result rather than the exit code (which is always 0).
-  warm_log="$(mktemp "${TMPDIR:-/tmp}/agentic-docs-warm.XXXXXX")"
-  AGENTIC_DOCS_SEMANTIC_MODE=inproc uvx --from "$REPO_PACKAGE" agentic-docs warm 2>&1 | tee "$warm_log"
+  warm_log="$(mktemp "${TMPDIR:-/tmp}/agent-practice-docs-warm.XXXXXX")"
+  AGENT_PRACTICE_DOCS_SEMANTIC_MODE=inproc uvx --from "$REPO_PACKAGE" agent-practice-docs warm 2>&1 | tee "$warm_log"
   warm_rc="${PIPESTATUS[0]}"
   if grep -q '"semantic_ready": true' "$warm_log"; then
     echo "Pre-warm complete: [semantic] deps + bge-m3 model cached."
@@ -350,47 +350,47 @@ prewarm_plugin_env() {
     echo "Pre-warm skipped (uvx unavailable or offline); the first session installs on demand." >&2
   else
     echo "WARNING: deps installed but the semantic model did NOT warm (see output above)." >&2
-    echo "         agentic-docs still works lexically and its tools register; semantic stays" >&2
+    echo "         agent-practice-docs still works lexically and its tools register; semantic stays" >&2
     echo "         disabled until the cause is resolved (e.g. a broken torch install)." >&2
   fi
   rm -f "$warm_log"
 }
 
-# Bridge mode installs no host CLI, but repo docs (AGENTIC-DOCS.md and generated
-# guidance) use bare `agentic-docs ...` commands. Install a forwarding shim so the
-# bare command keeps working: `agentic-docs <args>` -> `agentic-docs-host-bridge cli <args>`.
-# A foreign `agentic-docs` binary (e.g. a uv tool install from local/repo/client mode)
+# Bridge mode installs no host CLI, but repo docs (AGENT-PRACTICE-DOCS.md and generated
+# guidance) use bare `agent-practice-docs ...` commands. Install a forwarding shim so the
+# bare command keeps working: `agent-practice-docs <args>` -> `agent-practice-docs-host-bridge cli <args>`.
+# A foreign `agent-practice-docs` binary (e.g. a uv tool install from local/repo/client mode)
 # is never overwritten; the shim is marked so only our own file is ever replaced.
 install_bridge_shim() {
-  bin_dir="${AGENTIC_DOCS_BIN_DIR:-$HOME/.local/bin}"
-  shim="$bin_dir/agentic-docs"
+  bin_dir="${AGENT_PRACTICE_DOCS_BIN_DIR:-$HOME/.local/bin}"
+  shim="$bin_dir/agent-practice-docs"
   if [ "$DRY_RUN" -eq 1 ]; then
     print_cmd install-bridge-shim "$shim"
     return
   fi
-  if ! command -v agentic-docs-host-bridge >/dev/null 2>&1; then
-    echo "agentic-docs-host-bridge is not on PATH; bridge mode needs it for both the MCP" >&2
-    echo "server and the agentic-docs shim. Install it first (machine-configuration/" >&2
-    echo "install-agentic-docs-host-bridge.sh) and re-run this installer." >&2
+  if ! command -v agent-practice-docs-host-bridge >/dev/null 2>&1; then
+    echo "agent-practice-docs-host-bridge is not on PATH; bridge mode needs it for both the MCP" >&2
+    echo "server and the agent-practice-docs shim. Install it first (machine-configuration/" >&2
+    echo "install-agent-practice-docs-host-bridge.sh) and re-run this installer." >&2
     exit 1
   fi
-  if [ -e "$shim" ] && ! grep -q "agentic-docs bridge shim" "$shim" 2>/dev/null; then
+  if [ -e "$shim" ] && ! grep -q "agent-practice-docs bridge shim" "$shim" 2>/dev/null; then
     echo "WARNING: $shim exists and is not the bridge shim; keeping it." >&2
-    echo "         Bare 'agentic-docs' runs that binary, not the host bridge. Remove it and" >&2
+    echo "         Bare 'agent-practice-docs' runs that binary, not the host bridge. Remove it and" >&2
     echo "         re-run this installer if the bridge should own the command." >&2
     return
   fi
   mkdir -p "$bin_dir"
-  tmp_shim="$(mktemp "$bin_dir/.agentic-docs.XXXXXX")"
+  tmp_shim="$(mktemp "$bin_dir/.agent-practice-docs.XXXXXX")"
   {
     echo '#!/usr/bin/env bash'
-    echo '# agentic-docs bridge shim (managed by Agentic Docs install.sh bridge mode).'
-    echo '# Forwards the bare agentic-docs CLI to the read-only host bridge container.'
-    echo 'exec agentic-docs-host-bridge cli "$@"'
+    echo '# agent-practice-docs bridge shim (managed by Agent Practice Docs install.sh bridge mode).'
+    echo '# Forwards the bare agent-practice-docs CLI to the read-only host bridge container.'
+    echo 'exec agent-practice-docs-host-bridge cli "$@"'
   } >"$tmp_shim"
   chmod 0755 "$tmp_shim"
   mv -f "$tmp_shim" "$shim"
-  echo "Installed agentic-docs shim -> $shim (forwards to agentic-docs-host-bridge cli)"
+  echo "Installed agent-practice-docs shim -> $shim (forwards to agent-practice-docs-host-bridge cli)"
 }
 
 # `codex plugin add` can report success while the registration never lands (or a
@@ -400,7 +400,7 @@ verify_codex_plugin() {
   if [ "$DRY_RUN" -eq 1 ]; then
     return
   fi
-  marketplace="agentic-docs-${MODE}"
+  marketplace="agent-practice-docs-${MODE}"
   plugins_out="$(codex plugin list)" || {
     echo "ERROR: Codex registration verification failed: 'codex plugin list' exited with status $?." >&2
     exit 1
@@ -412,9 +412,9 @@ verify_codex_plugin() {
   esac
   # A here-string, not a pipe: grep -q exits at the first match, and with
   # pipefail the writer's SIGPIPE (141) on a large listing would read as a miss.
-  if ! grep -q "^agentic-docs@${marketplace}[[:space:]]\{1,\}installed, enabled" \
+  if ! grep -q "^agent-practice-docs@${marketplace}[[:space:]]\{1,\}installed, enabled" \
     <<<"$plugins_out"; then
-    missing="${missing:+$missing; }plugin agentic-docs@${marketplace} is not installed and enabled"
+    missing="${missing:+$missing; }plugin agent-practice-docs@${marketplace} is not installed and enabled"
   fi
   if [ -n "$missing" ]; then
     echo "ERROR: Codex registration verification failed: ${missing}." >&2
@@ -423,59 +423,68 @@ verify_codex_plugin() {
     echo "       Re-run: ./install.sh ${MODE} --skip-cli --host codex" >&2
     exit 1
   fi
-  echo "Verified Codex registration: marketplace '${marketplace}' present, agentic-docs@${marketplace} installed and enabled."
+  echo "Verified Codex registration: marketplace '${marketplace}' present, agent-practice-docs@${marketplace} installed and enabled."
 }
 
 verify_claude_plugin() {
   if [ "$DRY_RUN" -eq 1 ]; then
     return
   fi
-  marketplace="agentic-docs-${MODE}"
+  marketplace="agent-practice-docs-${MODE}"
   plugins_out="$(claude plugin list 2>/dev/null || true)"
   if ! printf '%s\n' "$plugins_out" \
-    | grep -A4 "agentic-docs@${marketplace}" | grep -q "✔ enabled"; then
-    echo "ERROR: Claude registration verification failed: agentic-docs@${marketplace} is not" >&2
+    | grep -A4 "agent-practice-docs@${marketplace}" | grep -q "✔ enabled"; then
+    echo "ERROR: Claude registration verification failed: agent-practice-docs@${marketplace} is not" >&2
     echo "       installed and enabled according to 'claude plugin list'." >&2
     echo "       Re-run: ./install.sh ${MODE} --skip-cli --host claude" >&2
     exit 1
   fi
-  echo "Verified Claude registration: agentic-docs@${marketplace} installed and enabled."
+  echo "Verified Claude registration: agent-practice-docs@${marketplace} installed and enabled."
 }
 
 install_codex_plugin() {
-  marketplace="agentic-docs-${MODE}"
+  marketplace="agent-practice-docs-${MODE}"
   target="$DIST_DIR/codex-${MODE}"
   build_plugin codex
-  run_ignore codex plugin remove "agentic-docs@agentic-docs-local"
-  run_ignore codex plugin remove "agentic-docs@agentic-docs-repo"
-  run_ignore codex plugin remove "agentic-docs@agentic-docs-client"
-  run_ignore codex plugin remove "agentic-docs@agentic-docs-bridge"
-  run_ignore codex plugin marketplace remove agentic-docs-local
-  run_ignore codex plugin marketplace remove agentic-docs-repo
-  run_ignore codex plugin marketplace remove agentic-docs-client
-  run_ignore codex plugin marketplace remove agentic-docs-bridge
+  run_ignore codex plugin remove "agent-practice-docs@agent-practice-docs-local"
+  run_ignore codex plugin remove "agent-practice-docs@agent-practice-docs-repo"
+  run_ignore codex plugin remove "agent-practice-docs@agent-practice-docs-client"
+  run_ignore codex plugin remove "agent-practice-docs@agent-practice-docs-bridge"
+  run_ignore codex plugin marketplace remove agent-practice-docs-local
+  run_ignore codex plugin marketplace remove agent-practice-docs-repo
+  run_ignore codex plugin marketplace remove agent-practice-docs-client
+  run_ignore codex plugin marketplace remove agent-practice-docs-bridge
   run_cmd codex plugin marketplace add "$target"
-  run_cmd codex plugin add "agentic-docs@${marketplace}"
+  run_cmd codex plugin add "agent-practice-docs@${marketplace}"
   verify_codex_plugin
+  # Retire the former managed registrations after verifying the new plugin.
+  for previous_mode in local repo client bridge; do
+    run_ignore codex plugin remove "agentic-docs@agentic-docs-${previous_mode}"
+    run_ignore codex plugin marketplace remove "agentic-docs-${previous_mode}"
+  done
   prewarm_plugin_env
 }
 
 install_claude_plugin() {
-  marketplace="agentic-docs-${MODE}"
+  marketplace="agent-practice-docs-${MODE}"
   target="$DIST_DIR/claude-${MODE}"
   build_plugin claude
-  run_ignore claude plugin uninstall --scope user "agentic-docs@agentic-docs-local"
-  run_ignore claude plugin uninstall --scope user "agentic-docs@agentic-docs-repo"
-  run_ignore claude plugin uninstall --scope user "agentic-docs@agentic-docs-client"
-  run_ignore claude plugin uninstall --scope user "agentic-docs@agentic-docs-bridge"
-  run_ignore claude plugin uninstall --scope user agentic-docs
-  run_ignore claude plugin marketplace remove agentic-docs-local
-  run_ignore claude plugin marketplace remove agentic-docs-repo
-  run_ignore claude plugin marketplace remove agentic-docs-client
-  run_ignore claude plugin marketplace remove agentic-docs-bridge
+  run_ignore claude plugin uninstall --scope user "agent-practice-docs@agent-practice-docs-local"
+  run_ignore claude plugin uninstall --scope user "agent-practice-docs@agent-practice-docs-repo"
+  run_ignore claude plugin uninstall --scope user "agent-practice-docs@agent-practice-docs-client"
+  run_ignore claude plugin uninstall --scope user "agent-practice-docs@agent-practice-docs-bridge"
+  run_ignore claude plugin uninstall --scope user agent-practice-docs
+  run_ignore claude plugin marketplace remove agent-practice-docs-local
+  run_ignore claude plugin marketplace remove agent-practice-docs-repo
+  run_ignore claude plugin marketplace remove agent-practice-docs-client
+  run_ignore claude plugin marketplace remove agent-practice-docs-bridge
   run_cmd claude plugin marketplace add "$target" --scope user
-  run_cmd claude plugin install --scope user "agentic-docs@${marketplace}"
+  run_cmd claude plugin install --scope user "agent-practice-docs@${marketplace}"
   verify_claude_plugin
+  for previous_mode in local repo client bridge; do
+    run_ignore claude plugin uninstall --scope user "agentic-docs@agentic-docs-${previous_mode}"
+    run_ignore claude plugin marketplace remove "agentic-docs-${previous_mode}"
+  done
   prewarm_plugin_env
 }
 
@@ -510,7 +519,7 @@ preflight_explicit_hosts() {
 }
 
 reject_repo_url_userinfo() {
-  repo_url="${AGENTIC_DOCS_REPO_URL#git+}"
+  repo_url="${AGENT_PRACTICE_DOCS_REPO_URL#git+}"
   case "$repo_url" in
     *://*@*|*://*\?*|*://*\#*)
       echo "Repo URL must not include credentials, query strings, or fragments; use SSH git@host:path syntax or a credential helper." >&2
@@ -527,19 +536,19 @@ reject_repo_url_userinfo() {
 }
 
 validate_repo_ref_shape() {
-  case "$AGENTIC_DOCS_REPO_REF" in
+  case "$AGENT_PRACTICE_DOCS_REPO_REF" in
     refs/heads/*)
-      echo "Repo-pinned ref must be a semver tag or full commit SHA, not a branch: $AGENTIC_DOCS_REPO_REF" >&2
+      echo "Repo-pinned ref must be a semver tag or full commit SHA, not a branch: $AGENT_PRACTICE_DOCS_REPO_REF" >&2
       exit 2
       ;;
   esac
-  if printf '%s' "$AGENTIC_DOCS_REPO_REF" | grep -Eq '^v?[0-9]+\.[0-9]+\.[0-9]+([-.+][A-Za-z0-9.-]+)?$'; then
+  if printf '%s' "$AGENT_PRACTICE_DOCS_REPO_REF" | grep -Eq '^v?[0-9]+\.[0-9]+\.[0-9]+([-.+][A-Za-z0-9.-]+)?$'; then
     return
   fi
-  if printf '%s' "$AGENTIC_DOCS_REPO_REF" | grep -Eq '^[0-9a-fA-F]{40}$'; then
+  if printf '%s' "$AGENT_PRACTICE_DOCS_REPO_REF" | grep -Eq '^[0-9a-fA-F]{40}$'; then
     return
   fi
-  echo "Repo-pinned ref must be a semver tag (for example v0.2.2) or full commit SHA: $AGENTIC_DOCS_REPO_REF" >&2
+  echo "Repo-pinned ref must be a semver tag (for example v0.2.2) or full commit SHA: $AGENT_PRACTICE_DOCS_REPO_REF" >&2
   exit 2
 }
 
@@ -549,41 +558,41 @@ validate_repo_ref() {
   fi
   validate_repo_ref_shape
   if ! command -v git >/dev/null 2>&1; then
-    echo "git is required to validate repo-pinned ref '$AGENTIC_DOCS_REPO_REF'." >&2
+    echo "git is required to validate repo-pinned ref '$AGENT_PRACTICE_DOCS_REPO_REF'." >&2
     exit 1
   fi
-  repo_url="${AGENTIC_DOCS_REPO_URL#git+}"
+  repo_url="${AGENT_PRACTICE_DOCS_REPO_URL#git+}"
   if git ls-remote --exit-code "$repo_url" \
-    "refs/tags/$AGENTIC_DOCS_REPO_REF" >/dev/null 2>&1; then
+    "refs/tags/$AGENT_PRACTICE_DOCS_REPO_REF" >/dev/null 2>&1; then
     return
   fi
-  if printf '%s' "$AGENTIC_DOCS_REPO_REF" | grep -Eq '^[0-9a-fA-F]{40}$'; then
-    if git ls-remote "$repo_url" | grep -Eiq "^${AGENTIC_DOCS_REPO_REF}[0-9a-fA-F]*[[:space:]]"; then
+  if printf '%s' "$AGENT_PRACTICE_DOCS_REPO_REF" | grep -Eq '^[0-9a-fA-F]{40}$'; then
+    if git ls-remote "$repo_url" | grep -Eiq "^${AGENT_PRACTICE_DOCS_REPO_REF}[0-9a-fA-F]*[[:space:]]"; then
       return
     fi
-    temp_git_dir="$(mktemp -d "${TMPDIR:-/tmp}/agentic-docs-ref.XXXXXX")" || {
-      echo "Could not create a temporary repository to validate '$AGENTIC_DOCS_REPO_REF'." >&2
+    temp_git_dir="$(mktemp -d "${TMPDIR:-/tmp}/agent-practice-docs-ref.XXXXXX")" || {
+      echo "Could not create a temporary repository to validate '$AGENT_PRACTICE_DOCS_REPO_REF'." >&2
       exit 1
     }
     if git init --bare --quiet "$temp_git_dir" \
-      && git -C "$temp_git_dir" fetch --quiet --depth=1 --no-tags "$repo_url" "$AGENTIC_DOCS_REPO_REF"; then
+      && git -C "$temp_git_dir" fetch --quiet --depth=1 --no-tags "$repo_url" "$AGENT_PRACTICE_DOCS_REPO_REF"; then
       fetched_ref="$(git -C "$temp_git_dir" rev-parse FETCH_HEAD)"
       rm -rf "$temp_git_dir"
       if [ "$(printf '%s' "$fetched_ref" | tr '[:upper:]' '[:lower:]')" = \
-        "$(printf '%s' "$AGENTIC_DOCS_REPO_REF" | tr '[:upper:]' '[:lower:]')" ]; then
+        "$(printf '%s' "$AGENT_PRACTICE_DOCS_REPO_REF" | tr '[:upper:]' '[:lower:]')" ]; then
         return
       fi
     else
       rm -rf "$temp_git_dir"
     fi
   fi
-  echo "Repo-pinned ref '$AGENTIC_DOCS_REPO_REF' was not found in $repo_url." >&2
-  echo "Publish that tag/ref first, or pass --ref/AGENTIC_DOCS_REPO_REF for an existing ref." >&2
+  echo "Repo-pinned ref '$AGENT_PRACTICE_DOCS_REPO_REF' was not found in $repo_url." >&2
+  echo "Publish that tag/ref first, or pass --ref/AGENT_PRACTICE_DOCS_REPO_REF for an existing ref." >&2
   exit 1
 }
 
 reject_repo_url_userinfo
-REPO_PACKAGE="${DISTRIBUTION}[semantic] @ git+${AGENTIC_DOCS_REPO_URL#git+}@$AGENTIC_DOCS_REPO_REF"
+REPO_PACKAGE="${DISTRIBUTION}[semantic] @ git+${AGENT_PRACTICE_DOCS_REPO_URL#git+}@$AGENT_PRACTICE_DOCS_REPO_REF"
 preflight_explicit_hosts
 validate_repo_ref
 

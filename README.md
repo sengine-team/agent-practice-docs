@@ -4,23 +4,23 @@ status: active
 last_verified: 2026-11-29
 ---
 
-# Agentic Docs
+# Agent Practice Docs
 
-Agentic Docs indexes a Git repository's Markdown so you can search documents, follow links, and check document health from the CLI or an MCP client.
+Agent Practice Docs indexes a Git repository's Markdown so you can search documents, follow links, and check document health from the CLI or an MCP client.
 
 If you have a source archive and repository access, clone the
-[Agentic Docs repository](https://github.com/sengine-team/agentic-docs) for the
+[Agent Practice Docs repository](https://github.com/sengine-team/agent-practice-docs) for the
 manual, contributor guidance, and checkout commands. If you already installed
-Agentic Docs, run `agentic-docs --help` or `agentic-docs mcp --help`.
+Agent Practice Docs, run `agent-practice-docs --help` or `agent-practice-docs mcp --help`.
 
 ## Quick start
 
-Run this from a Agentic Docs checkout with Git and uv 0.11.16 or later. uv uses
+Run this from a Agent Practice Docs checkout with Git and uv 0.11.16 or later. uv uses
 Python 3.13 or later and installs the locked dependencies into the checkout's
 virtual environment.
 
 ```bash
-uv run --locked --no-default-groups agentic-docs check --strict --summary --repo .
+uv run --locked --no-default-groups agent-practice-docs check --strict --summary --repo .
 ```
 
 The report starts with `total=<count>` and groups findings by type and
@@ -31,14 +31,14 @@ such as stale documents.
 
 - [User manual](docs/user-manual.md) for search, check baselines, configuration, and MCP setup.
 - [Agent and contributor entry point](AGENTS.md) for project checks and documentation rules.
-- [Agentic Builds](https://github.com/agentic-docs-maintainer/agentic-builds/blob/master/docs/manual.md) explains how to include the documentation check in a project’s existing build recipes.
-- [Release notes and tags](https://github.com/sengine-team/agentic-docs/releases) for published versions.
-- Run `uv run --locked --no-default-groups agentic-docs --help` to see the available commands.
+- [Agent Practice Builds](https://github.com/sengine-team/agent-practice-builds/blob/main/docs/manual.md) explains how to include the documentation check in a project’s existing build recipes.
+- [Release notes and tags](https://github.com/sengine-team/agent-practice-docs/releases) for published versions.
+- Run `uv run --locked --no-default-groups agent-practice-docs --help` to see the available commands.
 
 ## Install
 
-Install from this checkout, an explicit Git ref, or a verified Agentic Docs
-wheel. The public PyPI package named `agentic-docs` is a separate project.
+Install from this checkout, an explicit Git ref, or a verified Agent Practice Docs
+wheel. Use the explicit source or wheel path when installing the private distribution.
 
 From an authenticated checkout on macOS, Linux, or inside WSL, run the
 installer with Bash and uv available on your PATH. For a CLI-only install:
@@ -51,10 +51,10 @@ For the standalone writing plugin, run `sh ./install.sh writing-docs --host code
 Replace `codex` with `claude`, `grok`, or `agy` to select another installed host.
 In WSL, run the command inside the distribution that contains the host CLI.
 
-Run `just install-agentic-docs codex` or `just install-agentic-docs claude` for the
-Agentic Docs plugin. Use `just install-agentic-docs agy` to register the MCP tools in
-Antigravity or `just install-agentic-docs grok` to register them in Grok.
-For an Agent Client Protocol client, `just install-agentic-docs acp` prints the server
+Run `just install-agent-practice-docs codex` or `just install-agent-practice-docs claude` for the
+Agent Practice Docs plugin. Use `just install-agent-practice-docs agy` to register the MCP tools in
+Antigravity or `just install-agent-practice-docs grok` to register them in Grok.
+For an Agent Client Protocol client, `just install-agent-practice-docs acp` prints the server
 entry to include in the session’s `mcpServers` list. These commands use the
 current checkout. Keep it available while the agent uses it.
 
@@ -73,8 +73,8 @@ See [writing-docs installation](docs/user-manual.md#install-writing-docs).
 
 | Entry point | Use |
 | --- | --- |
-| `agentic-docs` | CLI and private Python distribution |
-| `agentic-docs mcp` | Run the MCP server over stdio. |
+| `agent-practice-docs` | CLI and private Python distribution |
+| `agent-practice-docs mcp` | Run the MCP server over stdio. |
 
 The [refactor and rename plan](docs/plans/2026-11-29-agentic-docs-refactor.md)
 tracks the release transition.

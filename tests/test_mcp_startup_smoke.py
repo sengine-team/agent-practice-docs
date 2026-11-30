@@ -114,7 +114,7 @@ def test_status_assertion_requires_expected_backend_and_embeddings() -> None:
 def test_tool_call_payloads_include_explicit_repo(tmp_path: Path) -> None:
     repo = tmp_path / "repo"
 
-    assert "agentic_docs_search" in mcp_startup_smoke.EXPECTED_TOOLS
+    assert "agent_practice_docs_search" in mcp_startup_smoke.EXPECTED_TOOLS
     assert "find_docs" not in mcp_startup_smoke.EXPECTED_TOOLS
     assert mcp_startup_smoke.find_docs_tool_args("needle", 5, repo) == {
         "query": "needle",
@@ -138,9 +138,14 @@ def test_load_mcp_command_reads_startup_and_tool_timeouts(tmp_path: Path) -> Non
         json.dumps(
             {
                 "mcpServers": {
-                    "agentic-docs": {
+                    "agent-practice-docs": {
                         "command": "uvx",
-                        "args": ["--from", "agentic-docs[semantic]", "agentic-docs", "mcp"],
+                        "args": [
+                            "--from",
+                            "agent-practice-docs[semantic]",
+                            "agent-practice-docs",
+                            "mcp",
+                        ],
                         "startup_timeout_sec": 180,
                         "tool_timeout_sec": 600,
                     }
@@ -153,7 +158,7 @@ def test_load_mcp_command_reads_startup_and_tool_timeouts(tmp_path: Path) -> Non
     command = mcp_startup_smoke.load_mcp_command(manifest)
 
     assert command.command == "uvx"
-    assert command.args == ["--from", "agentic-docs[semantic]", "agentic-docs", "mcp"]
+    assert command.args == ["--from", "agent-practice-docs[semantic]", "agent-practice-docs", "mcp"]
     assert command.startup_timeout_sec == 180
     assert command.tool_timeout_sec == 600
 
@@ -164,14 +169,14 @@ def test_load_mcp_command_reads_manifest_env(tmp_path: Path) -> None:
         json.dumps(
             {
                 "mcpServers": {
-                    "agentic-docs": {
+                    "agent-practice-docs": {
                         "command": "uvx",
-                        "args": ["agentic-docs", "mcp"],
+                        "args": ["agent-practice-docs", "mcp"],
                         "startup_timeout_sec": 180,
                         "tool_timeout_sec": 600,
                         "env": {
-                            "AGENTIC_DOCS_SEMANTIC_MODE": "daemon",
-                            "AGENTIC_DOCS_EMBED_CONNECT_ONLY": "1",
+                            "AGENT_PRACTICE_DOCS_SEMANTIC_MODE": "daemon",
+                            "AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY": "1",
                         },
                     }
                 }
@@ -183,8 +188,8 @@ def test_load_mcp_command_reads_manifest_env(tmp_path: Path) -> None:
     command = mcp_startup_smoke.load_mcp_command(manifest)
 
     assert command.env == {
-        "AGENTIC_DOCS_SEMANTIC_MODE": "daemon",
-        "AGENTIC_DOCS_EMBED_CONNECT_ONLY": "1",
+        "AGENT_PRACTICE_DOCS_SEMANTIC_MODE": "daemon",
+        "AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY": "1",
     }
 
 
@@ -194,9 +199,9 @@ def test_load_mcp_command_defaults_env_to_empty_when_absent(tmp_path: Path) -> N
         json.dumps(
             {
                 "mcpServers": {
-                    "agentic-docs": {
+                    "agent-practice-docs": {
                         "command": "uvx",
-                        "args": ["agentic-docs", "mcp"],
+                        "args": ["agent-practice-docs", "mcp"],
                         "startup_timeout_sec": 180,
                         "tool_timeout_sec": 600,
                     }
@@ -217,12 +222,12 @@ def test_load_mcp_command_rejects_non_string_env_values(tmp_path: Path) -> None:
         json.dumps(
             {
                 "mcpServers": {
-                    "agentic-docs": {
+                    "agent-practice-docs": {
                         "command": "uvx",
-                        "args": ["agentic-docs", "mcp"],
+                        "args": ["agent-practice-docs", "mcp"],
                         "startup_timeout_sec": 180,
                         "tool_timeout_sec": 600,
-                        "env": {"AGENTIC_DOCS_EMBED_CONNECT_WAIT_SEC": 30},
+                        "env": {"AGENT_PRACTICE_DOCS_EMBED_CONNECT_WAIT_SEC": 30},
                     }
                 }
             }
@@ -237,33 +242,36 @@ def test_load_mcp_command_rejects_non_string_env_values(tmp_path: Path) -> None:
 def test_merge_env_layers_manifest_over_ambient_and_manifest_wins(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("AGENTIC_DOCS_SEMANTIC_MODE", "local")
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "local")
     monkeypatch.setenv("AMBIENT_ONLY", "keep-me")
 
     merged = mcp_startup_smoke.merge_env(
-        {"AGENTIC_DOCS_SEMANTIC_MODE": "daemon", "AGENTIC_DOCS_EMBED_CONNECT_ONLY": "1"},
+        {
+            "AGENT_PRACTICE_DOCS_SEMANTIC_MODE": "daemon",
+            "AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY": "1",
+        },
         disable_semantic=False,
     )
 
     # Ambient values survive when the manifest does not override them.
     assert merged["AMBIENT_ONLY"] == "keep-me"
     # Manifest values WIN over the ambient os.environ.
-    assert merged["AGENTIC_DOCS_SEMANTIC_MODE"] == "daemon"
-    assert merged["AGENTIC_DOCS_EMBED_CONNECT_ONLY"] == "1"
-    assert "AGENTIC_DOCS_DISABLE_SEMANTIC" not in merged
+    assert merged["AGENT_PRACTICE_DOCS_SEMANTIC_MODE"] == "daemon"
+    assert merged["AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY"] == "1"
+    assert "AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC" not in merged
 
 
 def test_merge_env_disable_semantic_overrides_manifest(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.delenv("AGENTIC_DOCS_DISABLE_SEMANTIC", raising=False)
+    monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
 
     merged = mcp_startup_smoke.merge_env(
-        {"AGENTIC_DOCS_DISABLE_SEMANTIC": "0"},
+        {"AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC": "0"},
         disable_semantic=True,
     )
 
-    assert merged["AGENTIC_DOCS_DISABLE_SEMANTIC"] == "1"
+    assert merged["AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC"] == "1"
 
 
 def test_manifest_env_reaches_built_stdio_server_parameters(
@@ -271,14 +279,17 @@ def test_manifest_env_reaches_built_stdio_server_parameters(
 ) -> None:
     from mcp.client.stdio import StdioServerParameters
 
-    monkeypatch.setenv("AGENTIC_DOCS_SEMANTIC_MODE", "local")
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "local")
 
     command = mcp_startup_smoke.McpCommand(
         command="uvx",
-        args=["agentic-docs", "mcp"],
+        args=["agent-practice-docs", "mcp"],
         startup_timeout_sec=30,
         tool_timeout_sec=30,
-        env={"AGENTIC_DOCS_SEMANTIC_MODE": "daemon", "AGENTIC_DOCS_EMBED_CONNECT_ONLY": "1"},
+        env={
+            "AGENT_PRACTICE_DOCS_SEMANTIC_MODE": "daemon",
+            "AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY": "1",
+        },
     )
 
     # Build the env the same way _smoke does, then hand it to StdioServerParameters.
@@ -287,8 +298,8 @@ def test_manifest_env_reaches_built_stdio_server_parameters(
 
     assert params.env is not None
     # Manifest env reaches the built server parameters and wins over os.environ.
-    assert params.env["AGENTIC_DOCS_SEMANTIC_MODE"] == "daemon"
-    assert params.env["AGENTIC_DOCS_EMBED_CONNECT_ONLY"] == "1"
+    assert params.env["AGENT_PRACTICE_DOCS_SEMANTIC_MODE"] == "daemon"
+    assert params.env["AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY"] == "1"
 
 
 def test_status_backend_extracts_backend_and_embeddings_flag() -> None:
@@ -325,11 +336,11 @@ def test_mcp_startup_smoke_accepts_repo_and_runs_in_non_git_cwd(
         json.dumps(
             {
                 "mcpServers": {
-                    "agentic-docs": {
+                    "agent-practice-docs": {
                         "command": sys.executable,
                         "args": [
                             "-c",
-                            "from agentic_docs.cli import app; app()",
+                            "from agent_practice_docs.cli import app; app()",
                             "mcp",
                         ],
                         "startup_timeout_sec": 30,
@@ -377,11 +388,11 @@ def test_mcp_startup_smoke_missing_repo_errors(
         json.dumps(
             {
                 "mcpServers": {
-                    "agentic-docs": {
+                    "agent-practice-docs": {
                         "command": sys.executable,
                         "args": [
                             "-c",
-                            "from agentic_docs.cli import app; app()",
+                            "from agent_practice_docs.cli import app; app()",
                             "mcp",
                         ],
                         "startup_timeout_sec": 30,
@@ -399,8 +410,8 @@ def test_mcp_startup_smoke_missing_repo_errors(
     monkeypatch.setenv(
         "PYTHONPATH", str(ROOT_SRC) + (os.pathsep + pythonpath if pythonpath else "")
     )
-    monkeypatch.setenv("AGENTIC_DOCS_DISABLE_SEMANTIC", "1")
-    monkeypatch.delenv("AGENTIC_DOCS_REPO", raising=False)
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", "1")
+    monkeypatch.delenv("AGENT_PRACTICE_DOCS_REPO", raising=False)
     monkeypatch.chdir(host)
     monkeypatch.setattr(
         sys,

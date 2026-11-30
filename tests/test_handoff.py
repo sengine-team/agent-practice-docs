@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from agentic_docs.cli import app
-from agentic_docs.handoff import (
+from agent_practice_docs.cli import app
+from agent_practice_docs.handoff import (
     HandoffError,
     extract_pointers,
     handoff_filename,

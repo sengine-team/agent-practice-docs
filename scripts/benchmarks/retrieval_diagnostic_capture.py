@@ -1,6 +1,6 @@
 """Capture a replayable BGE retrieval diagnostic beside an isolated baseline.
 
-The helper is intentionally outside Agentic Docs's product backend.  It reads a
+The helper is intentionally outside Agent Practice Docs's product backend.  It reads a
 fresh ``retrieval_eval.py`` report and its isolated hybrid SQLite database,
 asks the already-running shared embedding daemon for query vectors, and writes
 two new receipts only after proving that its public replay matches the report.
@@ -20,9 +20,9 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, TypedDict
 
-from agentic_docs import embed, embed_daemon
-from agentic_docs.retrieval_core import load_sqlite_vec, normalized_weighted_fusion
-from agentic_docs.type_defs import JsonObject, JsonValue, is_json_object
+from agent_practice_docs import embed, embed_daemon
+from agent_practice_docs.retrieval_core import load_sqlite_vec, normalized_weighted_fusion
+from agent_practice_docs.type_defs import JsonObject, JsonValue, is_json_object
 from scripts.benchmarks import model_trials, retrieval_eval
 
 if TYPE_CHECKING:
@@ -138,14 +138,14 @@ def _validate_connect_only_environment() -> None:
     configuration = embed.semantic_search_configuration()
     if configuration["semantic_mode"] != "daemon" or not configuration["semantic_connect_only"]:
         raise CaptureError(
-            "capture requires AGENTIC_DOCS_SEMANTIC_MODE=daemon and AGENTIC_DOCS_EMBED_CONNECT_ONLY=1"
+            "capture requires AGENT_PRACTICE_DOCS_SEMANTIC_MODE=daemon and AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY=1"
         )
     if os.environ.get("HF_HUB_OFFLINE") != "1" or os.environ.get("TRANSFORMERS_OFFLINE") != "1":
         raise CaptureError("capture requires HF_HUB_OFFLINE=1 and TRANSFORMERS_OFFLINE=1")
-    if os.environ.get("AGENTIC_DOCS_SEMANTIC_FALLBACK", "").strip():
-        raise CaptureError("capture must not enable AGENTIC_DOCS_SEMANTIC_FALLBACK")
-    if os.environ.get("AGENTIC_DOCS_EMBED_DOCUMENT_BATCH_SIZE") != "4":
-        raise CaptureError("capture requires AGENTIC_DOCS_EMBED_DOCUMENT_BATCH_SIZE=4")
+    if os.environ.get("AGENT_PRACTICE_DOCS_SEMANTIC_FALLBACK", "").strip():
+        raise CaptureError("capture must not enable AGENT_PRACTICE_DOCS_SEMANTIC_FALLBACK")
+    if os.environ.get("AGENT_PRACTICE_DOCS_EMBED_DOCUMENT_BATCH_SIZE") != "4":
+        raise CaptureError("capture requires AGENT_PRACTICE_DOCS_EMBED_DOCUMENT_BATCH_SIZE=4")
 
 
 def _require_ready_shared_daemon() -> dict[str, object]:
@@ -391,7 +391,7 @@ def capture(
         "schema_version": _SCHEMA_VERSION,
         "identity": {
             **model_identity,
-            "preprocessing": "agentic_docs.embed.embed_query raw query",
+            "preprocessing": "agent_practice_docs.embed.embed_query raw query",
             "preflight_expected_identity": {
                 "model_id": embed.MODEL_ID,
                 "revision": embed.PINNED_REVISION,

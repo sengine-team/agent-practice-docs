@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""agentic-docs completion-verification gate (SessionStart --snapshot / Stop --gate)."""
+"""agent-practice-docs completion-verification gate (SessionStart --snapshot / Stop --gate)."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from typing import Callable, NamedTuple, cast
 
 Runner = Callable[[list[str]], "tuple[int, str]"]
 CommandRunner = Callable[[list[str], Mapping[str, str]], "tuple[int, str]"]
-_CLI_COMMAND = "agentic-docs"
+_CLI_COMMAND = "agent-practice-docs"
 _PLUGIN_MANIFESTS = (
     Path(".codex-plugin") / "plugin.json",
     Path(".claude-plugin") / "plugin.json",
@@ -22,7 +22,7 @@ _PLUGIN_MANIFESTS = (
 
 
 class AgenticDocsInvocation(NamedTuple):
-    """One way to run the agentic-docs CLI: argv plus the env the manifest pins on it.
+    """One way to run the agent-practice-docs CLI: argv plus the env the manifest pins on it.
 
     The MCP manifest carries the shared-daemon settings (socket dir, socket id,
     connect-only). Dropping them makes the CLI spawn its own private model copy on the
@@ -100,7 +100,7 @@ def _json_object(path: Path) -> dict[str, object] | None:
     return _string_keyed_dict(raw)
 
 
-def _agentic_docs_cli_command(command: str, args: list[str]) -> list[str] | None:
+def _agent_practice_docs_cli_command(command: str, args: list[str]) -> list[str] | None:
     if command in {"uv", "uvx"}:
         if args[-2:] == [_CLI_COMMAND, "mcp"]:
             return [command, *args[:-1]]
@@ -111,14 +111,14 @@ def _agentic_docs_cli_command(command: str, args: list[str]) -> list[str] | None
     return None
 
 
-def agentic_docs_command_from_plugin(plugin_root: Path) -> AgenticDocsInvocation | None:
-    """Derive the CLI invocation from the manifest's agentic-docs MCP server entry.
+def agent_practice_docs_command_from_plugin(plugin_root: Path) -> AgenticDocsInvocation | None:
+    """Derive the CLI invocation from the manifest's agent-practice-docs MCP server entry.
 
     A manifest whose ``env`` block is present but is not a string-to-string mapping is
     skipped rather than run bare: the env block is what points the CLI at the shared
     daemon, so running without it is worse than trying the next manifest. The skip is
     announced on stderr, because when every manifest is malformed the caller falls back
-    to a bare ``agentic-docs`` on PATH with no env, which is the private-daemon spawn this
+    to a bare ``agent-practice-docs`` on PATH with no env, which is the private-daemon spawn this
     whole path exists to avoid.
     """
     for manifest_relpath in _PLUGIN_MANIFESTS:
@@ -128,7 +128,7 @@ def agentic_docs_command_from_plugin(plugin_root: Path) -> AgenticDocsInvocation
         mcp_servers = _string_keyed_dict(manifest.get("mcpServers"))
         if mcp_servers is None:
             continue
-        server = _string_keyed_dict(mcp_servers.get("agentic-docs"))
+        server = _string_keyed_dict(mcp_servers.get("agent-practice-docs"))
         if server is None:
             continue
         command = server.get("command")
@@ -139,12 +139,12 @@ def agentic_docs_command_from_plugin(plugin_root: Path) -> AgenticDocsInvocation
         env = {} if raw_env is None else _string_env(raw_env)
         if env is None:
             print(
-                f"agentic-docs gate: ignoring {manifest_relpath}: its agentic-docs env block is not a "
+                f"agent-practice-docs gate: ignoring {manifest_relpath}: its agent-practice-docs env block is not a "
                 "string-to-string mapping; the shared-daemon settings cannot be applied",
                 file=sys.stderr,
             )
             continue
-        cli_command = _agentic_docs_cli_command(command, args)
+        cli_command = _agent_practice_docs_cli_command(command, args)
         if cli_command is not None:
             return AgenticDocsInvocation(cli_command, env)
     return None
@@ -153,14 +153,14 @@ def agentic_docs_command_from_plugin(plugin_root: Path) -> AgenticDocsInvocation
 _BLOCKING_TYPES = {"dangling"}
 
 
-def run_snapshot(repo: Path, baseline_path: Path, run_agentic_docs: Runner) -> None:
+def run_snapshot(repo: Path, baseline_path: Path, run_agent_practice_docs: Runner) -> None:
     """Record a blocking-only baseline for the current HEAD.
 
     Uses ``--blocking-only`` so the baseline and the gate use the same type set
     (symmetry — otherwise baseline-only advisories would re-appear as absent and
     falsely land in the ``resolved`` bucket on the next gate run).
     """
-    run_agentic_docs(
+    run_agent_practice_docs(
         ["check", "--repo", str(repo), "--update-baseline", str(baseline_path), "--blocking-only"]
     )
 
@@ -170,7 +170,7 @@ def run_gate(
     baseline_path: Path,
     start_sha: str,
     stop_hook_active: bool,
-    run_agentic_docs: Runner,
+    run_agent_practice_docs: Runner,
 ) -> GateResult:
     if stop_hook_active:
         return GateResult(block=False)
@@ -178,7 +178,7 @@ def run_gate(
         return GateResult(block=False)
     if not baseline_path.exists():
         return GateResult(block=False, reason="no baseline snapshot; gate skipped")
-    run_agentic_docs(["reindex", "--repo", str(repo)])
+    run_agent_practice_docs(["reindex", "--repo", str(repo)])
     # --blocking-only skips the repo-wide reference scan (orphan computation), making
     # the gate fast.  Advisory findings (orphan/field_conflict/legacy_unverified) are
     # no longer surfaced per-stop — that is a deliberate tradeoff accepted in P1.
@@ -194,15 +194,17 @@ def run_gate(
         str(baseline_path),
         "--blocking-only",
     ]
-    _, out = run_agentic_docs(args)
+    _, out = run_agent_practice_docs(args)
     try:
         raw_payload: object = json.loads(out or "{}")
     except json.JSONDecodeError:
-        return GateResult(block=False, reason="agentic-docs check produced no JSON; gate skipped")
+        return GateResult(
+            block=False, reason="agent-practice-docs check produced no JSON; gate skipped"
+        )
     payload = _string_keyed_dict(raw_payload)
     if payload is None:
         return GateResult(
-            block=False, reason="agentic-docs check JSON was not a JSON object; gate skipped"
+            block=False, reason="agent-practice-docs check JSON was not a JSON object; gate skipped"
         )
     baseline_issues = _string_keyed_dict(payload.get("baseline_issues")) or {}
     new_issues_raw = baseline_issues.get("new")
@@ -228,15 +230,15 @@ def _plugin_root() -> Path:
     return Path(__file__).resolve().parents[1]
 
 
-def agentic_docs_commands(plugin_root: Path) -> list[AgenticDocsInvocation]:
-    """The manifest-pinned invocation first, then a bare ``agentic-docs`` on PATH.
+def agent_practice_docs_commands(plugin_root: Path) -> list[AgenticDocsInvocation]:
+    """The manifest-pinned invocation first, then a bare ``agent-practice-docs`` on PATH.
 
     The fallback reuses the manifest env, because the env selects which daemon to talk
     to, not which binary to run.
     """
     commands: list[AgenticDocsInvocation] = []
     env: dict[str, str] = {}
-    plugin_invocation = agentic_docs_command_from_plugin(plugin_root)
+    plugin_invocation = agent_practice_docs_command_from_plugin(plugin_root)
     if plugin_invocation is not None:
         commands.append(plugin_invocation)
         env = plugin_invocation.env
@@ -244,14 +246,15 @@ def agentic_docs_commands(plugin_root: Path) -> list[AgenticDocsInvocation]:
     return commands
 
 
-def run_agentic_docs_command(argv: list[str], env: Mapping[str, str]) -> tuple[int, str]:
+def run_agent_practice_docs_command(argv: list[str], env: Mapping[str, str]) -> tuple[int, str]:
     child_env = {**os.environ, **env} if env else None
     r = subprocess.run(argv, capture_output=True, text=True, check=False, env=child_env)
     return (r.returncode, r.stdout)
 
 
-def agentic_docs_runner_from_commands(
-    commands: Sequence[AgenticDocsInvocation], run_command: CommandRunner = run_agentic_docs_command
+def agent_practice_docs_runner_from_commands(
+    commands: Sequence[AgenticDocsInvocation],
+    run_command: CommandRunner = run_agent_practice_docs_command,
 ) -> Runner:
     def run(args: list[str]) -> tuple[int, str]:
         last_result: tuple[int, str] | None = None
@@ -269,12 +272,12 @@ def agentic_docs_runner_from_commands(
     return run
 
 
-def _uvx_agentic_docs() -> Runner:
-    return agentic_docs_runner_from_commands(agentic_docs_commands(_plugin_root()))
+def _uvx_agent_practice_docs() -> Runner:
+    return agent_practice_docs_runner_from_commands(agent_practice_docs_commands(_plugin_root()))
 
 
 def _scratch(repo: Path) -> tuple[Path, Path]:
-    d = repo / ".agentic-docs"
+    d = repo / ".agent-practice-docs"
     return d / "session-baseline.json", d / "session-start-sha"
 
 
@@ -297,7 +300,7 @@ def _write_snapshot_scratch(repo: Path, baseline_path: Path, sha_path: Path) -> 
 def main(argv: list[str]) -> int:
     repo = Path.cwd()
     baseline_path, sha_path = _scratch(repo)
-    run = _uvx_agentic_docs()
+    run = _uvx_agent_practice_docs()
     if "--snapshot" in argv:
         if not _write_snapshot_scratch(repo, baseline_path, sha_path):
             return 0
@@ -316,9 +319,9 @@ def main(argv: list[str]) -> int:
             repo, baseline_path, start_sha, bool(hook_input.get("stop_hook_active")), run
         )
         for adv in res.new_advisories:
-            print(f"agentic-docs: new advisory: {adv}", file=sys.stderr)
+            print(f"agent-practice-docs: new advisory: {adv}", file=sys.stderr)
         if res.block:
-            print(f"agentic-docs gate: {res.reason}", file=sys.stderr)
+            print(f"agent-practice-docs gate: {res.reason}", file=sys.stderr)
             return 2  # exit 2 => Claude Code blocks the stop, stderr shown to the model
         return 0
     return 0

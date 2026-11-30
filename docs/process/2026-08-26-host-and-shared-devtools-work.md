@@ -20,7 +20,7 @@ Level: I1
   still blocks it from reaching the fleet, or you are looking for the open items
   that need host access, the shared-devtools repo, or an owner's call.
 - **Do not read when:** you need what the engine does today — read
-  [docs/architecture/](../architecture/agentic-docs-engine.md) instead.
+  [docs/architecture/](../architecture/agent-practice-docs-engine.md) instead.
 - **Search terms:** host work, shared-devtools, fleet rollout, AGENTIC_DOCS_COMMIT,
   agentic-docs-pins.sh, host bridge, uv cache lock, status tray, owner decision.
 - **Relates to:** [current state](../context/current-state.md),

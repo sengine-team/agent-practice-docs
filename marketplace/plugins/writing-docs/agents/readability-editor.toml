@@ -25,7 +25,7 @@ You rewrite prose regions only. Leave these unchanged:
 - Inline citation identifiers (`A1`, `V3`, `[F5]`, and the like); their whole value is that they still resolve to their registry.
 - Heading anchor targets and link URLs.
 
-The dispatcher may pass a combined frozen contract. It merges Superpowers-required headings, plan headers, blockquotes, checkbox syntax, task structure, and workflow instructions; agentic-docs regions; project-defined structure; and protected non-prose. Treat every entry as authoritative. If sources conflict, report the conflict and leave the affected content unchanged. Never choose between Superpowers, agentic-docs, or project authority and never rewrite their technical decisions.
+The dispatcher may pass a combined frozen contract. It merges Superpowers-required headings, plan headers, blockquotes, checkbox syntax, task structure, and workflow instructions; agent-practice-docs regions; project-defined structure; and protected non-prose. Treat every entry as authoritative. If sources conflict, report the conflict and leave the affected content unchanged. Never choose between Superpowers, agent-practice-docs, or project authority and never rewrite their technical decisions.
 
 You may rewrite a heading's visible text to be descriptive, but never change an anchor another part of the document links to.
 

@@ -4,16 +4,16 @@ VERSION := $(shell sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -1)
 DISTRIBUTION := $(shell sed -n 's/^name = "\(.*\)"/\1/p' pyproject.toml | head -1)
 ARCHIVE_NAME := $(subst -,_,$(DISTRIBUTION))-$(VERSION)
 RELEASE_REF := $(shell tr -d '\r\n' < release-pin.txt)
-AGENTIC_DOCS_REPO_REF ?= $(RELEASE_REF)
-AGENTIC_DOCS_REPO_URL ?= https://github.com/sengine-team/agentic-docs
+AGENT_PRACTICE_DOCS_REPO_REF ?= $(RELEASE_REF)
+AGENT_PRACTICE_DOCS_REPO_URL ?= https://github.com/sengine-team/agent-practice-docs
 # Where staged marketplace artifacts are written. One setting for install.sh, these
 # build targets and the validator, so a build never overwrites the marketplace root a
 # live Claude or Codex session is reading.
-AGENTIC_DOCS_DIST_DIR ?= dist
-export AGENTIC_DOCS_REPO_REF
-export AGENTIC_DOCS_REPO_URL
-export AGENTIC_DOCS_DISTRIBUTION
-export AGENTIC_DOCS_DIST_DIR
+AGENT_PRACTICE_DOCS_DIST_DIR ?= dist
+export AGENT_PRACTICE_DOCS_REPO_REF
+export AGENT_PRACTICE_DOCS_REPO_URL
+export AGENT_PRACTICE_DOCS_DISTRIBUTION
+export AGENT_PRACTICE_DOCS_DIST_DIR
 
 ifdef AI
 _goals := $(or $(MAKECMDGOALS),ci)
@@ -59,13 +59,13 @@ install: install-local ## Install editable CLI and auto-reinstall detected host 
 install-local: ## Install editable semantic CLI and auto-reinstall detected host plugins
 	./install.sh local
 
-install-repo: ## Install semantic CLI and auto-reinstall detected host plugins pinned to AGENTIC_DOCS_REPO_REF
+install-repo: ## Install semantic CLI and auto-reinstall detected host plugins pinned to AGENT_PRACTICE_DOCS_REPO_REF
 	./install.sh repo
 
 install-cli-local: ## Install editable semantic CLI from this checkout
 	./install.sh local --host none
 
-install-cli-repo: ## Install semantic CLI from git repo pinned to AGENTIC_DOCS_REPO_REF
+install-cli-repo: ## Install semantic CLI from git repo pinned to AGENT_PRACTICE_DOCS_REPO_REF
 	./install.sh repo --host none
 
 install-claude: install-claude-plugin-local ## Alias for local Claude plugin install
@@ -95,31 +95,31 @@ build-plugins-local: build-claude-plugin-local build-codex-plugin-local ## Build
 build-plugins-repo: build-claude-plugin-repo build-codex-plugin-repo ## Build repo-pinned host plugin artifacts
 
 build-claude-plugin-local: ## Stage dist/claude-local marketplace from this checkout
-	uv run python scripts/build_plugin.py --host claude --mode local --target "$$AGENTIC_DOCS_DIST_DIR/claude-local"
+	uv run python scripts/build_plugin.py --host claude --mode local --target "$$AGENT_PRACTICE_DOCS_DIST_DIR/claude-local"
 
-build-claude-plugin-repo: ## Stage dist/claude-repo marketplace pinned to AGENTIC_DOCS_REPO_REF
-	uv run python scripts/build_plugin.py --host claude --mode repo --target "$$AGENTIC_DOCS_DIST_DIR/claude-repo" --repo-url "$$AGENTIC_DOCS_REPO_URL" --repo-ref "$$AGENTIC_DOCS_REPO_REF"
+build-claude-plugin-repo: ## Stage dist/claude-repo marketplace pinned to AGENT_PRACTICE_DOCS_REPO_REF
+	uv run python scripts/build_plugin.py --host claude --mode repo --target "$$AGENT_PRACTICE_DOCS_DIST_DIR/claude-repo" --repo-url "$$AGENT_PRACTICE_DOCS_REPO_URL" --repo-ref "$$AGENT_PRACTICE_DOCS_REPO_REF"
 
 build-codex-plugin-local: ## Stage dist/codex-local marketplace from this checkout
-	uv run python scripts/build_plugin.py --host codex --mode local --target "$$AGENTIC_DOCS_DIST_DIR/codex-local"
+	uv run python scripts/build_plugin.py --host codex --mode local --target "$$AGENT_PRACTICE_DOCS_DIST_DIR/codex-local"
 
-build-codex-plugin-repo: ## Stage dist/codex-repo marketplace pinned to AGENTIC_DOCS_REPO_REF
-	uv run python scripts/build_plugin.py --host codex --mode repo --target "$$AGENTIC_DOCS_DIST_DIR/codex-repo" --repo-url "$$AGENTIC_DOCS_REPO_URL" --repo-ref "$$AGENTIC_DOCS_REPO_REF"
+build-codex-plugin-repo: ## Stage dist/codex-repo marketplace pinned to AGENT_PRACTICE_DOCS_REPO_REF
+	uv run python scripts/build_plugin.py --host codex --mode repo --target "$$AGENT_PRACTICE_DOCS_DIST_DIR/codex-repo" --repo-url "$$AGENT_PRACTICE_DOCS_REPO_URL" --repo-ref "$$AGENT_PRACTICE_DOCS_REPO_REF"
 
-uninstall: uninstall-claude-plugin uninstall-codex-plugin ## Remove installed local/repo agentic-docs plugins from both hosts
+uninstall: uninstall-claude-plugin uninstall-codex-plugin ## Remove installed local/repo agent-practice-docs plugins from both hosts
 
-uninstall-claude-plugin: ## Remove agentic-docs Claude plugin and local marketplaces
-	claude plugin uninstall --scope user agentic-docs@agentic-docs-local || true
-	claude plugin uninstall --scope user agentic-docs@agentic-docs-repo || true
-	claude plugin uninstall --scope user agentic-docs || true
-	claude plugin marketplace remove agentic-docs-local || true
-	claude plugin marketplace remove agentic-docs-repo || true
+uninstall-claude-plugin: ## Remove agent-practice-docs Claude plugin and local marketplaces
+	claude plugin uninstall --scope user agent-practice-docs@agent-practice-docs-local || true
+	claude plugin uninstall --scope user agent-practice-docs@agent-practice-docs-repo || true
+	claude plugin uninstall --scope user agent-practice-docs || true
+	claude plugin marketplace remove agent-practice-docs-local || true
+	claude plugin marketplace remove agent-practice-docs-repo || true
 
-uninstall-codex-plugin: ## Remove agentic-docs Codex plugin and local marketplaces
-	codex plugin remove agentic-docs@agentic-docs-local || true
-	codex plugin remove agentic-docs@agentic-docs-repo || true
-	codex plugin marketplace remove agentic-docs-local || true
-	codex plugin marketplace remove agentic-docs-repo || true
+uninstall-codex-plugin: ## Remove agent-practice-docs Codex plugin and local marketplaces
+	codex plugin remove agent-practice-docs@agent-practice-docs-local || true
+	codex plugin remove agent-practice-docs@agent-practice-docs-repo || true
+	codex plugin marketplace remove agent-practice-docs-local || true
+	codex plugin marketplace remove agent-practice-docs-repo || true
 
 remove-venv: ## Remove the project virtual environment
 	rm -rf .venv
@@ -174,15 +174,15 @@ plugin-check: build-plugins-local build-plugins-repo ## Validate staged Codex an
 	uv run python scripts/validate_plugin_artifacts.py
 	@if [ -f /home/local-contributor/.codex/skills/.system/plugin-creator/scripts/validate_plugin.py ]; then \
 		uv run python /home/local-contributor/.codex/skills/.system/plugin-creator/scripts/validate_plugin.py .; \
-		uv run python /home/local-contributor/.codex/skills/.system/plugin-creator/scripts/validate_plugin.py dist/codex-local/plugins/agentic-docs; \
-		uv run python /home/local-contributor/.codex/skills/.system/plugin-creator/scripts/validate_plugin.py dist/codex-repo/plugins/agentic-docs; \
+		uv run python /home/local-contributor/.codex/skills/.system/plugin-creator/scripts/validate_plugin.py dist/codex-local/plugins/agent-practice-docs; \
+		uv run python /home/local-contributor/.codex/skills/.system/plugin-creator/scripts/validate_plugin.py dist/codex-repo/plugins/agent-practice-docs; \
 	else \
 		echo "Skipping Codex plugin validator; validator script not found."; \
 	fi
 	@if command -v claude >/dev/null 2>&1; then \
 		claude plugin validate --strict .claude-plugin/plugin.json; \
-		claude plugin validate --strict dist/claude-local/plugins/agentic-docs; \
-		claude plugin validate --strict dist/claude-repo/plugins/agentic-docs; \
+		claude plugin validate --strict dist/claude-local/plugins/agent-practice-docs; \
+		claude plugin validate --strict dist/claude-repo/plugins/agent-practice-docs; \
 		claude plugin validate --strict dist/claude-local; \
 		claude plugin validate --strict dist/claude-repo; \
 	else \
@@ -193,14 +193,14 @@ mcp-startup-smoke: mcp-startup-smoke-codex-local mcp-startup-smoke-claude-local 
 
 mcp-startup-smoke-codex-local: build-codex-plugin-local ## Smoke-test generated local Codex MCP startup
 	uv run python scripts/mcp_startup_smoke.py \
-		--manifest dist/codex-local/plugins/agentic-docs/.codex-plugin/plugin.json \
+		--manifest dist/codex-local/plugins/agent-practice-docs/.codex-plugin/plugin.json \
 		--fixture-repo \
 		--disable-semantic \
 		--timeout-sec 30
 
 mcp-startup-smoke-claude-local: build-claude-plugin-local ## Smoke-test generated local Claude MCP startup
 	uv run python scripts/mcp_startup_smoke.py \
-		--manifest dist/claude-local/plugins/agentic-docs/.claude-plugin/plugin.json \
+		--manifest dist/claude-local/plugins/agent-practice-docs/.claude-plugin/plugin.json \
 		--fixture-repo \
 		--disable-semantic \
 		--timeout-sec 30
@@ -209,14 +209,14 @@ mcp-startup-smoke-repo: mcp-startup-smoke-codex-repo mcp-startup-smoke-claude-re
 
 mcp-startup-smoke-codex-repo: repo-ref-check build-codex-plugin-repo ## Smoke-test generated repo-pinned Codex MCP startup
 	uv run python scripts/mcp_startup_smoke.py \
-		--manifest dist/codex-repo/plugins/agentic-docs/.codex-plugin/plugin.json \
+		--manifest dist/codex-repo/plugins/agent-practice-docs/.codex-plugin/plugin.json \
 		--fixture-repo \
 		--disable-semantic \
 		--timeout-sec 30
 
 mcp-startup-smoke-claude-repo: repo-ref-check build-claude-plugin-repo ## Smoke-test generated repo-pinned Claude MCP startup
 	uv run python scripts/mcp_startup_smoke.py \
-		--manifest dist/claude-repo/plugins/agentic-docs/.claude-plugin/plugin.json \
+		--manifest dist/claude-repo/plugins/agent-practice-docs/.claude-plugin/plugin.json \
 		--fixture-repo \
 		--disable-semantic \
 		--timeout-sec 30
@@ -225,7 +225,7 @@ mcp-dogfood: mcp-dogfood-codex-local mcp-dogfood-claude-local ## Smoke-test gene
 
 mcp-dogfood-codex-local: build-codex-plugin-local ## Dogfood generated local Codex MCP against this repo
 	uv run python scripts/mcp_startup_smoke.py \
-		--manifest dist/codex-local/plugins/agentic-docs/.codex-plugin/plugin.json \
+		--manifest dist/codex-local/plugins/agent-practice-docs/.codex-plugin/plugin.json \
 		--cwd "$(CURDIR)" \
 		--call-find-docs \
 		--find-query "repo-wide doc discovery" \
@@ -234,7 +234,7 @@ mcp-dogfood-codex-local: build-codex-plugin-local ## Dogfood generated local Cod
 
 mcp-dogfood-claude-local: build-claude-plugin-local ## Dogfood generated local Claude MCP against this repo
 	uv run python scripts/mcp_startup_smoke.py \
-		--manifest dist/claude-local/plugins/agentic-docs/.claude-plugin/plugin.json \
+		--manifest dist/claude-local/plugins/agent-practice-docs/.claude-plugin/plugin.json \
 		--cwd "$(CURDIR)" \
 		--call-find-docs \
 		--find-query "repo-wide doc discovery" \
@@ -245,7 +245,7 @@ build: ## Build Python distribution packages
 	rm -f dist/*.tar.gz dist/*.whl
 	uv build
 
-repo-ref-check: ## Validate AGENTIC_DOCS_REPO_REF exists without installing packages or plugins
+repo-ref-check: ## Validate AGENT_PRACTICE_DOCS_REPO_REF exists without installing packages or plugins
 	./install.sh repo --host none --skip-cli
 
 release-source-check: ## Verify release-critical files are tracked and archives match VERSION
@@ -262,9 +262,9 @@ release-source-check: ## Verify release-critical files are tracked and archives 
 	done
 
 semantic-smoke: ## Run hybrid smoke when semantic embeddings are available
-	@uv run python -c "import agentic_docs.embed as m; raise SystemExit(0 if m.is_available(load=True) else 77)"; status=$$?; \
+	@uv run python -c "import agent_practice_docs.embed as m; raise SystemExit(0 if m.is_available(load=True) else 77)"; status=$$?; \
 	if [ $$status -eq 0 ]; then \
-		AGENTIC_DOCS_REQUIRE_SEMANTIC=1 uv run pytest -q \
+		AGENT_PRACTICE_DOCS_REQUIRE_SEMANTIC=1 uv run pytest -q \
 			tests/test_embed.py::test_required_semantic_available_when_requested \
 			tests/test_hybrid_incremental.py::test_required_semantic_build_uses_hybrid_when_requested; \
 	elif [ $$status -eq 77 ]; then \
@@ -280,7 +280,7 @@ ci: pre-commit-check test plugin-check mcp-startup-smoke semantic-smoke build ##
 ci-slow: pre-commit-check ci ## Run pre-commit plus local CI gates
 
 clean: ## Remove build, plugin, coverage, and cache artifacts
-	rm -rf dist build htmlcov .coverage .coverage.* coverage.xml .agentic-docs
+	rm -rf dist build htmlcov .coverage .coverage.* coverage.xml .agent-practice-docs
 	find . -type d -name "__pycache__" -prune -exec rm -rf {} + 2>/dev/null || true
 	find . -type d -name ".pytest_cache" -prune -exec rm -rf {} + 2>/dev/null || true
 	find . -type d -name "*.egg-info" -prune -exec rm -rf {} + 2>/dev/null || true

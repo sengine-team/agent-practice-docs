@@ -37,7 +37,7 @@ def _expected_local_entry_point() -> Path:
             venv_dir = ROOT / venv_dir
     else:
         venv_dir = ROOT / ".venv"
-    return venv_dir / "bin" / "agentic-docs"
+    return venv_dir / "bin" / "agent-practice-docs"
 
 
 def test_makefile_exposes_local_and_repo_pinned_install_targets() -> None:
@@ -84,17 +84,23 @@ def test_makefile_exposes_local_and_repo_pinned_install_targets() -> None:
     assert "--expect-backend hybrid" in makefile
     assert "rm -f dist/*.tar.gz dist/*.whl" in makefile
     assert "git ls-files --error-unmatch" in makefile
-    assert "dist/codex-local/plugins/agentic-docs/.codex-plugin/plugin.json" in makefile
-    assert "dist/claude-local/plugins/agentic-docs/.claude-plugin/plugin.json" in makefile
-    assert "dist/codex-repo/plugins/agentic-docs/.codex-plugin/plugin.json" in makefile
-    assert "dist/claude-repo/plugins/agentic-docs/.claude-plugin/plugin.json" in makefile
+    assert "dist/codex-local/plugins/agent-practice-docs/.codex-plugin/plugin.json" in makefile
+    assert "dist/claude-local/plugins/agent-practice-docs/.claude-plugin/plugin.json" in makefile
+    assert "dist/codex-repo/plugins/agent-practice-docs/.codex-plugin/plugin.json" in makefile
+    assert "dist/claude-repo/plugins/agent-practice-docs/.claude-plugin/plugin.json" in makefile
     assert "--host codex" in makefile
     assert "--host claude" in makefile
-    assert "codex plugin remove agentic-docs@agentic-docs-local" in makefile
-    assert "codex plugin remove agentic-docs@agentic-docs-repo" in makefile
-    assert "claude plugin uninstall --scope user agentic-docs@agentic-docs-local" in makefile
-    assert "claude plugin uninstall --scope user agentic-docs@agentic-docs-repo" in makefile
-    assert "AGENTIC_DOCS_REQUIRE_SEMANTIC=1 uv run pytest" in makefile
+    assert "codex plugin remove agent-practice-docs@agent-practice-docs-local" in makefile
+    assert "codex plugin remove agent-practice-docs@agent-practice-docs-repo" in makefile
+    assert (
+        "claude plugin uninstall --scope user agent-practice-docs@agent-practice-docs-local"
+        in makefile
+    )
+    assert (
+        "claude plugin uninstall --scope user agent-practice-docs@agent-practice-docs-repo"
+        in makefile
+    )
+    assert "AGENT_PRACTICE_DOCS_REQUIRE_SEMANTIC=1 uv run pytest" in makefile
     assert (
         "release-check: ci repo-ref-check mcp-startup-smoke-repo release-source-check" in makefile
     )
@@ -107,8 +113,8 @@ def test_install_script_supports_dry_run_for_repo_and_local_modes() -> None:
 
     env = {
         **os.environ,
-        "AGENTIC_DOCS_REPO_URL": "https://github.com/sengine-team/agentic-docs",
-        "AGENTIC_DOCS_REPO_REF": "v9.9.9",
+        "AGENT_PRACTICE_DOCS_REPO_URL": "https://github.com/sengine-team/agent-practice-docs",
+        "AGENT_PRACTICE_DOCS_REPO_REF": "v9.9.9",
     }
     result = subprocess.run(
         [str(script), "repo", "--host", "codex", "--dry-run", "--skip-ref-check"],
@@ -118,14 +124,14 @@ def test_install_script_supports_dry_run_for_repo_and_local_modes() -> None:
         capture_output=True,
         text=True,
     )
-    assert r"agentic-docs\[semantic\]" in result.stdout
-    assert "git+https://github.com/sengine-team/agentic-docs@v9.9.9" in result.stdout
+    assert r"agent-practice-docs\[semantic\]" in result.stdout
+    assert "git+https://github.com/sengine-team/agent-practice-docs@v9.9.9" in result.stdout
     assert "scripts/build_plugin.py" in result.stdout
     assert "--host codex" in result.stdout
     assert "--mode repo" in result.stdout
-    assert "codex plugin marketplace remove agentic-docs-repo" in result.stdout
-    assert "codex plugin marketplace remove agentic-docs-local" in result.stdout
-    assert "codex plugin add agentic-docs@agentic-docs-repo" in result.stdout
+    assert "codex plugin marketplace remove agent-practice-docs-repo" in result.stdout
+    assert "codex plugin marketplace remove agent-practice-docs-local" in result.stdout
+    assert "codex plugin add agent-practice-docs@agent-practice-docs-repo" in result.stdout
 
     local = subprocess.run(
         [str(script), "local", "--host", "none", "--dry-run"],
@@ -147,20 +153,20 @@ def test_install_script_defaults_to_the_release_pin() -> None:
         text=True,
     )
 
-    assert f"git+https://github.com/sengine-team/agentic-docs@{RELEASE_PIN}" in result.stdout
+    assert f"git+https://github.com/sengine-team/agent-practice-docs@{RELEASE_PIN}" in result.stdout
 
 
 @pytest.mark.parametrize(
     ("ref", "override"),
     [
         ("v0.14.0", None),
-        ("v0.14.0.dev0", "agentic-docs"),
+        ("v0.14.0.dev0", "agent-practice-docs"),
     ],
 )
 def test_repo_installer_selects_distribution_for_cli_plugin_and_warmup(
     ref: str, override: str | None
 ) -> None:
-    env = {**os.environ, "AGENTIC_DOCS_DISTRIBUTION": override or ""}
+    env = {**os.environ, "AGENT_PRACTICE_DOCS_DISTRIBUTION": override or ""}
     repo_url = "https://example.com/renamed"
     result = subprocess.run(
         [
@@ -181,8 +187,8 @@ def test_repo_installer_selects_distribution_for_cli_plugin_and_warmup(
         capture_output=True,
         text=True,
     )
-    assert result.stdout.count(rf"agentic-docs\[semantic\]\ @\ git+{repo_url}@{ref}") == 2
-    assert "--distribution agentic-docs" in result.stdout
+    assert result.stdout.count(rf"agent-practice-docs\[semantic\]\ @\ git+{repo_url}@{ref}") == 2
+    assert "--distribution agent-practice-docs" in result.stdout
 
 
 def test_client_installer_selects_exact_wheel(tmp_path: Path) -> None:
@@ -203,24 +209,32 @@ def test_client_installer_selects_exact_wheel(tmp_path: Path) -> None:
         capture_output=True,
         text=True,
     )
-    assert str(tmp_path / "agentic_docs-0.14.0-py3-none-any.whl") in result.stdout
+    assert str(tmp_path / "agent_practice_docs-0.14.0-py3-none-any.whl") in result.stdout
 
 
 def test_client_installer_requires_the_selected_wheel(tmp_path: Path) -> None:
     result = subprocess.run(
         [str(ROOT / "install.sh"), "client", "--host", "none", "--wheel-dir", str(tmp_path)],
         cwd=ROOT,
-        env={**os.environ, "AGENTIC_DOCS_DISTRIBUTION": "", "AGENTIC_DOCS_WHEEL_VERSION": ""},
+        env={
+            **os.environ,
+            "AGENT_PRACTICE_DOCS_DISTRIBUTION": "",
+            "AGENT_PRACTICE_DOCS_WHEEL_VERSION": "",
+        },
         capture_output=True,
         text=True,
     )
     assert result.returncode == 1
-    assert f"agentic_docs-{PROJECT_VERSION}-py3-none-any.whl" in result.stderr
+    assert f"agent_practice_docs-{PROJECT_VERSION}-py3-none-any.whl" in result.stderr
     assert "uv tool install" not in result.stdout
 
 
 def test_install_script_dry_run_does_not_require_explicit_host_cli(tmp_path: Path) -> None:
-    env = {**os.environ, "AGENTIC_DOCS_REPO_REF": "v9.9.9", "PATH": f"{tmp_path}:/usr/bin:/bin"}
+    env = {
+        **os.environ,
+        "AGENT_PRACTICE_DOCS_REPO_REF": "v9.9.9",
+        "PATH": f"{tmp_path}:/usr/bin:/bin",
+    }
     result = subprocess.run(
         [
             str(ROOT / "install.sh"),
@@ -237,7 +251,7 @@ def test_install_script_dry_run_does_not_require_explicit_host_cli(tmp_path: Pat
         text=True,
     )
 
-    assert "codex plugin add agentic-docs@agentic-docs-repo" in result.stdout
+    assert "codex plugin add agent-practice-docs@agent-practice-docs-repo" in result.stdout
     assert "codex CLI not found" not in result.stderr
 
 
@@ -245,13 +259,15 @@ def test_install_script_default_python_pin_matches_build_plugin_uvx_python() -> 
     # The two interpreter pins must never drift apart: build_plugin.py's uvx launch and
     # install.sh's standalone client-mode `uv tool install` both need the same floor.
     script = (ROOT / "install.sh").read_text(encoding="utf-8")
-    match = re.search(r'AGENTIC_DOCS_PYTHON="\$\{AGENTIC_DOCS_PYTHON:-([^}]+)\}"', script)
-    assert match is not None, "install.sh must define a AGENTIC_DOCS_PYTHON default"
+    match = re.search(
+        r'AGENT_PRACTICE_DOCS_PYTHON="\$\{AGENT_PRACTICE_DOCS_PYTHON:-([^}]+)\}"', script
+    )
+    assert match is not None, "install.sh must define a AGENT_PRACTICE_DOCS_PYTHON default"
     assert match.group(1) == build_plugin.UVX_PYTHON
 
 
 def test_install_script_client_uv_tool_install_pins_python_interpreter() -> None:
-    base_env = {k: v for k, v in os.environ.items() if k != "AGENTIC_DOCS_PYTHON"}
+    base_env = {k: v for k, v in os.environ.items() if k != "AGENT_PRACTICE_DOCS_PYTHON"}
     default_result = subprocess.run(
         [str(ROOT / "install.sh"), "client", "--host", "none", "--dry-run"],
         cwd=ROOT,
@@ -268,7 +284,7 @@ def test_install_script_client_uv_tool_install_pins_python_interpreter() -> None
     override_result = subprocess.run(
         [str(ROOT / "install.sh"), "client", "--host", "none", "--dry-run"],
         cwd=ROOT,
-        env={**base_env, "AGENTIC_DOCS_PYTHON": "3.99"},
+        env={**base_env, "AGENT_PRACTICE_DOCS_PYTHON": "3.99"},
         check=True,
         capture_output=True,
         text=True,
@@ -336,7 +352,7 @@ def test_build_plugin_dry_run_forwards_tool_and_local_bin_dir_only_when_set(
     base_env = {
         k: v
         for k, v in os.environ.items()
-        if k not in ("AGENTIC_DOCS_TOOL_BIN_DIR", "AGENTIC_DOCS_LOCAL_BIN_DIR")
+        if k not in ("AGENT_PRACTICE_DOCS_TOOL_BIN_DIR", "AGENT_PRACTICE_DOCS_LOCAL_BIN_DIR")
     }
 
     unset_result = subprocess.run(
@@ -357,8 +373,8 @@ def test_build_plugin_dry_run_forwards_tool_and_local_bin_dir_only_when_set(
         cwd=ROOT,
         env={
             **base_env,
-            "AGENTIC_DOCS_TOOL_BIN_DIR": tool_bin,
-            "AGENTIC_DOCS_LOCAL_BIN_DIR": local_bin,
+            "AGENT_PRACTICE_DOCS_TOOL_BIN_DIR": tool_bin,
+            "AGENT_PRACTICE_DOCS_LOCAL_BIN_DIR": local_bin,
         },
         check=True,
         capture_output=True,
@@ -372,7 +388,7 @@ def test_publish_wheel_builds_when_none_is_published(tmp_path: Path) -> None:
     result = subprocess.run(
         [str(ROOT / "install.sh"), "local", "--host", "none", "--dry-run", "--publish-wheel"],
         cwd=ROOT,
-        env={**os.environ, "AGENTIC_DOCS_WHEEL_DIR": str(tmp_path)},
+        env={**os.environ, "AGENT_PRACTICE_DOCS_WHEEL_DIR": str(tmp_path)},
         check=True,
         capture_output=True,
         text=True,
@@ -385,11 +401,11 @@ def test_publish_wheel_skips_rebuild_when_same_version_exists(tmp_path: Path) ->
     # `uv build` is not byte-reproducible, and host clients pin the wheel by SHA-256, so a
     # rebuild that overwrites the same-version file would silently break every client. The
     # owner action must keep the published wheel instead of rebuilding it.
-    (tmp_path / f"agentic_docs-{PROJECT_VERSION}-py3-none-any.whl").write_bytes(b"pinned")
+    (tmp_path / f"agent_practice_docs-{PROJECT_VERSION}-py3-none-any.whl").write_bytes(b"pinned")
     result = subprocess.run(
         [str(ROOT / "install.sh"), "local", "--host", "none", "--dry-run", "--publish-wheel"],
         cwd=ROOT,
-        env={**os.environ, "AGENTIC_DOCS_WHEEL_DIR": str(tmp_path)},
+        env={**os.environ, "AGENT_PRACTICE_DOCS_WHEEL_DIR": str(tmp_path)},
         check=True,
         capture_output=True,
         text=True,
@@ -404,8 +420,8 @@ def test_install_script_dry_run_validates_repo_ref_by_default(tmp_path: Path) ->
 
     env = {
         **os.environ,
-        "AGENTIC_DOCS_REPO_URL": bare.as_uri(),
-        "AGENTIC_DOCS_REPO_REF": "v9.9.9",
+        "AGENT_PRACTICE_DOCS_REPO_URL": bare.as_uri(),
+        "AGENT_PRACTICE_DOCS_REPO_REF": "v9.9.9",
     }
     result = subprocess.run(
         [str(ROOT / "install.sh"), "repo", "--host", "none", "--dry-run"],
@@ -451,8 +467,8 @@ def test_install_script_validates_reachable_non_tip_full_sha(tmp_path: Path) -> 
     remote, first_commit = _two_commit_remote(tmp_path)
     env = {
         **os.environ,
-        "AGENTIC_DOCS_REPO_URL": remote.as_uri(),
-        "AGENTIC_DOCS_REPO_REF": first_commit,
+        "AGENT_PRACTICE_DOCS_REPO_URL": remote.as_uri(),
+        "AGENT_PRACTICE_DOCS_REPO_REF": first_commit,
     }
 
     result = subprocess.run(
@@ -563,8 +579,8 @@ def test_install_script_fails_real_repo_mode_for_missing_ref(tmp_path: Path) -> 
 
     env = {
         **os.environ,
-        "AGENTIC_DOCS_REPO_URL": bare.as_uri(),
-        "AGENTIC_DOCS_REPO_REF": "v9.9.9",
+        "AGENT_PRACTICE_DOCS_REPO_URL": bare.as_uri(),
+        "AGENT_PRACTICE_DOCS_REPO_REF": "v9.9.9",
     }
     result = subprocess.run(
         [str(ROOT / "install.sh"), "repo", "--host", "none"],
@@ -617,12 +633,21 @@ def test_install_script_auto_detects_host_clis_for_reinstall(tmp_path: Path) -> 
         text=True,
     )
 
-    assert "claude plugin marketplace remove agentic-docs-local" in result.stdout
-    assert "claude plugin uninstall --scope user agentic-docs@agentic-docs-local" in result.stdout
-    assert "claude plugin uninstall --scope user agentic-docs@agentic-docs-repo" in result.stdout
-    assert "claude plugin install --scope user agentic-docs@agentic-docs-local" in result.stdout
-    assert "codex plugin marketplace remove agentic-docs-local" in result.stdout
-    assert "codex plugin add agentic-docs@agentic-docs-local" in result.stdout
+    assert "claude plugin marketplace remove agent-practice-docs-local" in result.stdout
+    assert (
+        "claude plugin uninstall --scope user agent-practice-docs@agent-practice-docs-local"
+        in result.stdout
+    )
+    assert (
+        "claude plugin uninstall --scope user agent-practice-docs@agent-practice-docs-repo"
+        in result.stdout
+    )
+    assert (
+        "claude plugin install --scope user agent-practice-docs@agent-practice-docs-local"
+        in result.stdout
+    )
+    assert "codex plugin marketplace remove agent-practice-docs-local" in result.stdout
+    assert "codex plugin add agent-practice-docs@agent-practice-docs-local" in result.stdout
 
 
 def test_install_script_rejects_short_commit_sha_repo_ref_before_network() -> None:
@@ -687,7 +712,7 @@ def test_install_script_stops_when_codex_marketplace_add_fails(tmp_path: Path) -
     assert result.returncode == 17
     log = log_path.read_text(encoding="utf-8")
     assert "plugin marketplace add" in log
-    assert "plugin add agentic-docs@agentic-docs-local" not in log
+    assert "plugin add agent-practice-docs@agent-practice-docs-local" not in log
 
 
 def test_install_script_stops_when_claude_marketplace_add_fails(tmp_path: Path) -> None:
@@ -708,7 +733,7 @@ def test_install_script_stops_when_claude_marketplace_add_fails(tmp_path: Path) 
     assert result.returncode == 17
     log = log_path.read_text(encoding="utf-8")
     assert "plugin marketplace add" in log
-    assert "plugin install --scope user agentic-docs@agentic-docs-local" not in log
+    assert "plugin install --scope user agent-practice-docs@agent-practice-docs-local" not in log
 
 
 def test_install_script_surfaces_missing_entry_point_failure_comprehensibly(
@@ -725,7 +750,7 @@ def test_install_script_surfaces_missing_entry_point_failure_comprehensibly(
     env = {
         **os.environ,
         "PATH": f"{bin_dir}:{os.environ['PATH']}",
-        "AGENTIC_DOCS_LOCAL_BIN_DIR": str(empty_bin_dir),
+        "AGENT_PRACTICE_DOCS_LOCAL_BIN_DIR": str(empty_bin_dir),
     }
 
     result = subprocess.run(
@@ -738,7 +763,7 @@ def test_install_script_surfaces_missing_entry_point_failure_comprehensibly(
 
     assert result.returncode != 0
     assert "missing installed MCP entry point" in result.stderr
-    assert str(empty_bin_dir / "agentic-docs") in result.stderr
+    assert str(empty_bin_dir / "agent-practice-docs") in result.stderr
     assert "uv sync --project" in result.stderr
 
 
@@ -757,13 +782,18 @@ def test_install_script_bridge_dry_run_replaces_all_variants_for_both_hosts() ->
     # Both hosts remove every conflicting variant (local, repo, client, bridge) before
     # adding the bridge plugin.
     for variant in ("local", "repo", "client", "bridge"):
-        assert f"codex plugin remove agentic-docs@agentic-docs-{variant}" in out
-        assert f"codex plugin marketplace remove agentic-docs-{variant}" in out
-        assert f"claude plugin uninstall --scope user agentic-docs@agentic-docs-{variant}" in out
-        assert f"claude plugin marketplace remove agentic-docs-{variant}" in out
+        assert f"codex plugin remove agent-practice-docs@agent-practice-docs-{variant}" in out
+        assert f"codex plugin marketplace remove agent-practice-docs-{variant}" in out
+        assert (
+            f"claude plugin uninstall --scope user agent-practice-docs@agent-practice-docs-{variant}"
+            in out
+        )
+        assert f"claude plugin marketplace remove agent-practice-docs-{variant}" in out
 
-    assert "codex plugin add agentic-docs@agentic-docs-bridge" in out
-    assert "claude plugin install --scope user agentic-docs@agentic-docs-bridge" in out
+    assert "codex plugin add agent-practice-docs@agent-practice-docs-bridge" in out
+    assert (
+        "claude plugin install --scope user agent-practice-docs@agent-practice-docs-bridge" in out
+    )
 
 
 def test_install_script_bridge_dry_run_skips_cli_and_model_prewarm() -> None:
@@ -777,9 +807,9 @@ def test_install_script_bridge_dry_run_skips_cli_and_model_prewarm() -> None:
 
     assert result.returncode == 0, result.stderr
     out = result.stdout
-    assert "codex plugin add agentic-docs@agentic-docs-bridge" in out
+    assert "codex plugin add agent-practice-docs@agent-practice-docs-bridge" in out
     assert "uv tool install" not in out
-    assert "agentic-docs warm" not in out
+    assert "agent-practice-docs warm" not in out
 
 
 def test_install_script_bridge_really_invokes_host_clis_and_builds_wrapper_manifests(
@@ -798,11 +828,11 @@ def test_install_script_bridge_really_invokes_host_clis_and_builds_wrapper_manif
     _fake_host_cli_with_plugin_list(
         bin_dir / "claude", claude_log, CLAUDE_PLUGIN_LIST_TEMPLATE.format(mode="bridge")
     )
-    _fake_bridge_wrapper(bin_dir / "agentic-docs-host-bridge", tmp_path / "wrapper.log")
+    _fake_bridge_wrapper(bin_dir / "agent-practice-docs-host-bridge", tmp_path / "wrapper.log")
     env = {
         **os.environ,
         "PATH": f"{bin_dir}:{os.environ['PATH']}",
-        "AGENTIC_DOCS_BIN_DIR": str(tmp_path / "shim-bin"),
+        "AGENT_PRACTICE_DOCS_BIN_DIR": str(tmp_path / "shim-bin"),
     }
 
     result = subprocess.run(
@@ -817,25 +847,37 @@ def test_install_script_bridge_really_invokes_host_clis_and_builds_wrapper_manif
     codex = codex_log.read_text(encoding="utf-8")
     claude = claude_log.read_text(encoding="utf-8")
     for variant in ("local", "repo", "client", "bridge"):
-        assert f"plugin remove agentic-docs@agentic-docs-{variant}" in codex
+        assert f"plugin remove agent-practice-docs@agent-practice-docs-{variant}" in codex
+        assert f"plugin marketplace remove agent-practice-docs-{variant}" in codex
+        assert (
+            f"plugin uninstall --scope user agent-practice-docs@agent-practice-docs-{variant}"
+            in claude
+        )
+        assert f"plugin marketplace remove agent-practice-docs-{variant}" in claude
+    assert "plugin add agent-practice-docs@agent-practice-docs-bridge" in codex
+    assert "plugin install --scope user agent-practice-docs@agent-practice-docs-bridge" in claude
+    for variant in ("local", "repo", "client", "bridge"):
+        assert codex.index(f"plugin remove agentic-docs@agentic-docs-{variant}") > codex.index(
+            "plugin list"
+        )
         assert f"plugin marketplace remove agentic-docs-{variant}" in codex
-        assert f"plugin uninstall --scope user agentic-docs@agentic-docs-{variant}" in claude
+        assert claude.index(
+            f"plugin uninstall --scope user agentic-docs@agentic-docs-{variant}"
+        ) > claude.index("plugin list")
         assert f"plugin marketplace remove agentic-docs-{variant}" in claude
-    assert "plugin add agentic-docs@agentic-docs-bridge" in codex
-    assert "plugin install --scope user agentic-docs@agentic-docs-bridge" in claude
 
     # The real build produced bridge manifests that launch the host wrapper.
     for host, manifest_dir in (("codex", ".codex-plugin"), ("claude", ".claude-plugin")):
         manifest = load_json_object(
-            Path(env["AGENTIC_DOCS_DIST_DIR"])
+            Path(env["AGENT_PRACTICE_DOCS_DIST_DIR"])
             / f"{host}-bridge"
             / "plugins"
-            / "agentic-docs"
+            / "agent-practice-docs"
             / manifest_dir
             / "plugin.json"
         )
-        server = json_object(json_object(manifest["mcpServers"])["agentic-docs"])
-        assert server["command"] == "/home/user/.local/bin/agentic-docs-host-bridge"
+        server = json_object(json_object(manifest["mcpServers"])["agent-practice-docs"])
+        assert server["command"] == "/home/user/.local/bin/agent-practice-docs-host-bridge"
         assert json_list(server["args"]) == ["mcp"]
         assert "env" not in server
 
@@ -872,11 +914,11 @@ def test_real_install_run_leaves_the_checkout_dist_untouched(tmp_path: Path) -> 
         tmp_path / "claude.log",
         CLAUDE_PLUGIN_LIST_TEMPLATE.format(mode="bridge"),
     )
-    _fake_bridge_wrapper(bin_dir / "agentic-docs-host-bridge", tmp_path / "wrapper.log")
+    _fake_bridge_wrapper(bin_dir / "agent-practice-docs-host-bridge", tmp_path / "wrapper.log")
     env = {
         **os.environ,
         "PATH": f"{bin_dir}:{os.environ['PATH']}",
-        "AGENTIC_DOCS_BIN_DIR": str(tmp_path / "shim-bin"),
+        "AGENT_PRACTICE_DOCS_BIN_DIR": str(tmp_path / "shim-bin"),
     }
 
     before = _checkout_dist_snapshot()
@@ -891,9 +933,13 @@ def test_real_install_run_leaves_the_checkout_dist_untouched(tmp_path: Path) -> 
     assert result.returncode == 0, result.stderr
 
     assert _checkout_dist_snapshot() == before
-    built = Path(env["AGENTIC_DOCS_DIST_DIR"])
-    assert (built / "codex-bridge" / "plugins" / "agentic-docs" / "hooks" / "hooks.json").is_file()
-    assert (built / "claude-bridge" / "plugins" / "agentic-docs" / "hooks" / "hooks.json").is_file()
+    built = Path(env["AGENT_PRACTICE_DOCS_DIST_DIR"])
+    assert (
+        built / "codex-bridge" / "plugins" / "agent-practice-docs" / "hooks" / "hooks.json"
+    ).is_file()
+    assert (
+        built / "claude-bridge" / "plugins" / "agent-practice-docs" / "hooks" / "hooks.json"
+    ).is_file()
 
 
 def test_make_plugin_build_leaves_the_checkout_dist_untouched() -> None:
@@ -913,16 +959,20 @@ def test_make_plugin_build_leaves_the_checkout_dist_untouched() -> None:
         text=True,
     )
     assert _checkout_dist_snapshot() == before
-    built = Path(os.environ["AGENTIC_DOCS_DIST_DIR"])
-    assert (built / "codex-local" / "plugins" / "agentic-docs" / "hooks" / "hooks.json").is_file()
-    assert (built / "claude-local" / "plugins" / "agentic-docs" / "hooks" / "hooks.json").is_file()
+    built = Path(os.environ["AGENT_PRACTICE_DOCS_DIST_DIR"])
+    assert (
+        built / "codex-local" / "plugins" / "agent-practice-docs" / "hooks" / "hooks.json"
+    ).is_file()
+    assert (
+        built / "claude-local" / "plugins" / "agent-practice-docs" / "hooks" / "hooks.json"
+    ).is_file()
 
 
-CODEX_PLUGIN_LIST_TEMPLATE = """Marketplace `agentic-docs-{mode}`
+CODEX_PLUGIN_LIST_TEMPLATE = """Marketplace `agent-practice-docs-{mode}`
 /somewhere/.agents/plugins/marketplace.json
 
 PLUGIN                     STATUS              VERSION  PATH
-agentic-docs@agentic-docs-{mode}   installed, enabled  0.0.0    /somewhere/plugins/agentic-docs
+agent-practice-docs@agent-practice-docs-{mode}   installed, enabled  0.0.0    /somewhere/plugins/agent-practice-docs
 """
 
 
@@ -1002,17 +1052,18 @@ printf 'verification completed\\n'
         assert result.returncode == 1
         assert result.stdout == ""
         assert "Codex registration verification failed" in result.stderr
-        assert ("marketplace 'agentic-docs-local' is not registered" in result.stderr) == (
+        assert ("marketplace 'agent-practice-docs-local' is not registered" in result.stderr) == (
             not marketplace
         )
         assert (
-            "plugin agentic-docs@agentic-docs-local is not installed and enabled" in result.stderr
+            "plugin agent-practice-docs@agent-practice-docs-local is not installed and enabled"
+            in result.stderr
         ) == (not plugin)
 
 
 CLAUDE_PLUGIN_LIST_TEMPLATE = """Installed plugins:
 
-  ❯ agentic-docs@agentic-docs-{mode}
+  ❯ agent-practice-docs@agent-practice-docs-{mode}
     Version: 0.0.0
     Scope: user
     Status: ✔ enabled
@@ -1073,7 +1124,9 @@ def test_install_script_fails_when_codex_registration_missing_after_add(tmp_path
     )
 
     assert result.returncode == 1
-    assert "plugin add agentic-docs@agentic-docs-local" in log_path.read_text(encoding="utf-8")
+    assert "plugin add agent-practice-docs@agent-practice-docs-local" in log_path.read_text(
+        encoding="utf-8"
+    )
     assert "Codex registration verification failed" in result.stderr
     assert "cache" in result.stderr
 
@@ -1141,7 +1194,7 @@ def test_install_script_verifies_claude_registration_after_install(tmp_path: Pat
     assert "Verified Claude registration" in result.stdout
 
 
-def test_install_script_bridge_installs_forwarding_agentic_docs_shim(tmp_path: Path) -> None:
+def test_install_script_bridge_installs_forwarding_agent_practice_docs_shim(tmp_path: Path) -> None:
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     shim_dir = tmp_path / "shim-bin"
@@ -1154,11 +1207,11 @@ def test_install_script_bridge_installs_forwarding_agentic_docs_shim(tmp_path: P
     _fake_host_cli_with_plugin_list(
         bin_dir / "claude", claude_log, CLAUDE_PLUGIN_LIST_TEMPLATE.format(mode="bridge")
     )
-    _fake_bridge_wrapper(bin_dir / "agentic-docs-host-bridge", wrapper_log)
+    _fake_bridge_wrapper(bin_dir / "agent-practice-docs-host-bridge", wrapper_log)
     env = {
         **os.environ,
         "PATH": f"{bin_dir}:{os.environ['PATH']}",
-        "AGENTIC_DOCS_BIN_DIR": str(shim_dir),
+        "AGENT_PRACTICE_DOCS_BIN_DIR": str(shim_dir),
     }
 
     result = subprocess.run(
@@ -1170,12 +1223,12 @@ def test_install_script_bridge_installs_forwarding_agentic_docs_shim(tmp_path: P
     )
 
     assert result.returncode == 0, result.stderr
-    shim = shim_dir / "agentic-docs"
+    shim = shim_dir / "agent-practice-docs"
     assert shim.exists()
     assert shim.stat().st_mode & stat.S_IXUSR
-    assert "agentic-docs bridge shim" in shim.read_text(encoding="utf-8")
+    assert "agent-practice-docs bridge shim" in shim.read_text(encoding="utf-8")
 
-    # The shim forwards bare `agentic-docs <args>` to `agentic-docs-host-bridge cli <args>`.
+    # The shim forwards bare `agent-practice-docs <args>` to `agent-practice-docs-host-bridge cli <args>`.
     subprocess.run(
         [str(shim), "status", "--json"],
         env={**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"},
@@ -1195,7 +1248,7 @@ def test_install_script_bridge_fails_without_host_bridge_wrapper(tmp_path: Path)
     env = {
         **os.environ,
         "PATH": f"{bin_dir}:/usr/bin:/bin",
-        "AGENTIC_DOCS_BIN_DIR": str(tmp_path / "shim-bin"),
+        "AGENT_PRACTICE_DOCS_BIN_DIR": str(tmp_path / "shim-bin"),
     }
 
     result = subprocess.run(
@@ -1207,26 +1260,26 @@ def test_install_script_bridge_fails_without_host_bridge_wrapper(tmp_path: Path)
     )
 
     assert result.returncode == 1
-    assert "agentic-docs-host-bridge" in result.stderr
-    assert not (tmp_path / "shim-bin" / "agentic-docs").exists()
+    assert "agent-practice-docs-host-bridge" in result.stderr
+    assert not (tmp_path / "shim-bin" / "agent-practice-docs").exists()
 
 
-def test_install_script_bridge_keeps_foreign_agentic_docs_binary(tmp_path: Path) -> None:
+def test_install_script_bridge_keeps_foreign_agent_practice_docs_binary(tmp_path: Path) -> None:
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     shim_dir = tmp_path / "shim-bin"
     shim_dir.mkdir()
-    foreign = shim_dir / "agentic-docs"
-    foreign.write_text("#!/usr/bin/env sh\necho real agentic-docs\n", encoding="utf-8")
+    foreign = shim_dir / "agent-practice-docs"
+    foreign.write_text("#!/usr/bin/env sh\necho real agent-practice-docs\n", encoding="utf-8")
     foreign.chmod(0o755)
     _fake_host_cli_with_plugin_list(
         bin_dir / "codex", tmp_path / "codex.log", CODEX_PLUGIN_LIST_TEMPLATE.format(mode="bridge")
     )
-    _fake_bridge_wrapper(bin_dir / "agentic-docs-host-bridge", tmp_path / "wrapper.log")
+    _fake_bridge_wrapper(bin_dir / "agent-practice-docs-host-bridge", tmp_path / "wrapper.log")
     env = {
         **os.environ,
         "PATH": f"{bin_dir}:{os.environ['PATH']}",
-        "AGENTIC_DOCS_BIN_DIR": str(shim_dir),
+        "AGENT_PRACTICE_DOCS_BIN_DIR": str(shim_dir),
     }
 
     result = subprocess.run(
@@ -1238,7 +1291,9 @@ def test_install_script_bridge_keeps_foreign_agentic_docs_binary(tmp_path: Path)
     )
 
     assert result.returncode == 0, result.stderr
-    assert foreign.read_text(encoding="utf-8") == "#!/usr/bin/env sh\necho real agentic-docs\n"
+    assert (
+        foreign.read_text(encoding="utf-8") == "#!/usr/bin/env sh\necho real agent-practice-docs\n"
+    )
     assert "not the bridge shim" in result.stderr
 
 
@@ -1264,20 +1319,20 @@ def test_build_plugin_generates_codex_local_marketplace(tmp_path: Path) -> None:
     )
 
     marketplace = load_json_object(target / ".agents" / "plugins" / "marketplace.json")
-    assert marketplace["name"] == "agentic-docs-local"
+    assert marketplace["name"] == "agent-practice-docs-local"
     plugins = json_list(marketplace["plugins"])
     first_plugin = json_object(plugins[0])
     assert first_plugin["source"] == {
         "source": "local",
-        "path": "./plugins/agentic-docs",
+        "path": "./plugins/agent-practice-docs",
     }
 
-    plugin_root = target / "plugins" / "agentic-docs"
+    plugin_root = target / "plugins" / "agent-practice-docs"
     manifest = load_json_object(plugin_root / ".codex-plugin" / "plugin.json")
 
     assert manifest["version"] == f"{PROJECT_VERSION}+local.test"
     assert not (plugin_root / ".mcp.json").exists()
-    assert (plugin_root / "skills" / "using-agentic-docs" / "SKILL.md").exists()
+    assert (plugin_root / "skills" / "using-agent-practice-docs" / "SKILL.md").exists()
     assert (plugin_root / "skills" / "context-curator" / "SKILL.md").exists()
     assert (plugin_root / "skills" / "doc-cleanup" / "SKILL.md").exists()
     assert (plugin_root / "skills" / "doc-retirer" / "SKILL.md").exists()
@@ -1286,7 +1341,7 @@ def test_build_plugin_generates_codex_local_marketplace(tmp_path: Path) -> None:
     assert not (plugin_root / "skills" / "spec-retirer" / "SKILL.md").exists()
 
     mcp_servers = json_object(manifest["mcpServers"])
-    server = json_object(mcp_servers["agentic-docs"])
+    server = json_object(mcp_servers["agent-practice-docs"])
     # Local mode names the checkout's own installed entry point directly instead of
     # launching through `uv run`, so no uv process outlives the MCP server (and holds the
     # shared uv cache lock). The `semantic` dev dependency group already populates it.
@@ -1322,16 +1377,16 @@ def test_build_plugin_generates_claude_repo_pinned_marketplace(tmp_path: Path) -
     )
 
     marketplace = load_json_object(target / ".claude-plugin" / "marketplace.json")
-    assert marketplace["name"] == "agentic-docs-repo"
+    assert marketplace["name"] == "agent-practice-docs-repo"
     plugins = json_list(marketplace["plugins"])
     first_plugin = json_object(plugins[0])
-    assert first_plugin["source"] == "./plugins/agentic-docs"
+    assert first_plugin["source"] == "./plugins/agent-practice-docs"
 
-    plugin_root = target / "plugins" / "agentic-docs"
+    plugin_root = target / "plugins" / "agent-practice-docs"
     manifest = load_json_object(plugin_root / ".claude-plugin" / "plugin.json")
     author = json_object(manifest["author"])
     assert author["name"] == "sengine-team"
-    assert (plugin_root / "skills" / "using-agentic-docs" / "SKILL.md").exists()
+    assert (plugin_root / "skills" / "using-agent-practice-docs" / "SKILL.md").exists()
     assert (plugin_root / "skills" / "doc-cleanup" / "SKILL.md").exists()
     assert (plugin_root / "skills" / "doc-retirer" / "SKILL.md").exists()
     assert (plugin_root / "skills" / "doc-migrator" / "SKILL.md").exists()
@@ -1339,15 +1394,15 @@ def test_build_plugin_generates_claude_repo_pinned_marketplace(tmp_path: Path) -
     assert not (plugin_root / "skills" / "spec-retirer" / "SKILL.md").exists()
 
     mcp_servers = json_object(manifest["mcpServers"])
-    server = json_object(mcp_servers["agentic-docs"])
+    server = json_object(mcp_servers["agent-practice-docs"])
     args = json_list(server["args"])
     assert server["command"] == "uvx"
     assert args == [
         "--python",
         "3.13",
         "--from",
-        "agentic-docs[semantic] @ git+https://github.com/sengine-team/agentic-docs@v9.9.9",
-        "agentic-docs",
+        "agent-practice-docs[semantic] @ git+https://github.com/sengine-team/agent-practice-docs@v9.9.9",
+        "agent-practice-docs",
         "mcp",
     ]
     assert server["startup_timeout_sec"] == MCP_STARTUP_TIMEOUT_SEC
@@ -1370,7 +1425,7 @@ def test_build_plugin_generates_host_bridge_marketplace(tmp_path: Path, host: st
             "--target",
             str(target),
             "--bridge-command",
-            "/home/user/.local/bin/agentic-docs-host-bridge",
+            "/home/user/.local/bin/agent-practice-docs-host-bridge",
             "--cachebuster",
             "test",
         ],
@@ -1379,12 +1434,12 @@ def test_build_plugin_generates_host_bridge_marketplace(tmp_path: Path, host: st
     )
 
     manifest_dir = ".claude-plugin" if host == "claude" else ".codex-plugin"
-    plugin_root = target / "plugins" / "agentic-docs"
+    plugin_root = target / "plugins" / "agent-practice-docs"
     manifest = load_json_object(plugin_root / manifest_dir / "plugin.json")
 
     # The bridge manifest launches the host wrapper, not uv/uvx/the package.
-    server = json_object(json_object(manifest["mcpServers"])["agentic-docs"])
-    assert server["command"] == "/home/user/.local/bin/agentic-docs-host-bridge"
+    server = json_object(json_object(manifest["mcpServers"])["agent-practice-docs"])
+    assert server["command"] == "/home/user/.local/bin/agent-practice-docs-host-bridge"
     assert json_list(server["args"]) == ["mcp"]
     assert "env" not in server
     assert server["startup_timeout_sec"] == MCP_STARTUP_TIMEOUT_SEC
@@ -1396,10 +1451,10 @@ def test_build_plugin_generates_host_bridge_marketplace(tmp_path: Path, host: st
     assert "uvx" not in blob
     assert "--find-links" not in blob
     assert "[semantic]" not in blob
-    assert "AGENTIC_DOCS_EMBED" not in blob
+    assert "AGENT_PRACTICE_DOCS_EMBED" not in blob
 
     # Skills, hooks, and process docs are preserved exactly as in the other modes.
-    assert (plugin_root / "skills" / "using-agentic-docs" / "SKILL.md").exists()
+    assert (plugin_root / "skills" / "using-agent-practice-docs" / "SKILL.md").exists()
     assert (plugin_root / "skills" / "doc-cleanup" / "SKILL.md").exists()
     assert (plugin_root / "hooks" / "hooks.json").exists()
     assert (plugin_root / "hooks" / "completion_gate.py").exists()
@@ -1623,9 +1678,9 @@ def test_build_plugin_marketplace_identity_comes_from_mode(tmp_path: Path) -> No
     )
 
     marketplace = load_json_object(target / ".agents" / "plugins" / "marketplace.json")
-    assert marketplace["name"] == "agentic-docs-local"
+    assert marketplace["name"] == "agent-practice-docs-local"
     interface = json_object(marketplace["interface"])
-    assert interface["displayName"] == "Agentic Docs Local"
+    assert interface["displayName"] == "Agent Practice Docs Local"
 
 
 def test_build_plugin_default_local_cachebuster_changes(tmp_path: Path) -> None:
@@ -1650,10 +1705,10 @@ def test_build_plugin_default_local_cachebuster_changes(tmp_path: Path) -> None:
         )
 
     one_manifest = load_json_object(
-        one / "plugins" / "agentic-docs" / ".codex-plugin" / "plugin.json"
+        one / "plugins" / "agent-practice-docs" / ".codex-plugin" / "plugin.json"
     )
     two_manifest = load_json_object(
-        two / "plugins" / "agentic-docs" / ".codex-plugin" / "plugin.json"
+        two / "plugins" / "agent-practice-docs" / ".codex-plugin" / "plugin.json"
     )
     v1 = json_string(one_manifest["version"])
     v2 = json_string(two_manifest["version"])
@@ -1673,12 +1728,14 @@ def test_sdist_excludes_dev_and_build_artifacts(tmp_path: Path) -> None:
     )
 
     archives = sorted(out_dir.glob("*.tar.gz"))
-    assert [archive.name for archive in archives] == [f"agentic_docs-{PROJECT_VERSION}.tar.gz"]
+    assert [archive.name for archive in archives] == [
+        f"agent_practice_docs-{PROJECT_VERSION}.tar.gz"
+    ]
     with tarfile.open(archives[0]) as archive:
         names = archive.getnames()
 
-    assert any(name.endswith("/src/agentic_docs/__init__.py") for name in names)
-    assert any(name.endswith("/skills/using-agentic-docs/SKILL.md") for name in names)
+    assert any(name.endswith("/src/agent_practice_docs/__init__.py") for name in names)
+    assert any(name.endswith("/skills/using-agent-practice-docs/SKILL.md") for name in names)
     assert any(name.endswith("/skills/context-curator/SKILL.md") for name in names)
     assert any(name.endswith("/skills/doc-migrator/SKILL.md") for name in names)
     assert any(name.endswith("/skills/doc-migrator/agents/openai.yaml") for name in names)

@@ -10,16 +10,16 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from agentic_docs import index_health
-from agentic_docs.config import AbandonmentConfig, Config, WorkflowConfig
-from agentic_docs.index_health import IndexHealthFinding, build_index_health
-from agentic_docs.parse import parse_markdown
+from agent_practice_docs import index_health
+from agent_practice_docs.config import AbandonmentConfig, Config, WorkflowConfig
+from agent_practice_docs.index_health import IndexHealthFinding, build_index_health
+from agent_practice_docs.parse import parse_markdown
 from tests.conftest import make_git_repo
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from agentic_docs.discover import DocCandidateClassification
+    from agent_practice_docs.discover import DocCandidateClassification
 
 ROOT_SRC = Path(__file__).resolve().parents[1] / "src"
 
@@ -141,7 +141,7 @@ def test_tracked_symlink_markdown_source_reports_unsafe_finding(
 def test_index_health_uses_discovery_classifier_for_misplaced_superpowers_doc(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agentic_docs.discover import classify_doc_candidate as real_classify_doc_candidate
+    from agent_practice_docs.discover import classify_doc_candidate as real_classify_doc_candidate
 
     repo = _repo(
         tmp_path,
@@ -211,7 +211,7 @@ def test_health_never_calls_build_index(tmp_path: Path, monkeypatch: pytest.Monk
     def forbidden_call(*_args: object, **_kwargs: object) -> None:
         raise AssertionError("index health must not call build_index")
 
-    monkeypatch.setattr("agentic_docs.indexer.build_index", forbidden_call)
+    monkeypatch.setattr("agent_practice_docs.indexer.build_index", forbidden_call)
 
     report = build_index_health(repo, Config(roots=["docs"]), db_path)
 
@@ -232,7 +232,7 @@ def test_health_import_and_build_path_does_not_import_semantic_stack(tmp_path: P
         textwrap.dedent(
             """
             import os
-            with open(os.environ["AGENTIC_DOCS_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
+            with open(os.environ["AGENT_PRACTICE_DOCS_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
                 marker.write("torch\\n")
             raise RuntimeError("torch should not import")
             """
@@ -243,7 +243,7 @@ def test_health_import_and_build_path_does_not_import_semantic_stack(tmp_path: P
         textwrap.dedent(
             """
             import os
-            with open(os.environ["AGENTIC_DOCS_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
+            with open(os.environ["AGENT_PRACTICE_DOCS_EMBEDDING_IMPORT_MARKER"], "a", encoding="utf-8") as marker:
                 marker.write("sentence_transformers\\n")
             raise RuntimeError("sentence_transformers should not import")
             """
@@ -255,8 +255,8 @@ def test_health_import_and_build_path_does_not_import_semantic_stack(tmp_path: P
         """
         import sys
         from pathlib import Path
-        from agentic_docs.config import Config
-        from agentic_docs.index_health import build_index_health
+        from agent_practice_docs.config import Config
+        from agent_practice_docs.index_health import build_index_health
 
         report = build_index_health(Path(sys.argv[1]), Config(roots=["docs"]), Path(sys.argv[2]))
         print(report.ok)
@@ -268,7 +268,7 @@ def test_health_import_and_build_path_does_not_import_semantic_stack(tmp_path: P
     env = {
         **os.environ,
         "PYTHONPATH": f"{fake_modules}:{ROOT_SRC}",
-        "AGENTIC_DOCS_EMBEDDING_IMPORT_MARKER": str(import_marker),
+        "AGENT_PRACTICE_DOCS_EMBEDDING_IMPORT_MARKER": str(import_marker),
     }
 
     result = subprocess.run(
@@ -408,7 +408,7 @@ def test_root_markdown_outside_roots_is_scanned_for_inbound_references(
     repo = _repo(
         tmp_path,
         {
-            "AGENTIC-DOCS.md": "# Governance\n\n[target](docs/specs/target.md)\n",
+            "AGENT-PRACTICE-DOCS.md": "# Governance\n\n[target](docs/specs/target.md)\n",
             "docs/specs/target.md": (
                 "# Target\n\n## Agent Index\n- **Kind:** spec\n- **Status:** implemented\n"
             ),
@@ -423,7 +423,7 @@ def test_root_markdown_outside_roots_is_scanned_for_inbound_references(
     assert report.counts["inbound_references"] == 1
     assert len(inbound) == 1
     assert inbound[0].path == "docs/specs/target.md"
-    assert inbound[0].source_path == "AGENTIC-DOCS.md"
+    assert inbound[0].source_path == "AGENT-PRACTICE-DOCS.md"
 
 
 def test_existing_db_path_hidden_by_config_exclude_is_not_missing(
@@ -490,8 +490,8 @@ def test_doc_health_resolves_kind(tmp_path: Path):
 
 
 def test_abandonment_candidate_for_churned_old_spec(tmp_path: Path) -> None:
-    from agentic_docs.config import Config, WorkflowConfig
-    from agentic_docs.index_health import build_index_health
+    from agent_practice_docs.config import Config, WorkflowConfig
+    from agent_practice_docs.index_health import build_index_health
 
     repo = _repo(
         tmp_path,
@@ -570,8 +570,8 @@ def test_abandonment_uses_configured_subject_paths(
 
 
 def test_implemented_doc_not_abandonment_candidate(tmp_path: Path) -> None:
-    from agentic_docs.config import Config, WorkflowConfig
-    from agentic_docs.index_health import build_index_health
+    from agent_practice_docs.config import Config, WorkflowConfig
+    from agent_practice_docs.index_health import build_index_health
 
     repo = _repo(
         tmp_path,

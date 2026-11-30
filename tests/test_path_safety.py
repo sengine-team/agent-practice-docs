@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from agentic_docs.path_safety import (
+from agent_practice_docs.path_safety import (
     PathSafetyError,
-    ensure_agentic_docs_dir,
+    ensure_agent_practice_docs_dir,
     validate_destination_path,
     validate_operations_dir,
     validate_repo_relative_base,
@@ -15,43 +15,43 @@ from agentic_docs.path_safety import (
 )
 
 
-def test_ensure_agentic_docs_dir_self_ignores(tmp_path: Path) -> None:
-    agentic_docs_dir = ensure_agentic_docs_dir(tmp_path)
+def test_ensure_agent_practice_docs_dir_self_ignores(tmp_path: Path) -> None:
+    agent_practice_docs_dir = ensure_agent_practice_docs_dir(tmp_path)
 
-    assert agentic_docs_dir == tmp_path / ".agentic-docs"
-    assert agentic_docs_dir.is_dir()
-    assert (agentic_docs_dir / ".gitignore").read_text(encoding="utf-8") == "*\n"
-
-
-def test_ensure_agentic_docs_dir_self_heals_existing_install(tmp_path: Path) -> None:
-    # An old install: .agentic-docs already exists with content but no .gitignore.
-    agentic_docs_dir = tmp_path / ".agentic-docs"
-    agentic_docs_dir.mkdir()
-    (agentic_docs_dir / "index.db").write_bytes(b"stale")
-
-    ensure_agentic_docs_dir(tmp_path)
-
-    assert (agentic_docs_dir / ".gitignore").read_text(encoding="utf-8") == "*\n"
-    assert (agentic_docs_dir / "index.db").read_bytes() == b"stale"
+    assert agent_practice_docs_dir == tmp_path / ".agent-practice-docs"
+    assert agent_practice_docs_dir.is_dir()
+    assert (agent_practice_docs_dir / ".gitignore").read_text(encoding="utf-8") == "*\n"
 
 
-def test_ensure_agentic_docs_dir_preserves_user_customised_gitignore(tmp_path: Path) -> None:
-    agentic_docs_dir = tmp_path / ".agentic-docs"
-    agentic_docs_dir.mkdir()
-    (agentic_docs_dir / ".gitignore").write_text("!keep-me\n", encoding="utf-8")
+def test_ensure_agent_practice_docs_dir_self_heals_existing_install(tmp_path: Path) -> None:
+    # An old install: .agent-practice-docs already exists with content but no .gitignore.
+    agent_practice_docs_dir = tmp_path / ".agent-practice-docs"
+    agent_practice_docs_dir.mkdir()
+    (agent_practice_docs_dir / "index.db").write_bytes(b"stale")
 
-    ensure_agentic_docs_dir(tmp_path)
+    ensure_agent_practice_docs_dir(tmp_path)
 
-    assert (agentic_docs_dir / ".gitignore").read_text(encoding="utf-8") == "!keep-me\n"
+    assert (agent_practice_docs_dir / ".gitignore").read_text(encoding="utf-8") == "*\n"
+    assert (agent_practice_docs_dir / "index.db").read_bytes() == b"stale"
 
 
-def test_ensure_agentic_docs_dir_rejects_symlink(tmp_path: Path) -> None:
+def test_ensure_agent_practice_docs_dir_preserves_user_customised_gitignore(tmp_path: Path) -> None:
+    agent_practice_docs_dir = tmp_path / ".agent-practice-docs"
+    agent_practice_docs_dir.mkdir()
+    (agent_practice_docs_dir / ".gitignore").write_text("!keep-me\n", encoding="utf-8")
+
+    ensure_agent_practice_docs_dir(tmp_path)
+
+    assert (agent_practice_docs_dir / ".gitignore").read_text(encoding="utf-8") == "!keep-me\n"
+
+
+def test_ensure_agent_practice_docs_dir_rejects_symlink(tmp_path: Path) -> None:
     target = tmp_path / "elsewhere"
     target.mkdir()
-    (tmp_path / ".agentic-docs").symlink_to(target, target_is_directory=True)
+    (tmp_path / ".agent-practice-docs").symlink_to(target, target_is_directory=True)
 
     with pytest.raises(PathSafetyError):
-        ensure_agentic_docs_dir(tmp_path)
+        ensure_agent_practice_docs_dir(tmp_path)
 
 
 def test_validate_repo_relative_path_rejects_absolute_and_parent_segments() -> None:
@@ -91,12 +91,14 @@ def test_validate_destination_path_rejects_symlinked_destination_parents(
         validate_destination_path(tmp_path, "docs/linked/new.md")
 
 
-def test_validate_operations_dir_rejects_symlinked_agentic_docs_operations(tmp_path: Path) -> None:
-    agentic_docs_dir = tmp_path / ".agentic-docs"
-    agentic_docs_dir.mkdir()
+def test_validate_operations_dir_rejects_symlinked_agent_practice_docs_operations(
+    tmp_path: Path,
+) -> None:
+    agent_practice_docs_dir = tmp_path / ".agent-practice-docs"
+    agent_practice_docs_dir.mkdir()
     real_operations = tmp_path / "real-operations"
     real_operations.mkdir()
-    (agentic_docs_dir / "operations").symlink_to(real_operations, target_is_directory=True)
+    (agent_practice_docs_dir / "operations").symlink_to(real_operations, target_is_directory=True)
 
     with pytest.raises(PathSafetyError, match="operations"):
         validate_operations_dir(tmp_path)

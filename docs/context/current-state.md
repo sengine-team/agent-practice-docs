@@ -1,6 +1,6 @@
 ---
 Status: active
-Owner: agentic-docs
+Owner: agent-practice-docs
 Created: 2026-06-25
 Last verified: 2026-11-29
 Kind: process
@@ -22,16 +22,16 @@ Level: I1
 
 ## What matters now
 
-### Agentic Docs source migration, 2026-11-30
+### Agent Practice Docs source migration, 2026-11-30
 
-The checkout uses `agentic-docs` for the CLI and MCP server, `agentic_docs` for
-the Python package and MCP tool prefix, and `AGENTIC_DOCS_` for environment
-variables. Hosts and existing repositories need the
-[user manual](../user-manual.md) upgrade steps when moving from 0.13.
-The 0.13 release remains pinned to its original source and interfaces.
+The checkout uses `agent-practice-docs` for the CLI and MCP server, `agent_practice_docs` for
+the Python package and MCP tool prefix, and `AGENT_PRACTICE_DOCS_` for environment
+variables. The [upgrade steps](../user-manual.md#upgrade-an-existing-repository)
+cover the direct move from Agentic Docs, including MCP registrations and private
+state. Earlier releases retain their original names and interfaces.
 
 The [refactor plan](../plans/2026-11-29-agentic-docs-refactor.md) records the
-source changes and [Agentic Sprawl](https://github.com/agentic-docs-maintainer/agentic-sprawl)
+source changes and [Agent Practice Sprawl](https://github.com/sengine-team/agent-practice-sprawl)
 findings.
 
 The core now has a separate document-inputs charter. The embedding client owns
@@ -237,7 +237,7 @@ migration remain open in the [bridge report](../issues/2026-08-01-host-bridge-re
 - **Architecture is the single source of truth.** How the engine works today —
   retrieval, semantic daemon, repo-wide discovery, the token-efficient read
   surface, governance/lifecycle engines, and the lifecycle model — lives under
-  [docs/architecture/](../architecture/agentic-docs-engine.md). As of 2026-06-30 it is
+  [docs/architecture/](../architecture/agent-practice-docs-engine.md). As of 2026-06-30 it is
   a C1 **overview/map** (`agentic-docs-engine.md`) plus seven focused subsystem docs
   (retrieval-semantic, read-surface, discovery-indexing, lifecycle-engines,
   mcp-cli-parity, completion-gate, handoffs), each with its own Agent Index and
@@ -280,7 +280,7 @@ migration remain open in the [bridge report](../issues/2026-08-01-host-bridge-re
 - The **canonical agentic-docs MCP toolset + CLI parity** is the tested release
   contract (`agentic_docs_search/check/status/reindex/show/...` plus the governance
   tools); both surfaces share repo-root resolution and issue shape — see the
-  [architecture doc](../architecture/agentic-docs-engine.md).
+  [architecture doc](../architecture/agent-practice-docs-engine.md).
 - The [product architecture contract](../specs/0001-self.md) now covers the
   subsystem boundaries, failure paths and verification requirements in place of
   the former self-spec placeholder. Its October 16 review corrected discovery
@@ -394,7 +394,7 @@ The current source gate is 1,399 passed and three opt-in semantic tests skipped 
   Agent Index bullet silently override frontmatter and hide implemented docs is
   fixed — `detect_field_conflicts` emits an advisory `field_conflict` and
   lifecycle-candidate detection is now conflict-aware (any declared lifecycle
-  status flags the doc). See [architecture](../architecture/agentic-docs-engine.md)
+  status flags the doc). See [architecture](../architecture/agent-practice-docs-engine.md)
   § Governance & lifecycle engines.
 - **Legacy location removed:** `docs/superpowers/**` no longer exists; remaining
   docs live under `docs/{architecture,context,process,research,specs}/`.

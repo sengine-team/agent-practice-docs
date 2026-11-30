@@ -6,9 +6,9 @@ from typing import TYPE_CHECKING, cast, override
 
 import pytest
 
-from agentic_docs.config import Config
-from agentic_docs.discover import DEFAULT_EXCLUDES, HARD_EXCLUDE_GLOBS, discover_docs
-from agentic_docs.indexer import build_index, current_mtimes
+from agent_practice_docs.config import Config
+from agent_practice_docs.discover import DEFAULT_EXCLUDES, HARD_EXCLUDE_GLOBS, discover_docs
+from agent_practice_docs.indexer import build_index, current_mtimes
 from tests.conftest import git_run as _git
 from tests.conftest import json_list, json_object, make_git_repo
 
@@ -124,18 +124,18 @@ def test_discover_respects_root_include_and_exclude_globs(tmp_path: Path) -> Non
     }
 
 
-def test_discover_respects_agentic_docs_ignore_marker(tmp_path: Path) -> None:
+def test_discover_respects_agent_practice_docs_ignore_marker(tmp_path: Path) -> None:
     _git(tmp_path, "init")
     (tmp_path / "docs").mkdir()
     (tmp_path / "docs" / "kept.md").write_text(
-        "# Kept\n\n<!-- agentic-docs: ignore -->\nignored below heading\n"
+        "# Kept\n\n<!-- agent-practice-docs: ignore -->\nignored below heading\n"
     )
     (tmp_path / "docs" / "ignored.md").write_text(
-        "ignore me\nstill ignored\n<!-- agentic-docs: ignore -->\n# Should not be read\n"
+        "ignore me\nstill ignored\n<!-- agent-practice-docs: ignore -->\n# Should not be read\n"
     )
     (tmp_path / "docs" / "late_ignore.md").write_text(
         "\n".join([f"line {i}" for i in range(10)])
-        + "\n<!-- agentic-docs: ignore -->\n# Not ignored\n"
+        + "\n<!-- agent-practice-docs: ignore -->\n# Not ignored\n"
     )
 
     _git(tmp_path, "add", "-A")
@@ -163,7 +163,7 @@ def test_discover_respects_agentic_docs_ignore_marker(tmp_path: Path) -> None:
 
 
 def test_classify_doc_candidate_does_not_read_missing_included_file(tmp_path: Path) -> None:
-    from agentic_docs.discover import classify_doc_candidate
+    from agent_practice_docs.discover import classify_doc_candidate
 
     rel = Path("docs/missing.md")
     result = classify_doc_candidate(
@@ -182,7 +182,7 @@ def test_classify_doc_candidate_does_not_read_missing_included_file(tmp_path: Pa
 
 
 def test_classify_doc_candidate_excludes_missing_archived_file(tmp_path: Path) -> None:
-    from agentic_docs.discover import classify_doc_candidate
+    from agent_practice_docs.discover import classify_doc_candidate
 
     result = classify_doc_candidate(
         tmp_path,
@@ -334,7 +334,7 @@ def test_build_index_and_current_mtimes_use_posix_keys(
         # Simulate a Windows-flavoured path crossing this mocked boundary.
         return [cast(Path, PureWindowsPath("docs/legacy.md"))]
 
-    monkeypatch.setattr("agentic_docs.indexer.discover_docs", fake_discover_docs)
+    monkeypatch.setattr("agent_practice_docs.indexer.discover_docs", fake_discover_docs)
     cfg = Config(
         roots=["."],
         include=["*.md", "docs/**/*.md"],
@@ -363,7 +363,7 @@ def test_current_mtimes_matches_build_index_paths(tmp_path: Path) -> None:
     (tmp_path / "README.md").write_text("# Root\n")
     (tmp_path / "docs").mkdir()
     (tmp_path / "docs" / "guide.md").write_text("# Guide\n")
-    (tmp_path / "docs" / "ignored.md").write_text("<!-- agentic-docs: ignore -->\n# skip\n")
+    (tmp_path / "docs" / "ignored.md").write_text("<!-- agent-practice-docs: ignore -->\n# skip\n")
     (tmp_path / "docs" / "_archive").mkdir()
     (tmp_path / "docs" / "_archive" / "old.md").write_text("# Old\n")
     _git(tmp_path, "add", "-A")
@@ -394,11 +394,11 @@ def test_default_excludes_present() -> None:
 
 
 def test_reference_to_ignored_md_produces_no_edge(tmp_path: Path) -> None:
-    """A mention of an agentic-docs-ignored md doc yields no edge and no dangling."""
+    """A mention of an agent-practice-docs-ignored md doc yields no edge and no dangling."""
     make_git_repo(
         tmp_path,
         {
-            "docs/ignored.md": "<!-- agentic-docs: ignore -->\n# Ignored\n",
+            "docs/ignored.md": "<!-- agent-practice-docs: ignore -->\n# Ignored\n",
             "src/x.py": "# Doc: docs/ignored.md\nx = 1\n",
         },
     )
@@ -424,7 +424,7 @@ def test_reference_to_excluded_md_produces_no_dangling(tmp_path: Path) -> None:
 
 
 def test_non_md_source_not_in_find_docs(tmp_path: Path) -> None:
-    from agentic_docs.server import build_tools
+    from agent_practice_docs.server import build_tools
 
     make_git_repo(
         tmp_path,

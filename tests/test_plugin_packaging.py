@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 import scripts.validate_plugin_artifacts as validate_plugin_artifacts
-from agentic_docs.type_defs import JsonObject
+from agent_practice_docs.type_defs import JsonObject
 from scripts import build_plugin
 from tests.conftest import json_list, json_object, json_string, load_json_object
 
@@ -22,10 +22,8 @@ PLUGIN_VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf
 ]
 PUBLISHED_PLUGIN_VERSION = PLUGIN_VERSION
 RELEASE_PIN = (ROOT / "release-pin.txt").read_text(encoding="utf-8").strip()
-SEMANTIC_UVX_FROM = (
-    f"agentic-docs[semantic] @ git+https://github.com/sengine-team/agentic-docs@{RELEASE_PIN}"
-)
-SEMANTIC_MCP_ARGS = ["--python", "3.13", "--from", SEMANTIC_UVX_FROM, "agentic-docs", "mcp"]
+SEMANTIC_UVX_FROM = f"agent-practice-docs[semantic] @ git+https://github.com/sengine-team/agent-practice-docs@{RELEASE_PIN}"
+SEMANTIC_MCP_ARGS = ["--python", "3.13", "--from", SEMANTIC_UVX_FROM, "agent-practice-docs", "mcp"]
 MCP_STARTUP_TIMEOUT_SEC = 600
 MCP_TOOL_TIMEOUT_SEC = 600
 PROCESS_DOCS = ("docs/process/context-curation.md", "docs/process/spec-lifecycle.md")
@@ -38,7 +36,7 @@ WORKFLOW_SKILLS = (
     "skills/superpowers-adapter/SKILL.md",
     "skills/status-reconciler/SKILL.md",
 )
-ENTRYPOINT_SKILL = "skills/using-agentic-docs/SKILL.md"
+ENTRYPOINT_SKILL = "skills/using-agent-practice-docs/SKILL.md"
 
 
 def load_json(path: str) -> JsonObject:
@@ -48,9 +46,9 @@ def load_json(path: str) -> JsonObject:
 def test_codex_plugin_manifest_references_semantic_mcp_and_skills() -> None:
     manifest = load_json(".codex-plugin/plugin.json")
     mcp_servers = json_object(manifest["mcpServers"])
-    server = json_object(mcp_servers["agentic-docs"])
+    server = json_object(mcp_servers["agent-practice-docs"])
 
-    assert manifest["name"] == "agentic-docs"
+    assert manifest["name"] == "agent-practice-docs"
     assert manifest["version"] == PUBLISHED_PLUGIN_VERSION
     assert manifest["description"]
     assert manifest["skills"] == "./skills/"
@@ -64,10 +62,10 @@ def test_codex_plugin_manifest_references_semantic_mcp_and_skills() -> None:
 
     author = json_object(manifest["author"])
     assert author["name"] == "sengine-team"
-    assert manifest["repository"] == "https://github.com/sengine-team/agentic-docs"
+    assert manifest["repository"] == "https://github.com/sengine-team/agent-practice-docs"
 
     interface = json_object(manifest["interface"])
-    assert interface["displayName"] == "Agentic Docs"
+    assert interface["displayName"] == "Agent Practice Docs"
     assert interface["category"] == "Developer Tools"
     assert "Interactive" in json_list(interface["capabilities"])
     prompts = json_list(interface["defaultPrompt"])
@@ -75,19 +73,20 @@ def test_codex_plugin_manifest_references_semantic_mcp_and_skills() -> None:
     assert all(isinstance(prompt, str) and len(prompt) <= 128 for prompt in prompts)
 
 
-def test_agentic_docs_plugin_includes_using_agentic_docs_entrypoint_skill() -> None:
+def test_agent_practice_docs_plugin_includes_using_agent_practice_docs_entrypoint_skill() -> None:
     skill_path = ROOT / ENTRYPOINT_SKILL
 
     assert skill_path.is_file()
     text = skill_path.read_text(encoding="utf-8")
-    assert "name: using-agentic-docs" in text
+    assert "name: using-agent-practice-docs" in text
     assert (
-        "Use when starting work in a repo containing AGENTIC-DOCS.md or agentic-docs.toml" in text
+        "Use when starting work in a repo containing AGENT-PRACTICE-DOCS.md or agent-practice-docs.toml"
+        in text
     )
-    assert "Read `AGENTIC-DOCS.md`" in text
+    assert "Read `AGENT-PRACTICE-DOCS.md`" in text
     assert "doc-retirer" in text
     assert "doc-cleanup" in text
-    assert "agentic-docs check" in text
+    assert "agent-practice-docs check" in text
 
 
 def test_readme_documents_codex_generated_artifact_install_path() -> None:
@@ -102,9 +101,9 @@ def test_readme_documents_codex_generated_artifact_install_path() -> None:
 def test_claude_plugin_manifest_uses_published_semantic_uvx_target() -> None:
     manifest = load_json(".claude-plugin/plugin.json")
     mcp_servers = json_object(manifest["mcpServers"])
-    server = json_object(mcp_servers["agentic-docs"])
+    server = json_object(mcp_servers["agent-practice-docs"])
 
-    assert manifest["name"] == "agentic-docs"
+    assert manifest["name"] == "agent-practice-docs"
     assert manifest["version"] == PUBLISHED_PLUGIN_VERSION
     assert manifest["description"]
     assert server["command"] == "uvx"
@@ -121,15 +120,15 @@ def test_default_repo_plugin_uses_the_release_pin(tmp_path: Path) -> None:
     assert build_plugin.main(["--host", "codex", "--mode", "repo", "--target", str(target)]) == 0
 
     manifest = load_json_object(
-        target / "plugins" / "agentic-docs" / ".codex-plugin" / "plugin.json"
+        target / "plugins" / "agent-practice-docs" / ".codex-plugin" / "plugin.json"
     )
-    server = json_object(json_object(manifest["mcpServers"])["agentic-docs"])
+    server = json_object(json_object(manifest["mcpServers"])["agent-practice-docs"])
     assert server["args"] == [
         "--python",
         "3.13",
         "--from",
         SEMANTIC_UVX_FROM,
-        "agentic-docs",
+        "agent-practice-docs",
         "mcp",
     ]
 
@@ -138,7 +137,7 @@ def test_default_repo_plugin_uses_the_release_pin(tmp_path: Path) -> None:
     ("ref", "override"),
     [
         ("v0.14.0", None),
-        ("v0.14.0.dev0", "agentic-docs"),
+        ("v0.14.0.dev0", "agent-practice-docs"),
     ],
 )
 def test_repo_plugin_selects_distribution_independently_of_url(
@@ -156,14 +155,16 @@ def test_repo_plugin_selects_distribution_independently_of_url(
         distribution=override,
         cachebuster=None,
     )
-    manifest = load_json_object(target / "plugins" / "agentic-docs" / ".codex-plugin/plugin.json")
-    server = json_object(json_object(manifest["mcpServers"])["agentic-docs"])
+    manifest = load_json_object(
+        target / "plugins" / "agent-practice-docs" / ".codex-plugin/plugin.json"
+    )
+    server = json_object(json_object(manifest["mcpServers"])["agent-practice-docs"])
     assert server["args"] == [
         "--python",
         "3.13",
         "--from",
-        f"agentic-docs[semantic] @ git+{repo_url}@{ref}",
-        "agentic-docs",
+        f"agent-practice-docs[semantic] @ git+{repo_url}@{ref}",
+        "agent-practice-docs",
         "mcp",
     ]
 
@@ -173,7 +174,8 @@ def test_root_claude_marketplace_is_not_repo_root_source() -> None:
 
 
 @pytest.mark.parametrize(
-    ("distribution", "executable", "arguments"), [("agentic-docs", "agentic-docs", ["mcp"])]
+    ("distribution", "executable", "arguments"),
+    [("agent-practice-docs", "agent-practice-docs", ["mcp"])],
 )
 def test_client_mode_plugin_names_installed_entry_point(
     tmp_path: Path, distribution: str, executable: str, arguments: list[str]
@@ -182,12 +184,12 @@ def test_client_mode_plugin_names_installed_entry_point(
 
     Isolated client containers cannot reach the private repo, and no uv process may
     outlive the launch, so the command must be the absolute path to a `uv tool install`ed
-    `agentic-docs mcp` entry point rather than a `uvx` invocation.
+    `agent-practice-docs mcp` entry point rather than a `uvx` invocation.
     """
     tool_bin_dir = tmp_path / "tool-bin"
     tool_bin_dir.mkdir()
     entry_point = tool_bin_dir / executable
-    entry_point.write_text("#!/usr/bin/env sh\necho agentic-docs\n", encoding="utf-8")
+    entry_point.write_text("#!/usr/bin/env sh\necho agent-practice-docs\n", encoding="utf-8")
     entry_point.chmod(0o755)
 
     for host in ("codex", "claude"):
@@ -199,26 +201,26 @@ def test_client_mode_plugin_names_installed_entry_point(
             distribution=distribution,
             target=target,
             local_source=ROOT,
-            repo_url="https://github.com/sengine-team/agentic-docs",
+            repo_url="https://github.com/sengine-team/agent-practice-docs",
             repo_ref=f"v{PLUGIN_VERSION}",
             tool_bin_dir=str(tool_bin_dir),
             cachebuster=None,
         )
         manifest = load_json_object(
-            target / "plugins" / "agentic-docs" / manifest_dir / "plugin.json"
+            target / "plugins" / "agent-practice-docs" / manifest_dir / "plugin.json"
         )
-        server = json_object(json_object(manifest["mcpServers"])["agentic-docs"])
+        server = json_object(json_object(manifest["mcpServers"])["agent-practice-docs"])
         assert server["command"] == str(entry_point)
         assert json_list(server["args"]) == arguments
 
         env = json_object(server["env"])
         assert env == {
-            "AGENTIC_DOCS_EMBED_SOCKET_DIR": "/cache/shared-ai/embed-daemon",
-            "AGENTIC_DOCS_EMBED_SOCKET_ID": "shared-cpu",
-            "AGENTIC_DOCS_EMBED_DEVICE": "cpu",
-            "AGENTIC_DOCS_SEMANTIC_MODE": "daemon",
-            "AGENTIC_DOCS_EMBED_CONNECT_ONLY": "1",
-            "AGENTIC_DOCS_EMBED_CONNECT_WAIT_SEC": "30",
+            "AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR": "/cache/shared-ai/embed-daemon",
+            "AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID": "shared-cpu",
+            "AGENT_PRACTICE_DOCS_EMBED_DEVICE": "cpu",
+            "AGENT_PRACTICE_DOCS_SEMANTIC_MODE": "daemon",
+            "AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY": "1",
+            "AGENT_PRACTICE_DOCS_EMBED_CONNECT_WAIT_SEC": "30",
         }
 
         # No uv process is launched to serve the client-mode MCP server.
@@ -233,7 +235,7 @@ def test_client_mode_plugin_names_installed_entry_point(
 def test_client_mode_gpu_plugin_connects_to_the_gpu_owner(tmp_path: Path, host: str) -> None:
     tool_bin_dir = tmp_path / "tool-bin"
     tool_bin_dir.mkdir()
-    entry_point = tool_bin_dir / "agentic-docs"
+    entry_point = tool_bin_dir / "agent-practice-docs"
     entry_point.write_text("#!/usr/bin/env sh\n", encoding="utf-8")
     entry_point.chmod(0o755)
     target = tmp_path / f"{host}-gpu-client"
@@ -244,18 +246,20 @@ def test_client_mode_gpu_plugin_connects_to_the_gpu_owner(tmp_path: Path, host: 
         mode="client",
         target=target,
         local_source=ROOT,
-        repo_url="https://github.com/sengine-team/agentic-docs",
+        repo_url="https://github.com/sengine-team/agent-practice-docs",
         repo_ref=f"v{PLUGIN_VERSION}",
         tool_bin_dir=str(tool_bin_dir),
         client_device="gpu",
         cachebuster=None,
     )
 
-    manifest = load_json_object(target / "plugins" / "agentic-docs" / manifest_dir / "plugin.json")
-    server = json_object(json_object(manifest["mcpServers"])["agentic-docs"])
+    manifest = load_json_object(
+        target / "plugins" / "agent-practice-docs" / manifest_dir / "plugin.json"
+    )
+    server = json_object(json_object(manifest["mcpServers"])["agent-practice-docs"])
     env = json_object(server["env"])
-    assert env["AGENTIC_DOCS_EMBED_SOCKET_ID"] == "shared-gpu"
-    assert env["AGENTIC_DOCS_EMBED_DEVICE"] == "cuda"
+    assert env["AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID"] == "shared-gpu"
+    assert env["AGENT_PRACTICE_DOCS_EMBED_DEVICE"] == "cuda"
 
 
 @pytest.mark.parametrize(
@@ -270,7 +274,7 @@ def test_client_mode_cli_selects_the_requested_daemon(
 ) -> None:
     tool_bin_dir = tmp_path / "tool-bin"
     tool_bin_dir.mkdir()
-    entry_point = tool_bin_dir / "agentic-docs"
+    entry_point = tool_bin_dir / "agent-practice-docs"
     entry_point.write_text("#!/usr/bin/env sh\n", encoding="utf-8")
     entry_point.chmod(0o755)
     target = tmp_path / f"claude-client-{client_device}"
@@ -296,12 +300,12 @@ def test_client_mode_cli_selects_the_requested_daemon(
     )
 
     manifest = load_json_object(
-        target / "plugins" / "agentic-docs" / ".claude-plugin" / "plugin.json"
+        target / "plugins" / "agent-practice-docs" / ".claude-plugin" / "plugin.json"
     )
-    server = json_object(json_object(manifest["mcpServers"])["agentic-docs"])
+    server = json_object(json_object(manifest["mcpServers"])["agent-practice-docs"])
     env = json_object(server["env"])
-    assert env["AGENTIC_DOCS_EMBED_SOCKET_ID"] == socket_id
-    assert env["AGENTIC_DOCS_EMBED_DEVICE"] == device
+    assert env["AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID"] == socket_id
+    assert env["AGENT_PRACTICE_DOCS_EMBED_DEVICE"] == device
 
 
 def test_client_mode_rejects_unknown_device_before_replacing_target(tmp_path: Path) -> None:
@@ -316,7 +320,7 @@ def test_client_mode_rejects_unknown_device_before_replacing_target(tmp_path: Pa
             mode="client",
             target=target,
             local_source=ROOT,
-            repo_url="https://github.com/sengine-team/agentic-docs",
+            repo_url="https://github.com/sengine-team/agent-practice-docs",
             repo_ref=f"v{PLUGIN_VERSION}",
             client_device="accelerator",
             cachebuster=None,
@@ -331,13 +335,15 @@ def test_client_mode_missing_entry_point_names_the_path_and_install_command(
     empty_bin_dir = tmp_path / "empty-tool-bin"
     empty_bin_dir.mkdir()
 
-    with pytest.raises(ValueError, match=re.escape(str(empty_bin_dir / "agentic-docs"))) as excinfo:
+    with pytest.raises(
+        ValueError, match=re.escape(str(empty_bin_dir / "agent-practice-docs"))
+    ) as excinfo:
         build_plugin.build_plugin(
             host="claude",
             mode="client",
             target=tmp_path / "claude-client",
             local_source=ROOT,
-            repo_url="https://github.com/sengine-team/agentic-docs",
+            repo_url="https://github.com/sengine-team/agent-practice-docs",
             repo_ref=f"v{PLUGIN_VERSION}",
             tool_bin_dir=str(empty_bin_dir),
             cachebuster=None,
@@ -351,13 +357,15 @@ def test_local_mode_missing_entry_point_names_the_path_and_install_command(
     empty_bin_dir = tmp_path / "empty-local-bin"
     empty_bin_dir.mkdir()
 
-    with pytest.raises(ValueError, match=re.escape(str(empty_bin_dir / "agentic-docs"))) as excinfo:
+    with pytest.raises(
+        ValueError, match=re.escape(str(empty_bin_dir / "agent-practice-docs"))
+    ) as excinfo:
         build_plugin.build_plugin(
             host="claude",
             mode="local",
             target=tmp_path / "claude-local",
             local_source=ROOT,
-            repo_url="https://github.com/sengine-team/agentic-docs",
+            repo_url="https://github.com/sengine-team/agent-practice-docs",
             repo_ref="v0.2.3",
             local_bin_dir=str(empty_bin_dir),
             cachebuster=None,
@@ -372,7 +380,9 @@ def test_client_and_local_manifests_never_name_uv_or_uvx(tmp_path: Path, mode: s
     if mode == "client":
         client_tool_bin_dir = tmp_path / "tool-bin"
         client_tool_bin_dir.mkdir()
-        (client_tool_bin_dir / "agentic-docs").write_text("#!/usr/bin/env sh\n", encoding="utf-8")
+        (client_tool_bin_dir / "agent-practice-docs").write_text(
+            "#!/usr/bin/env sh\n", encoding="utf-8"
+        )
         tool_bin_dir = str(client_tool_bin_dir)
 
     target = tmp_path / f"claude-{mode}"
@@ -381,15 +391,15 @@ def test_client_and_local_manifests_never_name_uv_or_uvx(tmp_path: Path, mode: s
         mode=mode,
         target=target,
         local_source=ROOT,
-        repo_url="https://github.com/sengine-team/agentic-docs",
+        repo_url="https://github.com/sengine-team/agent-practice-docs",
         repo_ref=f"v{PLUGIN_VERSION}",
         tool_bin_dir=tool_bin_dir,
         cachebuster=None,
     )
     manifest = load_json_object(
-        target / "plugins" / "agentic-docs" / ".claude-plugin" / "plugin.json"
+        target / "plugins" / "agent-practice-docs" / ".claude-plugin" / "plugin.json"
     )
-    server = json_object(json_object(manifest["mcpServers"])["agentic-docs"])
+    server = json_object(json_object(manifest["mcpServers"])["agent-practice-docs"])
     assert server["command"] not in {"uv", "uvx"}
     assert Path(json_string(server["command"])).is_absolute()
     assert json_list(server["args"]) == ["mcp"]
@@ -404,11 +414,11 @@ def test_plugin_includes_process_docs_referenced_by_skills(tmp_path: Path, mode:
             mode=mode,
             target=target,
             local_source=ROOT,
-            repo_url="https://github.com/sengine-team/agentic-docs",
+            repo_url="https://github.com/sengine-team/agent-practice-docs",
             repo_ref="v0.2.3",
             cachebuster=None,
         )
-        plugin_root = target / "plugins" / "agentic-docs"
+        plugin_root = target / "plugins" / "agent-practice-docs"
 
         references = _skill_process_references(plugin_root)
         assert references, f"{host} plugin has no process doc references"
@@ -436,7 +446,7 @@ def test_plugin_includes_process_docs_referenced_by_skills(tmp_path: Path, mode:
 
 
 @pytest.mark.parametrize("mode", ["local", "repo"])
-def test_plugin_copies_using_agentic_docs_deferred_discovery_contract(
+def test_plugin_copies_using_agent_practice_docs_deferred_discovery_contract(
     tmp_path: Path, mode: str
 ) -> None:
     """Contract: docs/architecture/mcp-cli-parity.md (deferred tool discovery).
@@ -451,11 +461,11 @@ def test_plugin_copies_using_agentic_docs_deferred_discovery_contract(
             mode=mode,
             target=target,
             local_source=ROOT,
-            repo_url="https://github.com/sengine-team/agentic-docs",
+            repo_url="https://github.com/sengine-team/agent-practice-docs",
             repo_ref="v0.2.3",
             cachebuster=None,
         )
-        plugin_root = target / "plugins" / "agentic-docs"
+        plugin_root = target / "plugins" / "agent-practice-docs"
         raw = (plugin_root / ENTRYPOINT_SKILL).read_text(encoding="utf-8").lower()
         text = " ".join(raw.split())
 
@@ -465,7 +475,7 @@ def test_plugin_copies_using_agentic_docs_deferred_discovery_contract(
         assert "not evidence" in text
         assert "already visible, call them directly" in text
         assert "search the host's deferred tool catalog" in text
-        assert "fall back to the `agentic-docs` cli only when discovery" in text
+        assert "fall back to the `agent-practice-docs` cli only when discovery" in text
         assert "reach for this section only after step 2 of the discovery gate" in text
 
         # Discovery names a capability, not one tool: the Codex execution
@@ -490,7 +500,7 @@ def test_validate_skill_payload_rejects_missing_process_docs(tmp_path: Path) -> 
         capture_output=True,
         text=True,
     )
-    plugin_root = plugin_root / "plugins" / "agentic-docs"
+    plugin_root = plugin_root / "plugins" / "agent-practice-docs"
 
     errors: list[str] = []
     validate_plugin_artifacts.validate_skill_payload(plugin_root, errors)
@@ -520,7 +530,10 @@ def test_validate_skill_payload_requires_new_public_skills_and_rejects_spec_reti
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("# Skill\n", encoding="utf-8")
 
-    assert "skills/using-agentic-docs/SKILL.md" in validate_plugin_artifacts.REQUIRED_SKILL_FILES
+    assert (
+        "skills/using-agent-practice-docs/SKILL.md"
+        in validate_plugin_artifacts.REQUIRED_SKILL_FILES
+    )
     assert "skills/doc-cleanup/SKILL.md" in validate_plugin_artifacts.REQUIRED_SKILL_FILES
     assert "skills/doc-retirer/SKILL.md" in validate_plugin_artifacts.REQUIRED_SKILL_FILES
     assert "skills/spec-retirer/SKILL.md" not in validate_plugin_artifacts.REQUIRED_SKILL_FILES
@@ -568,7 +581,7 @@ def test_process_doc_reference_extraction_accepts_markdown_links(tmp_path: Path)
 def test_plugin_bundles_license_and_notice(tmp_path: Path, host: str) -> None:
     target = tmp_path / host
     assert build_plugin.main(["--host", host, "--mode", "local", "--target", str(target)]) == 0
-    plugin_root = target / "plugins" / "agentic-docs"
+    plugin_root = target / "plugins" / "agent-practice-docs"
     manifest = load_json_object(plugin_root / f".{host}-plugin" / "plugin.json")
 
     assert manifest["license"] == "Apache-2.0"
@@ -585,11 +598,11 @@ def test_plugin_bundles_completion_gate_hook(tmp_path: Path, mode: str) -> None:
             mode=mode,
             target=target,
             local_source=ROOT,
-            repo_url="https://github.com/sengine-team/agentic-docs",
+            repo_url="https://github.com/sengine-team/agent-practice-docs",
             repo_ref="v0.2.3",
             cachebuster=None,
         )
-        plugin_root = target / "plugins" / "agentic-docs"
+        plugin_root = target / "plugins" / "agent-practice-docs"
 
         assert (plugin_root / "hooks" / "hooks.json").is_file(), (
             f"{host}/{mode} plugin missing hooks/hooks.json"
@@ -609,17 +622,19 @@ def test_codex_completion_gate_hook_command_runs_from_session_cwd(
         mode=mode,
         target=target,
         local_source=ROOT,
-        repo_url="https://github.com/sengine-team/agentic-docs",
+        repo_url="https://github.com/sengine-team/agent-practice-docs",
         repo_ref="v0.2.3",
         cachebuster=None,
     )
     hooks = json.loads(
-        (target / "plugins" / "agentic-docs" / "hooks" / "hooks.json").read_text(encoding="utf-8")
+        (target / "plugins" / "agent-practice-docs" / "hooks" / "hooks.json").read_text(
+            encoding="utf-8"
+        )
     )
     session_repo = tmp_path / "session-repo"
     session_repo.mkdir()
 
-    plugin_root = target / "plugins" / "agentic-docs"
+    plugin_root = target / "plugins" / "agent-practice-docs"
 
     for event in ("SessionStart", "Stop"):
         hook = hooks["hooks"][event][0]["hooks"][0]
@@ -659,12 +674,14 @@ def test_codex_hook_command_carries_no_build_time_absolute_path(tmp_path: Path, 
         mode=mode,
         target=target,
         local_source=ROOT,
-        repo_url="https://github.com/sengine-team/agentic-docs",
+        repo_url="https://github.com/sengine-team/agent-practice-docs",
         repo_ref="v0.2.3",
         cachebuster=None,
     )
     hooks = json.loads(
-        (target / "plugins" / "agentic-docs" / "hooks" / "hooks.json").read_text(encoding="utf-8")
+        (target / "plugins" / "agent-practice-docs" / "hooks" / "hooks.json").read_text(
+            encoding="utf-8"
+        )
     )
     for event in ("SessionStart", "Stop"):
         command = hooks["hooks"][event][0]["hooks"][0]["command"]
@@ -684,7 +701,7 @@ def test_codex_hook_still_runs_after_the_plugin_tree_moves(tmp_path: Path) -> No
         mode="local",
         target=target,
         local_source=ROOT,
-        repo_url="https://github.com/sengine-team/agentic-docs",
+        repo_url="https://github.com/sengine-team/agent-practice-docs",
         repo_ref="v0.2.3",
         cachebuster=None,
     )
@@ -694,7 +711,9 @@ def test_codex_hook_still_runs_after_the_plugin_tree_moves(tmp_path: Path) -> No
     session_repo.mkdir()
 
     stop_hook = json.loads(
-        (moved / "plugins" / "agentic-docs" / "hooks" / "hooks.json").read_text(encoding="utf-8")
+        (moved / "plugins" / "agent-practice-docs" / "hooks" / "hooks.json").read_text(
+            encoding="utf-8"
+        )
     )["hooks"]["Stop"][0]["hooks"][0]
     result = subprocess.run(
         stop_hook["command"],
@@ -704,17 +723,19 @@ def test_codex_hook_still_runs_after_the_plugin_tree_moves(tmp_path: Path) -> No
         capture_output=True,
         shell=True,
         check=False,
-        env={**os.environ, "CLAUDE_PLUGIN_ROOT": str(moved / "plugins" / "agentic-docs")},
+        env={**os.environ, "CLAUDE_PLUGIN_ROOT": str(moved / "plugins" / "agent-practice-docs")},
     )
     assert result.returncode == 0, result.stderr
 
 
-def test_build_plugin_runs_without_the_agentic_docs_package_installed(tmp_path: Path) -> None:
+def test_build_plugin_runs_without_the_agent_practice_docs_package_installed(
+    tmp_path: Path,
+) -> None:
     """The script that builds the distribution must not need it already installed.
 
     The checkout's .venv sits inside the repo and is shared across the same two
-    mount paths, and agentic-docs is installed into it as an editable pointing at the
-    host path. Inside a container that path does not exist, so `import agentic_docs`
+    mount paths, and agent-practice-docs is installed into it as an editable pointing at the
+    host path. Inside a container that path does not exist, so `import agent_practice_docs`
     fails and the plugin install dies with ModuleNotFoundError before it builds
     anything. Nothing in the builder needs the package at runtime.
     """
@@ -723,8 +744,8 @@ def test_build_plugin_runs_without_the_agentic_docs_package_installed(tmp_path: 
     program = "\n".join(
         [
             "import runpy, sys",
-            "sys.modules['agentic-docs'] = None",
-            "sys.modules['agentic_docs.type_defs'] = None",
+            "sys.modules['agent-practice-docs'] = None",
+            "sys.modules['agent_practice_docs.type_defs'] = None",
             "sys.argv = ['build_plugin.py', '--host', 'codex', '--mode', 'local',"
             f" '--target', {str(target)!r}, '--local-source', {str(ROOT)!r}]",
             f"runpy.run_path({str(script)!r}, run_name='__main__')",
@@ -737,7 +758,7 @@ def test_build_plugin_runs_without_the_agentic_docs_package_installed(tmp_path: 
         check=False,
     )
     assert result.returncode == 0, result.stderr
-    assert (target / "plugins" / "agentic-docs" / "hooks" / "hooks.json").is_file()
+    assert (target / "plugins" / "agent-practice-docs" / "hooks" / "hooks.json").is_file()
 
 
 def _skill_process_references(plugin_root: Path) -> set[str]:

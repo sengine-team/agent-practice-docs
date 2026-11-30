@@ -18,7 +18,7 @@ Level: I1
 - **Audience:** how-to
 - **Read when:** changing a public name, splitting a charter or consolidating CLI and MCP behavior.
 - **Search terms:** Agentic Docs, distribution rename, compatibility, Sprawl, benchmarks, churn
-- **Relates to:** [name decision](../decisions/2026-11-29-general-agentic-docs-name.md), [proposed charters](../decisions/2026-11-29-benchmark-charters.md), [engine map](../architecture/agentic-docs-engine.md).
+- **Relates to:** [name decision](../decisions/2026-11-29-general-agentic-docs-name.md), [proposed charters](../decisions/2026-11-29-benchmark-charters.md), [engine map](../architecture/agent-practice-docs-engine.md).
 
 ## Goal
 

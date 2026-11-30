@@ -1,6 +1,6 @@
 ---
 Status: active
-Owner: agentic-docs
+Owner: agent-practice-docs
 Created: 2026-10-16
 Last verified: 2026-10-16
 Kind: spec
@@ -22,11 +22,11 @@ Disposition: Reviewed V1 build accepted; implementation and consumer acceptance 
 - **Read when:** implementing scoped memory recall or promotion into governed documents.
 - **Search terms:** memory V1, profile, repo identity, Claude Markdown, Codex Markdown, wakeup, evidence, promotion.
 - **Relates to:** [memory research](../research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md), [remaining roadmap](../plans/2026-10-16-roadmap-completion.md).
-- **Evidence:** `src/agentic_docs/chunk.py`, `src/agentic_docs/embed.py`, `src/agentic_docs/embed_daemon.py`, `src/agentic_docs/backend.py`, `src/agentic_docs/hybrid.py`, `src/agentic_docs/doc_retire.py`.
+- **Evidence:** `src/agent_practice_docs/chunk.py`, `src/agent_practice_docs/embed.py`, `src/agent_practice_docs/embed_daemon.py`, `src/agent_practice_docs/backend.py`, `src/agent_practice_docs/hybrid.py`, `src/agent_practice_docs/doc_retire.py`.
 
 ## Problem
 
-Agentic Docs cannot yet retrieve existing agent memory through a bounded, cited interface. Mixing raw memory with governed documents would let unverified recollections appear as current architecture or instructions. The research leaves profile identity, repo identity, import formats and promotion evidence unresolved.
+Agent Practice Docs cannot yet retrieve existing agent memory through a bounded, cited interface. Mixing raw memory with governed documents would let unverified recollections appear as current architecture or instructions. The research leaves profile identity, repo identity, import formats and promotion evidence unresolved.
 
 This design resolves those questions for implementation review. It does not authorize automatic capture or make imported memory authoritative.
 
@@ -50,17 +50,17 @@ This design resolves those questions for implementation review. It does not auth
 
 ### Explicit profiles and configured sources
 
-The caller selects a profile through a CLI/MCP argument or `AGENTIC_DOCS_MEMORY_PROFILE`. An explicit argument wins. Missing selection fails with configuration guidance; the operating-system username is never an implicit profile. Profile names use lowercase letters, digits and hyphens, with a maximum of 64 characters. Reject separators, dot segments and empty names.
+The caller selects a profile through a CLI/MCP argument or `AGENT_PRACTICE_DOCS_MEMORY_PROFILE`. An explicit argument wins. Missing selection fails with configuration guidance; the operating-system username is never an implicit profile. Profile names use lowercase letters, digits and hyphens, with a maximum of 64 characters. Reject separators, dot segments and empty names.
 
-Load profiles from a private configuration file under the user's configuration directory. `AGENTIC_DOCS_MEMORY_CONFIG` can select another file. Each profile declares source records with a unique source ID, `source_kind` (`claude-markdown`, `codex-markdown` or `markdown`), `scope` (`user` or `repo`), an absolute source root and, for repo sources, an exact repo ID. Configuration does not search home directories or infer agent-private locations.
+Load profiles from a private configuration file under the user's configuration directory. `AGENT_PRACTICE_DOCS_MEMORY_CONFIG` can select another file. Each profile declares source records with a unique source ID, `source_kind` (`claude-markdown`, `codex-markdown` or `markdown`), `scope` (`user` or `repo`), an absolute source root and, for repo sources, an exact repo ID. Configuration does not search home directories or infer agent-private locations.
 
-The default file is `$XDG_CONFIG_HOME/agentic-docs/memory.toml`, falling back to the platform user-config directory when that variable is absent. A command-level `--memory-config` overrides `AGENTIC_DOCS_MEMORY_CONFIG`, which overrides the default. Load exactly one file; never merge profiles across files.
+The default file is `$XDG_CONFIG_HOME/agent-practice-docs/memory.toml`, falling back to the platform user-config directory when that variable is absent. A command-level `--memory-config` overrides `AGENT_PRACTICE_DOCS_MEMORY_CONFIG`, which overrides the default. Load exactly one file; never merge profiles across files.
 
 Its TOML schema has `schema_version = 1`, optional absolute `state_root`, and `[profiles.<name>]` tables containing `sources` arrays. Each source has exactly `id`, `source_kind`, `scope`, `root` and optional `repo_id`; `repo_id` is required only for repo scope. IDs follow the profile-name grammar. Reject duplicate IDs, unknown fields, relative paths and unsupported schema versions.
 
 Both default and override files must be regular, non-symlink files owned by the effective user, with mode `0600` and no hard-link aliases. Their ancestor directories must not be writable by another user; validate each component without following symlinks. An override does not weaken these rules.
 
-Repo configuration remains the existing `agentic-docs.toml`: its optional `[memory]` table accepts only nonempty `repo_id` and `project_marker` strings, each at most 256 characters without control characters. It cannot select a profile, add a source root or override private state storage. Read it through the existing repo-resolution boundary, reject a symlinked config file, and fingerprint its bytes in every promotion plan. Profile selection is argument, then environment, then a missing-profile error; no config file supplies a default profile.
+Repo configuration remains the existing `agent-practice-docs.toml`: its optional `[memory]` table accepts only nonempty `repo_id` and `project_marker` strings, each at most 256 characters without control characters. It cannot select a profile, add a source root or override private state storage. Read it through the existing repo-resolution boundary, reject a symlinked config file, and fingerprint its bytes in every promotion plan. Profile selection is argument, then environment, then a missing-profile error; no config file supplies a default profile.
 
 The source adapters accept UTF-8 Markdown with optional YAML frontmatter. Preserve the complete original body. Claude-specific metadata such as name, description, type and nested metadata is descriptive only. Codex Markdown is imported as an explicitly configured external source; V1 does not assume a stable generated-memory schema or read its databases. Unknown metadata is retained as data and never executed. Unsupported encodings or malformed frontmatter produce file-level diagnostics.
 
@@ -70,7 +70,7 @@ Set a 1 MiB per-file and 100 MiB per-reindex source-byte limit. Report each excl
 
 ### Stable repository identity
 
-An explicit `[memory].repo_id` in `agentic-docs.toml` overrides identity derivation. Otherwise hash the canonical origin remote plus an optional explicit project marker. Normalize equivalent SSH and HTTPS host/repository spellings, remove credentials and the terminal `.git`, and preserve repository path case. Never persist raw credential-bearing URLs.
+An explicit `[memory].repo_id` in `agent-practice-docs.toml` overrides identity derivation. Otherwise hash the canonical origin remote plus an optional explicit project marker. Normalize equivalent SSH and HTTPS host/repository spellings, remove credentials and the terminal `.git`, and preserve repository path case. Never persist raw credential-bearing URLs.
 
 For repositories with no origin, hash the resolved Git common-directory path. This shares identity across local worktrees but does not promise identity across container path changes. Status must label this fallback as path-dependent and explain the explicit override. Origin changes and private forks create different identities unless the owner configures a shared override. Do not merge namespaces based on matching basenames.
 
@@ -78,7 +78,7 @@ Repo sources must declare the resulting ID exactly. Reject a repo-scoped operati
 
 ### Private storage and provenance
 
-Store rebuildable indexes under the platform user-state directory at `agentic-docs/memory/<profile>/index.sqlite`, with a configurable state-root override. New directories are owner-only and include `.nobackup`; database files are owner-readable and owner-writable only. Reject unsafe profile paths, symlinked state components and unsafe existing permissions rather than silently using a shared store. Source Markdown and profile configuration remain backed-up inputs.
+Store rebuildable indexes under the platform user-state directory at `agent-practice-docs/memory/<profile>/index.sqlite`, with a configurable state-root override. New directories are owner-only and include `.nobackup`; database files are owner-readable and owner-writable only. Reject unsafe profile paths, symlinked state components and unsafe existing permissions rather than silently using a shared store. Source Markdown and profile configuration remain backed-up inputs.
 
 Use separate `memory_entries`, `memory_fts`, `memory_chunk_meta`, `memory_chunks_vec`, `memory_vec_meta` and `memory_promotions` tables. Existing document tables and graph nodes are unchanged. Share helper implementations for chunking, FTS scoring, vector operations and embedding transport; do not copy a second embedding lifecycle into memory code.
 
@@ -120,7 +120,7 @@ Return at most eight entries and 6,000 total characters, including citations and
 
 ### CLI and MCP contracts
 
-Expose `agentic-docs memory status`, `reindex`, `search`, `show` and `wakeup`, plus `agentic-docs memory promote plan` and `apply`. Each has JSON output and the shared profile/repo-scope resolution. Expose explicit MCP tools `agentic_docs_memory_status`, `agentic_docs_memory_reindex`, `agentic_docs_memory_search`, `agentic_docs_memory_show`, `agentic_docs_memory_wakeup`, `agentic_docs_memory_promote_plan` and `agentic_docs_memory_promote_apply`. Do not fold these into unrelated existing tools.
+Expose `agent-practice-docs memory status`, `reindex`, `search`, `show` and `wakeup`, plus `agent-practice-docs memory promote plan` and `apply`. Each has JSON output and the shared profile/repo-scope resolution. Expose explicit MCP tools `agent_practice_docs_memory_status`, `agent_practice_docs_memory_reindex`, `agent_practice_docs_memory_search`, `agent_practice_docs_memory_show`, `agent_practice_docs_memory_wakeup`, `agent_practice_docs_memory_promote_plan` and `agent_practice_docs_memory_promote_apply`. Do not fold these into unrelated existing tools.
 
 Memory configuration is opt-in. Without it, existing document commands behave exactly as before. Memory commands explain missing configuration without searching default agent stores. Installed host sandboxes and container mounts need a separate, reviewed deployment change before they can access external sources; source completion alone does not prove installed memory support.
 
@@ -172,17 +172,17 @@ including its metadata and prose, so any change after planning invalidates apply
 
 Apply requires the saved plan and explicit confirmation of its exact digest. Re-read and hash all inputs, compare the current memory content and scope, and reject changed or missing evidence. Resolve the destination and linked-document paths inside the repo again. Reject absolute paths, traversal, symlinks, existing destinations, unsupported statuses, conflicting metadata and attempts to write instruction files or source memory.
 
-Serialize promotion by the physical worktree's `.agentic-docs/memory-promotion.lock`. Before acquiring the selected profile's write lock, recover every unfinished operation referenced by that worktree's locator directory, regardless of the new caller's selected profile or config path. Acquire each recorded original profile's lock separately while recovering its journal, then release it before the next recovery. Finally acquire the selected profile lock for the new operation. Always acquire the worktree lock before any profile lock; never hold two profile locks. Each acquisition has a five-second budget. A profile-only reindex never acquires a repo lock. The repo lock coordinates promotion operations, while existing document-index transactions still coordinate ordinary index writers. Do not restore an old database snapshot over concurrent document changes.
+Serialize promotion by the physical worktree's `.agent-practice-docs/memory-promotion.lock`. Before acquiring the selected profile's write lock, recover every unfinished operation referenced by that worktree's locator directory, regardless of the new caller's selected profile or config path. Acquire each recorded original profile's lock separately while recovering its journal, then release it before the next recovery. Finally acquire the selected profile lock for the new operation. Always acquire the worktree lock before any profile lock; never hold two profile locks. Each acquisition has a five-second budget. A profile-only reindex never acquires a repo lock. The repo lock coordinates promotion operations, while existing document-index transactions still coordinate ordinary index writers. Do not restore an old database snapshot over concurrent document changes.
 
 Store a versioned journal at `promotion-journal/<operation-id>.json` under the private profile state directory. Set `schema_version: 1`; a missing or unsupported version blocks recovery as `recovery_required`. Record the operation ID, plan digest, profile/namespace, physical repo path and repo ID, destination, output hash, source/evidence/approval hashes, staged-file device/inode, phase, check result, receipt ID, and recovery error. Write each journal update to a new temporary file, `fsync` the file, atomically replace the journal, and `fsync` the parent directory. Private journal and staging directories use mode `0700`; journal files use `0600`. SQLite commits use full synchronous durability for promotion metadata.
 
-Discover journals through `.agentic-docs/memory-promotion-state/locators/<operation-id>.json`, protected by the worktree lock. Locator directories use mode `0700` and files `0600`; validate owner, regular-file identity and non-symlink components.
+Discover journals through `.agent-practice-docs/memory-promotion-state/locators/<operation-id>.json`, protected by the worktree lock. Locator directories use mode `0700` and files `0600`; validate owner, regular-file identity and non-symlink components.
 
 Each locator binds the operation ID to the original profile, private journal path, profile-lock path and private database path. Persist and `fsync` the locator before preparing the staged file or publishing the destination. Every apply scans this directory, including calls made with a different profile, config file or state-root override. Read original journal/receipt metadata only for recovery; do not return another namespace's memory body. A missing, unsafe or inconsistent locator target is `recovery_required` and blocks publication rather than being ignored. Retain terminal locators with their journal/receipt outcome. A crash between locator creation and journal preparation therefore blocks safely until its missing journal is explicitly reconciled; it cannot be mistaken for a completed operation.
 
 Apply follows this durable sequence:
 
-1. Acquire the worktree lock, recover all referenced unfinished operations, acquire the selected profile lock, and revalidate every plan input. Persist the locator. Write the full proposed body to a new private staging file under the destination parent's `.agentic-docs-memory-promotion-staging/` directory. Before creating or reusing that directory, validate its directory entry and parent components without following symlinks. An existing staging path must be a directory owned by the caller with mode `0700`; reject unsafe paths. Use a non-Markdown filename so governed discovery never indexes the staging file. Before publication, verify that the staging file and destination parent have the same device. `fsync` the staging file, record its device/inode and hash, and persist journal phase `prepared`.
+1. Acquire the worktree lock, recover all referenced unfinished operations, acquire the selected profile lock, and revalidate every plan input. Persist the locator. Write the full proposed body to a new private staging file under the destination parent's `.agent-practice-docs-memory-promotion-staging/` directory. Before creating or reusing that directory, validate its directory entry and parent components without following symlinks. An existing staging path must be a directory owned by the caller with mode `0700`; reject unsafe paths. Use a non-Markdown filename so governed discovery never indexes the staging file. Before publication, verify that the staging file and destination parent have the same device. `fsync` the staging file, record its device/inode and hash, and persist journal phase `prepared`.
 2. Create the destination with a no-replace hard link to that staged inode, then `fsync` the destination directory. This is an exclusive publication of an already complete file. Revalidate parent-directory identity immediately around publication. Persist phase `file_created`. Keep the staging link until a terminal outcome.
 3. Reindex governed documents lexically and run strict integrity checks. Any new dangling reference or strict error fails apply. This path does not build semantic vectors. Persist phase `checked` with the check result, then recheck source, evidence, approval and output hashes before committing metadata.
 4. Insert the unique plan-digest receipt and reverse promotion metadata in one private-database transaction. After its durable commit, persist journal phase `committed`. Remove the staging link, `fsync` its directory and return the receipt.

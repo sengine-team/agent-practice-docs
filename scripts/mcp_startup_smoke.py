@@ -16,12 +16,12 @@ from mcp import ClientSession
 from mcp.client.stdio import StdioServerParameters, stdio_client
 
 EXPECTED_TOOLS = {
-    "agentic_docs_search",
-    "agentic_docs_neighbors",
-    "agentic_docs_show",
-    "agentic_docs_check",
-    "agentic_docs_reindex",
-    "agentic_docs_status",
+    "agent_practice_docs_search",
+    "agent_practice_docs_neighbors",
+    "agent_practice_docs_show",
+    "agent_practice_docs_check",
+    "agent_practice_docs_reindex",
+    "agent_practice_docs_status",
 }
 FIXTURE_QUERY = "unique boundary smoke token"
 FIXTURE_DOC = "docs/a.md"
@@ -71,7 +71,7 @@ def main() -> int:
             args.timeout_sec if args.timeout_sec is not None else mcp_command.tool_timeout_sec
         )
         if fixture_repo:
-            with tempfile.TemporaryDirectory(prefix="agentic-docs-smoke-") as tmp:
+            with tempfile.TemporaryDirectory(prefix="agent-practice-docs-smoke-") as tmp:
                 cwd = _create_fixture_repo(Path(tmp))
                 anyio.run(
                     _smoke,
@@ -117,11 +117,13 @@ def main() -> int:
 
 
 def _parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Smoke-test a generated agentic-docs MCP command.")
+    parser = argparse.ArgumentParser(
+        description="Smoke-test a generated agent-practice-docs MCP command."
+    )
     parser.add_argument(
         "--manifest",
         type=Path,
-        default=Path("dist/codex-local/plugins/agentic-docs/.codex-plugin/plugin.json"),
+        default=Path("dist/codex-local/plugins/agent-practice-docs/.codex-plugin/plugin.json"),
         help="Generated plugin manifest containing the MCP command.",
     )
     parser.add_argument(
@@ -166,7 +168,7 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--disable-semantic",
         action="store_true",
-        help="Set AGENTIC_DOCS_DISABLE_SEMANTIC=1 for deterministic lexical-only smoke tests.",
+        help="Set AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC=1 for deterministic lexical-only smoke tests.",
     )
     parser.add_argument(
         "--expect-backend",
@@ -190,22 +192,24 @@ def load_mcp_command(manifest_path: Path) -> McpCommand:
     raw_data: object = json.loads(manifest_path.read_text(encoding="utf-8"))
     data = _json_object(raw_data, str(manifest_path))
     mcp_servers = _json_object(data.get("mcpServers"), f"{manifest_path} mcpServers")
-    server = _json_object(mcp_servers.get("agentic-docs"), f"{manifest_path} agentic-docs server")
+    server = _json_object(
+        mcp_servers.get("agent-practice-docs"), f"{manifest_path} agent-practice-docs server"
+    )
     command = server.get("command")
     if not isinstance(command, str):
-        raise TypeError(f"{manifest_path} agentic-docs command must be a string")
+        raise TypeError(f"{manifest_path} agent-practice-docs command must be a string")
     raw_args = server.get("args")
     if not isinstance(raw_args, list):
-        raise TypeError(f"{manifest_path} agentic-docs args must be a string list")
+        raise TypeError(f"{manifest_path} agent-practice-docs args must be a string list")
     raw_arg_items = cast(list[object], raw_args)
     if not all(isinstance(item, str) for item in raw_arg_items):
-        raise TypeError(f"{manifest_path} agentic-docs args must be a string list")
+        raise TypeError(f"{manifest_path} agent-practice-docs args must be a string list")
     startup_timeout = server.get("startup_timeout_sec")
     if not isinstance(startup_timeout, int | float):
-        raise TypeError(f"{manifest_path} agentic-docs startup_timeout_sec must be numeric")
+        raise TypeError(f"{manifest_path} agent-practice-docs startup_timeout_sec must be numeric")
     tool_timeout = server.get("tool_timeout_sec")
     if not isinstance(tool_timeout, int | float):
-        raise TypeError(f"{manifest_path} agentic-docs tool_timeout_sec must be numeric")
+        raise TypeError(f"{manifest_path} agent-practice-docs tool_timeout_sec must be numeric")
     env = _load_env(server.get("env", {}), manifest_path)
     return McpCommand(
         command=command,
@@ -221,12 +225,12 @@ def _load_env(raw_env: object, manifest_path: Path) -> dict[str, str]:
     if not raw_env:
         return {}
     if not isinstance(raw_env, dict):
-        raise TypeError(f"{manifest_path} agentic-docs env must be a JSON object")
+        raise TypeError(f"{manifest_path} agent-practice-docs env must be a JSON object")
     raw_items = cast(dict[object, object], raw_env)
     env: dict[str, str] = {}
     for key, value in raw_items.items():
         if not isinstance(key, str) or not isinstance(value, str):
-            raise TypeError(f"{manifest_path} agentic-docs env must be a string→string map")
+            raise TypeError(f"{manifest_path} agent-practice-docs env must be a string→string map")
         env[key] = value
     return env
 
@@ -251,7 +255,7 @@ def merge_env(manifest_env: dict[str, str], disable_semantic: bool) -> dict[str,
     env = dict(os.environ)
     env.update(manifest_env)
     if disable_semantic:
-        env["AGENTIC_DOCS_DISABLE_SEMANTIC"] = "1"
+        env["AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC"] = "1"
     return env
 
 
@@ -299,14 +303,14 @@ async def _smoke(
         if find_query is not None:
             with anyio.fail_after(tool_timeout_sec):
                 find_result = await session.call_tool(
-                    "agentic_docs_search", find_docs_tool_args(find_query, 5, repo)
+                    "agent_practice_docs_search", find_docs_tool_args(find_query, 5, repo)
                 )
             assert_find_hits(find_result.model_dump(), expected_paths)
 
         if expected_backend is not None:
             with anyio.fail_after(tool_timeout_sec):
                 status_result = await session.call_tool(
-                    "agentic_docs_status", status_tool_args(repo)
+                    "agent_practice_docs_status", status_tool_args(repo)
                 )
             status_payload = status_result.model_dump()
             backend, embeddings_available = status_backend(status_payload)
@@ -333,7 +337,7 @@ def _create_fixture_repo(root: Path) -> Path:
     docs = root / "docs"
     docs.mkdir(parents=True)
     (docs / "a.md").write_text(f"# Boundary Smoke\n\n{FIXTURE_QUERY}\n", encoding="utf-8")
-    (root / "agentic-docs.toml").write_text(
+    (root / "agent-practice-docs.toml").write_text(
         'roots = ["docs"]\nmode = "filesystem"\n', encoding="utf-8"
     )
     subprocess.run(["git", "init"], cwd=root, check=True, capture_output=True)

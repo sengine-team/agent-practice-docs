@@ -1,6 +1,6 @@
 ---
 Status: active
-Owner: agentic-docs
+Owner: agent-practice-docs
 Created: 2026-06-30
 Last verified: 2026-10-16
 Kind: architecture
@@ -15,16 +15,16 @@ Level: C1
 - **Status:** active
 - **Level:** C1
 - **Last verified:** 2026-10-16
-- **Read when:** you need what agentic-docs indexes, how build-consumption markdown
+- **Read when:** you need what agent-practice-docs indexes, how build-consumption markdown
   opts out, how non-markdown reference edges are resolved, and the MCP read
   boundary.
 - **Search terms:** discovery, roots, include globs, git mode, exclude,
-  agentic-docs ignore, refers_to edges, non-md scanner, path-escape safety.
+  agent-practice-docs ignore, refers_to edges, non-md scanner, path-escape safety.
 
-Part of the [agentic-docs engine architecture](agentic-docs-engine.md); see the overview
+Part of the [agent-practice-docs engine architecture](agent-practice-docs-engine.md); see the overview
 for the subsystem map.
 
-- **What is indexed.** Discovery (`src/agentic_docs/discover.py`) selects files using the configured `roots`/`include` filters under the `git`/`fs` mode set in `agentic-docs.toml`. The default convention is `agent-index`, and `freshness_days` drives staleness. Git mode includes unignored untracked files when `index_untracked` is true, its default. When that setting is false, authored files must be staged before discovery includes them.
+- **What is indexed.** Discovery (`src/agent_practice_docs/discover.py`) selects files using the configured `roots`/`include` filters under the `git`/`fs` mode set in `agent-practice-docs.toml`. The default convention is `agent-index`, and `freshness_days` drives staleness. Git mode includes unignored untracked files when `index_untracked` is true, its default. When that setting is false, authored files must be staged before discovery includes them.
 - **Markdown state preflight.** The audited integration runs a preflight before
   CLI index builds, initial MCP index construction and later MCP refreshes.
   It uses the discovery classifier for roots, includes,
@@ -34,8 +34,8 @@ for the subsystem map.
   actions and block these operations.
   `untracked_markdown_not_indexed` is a nonblocking advisory only when
   `index_untracked` is false.
-- **Doctor and library boundaries.** `agentic-docs doctor md` exposes the full report. It flags non-canonical `docs/superpowers/**` Markdown. Layout findings alone do not block indexing. The raw `build_index` library function does not run this preflight. Callers must invoke it when they need the CLI/MCP guard.
-- **Per-file opt-out.** Build-consumption Markdown, including templates, generated fragments and fixtures, is excluded from the index through a `agentic-docs.toml` `exclude` glob or a top-of-file `<!-- agentic-docs: ignore -->` marker. It never becomes an unverified node. The ignore marker must appear within the first ten nonblank lines, before the first heading. The live `docs/handoff/**` directory remains excluded by a built-in rule, regardless of configured exclusions.
+- **Doctor and library boundaries.** `agent-practice-docs doctor md` exposes the full report. It flags non-canonical `docs/superpowers/**` Markdown. Layout findings alone do not block indexing. The raw `build_index` library function does not run this preflight. Callers must invoke it when they need the CLI/MCP guard.
+- **Per-file opt-out.** Build-consumption Markdown, including templates, generated fragments and fixtures, is excluded from the index through a `agent-practice-docs.toml` `exclude` glob or a top-of-file `<!-- agent-practice-docs: ignore -->` marker. It never becomes an unverified node. The ignore marker must appear within the first ten nonblank lines, before the first heading. The live `docs/handoff/**` directory remains excluded by a built-in rule, regardless of configured exclusions.
 - **Non-markdown reference edges.** A repo-wide scanner resolves references to indexed docs from non-`.md` sources (e.g. code/config). It creates **resolved-only `refers_to` edges**. Shape-based evidence resolution and the non-md scanner landed together.
   `reference_include` and `reference_exclude` select source files. The scanner skips files over 1,000,000 bytes, binary text and lines over 1,000 characters. Only references to indexed docs become edges, and any specified anchor must exist. Source files become endpoints, not document nodes. This remains reference evidence and does not change the document-search contract. A future `find_code` tool can reuse the scanner.
 - **MCP read boundary.** Body fetches run node-gating and path-escape safety
@@ -43,12 +43,12 @@ for the subsystem map.
 
 ## Check performance: reference-scan gating & incremental build
 
-`agentic-docs check` rebuilds in a fresh CLI process (no cross-invocation server
+`agent-practice-docs check` rebuilds in a fresh CLI process (no cross-invocation server
 cache), so in a large repo the dominant costs are per-doc parse and the repo-wide
 reference scan. Two mechanisms keep that cheap without changing results.
 
-- **Reference-scan gating.** The repo-wide non-`.md` reference scan exists only to resolve `orphan` (no-inbound-link) findings. `build_index` therefore takes a `reference_edges` flag (`src/agentic_docs/indexer.py`) that skips the scan entirely when no consumer needs it. The CLI derives `want_orphan` from the requested check types and passes `reference_edges=want_orphan`. A type filter that omits `orphan`, including `--blocking-only`, skips the scan. `--strict` alone changes failure policy. It does not change the type filter, so it does not disable the scan.
-- **`--blocking-only` check mode.** `agentic-docs check --blocking-only` restricts the
+- **Reference-scan gating.** The repo-wide non-`.md` reference scan exists only to resolve `orphan` (no-inbound-link) findings. `build_index` therefore takes a `reference_edges` flag (`src/agent_practice_docs/indexer.py`) that skips the scan entirely when no consumer needs it. The CLI derives `want_orphan` from the requested check types and passes `reference_edges=want_orphan`. A type filter that omits `orphan`, including `--blocking-only`, skips the scan. `--strict` alone changes failure policy. It does not change the type filter, so it does not disable the scan.
+- **`--blocking-only` check mode.** `agent-practice-docs check --blocking-only` restricts the
   run to the blocking-capable types (`checks.py` `blocking_capable_types()` is the
   authoritative set), which both shrinks the work and lets the reference scan be
   skipped. It is mutually exclusive with explicit `--types` and `--advisory`.
@@ -66,7 +66,7 @@ reference scan. Two mechanisms keep that cheap without changing results.
 
 ## Evidence
 
-- Code: `src/agentic_docs/discover.py`, `src/agentic_docs/md_state.py`, `config.py`, `references.py`,
+- Code: `src/agent_practice_docs/discover.py`, `src/agent_practice_docs/md_state.py`, `config.py`, `references.py`,
   `indexer.py` (`reference_edges` gate), `path_safety.py`, `search.py`
   (`build_doc_payload`), `safety.py` (`resolve_within`); `checks.py`
   (`blocking_capable_types`), `cli.py` (`--blocking-only`, `cache=True`),
@@ -76,7 +76,7 @@ reference scan. Two mechanisms keep that cheap without changing results.
   `test_parse_cache.py`, `test_db_baseline.py`,
   `test_incremental_equivalence.py`, `test_hybrid_incremental.py` (equivalence +
   incremental build).
-- Verified: 2026-07-03 via `agentic-docs check --strict --summary --repo .` (clean)
+- Verified: 2026-07-03 via `agent-practice-docs check --strict --summary --repo .` (clean)
   and full-suite verification on the Markdown-state preflight branch.
 
 ### Source verification on 2026-10-16
@@ -85,6 +85,6 @@ The [source audit](../research/data/2026-10-16-discovery-architecture-source-aud
 
 The audit also reproduced a false not-indexed advisory under the default untracked-file policy. Source fix `c9aca69` in isolated integration makes that advisory conditional on `index_untracked=false`. Its 253 scoped diagnostic, CLI and MCP tests passed. Lint, formatting, types, the parent backstop and focused review were clean. Both policy settings preserve source text and Git state.
 
-An actual packaged MCP probe also returned a blocked-state error after creating an index. The corrected `build_tools` now checks Markdown state before creating the index directory or building. `agentic_docs_reindex` resolves its database path without creating the parent before that check. The 254 scoped server and CLI tests passed. Registered-MCP regressions cover search, lexical reindex and reindex with health reporting. Blocked first access creates no index directory and leaves an existing index and source bytes unchanged. Further regressions cover tracked-file deletion between preflights, preserving structured errors and omitting health data from failed cached reindex responses, including inspection failures. Both corrections remain in isolated integration; final serial testing, master integration and rollout to production 0.10.1 remain open.
+An actual packaged MCP probe also returned a blocked-state error after creating an index. The corrected `build_tools` now checks Markdown state before creating the index directory or building. `agent_practice_docs_reindex` resolves its database path without creating the parent before that check. The 254 scoped server and CLI tests passed. Registered-MCP regressions cover search, lexical reindex and reindex with health reporting. Blocked first access creates no index directory and leaves an existing index and source bytes unchanged. Further regressions cover tracked-file deletion between preflights, preserving structured errors and omitting health data from failed cached reindex responses, including inspection failures. Both corrections remain in isolated integration; final serial testing, master integration and rollout to production 0.10.1 remain open.
 
 The unpublished replacement package at `cdadc1f` passed native CLI/MCP checks on four invented fixtures under maintained dependency constraints. Doctor matched across both surfaces for default and disabled untracked-file indexing. Five blocked MCP operations preserved source, Git and persisted-index bytes and created no new index directory. All 56 Python modules matched both archives. The private base-only install contains neither Torch nor Sentence Transformers.
