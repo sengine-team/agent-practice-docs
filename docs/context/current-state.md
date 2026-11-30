@@ -28,7 +28,7 @@ The `refactor/cutover-integration` branch builds the `docgraph 0.13.0.dev0`
 distribution. Both executable names still work, and installer tests cover the
 published `docgraph-mcp` v0.12.0 pin. The development package is for local
 verification. See the [refactor plan](../plans/2026-11-29-docgraph-refactor.md)
-for the source changes, Sprawl findings, and remaining release work.
+for the source changes, [Agentic Sprawl](https://github.com/agentic-docs-maintainer/agentic-sprawl) findings, and remaining release work.
 
 The core now has a separate document-inputs charter. The embedding client owns
 request orchestration. `embed.py` still calls the daemon implementation, so the
