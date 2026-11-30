@@ -42,6 +42,12 @@ For an Agent Client Protocol client, `just install-docgraph acp` prints the serv
 entry to include in the session’s `mcpServers` list. These commands use the
 current checkout. Keep it available while the agent uses it.
 
+The root Codex and Claude manifests both declare the semantic MCP server. Local
+host installs should still use `make install`, host-specific `make install-*`
+targets, or `./install.sh`. These commands generate minimal `dist/claude-*` and
+`dist/codex-*` marketplace artifacts with local checkout MCP bindings. The
+development installs work without a published tag and do not copy the whole repo.
+
 See [installation options](docs/user-manual.md#install) for CLI-only,
 repo-pinned, and host-specific installs. For the separate writing-docs plugin, run
 `just install codex` from the checkout, or substitute `claude`, `grok` or `agy`.
