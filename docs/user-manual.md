@@ -94,6 +94,8 @@ interfaces share the index and checks.
 
 ## Upgrade an existing repository
 
+For a single local checkout, follow the [repository migration runbook](runbooks/2026-11-30-migrate-local-repos-to-agentic-docs.md).
+
 Finish open writing sessions with the version that created them. Stop the CLI,
 MCP clients and embedding service before copying state. Use the
 [0.13 manual](https://github.com/sengine-team/agentic-docs/blob/v0.13.0/docs/user-manual.md)
