@@ -31,6 +31,7 @@ such as stale documents.
 
 - [User manual](docs/user-manual.md) for search, check baselines, configuration, and MCP setup.
 - [Agent and contributor entry point](AGENTS.md) for project checks and documentation rules.
+- [Agentic Builds](https://github.com/agentic-docs-maintainer/agentic-builds/blob/master/docs/manual.md) explains how to include the documentation check in a project’s existing build recipes.
 - [Release notes and tags](https://github.com/sengine-team/agentic-docs/releases) for published versions.
 - Run `uv run --locked --no-default-groups agentic-docs --help` to see the available commands.
 
