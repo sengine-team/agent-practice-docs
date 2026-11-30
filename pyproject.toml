@@ -21,7 +21,6 @@ semantic = [
 
 [project.scripts]
 docgraph = "docgraph.cli:app"
-docgraph-mcp = "docgraph.server:main"
 
 [build-system]
 requires = ["hatchling"]

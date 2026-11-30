@@ -88,7 +88,7 @@ rationale and evidence. The single-file log is not their only home.
 
 Full procedure: `skills/context-curator/SKILL.md`.
 
-Downstream migration gate: dogfood on `docgraph-mcp` first. Do not run
+Downstream migration gate: dogfood on Docgraph first. Do not run
 downstream migrations until CLI JSON, MCP repo selection, and strict dogfood
 pass. For noisy downstream repos, begin with `docgraph check --json --summary`
 and an optional baseline; use the first-sweep classification to propose

@@ -21,7 +21,6 @@ ROOT = Path(__file__).resolve().parents[1]
 PLUGIN_NAME = "docgraph"
 PACKAGE_NAME = "docgraph"
 LEGACY_PACKAGE_NAME = "docgraph-mcp"
-MCP_COMMAND = "docgraph-mcp"
 DISTRIBUTIONS = (PACKAGE_NAME, LEGACY_PACKAGE_NAME)
 # Keep the historical tag selection in sync with install.sh.
 LEGACY_TAG = re.compile(r"v?0\.([0-9]|1[012])\.[0-9]+([-.+][A-Za-z0-9.-]+)?")
@@ -81,7 +80,7 @@ def main(argv: list[str] | None = None) -> int:
         "--tool-bin-dir",
         default=os.environ.get("DOCGRAPH_TOOL_BIN_DIR"),
         help=(
-            "Directory holding the installed docgraph-mcp entry point (client mode). "
+            "Directory holding the installed Docgraph entry point (client mode). "
             "Defaults to `uv tool dir --bin`."
         ),
     )
@@ -89,7 +88,7 @@ def main(argv: list[str] | None = None) -> int:
         "--local-bin-dir",
         default=os.environ.get("DOCGRAPH_LOCAL_BIN_DIR"),
         help=(
-            "Directory holding the checkout's installed docgraph-mcp entry point (local "
+            "Directory holding the checkout's installed Docgraph entry point (local "
             "mode). Defaults to the project venv's bin dir."
         ),
     )
@@ -280,8 +279,13 @@ def _mcp_config(
     client_device: str = DEFAULT_CLIENT_DEVICE,
 ) -> JsonObject:
     env: dict[str, str] = {}
+    launcher = (
+        [LEGACY_PACKAGE_NAME]
+        if mode in {"client", "repo"} and distribution == LEGACY_PACKAGE_NAME
+        else [PACKAGE_NAME, "mcp"]
+    )
     if mode == "local":
-        # Names the checkout's own installed entry point (.venv/bin/docgraph-mcp by
+        # Names the checkout's own installed entry point (.venv/bin/docgraph by
         # default) instead of `uv run --project <checkout> --extra semantic`, so launching
         # the local server no longer starts a uv process that holds the shared uv cache
         # lock for the life of the MCP server. The `semantic` dependency group is part of
@@ -290,10 +294,10 @@ def _mcp_config(
         resolved_local_source = local_source.resolve()
         bin_dir = _resolve_local_bin_dir(local_bin_dir, resolved_local_source)
         entry_point = _verify_entry_point(
-            bin_dir, install_command=f"uv sync --project {resolved_local_source}"
+            bin_dir, launcher[0], install_command=f"uv sync --project {resolved_local_source}"
         )
         command = str(entry_point)
-        args: list[str] = []
+        args = launcher[1:]
     elif mode == "client":
         # The client installs a torch-free wheel ahead of time. The manifest names its entry point
         # directly instead of launching through uvx, so no uv process stays alive for the
@@ -306,13 +310,14 @@ def _mcp_config(
         bin_dir = _resolve_tool_bin_dir(tool_bin_dir)
         entry_point = _verify_entry_point(
             bin_dir,
+            launcher[0],
             install_command=(
                 f"./install.sh client --host none --distribution {distribution}"
                 f" --wheel-dir {shlex.quote(wheel_dir)}"
             ),
         )
         command = str(entry_point)
-        args = []
+        args = launcher[1:]
         socket_id, device = _client_daemon_connection(client_device)
         env = {
             "DOCGRAPH_EMBED_SOCKET_DIR": DAEMON_SOCKET_DIR,
@@ -335,7 +340,7 @@ def _mcp_config(
         _reject_repo_url_userinfo(repo_url)
         git_url = repo_url if repo_url.startswith("git+") else f"git+{repo_url}"
         from_spec = f"{distribution}[semantic] @ {git_url}@{repo_ref}"
-        args = ["--python", UVX_PYTHON, "--from", from_spec, MCP_COMMAND]
+        args = ["--python", UVX_PYTHON, "--from", from_spec, *launcher]
     server: dict[str, object] = {
         "command": command,
         "args": args,
@@ -371,7 +376,7 @@ def _client_daemon_connection(client_device: str) -> tuple[str, str]:
 
 
 def _resolve_tool_bin_dir(explicit: str | None) -> Path:
-    """Resolve the directory holding the client's installed docgraph-mcp entry point.
+    """Resolve the directory holding the client's installed Docgraph entry point.
 
     The manifest is always built in the container that will run it, so `uv tool dir --bin`
     answers this locally when no explicit override is given.
@@ -390,7 +395,7 @@ def _resolve_tool_bin_dir(explicit: str | None) -> Path:
 
 
 def _resolve_local_bin_dir(explicit: str | None, local_source: Path) -> Path:
-    """Resolve the directory holding the checkout's installed docgraph-mcp entry point."""
+    """Resolve the directory holding the checkout's installed Docgraph entry point."""
     if explicit:
         return Path(explicit)
     env_value = os.environ.get("UV_PROJECT_ENVIRONMENT")
@@ -405,12 +410,12 @@ def _resolve_local_bin_dir(explicit: str | None, local_source: Path) -> Path:
     return venv_dir / "bin"
 
 
-def _verify_entry_point(bin_dir: Path, *, install_command: str) -> Path:
-    """Verify `<bin_dir>/docgraph-mcp` exists, or raise naming the path and the fix.
+def _verify_entry_point(bin_dir: Path, executable: str, *, install_command: str) -> Path:
+    """Verify `<bin_dir>/<executable>` exists, or raise naming the path and the fix.
 
     `Path.is_file()` follows the symlink that `uv tool install` places in the tool bin dir.
     """
-    entry_point = bin_dir / MCP_COMMAND
+    entry_point = bin_dir / executable
     if not entry_point.is_file():
         raise ValueError(
             f"missing installed MCP entry point: {entry_point} does not exist; run "

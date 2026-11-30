@@ -142,7 +142,7 @@ def test_repo_plugin_selects_distribution_independently_of_url(
         "3.13",
         "--from",
         f"{expected}[semantic] @ git+{repo_url}@{ref}",
-        "docgraph-mcp",
+        *(["docgraph-mcp"] if expected == "docgraph-mcp" else ["docgraph", "mcp"]),
     ]
 
 
@@ -150,17 +150,23 @@ def test_root_claude_marketplace_is_not_repo_root_source() -> None:
     assert not (ROOT / ".claude-plugin" / "marketplace.json").exists()
 
 
-def test_client_mode_plugin_names_installed_entry_point(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("distribution", "executable", "arguments"),
+    [("docgraph", "docgraph", ["mcp"]), ("docgraph-mcp", "docgraph-mcp", [])],
+)
+def test_client_mode_plugin_names_installed_entry_point(
+    tmp_path: Path, distribution: str, executable: str, arguments: list[str]
+) -> None:
     """Client mode wires the MCP server to an already-installed console script.
 
     Isolated client containers cannot reach the private repo, and no uv process may
     outlive the launch, so the command must be the absolute path to a `uv tool install`ed
-    `docgraph-mcp` entry point rather than a `uvx` invocation.
+    `docgraph mcp` entry point rather than a `uvx` invocation.
     """
     tool_bin_dir = tmp_path / "tool-bin"
     tool_bin_dir.mkdir()
-    entry_point = tool_bin_dir / "docgraph-mcp"
-    entry_point.write_text("#!/usr/bin/env sh\necho docgraph-mcp\n", encoding="utf-8")
+    entry_point = tool_bin_dir / executable
+    entry_point.write_text("#!/usr/bin/env sh\necho docgraph\n", encoding="utf-8")
     entry_point.chmod(0o755)
 
     for host in ("codex", "claude"):
@@ -169,6 +175,7 @@ def test_client_mode_plugin_names_installed_entry_point(tmp_path: Path) -> None:
         build_plugin.build_plugin(
             host=host,
             mode="client",
+            distribution=distribution,
             target=target,
             local_source=ROOT,
             repo_url="https://github.com/sengine-team/docgraph-mcp",
@@ -179,7 +186,7 @@ def test_client_mode_plugin_names_installed_entry_point(tmp_path: Path) -> None:
         manifest = load_json_object(target / "plugins" / "docgraph" / manifest_dir / "plugin.json")
         server = json_object(json_object(manifest["mcpServers"])["docgraph"])
         assert server["command"] == str(entry_point)
-        assert json_list(server["args"]) == []
+        assert json_list(server["args"]) == arguments
 
         env = json_object(server["env"])
         assert env == {
@@ -203,7 +210,7 @@ def test_client_mode_plugin_names_installed_entry_point(tmp_path: Path) -> None:
 def test_client_mode_gpu_plugin_connects_to_the_gpu_owner(tmp_path: Path, host: str) -> None:
     tool_bin_dir = tmp_path / "tool-bin"
     tool_bin_dir.mkdir()
-    entry_point = tool_bin_dir / "docgraph-mcp"
+    entry_point = tool_bin_dir / "docgraph"
     entry_point.write_text("#!/usr/bin/env sh\n", encoding="utf-8")
     entry_point.chmod(0o755)
     target = tmp_path / f"{host}-gpu-client"
@@ -240,7 +247,7 @@ def test_client_mode_cli_selects_the_requested_daemon(
 ) -> None:
     tool_bin_dir = tmp_path / "tool-bin"
     tool_bin_dir.mkdir()
-    entry_point = tool_bin_dir / "docgraph-mcp"
+    entry_point = tool_bin_dir / "docgraph"
     entry_point.write_text("#!/usr/bin/env sh\n", encoding="utf-8")
     entry_point.chmod(0o755)
     target = tmp_path / f"claude-client-{client_device}"
@@ -299,7 +306,7 @@ def test_client_mode_missing_entry_point_names_the_path_and_install_command(
     empty_bin_dir = tmp_path / "empty-tool-bin"
     empty_bin_dir.mkdir()
 
-    with pytest.raises(ValueError, match=re.escape(str(empty_bin_dir / "docgraph-mcp"))) as excinfo:
+    with pytest.raises(ValueError, match=re.escape(str(empty_bin_dir / "docgraph"))) as excinfo:
         build_plugin.build_plugin(
             host="claude",
             mode="client",
@@ -319,7 +326,7 @@ def test_local_mode_missing_entry_point_names_the_path_and_install_command(
     empty_bin_dir = tmp_path / "empty-local-bin"
     empty_bin_dir.mkdir()
 
-    with pytest.raises(ValueError, match=re.escape(str(empty_bin_dir / "docgraph-mcp"))) as excinfo:
+    with pytest.raises(ValueError, match=re.escape(str(empty_bin_dir / "docgraph"))) as excinfo:
         build_plugin.build_plugin(
             host="claude",
             mode="local",
@@ -340,7 +347,7 @@ def test_client_and_local_manifests_never_name_uv_or_uvx(tmp_path: Path, mode: s
     if mode == "client":
         client_tool_bin_dir = tmp_path / "tool-bin"
         client_tool_bin_dir.mkdir()
-        (client_tool_bin_dir / "docgraph-mcp").write_text("#!/usr/bin/env sh\n", encoding="utf-8")
+        (client_tool_bin_dir / "docgraph").write_text("#!/usr/bin/env sh\n", encoding="utf-8")
         tool_bin_dir = str(client_tool_bin_dir)
 
     target = tmp_path / f"claude-{mode}"
@@ -358,7 +365,7 @@ def test_client_and_local_manifests_never_name_uv_or_uvx(tmp_path: Path, mode: s
     server = json_object(json_object(manifest["mcpServers"])["docgraph"])
     assert server["command"] not in {"uv", "uvx"}
     assert Path(json_string(server["command"])).is_absolute()
-    assert json_list(server["args"]) == []
+    assert json_list(server["args"]) == ["mcp"]
 
 
 @pytest.mark.parametrize("mode", ["local", "repo"])

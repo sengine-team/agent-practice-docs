@@ -71,7 +71,7 @@ def main() -> int:
             args.timeout_sec if args.timeout_sec is not None else mcp_command.tool_timeout_sec
         )
         if fixture_repo:
-            with tempfile.TemporaryDirectory(prefix="docgraph-mcp-smoke-") as tmp:
+            with tempfile.TemporaryDirectory(prefix="docgraph-smoke-") as tmp:
                 cwd = _create_fixture_repo(Path(tmp))
                 anyio.run(
                     _smoke,

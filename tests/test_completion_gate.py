@@ -329,20 +329,11 @@ def test_docgraph_command_uses_legacy_uv_run_project_shape(tmp_path: Path) -> No
     )
 
 
-def test_docgraph_command_uses_client_entry_point_shape(tmp_path: Path) -> None:
-    """Client-mode manifest shape: an absolute tool-bin path, empty args.
-
-    Why this matters: without the entry-point branch in ``_docgraph_cli_command``,
-    ``docgraph_command_from_plugin`` returns ``None`` for this shape and
-    ``docgraph_commands`` falls back to a bare ``docgraph`` on ``PATH``. In a fleet
-    client container that binary *does* exist — shared-devtools installs it beside
-    ``docgraph-mcp`` — so the fallback would silently run whatever version happens to be
-    on ``PATH`` instead of the manifest-pinned one, rather than crashing. In an
-    environment that lacks a bare ``docgraph`` on ``PATH`` at all, the fallback instead
-    hits ``FileNotFoundError`` -> ``(127, "")`` -> ``json.loads("{}")`` -> the gate
-    silently stops gating. Both outcomes are wrong; this test pins the derivation that
-    avoids both.
-    """
+@pytest.mark.parametrize(("executable", "arguments"), [("docgraph", ["mcp"]), ("docgraph-mcp", [])])
+def test_docgraph_command_uses_client_entry_point_shape(
+    tmp_path: Path, executable: str, arguments: list[str]
+) -> None:
+    """The gate must use the client manifest’s installed CLI even when PATH differs."""
     plugin_root = tmp_path / "plugin"
     manifest_dir = plugin_root / ".claude-plugin"
     manifest_dir.mkdir(parents=True)
@@ -351,8 +342,8 @@ def test_docgraph_command_uses_client_entry_point_shape(tmp_path: Path) -> None:
             {
                 "mcpServers": {
                     "docgraph": {
-                        "command": "/home/local-contributor/.local/bin/docgraph-mcp",
-                        "args": [],
+                        "command": f"/home/local-contributor/.local/bin/{executable}",
+                        "args": arguments,
                     }
                 }
             }
@@ -365,12 +356,7 @@ def test_docgraph_command_uses_client_entry_point_shape(tmp_path: Path) -> None:
 
 
 def test_docgraph_command_uses_local_entry_point_shape(tmp_path: Path) -> None:
-    """Local-mode manifest shape: an absolute ``.venv/bin`` path, empty args.
-
-    See ``test_docgraph_command_uses_client_entry_point_shape`` for why a missing
-    translation here is a silent problem, not a crash, when a bare ``docgraph`` happens
-    to be on ``PATH``.
-    """
+    """The local manifest selects the CLI in the checkout virtual environment."""
     plugin_root = tmp_path / "plugin"
     manifest_dir = plugin_root / ".codex-plugin"
     manifest_dir.mkdir(parents=True)
@@ -379,8 +365,8 @@ def test_docgraph_command_uses_local_entry_point_shape(tmp_path: Path) -> None:
             {
                 "mcpServers": {
                     "docgraph": {
-                        "command": "/workspaces/docgraph-mcp/.venv/bin/docgraph-mcp",
-                        "args": [],
+                        "command": "/workspaces/docgraph/.venv/bin/docgraph",
+                        "args": ["mcp"],
                     }
                 }
             }
@@ -388,11 +374,17 @@ def test_docgraph_command_uses_local_entry_point_shape(tmp_path: Path) -> None:
     )
 
     assert docgraph_command_from_plugin(plugin_root) == DocgraphInvocation(
-        ["/workspaces/docgraph-mcp/.venv/bin/docgraph"], {}
+        ["/workspaces/docgraph/.venv/bin/docgraph"], {}
     )
 
 
-def test_docgraph_command_uses_repo_plugin_uvx_from(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("distribution", "launcher"),
+    [("docgraph", ["docgraph", "mcp"]), ("docgraph-mcp", ["docgraph-mcp"])],
+)
+def test_docgraph_command_uses_repo_plugin_uvx_from(
+    tmp_path: Path, distribution: str, launcher: list[str]
+) -> None:
     plugin_root = tmp_path / "plugin"
     manifest_dir = plugin_root / ".claude-plugin"
     manifest_dir.mkdir(parents=True)
@@ -404,8 +396,8 @@ def test_docgraph_command_uses_repo_plugin_uvx_from(tmp_path: Path) -> None:
                         "command": "uvx",
                         "args": [
                             "--from",
-                            "docgraph-mcp[semantic] @ git+https://example.test/repo@v1",
-                            "docgraph-mcp",
+                            f"{distribution}[semantic] @ git+https://example.test/repo@v1",
+                            *launcher,
                         ],
                     }
                 }
@@ -417,7 +409,7 @@ def test_docgraph_command_uses_repo_plugin_uvx_from(tmp_path: Path) -> None:
         [
             "uvx",
             "--from",
-            "docgraph-mcp[semantic] @ git+https://example.test/repo@v1",
+            f"{distribution}[semantic] @ git+https://example.test/repo@v1",
             "docgraph",
         ],
         {},

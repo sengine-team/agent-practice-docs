@@ -71,11 +71,12 @@ recorded as a warning that later becomes an error can still block the run.
 ## Connect an MCP client
 
 Use the [host plugin installer](#install) or configure your client's stdio
-server to run `docgraph-mcp`. Pass the repo path if the client starts outside
-your Git checkout.
+server with command `docgraph` and argument `mcp`. When upgrading a manually
+configured host from v0.12.x, replace its `docgraph-mcp` command with this pair.
+Pass the repo path if the client starts outside your Git checkout.
 
 ```bash
-docgraph-mcp --repo /path/to/repo
+docgraph mcp --repo /path/to/repo
 ```
 
 After initialization, discover the available tools and their input schemas in
@@ -137,10 +138,11 @@ preview. Release checks should validate the remote ref.
 The source checkout builds the `docgraph` distribution. Repo installs for
 tags through v0.12.x select `docgraph-mcp` automatically. Pass
 `--distribution docgraph-mcp` for a legacy commit SHA. Both distributions
-provide the `docgraph` and `docgraph-mcp` commands. Use a separate virtual
+provide the `docgraph` CLI. This checkout starts the server with `docgraph mcp`.
+For v0.12.x, the server executable is `docgraph-mcp`. Use a separate virtual
 environment for each distribution because they install the same Python package.
-If a reused checkout environment loses either command after removing the old
-distribution, restore both with `uv sync --locked --reinstall-package docgraph`.
+If removing the old distribution also removes the CLI from a reused checkout
+environment, restore it with `uv sync --locked --reinstall-package docgraph`.
 
 For a client that uses the shared embedding daemon, select the wheel by
 distribution and version. This example installs the v0.12.0 wheel from the
@@ -175,8 +177,9 @@ Use `make install-cli-local` when you only need the local semantic CLI.
 The MCP server initializes lazily after the host handshake. Generated plugin
 manifests include extended startup and tool timeouts for first semantic indexing
 work. Local and client plugin MCP entries name an installed console script by
-absolute path. Local entries use `<checkout>/.venv/bin/docgraph-mcp`. Client
-entries use the uv tool bin directory. Both pass no arguments.
+absolute path. Local entries use `<checkout>/.venv/bin/docgraph`. Client
+entries use the uv tool bin directory. Both pass `mcp` for the current distribution.
+A client installed with the legacy distribution starts its original server executable.
 
 The local `.venv` holds an editable install of the checkout. The default
 development dependency group includes the semantic stack, which plain `uv sync`
@@ -376,7 +379,7 @@ Read how the daemon manages the process and loaded model in
 
 | Setting | Owner container | Client container |
 |---|---|---|
-| Install | `docgraph-mcp[semantic]` + torch, run with `--gpus` | base `docgraph-mcp` (no GPU, no torch) |
+| Install | `docgraph[semantic]` + torch, run with `--gpus` | base `docgraph` (no GPU, no torch) |
 | `DOCGRAPH_EMBED_SOCKET_DIR` | bind-mounted host dir (e.g. `/run/docgraph`) | same bind-mounted dir |
 | `DOCGRAPH_EMBED_SOCKET_ID` | shared token (e.g. `team-gpu`) | same token |
 | `DOCGRAPH_SEMANTIC_MODE` | (default) | `daemon` |

@@ -11,5 +11,4 @@ def test_package_imports() -> None:
     assert docgraph.__version__ and docgraph.__version__[0].isdigit()
     assert {entry.name: entry.value for entry in installed.entry_points} == {
         "docgraph": "docgraph.cli:app",
-        "docgraph-mcp": "docgraph.server:main",
     }

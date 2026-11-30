@@ -141,7 +141,7 @@ durable content (its design is wholly covered by the spec's architecture doc),
 retire it with a tombstone pointing at that arch doc rather than authoring a
 redundant one.
 
-Downstream migration gate: dogfood lifecycle checks on `docgraph-mcp` before
+Downstream migration gate: dogfood lifecycle checks on Docgraph before
 running them on downstream repos. Do not retire downstream specs until CLI JSON
 output, MCP repo selection, and strict dogfood all pass. Start noisy downstream
 repos with `docgraph check --json --summary` and an optional baseline before any

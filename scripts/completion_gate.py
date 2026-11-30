@@ -14,7 +14,7 @@ from typing import Callable, NamedTuple, cast
 
 Runner = Callable[[list[str]], "tuple[int, str]"]
 CommandRunner = Callable[[list[str], Mapping[str, str]], "tuple[int, str]"]
-_PACKAGE_COMMAND = "docgraph-mcp"
+_LEGACY_MCP_COMMAND = "docgraph-mcp"
 _CLI_COMMAND = "docgraph"
 _PLUGIN_MANIFESTS = (
     Path(".codex-plugin") / "plugin.json",
@@ -103,11 +103,15 @@ def _json_object(path: Path) -> dict[str, object] | None:
 
 def _docgraph_cli_command(command: str, args: list[str]) -> list[str] | None:
     if command in {"uv", "uvx"}:
-        if not args or args[-1] != _PACKAGE_COMMAND:
+        if args[-2:] == [_CLI_COMMAND, "mcp"]:
+            return [command, *args[:-1]]
+        if not args or args[-1] != _LEGACY_MCP_COMMAND:
             return None
         return [command, *args[:-1], _CLI_COMMAND]
     command_path = Path(command)
-    if command_path.is_absolute() and command_path.name == _PACKAGE_COMMAND and args == []:
+    if command_path.is_absolute() and command_path.name == _CLI_COMMAND and args == ["mcp"]:
+        return [command]
+    if command_path.is_absolute() and command_path.name == _LEGACY_MCP_COMMAND and args == []:
         return [str(command_path.with_name(_CLI_COMMAND))]
     return None
 

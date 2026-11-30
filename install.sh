@@ -36,7 +36,7 @@ Options:
                         Host plugin to install after CLI install (default: auto).
                         auto reinstalls into whichever host CLIs are on PATH.
   --skip-cli            Only build/install host plugins. Required in a fleet container: the
-                        manifest now launches the installed docgraph-mcp entry point
+                        manifest now launches the installed Docgraph entry point
                         directly. Skipping CLI install preserves shared-devtools'
                         hash-verified wheel installation.
   --ref REF             Repo semver tag or full commit SHA (default: v<pyproject version>).
@@ -64,11 +64,11 @@ Environment:
   DOCGRAPH_WHEEL_VERSION
                         Version in the client wheel filename.
   DOCGRAPH_WHEEL_DIR    Shared dir for the published base wheel (client mode / --publish-wheel).
-  DOCGRAPH_TOOL_BIN_DIR Override the client-mode bin dir holding the installed docgraph-mcp
+  DOCGRAPH_TOOL_BIN_DIR Override the client-mode bin dir holding the installed Docgraph
                         entry point (default: resolved via `uv tool dir --bin`).
   DOCGRAPH_LOCAL_BIN_DIR
                         Override the local-mode bin dir holding the checkout's installed
-                        docgraph-mcp entry point (default: <checkout>/.venv/bin).
+                        docgraph entry point (default: <checkout>/.venv/bin).
   DOCGRAPH_PYTHON       Interpreter pin for the client-mode `uv tool install` (default:
                         3.13; must match scripts/build_plugin.py's UVX_PYTHON).
   DOCGRAPH_BIN_DIR      Where bridge mode places the forwarding docgraph shim
@@ -385,7 +385,7 @@ install_bridge_shim() {
   tmp_shim="$(mktemp "$bin_dir/.docgraph.XXXXXX")"
   {
     echo '#!/usr/bin/env bash'
-    echo '# docgraph bridge shim (managed by docgraph-mcp install.sh bridge mode).'
+    echo '# docgraph bridge shim (managed by Docgraph install.sh bridge mode).'
     echo '# Forwards the bare docgraph CLI to the read-only host bridge container.'
     echo 'exec docgraph-host-bridge cli "$@"'
   } >"$tmp_shim"

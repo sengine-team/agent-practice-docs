@@ -74,7 +74,10 @@ prove that a fresh session baseline was captured.
 ## The manifest chooses the CLI command
 
 The hook derives its CLI command from the installed plugin manifest's Docgraph MCP entry.
-An absolute `docgraph-mcp` command with no arguments maps to its sibling `docgraph`
+For current manifests, the hook removes the final `mcp` argument from the
+installed `docgraph mcp` or repo-pinned `uvx --from <pin> docgraph mcp` invocation.
+It retains the selected executable, package pin and environment.
+In older manifests, an absolute `docgraph-mcp` command with no arguments maps to its sibling `docgraph`
 console script. Repo-pinned `uvx --from <pin> docgraph-mcp` maps to the corresponding
 `docgraph` command. The older `uv run --project <checkout> ... docgraph-mcp` shape
 remains supported for plugin caches predating August 4, 2026.

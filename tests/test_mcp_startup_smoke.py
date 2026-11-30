@@ -329,7 +329,8 @@ def test_mcp_startup_smoke_accepts_repo_and_runs_in_non_git_cwd(
                         "command": sys.executable,
                         "args": [
                             "-c",
-                            "from docgraph.server import main; main()",
+                            "from docgraph.cli import app; app()",
+                            "mcp",
                         ],
                         "startup_timeout_sec": 30,
                         "tool_timeout_sec": 30,
@@ -380,7 +381,8 @@ def test_mcp_startup_smoke_missing_repo_errors(
                         "command": sys.executable,
                         "args": [
                             "-c",
-                            "from docgraph.server import main; main()",
+                            "from docgraph.cli import app; app()",
+                            "mcp",
                         ],
                         "startup_timeout_sec": 30,
                         "tool_timeout_sec": 30,

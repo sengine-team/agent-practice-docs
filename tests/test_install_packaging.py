@@ -36,7 +36,7 @@ def _expected_local_entry_point() -> Path:
             venv_dir = ROOT / venv_dir
     else:
         venv_dir = ROOT / ".venv"
-    return venv_dir / "bin" / "docgraph-mcp"
+    return venv_dir / "bin" / "docgraph"
 
 
 def test_makefile_exposes_local_and_repo_pinned_install_targets() -> None:
@@ -681,7 +681,7 @@ def test_install_script_surfaces_missing_entry_point_failure_comprehensibly(
 
     assert result.returncode != 0
     assert "missing installed MCP entry point" in result.stderr
-    assert str(empty_bin_dir / "docgraph-mcp") in result.stderr
+    assert str(empty_bin_dir / "docgraph") in result.stderr
     assert "uv sync --project" in result.stderr
 
 
@@ -1238,7 +1238,7 @@ def test_build_plugin_generates_codex_local_marketplace(tmp_path: Path) -> None:
     # container sets it to `.venv-container`), and the subprocess above inherits that
     # same environment, so a hardcoded `.venv` would fail wherever that variable is set.
     assert server["command"] == str(_expected_local_entry_point())
-    assert json_list(server["args"]) == []
+    assert json_list(server["args"]) == ["mcp"]
     assert server["startup_timeout_sec"] == MCP_STARTUP_TIMEOUT_SEC
     assert server["tool_timeout_sec"] == MCP_TOOL_TIMEOUT_SEC
 
@@ -1290,7 +1290,8 @@ def test_build_plugin_generates_claude_repo_pinned_marketplace(tmp_path: Path) -
         "3.13",
         "--from",
         "docgraph[semantic] @ git+https://github.com/sengine-team/docgraph-mcp@v9.9.9",
-        "docgraph-mcp",
+        "docgraph",
+        "mcp",
     ]
     assert server["startup_timeout_sec"] == MCP_STARTUP_TIMEOUT_SEC
     assert server["tool_timeout_sec"] == MCP_TOOL_TIMEOUT_SEC

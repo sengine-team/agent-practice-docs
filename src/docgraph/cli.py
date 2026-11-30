@@ -123,6 +123,14 @@ app.add_typer(memory_app, name="memory")
 memory_app.add_typer(memory_promotion_app, name="promote")
 
 
+@app.command()
+def mcp(repo: Path = typer.Option(Path("."), help="Repository root or Git descendant.")) -> None:
+    """Serve Docgraph over the MCP stdio transport."""
+    from .server import build_server
+
+    build_server(repo).run()
+
+
 def _memory_output(
     operation: str,
     repo: Path,

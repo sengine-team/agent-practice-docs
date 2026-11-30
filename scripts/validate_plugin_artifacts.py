@@ -259,13 +259,12 @@ def _validate_mcp_server(
     )
     if command == "uv":
         _expect(
-            arg_strings[-1:] == ["docgraph-mcp"], f"{path} MCP args must run docgraph-mcp", errors
+            arg_strings[-2:] == ["docgraph", "mcp"],
+            f"{path} MCP args must run docgraph mcp",
+            errors,
         )
         _validate_local_uv_args(arg_strings, path, errors)
     elif command == "uvx":
-        _expect(
-            arg_strings[-1:] == ["docgraph-mcp"], f"{path} MCP args must run docgraph-mcp", errors
-        )
         _validate_repo_uvx_args(arg_strings, path, errors)
     else:
         _validate_entry_point_command(command, arg_strings, mode, path, errors)
@@ -299,17 +298,17 @@ def _validate_entry_point_command(
     errors: list[str],
 ) -> None:
     if not isinstance(command, str):
-        errors.append(f"{path} MCP command must be uv, uvx, or an installed docgraph-mcp path")
+        errors.append(f"{path} MCP command must be uv, uvx, or an installed docgraph path")
         return
     command_path = Path(command)
     _expect(command_path.is_absolute(), f"{path} MCP command must be an absolute path", errors)
     _expect(
-        command_path.name == "docgraph-mcp",
-        f"{path} MCP command must be an installed docgraph-mcp entry point",
+        command_path.name == "docgraph",
+        f"{path} MCP command must be an installed docgraph entry point",
         errors,
     )
     _expect(
-        arg_strings == [], f"{path} MCP args must be empty for an installed entry point", errors
+        arg_strings == ["mcp"], f"{path} installed entry point must run the mcp subcommand", errors
     )
     if mode == "local":
         _expect(
@@ -344,6 +343,8 @@ def _validate_repo_uvx_args(arg_strings: list[str], path: Path, errors: list[str
         errors.append(f"{path} MCP --from must have a package spec")
         return
     from_spec = arg_strings[from_index + 1]
+    launcher = ["docgraph-mcp"] if from_spec.startswith("docgraph-mcp[") else ["docgraph", "mcp"]
+    _expect(arg_strings[from_index + 2 :] == launcher, f"{path} invalid MCP launcher", errors)
     _expect("[semantic]" in from_spec, f"{path} MCP from-spec must include [semantic]", errors)
     _expect(
         not _url_has_userinfo(from_spec),

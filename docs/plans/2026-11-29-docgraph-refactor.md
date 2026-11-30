@@ -178,7 +178,7 @@ For writing, characterize `writing/scope.py::extract_scope` (complexity 44) thro
 | Source branding | README, package summary and checked-in Claude/Codex manifests | Publish the name Docgraph. Keep plugin and MCP registration keys `docgraph`. |
 | Git repository | Installer, Makefile, manifests, CI, developer clones, shared-devtools updater | Confirm control of the intended repository and redirects, CI permissions, tag fetches, and release assets with the owner. Test both URLs from clean clones before switching new pins. |
 | Python distribution | `docgraph-mcp[semantic]`, lockfile, Hatch wheel and sdist, checkout pinned by tag | Confirm ownership of the intended distribution name. Build `docgraph` from a new tag and test wheel, sdist and semantic extra in fresh versioned environments. Never co-install distributions that both own the `docgraph` package. |
-| Executables | `docgraph` calls `docgraph.cli:app`; `docgraph-mcp` calls `docgraph.server:main` | Keep both entry points. Support existing MCP launcher commands during and after the rename. Exercise help, MCP initialize, tool discovery and a ranked query. |
+| Executables | `docgraph` calls `docgraph.cli:app`; `docgraph-mcp` calls `docgraph.server:main` | For the current distribution, use `docgraph mcp`. Older releases keep their original executable. Update cached host commands when upgrading. Exercise help, MCP initialize, tool discovery and a ranked query. |
 | Managed hosts | Shared Devtools CPU service, host and MCP wrappers, native packaging, activation/install, environment and fleet updater | Change new pins together in the managed integration. Switch one fixture host by activating a fresh environment. Verify cold startup, one healthy hybrid query, lexical fallback, writable visible session and refusal for hidden paths. |
 | Historical installations | Versioned plugins, Git URLs, signed assets, cached release environments | Keep released bytes immutable and verify a clean pinned v0.12.0 install. Restore the old activation pointer to roll back. Reopen the existing index and verify memory scope isolation. |
 
@@ -221,8 +221,8 @@ and the digest-verified published 0.12.0 wheel passed MCP startup in separate en
 The renamed wheel also returned a hybrid search result through the existing CPU service.
 Repository ownership, registry namespace, and managed activation are release checks.
 
-The cutover branch builds the renamed package directly from the checkout. It
-keeps both executable names and selects the legacy distribution for published
+The initial cutover built the renamed package directly from the checkout. It
+kept both executable names and selected the legacy distribution for published
 tags through v0.12.x. The combined branch passed 1,898 tests, with four skips.
 An isolated client image used the existing CPU service for hybrid search through
 the CLI and MCP. Separate native runtime preparation and container image builds

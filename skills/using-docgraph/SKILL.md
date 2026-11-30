@@ -1,6 +1,6 @@
 ---
 name: using-docgraph
-description: Use when starting work in a repo containing DOCGRAPH.md or docgraph.toml, when the user mentions docgraph or docgraph-mcp, when doing docs/specs/plans/context/retrieval/governance work, or before creating or editing any Markdown (.md) file.
+description: Use when starting work in a repo containing DOCGRAPH.md or docgraph.toml, when the user mentions docgraph, when doing docs/specs/plans/context/retrieval/governance work, or before creating or editing any Markdown (.md) file.
 ---
 
 # using-docgraph

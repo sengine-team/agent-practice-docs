@@ -45,7 +45,7 @@ still requires final source gates, a new immutable release and per-consumer acce
 
 ## Steps
 
-1. Publish the base wheel from a docgraph-mcp checkout at the tag.
+1. Publish the base wheel from a Docgraph checkout at the tag.
 
    ```
    ./install.sh --publish-wheel

@@ -11,7 +11,7 @@ Docgraph indexes a Git repository's Markdown so you can search documents, follow
 If you have a source archive and repository access, clone the
 [Docgraph repository](https://github.com/sengine-team/docgraph-mcp) for the
 manual, contributor guidance, and checkout commands. If you already installed
-Docgraph, run `docgraph --help` or `docgraph-mcp --help`.
+Docgraph, run `docgraph --help` or `docgraph mcp --help`.
 
 ## Quick start
 
@@ -52,7 +52,7 @@ See [writing-docs installation](docs/user-manual.md#install-writing-docs).
 | Entry point | Use |
 | --- | --- |
 | `docgraph` | CLI, Python import, and distribution for this checkout |
-| `docgraph-mcp` | MCP server executable and distribution for published releases through v0.12.x |
+| `docgraph mcp` | Run the MCP server over stdio. Published releases through v0.12.x use `docgraph-mcp`. |
 
 The [refactor and rename plan](docs/plans/2026-11-29-docgraph-refactor.md)
 tracks the release transition.
