@@ -94,24 +94,27 @@ interfaces share the index and checks.
 
 ## Upgrade an existing repository
 
-Stop every running CLI and MCP client for the repository before moving local
-state. Move the project configuration and instruction file, then make a backup
-of the existing index before moving it to the new state path. The commands
-below stop when a destination already exists so a human can reconcile it.
+Finish open writing sessions with the version that created them. Stop the CLI,
+MCP clients and embedding service before copying state. Use the
+[0.13 manual](https://github.com/sengine-team/agentic-docs/blob/v0.13.0/docs/user-manual.md)
+to identify the old locations in your installation.
 
-```bash
-git mv docgraph.toml agentic-docs.toml
-git mv DOCGRAPH.md AGENTIC-DOCS.md
-test ! -e .agentic-docs
-cp -a .docgraph .docgraph.before-agentic-docs
-mv .docgraph .agentic-docs
-```
-
-Update each host registration to use the server name `agentic-docs`, command
-`agentic-docs`, and argument `mcp`. Update tool calls from `docgraph_*` to
-`agentic_docs_*`, and environment names from `DOCGRAPH_*` to
-`AGENTIC_DOCS_*`. Installers outside this checkout can continue to use their
-current paths until they publish a matching Agentic Docs release.
+1. Back up the repository configuration, instruction file and hidden index
+   directory outside the checkout. In the repository root, rename the TOML
+   configuration to `agentic-docs.toml`, the instructions to `AGENTIC-DOCS.md`
+   and the index directory to `.agentic-docs`. Move only items that exist.
+   If a destination already exists, compare its contents before merging it.
+   Update the ignore rule for the index directory and links to the instructions.
+2. If you use private memory with default paths, copy its configuration to
+   `${XDG_CONFIG_HOME:-$HOME/.config}/agentic-docs/memory.toml` and its state
+   to `${XDG_STATE_HOME:-$HOME/.local/state}/agentic-docs/memory/`. Preserve
+   ownership and private file modes. A configured absolute `state_root` can
+   continue to point to the existing private state.
+3. Update the host registration to server `agentic-docs`, command
+   `agentic-docs`, argument `mcp`. Change tool call prefixes to
+   `agentic_docs_` and environment prefixes to `AGENTIC_DOCS_`. Update both
+   sides of any shared daemon connection together. For a managed deployment,
+   use its configured launcher and socket paths until its own upgrade.
 
 Start the clients again, then rebuild and verify the moved index.
 
