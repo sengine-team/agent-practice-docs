@@ -18,9 +18,13 @@ from __future__ import annotations
 
 # pyright: reportPrivateUsage=false
 import os
+import shutil
+import signal
 import socket
 import subprocess
 import sys
+import sysconfig
+import tempfile
 import time
 from pathlib import Path
 from typing import cast
@@ -246,3 +250,97 @@ def test_single_shared_model_across_real_processes(
         except subprocess.TimeoutExpired:
             pass
         log_handle.close()
+
+
+# Client body for the two-installs proof: report the socket this install computes, then embed.
+_INSTALL_CLIENT_CODE = (
+    "import sys\n"
+    "from agent_practice_docs import embed, embed_daemon_files\n"
+    "print(embed_daemon_files.socket_path())\n"
+    "vector = embed.embed_query('b')\n"
+    "sys.exit(0 if (vector is not None and len(vector) == embed.DIM) else 3)\n"
+)
+
+
+def _run_install_client(interpreter: Path, env: dict[str, str]) -> tuple[str, str]:
+    """Run the client under *interpreter*; return the socket it printed and its stderr."""
+    client = subprocess.run(
+        [str(interpreter), "-c", _INSTALL_CLIENT_CODE],
+        env=env,
+        capture_output=True,
+        timeout=60,
+        check=False,
+    )
+    stdout = client.stdout.decode("utf-8", "replace")
+    stderr = client.stderr.decode("utf-8", "replace")
+    assert client.returncode == 0, (
+        f"client {interpreter} failed rc={client.returncode}\nstdout: {stdout}\nstderr: {stderr}"
+    )
+    return stdout.strip(), stderr
+
+
+def _stop_spawned_daemons(socket_dir: Path) -> None:
+    """Kill every daemon the clients autospawned, found through its recorded metadata."""
+    for sock in socket_dir.glob("*.sock"):
+        try:
+            pid = embed_daemon_files.read_metadata(sock).pid
+        except (OSError, ValueError):
+            continue
+        if pid is None:
+            continue
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except ProcessLookupError:
+            continue
+
+
+def test_two_installs_share_one_model(tmp_path: Path) -> None:
+    """Two installs with different interpreters, one settings file: one socket, one model load.
+
+    Before the default socket name dropped the install identity, each interpreter hashed its own
+    resolved path into the socket name, so these two clients would have started two daemons.
+    The second interpreter is a ``venv --copies`` copy, so it does not resolve to the first.
+    """
+    # AF_UNIX paths are limited to ~108 bytes; pytest's tmp_path is too deep for the socket name.
+    runtime_dir = Path(tempfile.mkdtemp(prefix="apd-"))
+    stub_dir = tmp_path / "stub"
+    count_file = tmp_path / "loads.count"
+    settings_file = tmp_path / "settings.toml"
+    copy_venv = tmp_path / "copy-venv"
+    _write_stubs(stub_dir)
+    settings_file.write_text(
+        '[semantic]\nmode = "shared"\ndevice = "cpu"\nunload_after = "never"\n', encoding="utf-8"
+    )
+    subprocess.run(
+        [sys.executable, "-m", "venv", "--copies", str(copy_venv)],
+        check=True,
+        capture_output=True,
+        timeout=120,
+    )
+    copied = copy_venv / "bin" / "python"
+    original = Path(sys.executable)
+    assert copied.resolve() != original.resolve()
+
+    source_root = Path(embed.__file__).resolve().parent.parent
+    site_packages = Path(sysconfig.get_path("purelib"))
+    env = dict(os.environ)
+    for name in list(env):
+        if name.startswith("AGENT_PRACTICE_DOCS_"):
+            del env[name]
+    env["PYTHONPATH"] = os.pathsep.join([str(stub_dir), str(source_root), str(site_packages)])
+    env["XDG_RUNTIME_DIR"] = str(runtime_dir)
+    env["AGENT_PRACTICE_DOCS_CONFIG"] = str(settings_file)
+    env["STUB_LOAD_COUNT_FILE"] = str(count_file)
+
+    socket_dir = runtime_dir / "agent-practice-docs"
+    try:
+        first_socket, _ = _run_install_client(original, env)
+        second_socket, _ = _run_install_client(copied, env)
+
+        assert first_socket == second_socket
+        assert Path(first_socket).parent == socket_dir
+        assert _load_count(count_file) == 1
+        assert [sock.name for sock in socket_dir.glob("*.sock")] == [Path(first_socket).name]
+    finally:
+        _stop_spawned_daemons(socket_dir)
+        shutil.rmtree(runtime_dir, ignore_errors=True)
