@@ -286,7 +286,9 @@ lines against a 638-line budget.
   `ensure_ready`, `_warn_on_policy_mismatch`, `daemon_status`, `loader_status`, `stop_daemon`,
   `kill_daemon`, `reap_recorded_daemon_if_any`, `_reap_recorded_daemon`, `_metadata_binding_error`,
   `_metadata_signal_binding_error`, `_remove_stale_metadata_or_raise`, `_wait_for_socket`, `_wait_for_path_absent`, `_wait_for_pid_exit`, `_pid_has_exited`,
-  `_pid_is_zombie`. `embed_daemon` keeps only the server.
+  `_pid_is_zombie`, and the constants only this code uses (`STARTUP_TIMEOUT_SEC`,
+  `DAEMON_CONTROL_TIMEOUT_SEC`, `PROBE_TIMEOUT_SEC`, `_PROBE_TEXT`, `_STATUS_POLL_INTERVAL_SEC`).
+  `embed_daemon` keeps only the server.
 
 **Steps:**
 - [ ] Write `tests/test_embed_daemon_split.py`:
@@ -425,7 +427,7 @@ lines against a 638-line budget.
 
 **Files:**
 - modified: `src/agent_practice_docs/embed_daemon_files.py` (`_socket_dir`, `_socket_identity`,
-  `_socket_id_pinned`, `_device_policy`, `socket_path`)
+  `_socket_id_pinned`, `device_policy`, `socket_path`)
 - modified: `src/agent_practice_docs/embed_daemon_control.py` (`_connect_only`, `ensure_daemon`)
 - modified: `tests/test_embed_daemon.py`
 
@@ -466,13 +468,13 @@ lines against a 638-line budget.
 **Files:**
 - modified: `src/agent_practice_docs/embed_daemon.py` (`_model_idle_sec`,
   `_build_status_snapshot`)
-- modified: `src/agent_practice_docs/embed_daemon_files.py` (`_idle_ttl_sec`)
+- modified: `src/agent_practice_docs/embed_daemon_files.py` (`idle_ttl_sec`)
 - modified: `src/agent_practice_docs/embed_daemon_control.py` (`_warn_on_policy_mismatch`)
 - modified: `tests/test_embed_daemon.py`
 
 **Interfaces:**
 - in: `load_semantic_settings()` from Task 4.
-- out: the daemon status snapshot gains `model_idle_sec: float`. `_idle_ttl_sec()` returns
+- out: the daemon status snapshot gains `model_idle_sec: float`. `idle_ttl_sec()` returns
   `inf` by default when a settings file is in effect; an explicit
   `AGENT_PRACTICE_DOCS_EMBED_IDLE_TTL_SEC` still wins.
 
