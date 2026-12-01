@@ -17,7 +17,13 @@
         "value": 1
       }
     },
-    "arch-dead-shim": {},
+    "arch-dead-shim": {
+      "src/agent_practice_docs/semantic/control.py::<module>": {
+        "accepted": "2026-12-01",
+        "reason": "kept on purpose: installed hosts and the owner container import semantic.control.ensure_daemon from outside this repo",
+        "value": 1
+      }
+    },
     "arch-divergent": {
       "scripts/build_plugin.py::<module>": {
         "value": 1
@@ -432,6 +438,11 @@
         "reason": "package split made index import semantic/embed.py, which its may_import charter allows",
         "value": 1
       },
+      "index -> semantic-embedding : src/agent_practice_docs/semantic/embedding/embed.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made index import semantic/embedding/embed.py, which its may_import charter allows",
+        "value": 1
+      },
       "interfaces-cli -> core : src/agent_practice_docs/core/config.py": {
         "accepted": "2026-12-01",
         "reason": "package split made interfaces-cli import core/config.py, which its may_import charter allows",
@@ -512,6 +523,26 @@
         "reason": "package split made interfaces-cli import semantic/settings.py, which its may_import charter allows",
         "value": 1
       },
+      "interfaces-cli -> semantic-daemon-client : src/agent_practice_docs/semantic/daemon_client/client.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made interfaces-cli import semantic/daemon_client/client.py, which its may_import charter allows",
+        "value": 1
+      },
+      "interfaces-cli -> semantic-daemon-client : src/agent_practice_docs/semantic/daemon_client/control.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made interfaces-cli import semantic/daemon_client/control.py, which its may_import charter allows",
+        "value": 1
+      },
+      "interfaces-cli -> semantic-daemon-client : src/agent_practice_docs/semantic/daemon_client/report.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made interfaces-cli import semantic/daemon_client/report.py, which its may_import charter allows",
+        "value": 1
+      },
+      "interfaces-cli -> semantic-embedding : src/agent_practice_docs/semantic/embedding/embed.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made interfaces-cli import semantic/embedding/embed.py, which its may_import charter allows",
+        "value": 1
+      },
       "interfaces-cli -> workflows : src/agent_practice_docs/workflows/checks.py": {
         "accepted": "2026-12-01",
         "reason": "package split made interfaces-cli import workflows/checks.py, which its may_import charter allows",
@@ -520,6 +551,31 @@
       "interfaces-cli -> workflows : src/agent_practice_docs/workflows/cleanup.py": {
         "accepted": "2026-12-01",
         "reason": "package split made interfaces-cli import workflows/cleanup.py, which its may_import charter allows",
+        "value": 1
+      },
+      "interfaces-cli -> workflows : src/agent_practice_docs/workflows/documents/checks.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made interfaces-cli import workflows/documents/checks.py, which its may_import charter allows",
+        "value": 1
+      },
+      "interfaces-cli -> workflows : src/agent_practice_docs/workflows/documents/handoff.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made interfaces-cli import workflows/documents/handoff.py, which its may_import charter allows",
+        "value": 1
+      },
+      "interfaces-cli -> workflows : src/agent_practice_docs/workflows/documents/migrate.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made interfaces-cli import workflows/documents/migrate.py, which its may_import charter allows",
+        "value": 1
+      },
+      "interfaces-cli -> workflows : src/agent_practice_docs/workflows/documents/scaffold.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made interfaces-cli import workflows/documents/scaffold.py, which its may_import charter allows",
+        "value": 1
+      },
+      "interfaces-cli -> workflows : src/agent_practice_docs/workflows/documents/scaffold_doc.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made interfaces-cli import workflows/documents/scaffold_doc.py, which its may_import charter allows",
         "value": 1
       },
       "interfaces-cli -> workflows : src/agent_practice_docs/workflows/handoff.py": {
@@ -545,6 +601,16 @@
       "interfaces-cli -> workflows : src/agent_practice_docs/workflows/scaffold_doc.py": {
         "accepted": "2026-12-01",
         "reason": "package split made interfaces-cli import workflows/scaffold_doc.py, which its may_import charter allows",
+        "value": 1
+      },
+      "interfaces-cli -> workflows-maintenance : src/agent_practice_docs/workflows/maintenance/cleanup.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made interfaces-cli import workflows/maintenance/cleanup.py, which its may_import charter allows",
+        "value": 1
+      },
+      "interfaces-cli -> workflows-maintenance : src/agent_practice_docs/workflows/maintenance/index_health.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made interfaces-cli import workflows/maintenance/index_health.py, which its may_import charter allows",
         "value": 1
       },
       "interfaces-cli -> workflows-promotion : src/agent_practice_docs/workflows/promotion/service.py": {
@@ -585,6 +651,36 @@
       "interfaces-cli -> writing : src/agent_practice_docs/writing/standard.py": {
         "accepted": "2026-12-01",
         "reason": "package split made interfaces-cli import writing/standard.py, which its may_import charter allows",
+        "value": 1
+      },
+      "interfaces-cli -> writing-check : src/agent_practice_docs/writing/check/inbound.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made interfaces-cli import writing/check/inbound.py, which its may_import charter allows",
+        "value": 1
+      },
+      "interfaces-cli -> writing-check : src/agent_practice_docs/writing/check/payload.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made interfaces-cli import writing/check/payload.py, which its may_import charter allows",
+        "value": 1
+      },
+      "interfaces-cli -> writing-check : src/agent_practice_docs/writing/check/render.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made interfaces-cli import writing/check/render.py, which its may_import charter allows",
+        "value": 1
+      },
+      "interfaces-cli -> writing-check : src/agent_practice_docs/writing/check/report.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made interfaces-cli import writing/check/report.py, which its may_import charter allows",
+        "value": 1
+      },
+      "interfaces-cli -> writing-edit : src/agent_practice_docs/writing/edit/session.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made interfaces-cli import writing/edit/session.py, which its may_import charter allows",
+        "value": 1
+      },
+      "interfaces-cli -> writing-scan : src/agent_practice_docs/writing/scan/git_links.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made interfaces-cli import writing/scan/git_links.py, which its may_import charter allows",
         "value": 1
       },
       "interfaces-mcp -> core : src/agent_practice_docs/core/config.py": {
@@ -662,6 +758,16 @@
         "reason": "package split made interfaces-mcp import semantic/embed.py, which its may_import charter allows",
         "value": 1
       },
+      "interfaces-mcp -> semantic-daemon-client : src/agent_practice_docs/semantic/daemon_client/control.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made interfaces-mcp import semantic/daemon_client/control.py, which its may_import charter allows",
+        "value": 1
+      },
+      "interfaces-mcp -> semantic-embedding : src/agent_practice_docs/semantic/embedding/embed.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made interfaces-mcp import semantic/embedding/embed.py, which its may_import charter allows",
+        "value": 1
+      },
       "interfaces-mcp -> workflows : src/agent_practice_docs/workflows/checks.py": {
         "accepted": "2026-12-01",
         "reason": "package split made interfaces-mcp import workflows/checks.py, which its may_import charter allows",
@@ -670,6 +776,26 @@
       "interfaces-mcp -> workflows : src/agent_practice_docs/workflows/cleanup.py": {
         "accepted": "2026-12-01",
         "reason": "package split made interfaces-mcp import workflows/cleanup.py, which its may_import charter allows",
+        "value": 1
+      },
+      "interfaces-mcp -> workflows : src/agent_practice_docs/workflows/documents/checks.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made interfaces-mcp import workflows/documents/checks.py, which its may_import charter allows",
+        "value": 1
+      },
+      "interfaces-mcp -> workflows : src/agent_practice_docs/workflows/documents/handoff.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made interfaces-mcp import workflows/documents/handoff.py, which its may_import charter allows",
+        "value": 1
+      },
+      "interfaces-mcp -> workflows : src/agent_practice_docs/workflows/documents/migrate.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made interfaces-mcp import workflows/documents/migrate.py, which its may_import charter allows",
+        "value": 1
+      },
+      "interfaces-mcp -> workflows : src/agent_practice_docs/workflows/documents/scaffold.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made interfaces-mcp import workflows/documents/scaffold.py, which its may_import charter allows",
         "value": 1
       },
       "interfaces-mcp -> workflows : src/agent_practice_docs/workflows/handoff.py": {
@@ -690,6 +816,16 @@
       "interfaces-mcp -> workflows : src/agent_practice_docs/workflows/scaffold.py": {
         "accepted": "2026-12-01",
         "reason": "package split made interfaces-mcp import workflows/scaffold.py, which its may_import charter allows",
+        "value": 1
+      },
+      "interfaces-mcp -> workflows-maintenance : src/agent_practice_docs/workflows/maintenance/cleanup.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made interfaces-mcp import workflows/maintenance/cleanup.py, which its may_import charter allows",
+        "value": 1
+      },
+      "interfaces-mcp -> workflows-maintenance : src/agent_practice_docs/workflows/maintenance/index_health.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made interfaces-mcp import workflows/maintenance/index_health.py, which its may_import charter allows",
         "value": 1
       },
       "interfaces-mcp -> workflows-promotion : src/agent_practice_docs/workflows/promotion/service.py": {
@@ -717,6 +853,16 @@
         "reason": "package split made interfaces-mcp import writing/standard.py, which its may_import charter allows",
         "value": 1
       },
+      "interfaces-mcp -> writing-check : src/agent_practice_docs/writing/check/payload.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made interfaces-mcp import writing/check/payload.py, which its may_import charter allows",
+        "value": 1
+      },
+      "interfaces-mcp -> writing-check : src/agent_practice_docs/writing/check/report.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made interfaces-mcp import writing/check/report.py, which its may_import charter allows",
+        "value": 1
+      },
       "memory -> core : src/agent_practice_docs/core/type_defs.py": {
         "accepted": "2026-12-01",
         "reason": "package split made memory import core/type_defs.py, which its may_import charter allows",
@@ -740,6 +886,11 @@
       "memory -> semantic : src/agent_practice_docs/semantic/embed.py": {
         "accepted": "2026-12-01",
         "reason": "package split made memory import semantic/embed.py, which its may_import charter allows",
+        "value": 1
+      },
+      "memory -> semantic-embedding : src/agent_practice_docs/semantic/embedding/embed.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made memory import semantic/embedding/embed.py, which its may_import charter allows",
         "value": 1
       },
       "retrieval -> core : src/agent_practice_docs/core/model.py": {
@@ -832,6 +983,16 @@
         "reason": "package split made retrieval-trials import semantic/embed.py, which its may_import charter allows",
         "value": 1
       },
+      "retrieval-trials -> semantic-daemon-client : src/agent_practice_docs/semantic/daemon_client/control.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made retrieval-trials import semantic/daemon_client/control.py, which its may_import charter allows",
+        "value": 1
+      },
+      "retrieval-trials -> semantic-embedding : src/agent_practice_docs/semantic/embedding/embed.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made retrieval-trials import semantic/embedding/embed.py, which its may_import charter allows",
+        "value": 1
+      },
       "runtime-trials -> semantic : src/agent_practice_docs/semantic/daemon.py": {
         "accepted": "2026-12-01",
         "reason": "package split made runtime-trials import semantic/daemon.py, which its may_import charter allows",
@@ -852,6 +1013,16 @@
         "reason": "package split made runtime-trials import semantic/provider.py, which its may_import charter allows",
         "value": 1
       },
+      "runtime-trials -> semantic-embedding : src/agent_practice_docs/semantic/embedding/embed.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made runtime-trials import semantic/embedding/embed.py, which its may_import charter allows",
+        "value": 1
+      },
+      "runtime-trials -> semantic-embedding : src/agent_practice_docs/semantic/embedding/server.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made runtime-trials import semantic/embedding/server.py, which its may_import charter allows",
+        "value": 1
+      },
       "scripts -> core : src/agent_practice_docs/core/parse.py": {
         "accepted": "2026-12-01",
         "reason": "package split made scripts import core/parse.py, which its may_import charter allows",
@@ -865,9 +1036,64 @@
       "scripts -> writing : src/agent_practice_docs/writing/inbound.py": {
         "value": 1
       },
+      "scripts -> writing-check : src/agent_practice_docs/writing/check/inbound.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made scripts import writing/check/inbound.py, which its may_import charter allows",
+        "value": 1
+      },
       "semantic -> core : src/agent_practice_docs/core/search_budget.py": {
         "accepted": "2026-12-01",
         "reason": "package split made semantic import core/search_budget.py, which its may_import charter allows",
+        "value": 1
+      },
+      "semantic-daemon-client -> core : src/agent_practice_docs/core/search_budget.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made semantic-daemon-client import core/search_budget.py, which its may_import charter allows",
+        "value": 1
+      },
+      "semantic-daemon-client -> semantic : src/agent_practice_docs/semantic/daemon_files.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made semantic-daemon-client import semantic/daemon_files.py, which its may_import charter allows",
+        "value": 1
+      },
+      "semantic-daemon-client -> semantic : src/agent_practice_docs/semantic/provider.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made semantic-daemon-client import semantic/provider.py, which its may_import charter allows",
+        "value": 1
+      },
+      "semantic-daemon-client -> semantic : src/agent_practice_docs/semantic/settings.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made semantic-daemon-client import semantic/settings.py, which its may_import charter allows",
+        "value": 1
+      },
+      "semantic-embedding -> core : src/agent_practice_docs/core/search_budget.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made semantic-embedding import core/search_budget.py, which its may_import charter allows",
+        "value": 1
+      },
+      "semantic-embedding -> semantic : src/agent_practice_docs/semantic/daemon_files.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made semantic-embedding import semantic/daemon_files.py, which its may_import charter allows",
+        "value": 1
+      },
+      "semantic-embedding -> semantic : src/agent_practice_docs/semantic/provider.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made semantic-embedding import semantic/provider.py, which its may_import charter allows",
+        "value": 1
+      },
+      "semantic-embedding -> semantic : src/agent_practice_docs/semantic/settings.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made semantic-embedding import semantic/settings.py, which its may_import charter allows",
+        "value": 1
+      },
+      "semantic-embedding -> semantic-daemon-client : src/agent_practice_docs/semantic/daemon_client/client.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made semantic-embedding import semantic/daemon_client/client.py, which its may_import charter allows",
+        "value": 1
+      },
+      "semantic-embedding -> semantic-daemon-client : src/agent_practice_docs/semantic/daemon_client/control.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made semantic-embedding import semantic/daemon_client/control.py, which its may_import charter allows",
         "value": 1
       },
       "unassigned -> core : src/agent_practice_docs/core/version.py": {
@@ -950,6 +1176,76 @@
         "reason": "package split made workflows import index/operation_txn.py, which its may_import charter allows",
         "value": 1
       },
+      "workflows-maintenance -> core : src/agent_practice_docs/core/config.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made workflows-maintenance import core/config.py, which its may_import charter allows",
+        "value": 1
+      },
+      "workflows-maintenance -> core : src/agent_practice_docs/core/discover.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made workflows-maintenance import core/discover.py, which its may_import charter allows",
+        "value": 1
+      },
+      "workflows-maintenance -> core : src/agent_practice_docs/core/issues.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made workflows-maintenance import core/issues.py, which its may_import charter allows",
+        "value": 1
+      },
+      "workflows-maintenance -> core : src/agent_practice_docs/core/model.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made workflows-maintenance import core/model.py, which its may_import charter allows",
+        "value": 1
+      },
+      "workflows-maintenance -> core : src/agent_practice_docs/core/parse.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made workflows-maintenance import core/parse.py, which its may_import charter allows",
+        "value": 1
+      },
+      "workflows-maintenance -> core : src/agent_practice_docs/core/path_safety.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made workflows-maintenance import core/path_safety.py, which its may_import charter allows",
+        "value": 1
+      },
+      "workflows-maintenance -> core : src/agent_practice_docs/core/type_defs.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made workflows-maintenance import core/type_defs.py, which its may_import charter allows",
+        "value": 1
+      },
+      "workflows-maintenance -> index : src/agent_practice_docs/index/conflicts.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made workflows-maintenance import index/conflicts.py, which its may_import charter allows",
+        "value": 1
+      },
+      "workflows-maintenance -> index : src/agent_practice_docs/index/db_baseline.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made workflows-maintenance import index/db_baseline.py, which its may_import charter allows",
+        "value": 1
+      },
+      "workflows-maintenance -> index : src/agent_practice_docs/index/indexer.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made workflows-maintenance import index/indexer.py, which its may_import charter allows",
+        "value": 1
+      },
+      "workflows-maintenance -> index : src/agent_practice_docs/index/infer.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made workflows-maintenance import index/infer.py, which its may_import charter allows",
+        "value": 1
+      },
+      "workflows-maintenance -> index : src/agent_practice_docs/index/operation_txn.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made workflows-maintenance import index/operation_txn.py, which its may_import charter allows",
+        "value": 1
+      },
+      "workflows-maintenance -> workflows : src/agent_practice_docs/workflows/documents/checks.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made workflows-maintenance import workflows/documents/checks.py, which its may_import charter allows",
+        "value": 1
+      },
+      "workflows-maintenance -> workflows : src/agent_practice_docs/workflows/documents/refactor_refs.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made workflows-maintenance import workflows/documents/refactor_refs.py, which its may_import charter allows",
+        "value": 1
+      },
       "workflows-promotion -> core : src/agent_practice_docs/core/config.py": {
         "accepted": "2026-12-01",
         "reason": "package split made workflows-promotion import core/config.py, which its may_import charter allows",
@@ -1015,6 +1311,16 @@
         "reason": "package split made workflows-promotion import workflows/checks.py, which its may_import charter allows",
         "value": 1
       },
+      "workflows-promotion -> workflows : src/agent_practice_docs/workflows/documents/checks.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made workflows-promotion import workflows/documents/checks.py, which its may_import charter allows",
+        "value": 1
+      },
+      "workflows-promotion -> workflows : src/agent_practice_docs/workflows/documents/scaffold_doc.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made workflows-promotion import workflows/documents/scaffold_doc.py, which its may_import charter allows",
+        "value": 1
+      },
       "workflows-promotion -> workflows : src/agent_practice_docs/workflows/scaffold_doc.py": {
         "accepted": "2026-12-01",
         "reason": "package split made workflows-promotion import workflows/scaffold_doc.py, which its may_import charter allows",
@@ -1070,6 +1376,16 @@
         "reason": "package split made workflows-retire import workflows/checks.py, which its may_import charter allows",
         "value": 1
       },
+      "workflows-retire -> workflows : src/agent_practice_docs/workflows/documents/checks.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made workflows-retire import workflows/documents/checks.py, which its may_import charter allows",
+        "value": 1
+      },
+      "workflows-retire -> workflows : src/agent_practice_docs/workflows/documents/refactor_refs.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made workflows-retire import workflows/documents/refactor_refs.py, which its may_import charter allows",
+        "value": 1
+      },
       "workflows-retire -> workflows : src/agent_practice_docs/workflows/index_health.py": {
         "accepted": "2026-12-01",
         "reason": "package split made workflows-retire import workflows/index_health.py, which its may_import charter allows",
@@ -1083,6 +1399,16 @@
       "workflows-retire -> workflows : src/agent_practice_docs/workflows/refactor_refs.py": {
         "accepted": "2026-12-01",
         "reason": "package split made workflows-retire import workflows/refactor_refs.py, which its may_import charter allows",
+        "value": 1
+      },
+      "workflows-retire -> workflows-maintenance : src/agent_practice_docs/workflows/maintenance/index_health.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made workflows-retire import workflows/maintenance/index_health.py, which its may_import charter allows",
+        "value": 1
+      },
+      "workflows-retire -> workflows-maintenance : src/agent_practice_docs/workflows/maintenance/plan_identity.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made workflows-retire import workflows/maintenance/plan_identity.py, which its may_import charter allows",
         "value": 1
       },
       "writing -> core : src/agent_practice_docs/core/config.py": {
@@ -1116,6 +1442,126 @@
       "writing -> core : src/agent_practice_docs/core/version.py": {
         "accepted": "2026-12-01",
         "reason": "package split made writing import core/version.py, which its may_import charter allows",
+        "value": 1
+      },
+      "writing-check -> core : src/agent_practice_docs/core/config.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made writing-check import core/config.py, which its may_import charter allows",
+        "value": 1
+      },
+      "writing-check -> core : src/agent_practice_docs/core/parse.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made writing-check import core/parse.py, which its may_import charter allows",
+        "value": 1
+      },
+      "writing-check -> core : src/agent_practice_docs/core/references.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made writing-check import core/references.py, which its may_import charter allows",
+        "value": 1
+      },
+      "writing-check -> core : src/agent_practice_docs/core/repo.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made writing-check import core/repo.py, which its may_import charter allows",
+        "value": 1
+      },
+      "writing-check -> core : src/agent_practice_docs/core/slug.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made writing-check import core/slug.py, which its may_import charter allows",
+        "value": 1
+      },
+      "writing-check -> core : src/agent_practice_docs/core/type_defs.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made writing-check import core/type_defs.py, which its may_import charter allows",
+        "value": 1
+      },
+      "writing-check -> writing : src/agent_practice_docs/writing/standard.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made writing-check import writing/standard.py, which its may_import charter allows",
+        "value": 1
+      },
+      "writing-check -> writing-scan : src/agent_practice_docs/writing/scan/definitions.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made writing-check import writing/scan/definitions.py, which its may_import charter allows",
+        "value": 1
+      },
+      "writing-check -> writing-scan : src/agent_practice_docs/writing/scan/git_links.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made writing-check import writing/scan/git_links.py, which its may_import charter allows",
+        "value": 1
+      },
+      "writing-check -> writing-scan : src/agent_practice_docs/writing/scan/known_names.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made writing-check import writing/scan/known_names.py, which its may_import charter allows",
+        "value": 1
+      },
+      "writing-check -> writing-scan : src/agent_practice_docs/writing/scan/link_targets.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made writing-check import writing/scan/link_targets.py, which its may_import charter allows",
+        "value": 1
+      },
+      "writing-check -> writing-scan : src/agent_practice_docs/writing/scan/rules.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made writing-check import writing/scan/rules.py, which its may_import charter allows",
+        "value": 1
+      },
+      "writing-check -> writing-scan : src/agent_practice_docs/writing/scan/scope.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made writing-check import writing/scan/scope.py, which its may_import charter allows",
+        "value": 1
+      },
+      "writing-edit -> core : src/agent_practice_docs/core/config.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made writing-edit import core/config.py, which its may_import charter allows",
+        "value": 1
+      },
+      "writing-edit -> core : src/agent_practice_docs/core/type_defs.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made writing-edit import core/type_defs.py, which its may_import charter allows",
+        "value": 1
+      },
+      "writing-edit -> core : src/agent_practice_docs/core/version.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made writing-edit import core/version.py, which its may_import charter allows",
+        "value": 1
+      },
+      "writing-edit -> writing : src/agent_practice_docs/writing/standard.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made writing-edit import writing/standard.py, which its may_import charter allows",
+        "value": 1
+      },
+      "writing-edit -> writing-check : src/agent_practice_docs/writing/check/contract.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made writing-edit import writing/check/contract.py, which its may_import charter allows",
+        "value": 1
+      },
+      "writing-edit -> writing-check : src/agent_practice_docs/writing/check/inbound.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made writing-edit import writing/check/inbound.py, which its may_import charter allows",
+        "value": 1
+      },
+      "writing-edit -> writing-check : src/agent_practice_docs/writing/check/report.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made writing-edit import writing/check/report.py, which its may_import charter allows",
+        "value": 1
+      },
+      "writing-edit -> writing-scan : src/agent_practice_docs/writing/scan/definitions.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made writing-edit import writing/scan/definitions.py, which its may_import charter allows",
+        "value": 1
+      },
+      "writing-edit -> writing-scan : src/agent_practice_docs/writing/scan/git_links.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made writing-edit import writing/scan/git_links.py, which its may_import charter allows",
+        "value": 1
+      },
+      "writing-edit -> writing-scan : src/agent_practice_docs/writing/scan/scope.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made writing-edit import writing/scan/scope.py, which its may_import charter allows",
+        "value": 1
+      },
+      "writing-scan -> core : src/agent_practice_docs/core/type_defs.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made writing-scan import core/type_defs.py, which its may_import charter allows",
         "value": 1
       }
     },
