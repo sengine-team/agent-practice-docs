@@ -60,6 +60,18 @@ def test_context_init_creates_minimal_doc_and_agent_memory_folders(tmp_path: Pat
     assert not (tmp_path / "docs" / "superpowers").exists()
 
 
+def test_context_init_then_new_runbook_uses_shipped_template(tmp_path: Path) -> None:
+    initialized = runner.invoke(app, ["context-init", "--repo", str(tmp_path)])
+    assert initialized.exit_code == 0, initialized.output
+
+    created = runner.invoke(app, ["new", "runbook", "restore", "--repo", str(tmp_path)])
+    assert created.exit_code == 0, created.output
+    output_path = tmp_path / created.stdout.splitlines()[0]
+    text = output_path.read_text(encoding="utf-8")
+    assert "## Trigger" in text
+    assert "## Rollback" in text
+
+
 def test_context_init_never_overwrites(tmp_path: Path):
     (tmp_path / "AGENTS.md").write_text("MINE")
     (tmp_path / "CLAUDE.md").write_text("CLAUDE MINE")

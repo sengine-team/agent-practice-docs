@@ -7,6 +7,7 @@ import stat
 import subprocess
 import tarfile
 import tomllib
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -1722,19 +1723,33 @@ def test_sdist_excludes_dev_and_build_artifacts(tmp_path: Path) -> None:
     assert [archive.name for archive in archives] == [
         f"agent_practice_docs-{PROJECT_VERSION}.tar.gz"
     ]
+    template_sources = {
+        "research": "docs/research/TEMPLATE.md",
+        "spec": "docs/specs/TEMPLATE.md",
+        "plan": "docs/plans/TEMPLATE.md",
+        "runbook": "docs/runbooks/TEMPLATE.md",
+        "decision": "docs/decisions/TEMPLATE.md",
+        "issue": "docs/issues/TEMPLATE.md",
+    }
     with tarfile.open(archives[0]) as archive:
         names = archive.getnames()
+        for kind, source_path in template_sources.items():
+            member = next(name for name in names if name.endswith(source_path))
+            extracted = archive.extractfile(member)
+            assert extracted is not None
+            assert extracted.read() == (ROOT / source_path).read_bytes(), kind
 
     assert any(name.endswith("/src/agent_practice_docs/__init__.py") for name in names)
     assert any(name.endswith("/skills/using-agent-practice-docs/SKILL.md") for name in names)
     assert any(name.endswith("/skills/context-curator/SKILL.md") for name in names)
     assert any(name.endswith("/skills/doc-migrator/SKILL.md") for name in names)
     assert any(name.endswith("/skills/doc-migrator/agents/openai.yaml") for name in names)
+    default_templates = tuple(f"/{path}" for path in template_sources.values())
+    assert all(any(name.endswith(template) for name in names) for template in default_templates)
     forbidden = (
         "/.github/",
         "/.superpowers/",
         "/dist/",
-        "/docs/",
         "/scripts/",
         "/tests/",
         "/Makefile",
@@ -1742,6 +1757,29 @@ def test_sdist_excludes_dev_and_build_artifacts(tmp_path: Path) -> None:
         "/uv.lock",
     )
     assert not any(any(part in f"/{name}" for part in forbidden) for name in names)
+    assert not any(
+        "/docs/" in name and not any(name.endswith(template) for template in default_templates)
+        for name in names
+    )
+
+    unpacked = tmp_path / "unpacked"
+    with tarfile.open(archives[0]) as archive:
+        archive.extractall(unpacked, filter="data")
+    source_root = next(unpacked.iterdir())
+    wheel_dir = tmp_path / "wheel"
+    subprocess.run(
+        ["uv", "build", "--wheel", "--out-dir", str(wheel_dir), str(source_root)],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    wheel = next(wheel_dir.glob("*.whl"))
+    with zipfile.ZipFile(wheel) as archive:
+        wheel_names = archive.namelist()
+        for kind, source_path in template_sources.items():
+            package_path = f"agent_practice_docs/templates/{kind}.md"
+            assert package_path in wheel_names
+            assert archive.read(package_path) == (ROOT / source_path).read_bytes()
 
 
 def test_pyproject_and_precommit_define_dev_gates() -> None:

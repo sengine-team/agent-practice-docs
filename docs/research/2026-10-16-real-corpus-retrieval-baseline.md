@@ -66,6 +66,24 @@ Public-search median latency was 1.008 ms for lexical and 52.651 ms for hybrid. 
 
 All 40 positive targets carried stale metadata. `search_docs_with_report` sorts hits with no exclusion reason before hits with an exclusion reason, including staleness. Newer overview and planning documents therefore precede older primary targets even when the backend scores favor those targets. The control isolates that ordering step; it does not change the public behavior.
 
+### Which ranking step should change first?
+
+Suppose the task is to put the named architecture document first. Hold the
+original 40 queries, target labels and corpus fixed. Read the hybrid backend
+ranking, then the public ranking for the same queries. Backend Recall@1 of
+0.550 means the named target came first for 22 queries. Public Recall@1 of
+0.000 means it came first for none. This comparison requires a second ranking
+capture, but it shows where a model-only experiment would miss the user's
+failure. [Paired rankings](data/2026-10-16-retrieval-diagnostics-6be18c0.json)
+
+Investigate lifecycle ordering first. Inspect a displaced target's exclusion
+reason and verify the document against its implementation before changing its
+freshness metadata. If the reader needs current instructions, moving every
+stale hit higher could elevate obsolete guidance. Repeat the paired comparison
+after a proposed change and inspect what moved down as well as what moved up.
+Keep the original single-target labels for this comparison. The pooled run
+below answers a broader question about other relevant answers.
+
 ### Reviewed pooled run
 
 The revised 40-query dataset was evaluated against the same clean frozen commit and 37-document corpus. The [new public baseline](data/2026-10-16-retrieval-baseline-reviewed-pooled-6be18c0.json), [hybrid diagnostic](data/2026-10-16-retrieval-diagnostics-reviewed-pooled-6be18c0.json) and [saved query vectors](data/2026-10-16-retrieval-query-vectors-reviewed-pooled-6be18c0.json) are separate immutable evidence files. Both public modes served all 40 queries without degradation. The diagnostic verifies exactly 508 expected metadata/vector IDs, with none missing or unexpected. A separate process replayed all 40 raw and public hybrid rankings from those saved vectors.

@@ -20,7 +20,6 @@ from agent_practice_docs.scaffold_doc import (
     KIND_DIRS,
     KIND_STATUS_DEFAULT,
     InvalidStatusError,
-    TemplateNotFoundError,
     UnknownKindError,
     render,
 )
@@ -314,17 +313,28 @@ def test_happy_path_cli_prints_path_then_followup(template_repo: Path) -> None:
 # ─── Missing template ─────────────────────────────────────────────────────────
 
 
-def test_missing_template_raises(tmp_path: Path) -> None:
-    """render() must raise TemplateNotFoundError when TEMPLATE.md is absent."""
-    with pytest.raises(TemplateNotFoundError):
-        render("spec", "my-spec", FIXED_TODAY, None, repo=tmp_path)
-
-
-def test_missing_template_cli_exit_nonzero(tmp_path: Path) -> None:
-    """CLI must exit non-zero and not write anything when template is missing."""
+def test_missing_repository_template_uses_shipped_default(tmp_path: Path) -> None:
+    """A fresh repository can scaffold a first document from the shipped template."""
     result = runner.invoke(app, ["new", "spec", "my-spec", "--repo", str(tmp_path)])
-    assert result.exit_code != 0
-    assert not any(tmp_path.rglob("*.md"))
+    assert result.exit_code == 0, result.output
+    output_path = tmp_path / result.stdout.splitlines()[0]
+    assert output_path.is_file()
+    assert "## Adversarial Review" in output_path.read_text(encoding="utf-8")
+
+
+def test_directory_override_reports_read_error(tmp_path: Path) -> None:
+    (tmp_path / "docs/runbooks/TEMPLATE.md").mkdir(parents=True)
+    with pytest.raises(IsADirectoryError):
+        render("runbook", "restore", FIXED_TODAY, None, repo=tmp_path)
+
+
+@pytest.mark.parametrize("kind", KIND_DIRS)
+def test_shipped_defaults_render_each_supported_kind(tmp_path: Path, kind: str) -> None:
+    """Every documented kind works before a repository supplies an override."""
+    path, text = render(kind, "first-document", FIXED_TODAY, None, repo=tmp_path)
+    assert path.parent == Path(KIND_DIRS[kind])
+    assert text.startswith("---\n")
+    assert "{{" not in text
 
 
 # ─── --link behaviour ─────────────────────────────────────────────────────────

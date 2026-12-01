@@ -40,10 +40,12 @@ and none of those stop signals apply — prefer continuing over handing off.
    user before continuing. `selected` (or null) names the predecessor for step 5.
    Fallback (MCP unavailable): `agent-practice-docs handoff list --worktree "$worktree" --json`,
    then `agent-practice-docs handoff active --scope "$scope" --worktree "$worktree" --json`.
-2. **Compose** the handoff body using the §2.3 template. Rules: pointers are BACKTICK paths,
-   never `](links)`; reference, don't duplicate; env var NAMES only, never values.
+2. **Compose** the handoff with these H2 headings in order: Goal, Done, Not yet done,
+   Failed approaches, Key decisions, Current state, Pointers, Resume steps, Setup & warnings.
+   Put paths in backticks under Pointers. Reference existing documents and include only
+   environment variable names.
 3. **Name it:** call `agent_practice_docs_handoff_name` (args: `{"slug": "<short title>"}`) → returns
-   `{filename}`; write the body to `docs/handoff/<filename>`. Fallback (MCP unavailable):
+   `{filename}`; run `mkdir -p docs/handoff` and write the body to `docs/handoff/<filename>`. Fallback (MCP unavailable):
    `name=$(agent-practice-docs handoff name "<short title>")`. Frontmatter: `kind: handoff`,
    `status: "active"`, quoted `created`/`created_at` (UTC), `owner`, `branch`,
    `scope`, `worktree`, `base_commit=$(git rev-parse HEAD)`, `supersedes` = the
@@ -68,13 +70,31 @@ and none of those stop signals apply — prefer continuing over handing off.
    (`successor` is a POSITIONAL arg there, not an option).
 6. **Prune:** call `agent_practice_docs_handoff_prune` (args: `{"keep": 20, "confirm": true}`) — `confirm:
    true` REQUIRED (mutating). Fallback (MCP unavailable): `agent-practice-docs handoff prune --keep 20`.
-7. **Land it:** stage the handoff DIRS as pathspecs — this captures BOTH the new file AND the
-   predecessor's deletion from step 5. (Staging only `$name` would leave the old `active`
-   handoff in HEAD, so the next session sees TWO active handoffs — the bug this avoids.) Never
-   `git add -A`:
-   `git add docs/handoff/ docs/_archive/handoff/ && git commit -m "docs(handoff): <title>"`.
-   Commit on the branch the next session checks out; push if it pulls. (Pickup is
-   filesystem-based; an uncommitted handoff is visible only in the SAME tree, never across worktrees.)
+7. **Commit the files changed by this handoff.** Start the path list with the new file.
+   If step 5 retired a predecessor, append its old path and the returned archive path.
+   For each deletion in step 6's `pruned` list (CLI prints `PRUNED <path>`), append
+   the deleted path if Git tracked it. Use each path once. Omit an archive created
+   and pruned in this run if it never entered Git. A first handoff with no pruning
+   needs only the new file.
+
+   Run these commands from the repo root in the same shell. Use the actual paths
+   returned above in place of the example variables.
+
+   ```sh
+   set -- "docs/handoff/$name"
+   # After retirement, append the tracked predecessor:
+   # set -- "$@" "$predecessor"
+   # If the archive copy survives pruning, also append:
+   # set -- "$@" "$archived"
+   # Append each tracked deletion from pruning:
+   # set -- "$@" "$pruned_path"
+   git --literal-pathspecs add -A -- "$@" &&
+     git --literal-pathspecs commit --only -m "docs(handoff): $name" -- "$@"
+   ```
+
+   A scoped commit leaves other staged changes in the index. Check its file list
+   with `git diff-tree --root --no-commit-id --name-status -r HEAD`. Commit on the
+   branch the next session checks out. Push if that session pulls.
 8. Report the new handoff path AND a post-`/clear` pickup prompt. If the host is
    known, print only that format; otherwise print both:
    - Claude Code: after `/clear`, send `Use the agent-practice-docs:pickup-handoff skill for scope "<scope>" in worktree "<worktree>".`

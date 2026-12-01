@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from agent_practice_docs.backend import RetrievalReport
 from agent_practice_docs.indexer import Index
+from agent_practice_docs.lifecycle import lifecycle_caution
 from agent_practice_docs.model import Node
 from agent_practice_docs.parse import ParsedHeading, parse_markdown
 from agent_practice_docs.safety import resolve_within
@@ -217,7 +218,7 @@ def search_docs_with_report(
                 snippet=snippet,
                 stale_since=node.stale_since.isoformat() if node.stale_since else None,
                 excluded_reason=reason,
-                caution=node.caution,
+                caution=lifecycle_caution(node, index.config),
                 audience=node.audience,
                 agent_index=agent_index,
                 headings=headings,
@@ -276,8 +277,11 @@ def build_doc_payload(
 
     rel = safe.relative_to(index.repo_root).as_posix()
     node = index.graph.nodes.get(rel)
+    node_payload = node.model_dump(mode="json") if node else None
+    if node is not None and node_payload is not None:
+        node_payload["caution"] = lifecycle_caution(node, index.config)
     payload: dict[str, object] = {
-        "node": node.model_dump(mode="json") if node else None,
+        "node": node_payload,
         "reindexed_at": index.reindexed_at,
         "body_mode": effective,
     }

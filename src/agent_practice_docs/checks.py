@@ -12,6 +12,11 @@ from agent_practice_docs.gitdiff import base_resolves, touched_md
 from agent_practice_docs.indexer import Index
 from agent_practice_docs.infer import infer_attrs
 from agent_practice_docs.issues import Issue
+from agent_practice_docs.lifecycle import (
+    DEAD_STATUSES,
+    LEGACY_UNVERIFIED_DETAIL,
+    is_legacy_unverified,
+)
 from agent_practice_docs.model import EdgeKind, Level
 from agent_practice_docs.parse import ParsedDoc, parse_markdown
 from agent_practice_docs.type_defs import is_json_object
@@ -19,16 +24,11 @@ from agent_practice_docs.type_defs import is_json_object
 _LATTICE = {Level.I0: 0, Level.I1: 1, Level.I2: 2, Level.C1: 3, Level.C2: 4}
 _ADVISORY = {"orphan"}
 _LIVE = {"active", "draft", "partial", "built", "implemented"}
-_DEAD = {"retired", "superseded", "abandoned"}
 _REPO_SETUP_STATE_KEYS = {"written_sections", "deleted_sections", "declined_merge"}
 _CLAUDE_POINTER_TEXT = (
     "This repository's agent context is canonical in AGENTS.md.\n"
     "Read AGENTS.md and follow it; do not duplicate its content here.\n"
 )
-
-
-def _is_live_status(status: str | None) -> bool:
-    return status is not None and status not in _DEAD
 
 
 def _exists_or_symlink(path: Path) -> bool:
@@ -360,7 +360,7 @@ def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
             if not node.status or node.status.value not in _LIVE:
                 continue
             implied = infer_attrs(path, cfg.infer_map).get("status")
-            if implied in _DEAD:
+            if implied in DEAD_STATUSES:
                 out.append(
                     Issue(
                         "contradiction",
@@ -384,16 +384,12 @@ def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
 
     if want("legacy_unverified") and cfg.workflow.enabled and cfg.workflow.legacy_unverified:
         for path, node in g.nodes.items():
-            if (
-                node.provenance.value == "inferred"
-                and node.status is not None
-                and _is_live_status(node.status.value)
-            ):
+            if is_legacy_unverified(node, cfg):
                 out.append(
                     Issue(
                         "legacy_unverified",
                         path,
-                        "inferred-live status: verify and declare status",
+                        LEGACY_UNVERIFIED_DETAIL,
                         None,
                         "advisory",
                     )
@@ -414,7 +410,7 @@ def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
                 continue
             required = cfg.workflow.required_sections.get(node.kind.value, [])
             have = set(node.headings)
-            is_dead = node.status is not None and node.status.value in _DEAD
+            is_dead = node.status is not None and node.status.value in DEAD_STATUSES
             severity = dead_section_severity if is_dead else live_section_severity
             if severity == "ignore":
                 continue

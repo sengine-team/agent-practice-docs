@@ -91,8 +91,9 @@ required current-state, intent, or governance reads.
 
 Nodes carry `status` (draft → active → implemented → retired) and
 `provenance`. Retired, superseded, abandoned, or stale nodes are not current
-truth; do not rely on them. `provenance: inferred` plus age over 30 days means
-legacy-unverified; require human-verified status.
+truth; do not rely on them. When workflow and legacy checks are enabled, every
+live node with `provenance: inferred` is legacy-unverified. Verify and declare
+its status.
 
 ## Injected ground truth (authored, not synthesised)
 

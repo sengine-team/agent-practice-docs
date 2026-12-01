@@ -96,6 +96,23 @@ Run the focused diagnostic with:
 agent-practice-docs check --repo /path/to/repo --types agent_structure --json
 ```
 
+### When should bootstrap repair an existing path?
+
+Use two inputs that look missing to different callers. In an empty repository,
+bootstrap can create the relative guidance link. In the second repository,
+`CLAUDE.md` already points to `missing-agent-guidance.md`. A check that follows
+the link sees no destination. Replacing it would restore navigation but discard
+the repository's chosen target. Preserve the directory entry and leave the
+repair decision to its owner. The CLI test checks both exit code zero and the
+exact surviving link target. [Scaffold tests](../../tests/test_scaffold.py)
+
+Use a second pair of inputs to decide what the diagnostic should say. In a
+repository with the canonical link and custom Codex instructions, the checker
+reports `custom-codex-guidance` for manual review. With custom AGENTS and CLAUDE
+files and no evidence of that convention, it reports no structure issue. This
+costs some coverage of possible mistakes but avoids flagging a deliberate
+layout on filenames alone. [Structure checks](../../tests/test_checks.py)
+
 ## Next steps
 
 Review the focused source and tests on branch `fix/agent-structure`. Review the seven exact-stub candidates individually before authorizing changes. No release, installation, runtime restart, or other-repository rewrite is part of this work.

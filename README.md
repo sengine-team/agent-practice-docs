@@ -15,7 +15,7 @@ Agent Practice Docs, run `agent-practice-docs --help` or `agent-practice-docs mc
 
 ## Quick start
 
-Run this from a Agent Practice Docs checkout with Git and uv 0.11.16 or later. uv uses
+Run this from an Agent Practice Docs checkout with Git and uv 0.11.16 or later. uv uses
 Python 3.13 or later and installs the locked dependencies into the checkout's
 virtual environment.
 
@@ -27,8 +27,25 @@ The report starts with `total=<count>` and groups findings by type and
 severity. A successful strict check exits 0. It can still report warnings
 such as stale documents.
 
+With the CLI installed, run these commands at the root of the Git repository
+whose documents you want to read. For example, to trace recovery instructions:
+
+```sh
+agent-practice-docs search recovery --limit 3
+# Use a path from the search results in both commands.
+agent-practice-docs show docs/runbooks/restore.md --body-mode full
+agent-practice-docs neighbors docs/runbooks/restore.md
+agent-practice-docs check --types dangling --strict --summary
+```
+
+Search locates candidates. Read the selected document and its lifecycle caution
+before relying on it. Neighbors shows which documents link to it and which
+paths it cites. The last command checks the repository for broken references
+and exits nonzero on a blocking finding.
+
 ## Where to go next
 
+- [Start a documentation set](docs/user-manual.md#start-a-documentation-set) to initialize an existing Git repository and write its first runbook.
 - [User manual](docs/user-manual.md) for search, check baselines, configuration, and MCP setup.
 - [Agent and contributor entry point](AGENTS.md) for project checks and documentation rules.
 - [Agent Practice Builds](https://github.com/sengine-team/agent-practice-builds/blob/main/docs/manual.md) explains how to include the documentation check in a project’s existing build recipes.

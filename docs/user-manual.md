@@ -15,6 +15,7 @@ to run the CLI from this checkout.
 - [Check a repository in CI](#check-a-repository-in-ci)
 - [Configure Markdown indexing](#configure-markdown-indexing)
 - [Connect an MCP client](#connect-an-mcp-client)
+- [Start a documentation set](#start-a-documentation-set)
 - [Upgrade an existing repository](#upgrade-an-existing-repository)
 - [Use Agent Practice Docs with Superpowers](#use-agent-practice-docs-with-superpowers)
 - [Enable hybrid search](#hybrid-search-optional)
@@ -92,13 +93,30 @@ Tools such as `agent_practice_docs_status` and `agent_practice_docs_check` accep
 [CLI and MCP architecture](architecture/mcp-cli-parity.md) for how the two
 interfaces share the index and checks.
 
+## Start a documentation set
+
+Run these commands from the root of a new Git repository:
+
+```bash
+agent-practice-docs context-init --repo .
+agent-practice-docs new runbook restore --repo .
+```
+
+The six built-in templates support `research`, `spec`, `plan`, `runbook`,
+`decision`, and `issue`. A repository `docs/<kind-directory>/TEMPLATE.md`
+overrides its built-in template. Fill the generated placeholders, link the new
+document from its governing document, then verify it:
+
+```bash
+agent-practice-docs check --strict --repo .
+```
+
 ## Upgrade an existing repository
 
 Move an Agentic Docs checkout and its clients to Agent Practice Docs together.
 Switch each active client to the canonical names and paths. Finish open writing sessions and pending cleanup, retirement, and promotion
 operations with the version that created them. Stop the clients and daemon
-before moving state. For first-time adoption in a Git repository, run
-`agent-practice-docs context-init --repo .`.
+before moving state.
 
 1. Move `agentic-docs.toml` to `agent-practice-docs.toml`, `AGENTIC-DOCS.md` to
    `AGENT-PRACTICE-DOCS.md`, and `.agentic-docs/` to `.agent-practice-docs/`.
@@ -417,6 +435,10 @@ migrating downstream repositories, test the planner's JSON, MCP repository
 selection, and strict check in the Agent Practice Docs project’s own repository. Start an existing
 downstream repository with `check --json --summary`, then review its baseline
 before planning retirements.
+
+If two ledger rows describe the same document, check both before accepting a
+proposed status. The installed `doc-migrator` skill walks through this decision
+in “Worked case: two ledger rows name the same spec.”
 
 ## Hybrid Search (optional)
 

@@ -95,6 +95,10 @@ decision or edit needs them. Default ladder:
    section under a char cap (or `rg -n` / `sed -n` once the file is known).
 4. `agent_practice_docs_show(body_mode="full")` only when sectioned context is insufficient.
 
+When workflow legacy checks are enabled, every live inferred result carries
+`inferred-live status: verify and declare status` in `caution`, at any age.
+Treat that status as unverified until evidence verifies it and the document declares it.
+
 Reindex same-turn after editing agent-practice-docs-indexed docs. Token-saving guidance
 changes how context is fetched, never whether required context is considered.
 

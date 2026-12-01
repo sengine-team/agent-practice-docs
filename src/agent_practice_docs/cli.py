@@ -566,7 +566,8 @@ def search(
         return
     for hit in hits:
         flag = f"  [{hit.excluded_reason}]" if hit.excluded_reason else ""
-        typer.echo(f"{hit.path}  ({hit.status}){flag}")
+        caution = f"  [caution: {hit.caution}]" if hit.caution else ""
+        typer.echo(f"{hit.path}  ({hit.status}){flag}{caution}")
 
 
 @app.command()

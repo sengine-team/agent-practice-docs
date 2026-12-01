@@ -8,7 +8,9 @@ calls — so every code-path under test is deterministic.
 
 from __future__ import annotations
 
+from importlib.resources import files as package_files
 from pathlib import Path
+from shlex import quote
 
 from agent_practice_docs.model import Status
 
@@ -44,7 +46,7 @@ class UnknownKindError(ValueError):
 
 
 class TemplateNotFoundError(FileNotFoundError):
-    """Raised when the TEMPLATE.md for a valid kind is missing from the repo."""
+    """Raised when neither the repository nor the package has a valid template."""
 
 
 class InvalidStatusError(ValueError):
@@ -104,6 +106,19 @@ def _resolve_status(status: str | None, *, kind: str) -> Status:
         ) from exc
 
 
+def _default_template(kind: str) -> str | None:
+    """Return the canonical template from package data or a source checkout."""
+    resource = package_files("agent_practice_docs").joinpath("templates", f"{kind}.md")
+    if resource.is_file():
+        return resource.read_text(encoding="utf-8")
+
+    source_root = Path(__file__).parents[2]
+    source_template = source_root / KIND_DIRS[kind] / "TEMPLATE.md"
+    if Path(__file__).parent.parent == source_root / "src" and source_template.is_file():
+        return source_template.read_text(encoding="utf-8")
+    return None
+
+
 # ─── Public API ───────────────────────────────────────────────────────────────
 
 
@@ -120,8 +135,7 @@ def render(
     Parameters
     ----------
     kind:
-        One of the P1 kinds in KIND_DIRS (``research``, ``spec``, ``plan``,
-        ``runbook``).  Raises :exc:`UnknownKindError` for anything else.
+        One of the supported kinds in ``KIND_DIRS``. Raises :exc:`UnknownKindError` for anything else.
     slug:
         Filename slug (hyphens ok); used verbatim in the output filename and
         humanised to a title for the ``{{TITLE}}`` token.
@@ -146,7 +160,7 @@ def render(
     UnknownKindError
         If *kind* is not in ``KIND_DIRS``.
     TemplateNotFoundError
-        If the template file is absent from the repo.
+        If the repository template and shipped default are unavailable.
     InvalidStatusError
         If *status* is not a value of :class:`agent_practice_docs.model.Status`.
     """
@@ -156,12 +170,21 @@ def render(
     resolved_status = _resolve_status(status, kind=kind)
     folder = KIND_DIRS[kind]
     template_path = repo / folder / "TEMPLATE.md"
-    if not template_path.exists():
-        raise TemplateNotFoundError(str(template_path))
+    if template_path.exists():
+        raw = template_path.read_text(encoding="utf-8")
+    else:
+        raw = _default_template(kind)
+        if raw is None:
+            raise TemplateNotFoundError(
+                f"Missing {template_path} and the shipped {kind} template.\n"
+                "From an Agent Practice Docs source checkout, run:\n"
+                f"mkdir -p {quote(str(template_path.parent.resolve()))} && "
+                f"cp {folder}/TEMPLATE.md {quote(str(template_path.resolve()))}\n"
+                "Then rerun your original agent-practice-docs new command."
+            )
 
     title = _slug_to_title(slug)
 
-    raw = template_path.read_text(encoding="utf-8")
     stripped = _strip_leading_comments(raw)
     rendered = (
         stripped.replace("{{DATE}}", today)

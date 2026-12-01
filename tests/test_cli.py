@@ -16,7 +16,7 @@ import agent_practice_docs.cli as cli
 from agent_practice_docs.cli import app
 from agent_practice_docs.config import Config
 from agent_practice_docs.indexer import Index
-from tests.conftest import json_object, json_string, make_git_repo
+from tests.conftest import json_list, json_object, json_string, make_git_repo
 
 runner = CliRunner()
 ROOT_SRC = Path(__file__).resolve().parents[1] / "src"
@@ -96,6 +96,67 @@ def test_search_json_parity_with_mcp_tool(tmp_path: Path):
     mcp_rows = build_tools(repo).find_docs("reader state", view="compact")
 
     assert _strip_stamp(cli_rows) == _strip_stamp(mcp_rows)
+
+
+def test_lifecycle_caution_is_shared_by_cli_search_show_and_mcp(tmp_path: Path) -> None:
+    """An inferred live status carries the checker's qualification at every retrieval entrypoint."""
+    from agent_practice_docs.lifecycle import LEGACY_UNVERIFIED_DETAIL
+    from agent_practice_docs.server import build_tools
+
+    repo = _repo(
+        tmp_path,
+        {
+            "agent-practice-docs.toml": (
+                'roots = ["docs"]\n\n'
+                "[infer]\n"
+                '"specs/**" = { kind = "spec", status = "active" }\n\n'
+                "[workflow]\n"
+                "enabled = true\n"
+                "legacy_unverified = true\n"
+            ),
+            "docs/specs/inferred.md": "# Inferred\n\nneeds lifecycle review\n",
+            "docs/specs/declared.md": (
+                "# Declared\n\n## Agent Index\n\n- **Status:** active\n\ndeclared lifecycle state\n"
+            ),
+        },
+    )
+    tools = build_tools(repo)
+
+    plain_search = runner.invoke(app, ["search", "inferred", "--repo", str(repo)])
+    assert plain_search.exit_code == 0, plain_search.output
+    assert LEGACY_UNVERIFIED_DETAIL in plain_search.output
+
+    cli_search = runner.invoke(
+        app,
+        ["search", "inferred", "--view", "compact", "--json", "--repo", str(repo)],
+    )
+    assert cli_search.exit_code == 0, cli_search.output
+    cli_result = json_object(json.loads(cli_search.output))
+    cli_row = json_object(json_list(cli_result["results"])[0])
+    assert cli_row["status"] == "active"
+    assert cli_row["caution"] == LEGACY_UNVERIFIED_DETAIL
+
+    mcp_result = tools.find_docs("inferred", view="compact")
+    mcp_row = json_object(json_list(mcp_result["results"])[0])
+    assert mcp_row["status"] == "active"
+    assert mcp_row["caution"] == LEGACY_UNVERIFIED_DETAIL
+
+    cli_show = runner.invoke(app, ["show", "docs/specs/inferred.md", "--json", "--repo", str(repo)])
+    assert cli_show.exit_code == 0, cli_show.output
+    cli_node = json_object(json_object(json.loads(cli_show.output))["node"])
+    assert cli_node["caution"] == LEGACY_UNVERIFIED_DETAIL
+
+    plain_show = runner.invoke(app, ["show", "docs/specs/inferred.md", "--repo", str(repo)])
+    assert plain_show.exit_code == 0, plain_show.output
+    assert LEGACY_UNVERIFIED_DETAIL in plain_show.output
+
+    mcp_node = json_object(tools.get_doc("docs/specs/inferred.md")["node"])
+    assert mcp_node["caution"] == LEGACY_UNVERIFIED_DETAIL
+
+    declared_result = tools.find_docs("declared", view="compact")
+    declared_row = json_object(json_list(declared_result["results"])[0])
+    assert declared_row["status"] == "active"
+    assert declared_row["caution"] is None
 
 
 def test_search_audience_flag_filters(tmp_path: Path):
