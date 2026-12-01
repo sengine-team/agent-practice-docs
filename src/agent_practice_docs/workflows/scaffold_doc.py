@@ -112,9 +112,9 @@ def _default_template(kind: str) -> str | None:
     if resource.is_file():
         return resource.read_text(encoding="utf-8")
 
-    source_root = Path(__file__).parents[2]
+    source_root = Path(__file__).parents[3]
     source_template = source_root / KIND_DIRS[kind] / "TEMPLATE.md"
-    if Path(__file__).parent.parent == source_root / "src" and source_template.is_file():
+    if Path(__file__).parent.parent.parent == source_root / "src" and source_template.is_file():
         return source_template.read_text(encoding="utf-8")
     return None
 

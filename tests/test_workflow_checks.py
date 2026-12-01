@@ -5,10 +5,10 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-from agent_practice_docs.checks import has_blocking, list_issues
 from agent_practice_docs.core.config import CheckConfig, Config, WorkflowConfig
 from agent_practice_docs.core.issues import make_issue_id
 from agent_practice_docs.index.indexer import build_index
+from agent_practice_docs.workflows.checks import has_blocking, list_issues
 from tests.conftest import make_git_repo  # a HELPER fn (root, files), NOT a pytest fixture
 
 

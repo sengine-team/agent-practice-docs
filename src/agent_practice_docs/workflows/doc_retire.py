@@ -13,7 +13,6 @@ from enum import Enum
 from pathlib import Path
 from typing import cast
 
-from agent_practice_docs.checks import has_blocking, list_issues
 from agent_practice_docs.core.config import Config, load_config
 from agent_practice_docs.core.discover import discover_docs
 from agent_practice_docs.core.parse import ParsedDoc, metadata_span, parse_markdown
@@ -35,15 +34,16 @@ from agent_practice_docs.index.operation_txn import (
     OperationTransactionManifest,
     capture_manifest_operation,
 )
-from agent_practice_docs.index_health import build_index_health
-from agent_practice_docs.plan_identity import (
+from agent_practice_docs.workflows.checks import has_blocking, list_issues
+from agent_practice_docs.workflows.index_health import build_index_health
+from agent_practice_docs.workflows.plan_identity import (
     WriteSetFingerprint,
     compute_config_fingerprint,
     compute_plan_id,
     current_git_head,
     fingerprint_write_set,
 )
-from agent_practice_docs.refactor_refs import scan_references
+from agent_practice_docs.workflows.refactor_refs import scan_references
 
 _DEAD_STATUSES = {"retired", "superseded", "abandoned", "obsolete-or-exploratory"}
 _RETIREMENT_SIGNALS = _DEAD_STATUSES | {"implemented"}

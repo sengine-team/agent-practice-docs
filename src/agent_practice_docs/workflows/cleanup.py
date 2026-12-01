@@ -13,7 +13,6 @@ from typing import Literal, cast
 
 from pydantic import BaseModel, Field
 
-from agent_practice_docs.checks import list_issues
 from agent_practice_docs.core.config import Config, load_config
 from agent_practice_docs.core.discover import discover_docs
 from agent_practice_docs.core.path_safety import (
@@ -33,8 +32,9 @@ from agent_practice_docs.index.operation_txn import (
     OperationTransactionManifest,
     capture_manifest_operation,
 )
-from agent_practice_docs.plan_identity import compute_plan_id
-from agent_practice_docs.refactor_refs import ReferenceOccurrence, scan_references
+from agent_practice_docs.workflows.checks import list_issues
+from agent_practice_docs.workflows.plan_identity import compute_plan_id
+from agent_practice_docs.workflows.refactor_refs import ReferenceOccurrence, scan_references
 
 _SUPERPOWERS_PREFIX = "docs/superpowers/"
 _LIFECYCLE_STATUSES = frozenset({"implemented", "retired", "superseded", "abandoned"})

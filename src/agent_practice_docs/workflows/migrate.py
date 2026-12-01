@@ -8,12 +8,12 @@ from typing import cast
 
 from pydantic import BaseModel, Field
 
-from agent_practice_docs.checks import list_issues
 from agent_practice_docs.core.config import load_config
 from agent_practice_docs.core.issues import summarize_issues
 from agent_practice_docs.core.model import EdgeKind
 from agent_practice_docs.core.path_safety import ensure_agent_practice_docs_dir
 from agent_practice_docs.index.indexer import Index, build_index
+from agent_practice_docs.workflows.checks import list_issues
 
 _ACCEPTED_STATUSES: frozenset[str] = frozenset(
     {

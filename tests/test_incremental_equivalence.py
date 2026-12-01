@@ -46,9 +46,9 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from agent_practice_docs.checks import list_issues
 from agent_practice_docs.core.config import Config
 from agent_practice_docs.index.indexer import build_index
+from agent_practice_docs.workflows.checks import list_issues
 from tests.conftest import git_run, make_git_repo
 
 if TYPE_CHECKING:

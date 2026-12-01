@@ -40,7 +40,6 @@ import yaml
 from yaml.nodes import MappingNode, Node, ScalarNode, SequenceNode
 from yaml.tokens import AliasToken
 
-from agent_practice_docs.checks import list_issues
 from agent_practice_docs.core.config import load_config
 from agent_practice_docs.core.discover import discover_docs
 from agent_practice_docs.core.parse import parse_markdown
@@ -54,7 +53,8 @@ from agent_practice_docs.memory.state import (
     profile_write_lock,
 )
 from agent_practice_docs.memory.store import MemoryIndex
-from agent_practice_docs.scaffold_doc import render as render_scaffold
+from agent_practice_docs.workflows.checks import list_issues
+from agent_practice_docs.workflows.scaffold_doc import render as render_scaffold
 
 if TYPE_CHECKING:
     from collections.abc import Generator, Mapping, Sequence

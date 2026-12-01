@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from agent_practice_docs import scaffold
 from agent_practice_docs.core.discover import (
     matches_any,
     normalize_patterns,
@@ -20,6 +19,7 @@ from agent_practice_docs.index.lifecycle import (
     LEGACY_UNVERIFIED_DETAIL,
     is_legacy_unverified,
 )
+from agent_practice_docs.workflows import scaffold
 
 _LATTICE = {Level.I0: 0, Level.I1: 1, Level.I2: 2, Level.C1: 3, Level.C2: 4}
 _ADVISORY = {"orphan"}

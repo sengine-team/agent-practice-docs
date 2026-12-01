@@ -11,7 +11,10 @@ import pytest
 from agent_practice_docs.core.config import load_config
 from agent_practice_docs.core.model import Node, Status
 from agent_practice_docs.core.path_safety import PathSafetyError
-from agent_practice_docs.doc_retire import (
+from agent_practice_docs.index.backend import SqliteFtsBackend
+from agent_practice_docs.index.indexer import build_index
+from agent_practice_docs.retrieval.search import build_doc_payload
+from agent_practice_docs.workflows.doc_retire import (
     ApplyConfirmationError,
     DocRetireService,
     PlanChangedError,
@@ -23,9 +26,6 @@ from agent_practice_docs.doc_retire import (
     retirement_request_from_json,
     retirement_requests_from_json,
 )
-from agent_practice_docs.index.backend import SqliteFtsBackend
-from agent_practice_docs.index.indexer import build_index
-from agent_practice_docs.retrieval.search import build_doc_payload
 from tests.conftest import git_run, make_git_repo
 
 
@@ -876,9 +876,11 @@ def test_default_health_uses_index_health_without_rebuilding(
     def forbidden_local_baseline(*_args: object, **_kwargs: object) -> None:
         raise AssertionError("doc-retirer default health must use build_index_health")
 
-    monkeypatch.setattr("agent_practice_docs.doc_retire.build_index", forbidden_build_index)
     monkeypatch.setattr(
-        "agent_practice_docs.doc_retire.read_db_baseline",
+        "agent_practice_docs.workflows.doc_retire.build_index", forbidden_build_index
+    )
+    monkeypatch.setattr(
+        "agent_practice_docs.workflows.doc_retire.read_db_baseline",
         forbidden_local_baseline,
         raising=False,
     )

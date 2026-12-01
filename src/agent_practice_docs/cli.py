@@ -16,9 +16,6 @@ from typing import TYPE_CHECKING, Any, NoReturn, cast, override
 import typer
 from typer.core import TyperGroup
 
-from agent_practice_docs import handoff as _ho
-from agent_practice_docs.checks import blocking_capable_types, list_issues
-from agent_practice_docs.cleanup import CleanupApplyError, apply_cleanup_plan, build_cleanup_plan
 from agent_practice_docs.core.config import load_config
 from agent_practice_docs.core.issues import (
     BaselineDiff,
@@ -33,14 +30,6 @@ from agent_practice_docs.core.issues import (
 )
 from agent_practice_docs.core.path_safety import PathSafetyError, ensure_agent_practice_docs_dir
 from agent_practice_docs.core.type_defs import JsonValue, is_json_object, is_list
-from agent_practice_docs.doc_retire import (
-    ApplyConfirmationError,
-    DocRetireError,
-    DocRetireService,
-    PlanChangedError,
-    RetirementRequest,
-    retirement_requests_from_json,
-)
 from agent_practice_docs.index.export import to_dot, to_json, to_mermaid
 from agent_practice_docs.index.gitdiff import base_resolves, touched_md
 from agent_practice_docs.index.indexer import Index, build_index
@@ -51,15 +40,30 @@ from agent_practice_docs.index.md_state import (
     indexing_blocked_message,
     inspect_markdown_state,
 )
-from agent_practice_docs.index_health import IndexHealthReport, build_index_health
-from agent_practice_docs.migrate import MigrationPlan, build_migration_plan
 from agent_practice_docs.retrieval.search import (
     build_doc_payload,
     build_search_rows,
     search_docs_with_report,
 )
-from agent_practice_docs.scaffold_doc import KIND_DIRS as _KIND_DIRS
 from agent_practice_docs.semantic.settings import SettingsError
+from agent_practice_docs.workflows import handoff as _ho
+from agent_practice_docs.workflows.checks import blocking_capable_types, list_issues
+from agent_practice_docs.workflows.cleanup import (
+    CleanupApplyError,
+    apply_cleanup_plan,
+    build_cleanup_plan,
+)
+from agent_practice_docs.workflows.doc_retire import (
+    ApplyConfirmationError,
+    DocRetireError,
+    DocRetireService,
+    PlanChangedError,
+    RetirementRequest,
+    retirement_requests_from_json,
+)
+from agent_practice_docs.workflows.index_health import IndexHealthReport, build_index_health
+from agent_practice_docs.workflows.migrate import MigrationPlan, build_migration_plan
+from agent_practice_docs.workflows.scaffold_doc import KIND_DIRS as _KIND_DIRS
 from agent_practice_docs.writing.check import (
     CheckOptions,
     ScanResult,
@@ -741,11 +745,11 @@ def status(repo: Path = Path(".")) -> None:
     # marker file (no torch import, no daemon spawn); read_semantic_index_health only reads
     # plain sqlite3 tables (no sqlite_vec, no torch). This preserves the lexical invariant:
     # `agent-practice-docs status` must not import torch or build a semantic index.
-    from agent_practice_docs.checks import list_issues as _list_issues
     from agent_practice_docs.index.db_health import (
         read_semantic_index_health as _read_semantic_index_health,
     )
     from agent_practice_docs.semantic import daemon_files, embed
+    from agent_practice_docs.workflows.checks import list_issues as _list_issues
 
     issue_count = len(_list_issues(idx))
     health = _read_semantic_index_health(db)
@@ -983,7 +987,7 @@ def new_doc(
     """
     from datetime import date
 
-    from agent_practice_docs.scaffold_doc import (
+    from agent_practice_docs.workflows.scaffold_doc import (
         KIND_DIRS,
         InvalidStatusError,
         TemplateNotFoundError,
@@ -1046,7 +1050,7 @@ def new_doc(
 @app.command(name="context-init")
 def context_init(repo: Path = typer.Option(Path("."), "--repo")) -> None:
     """Write bootstrap context files and the CLAUDE.md pointer if absent."""
-    from agent_practice_docs import scaffold
+    from agent_practice_docs.workflows import scaffold
 
     for name in scaffold.directories():
         p = repo / name

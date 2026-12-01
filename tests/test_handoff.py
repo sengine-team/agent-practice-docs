@@ -7,7 +7,7 @@ import pytest
 from typer.testing import CliRunner
 
 from agent_practice_docs.cli import app
-from agent_practice_docs.handoff import (
+from agent_practice_docs.workflows.handoff import (
     HandoffError,
     extract_pointers,
     handoff_filename,

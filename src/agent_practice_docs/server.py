@@ -19,9 +19,6 @@ from typing import TYPE_CHECKING, Callable, Coroutine, Literal, ParamSpec, Proto
 from mcp.server.fastmcp import FastMCP
 from pydantic import BaseModel
 
-from agent_practice_docs import handoff, scaffold
-from agent_practice_docs.checks import list_issues
-from agent_practice_docs.cleanup import apply_cleanup_plan, build_cleanup_plan
 from agent_practice_docs.core.config import Config, load_config
 from agent_practice_docs.core.issues import (
     classify_baseline,
@@ -46,7 +43,6 @@ from agent_practice_docs.core.search_budget import (
     current_budget,
     use_search_budget,
 )
-from agent_practice_docs.doc_retire import DocRetireService, retirement_requests_from_json
 from agent_practice_docs.index.backend import RetrievalReport, SqliteFtsBackend
 from agent_practice_docs.index.export import to_dot, to_json, to_mermaid
 from agent_practice_docs.index.indexer import Index, build_index, current_mtimes
@@ -56,13 +52,17 @@ from agent_practice_docs.index.md_state import (
     indexing_blocked_envelope,
     inspect_markdown_state,
 )
-from agent_practice_docs.index_health import build_index_health
-from agent_practice_docs.migrate import build_migration_plan
 from agent_practice_docs.retrieval.search import (
     build_doc_payload,
     build_search_rows,
     search_docs_with_report,
 )
+from agent_practice_docs.workflows import handoff, scaffold
+from agent_practice_docs.workflows.checks import list_issues
+from agent_practice_docs.workflows.cleanup import apply_cleanup_plan, build_cleanup_plan
+from agent_practice_docs.workflows.doc_retire import DocRetireService, retirement_requests_from_json
+from agent_practice_docs.workflows.index_health import build_index_health
+from agent_practice_docs.workflows.migrate import build_migration_plan
 from agent_practice_docs.writing.check import CheckOptions
 from agent_practice_docs.writing.payload import (
     active_region_kinds,
