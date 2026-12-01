@@ -181,3 +181,5 @@ full reads. A native MCP launch of the unpublished `cdadc1f` package listed 35
 tools, including seven memory operations, without creating an index. This
 verifies the stated source boundaries; it does not complete the pending serial
 gate, model evaluation or production rollout.
+
+[Package Modularization](../specs/2026-12-01-package-modularization.md)
