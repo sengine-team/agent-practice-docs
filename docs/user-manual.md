@@ -1,7 +1,7 @@
 ---
 kind: process
 status: active
-last_verified: 2026-11-29
+last_verified: 2026-12-01
 ---
 
 # Agent Practice Docs user manual
@@ -486,6 +486,110 @@ environment variable overrides them. Set `AGENT_PRACTICE_DOCS_MODEL_CACHE=/path/
 to override the model cache. Set `AGENT_PRACTICE_DOCS_SHARED_AI_CACHE=/path/to/shared-ai`
 to use the same shared-cache layout at a different mount point.
 
+### Machine semantic settings
+
+One settings file per machine decides how semantic search runs. Every client on the machine
+then shares one loaded copy of the model, or none of them loads it.
+
+The client reads the first of these files that exists. It reads only that one and does not
+merge values across files. With no file, built-in defaults apply.
+
+1. The path in `AGENT_PRACTICE_DOCS_CONFIG`.
+2. `${XDG_CONFIG_HOME:-~/.config}/agent-practice-docs/config.toml`.
+3. `/etc/agent-practice-docs/config.toml`.
+
+```toml
+[semantic]
+mode = "shared"       # shared | inproc | lexical
+device = "auto"       # auto | cpu | cuda
+endpoint = "auto"     # auto | unix:///absolute/path.sock
+start = "auto"        # auto | never
+unload_after = "15m"  # a duration, or "never"
+```
+
+The defaults are `shared`, `auto`, `auto`, `auto` and `15m`.
+
+**The three modes**
+
+- `shared` uses one daemon for the machine. If the daemon is unreachable, search falls back
+  to lexical and says why. It never loads the model in the client process.
+- `inproc` loads the model inside each client process. Each client that runs it holds its
+  own copy, and `config show` warns about that.
+- `lexical` never imports Torch and never contacts a daemon. It is the one-line way to turn
+  semantic search off for every client: change `mode` and each client picks it up on its
+  next start.
+
+**The other keys**
+
+- `device` sets the device policy.
+- `endpoint = "auto"` uses the machine socket. An explicit `unix://` path makes every
+  client connect to exactly that socket. It is always connect-only: the client never starts
+  a daemon or removes files there, and `embed-daemon stop` and `kill` refuse it.
+- `start = "never"` makes the client connect only. With `start = "auto"`, a client whose
+  install has the `[semantic]` extra starts the daemon when none runs. An install without
+  the extra cannot start one and treats `auto` as connect-only.
+- `unload_after` sets how long an idle daemon keeps the model loaded. `never` keeps it.
+  The daemon reads this once at startup and reports it in `status` as `model_idle_sec`. It
+  also reports its device policy as `device_policy`.
+
+Unknown keys, unknown tables and invalid values are errors that name the file and the key.
+CLI commands print the error to stderr and exit `1`. MCP tools return a tool error.
+
+**What overrides the file**
+
+A variable overrides the file only when it is set to a non-empty value that the code acts
+on. For example, `AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY=0` does not override `start`.
+Order of precedence: variable, then file, then default.
+
+| File key | Variables that override it, in order | Notes |
+|---|---|---|
+| `mode` | `AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC=1`, then `AGENT_PRACTICE_DOCS_SEMANTIC_MODE` | `SEMANTIC_MODE=daemon` makes failures raise `SemanticDaemonError`. File `shared` degrades instead. `SEMANTIC_MODE=auto` maps to `shared`. |
+| `device` | `AGENT_PRACTICE_DOCS_EMBED_DEVICE` | |
+| `endpoint` | `AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR`, `AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID` | Either variable makes the client compute its socket name and ignore an explicit file endpoint. |
+| `start` | `AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY=1` | Maps to `never`. |
+| `unload_after` | `AGENT_PRACTICE_DOCS_EMBED_MODEL_IDLE_SEC` | |
+
+`AGENT_PRACTICE_DOCS_SEMANTIC_FALLBACK=inproc` counts only as a variable. With no file and
+no variables, a client never falls back to loading the model in-process.
+
+**One socket per machine**
+
+Under `endpoint = "auto"`, the socket name hashes the user ID, device policy, model,
+revision, dimensions and protocol version. It does not include the install path or
+interpreter, so a native install, a `uvx` plugin and a repo `.venv` all reach the same
+daemon. `AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID` still adds its token when set.
+
+Upgrading changes the default socket name once. A daemon started under the old name is not
+found. A client with the `[semantic]` extra starts a new one, and the old daemon unloads
+its model on its own timer.
+
+**Check the effective settings**
+
+`agent-practice-docs config show` prints each setting, its effective value and where the
+value came from: `environment`, `file` or `default`. It also prints the socket the client
+would use, whether a daemon answers there, and any daemon on another socket in the same
+directory. It only reads. It starts no daemon and does not change socket permissions. Add
+`--json` for a machine-readable report. The `status` command also reports the file in
+effect as `settings_source`, and lists settings that a variable overrides.
+
+```text
+$ AGENT_PRACTICE_DOCS_EMBED_DEVICE=cuda agent-practice-docs config show
+file = /home/me/.config/agent-practice-docs/config.toml
+mode = shared  (file)
+device = cuda  (environment: AGENT_PRACTICE_DOCS_EMBED_DEVICE)
+endpoint = /run/agent-practice-docs/embed.sock  (file)
+start = never  (file)
+unload_after = 900.0  (default)
+socket = /run/agent-practice-docs/embed.sock  (not reachable)
+other daemon: /run/user/1000/agent-practice-docs/embed-a6d27432d78f50d612a6d8bb.sock
+warning: device is set by AGENT_PRACTICE_DOCS_EMBED_DEVICE, which overrides /home/me/.config/agent-practice-docs/config.toml
+```
+
+When no daemon answers and the install cannot start one, search stays lexical and reports:
+`no shared embedding daemon at <socket>; start one with agent-practice-docs embed-daemon up
+from an install with the semantic extra, or set mode = "lexical" in <file>`. With no file in
+effect, `<file>` is the user path from the lookup order.
+
 ### Shared daemon across containers
 
 Several containers on one host can share one `BAAI/bge-m3` copy in GPU RAM. The
@@ -500,7 +604,7 @@ Read how the daemon manages the process and loaded model in
 | `AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR` | bind-mounted host dir (e.g. `/run/agent-practice-docs`) | same bind-mounted dir |
 | `AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID` | shared token (e.g. `team-gpu`) | same token |
 | `AGENT_PRACTICE_DOCS_SEMANTIC_MODE` | (default) | `daemon` |
-| `AGENT_PRACTICE_DOCS_EMBED_IDLE_TTL_SEC` | `-1` (process never exits) | — |
+| `AGENT_PRACTICE_DOCS_EMBED_IDLE_TTL_SEC` | `-1` (process never exits; the default when a settings file is in effect, `300` seconds without one) | — |
 | `AGENT_PRACTICE_DOCS_EMBED_MODEL_IDLE_SEC` | `900` (default; free VRAM after 15 min idle) | — |
 | `AGENT_PRACTICE_DOCS_EMBED_DEVICE` | `auto` | `auto` (match the owner when the socket ID is unset) |
 | `AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY` | — | `1` (never spawn a daemon) |

@@ -2,7 +2,7 @@
 Status: active
 Owner: agent-practice-docs
 Created: 2026-06-30
-Last verified: 2026-10-16
+Last verified: 2026-12-01
 Kind: architecture
 Level: C1
 ---
@@ -14,7 +14,7 @@ Level: C1
 - **Kind:** architecture
 - **Status:** active
 - **Level:** C1
-- **Last verified:** 2026-10-16
+- **Last verified:** 2026-12-01
 - **Read when:** you need how agent-practice-docs retrieval ranks results, how the optional
   hybrid (lexical + vector) backend fuses scores, how the shared embedding daemon
   works, and how status reports embedding availability honestly.
@@ -41,9 +41,30 @@ embedders, a torch-free backend) are surveyed in the
   through `embed.is_available(load=True)`. It falls back to lexical when
   embeddings are unavailable, including when neither local ML dependencies nor a
   shared owner can provide them.
-- **Single shared embedding daemon.** `src/agent_practice_docs/embed_daemon.py` is a
-  per-user/device/model Unix-socket broker so parallel agent-practice-docs processes share
-  one CPU or CUDA model instead of each loading their own. `AGENT_PRACTICE_DOCS_SEMANTIC_MODE`
+- **Machine semantic settings.** `src/agent_practice_docs/semantic_settings.py` is the only
+  reader of the semantic environment variables and the machine settings file. It resolves
+  `mode`, `device`, `endpoint`, `start` and `unload_after` to a value and a source
+  (environment, file or default), with variables over the file over defaults. It imports only
+  the standard library. An invalid file is an error naming the file and key. The
+  [ownership diagram](../diagrams/machine-semantic-settings.svg)
+  ([source](../diagrams/machine-semantic-settings.puml)) shows who reads it. The user
+  manual's "Machine semantic settings" section is the user-facing reference.
+- **One socket per machine.** With `endpoint = "auto"`, the socket name hashes the user ID,
+  device policy, model, revision, dimensions and protocol version. It does not include the
+  install identity, so every compatible install reaches one daemon.
+  `AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID` still pins the name. An explicit `unix://` endpoint is
+  always connect-only: the client never spawns there or removes files there, and `stop` and
+  `kill` refuse it. The daemon resolves `unload_after` and its device policy once at startup
+  and reports them in status as `model_idle_sec` and `device_policy`. `config show`
+  (`embed_daemon_control.settings_report()`) is read-only and never changes socket modes.
+- **Four daemon modules.** `embed_daemon.py` is the server only. `embed_daemon_files.py` owns
+  socket naming, metadata, status files, locks and shared constants. `embed_client.py` sends
+  requests, with deadlines and busy retry. `embed_daemon_control.py` finds, starts, reports
+  on, stops and kills a daemon. The server never imports the control or client modules.
+- **Single shared embedding daemon.** `src/agent_practice_docs/embed_daemon.py` is the
+  Unix-socket server, brokering one CPU or CUDA model per user/device/model so parallel
+  agent-practice-docs processes share it instead of each loading their own.
+  `AGENT_PRACTICE_DOCS_SEMANTIC_MODE`
   selects `auto | daemon | inproc | disabled`; forced daemon mode fails loudly through
   indexing/search; idle TTL unloads the model. Status probes do not start or load
   a model. Explicit ensure/up operations can test readiness with an embedding.
@@ -144,7 +165,8 @@ embedders, a torch-free backend) are surveyed in the
 - **Cross-container sharing, two-tier lifecycle (shipped 0.7.0).** The daemon lets
   several containers on one host share one bge-m3 copy in GPU RAM. It splits
   two independent lifetimes: the daemon **process** owns the Unix socket and stays
-  the stable rendezvous point (`AGENT_PRACTICE_DOCS_EMBED_IDLE_TTL_SEC`, set `-1` on a shared
+  the stable rendezvous point (`AGENT_PRACTICE_DOCS_EMBED_IDLE_TTL_SEC`, which defaults to never exiting when a settings
+  file is in effect and to 300 seconds without one; set `-1` on a shared
   owner so the socket never disappears), while **model residency** on the device is
   freed on its own timer after `AGENT_PRACTICE_DOCS_EMBED_MODEL_IDLE_SEC` of embed inactivity
   (default `900`; `0` keeps it resident) — so VRAM is held only while work flows
@@ -214,8 +236,8 @@ embedders, a torch-free backend) are surveyed in the
   states — `idle`, `loading`, `ready`, `unloaded`, `error` — all exit `0`, and only the
   synthesized `state=unavailable` exits `1`. A supervisor therefore branches on the
   `state` field, treating `error` as a successful read of a failed load rather than a
-  failed read. Backed by `embed_daemon.loader_status()`
-  (`src/agent_practice_docs/embed_daemon.py`), which connects only when the socket is reachable
+  failed read. Backed by `embed_daemon_control.loader_status()`
+  (`src/agent_practice_docs/embed_daemon_control.py`), which connects only when the socket is reachable
   and then sends the pure `status` op with the metadata nonce.
   The command is torch-free and safe to poll at any rate: it never spawns a daemon,
   never loads the model, never removes stale sockets or metadata, and never kills
@@ -305,7 +327,8 @@ embedders, a torch-free backend) are surveyed in the
 ## Evidence
 
 - Code: `src/agent_practice_docs/hybrid.py`, `chunk.py`, `embed.py`, `embed_daemon.py`,
-  `db_health.py`, `indexer.py`, `cli.py`, `server.py`.
+  `embed_daemon_files.py`, `embed_client.py`, `embed_daemon_control.py`,
+  `semantic_settings.py`, `db_health.py`, `indexer.py`, `cli.py`, `server.py`.
 - Tests: `tests/test_hybrid.py`, `test_embed_daemon.py`, `test_db_health.py`,
   `test_chunk.py`, `test_search.py`, `test_cli.py`, `test_server.py`, including
   `test_semantic_search_configuration_*`,

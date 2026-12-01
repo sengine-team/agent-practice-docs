@@ -733,7 +733,7 @@ def status(repo: Path = Path(".")) -> None:
         typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(code=1) from exc
 
-    # embed_daemon imports agent_practice_docs.embed but not torch; read_semantic_error only reads a
+    # embed_daemon_files imports no torch; read_semantic_error only reads a
     # marker file (no torch import, no daemon spawn); read_semantic_index_health only reads
     # plain sqlite3 tables (no sqlite_vec, no torch). This preserves the lexical invariant:
     # `agent-practice-docs status` must not import torch or build a semantic index.
