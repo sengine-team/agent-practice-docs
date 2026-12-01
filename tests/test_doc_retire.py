@@ -14,7 +14,7 @@ from agent_practice_docs.core.path_safety import PathSafetyError
 from agent_practice_docs.index.backend import SqliteFtsBackend
 from agent_practice_docs.index.indexer import build_index
 from agent_practice_docs.retrieval.search import build_doc_payload
-from agent_practice_docs.workflows.doc_retire import (
+from agent_practice_docs.workflows.retire import (
     ApplyConfirmationError,
     DocRetireService,
     PlanChangedError,
@@ -877,10 +877,10 @@ def test_default_health_uses_index_health_without_rebuilding(
         raise AssertionError("doc-retirer default health must use build_index_health")
 
     monkeypatch.setattr(
-        "agent_practice_docs.workflows.doc_retire.build_index", forbidden_build_index
+        "agent_practice_docs.workflows.retire.service.build_index", forbidden_build_index
     )
     monkeypatch.setattr(
-        "agent_practice_docs.workflows.doc_retire.read_db_baseline",
+        "agent_practice_docs.workflows.retire.service.read_db_baseline",
         forbidden_local_baseline,
         raising=False,
     )

@@ -53,7 +53,9 @@ from agent_practice_docs.workflows.cleanup import (
     apply_cleanup_plan,
     build_cleanup_plan,
 )
-from agent_practice_docs.workflows.doc_retire import (
+from agent_practice_docs.workflows.index_health import IndexHealthReport, build_index_health
+from agent_practice_docs.workflows.migrate import MigrationPlan, build_migration_plan
+from agent_practice_docs.workflows.retire import (
     ApplyConfirmationError,
     DocRetireError,
     DocRetireService,
@@ -61,8 +63,6 @@ from agent_practice_docs.workflows.doc_retire import (
     RetirementRequest,
     retirement_requests_from_json,
 )
-from agent_practice_docs.workflows.index_health import IndexHealthReport, build_index_health
-from agent_practice_docs.workflows.migrate import MigrationPlan, build_migration_plan
 from agent_practice_docs.workflows.scaffold_doc import KIND_DIRS as _KIND_DIRS
 from agent_practice_docs.writing.check import (
     CheckOptions,

@@ -60,9 +60,9 @@ from agent_practice_docs.retrieval.search import (
 from agent_practice_docs.workflows import handoff, scaffold
 from agent_practice_docs.workflows.checks import list_issues
 from agent_practice_docs.workflows.cleanup import apply_cleanup_plan, build_cleanup_plan
-from agent_practice_docs.workflows.doc_retire import DocRetireService, retirement_requests_from_json
 from agent_practice_docs.workflows.index_health import build_index_health
 from agent_practice_docs.workflows.migrate import build_migration_plan
+from agent_practice_docs.workflows.retire import DocRetireService, retirement_requests_from_json
 from agent_practice_docs.writing.check import CheckOptions
 from agent_practice_docs.writing.payload import (
     active_region_kinds,
