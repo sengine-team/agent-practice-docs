@@ -146,10 +146,21 @@ Source: [machine-semantic-settings.puml](../diagrams/machine-semantic-settings.p
   - `unload_after` ← `AGENT_PRACTICE_DOCS_EMBED_MODEL_IDLE_SEC`
 - `shared` never loads the model in-process. On failure it degrades to lexical with a reason.
 - An explicit `unix://` endpoint is always connect-only.
-- Missing-daemon message, exact text: `no shared embedding daemon at <socket>; start one with
-  agent-practice-docs embed-daemon up from an install with the semantic extra, or set
-  mode = "lexical" in <file>`. When no file is in effect, `<file>` is the user path from the
-  lookup order.
+- Missing-daemon messages, exact text, one per cause:
+  - No semantic extra: `no shared embedding daemon at <socket>; start one with
+    agent-practice-docs embed-daemon up from an install with the semantic extra, or set
+    mode = "lexical" in <file>`
+  - `start = "never"` from the file: `no shared embedding daemon at <socket>; this client only
+    connects (start = "never"). Start the daemon's owner, or set start = "auto" or
+    mode = "lexical" in <file>`. From `AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY=1`, the message
+    names the variable: `... this client only connects (AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY=1).
+    Start the daemon's owner, or unset AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY, or set
+    mode = "lexical" in <file>`
+  - Explicit endpoint: `no shared embedding daemon at <socket>; this endpoint is set in <file>,
+    so only its owner can start it. Start that daemon, or set mode = "lexical" in <file>`
+
+  When no file is in effect, `<file>` is the user path from the lookup order, or "the user
+  settings file (home directory unknown)".
 - No new third-party dependency.
 
 ## Review Focus

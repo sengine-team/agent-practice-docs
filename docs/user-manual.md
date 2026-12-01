@@ -498,6 +498,11 @@ merge values across files. With no file, built-in defaults apply.
 2. `${XDG_CONFIG_HOME:-~/.config}/agent-practice-docs/config.toml`.
 3. `/etc/agent-practice-docs/config.toml`.
 
+A relative `AGENT_PRACTICE_DOCS_CONFIG` is resolved against the working directory. Use an
+absolute path when MCP servers start in different repos, so they all read the same file. A
+file whose directory cannot be searched is an error that names the path. When no home
+directory can be found, the user file is skipped.
+
 ```toml
 [semantic]
 mode = "shared"       # shared | inproc | lexical
@@ -525,7 +530,8 @@ The defaults are `shared`, `auto`, `auto`, `auto` and `15m`.
 - `endpoint = "auto"` uses the machine socket. An explicit `unix://` path makes every
   client connect to exactly that socket. It is always connect-only: the client never starts
   a daemon or removes files there, and `embed-daemon stop` and `kill` refuse it.
-- `start = "never"` makes the client connect only. With `start = "auto"`, a client whose
+- `start = "never"` makes the client connect only. It never starts a daemon, not even
+  through `embed-daemon up`, `warm` or `start`. With `start = "auto"`, a client whose
   install has the `[semantic]` extra starts the daemon when none runs. An install without
   the extra cannot start one and treats `auto` as connect-only.
 - `unload_after` sets how long an idle daemon keeps the model loaded. `never` keeps it.
@@ -580,16 +586,42 @@ mode = shared  (file)
 device = cuda  (environment: AGENT_PRACTICE_DOCS_EMBED_DEVICE)
 endpoint = /run/agent-practice-docs/embed.sock  (file)
 start = never  (file)
-unload_after = 900.0  (default)
+unload_after = 15m  (default)
 socket = /run/agent-practice-docs/embed.sock  (not reachable)
 other daemon: /run/user/1000/agent-practice-docs/embed-a6d27432d78f50d612a6d8bb.sock
 warning: device is set by AGENT_PRACTICE_DOCS_EMBED_DEVICE, which overrides /home/me/.config/agent-practice-docs/config.toml
 ```
 
-When no daemon answers and the install cannot start one, search stays lexical and reports:
-`no shared embedding daemon at <socket>; start one with agent-practice-docs embed-daemon up
-from an install with the semantic extra, or set mode = "lexical" in <file>`. With no file in
-effect, `<file>` is the user path from the lookup order.
+`unload_after` is shown as a duration: `15m`, `90s` or `never`.
+
+When no daemon answers and the client may not start one, search stays lexical. The reason
+names the cause and its fix:
+
+| Cause | Message |
+|---|---|
+| The install has no `[semantic]` extra | `no shared embedding daemon at <socket>; start one with agent-practice-docs embed-daemon up from an install with the semantic extra, or set mode = "lexical" in <file>` |
+| `start = "never"` in the file | `no shared embedding daemon at <socket>; this client only connects (start = "never"). Start the daemon's owner, or set start = "auto" or mode = "lexical" in <file>` |
+| `AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY=1` | `no shared embedding daemon at <socket>; this client only connects (AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY=1). Start the daemon's owner, or unset AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY, or set mode = "lexical" in <file>` |
+| An explicit `unix://` endpoint | `no shared embedding daemon at <socket>; this endpoint is set in <file>, so only its owner can start it. Start that daemon, or set mode = "lexical" in <file>` |
+
+With no file in effect, `<file>` is the user path from the lookup order, or "the user
+settings file (home directory unknown)".
+
+**Stopping a daemon**
+
+Any install on the machine may run `embed-daemon stop` or `kill`, including one without
+the `[semantic]` extra. The commands check the socket, the nonce and, on Linux, that the
+recorded PID is an `agent_practice_docs.embed_daemon serve --socket <socket>` process. They
+refuse only when the settings make the client connect-only: `start = "never"` or an
+explicit endpoint. Add `--socket PATH` to stop or kill another daemon that `config show`
+lists.
+
+**macOS**
+
+macOS has no Unix socket peer credentials (`SO_PEERCRED`), so the shared daemon cannot
+run there. Under `mode = "shared"`, search stays lexical with a reason that names the
+platform, and `config show` warns. Set `mode = "inproc"` to load the model in each
+client process instead.
 
 ### Shared daemon across containers
 
@@ -639,11 +671,11 @@ default budget is 300 seconds. When the first run has to download the model, it
 can time out and return a non-ready status with a nonzero exit code. Run it
 again after the download finishes.
 
-**Daemon control is owner-only.** `agent-practice-docs embed-daemon stop`/`kill` manage the
-local daemon via its recorded PID, which is meaningful only in the owner's
-process namespace. A connect-only client refuses these commands because that
-PID could name a different process in its namespace. Stop or restart the shared
-daemon from the owner container.
+**Daemon control is owner-only across containers.** `agent-practice-docs embed-daemon
+stop`/`kill` manage the daemon via its recorded PID, which is meaningful only in the
+owner's process namespace. A client whose settings make it connect-only refuses these
+commands because that PID could name a different process in its namespace. Stop or
+restart the shared daemon from the owner container.
 
 When the model is unloaded after `AGENT_PRACTICE_DOCS_EMBED_MODEL_IDLE_SEC` of idle time,
 the daemon logs an INFO line. The next query then has a one-time cold-load

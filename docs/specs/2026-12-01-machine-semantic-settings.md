@@ -132,6 +132,15 @@ The file is TOML. Clients read the first of these that exists:
 Only one file is read. Values are not merged across files. A missing file means
 built-in defaults.
 
+- A relative `AGENT_PRACTICE_DOCS_CONFIG` is resolved against the working directory
+  when the settings are looked up, so every report and cache uses an absolute path.
+  Set it to an absolute path when several MCP servers in different repos must agree.
+- Only a missing entry counts as absent. A file whose directory cannot be searched
+  is an error that names the path, not a silent skip to the next file.
+- When no home directory can be found, because `HOME` is unset and the user ID has
+  no passwd entry, the user file is skipped. Messages then name "the user settings
+  file (home directory unknown)".
+
 ```toml
 [semantic]
 mode = "shared"       # shared | inproc | lexical
@@ -206,16 +215,55 @@ deployments that pin it keep their socket names.
 
 An explicit `unix://` endpoint is always connect-only, whatever `start` says. That
 socket usually belongs to another container or sandbox, so the client never
-spawns there, never removes stale files there, and `embed-daemon stop` and `kill`
-refuse it, as they refuse connect-only targets today.
+spawns there, never removes stale files there, never changes the socket's mode,
+and `embed-daemon stop` and `kill` refuse it, as they refuse connect-only targets
+today.
+
+`start = "never"` never spawns, from the file or from
+`AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY=1`. That includes the explicit
+`embed-daemon up`, `warm` and `start` commands.
 
 Under `endpoint = "auto"` and `start = "auto"`, a client whose install has the
 model dependencies starts the daemon as today, under the existing lock. An install
-without them cannot start one. It treats `auto` as connect-only. When nothing is
-running, it reports:
-"no shared embedding daemon at <socket>; start one with
-`agent-practice-docs embed-daemon up` from an install with the semantic extra, or
-set mode = "lexical" in <file>". Search continues lexically with that reason.
+without them cannot start one. It treats `auto` as connect-only.
+
+When nothing is running and the client may not start a daemon, it reports one of
+three messages, chosen by the cause. Search continues lexically with that reason.
+A connect-only failure is not prefixed with "embedding daemon could not be
+started", because the client never tried to start one.
+
+- **No semantic extra** (`start = "auto"`, `endpoint = "auto"`):
+  `no shared embedding daemon at <socket>; start one with agent-practice-docs
+  embed-daemon up from an install with the semantic extra, or set mode = "lexical"
+  in <file>`
+- **`start = "never"` from the file:** `no shared embedding daemon at <socket>;
+  this client only connects (start = "never"). Start the daemon's owner, or set
+  start = "auto" or mode = "lexical" in <file>`. When the cause is the variable,
+  the message names it instead: `no shared embedding daemon at <socket>; this
+  client only connects (AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY=1). Start the
+  daemon's owner, or unset AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY, or set
+  mode = "lexical" in <file>`
+- **Explicit endpoint:** `no shared embedding daemon at <socket>; this endpoint is
+  set in <file>, so only its owner can start it. Start that daemon, or set
+  mode = "lexical" in <file>`
+
+`<file>` is the file in effect. With no file in effect it is the user path from the
+lookup order, or "the user settings file (home directory unknown)".
+
+### Stopping the daemon
+
+One daemon serves every install on the machine, so any install may stop or kill
+it, including a Torch-free one. `embed-daemon stop` and `kill` bind to the socket
+path, the nonce and the daemon's own command line, not to the install that started
+it. On Linux the recorded PID's `/proc/<pid>/cmdline` must contain
+`agent_practice_docs.embed_daemon`, `serve` and `--socket <this socket>`, so a
+reused PID is refused. `kill` also still requires the exact recorded command line.
+Where `/proc` is unavailable, the metadata checks apply without the old
+source-path comparison.
+
+Only the settings make a client refuse: `start = "never"` or an explicit endpoint.
+Both commands take `--socket PATH` to target another daemon that `config show`
+lists, under the same checks.
 
 ### Settings inside the daemon
 
@@ -231,8 +279,11 @@ file's value and flags a difference, as device mismatches are warned today.
 A new command, `agent-practice-docs config show`, prints each semantic setting, its
 effective value and its source: environment, the file path, or default. It also
 prints the socket path the client would use and whether a daemon answers there.
-It starts nothing. `status` gains a `settings_source` field naming the file in
-effect, and lists any setting an environment variable overrides.
+It starts nothing. It prints `unload_after` as a duration, such as `15m`, `90s` or
+`never`. It warns when shared mode cannot work on this platform because daemon IPC
+is unsupported, and suggests `mode = "inproc"`. `status` gains a
+`semantic_settings_source` field naming the file in effect, and lists any setting
+an environment variable overrides under `semantic_overrides`.
 
 ### Rollout on this machine (omarchy-main)
 
@@ -253,6 +304,9 @@ The MVP on omarchy-main:
   sets `AGENT_PRACTICE_DOCS_CONFIG`. Its hard-coded semantic variables are removed
   so the file decides.
 - The Claude and Codex plugins read the file from the user's home with no change.
+- The owner container's entrypoint in shared-devtools must import `ensure_daemon`
+  from `agent_practice_docs.embed_daemon_control`. The old `embed_daemon` module no
+  longer defines it.
 
 ### The later remote endpoint
 
@@ -273,9 +327,15 @@ shape does not change:
 - **Invalid file.** Every command that reads settings fails with the file path,
   key and reason. `config show` prints the same error and exits nonzero.
 - **Shared daemon unreachable.** Search and indexing continue lexically. Results
-  carry today's `degraded_reason`, naming the socket and the fix. Under
+  carry today's `degraded_reason`, naming the socket and the fix. The fix depends
+  on the cause: a missing semantic extra, `start = "never"` or an explicit
+  endpoint. The three messages are listed under "Starting the daemon". Under
   `start = "auto"` with the semantic extra, the client first tries to start the
   daemon, as today.
+- **No daemon IPC on this platform.** macOS has no `SO_PEERCRED`, so the daemon
+  cannot check a peer's user ID. Shared mode then answers lexically with a reason
+  naming the platform, and never sends a daemon request. `mode = "inproc"` still
+  loads in-process, and `SEMANTIC_MODE=daemon` still raises.
 - **Mode `inproc` without the semantic extra.** Lexical, with a reason naming the
   missing extra.
 - **Settings change while a daemon runs.** A `device` or model change selects a
