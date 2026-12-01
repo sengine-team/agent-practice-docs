@@ -4392,6 +4392,7 @@ def test_daemon_reads_unload_after_from_file(
     _write_settings(monkeypatch, tmp_path, '[semantic]\nunload_after = "90s"\n')
 
     assert embed_daemon._model_idle_sec() == 90.0
+    assert embed_daemon._start_model_idle_budget() == 90.0
     assert embed_daemon._build_status_snapshot()["model_idle_sec"] == 90.0
 
 
@@ -4433,3 +4434,40 @@ def test_unload_after_mismatch_warns(
 
     messages = [record.getMessage() for record in caplog.records]
     assert any("600" in message and "90" in message for message in messages)
+
+
+def test_status_reports_startup_idle_budget_after_file_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    _write_settings(monkeypatch, tmp_path, '[semantic]\nunload_after = "90s"\n')
+    monkeypatch.setattr(embed_daemon, "_active_model_idle_sec", 900.0)
+    embed_daemon._start_model_idle_budget()
+
+    _write_settings(monkeypatch, tmp_path, '[semantic]\nunload_after = "5m"\n')
+    snapshot = embed_daemon._build_status_snapshot()
+    assert snapshot["model_idle_sec"] == 90.0
+
+    with caplog.at_level("WARNING"):
+        embed_daemon_control._warn_on_policy_mismatch(snapshot)
+    assert any("90" in m and "300" in m for m in (r.getMessage() for r in caplog.records))
+
+
+def test_unload_after_match_does_not_warn(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    _write_settings(monkeypatch, tmp_path, '[semantic]\nunload_after = "90s"\n')
+    status: embed_daemon_files.JsonObject = {"state": "ready", "model_idle_sec": 90.0}
+
+    with caplog.at_level("WARNING"):
+        embed_daemon_control._warn_on_policy_mismatch(status)
+
+    assert not caplog.records
+
+
+def test_explicit_idle_ttl_ignores_a_broken_settings_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _write_settings(monkeypatch, tmp_path, "not = [valid")
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_IDLE_TTL_SEC", "120")
+
+    assert embed_daemon_files.idle_ttl_sec() == 120.0

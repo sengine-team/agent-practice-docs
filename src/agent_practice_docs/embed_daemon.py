@@ -115,6 +115,8 @@ _loader_degraded_reason: str | None = None
 # reaper is the only other contender for this lock.
 _model_lock = threading.Lock()
 _last_embed_monotonic: float | None = None
+# The model idle budget this process resolved at startup; status reports it, never a re-read.
+_active_model_idle_sec = 900.0
 
 # Set in ``serve()``'s teardown before the status file is unlinked, so a loader thread that
 # completes AFTER shutdown cannot resurrect the file (it would otherwise leave a stale
@@ -162,7 +164,7 @@ def _build_status_snapshot(provider: EmbeddingProvider | None = None) -> JsonObj
         "model_revision": active_provider.model_revision() if resident else "unknown",
         "last_embed_age_sec": (time.monotonic() - last) if last is not None else None,
         "degraded_reason": _loader_degraded_reason if resident else None,
-        "model_idle_sec": _model_idle_sec(),
+        "model_idle_sec": _active_model_idle_sec,
     }
     if resident:
         device = snapshot["device"]
@@ -346,6 +348,13 @@ def _model_idle_sec() -> float:
     the settings file's ``unload_after``, then 900s. Zero keeps the model resident.
     """
     return load_semantic_settings().unload_after_sec.value
+
+
+def _start_model_idle_budget() -> float:
+    """Resolve the idle budget once and remember it as the value this daemon runs with."""
+    global _active_model_idle_sec
+    _active_model_idle_sec = _model_idle_sec()
+    return _active_model_idle_sec
 
 
 def _maybe_unload_idle_model(
@@ -585,7 +594,7 @@ def serve(
     # Model-idle reaper: the ONLY new thread. It frees VRAM after inactivity while the process
     # (and its socket) stay alive. Off by default (idle 0). Stopped cleanly in the finally below
     # so it never makes torch calls during interpreter shutdown.
-    model_idle_sec = _model_idle_sec()
+    model_idle_sec = _start_model_idle_budget()
     reaper_stop = threading.Event()
     reaper: threading.Thread | None = None
     if model_idle_sec > 0:

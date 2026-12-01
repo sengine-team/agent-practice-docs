@@ -215,22 +215,27 @@ def _uid() -> int:
     return 0
 
 
-def idle_ttl_sec() -> float:
+def _default_idle_ttl_sec() -> float:
     # With a machine settings file in effect the daemon process stays up and only the model
-    # unloads (``unload_after``). An explicit variable still wins and still lets it exit.
-    default = float("inf") if load_semantic_settings().file is not None else DEFAULT_IDLE_TTL_SEC
+    # unloads (``unload_after``). Without one, today's default applies.
+    return float("inf") if load_semantic_settings().file is not None else DEFAULT_IDLE_TTL_SEC
+
+
+def idle_ttl_sec() -> float:
+    """Daemon process idle TTL: an explicit variable wins; settings are read only otherwise."""
     raw = os.environ.get("AGENT_PRACTICE_DOCS_EMBED_IDLE_TTL_SEC")
     if raw is None:
-        return default
+        return _default_idle_ttl_sec()
     try:
         value = float(raw)
     except ValueError:
-        return default
+        return _default_idle_ttl_sec()
     # A negative TTL means "never exit": the daemon stays alive as a stable rendezvous
-    # while the model unloads on its own timer (AGENT_PRACTICE_DOCS_EMBED_MODEL_IDLE_SEC). Represent
+    # while the model unloads on its own timer (``unload_after`` or
+    # AGENT_PRACTICE_DOCS_EMBED_MODEL_IDLE_SEC). Represent
     # it as +inf so the daemon never idles out (serve's idle check) AND a semantic-error
     # marker written by a never-exit daemon is never judged stale (read_semantic_error).
-    # Clamping to 0.0 instead — the old behavior — made -1 mean "exit immediately", the
+    # Clamping to 0.0 instead, the old behavior, made -1 mean "exit immediately", the
     # exact opposite of the documented owner recipe.
     if value < 0:
         return float("inf")
