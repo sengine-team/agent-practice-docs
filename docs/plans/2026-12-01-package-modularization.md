@@ -136,7 +136,7 @@ imports only `core.version`.
 
 | Item | Budget | Planned | Over by | Reason |
 |---|---|---|---|---|
-| New modules or packages | 30 | 28 | 0 | |
+| New modules or packages | 30 | 28 | 0 | Owner chose subpackages plus splitting four oversized files |
 | New external services or daemons | 0 | 0 | 0 | |
 | New protocols or wire formats | 0 | 0 | 0 | |
 | New abstraction layers or wrappers around a framework | 0 | 0 | 0 | |
