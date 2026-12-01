@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from agent_practice_docs.db_baseline import read_db_baseline
+from agent_practice_docs.index.db_baseline import read_db_baseline
 
 
 def _docs_db(path: Path, rows: list[str]) -> None:
@@ -34,7 +34,7 @@ def test_read_db_baseline_uses_read_only_uri_mode(
         calls.append((database, dict(kwargs)))
         return real_connect(database, *args, **kwargs)
 
-    monkeypatch.setattr("agent_practice_docs.db_baseline.sqlite3.connect", recording_connect)
+    monkeypatch.setattr("agent_practice_docs.index.db_baseline.sqlite3.connect", recording_connect)
 
     baseline = read_db_baseline(db_path)
 
@@ -57,8 +57,8 @@ def test_read_db_baseline_does_not_instantiate_backends_or_rebuild(
     def forbidden_call(*_args: object, **_kwargs: object) -> None:
         raise AssertionError("read_db_baseline must not build or mutate the index")
 
-    monkeypatch.setattr("agent_practice_docs.backend.SqliteFtsBackend", forbidden_call)
-    monkeypatch.setattr("agent_practice_docs.indexer.build_index", forbidden_call)
+    monkeypatch.setattr("agent_practice_docs.index.backend.SqliteFtsBackend", forbidden_call)
+    monkeypatch.setattr("agent_practice_docs.index.indexer.build_index", forbidden_call)
 
     baseline = read_db_baseline(db_path)
 

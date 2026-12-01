@@ -41,17 +41,17 @@ from agent_practice_docs.doc_retire import (
     RetirementRequest,
     retirement_requests_from_json,
 )
-from agent_practice_docs.export import to_dot, to_json, to_mermaid
-from agent_practice_docs.gitdiff import base_resolves, touched_md
-from agent_practice_docs.index_health import IndexHealthReport, build_index_health
-from agent_practice_docs.indexer import Index, build_index
-from agent_practice_docs.md_state import (
+from agent_practice_docs.index.export import to_dot, to_json, to_mermaid
+from agent_practice_docs.index.gitdiff import base_resolves, touched_md
+from agent_practice_docs.index.indexer import Index, build_index
+from agent_practice_docs.index.md_state import (
     MarkdownStateInspectionError,
     MarkdownStateReport,
     indexing_blocked_envelope,
     indexing_blocked_message,
     inspect_markdown_state,
 )
+from agent_practice_docs.index_health import IndexHealthReport, build_index_health
 from agent_practice_docs.migrate import MigrationPlan, build_migration_plan
 from agent_practice_docs.scaffold_doc import KIND_DIRS as _KIND_DIRS
 from agent_practice_docs.search import build_doc_payload, build_search_rows, search_docs_with_report
@@ -97,7 +97,7 @@ from agent_practice_docs.writing.standard import (
 
 if TYPE_CHECKING:
     from agent_practice_docs.core.config import Config
-    from agent_practice_docs.md_state import MarkdownStateAction, MarkdownStateFinding
+    from agent_practice_docs.index.md_state import MarkdownStateAction, MarkdownStateFinding
 
 
 class GraphFormat(str, enum.Enum):
@@ -725,7 +725,7 @@ def status(repo: Path = Path(".")) -> None:
         ensure_agent_practice_docs_dir(repo_root)
         # Use lexical for speed
         from agent_practice_docs.core.config import load_config as _load_config
-        from agent_practice_docs.indexer import build_index as _build_index
+        from agent_practice_docs.index.indexer import build_index as _build_index
 
         cfg = _load_config(repo_root)
         idx = _build_index(repo_root, cfg, db, semantic=False)
@@ -738,7 +738,7 @@ def status(repo: Path = Path(".")) -> None:
     # plain sqlite3 tables (no sqlite_vec, no torch). This preserves the lexical invariant:
     # `agent-practice-docs status` must not import torch or build a semantic index.
     from agent_practice_docs.checks import list_issues as _list_issues
-    from agent_practice_docs.db_health import (
+    from agent_practice_docs.index.db_health import (
         read_semantic_index_health as _read_semantic_index_health,
     )
     from agent_practice_docs.semantic import daemon_files, embed

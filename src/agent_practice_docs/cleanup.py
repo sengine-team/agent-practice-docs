@@ -25,9 +25,9 @@ from agent_practice_docs.core.path_safety import (
     validate_source_path,
 )
 from agent_practice_docs.core.type_defs import JsonObject
-from agent_practice_docs.db_baseline import DbBaseline, read_db_baseline
-from agent_practice_docs.indexer import build_index
-from agent_practice_docs.operation_txn import (
+from agent_practice_docs.index.db_baseline import DbBaseline, read_db_baseline
+from agent_practice_docs.index.indexer import build_index
+from agent_practice_docs.index.operation_txn import (
     InverseOperation,
     ManifestOperation,
     OperationTransactionManifest,

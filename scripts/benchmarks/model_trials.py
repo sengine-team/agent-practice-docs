@@ -23,12 +23,12 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from agent_practice_docs.backend import fts_query
-from agent_practice_docs.chunk import chunk_doc
 from agent_practice_docs.core.config import load_config
 from agent_practice_docs.core.type_defs import JsonObject, JsonValue, is_json_object, is_json_value
-from agent_practice_docs.indexer import build_index
-from agent_practice_docs.retrieval_core import (
+from agent_practice_docs.index.backend import fts_query
+from agent_practice_docs.index.chunk import chunk_doc
+from agent_practice_docs.index.indexer import build_index
+from agent_practice_docs.index.vectors import (
     load_sqlite_vec,
     normalized_weighted_fusion,
     pack_vector,

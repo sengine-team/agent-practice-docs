@@ -213,7 +213,7 @@ def test_health_never_calls_build_index(tmp_path: Path, monkeypatch: pytest.Monk
     def forbidden_call(*_args: object, **_kwargs: object) -> None:
         raise AssertionError("index health must not call build_index")
 
-    monkeypatch.setattr("agent_practice_docs.indexer.build_index", forbidden_call)
+    monkeypatch.setattr("agent_practice_docs.index.indexer.build_index", forbidden_call)
 
     report = build_index_health(repo, Config(roots=["docs"]), db_path)
 

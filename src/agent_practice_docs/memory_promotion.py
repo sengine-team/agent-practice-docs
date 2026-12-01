@@ -45,7 +45,7 @@ from agent_practice_docs.core.config import load_config
 from agent_practice_docs.core.discover import discover_docs
 from agent_practice_docs.core.parse import parse_markdown
 from agent_practice_docs.core.type_defs import is_json_object
-from agent_practice_docs.indexer import build_index
+from agent_practice_docs.index.indexer import build_index
 from agent_practice_docs.memory_retrieval import MemoryRetrieval, MemoryScopeRequest
 from agent_practice_docs.memory_sources import scan_memory_source
 from agent_practice_docs.memory_state import (
@@ -59,7 +59,7 @@ from agent_practice_docs.scaffold_doc import render as render_scaffold
 if TYPE_CHECKING:
     from collections.abc import Generator, Mapping, Sequence
 
-    from agent_practice_docs.indexer import Index
+    from agent_practice_docs.index.indexer import Index
     from agent_practice_docs.memory_retrieval import MemoryEntryView
 
 PromotionKind = Literal["research", "spec"]

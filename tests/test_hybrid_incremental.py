@@ -34,8 +34,8 @@ def test_build_index_selects_hybrid_when_available(tmp_path: Path) -> None:
     if not is_available():
         pytest.skip("semantic extra not installed")
 
-    from agent_practice_docs.hybrid import HybridBackend
-    from agent_practice_docs.indexer import build_index
+    from agent_practice_docs.index.hybrid import HybridBackend
+    from agent_practice_docs.index.indexer import build_index
 
     repo = _make_repo(tmp_path)
     idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
@@ -48,8 +48,8 @@ def test_required_semantic_build_uses_hybrid_when_requested(tmp_path: Path) -> N
     if os.environ.get("AGENT_PRACTICE_DOCS_REQUIRE_SEMANTIC") != "1":
         pytest.skip("AGENT_PRACTICE_DOCS_REQUIRE_SEMANTIC is not set")
 
-    from agent_practice_docs.hybrid import HybridBackend
-    from agent_practice_docs.indexer import build_index
+    from agent_practice_docs.index.hybrid import HybridBackend
+    from agent_practice_docs.index.indexer import build_index
     from agent_practice_docs.semantic.embed import is_available
 
     # load=True so the assertion is deterministic in isolation: is_available()
@@ -74,8 +74,8 @@ def test_build_index_selects_fts_when_semantic_unavailable(
 
     monkeypatch.setattr(embed, "is_available", unavailable)
 
-    from agent_practice_docs.backend import SqliteFtsBackend
-    from agent_practice_docs.indexer import build_index
+    from agent_practice_docs.index.backend import SqliteFtsBackend
+    from agent_practice_docs.index.indexer import build_index
 
     repo = _make_repo(tmp_path)
     idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
@@ -87,8 +87,8 @@ def test_build_index_selects_fts_when_semantic_unavailable(
 def test_build_index_falls_back_when_hybrid_backend_unavailable(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_practice_docs.backend import SqliteFtsBackend
-    from agent_practice_docs.indexer import build_index
+    from agent_practice_docs.index.backend import SqliteFtsBackend
+    from agent_practice_docs.index.indexer import build_index
     from agent_practice_docs.semantic import embed
 
     def available(*, load: bool = False) -> bool:
@@ -108,8 +108,8 @@ def test_build_index_falls_back_when_hybrid_backend_unavailable(
 def test_build_index_falls_back_when_hybrid_indexing_fails(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_practice_docs.backend import SqliteFtsBackend
-    from agent_practice_docs.indexer import build_index
+    from agent_practice_docs.index.backend import SqliteFtsBackend
+    from agent_practice_docs.index.indexer import build_index
     from agent_practice_docs.semantic import embed
 
     class FailingHybridBackend:
@@ -124,7 +124,7 @@ def test_build_index_falls_back_when_hybrid_indexing_fails(
         ) -> list[tuple[str, float]]:
             return []
 
-    import agent_practice_docs.hybrid as hybrid
+    import agent_practice_docs.index.hybrid as hybrid
 
     def available(*, load: bool = False) -> bool:
         return True
@@ -147,7 +147,7 @@ def test_search_docs_filters_apply_on_hybrid_results(tmp_path: Path) -> None:
     if not is_available():
         pytest.skip("semantic extra not installed")
 
-    from agent_practice_docs.indexer import build_index
+    from agent_practice_docs.index.indexer import build_index
     from agent_practice_docs.search import search_docs
 
     _git(tmp_path, "init")
@@ -179,7 +179,7 @@ def test_incremental_reindex_only_reembeds_changed_chunks(tmp_path: Path) -> Non
 
     import sqlite3
 
-    from agent_practice_docs.indexer import build_index
+    from agent_practice_docs.index.indexer import build_index
 
     repo = _make_repo(tmp_path)
     db_path = tmp_path / "idx.db"
@@ -232,7 +232,7 @@ def test_incremental_reindex_purges_removed_heading_chunks(tmp_path: Path) -> No
 
     import sqlite3
 
-    from agent_practice_docs.indexer import build_index
+    from agent_practice_docs.index.indexer import build_index
 
     repo = _make_repo(tmp_path)
     # Overwrite a.md with two headings

@@ -26,16 +26,16 @@ from agent_practice_docs.core.path_safety import (
     validate_source_path,
 )
 from agent_practice_docs.core.type_defs import JsonObject, JsonValue
-from agent_practice_docs.db_baseline import DbBaseline
-from agent_practice_docs.index_health import build_index_health
-from agent_practice_docs.indexer import build_index, resolve_evidence_target
-from agent_practice_docs.infer import infer_attrs
-from agent_practice_docs.operation_txn import (
+from agent_practice_docs.index.db_baseline import DbBaseline
+from agent_practice_docs.index.indexer import build_index, resolve_evidence_target
+from agent_practice_docs.index.infer import infer_attrs
+from agent_practice_docs.index.operation_txn import (
     InverseOperation,
     ManifestOperation,
     OperationTransactionManifest,
     capture_manifest_operation,
 )
+from agent_practice_docs.index_health import build_index_health
 from agent_practice_docs.plan_identity import (
     WriteSetFingerprint,
     compute_config_fingerprint,

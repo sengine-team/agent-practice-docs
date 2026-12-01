@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 
 from agent_practice_docs.core.model import EdgeKind
-from agent_practice_docs.graph import Graph
+from agent_practice_docs.index.graph import Graph
 
 
 def _real_edges(graph: Graph):

@@ -9,7 +9,8 @@ import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
-from agent_practice_docs.chunk import chunk_doc
+from agent_practice_docs.index.chunk import chunk_doc
+from agent_practice_docs.index.vectors import load_sqlite_vec, pack_vector
 from agent_practice_docs.memory_identity import memory_entry_id
 from agent_practice_docs.memory_sources import MemorySourceScan, scan_memory_sources
 from agent_practice_docs.memory_state import (
@@ -18,7 +19,6 @@ from agent_practice_docs.memory_state import (
     profile_write_lock,
     state_exists,
 )
-from agent_practice_docs.retrieval_core import load_sqlite_vec, pack_vector
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

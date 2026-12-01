@@ -13,7 +13,7 @@ from agent_practice_docs.cleanup import (
 )
 from agent_practice_docs.core.config import load_config
 from agent_practice_docs.core.path_safety import PathSafetyError
-from agent_practice_docs.indexer import build_index
+from agent_practice_docs.index.indexer import build_index
 from tests.conftest import git_run, load_json_object, make_git_repo
 
 

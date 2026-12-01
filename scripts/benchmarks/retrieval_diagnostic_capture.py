@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable, TypedDict
 
 from agent_practice_docs.core.type_defs import JsonObject, JsonValue, is_json_object
-from agent_practice_docs.retrieval_core import load_sqlite_vec, normalized_weighted_fusion
+from agent_practice_docs.index.vectors import load_sqlite_vec, normalized_weighted_fusion
 from agent_practice_docs.semantic import control, embed
 from scripts.benchmarks import model_trials, retrieval_eval
 

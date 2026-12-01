@@ -26,7 +26,7 @@ Disposition: Approved 2026-11-24 design for moving the writing checker's determi
   byte contract, linked heading, offered link, readability checker, writing-docs
 - **Relates to:** [writing standard & freeze contract](../architecture/writing-standard.md)
 - **Evidence:** `src/agent_practice_docs/writing/standard.py`, `src/agent_practice_docs/writing/payload.py`,
-  `src/agent_practice_docs/indexer.py`; the write-readably scripts folder on agent-plugins
+  `src/agent_practice_docs/index/indexer.py`; the write-readably scripts folder on agent-plugins
   branch `writing-checker`
 
 ## Problem

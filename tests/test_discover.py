@@ -8,7 +8,7 @@ import pytest
 
 from agent_practice_docs.core.config import Config
 from agent_practice_docs.core.discover import DEFAULT_EXCLUDES, HARD_EXCLUDE_GLOBS, discover_docs
-from agent_practice_docs.indexer import build_index, current_mtimes
+from agent_practice_docs.index.indexer import build_index, current_mtimes
 from tests.conftest import git_run as _git
 from tests.conftest import json_list, json_object, make_git_repo
 
@@ -334,7 +334,7 @@ def test_build_index_and_current_mtimes_use_posix_keys(
         # Simulate a Windows-flavoured path crossing this mocked boundary.
         return [cast(Path, PureWindowsPath("docs/legacy.md"))]
 
-    monkeypatch.setattr("agent_practice_docs.indexer.discover_docs", fake_discover_docs)
+    monkeypatch.setattr("agent_practice_docs.index.indexer.discover_docs", fake_discover_docs)
     cfg = Config(
         roots=["."],
         include=["*.md", "docs/**/*.md"],

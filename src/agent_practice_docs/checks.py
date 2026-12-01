@@ -12,10 +12,10 @@ from agent_practice_docs.core.issues import Issue
 from agent_practice_docs.core.model import EdgeKind, Level
 from agent_practice_docs.core.parse import ParsedDoc, parse_markdown
 from agent_practice_docs.core.type_defs import is_json_object
-from agent_practice_docs.gitdiff import base_resolves, touched_md
-from agent_practice_docs.indexer import Index
-from agent_practice_docs.infer import infer_attrs
-from agent_practice_docs.lifecycle import (
+from agent_practice_docs.index.gitdiff import base_resolves, touched_md
+from agent_practice_docs.index.indexer import Index
+from agent_practice_docs.index.infer import infer_attrs
+from agent_practice_docs.index.lifecycle import (
     DEAD_STATUSES,
     LEGACY_UNVERIFIED_DETAIL,
     is_legacy_unverified,

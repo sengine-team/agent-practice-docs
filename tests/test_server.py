@@ -18,8 +18,8 @@ from typer.testing import CliRunner
 
 from agent_practice_docs.core.config import Config
 from agent_practice_docs.core.repo import RepoResolutionError, resolve_repo
-from agent_practice_docs.indexer import Index
-from agent_practice_docs.md_state import MarkdownStateInspectionError
+from agent_practice_docs.index.indexer import Index
+from agent_practice_docs.index.md_state import MarkdownStateInspectionError
 from agent_practice_docs.semantic import embed
 from agent_practice_docs.server import build_tools
 from tests.conftest import json_list, json_object, json_string, make_git_repo
@@ -27,7 +27,7 @@ from tests.conftest import json_list, json_object, json_string, make_git_repo
 if TYPE_CHECKING:
     from collections.abc import Generator, Mapping
 
-    from agent_practice_docs.md_state import MarkdownStateReport
+    from agent_practice_docs.index.md_state import MarkdownStateReport
     from agent_practice_docs.server import Tools
 
 ROOT_SRC = Path(__file__).resolve().parents[1] / "src"
@@ -443,8 +443,8 @@ def test_find_docs_requests_semantic_index_by_default(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import agent_practice_docs.server as _srv
-    from agent_practice_docs.backend import SqliteFtsBackend
-    from agent_practice_docs.graph import Graph
+    from agent_practice_docs.index.backend import SqliteFtsBackend
+    from agent_practice_docs.index.graph import Graph
 
     repo = make_git_repo(
         tmp_path,
@@ -795,7 +795,7 @@ def test_agent_practice_docs_status_returns_snapshot_while_search_holds_reposito
     import time
 
     import agent_practice_docs.server as server
-    from agent_practice_docs.backend import RetrievalReport
+    from agent_practice_docs.index.backend import RetrievalReport
     from agent_practice_docs.search import SearchHit
 
     repo = _repo(tmp_path)
@@ -2300,7 +2300,7 @@ def test_status_does_not_tear_down_hybrid_on_unchanged_corpus(
     import agent_practice_docs.server as build_index_module
 
     pytest.importorskip("sqlite_vec")
-    from agent_practice_docs.hybrid import HybridBackend
+    from agent_practice_docs.index.hybrid import HybridBackend
 
     tools = build_tools(_repo(tmp_path))
     tools.index.backend = HybridBackend(tools.db)

@@ -4,9 +4,9 @@ from typing import TYPE_CHECKING, Literal
 
 import pytest
 
-from agent_practice_docs.backend import SqliteFtsBackend
 from agent_practice_docs.checks import list_issues
 from agent_practice_docs.core.parse import parse_markdown
+from agent_practice_docs.index.backend import SqliteFtsBackend
 from agent_practice_docs.server import build_tools
 from tests.conftest import json_string, make_git_repo
 

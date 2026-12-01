@@ -2,11 +2,11 @@ from pathlib import Path
 
 import pytest
 
-from agent_practice_docs.backend import RetrievalReport
 from agent_practice_docs.core.config import Config
 from agent_practice_docs.core.model import Node, Status
-from agent_practice_docs.graph import Graph
-from agent_practice_docs.indexer import Index, build_index
+from agent_practice_docs.index.backend import RetrievalReport
+from agent_practice_docs.index.graph import Graph
+from agent_practice_docs.index.indexer import Index, build_index
 from agent_practice_docs.search import build_search_rows, search_docs, search_docs_with_report
 from tests.conftest import json_list, json_object, make_git_repo
 

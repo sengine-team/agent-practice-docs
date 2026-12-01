@@ -11,8 +11,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from urllib.parse import unquote
 
-from agent_practice_docs.backend import IndexBackend, SqliteFtsBackend
-from agent_practice_docs.conflicts import detect_field_conflicts
 from agent_practice_docs.core.config import Config
 from agent_practice_docs.core.discover import classify_doc_candidate, discover_docs
 from agent_practice_docs.core.model import Edge, EdgeKind, Kind, Level, Node, Provenance, Status
@@ -21,13 +19,15 @@ from agent_practice_docs.core.safety import resolve_within
 from agent_practice_docs.core.search_budget import SearchDeadlineExceeded
 from agent_practice_docs.core.search_budget import check as check_search_budget
 from agent_practice_docs.core.type_defs import AgentAttrs
-from agent_practice_docs.graph import Graph
-from agent_practice_docs.infer import git_mtime, infer_attrs
+from agent_practice_docs.index.backend import IndexBackend, SqliteFtsBackend
+from agent_practice_docs.index.conflicts import detect_field_conflicts
+from agent_practice_docs.index.graph import Graph
+from agent_practice_docs.index.infer import git_mtime, infer_attrs
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from agent_practice_docs.parse_cache import CacheView, GitMtimeRow, ParseRow
+    from agent_practice_docs.index.parse_cache import CacheView, GitMtimeRow, ParseRow
 
 logger = logging.getLogger(__name__)
 
@@ -461,7 +461,7 @@ def build_index(
         # Always runs discover_docs (adds/removes are seen immediately).
         # Falls back to parsing every doc when the cache is cold/corrupt.
         # ----------------------------------------------------------------
-        from agent_practice_docs.parse_cache import (
+        from agent_practice_docs.index.parse_cache import (
             GitMtimeRow,
             ParseRow,
             current_version_key,
@@ -586,7 +586,7 @@ def build_index(
         if _embed.is_available(load=True):
             check_search_budget()
             try:
-                from agent_practice_docs.hybrid import HybridBackend
+                from agent_practice_docs.index.hybrid import HybridBackend
 
                 backend: IndexBackend = HybridBackend(db_path)
                 backend.index(nodes, bodies)
@@ -608,7 +608,7 @@ def build_index(
     # Second lazy import: safe because _do_write_cache is only True when the
     # first lazy import (inside if cache:) already ran and cached the module.
     if _do_write_cache:
-        from agent_practice_docs.parse_cache import current_version_key, write_cache
+        from agent_practice_docs.index.parse_cache import current_version_key, write_cache
 
         write_cache(db_path, current_version_key(), _parse_rows, _git_mtime_rows, [])
 

@@ -1,5 +1,5 @@
 from agent_practice_docs.core.model import Edge, EdgeKind, Node
-from agent_practice_docs.graph import Graph
+from agent_practice_docs.index.graph import Graph
 
 
 def _g():

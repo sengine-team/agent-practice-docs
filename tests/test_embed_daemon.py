@@ -2961,8 +2961,8 @@ def test_build_index_semantic_recovers_via_daemon_shared_model(
     import tempfile
 
     from agent_practice_docs.core.config import load_config
-    from agent_practice_docs.hybrid import HybridBackend
-    from agent_practice_docs.indexer import build_index
+    from agent_practice_docs.index.hybrid import HybridBackend
+    from agent_practice_docs.index.indexer import build_index
     from agent_practice_docs.semantic import control, embed
     from tests.conftest import make_git_repo
 

@@ -18,7 +18,7 @@ from typing import TypedDict, cast
 import pytest
 
 from agent_practice_docs.core.config import Config
-from agent_practice_docs.indexer import build_index
+from agent_practice_docs.index.indexer import build_index
 
 FIXTURES = Path(__file__).parent / "fixtures" / "eval_corpus"
 QUERIES = Path(__file__).parent / "fixtures" / "eval_queries.jsonl"

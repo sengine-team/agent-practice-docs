@@ -15,7 +15,7 @@ from agent_practice_docs.core.path_safety import (
     validate_repo_relative_path,
 )
 from agent_practice_docs.core.type_defs import JsonObject, JsonValue, is_json_object
-from agent_practice_docs.db_baseline import DbBaseline
+from agent_practice_docs.index.db_baseline import DbBaseline
 
 
 @dataclass(frozen=True)

@@ -7,18 +7,18 @@ import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
-from agent_practice_docs.backend import RetrievalReport, fts_query
+from agent_practice_docs.index.backend import RetrievalReport, fts_query
+from agent_practice_docs.index.vectors import (
+    load_sqlite_vec,
+    normalized_weighted_fusion,
+    pack_vector,
+)
 from agent_practice_docs.memory_state import MemoryStateError, open_memory_connection, state_exists
 from agent_practice_docs.memory_store import (
     DefaultMemoryEmbeddingTransport,
     MemoryEmbeddingTransport,
     MemoryIndex,
     MemoryModelIdentity,
-)
-from agent_practice_docs.retrieval_core import (
-    load_sqlite_vec,
-    normalized_weighted_fusion,
-    pack_vector,
 )
 
 if TYPE_CHECKING:

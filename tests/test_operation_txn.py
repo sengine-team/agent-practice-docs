@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from agent_practice_docs.core.path_safety import PathSafetyError
-from agent_practice_docs.operation_txn import (
+from agent_practice_docs.index.operation_txn import (
     InverseOperation,
     OperationTransactionManifest,
     capture_manifest_operation,

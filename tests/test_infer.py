@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from agent_practice_docs.core.config import Config
-from agent_practice_docs.infer import infer_attrs
+from agent_practice_docs.index.infer import infer_attrs
 
 
 def test_infer_from_path():

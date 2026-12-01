@@ -6,11 +6,11 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-import agent_practice_docs.indexer as _idx_mod
+import agent_practice_docs.index.indexer as _idx_mod
 from agent_practice_docs.checks import list_issues
 from agent_practice_docs.core.config import Config
 from agent_practice_docs.core.model import EdgeKind
-from agent_practice_docs.indexer import build_index
+from agent_practice_docs.index.indexer import build_index
 from tests.conftest import make_git_repo
 
 if TYPE_CHECKING:
@@ -759,8 +759,8 @@ def test_build_index_reraises_semantic_daemon_error_in_forced_mode(
 def test_build_index_non_forced_hybrid_failure_falls_back_to_fts(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_practice_docs import hybrid
-    from agent_practice_docs.backend import SqliteFtsBackend
+    from agent_practice_docs.index import hybrid
+    from agent_practice_docs.index.backend import SqliteFtsBackend
     from agent_practice_docs.semantic import embed
 
     class FailingHybridBackend:

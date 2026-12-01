@@ -22,7 +22,7 @@ Disposition: Core implementation released in 0.10.0; original acceptance work re
 - **Read when:** changing the deferred tool discovery gate, the embedding daemon's request timeouts or wire protocol, the hybrid index write path, the search result shape, or the semantic fields on `status` and `embed-daemon up`
 - **Search terms:** deferred discovery, ALL_TOOLS, tool_search, embedding timeout, busy response, PROTOCOL_VERSION 4, incremental vector commit, delete before embed, rebuild_all, search envelope, retrieval report, daemon probe
 - **Relates to:** [the issue this fixes](../issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md); [retrieval & semantic stack](../architecture/retrieval-semantic.md); [MCP/CLI parity](../architecture/mcp-cli-parity.md)
-- **Evidence:** `src/agent_practice_docs/semantic/daemon.py`, `src/agent_practice_docs/semantic/embed.py`, `src/agent_practice_docs/hybrid.py`, `src/agent_practice_docs/search.py`, `src/agent_practice_docs/server.py`, `src/agent_practice_docs/cli.py`, `src/agent_practice_docs/db_health.py`, `skills/using-agent-practice-docs/SKILL.md`
+- **Evidence:** `src/agent_practice_docs/semantic/daemon.py`, `src/agent_practice_docs/semantic/embed.py`, `src/agent_practice_docs/index/hybrid.py`, `src/agent_practice_docs/search.py`, `src/agent_practice_docs/server.py`, `src/agent_practice_docs/cli.py`, `src/agent_practice_docs/index/db_health.py`, `skills/using-agent-practice-docs/SKILL.md`
 
 ## Problem
 
@@ -44,7 +44,7 @@ shared socket, is abandoned by the client while the server keeps working. The cl
 `embedding daemon is not responding: timed out`.
 
 The write path turns that timeout into lasting damage. `hybrid._index_locked` collects every missing
-chunk in the repository into one list and embeds it in a single call at `src/agent_practice_docs/hybrid.py:219`.
+chunk in the repository into one list and embeds it in a single call at `src/agent_practice_docs/index/hybrid.py:219`.
 Nothing is written unless that one call returns, and both of its branches work this way.
 
 `_needs_rebuild_vec` returns true whenever `vec_meta` is empty (`hybrid.py:130`), so a fresh worktree
@@ -61,7 +61,7 @@ Nothing reports any of this. `agent_practice_docs_search` returns rows with no b
 hybrid-configured repository serving BM25-only results looks healthy.
 `agent_practice_docs_semantic_daemon_ensure` reports a resident model and says nothing about whether an
 embedding would succeed. And `status` derives `embeddings_available` from the vector count on disk
-(`src/agent_practice_docs/db_health.py:36`), so it cannot separate "never built" from "build failed".
+(`src/agent_practice_docs/index/db_health.py:36`), so it cannot separate "never built" from "build failed".
 
 ## Goals
 

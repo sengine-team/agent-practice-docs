@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from agent_practice_docs.retrieval_core import load_sqlite_vec, pack_vector
+from agent_practice_docs.index.vectors import load_sqlite_vec, pack_vector
 from agent_practice_docs.semantic import embed
 from scripts.benchmarks import model_trials, retrieval_diagnostic_capture, retrieval_eval
 

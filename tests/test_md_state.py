@@ -13,7 +13,7 @@ from tests.conftest import git_run
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-    from agent_practice_docs.md_state import MarkdownStateFinding, MarkdownStateReport
+    from agent_practice_docs.index.md_state import MarkdownStateFinding, MarkdownStateReport
 
 
 def _repo(root: Path, files: dict[str, str]) -> Path:
@@ -38,9 +38,9 @@ def _repo(root: Path, files: dict[str, str]) -> Path:
 
 def _inspect(repo: Path, config: Config) -> MarkdownStateReport:
     try:
-        from agent_practice_docs.md_state import inspect_markdown_state
+        from agent_practice_docs.index.md_state import inspect_markdown_state
     except ModuleNotFoundError:
-        pytest.fail("agent_practice_docs.md_state is missing")
+        pytest.fail("agent_practice_docs.index.md_state is missing")
 
     return inspect_markdown_state(repo, config)
 
@@ -262,7 +262,7 @@ def test_report_to_json_runs_without_type_checking_imports(tmp_path: Path) -> No
 
 
 def test_frozen_report_copies_mutable_constructor_inputs() -> None:
-    from agent_practice_docs.md_state import (
+    from agent_practice_docs.index.md_state import (
         MarkdownStateAction,
         MarkdownStateFinding,
         MarkdownStateReport,
@@ -308,7 +308,7 @@ def test_frozen_report_copies_mutable_constructor_inputs() -> None:
 
 
 def test_indexing_blocked_envelope_contains_only_blockers() -> None:
-    from agent_practice_docs.md_state import (
+    from agent_practice_docs.index.md_state import (
         MarkdownStateFinding,
         MarkdownStateReport,
         indexing_blocked_envelope,

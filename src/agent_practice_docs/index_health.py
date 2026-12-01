@@ -14,7 +14,6 @@ from agent_practice_docs.abandonment import (
     subject_commits_since,
     subject_pathspec,
 )
-from agent_practice_docs.conflicts import detect_field_conflicts
 from agent_practice_docs.core.config import Config
 from agent_practice_docs.core.discover import (  # type: ignore[reportPrivateUsage]
     IGNORE_MARKER,
@@ -31,8 +30,9 @@ from agent_practice_docs.core.path_safety import (
     validate_source_path,
 )
 from agent_practice_docs.core.type_defs import AgentAttrs, JsonObject
-from agent_practice_docs.db_baseline import DbBaseline, read_db_baseline
-from agent_practice_docs.infer import git_mtime, infer_attrs
+from agent_practice_docs.index.conflicts import detect_field_conflicts
+from agent_practice_docs.index.db_baseline import DbBaseline, read_db_baseline
+from agent_practice_docs.index.infer import git_mtime, infer_attrs
 from agent_practice_docs.refactor_refs import scan_references
 
 MissingDetection = Literal["available", "unavailable"]

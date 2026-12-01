@@ -16,10 +16,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, TypedDict
 
-from agent_practice_docs.backend import RetrievalReport
 from agent_practice_docs.core.config import Config, load_config
 from agent_practice_docs.core.discover import classify_doc_candidate, discover_docs
-from agent_practice_docs.indexer import Index, build_index
+from agent_practice_docs.index.backend import RetrievalReport
+from agent_practice_docs.index.indexer import Index, build_index
 from agent_practice_docs.search import search_docs_with_report
 from agent_practice_docs.semantic.embed import semantic_search_configuration
 

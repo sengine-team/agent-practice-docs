@@ -19,7 +19,7 @@ from typer.testing import CliRunner
 import agent_practice_docs.cli as cli
 from agent_practice_docs.cli import app
 from agent_practice_docs.core.config import Config
-from agent_practice_docs.indexer import Index
+from agent_practice_docs.index.indexer import Index
 from tests.conftest import json_list, json_object, json_string, make_git_repo
 
 if TYPE_CHECKING:
@@ -107,7 +107,7 @@ def test_search_json_parity_with_mcp_tool(tmp_path: Path):
 
 def test_lifecycle_caution_is_shared_by_cli_search_show_and_mcp(tmp_path: Path) -> None:
     """An inferred live status carries the checker's qualification at every retrieval entrypoint."""
-    from agent_practice_docs.lifecycle import LEGACY_UNVERIFIED_DETAIL
+    from agent_practice_docs.index.lifecycle import LEGACY_UNVERIFIED_DETAIL
     from agent_practice_docs.server import build_tools
 
     repo = _repo(
@@ -333,8 +333,8 @@ def test_read_only_graph_commands_do_not_request_semantic_index(
 def test_search_is_semantic_capable_by_default(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_practice_docs.backend import SqliteFtsBackend
-    from agent_practice_docs.graph import Graph
+    from agent_practice_docs.index.backend import SqliteFtsBackend
+    from agent_practice_docs.index.graph import Graph
 
     calls: list[bool] = []
 
@@ -1370,9 +1370,9 @@ def test_reindex_exits_zero_and_has_node_count(tmp_path: Path):
 def test_reindex_health_reports_pre_reindex_missing_and_final_current_disk(
     tmp_path: Path,
 ) -> None:
-    from agent_practice_docs.backend import SqliteFtsBackend
     from agent_practice_docs.core.config import load_config
-    from agent_practice_docs.indexer import build_index
+    from agent_practice_docs.index.backend import SqliteFtsBackend
+    from agent_practice_docs.index.indexer import build_index
 
     _repo(
         tmp_path,
@@ -1405,9 +1405,9 @@ def test_reindex_health_reports_pre_reindex_missing_and_final_current_disk(
 
 
 def test_index_health_json_reports_filtered_findings(tmp_path: Path) -> None:
-    from agent_practice_docs.backend import SqliteFtsBackend
     from agent_practice_docs.core.config import load_config
-    from agent_practice_docs.indexer import build_index
+    from agent_practice_docs.index.backend import SqliteFtsBackend
+    from agent_practice_docs.index.indexer import build_index
 
     _repo(
         tmp_path,
@@ -2043,8 +2043,8 @@ def test_check_uses_lexical_backend_not_embedder(tmp_path: Path):
     _repo(tmp_path, {"docs/a.md": "# A\n\nsome content\n"})
 
     import agent_practice_docs.cli as _cli
-    from agent_practice_docs.backend import SqliteFtsBackend
-    from agent_practice_docs.indexer import build_index
+    from agent_practice_docs.index.backend import SqliteFtsBackend
+    from agent_practice_docs.index.indexer import build_index
 
     captured: list[tuple[bool, object]] = []
 

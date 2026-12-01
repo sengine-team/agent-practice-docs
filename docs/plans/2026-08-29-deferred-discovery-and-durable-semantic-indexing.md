@@ -22,7 +22,7 @@ Disposition: Implementation shipped in 0.10.0; original acceptance work remains 
 - **Read when:** implementing the 2026-08-29 spec, or picking up part-finished work on the busy protocol, grouped vector commits, or the search envelope
 - **Search terms:** implementation plan, busy response, PROTOCOL_VERSION 4, grouped vector commits, rebuild_all grouping, retrieval envelope, search_with_report, last_query_backend, probe timeout, ALL_TOOLS
 - **Relates to:** [the governing spec](../specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md); [the issue](../issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md)
-- **Evidence:** `src/agent_practice_docs/semantic/daemon.py`, `src/agent_practice_docs/semantic/embed.py`, `src/agent_practice_docs/hybrid.py`, `src/agent_practice_docs/search.py`, `src/agent_practice_docs/server.py`, `src/agent_practice_docs/cli.py`, `skills/using-agent-practice-docs/SKILL.md`
+- **Evidence:** `src/agent_practice_docs/semantic/daemon.py`, `src/agent_practice_docs/semantic/embed.py`, `src/agent_practice_docs/index/hybrid.py`, `src/agent_practice_docs/search.py`, `src/agent_practice_docs/server.py`, `src/agent_practice_docs/cli.py`, `skills/using-agent-practice-docs/SKILL.md`
 
 ## Goal
 
@@ -226,7 +226,7 @@ builds a semantic index, which is why it reads vector health from plain sqlite t
 ## Task 4 — Grouped, non-destructive vector writes on both branches
 
 **Files:**
-- modified: `src/agent_practice_docs/hybrid.py` (write path only: `_index_locked` and its helpers),
+- modified: `src/agent_practice_docs/index/hybrid.py` (write path only: `_index_locked` and its helpers),
   `tests/test_hybrid.py`, `tests/test_hybrid_incremental.py`
 - referenced: `tests/test_incremental_equivalence.py`
 
@@ -266,15 +266,15 @@ builds a semantic index, which is why it reads vector health from plain sqlite t
 - [ ] Confirm `tests/test_incremental_equivalence.py` still passes unchanged. If the group loop
       changes chunk ordering or ids, that test is the one that catches it.
 - [ ] Gate: `uv run --no-group semantic pytest tests/test_hybrid.py tests/test_hybrid_incremental.py tests/test_incremental_equivalence.py`,
-      `ruff check`, `basedpyright src/agent_practice_docs/hybrid.py`.
+      `ruff check`, `basedpyright src/agent_practice_docs/index/hybrid.py`.
 
 ---
 
 ## Task 5 — The retrieval report and the search envelope
 
 **Files:**
-- modified: `src/agent_practice_docs/hybrid.py` (search path only: `search` and `_search_locked`),
-  `src/agent_practice_docs/backend.py`, `src/agent_practice_docs/search.py`, `src/agent_practice_docs/server.py` (search tool and the
+- modified: `src/agent_practice_docs/index/hybrid.py` (search path only: `search` and `_search_locked`),
+  `src/agent_practice_docs/index/backend.py`, `src/agent_practice_docs/search.py`, `src/agent_practice_docs/server.py` (search tool and the
   `Tools` report store), `src/agent_practice_docs/cli.py` (search command only),
   `scripts/mcp_startup_smoke.py`, `tests/test_search.py`, `tests/test_server.py`,
   `tests/test_cli.py`, `tests/test_backend.py`, `tests/test_discover.py`,
@@ -316,7 +316,7 @@ builds a semantic index, which is why it reads vector health from plain sqlite t
         unavailable and vector search matched nothing
       - two backends degrading for different reasons in one process each report their own
 - [ ] Gate: `uv run --no-group semantic pytest tests/test_search.py tests/test_server.py tests/test_cli.py tests/test_backend.py tests/test_discover.py tests/test_mcp_startup_smoke.py tests/test_hybrid.py tests/test_incremental_equivalence.py`,
-      `ruff check`, `basedpyright src/agent_practice_docs/search.py src/agent_practice_docs/backend.py`.
+      `ruff check`, `basedpyright src/agent_practice_docs/search.py src/agent_practice_docs/index/backend.py`.
 
 ---
 
@@ -326,7 +326,7 @@ builds a semantic index, which is why it reads vector health from plain sqlite t
 - modified: `src/agent_practice_docs/server.py` (status and daemon tools only), `src/agent_practice_docs/cli.py` (status
   command and `embed-daemon up` only), `tests/test_server.py`, `tests/test_cli.py`,
   `tests/test_db_health.py`
-- referenced: `src/agent_practice_docs/db_health.py`
+- referenced: `src/agent_practice_docs/index/db_health.py`
 
 **Interfaces:**
 - in: task 2's `probe_embedding`, task 5's stored report on `Tools`

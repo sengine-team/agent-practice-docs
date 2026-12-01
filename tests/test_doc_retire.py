@@ -8,7 +8,6 @@ from pathlib import Path
 
 import pytest
 
-from agent_practice_docs.backend import SqliteFtsBackend
 from agent_practice_docs.core.config import load_config
 from agent_practice_docs.core.model import Node, Status
 from agent_practice_docs.core.path_safety import PathSafetyError
@@ -24,7 +23,8 @@ from agent_practice_docs.doc_retire import (
     retirement_request_from_json,
     retirement_requests_from_json,
 )
-from agent_practice_docs.indexer import build_index
+from agent_practice_docs.index.backend import SqliteFtsBackend
+from agent_practice_docs.index.indexer import build_index
 from agent_practice_docs.search import build_doc_payload
 from tests.conftest import git_run, make_git_repo
 

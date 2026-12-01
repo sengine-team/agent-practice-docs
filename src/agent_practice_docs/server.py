@@ -20,7 +20,6 @@ from mcp.server.fastmcp import FastMCP
 from pydantic import BaseModel
 
 from agent_practice_docs import handoff, scaffold
-from agent_practice_docs.backend import RetrievalReport, SqliteFtsBackend
 from agent_practice_docs.checks import list_issues
 from agent_practice_docs.cleanup import apply_cleanup_plan, build_cleanup_plan
 from agent_practice_docs.core.config import Config, load_config
@@ -48,15 +47,16 @@ from agent_practice_docs.core.search_budget import (
     use_search_budget,
 )
 from agent_practice_docs.doc_retire import DocRetireService, retirement_requests_from_json
-from agent_practice_docs.export import to_dot, to_json, to_mermaid
-from agent_practice_docs.index_health import build_index_health
-from agent_practice_docs.indexer import Index, build_index, current_mtimes
-from agent_practice_docs.md_state import (
+from agent_practice_docs.index.backend import RetrievalReport, SqliteFtsBackend
+from agent_practice_docs.index.export import to_dot, to_json, to_mermaid
+from agent_practice_docs.index.indexer import Index, build_index, current_mtimes
+from agent_practice_docs.index.md_state import (
     MarkdownStateInspectionError,
     MarkdownStateReport,
     indexing_blocked_envelope,
     inspect_markdown_state,
 )
+from agent_practice_docs.index_health import build_index_health
 from agent_practice_docs.migrate import build_migration_plan
 from agent_practice_docs.search import build_doc_payload, build_search_rows, search_docs_with_report
 from agent_practice_docs.writing.check import CheckOptions
@@ -95,7 +95,7 @@ class _PublishedIndexSnapshot:
 
 def _read_semantic_health(db_path: Path) -> _SemanticHealthSnapshot:
     """Load semantic health only after an index tool has actually been called."""
-    from agent_practice_docs.db_health import read_semantic_index_health
+    from agent_practice_docs.index.db_health import read_semantic_index_health
 
     health = read_semantic_index_health(db_path)
     return _SemanticHealthSnapshot(
