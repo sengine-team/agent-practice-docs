@@ -147,6 +147,21 @@ agent-practice-docs check --strict --repo .
 agent-practice-docs status --repo .
 ```
 
+### Upgrading to the layered package layout
+
+The Python modules moved into layered subpackages. The `agent-practice-docs` command, its
+options and the MCP tools are unchanged, but three things that name modules changed:
+
+- The console script now points at `agent_practice_docs.interfaces.cli:app`. Reinstall the
+  package so the installed script is regenerated.
+- The embedding daemon now runs as `python -m agent_practice_docs.semantic.daemon serve`.
+  `embed-daemon stop` and `kill` check that module name, so this version refuses a daemon
+  started by an earlier version. Stop that daemon with the earlier version, or let it exit
+  after its idle timeout.
+- Code that imports from the package must use the new module paths. An owner container
+  entrypoint that starts the shared daemon, such as the omarchy owner container's, must
+  import `ensure_daemon` from `agent_practice_docs.semantic.control`.
+
 ## Use Agent Practice Docs with Superpowers
 
 Opt in separately for each repository. Install Superpowers if your host does
@@ -611,7 +626,7 @@ settings file (home directory unknown)".
 
 Any install on the machine may run `embed-daemon stop` or `kill`, including one without
 the `[semantic]` extra. The commands check the socket, the nonce and, on Linux, that the
-recorded PID is an `agent_practice_docs.embed_daemon serve --socket <socket>` process. They
+recorded PID is an `agent_practice_docs.semantic.daemon serve --socket <socket>` process. They
 refuse only when the settings make the client connect-only: `start = "never"` or an
 explicit endpoint. Add `--socket PATH` to stop or kill another daemon that `config show`
 lists.

@@ -4,13 +4,13 @@ import asyncio
 import functools
 import json
 import logging
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Coroutine, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict, is_dataclass
 from datetime import date, datetime
 from enum import Enum
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, Coroutine, Literal, ParamSpec, Protocol, TypeVar, cast
+from typing import TYPE_CHECKING, Literal, ParamSpec, Protocol, TypeVar, cast
 
 from pydantic import BaseModel
 
@@ -132,7 +132,7 @@ def jsonify(value: object) -> object:
     if isinstance(value, BaseModel):
         return jsonify(value.model_dump(mode="json"))
     if is_dataclass(value) and not isinstance(value, type):
-        return jsonify(asdict(value))  # type: ignore[arg-type]
+        return jsonify(asdict(value))
     if isinstance(value, Enum):
         return value.value
     if isinstance(value, datetime | date):

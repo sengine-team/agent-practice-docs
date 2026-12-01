@@ -22,7 +22,7 @@ Level: C1
   base_commit, supersedes, pointers code-spans, HARD_EXCLUDE_GLOBS, archive
   prune, create-handoff, pickup-handoff, handoff timing, handoff_reason, host.
 
-A handoff is a plain Markdown document that the next agent session reads to resume work without re-deriving context. The convention and its two skills (`create-handoff`, `pickup-handoff`) ship in the agent-practice-docs plugin and work in any agent-practice-docs repo. Deterministic mechanics live in unit-tested pure functions (`src/agent_practice_docs/handoff.py`). Both the `agent-practice-docs handoff` CLI group and the `agent_practice_docs_handoff_*` MCP tools wrap those functions.
+A handoff is a plain Markdown document that the next agent session reads to resume work without re-deriving context. The convention and its two skills (`create-handoff`, `pickup-handoff`) ship in the agent-practice-docs plugin and work in any agent-practice-docs repo. Deterministic mechanics live in unit-tested pure functions (`src/agent_practice_docs/workflows/handoff.py`). Both the `agent-practice-docs handoff` CLI group and the `agent_practice_docs_handoff_*` MCP tools wrap those functions.
 
 This subsystem is part of the [agent-practice-docs engine architecture](agent-practice-docs-engine.md); see that overview for the subsystem map. The deterministic mechanics are exposed as MCP tools and a CLI group documented in [mcp-cli-parity](mcp-cli-parity.md).
 
@@ -40,7 +40,7 @@ This subsystem is part of the [agent-practice-docs engine architecture](agent-pr
 
 - **Timing.** Create a handoff when stopping or switching agents or worktrees. Also create one when context is running low, the user asks for one, or the active handoff no longer matches the current resume shape. A finished commit alone does not trigger one. If the user asks for more passes and none of those stop signals applies, keep working instead of handing off after every commit.
 
-- **Timing is guidance and two self-reported fields, not an engine feature.** Two pieces were considered and deliberately dropped. A `context_state` frontmatter field was dropped because no host exposes context-window state to the agent. It would therefore read `unknown` in every handoff. A `agent-practice-docs handoff should-create` helper was dropped because it can know nothing the calling agent does not already pass. `src/agent_practice_docs/handoff.py` imports neither git nor `subprocess`, and drift detection lives in the `pickup-handoff` skill by design. The helper would derive its recommendation entirely from caller-asserted inputs and add a round trip without adding information.
+- **Timing is guidance and two self-reported fields, not an engine feature.** Two pieces were considered and deliberately dropped. A `context_state` frontmatter field was dropped because no host exposes context-window state to the agent. It would therefore read `unknown` in every handoff. A `agent-practice-docs handoff should-create` helper was dropped because it can know nothing the calling agent does not already pass. `src/agent_practice_docs/workflows/handoff.py` imports neither git nor `subprocess`, and drift detection lives in the `pickup-handoff` skill by design. The helper would derive its recommendation entirely from caller-asserted inputs and add a round trip without adding information.
 
 - **`create-handoff`.** The skill selects or creates a scope, writes the new handoff, and runs a secret-scan gate that refuses to commit a detected key, token, or PEM. It retires the named predecessor in that same scope/worktree and prunes the archive. The commit names the new file, the retired predecessor, its surviving archive copy and any tracked archives removed by pruning. On first use the new file can be the only path. The skill uses the same file list for staging and for `git commit --only`, so another workstream's staged files stay in the index. It finishes by printing the prompt to send after `/clear` in Claude or Codex format.
 
@@ -71,12 +71,12 @@ uv run pytest -q tests/test_handoff.py tests/test_discover.py tests/test_server.
 
 ## Evidence
 
-- Code: `src/agent_practice_docs/handoff.py`, `discover.py` (`HARD_EXCLUDE_GLOBS`);
+- Code: `src/agent_practice_docs/workflows/handoff.py`, `core/discover.py` (`HARD_EXCLUDE_GLOBS`);
   `skills/create-handoff`, `skills/pickup-handoff`.
 - Tests: `tests/test_handoff.py`, `test_server.py` (handoff CLI + MCP tools),
   `test_discover.py` (hard-exclude built-in).
 - Verified: 2026-08-28 for the timing section — `handoff_reason` and `host` ship
-  while `context_state` does not, and `src/agent_practice_docs/handoff.py` imports neither
+  while `context_state` does not, and `src/agent_practice_docs/workflows/handoff.py` imports neither
   git nor `subprocess`, which is why no `should-create` helper exists.
   2026-07-03 for the rest; scoped handoff selection/listing, actionable drift
   wording, and post-`/clear` pickup prompts are covered by `tests/test_handoff.py`

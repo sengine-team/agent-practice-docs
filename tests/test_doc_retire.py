@@ -12,8 +12,10 @@ from agent_practice_docs.core.config import load_config
 from agent_practice_docs.core.model import Node, Status
 from agent_practice_docs.core.path_safety import PathSafetyError
 from agent_practice_docs.index.backend import SqliteFtsBackend
+from agent_practice_docs.index.db_baseline import DbBaseline
 from agent_practice_docs.index.indexer import build_index
 from agent_practice_docs.retrieval.search import build_doc_payload
+from agent_practice_docs.workflows import index_health
 from agent_practice_docs.workflows.retire import (
     ApplyConfirmationError,
     DocRetireService,
@@ -26,6 +28,7 @@ from agent_practice_docs.workflows.retire import (
     retirement_request_from_json,
     retirement_requests_from_json,
 )
+from agent_practice_docs.workflows.retire import service as retire_service
 from tests.conftest import git_run, make_git_repo
 
 
@@ -873,20 +876,25 @@ def test_default_health_uses_index_health_without_rebuilding(
     def forbidden_build_index(*_args: object, **_kwargs: object) -> None:
         raise AssertionError("doc-retirer plan must capture health before any rebuild")
 
-    def forbidden_local_baseline(*_args: object, **_kwargs: object) -> None:
-        raise AssertionError("doc-retirer default health must use build_index_health")
+    baseline_reads: list[Path] = []
+    real_read_db_baseline = index_health.read_db_baseline
+
+    def counted_read_db_baseline(db_path: Path) -> DbBaseline:
+        baseline_reads.append(db_path)
+        return real_read_db_baseline(db_path)
 
     monkeypatch.setattr(
         "agent_practice_docs.workflows.retire.service.build_index", forbidden_build_index
     )
     monkeypatch.setattr(
-        "agent_practice_docs.workflows.retire.service.read_db_baseline",
-        forbidden_local_baseline,
-        raising=False,
+        "agent_practice_docs.workflows.index_health.read_db_baseline", counted_read_db_baseline
     )
 
     plan = _service(repo).plan()
 
+    # The service reads the database baseline only through build_index_health.
+    assert not hasattr(retire_service, "read_db_baseline")
+    assert len(baseline_reads) == 1
     assert plan.index_health.db_baseline.available is True
     assert plan.index_health.missing_db_only_docs == ("docs/db-only.md",)
     assert plan.index_health.checked_before_rebuild is True

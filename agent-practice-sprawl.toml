@@ -31,7 +31,7 @@ reason = "Measured 1569 nonblank lines plus 15 percent."
 owns = "Build and validate plugins and run repository completion, startup and parity checks."
 capabilities = ["subprocess"]
 consumers = []
-may_import = ["agent_practice_docs", "agent_practice_docs.writing", "document-inputs"]
+may_import = ["core", "writing"]
 public = []
 external = ["mcp", "anyio"]
 exceptions = []
@@ -48,7 +48,7 @@ reason = "Measured 3479 nonblank lines plus 15 percent."
 owns = "Run retrieval experiments and write reproducible ranking and evaluation evidence."
 capabilities = ["database", "network", "llm", "subprocess"]
 consumers = []
-may_import = ["agent_practice_docs", "document-inputs"]
+may_import = ["core", "semantic", "index", "retrieval"]
 public = []
 external = ["torch", "transformers"]
 exceptions = []
@@ -64,113 +64,143 @@ reason = "Measured 765 nonblank lines plus 15 percent."
 owns = "Measure embedding runtime and supervise the benchmark child process lifetime."
 capabilities = ["network", "subprocess"]
 consumers = []
-may_import = ["agent_practice_docs"]
+may_import = ["semantic"]
 public = []
 external = []
 exceptions = []
 
 [[module]]
-name = "agent_practice_docs.writing"
-paths = ["src/agent_practice_docs/writing/**"]
-budget_lines = 4991
-reason = "Set by sprawl init 2026-11-27: current size plus 15%. Owner to review."
-owns = ""
-capabilities = ["network", "subprocess"]
-consumers = ["agent_practice_docs", "scripts"]
-
-[[module]]
-name = "document-inputs"
-paths = [
-  "src/agent_practice_docs/config.py",
-  "src/agent_practice_docs/discover.py",
-  "src/agent_practice_docs/issues.py",
-  "src/agent_practice_docs/model.py",
-  "src/agent_practice_docs/parse.py",
-  "src/agent_practice_docs/path_safety.py",
-  "src/agent_practice_docs/references.py",
-  "src/agent_practice_docs/safety.py",
-  "src/agent_practice_docs/slug.py",
-  "src/agent_practice_docs/type_defs.py",
-]
-budget_lines = 1361
-reason = "Measured 1183 nonblank lines plus 15 percent."
-owns = "Read repository configuration and document inputs, define shared values, and resolve document links and paths."
-capabilities = ["subprocess"]
-consumers = ["agent_practice_docs", "agent_practice_docs.writing", "retrieval-trials", "scripts"]
+name = "core"
+paths = ["src/agent_practice_docs/core/**"]
+budget_lines = 1587
+reason = "Measured 1380 nonblank lines plus 15 percent."
+owns = "Read repository configuration and documents, define the shared models and values, resolve links and paths, and hold the package version."
+capabilities = ["database", "network", "subprocess"]
+consumers = ["unassigned", "scripts", "retrieval-trials", "semantic", "index", "retrieval", "memory", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "writing"]
 may_import = []
-public = [
-  "src/agent_practice_docs/config.py",
-  "src/agent_practice_docs/discover.py",
-  "src/agent_practice_docs/issues.py",
-  "src/agent_practice_docs/model.py",
-  "src/agent_practice_docs/parse.py",
-  "src/agent_practice_docs/path_safety.py",
-  "src/agent_practice_docs/references.py",
-  "src/agent_practice_docs/safety.py",
-  "src/agent_practice_docs/slug.py",
-  "src/agent_practice_docs/type_defs.py",
-]
 external = ["markdown_it", "mdit_py_plugins", "pydantic"]
 exceptions = []
 
 [[module]]
-name = "agent_practice_docs"
-paths = [
-  "src/agent_practice_docs/abandonment.py",
-  "src/agent_practice_docs/backend.py",
-  "src/agent_practice_docs/checks.py",
-  "src/agent_practice_docs/chunk.py",
-  "src/agent_practice_docs/cleanup.py",
-  "src/agent_practice_docs/cli.py",
-  "src/agent_practice_docs/conflicts.py",
-  "src/agent_practice_docs/db_baseline.py",
-  "src/agent_practice_docs/db_health.py",
-  "src/agent_practice_docs/doc_retire.py",
-  "src/agent_practice_docs/embed.py",
-  "src/agent_practice_docs/embed_client.py",
-  "src/agent_practice_docs/embed_daemon.py",
-  "src/agent_practice_docs/embed_provider.py",
-  "src/agent_practice_docs/export.py",
-  "src/agent_practice_docs/gitdiff.py",
-  "src/agent_practice_docs/graph.py",
-  "src/agent_practice_docs/handoff.py",
-  "src/agent_practice_docs/hybrid.py",
-  "src/agent_practice_docs/index_health.py",
-  "src/agent_practice_docs/indexer.py",
-  "src/agent_practice_docs/infer.py",
-  "src/agent_practice_docs/md_state.py",
-  "src/agent_practice_docs/memory_config.py",
-  "src/agent_practice_docs/memory_identity.py",
-  "src/agent_practice_docs/memory_promotion.py",
-  "src/agent_practice_docs/memory_retrieval.py",
-  "src/agent_practice_docs/memory_service.py",
-  "src/agent_practice_docs/memory_sources.py",
-  "src/agent_practice_docs/memory_state.py",
-  "src/agent_practice_docs/memory_store.py",
-  "src/agent_practice_docs/memory_wakeup.py",
-  "src/agent_practice_docs/migrate.py",
-  "src/agent_practice_docs/operation_txn.py",
-  "src/agent_practice_docs/parse_cache.py",
-  "src/agent_practice_docs/plan_identity.py",
-  "src/agent_practice_docs/refactor_refs.py",
-  "src/agent_practice_docs/repo.py",
-  "src/agent_practice_docs/retrieval_core.py",
-  "src/agent_practice_docs/scaffold.py",
-  "src/agent_practice_docs/scaffold_doc.py",
-  "src/agent_practice_docs/search.py",
-  "src/agent_practice_docs/search_budget.py",
-  "src/agent_practice_docs/server.py",
-  "src/agent_practice_docs/sqlite_budget.py",
-]
-budget_lines = 21564
-reason = "Original limit less 1194 nonblank lines reassigned to document inputs and package metadata."
-owns = "Operate the remaining application transports, graph index, retrieval, lifecycle and scoped memory."
+name = "semantic"
+paths = ["src/agent_practice_docs/semantic/**"]
+budget_lines = 4000
+reason = "Capped at the 4000-line module ceiling instead of measured 3911 nonblank lines plus 15 percent; the next sizable addition splits the client side from the daemon process."
+owns = "Resolve semantic settings, choose the embedding provider, and run, reach and control the embedding daemon."
+capabilities = ["network", "subprocess"]
+consumers = ["retrieval-trials", "runtime-trials", "index", "retrieval", "memory", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp"]
+may_import = ["core"]
+exceptions = []
+
+[[module]]
+name = "index"
+paths = ["src/agent_practice_docs/index/**"]
+budget_lines = 2947
+reason = "Measured 2562 nonblank lines plus 15 percent."
+owns = "Build and keep the document graph index: indexing, chunks, vectors, hybrid ranking, database health and lifecycle state."
 capabilities = ["database", "network", "subprocess"]
-consumers = ["agent_practice_docs.writing", "scripts", "retrieval-trials", "runtime-trials"]
+consumers = ["retrieval-trials", "retrieval", "memory", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp"]
+may_import = ["core", "semantic"]
+exceptions = []
+
+[[module]]
+name = "retrieval"
+paths = ["src/agent_practice_docs/retrieval/**"]
+budget_lines = 367
+reason = "Measured 319 nonblank lines plus 15 percent."
+owns = "Answer document search queries over the index."
+capabilities = []
+consumers = ["retrieval-trials", "memory", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp"]
+may_import = ["core", "semantic", "index"]
+exceptions = []
+
+[[module]]
+name = "memory"
+paths = ["src/agent_practice_docs/memory/**"]
+budget_lines = 2840
+reason = "Measured 2469 nonblank lines plus 15 percent."
+owns = "Read scoped agent memory: its configuration, identity, sources, state, store, retrieval and wake-up summary."
+capabilities = ["database", "network", "subprocess"]
+consumers = ["workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp"]
+may_import = ["core", "semantic", "index", "retrieval"]
+exceptions = []
+
+[[module]]
+name = "workflows-retire"
+paths = ["src/agent_practice_docs/workflows/retire/**"]
+budget_lines = 1796
+reason = "Measured 1561 nonblank lines plus 15 percent."
+owns = "Plan and apply document retirement and render its reports."
+capabilities = ["subprocess"]
+consumers = ["interfaces-cli", "interfaces-mcp"]
+may_import = ["core", "semantic", "index", "retrieval", "workflows"]
+exceptions = []
+
+[[module]]
+name = "workflows-promotion"
+paths = ["src/agent_practice_docs/workflows/promotion/**"]
+budget_lines = 2641
+reason = "Measured 2296 nonblank lines plus 15 percent."
+owns = "Plan, validate and apply memory promotion into repository documents."
+capabilities = []
+consumers = ["interfaces-cli", "interfaces-mcp"]
+may_import = ["core", "semantic", "index", "retrieval", "memory", "workflows"]
+exceptions = []
+
+[[module]]
+name = "workflows"
+paths = ["src/agent_practice_docs/workflows/*.py"]
+budget_lines = 3623
+reason = "Measured 3150 nonblank lines plus 15 percent."
+owns = "Run the document maintenance workflows: checks, cleanup, migration, handoffs, scaffolding, index health and refactor references."
+capabilities = ["subprocess"]
+consumers = ["workflows-retire", "workflows-promotion", "interfaces-cli", "interfaces-mcp"]
+may_import = ["core", "semantic", "index", "retrieval", "memory"]
+exceptions = []
+
+[[module]]
+name = "interfaces-cli"
+paths = ["src/agent_practice_docs/interfaces/cli/**"]
+budget_lines = 2371
+reason = "Measured 2061 nonblank lines plus 15 percent."
+owns = "Expose every capability as the agent-practice-docs command line."
+capabilities = ["subprocess"]
+consumers = []
+may_import = ["core", "semantic", "index", "retrieval", "memory", "workflows", "workflows-retire", "workflows-promotion", "writing", "interfaces-mcp"]
+exceptions = []
+
+[[module]]
+name = "interfaces-mcp"
+paths = ["src/agent_practice_docs/interfaces/mcp/**"]
+budget_lines = 1988
+reason = "Measured 1728 nonblank lines plus 15 percent."
+owns = "Expose every capability as MCP tools, resources and prompts."
+capabilities = ["subprocess"]
+consumers = ["interfaces-cli"]
+may_import = ["core", "semantic", "index", "retrieval", "memory", "workflows", "workflows-retire", "workflows-promotion", "writing"]
+exceptions = []
+
+[[module]]
+name = "writing"
+paths = ["src/agent_practice_docs/writing/**"]
+budget_lines = 4991
+reason = "Set by sprawl init 2026-11-27: current size plus 15%. Owner to review."
+owns = "Ship the writing standard as package data and check prose against it."
+capabilities = ["network", "subprocess"]
+consumers = ["scripts", "interfaces-cli", "interfaces-mcp"]
+may_import = ["core"]
+exceptions = []
 
 [[module]]
 name = "unassigned"
-# Let import-linter scope each charter to its own modules within these packages.
-paths = ["scripts/__init__.py", "scripts/benchmarks/__init__.py", "src/agent_practice_docs/__init__.py"]
+# Let import-linter scope each charter to its own modules within these packages. Each layer
+# counts its own __init__.py; only the root package, interfaces/ and the script packages stay
+# here. Files no charter claims (install.sh, shell scripts, marketplace scripts) also count here.
+paths = [
+  "scripts/__init__.py",
+  "scripts/benchmarks/__init__.py",
+  "src/agent_practice_docs/__init__.py",
+  "src/agent_practice_docs/interfaces/__init__.py",
+]
 budget_lines = 638
 reason = "Set by sprawl init 2026-11-27: current size plus 15%. Owner to review."

@@ -6,9 +6,8 @@ which is the order ``--help`` lists them, and holds the single ``SettingsError``
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, override
+from typing import TYPE_CHECKING, Any, override
 
 import typer
 from typer.core import TyperGroup
@@ -42,6 +41,9 @@ from agent_practice_docs.interfaces.cli.workflow_commands import (
 )
 from agent_practice_docs.interfaces.cli.writing_commands import writing_app
 from agent_practice_docs.semantic.settings import SettingsError
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 
 class _SettingsErrorGroup(TyperGroup):

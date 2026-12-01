@@ -1,7 +1,8 @@
-"""Pins the complete CLI command paths and MCP tool surface captured before the interface split.
+"""Pins the complete CLI command paths and MCP tool, resource and prompt surface.
 
-The expected data below was generated from the pre-split ``cli.py`` and ``server.py``. A command
-or tool that disappears, is renamed, or changes parameters or schema fails here.
+The command and tool data below was generated from the pre-split ``cli.py`` and ``server.py``;
+the resources and prompts were captured from the server after the split. A command, tool,
+resource or prompt that disappears, is renamed, or changes parameters or schema fails here.
 """
 
 from __future__ import annotations
@@ -10,6 +11,7 @@ import asyncio
 from typing import TYPE_CHECKING, Any
 
 import typer.main
+from typer.core import TyperCommand, TyperGroup
 
 from agent_practice_docs.interfaces.cli import app
 from agent_practice_docs.interfaces.mcp import build_server
@@ -1092,13 +1094,15 @@ EXPECTED_MCP_TOOLS: list[tuple[str, str, dict[str, Any]]] = [
 ]
 
 
-def _walk(command: Any, path: tuple[str, ...], found: list[tuple[str, list[str]]]) -> None:
-    subcommands = getattr(command, "commands", None)
-    if subcommands is None:
-        found.append((" ".join(path), [param.name or "" for param in command.params]))
+def _walk(command: object, path: tuple[str, ...], found: list[tuple[str, list[str]]]) -> None:
+    if isinstance(command, TyperGroup):
+        for name, sub in command.commands.items():
+            _walk(sub, (*path, name), found)
         return
-    for name, sub in subcommands.items():
-        _walk(sub, (*path, name), found)
+    if not isinstance(command, TyperCommand):
+        msg = f"unexpected command type at {' '.join(path)!r}: {type(command).__name__}"
+        raise TypeError(msg)
+    found.append((" ".join(path), [param.name or "" for param in command.params]))
 
 
 def test_cli_command_paths_and_parameters_are_unchanged() -> None:
@@ -1112,3 +1116,57 @@ def test_mcp_tool_names_descriptions_and_schemas_are_unchanged(tmp_path: Path) -
     tools = asyncio.run(build_server(tmp_path).list_tools())
     found = [(tool.name, tool.description or "", tool.inputSchema) for tool in tools]
     assert found == EXPECTED_MCP_TOOLS
+
+
+# (uri, name, description, mime type), in registration order. Captured from the server after
+# the interface split; the pre-split server registered the same three writing resources.
+EXPECTED_MCP_RESOURCES: list[tuple[str, str, str | None, str | None]] = [
+    (
+        "agent-practice-docs://writing/communication-standard",
+        "writing_communication_standard_resource",
+        "Communication standard body (static package data; no repo).",
+        "text/plain",
+    ),
+    (
+        "agent-practice-docs://writing/avoided-words",
+        "writing_avoided_words_resource",
+        "Avoided-words blocklist body (static package data; no repo).",
+        "text/plain",
+    ),
+    (
+        "agent-practice-docs://writing/frozen-regions",
+        "writing_frozen_regions_resource",
+        "Active frozen-region kinds for the server's repo.\n\n"
+        "May resolve the server's ``repo``; if resolution fails off-repo it returns\n"
+        "a degraded contract (defaults, with a ``note``) rather than crashing.\n",
+        "text/plain",
+    ),
+]
+
+# (name, description, argument names), in registration order.
+EXPECTED_MCP_PROMPTS: list[tuple[str, str | None, list[str]]] = [
+    (
+        "communication-standard",
+        "One-shot communication standard body for a system frame (static data).",
+        [],
+    ),
+]
+
+
+def test_mcp_resources_are_unchanged(tmp_path: Path) -> None:
+    (tmp_path / ".git").mkdir()
+    server = build_server(tmp_path)
+    resources = asyncio.run(server.list_resources())
+    found = [(str(item.uri), item.name, item.description, item.mimeType) for item in resources]
+    assert found == EXPECTED_MCP_RESOURCES
+    assert asyncio.run(server.list_resource_templates()) == []
+
+
+def test_mcp_prompts_are_unchanged(tmp_path: Path) -> None:
+    (tmp_path / ".git").mkdir()
+    prompts = asyncio.run(build_server(tmp_path).list_prompts())
+    found = [
+        (item.name, item.description, [argument.name for argument in item.arguments or []])
+        for item in prompts
+    ]
+    assert found == EXPECTED_MCP_PROMPTS

@@ -1,7 +1,7 @@
 """Tests for parse_cache — persisted raw-parse cache (Task 2, P2).
 
 TDD: all tests written before the implementation; they start RED and go GREEN
-once src/agent_practice_docs/parse_cache.py is implemented.
+once src/agent_practice_docs/index/parse_cache.py is implemented.
 """
 
 from __future__ import annotations

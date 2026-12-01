@@ -4,9 +4,10 @@
 ' Current readers traced on 2026-12-01: embed.py reads AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC,
 ' _SEMANTIC_MODE, _SEMANTIC_FALLBACK, _EMBED_DEVICE; embed_daemon.py reads _EMBED_SOCKET_DIR,
 ' _EMBED_SOCKET_ID, _EMBED_CONNECT_ONLY, _EMBED_MODEL_IDLE_SEC, _EMBED_IDLE_TTL_SEC.
-' Today embed_daemon.py (2,505 lines) holds server and client; the plan splits it into the
-' four daemon modules below before adding settings.
-title Proposal: one owner resolves semantic settings; the daemon module split in four
+' Then embed_daemon.py (2,505 lines) held server and client; the plan split it into the
+' four daemon modules below before adding settings. The package modularization
+' (docs/specs/2026-12-01-package-modularization.md) moved them into the semantic/ package.
+title One owner resolves semantic settings; the daemon module split in four
 
 skinparam componentStyle rectangle
 skinparam shadowing false
@@ -18,21 +19,21 @@ rectangle "Inputs, highest precedence first" as inputs {
   card "Built-in defaults\nmode=shared, device=auto,\nendpoint=auto, start=auto,\nunload_after=15m" as defaults
 }
 
-component "semantic_settings.py\n(new, stdlib only)\nload_semantic_settings()\n-> SemanticSettings\nvalue + source per key" as settings
+component "semantic/settings.py\n(stdlib only)\nload_semantic_settings()\n-> SemanticSettings\nvalue + source per key" as settings
 
-component "cli.py\nconfig show, status,\nembed-daemon commands" as cli
-component "server.py\nMCP status" as server
-component "embed.py\nmode, device, fallback,\nsemantic_search_configuration()" as embed
+component "interfaces/cli/\nconfig show, status,\nembed-daemon commands" as cli
+component "interfaces/mcp/\nMCP status" as server
+component "semantic/embed.py\nmode, device, fallback,\nsemantic_search_configuration()" as embed
 
 rectangle "Client side (runs in every client process)" as clientside {
-  component "embed_daemon_control.py\n(new)\nfind, start, connect,\nstatus, stop, kill,\nsettings_report()" as control
-  component "embed_client.py\nsend requests,\ndeadlines, retry" as client
+  component "semantic/control.py\nfind, start, connect,\nstatus, stop, kill,\nsettings_report()" as control
+  component "semantic/client.py\nsend requests,\ndeadlines, retry" as client
 }
 
-component "embed_daemon_files.py\n(new)\nsocket naming, endpoint,\nmetadata, status files, locks" as files
+component "semantic/daemon_files.py\nsocket naming, endpoint,\nmetadata, status files, locks" as files
 
 rectangle "Daemon process" as daemonside {
-  component "embed_daemon.py\nserve, load model,\nunload after idle" as daemon
+  component "semantic/daemon.py\nserve, load model,\nunload after idle" as daemon
 }
 
 env --> settings
@@ -55,7 +56,7 @@ daemon --> files
 client ..> daemon : Unix socket requests
 
 note bottom of daemon
-  Imports neither embed_daemon_control
-  nor embed_client.
+  Imports neither semantic/control.py
+  nor semantic/client.py.
 end note
 @enduml

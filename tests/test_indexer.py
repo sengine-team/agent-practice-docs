@@ -660,11 +660,11 @@ def test_evidence_wrapped_multi_target_backtick_list_extracts_all_paths(
                 "- **Status:** active\n"
                 "- **Evidence:** `src/agent_practice_docs/model.py` (`Kind`/`Level` enums);\n"
                 "  `src/agent_practice_docs/checks.py` (`missing_section` finding, 176-204);\n"
-                "  `src/agent_practice_docs/conflicts.py` (`CONFLICT_FIELDS`).\n"
+                "  `src/agent_practice_docs/index/conflicts.py` (`CONFLICT_FIELDS`).\n"
             ),
             "src/agent_practice_docs/model.py": "x = 1\n",
             "src/agent_practice_docs/checks.py": "x = 1\n",
-            "src/agent_practice_docs/conflicts.py": "x = 1\n",
+            "src/agent_practice_docs/index/conflicts.py": "x = 1\n",
         },
     )
     idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
@@ -676,7 +676,7 @@ def test_evidence_wrapped_multi_target_backtick_list_extracts_all_paths(
     assert evid == {
         "src/agent_practice_docs/model.py",
         "src/agent_practice_docs/checks.py",
-        "src/agent_practice_docs/conflicts.py",
+        "src/agent_practice_docs/index/conflicts.py",
     }
 
 

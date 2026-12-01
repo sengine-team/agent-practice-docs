@@ -29,7 +29,7 @@ lives in [completion-gate](completion-gate.md).
 
 ## Engines
 
-- **Authoring scaffolds** (`src/agent_practice_docs/scaffold_doc.py`, `src/agent_practice_docs/cli.py`)
+- **Authoring scaffolds** (`src/agent_practice_docs/workflows/scaffold_doc.py`, `src/agent_practice_docs/interfaces/cli/`)
   provide `agent-practice-docs new <kind> <slug>` for all six authored kinds: `research`,
   `spec`, `plan`, `runbook`, `decision`, and `issue`. The renderer owns the
   irregular kind-to-folder map `KIND_DIRS`: `research` → `docs/research`,
@@ -47,13 +47,13 @@ lives in [completion-gate](completion-gate.md).
   map. Explicit status overrides must belong to `Status`. Unsupported values,
   including `accepted`, fail before template lookup or file writes. Review
   acceptance remains separate from lifecycle metadata.
-- **Kind and path inference** (`src/agent_practice_docs/model.py`, `src/agent_practice_docs/config.py`,
-  `src/agent_practice_docs/scaffold.py`) treats `issue` and `decision` as first-class kinds.
+- **Kind and path inference** (`src/agent_practice_docs/core/model.py`, `src/agent_practice_docs/core/config.py`,
+  `src/agent_practice_docs/workflows/scaffold.py`) treats `issue` and `decision` as first-class kinds.
   Default inference maps `docs/issues/**` to `kind=issue,status=active` and
   `docs/decisions/**` to `kind=decision,status=active`, and generated
   `agent-practice-docs.toml` carries the same defaults for new repos.
-- **Required-section conformance** (`src/agent_practice_docs/config.py`,
-  `src/agent_practice_docs/checks.py`, `src/agent_practice_docs/scaffold.py`) validates configured
+- **Required-section conformance** (`src/agent_practice_docs/core/config.py`,
+  `src/agent_practice_docs/workflows/checks.py`, `src/agent_practice_docs/workflows/scaffold.py`) validates configured
   section headings per `node.kind`. Live-doc missing-section severity is controlled
   by `CheckConfig.required_section_live_status_severity` (default `error`,
   preserving legacy behavior); dead statuses continue to use
@@ -84,7 +84,7 @@ lives in [completion-gate](completion-gate.md).
   incrementally with `required_section_exclude` carve-outs for the remaining
   debt; a flip that would block strict is reverted, and the flip decision is
   recorded in `docs/context/decisions.md`.
-- **Index health** (`src/agent_practice_docs/index_health.py`) compares the DB baseline
+- **Index health** (`src/agent_practice_docs/workflows/index_health.py`) compares the DB baseline
   with current discovery before rebuilding. It is non-mutating. Lifecycle
   candidates include documents whose resolved status is `implemented`,
   `retired`, `superseded`, or `abandoned`.
@@ -92,7 +92,7 @@ lives in [completion-gate](completion-gate.md).
   A lifecycle status declared in frontmatter also qualifies. Under the
   agent-index convention, an Agent Index declaration also qualifies, even when
   the other declaration resolves to a live status.
-- **Cleanup** (`src/agent_practice_docs/cleanup.py`) does mechanical-only tidy-up and
+- **Cleanup** (`src/agent_practice_docs/workflows/cleanup.py`) does mechanical-only tidy-up and
   **cannot delete** — destructive lifecycle changes route to doc-retirer.
 - **Retirement decision headings** identify each retired document separately.
   New entries use `### <date> Retired: <repo-relative-path>`, preserving H3 log
@@ -100,7 +100,7 @@ lives in [completion-gate](completion-gate.md).
   Existing historical entries stay unchanged. Two-document tests in
   `tests/test_doc_retire.py` verify section retrieval, retained decision/evidence
   fields and rollback after a strict-check failure.
-- **Doc-retirer** (`src/agent_practice_docs/doc_retire.py`) uses a read-only plan and
+- **Doc-retirer** (`src/agent_practice_docs/workflows/retire/`) uses a read-only plan and
   applies it only after confirmation. It captures `retained_knowledge`. It can
   write an in-place tombstone (`<!-- agent-practice-docs-retired ... replacement: ... -->`),
   move a file, or delete a file after retirement.
@@ -165,12 +165,12 @@ lives in [completion-gate](completion-gate.md).
   subagents (one per doc/batch) for classification; all writes stay single-writer
   (one worktree, one index DB, the inter-wave reindex barrier, and the
   `intent-map`/`decisions` writes) to protect shared state.
-- **Migration & checks** (`src/agent_practice_docs/migrate.py`, `checks.py`, `issues.py`)
+- **Migration & checks** (`src/agent_practice_docs/workflows/migrate.py`, `workflows/checks.py`, `core/issues.py`)
   provide structured issue output, baselines, and shared repo-root resolution.
 
 ## Field-conflict detection
 
-`src/agent_practice_docs/conflicts.py` `detect_field_conflicts` flags when the Agent Index
+`src/agent_practice_docs/index/conflicts.py` `detect_field_conflicts` flags when the Agent Index
 and frontmatter disagree on `status`/`kind`/`level`/`last_verified`/`audience`.
 `status`/`kind`/`audience` compare by normalized scalar; `level` compares as a token **set**
 (`_level_set`), so `C1-C2` == `C1, C2` and an inverted `C2-C1` == `C1-C2` are not
@@ -196,7 +196,7 @@ conflicts behind a human gate.
 `spec`/`plan` whose *subject area* moved on while the document remained
 unverified.
 
-`src/agent_practice_docs/abandonment.py` counts non-merge commits to the subject pathspec.
+`src/agent_practice_docs/workflows/abandonment.py` counts non-merge commits to the subject pathspec.
 It uses explicit `subject_paths` when configured. Otherwise, it uses the
 repository minus the docs roots. It counts commits since the document's anchor.
 
@@ -251,10 +251,10 @@ rather than being silently swallowed.
 
 ## Evidence
 
-- Code: `src/agent_practice_docs/scaffold_doc.py`, `cli.py`; `src/agent_practice_docs/index_health.py`,
-  `abandonment.py`, `conflicts.py`, `cleanup.py`, `doc_retire.py`, `migrate.py`,
-  `checks.py`, `issues.py`, `indexer.py`; `src/agent_practice_docs/model.py` (`issue` and
-  `decision` `Kind` values), `config.py` and `scaffold.py` (default
+- Code: `src/agent_practice_docs/workflows/scaffold_doc.py`, `interfaces/cli/`; `src/agent_practice_docs/workflows/index_health.py`,
+  `workflows/abandonment.py`, `index/conflicts.py`, `workflows/cleanup.py`, `workflows/retire/`, `workflows/migrate.py`,
+  `workflows/checks.py`, `core/issues.py`, `index/indexer.py`; `src/agent_practice_docs/core/model.py` (`issue` and
+  `decision` `Kind` values), `core/config.py` and `workflows/scaffold.py` (default
   `issues/**`/`decisions/**` inference, advisory live required-section severity,
   and required-section defaults for authored kinds).
 - Tests: `tests/test_scaffold_doc.py`, `test_index_health.py`,
@@ -270,10 +270,10 @@ rather than being silently swallowed.
   `agent-practice-docs check --strict --json` (`total=26`, all `advisory`,
   `would_block_strict=false`) on this repo.
 - Verified 2026-08-28 against source while retiring the doc corpus: `agent-practice-docs new`
-  covers all six kinds (`scaffold_doc.py` `KIND_DIRS`/`KIND_STATUS_DEFAULT`), this
+  covers all six kinds (`workflows/scaffold_doc.py` `KIND_DIRS`/`KIND_STATUS_DEFAULT`), this
   repo's `agent-practice-docs.toml` is locked at
   `required_section_live_status_severity = "error"`, and the link-resolution
-  behavior matches `indexer.py` `_norm_join` / `_resolve_doc_link`.
+  behavior matches `index/indexer.py` `_norm_join` / `_resolve_doc_link`.
 - Verified P4: 2026-07-01 via `tests/test_workflow_checks.py`
   (`test_conformance_migration_batch_then_error_flip_stays_clean`,
   `test_conformance_lock_in_carve_outs_keep_partial_debt_nonblocking`) and

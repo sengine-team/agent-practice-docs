@@ -30,10 +30,10 @@ two skills) lives in [handoffs](handoffs.md); this doc covers the *tool* contrac
 
 **MCP/CLI parity** is the tested release contract: both surfaces share repo
 resolution, issue shape, and the canonical tool/command set
-(`src/agent_practice_docs/server.py`, `src/agent_practice_docs/cli.py`). The MCP surface covers the
+(`src/agent_practice_docs/interfaces/mcp/`, `src/agent_practice_docs/interfaces/cli/`). The MCP surface covers the
 full handoff lifecycle — `agent_practice_docs_handoff_name`/`_active`/`_list`/
 `_check_pointers`/`_scan`/`_retire`/`_prune` — plus `agent_practice_docs_list_issues`, each
-wrapping the same pure functions (`src/agent_practice_docs/handoff.py`,
+wrapping the same pure functions (`src/agent_practice_docs/workflows/handoff.py`,
 `Tools.list_issues_tool`) the CLI calls; the mutating handoff tools
 (`_retire`/`_prune`) are `confirm=True`-gated
 like `agent_practice_docs_cleanup` and `agent_practice_docs_doc_retirer_apply` (raise before any
@@ -112,7 +112,7 @@ Doc-retirer parity covers the full `RetirementRequest` shape, not just a path.
 list of candidate objects (`path`, `target_status`, `replacement`, `delete`,
 `move_to`, `decision`, `residual_intent`) and parse it through one shared
 function, `retirement_request_from_json`/`retirement_requests_from_json` in
-`src/agent_practice_docs/doc_retire.py` — the CLI no longer has its own copy that can
+`src/agent_practice_docs/workflows/retire/` — the CLI no longer has its own copy that can
 drift from the MCP tool's. An unknown or mistyped candidate field raises
 `RetirementRequestError` naming the field, on both surfaces, rather than being
 silently dropped. `--only <path>` remains as the path-only shortcut for the
@@ -147,8 +147,8 @@ measured improvement in agent success rate.
 
 ## Evidence
 
-- Code: `src/agent_practice_docs/server.py`, `cli.py`, `handoff.py`, `path_safety.py`,
-  `issues.py`, `md_state.py`, `doc_retire.py` (`retirement_request_from_json`,
+- Code: `src/agent_practice_docs/interfaces/mcp/`, `interfaces/cli/`, `workflows/handoff.py`, `core/path_safety.py`,
+  `core/issues.py`, `index/md_state.py`, `workflows/retire/` (`retirement_request_from_json`,
   `retirement_requests_from_json`, `RetirementRequestError`).
 - Tests: `tests/test_server.py` (handoff CLI + MCP tools; `CANONICAL_MCP_TOOLS`;
   `test_agent_practice_docs_doc_retirer_plan_and_apply_express_full_candidate_via_mcp`),

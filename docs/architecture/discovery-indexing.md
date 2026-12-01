@@ -24,7 +24,7 @@ Level: C1
 Part of the [agent-practice-docs engine architecture](agent-practice-docs-engine.md); see the overview
 for the subsystem map.
 
-- **What is indexed.** Discovery (`src/agent_practice_docs/discover.py`) selects files using the configured `roots`/`include` filters under the `git`/`fs` mode set in `agent-practice-docs.toml`. The default convention is `agent-index`, and `freshness_days` drives staleness. Git mode includes unignored untracked files when `index_untracked` is true, its default. When that setting is false, authored files must be staged before discovery includes them.
+- **What is indexed.** Discovery (`src/agent_practice_docs/core/discover.py`) selects files using the configured `roots`/`include` filters under the `git`/`fs` mode set in `agent-practice-docs.toml`. The default convention is `agent-index`, and `freshness_days` drives staleness. Git mode includes unignored untracked files when `index_untracked` is true, its default. When that setting is false, authored files must be staged before discovery includes them.
 - **Markdown state preflight.** The audited integration runs a preflight before
   CLI index builds, initial MCP index construction and later MCP refreshes.
   It uses the discovery classifier for roots, includes,
@@ -47,30 +47,30 @@ for the subsystem map.
 cache), so in a large repo the dominant costs are per-doc parse and the repo-wide
 reference scan. Two mechanisms keep that cheap without changing results.
 
-- **Reference-scan gating.** The repo-wide non-`.md` reference scan exists only to resolve `orphan` (no-inbound-link) findings. `build_index` therefore takes a `reference_edges` flag (`src/agent_practice_docs/indexer.py`) that skips the scan entirely when no consumer needs it. The CLI derives `want_orphan` from the requested check types and passes `reference_edges=want_orphan`. A type filter that omits `orphan`, including `--blocking-only`, skips the scan. `--strict` alone changes failure policy. It does not change the type filter, so it does not disable the scan.
+- **Reference-scan gating.** The repo-wide non-`.md` reference scan exists only to resolve `orphan` (no-inbound-link) findings. `build_index` therefore takes a `reference_edges` flag (`src/agent_practice_docs/index/indexer.py`) that skips the scan entirely when no consumer needs it. The CLI derives `want_orphan` from the requested check types and passes `reference_edges=want_orphan`. A type filter that omits `orphan`, including `--blocking-only`, skips the scan. `--strict` alone changes failure policy. It does not change the type filter, so it does not disable the scan.
 - **`--blocking-only` check mode.** `agent-practice-docs check --blocking-only` restricts the
-  run to the blocking-capable types (`checks.py` `blocking_capable_types()` is the
+  run to the blocking-capable types (`workflows/checks.py` `blocking_capable_types()` is the
   authoritative set), which both shrinks the work and lets the reference scan be
   skipped. It is mutually exclusive with explicit `--types` and `--advisory`.
-- **Incremental CLI build.** `parse_cache.py` stores raw parses and Git dates.
-  `indexer.py` derives current nodes, edges and backend rows from them using the
+- **Incremental CLI build.** `index/parse_cache.py` stores raw parses and Git dates.
+  `index/indexer.py` derives current nodes, edges and backend rows from them using the
   current config. Every discovered Markdown file is still read and hashed; unchanged files
   can reuse their parses. Config and date changes are re-derived. Version or
   cache corruption invalidates reuse, and a changed file is reparsed. The CLI
   `check` command uses `cache=True`. Equivalence tests compare issues, edges and
   FTS search results with a cold build across supported edit shapes.
-- **Persisted baseline.** `db_baseline.py` reads the persisted document table
+- **Persisted baseline.** `index/db_baseline.py` reads the persisted document table
   through a read-only SQLite URI for health comparisons. It does not build the
   graph or own parse-cache re-derivation. Reference-source scanning still runs
   when requested; the current builder does not reuse cached reference mentions.
 
 ## Evidence
 
-- Code: `src/agent_practice_docs/discover.py`, `src/agent_practice_docs/md_state.py`, `config.py`, `references.py`,
-  `indexer.py` (`reference_edges` gate), `path_safety.py`, `search.py`
-  (`build_doc_payload`), `safety.py` (`resolve_within`); `checks.py`
-  (`blocking_capable_types`), `cli.py` (`--blocking-only`, `cache=True`),
-  `parse_cache.py` (incremental parses), `db_baseline.py` (read-only health snapshot).
+- Code: `src/agent_practice_docs/core/discover.py`, `src/agent_practice_docs/index/md_state.py`, `core/config.py`, `core/references.py`,
+  `index/indexer.py` (`reference_edges` gate), `core/path_safety.py`, `retrieval/search.py`
+  (`build_doc_payload`), `core/safety.py` (`resolve_within`); `workflows/checks.py`
+  (`blocking_capable_types`), `interfaces/cli/` (`--blocking-only`, `cache=True`),
+  `index/parse_cache.py` (incremental parses), `index/db_baseline.py` (read-only health snapshot).
 - Tests: `tests/test_discover.py`, `tests/test_md_state.py`, `test_config.py`,
   `test_references.py`, `test_indexer.py`, `test_path_safety.py`; `test_checks.py`,
   `test_parse_cache.py`, `test_db_baseline.py`,

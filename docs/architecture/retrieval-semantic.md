@@ -33,15 +33,15 @@ embedders, a torch-free backend) are surveyed in the
   Default search still requests semantic retrieval unless explicitly disabled.
 - **Optional hybrid retrieval.** A shared embedding owner can serve base-only
   clients. The `[semantic]` extra supplies local model dependencies.
-  `HybridBackend` (`src/agent_practice_docs/hybrid.py`) adds sqlite-vec chunk vectors
-  (`src/agent_practice_docs/chunk.py`, `src/agent_practice_docs/embed.py`, BAAI/bge-m3, 1024-dim).
+  `HybridBackend` (`src/agent_practice_docs/index/hybrid.py`) adds sqlite-vec chunk vectors
+  (`src/agent_practice_docs/index/chunk.py`, `src/agent_practice_docs/semantic/embed.py`, BAAI/bge-m3, 1024-dim).
   It fuses per-doc scores with **normalized-weighted fusion**
   (`score = α·bm25_norm + (1-α)·vec_norm`, α=0.5). This is deliberately **not**
   RRF. When semantic indexing is requested, `build_index` selects the backend
   through `embed.is_available(load=True)`. It falls back to lexical when
   embeddings are unavailable, including when neither local ML dependencies nor a
   shared owner can provide them.
-- **Machine semantic settings.** `src/agent_practice_docs/semantic_settings.py` is the only
+- **Machine semantic settings.** `src/agent_practice_docs/semantic/settings.py` is the only
   reader of the semantic environment variables and the machine settings file. It resolves
   `mode`, `device`, `endpoint`, `start` and `unload_after` to a value and a source
   (environment, file or default), with variables over the file over defaults. It imports only
@@ -57,12 +57,12 @@ embedders, a torch-free backend) are surveyed in the
   always connect-only: the client never spawns there or removes files there, and `stop` and
   `kill` refuse it. The daemon resolves `unload_after` and its device policy once at startup
   and reports them in status as `model_idle_sec` and `device_policy`. `config show`
-  (`embed_daemon_control.settings_report()`) is read-only and never changes socket modes.
-- **Four daemon modules.** `embed_daemon.py` is the server only. `embed_daemon_files.py` owns
-  socket naming, metadata, status files, locks and shared constants. `embed_client.py` sends
-  requests, with deadlines and busy retry. `embed_daemon_control.py` finds, starts, reports
+  (`control.settings_report()`) is read-only and never changes socket modes.
+- **Four daemon modules.** `semantic/daemon.py` is the server only. `semantic/daemon_files.py` owns
+  socket naming, metadata, status files, locks and shared constants. `semantic/client.py` sends
+  requests, with deadlines and busy retry. `semantic/control.py` finds, starts, reports
   on, stops and kills a daemon. The server never imports the control or client modules.
-- **Single shared embedding daemon.** `src/agent_practice_docs/embed_daemon.py` is the
+- **Single shared embedding daemon.** `src/agent_practice_docs/semantic/daemon.py` is the
   Unix-socket server, brokering one CPU or CUDA model per user/device/model so parallel
   agent-practice-docs processes share it instead of each loading their own.
   `AGENT_PRACTICE_DOCS_SEMANTIC_MODE` selects `auto | daemon | inproc | disabled`; forced daemon mode fails loudly through
@@ -190,7 +190,7 @@ embedders, a torch-free backend) are surveyed in the
   split, the `SOCKET_ID`/same-uid requirements, and the bring-up.
 - **Side-effect-free pollable status + `ensure` load-trigger (shipped 0.8.0).**
   Polling readiness no longer pins VRAM. The `status` op is a **pure read** built by
-  `_build_status_snapshot()` (`src/agent_practice_docs/embed_daemon.py`). It reports the loader
+  `_build_status_snapshot()` (`src/agent_practice_docs/semantic/daemon.py`). It reports the loader
   state but **never loads the model**. An observer can therefore poll it at any rate
   without defeating idle-unload. A separate **`ensure`** op triggers loading. It
   starts the background loader without blocking and returns `loading`. Embedding
@@ -236,8 +236,8 @@ embedders, a torch-free backend) are surveyed in the
   states — `idle`, `loading`, `ready`, `unloaded`, `error` — all exit `0`, and only the
   synthesized `state=unavailable` exits `1`. A supervisor therefore branches on the
   `state` field, treating `error` as a successful read of a failed load rather than a
-  failed read. Backed by `embed_daemon_control.loader_status()`
-  (`src/agent_practice_docs/embed_daemon_control.py`), which connects only when the socket is reachable
+  failed read. Backed by `control.loader_status()`
+  (`src/agent_practice_docs/semantic/control.py`), which connects only when the socket is reachable
   and then sends the pure `status` op with the metadata nonce.
   The command is torch-free and safe to poll at any rate: it never spawns a daemon,
   never loads the model, never removes stale sockets or metadata, and never kills
@@ -247,7 +247,7 @@ embedders, a torch-free backend) are surveyed in the
   can `chmod` a non-private socket to `0o600`. It never raises; every failure — an
   unconnectable socket, a metadata binding mismatch, a missing nonce, an unusable runtime
   directory, or a non-dict reply — degrades to `_unavailable_status(...)`.
-- **No empty-chunk embeddings.** `chunk_doc` (`src/agent_practice_docs/chunk.py`) never emits
+- **No empty-chunk embeddings.** `chunk_doc` (`src/agent_practice_docs/index/chunk.py`) never emits
   a section whose body is empty after strip: heading-only sections are dropped and
   a wholly-empty body yields no sections, so the indexer never embeds `""`. This
   prevents a block of identical `embed("")` vectors from collapsing vector-KNN
@@ -263,7 +263,7 @@ embedders, a torch-free backend) are surveyed in the
   from successful serving.
 
   `embeddings_available` comes from `read_semantic_index_health`
-  (`src/agent_practice_docs/db_health.py`). It reads the regular `vec_meta`/`chunk_meta` tables
+  (`src/agent_practice_docs/index/db_health.py`). It reads the regular `vec_meta`/`chunk_meta` tables
   over a short-lived read-only connection, without a `sqlite_vec` extension or torch.
   It reads unavailable for a different model ID (`model_id` ≠ `embed.MODEL_ID`),
   absent metadata, zero chunk rows, or a SQLite error. The count comes from
@@ -326,9 +326,9 @@ embedders, a torch-free backend) are surveyed in the
 
 ## Evidence
 
-- Code: `src/agent_practice_docs/hybrid.py`, `chunk.py`, `embed.py`, `embed_daemon.py`,
-  `embed_daemon_files.py`, `embed_client.py`, `embed_daemon_control.py`,
-  `semantic_settings.py`, `db_health.py`, `indexer.py`, `cli.py`, `server.py`.
+- Code: `src/agent_practice_docs/index/hybrid.py`, `index/chunk.py`, `semantic/embed.py`, `semantic/daemon.py`,
+  `semantic/daemon_files.py`, `semantic/client.py`, `semantic/control.py`,
+  `semantic/settings.py`, `index/db_health.py`, `index/indexer.py`, `interfaces/cli/`, `interfaces/mcp/`.
 - Tests: `tests/test_hybrid.py`, `test_embed_daemon.py`, `test_db_health.py`,
   `test_chunk.py`, `test_search.py`, `test_cli.py`, `test_server.py`, including
   `test_semantic_search_configuration_*`,

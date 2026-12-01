@@ -346,7 +346,7 @@ Text output prints the note as a `warning:` line.
 
 ### Known limit: encoded fragments in reference sources
 
-The reference extractor in `agent_practice_docs.references` has a bare-path pattern that
+The reference extractor in `agent_practice_docs.core.references` has a bare-path pattern that
 stops at `%`. A reference-source link such as `docs/a.md#caf%C3%A9` yields the
 correct fragment and also a cut fragment, `caf`. The cut one names no heading,
 so `check` reports a false "unresolved backlink fragment" and sets coverage to
@@ -398,8 +398,8 @@ See the [writing-docs install instructions](../user-manual.md#install-writing-do
 - Code: `src/agent_practice_docs/writing/standard.py`, `src/agent_practice_docs/writing/data/*.md`,
   the engine modules `check.py`, `inbound.py`, `resolve.py`, `session.py` and
   `payload.py` beside them,
-  `src/agent_practice_docs/parse.py` (`agent_index_span`, `metadata_span`),
-  `src/agent_practice_docs/cli.py` (the `writing` group), `src/agent_practice_docs/server.py` (the
+  `src/agent_practice_docs/core/parse.py` (`agent_index_span`, `metadata_span`),
+  `src/agent_practice_docs/interfaces/cli/` (the `writing` group), `src/agent_practice_docs/interfaces/mcp/` (the
   `agent_practice_docs_writing_*` tools, resources, and prompt).
 - Tests: `tests/test_writing_content.py`, `tests/test_frozen_regions.py`,
   `tests/test_cli_writing.py`, `tests/test_server_writing.py`,

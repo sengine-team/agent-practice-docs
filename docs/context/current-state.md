@@ -22,6 +22,15 @@ Level: I1
 
 ## What matters now
 
+### Layered package layout on branch, 2026-12-01
+
+Branch `feat/package-modularization` moves the source into layered subpackages: `core`,
+`semantic`, `index`, `retrieval`, `memory`, `workflows` and `interfaces`, with `writing`
+beside them. The [engine overview](../architecture/agent-practice-docs-engine.md#package-layers)
+lists the layers and their Sprawl charters, and the
+[user manual](../user-manual.md#upgrading-to-the-layered-package-layout) lists what changes
+on upgrade. The branch is not merged or released.
+
 ### November roadmap audit awaiting review, 2026-12-01
 
 A [roadmap audit from 2026-11-28](../plans/2026-11-28-roadmap.md) was written in the old
@@ -40,9 +49,10 @@ The [refactor plan](../plans/2026-11-29-agent-practice-docs-refactor.md) records
 source changes and [Agent Practice Sprawl](https://github.com/sengine-team/agent-practice-sprawl)
 findings.
 
-The core now has a separate document-inputs charter. The embedding client owns
-request orchestration. `embed.py` still calls the daemon implementation, so the
-runtime boundary and the larger lifecycle and memory charters need further work.
+The refactor gave the core a separate document-inputs charter, and the embedding client
+owns request orchestration. It left the runtime boundary and the larger lifecycle and memory
+charters for later work. The layered package layout above replaces
+those charters.
 
 ### Earlier implementation and deployment checkpoints
 
@@ -353,7 +363,7 @@ Current work is memory promotion planning, apply and recovery, plus baseline-rer
 - **Doc-templates P1/P2 shipped and P1 was promoted** (2026-06-30).
   Delivered: five per-kind authoring templates (`docs/{research,specs,plans,runbooks,decisions}/TEMPLATE.md`,
   each `agent-practice-docs: ignore`-marked); the `agent-practice-docs new <kind> <slug>` scaffolder
-  (`src/agent_practice_docs/scaffold_doc.py` + CLI wired in `cli.py`), valid kinds
+  (`src/agent_practice_docs/workflows/scaffold_doc.py` + CLI wired in `interfaces/cli/`), valid kinds
   `{research, spec, plan, runbook}`; and an "Authoring by kind" routing table in
   `AGENT-PRACTICE-DOCS.md` + `skills/using-agent-practice-docs/SKILL.md`. P2 shipped first-class
   `issue`/`decision` `Kind` values plus default inference for `docs/issues/**`

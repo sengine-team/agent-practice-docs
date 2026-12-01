@@ -47,6 +47,55 @@ The [Agent Practice Docs refactor and rename plan](../plans/2026-11-29-agent-pra
 | Writing standard & freeze contract | [writing-standard.md](writing-standard.md) |
 | Scoped memory & promotion | [memory V1 contract](../specs/2026-10-16-scoped-memory-v1.md) |
 
+## Package layers
+
+The source package `agent_practice_docs` is split into layered subpackages. A lower layer never
+imports a higher one; lazy imports count. `writing` sits beside the stack and imports only
+`core`. `tests/test_package_layers.py` enforces the import direction in every test run, and the
+[package modularization spec](../specs/2026-12-01-package-modularization.md) records the design.
+
+| Layer | Package | Holds |
+|---|---|---|
+| 1 | `core` | configuration, discovery, issues, models, parsing, path safety, references, slugs, shared types, repository resolution, search and SQLite budgets, and `version` |
+| 2 | `semantic` | `settings`, `provider`, `daemon_files`, `client`, `control`, `daemon` and `embed` |
+| 3 | `index` | `indexer`, `backend`, `hybrid`, `chunk`, `vectors`, `parse_cache`, `graph`, database baseline and health, Markdown state, operation transactions, inference, Git diffs, export, lifecycle and conflicts |
+| 4 | `retrieval` | `search` |
+| 5 | `memory` | the read-only memory core: `config`, `identity`, `retrieval`, `sources`, `state`, `store` and `wakeup` |
+| 6 | `workflows` | index health, abandonment, refactor references, checks, cleanup, migration, handoffs, scaffolds and plan identity, plus `retire/` and `promotion/` |
+| 7 | `interfaces` | `cli/`, the Typer command line, and `mcp/`, the MCP server |
+| side | `writing` | the writing standard and prose checker |
+
+The entry points follow the packages. The console script is
+`agent_practice_docs.interfaces.cli:app`. The embedding daemon runs as
+`python -m agent_practice_docs.semantic.daemon serve`. The `mcp` command builds its server
+with `agent_practice_docs.interfaces.mcp.build_server`.
+
+### Sprawl charters
+
+`agent-practice-sprawl.toml` gives each package one charter. `may_import` names only lower
+layers, and the generated import-linter rules in `.agent-practice-sprawl/rules/` follow it.
+
+| Sprawl module | Paths under `src/agent_practice_docs/` | May import |
+|---|---|---|
+| `core` | `core/**` | nothing |
+| `semantic` | `semantic/**` | `core` |
+| `index` | `index/**` | `core`, `semantic` |
+| `retrieval` | `retrieval/**` | `core`, `semantic`, `index` |
+| `memory` | `memory/**` | `core`, `semantic`, `index`, `retrieval` |
+| `workflows` | `workflows/*.py` | `core`, `semantic`, `index`, `retrieval`, `memory` |
+| `workflows-retire` | `workflows/retire/**` | `core`, `semantic`, `index`, `retrieval`, `workflows` |
+| `workflows-promotion` | `workflows/promotion/**` | `core`, `semantic`, `index`, `retrieval`, `memory`, `workflows` |
+| `interfaces-cli` | `interfaces/cli/**` | every layer below, `writing` and `interfaces-mcp`, because the CLI hosts the `mcp` command |
+| `interfaces-mcp` | `interfaces/mcp/**` | every layer below and `writing` |
+| `writing` | `writing/**` | `core` |
+
+Each package's own `__init__.py` counts in its charter. The `unassigned` module lists only
+the root package, `interfaces/` and the two script packages' `__init__.py` files. The
+`scripts`, `retrieval-trials` and `runtime-trials` charters name the packages each one imports.
+The `workflows` charter also names `memory`, although its own files do not import it. The
+generated import-linter contract for `workflows` covers the whole package, so it includes
+`promotion/`, which reads the memory core.
+
 ## Retrieval & semantic stack
 
 The lexical baseline uses SQLite FTS5 and BM25. The base package does not require
@@ -160,8 +209,11 @@ and roadmap retain unfinished acceptance and rollout work.
 ## Evidence
 
 - Each subsystem doc carries its own Evidence block (code + tests). Source lives
-  under `src/agent_practice_docs/`, scripts under `scripts/`, hooks under `hooks/`, and tests
-  under `tests/`.
+  under `src/agent_practice_docs/` in the layered packages above, scripts under `scripts/`,
+  hooks under `hooks/`, and tests under `tests/`.
+- Package layers: `tests/test_package_layers.py` (import direction and stale patch targets),
+  `tests/test_interface_inventory.py` (CLI commands and MCP tools, resources and prompts) and
+  `tests/test_wheel_packages.py` (every subpackage ships in the wheel). Verified 2026-12-01.
 - Verified: 2026-08-27, adding the writing standard as an eighth subsystem;
   it shipped in July 2026 and was missing from this map until then. Earlier:
   2026-06-26 via `agent-practice-docs check --strict` (clean) on this repo; the
