@@ -59,7 +59,9 @@ Install from this checkout, an explicit Git ref, or a verified Agent Practice Do
 wheel. Use the explicit source or wheel path when installing the private distribution.
 
 From an authenticated checkout on macOS, Linux, or inside WSL, run the
-installer with Bash and uv available on your PATH. For a CLI-only install:
+installer with Bash and uv available on your PATH. Semantic search is Linux only,
+WSL2 included; other platforms use lexical search. See
+[platform support](docs/user-manual.md#machine-semantic-settings). For a CLI-only install:
 
 ```sh
 sh ./install.sh local --host none

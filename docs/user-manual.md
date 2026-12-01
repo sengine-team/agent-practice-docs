@@ -616,12 +616,28 @@ refuse only when the settings make the client connect-only: `start = "never"` or
 explicit endpoint. Add `--socket PATH` to stop or kill another daemon that `config show`
 lists.
 
-**macOS**
+**Platform support: semantic search is Linux only**
 
-macOS has no Unix socket peer credentials (`SO_PEERCRED`), so the shared daemon cannot
-run there. Under `mode = "shared"`, search stays lexical with a reason that names the
-platform, and `config show` warns. Set `mode = "inproc"` to load the model in each
-client process instead.
+Semantic search is supported on Linux only. That includes WSL2, which runs a Linux
+kernel, though it has not been tested there. Lexical search works on every platform.
+
+- **macOS:** the shared daemon cannot run, because macOS has no Unix socket peer
+  credentials (`SO_PEERCRED`). Under `mode = "shared"`, search stays lexical with a
+  reason that names the platform, and `config show` warns. `mode = "inproc"` loads the
+  model in each client process, but that is untested and unsupported.
+- **Windows outside WSL:** the same as macOS. Run the tool inside WSL2 for semantic
+  search.
+- **WSL2:** WSL often leaves `XDG_RUNTIME_DIR` unset, so the socket goes to
+  `/tmp/agent-practice-docs-<uid>`, which a WSL restart clears. A client running as
+  Windows-native Python cannot reach a socket inside WSL.
+
+**No container is needed**
+
+On Linux, the first client that has the `[semantic]` extra starts the daemon, and every
+other client on the machine shares it (`start = "auto"`, the default). A container or
+service that keeps the daemon running is optional. Use one when you want the model
+loaded before the first search or kept across logins, and set `start = "never"` in the
+clients so only that owner starts it.
 
 ### Shared daemon across containers
 
