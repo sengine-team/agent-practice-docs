@@ -315,7 +315,7 @@ def test_layer_rules_flag_planted_violations(tmp_path: Path) -> None:
         "workflows/promotion/service.py",
         "from agent_practice_docs.core import a\nfrom agent_practice_docs.memory import store\n",
     )
-    _write(tmp_path, "workflows/d.py", "import agent_practice_docs.memory.store\n")
+    _write(tmp_path, "workflows/d.py", "import agent_practice_docs.memory.search.store\n")
     _write(tmp_path, "interfaces/mcp/m.py", "from agent_practice_docs.interfaces import cli\n")
     _write(
         tmp_path,

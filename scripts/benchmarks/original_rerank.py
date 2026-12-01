@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Literal, Protocol, TypedDict, runtime_checkable
 
 from agent_practice_docs.core.type_defs import is_json_object, is_json_value
-from scripts.benchmarks import baseline_rerank, model_trials
+from scripts.benchmarks import baseline_rerank, frozen_baseline, trial_endpoints
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -672,9 +672,9 @@ def run_original_rerank(
         maximum_pair_tokens=maximum_pair_tokens,
         window_overlap=window_overlap,
     )
-    reranker = model_trials.OpenAiRerankClient(
+    reranker = trial_endpoints.OpenAiRerankClient(
         endpoint=_INPROC_ENDPOINT,
-        model=model_trials.ModelIdentity(
+        model=trial_endpoints.ModelIdentity(
             model_id=_MODEL_ID,
             revision=_REVISION,
             artifact_sha256=_WEIGHTS_SHA256,
@@ -793,7 +793,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         OSError,
         ValueError,
         baseline_rerank.BaselineRerankError,
-        model_trials.TrialError,
+        frozen_baseline.TrialError,
         OriginalRerankError,
     ) as exc:
         _argument_parser().error(str(exc))

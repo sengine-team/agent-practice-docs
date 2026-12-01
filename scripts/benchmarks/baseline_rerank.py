@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, TypedDict
 
 from agent_practice_docs.core.type_defs import JsonObject, JsonValue, is_json_object, is_json_value
-from scripts.benchmarks import model_trials, retrieval_eval
+from scripts.benchmarks import frozen_baseline, retrieval_eval, trial_endpoints
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -143,7 +143,7 @@ def _mean_metrics(rows: Sequence[retrieval_eval.MetricsResult]) -> retrieval_eva
 
 
 def _capture_inputs(
-    *, bound: model_trials.TrialInputs, baseline_index: Path, chunks: Sequence[tuple[str, str]]
+    *, bound: frozen_baseline.TrialInputs, baseline_index: Path, chunks: Sequence[tuple[str, str]]
 ) -> CaptureInputs:
     return CaptureInputs(
         corpus_sha256=bound.corpus_sha256,
@@ -151,7 +151,7 @@ def _capture_inputs(
         configuration_sha256=bound.configuration_sha256,
         baseline_report_sha256=bound.baseline_report_sha256,
         hybrid_index_sha256=_sha256_file(baseline_index),
-        chunks_sha256=model_trials.chunks_fingerprint(chunks),
+        chunks_sha256=frozen_baseline.chunks_fingerprint(chunks),
     )
 
 
@@ -215,7 +215,7 @@ def _fixed_raw_pools(
     diagnostic: JsonObject,
     queries: Sequence[retrieval_eval.EvalQuery],
     lifecycle_reasons: Mapping[str, str | None],
-) -> dict[str, tuple[model_trials.RankedPath, ...]]:
+) -> dict[str, tuple[frozen_baseline.RankedPath, ...]]:
     controls = _required_object(diagnostic.get("per_query_controls"), context="diagnostic controls")
     hybrid = _required_object(controls.get("hybrid"), context="diagnostic hybrid controls")
     if (
@@ -224,13 +224,13 @@ def _fixed_raw_pools(
     ):
         raise BaselineRerankError("diagnostic does not declare the fixed raw top-30 candidate pool")
     rows = _required_list(hybrid.get("queries"), context="diagnostic hybrid controls")
-    pools: dict[str, tuple[model_trials.RankedPath, ...]] = {}
+    pools: dict[str, tuple[frozen_baseline.RankedPath, ...]] = {}
     for value in rows:
         row = _required_object(value, context="diagnostic hybrid query")
         identifier = row.get("id")
         if not isinstance(identifier, str) or identifier in pools:
             raise BaselineRerankError("diagnostic has duplicate or invalid query controls")
-        candidates: list[model_trials.RankedPath] = []
+        candidates: list[frozen_baseline.RankedPath] = []
         seen: set[str] = set()
         for candidate_value in _required_list(
             row.get("raw_candidates"), context="diagnostic raw candidates"
@@ -245,7 +245,7 @@ def _fixed_raw_pools(
             if reason != lifecycle_reasons[path]:
                 raise BaselineRerankError("diagnostic raw pool lifecycle classification drifted")
             candidates.append(
-                model_trials.RankedPath(
+                frozen_baseline.RankedPath(
                     path=path,
                     score=_finite_score(candidate.get("score"), context="diagnostic raw score"),
                     excluded_reason=reason if isinstance(reason, str) else None,
@@ -260,7 +260,7 @@ def _fixed_raw_pools(
     return pools
 
 
-def _ranked_payload(items: Sequence[model_trials.RankedPath]) -> list[dict[str, object]]:
+def _ranked_payload(items: Sequence[frozen_baseline.RankedPath]) -> list[dict[str, object]]:
     return [
         {"path": item.path, "score": item.score, "excluded_reason": item.excluded_reason}
         for item in items
@@ -307,7 +307,7 @@ def execute_baseline_rerank(
     diagnostic_path: Path,
     baseline_index: Path,
     baseline_query_vectors_path: Path,
-    reranker: model_trials.OpenAiRerankClient,
+    reranker: trial_endpoints.OpenAiRerankClient,
     timeout_seconds: float,
 ) -> BaselineRerankResult:
     """Replay BGE exactly, then rerank each verified raw pool without re-embedding."""
@@ -320,31 +320,31 @@ def execute_baseline_rerank(
         "baseline_index": _sha256_file(baseline_index),
         "baseline_query_vectors": _sha256_file(baseline_query_vectors_path),
     }
-    bound = model_trials.verify_baseline_inputs(
+    bound = frozen_baseline.verify_baseline_inputs(
         repo=repo, queries_path=queries_path, baseline_report_path=baseline_report_path
     )
     report = _json_object(baseline_report_path, context="baseline report")
     diagnostic = _json_object(diagnostic_path, context="diagnostic")
     vectors_receipt = _json_object(baseline_query_vectors_path, context="query-vector receipt")
     queries, baseline_public_paths = _load_queries(report=report, queries_path=queries_path)
-    chunks = model_trials.frozen_chunks(baseline_index)
+    chunks = frozen_baseline.frozen_chunks(baseline_index)
     inputs = _capture_inputs(bound=bound, baseline_index=baseline_index, chunks=chunks)
     _validate_receipt_inputs(
         diagnostic=diagnostic, vectors_receipt=vectors_receipt, expected=inputs
     )
-    query_vectors = model_trials.load_baseline_query_vectors(
+    query_vectors = frozen_baseline.load_baseline_query_vectors(
         baseline_query_vectors_path, expected_dimensions=_BGE_DIMENSIONS
     )
     if set(query_vectors) != {query.identifier for query in queries}:
         raise BaselineRerankError("query-vector receipt does not cover exactly the current queries")
-    lifecycle_reasons = model_trials.frozen_lifecycle_reasons(repo)
+    lifecycle_reasons = frozen_baseline.frozen_lifecycle_reasons(repo)
     report_paths = _required_paths(
         _required_object(report.get("corpus"), context="baseline report.corpus").get("paths"),
         context="baseline report.corpus.paths",
     )
     if set(lifecycle_reasons) != set(report_paths):
         raise BaselineRerankError("frozen lifecycle graph paths do not match baseline corpus")
-    model_trials.replay_baseline_hybrid(
+    frozen_baseline.replay_baseline_hybrid(
         queries=queries,
         index_path=baseline_index,
         query_vectors=query_vectors,
@@ -354,7 +354,7 @@ def execute_baseline_rerank(
     pools = _fixed_raw_pools(
         diagnostic=diagnostic, queries=queries, lifecycle_reasons=lifecycle_reasons
     )
-    documents = model_trials.frozen_document_text(baseline_index)
+    documents = frozen_baseline.frozen_document_text(baseline_index)
     results: list[QueryRerankResult] = []
     raw_pre_metrics: list[retrieval_eval.MetricsResult] = []
     raw_post_metrics: list[retrieval_eval.MetricsResult] = []
@@ -363,13 +363,13 @@ def execute_baseline_rerank(
     rerank_latencies: list[float] = []
     for query in queries:
         raw_before = pools[query.identifier]
-        public_before = model_trials.apply_lifecycle_order(
+        public_before = frozen_baseline.apply_lifecycle_order(
             [(item.path, item.score) for item in raw_before], reasons=lifecycle_reasons
         )
         public_before_paths = [item.path for item in public_before[:_PUBLIC_LIMIT]]
         if public_before_paths != baseline_public_paths[query.identifier]:
             raise BaselineRerankError("public baseline report differs from replayed raw control")
-        raw_after, latency_ms = model_trials.rerank_raw_candidates(
+        raw_after, latency_ms = trial_endpoints.rerank_raw_candidates(
             query=query.query,
             candidates=raw_before,
             document_text=documents,
@@ -379,7 +379,7 @@ def execute_baseline_rerank(
             item.path for item in raw_before
         }:
             raise BaselineRerankError("reranker changed the fixed raw candidate pool")
-        public_after = model_trials.apply_lifecycle_order(
+        public_after = frozen_baseline.apply_lifecycle_order(
             [(item.path, item.score) for item in raw_after], reasons=lifecycle_reasons
         )
         raw_pre = retrieval_eval.calculate_metrics(
@@ -413,7 +413,7 @@ def execute_baseline_rerank(
                 "rerank_latency_ms": latency_ms,
             }
         )
-    after = model_trials.verify_baseline_inputs(
+    after = frozen_baseline.verify_baseline_inputs(
         repo=repo, queries_path=queries_path, baseline_report_path=baseline_report_path
     )
     after_hashes = {
@@ -424,7 +424,7 @@ def execute_baseline_rerank(
         "baseline_query_vectors": _sha256_file(baseline_query_vectors_path),
     }
     if after != bound or after_hashes != protected_hashes:
-        raise model_trials.ProvenanceError("a frozen baseline input changed during reranking")
+        raise frozen_baseline.ProvenanceError("a frozen baseline input changed during reranking")
     return {
         "schema_version": _REPORT_SCHEMA_VERSION,
         "status": "measured",
@@ -515,12 +515,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         output_path = args.output.resolve()
         _validate_output(repo=repo, output=output_path, protected=protected)
         if _sha256_file(artifact) != args.rerank_artifact_sha256:
-            raise model_trials.ProvenanceError("reranker artifact bytes do not match its SHA-256")
+            raise frozen_baseline.ProvenanceError(
+                "reranker artifact bytes do not match its SHA-256"
+            )
         if not math.isfinite(args.rerank_timeout_seconds) or args.rerank_timeout_seconds <= 0:
             raise ValueError("--rerank-timeout-seconds must be finite and positive")
-        reranker = model_trials.OpenAiRerankClient(
+        reranker = trial_endpoints.OpenAiRerankClient(
             endpoint=args.rerank_endpoint,
-            model=model_trials.ModelIdentity(
+            model=trial_endpoints.ModelIdentity(
                 model_id=args.rerank_model_id,
                 revision=args.rerank_revision,
                 artifact_sha256=args.rerank_artifact_sha256,
@@ -528,7 +530,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 dimensions=None,
                 preprocessing=args.rerank_preprocessing,
             ),
-            transport=model_trials.LoopbackJsonTransport(),
+            transport=trial_endpoints.LoopbackJsonTransport(),
             timeout_seconds=args.rerank_timeout_seconds,
         )
         runtime_snapshot = (
@@ -554,7 +556,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             assert runtime_snapshot is not None
             runtime_values, runtime_sha256 = runtime_snapshot
             if _sha256_file(runtime_observation) != runtime_sha256:
-                raise model_trials.ProvenanceError("runtime observation changed during reranking")
+                raise frozen_baseline.ProvenanceError(
+                    "runtime observation changed during reranking"
+                )
             output["runtime_observation"] = {
                 "source": "externally supplied active-machine observation",
                 "sha256": runtime_sha256,
@@ -563,7 +567,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (
         OSError,
         retrieval_eval.DatasetValidationError,
-        model_trials.TrialError,
+        frozen_baseline.TrialError,
         BaselineRerankError,
         ValueError,
     ) as exc:

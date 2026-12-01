@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from agent_practice_docs.index.store.vectors import load_sqlite_vec, pack_vector
-from scripts.benchmarks import baseline_rerank, model_trials, retrieval_eval
+from scripts.benchmarks import baseline_rerank, frozen_baseline, retrieval_eval, trial_endpoints
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -27,7 +27,7 @@ class _Transport:
         assert self._replayed == [True]
         self.calls.append((url, payload, timeout_seconds))
         if self._failure:
-            raise model_trials.HttpProtocolError("synthetic endpoint failure")
+            raise frozen_baseline.HttpProtocolError("synthetic endpoint failure")
         assert payload["top_n"] == 30
         return {
             "results": [{"index": index, "relevance_score": float(index)} for index in range(30)]
@@ -59,7 +59,7 @@ def test_real_vec0_baseline_read_supports_special_character_index_path(tmp_path:
             "INSERT INTO chunks_vec(chunk_id, embedding) VALUES (?, ?)", (1, pack_vector(vector))
         )
 
-    scores = model_trials.baseline_vector_scores(
+    scores = frozen_baseline.baseline_vector_scores(
         index_path=index, query_vector=vector, candidate_limit=1
     )
 
@@ -70,8 +70,8 @@ def _chunks() -> tuple[tuple[str, str], ...]:
     return tuple((f"docs/{index:02d}.md", f"frozen body {index}") for index in range(30))
 
 
-def _model() -> model_trials.ModelIdentity:
-    return model_trials.ModelIdentity(
+def _model() -> trial_endpoints.ModelIdentity:
+    return trial_endpoints.ModelIdentity(
         model_id="example/reranker",
         revision="a" * 40,
         artifact_sha256="b" * 64,
@@ -88,7 +88,7 @@ def _inputs(report: Path, index: Path) -> dict[str, str]:
         "configuration_sha256": "e" * 64,
         "baseline_report_sha256": hashlib.sha256(report.read_bytes()).hexdigest(),
         "hybrid_index_sha256": hashlib.sha256(index.read_bytes()).hexdigest(),
-        "chunks_sha256": model_trials.chunks_fingerprint(_chunks()),
+        "chunks_sha256": frozen_baseline.chunks_fingerprint(_chunks()),
     }
 
 
@@ -169,9 +169,9 @@ def _install_replay_fixtures(monkeypatch: MonkeyPatch, report: Path) -> list[boo
 
     def verify(
         *, repo: Path, queries_path: Path, baseline_report_path: Path
-    ) -> model_trials.TrialInputs:
+    ) -> frozen_baseline.TrialInputs:
         del repo, queries_path
-        return model_trials.TrialInputs(
+        return frozen_baseline.TrialInputs(
             corpus_sha256="c" * 64,
             dataset_sha256="d" * 64,
             configuration_sha256="e" * 64,
@@ -215,13 +215,13 @@ def _install_replay_fixtures(monkeypatch: MonkeyPatch, report: Path) -> list[boo
         del index
         return {path: f"title: {path}\ntext: full frozen body" for path, _text in _chunks()}
 
-    monkeypatch.setattr(model_trials, "verify_baseline_inputs", verify)
+    monkeypatch.setattr(frozen_baseline, "verify_baseline_inputs", verify)
     monkeypatch.setattr(retrieval_eval, "load_queries", load_queries)
-    monkeypatch.setattr(model_trials, "frozen_chunks", frozen_chunks)
-    monkeypatch.setattr(model_trials, "load_baseline_query_vectors", vectors)
-    monkeypatch.setattr(model_trials, "frozen_lifecycle_reasons", lifecycle)
-    monkeypatch.setattr(model_trials, "replay_baseline_hybrid", replay)
-    monkeypatch.setattr(model_trials, "frozen_document_text", documents)
+    monkeypatch.setattr(frozen_baseline, "frozen_chunks", frozen_chunks)
+    monkeypatch.setattr(frozen_baseline, "load_baseline_query_vectors", vectors)
+    monkeypatch.setattr(frozen_baseline, "frozen_lifecycle_reasons", lifecycle)
+    monkeypatch.setattr(frozen_baseline, "replay_baseline_hybrid", replay)
+    monkeypatch.setattr(frozen_baseline, "frozen_document_text", documents)
     return replayed
 
 
@@ -229,7 +229,7 @@ def test_replays_bge_then_reranks_fixed_raw_pool(monkeypatch: MonkeyPatch, tmp_p
     queries, report, diagnostic, index, vectors = _write_receipts(tmp_path)
     replayed = _install_replay_fixtures(monkeypatch, report)
     transport = _Transport(replayed)
-    reranker = model_trials.OpenAiRerankClient(
+    reranker = trial_endpoints.OpenAiRerankClient(
         endpoint="http://127.0.0.1:8080/v1/rerank",
         model=_model(),
         transport=transport,
@@ -263,7 +263,7 @@ def test_rejects_wrong_vector_identity_before_replay_or_http(
     vectors.write_text(json.dumps(raw), encoding="utf-8")
     replayed = _install_replay_fixtures(monkeypatch, report)
     transport = _Transport(replayed)
-    reranker = model_trials.OpenAiRerankClient(
+    reranker = trial_endpoints.OpenAiRerankClient(
         endpoint="http://127.0.0.1:8080/v1/rerank",
         model=_model(),
         transport=transport,
@@ -295,7 +295,7 @@ def test_rejects_diagnostic_input_drift_before_replay_or_http(
     diagnostic.write_text(json.dumps(raw), encoding="utf-8")
     replayed = _install_replay_fixtures(monkeypatch, report)
     transport = _Transport(replayed)
-    reranker = model_trials.OpenAiRerankClient(
+    reranker = trial_endpoints.OpenAiRerankClient(
         endpoint="http://127.0.0.1:8080/v1/rerank",
         model=_model(),
         transport=transport,
@@ -324,7 +324,7 @@ def test_rejects_incomplete_fixed_pool_before_http(
     queries, report, diagnostic, index, vectors = _write_receipts(tmp_path, candidate_count=29)
     replayed = _install_replay_fixtures(monkeypatch, report)
     transport = _Transport(replayed)
-    reranker = model_trials.OpenAiRerankClient(
+    reranker = trial_endpoints.OpenAiRerankClient(
         endpoint="http://127.0.0.1:8080/v1/rerank",
         model=_model(),
         transport=transport,
@@ -353,14 +353,14 @@ def test_rerank_http_failure_propagates_after_replay(
     queries, report, diagnostic, index, vectors = _write_receipts(tmp_path)
     replayed = _install_replay_fixtures(monkeypatch, report)
     transport = _Transport(replayed, failure=True)
-    reranker = model_trials.OpenAiRerankClient(
+    reranker = trial_endpoints.OpenAiRerankClient(
         endpoint="http://127.0.0.1:8080/v1/rerank",
         model=_model(),
         transport=transport,
         timeout_seconds=123.0,
     )
 
-    with pytest.raises(model_trials.HttpProtocolError, match="endpoint failure"):
+    with pytest.raises(frozen_baseline.HttpProtocolError, match="endpoint failure"):
         baseline_rerank.execute_baseline_rerank(
             repo=tmp_path,
             queries_path=queries,

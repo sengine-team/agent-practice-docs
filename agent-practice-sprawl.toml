@@ -25,6 +25,12 @@ require_files = ["AGENTS.md"]
 pytest_timeout = true
 max_unpushed_commits = 30
 
+# The writing-docs plugin runs its scripts by path, without a package, so it works when
+# installed alone. They import each other as top-level modules; sprawl reads no import
+# graph for them, and tests/test_writing_fallback_sync.py checks the generated copies.
+[graph]
+loose = ["marketplace/plugins/writing-docs/skills/write-readably/scripts/*.py"]
+
 [[module]]
 name = "tests"
 paths = ["tests/**", "**/tests/**", "**/test_*.py", "**/*_test.py", "**/*.test.*", "**/*.spec.*"]
@@ -53,16 +59,41 @@ exceptions = []
 [[module]]
 name = "retrieval-trials"
 paths = [
-  "scripts/benchmarks/baseline_rerank.py", "scripts/benchmarks/model_trials.py",
-  "scripts/benchmarks/original_rerank.py", "scripts/benchmarks/retrieval_diagnostic_capture.py",
+  "scripts/benchmarks/frozen_baseline.py", "scripts/benchmarks/retrieval_diagnostic_capture.py",
   "scripts/benchmarks/retrieval_eval.py",
 ]
-budget_lines = 4000
-reason = "Capped at the 4000-line module ceiling instead of measured 3479 nonblank lines plus 15 percent."
-owns = "Run retrieval experiments and write reproducible ranking and evaluation evidence."
-capabilities = ["database", "network", "llm", "subprocess"]
+budget_lines = 1675
+reason = "Measured 1456 nonblank lines plus 15 percent."
+owns = "Evaluate retrieval against judged queries, capture per-query baseline diagnostics, and read and replay the frozen baseline index that every trial binds to."
+capabilities = ["database", "llm", "subprocess"]
+consumers = ["retrieval-model-trials", "retrieval-rerank-trials"]
+may_import = ["core", "index", "retrieval", "semantic-embedding", "semantic-daemon-client", "index-store"]
+public = ["scripts/benchmarks/frozen_baseline.py", "scripts/benchmarks/retrieval_eval.py"]
+external = []
+exceptions = []
+
+[[module]]
+name = "retrieval-model-trials"
+paths = ["scripts/benchmarks/model_trials.py", "scripts/benchmarks/trial_endpoints.py"]
+budget_lines = 1035
+reason = "Measured 900 nonblank lines plus 15 percent."
+owns = "Call loopback embedding and rerank endpoints, cache candidate vectors under a provenance-bound identity, and compare a candidate embedding model with the frozen baseline."
+capabilities = ["network"]
+consumers = ["retrieval-rerank-trials"]
+may_import = ["index", "retrieval-trials", "index-store"]
+public = ["scripts/benchmarks/trial_endpoints.py"]
+external = []
+exceptions = []
+
+[[module]]
+name = "retrieval-rerank-trials"
+paths = ["scripts/benchmarks/baseline_rerank.py", "scripts/benchmarks/original_rerank.py"]
+budget_lines = 1390
+reason = "Measured 1208 nonblank lines plus 15 percent."
+owns = "Rerank the frozen baseline's fused candidates through a loopback endpoint or the original in-process checkpoint, and report the before and after metrics."
+capabilities = ["llm"]
 consumers = []
-may_import = ["core", "semantic", "index", "retrieval", "semantic-embedding", "semantic-daemon-client", "index-store"]
+may_import = ["core", "retrieval-trials", "retrieval-model-trials"]
 public = []
 external = ["torch", "transformers"]
 exceptions = []
@@ -90,7 +121,7 @@ budget_lines = 1587
 reason = "Measured 1380 nonblank lines plus 15 percent."
 owns = "Read repository configuration and documents, define the shared models and values, resolve links and paths, and hold the package version."
 capabilities = ["database", "network", "subprocess"]
-consumers = ["unassigned", "scripts", "retrieval-trials", "semantic", "index", "retrieval", "memory", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "writing", "semantic-daemon-client", "semantic-embedding", "workflows-maintenance", "writing-scan", "writing-check", "writing-edit", "index-store", "memory-search"]
+consumers = ["unassigned", "scripts", "retrieval-trials", "semantic", "index", "retrieval", "memory", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "writing", "semantic-daemon-client", "semantic-embedding", "workflows-maintenance", "writing-scan", "writing-check", "writing-edit", "index-store", "memory-search", "retrieval-rerank-trials"]
 may_import = []
 external = ["markdown_it", "mdit_py_plugins", "pydantic"]
 exceptions = []
@@ -108,7 +139,7 @@ budget_lines = 1194
 reason = "Measured 1038 nonblank lines plus 15 percent."
 owns = "Resolve semantic settings, describe the embedding provider, and define the daemon's socket, metadata and status files that the client and the daemon share."
 capabilities = ["network"]
-consumers = ["retrieval-trials", "runtime-trials", "semantic-daemon-client", "semantic-embedding", "index", "retrieval", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "workflows-maintenance", "index-store"]
+consumers = ["runtime-trials", "semantic-daemon-client", "semantic-embedding", "index", "retrieval", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "workflows-maintenance", "index-store"]
 may_import = ["core"]
 exceptions = []
 
@@ -162,7 +193,7 @@ budget_lines = 1865
 reason = "Measured 1621 nonblank lines plus 15 percent."
 owns = "Build the document graph from the repository: discover and parse documents, infer their attributes, cache parses, detect conflicts, and report Markdown state, lifecycle cautions, Git diffs, exports and operation transactions."
 capabilities = ["database", "network", "subprocess"]
-consumers = ["retrieval-trials", "retrieval", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "workflows-maintenance"]
+consumers = ["retrieval-trials", "retrieval", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "workflows-maintenance", "retrieval-model-trials"]
 may_import = ["core", "semantic", "semantic-embedding", "index-store"]
 exceptions = []
 
@@ -173,7 +204,7 @@ budget_lines = 1084
 reason = "Measured 942 nonblank lines plus 15 percent."
 owns = "Keep the index's SQLite store: the FTS backend, chunks, vectors, hybrid ranking, semantic health and the read-only database baseline."
 capabilities = ["database", "network"]
-consumers = ["retrieval-trials", "index", "retrieval", "memory-search", "workflows-retire", "workflows-maintenance", "interfaces-mcp", "interfaces-cli"]
+consumers = ["retrieval-trials", "index", "retrieval", "memory-search", "workflows-retire", "workflows-maintenance", "interfaces-mcp", "interfaces-cli", "retrieval-model-trials"]
 may_import = ["core", "semantic", "semantic-embedding"]
 exceptions = []
 
@@ -355,8 +386,9 @@ name = "unassigned"
 # Let import-linter scope each charter to its own modules within these packages. Each layer
 # counts its own __init__.py, except workflows/: listing its flat files without __init__.py
 # keeps the workflows contract off the retire/ and promotion/ subpackages. The root package,
-# interfaces/ and the script packages stay here too. Files no charter claims (install.sh,
-# shell scripts, marketplace scripts) also count here.
+# interfaces/ and the script packages stay here too. semantic/__init__.py is empty and no
+# charter lists it, so it also counts here. Every other source file has a charter: the
+# installer scripts in `installer`, the writing-docs plugin scripts in `writing-fallback`.
 paths = [
   "scripts/__init__.py",
   "scripts/benchmarks/__init__.py",
@@ -364,5 +396,22 @@ paths = [
   "src/agent_practice_docs/interfaces/__init__.py",
   "src/agent_practice_docs/workflows/__init__.py",
 ]
-budget_lines = 638
-reason = "Holds the package __init__ files plus install.sh and the marketplace scripts that no other charter covers."
+budget_lines = 6
+reason = "Measured 5 nonblank lines of package __init__ files plus 15 percent."
+
+[[module]]
+name = "installer"
+paths = [
+  "install.sh",
+  "scripts/install-writing-docs.sh",
+  ".github/scripts/wsl-install-test.sh",
+]
+budget_lines = 782
+reason = "Measured 680 nonblank lines plus 15 percent."
+owns = "Install the CLI and its host plugins from this checkout, a pinned repo ref or published wheels, install the writing-docs plugin on its own, and smoke-test the client install under WSL."
+capabilities = ["network", "subprocess"]
+consumers = []
+may_import = []
+public = []
+external = []
+exceptions = []
