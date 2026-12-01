@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import ast
 import importlib
+import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -443,3 +444,14 @@ def test_stale_scan_flags_planted_references(tmp_path: Path) -> None:
             "agent_practice_docs.core.slug.nope_i",
         ]
     )
+
+
+def test_flat_workflows_files_match_the_workflows_charter() -> None:
+    config = tomllib.loads((ROOT / "agent-practice-sprawl.toml").read_text(encoding="utf-8"))
+    charter = next(module for module in config["module"] if module["name"] == "workflows")
+    flat = {
+        path.relative_to(ROOT).as_posix()
+        for path in (SOURCE_DIR / "workflows").glob("*.py")
+        if path.name != "__init__.py"
+    }
+    assert flat == set(charter["paths"])

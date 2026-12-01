@@ -140,7 +140,7 @@ builds a semantic index, which is why it reads vector health from plain sqlite t
 ## Task 2 — Daemon transport: busy replies, honest results, scaled budgets
 
 **Files:**
-- modified: `src/agent_practice_docs/semantic/daemon.py`, `tests/test_embed_daemon.py`,
+- modified: `src/agent_practice_docs/embed_daemon.py`, `tests/test_embed_daemon.py`,
   `tests/test_embed_daemon_multiprocess.py`, `tests/test_embed_daemon_cross_container.py`
 
 **Interfaces:**
@@ -189,15 +189,15 @@ builds a semantic index, which is why it reads vector health from plain sqlite t
         asserted on the value not by timing
       - the socket path for `"4"` differs from `"3"`
 - [ ] Gate: `uv run --no-group semantic pytest tests/test_embed_daemon*.py`, `ruff check`,
-      `basedpyright src/agent_practice_docs/semantic/daemon.py`.
+      `basedpyright src/agent_practice_docs/embed_daemon.py`.
 
 ---
 
 ## Task 3 — `embed.py` consumes the new contract
 
 **Files:**
-- modified: `src/agent_practice_docs/semantic/embed.py`, `tests/test_embed.py`
-- referenced: `src/agent_practice_docs/semantic/daemon.py`
+- modified: `src/agent_practice_docs/embed.py`, `tests/test_embed.py`
+- referenced: `src/agent_practice_docs/embed_daemon.py`
 
 **Interfaces:**
 - in: task 2's result object and `DaemonBusyError` semantics
@@ -219,14 +219,14 @@ builds a semantic index, which is why it reads vector health from plain sqlite t
       - forced daemon mode still raises `SemanticDaemonError` out of `embed_documents`
       - a non-busy daemon error surfaces the daemon's own text rather than a generic message
 - [ ] Gate: `uv run --no-group semantic pytest tests/test_embed.py`, `ruff check`,
-      `basedpyright src/agent_practice_docs/semantic/embed.py`.
+      `basedpyright src/agent_practice_docs/embed.py`.
 
 ---
 
 ## Task 4 — Grouped, non-destructive vector writes on both branches
 
 **Files:**
-- modified: `src/agent_practice_docs/index/hybrid.py` (write path only: `_index_locked` and its helpers),
+- modified: `src/agent_practice_docs/hybrid.py` (write path only: `_index_locked` and its helpers),
   `tests/test_hybrid.py`, `tests/test_hybrid_incremental.py`
 - referenced: `tests/test_incremental_equivalence.py`
 
@@ -266,15 +266,15 @@ builds a semantic index, which is why it reads vector health from plain sqlite t
 - [ ] Confirm `tests/test_incremental_equivalence.py` still passes unchanged. If the group loop
       changes chunk ordering or ids, that test is the one that catches it.
 - [ ] Gate: `uv run --no-group semantic pytest tests/test_hybrid.py tests/test_hybrid_incremental.py tests/test_incremental_equivalence.py`,
-      `ruff check`, `basedpyright src/agent_practice_docs/index/hybrid.py`.
+      `ruff check`, `basedpyright src/agent_practice_docs/hybrid.py`.
 
 ---
 
 ## Task 5 — The retrieval report and the search envelope
 
 **Files:**
-- modified: `src/agent_practice_docs/index/hybrid.py` (search path only: `search` and `_search_locked`),
-  `src/agent_practice_docs/index/backend.py`, `src/agent_practice_docs/search.py`, `src/agent_practice_docs/server.py` (search tool and the
+- modified: `src/agent_practice_docs/hybrid.py` (search path only: `search` and `_search_locked`),
+  `src/agent_practice_docs/backend.py`, `src/agent_practice_docs/search.py`, `src/agent_practice_docs/server.py` (search tool and the
   `Tools` report store), `src/agent_practice_docs/cli.py` (search command only),
   `scripts/mcp_startup_smoke.py`, `tests/test_search.py`, `tests/test_server.py`,
   `tests/test_cli.py`, `tests/test_backend.py`, `tests/test_discover.py`,
@@ -316,7 +316,7 @@ builds a semantic index, which is why it reads vector health from plain sqlite t
         unavailable and vector search matched nothing
       - two backends degrading for different reasons in one process each report their own
 - [ ] Gate: `uv run --no-group semantic pytest tests/test_search.py tests/test_server.py tests/test_cli.py tests/test_backend.py tests/test_discover.py tests/test_mcp_startup_smoke.py tests/test_hybrid.py tests/test_incremental_equivalence.py`,
-      `ruff check`, `basedpyright src/agent_practice_docs/search.py src/agent_practice_docs/index/backend.py`.
+      `ruff check`, `basedpyright src/agent_practice_docs/search.py src/agent_practice_docs/backend.py`.
 
 ---
 
@@ -326,7 +326,7 @@ builds a semantic index, which is why it reads vector health from plain sqlite t
 - modified: `src/agent_practice_docs/server.py` (status and daemon tools only), `src/agent_practice_docs/cli.py` (status
   command and `embed-daemon up` only), `tests/test_server.py`, `tests/test_cli.py`,
   `tests/test_db_health.py`
-- referenced: `src/agent_practice_docs/index/db_health.py`
+- referenced: `src/agent_practice_docs/db_health.py`
 
 **Interfaces:**
 - in: task 2's `probe_embedding`, task 5's stored report on `Tools`

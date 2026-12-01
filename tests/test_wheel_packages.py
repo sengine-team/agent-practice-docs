@@ -12,6 +12,8 @@ import subprocess
 import zipfile
 from typing import TYPE_CHECKING
 
+import pytest
+
 from tests.test_package_layers import LAYERS, PACKAGE, SOURCE_DIR
 
 if TYPE_CHECKING:
@@ -20,18 +22,34 @@ if TYPE_CHECKING:
 ROOT = SOURCE_DIR.parents[1]
 NESTED_SUBPACKAGES = ("workflows/retire", "workflows/promotion", "interfaces/cli", "interfaces/mcp")
 SIDE_PACKAGES = ("writing",)
+_NETWORK_MARKERS = (
+    "no solution found",
+    "failed to fetch",
+    "network connectivity",
+    "dns error",
+    "offline",
+    "failed to resolve",
+    "connection",
+)
 
 
 def _built_wheel_names(out_dir: Path) -> set[str]:
     uv = shutil.which("uv")
     assert uv is not None, "uv is required to build the wheel"
-    _ = subprocess.run(
-        [uv, "build", "--wheel", "--out-dir", str(out_dir), str(ROOT)],
-        check=True,
+    command = [uv, "build", "--wheel", "--out-dir", str(out_dir), str(ROOT)]
+    offline = subprocess.run(
+        [command[0], "--offline", *command[1:]],
+        check=False,
         capture_output=True,
         text=True,
         timeout=300,
     )
+    if offline.returncode != 0:
+        if any(marker in offline.stderr.lower() for marker in _NETWORK_MARKERS):
+            pytest.skip(
+                f"uv build needs network to fetch the build backend: {offline.stderr[-200:]}"
+            )
+        raise AssertionError(f"uv build failed:\n{offline.stderr}")
     wheels = sorted(out_dir.glob("*.whl"))
     assert len(wheels) == 1, f"expected one wheel, found {[wheel.name for wheel in wheels]}"
     with zipfile.ZipFile(wheels[0]) as wheel:

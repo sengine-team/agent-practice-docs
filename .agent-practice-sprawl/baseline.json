@@ -354,7 +354,7 @@
       },
       "src/agent_practice_docs/semantic/daemon_files.py <> src/agent_practice_docs/semantic/daemon_files.py": {
         "accepted": "2026-12-01",
-        "reason": "daemon module split carried the 12 copied lines inside embed_daemon.py into semantic/daemon_files.py",
+        "reason": "copied lines predate this split, from the semantic settings work",
         "value": 12
       },
       "src/agent_practice_docs/workflows/cleanup.py <> src/agent_practice_docs/workflows/refactor_refs.py": {
@@ -1224,7 +1224,7 @@
       },
       "src/agent_practice_docs/semantic/daemon_files.py::read_metadata": {
         "accepted": "2026-12-01",
-        "reason": "daemon module split moved _read_metadata unchanged from embed_daemon.py to semantic/daemon_files.py read_metadata",
+        "reason": "metadata reader complexity predates this split, from semantic settings work",
         "value": 21
       },
       "src/agent_practice_docs/semantic/embed.py::_ensure_daemon_available": {

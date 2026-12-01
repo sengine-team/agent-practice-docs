@@ -182,8 +182,10 @@ The plan picks the exact files after reading each one; these are the seams:
 | `make semantic-smoke` | `import agent_practice_docs.embed` | `import agent_practice_docs.semantic.embed` |
 
 A daemon started by an older version records the old module string, so this version's
-`stop` and `kill` refuse it as not matching. Such a daemon already uses an older socket
-name and is not shared. Stop it with the old version or let it idle out. The release notes
+`stop` and `kill` refuse it as not matching. A daemon from v0.14.1 uses an older socket
+name and is not shared. A daemon from an unreleased master build after the machine-socket
+change shares the socket, but `stop` and `kill` still refuse it. Stop it with the old
+version or let it idle out; the user manual's Upgrading note describes both cases. The release notes
 must say so, together with the owner container entrypoint change from the semantic
 settings rollout.
 

@@ -43,8 +43,8 @@ paths = [
   "scripts/benchmarks/original_rerank.py", "scripts/benchmarks/retrieval_diagnostic_capture.py",
   "scripts/benchmarks/retrieval_eval.py",
 ]
-budget_lines = 4001
-reason = "Measured 3479 nonblank lines plus 15 percent."
+budget_lines = 4000
+reason = "Capped at the 4000-line module ceiling instead of measured 3479 nonblank lines plus 15 percent."
 owns = "Run retrieval experiments and write reproducible ranking and evaluation evidence."
 capabilities = ["database", "network", "llm", "subprocess"]
 consumers = []
@@ -217,4 +217,4 @@ paths = [
   "src/agent_practice_docs/workflows/__init__.py",
 ]
 budget_lines = 638
-reason = "Set by sprawl init 2026-11-27: current size plus 15%. Owner to review."
+reason = "Holds the package __init__ files plus install.sh and the marketplace scripts that no other charter covers."
