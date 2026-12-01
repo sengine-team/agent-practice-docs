@@ -25,8 +25,8 @@ from scripts.benchmarks.frozen_baseline import (
     as_list,
     as_object,
     atomic_write_json,
-    finite_float,
     fingerprint,
+    finite_float,
 )
 
 if TYPE_CHECKING:

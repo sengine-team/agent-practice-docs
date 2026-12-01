@@ -101,8 +101,15 @@ layers, and the generated import-linter rules in `.agent-practice-sprawl/rules/`
 Each package's own `__init__.py` counts in its charter, except `workflows/__init__.py` and
 `semantic/__init__.py`, which no charter lists and so count in `unassigned`. The
 `unassigned` module lists the root package, `interfaces/`, `workflows/` and the two script
-packages' `__init__.py` files. The `scripts`, `retrieval-trials` and `runtime-trials` charters
-name the packages each one imports.
+packages' `__init__.py` files, and nothing else. The `installer` charter holds `install.sh`
+and the other install scripts. The `scripts` and `runtime-trials` charters name the packages
+each one imports.
+
+Three charters split the retrieval benchmarks in `scripts/benchmarks/`, and each imports only
+the ones before it. `retrieval-trials` evaluates retrieval, captures diagnostics and replays
+the frozen baseline index in `frozen_baseline.py`. `retrieval-model-trials` holds the loopback
+model clients in `trial_endpoints.py` and the candidate model trial. `retrieval-rerank-trials`
+holds the two rerank experiments. The scripts' command lines are unchanged.
 
 Every workflows module lives in a subpackage with its own charter, and only
 `workflows/__init__.py` stays at the top, counted in `unassigned`. The `workflows` charter
