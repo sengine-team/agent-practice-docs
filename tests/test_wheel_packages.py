@@ -23,6 +23,8 @@ ROOT = SOURCE_DIR.parents[1]
 NESTED_SUBPACKAGES = (
     "semantic/daemon_client",
     "semantic/embedding",
+    "index/store",
+    "memory/search",
     "workflows/documents",
     "workflows/maintenance",
     "workflows/retire",

@@ -33,8 +33,8 @@ embedders, a torch-free backend) are surveyed in the
   Default search still requests semantic retrieval unless explicitly disabled.
 - **Optional hybrid retrieval.** A shared embedding owner can serve base-only
   clients. The `[semantic]` extra supplies local model dependencies.
-  `HybridBackend` (`src/agent_practice_docs/index/hybrid.py`) adds sqlite-vec chunk vectors
-  (`src/agent_practice_docs/index/chunk.py`, `src/agent_practice_docs/semantic/embedding/embed.py`, BAAI/bge-m3, 1024-dim).
+  `HybridBackend` (`src/agent_practice_docs/index/store/hybrid.py`) adds sqlite-vec chunk vectors
+  (`src/agent_practice_docs/index/store/chunk.py`, `src/agent_practice_docs/semantic/embedding/embed.py`, BAAI/bge-m3, 1024-dim).
   It fuses per-doc scores with **normalized-weighted fusion**
   (`score = α·bm25_norm + (1-α)·vec_norm`, α=0.5). This is deliberately **not**
   RRF. When semantic indexing is requested, `build_index` selects the backend
@@ -253,7 +253,7 @@ embedders, a torch-free backend) are surveyed in the
   can `chmod` a non-private socket to `0o600`. It never raises; every failure — an
   unconnectable socket, a metadata binding mismatch, a missing nonce, an unusable runtime
   directory, or a non-dict reply — degrades to `_unavailable_status(...)`.
-- **No empty-chunk embeddings.** `chunk_doc` (`src/agent_practice_docs/index/chunk.py`) never emits
+- **No empty-chunk embeddings.** `chunk_doc` (`src/agent_practice_docs/index/store/chunk.py`) never emits
   a section whose body is empty after strip: heading-only sections are dropped and
   a wholly-empty body yields no sections, so the indexer never embeds `""`. This
   prevents a block of identical `embed("")` vectors from collapsing vector-KNN
@@ -269,7 +269,7 @@ embedders, a torch-free backend) are surveyed in the
   from successful serving.
 
   `embeddings_available` comes from `read_semantic_index_health`
-  (`src/agent_practice_docs/index/db_health.py`). It reads the regular `vec_meta`/`chunk_meta` tables
+  (`src/agent_practice_docs/index/store/db_health.py`). It reads the regular `vec_meta`/`chunk_meta` tables
   over a short-lived read-only connection, without a `sqlite_vec` extension or torch.
   It reads unavailable for a different model ID (`model_id` ≠ `embed.MODEL_ID`),
   absent metadata, zero chunk rows, or a SQLite error. The count comes from
@@ -332,9 +332,9 @@ embedders, a torch-free backend) are surveyed in the
 
 ## Evidence
 
-- Code: `src/agent_practice_docs/index/hybrid.py`, `index/chunk.py`, `semantic/embedding/embed.py`,
+- Code: `src/agent_practice_docs/index/store/hybrid.py`, `index/store/chunk.py`, `semantic/embedding/embed.py`,
   `semantic/embedding/server.py`, `semantic/daemon_files.py`, `semantic/daemon_client/client.py`,
-  `semantic/daemon_client/control.py`, `semantic/daemon_client/report.py`, `semantic/settings.py`, `index/db_health.py`, `index/indexer.py`, `interfaces/cli/`, `interfaces/mcp/`.
+  `semantic/daemon_client/control.py`, `semantic/daemon_client/report.py`, `semantic/settings.py`, `index/store/db_health.py`, `index/indexer.py`, `interfaces/cli/`, `interfaces/mcp/`.
 - Tests: `tests/test_hybrid.py`, `test_embed_daemon.py`, `test_db_health.py`,
   `test_chunk.py`, `test_search.py`, `test_cli.py`, `test_server.py`, including
   `test_semantic_search_configuration_*`,

@@ -59,7 +59,7 @@ reference scan. Two mechanisms keep that cheap without changing results.
   cache corruption invalidates reuse, and a changed file is reparsed. The CLI
   `check` command uses `cache=True`. Equivalence tests compare issues, edges and
   FTS search results with a cold build across supported edit shapes.
-- **Persisted baseline.** `index/db_baseline.py` reads the persisted document table
+- **Persisted baseline.** `index/store/db_baseline.py` reads the persisted document table
   through a read-only SQLite URI for health comparisons. It does not build the
   graph or own parse-cache re-derivation. Reference-source scanning still runs
   when requested; the current builder does not reuse cached reference mentions.
@@ -70,7 +70,7 @@ reference scan. Two mechanisms keep that cheap without changing results.
   `index/indexer.py` (`reference_edges` gate), `core/path_safety.py`, `retrieval/search.py`
   (`build_doc_payload`), `core/safety.py` (`resolve_within`); `workflows/documents/checks.py`
   (`blocking_capable_types`), `interfaces/cli/` (`--blocking-only`, `cache=True`),
-  `index/parse_cache.py` (incremental parses), `index/db_baseline.py` (read-only health snapshot).
+  `index/parse_cache.py` (incremental parses), `index/store/db_baseline.py` (read-only health snapshot).
 - Tests: `tests/test_discover.py`, `tests/test_md_state.py`, `test_config.py`,
   `test_references.py`, `test_indexer.py`, `test_path_safety.py`; `test_checks.py`,
   `test_parse_cache.py`, `test_db_baseline.py`,

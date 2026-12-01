@@ -19,10 +19,10 @@ from agent_practice_docs.core.safety import resolve_within
 from agent_practice_docs.core.search_budget import SearchDeadlineExceeded
 from agent_practice_docs.core.search_budget import check as check_search_budget
 from agent_practice_docs.core.type_defs import AgentAttrs
-from agent_practice_docs.index.backend import IndexBackend, SqliteFtsBackend
 from agent_practice_docs.index.conflicts import detect_field_conflicts
 from agent_practice_docs.index.graph import Graph
 from agent_practice_docs.index.infer import git_mtime, infer_attrs
+from agent_practice_docs.index.store.backend import IndexBackend, SqliteFtsBackend
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -586,7 +586,7 @@ def build_index(
         if _embed.is_available(load=True):
             check_search_budget()
             try:
-                from agent_practice_docs.index.hybrid import HybridBackend
+                from agent_practice_docs.index.store.hybrid import HybridBackend
 
                 backend: IndexBackend = HybridBackend(db_path)
                 backend.index(nodes, bodies)

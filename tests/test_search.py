@@ -4,9 +4,9 @@ import pytest
 
 from agent_practice_docs.core.config import Config
 from agent_practice_docs.core.model import Node, Status
-from agent_practice_docs.index.backend import RetrievalReport
 from agent_practice_docs.index.graph import Graph
 from agent_practice_docs.index.indexer import Index, build_index
+from agent_practice_docs.index.store.backend import RetrievalReport
 from agent_practice_docs.retrieval.search import (
     build_search_rows,
     search_docs,

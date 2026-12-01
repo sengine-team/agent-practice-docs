@@ -443,8 +443,8 @@ def test_find_docs_requests_semantic_index_by_default(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import agent_practice_docs.interfaces.mcp.state as _srv_state
-    from agent_practice_docs.index.backend import SqliteFtsBackend
     from agent_practice_docs.index.graph import Graph
+    from agent_practice_docs.index.store.backend import SqliteFtsBackend
 
     repo = make_git_repo(
         tmp_path,
@@ -798,7 +798,7 @@ def test_agent_practice_docs_status_returns_snapshot_while_search_holds_reposito
 
     import agent_practice_docs.interfaces.mcp as server
     import agent_practice_docs.interfaces.mcp.state as server_state
-    from agent_practice_docs.index.backend import RetrievalReport
+    from agent_practice_docs.index.store.backend import RetrievalReport
     from agent_practice_docs.retrieval.search import SearchHit
 
     repo = _repo(tmp_path)
@@ -2331,7 +2331,7 @@ def test_status_does_not_tear_down_hybrid_on_unchanged_corpus(
     import agent_practice_docs.interfaces.mcp.state as build_index_module_state
 
     pytest.importorskip("sqlite_vec")
-    from agent_practice_docs.index.hybrid import HybridBackend
+    from agent_practice_docs.index.store.hybrid import HybridBackend
 
     tools = build_tools(_repo(tmp_path))
     tools.index.backend = HybridBackend(tools.db)

@@ -58,9 +58,9 @@ imports a higher one; lazy imports count. `writing` sits beside the stack and im
 |---|---|---|
 | 1 | `core` | configuration, discovery, issues, models, parsing, path safety, references, slugs, shared types, repository resolution, search and SQLite budgets, and `version` |
 | 2 | `semantic` | the shared base `settings`, `provider` and `daemon_files`; `daemon_client/`, which reaches, starts, stops and reports the daemon (`client`, `control`, `report`); and `embedding/`, which produces embeddings and runs the daemon (`embed`, `model_cache`, `server`) |
-| 3 | `index` | `indexer`, `backend`, `hybrid`, `chunk`, `vectors`, `parse_cache`, `graph`, database baseline and health, Markdown state, operation transactions, inference, Git diffs, export, lifecycle and conflicts |
+| 3 | `index` | the indexer side, `indexer`, `parse_cache`, `graph`, Markdown state, operation transactions, inference, Git diffs, export, lifecycle and conflicts; and `store/`, the SQLite store it writes (`backend`, `hybrid`, `chunk`, `vectors`, database baseline and health) |
 | 4 | `retrieval` | `search` |
-| 5 | `memory` | the read-only memory core: `config`, `identity`, `retrieval`, `sources`, `state`, `store` and `wakeup` |
+| 5 | `memory` | the read-only memory core: the base `config`, `identity`, `sources` and `state`; and `search/`, which syncs, searches and wakes up from the state database (`store`, `retrieval`, `wakeup`) |
 | 6 | `workflows` | `documents/` (checks, scaffolds, migration, handoffs and refactor references), `maintenance/` (cleanup, index health, abandonment and plan identity), `retire/` and `promotion/` |
 | 7 | `interfaces` | `cli/`, the Typer command line, and `mcp/`, the MCP server |
 | side | `writing` | the writing standard and its frozen regions in `standard`, plus three parts: `scan/`, the prose scan that needs no repository; `check/`, the check of one document in its repository; and `edit/`, prepare and verify-edit sessions |
@@ -83,13 +83,15 @@ layers, and the generated import-linter rules in `.agent-practice-sprawl/rules/`
 | `semantic` | the flat `semantic/settings.py`, `provider.py` and `daemon_files.py` | `core` |
 | `semantic-daemon-client` | `semantic/daemon_client/**` and the `semantic/control.py` entry module | `core`, `semantic` |
 | `semantic-embedding` | `semantic/embedding/**` and the `semantic/daemon.py` entry module | `core`, `semantic`, `semantic-daemon-client` |
-| `index` | `index/**` | `core`, `semantic` |
-| `retrieval` | `retrieval/**` | `core`, `semantic`, `index` |
-| `memory` | `memory/**` | `core`, `semantic`, `index`, `retrieval` |
+| `index` | the flat `index/` files, the indexer side | `core`, `semantic`, `semantic-embedding`, `index-store` |
+| `index-store` | `index/store/**` | `core`, `semantic`, `semantic-embedding` |
+| `retrieval` | `retrieval/**` | `core`, `semantic`, `index`, `index-store` |
+| `memory` | the flat `memory/config.py`, `identity.py`, `sources.py` and `state.py` | `core` |
+| `memory-search` | `memory/search/**` | `core`, `semantic-embedding`, `index-store`, `memory` |
 | `workflows` | `workflows/documents/**` | `core`, `semantic`, `index`, `retrieval` |
-| `workflows-maintenance` | `workflows/maintenance/**` | `core`, `semantic`, `index`, `retrieval`, `workflows` |
-| `workflows-retire` | `workflows/retire/**` | `core`, `semantic`, `index`, `retrieval`, `workflows` |
-| `workflows-promotion` | `workflows/promotion/**` | `core`, `semantic`, `index`, `retrieval`, `memory`, `workflows` |
+| `workflows-maintenance` | `workflows/maintenance/**` | `core`, `semantic`, `index`, `index-store`, `retrieval`, `workflows` |
+| `workflows-retire` | `workflows/retire/**` | `core`, `semantic`, `index`, `index-store`, `retrieval`, `workflows` |
+| `workflows-promotion` | `workflows/promotion/**` | `core`, `semantic`, `index`, `retrieval`, `memory`, `memory-search`, `workflows` |
 | `interfaces-cli` | `interfaces/cli/**` | every layer below, `writing` and `interfaces-mcp`, because the CLI hosts the `mcp` command |
 | `interfaces-mcp` | `interfaces/mcp/**` | every layer below and `writing` |
 | `writing` | `writing/__init__.py` and `writing/standard.py` | `core` |
@@ -98,8 +100,9 @@ layers, and the generated import-linter rules in `.agent-practice-sprawl/rules/`
 | `writing-edit` | `writing/edit/**` | `core`, `writing`, `writing-scan`, `writing-check` |
 | `writing-fallback` | `scripts/sync_writing_fallback.py` and the writing-docs plugin's hand-written scripts | nothing from the package |
 
-Each package's own `__init__.py` counts in its charter, except `workflows/__init__.py` and
-`semantic/__init__.py`, which no charter lists and so count in `unassigned`. The
+Each package's own `__init__.py` counts in its charter, except `workflows/__init__.py`,
+`semantic/__init__.py`, `index/__init__.py` and `memory/__init__.py`, which no charter lists
+and so count in `unassigned`. The
 `unassigned` module lists the root package, `interfaces/`, `workflows/` and the two script
 packages' `__init__.py` files. The `scripts`, `retrieval-trials` and `runtime-trials` charters
 name the packages each one imports.
@@ -113,7 +116,8 @@ covers `documents/`, so its generated import-linter contract stays off `maintena
 The `semantic` charter lists its three flat files and leaves out `semantic/__init__.py`,
 which counts in `unassigned`. `embedding` may import `daemon_client`, which never imports
 `embedding`, and the shared base imports neither; `tests/test_package_layers.py` checks that
-direction too.
+direction too. In the same way, `index/store/` never imports the indexer side, and the
+`memory` base never imports `memory/search/`.
 
 The writing-docs plugin in `marketplace/plugins/writing-docs/` installs on its own, without
 the package, and falls back to a bundled scan when the package's writing engine is missing.

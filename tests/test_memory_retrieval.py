@@ -11,11 +11,12 @@ from typing import TYPE_CHECKING
 import pytest
 
 from agent_practice_docs.memory.config import MemoryConfig, MemoryProfileConfig, parse_memory_config
-from agent_practice_docs.memory.retrieval import (
+from agent_practice_docs.memory.search.retrieval import (
     MemoryRetrieval,
     MemoryRetrievalError,
     MemoryScopeRequest,
 )
+from agent_practice_docs.memory.search.store import MemoryIndex, MemoryModelIdentity
 from agent_practice_docs.memory.sources import MemorySourceDiagnostic, MemorySourceScan
 from agent_practice_docs.memory.state import (
     MemoryStateBusyError,
@@ -24,7 +25,6 @@ from agent_practice_docs.memory.state import (
     prepare_memory_state,
     profile_write_lock,
 )
-from agent_practice_docs.memory.store import MemoryIndex, MemoryModelIdentity
 
 if TYPE_CHECKING:
     from pytest import MonkeyPatch
@@ -261,7 +261,7 @@ def test_schema_incomplete_index_returns_a_degraded_empty_search(index: MemoryIn
 def test_partial_scan_does_not_delete_prior_entries(
     index: MemoryIndex, monkeypatch: MonkeyPatch
 ) -> None:
-    from agent_practice_docs.memory import store as memory_store
+    from agent_practice_docs.memory.search import store as memory_store
 
     first = MemoryRetrieval(index, _FakeEmbedding()).search(
         "near", request=MemoryScopeRequest("user"), current_repo_id=None, limit=1
@@ -533,7 +533,7 @@ def test_rebound_source_id_does_not_expose_old_namespace_entries(index: MemoryIn
 def test_rebound_source_keeps_prior_binding_until_a_complete_replacement_scan(
     index: MemoryIndex, monkeypatch: MonkeyPatch
 ) -> None:
-    from agent_practice_docs.memory import store as memory_store
+    from agent_practice_docs.memory.search import store as memory_store
 
     old_source = index.profile.sources[0]
     old_binding = memory_store.source_binding(old_source)
@@ -627,7 +627,7 @@ def test_rebound_source_keeps_prior_binding_until_a_complete_replacement_scan(
 def test_busy_writer_returns_before_scanning_sources(
     index: MemoryIndex, monkeypatch: MonkeyPatch
 ) -> None:
-    from agent_practice_docs.memory import store as memory_store
+    from agent_practice_docs.memory.search import store as memory_store
 
     @contextmanager
     def immediate_lock(paths: MemoryStatePaths):

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from agent_practice_docs.index.chunk import chunk_doc
+from agent_practice_docs.index.store.chunk import chunk_doc
 
 
 def test_multi_heading_doc_yields_one_section_per_heading():

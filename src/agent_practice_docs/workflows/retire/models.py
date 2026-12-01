@@ -6,10 +6,10 @@ from enum import Enum
 
 from agent_practice_docs.core.parse import ParsedDoc
 from agent_practice_docs.core.type_defs import JsonObject
-from agent_practice_docs.index.db_baseline import DbBaseline
 from agent_practice_docs.index.operation_txn import (
     OperationTransactionManifest,
 )
+from agent_practice_docs.index.store.db_baseline import DbBaseline
 from agent_practice_docs.workflows.maintenance.plan_identity import (
     WriteSetFingerprint,
 )

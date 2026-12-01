@@ -22,7 +22,7 @@ Disposition: Reviewed V1 build accepted; implementation and consumer acceptance 
 - **Read when:** implementing scoped memory recall or promotion into governed documents.
 - **Search terms:** memory V1, profile, repo identity, Claude Markdown, Codex Markdown, wakeup, evidence, promotion.
 - **Relates to:** [memory research](../research/2026-06-25-agent-memory-systems-and-agent-practice-docs-extension.md), [remaining roadmap](../plans/2026-10-16-roadmap-completion.md).
-- **Evidence:** `src/agent_practice_docs/index/chunk.py`, `src/agent_practice_docs/semantic/embedding/embed.py`, `src/agent_practice_docs/semantic/daemon.py`, `src/agent_practice_docs/index/backend.py`, `src/agent_practice_docs/index/hybrid.py`, `src/agent_practice_docs/workflows/retire/service.py`.
+- **Evidence:** `src/agent_practice_docs/index/store/chunk.py`, `src/agent_practice_docs/semantic/embedding/embed.py`, `src/agent_practice_docs/semantic/daemon.py`, `src/agent_practice_docs/index/store/backend.py`, `src/agent_practice_docs/index/store/hybrid.py`, `src/agent_practice_docs/workflows/retire/service.py`.
 
 ## Problem
 

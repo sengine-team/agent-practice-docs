@@ -34,8 +34,8 @@ def test_build_index_selects_hybrid_when_available(tmp_path: Path) -> None:
     if not is_available():
         pytest.skip("semantic extra not installed")
 
-    from agent_practice_docs.index.hybrid import HybridBackend
     from agent_practice_docs.index.indexer import build_index
+    from agent_practice_docs.index.store.hybrid import HybridBackend
 
     repo = _make_repo(tmp_path)
     idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
@@ -48,8 +48,8 @@ def test_required_semantic_build_uses_hybrid_when_requested(tmp_path: Path) -> N
     if os.environ.get("AGENT_PRACTICE_DOCS_REQUIRE_SEMANTIC") != "1":
         pytest.skip("AGENT_PRACTICE_DOCS_REQUIRE_SEMANTIC is not set")
 
-    from agent_practice_docs.index.hybrid import HybridBackend
     from agent_practice_docs.index.indexer import build_index
+    from agent_practice_docs.index.store.hybrid import HybridBackend
     from agent_practice_docs.semantic.embedding.embed import is_available
 
     # load=True so the assertion is deterministic in isolation: is_available()
@@ -74,8 +74,8 @@ def test_build_index_selects_fts_when_semantic_unavailable(
 
     monkeypatch.setattr(embed, "is_available", unavailable)
 
-    from agent_practice_docs.index.backend import SqliteFtsBackend
     from agent_practice_docs.index.indexer import build_index
+    from agent_practice_docs.index.store.backend import SqliteFtsBackend
 
     repo = _make_repo(tmp_path)
     idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
@@ -87,8 +87,8 @@ def test_build_index_selects_fts_when_semantic_unavailable(
 def test_build_index_falls_back_when_hybrid_backend_unavailable(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_practice_docs.index.backend import SqliteFtsBackend
     from agent_practice_docs.index.indexer import build_index
+    from agent_practice_docs.index.store.backend import SqliteFtsBackend
     from agent_practice_docs.semantic.embedding import embed
 
     def available(*, load: bool = False) -> bool:
@@ -108,8 +108,8 @@ def test_build_index_falls_back_when_hybrid_backend_unavailable(
 def test_build_index_falls_back_when_hybrid_indexing_fails(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_practice_docs.index.backend import SqliteFtsBackend
     from agent_practice_docs.index.indexer import build_index
+    from agent_practice_docs.index.store.backend import SqliteFtsBackend
     from agent_practice_docs.semantic.embedding import embed
 
     class FailingHybridBackend:
@@ -124,7 +124,7 @@ def test_build_index_falls_back_when_hybrid_indexing_fails(
         ) -> list[tuple[str, float]]:
             return []
 
-    import agent_practice_docs.index.hybrid as hybrid
+    import agent_practice_docs.index.store.hybrid as hybrid
 
     def available(*, load: bool = False) -> bool:
         return True

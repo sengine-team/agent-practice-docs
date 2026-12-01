@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_practice_docs.index.backend import RetrievalReport
+from agent_practice_docs.index.store.backend import RetrievalReport
 from scripts.benchmarks import retrieval_eval
 
 

@@ -30,9 +30,13 @@ from agent_practice_docs.core.search_budget import (
     check as check_search_budget,
 )
 from agent_practice_docs.core.sqlite_budget import connect as budgeted_sqlite_connect
-from agent_practice_docs.index.backend import SQLITE_BUSY_TIMEOUT_MS, RetrievalReport, fts_query
-from agent_practice_docs.index.chunk import chunk_doc
-from agent_practice_docs.index.vectors import (
+from agent_practice_docs.index.store.backend import (
+    SQLITE_BUSY_TIMEOUT_MS,
+    RetrievalReport,
+    fts_query,
+)
+from agent_practice_docs.index.store.chunk import chunk_doc
+from agent_practice_docs.index.store.vectors import (
     embedding_validation_error,
     load_sqlite_vec,
     normalized_weighted_fusion,

@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING, NamedTuple, cast
 from agent_practice_docs.core import version
 from agent_practice_docs.core.parse import ParsedDoc, ParsedHeading, ParsedLink
 from agent_practice_docs.core.references import ReferenceMention
-from agent_practice_docs.index.backend import SQLITE_BUSY_TIMEOUT_MS
+from agent_practice_docs.index.store.backend import SQLITE_BUSY_TIMEOUT_MS
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

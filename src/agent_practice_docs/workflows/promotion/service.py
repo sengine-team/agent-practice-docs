@@ -11,13 +11,13 @@ from agent_practice_docs.memory.identity import (
     MemoryIdentityError,
     resolve_memory_repo_identity,
 )
-from agent_practice_docs.memory.retrieval import (
+from agent_practice_docs.memory.search.retrieval import (
     MemoryRetrieval,
     MemoryScopeRequest,
     MemorySearchScope,
 )
-from agent_practice_docs.memory.store import DefaultMemoryEmbeddingTransport, MemoryIndex
-from agent_practice_docs.memory.wakeup import build_wakeup_packet
+from agent_practice_docs.memory.search.store import DefaultMemoryEmbeddingTransport, MemoryIndex
+from agent_practice_docs.memory.search.wakeup import build_wakeup_packet
 from agent_practice_docs.workflows.promotion.models import (
     promotion_plan_from_json,
     promotion_request_from_json,

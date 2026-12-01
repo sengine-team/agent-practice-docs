@@ -18,8 +18,8 @@ from typing import TYPE_CHECKING, TypedDict
 
 from agent_practice_docs.core.config import Config, load_config
 from agent_practice_docs.core.discover import classify_doc_candidate, discover_docs
-from agent_practice_docs.index.backend import RetrievalReport
 from agent_practice_docs.index.indexer import Index, build_index
+from agent_practice_docs.index.store.backend import RetrievalReport
 from agent_practice_docs.retrieval.search import search_docs_with_report
 from agent_practice_docs.semantic.embedding.embed import semantic_search_configuration
 

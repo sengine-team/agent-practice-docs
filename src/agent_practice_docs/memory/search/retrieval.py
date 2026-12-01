@@ -7,19 +7,19 @@ import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
-from agent_practice_docs.index.backend import RetrievalReport, fts_query
-from agent_practice_docs.index.vectors import (
+from agent_practice_docs.index.store.backend import RetrievalReport, fts_query
+from agent_practice_docs.index.store.vectors import (
     load_sqlite_vec,
     normalized_weighted_fusion,
     pack_vector,
 )
-from agent_practice_docs.memory.state import MemoryStateError, open_memory_connection, state_exists
-from agent_practice_docs.memory.store import (
+from agent_practice_docs.memory.search.store import (
     DefaultMemoryEmbeddingTransport,
     MemoryEmbeddingTransport,
     MemoryIndex,
     MemoryModelIdentity,
 )
+from agent_practice_docs.memory.state import MemoryStateError, open_memory_connection, state_exists
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
