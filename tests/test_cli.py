@@ -90,7 +90,7 @@ def _strip_stamp(rows: object) -> object:
 
 
 def test_search_json_parity_with_mcp_tool(tmp_path: Path):
-    from agent_practice_docs.server import build_tools
+    from agent_practice_docs.interfaces.mcp.state import build_tools
 
     repo = _repo(tmp_path, _PARITY_FILES)
     result = runner.invoke(
@@ -107,7 +107,7 @@ def test_search_json_parity_with_mcp_tool(tmp_path: Path):
 def test_lifecycle_caution_is_shared_by_cli_search_show_and_mcp(tmp_path: Path) -> None:
     """An inferred live status carries the checker's qualification at every retrieval entrypoint."""
     from agent_practice_docs.index.lifecycle import LEGACY_UNVERIFIED_DETAIL
-    from agent_practice_docs.server import build_tools
+    from agent_practice_docs.interfaces.mcp.state import build_tools
 
     repo = _repo(
         tmp_path,
@@ -191,7 +191,7 @@ def test_search_audience_flag_filters(tmp_path: Path):
 
 
 def test_search_json_parity_default_snippet_view(tmp_path: Path):
-    from agent_practice_docs.server import build_tools
+    from agent_practice_docs.interfaces.mcp.state import build_tools
 
     repo = _repo(tmp_path, _PARITY_FILES)
     result = runner.invoke(app, ["search", "reader state", "--json", "--repo", str(repo)])
@@ -204,7 +204,7 @@ def test_search_json_parity_default_snippet_view(tmp_path: Path):
 
 
 def test_show_json_parity_with_mcp_tool(tmp_path: Path):
-    from agent_practice_docs.server import build_tools
+    from agent_practice_docs.interfaces.mcp.state import build_tools
 
     repo = _repo(tmp_path, _PARITY_FILES)
     args = ["docs/a.md", "--section", "Open Questions", "--max-chars", "12"]
@@ -220,7 +220,7 @@ def test_show_json_parity_with_mcp_tool(tmp_path: Path):
 
 
 def test_show_json_parity_full_body(tmp_path: Path):
-    from agent_practice_docs.server import build_tools
+    from agent_practice_docs.interfaces.mcp.state import build_tools
 
     repo = _repo(tmp_path, _PARITY_FILES)
     result = runner.invoke(

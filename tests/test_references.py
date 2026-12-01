@@ -152,7 +152,7 @@ def test_discover_reference_sources_empty_include_returns_empty(tmp_path: Path) 
 
 
 def test_reference_surfaces_in_doc_neighbors(tmp_path: Path) -> None:
-    from agent_practice_docs.server import build_tools
+    from agent_practice_docs.interfaces.mcp.state import build_tools
 
     make_git_repo(
         tmp_path,
@@ -191,7 +191,7 @@ def test_leading_slash_reference_resolves_repo_root_edge(tmp_path: Path) -> None
 
 
 def test_non_md_source_get_doc_returns_null_node(tmp_path: Path) -> None:
-    from agent_practice_docs.server import build_tools
+    from agent_practice_docs.interfaces.mcp.state import build_tools
 
     make_git_repo(
         tmp_path,

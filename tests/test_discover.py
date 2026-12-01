@@ -424,7 +424,7 @@ def test_reference_to_excluded_md_produces_no_dangling(tmp_path: Path) -> None:
 
 
 def test_non_md_source_not_in_find_docs(tmp_path: Path) -> None:
-    from agent_practice_docs.server import build_tools
+    from agent_practice_docs.interfaces.mcp.state import build_tools
 
     make_git_repo(
         tmp_path,

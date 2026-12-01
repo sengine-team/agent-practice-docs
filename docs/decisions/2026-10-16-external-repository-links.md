@@ -19,7 +19,7 @@ Level: C1
 - **Read when:** linking a governed document to another repository or interpreting local file URI links.
 - **Search terms:** sibling repository, external link, file URI, repo boundary, Markdown parser, explicit navigation.
 - **Relates to:** [remaining roadmap](../plans/2026-10-16-roadmap-completion.md), [lifecycle and path boundaries](../architecture/lifecycle-engines.md).
-- **Evidence:** `src/agent_practice_docs/core/parse.py`, `src/agent_practice_docs/index/indexer.py`, `src/agent_practice_docs/server.py`, `tests/test_cross_repo_links.py`.
+- **Evidence:** `src/agent_practice_docs/core/parse.py`, `src/agent_practice_docs/index/indexer.py`, `src/agent_practice_docs/interfaces/mcp/__init__.py`, `tests/test_cross_repo_links.py`.
 
 ## Context
 

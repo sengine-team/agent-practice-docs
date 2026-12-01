@@ -406,7 +406,7 @@ def test_field_conflict_surfaces_in_mcp(tmp_path: Path):
     # MCP parity (spec §Testing). build_tools(repo) uses load_config from agent-practice-docs.toml.
     # Tools.check returns {"issues": [issue_to_json(...)], ...} (server.py:301-305).
     # build_tools signature: build_tools(repo: Path, *, semantic: bool = False).
-    from agent_practice_docs.server import build_tools
+    from agent_practice_docs.interfaces.mcp.state import build_tools
 
     repo = _repo(
         tmp_path, {"docs/a.md": _FM + _AI, "agent-practice-docs.toml": 'roots = ["docs"]\n'}

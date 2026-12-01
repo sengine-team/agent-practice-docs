@@ -20,15 +20,15 @@ from agent_practice_docs.core.config import Config
 from agent_practice_docs.core.repo import RepoResolutionError, resolve_repo
 from agent_practice_docs.index.indexer import Index
 from agent_practice_docs.index.md_state import MarkdownStateInspectionError
+from agent_practice_docs.interfaces.mcp.state import build_tools
 from agent_practice_docs.semantic import embed
-from agent_practice_docs.server import build_tools
 from tests.conftest import json_list, json_object, json_string, make_git_repo
 
 if TYPE_CHECKING:
     from collections.abc import Generator, Mapping
 
     from agent_practice_docs.index.md_state import MarkdownStateReport
-    from agent_practice_docs.server import Tools
+    from agent_practice_docs.interfaces.mcp.state import Tools
 
 ROOT_SRC = Path(__file__).resolve().parents[1] / "src"
 CANONICAL_MCP_TOOLS = {
@@ -413,18 +413,18 @@ def test_get_doc_include_body_still_returns_full_body(tmp_path: Path) -> None:
 def test_read_only_mcp_tools_do_not_request_semantic_index(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import agent_practice_docs.server as _srv
+    import agent_practice_docs.interfaces.mcp.state as _srv_state
 
     repo = _repo(tmp_path)
     calls: list[bool] = []
-    original = _srv.build_index
+    original = _srv_state.build_index
 
     def wrapped(repo_root: Path, config: Config, db_path: Path, *, semantic: bool = True) -> Index:
         calls.append(semantic)
         return original(repo_root, config, db_path, semantic=semantic)
 
-    monkeypatch.setattr(_srv, "build_index", wrapped)
-    tools = _srv.build_tools(repo)
+    monkeypatch.setattr(_srv_state, "build_index", wrapped)
+    tools = _srv_state.build_tools(repo)
 
     read_only_calls = [
         lambda: tools.status(),
@@ -442,7 +442,7 @@ def test_read_only_mcp_tools_do_not_request_semantic_index(
 def test_find_docs_requests_semantic_index_by_default(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import agent_practice_docs.server as _srv
+    import agent_practice_docs.interfaces.mcp.state as _srv_state
     from agent_practice_docs.index.backend import SqliteFtsBackend
     from agent_practice_docs.index.graph import Graph
 
@@ -469,8 +469,8 @@ def test_find_docs_requests_semantic_index_by_default(
             reindexed_at="test",
         )
 
-    monkeypatch.setattr(_srv, "build_index", fake_build_index)
-    tools = _srv.build_tools(repo, semantic=False)
+    monkeypatch.setattr(_srv_state, "build_index", fake_build_index)
+    tools = _srv_state.build_tools(repo, semantic=False)
 
     tools.find_docs("reader", limit=1)
 
@@ -688,7 +688,7 @@ def test_find_docs_max_snippet_chars_caps_snippet(tmp_path: Path) -> None:
 def test_agent_practice_docs_search_unknown_view_surfaces_validation_error(tmp_path: Path) -> None:
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = _repo(tmp_path)
     mcp = build_server(repo)
@@ -704,7 +704,7 @@ def test_agent_practice_docs_search_unknown_view_surfaces_validation_error(tmp_p
 def test_agent_practice_docs_search_compact_view_through_tool(tmp_path: Path) -> None:
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = _repo(tmp_path)
     mcp = build_server(repo)
@@ -730,7 +730,9 @@ def test_agent_practice_docs_search_does_not_block_the_mcp_event_loop(
     import asyncio
     import time
 
-    from agent_practice_docs.server import McpObject, Tools, build_server
+    from agent_practice_docs.interfaces.mcp import build_server
+    from agent_practice_docs.interfaces.mcp.helpers import McpObject
+    from agent_practice_docs.interfaces.mcp.state import Tools
 
     repo = _repo(tmp_path)
     mcp = build_server(repo)
@@ -794,7 +796,8 @@ def test_agent_practice_docs_status_returns_snapshot_while_search_holds_reposito
     import asyncio
     import time
 
-    import agent_practice_docs.server as server
+    import agent_practice_docs.interfaces.mcp as server
+    import agent_practice_docs.interfaces.mcp.state as server_state
     from agent_practice_docs.index.backend import RetrievalReport
     from agent_practice_docs.retrieval.search import SearchHit
 
@@ -802,9 +805,9 @@ def test_agent_practice_docs_status_returns_snapshot_while_search_holds_reposito
     mcp = server.build_server(repo)
     asyncio.run(mcp.call_tool("agent_practice_docs_status", {"repo": str(repo)}))
     entered = threading.Event()
-    lexical_index = server.build_tools(repo).index
-    original_build_index = server.build_index
-    original_search = server.search_docs_with_report
+    lexical_index = server_state.build_tools(repo).index
+    original_build_index = server_state.build_index
+    original_search = server_state.search_docs_with_report
 
     def bind_semantic_build(
         repo_root: Path,
@@ -853,8 +856,8 @@ def test_agent_practice_docs_status_returns_snapshot_while_search_holds_reposito
             limit=limit,
         )
 
-    monkeypatch.setattr(server, "build_index", bind_semantic_build)
-    monkeypatch.setattr(server, "search_docs_with_report", slow_search)
+    monkeypatch.setattr(server_state, "build_index", bind_semantic_build)
+    monkeypatch.setattr(server_state, "search_docs_with_report", slow_search)
 
     async def search_then_status() -> tuple[object, float]:
         search = asyncio.create_task(
@@ -879,13 +882,13 @@ def test_status_keeps_published_vector_health_during_reindex(
     """Status never combines the prior graph with a partially rewritten vector table."""
     import sqlite3
 
-    import agent_practice_docs.server as server
+    import agent_practice_docs.interfaces.mcp.state as server_state
 
     repo = _repo(tmp_path)
-    initial_tools = server.build_tools(repo)
+    initial_tools = server_state.build_tools(repo)
     _seed_vectors(initial_tools.db, 2)
-    tools = server.build_tools(repo)
-    original_build_index = server.build_index
+    tools = server_state.build_tools(repo)
+    original_build_index = server_state.build_index
     partial_vectors_written = threading.Event()
     finish_reindex = threading.Event()
     status_done = threading.Event()
@@ -925,7 +928,7 @@ def test_status_keeps_published_vector_health_during_reindex(
         statuses.append(tools.status())
         status_done.set()
 
-    monkeypatch.setattr(server, "build_index", slow_reindex)
+    monkeypatch.setattr(server_state, "build_index", slow_reindex)
     reindex_thread = threading.Thread(target=tools.reindex)
     reindex_thread.start()
     assert partial_vectors_written.wait(timeout=1.0)
@@ -950,14 +953,14 @@ def test_status_snapshot_is_not_torn_after_index_assignment(
     """Status keeps the old index and health together until one snapshot is published."""
     import sqlite3
 
-    import agent_practice_docs.server as server
+    import agent_practice_docs.interfaces.mcp.state as server_state
 
     repo = _repo(tmp_path)
-    first_tools = server.build_tools(repo)
+    first_tools = server_state.build_tools(repo)
     _seed_vectors(first_tools.db, 2)
-    tools = server.build_tools(repo)
+    tools = server_state.build_tools(repo)
     (repo / "docs" / "b.md").write_text("# Beta\n\nnew document\n")
-    rebuilt = server.build_index(repo, tools.index.config, tools.db, semantic=False)
+    rebuilt = server_state.build_index(repo, tools.index.config, tools.db, semantic=False)
     con = sqlite3.connect(tools.db)
     try:
         con.execute("DELETE FROM chunk_meta")
@@ -972,7 +975,7 @@ def test_status_snapshot_is_not_torn_after_index_assignment(
     # This is the publication interleaving: a rebuild has assigned the new
     # Index but has not yet assigned its one immutable status snapshot.
     tools.index = rebuilt
-    original_build_index = server.build_index
+    original_build_index = server_state.build_index
     entered_refresh = threading.Event()
     finish_refresh = threading.Event()
 
@@ -996,7 +999,7 @@ def test_status_snapshot_is_not_torn_after_index_assignment(
             cache=cache,
         )
 
-    monkeypatch.setattr(server, "build_index", pause_reindex)
+    monkeypatch.setattr(server_state, "build_index", pause_reindex)
     reindex_thread = threading.Thread(target=tools.reindex)
     reindex_thread.start()
     assert entered_refresh.wait(timeout=1.0)
@@ -1015,20 +1018,21 @@ def test_cold_status_returns_initializing_while_search_builds_tools(
     """A concurrent cold status responds instead of waiting for another tool's initialization."""
     import asyncio
 
-    import agent_practice_docs.server as server
+    import agent_practice_docs.interfaces.mcp as server
+    import agent_practice_docs.interfaces.mcp.state as server_state
 
     repo = _repo(tmp_path)
     mcp = server.build_server(repo)
-    original_build_tools = server.build_tools
+    original_build_tools = server_state.build_tools
     initialization_started = threading.Event()
     finish_initialization = threading.Event()
 
-    def slow_build_tools(repo_path: Path, *, semantic: bool = False) -> server.Tools:
+    def slow_build_tools(repo_path: Path, *, semantic: bool = False) -> server_state.Tools:
         initialization_started.set()
         assert finish_initialization.wait(timeout=1.0)
         return original_build_tools(repo_path, semantic=semantic)
 
-    monkeypatch.setattr(server, "build_tools", slow_build_tools)
+    monkeypatch.setattr(server_state, "build_tools", slow_build_tools)
 
     async def search_then_status() -> tuple[object, float]:
         search = asyncio.create_task(
@@ -1058,7 +1062,8 @@ def test_cold_initialization_is_scoped_to_its_repository(
     """A cold build in one repository does not mark another repository as initializing."""
     import asyncio
 
-    import agent_practice_docs.server as server
+    import agent_practice_docs.interfaces.mcp as server
+    import agent_practice_docs.interfaces.mcp.state as server_state
 
     repo_a_path = tmp_path / "repo-a"
     repo_b_path = tmp_path / "repo-b"
@@ -1069,17 +1074,17 @@ def test_cold_initialization_is_scoped_to_its_repository(
     repo_a = make_git_repo(repo_a_path, {"docs/a.md": "# Alpha\n\nalpha\n"})
     repo_b = make_git_repo(repo_b_path, {"docs/b.md": "# Beta\n\nbeta\n"})
     mcp = server.build_server(repo_a)
-    original_build_tools = server.build_tools
+    original_build_tools = server_state.build_tools
     initialization_started = threading.Event()
     finish_initialization = threading.Event()
 
-    def slow_repo_a_build(repo_path: Path, *, semantic: bool = False) -> server.Tools:
+    def slow_repo_a_build(repo_path: Path, *, semantic: bool = False) -> server_state.Tools:
         if repo_path == repo_a:
             initialization_started.set()
             assert finish_initialization.wait(timeout=1.0)
         return original_build_tools(repo_path, semantic=semantic)
 
-    monkeypatch.setattr(server, "build_tools", slow_repo_a_build)
+    monkeypatch.setattr(server_state, "build_tools", slow_repo_a_build)
 
     async def initialize_a_and_check_b() -> tuple[object, object]:
         search_a = asyncio.create_task(
@@ -1104,7 +1109,9 @@ def test_agent_practice_docs_search_deadline_returns_current_lexical_filtered_re
     """A slow semantic refresh reports lexical results from the edited document."""
     import asyncio
 
-    import agent_practice_docs.server as server
+    import agent_practice_docs.interfaces.mcp as server
+    import agent_practice_docs.interfaces.mcp.helpers as server_helpers
+    import agent_practice_docs.interfaces.mcp.state as server_state
     from agent_practice_docs.core.search_budget import sleep as sleep_search_budget
 
     repo = _repo(tmp_path)
@@ -1113,7 +1120,7 @@ def test_agent_practice_docs_search_deadline_returns_current_lexical_filtered_re
     (repo / "docs" / "a.md").write_text(
         "# Alpha\n\n## Agent Index\n- **Kind:** spec\n\ncurrent deadline reader state\n"
     )
-    original_build_index = server.build_index
+    original_build_index = server_state.build_index
 
     def slow_semantic_build(
         repo_root: Path,
@@ -1135,8 +1142,8 @@ def test_agent_practice_docs_search_deadline_returns_current_lexical_filtered_re
             cache=cache,
         )
 
-    monkeypatch.setattr(server, "MCP_SEARCH_DEADLINE_SEC", 1.0)
-    monkeypatch.setattr(server, "build_index", slow_semantic_build)
+    monkeypatch.setattr(server_helpers, "MCP_SEARCH_DEADLINE_SEC", 1.0)
+    monkeypatch.setattr(server_state, "build_index", slow_semantic_build)
 
     started = time.monotonic()
     raw = asyncio.run(
@@ -1164,7 +1171,8 @@ def test_cancelled_search_releases_repository_admission(
     """Cancelling one request does not strand the next search behind its worker."""
     import asyncio
 
-    import agent_practice_docs.server as server
+    import agent_practice_docs.interfaces.mcp as server
+    import agent_practice_docs.interfaces.mcp.state as server_state
     from agent_practice_docs.core.search_budget import sleep as sleep_search_budget
 
     repo = _repo(tmp_path)
@@ -1174,7 +1182,7 @@ def test_cancelled_search_releases_repository_admission(
     entered = threading.Event()
 
     def controlled_find_docs(
-        self: server.Tools,
+        self: server_state.Tools,
         query: str,
         limit: int = 10,
         kinds: list[str] | None = None,
@@ -1195,7 +1203,7 @@ def test_cancelled_search_releases_repository_admission(
             "results": [],
         }
 
-    monkeypatch.setattr(server.Tools, "find_docs", controlled_find_docs)
+    monkeypatch.setattr(server_state.Tools, "find_docs", controlled_find_docs)
 
     async def cancel_then_retry() -> object:
         first = asyncio.create_task(
@@ -1224,7 +1232,9 @@ def test_uncooperative_search_returns_deadline_and_holds_repository_admission(
     import asyncio
     import time
 
-    import agent_practice_docs.server as server
+    import agent_practice_docs.interfaces.mcp as server
+    import agent_practice_docs.interfaces.mcp.helpers as server_helpers
+    import agent_practice_docs.interfaces.mcp.state as server_state
 
     repo = _repo(tmp_path)
     mcp = server.build_server(repo)
@@ -1232,7 +1242,7 @@ def test_uncooperative_search_returns_deadline_and_holds_repository_admission(
     calls = 0
 
     def uncooperative_find_docs(
-        self: server.Tools,
+        self: server_state.Tools,
         query: str,
         limit: int = 10,
         kinds: list[str] | None = None,
@@ -1248,8 +1258,8 @@ def test_uncooperative_search_returns_deadline_and_holds_repository_admission(
         time.sleep(0.2)
         return {"retrieval": {"backend": "hybrid", "degraded": False}, "results": []}
 
-    monkeypatch.setattr(server, "MCP_SEARCH_DEADLINE_SEC", 0.05)
-    monkeypatch.setattr(server.Tools, "find_docs", uncooperative_find_docs)
+    monkeypatch.setattr(server_helpers, "MCP_SEARCH_DEADLINE_SEC", 0.05)
+    monkeypatch.setattr(server_state.Tools, "find_docs", uncooperative_find_docs)
 
     async def search_twice() -> tuple[object, object, float]:
         started = time.monotonic()
@@ -1279,7 +1289,9 @@ def test_same_mcp_instance_recovers_after_deadline_fallback(
     """A semantic deadline does not poison a later healthy search on that server."""
     import asyncio
 
-    import agent_practice_docs.server as server
+    import agent_practice_docs.interfaces.mcp as server
+    import agent_practice_docs.interfaces.mcp.helpers as server_helpers
+    import agent_practice_docs.interfaces.mcp.state as server_state
     from agent_practice_docs.core.search_budget import sleep as sleep_search_budget
 
     repo = _repo(tmp_path)
@@ -1288,7 +1300,7 @@ def test_same_mcp_instance_recovers_after_deadline_fallback(
     calls = 0
 
     def slow_then_healthy_find_docs(
-        self: server.Tools,
+        self: server_state.Tools,
         query: str,
         limit: int = 10,
         kinds: list[str] | None = None,
@@ -1305,8 +1317,8 @@ def test_same_mcp_instance_recovers_after_deadline_fallback(
             sleep_search_budget(2.0)
         return {"retrieval": {"backend": "hybrid", "degraded": False}, "results": []}
 
-    monkeypatch.setattr(server, "MCP_SEARCH_DEADLINE_SEC", 0.1)
-    monkeypatch.setattr(server.Tools, "find_docs", slow_then_healthy_find_docs)
+    monkeypatch.setattr(server_helpers, "MCP_SEARCH_DEADLINE_SEC", 0.1)
+    monkeypatch.setattr(server_state.Tools, "find_docs", slow_then_healthy_find_docs)
 
     first = _mcp_object(
         asyncio.run(
@@ -1327,7 +1339,7 @@ def test_same_mcp_instance_recovers_after_deadline_fallback(
 def test_agent_practice_docs_search_audiences_filter_through_tool(tmp_path: Path) -> None:
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = make_git_repo(
         tmp_path,
@@ -1356,13 +1368,13 @@ def test_agent_practice_docs_search_audiences_filter_through_tool(tmp_path: Path
 
 def test_ensure_fresh_lock_limits_rebuilds(tmp_path: Path) -> None:
     """Concurrent calls after a file change should trigger ≤1 build_index (D-2)."""
-    import agent_practice_docs.server as _srv
+    import agent_practice_docs.interfaces.mcp.state as _srv_state
 
     repo = _repo(tmp_path)
     tools = build_tools(repo)
 
     build_count: dict[str, int] = {"n": 0}
-    original_build = _srv.build_index
+    original_build = _srv_state.build_index
 
     def counting_build(
         repo_root: Path, config: Config, db_path: Path, *, semantic: bool = True
@@ -1374,7 +1386,7 @@ def test_ensure_fresh_lock_limits_rebuilds(tmp_path: Path) -> None:
     (repo / "docs" / "new.md").write_text("# New\n\nfresh content\n")
 
     errors: list[Exception] = []
-    with mock.patch.object(_srv, "build_index", counting_build):
+    with mock.patch.object(_srv_state, "build_index", counting_build):
         # Also patch current_mtimes on the tools' index so first fast-path always misses
         barrier = threading.Barrier(8)
 
@@ -1442,7 +1454,7 @@ def test_mcp_tools_accept_explicit_repo_when_server_cwd_is_not_git(
 ) -> None:
     import asyncio
 
-    import agent_practice_docs.server as _srv
+    import agent_practice_docs.interfaces.mcp as _srv
 
     repo_root = tmp_path / "repo"
     repo_root.mkdir()
@@ -1475,7 +1487,7 @@ def test_mcp_tools_use_env_repo_when_no_explicit_repo_is_provided(
 ) -> None:
     import asyncio
 
-    import agent_practice_docs.server as _srv
+    import agent_practice_docs.interfaces.mcp as _srv
 
     repo_root = tmp_path / "repo"
     repo_root.mkdir()
@@ -1502,7 +1514,7 @@ def test_mcp_repo_cache_canonicalizes_equivalent_absolute_paths(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import agent_practice_docs.server as _srv
+    import agent_practice_docs.interfaces.mcp.state as _srv_state
 
     repo_root = tmp_path / "repo"
     repo_root.mkdir()
@@ -1510,16 +1522,16 @@ def test_mcp_repo_cache_canonicalizes_equivalent_absolute_paths(
     host = tmp_path / "host"
     host.mkdir()
     equivalent = repo / ".." / repo.name
-    lazy = _srv.LazyTools(host)
+    lazy = _srv_state.LazyTools(host)
     build_count: dict[str, int] = {"n": 0}
-    original_build_tools = _srv.build_tools
+    original_build_tools = _srv_state.build_tools
 
-    def counting_build_tools(repo_path: Path) -> _srv.Tools:
+    def counting_build_tools(repo_path: Path) -> _srv_state.Tools:
         build_count["n"] += 1
         return original_build_tools(repo_path)
 
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_REPO", raising=False)
-    with mock.patch.object(_srv, "build_tools", counting_build_tools):
+    with mock.patch.object(_srv_state, "build_tools", counting_build_tools):
         first = lazy.get(repo)
         second = lazy.get(equivalent)
 
@@ -1533,7 +1545,7 @@ def test_mcp_tools_fail_when_no_repo_can_be_resolved(
 ) -> None:
     import asyncio
 
-    import agent_practice_docs.server as _srv
+    import agent_practice_docs.interfaces.mcp as _srv
 
     host = tmp_path / "host"
     host.mkdir()
@@ -1556,11 +1568,12 @@ def test_broken_before_tool_construction_returns_structured_error(
 ) -> None:
     import asyncio
 
-    import agent_practice_docs.server as _srv
+    import agent_practice_docs.interfaces.mcp as _srv
+    import agent_practice_docs.interfaces.mcp.state as _srv_state
 
     repo = _tracked_missing_markdown_repo(tmp_path)
     build_tools_mock = mock.Mock(side_effect=AssertionError("tool construction skipped"))
-    monkeypatch.setattr(_srv, "build_tools", build_tools_mock)
+    monkeypatch.setattr(_srv_state, "build_tools", build_tools_mock)
     mcp = _srv.build_server(repo)
 
     payload = _mcp_object(asyncio.run(mcp.call_tool(tool_name, {"repo": str(repo)})))
@@ -1574,11 +1587,12 @@ def test_blocked_reindex_health_skips_tool_construction(
 ) -> None:
     import asyncio
 
-    import agent_practice_docs.server as _srv
+    import agent_practice_docs.interfaces.mcp as _srv
+    import agent_practice_docs.interfaces.mcp.state as _srv_state
 
     repo = _tracked_missing_markdown_repo(tmp_path)
     build_tools_mock = mock.Mock(side_effect=AssertionError("tool construction skipped"))
-    monkeypatch.setattr(_srv, "build_tools", build_tools_mock)
+    monkeypatch.setattr(_srv_state, "build_tools", build_tools_mock)
     mcp = _srv.build_server(repo)
 
     payload = _mcp_object(
@@ -1606,7 +1620,7 @@ def test_index_reading_mcp_tools_return_structured_error_when_markdown_is_blocke
 ) -> None:
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = make_git_repo(tmp_path, {"docs/missing.md": "# Missing\n"})
     mcp = build_server(repo)
@@ -1633,13 +1647,14 @@ def test_first_mcp_index_access_blocks_before_creating_index_directory(
 ) -> None:
     import asyncio
 
-    import agent_practice_docs.server as _srv
+    import agent_practice_docs.interfaces.mcp as _srv
+    import agent_practice_docs.interfaces.mcp.state as _srv_state
 
     repo = _tracked_missing_markdown_repo(tmp_path)
     agent_practice_docs_dir = repo / ".agent-practice-docs"
     assert not agent_practice_docs_dir.exists()
     build_index_mock = mock.Mock(side_effect=AssertionError("build_index must not run"))
-    monkeypatch.setattr(_srv, "build_index", build_index_mock)
+    monkeypatch.setattr(_srv_state, "build_index", build_index_mock)
     mcp = _srv.build_server(repo)
 
     payload = _mcp_object(asyncio.run(mcp.call_tool(tool_name, {**arguments, "repo": str(repo)})))
@@ -1665,7 +1680,8 @@ def test_first_mcp_index_access_keeps_existing_index_and_source_unchanged(
 ) -> None:
     import asyncio
 
-    import agent_practice_docs.server as _srv
+    import agent_practice_docs.interfaces.mcp as _srv
+    import agent_practice_docs.interfaces.mcp.state as _srv_state
 
     repo = make_git_repo(
         tmp_path,
@@ -1674,14 +1690,14 @@ def test_first_mcp_index_access_keeps_existing_index_and_source_unchanged(
             "docs/present.md": "# Present\n",
         },
     )
-    _srv.build_tools(repo)
+    _srv_state.build_tools(repo)
     db_path = repo / ".agent-practice-docs" / "index.db"
     source_path = repo / "docs" / "present.md"
     before_db = db_path.read_bytes()
     before_source = source_path.read_bytes()
     (repo / "docs" / "missing.md").unlink()
     build_index_mock = mock.Mock(side_effect=AssertionError("build_index must not run"))
-    monkeypatch.setattr(_srv, "build_index", build_index_mock)
+    monkeypatch.setattr(_srv_state, "build_index", build_index_mock)
     mcp = _srv.build_server(repo)
 
     payload = _mcp_object(asyncio.run(mcp.call_tool(tool_name, {**arguments, "repo": str(repo)})))
@@ -1709,13 +1725,15 @@ def test_mcp_preflight_race_returns_structured_markdown_state_error(
 ) -> None:
     import asyncio
 
-    import agent_practice_docs.server as _srv
+    import agent_practice_docs.interfaces.mcp as _srv
+    import agent_practice_docs.interfaces.mcp.helpers as _srv_helpers
+    import agent_practice_docs.interfaces.mcp.state as _srv_state
 
     repo = make_git_repo(tmp_path, {"docs/missing.md": "# Missing\n"})
     missing_path = repo / "docs" / "missing.md"
     build_index_mock = mock.Mock(side_effect=AssertionError("build_index must not run"))
-    monkeypatch.setattr(_srv, "build_index", build_index_mock)
-    original_inspection = _srv.inspect_markdown_state
+    monkeypatch.setattr(_srv_state, "build_index", build_index_mock)
+    original_inspection = _srv_helpers.inspect_markdown_state
     inspection_calls = 0
 
     def remove_after_initial_inspection(repo_root: Path, config: Config) -> MarkdownStateReport:
@@ -1728,7 +1746,7 @@ def test_mcp_preflight_race_returns_structured_markdown_state_error(
             missing_path.unlink()
         return report
 
-    monkeypatch.setattr(_srv, "inspect_markdown_state", remove_after_initial_inspection)
+    monkeypatch.setattr(_srv_helpers, "inspect_markdown_state", remove_after_initial_inspection)
     mcp = _srv.build_server(repo)
 
     payload = _mcp_object(asyncio.run(mcp.call_tool(tool_name, {**arguments, "repo": str(repo)})))
@@ -1745,7 +1763,9 @@ def test_cached_mcp_reindex_race_does_not_add_health_to_blocked_payload(
 ) -> None:
     import asyncio
 
-    import agent_practice_docs.server as _srv
+    import agent_practice_docs.interfaces.mcp as _srv
+    import agent_practice_docs.interfaces.mcp.helpers as _srv_helpers
+    import agent_practice_docs.interfaces.mcp.state as _srv_state
 
     repo = make_git_repo(tmp_path, {"docs/missing.md": "# Missing\n"})
     missing_path = repo / "docs" / "missing.md"
@@ -1757,8 +1777,8 @@ def test_cached_mcp_reindex_race_does_not_add_health_to_blocked_payload(
     db_path = repo / ".agent-practice-docs" / "index.db"
     before_db = db_path.read_bytes()
     build_index_mock = mock.Mock(side_effect=AssertionError("build_index must not run"))
-    monkeypatch.setattr(_srv, "build_index", build_index_mock)
-    original_inspection = _srv.inspect_markdown_state
+    monkeypatch.setattr(_srv_state, "build_index", build_index_mock)
+    original_inspection = _srv_helpers.inspect_markdown_state
     inspection_calls = 0
 
     def remove_after_initial_inspection(repo_root: Path, config: Config) -> MarkdownStateReport:
@@ -1771,7 +1791,7 @@ def test_cached_mcp_reindex_race_does_not_add_health_to_blocked_payload(
             missing_path.unlink()
         return report
 
-    monkeypatch.setattr(_srv, "inspect_markdown_state", remove_after_initial_inspection)
+    monkeypatch.setattr(_srv_helpers, "inspect_markdown_state", remove_after_initial_inspection)
 
     payload = _mcp_object(
         asyncio.run(
@@ -1794,7 +1814,9 @@ def test_cached_mcp_reindex_inspection_failure_does_not_add_health(
 ) -> None:
     import asyncio
 
-    import agent_practice_docs.server as _srv
+    import agent_practice_docs.interfaces.mcp as _srv
+    import agent_practice_docs.interfaces.mcp.helpers as _srv_helpers
+    import agent_practice_docs.interfaces.mcp.state as _srv_state
 
     repo = make_git_repo(tmp_path, {"docs/a.md": "# Alpha\n"})
     mcp = _srv.build_server(repo)
@@ -1805,8 +1827,8 @@ def test_cached_mcp_reindex_inspection_failure_does_not_add_health(
     db_path = repo / ".agent-practice-docs" / "index.db"
     before_db = db_path.read_bytes()
     build_index_mock = mock.Mock(side_effect=AssertionError("build_index must not run"))
-    monkeypatch.setattr(_srv, "build_index", build_index_mock)
-    original_inspection = _srv.inspect_markdown_state
+    monkeypatch.setattr(_srv_state, "build_index", build_index_mock)
+    original_inspection = _srv_helpers.inspect_markdown_state
     inspection_calls = 0
 
     def fail_on_second_inspection(repo_root: Path, config: Config) -> MarkdownStateReport:
@@ -1817,7 +1839,7 @@ def test_cached_mcp_reindex_inspection_failure_does_not_add_health(
             raise MarkdownStateInspectionError("inspection boom")
         return original_inspection(repo_root, config)
 
-    monkeypatch.setattr(_srv, "inspect_markdown_state", fail_on_second_inspection)
+    monkeypatch.setattr(_srv_helpers, "inspect_markdown_state", fail_on_second_inspection)
 
     payload = _mcp_object(
         asyncio.run(
@@ -1853,7 +1875,8 @@ def test_index_reading_mcp_tools_return_structured_error_when_markdown_inspectio
 ) -> None:
     import asyncio
 
-    import agent_practice_docs.server as _srv
+    import agent_practice_docs.interfaces.mcp as _srv
+    import agent_practice_docs.interfaces.mcp.helpers as _srv_helpers
 
     repo = _repo(tmp_path)
     mcp = _srv.build_server(repo)
@@ -1861,7 +1884,7 @@ def test_index_reading_mcp_tools_return_structured_error_when_markdown_inspectio
     def fail_inspection(_repo_root: Path, _config: Config) -> object:
         raise MarkdownStateInspectionError("inspection boom")
 
-    monkeypatch.setattr(_srv, "inspect_markdown_state", fail_inspection)
+    monkeypatch.setattr(_srv_helpers, "inspect_markdown_state", fail_inspection)
 
     payload = _mcp_object(asyncio.run(mcp.call_tool(tool_name, {"repo": str(repo), **arguments})))
 
@@ -1882,7 +1905,8 @@ def test_markdown_inspection_failure_returns_structured_error(
 ) -> None:
     import asyncio
 
-    import agent_practice_docs.server as _srv
+    import agent_practice_docs.interfaces.mcp as _srv
+    import agent_practice_docs.interfaces.mcp.helpers as _srv_helpers
 
     repo = _repo(tmp_path)
     mcp = _srv.build_server(repo)
@@ -1890,7 +1914,7 @@ def test_markdown_inspection_failure_returns_structured_error(
     def fail_inspection(_repo_root: Path, _config: Config) -> object:
         raise MarkdownStateInspectionError("inspection boom")
 
-    monkeypatch.setattr(_srv, "inspect_markdown_state", fail_inspection)
+    monkeypatch.setattr(_srv_helpers, "inspect_markdown_state", fail_inspection)
 
     payload = _mcp_object(asyncio.run(mcp.call_tool(tool_name, {"repo": str(repo)})))
 
@@ -1919,11 +1943,12 @@ def test_maintenance_mcp_tools_preflight_markdown_state_before_service_work(
 ) -> None:
     import asyncio
 
-    import agent_practice_docs.server as _srv
+    import agent_practice_docs.interfaces.mcp as _srv
+    import agent_practice_docs.interfaces.mcp.lifecycle_tools as _srv_lifecycle
 
     repo = _tracked_missing_markdown_repo(tmp_path)
     service_mock = mock.Mock(side_effect=AssertionError("service work skipped"))
-    monkeypatch.setattr(_srv, patched_name, service_mock)
+    monkeypatch.setattr(_srv_lifecycle, patched_name, service_mock)
     mcp = _srv.build_server(repo)
 
     payload = _mcp_object(asyncio.run(mcp.call_tool(tool_name, {"repo": str(repo), **arguments})))
@@ -1935,7 +1960,7 @@ def test_maintenance_mcp_tools_preflight_markdown_state_before_service_work(
 def test_mcp_doctor_md_returns_full_report(tmp_path: Path) -> None:
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = make_git_repo(
         tmp_path,
@@ -1959,7 +1984,7 @@ def test_mcp_doctor_md_returns_full_report(tmp_path: Path) -> None:
 def test_mcp_doctor_md_default_omits_not_indexed_advisory(tmp_path: Path) -> None:
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = make_git_repo(tmp_path, {"docs/index.md": "# Index\n"})
     (repo / "docs" / "new.md").write_text("# New\n", encoding="utf-8")
@@ -2006,7 +2031,7 @@ def test_doc_neighbors_edge_kinds_filter(tmp_path: Path) -> None:
 def test_build_server_registers_CANONICAL_MCP_TOOLS(tmp_path: Path) -> None:
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     mcp = build_server(_repo(tmp_path))
     names = {t.name for t in asyncio.run(mcp.list_tools())}
@@ -2018,7 +2043,8 @@ def test_agent_practice_docs_index_health_uses_db_baseline_before_building_index
 ) -> None:
     import asyncio
 
-    import agent_practice_docs.server as _srv
+    import agent_practice_docs.interfaces.mcp as _srv
+    import agent_practice_docs.interfaces.mcp.state as _srv_state
 
     repo = make_git_repo(
         tmp_path,
@@ -2039,7 +2065,7 @@ def test_agent_practice_docs_index_health_uses_db_baseline_before_building_index
     _docs_db(repo / ".agent-practice-docs" / "index.db", ["docs/missing.md", "docs/present.md"])
 
     monkeypatch.setattr(
-        _srv,
+        _srv_state,
         "build_index",
         mock.Mock(side_effect=AssertionError("build_index must not run before health")),
     )
@@ -2057,13 +2083,14 @@ def test_agent_practice_docs_index_health_on_cold_repo_does_not_create_agent_pra
 ) -> None:
     import asyncio
 
-    import agent_practice_docs.server as _srv
+    import agent_practice_docs.interfaces.mcp as _srv
+    import agent_practice_docs.interfaces.mcp.state as _srv_state
 
     repo = make_git_repo(tmp_path, {"docs/a.md": "# Alpha\n"})
     agent_practice_docs_dir = repo / ".agent-practice-docs"
     assert not agent_practice_docs_dir.exists()
     monkeypatch.setattr(
-        _srv,
+        _srv_state,
         "build_index",
         mock.Mock(side_effect=AssertionError("index health must be read-only")),
     )
@@ -2084,7 +2111,8 @@ def test_agent_practice_docs_reindex_health_captures_baseline_before_rebuild(
 ) -> None:
     import asyncio
 
-    import agent_practice_docs.server as _srv
+    import agent_practice_docs.interfaces.mcp as _srv
+    import agent_practice_docs.interfaces.mcp.state as _srv_state
 
     repo = make_git_repo(
         tmp_path,
@@ -2105,7 +2133,7 @@ def test_agent_practice_docs_reindex_health_captures_baseline_before_rebuild(
     db_path = repo / ".agent-practice-docs" / "index.db"
     _docs_db(db_path, ["docs/missing.md", "docs/present.md"])
 
-    original = _srv.build_index
+    original = _srv_state.build_index
     baseline_seen_by_build: list[bool] = []
 
     def wrapped_build_index(
@@ -2119,7 +2147,7 @@ def test_agent_practice_docs_reindex_health_captures_baseline_before_rebuild(
         baseline_seen_by_build.append("docs/missing.md" in paths)
         return original(repo_root, config, db, semantic=semantic)
 
-    with mock.patch.object(_srv, "build_index", wrapped_build_index):
+    with mock.patch.object(_srv_state, "build_index", wrapped_build_index):
         mcp = _srv.build_server(repo)
         result = _mcp_object(
             asyncio.run(
@@ -2136,7 +2164,7 @@ def test_agent_practice_docs_reindex_reloads_include_in_the_same_server(tmp_path
     import asyncio
 
     from agent_practice_docs.interfaces.cli import app
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = make_git_repo(
         tmp_path,
@@ -2163,11 +2191,12 @@ def test_agent_practice_docs_reindex_reloads_include_in_the_same_server(tmp_path
 def test_agent_practice_docs_reindex_is_lexical_by_default(tmp_path: Path) -> None:
     import asyncio
 
-    import agent_practice_docs.server as _srv
+    import agent_practice_docs.interfaces.mcp as _srv
+    import agent_practice_docs.interfaces.mcp.state as _srv_state
 
     repo = _repo(tmp_path)
     calls: list[bool] = []
-    original = _srv.build_index
+    original = _srv_state.build_index
 
     def wrapped_build_index(
         repo_root: Path, config: Config, db_path: Path, *, semantic: bool = True
@@ -2175,7 +2204,7 @@ def test_agent_practice_docs_reindex_is_lexical_by_default(tmp_path: Path) -> No
         calls.append(semantic)
         return original(repo_root, config, db_path, semantic=semantic)
 
-    with mock.patch.object(_srv, "build_index", wrapped_build_index):
+    with mock.patch.object(_srv_state, "build_index", wrapped_build_index):
         mcp = _srv.build_server(repo)
         asyncio.run(mcp.call_tool("agent_practice_docs_reindex", {"repo": str(repo)}))
 
@@ -2186,11 +2215,12 @@ def test_agent_practice_docs_status_stays_lexical_after_semantic_reindex(tmp_pat
     """After reindex(semantic=True) then status() on an unchanged corpus, no trailing rebuild."""
     import asyncio
 
-    import agent_practice_docs.server as _srv
+    import agent_practice_docs.interfaces.mcp as _srv
+    import agent_practice_docs.interfaces.mcp.state as _srv_state
 
     repo = _repo(tmp_path)
     calls: list[bool] = []
-    original = _srv.build_index
+    original = _srv_state.build_index
 
     def wrapped_build_index(
         repo_root: Path, config: Config, db_path: Path, *, semantic: bool = True
@@ -2198,7 +2228,7 @@ def test_agent_practice_docs_status_stays_lexical_after_semantic_reindex(tmp_pat
         calls.append(semantic)
         return original(repo_root, config, db_path, semantic=semantic)
 
-    with mock.patch.object(_srv, "build_index", wrapped_build_index):
+    with mock.patch.object(_srv_state, "build_index", wrapped_build_index):
         mcp = _srv.build_server(repo)
         asyncio.run(
             mcp.call_tool("agent_practice_docs_reindex", {"repo": str(repo), "semantic": True})
@@ -2220,7 +2250,7 @@ def test_cli_and_mcp_status_share_semantic_configuration(
     import asyncio
 
     from agent_practice_docs.interfaces.cli import app
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = _repo(tmp_path)
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
@@ -2254,7 +2284,7 @@ def test_mcp_status_reports_configured_lexical_when_semantic_is_disabled(
 ) -> None:
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = _repo(tmp_path)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", "1")
@@ -2274,11 +2304,12 @@ def test_repeated_agent_practice_docs_status_calls_do_not_rebuild_unchanged_repo
 ) -> None:
     import asyncio
 
-    import agent_practice_docs.server as _srv
+    import agent_practice_docs.interfaces.mcp as _srv
+    import agent_practice_docs.interfaces.mcp.state as _srv_state
 
     repo = _repo(tmp_path)
     calls: list[bool] = []
-    original = _srv.build_index
+    original = _srv_state.build_index
 
     def wrapped_build_index(
         repo_root: Path, config: Config, db_path: Path, *, semantic: bool = True
@@ -2286,7 +2317,7 @@ def test_repeated_agent_practice_docs_status_calls_do_not_rebuild_unchanged_repo
         calls.append(semantic)
         return original(repo_root, config, db_path, semantic=semantic)
 
-    with mock.patch.object(_srv, "build_index", wrapped_build_index):
+    with mock.patch.object(_srv_state, "build_index", wrapped_build_index):
         mcp = _srv.build_server(repo)
         asyncio.run(mcp.call_tool("agent_practice_docs_status", {"repo": str(repo)}))
         asyncio.run(mcp.call_tool("agent_practice_docs_status", {"repo": str(repo)}))
@@ -2297,7 +2328,7 @@ def test_repeated_agent_practice_docs_status_calls_do_not_rebuild_unchanged_repo
 def test_status_does_not_tear_down_hybrid_on_unchanged_corpus(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import agent_practice_docs.server as build_index_module
+    import agent_practice_docs.interfaces.mcp.state as build_index_module_state
 
     pytest.importorskip("sqlite_vec")
     from agent_practice_docs.index.hybrid import HybridBackend
@@ -2307,7 +2338,7 @@ def test_status_does_not_tear_down_hybrid_on_unchanged_corpus(
     tools.semantic = True
     bound = tools.index.backend
     calls: list[bool] = []
-    real_build = build_index_module.build_index
+    real_build = build_index_module_state.build_index
 
     def spy_build(
         repo_root: Path, config: Config, db_path: Path, *, semantic: bool = False
@@ -2315,7 +2346,7 @@ def test_status_does_not_tear_down_hybrid_on_unchanged_corpus(
         calls.append(True)
         return real_build(repo_root, config, db_path, semantic=semantic)
 
-    monkeypatch.setattr("agent_practice_docs.server.build_index", spy_build)
+    monkeypatch.setattr("agent_practice_docs.interfaces.mcp.state.build_index", spy_build)
     out = json_object(tools.status())
     assert tools.index.backend is bound  # not rebuilt
     assert tools.semantic is True  # not downgraded
@@ -2361,7 +2392,7 @@ def test_mcp_status_tool_reports_last_query_backend(tmp_path: Path) -> None:
     """
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = _repo(tmp_path)
     mcp = build_server(repo)
@@ -2389,7 +2420,7 @@ def test_mcp_status_tool_reports_last_query_backend(tmp_path: Path) -> None:
 def test_agent_practice_docs_graph_json_returns_structured_payload(tmp_path: Path) -> None:
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = make_git_repo(
         tmp_path,
@@ -2414,7 +2445,7 @@ def test_agent_practice_docs_graph_json_returns_structured_payload(tmp_path: Pat
 def test_agent_practice_docs_context_init_is_dry_run_until_confirmed(tmp_path: Path) -> None:
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = make_git_repo(tmp_path, {"docs/a.md": "# Alpha\n"})
     mcp = build_server(repo)
@@ -2461,7 +2492,7 @@ def test_agent_practice_docs_context_init_is_dry_run_until_confirmed(tmp_path: P
 def test_agent_practice_docs_context_init_preserves_broken_claude_link(tmp_path: Path) -> None:
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = make_git_repo(tmp_path, {"docs/a.md": "# Alpha\n"})
     (repo / "CLAUDE.md").symlink_to("missing-agent-guidance.md")
@@ -2491,7 +2522,7 @@ def test_agent_practice_docs_cleanup_apply_requires_confirmed_current_plan_id(
 ) -> None:
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = make_git_repo(tmp_path, {"docs/a.md": "# Alpha\n"})
     mcp = build_server(repo)
@@ -2529,7 +2560,7 @@ def test_agent_practice_docs_doc_retirer_apply_requires_confirmed_current_plan_i
 ) -> None:
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = make_git_repo(tmp_path, {"docs/a.md": "# Alpha\n"})
     mcp = build_server(repo)
@@ -2566,7 +2597,7 @@ def test_agent_practice_docs_doc_retirer_plan_and_apply_express_full_candidate_v
 ) -> None:
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = make_git_repo(
         tmp_path,
@@ -2632,7 +2663,7 @@ def test_agent_practice_docs_doc_retirer_plan_rejects_unknown_candidate_field_na
 ) -> None:
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = make_git_repo(tmp_path, {"docs/a.md": "# Alpha\n"})
     mcp = build_server(repo)
@@ -2654,7 +2685,7 @@ def test_agent_practice_docs_check_baseline_update_is_limited_to_agent_practice_
 ) -> None:
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = _repo(tmp_path)
     mcp = build_server(repo)
@@ -2725,7 +2756,8 @@ def test_mcp_daemon_lifecycle_registered_tools_do_not_build_repo_index(
 ) -> None:
     import asyncio
 
-    import agent_practice_docs.server as _srv
+    import agent_practice_docs.interfaces.mcp as _srv
+    import agent_practice_docs.interfaces.mcp.state as _srv_state
     from agent_practice_docs.semantic import control
 
     calls: list[str] = []
@@ -2745,7 +2777,9 @@ def test_mcp_daemon_lifecycle_registered_tools_do_not_build_repo_index(
     monkeypatch.setattr(control, "daemon_status", fake_status)
     monkeypatch.setattr(control, "stop_daemon", fake_stop)
     monkeypatch.setattr(control, "kill_daemon", fake_kill)
-    monkeypatch.setattr(_srv, "build_tools", mock.Mock(side_effect=AssertionError("no index")))
+    monkeypatch.setattr(
+        _srv_state, "build_tools", mock.Mock(side_effect=AssertionError("no index"))
+    )
 
     mcp = _srv.build_server(_repo(tmp_path))
     status_result = asyncio.run(mcp.call_tool("agent_practice_docs_semantic_daemon_status", {}))
@@ -2795,7 +2829,8 @@ def test_mcp_daemon_ensure_registered_tool_returns_status(
 ) -> None:
     import asyncio
 
-    import agent_practice_docs.server as _srv
+    import agent_practice_docs.interfaces.mcp as _srv
+    import agent_practice_docs.interfaces.mcp.state as _srv_state
     from agent_practice_docs.semantic import control
 
     calls: list[float] = []
@@ -2805,7 +2840,9 @@ def test_mcp_daemon_ensure_registered_tool_returns_status(
         return {"state": "unavailable", "resident": False, "error": "no socket"}
 
     monkeypatch.setattr(control, "ensure_ready", fake_ensure_ready, raising=False)
-    monkeypatch.setattr(_srv, "build_tools", mock.Mock(side_effect=AssertionError("no index")))
+    monkeypatch.setattr(
+        _srv_state, "build_tools", mock.Mock(side_effect=AssertionError("no index"))
+    )
 
     mcp = _srv.build_server(_repo(tmp_path))
     ensure_result = asyncio.run(
@@ -2912,8 +2949,8 @@ def test_registered_mcp_status_configuration_ignores_runtime_health(
 ) -> None:
     import asyncio
 
+    from agent_practice_docs.interfaces.mcp import build_server
     from agent_practice_docs.semantic import control, daemon, daemon_files, embed
-    from agent_practice_docs.server import build_server
 
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "daemon")
@@ -2962,9 +2999,12 @@ def test_registered_mcp_status_configuration_ignores_runtime_health(
 def test_build_server_lists_tools_without_building_index(tmp_path: Path) -> None:
     import asyncio
 
-    import agent_practice_docs.server as _srv
+    import agent_practice_docs.interfaces.mcp as _srv
+    import agent_practice_docs.interfaces.mcp.state as _srv_state
 
-    with mock.patch.object(_srv, "build_tools", side_effect=AssertionError("eager index build")):
+    with mock.patch.object(
+        _srv_state, "build_tools", side_effect=AssertionError("eager index build")
+    ):
         mcp = _srv.build_server(_repo(tmp_path))
         names = {t.name for t in asyncio.run(mcp.list_tools())}
 
@@ -2976,7 +3016,7 @@ def test_build_server_list_tools_does_not_import_embed_in_fresh_process(tmp_path
     code = (
         "import asyncio, sys; "
         "from pathlib import Path; "
-        "from agent_practice_docs.server import build_server; "
+        "from agent_practice_docs.interfaces.mcp import build_server; "
         "mcp = build_server(Path(sys.argv[1])); "
         "asyncio.run(mcp.list_tools()); "
         "print('agent_practice_docs.semantic.embed' in sys.modules)"
@@ -3021,7 +3061,7 @@ def test_status_does_not_load_embedder_for_lexical_backend(tmp_path: Path) -> No
         """
         import sys
         from pathlib import Path
-        from agent_practice_docs.server import build_tools
+        from agent_practice_docs.interfaces.mcp.state import build_tools
 
         repo = Path("REPO")
         tools = build_tools(repo)
@@ -3067,19 +3107,20 @@ def test_status_does_not_load_embedder_for_lexical_backend(tmp_path: Path) -> No
 def test_build_server_initializes_tools_once_on_first_call(tmp_path: Path) -> None:
     import asyncio
 
-    import agent_practice_docs.server as _srv
+    import agent_practice_docs.interfaces.mcp as _srv
+    import agent_practice_docs.interfaces.mcp.state as _srv_state
 
     repo = _repo(tmp_path)
-    original_build_tools = _srv.build_tools
+    original_build_tools = _srv_state.build_tools
     build_count: dict[str, int] = {"n": 0}
 
-    def counting_build_tools(repo_path: Path) -> _srv.Tools:
+    def counting_build_tools(repo_path: Path) -> _srv_state.Tools:
         build_count["n"] += 1
         return original_build_tools(repo_path)
 
     with (
         mock.patch.object(embed, "ensure_loaded", return_value=False),
-        mock.patch.object(_srv, "build_tools", counting_build_tools),
+        mock.patch.object(_srv_state, "build_tools", counting_build_tools),
     ):
         mcp = _srv.build_server(repo)
         assert build_count["n"] == 0
@@ -3093,22 +3134,23 @@ def test_build_server_initializes_tools_once_on_first_call(tmp_path: Path) -> No
 def test_build_server_concurrent_first_calls_initialize_tools_once(tmp_path: Path) -> None:
     import asyncio
 
-    import agent_practice_docs.server as _srv
+    import agent_practice_docs.interfaces.mcp as _srv
+    import agent_practice_docs.interfaces.mcp.state as _srv_state
 
     repo = _repo(tmp_path)
-    original_build_tools = _srv.build_tools
+    original_build_tools = _srv_state.build_tools
     build_count: dict[str, int] = {"n": 0}
     barrier = threading.Barrier(8)
     errors: list[BaseException] = []
 
-    def counting_build_tools(repo_path: Path) -> _srv.Tools:
+    def counting_build_tools(repo_path: Path) -> _srv_state.Tools:
         build_count["n"] += 1
         time.sleep(0.05)
         return original_build_tools(repo_path)
 
     with (
         mock.patch.object(embed, "ensure_loaded", return_value=False),
-        mock.patch.object(_srv, "build_tools", counting_build_tools),
+        mock.patch.object(_srv_state, "build_tools", counting_build_tools),
     ):
         mcp = _srv.build_server(repo)
 
@@ -3132,7 +3174,7 @@ def test_build_server_concurrent_first_calls_initialize_tools_once(tmp_path: Pat
 def test_build_server_tool_output_schemas_resolve(tmp_path: Path) -> None:
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     mcp = build_server(_repo(tmp_path))
     tools = asyncio.run(mcp.list_tools())
@@ -3180,7 +3222,7 @@ def test_agent_practice_docs_status_stays_lexical_without_importing_semantic_dep
         import asyncio
         import sys
         from pathlib import Path
-        from agent_practice_docs.server import build_server
+        from agent_practice_docs.interfaces.mcp import build_server
 
         mcp = build_server(Path(sys.argv[1]))
         raw = asyncio.run(mcp.call_tool("agent_practice_docs_status", {"repo": sys.argv[1]}))
@@ -3232,7 +3274,7 @@ def test_semantic_reindex_pinned_disabled_does_not_import_torch(tmp_path: Path) 
         """
         import sys
         from pathlib import Path
-        from agent_practice_docs.server import build_tools
+        from agent_practice_docs.interfaces.mcp.state import build_tools
 
         tools = build_tools(Path(sys.argv[1]))
         tools.reindex(semantic=True)
@@ -3280,7 +3322,7 @@ def test_reindex_clears_stale_serving_fallback(tmp_path: Path) -> None:
 def test_agent_practice_docs_handoff_active_returns_structured_fields(tmp_path: Path) -> None:
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = _repo(tmp_path)
     hdir = repo / "docs" / "handoff"
@@ -3298,7 +3340,7 @@ def test_agent_practice_docs_handoff_active_returns_structured_fields(tmp_path: 
 def test_agent_practice_docs_handoff_active_empty_dir_selected_is_none(tmp_path: Path) -> None:
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = _repo(tmp_path)
     (repo / "docs" / "handoff").mkdir(parents=True)
@@ -3311,7 +3353,7 @@ def test_agent_practice_docs_handoff_active_empty_dir_selected_is_none(tmp_path:
 def test_agent_practice_docs_handoff_active_filters_scope_and_worktree(tmp_path: Path) -> None:
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = _repo(tmp_path)
     hdir = repo / "docs" / "handoff"
@@ -3341,7 +3383,7 @@ def test_agent_practice_docs_handoff_active_filters_scope_and_worktree(tmp_path:
 def test_agent_practice_docs_handoff_list_returns_active_records(tmp_path: Path) -> None:
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = _repo(tmp_path)
     hdir = repo / "docs" / "handoff"
@@ -3375,7 +3417,7 @@ def test_agent_practice_docs_handoff_list_returns_active_records(tmp_path: Path)
 def test_agent_practice_docs_handoff_check_pointers_reports_missing(tmp_path: Path) -> None:
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = _repo(tmp_path)
     f = repo / "docs" / "handoff" / "h.md"
@@ -3395,7 +3437,7 @@ def test_agent_practice_docs_handoff_check_pointers_reports_missing(tmp_path: Pa
 def test_agent_practice_docs_handoff_scan_masks_secrets(tmp_path: Path) -> None:
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = _repo(tmp_path)
     f = repo / "docs" / "handoff" / "h.md"
@@ -3417,7 +3459,7 @@ def test_agent_practice_docs_handoff_scan_masks_secrets(tmp_path: Path) -> None:
 def test_agent_practice_docs_handoff_name_uses_slug(tmp_path: Path) -> None:
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = _repo(tmp_path)
     mcp = build_server(repo)
@@ -3431,7 +3473,7 @@ def test_agent_practice_docs_handoff_name_uses_slug(tmp_path: Path) -> None:
 def test_agent_practice_docs_handoff_retire_requires_confirm(tmp_path: Path) -> None:
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = _repo(tmp_path)
     pred = repo / "docs" / "handoff" / "old.md"
@@ -3451,7 +3493,7 @@ def test_agent_practice_docs_handoff_retire_requires_confirm(tmp_path: Path) -> 
 def test_agent_practice_docs_handoff_retire_archives_with_confirm(tmp_path: Path) -> None:
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = _repo(tmp_path)
     pred = repo / "docs" / "handoff" / "old.md"
@@ -3478,7 +3520,7 @@ def test_agent_practice_docs_handoff_retire_archives_with_confirm(tmp_path: Path
 def test_agent_practice_docs_handoff_prune_requires_confirm(tmp_path: Path) -> None:
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = _repo(tmp_path)
     adir = repo / "docs" / "_archive" / "handoff"
@@ -3496,7 +3538,7 @@ def test_agent_practice_docs_handoff_prune_requires_confirm(tmp_path: Path) -> N
 def test_agent_practice_docs_handoff_prune_deletes_with_confirm(tmp_path: Path) -> None:
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = _repo(tmp_path)
     adir = repo / "docs" / "_archive" / "handoff"
@@ -3521,7 +3563,7 @@ def test_agent_practice_docs_handoff_prune_deletes_with_confirm(tmp_path: Path) 
 def test_agent_practice_docs_list_issues_returns_issue_rows(tmp_path: Path) -> None:
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = make_git_repo(tmp_path, {"docs/orphan.md": "---\nkind: note\n---\n\n# Orphan\n\nbody\n"})
     mcp = build_server(repo)
@@ -3539,7 +3581,7 @@ def test_agent_practice_docs_handoff_active_rejects_absolute_handoff_dir(tmp_pat
     """Absolute handoff_dir must be rejected before any filesystem access."""
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = _repo(tmp_path)
     mcp = build_server(repo)
@@ -3556,7 +3598,7 @@ def test_agent_practice_docs_handoff_active_rejects_traversal_handoff_dir(tmp_pa
     """`..`-laden handoff_dir must be rejected."""
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = _repo(tmp_path)
     mcp = build_server(repo)
@@ -3573,7 +3615,7 @@ def test_agent_practice_docs_handoff_check_pointers_rejects_absolute_file(tmp_pa
     """Absolute file arg must be rejected BEFORE the file is read."""
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = _repo(tmp_path)
     mcp = build_server(repo)
@@ -3590,7 +3632,7 @@ def test_agent_practice_docs_handoff_check_pointers_rejects_traversal_file(tmp_p
     """Traversal file arg must be rejected BEFORE the file is read."""
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = _repo(tmp_path)
     mcp = build_server(repo)
@@ -3607,7 +3649,7 @@ def test_agent_practice_docs_handoff_check_pointers_rejects_absolute_root(tmp_pa
     """Absolute root arg must be rejected."""
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = _repo(tmp_path)
     hdir = repo / "docs" / "handoff"
@@ -3627,7 +3669,7 @@ def test_agent_practice_docs_handoff_check_pointers_rejects_traversal_root(tmp_p
     """Traversal root arg must be rejected."""
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = _repo(tmp_path)
     hdir = repo / "docs" / "handoff"
@@ -3649,7 +3691,7 @@ def test_agent_practice_docs_handoff_check_pointers_default_root_still_works(
     """Default root='.' must not be rejected by the base-dir guard (regression)."""
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = _repo(tmp_path)
     hdir = repo / "docs" / "handoff"
@@ -3670,7 +3712,7 @@ def test_agent_practice_docs_handoff_scan_rejects_absolute_file(tmp_path: Path) 
     """Absolute file path must be rejected BEFORE read_text is called."""
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = _repo(tmp_path)
     mcp = build_server(repo)
@@ -3687,7 +3729,7 @@ def test_agent_practice_docs_handoff_scan_rejects_traversal_file(tmp_path: Path)
     """Traversal file path must be rejected BEFORE read_text is called."""
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = _repo(tmp_path)
     mcp = build_server(repo)
@@ -3704,7 +3746,7 @@ def test_agent_practice_docs_handoff_retire_rejects_absolute_predecessor(tmp_pat
     """Absolute predecessor path must be rejected even without confirm."""
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = _repo(tmp_path)
     mcp = build_server(repo)
@@ -3726,7 +3768,7 @@ def test_agent_practice_docs_handoff_retire_rejects_traversal_predecessor(tmp_pa
     """Traversal predecessor path must be rejected even without confirm."""
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = _repo(tmp_path)
     mcp = build_server(repo)
@@ -3748,7 +3790,7 @@ def test_agent_practice_docs_handoff_retire_rejects_absolute_archive_dir(tmp_pat
     """Absolute archive_dir must be rejected before any file move."""
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = _repo(tmp_path)
     pred = repo / "docs" / "handoff" / "old.md"
@@ -3775,7 +3817,7 @@ def test_agent_practice_docs_handoff_retire_rejects_traversal_archive_dir(tmp_pa
     """Traversal archive_dir must be rejected before any file move."""
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = _repo(tmp_path)
     pred = repo / "docs" / "handoff" / "old.md"
@@ -3802,7 +3844,7 @@ def test_agent_practice_docs_handoff_prune_rejects_absolute_archive_dir(tmp_path
     """Absolute archive_dir must be rejected BEFORE any unlink (even with confirm)."""
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = _repo(tmp_path)
     evil = tmp_path / "outside"
@@ -3824,7 +3866,7 @@ def test_agent_practice_docs_handoff_prune_rejects_traversal_archive_dir(tmp_pat
     """Traversal archive_dir must be rejected BEFORE any unlink."""
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = _repo(tmp_path)
     mcp = build_server(repo)
@@ -3847,7 +3889,7 @@ def test_mcp_status_reports_settings_source(
 ) -> None:
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = _repo(tmp_path)
     path = tmp_path / "machine-settings.toml"
@@ -3867,7 +3909,7 @@ def test_mcp_status_with_invalid_settings_file_returns_error_naming_file_and_key
 ) -> None:
     import asyncio
 
-    from agent_practice_docs.server import build_server
+    from agent_practice_docs.interfaces.mcp import build_server
 
     repo = _repo(tmp_path)
     path = tmp_path / "machine-settings.toml"
