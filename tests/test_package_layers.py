@@ -2,7 +2,14 @@
 
 ``LAYERS`` names each subpackage and its layer. A module may import its own layer and lower
 layers, every import counted, lazy ones included. Modules still flat at the package root are
-skipped as sources and as targets until the task that moves them.
+skipped as sources and as targets until the task that moves them. A name counts as a
+subpackage only when its directory holds an ``__init__.py``.
+
+The stale-reference scan reads ``monkeypatch.setattr``/``delattr`` on any receiver, ``patch``,
+``patch.object``, ``patch.multiple`` and ``patch.dict`` (as call, decorator or ``with``), and
+attribute reads on imported ``agent_practice_docs`` modules. Limits: ``importlib`` and
+``__import__`` strings are not checked, and a patch on a name that still exists but is no longer
+read by the code under test cannot be detected statically.
 """
 
 from __future__ import annotations
@@ -73,20 +80,21 @@ def _imports(source_dir: Path, path: Path) -> Iterator[_Import]:
                 yield _Import(path, node.lineno, f"{module}.{alias.name}")
 
 
-def _classify(target: str) -> str | None:
+def _is_subpackage(source_dir: Path, name: str) -> bool:
+    return (name in LAYERS or name == "writing") and (source_dir / name / "__init__.py").is_file()
+
+
+def _classify(source_dir: Path, target: str) -> str | None:
     """Return the subpackage a target lives in, or None for outside, root and flat targets."""
     parts = target.split(".")
     if parts[0] != PACKAGE or len(parts) < 2:
         return None
-    head = parts[1]
-    if head in LAYERS or head == "writing":
-        return head
-    return None
+    return parts[1] if _is_subpackage(source_dir, parts[1]) else None
 
 
 def _owner(source_dir: Path, path: Path) -> str | None:
     head = path.relative_to(source_dir).parts[0]
-    return head if head in LAYERS or head == "writing" else None
+    return head if _is_subpackage(source_dir, head) else None
 
 
 def _is_under(target: str, prefix: str) -> bool:
@@ -103,7 +111,7 @@ def _layer_violations(source_dir: Path) -> list[str]:
         own_module = ".".join(own_parts)
         for imp in _imports(source_dir, path):
             where = f"{path.relative_to(source_dir)}:{imp.lineno} imports {imp.target}"
-            target_pkg = _classify(imp.target)
+            target_pkg = _classify(source_dir, imp.target)
             if target_pkg in LAYERS and LAYERS[target_pkg] > LAYERS[owner]:
                 found.append(f"{where} (layer {LAYERS[owner]} imports layer {LAYERS[target_pkg]})")
             if (
@@ -121,7 +129,7 @@ def _writing_violations(source_dir: Path) -> list[str]:
     found: list[str] = []
     for path in sorted((source_dir / "writing").rglob("*.py")):
         for imp in _imports(source_dir, path):
-            target_pkg = _classify(imp.target)
+            target_pkg = _classify(source_dir, imp.target)
             if target_pkg in LAYERS and target_pkg != "core":
                 found.append(f"{path.relative_to(source_dir)}:{imp.lineno} imports {imp.target}")
     return found
@@ -137,17 +145,41 @@ def test_writing_imports_only_core() -> None:
 
 @pytest.mark.xfail(strict=True, reason="Task 2 adds core.version and the root imports it")
 def test_package_root_imports_only_version() -> None:
-    targets = {
-        imp.target.rsplit(".", 1)[0] if imp.target.startswith(PACKAGE) else imp.target
-        for imp in _imports(SOURCE_DIR, SOURCE_DIR / "__init__.py")
+    assert _root_import_ok(SOURCE_DIR)
+
+
+def _root_import_ok(source_dir: Path) -> bool:
+    """True when the root imports ``core.version`` (or names from it) and no other package module."""
+    targets = [
+        imp.target
+        for imp in _imports(source_dir, source_dir / "__init__.py")
         if imp.target.startswith(PACKAGE)
-    }
-    assert targets == {CORE_VERSION}
+    ]
+    return bool(targets) and all(_is_under(t, CORE_VERSION) for t in targets)
+
+
+@pytest.mark.parametrize(
+    ("text", "ok"),
+    [
+        ("from agent_practice_docs.core.version import __version__\n", True),
+        ("from agent_practice_docs.core import version\n", True),
+        ("import agent_practice_docs.core.version\n", True),
+        ("from .core.version import __version__\n", True),
+        ("from agent_practice_docs.core import config\n", False),
+        ("from agent_practice_docs.core.version import v\nfrom . import cli\n", False),
+        ("from importlib.metadata import version\n", False),
+    ],
+)
+def test_root_import_rule(tmp_path: Path, text: str, ok: bool) -> None:
+    (tmp_path / "__init__.py").write_text(text, encoding="utf-8")
+    assert _root_import_ok(tmp_path) is ok
 
 
 def _write(base: Path, rel: str, text: str) -> None:
     path = base / rel
     path.parent.mkdir(parents=True, exist_ok=True)
+    if "/" in rel:
+        (base / rel.split("/", 1)[0] / "__init__.py").touch()
     path.write_text(text, encoding="utf-8")
 
 
@@ -165,7 +197,10 @@ def test_layer_rules_flag_planted_violations(tmp_path: Path) -> None:
         "writing/w.py",
         "import agent_practice_docs.index.x\nfrom agent_practice_docs.core import a\n",
     )
+    _write(tmp_path, "index/x.py", "")
     _write(tmp_path, "flat.py", "")
+    _write(tmp_path, "memory.py", "")
+    _write(tmp_path, "core/flat_user.py", "from agent_practice_docs import memory\n")
     layer = _layer_violations(tmp_path)
     assert len(layer) == 3
     assert any(v.startswith("core/a.py:2") for v in layer)
@@ -256,8 +291,7 @@ def _keyword_true(call: ast.Call, name: str) -> bool:
     )
 
 
-def _is_monkeypatch(node: ast.expr) -> bool:
-    return isinstance(node, ast.Name) and ("monkeypatch" in node.id or node.id == "mp")
+_PATCH_OPTIONS = {"spec", "create", "spec_set", "autospec", "new_callable"}
 
 
 def _is_patch(node: ast.expr) -> bool:
@@ -266,30 +300,57 @@ def _is_patch(node: ast.expr) -> bool:
     )
 
 
+def _dotted_target(dotted: str, *, new_ok: bool) -> list[str]:
+    """Check a dotted string target; with ``new_ok`` only the parent path must exist."""
+    if not dotted.startswith(PACKAGE):
+        return []
+    if new_ok:
+        parent = dotted.rsplit(".", 1)[0]
+        return [dotted] if parent != dotted and _dotted_miss(parent) else []
+    return [dotted] if _dotted_miss(dotted) else []
+
+
+def _attr_target(obj: ast.expr, name: str, bound: dict[str, str], *, new_ok: bool) -> list[str]:
+    module = _resolve(obj, bound)
+    if module is None or new_ok:
+        return []
+    loaded = _load(module)
+    return [f"{module}.{name}"] if loaded is not None and not hasattr(loaded, name) else []
+
+
 def _call_misses(call: ast.Call, bound: dict[str, str]) -> list[str]:
     """Return a description of each stale target in one call; empty when none."""
     func = call.func
-    if not isinstance(func, ast.Attribute) or not call.args:
+    if not call.args and not call.keywords:
         return []
-    first = call.args[0]
-    is_setattr = _is_monkeypatch(func.value) and func.attr in {"setattr", "delattr"}
-    is_patch_object = func.attr == "object" and _is_patch(func.value)
-    is_patch = _is_patch(func) and not is_patch_object
-    if is_setattr and _keyword_false(call, "raising"):
+    new_ok = _keyword_false(call, "raising") or _keyword_true(call, "create")
+    first = call.args[0] if call.args else None
+    second = _string(call.args[1]) if len(call.args) > 1 else None
+    dotted = _string(first) if first is not None else None
+    # monkeypatch.setattr / delattr on any receiver (``monkeypatch.context()`` bindings too).
+    if isinstance(func, ast.Attribute) and func.attr in {"setattr", "delattr"} and first:
+        if dotted is not None:
+            return _dotted_target(dotted, new_ok=new_ok)
+        if second is not None:
+            return _attr_target(first, second, bound, new_ok=new_ok)
         return []
-    if is_patch_object and _keyword_true(call, "create"):
-        return []
-    if (is_setattr or is_patch) and (dotted := _string(first)) is not None:
-        if not dotted.startswith(PACKAGE) or (is_patch and _keyword_true(call, "create")):
-            return []
-        return [dotted] if _dotted_miss(dotted) else []
-    if (is_setattr or is_patch_object) and len(call.args) >= 2:
-        name = _string(call.args[1])
-        module = _resolve(first, bound)
-        if name is not None and module is not None:
-            loaded = _load(module)
-            if loaded is not None and not hasattr(loaded, name):
-                return [f"{module}.{name}"]
+    # patch("a.b.name")
+    if _is_patch(func):
+        return _dotted_target(dotted, new_ok=new_ok) if dotted is not None else []
+    if isinstance(func, ast.Attribute) and _is_patch(func.value) and first:
+        if func.attr == "object" and second is not None:
+            return _attr_target(first, second, bound, new_ok=new_ok)
+        if func.attr == "dict" and dotted is not None:
+            return _dotted_target(dotted, new_ok=False)
+        if func.attr == "multiple":
+            names = [k.arg for k in call.keywords if k.arg and k.arg not in _PATCH_OPTIONS]
+            if dotted is not None:
+                if not dotted.startswith(PACKAGE):
+                    return []
+                return [
+                    f"{dotted}.{n}" for n in names if not new_ok and _dotted_miss(f"{dotted}.{n}")
+                ]
+            return [m for n in names for m in _attr_target(first, n, bound, new_ok=new_ok)]
     return []
 
 
@@ -333,12 +394,37 @@ def test_stale_scan_flags_planted_references(tmp_path: Path) -> None:
         "    monkeypatch.setattr('agent_practice_docs.embed.nope_a', 1)\n"
         "    monkeypatch.setattr(m, 'nope_b', 1)\n"
         "    monkeypatch.setattr(m, 'new_ok', 1, raising=False)\n"
-        "    return m.nope_c\n",
+        "    monkeypatch.setattr('agent_practice_docs.embed.new_ok', 1, raising=False)\n"
+        "    monkeypatch.setattr('agent_practice_docs.gone.new_ok', 1, raising=False)\n"
+        "    with monkeypatch.context() as ctx:\n"
+        "        ctx.setattr(m, 'nope_d', 1)\n"
+        "    with patch('agent_practice_docs.embed.nope_e'):\n"
+        "        pass\n"
+        "    with mock.patch.object(m, 'nope_f'):\n"
+        "        pass\n"
+        "    with patch.object(m, 'is_available'):\n"
+        "        pass\n"
+        "    with patch.multiple('agent_practice_docs.embed', nope_g=1, is_available=2):\n"
+        "        pass\n"
+        "    with patch.dict('agent_practice_docs.embed.nope_h', {}):\n"
+        "        pass\n"
+        "    return m.nope_c\n"
+        "@patch('agent_practice_docs.embed.nope_i')\n"
+        "def deco(x): ...\n",
         encoding="utf-8",
     )
     misses = _stale_references(sample, tmp_path)
-    assert [m.rsplit(" ", 1)[1] for m in misses] == [
-        "agent_practice_docs.embed.nope_a",
-        "agent_practice_docs.embed.nope_b",
-        "agent_practice_docs.embed.nope_c",
-    ]
+    assert sorted(m.rsplit(" ", 1)[1] for m in misses) == sorted(
+        [
+            "agent_practice_docs.embed.nope_a",
+            "agent_practice_docs.embed.nope_b",
+            "agent_practice_docs.gone.new_ok",
+            "agent_practice_docs.embed.nope_d",
+            "agent_practice_docs.embed.nope_e",
+            "agent_practice_docs.embed.nope_f",
+            "agent_practice_docs.embed.nope_g",
+            "agent_practice_docs.embed.nope_h",
+            "agent_practice_docs.embed.nope_c",
+            "agent_practice_docs.embed.nope_i",
+        ]
+    )
