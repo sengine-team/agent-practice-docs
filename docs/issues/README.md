@@ -87,7 +87,7 @@ A source repair does not establish that an installed consumer loaded the new beh
   (`active` / **Open**, Medium) — broken `<a href>` links go unreported and encoded fragments fail.
 - [2026-11-24 — self-links produce no edge](2026-11-24-self-links-produce-no-edge.md)
   (`active` / **Open**, Low) — a broken same-document link is never reported.
-- [2026-10-12 — local-desktop agent-practice-docs setup](2026-10-12-local-desktop-agentic-docs-setup.md)
+- [2026-10-12 — local-desktop agent-practice-docs setup](2026-10-12-local-desktop-agent-practice-docs-setup.md)
   (`active` / **Open**, Medium) — Household ranked-search diagnosis, remaining consumer checks,
   and new-release rollout remain open. Fresh installed Claude plugin discovery and hybrid fixture
   retrieval passed. The duplicate standalone binding was removed after verification. The sibling-link

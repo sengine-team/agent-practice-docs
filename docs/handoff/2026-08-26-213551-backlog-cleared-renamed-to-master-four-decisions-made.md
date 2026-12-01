@@ -30,15 +30,15 @@ the containers that need them.
   plan-time byte offsets, no longer writes status to the Agent Index while
   leaving frontmatter stale, and no longer rewrites references to a document
   that is not moving. Link resolution no longer probes outside the repository
-  and no longer resolves a directory. `using-agentic-docs` gained the deferred tool
+  and no longer resolves a directory. `using-agent-practice-docs` gained the deferred tool
   discovery gate its accepted spec had specified with no implementation
-  anywhere, plus a real fallback when `AGENTIC-DOCS.md` is absent.
+  anywhere, plus a real fallback when `AGENT-PRACTICE-DOCS.md` is absent.
 - **Three defects in the shared daemon read path.** The metadata `source` check
   rejected a healthy daemon for every connect-only client; it now guards only
   `stop_daemon` and `kill_daemon`, which signal the recorded pid. Relaxing it
   exposed a second defect, so `daemon_status` no longer reaps or probes that pid
   in connect-only mode. An independent review found the same hazard on
-  `reap_recorded_daemon_if_any`, which `agentic_docs_status` calls on every health
+  `reap_recorded_daemon_if_any`, which `agent_practice_docs_status` calls on every health
   check; it is guarded too.
 - **Two fixes from 2026-08-08 finally landed.** The Codex SessionStart hook
   stamped a container-only absolute path into the artifact and failed on the
@@ -49,20 +49,20 @@ the containers that need them.
 - **Renamed `main` to `master`** through the GitHub rename API, so open PRs
   retarget and old URLs redirect. Nothing in the code or CI referenced a branch
   name; this was checked first. The `frontmatter_base` default of `"main"` in
-  `src/agentic_docs/config.py` and `src/agentic_docs/scaffold.py` is deliberately left
-  alone, because it is the default for repos agentic-docs scaffolds, not for this
-  one, which sets `HEAD` in its own `agentic-docs.toml`.
+  `src/agent_practice_docs/config.py` and `src/agent_practice_docs/scaffold.py` is deliberately left
+  alone, because it is the default for repos agent-practice-docs scaffolds, not for this
+  one, which sets `HEAD` in its own `agent-practice-docs.toml`.
 - **Six owner questions decided**, all recorded in
   `docs/context/intent-map.md` § Needs owner decision with rationale in
   `docs/context/decisions.md`. The archive deletion was merged. The decisions log
   is not legacy; supersession is what promotes a decision out of it.
-  `agentic-docs new decision` is wired and `issue` is not. The tool-surface
+  `agent-practice-docs new decision` is wired and `issue` is not. The tool-surface
   consolidation is revised, not accepted. Handoff timing shipped at reduced
   scope.
 - **`Literal` typing on nine MCP tool parameters.** It made the surface 687
   characters larger, not smaller, and that is recorded honestly in the spec. It
   bought tool selection plus three silent acceptances that now fail up front,
-  including `direction="bogus"` on `agentic_docs_neighbors`, which used to behave
+  including `direction="bogus"` on `agent_practice_docs_neighbors`, which used to behave
   like `"both"`.
 - **Repo cleaned.** All merged branches and worktrees are gone, along with two
   merged remote branches and a broken `.venv` that had been misleading agents.
@@ -86,7 +86,7 @@ the containers that need them.
   were retired with tombstones, and their pre-retirement content is in git
   history at `e7c79e4`. Drop it whenever.
 - **`docs/issues/TEMPLATE.md` carries no placeholder tokens**, which is the only
-  reason `agentic-docs new issue` is not wired.
+  reason `agent-practice-docs new issue` is not wired.
 
 ## Failed approaches / caveats
 
@@ -130,7 +130,7 @@ three that will surprise someone:
 - `master` at `9883745`, in sync with `origin/master`, working tree clean apart
   from the context-doc edits landing with this handoff.
 - Full serial suite green. Ruff, `ruff format`, and basedpyright all clean.
-- `agentic-docs check --strict` exits 0 with no dangling and no `field_conflict`.
+- `agent-practice-docs check --strict` exits 0 with no dangling and no `field_conflict`.
 - One worktree remains, `.worktrees/britons`, locked and externally managed.
   Leave it alone.
 
@@ -142,8 +142,8 @@ three that will surprise someone:
 - `docs/context/decisions.md`
 - `docs/decisions/2026-10-16-handoff-tool-family.md`
 - `docs/feature-requests/2026-07-03-context-aware-handoff-timing.md`
-- `src/agentic_docs/embed_daemon.py`
-- `src/agentic_docs/doc_retire.py`
+- `src/agent_practice_docs/embed_daemon.py`
+- `src/agent_practice_docs/doc_retire.py`
 
 ## Resume steps
 

@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from scripts.completion_gate import (
-    AgenticDocsInvocation,
+    AgentPracticeDocsInvocation,
     GateResult,
     agent_practice_docs_command_from_plugin,
     agent_practice_docs_commands,
@@ -316,7 +316,7 @@ def test_agent_practice_docs_command_uses_legacy_uv_run_project_shape(tmp_path: 
         )
     )
 
-    assert agent_practice_docs_command_from_plugin(plugin_root) == AgenticDocsInvocation(
+    assert agent_practice_docs_command_from_plugin(plugin_root) == AgentPracticeDocsInvocation(
         [
             "uv",
             "run",
@@ -351,7 +351,7 @@ def test_agent_practice_docs_command_uses_client_entry_point_shape(
         )
     )
 
-    assert agent_practice_docs_command_from_plugin(plugin_root) == AgenticDocsInvocation(
+    assert agent_practice_docs_command_from_plugin(plugin_root) == AgentPracticeDocsInvocation(
         ["/home/local-contributor/.local/bin/agent-practice-docs"], {}
     )
 
@@ -374,7 +374,7 @@ def test_agent_practice_docs_command_uses_local_entry_point_shape(tmp_path: Path
         )
     )
 
-    assert agent_practice_docs_command_from_plugin(plugin_root) == AgenticDocsInvocation(
+    assert agent_practice_docs_command_from_plugin(plugin_root) == AgentPracticeDocsInvocation(
         ["/workspaces/agent-practice-docs/.venv/bin/agent-practice-docs"], {}
     )
 
@@ -406,7 +406,7 @@ def test_agent_practice_docs_command_uses_repo_plugin_uvx_from(
         )
     )
 
-    assert agent_practice_docs_command_from_plugin(plugin_root) == AgenticDocsInvocation(
+    assert agent_practice_docs_command_from_plugin(plugin_root) == AgentPracticeDocsInvocation(
         [
             "uvx",
             "--from",
@@ -429,8 +429,8 @@ def test_agent_practice_docs_runner_falls_back_when_command_fails_without_stdout
 
     runner = agent_practice_docs_runner_from_commands(
         [
-            AgenticDocsInvocation(["uv", "run", "agent-practice-docs"], {}),
-            AgenticDocsInvocation(["agent-practice-docs"], {}),
+            AgentPracticeDocsInvocation(["uv", "run", "agent-practice-docs"], {}),
+            AgentPracticeDocsInvocation(["agent-practice-docs"], {}),
         ],
         run_command,
     )
@@ -452,8 +452,8 @@ def test_agent_practice_docs_runner_keeps_nonzero_json_result() -> None:
 
     runner = agent_practice_docs_runner_from_commands(
         [
-            AgenticDocsInvocation(["uv", "run", "agent-practice-docs"], {}),
-            AgenticDocsInvocation(["agent-practice-docs"], {}),
+            AgentPracticeDocsInvocation(["uv", "run", "agent-practice-docs"], {}),
+            AgentPracticeDocsInvocation(["agent-practice-docs"], {}),
         ],
         run_command,
     )
@@ -491,7 +491,7 @@ def test_agent_practice_docs_command_carries_manifest_env(tmp_path: Path) -> Non
         )
     )
 
-    assert agent_practice_docs_command_from_plugin(plugin_root) == AgenticDocsInvocation(
+    assert agent_practice_docs_command_from_plugin(plugin_root) == AgentPracticeDocsInvocation(
         ["/home/local-contributor/.local/bin/agent-practice-docs"],
         {
             "AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR": "/cache/shared-ai/embed-daemon",
@@ -539,7 +539,7 @@ def test_agent_practice_docs_command_skips_manifest_with_non_string_env(tmp_path
         )
     )
 
-    assert agent_practice_docs_command_from_plugin(plugin_root) == AgenticDocsInvocation(
+    assert agent_practice_docs_command_from_plugin(plugin_root) == AgentPracticeDocsInvocation(
         ["/home/local-contributor/.local/bin/agent-practice-docs"],
         {"AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID": "shared-gpu"},
     )
@@ -587,11 +587,11 @@ def test_agent_practice_docs_runner_passes_env_to_each_command() -> None:
 
     runner = agent_practice_docs_runner_from_commands(
         [
-            AgenticDocsInvocation(
+            AgentPracticeDocsInvocation(
                 ["uv", "run", "agent-practice-docs"],
                 {"AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID": "shared"},
             ),
-            AgenticDocsInvocation(
+            AgentPracticeDocsInvocation(
                 ["agent-practice-docs"], {"AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID": "shared"}
             ),
         ],
@@ -630,11 +630,11 @@ def test_agent_practice_docs_commands_give_the_path_fallback_the_manifest_env(
     )
 
     assert agent_practice_docs_commands(plugin_root) == [
-        AgenticDocsInvocation(
+        AgentPracticeDocsInvocation(
             ["/home/local-contributor/.local/bin/agent-practice-docs"],
             {"AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY": "1"},
         ),
-        AgenticDocsInvocation(
+        AgentPracticeDocsInvocation(
             ["agent-practice-docs"], {"AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY": "1"}
         ),
     ]

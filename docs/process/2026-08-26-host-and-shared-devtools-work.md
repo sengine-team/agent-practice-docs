@@ -16,13 +16,13 @@ Level: I1
 - **Level:** I1
 - **Last verified:** 2026-10-16
 - **Audience:** decision-record
-- **Read when:** you have finished an agentic-docs code change and are asking what
+- **Read when:** you have finished an agent-practice-docs code change and are asking what
   still blocks it from reaching the fleet, or you are looking for the open items
   that need host access, the shared-devtools repo, or an owner's call.
 - **Do not read when:** you need what the engine does today — read
   [docs/architecture/](../architecture/agent-practice-docs-engine.md) instead.
-- **Search terms:** host work, shared-devtools, fleet rollout, AGENTIC_DOCS_COMMIT,
-  agentic-docs-pins.sh, host bridge, uv cache lock, status tray, owner decision.
+- **Search terms:** host work, shared-devtools, fleet rollout, AGENT_PRACTICE_DOCS_COMMIT,
+  agent-practice-docs-pins.sh, host bridge, uv cache lock, status tray, owner decision.
 - **Relates to:** [current state](../context/current-state.md),
   [intent map](../context/intent-map.md).
 
@@ -33,7 +33,7 @@ are historical; they do not establish the current host state.
 
 ## Current status on 2026-10-16
 
-The [host audit](../issues/2026-10-12-local-desktop-agentic-docs-setup.md) verifies the native host
+The [host audit](../issues/2026-10-12-local-desktop-agent-practice-docs-setup.md) verifies the native host
 and CPU owner at 0.10.1, not a new rollout of current source. Final integration,
 immutable release publication and per-consumer acceptance remain open.
 
@@ -45,7 +45,7 @@ immutable release publication and per-consumer acceptance remain open.
 | Read-only bridge | Native context initialization, handoff retirement and archive pruning passed on invented data. Legacy consumer inventory, updater replacement and the original bridge defects remain open. See the [bridge report](../issues/2026-08-01-host-bridge-read-only-mount-breaks-mutating-tools.md). |
 | Writing-docs consumer | Located and verified: canonical and vendored communication-core SHA-256 both equal `3ef32b886ed7d0647fb2655831c52c1401db25dd5d4c6d769aaaeda7c8c7e2c7`. |
 | Decision-log convention | Both the log and per-decision records remain supported. Preserve historical text and dates; prefer governed per-decision records when both conventions are present. See [curation guidance](context-curation.md). |
-| Decision and issue scaffolding | Both are implemented in `src/agentic_docs/scaffold_doc.py`; the older question below is closed. |
+| Decision and issue scaffolding | Both are implemented in `src/agent_practice_docs/scaffold_doc.py`; the older question below is closed. |
 | MCP tool-family proposal | The [October 16 decision](../decisions/2026-10-16-handoff-tool-family.md) retains seven explicit handoff tools. No collapse or deprecation migration remains required. |
 | Handoff timing | The reduced policy shipped: guidance plus `handoff_reason` and `host`. The `context_state` field and `should-create` helper were dropped. See [handoff timing](../architecture/handoffs.md). |
 | Stash and worktrees | The stash is empty. Its inspected pre-0.9.3 drafts remain under local-only tag `archive/pre-v0.9.3-status-drafts-20261016`. Active benchmark, rollback, integration and externally managed worktrees remain preserved; do not reap them from an old inventory. |
@@ -79,9 +79,9 @@ GPU memory.
 
 The rollout needs four steps, in order:
 
-1. Publish the 0.9.5 base wheel to `/cache/shared-ai/agentic-docs-dist`.
-2. Bump `AGENTIC_DOCS_REF`, `AGENTIC_DOCS_COMMIT`, and `AGENTIC_DOCS_WHEEL_SHA256` in
-   `agentic-docs-pins.sh`.
+1. Publish the 0.9.5 base wheel to `/cache/shared-ai/agent-practice-docs-dist`.
+2. Bump `AGENT_PRACTICE_DOCS_REF`, `AGENT_PRACTICE_DOCS_COMMIT`, and `AGENT_PRACTICE_DOCS_WHEEL_SHA256` in
+   `agent-practice-docs-pins.sh`.
 3. Rerun `setup-plugins.sh` so containers rebuild their client plugins.
 4. Confirm on one client that the new wheel replaced 0.9.4, because the
    installer omits `--reinstall`.
@@ -107,7 +107,7 @@ running Claude or Codex session loads the plugin from, so running the suite
 inside a container stamped container-only paths into artifacts the host was
 reading.
 
-`AGENTIC_DOCS_DIST_DIR` now names the staging location. Any host that ran the suite
+`AGENT_PRACTICE_DOCS_DIST_DIR` now names the staging location. Any host that ran the suite
 against a live artifact should rebuild once to be sure of what it is loading.
 
 ## Three uv cache lock checks have never been run
@@ -146,11 +146,11 @@ lives in a separate repository.
 
 ## The host bridge mounts every repository read-only
 
-`agentic-docs-host-bridge` line 91 mounts the repo
+`agent-practice-docs-host-bridge` line 91 mounts the repo
 `type=bind,src=${repo},dst=${repo},readonly`, and line 93 mounts
-`${repo}/.agentic-docs` writable. So the index is writable and nothing else is.
+`${repo}/.agent-practice-docs` writable. So the index is writable and nothing else is.
 
-Every agentic-docs operation that writes inside a repository fails: `handoff retire`,
+Every agent-practice-docs operation that writes inside a repository fails: `handoff retire`,
 `handoff prune`, `cleanup`, and `doc-retirer apply`. The failure is a raw
 `OSError: [Errno 30]` naming a path the caller can write from their own shell,
 which reads like a filesystem fault rather than a sandbox boundary. The
@@ -162,7 +162,7 @@ The fix belongs in the bridge, not here.
 
 ## The writing-docs plugin's vendored pin could not be located
 
-agentic-docs is the canonical source for the writing standard. The `writing-docs`
+agent-practice-docs is the canonical source for the writing standard. The `writing-docs`
 plugin in `shared-devtools` is a pinned consumer: it falls back to a vendored
 `communication-standard.vendored.md` stamped with `standard_version` and
 `pin_sha256`, enforced by `tests/test_vendored_pin.py`.
@@ -192,7 +192,7 @@ None of these is blocked on work. Each is a call someone has to make.
    the per-decision `decision` kind in `docs/decisions/` now coexist, and the
    guidance no longer contradicts itself. It still does not say which one a new
    repo should reach for.
-3. **Should `agentic-docs new` scaffold `docs/decisions/`?** `agentic-docs new` handles
+3. **Should `agent-practice-docs new` scaffold `docs/decisions/`?** `agent-practice-docs new` handles
    `research`, `spec`, `plan` and `runbook`. `decision` and `issue` are
    first-class kinds with templates but no scaffolder.
 4. **The MCP tool-surface consolidation design is resolved.** The original
@@ -203,7 +203,7 @@ None of these is blocked on work. Each is a call someone has to make.
    No action dispatcher, skill rename or deprecation migration is required.
 5. **Context-aware handoff timing.** The feature request is `Proposed` with no
    spec or plan. It would teach agents that a commit alone does not require a
-   successor handoff, and adds a `agentic-docs handoff should-create` helper. Six
+   successor handoff, and adds a `agent-practice-docs handoff should-create` helper. Six
    acceptance criteria, none implemented.
 6. **The stash and the merged worktrees.** `stash@{0}` holds pre-0.9.3 status
    drafts and that work shipped. Three worktrees predate this session, are
@@ -216,7 +216,7 @@ None of these is blocked on work. Each is a call someone has to make.
 
 ## Evidence
 
-- Pins: `shared-devtools/shell/agentic-docs/agentic-docs-pins.sh` lines 4-8.
+- Pins: `shared-devtools/shell/agent-practice-docs/agent-practice-docs-pins.sh` lines 4-8.
 - Installed versions: `agentic-docs-mcp` 0.9.4 as a uv tool in this container;
   newest plugin cache entry `0.9.4+client.…6dd9e1d`.
 - uv cache lock: `docs/specs/2026-08-03-mcp-launch-without-uv-cache-lock.md`

@@ -1,6 +1,6 @@
 ---
 Status: active
-Owner: agentic-docs
+Owner: agent-practice-docs
 Created: 2026-10-16
 Last verified: 2026-10-16
 Kind: research
@@ -24,7 +24,7 @@ Level: C1
 
 Measure lexical and hybrid retrieval on this repository before testing model replacements. The first run shows that stale metadata changes target ordering substantially. Its draft labels cannot yet support a replacement decision.
 
-The paths in the current reports use the new project name. To reproduce these measurements or compare a file against a recorded checksum, use the [original reports, fixtures and runner](https://github.com/sengine-team/agentic-docs/tree/5115f3655f1967ff794d5ec4bcf763517746a8ed) with the frozen corpus commit below. From a full clone, extract the exact input bytes into an empty directory with the following commands.
+The paths in the current reports use the new project name. To reproduce these measurements or compare a file against a recorded checksum, use the [original reports, fixtures and runner](https://github.com/sengine-team/agent-practice-docs/tree/5115f3655f1967ff794d5ec4bcf763517746a8ed) with the frozen corpus commit below. From a full clone, extract the exact input bytes into an empty directory with the following commands.
 
 ```sh
 mkdir evidence-5115f36
@@ -39,7 +39,7 @@ Both modes used the same config and corpus. The lexical mode used SQLite FTS5. H
 
 The public comparison used `search_docs_with_report` and retained its lifecycle ordering. A separate control scored the same backend candidate limit of 30 before that presentation step. Replaying the public sort reproduced the saved top ten paths for all 40 queries in each mode. Both measured recall@1, recall@5, recall@10 and graded nDCG@10. The nDCG gain is `2^grade - 1`, discounted by `log2(rank + 1)`.
 
-Index databases were isolated from the live `.agentic-docs` database. The corpus, dataset and config were fingerprinted before and after evaluation. All 508 expected chunk identities matched stored metadata and vectors. The coverage audit used the engine's 16-character SHA-256 prefix. The live-index fingerprint was unchanged after the comparison.
+Index databases were isolated from the live `.agent-practice-docs` database. The corpus, dataset and config were fingerprinted before and after evaluation. All 508 expected chunk identities matched stored metadata and vectors. The coverage audit used the engine's 16-character SHA-256 prefix. The live-index fingerprint was unchanged after the comparison.
 
 The model owner was already resident. Build timing measures a fresh scratch index, including document encoding, rather than cold model startup. Latencies are single-run measurements on an active machine. The frozen corpus remains available in a detached worktree. Its commit, clean state, 37 paths and content hash match the measured corpus.
 
@@ -128,7 +128,7 @@ Keep these results as a provisional baseline. Review the labels and report lifec
 
 ### Follow-up label review
 
-An independent AI reviewer checked the 40 queries against the frozen corpus. The revised `tests/fixtures/agentic_docs_eval_queries.jsonl` adds 24 positive judgments across 22 queries, for 64 positive judgments overall. It has one grade-one, seven grade-two, and 56 grade-three judgments. Grade three means a direct substantive answer. Grade two means a significant partial answer. Grade one means relevant context or a pointer.
+An independent AI reviewer checked the 40 queries against the frozen corpus. The revised `tests/fixtures/agent_practice_docs_eval_queries.jsonl` adds 24 positive judgments across 22 queries, for 64 positive judgments overall. It has one grade-one, seven grade-two, and 56 grade-three judgments. Grade three means a direct substantive answer. Grade two means a significant partial answer. Grade one means relevant context or a pointer.
 
 The review also corrected query `dg013` to ask about untracked Markdown when `index_untracked` is false. The default includes unignored untracked files. The author checked every proposed addition against its cited frozen section. The author reduced four proposed grades because the text gave only part of an answer or described the older response contract. Focused recheck found no actionable findings. The 19 evaluation-runner tests passed with the revised dataset.
 
@@ -138,7 +138,7 @@ The revised dataset SHA-256 is `9b4c0be0d44a98f0b28de035e121fd6f05b4c7c109a67e6c
 
 1. Use the completed reviewed pooled baseline as the control. Retain its provisional scope and review further alternatives when evidence warrants them.
 2. Preserve the frozen corpus and retain both public-search and backend-control measurements for model comparisons.
-3. Reconcile the completed reranker and embedding trials into a measured decision, including the torch-free backend. Preserve the separate corpus reports, conversion failures and interface checks. A successful interface check alone does not establish corpus quality, controlled latency or Agentic Docs daemon integration.
+3. Reconcile the completed reranker and embedding trials into a measured decision, including the torch-free backend. Preserve the separate corpus reports, conversion failures and interface checks. A successful interface check alone does not establish corpus quality, controlled latency or Agent Practice Docs daemon integration.
 4. Record measured quality, added latency, memory, startup and installation costs. Coordinate accepted deployment changes through the release plan.
 
 The candidate interfaces and preprocessing must follow their primary model cards. The cards are [Qwen reranker](https://huggingface.co/Qwen/Qwen3-Reranker-0.6B), [BGE reranker](https://huggingface.co/BAAI/bge-reranker-v2-m3), [Qwen embedder](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B) and [EmbeddingGemma](https://huggingface.co/google/embeddinggemma-300m).

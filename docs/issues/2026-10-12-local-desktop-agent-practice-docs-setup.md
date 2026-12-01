@@ -7,7 +7,7 @@ Kind: issue
 Level: I1
 ---
 
-# Complete agentic-docs skill installation and investigate household search latency
+# Complete agent-practice-docs skill installation and investigate household search latency
 
 ## Agent Index
 
@@ -18,13 +18,13 @@ Level: I1
 - **Resolution:** Open
 - **Severity:** Medium — household search latency and remaining consumer checks unverified
 - **Affected version:** deployed 0.10.1; source metadata also declares 0.10.1, with unreleased changes
-- **Read when:** completing agentic-docs setup on local-desktop or planning household record separation
+- **Read when:** completing agent-practice-docs setup on local-desktop or planning household record separation
 - **Search terms:** local-desktop, context-curator, CPU daemon, container wrapper, household, cross-repository links
 - **Relates to:** [Context curation](../process/context-curation.md)
 
 ## Summary
 
-Agentic Docs's installed CLI and shared CPU embedding owner work with a synthetic fixture. Fresh Codex and Claude sessions discovered context-curator and used plugin-provided hybrid retrieval. Claude's duplicate standalone registration was removed after the verified plugin-only test. Household's reported dangling link points to an existing sibling document. Installed agentic-docs clamps its target to the household repository. Household ranked-search latency remains unexplained.
+the Agent Practice Docs project’s installed CLI and shared CPU embedding owner work with a synthetic fixture. Fresh Codex and Claude sessions discovered context-curator and used plugin-provided hybrid retrieval. Claude's duplicate standalone registration was removed after the verified plugin-only test. Household's reported dangling link points to an existing sibling document. Installed agent-practice-docs clamps its target to the household repository. Household ranked-search latency remains unexplained.
 
 The owner subsequently approved plugin installation and the CPU socket cutover. The CPU owner and host wrapper now use `shared-cpu`. Existing source edits remain intact. Household documents, records, vault notes and other services were untouched. The October 16 roadmap authorizes bounded governance-document inspection; household records remain untouched.
 
@@ -49,8 +49,8 @@ October 16 follow-up; other version and checkout claims are historical.
 | Runtime | Docker images `agentic-docs-client:0.10.1` and `agentic-docs-cpu:0.10.1`; interpreter/package under `/opt/agentic-docs` in images. Compose owns `agentic-docs-embeddings-cpu`. |
 | MCP registration | Installed plugin manifests invoke `/home/local-user/.local/bin/agentic-docs-mcp`. Codex standalone registration was removed after fresh verification. Claude user standalone registration in `~/.claude.json` was restored after expired login blocked fresh verification. |
 | Plugin source | Product `.codex-plugin/plugin.json`, `.claude-plugin/plugin.json`, `skills/context-curator/SKILL.md` and `docs/process/context-curation.md`. Root manifest uses semantic uvx at v0.10.0; do not register it blindly on this shared CPU machine. |
-| Plugin artifacts | Product `dist/claude-*` and `dist/codex-*` are generated packages. Host plugin caches under `~/.codex/plugins/cache` and `~/.claude/plugins/cache` are installed copies. The prepared agentic-docs plugin is now installed in both host caches. Before installation, no agentic-docs/context-curator skill was found there or in inspected host skill directories. |
-| Repo configuration | Each repo's `agentic-docs.toml`, AGENTIC-DOCS.md and authored context docs govern discovery and lifecycle. They are source configuration, not generated indexes. |
+| Plugin artifacts | Product `dist/claude-*` and `dist/codex-*` are generated packages. Host plugin caches under `~/.codex/plugins/cache` and `~/.claude/plugins/cache` are installed copies. The prepared agent-practice-docs plugin is now installed in both host caches. Before installation, no agent-practice-docs/context-curator skill was found there or in inspected host skill directories. |
+| Repo configuration | Each repo's `agentic-docs.toml`, AGENT-PRACTICE-DOCS.md and authored context docs govern discovery and lifecycle. They are source configuration, not generated indexes. |
 | Generated repo state | Each repo's `.agentic-docs/index.db`, session/baseline metadata and build-lock files. Household has `index.db.build-lock.sqlite` and its journal. Never delete the persistent lock while clients run. |
 | Shared semantic state | Docker volume `shared-ai-cache`: `/cache/shared-ai/agentic-docs-models` and `/cache/shared-ai/embed-daemon` inside containers. Volume inspection reports host backing path `/mnt/nocow/docker/volumes/shared-ai-cache/_data`; that backing directory was not traversed. |
 
@@ -74,23 +74,23 @@ The link at household `docs/superpowers/specs/2026-09-08-filing-the-onedrive-pap
 
 It correctly reaches `/mnt/work/projects/paper-reader/docs/superpowers/specs/2026-09-08-paper-reader-design.md`. The file exists and is tracked in paper-reader. Its last path commit is `6495a4a`. No record content was opened.
 
-Both checkout and deployed wheel `agentic-docs/indexer.py::_norm_join` clamp parent traversal at the repository root. The checker therefore looks for household `paper-reader/docs/...`, rather than the sibling target. A different count of `../` or an absolute filesystem path will not solve that resolver policy.
+Both checkout and deployed wheel `agent-practice-docs/indexer.py::_norm_join` clamp parent traversal at the repository root. The checker therefore looks for household `paper-reader/docs/...`, rather than the sibling target. A different count of `../` or an absolute filesystem path will not solve that resolver policy.
 
 Keep the valid link for now. The correct repair is explicit support for verified cross-repository document references, or an owner-approved external-reference representation that preserves navigation. Do not fabricate a local document, copy the design, or claim that the target moved. No link rewrite is prepared because no better supported representation was verified.
 
 ### Initial inventory found authoritative context-curator source without installation
 
-The skill exists with name `context-curator` in this product checkout. The process document identifies the same source. Household's `agentic-docs:context-curator` instruction names this plugin skill; it is not evidence of a renamed or obsolete workflow.
+The skill exists with name `context-curator` in this product checkout. The process document identifies the same source. Household's `agent-practice-docs:context-curator` instruction names this plugin skill; it is not evidence of a renamed or obsolete workflow.
 
-The Codex configuration registers the MCP executable separately from its agent-plugins marketplace. A working MCP registration does not install workflow skills. No agentic-docs entry was found in inspected Claude installed-plugin metadata. Other hosts and container skill inventories remain unverified.
+The Codex configuration registers the MCP executable separately from its agent-plugins marketplace. A working MCP registration does not install workflow skills. No agent-practice-docs entry was found in inspected Claude installed-plugin metadata. Other hosts and container skill inventories remain unverified.
 
-The product builder/installer should generate and install the complete agentic-docs plugin with a machine-compatible MCP binding. Source belongs in this repository; generated packages belong in `dist`; host copies belong in the host-managed plugin cache. Do not hand-author a replacement in `~/.agents/skills` or edit an installed cache as its source.
+The product builder/installer should generate and install the complete agent-practice-docs plugin with a machine-compatible MCP binding. Source belongs in this repository; generated packages belong in `dist`; host copies belong in the host-managed plugin cache. Do not hand-author a replacement in `~/.agents/skills` or edit an installed cache as its source.
 
 ### Documentation commands work without proving semantic search
 
 The household setup inventory reports reindex success with 165 nodes and 4,234 edges. It reports one dangling error, eleven orphan advisories and 153 stale warnings after its new plan. Those are inherited inventory results; household checks were not rerun here to avoid scanning sensitive records.
 
-This session's product `agentic-docs writing standard --scope doc --format json` succeeded. Product `agentic-docs check --strict --summary` exited zero with 33 stale warnings before this report. The check path uses lexical indexing; success does not establish semantic retrieval health.
+This session's product `agent-practice-docs writing standard --scope doc --format json` succeeded. Product `agent-practice-docs check --strict --summary` exited zero with 33 stale warnings before this report. The check path uses lexical indexing; success does not establish semantic retrieval health.
 
 ### Authorized synthetic retrieval and plugin preparation passed
 
@@ -110,9 +110,9 @@ Raw search envelopes, timings, MCP output, hook output, manifest hashes and inst
 
 ### Installation procedure and rollback boundary
 
-Use the prepared local packages rather than rerunning the stock installer. Its dry-run removes prior agentic-docs plugins and marketplaces before adding the new ones. It also builds through `uv run`. Neither step is necessary for these prepared packages.
+Use the prepared local packages rather than rerunning the stock installer. Its dry-run removes prior agent-practice-docs plugins and marketplaces before adding the new ones. It also builds through `uv run`. Neither step is necessary for these prepared packages.
 
-After owner approval, add each prepared marketplace and plugin. Verify installation and enabled state, then save the current standalone entry before testing the plugin alone. Temporarily remove the standalone entry and immediately open a fresh verification session. This prevents an existing standalone server from masking a failed plugin registration. Keep the entry removed only if the fresh session discovers the plugin's MCP tools and passes synthetic retrieval. Restore it immediately if verification fails or the session cannot be opened. Claude has a user-level standalone registration; no project-level agentic-docs entries were found in its inspected user configuration.
+After owner approval, add each prepared marketplace and plugin. Verify installation and enabled state, then save the current standalone entry before testing the plugin alone. Temporarily remove the standalone entry and immediately open a fresh verification session. This prevents an existing standalone server from masking a failed plugin registration. Keep the entry removed only if the fresh session discovers the plugin's MCP tools and passes synthetic retrieval. Restore it immediately if verification fails or the session cannot be opened. Claude has a user-level standalone registration; no project-level agent-practice-docs entries were found in its inspected user configuration.
 
 ```bash
 codex plugin marketplace add /mnt/work/projects/agentic-docs/dist/local-desktop-0.10.1/codex-local
@@ -128,21 +128,21 @@ claude plugin list
 claude mcp remove --scope user agentic-docs
 ```
 
-Recheck the live registrations before execution. Preserve any intervening changes. The planned mutations affect host plugin configuration and caches, plus only the standalone agentic-docs entries. Plugin installation itself needs no container rebuild, daemon restart, Python package installation or household index rebuild. The separately approved socket cutover is recorded below. Fresh sessions must verify skill discovery and the plugin-provided MCP tools; this current session cannot prove that discovery in advance.
+Recheck the live registrations before execution. Preserve any intervening changes. The planned mutations affect host plugin configuration and caches, plus only the standalone agent-practice-docs entries. Plugin installation itself needs no container rebuild, daemon restart, Python package installation or household index rebuild. The separately approved socket cutover is recorded below. Fresh sessions must verify skill discovery and the plugin-provided MCP tools; this current session cannot prove that discovery in advance.
 
-Targeted pre-install agentic-docs registration snapshots are saved in the evidence directory. Refresh them before the temporary removal. If fresh-session verification fails, restore the standalone entry immediately and stop that host's installation phase. Complete verification or restoration for one host before removing the other host's standalone entry. Rollback removes only newly installed agentic-docs plugins and marketplace entries, then restores the matching standalone entry using the saved command, arguments and scope. Do not restore entire agent configuration files over concurrent changes. Retain the prepared marketplace directories while they remain registered.
+Targeted pre-install agent-practice-docs registration snapshots are saved in the evidence directory. Refresh them before the temporary removal. If fresh-session verification fails, restore the standalone entry immediately and stop that host's installation phase. Complete verification or restoration for one host before removing the other host's standalone entry. Rollback removes only newly installed agent-practice-docs plugins and marketplace entries, then restores the matching standalone entry using the saved command, arguments and scope. Do not restore entire agent configuration files over concurrent changes. Retain the prepared marketplace directories while they remain registered.
 
 ### Approved installation and shared-cpu cutover completed
 
 Both prepared plugins are installed and enabled. Codex cache lives at `/home/local-user/.codex/plugins/cache/agentic-docs-local/agentic-docs/0.10.1+local.local-desktop-20261012`. Claude cache lives at `/home/local-user/.claude/plugins/cache/agentic-docs-local/agentic-docs/0.10.1-local.local-desktop-20261012`. Claude offline inspection lists nine skills, two hooks and one MCP server.
 
-A fresh Codex session discovered `agentic-docs:context-curator` from that cache and used the plugin MCP search tool. The synthetic result used backend `hybrid`, had no degraded reason, and ranked `docs/solar.md` first. Codex's standalone agentic-docs entry remains removed. Only the two verified agentic-docs completion hooks were individually trusted. A fresh Claude session reported an expired login before verification. Its standalone user registration was restored immediately. At that checkpoint, plugin and standalone registration coexisted pending verification. Authentication was not changed.
+A fresh Codex session discovered `agentic-docs:context-curator` from that cache and used the plugin MCP search tool. The synthetic result used backend `hybrid`, had no degraded reason, and ranked `docs/solar.md` first. Codex's standalone agent-practice-docs entry remains removed. Only the two verified agent-practice-docs completion hooks were individually trusted. A fresh Claude session reported an expired login before verification. Its standalone user registration was restored immediately. At that checkpoint, plugin and standalone registration coexisted pending verification. Authentication was not changed.
 
-The owner explicitly approved the socket cutover. The installed Compose file at `/mnt/tools/agentic-docs-cpu/compose.yaml` and host wrapper now select `shared-cpu` by default. Only `agentic-docs-embeddings-cpu` was recreated, with its existing 0.10.1 image, CPU limits and cached model. Offline model settings prevent downloads. The owner is healthy, has no GPU device requests and reports the same model revision `5617a9f61b028005a4858fdac845db406aefb181`. A bounded synthetic CLI request and the installed Codex manifest's MCP smoke test both passed hybrid retrieval after cutover. Refresh existing agentic-docs sessions to launch clients with the new endpoint.
+The owner explicitly approved the socket cutover. The installed Compose file at `/mnt/tools/agentic-docs-cpu/compose.yaml` and host wrapper now select `shared-cpu` by default. Only `agentic-docs-embeddings-cpu` was recreated, with its existing 0.10.1 image, CPU limits and cached model. Offline model settings prevent downloads. The owner is healthy, has no GPU device requests and reports the same model revision `5617a9f61b028005a4858fdac845db406aefb181`. A bounded synthetic CLI request and the installed Codex manifest's MCP smoke test both passed hybrid retrieval after cutover. Refresh existing agent-practice-docs sessions to launch clients with the new endpoint.
 
-Deployment source remains `/mnt/work/projects/shared-devtools/services/agentic-docs-cpu`. Its wrapper accepts `AGENTIC_DOCS_DEVICE=cpu` by default or `AGENTIC_DOCS_DEVICE=gpu` for the `shared-gpu` endpoint. The new `compose.gpu.yaml` is an optional owner override that requires a locally built CUDA-capable image. GPU images were not built and GPU services were not started. Mock routing tests and CPU/GPU Compose rendering passed; actual GPU retrieval remains unverified. Selecting GPU in the wrapper alone does not create an owner. Keep CPU active until a separate GPU deployment is authorized and tested.
+Deployment source remains `/mnt/work/projects/shared-devtools/services/agent-practice-docs-cpu`. Its wrapper accepts `AGENT_PRACTICE_DOCS_DEVICE=cpu` by default or `AGENT_PRACTICE_DOCS_DEVICE=gpu` for the `shared-gpu` endpoint. The new `compose.gpu.yaml` is an optional owner override that requires a locally built CUDA-capable image. GPU images were not built and GPU services were not started. Mock routing tests and CPU/GPU Compose rendering passed; actual GPU retrieval remains unverified. Selecting GPU in the wrapper alone does not create an owner. Keep CPU active until a separate GPU deployment is authorized and tested.
 
-Source changes are preserved alongside the pre-existing shared-devtools edits. Runtime backups, routing tests and post-cutover retrieval evidence live under `.agentic-docs/setup-2026-10-12/evidence/`. This cutover did not rebuild indexes, move records or change Obsidian integrations.
+Source changes are preserved alongside the pre-existing shared-devtools edits. Runtime backups, routing tests and post-cutover retrieval evidence live under `.agent-practice-docs/setup-2026-10-12/evidence/`. This cutover did not rebuild indexes, move records or change Obsidian integrations.
 
 ### Fresh-session host verification on 2026-10-16
 
@@ -245,7 +245,7 @@ coexistence, hook behavior, household latency, or the new source rollout.
 2. Deploy the accepted cross-repository reference behavior and verify actual client navigation before changing the household link.
 3. Diagnose the specific stalled ranked request before changing packages or service settings.
 
-The initial inventory below records the state before the authorized cutover. Old-machine assumptions also need selective correction. The active deployment is now `/mnt/tools`, projects are under `/mnt/work/projects`, and `shared-gpu` is only a compatibility socket ID. Compose labels still record `/mnt/workspace/tools/agentic-docs-cpu`. Product context describes earlier GPU and 0.9.x/0.10.0 rollout states; deployment metadata now records 0.10.1. Do not bulk-replace historical paths or mark historical release claims current.
+The initial inventory below records the state before the authorized cutover. Old-machine assumptions also need selective correction. The active deployment is now `/mnt/tools`, projects are under `/mnt/work/projects`, and `shared-gpu` is only a compatibility socket ID. Compose labels still record `/mnt/workspace/tools/agent-practice-docs-cpu`. Product context describes earlier GPU and 0.9.x/0.10.0 rollout states; deployment metadata now records 0.10.1. Do not bulk-replace historical paths or mark historical release claims current.
 
 ## Next steps
 

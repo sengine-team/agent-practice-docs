@@ -27,7 +27,7 @@ _YAML_ROW = re.compile(r"^(?P<key>[^:#\n][^:]*)\s*:\s*(?P<val>.*)$")
 _BULLET_START = re.compile(r"^[-*]\s")
 
 
-class _AgenticDocsMarkdownIt(MarkdownIt):
+class _AgentPracticeDocsMarkdownIt(MarkdownIt):
     @override
     def validateLink(self, url: str) -> bool:
         # This parser analyzes links; it never renders or opens them. Keep file
@@ -105,7 +105,7 @@ def _inline_links(token: Token, line: int | None) -> list[ParsedLink]:
 
 
 def parse_markdown(text: str) -> ParsedDoc:
-    md = _AgenticDocsMarkdownIt().use(front_matter_plugin)
+    md = _AgentPracticeDocsMarkdownIt().use(front_matter_plugin)
     tokens = md.parse(text)
     title: str | None = None
     links: list[ParsedLink] = []

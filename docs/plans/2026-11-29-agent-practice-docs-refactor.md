@@ -17,7 +17,7 @@ Level: I1
 - **Last verified:** 2026-11-30
 - **Audience:** how-to
 - **Read when:** changing a public name, splitting a charter or consolidating CLI and MCP behavior.
-- **Search terms:** Agentic Docs, distribution rename, compatibility, Sprawl, benchmarks, churn
+- **Search terms:** Agent Practice Docs, distribution rename, compatibility, Sprawl, benchmarks, churn
 - **Relates to:** [name decision](../decisions/2026-11-29-general-agentic-docs-name.md), [proposed charters](../decisions/2026-11-29-benchmark-charters.md), [engine map](../architecture/agent-practice-docs-engine.md).
 
 ## Goal
@@ -58,7 +58,7 @@ Not needed: the plan moves existing rules and packaging metadata.
 
 For the audit base commit `acded3c`, multiply each file’s six-month commit count from `git log --follow --since=6.months --format=%h -- FILE` by the sum of its over-limit entries in `sprawl measure --json` under `counts.functions`. The score omits functions below the configured limit.
 
-| File under src/agentic_docs | Commits | Complexity sum | Score |
+| File under src/agent_practice_docs | Commits | Complexity sum | Score |
 |---|---:|---:|---:|
 | cli.py | 65 | 70 | 4,550 |
 | embed_daemon.py | 30 | 132 | 3,960 |
@@ -136,15 +136,15 @@ external = []
 exceptions = []
 ```
 
-Add `retrieval-trials` and `runtime-trials` to the core charter’s existing consumers `agentic_docs.writing` and `scripts`. The slug parity check keeps the scripts-to-writing edge. Production-to-benchmark imports and imports between the three proposed groups are zero today and must remain zero. Removing these groups would again hide benchmark growth inside packaging work. Their separate budgets make that growth visible.
+Add `retrieval-trials` and `runtime-trials` to the core charter’s existing consumers `agent_practice_docs.writing` and `scripts`. The slug parity check keeps the scripts-to-writing edge. Production-to-benchmark imports and imports between the three proposed groups are zero today and must remain zero. Removing these groups would again hide benchmark growth inside packaging work. Their separate budgets make that growth visible.
 
-The static AST contains 4 release-script imports of distinct Agentic Docs files (3 core, 1 writing), 18 retrieval-trial pairs with core, and 3 runtime-trial pairs with core. The proposal keeps those counts at 3, 1, 18 and 3 respectively. Each tracked script matches exactly one proposed path group.
+The static AST contains 4 release-script imports of distinct Agent Practice Docs files (3 core, 1 writing), 18 retrieval-trial pairs with core, and 3 runtime-trial pairs with core. The proposal keeps those counts at 3, 1, 18 and 3 respectively. Each tracked script matches exactly one proposed path group.
 
 Before applying, run a scratch-charter measurement and verify all nine benchmark files have exactly one owner. Compare distinct importing-file/imported-file pairs with an AST inventory, including type-only imports. Inspect dynamic model loads and module-mode subprocess calls separately. Sprawl reports nine loose Python files in its baseline, so an empty measured edge table alone cannot prove independence. Generate rules from the approved charters, then compare full findings against the existing baseline before any update. Run `tests/test_model_trials.py`, `tests/test_original_rerank.py`, `tests/test_daemon_runtime_trial.py`, packaging and startup tests. Revert the charter commit if a shipped command, consumer rule or budget regresses.
 
 ### 3. Divide the core by state ownership
 
-Use the following boundaries to select incremental cuts. File names refer to existing modules under `src/agentic_docs/`. These are design targets. Cross-group imports, capability allowances and budgets for the full core still need measurement before a charter proposal.
+Use the following boundaries to select incremental cuts. File names refer to existing modules under `src/agent_practice_docs/`. These are design targets. Cross-group imports, capability allowances and budgets for the full core still need measurement before a charter proposal.
 
 | Target owner | Existing files and callers | Allowed direction and proof before extraction |
 |---|---|---|
@@ -189,7 +189,7 @@ records the earlier migration design and its release checks.
 
 ### 5. Route documentation by reader and verify adoption
 
-Give people one quick start and a linked manual. Give agents a short root AGENTS.md pointing to those same maintained instructions, the project gate and AGENT-PRACTICE-DOCS.md. The audit counted 40 stale documents. Review each against current code and release evidence. The 91-file Markdown inventory and delegated cleanup dry run proposed zero operations. Keep Sprawl’s inventory read-only and let Agentic Docs own graph-aware cleanup. The staged November roadmap tracks release acceptance and documentation work separately.
+Give people one quick start and a linked manual. Give agents a short root AGENTS.md pointing to those same maintained instructions, the project gate and AGENT-PRACTICE-DOCS.md. The audit counted 40 stale documents. Review each against current code and release evidence. The 91-file Markdown inventory and delegated cleanup dry run proposed zero operations. Keep Sprawl’s inventory read-only and let Agent Practice Docs own graph-aware cleanup. The staged November roadmap tracks release acceptance and documentation work separately.
 
 ## First-slice evidence
 
@@ -218,7 +218,7 @@ The [README](../../README.md) now gives a tested quick start and links to the
 [user manual](../user-manual.md). [AGENTS.md](../../AGENTS.md) points agents to those same
 instructions and the project checks. Sprawl cleared the missing agent file finding.
 
-The distribution rename passed a local artifact proof. A scratch build used `agentic-docs 0.13.0.dev0`,
+The distribution rename passed a local artifact proof. A scratch build used `agent-practice-docs 0.13.0.dev0`,
 resolved its locked semantic dependencies, and retained both executable names. Both that wheel
 and the digest-verified published 0.12.0 wheel passed MCP startup in separate environments.
 The renamed wheel also returned a hybrid search result through the existing CPU service.
@@ -241,14 +241,14 @@ Sprawl's full observe run found 28 failures and 29 warnings, up from 15 and 20
 at `24b987c`. Four native import contracts passed. The new charter exposes 14
 existing edge identities and four boundary measurements. The moved batching
 function still has cyclomatic complexity 17 against a limit of 15. The baseline
-stays intact. Agentic Docs's strict check reports 41 stale-document warnings.
+stays intact. the Agent Practice Docs project’s strict check reports 41 stale-document warnings.
 
 For the release, publish and verify a stable artifact before switching the source
 ref, wheel digest, distribution, and environment constraints together. Verify the
 repository rename and old refs, then exercise staged activation and rollback on
 the real consumers. The Shared Devtools bootstrap suite still stops on an older
-plugin-list mismatch. The focused Agentic Docs bootstrap cases pass.
+plugin-list mismatch. The focused Agent Practice Docs bootstrap cases pass.
 
 ## Verification and rollback
 
-Review each code extraction, charter change, and managed rename as a separate commit. Run project lint, type checks, targeted tests, Agentic Docs reindex and strict check, and Sprawl plan lint, ADR lint and full check with baseline updates disabled. Compare new findings against the original worktree and report unavailable tools. Stop a release when an old pin, socket, private memory scope, visible-path write, or registry lookup fails. Restore the previous managed environment, rerun its smoke probes and record the failing consumer before retrying.
+Review each code extraction, charter change, and managed rename as a separate commit. Run project lint, type checks, targeted tests, Agent Practice Docs reindex and strict check, and Sprawl plan lint, ADR lint and full check with baseline updates disabled. Compare new findings against the original worktree and report unavailable tools. Stop a release when an old pin, socket, private memory scope, visible-path write, or registry lookup fails. Restore the previous managed environment, rerun its smoke probes and record the failing consumer before retrying.

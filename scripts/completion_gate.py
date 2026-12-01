@@ -21,7 +21,7 @@ _PLUGIN_MANIFESTS = (
 )
 
 
-class AgenticDocsInvocation(NamedTuple):
+class AgentPracticeDocsInvocation(NamedTuple):
     """One way to run the agent-practice-docs CLI: argv plus the env the manifest pins on it.
 
     The MCP manifest carries the shared-daemon settings (socket dir, socket id,
@@ -111,7 +111,9 @@ def _agent_practice_docs_cli_command(command: str, args: list[str]) -> list[str]
     return None
 
 
-def agent_practice_docs_command_from_plugin(plugin_root: Path) -> AgenticDocsInvocation | None:
+def agent_practice_docs_command_from_plugin(
+    plugin_root: Path,
+) -> AgentPracticeDocsInvocation | None:
     """Derive the CLI invocation from the manifest's agent-practice-docs MCP server entry.
 
     A manifest whose ``env`` block is present but is not a string-to-string mapping is
@@ -146,7 +148,7 @@ def agent_practice_docs_command_from_plugin(plugin_root: Path) -> AgenticDocsInv
             continue
         cli_command = _agent_practice_docs_cli_command(command, args)
         if cli_command is not None:
-            return AgenticDocsInvocation(cli_command, env)
+            return AgentPracticeDocsInvocation(cli_command, env)
     return None
 
 
@@ -230,19 +232,19 @@ def _plugin_root() -> Path:
     return Path(__file__).resolve().parents[1]
 
 
-def agent_practice_docs_commands(plugin_root: Path) -> list[AgenticDocsInvocation]:
+def agent_practice_docs_commands(plugin_root: Path) -> list[AgentPracticeDocsInvocation]:
     """The manifest-pinned invocation first, then a bare ``agent-practice-docs`` on PATH.
 
     The fallback reuses the manifest env, because the env selects which daemon to talk
     to, not which binary to run.
     """
-    commands: list[AgenticDocsInvocation] = []
+    commands: list[AgentPracticeDocsInvocation] = []
     env: dict[str, str] = {}
     plugin_invocation = agent_practice_docs_command_from_plugin(plugin_root)
     if plugin_invocation is not None:
         commands.append(plugin_invocation)
         env = plugin_invocation.env
-    commands.append(AgenticDocsInvocation([_CLI_COMMAND], env))
+    commands.append(AgentPracticeDocsInvocation([_CLI_COMMAND], env))
     return commands
 
 
@@ -253,7 +255,7 @@ def run_agent_practice_docs_command(argv: list[str], env: Mapping[str, str]) -> 
 
 
 def agent_practice_docs_runner_from_commands(
-    commands: Sequence[AgenticDocsInvocation],
+    commands: Sequence[AgentPracticeDocsInvocation],
     run_command: CommandRunner = run_agent_practice_docs_command,
 ) -> Runner:
     def run(args: list[str]) -> tuple[int, str]:

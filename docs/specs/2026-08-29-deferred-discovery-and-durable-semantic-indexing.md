@@ -26,25 +26,25 @@ Disposition: Core implementation released in 0.10.0; original acceptance work re
 
 ## Problem
 
-Two defects make agentic-docs retrieval unreliable in a way agents cannot see. Both are reported
+Two defects make agent-practice-docs retrieval unreliable in a way agents cannot see. Both are reported
 together in
 [the 2026-08-29 issue](../issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md).
 
-The discovery gate names a tool that some hosts do not have. `skills/using-agentic-docs/SKILL.md:33`
+The discovery gate names a tool that some hosts do not have. `skills/using-agent-practice-docs/SKILL.md:33`
 tells a Codex agent to run `tool_search`. The Codex host in the report exposes no such tool. Its
-deferred catalog is the `ALL_TOOLS` array inside the execution wrapper, which held all 28 agentic-docs
+deferred catalog is the `ALL_TOOLS` array inside the execution wrapper, which held all 28 agent-practice-docs
 tools. An agent that follows the instruction literally concludes MCP is unavailable and drops to the
 CLI, which is exactly what the gate exists to prevent.
 
 The embedding path abandons work the daemon is still doing. A single request is bounded by
-`CLIENT_REQUEST_TIMEOUT_SEC = 30.0` (`src/agentic_docs/embed_daemon.py:38`). Inside that same request,
+`CLIENT_REQUEST_TIMEOUT_SEC = 30.0` (`src/agent_practice_docs/embed_daemon.py:38`). Inside that same request,
 though, the daemon's handler takes `_model_lock` and waits up to `EMBED_LOADER_WAIT_SEC = 300.0`
 (line 43). Any request that waits on the model loader, or behind another container's batch on the
 shared socket, is abandoned by the client while the server keeps working. The client reports
 `embedding daemon is not responding: timed out`.
 
 The write path turns that timeout into lasting damage. `hybrid._index_locked` collects every missing
-chunk in the repository into one list and embeds it in a single call at `src/agentic_docs/hybrid.py:219`.
+chunk in the repository into one list and embeds it in a single call at `src/agent_practice_docs/hybrid.py:219`.
 Nothing is written unless that one call returns, and both of its branches work this way.
 
 `_needs_rebuild_vec` returns true whenever `vec_meta` is empty (`hybrid.py:130`), so a fresh worktree
@@ -53,19 +53,19 @@ state: 632 nodes, 3,369 edges, zero vectors, and every retry repeating the same 
 
 The incremental branch is worse than that. It deletes each changed document's vectors at
 `hybrid.py:251` and `hybrid.py:252` before it has replacements, and inserts only when the embed
-returned vectors (`hybrid.py:276`). With `AGENTIC_DOCS_SEMANTIC_MODE` unset, which is the default,
+returned vectors (`hybrid.py:276`). With `AGENT_PRACTICE_DOCS_SEMANTIC_MODE` unset, which is the default,
 `daemon_mode_forced()` is false, the failure is swallowed, and those deletes run with nothing to put
 back.
 
-Nothing reports any of this. `agentic_docs_search` returns rows with no backend label, so a
+Nothing reports any of this. `agent_practice_docs_search` returns rows with no backend label, so a
 hybrid-configured repository serving BM25-only results looks healthy.
-`agentic_docs_semantic_daemon_ensure` reports a resident model and says nothing about whether an
+`agent_practice_docs_semantic_daemon_ensure` reports a resident model and says nothing about whether an
 embedding would succeed. And `status` derives `embeddings_available` from the vector count on disk
-(`src/agentic_docs/db_health.py:36`), so it cannot separate "never built" from "build failed".
+(`src/agent_practice_docs/db_health.py:36`), so it cannot separate "never built" from "build failed".
 
 ## Goals
 
-- G1: A Codex agent following `using-agentic-docs` finds deferred agentic-docs tools on a host that has no
+- G1: A Codex agent following `using-agent-practice-docs` finds deferred agent-practice-docs tools on a host that has no
   `tool_search` tool. The gate describes what to look for, not which single tool to call.
 - G2: A client never abandons an embedding request that the daemon is still serving within its own
   wait budget.
@@ -74,7 +74,7 @@ embedding would succeed. And `status` derives `embeddings_available` from the ve
   the incremental path, so a retry embeds only what is still missing.
 - G5: Every search response states which backend served it and why it degraded, including a response
   with no results, on both the MCP tool and the CLI's `--json`.
-- G6: `agentic_docs_semantic_daemon_ensure` and `agentic-docs embed-daemon up` prove an embedding works, or
+- G6: `agent_practice_docs_semantic_daemon_ensure` and `agent-practice-docs embed-daemon up` prove an embedding works, or
   report that it does not.
 - G7: `status` distinguishes configuration, daemon readiness, vector coverage, and the last semantic
   failure, with the same fields on both surfaces wherever a field is meaningful on both.
@@ -95,18 +95,18 @@ embedding would succeed. And `status` derives `embeddings_available` from the ve
 
 ### Discovery describes a capability and keeps its pinned wording
 
-Rewrite step 2 of the ordered gate in `skills/using-agentic-docs/SKILL.md` so it tells the agent what to
+Rewrite step 2 of the ordered gate in `skills/using-agent-practice-docs/SKILL.md` so it tells the agent what to
 look for rather than which tool to call. The gate keeps its order, its conclusion, and the exact
 phrases the two tests pin.
 
 The replacement instruction states four things:
 
 1. The host's deferred catalog is whatever enumeration of tool names and schemas the host exposes.
-   The agent searches it for names containing `agentic-docs`.
+   The agent searches it for names containing `agent-practice-docs`.
 2. The known mechanisms are named as instances, not as the definition. On Claude, that mechanism is
    the `ToolSearch` tool. On Codex builds that have one, it is the `tool_search` tool. Otherwise it
    is the `ALL_TOOLS` array inside the Codex execution wrapper, filtered for names beginning
-   `mcp__agentic_docs__`.
+   `mcp__agent_practice_docs__`.
 3. A host that exposes no such enumeration means discovery is unavailable, not that the server is
    down. Step 4's CLI fallback then applies and must say which state caused it.
 4. A discovered tool that then fails to call is an MCP failure to diagnose. This sentence already
@@ -142,7 +142,7 @@ busy response and retries instead of holding a socket open through the reload.
 ### The busy flag needs a new client return contract and a protocol bump
 
 `_request_once` cannot carry a busy response today. It returns `response.get("result")` only when
-`ok is True` and collapses every other reply to bare `None` (`src/agentic_docs/embed_daemon.py:1804`),
+`ok is True` and collapses every other reply to bare `None` (`src/agent_practice_docs/embed_daemon.py:1804`),
 discarding the daemon's own error text. `tests/test_embed_daemon.py` pins that behavior. Without
 changing it, the busy flag never reaches a caller and the whole retry mechanism is inert.
 
@@ -168,7 +168,7 @@ overall deadline:
   `EMBED_REQUEST_BASE_SEC + bytes / EMBED_REQUEST_BYTES_PER_SEC`, clamped to
   `[EMBED_REQUEST_MIN_SEC, EMBED_REQUEST_MAX_SEC]`. Defaults are chosen so a full
   `MAX_REQUEST_BYTES` frame gets minutes rather than 30 seconds.
-  `AGENTIC_DOCS_EMBED_REQUEST_MAX_SEC` overrides the ceiling.
+  `AGENT_PRACTICE_DOCS_EMBED_REQUEST_MAX_SEC` overrides the ceiling.
 - A busy response is not a failure. The document and query paths retry the same frame after
   `retry_after_sec`, with exponential backoff and random jitter, until an overall deadline
   `EMBED_REQUEST_DEADLINE_SEC` (default 600, overridable) elapses. Only then does the caller see
@@ -241,9 +241,9 @@ Every search response gains a retrieval report with two fields: `backend` and `d
 `degraded_reason` is a string, or `null` when nothing degraded.
 
 The report is returned by the search call itself, not read from `embed.last_serving_fallback()`
-afterwards. That global is one process-wide variable (`src/agentic_docs/embed.py:283`) shared by every
+afterwards. That global is one process-wide variable (`src/agent_practice_docs/embed.py:283`) shared by every
 repository's backend through `LazyTools`, and `Tools.status` already reads it before taking
-`Tools._lock` (`src/agentic_docs/server.py:334`, `server.py:345`). A concurrent search on any repository
+`Tools._lock` (`src/agent_practice_docs/server.py:334`, `server.py:345`). A concurrent search on any repository
 can overwrite it mid-read, which would attribute one query's degradation to another.
 
 `HybridBackend`'s own lock serializes only that one instance and does not protect the global. So the
@@ -265,16 +265,16 @@ The response becomes an envelope on both surfaces:
 This is a deliberate breaking change to the search result shape, chosen over adding the fields to
 every row. Per-row fields cannot label a response with no rows. A degraded hybrid search that finds
 nothing is the case an agent is most likely to misread as "no such document exists". Both
-surfaces build through `build_search_rows`, so MCP and `agentic-docs search --json` stay identical by
+surfaces build through `build_search_rows`, so MCP and `agent-practice-docs search --json` stay identical by
 construction.
 
 The pinned row-shape constants `_SNIPPET_ROW_KEYS` and `_COMPACT_ROW_KEYS` in `tests/test_server.py:573`
-and `:588` are updated with the change. The `--json` wording in `src/agentic_docs/cli.py:392` and in
+and `:588` are updated with the change. The `--json` wording in `src/agent_practice_docs/cli.py:392` and in
 `docs/architecture/mcp-cli-parity.md` changes from "the same rows" to "the same envelope".
 
 ### Readiness is proved by an embedding, not by residency
 
-`agentic_docs_semantic_daemon_ensure` and `agentic-docs embed-daemon up` gain a probe step. After the daemon
+`agent_practice_docs_semantic_daemon_ensure` and `agent-practice-docs embed-daemon up` gain a probe step. After the daemon
 reaches `ready`, both send one `embed_query` for a short fixed string and add to their existing
 payload:
 
@@ -296,19 +296,19 @@ The MCP `status` payload gains `last_query_backend`: the backend that served the
 in this process, or `null` when none has run. It is sourced from the same per-call report, stored on
 the `Tools` instance under `Tools._lock`, not from the process-global.
 
-The CLI does not get `last_query_backend`. Each `agentic-docs status` invocation is a fresh process with
+The CLI does not get `last_query_backend`. Each `agent-practice-docs status` invocation is a fresh process with
 no prior search, so the field would always be `null`. Reporting it would be parity in shape and
 nonsense in substance. This is a stated exemption of the same kind the parity document already
-records for `agentic-docs warm`.
+records for `agent-practice-docs warm`.
 
-The CLI's `backend` field stays `"lexical"` and gains a docstring saying why. `agentic-docs status`
-deliberately builds the index with `semantic=False` for speed (`src/agentic_docs/cli.py:525`). The field
+The CLI's `backend` field stays `"lexical"` and gains a docstring saying why. `agent-practice-docs status`
+deliberately builds the index with `semantic=False` for speed (`src/agent_practice_docs/cli.py:525`). The field
 reports the backend that this status process bound, and never describes how searches are served.
 Configured intent is already reported separately by `semantic_search_backend`.
 
-What the CLI does gain is the real vector health it currently fabricates. `src/agentic_docs/cli.py:546`
+What the CLI does gain is the real vector health it currently fabricates. `src/agent_practice_docs/cli.py:546`
 hardcodes `embeddings_available: False` and omits `vector_count`, `model_id` and `revision`.
-`read_semantic_index_health` reads plain sqlite tables, and `agentic_docs.embed` imports no torch at
+`read_semantic_index_health` reads plain sqlite tables, and `agent_practice_docs.embed` imports no torch at
 module level, so the CLI can call it without breaking the lexical-speed invariant the comment at
 `cli.py:535` protects. Those four fields become the same values the MCP tool reports.
 
@@ -338,7 +338,7 @@ A failed probe is reported, never raised. `ensure` and `up` keep returning their
 The regressions that would have caught this issue come first. Each of the first three fails on
 today's code.
 
-- A hybrid index with existing vectors, an embed that fails, and `AGENTIC_DOCS_SEMANTIC_MODE` unset:
+- A hybrid index with existing vectors, an embed that fails, and `AGENT_PRACTICE_DOCS_SEMANTIC_MODE` unset:
   every previously stored vector for the edited documents is still present afterwards.
 - A fresh repository whose corpus exceeds one request, with the embed failing at group three: groups
   one and two are committed, and `vec_meta` names the current model. A second build then embeds only
@@ -356,7 +356,7 @@ today's code.
   `CLIENT_REQUEST_TIMEOUT_SEC`, asserted on the computed value rather than by timing.
 - `PROTOCOL_VERSION` is `"4"` and the derived socket path differs from the `"3"` path.
 - The search envelope carries `retrieval.backend` and `retrieval.degraded_reason` in all three views,
-  including for a query with no results, and the MCP tool and `agentic-docs search --json` return
+  including for a query with no results, and the MCP tool and `agent-practice-docs search --json` return
   byte-identical envelopes. `_SNIPPET_ROW_KEYS` and `_COMPACT_ROW_KEYS` are updated in the same
   change.
 - Both silent BM25 paths report a reason: embeddings unavailable, and vector search matched nothing.

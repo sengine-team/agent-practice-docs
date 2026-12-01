@@ -1,6 +1,6 @@
 ---
 Status: active
-Owner: agentic-docs
+Owner: agent-practice-docs
 Created: 2026-11-07
 Last verified: 2026-11-07
 Kind: research
@@ -54,7 +54,7 @@ Both CLI and MCP context-init consume the scaffold mapping. Existing tests expli
 
 ### Source-data committed an exact template match
 
-Source-data foundation commit `1669968` contains the exact generated CODEX stub, including its heading, generator attribution, and AGENTIC-DOCS.md delegation sentence. That establishes template identity, not which executable or agent wrote it.
+Source-data foundation commit `1669968` contains the exact generated CODEX stub, including its heading, generator attribution, and AGENT-PRACTICE-DOCS.md delegation sentence. That establishes template identity, not which executable or agent wrote it.
 
 The separately handled cleanup is committed as `ec4edd3`. On November 7, CODEX.md was absent, AGENTS.md was a regular file, and CLAUDE.md was a relative symlink to AGENTS.md. This session made no changes there.
 
@@ -62,7 +62,7 @@ The separately handled cleanup is committed as `ec4edd3`. On November 7, CODEX.m
 
 The installed repo-setup `agents-md` skill defines AGENTS.md as canonical. Agent-specific sections belong there; CLAUDE.md points to it through a relative symlink. Its `ensure_pointer` implementation accepts `AGENTS.md` and `./AGENTS.md`. It preserves foreign symlinks and proposes merging richer files rather than overwriting them.
 
-This convention belongs to repo-setup. Agentic Docs management alone does not prove that every repository adopted it. Legacy delegation files remain valid retrieval fallbacks; diagnosing them must not erase their content.
+This convention belongs to repo-setup. Agent Practice Docs management alone does not prove that every repository adopted it. Legacy delegation files remain valid retrieval fallbacks; diagnosing them must not erase their content.
 
 ### Seven other roots contain exact generated CODEX stubs
 
@@ -78,22 +78,22 @@ The snapshot found exact matches in these repositories under `/mnt/work/projects
 
 These are owner-review candidates. An exact match proves the file contains only the known bootstrap text. It does not prove that removal preserves every local dependency or that AGENTS.md already carries the delegation sentence.
 
-Other CODEX files differ from the template. Review their content before any consolidation. The snapshot also records missing AGENTS files and separate CLAUDE files. A separate CLAUDE file alone does not establish a convention violation. Agentic Docs's own checkout lacks both root AGENTS.md and CLAUDE.md; this fix reports that condition without authoring repository guidance.
+Other CODEX files differ from the template. Review their content before any consolidation. The snapshot also records missing AGENTS files and separate CLAUDE files. A separate CLAUDE file alone does not establish a convention violation. the Agent Practice Docs project’s own checkout lacks both root AGENTS.md and CLAUDE.md; this fix reports that condition without authoring repository guidance.
 
 Nine audited roots lacked AGENTS.md. They need an owner decision about canonical guidance, rather than an automatic rewrite. Under `/mnt/work/projects`, these are `.jellyfin-red-primary-20261018`, `agentic-docs-mcp`, `host-python-tools`, `immich-config`, `jellyfin-config`, `outlook-cli`, `standardebooks-corpus`, `standardebooks-corpus-docs-20261018`, and `yazi-config`. Some are worktrees or copies; the count describes audited roots, not nine independent projects.
 
 ## Conclusions
 
-The root cause is a mismatch between agentic-docs's still-current scaffolding and repo-setup's canonical agent-file convention. The fix must change generation and add advisory diagnostics. It must preserve existing files and distinguish exact legacy stubs from custom guidance.
+The root cause is a mismatch between agent-practice-docs's still-current scaffolding and repo-setup's canonical agent-file convention. The fix must change generation and add advisory diagnostics. It must preserve existing files and distinguish exact legacy stubs from custom guidance.
 
-The focused change makes new CLI and MCP bootstraps create AGENTS.md, AGENTIC-DOCS.md, agentic-docs.toml, and a relative CLAUDE.md symlink. It preserves existing files and symlinks, including broken symlinks. It no longer creates CODEX.md.
+The focused change makes new CLI and MCP bootstraps create AGENTS.md, AGENT-PRACTICE-DOCS.md, agent-practice-docs.toml, and a relative CLAUDE.md symlink. It preserves existing files and symlinks, including broken symlinks. It no longer creates CODEX.md.
 
 The new `agent_structure` check examines managed roots even when agent files are excluded from the document index. Missing or unusable AGENTS.md produces an advisory. CLAUDE.md structure checks require evidence of the canonical convention or an exact legacy template. Custom CODEX guidance under that convention receives manual-review wording. None of these advisories authorizes deletion or blocks strict checks.
 
 Run the focused diagnostic with:
 
 ```sh
-agentic-docs check --repo /path/to/repo --types agent_structure --json
+agent-practice-docs check --repo /path/to/repo --types agent_structure --json
 ```
 
 ## Next steps
@@ -106,4 +106,4 @@ Review the focused source and tests on branch `fix/agent-structure`. Review the 
 - That a custom per-agent file is invalid or safe to remove.
 - That every separate CLAUDE.md violates an adopted repository convention.
 - Complete coverage of project worktrees, deeper directories, or other machines.
-- Deployment of the source fix to the running agentic-docs service.
+- Deployment of the source fix to the running agent-practice-docs service.

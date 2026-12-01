@@ -17,8 +17,8 @@ Level: I1
 - **Last verified:** 2026-10-16
 - **Audience:** how-to
 - **Read when:** 0.10.0 is misbehaving in the fleet and you need to go back to 0.9.6, or you are deciding whether rolling back is safe with a mixed-version fleet
-- **Search terms:** rollback, revert release, PROTOCOL_VERSION 4, socket cutover, search envelope, mixed fleet, agentic-docs-pins.sh, resident VRAM
-- **Relates to:** [rolling a release into the fleet](2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md); [the release spec](../specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md); [retrieval & semantic stack](../architecture/retrieval-semantic.md); [MCP / CLI parity](../architecture/mcp-cli-parity.md)
+- **Search terms:** rollback, revert release, PROTOCOL_VERSION 4, socket cutover, search envelope, mixed fleet, agent-practice-docs-pins.sh, resident VRAM
+- **Relates to:** [rolling a release into the fleet](2026-08-30-rolling-an-agent-practice-docs-release-into-the-fleet.md); [the release spec](../specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md); [retrieval & semantic stack](../architecture/retrieval-semantic.md); [MCP / CLI parity](../architecture/mcp-cli-parity.md)
 
 ## Trigger
 
@@ -31,7 +31,7 @@ source-checkout clients; native installations require a separate tested rollback
 
 Use it when 0.10.0 is installed somewhere in the fleet and either breaking change causes trouble:
 
-- A consumer of `agentic_docs_search` or `agentic-docs search --json` breaks because the result is now
+- A consumer of `agent_practice_docs_search` or `agent-practice-docs search --json` breaks because the result is now
   `{"retrieval": ..., "results": [...]}` rather than a flat list of rows.
 - The embedding daemon misbehaves in a way traced to the busy reply, the scaled request budgets, or
   `PROTOCOL_VERSION = "4"`.
@@ -65,7 +65,7 @@ That is the release working: it is reporting a degradation that 0.9.6 hid.
    host rollback. The native installer restores a failed activation, but it exposes no
    general rollback command. Test a separate native rollback before a native release.
 
-3. Before stopping a protocol-4 owner, use the [rollout last-client check](2026-08-30-rolling-a-agentic-docs-release-into-the-fleet.md#when-the-release-changes-protocol_version)
+3. Before stopping a protocol-4 owner, use the [rollout last-client check](2026-08-30-rolling-an-agent-practice-docs-release-into-the-fleet.md#when-the-release-changes-protocol_version)
    to prove no remaining consumer needs it. Keep the owner available during a mixed-version
    rollout while any client still uses it.
 
@@ -113,7 +113,7 @@ Expect a bare JSON list on 0.9.6, and an object with `retrieval` and `results` o
 
 ## Rollback
 
-A container running agentic-docs from a checkout uses its checked-out ref and files. Moving
+A container running agent-practice-docs from a checkout uses its checked-out ref and files. Moving
 the pin does not move that checkout or reload a process. Observed 2026-08-30, before
 any pin bump: the shared container had already followed
 `master` onto the `"4"` socket with a resident model, while every wheel-installed client stayed on

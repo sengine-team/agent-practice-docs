@@ -72,9 +72,9 @@ An in-process model call may not stop immediately when its caller cancels. Keep 
 ## Task 1 — Bound search without blocking MCP
 
 **Files:**
-- Modify: `src/agentic_docs/server.py` and the deadline boundaries it calls in the embedding and indexing modules.
-- Add: `src/agentic_docs/search_budget.py` and `src/agentic_docs/sqlite_budget.py` with dedicated tests.
-- Modify: `src/agentic_docs/backend.py` and `src/agentic_docs/db_health.py` to respect SQLite wait budgets.
+- Modify: `src/agent_practice_docs/server.py` and the deadline boundaries it calls in the embedding and indexing modules.
+- Add: `src/agent_practice_docs/search_budget.py` and `src/agent_practice_docs/sqlite_budget.py` with dedicated tests.
+- Modify: `src/agent_practice_docs/backend.py` and `src/agent_practice_docs/db_health.py` to respect SQLite wait budgets.
 - Add or extend: scoped MCP, embedding, and indexing tests.
 
 **Interfaces:**
@@ -100,7 +100,7 @@ An in-process model call may not stop immediately when its caller cancels. Keep 
 **Steps:**
 - [x] Run the complete test suite with fixture locations suited to its existing path assumptions.
 - [x] Verify healthy hybrid search and slow-daemon behavior through fresh MCP processes.
-- [x] Run the final agentic-docs integrity check and leave the patch reviewable.
+- [x] Run the final agent-practice-docs integrity check and leave the patch reviewable.
 
 ## Fresh MCP probe results
 

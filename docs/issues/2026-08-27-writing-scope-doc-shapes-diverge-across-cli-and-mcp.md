@@ -1,6 +1,6 @@
 ---
 Status: active
-Owner: agentic-docs
+Owner: agent-practice-docs
 Created: 2026-08-27
 Last verified: 2026-08-27
 Kind: issue
@@ -17,7 +17,7 @@ Level: I1
 - **Last verified:** 2026-08-27
 - **Resolution:** Open
 - **Severity:** Medium — a consumer written against one surface breaks on the other, and MCP/CLI parity is this repo's stated release contract
-- **Affected version:** `agentic-docs-mcp 0.9.6`, `src/agentic_docs/cli.py` and `src/agentic_docs/server.py`
+- **Affected version:** `agentic-docs-mcp 0.9.6`, `src/agent_practice_docs/cli.py` and `src/agent_practice_docs/server.py`
 - **Audience:** investigation
 - **Read when:** a consumer reading the writing standard works over one surface and fails over the other, or you are changing either `writing standard` implementation.
 - **Search terms:** writing standard, scope doc, freeze_contract, active_region_kinds, addendum, MCP CLI parity, shape divergence, writing frozen-regions
@@ -37,11 +37,11 @@ architecture doc for the subsystem.
 ## Impact
 
 - **A consumer written against one surface breaks on the other.** The intended
-  arrangement is that an outside tool queries agentic-docs at runtime when it is
+  arrangement is that an outside tool queries agent-practice-docs at runtime when it is
   present. Which surface it reaches through decides what it must parse.
 - **The same key name means two different types.** `active_region_kinds` is
-  `dict[str, bool]` from `agentic_docs_writing_standard` at `doc` scope, and
-  `list[str]` from `agentic-docs writing frozen-regions` with no file argument. Code
+  `dict[str, bool]` from `agent_practice_docs_writing_standard` at `doc` scope, and
+  `list[str]` from `agent-practice-docs writing frozen-regions` with no file argument. Code
   that indexes it correctly for one is wrong for the other.
 - Not silent in the crashing sense: a consumer hits a `TypeError` or a missing
   key rather than reading a wrong value. But nothing warns at build time.
@@ -66,12 +66,12 @@ Three divergences, all at `--scope doc`.
    `list[str]`. MCP emits `active_region_kinds` as a `dict[str, bool]` with all
    four kinds present, including `"linked_heading": false`.
 
-3. **The same name, two types.** `agentic-docs writing frozen-regions` with no file
+3. **The same name, two types.** `agent-practice-docs writing frozen-regions` with no file
    emits `active_region_kinds` as a `list[str]`. That is the same key name MCP
    uses for a dict.
 
 Repo resolution also differs: the CLI walks ancestors for a `.git` marker in its
-own helper, while MCP calls `agentic_docs.repo.resolve_repo`. The two can disagree
+own helper, while MCP calls `agent_practice_docs.repo.resolve_repo`. The two can disagree
 about whether a directory is a repo.
 
 ## Root-cause hypotheses
@@ -110,7 +110,7 @@ about whether a directory is a repo.
   zero-config consumer actually uses.
 - Both surfaces return correct content. Nothing here is wrong, only shaped
   differently.
-- `agentic-docs check --strict` passes; this produces no finding, because it is a
+- `agent-practice-docs check --strict` passes; this produces no finding, because it is a
   payload-shape question the checker has no view of.
 
 ## Resolution

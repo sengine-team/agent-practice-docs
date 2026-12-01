@@ -414,7 +414,7 @@ agent-practice-docs migrate-docs plan --ledger docs/specs/audit-ledger.md --repo
 
 The migration planner reads a ledger and reports proposed changes. Before
 migrating downstream repositories, test the planner's JSON, MCP repository
-selection, and strict check in Agent Practice Docs's own repository. Start an existing
+selection, and strict check in the Agent Practice Docs project’s own repository. Start an existing
 downstream repository with `check --json --summary`, then review its baseline
 before planning retirements.
 
@@ -428,7 +428,7 @@ uv sync --extra semantic
 uvx --from "agent-practice-docs[semantic] @ git+https://github.com/sengine-team/agent-practice-docs@b1063fde3d65fa04999707225d421a28ad283449" agent-practice-docs search "graph indexer"
 ```
 
-A semantic encoder adds vector matches to Agent Practice Docs's keyword search.
+A semantic encoder adds vector matches to the Agent Practice Docs project’s keyword search.
 
 - Documents are chunked at heading boundaries (max 1024 tokens per chunk).
 - The default encoder, `BAAI/bge-m3`, produces 1024-dimensional vectors.

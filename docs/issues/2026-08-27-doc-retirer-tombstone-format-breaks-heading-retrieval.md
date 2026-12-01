@@ -1,6 +1,6 @@
 ---
 Status: active
-Owner: agentic-docs
+Owner: agent-practice-docs
 Created: 2026-08-27
 Last verified: 2026-08-27
 Kind: issue
@@ -17,7 +17,7 @@ Level: I1
 - **Last verified:** 2026-08-27
 - **Resolution:** Open
 - **Severity:** Medium — no data loss, but a retired decision becomes unaddressable by heading and the log's own convention is broken
-- **Affected version:** `agentic-docs-mcp 0.9.6`, `src/agentic_docs/doc_retire.py` `_append_decision`
+- **Affected version:** `agentic-docs-mcp 0.9.6`, `src/agent_practice_docs/doc_retire.py` `_append_decision`
 - **Audience:** investigation
 - **Read when:** a `get_doc(body_mode="section", heading=...)` call against `docs/context/decisions.md` returns the wrong entry, or a retirement sweep leaves the decisions log looking repetitive.
 - **Search terms:** doc-retirer, tombstone, Doc Retirement, decisions.md, duplicate headings, section retrieval, heading slug, _append_decision, append_decision
@@ -109,7 +109,7 @@ Implementation Plan`.
   output, including `decision` and `residual_intent`.
 - The tombstones written into the retired documents themselves are correct and
   are not duplicated.
-- `agentic-docs check --strict` passes; this produces no finding of any kind, which
+- `agent-practice-docs check --strict` passes; this produces no finding of any kind, which
   is part of why it went unnoticed.
 
 ## Resolution

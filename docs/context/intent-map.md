@@ -208,7 +208,7 @@ The [handoff-family decision](../decisions/2026-10-16-handoff-tool-family.md) cl
   cross-session truth belongs in the graph (`decisions.md`/`intent-map.md` today;
   a first-class API ideally). Likely warrants its own spec. See
   [decisions](decisions.md) and the
-  [agent-memory-systems research](../research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md).
+  [agent-memory-systems research](../research/2026-06-25-agent-memory-systems-and-agent-practice-docs-extension.md).
 - **Git-backed document history** (`proposed`, 2026-06-26) — a separate
   historical-retrieval subsystem that indexes Git object history (commits, trees,
   blobs, diff hunks) so agents can search how docs changed over time, kept
@@ -277,7 +277,7 @@ independently launched MCP retrieval passed against the shared CPU owner.
 
 The historical Transport closed finding is no longer reproducible in this
 session. Fresh Claude skill discovery and plugin-only hybrid retrieval now have
-their own [fixture evidence](../issues/2026-10-12-local-desktop-agentic-docs-setup.md#claude-plugin-only-verification-on-2026-10-16).
+their own [fixture evidence](../issues/2026-10-12-local-desktop-agent-practice-docs-setup.md#claude-plugin-only-verification-on-2026-10-16).
 The duplicate standalone registration is removed. The accepted sibling-link
 decision remains separate from installed parser and actual opener verification.
 Household latency still needs its own evidence. A successful product or fixture

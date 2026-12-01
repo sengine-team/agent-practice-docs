@@ -1,13 +1,13 @@
 ---
 Status: draft
-Owner: agentic-docs
+Owner: agent-practice-docs
 Created: 2026-11-29
 Last verified: 2026-11-29
 Kind: decision
 Level: I1
 ---
 
-# Ownership of the remaining Agentic Docs core
+# Ownership of the remaining Agent Practice Docs core
 
 ## Agent Index
 
@@ -18,7 +18,7 @@ Level: I1
 - **Audience:** decision-record
 - **Read when:** proposing a core or writing charter or removing a dependency between owners.
 - **Search terms:** core ownership, module charters, Sprawl, lifecycle checks, scoped memory, boundary edges
-- **Relates to:** [refactor plan](../plans/2026-11-29-agentic-docs-refactor.md)
+- **Relates to:** [refactor plan](../plans/2026-11-29-agent-practice-docs-refactor.md)
 
 ## Context
 
@@ -45,7 +45,7 @@ the operations that dispatch requests or promote private evidence into shared do
 Keep both splits as proposals until the dependency changes below pass their tests.
 
 Each of the 72 tracked package Python files has one proposed owner. The file stems
-below are relative to `src/agentic_docs/` and have a `.py` suffix. Budgets round up from
+below are relative to `src/agent_practice_docs/` and have a `.py` suffix. Budgets round up from
 measured nonblank lines plus 15 percent. The first row reflects the landed charter.
 The remaining rows describe the measured starting point for later cuts. The client
 extraction adds `embed_client.py` after this checkpoint. The residual core charter
@@ -159,10 +159,10 @@ Implementation steps may narrow them. Package markers stay charterless.
    server default and working directory precedence. The wiring charter can then expose
    zero files to other owners. Run `tests/test_cli.py`, `tests/test_server.py` and
    `tests/test_writing_engine_check_cli.py` for repo selection and off-repository behavior.
-5. Finish the embedding cut with the [refactor plan's runtime tests](../plans/2026-11-29-agentic-docs-refactor.md).
+5. Finish the embedding cut with the [refactor plan's runtime tests](../plans/2026-11-29-agent-practice-docs-refactor.md).
    The client extraction leaves one pair from `embed.py` to `embed_daemon.py`.
    Move that count to zero before finalizing the charter. Also preserve the
-   daemon's `python -m agentic_docs.embed_daemon` entry point.
+   daemon's `python -m agent_practice_docs.embed_daemon` entry point.
 6. Measure each changed group again and record any remaining boundary exception by
    exact importer and target, removal step, and date before activating its charter.
    The first cut needs no exception in its import contract. Do not treat the
@@ -191,20 +191,20 @@ identifies one finding as `source -> target : path`.
 
 | Source | Target | Imported file |
 |---|---|---|
-| agentic-docs | document-inputs | src/agentic_docs/config.py |
-| agentic-docs | document-inputs | src/agentic_docs/discover.py |
-| agentic-docs | document-inputs | src/agentic_docs/issues.py |
-| agentic-docs | document-inputs | src/agentic_docs/model.py |
-| agentic-docs | document-inputs | src/agentic_docs/parse.py |
-| agentic-docs | document-inputs | src/agentic_docs/path_safety.py |
-| agentic-docs | document-inputs | src/agentic_docs/references.py |
-| agentic-docs | document-inputs | src/agentic_docs/safety.py |
-| agentic-docs | document-inputs | src/agentic_docs/slug.py |
-| agentic-docs | document-inputs | src/agentic_docs/type_defs.py |
-| agentic-docs | unassigned | src/agentic_docs/__init__.py |
-| agentic_docs.writing | unassigned | src/agentic_docs/__init__.py |
-| retrieval-trials | document-inputs | src/agentic_docs/config.py |
-| retrieval-trials | document-inputs | src/agentic_docs/discover.py |
+| agent-practice-docs | document-inputs | src/agent_practice_docs/config.py |
+| agent-practice-docs | document-inputs | src/agent_practice_docs/discover.py |
+| agent-practice-docs | document-inputs | src/agent_practice_docs/issues.py |
+| agent-practice-docs | document-inputs | src/agent_practice_docs/model.py |
+| agent-practice-docs | document-inputs | src/agent_practice_docs/parse.py |
+| agent-practice-docs | document-inputs | src/agent_practice_docs/path_safety.py |
+| agent-practice-docs | document-inputs | src/agent_practice_docs/references.py |
+| agent-practice-docs | document-inputs | src/agent_practice_docs/safety.py |
+| agent-practice-docs | document-inputs | src/agent_practice_docs/slug.py |
+| agent-practice-docs | document-inputs | src/agent_practice_docs/type_defs.py |
+| agent-practice-docs | unassigned | src/agent_practice_docs/__init__.py |
+| agent_practice_docs.writing | unassigned | src/agent_practice_docs/__init__.py |
+| retrieval-trials | document-inputs | src/agent_practice_docs/config.py |
+| retrieval-trials | document-inputs | src/agent_practice_docs/discover.py |
 
 Sprawl flags four clusters among the ten files and treats `urllib.parse` as network
 use. The parser imports `unquote` for local string processing. The charter grants Git

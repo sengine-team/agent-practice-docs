@@ -1,6 +1,6 @@
 ---
 Status: active
-Owner: agentic-docs
+Owner: agent-practice-docs
 Created: 2026-10-16
 Last verified: 2026-10-16
 Kind: plan
@@ -10,7 +10,7 @@ Promotes to: N/A
 Disposition: Active until the requirement audit proves no required roadmap work remains.
 ---
 
-# Complete the remaining Agentic Docs roadmap
+# Complete the remaining Agent Practice Docs roadmap
 
 ## Agent Index
 
@@ -26,7 +26,7 @@ Disposition: Active until the requirement audit proves no required roadmap work 
 
 ## Goal
 
-Finish the remaining Agentic Docs roadmap and verify each requirement against current source, tests, installed consumers or an explicit decision. Keep this plan active until that audit proves no required work remains.
+Finish the remaining Agent Practice Docs roadmap and verify each requirement against current source, tests, installed consumers or an explicit decision. Keep this plan active until that audit proves no required work remains.
 
 ## Architecture
 
@@ -65,7 +65,7 @@ Isolated integration checkpoint `019c86a` combines reviewed promotion, the exper
 
 ## Task 1 — Fix the two confirmed product defects
 
-**Files:** `src/agentic_docs/cli.py`, `src/agentic_docs/server.py`, `src/agentic_docs/doc_retire.py`, shared writing helpers and corresponding tests.
+**Files:** `src/agent_practice_docs/cli.py`, `src/agent_practice_docs/server.py`, `src/agent_practice_docs/doc_retire.py`, shared writing helpers and corresponding tests.
 
 **Interfaces:** CLI and MCP writing payloads; per-document retirement decision headings.
 
@@ -89,16 +89,16 @@ Isolated integration checkpoint `019c86a` combines reviewed promotion, the exper
 - [x] Verify current installed MCP mutations on invented fixture data. On October 16, context initialization, handoff retirement and effective archive pruning succeeded through the installed host client.
 - [x] Locate the writing-docs consumer and compare its vendored communication core. Canonical and vendored SHA-256 both equal `3ef32b886ed7d0647fb2655831c52c1401db25dd5d4c6d769aaaeda7c8c7e2c7`.
 - [ ] Verify the original read-only bridge independently: identify configured and active consumers, then repair its mutations or prove their replacement migration before closing the report. Host-launcher success alone does not close this defect.
-- [x] Complete fresh Claude plugin-only verification. The [October 16 test](../issues/2026-10-12-local-desktop-agentic-docs-setup.md#claude-plugin-only-verification-on-2026-10-16) used the actual installed registration, found nine skills and 28 tools, and retrieved the invented fixture through hybrid search. The duplicate standalone entry was removed after raw-response verification. Other local plugins and hooks were disabled for this process only; curator execution and fleet rollout were not tested.
+- [x] Complete fresh Claude plugin-only verification. The [October 16 test](../issues/2026-10-12-local-desktop-agent-practice-docs-setup.md#claude-plugin-only-verification-on-2026-10-16) used the actual installed registration, found nine skills and 28 tools, and retrieved the invented fixture through hybrid search. The duplicate standalone entry was removed after raw-response verification. Other local plugins and hooks were disabled for this process only; curator execution and fleet rollout were not tested.
 - [ ] Inspect the current household ranked-request problem within an explicit governance-document scope; preserve record roots and existing vectors.
 - [x] Resolve cross-repository link representation with a sibling fixture and navigation/integrity evidence. The accepted decision keeps graphs separate and uses portable HTTPS where available. It requires actual opener verification before using a file URI. The parser fix is merged; installed consumers still need the new release.
-- [x] Complete the cache-lock probe, host cleanup-worker check and real-prune/restart proof, preserving active workloads. The [October 16 verification](../issues/2026-10-12-local-desktop-agentic-docs-setup.md#shared-cache-prune-and-installed-mcp-restart-on-2026-10-16) records a normal 111.9 GiB prune, an acquired and released exclusive lock, and successful fresh installed MCP hybrid retrieval. No cleanup service is installed, and no scheduled worker was added.
-- [ ] Verify current agentic-docs-maintainer launch configuration and status-tray integration instead of relying on August observations. Reviewed SeriesEngine and Agentic Docs development-client source fixes are merged remotely at `302861c` and `5fe21ce`. Live profile acceptance remains open. All 14 maintained profiles resolve in the private rollout preview.
-- [x] Verify deployed pins, paths and launchers against their maintained source without overwriting unrelated shared-devtools edits. The [October 16 audit](../issues/2026-10-12-local-desktop-agentic-docs-setup.md#installed-source-and-launcher-fingerprints-on-2026-10-16) confirms all three native launcher byte matches, the pinned wheel digest, and all 44 installed Python files in both the native host client and CPU owner container. This verifies the installed 0.10.1 baseline; the legacy updater, other consumer checks and Task 6 rollout remain open.
+- [x] Complete the cache-lock probe, host cleanup-worker check and real-prune/restart proof, preserving active workloads. The [October 16 verification](../issues/2026-10-12-local-desktop-agent-practice-docs-setup.md#shared-cache-prune-and-installed-mcp-restart-on-2026-10-16) records a normal 111.9 GiB prune, an acquired and released exclusive lock, and successful fresh installed MCP hybrid retrieval. No cleanup service is installed, and no scheduled worker was added.
+- [ ] Verify current agentic-docs-maintainer launch configuration and status-tray integration instead of relying on August observations. Reviewed SeriesEngine and Agent Practice Docs development-client source fixes are merged remotely at `302861c` and `5fe21ce`. Live profile acceptance remains open. All 14 maintained profiles resolve in the private rollout preview.
+- [x] Verify deployed pins, paths and launchers against their maintained source without overwriting unrelated shared-devtools edits. The [October 16 audit](../issues/2026-10-12-local-desktop-agent-practice-docs-setup.md#installed-source-and-launcher-fingerprints-on-2026-10-16) confirms all three native launcher byte matches, the pinned wheel digest, and all 44 installed Python files in both the native host client and CPU owner container. This verifies the installed 0.10.1 baseline; the legacy updater, other consumer checks and Task 6 rollout remain open.
 
 ## Task 3 — Resolve memory and historical-retrieval work
 
-**Files:** [memory research](../research/2026-06-25-agent-memory-systems-and-agentic-docs-extension.md), [memory V1 design](../specs/2026-10-16-scoped-memory-v1.md), [Git-history research](../research/2026-06-26-git-backed-doc-history-research.md), implementation and tests.
+**Files:** [memory research](../research/2026-06-25-agent-memory-systems-and-agent-practice-docs-extension.md), [memory V1 design](../specs/2026-10-16-scoped-memory-v1.md), [Git-history research](../research/2026-06-26-git-backed-doc-history-research.md), implementation and tests.
 
 **Interfaces:** scoped recall, explicit memory sources, bounded wakeup packets, evidence-backed promotion and separately labelled historical retrieval.
 

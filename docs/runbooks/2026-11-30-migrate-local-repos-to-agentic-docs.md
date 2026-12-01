@@ -1,6 +1,6 @@
 ---
 Status: active
-Owner: agentic-docs
+Owner: agent-practice-docs
 Created: 2026-11-30
 Last verified: 2026-11-30
 Kind: runbook
@@ -18,7 +18,7 @@ Level: I1
 - **Audience:** how-to
 - **Read when:** moving a Docgraph checkout to Agentic Docs or adopting Agentic Docs in a repository with existing documentation.
 - **Search terms:** local repository migration, Docgraph rename, context-init, index rebuild, strict check, rollback
-- **Relates to:** [Agentic Docs user manual](../user-manual.md)
+- **Relates to:** [Agent Practice Docs user manual](../user-manual.md)
 
 ## Trigger
 
@@ -32,7 +32,7 @@ Follow this runbook for repository files and state. For host configuration, shar
 
 - Work on a clean migration branch or in a dedicated worktree. Record the starting commit and keep the earlier CLI available for rollback if the repository uses Docgraph.
 - Finish open writing sessions and settle pending cleanup or retirement work with the version that created them. Pause other clients that write to this checkout's documentation or index.
-- Use a CLI that exposes `agentic-docs context-init` and `agentic-docs doctor md`. Run the commands below from the target repository root.
+- Use a CLI that exposes `agent-practice-docs context-init` and `agent-practice-docs doctor md`. Run the commands below from the target repository root.
 
 ## Steps
 
@@ -106,10 +106,10 @@ git diff --cached --name-status
 
 For a Docgraph migration, compare the new node and edge counts with the old ones. Account for any difference by checking the affected documents and links before committing.
 
-For an MCP consumer, open a fresh connection using `agentic-docs mcp --repo /absolute/path/to/repo`. Confirm that `agentic_docs_search` returns the same known document for that repository. Run the existing CI recipe or hook if you changed its command. Commit only the reviewed migration files.
+For an MCP consumer, open a fresh connection using `agent-practice-docs mcp --repo /absolute/path/to/repo`. Confirm that `agent_practice_docs_search` returns the same known document for that repository. Run the existing CI recipe or hook if you changed its command. Commit only the reviewed migration files.
 
 ## Rollback
 
 Before committing, undo only the migration edits in the dedicated checkout. After committing, revert the migration commit on the same branch. Restore any local-only configuration and ignore rules from the backup as needed. Leave any later work in place and resolve revert conflicts with its author.
 
-Move the new `.agentic-docs/` state to the backup location for diagnosis. If the checkout previously used Docgraph, restart its earlier CLI or client against the preserved `.docgraph/` state. Run `docgraph check --strict --repo .` to confirm recovery.
+Move the new `.agent-practice-docs/` state to the backup location for diagnosis. If the checkout previously used Docgraph, restart its earlier CLI or client against the preserved `.docgraph/` state. Run `docgraph check --strict --repo .` to confirm recovery.

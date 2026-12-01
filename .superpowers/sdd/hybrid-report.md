@@ -98,7 +98,7 @@ BM25 had hits with positive negated scores, `bm25_min > 0`. A vector-only doc's 
 BM25 default of `0.0` then normalized to a negative value, burying it instead of surfacing
 it alongside BM25 hits.
 
-**Fix (`src/agentic_docs/hybrid.py`):** Both `bm25_vals` and `vec_vals` now include `0.0` as
+**Fix (`src/agent_practice_docs/hybrid.py`):** Both `bm25_vals` and `vec_vals` now include `0.0` as
 an anchor, ensuring `min <= 0` so the absent-doc default always normalizes to `>= 0`.
 
 ```python
@@ -135,7 +135,7 @@ All checks passed!
 On a full `docs/` index (~343 docs / ~6,600 chunks) the attention O(seq²) cost OOM'd the
 RTX 3070 Ti (8 GB), and the fallback permanently moved the model to CPU for the entire corpus.
 
-### Fix 1 — Token-bounded dynamic batching (`src/agentic_docs/embed.py`)
+### Fix 1 — Token-bounded dynamic batching (`src/agent_practice_docs/embed.py`)
 
 - Added `_TOKEN_BUDGET: int = 4096` module constant.
 - `_encode()` estimates each text's token count (`len(text.split()) * 1.3`) and accumulates
@@ -149,7 +149,7 @@ RTX 3070 Ti (8 GB), and the fallback permanently moved the model to CPU for the 
 - If a single-item batch still OOMs: encode with `device='cpu'` kwarg — `_MODEL.to(cpu)` is
   never called. Model remains resident on GPU for all subsequent batches.
 
-### Fix 3 — Chunk size reduction (`src/agentic_docs/chunk.py`)
+### Fix 3 — Chunk size reduction (`src/agent_practice_docs/chunk.py`)
 
 - `chunk_doc` defaults: `max_tokens` 1024 → 512, `overlap_tokens` 100 → 64.
 - Quarters attention cost per chunk; improves retrieval precision.

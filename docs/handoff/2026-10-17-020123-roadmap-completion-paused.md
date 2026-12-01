@@ -6,7 +6,7 @@ created_at: "2026-10-17T02:01:23Z"
 owner: "codex"
 branch: "master"
 scope: "roadmap-completion"
-worktree: "/mnt/work/projects/agentic-docs"
+worktree: "/mnt/work/projects/agent-practice-docs"
 base_commit: "e1d95022e779c718551f115bba47df44ecb8a573"
 supersedes: ""
 handoff_reason: "user_requested"
@@ -17,7 +17,7 @@ host: "codex"
 
 ## Goal
 
-Finish the original Agentic Docs handoff, issue/request, repository, documentation and Obsidian cleanup. The user paused work after a long session, then requested this handoff, a delivery report and closure of this pane. Do not resume implementation merely because this handoff exists.
+Finish the original Agent Practice Docs handoff, issue/request, repository, documentation and Obsidian cleanup. The user paused work after a long session, then requested this handoff, a delivery report and closure of this pane. Do not resume implementation merely because this handoff exists.
 
 ## Done
 

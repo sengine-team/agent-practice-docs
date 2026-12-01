@@ -856,15 +856,6 @@ def test_install_script_bridge_really_invokes_host_clis_and_builds_wrapper_manif
         assert f"plugin marketplace remove agent-practice-docs-{variant}" in claude
     assert "plugin add agent-practice-docs@agent-practice-docs-bridge" in codex
     assert "plugin install --scope user agent-practice-docs@agent-practice-docs-bridge" in claude
-    for variant in ("local", "repo", "client", "bridge"):
-        assert codex.index(f"plugin remove agentic-docs@agentic-docs-{variant}") > codex.index(
-            "plugin list"
-        )
-        assert f"plugin marketplace remove agentic-docs-{variant}" in codex
-        assert claude.index(
-            f"plugin uninstall --scope user agentic-docs@agentic-docs-{variant}"
-        ) > claude.index("plugin list")
-        assert f"plugin marketplace remove agentic-docs-{variant}" in claude
 
     # The real build produced bridge manifests that launch the host wrapper.
     for host, manifest_dir in (("codex", ".codex-plugin"), ("claude", ".claude-plugin")):

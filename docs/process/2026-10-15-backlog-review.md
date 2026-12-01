@@ -1,13 +1,13 @@
 ---
 Status: active
-Owner: agentic-docs
+Owner: agent-practice-docs
 Created: 2026-10-15
 Last verified: 2026-10-15
 Kind: process
 Level: I1
 ---
 
-# Agentic Docs backlog review and cleanup record
+# Agent Practice Docs backlog review and cleanup record
 
 ## Agent Index
 
@@ -48,7 +48,7 @@ repository validation, startup and retrieval checks.
 
 ## Current priorities
 
-Preserve the unmerged CPU deployment fix and reconcile it with master before planning another release. Local branch `release/cpu-shared-index-0.10.1` contains commit `15f7b28`, which is absent from master. Its worktree is `/mnt/tools/agentic-docs-cpu/release-source`. Master is at `226e53b` and declares version 0.10.0. The [October setup issue](../issues/2026-10-12-local-desktop-agentic-docs-setup.md) records deployed 0.10.1; that is recorded evidence, not a runtime check in this review.
+Preserve the unmerged CPU deployment fix and reconcile it with master before planning another release. Local branch `release/cpu-shared-index-0.10.1` contains commit `15f7b28`, which is absent from master. Its worktree is `/mnt/tools/agentic-docs-cpu/release-source`. Master is at `226e53b` and declares version 0.10.0. The [October setup issue](../issues/2026-10-12-local-desktop-agent-practice-docs-setup.md) records deployed 0.10.1; that is recorded evidence, not a runtime check in this review.
 
 The current checkout contains pre-existing source, test, packaging and staged documentation changes. This review preserves them. It does not establish that those changes pass the product tests.
 
@@ -62,7 +62,7 @@ Pointer checking finds one missing target: `docs/feature-requests/2026-07-03-con
 
 | Record | Evidence and disposition |
 | --- | --- |
-| [October host setup](../issues/2026-10-12-local-desktop-agentic-docs-setup.md) | Keep open. The report records successful synthetic retrieval and Codex plugin verification. Claude authentication, household latency and sibling-repository link policy remain unresolved. No household retrieval was run here. |
+| [October host setup](../issues/2026-10-12-local-desktop-agent-practice-docs-setup.md) | Keep open. The report records successful synthetic retrieval and Codex plugin verification. Claude authentication, household latency and sibling-repository link policy remain unresolved. No household retrieval was run here. |
 | [August discovery and vectors](../issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md) | Product fixes merged in `ec0fdbf`; architecture promotion landed in `28c0030`. The issue still says Open, its spec says accepted, and its plan says draft. Retirement candidates, with rollout and cross-container evidence to separate from product completion before closure. |
 | [Writing payload parity](../issues/2026-08-27-writing-scope-doc-shapes-diverge-across-cli-and-mcp.md) | Keep open. CLI still emits `freeze_contract` and list-valued region kinds; MCP emits dict-valued `active_region_kinds`. The CLI doc-standard command reproduces its side of the mismatch. |
 | [Tombstone headings](../issues/2026-08-27-doc-retirer-tombstone-format-breaks-heading-retrieval.md) | Keep open. `src/agentic_docs/doc_retire.py` still generates `## <date> Doc Retirement`. Preserve existing decision entries as reproduction evidence. |
@@ -86,9 +86,9 @@ One stash remains. The historical handoff calls it redundant, but this review di
 
 ## Obsidian reconciliation
 
-The registered active vault is `vault` at `/home/local-user/obsidian/vault`. Its Agentic Docs project card previously presented the August fleet pin as the main next action. This review updated it to distinguish the deployed CPU branch, the product backlog and fresh-session MCP failure.
+The registered active vault is `vault` at `/home/local-user/obsidian/vault`. Its Agent Practice Docs project card previously presented the August fleet pin as the main next action. This review updated it to distinguish the deployed CPU branch, the product backlog and fresh-session MCP failure.
 
-Keep the separate shared-tool installation follow-up active: it covers multiple tools and cannot close on Agentic Docs evidence alone.
+Keep the separate shared-tool installation follow-up active: it covers multiple tools and cannot close on Agent Practice Docs evidence alone.
 
 ## Runtime inventory
 

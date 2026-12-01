@@ -1,13 +1,13 @@
 ---
 Status: active
-Owner: agentic-docs
+Owner: agent-practice-docs
 Created: 2026-11-25
 Last verified: 2026-11-25
 Kind: issue
 Level: I1
 ---
 
-# The installed agentic-docs reports success for writing sessions the caller never sees
+# The installed agent-practice-docs reports success for writing sessions the caller never sees
 
 ## Agent Index
 
@@ -17,23 +17,23 @@ Level: I1
 - **Last verified:** 2026-11-25
 - **Resolution:** Open
 - **Severity:** High — `writing prepare` loses the session folder silently and exits 0
-- **Affected version:** agentic-docs 0.12.0 (`bd6475a`) run through the native host launcher
-  `agentic-docs-host` from shared-devtools `e209f6e`, on local-desktop
-- **Read when:** `agentic-docs writing prepare` succeeds but its session folder is missing,
+- **Affected version:** agent-practice-docs 0.12.0 (`bd6475a`) run through the native host launcher
+  `agent-practice-docs-host` from shared-devtools `e209f6e`, on local-desktop
+- **Read when:** `agent-practice-docs writing prepare` succeeds but its session folder is missing,
   `verify-edit` cannot read a session that `prepare` reported, or a file outside `/mnt/work`
   gives "file not found" although it exists.
-- **Search terms:** sandbox, bwrap, bubblewrap, agentic-docs-host, session folder missing,
+- **Search terms:** sandbox, bwrap, bubblewrap, agent-practice-docs-host, session folder missing,
   writing prepare, verify-edit, file not found, /mnt/work, /mnt/scratch, /tmp, lost writes
 - **Relates to:** [writing standard and freeze contract](../architecture/writing-standard.md);
-  [local-desktop agentic-docs setup](2026-10-12-local-desktop-agentic-docs-setup.md)
+  [local-desktop agent-practice-docs setup](2026-10-12-local-desktop-agent-practice-docs-setup.md)
 
 ## Summary
 
-The installed agentic-docs runs inside a sandbox that shows it only the project mounts,
-`/mnt/work` and `/mnt/workspace`. When `agentic-docs writing prepare` is given a session folder
+The installed agent-practice-docs runs inside a sandbox that shows it only the project mounts,
+`/mnt/work` and `/mnt/workspace`. When `agent-practice-docs writing prepare` is given a session folder
 anywhere else, it writes the folder inside the sandbox, reports success and exits 0. The
-folder vanishes when agentic-docs exits, so the caller never sees it, and a later `verify-edit`
-fails. Agentic Docs should refuse such a path with a plain error instead.
+folder vanishes when agent-practice-docs exits, so the caller never sees it, and a later `verify-edit`
+fails. Agent Practice Docs should refuse such a path with a plain error instead.
 
 The agent session that switched the writing-docs scripts to the new engine on 2026-11-24
 found this. It is reproduced below with 0.12.0.
@@ -99,7 +99,7 @@ This is Evidence 1 with only `--session` changed.
 - A session under `<git common dir>/writing-sessions/` through the same installed launcher
   exits 0 and holds `brief.md`, `candidate.md`, `contract.json`, `manifest.json`, `scan.json`
   and `source.snapshot`.
-- The same `prepare` from the source checkout, with `uv run agentic-docs`, writes all six files
+- The same `prepare` from the source checkout, with `uv run agent-practice-docs`, writes all six files
   to a session folder in `/mnt/scratch`.
 
 So the fault is in the sandboxed install, not in the writing engine.
@@ -115,16 +115,16 @@ error: file not found: /mnt/scratch/morning-2026-11-24/release-agentic-docs/outs
 ## Root-cause hypotheses
 
 1. **(Most likely) Writes outside the bound folders land in the sandbox's own temporary
-   root.** The launcher starts agentic-docs with `bwrap --unshare-all`. It binds only
+   root.** The launcher starts agent-practice-docs with `bwrap --unshare-all`. It binds only
    `/mnt/work`, `/mnt/workspace`, the runtime, the Python install and a read-only socket
-   folder. It also gives agentic-docs a fresh `--tmpfs /tmp` and sets `HOME` to
-   `/tmp/agentic-docs-home`. Bubblewrap builds the new root on a temporary filesystem.
+   folder. It also gives agent-practice-docs a fresh `--tmpfs /tmp` and sets `HOME` to
+   `/tmp/agent-practice-docs-home`. Bubblewrap builds the new root on a temporary filesystem.
    So `mkdir -p /mnt/scratch/...` or `/home/local-user/...` succeeds there, and `/tmp/...` succeeds
    on the private `/tmp`. The sandbox discards all of it when it exits. Every
    observation above fits, and the launcher's argument list confirms the binds.
-2. **agentic-docs has no way to tell.** Nothing tells agentic-docs which paths the caller can see.
+2. **agent-practice-docs has no way to tell.** Nothing tells agent-practice-docs which paths the caller can see.
    `prepare` creates the folder with `mkdir(parents=True, exist_ok=True)` in
-   `src/agentic_docs/writing/session.py`, and the creation succeeds, so agentic-docs has no error
+   `src/agent_practice_docs/writing/session.py`, and the creation succeeds, so agent-practice-docs has no error
    to report.
 
 ## Defects to fix
@@ -132,20 +132,20 @@ error: file not found: /mnt/scratch/morning-2026-11-24/release-agentic-docs/outs
 1. **`prepare` reports success for a session the caller cannot see** (Primary). It should
    refuse, exit 2 and write nothing.
 2. **"file not found" for a file outside the sandbox's view** is misleading. The message
-   should say that agentic-docs cannot see that folder and name the folders it can see.
+   should say that agent-practice-docs cannot see that folder and name the folders it can see.
    `check`, `prepare`, `link-commits` and `frozen-regions` all print it, at `cli.py` lines
    1611, 1687, 1777 and 1837.
-3. **The launcher doesn't tell agentic-docs what the caller can see, and lets stray writes
-   succeed.** This half belongs to shared-devtools, which owns `agentic-docs-host`.
+3. **The launcher doesn't tell agent-practice-docs what the caller can see, and lets stray writes
+   succeed.** This half belongs to shared-devtools, which owns `agent-practice-docs-host`.
 
 ## Proposed fix: fail loudly when a path is outside the sandbox's view
 
-1. **The launcher tells agentic-docs what the caller can see.** `agentic-docs-host` sets a new
-   variable, `AGENTIC_DOCS_VISIBLE_ROOTS`, to the folders it binds read-write and shares with
+1. **The launcher tells agent-practice-docs what the caller can see.** `agent-practice-docs-host` sets a new
+   variable, `AGENT_PRACTICE_DOCS_VISIBLE_ROOTS`, to the folders it binds read-write and shares with
    the host. It builds the value at run time: the `$workspace_root` it chose, `/mnt/work`
    or `/mnt/workspace`, plus the `/mnt/workspace` alias it also binds. It is not a fixed
    string. The launcher lives in shared-devtools, so this half is a shared-devtools change.
-2. **agentic-docs refuses paths outside those folders.** When `AGENTIC_DOCS_VISIBLE_ROOTS` is set,
+2. **agent-practice-docs refuses paths outside those folders.** When `AGENT_PRACTICE_DOCS_VISIBLE_ROOTS` is set,
    one shared helper checks every path the writing commands read or write for the caller:
    - the source file argument of `check`, `prepare`, `link-commits` and `frozen-regions`;
    - their path options, `--repo`, `--profile`, `--definition-source` and `--link-source`;
@@ -175,16 +175,16 @@ Two other options were considered and set aside:
 
 - **Binding more folders, such as `/mnt/scratch`, home or `/tmp`.** This widens what the
   sandbox can reach, and `/tmp` cannot be shared without giving up the private one.
-- **Guessing from inside agentic-docs whether a folder is on the sandbox's temporary root.**
+- **Guessing from inside agent-practice-docs whether a folder is on the sandbox's temporary root.**
   It depends on filesystem details and would break in containers.
 
 ## Next steps
 
-1. Add the shared `AGENTIC_DOCS_VISIBLE_ROOTS` helper and call it from every writing command
+1. Add the shared `AGENT_PRACTICE_DOCS_VISIBLE_ROOTS` helper and call it from every writing command
    listed above. Test a path inside, a path outside, the variable unset, a relative path,
    a `..` path and a symlink that leads out. Also test a file that exists on the host but
    is outside the view, and expect the new message instead of "file not found".
-2. Export `AGENTIC_DOCS_VISIBLE_ROOTS` from shared-devtools' `agentic-docs-host`, then rerun the
+2. Export `AGENT_PRACTICE_DOCS_VISIBLE_ROOTS` from shared-devtools' `agent-practice-docs-host`, then rerun the
    reproduction in Evidence 1 and 2 and expect exit 2 with nothing written.
 3. Try `--remount-ro /` in the launcher and check that the MCP server, search and the
    socket mount still work.
@@ -196,7 +196,7 @@ Two other options were considered and set aside:
 - **Reading files outside `/mnt/work`.** It already fails loudly, with exit 2. Only its
   message needs fixing.
 - **MCP.** The MCP server offers no session tool, so it cannot create a lost session.
-  `agentic_docs_writing_check` writes nothing.
+  `agent_practice_docs_writing_check` writes nothing.
 
 ## Resolution
 

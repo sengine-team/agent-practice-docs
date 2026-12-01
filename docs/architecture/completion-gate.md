@@ -96,7 +96,7 @@ use this to select the shared embedding owner through `AGENT_PRACTICE_DOCS_EMBED
 The hook calls the CLI directly, so it must carry any connection settings supplied by
 the manifest.
 
-Command and environment travel together in `AgenticDocsInvocation`. The bare `PATH`
+Command and environment travel together in `AgentPracticeDocsInvocation`. The bare `PATH`
 fallback retains the same environment.
 
 Without shared-owner settings, a CLI whose defaults allow local semantic startup can

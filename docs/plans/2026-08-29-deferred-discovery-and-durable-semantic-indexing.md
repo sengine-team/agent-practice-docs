@@ -69,7 +69,7 @@ the corrected semantic fields on `status`.
 The skill and the parity document are independent of all of it and can land first.
 
 Two invariants are load-bearing and must survive every task. The first: one shared model per daemon,
-guarded by `_model_lock`. The second: `agentic-docs status` on the CLI never imports torch and never
+guarded by `_model_lock`. The second: `agent-practice-docs status` on the CLI never imports torch and never
 builds a semantic index, which is why it reads vector health from plain sqlite tables.
 
 ## Tech Stack
@@ -78,7 +78,7 @@ builds a semantic index, which is why it reads vector health from plain sqlite t
 - **Key libraries:** sqlite3 with `sqlite-vec`, FTS5, Typer, FastMCP, sentence-transformers behind a
   lazy import
 - **Test harness:** pytest, run as `uv run --no-group semantic pytest` so no worktree installs torch
-- **Other tooling:** ruff, basedpyright, `agentic-docs check --strict`
+- **Other tooling:** ruff, basedpyright, `agent-practice-docs check --strict`
 
 ## Global Constraints
 
@@ -91,9 +91,9 @@ builds a semantic index, which is why it reads vector health from plain sqlite t
 - C3: No task may suppress a type or lint error. Fix the types.
 - C4: Every task runs the gate on its own touched files before reporting done:
   `uv run --no-group semantic pytest <its test files>`, `ruff check`, `ruff format --check`,
-  `basedpyright <its source files>`, and for doc changes `agentic-docs reindex && agentic-docs check --strict`.
+  `basedpyright <its source files>`, and for doc changes `agent-practice-docs reindex && agent-practice-docs check --strict`.
 - C5: The version bump lands last, in task 9, so no wheel exists before the behavior is complete.
-- C6: Keep `agentic-docs status` on the CLI free of torch imports and of any semantic index build.
+- C6: Keep `agent-practice-docs status` on the CLI free of torch imports and of any semantic index build.
 - C7: Do not change `MAX_REQUEST_BYTES`, `_ALPHA`, the chunker, or the model pin.
 - C8: Line numbers in a task are valid against the tree as it stood on 2026-08-29. A task that runs
   after an earlier task edited the same file must locate its target by symbol name or anchor text,
@@ -104,7 +104,7 @@ builds a semantic index, which is why it reads vector health from plain sqlite t
 ## Task 1 — Discovery names a capability, not one tool
 
 **Files:**
-- modified: `skills/using-agentic-docs/SKILL.md`, `docs/architecture/mcp-cli-parity.md`,
+- modified: `skills/using-agent-practice-docs/SKILL.md`, `docs/architecture/mcp-cli-parity.md`,
   `tests/test_skills_present.py`, `tests/test_plugin_packaging.py`
 - referenced: `docs/specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md`
 
@@ -117,30 +117,30 @@ builds a semantic index, which is why it reads vector health from plain sqlite t
       currently lines 31-34). Describe the host's tool enumeration rather than one tool name:
       `ToolSearch` on Claude, `tool_search` on Codex builds that have one, and otherwise the
       `ALL_TOOLS` array in the Codex execution wrapper, filtered for names beginning
-      `mcp__agentic_docs__`.
+      `mcp__agent_practice_docs__`.
 - [ ] Keep the literal phrase `search the host's deferred tool catalog` in the rewritten item. Both
       tests assert it verbatim.
 - [ ] The gate already has four numbered items, and item 4 already covers "discovery itself is
       unavailable". Do not add a fifth. Extend item 4 so a CLI fallback must name which state caused
-      it: no agentic-docs tools found, no enumeration exposed, server disconnected, or no MCP equivalent.
+      it: no agent-practice-docs tools found, no enumeration exposed, server disconnected, or no MCP equivalent.
 - [ ] Rewrite the troubleshooting cross-reference later in the same file (the paragraph beginning
       "Reach for this section only after step 2", currently lines 96-108). Make it list the same
       mechanisms as item 2, not only the two tool names.
 - [ ] Update the deferred-discovery paragraph in `docs/architecture/mcp-cli-parity.md` (the paragraph
       beginning "An agent has to find the tools before parity matters") to match.
-- [ ] Add an `all_tools` assertion to `test_using_agentic_docs_states_deferred_tool_discovery_gate` in
+- [ ] Add an `all_tools` assertion to `test_using_agent_practice_docs_states_deferred_tool_discovery_gate` in
       `tests/test_skills_present.py`. Add the same assertion to
-      `test_plugin_copies_using_agentic_docs_deferred_discovery_contract` in
+      `test_plugin_copies_using_agent_practice_docs_deferred_discovery_contract` in
       `tests/test_plugin_packaging.py`. Keep every existing assertion in both tests.
 - [ ] Gate: `uv run --no-group semantic pytest tests/test_skills_present.py tests/test_plugin_packaging.py`,
-      then `agentic-docs reindex && agentic-docs check --strict`.
+      then `agent-practice-docs reindex && agent-practice-docs check --strict`.
 
 ---
 
 ## Task 2 — Daemon transport: busy replies, honest results, scaled budgets
 
 **Files:**
-- modified: `src/agentic_docs/embed_daemon.py`, `tests/test_embed_daemon.py`,
+- modified: `src/agent_practice_docs/embed_daemon.py`, `tests/test_embed_daemon.py`,
   `tests/test_embed_daemon_multiprocess.py`, `tests/test_embed_daemon_cross_container.py`
 
 **Interfaces:**
@@ -153,7 +153,7 @@ builds a semantic index, which is why it reads vector health from plain sqlite t
       `EMBED_REQUEST_BYTES_PER_SEC = 8192.0`, `EMBED_REQUEST_MIN_SEC = 30.0`,
       `EMBED_REQUEST_MAX_SEC = 300.0`, `EMBED_REQUEST_DEADLINE_SEC = 600.0` and
       `PROBE_TIMEOUT_SEC = 10.0` beside the existing constants (currently lines 37-44). Read
-      `AGENTIC_DOCS_EMBED_REQUEST_MAX_SEC` and `AGENTIC_DOCS_EMBED_REQUEST_DEADLINE_SEC` as overrides. None
+      `AGENT_PRACTICE_DOCS_EMBED_REQUEST_MAX_SEC` and `AGENT_PRACTICE_DOCS_EMBED_REQUEST_DEADLINE_SEC` as overrides. None
       of these names exists today; confirm before adding.
 - [ ] Bump `PROTOCOL_VERSION` from `"3"` to `"4"`. It is part of the socket path key built in
       `socket_path()`, so this is the clean cutover.
@@ -176,7 +176,7 @@ builds a semantic index, which is why it reads vector health from plain sqlite t
       `DaemonBusyError` carrying elapsed time and busy-response count.
 - [ ] Add `probe_embedding(timeout_sec=PROBE_TIMEOUT_SEC)`: one `embed_query` of a short fixed
       string, no busy retry, returning ok, duration and error. Keep it torch-free; it must not import
-      `agentic_docs.embed`'s model path.
+      `agent_practice_docs.embed`'s model path.
 - [ ] Rewrite the existing test that pins `_request_once` discarding a not-ok envelope. It asserts
       the new contract, including that the daemon's error text survives.
 - [ ] Add tests:
@@ -189,15 +189,15 @@ builds a semantic index, which is why it reads vector health from plain sqlite t
         asserted on the value not by timing
       - the socket path for `"4"` differs from `"3"`
 - [ ] Gate: `uv run --no-group semantic pytest tests/test_embed_daemon*.py`, `ruff check`,
-      `basedpyright src/agentic_docs/embed_daemon.py`.
+      `basedpyright src/agent_practice_docs/embed_daemon.py`.
 
 ---
 
 ## Task 3 — `embed.py` consumes the new contract
 
 **Files:**
-- modified: `src/agentic_docs/embed.py`, `tests/test_embed.py`
-- referenced: `src/agentic_docs/embed_daemon.py`
+- modified: `src/agent_practice_docs/embed.py`, `tests/test_embed.py`
+- referenced: `src/agent_practice_docs/embed_daemon.py`
 
 **Interfaces:**
 - in: task 2's result object and `DaemonBusyError` semantics
@@ -213,20 +213,20 @@ builds a semantic index, which is why it reads vector health from plain sqlite t
       docstring on both saying they are process-global and must not be used to describe a specific
       query.
 - [ ] Preserve today's forced-mode behavior: `_handle_daemon_failure` still raises
-      `SemanticDaemonError` when `AGENTIC_DOCS_SEMANTIC_MODE=daemon`.
+      `SemanticDaemonError` when `AGENT_PRACTICE_DOCS_SEMANTIC_MODE=daemon`.
 - [ ] Tests:
       - a busy reply is retried rather than recorded as a failure
       - forced daemon mode still raises `SemanticDaemonError` out of `embed_documents`
       - a non-busy daemon error surfaces the daemon's own text rather than a generic message
 - [ ] Gate: `uv run --no-group semantic pytest tests/test_embed.py`, `ruff check`,
-      `basedpyright src/agentic_docs/embed.py`.
+      `basedpyright src/agent_practice_docs/embed.py`.
 
 ---
 
 ## Task 4 — Grouped, non-destructive vector writes on both branches
 
 **Files:**
-- modified: `src/agentic_docs/hybrid.py` (write path only: `_index_locked` and its helpers),
+- modified: `src/agent_practice_docs/hybrid.py` (write path only: `_index_locked` and its helpers),
   `tests/test_hybrid.py`, `tests/test_hybrid_incremental.py`
 - referenced: `tests/test_incremental_equivalence.py`
 
@@ -256,7 +256,7 @@ builds a semantic index, which is why it reads vector health from plain sqlite t
 - [ ] Log the document paths a failed group covered, at warning level, so an operator can see which
       documents are now stale.
 - [ ] Tests, each failing on today's code:
-      - existing vectors survive a failed embed with `AGENTIC_DOCS_SEMANTIC_MODE` unset
+      - existing vectors survive a failed embed with `AGENT_PRACTICE_DOCS_SEMANTIC_MODE` unset
       - a fresh repository too large for one request commits groups one and two when group three
         fails, names the model in `vec_meta`, and reaches full coverage on a second build
       - the incremental path keeps uncommitted documents' prior vectors
@@ -266,16 +266,16 @@ builds a semantic index, which is why it reads vector health from plain sqlite t
 - [ ] Confirm `tests/test_incremental_equivalence.py` still passes unchanged. If the group loop
       changes chunk ordering or ids, that test is the one that catches it.
 - [ ] Gate: `uv run --no-group semantic pytest tests/test_hybrid.py tests/test_hybrid_incremental.py tests/test_incremental_equivalence.py`,
-      `ruff check`, `basedpyright src/agentic_docs/hybrid.py`.
+      `ruff check`, `basedpyright src/agent_practice_docs/hybrid.py`.
 
 ---
 
 ## Task 5 — The retrieval report and the search envelope
 
 **Files:**
-- modified: `src/agentic_docs/hybrid.py` (search path only: `search` and `_search_locked`),
-  `src/agentic_docs/backend.py`, `src/agentic_docs/search.py`, `src/agentic_docs/server.py` (search tool and the
-  `Tools` report store), `src/agentic_docs/cli.py` (search command only),
+- modified: `src/agent_practice_docs/hybrid.py` (search path only: `search` and `_search_locked`),
+  `src/agent_practice_docs/backend.py`, `src/agent_practice_docs/search.py`, `src/agent_practice_docs/server.py` (search tool and the
+  `Tools` report store), `src/agent_practice_docs/cli.py` (search command only),
   `scripts/mcp_startup_smoke.py`, `tests/test_search.py`, `tests/test_server.py`,
   `tests/test_cli.py`, `tests/test_backend.py`, `tests/test_discover.py`,
   `tests/test_mcp_startup_smoke.py`
@@ -298,7 +298,7 @@ builds a semantic index, which is why it reads vector health from plain sqlite t
       the `if not _embed.is_available()` early return, and the `if not chunk_ids` early return. The
       lexical backend reports `("lexical", None)`.
 - [ ] Thread the report through `build_search_rows` and return the envelope from both
-      `agentic_docs_search` and `agentic-docs search --json`.
+      `agent_practice_docs_search` and `agent-practice-docs search --json`.
 - [ ] Store the report on the `Tools` instance under `Tools._lock` inside the search tool's code
       path. This task owns that region; task 6 only reads the stored value.
 - [ ] Update `_SNIPPET_ROW_KEYS` and `_COMPACT_ROW_KEYS` in `tests/test_server.py` (currently lines
@@ -316,17 +316,17 @@ builds a semantic index, which is why it reads vector health from plain sqlite t
         unavailable and vector search matched nothing
       - two backends degrading for different reasons in one process each report their own
 - [ ] Gate: `uv run --no-group semantic pytest tests/test_search.py tests/test_server.py tests/test_cli.py tests/test_backend.py tests/test_discover.py tests/test_mcp_startup_smoke.py tests/test_hybrid.py tests/test_incremental_equivalence.py`,
-      `ruff check`, `basedpyright src/agentic_docs/search.py src/agentic_docs/backend.py`.
+      `ruff check`, `basedpyright src/agent_practice_docs/search.py src/agent_practice_docs/backend.py`.
 
 ---
 
 ## Task 6 — Honest status and a probed readiness check
 
 **Files:**
-- modified: `src/agentic_docs/server.py` (status and daemon tools only), `src/agentic_docs/cli.py` (status
+- modified: `src/agent_practice_docs/server.py` (status and daemon tools only), `src/agent_practice_docs/cli.py` (status
   command and `embed-daemon up` only), `tests/test_server.py`, `tests/test_cli.py`,
   `tests/test_db_health.py`
-- referenced: `src/agentic_docs/db_health.py`
+- referenced: `src/agent_practice_docs/db_health.py`
 
 **Interfaces:**
 - in: task 2's `probe_embedding`, task 5's stored report on `Tools`
@@ -337,12 +337,12 @@ builds a semantic index, which is why it reads vector health from plain sqlite t
 - [ ] Expose `last_query_backend` on the MCP `status` payload, reading the value task 5 stored on the
       `Tools` instance, under `Tools._lock`. Do not add it to the CLI.
 - [ ] Replace the hardcoded `"embeddings_available": False` in the CLI `status` command (currently
-      `src/agentic_docs/cli.py:547`) with `read_semantic_index_health`, and add `vector_count`,
+      `src/agent_practice_docs/cli.py:547`) with `read_semantic_index_health`, and add `vector_count`,
       `model_id` and `revision`.
 - [ ] Keep CLI `backend: "lexical"` (currently `cli.py:546`) and document in the command docstring
       that status deliberately binds a lexical index for speed, so the field never describes how
       searches are served.
-- [ ] Add the `probe` object to `agentic_docs_semantic_daemon_ensure` and to `agentic-docs embed-daemon up`,
+- [ ] Add the `probe` object to `agent_practice_docs_semantic_daemon_ensure` and to `agent-practice-docs embed-daemon up`,
       bounded by `PROBE_TIMEOUT_SEC` and never retried on busy. `probe` is `null` when the daemon is
       not ready, and a failed probe leaves `state` unchanged.
 - [ ] Tests:
@@ -351,7 +351,7 @@ builds a semantic index, which is why it reads vector health from plain sqlite t
       - a ready daemon that cannot embed yields `probe.ok: false` with its error
       - `last_query_backend` is absent from the CLI payload and present on MCP
 - [ ] Gate: `uv run --no-group semantic pytest tests/test_server.py tests/test_cli.py tests/test_db_health.py`,
-      `ruff check`, `basedpyright src/agentic_docs/server.py src/agentic_docs/cli.py`.
+      `ruff check`, `basedpyright src/agent_practice_docs/server.py src/agent_practice_docs/cli.py`.
 
 ---
 
@@ -404,7 +404,7 @@ builds a semantic index, which is why it reads vector health from plain sqlite t
       accepted risks record that this value must be measured, not guessed, and this is the step that
       discharges it.
 - [ ] Update the intent-map bet and the current-state risks.
-- [ ] Gate: `agentic-docs reindex && agentic-docs check --strict`.
+- [ ] Gate: `agent-practice-docs reindex && agent-practice-docs check --strict`.
 
 ---
 
@@ -428,4 +428,4 @@ builds a semantic index, which is why it reads vector health from plain sqlite t
 - [ ] Write the envelope rollback: consumers pinned to the flat list break on upgrade and unbreak on
       revert. Name `scripts/mcp_startup_smoke.py` as the in-repo canary.
 - [ ] Gate: `uv run --no-group semantic pytest tests/test_install_packaging.py tests/test_plugin_packaging.py`,
-      then `agentic-docs reindex && agentic-docs check --strict`.
+      then `agent-practice-docs reindex && agent-practice-docs check --strict`.

@@ -1,6 +1,6 @@
 ---
 Status: active
-Owner: agentic-docs
+Owner: agent-practice-docs
 Created: 2026-10-16
 Last verified: 2026-10-16
 Kind: decision
@@ -23,7 +23,7 @@ Level: C1
 
 ## Context
 
-Each Agentic Docs index owns one repository. A relative link that escapes that repo is dangling, and a leading-slash Markdown path is interpreted inside the repository rather than as an unrestricted host path. Those rules prevent a link from expanding graph ownership or authorizing an off-repo body read.
+Each Agent Practice Docs index owns one repository. A relative link that escapes that repo is dangling, and a leading-slash Markdown path is interpreted inside the repository rather than as an unrestricted host path. Those rules prevent a link from expanding graph ownership or authorizing an off-repo body read.
 
 An invented two-repository probe confirmed those boundaries through the installed MCP. Both a relative sibling path and a raw absolute host path produced one dangling error. Requesting the sibling body through the first repo was rejected. Selecting the destination repo explicitly returned its requested section.
 
@@ -35,7 +35,7 @@ Keep repository graphs separate. Use a canonical HTTPS URL for portable links to
 
 If file-URI navigation is unavailable or unverified, use the canonical HTTPS URL when available. Otherwise record the destination repository and its repo-relative path as text, and retrieve it through an explicit destination-repo request. Do not infer opener support from a successful integrity check.
 
-Recognize `file://` links in Agentic Docs's analysis-only Markdown parser and classify them as external. The parser never renders, opens or fetches a target. Keep the upstream rejection behavior for other prohibited schemes. Do not relax repository containment, merge sibling nodes into the source graph or automatically load a linked repository.
+Recognize `file://` links in the Agent Practice Docs project’s analysis-only Markdown parser and classify them as external. The parser never renders, opens or fetches a target. Keep the upstream rejection behavior for other prohibited schemes. Do not relax repository containment, merge sibling nodes into the source graph or automatically load a linked repository.
 
 To retrieve a sibling document, select its repository explicitly and request its repo-relative path through CLI or MCP. A link is a navigation hint, not permission to traverse the original repo's boundary. Integrity checks do not validate an external target's existence, contents, access rights or freshness; check the destination separately when relying on it.
 
@@ -57,7 +57,7 @@ This decision does not change household roots, record data, existing vectors or 
 
 No prior decision is superseded. This records the accepted sibling-link choice under the owner's remaining-roadmap request. Substantive policy review and the focused recheck found no actionable findings. It does not close unrelated host or retrieval obligations.
 
-On 2026-11-23, Agentic Docs updated how it classifies leading-slash Markdown
+On 2026-11-23, Agent Practice Docs updated how it classifies leading-slash Markdown
 destinations. Integrity checks now skip external absolute paths as well as
 file URIs. The checkout boundary and explicit sibling retrieval still apply.
 See [Markdown link resolution](../architecture/lifecycle-engines.md).

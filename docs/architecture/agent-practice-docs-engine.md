@@ -31,7 +31,7 @@ below still need final serial testing, master integration and rollout. Earlier
 design work is preserved through retirement records in
 [decisions](../context/decisions.md); the scoped memory design remains active.
 
-The [Agent Practice Docs refactor and rename plan](../plans/2026-11-29-agentic-docs-refactor.md) maps current consumers to the proposed boundaries and release steps.
+The [Agent Practice Docs refactor and rename plan](../plans/2026-11-29-agent-practice-docs-refactor.md) maps current consumers to the proposed boundaries and release steps.
 
 ## Subsystem map
 

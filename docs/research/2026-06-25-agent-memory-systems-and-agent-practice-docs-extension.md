@@ -7,19 +7,19 @@ Kind: research
 Level: I1
 ---
 
-# Agent Memory Systems and agentic-docs Extension Research
+# Agent Memory Systems and agent-practice-docs Extension Research
 
 ## Agent Index
 
 - **Kind:** research
 - **Level:** I1
 - **Status:** active
-- **Read when:** designing session-memory support for agentic-docs-mcp, deciding
+- **Read when:** designing session-memory support for Agent Practice Docs, deciding
   how agents should use memory, separating user preference memory from repo
-  memory, or comparing agentic-docs to memsearch, MemPalace, Codex memories, and
+  memory, or comparing agent-practice-docs to memsearch, MemPalace, Codex memories, and
   third-party memory systems.
 - **Do not read when:** looking for current repo truth or standing workflow
-  rules. Read `AGENTIC-DOCS.md` and governed process docs first.
+  rules. Read `AGENT-PRACTICE-DOCS.md` and governed process docs first.
 - **Search terms:** session memory, auto memory, Codex memories, Claude Code
   MEMORY.md, memsearch, MemPalace, Basic Memory, Mem0, Zep, Letta, LangGraph,
   Cline Memory Bank, user memory, repo memory, cross-container memory,
@@ -27,15 +27,15 @@ Level: I1
 
 ## Goal
 
-Determine whether and how agentic-docs-mcp should add a second memory layer for
+Determine whether and how Agent Practice Docs should add a second memory layer for
 agent/session memory alongside its existing repo-doc retrieval, and how to
 separate cross-repo user-preference memory from repo-bound memory. This research
-is intended to unblock the design of an agentic-docs memory extension; the full
+is intended to unblock the design of an agent-practice-docs memory extension; the full
 framing is in Research Question below.
 
 ## Research Question
 
-agentic-docs-mcp already owns repo documentation retrieval and governance:
+Agent Practice Docs already owns repo documentation retrieval and governance:
 markdown docs become a queryable graph, hybrid retrieval uses SQLite FTS5 plus
 sqlite-vec semantic search, and governed docs carry lifecycle metadata.
 
@@ -44,7 +44,7 @@ The proposed extension is a second memory layer for agent/session memory:
 - index Claude Code `MEMORY.md`-style session memories;
 - add Codex memory awareness;
 - expose memory-specific CLI/MCP tools and skills;
-- reuse agentic-docs's existing embedding and retrieval core where appropriate;
+- reuse agent-practice-docs's existing embedding and retrieval core where appropriate;
 - allow an agent to promote an ephemeral memory into a governed repo doc.
 
 The main design pressure is scope separation: user preference memory should
@@ -53,34 +53,34 @@ repo unless explicitly promoted into governed documentation.
 
 ## Method
 
-The research inspected the current agentic-docs-mcp source (embedding, chunking,
+The research inspected the current Agent Practice Docs source (embedding, chunking,
 hybrid retrieval, indexer, and config modules) to establish the reusable
 semantic core, and observed a local Claude Code auto-memory directory for shape.
 It then surveyed the public documentation of external memory and agent systems,
 including Claude Code, Codex, memsearch, MemPalace, Basic Memory, Mem0, Zep,
 Letta, LangGraph, and Cline, for reusable patterns. These findings are recorded
-in Local agentic-docs Facts, Current Memory Inputs, and External Patterns.
+in Local agent-practice-docs Facts, Current Memory Inputs, and External Patterns.
 
-## Local agentic-docs Facts
+## Local agent-practice-docs Facts
 
 The reusable semantic core is real, but the existing doc index is doc-specific:
 
-- `src/agentic_docs/embed.py` owns BAAI/bge-m3 embedding, GPU/CPU selection,
+- `src/agent_practice_docs/embed.py` owns BAAI/bge-m3 embedding, GPU/CPU selection,
   daemon mode, and graceful disablement.
-- `src/agentic_docs/embed_daemon.py` owns the local singleton embedding broker.
-- `src/agentic_docs/chunk.py` owns markdown-aware heading and paragraph chunking.
-- `src/agentic_docs/backend.py` owns SQLite FTS5 search helpers such as safe FTS
+- `src/agent_practice_docs/embed_daemon.py` owns the local singleton embedding broker.
+- `src/agent_practice_docs/chunk.py` owns markdown-aware heading and paragraph chunking.
+- `src/agent_practice_docs/backend.py` owns SQLite FTS5 search helpers such as safe FTS
   query construction.
-- `src/agentic_docs/hybrid.py` combines FTS5 and sqlite-vec, but its schema is
+- `src/agent_practice_docs/hybrid.py` combines FTS5 and sqlite-vec, but its schema is
   named around docs: `docs`, `chunk_meta`, `chunks_vec`, and `vec_meta`.
-- `src/agentic_docs/indexer.py` discovers markdown docs, parses `Agent Index`
+- `src/agent_practice_docs/indexer.py` discovers markdown docs, parses `Agent Index`
   metadata, builds `Node` objects, and chooses lexical or hybrid backends.
-- `src/agentic_docs/config.py` currently excludes `.claude/**`, `.codex/**`,
-  `.cursor/**`, `.agentic-docs/**`, `skills/**`, `prompts/**`, and related tool
+- `src/agent_practice_docs/config.py` currently excludes `.claude/**`, `.codex/**`,
+  `.cursor/**`, `.agent-practice-docs/**`, `skills/**`, `prompts/**`, and related tool
   state from the doc index by default.
 
 Current code uses normalized weighted BM25/vector fusion, not RRF. Older
-memories that describe agentic-docs as using RRF or `bge-small` are stale against
+memories that describe agent-practice-docs as using RRF or `bge-small` are stale against
 the current implementation.
 
 ## Current Memory Inputs
@@ -109,7 +109,7 @@ this repo.
 ## Evidence
 
 The evidence for this research is the local code inspection recorded in Local
-agentic-docs Facts and Current Memory Inputs, together with the external-system
+agent-practice-docs Facts and Current Memory Inputs, together with the external-system
 survey in External Patterns below. Each External Patterns subsection carries
 source links to the documentation it draws from.
 
@@ -131,10 +131,10 @@ Useful patterns:
 - explicit `/memory` audit surface;
 - memory is local by default.
 
-Limits for agentic-docs:
+Limits for agent-practice-docs:
 
 - Claude auto memory is project-scoped, not cross-container by itself;
-- nested YAML frontmatter needs a real YAML parser, not agentic-docs's current
+- nested YAML frontmatter needs a real YAML parser, not agent-practice-docs's current
   shallow metadata parser;
 - raw auto memory must not become governed repo truth without evidence.
 
@@ -222,9 +222,9 @@ Useful patterns:
 
 Do not copy directly:
 
-- Milvus backend; agentic-docs already uses sqlite-vec and FTS5;
+- Milvus backend; agent-practice-docs already uses sqlite-vec and FTS5;
 - automatic capture as the first milestone;
-- compaction that rewrites truth without agentic-docs provenance.
+- compaction that rewrites truth without agent-practice-docs provenance.
 
 Sources: [memsearch overview](https://zilliztech.github.io/memsearch/),
 [memsearch architecture](https://zilliztech.github.io/memsearch/architecture/).
@@ -255,7 +255,7 @@ Useful patterns:
 Do not copy directly:
 
 - ChromaDB backend;
-- a second knowledge graph beside agentic-docs's governed graph;
+- a second knowledge graph beside agent-practice-docs's governed graph;
 - lossy compression as a V1 default;
 - automatic hooks as the default capture path.
 
@@ -284,8 +284,8 @@ Useful patterns:
 Do not copy directly:
 
 - a broad personal knowledge manager as V1 scope;
-- cloud dependency for agentic-docs memory;
-- graph semantics that conflict with agentic-docs governance.
+- cloud dependency for agent-practice-docs memory;
+- graph semantics that conflict with agent-practice-docs governance.
 
 Sources: [Basic Memory overview](https://docs.basicmemory.com/),
 [Basic Memory Claude Code integration](https://docs.basicmemory.com/integrations/claude-code/),
@@ -391,10 +391,10 @@ Useful patterns:
 - active context and progress are separate from stable architecture;
 - context reset is handled by read/update discipline, not hidden model memory.
 
-Limits for agentic-docs:
+Limits for agent-practice-docs:
 
 - it can become an ungoverned parallel doc system if not reconciled with
-  agentic-docs lifecycle and checks.
+  agent-practice-docs lifecycle and checks.
 
 Source: [Cline Memory Bank](https://docs.cline.bot/best-practices/memory-bank).
 
@@ -427,7 +427,7 @@ Useful patterns:
 - memory should expose both query tools and readable resources;
 - simple entity/relation tools can work for user facts.
 
-Limits for agentic-docs:
+Limits for agent-practice-docs:
 
 - full-graph reads do not scale;
 - no semantic core reuse;
@@ -441,15 +441,15 @@ Sources: [MCP memory server](https://github.com/modelcontextprotocol/servers/tre
 The strongest pattern across systems is scope-first design. Storage, retrieval,
 and write permissions should all carry a scope label before ranking starts.
 
-Recommended agentic-docs memory scopes:
+Recommended agent-practice-docs memory scopes:
 
 | Scope | Owner | Default storage | Shared? | Examples | Authority |
 |---|---|---|---|---|---|
-| `user` | human user | `~/.agentic-docs/memory/users/<user-id>/` or configured external root | Across repos and containers only when mounted/synced | style preferences, preferred package managers, "ask in prose" | Preference hint only |
+| `user` | human user | `~/.agent-practice-docs/memory/users/<user-id>/` or configured external root | Across repos and containers only when mounted/synced | style preferences, preferred package managers, "ask in prose" | Preference hint only |
 | `repo` | current repo | user-home repo memory keyed by repo ID, plus imported Claude/Codex project memory roots | Across worktrees; cross-container only when mounted/synced | recent session notes, repo pitfalls, unpromoted decisions | Recall hint only |
-| `repo-local` | current repo + current machine/container | `.agentic-docs/memory-local/` or configured local root, gitignored | No | machine paths, local services, ports, GPU quirks | Local hint only |
+| `repo-local` | current repo + current machine/container | `.agent-practice-docs/memory-local/` or configured local root, gitignored | No | machine paths, local services, ports, GPU quirks | Local hint only |
 | `team` | org/team | configured shared root or MCP backend | Across users if explicitly configured | team conventions, shared research | Depends on governance |
-| `doc` | repo docs | `docs/**` governed by agentic-docs | Version-controlled | architecture, specs, runbooks, decisions | Governed repo truth |
+| `doc` | repo docs | `docs/**` governed by agent-practice-docs | Version-controlled | architecture, specs, runbooks, decisions | Governed repo truth |
 
 For V1, `user`, `repo`, and `doc` are enough. `repo-local` can be modeled as a
 metadata flag. `team` should wait until shared auth and governance exist.
@@ -462,7 +462,7 @@ Every memory row should include:
 - `scope_id`: stable ID within that scope;
 - `owner_id`: human or automation identity when known;
 - `repo_id`: stable repo fingerprint for repo-scoped memory;
-- `source_kind`: Claude auto memory, Codex memory, agentic-docs memory, imported
+- `source_kind`: Claude auto memory, Codex memory, agent-practice-docs memory, imported
   transcript, manual note, hook capture;
 - `source_path` or `source_uri`;
 - `content_hash`;
@@ -481,7 +481,7 @@ memory pile.
 
 Recommended physical layout:
 
-- same agentic-docs package and embedding daemon;
+- same agent-practice-docs package and embedding daemon;
 - separate SQLite tables for memory, not the existing `docs` FTS table;
 - same SQLite database is acceptable if table names are namespaced
   (`memory_entries`, `memory_fts`, `memory_chunk_meta`,
@@ -509,11 +509,11 @@ Cross-container user memory cannot depend on container-local home directories.
 The practical options are:
 
 - mount a user memory directory into every container, e.g.
-  `AGENTIC_DOCS_USER_MEMORY_ROOT=/workspace-user-memory/agentic-docs`;
-- point agentic-docs at a host-synced markdown store such as Basic Memory local
+  `AGENT_PRACTICE_DOCS_USER_MEMORY_ROOT=/workspace-user-memory/agent-practice-docs`;
+- point agent-practice-docs at a host-synced markdown store such as Basic Memory local
   files;
 - use a remote MCP memory backend only when explicitly configured;
-- allow `AGENTIC_DOCS_MEMORY_PROFILE` or equivalent to switch user profiles for
+- allow `AGENT_PRACTICE_DOCS_MEMORY_PROFILE` or equivalent to switch user profiles for
   automation.
 
 Repo memory should not automatically follow the user into unrelated repos.
@@ -526,7 +526,7 @@ Agents should use memory through a bounded, cited recall contract.
 
 Startup:
 
-1. Read `AGENTIC-DOCS.md` and governed repo context first.
+1. Read `AGENT-PRACTICE-DOCS.md` and governed repo context first.
 2. Load a small user preference packet from `user` memory.
 3. Load a small repo wakeup packet from `repo` memory for the current repo.
 4. Label both packets as memory hints, not authoritative truth.
@@ -554,7 +554,7 @@ Conflict rules:
 1. Explicit user prompt for the current turn wins over memory.
 2. System/developer instructions and tool policies are not memory and remain
    above memory.
-3. Governed agentic-docs docs beat raw repo memory.
+3. Governed agent-practice-docs docs beat raw repo memory.
 4. Repo instructions beat cross-repo user preferences when they conflict.
 5. User preferences can shape style and workflow only when they do not conflict
    with repo rules or current prompts.
@@ -562,7 +562,7 @@ Conflict rules:
 
 ## Promotion to Governed Docs
 
-Promotion is the trust boundary between memory and agentic-docs.
+Promotion is the trust boundary between memory and agent-practice-docs.
 
 Recommended flow:
 
@@ -573,7 +573,7 @@ Recommended flow:
 3. If no evidence exists, promotion can create a `draft` research/spec/context
    note but not active architecture.
 4. `memory_promote_apply` writes only repo-relative docs through path safety.
-5. Run reindex and `agentic-docs check`; strict mode is required before treating
+5. Run reindex and `agent-practice-docs check`; strict mode is required before treating
    the promoted doc as durable truth.
 6. Store reverse metadata on the memory: `promoted_to`, `promoted_at`,
    `content_hash`, and evidence links.
@@ -591,13 +591,13 @@ Default mapping:
 
 ## Conclusions
 
-The research concludes that agentic-docs should build memory as a scoped recall
+The research concludes that agent-practice-docs should build memory as a scoped recall
 layer over its existing semantic core, sharing the embedding daemon and chunking
 but using separate, scope-filtered memory tables rather than a flat memory pile
 or a second graph engine. It identifies promotion as the only path from raw
 memory into governed docs. The full synthesis is stated in Recommendation.
 
-## Proposed agentic-docs V1
+## Proposed agent-practice-docs V1
 
 V1 should be small and sharp:
 
@@ -615,21 +615,21 @@ V1 should be small and sharp:
 
 Suggested CLI/MCP shape:
 
-- `agentic-docs memory status`
-- `agentic-docs memory reindex`
-- `agentic-docs memory search <query> --scope user|repo|all`
-- `agentic-docs memory show <id>`
-- `agentic-docs memory wakeup --repo --user`
-- `agentic-docs memory promote plan <id>`
-- `agentic-docs memory promote apply <plan>`
+- `agent-practice-docs memory status`
+- `agent-practice-docs memory reindex`
+- `agent-practice-docs memory search <query> --scope user|repo|all`
+- `agent-practice-docs memory show <id>`
+- `agent-practice-docs memory wakeup --repo --user`
+- `agent-practice-docs memory promote plan <id>`
+- `agent-practice-docs memory promote apply <plan>`
 
-MCP equivalents should be named explicitly, e.g. `agentic_docs_memory_search`,
-`agentic_docs_memory_show`, `agentic_docs_memory_wakeup`,
-`agentic_docs_memory_promote_plan`, and `agentic_docs_memory_promote_apply`.
+MCP equivalents should be named explicitly, e.g. `agent_practice_docs_memory_search`,
+`agent_practice_docs_memory_show`, `agent_practice_docs_memory_wakeup`,
+`agent_practice_docs_memory_promote_plan`, and `agent_practice_docs_memory_promote_apply`.
 
 ## Next steps
 
-The proposed V1 (see Proposed agentic-docs V1) is to index existing Claude Code and
+The proposed V1 (see Proposed agent-practice-docs V1) is to index existing Claude Code and
 Codex memory files as read-only sources, expose memory
 status/reindex/search/show/wakeup plus promotion plan/apply, and reuse the
 existing embedding, chunking, and FTS code. V1 explicitly excludes automatic
@@ -640,12 +640,12 @@ to be resolved.
 ## Open Questions
 
 - Should V1 import Codex generated memory files directly, or treat Codex memory
-  as an external user memory source that agentic-docs can cite but not parse until
+  as an external user memory source that agent-practice-docs can cite but not parse until
   the file format stabilizes?
 - Should user memory be keyed by an explicit profile name rather than OS user,
   to support automation users and shared dev containers?
 - Should repo memory default to user-home storage keyed by repo ID, or
-  repo-local `.agentic-docs/memory-local/` storage with an explicit mount for
+  repo-local `.agent-practice-docs/memory-local/` storage with an explicit mount for
   cross-container persistence?
 - How much evidence is enough to promote a memory to `active` process docs
   versus `draft` research/context?
@@ -661,7 +661,7 @@ proposes.
 
 ## Recommendation
 
-Build agentic-docs memory as a scoped recall layer over the existing semantic core:
+Build agent-practice-docs memory as a scoped recall layer over the existing semantic core:
 
 - shared embedding daemon and chunking;
 - separate memory tables and namespaces;

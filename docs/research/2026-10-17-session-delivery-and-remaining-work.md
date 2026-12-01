@@ -7,7 +7,7 @@ Kind: research
 Level: I1
 ---
 
-# Agentic Docs session delivery and remaining work
+# Agent Practice Docs session delivery and remaining work
 
 ## Agent Index
 
@@ -21,7 +21,7 @@ Level: I1
 
 ## Goal
 
-Agentic Docs 0.11.1 shipped, but the original repository, documentation, Obsidian and rollout cleanup remains unfinished. This report records the delivered work and the remaining obligations. The user paused implementation and requested this report, a handoff, and pane closure.
+Agent Practice Docs 0.11.1 shipped, but the original repository, documentation, Obsidian and rollout cleanup remains unfinished. This report records the delivered work and the remaining obligations. The user paused implementation and requested this report, a handoff, and pane closure.
 
 ## Method
 
@@ -31,7 +31,7 @@ This report consolidates session results, published source, release artifacts an
 
 ### Released source and memory features
 
-Published master and tag v0.11.1 point to `e1d95022e779c718551f115bba47df44ecb8a573`. The preceding source fix is `b14b4cb99ac7403efd92c940c5fad4583a6fb972`. The [GitHub release](https://github.com/sengine-team/agentic-docs/releases/tag/v0.11.1) includes a wheel and source archive. No PyPI publication is claimed.
+Published master and tag v0.11.1 point to `e1d95022e779c718551f115bba47df44ecb8a573`. The preceding source fix is `b14b4cb99ac7403efd92c940c5fad4583a6fb972`. The [GitHub release](https://github.com/sengine-team/agent-practice-docs/releases/tag/v0.11.1) includes a wheel and source archive. No PyPI publication is claimed.
 
 The release adds scoped private Markdown memory. Explicit read-only Claude and Codex adapters support profile and repository isolation. Seven CLI/MCP operations cover status, reindex, search, show, bounded cited wakeup, and promotion plan/apply. Promotion uses hash-bound plans, receipts, replay and recovery after failed publication. Evidence-free research/spec drafts are allowed; active promotion still requires evidence and approval.
 

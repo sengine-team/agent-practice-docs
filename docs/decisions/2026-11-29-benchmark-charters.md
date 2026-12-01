@@ -1,6 +1,6 @@
 ---
 Status: active
-Owner: agentic-docs
+Owner: agent-practice-docs
 Created: 2026-11-29
 Last verified: 2026-11-29
 Kind: decision
@@ -16,9 +16,9 @@ Level: I1
 - **Level:** I1
 - **Last verified:** 2026-11-29
 - **Audience:** decision-record
-- **Read when:** reviewing Agentic Docs identity or module ownership.
+- **Read when:** reviewing Agent Practice Docs identity or module ownership.
 - **Search terms:** branding, compatibility, benchmark charters, refactor
-- **Relates to:** [refactor plan](../plans/2026-11-29-agentic-docs-refactor.md)
+- **Relates to:** [refactor plan](../plans/2026-11-29-agent-practice-docs-refactor.md)
 
 ## Context
 

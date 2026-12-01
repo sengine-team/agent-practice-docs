@@ -105,7 +105,7 @@ still requires final source gates, a new immutable release and per-consumer acce
    The legacy `shell/agent-practice-docs/host-update-agent-practice-docs.sh` still builds bridge mode and requires
    `agent-practice-docs-host-bridge`. Its native replacement remains unresolved. Do not treat a successful
    container bootstrap as proof that this updater or every legacy consumer was migrated.
-   See the [host setup evidence](../issues/2026-10-12-local-desktop-agentic-docs-setup.md).
+   See the [host setup evidence](../issues/2026-10-12-local-desktop-agent-practice-docs-setup.md).
 
 ## Verification
 

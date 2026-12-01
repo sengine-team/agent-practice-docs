@@ -457,11 +457,6 @@ install_codex_plugin() {
   run_cmd codex plugin marketplace add "$target"
   run_cmd codex plugin add "agent-practice-docs@${marketplace}"
   verify_codex_plugin
-  # Retire the former managed registrations after verifying the new plugin.
-  for previous_mode in local repo client bridge; do
-    run_ignore codex plugin remove "agentic-docs@agentic-docs-${previous_mode}"
-    run_ignore codex plugin marketplace remove "agentic-docs-${previous_mode}"
-  done
   prewarm_plugin_env
 }
 
@@ -481,10 +476,6 @@ install_claude_plugin() {
   run_cmd claude plugin marketplace add "$target" --scope user
   run_cmd claude plugin install --scope user "agent-practice-docs@${marketplace}"
   verify_claude_plugin
-  for previous_mode in local repo client bridge; do
-    run_ignore claude plugin uninstall --scope user "agentic-docs@agentic-docs-${previous_mode}"
-    run_ignore claude plugin marketplace remove "agentic-docs-${previous_mode}"
-  done
   prewarm_plugin_env
 }
 

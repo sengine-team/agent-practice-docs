@@ -88,15 +88,15 @@ rationale and evidence. The single-file log is not their only home.
 
 Full procedure: `skills/context-curator/SKILL.md`.
 
-Downstream migration gate: dogfood on Agentic Docs first. Do not run
+Downstream migration gate: dogfood on Agent Practice Docs first. Do not run
 downstream migrations until CLI JSON, MCP repo selection, and strict dogfood
-pass. For noisy downstream repos, begin with `agentic-docs check --json --summary`
+pass. For noisy downstream repos, begin with `agent-practice-docs check --json --summary`
 and an optional baseline; use the first-sweep classification to propose
 retirements before applying destructive changes.
 
 Summary:
 1. Dirty-state check — refuse to mutate files not owned by this session.
-2. Detection via `agentic-docs check` / `list_issues_tool` — do not re-derive by hand.
+2. Detection via `agent-practice-docs check` / `list_issues_tool` — do not re-derive by hand.
 3. Diff-first: inspect only changed files and implicated nodes.
 4. Update current-state / intent-map / decisions where durable truth changed.
 5. First-sweep: classify legacy-unverified docs:

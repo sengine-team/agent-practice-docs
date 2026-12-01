@@ -1,6 +1,6 @@
 ---
 Status: active
-Owner: agentic-docs
+Owner: agent-practice-docs
 Created: 2026-11-24
 Last verified: 2026-11-24
 Kind: issue
@@ -17,7 +17,7 @@ Level: I1
 - **Last verified:** 2026-11-24
 - **Resolution:** Open
 - **Severity:** Low — broken same-document links go unreported
-- **Affected version:** agentic-docs 0.11.x on branch `writing-engine` (commit `cb95864`)
+- **Affected version:** agent-practice-docs 0.11.x on branch `writing-engine` (commit `cb95864`)
 - **Read when:** a `[text](#slug)` link to a heading in the same document is never checked, or
   you are changing how the indexer builds edges.
 - **Search terms:** self-link, same-document link, fragment-only link, dangling, no edge,
@@ -32,7 +32,7 @@ broken self-link therefore never reaches the `dangling` check.
 
 ## Impact
 
-- A misspelled or stale same-document link passes `agentic-docs check --strict`.
+- A misspelled or stale same-document link passes `agent-practice-docs check --strict`.
 - The writing engine does see these links. It freezes a heading that its own document links to,
   and `writing verify` warns when such a heading is renamed. The gap is only in the index.
 
@@ -76,7 +76,7 @@ No `dangling` issue appears for `docs/a.md`. The parser does list the link:
 ## Next steps
 
 1. Add an indexer test with the example above.
-2. Run `agentic-docs check --strict` on this repo and review the new `dangling` findings.
+2. Run `agent-practice-docs check --strict` on this repo and review the new `dangling` findings.
 
 ## What is NOT broken (to scope the fix)
 

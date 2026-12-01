@@ -76,5 +76,5 @@ See [writing-docs installation](docs/user-manual.md#install-writing-docs).
 | `agent-practice-docs` | CLI and private Python distribution |
 | `agent-practice-docs mcp` | Run the MCP server over stdio. |
 
-The [refactor and rename plan](docs/plans/2026-11-29-agentic-docs-refactor.md)
+The [refactor and rename plan](docs/plans/2026-11-29-agent-practice-docs-refactor.md)
 tracks the release transition.
