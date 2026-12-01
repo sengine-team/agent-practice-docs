@@ -699,7 +699,7 @@ def status(repo: Path = Path(".")) -> None:
     # marker file (no torch import, no daemon spawn); read_semantic_index_health only reads
     # plain sqlite3 tables (no sqlite_vec, no torch). This preserves the lexical invariant:
     # `agent-practice-docs status` must not import torch or build a semantic index.
-    from agent_practice_docs import embed, embed_daemon
+    from agent_practice_docs import embed, embed_daemon_files
     from agent_practice_docs.checks import list_issues as _list_issues
     from agent_practice_docs.db_health import (
         read_semantic_index_health as _read_semantic_index_health,
@@ -718,7 +718,7 @@ def status(repo: Path = Path(".")) -> None:
         "model_id": health.model_id,
         "revision": health.revision,
         "device": None,
-        "semantic_error": embed_daemon.read_semantic_error(),
+        "semantic_error": embed_daemon_files.read_semantic_error(),
         **embed.semantic_search_configuration(),
     }
     typer.echo(_json.dumps(info, indent=2))

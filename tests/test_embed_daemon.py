@@ -16,7 +16,7 @@ from typing import Any, NoReturn, cast
 
 import pytest
 
-from agent_practice_docs import embed_daemon
+from agent_practice_docs import embed_daemon, embed_daemon_files
 from agent_practice_docs.search_budget import (
     SearchBudget,
     SearchDeadlineExceeded,
@@ -31,9 +31,9 @@ def test_daemon_client_configuration_does_not_import_embed_runtime(tmp_path: Pat
             "-c",
             """
 import sys
-from agent_practice_docs import embed_daemon
+from agent_practice_docs import embed_daemon, embed_daemon_files
 
-target = embed_daemon.socket_path()
+target = embed_daemon_files.socket_path()
 status = embed_daemon.daemon_status()
 assert status["socket"] == str(target)
 assert status["running"] is False
@@ -160,9 +160,9 @@ def test_interactive_budget_caps_daemon_startup_lock_wait(
 
     target = tmp_path / "daemon.sock"
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", raising=False)
-    monkeypatch.setattr(embed_daemon, "_can_connect", _never_can_connect)
+    monkeypatch.setattr(embed_daemon_files, "_can_connect", _never_can_connect)
     monkeypatch.setattr(subprocess, "Popen", _forbidden_call("spawn after budget expiry"))
-    with embed_daemon._open_private_lock(target.with_suffix(".lock")) as held_lock:
+    with embed_daemon_files._open_private_lock(target.with_suffix(".lock")) as held_lock:
         fcntl.flock(held_lock.fileno(), fcntl.LOCK_EX)
 
         def release() -> None:
@@ -200,7 +200,8 @@ def _forbidden_call(name: str) -> Callable[..., NoReturn]:
 def _guard_daemon_side_effects(monkeypatch: pytest.MonkeyPatch, *names: str) -> None:
     """Patch each named ``embed_daemon`` attribute so calling it fails the test."""
     for name in names:
-        monkeypatch.setattr(embed_daemon, name, _forbidden_call(name))
+        owner = embed_daemon_files if hasattr(embed_daemon_files, name) else embed_daemon
+        monkeypatch.setattr(owner, name, _forbidden_call(name))
 
 
 def _record_loader_start(started: list[bool]) -> Callable[..., None]:
@@ -246,8 +247,8 @@ def _no_ensure(_path: Path) -> None:
     return None
 
 
-def _secret_metadata_reader(path: Path) -> Callable[[Path], embed_daemon._DaemonMetadata]:
-    def _read(_path: Path) -> embed_daemon._DaemonMetadata:
+def _secret_metadata_reader(path: Path) -> Callable[[Path], embed_daemon_files._DaemonMetadata]:
+    def _read(_path: Path) -> embed_daemon_files._DaemonMetadata:
         return _loader_metadata(path, nonce="secret")
 
     return _read
@@ -271,8 +272,8 @@ def _loader_metadata(
     nonce: str | None = "secret",
     pid: int | None = None,
     command: list[str] | None = None,
-) -> embed_daemon._DaemonMetadata:
-    return embed_daemon._DaemonMetadata(
+) -> embed_daemon_files._DaemonMetadata:
+    return embed_daemon_files._DaemonMetadata(
         nonce=nonce,
         pid=pid,
         command=command,
@@ -304,8 +305,8 @@ def test_socket_path_is_stable_and_keyed_by_device(
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path))
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_DEVICE", "cuda:0")
 
-    first = embed_daemon.socket_path()
-    second = embed_daemon.socket_path()
+    first = embed_daemon_files.socket_path()
+    second = embed_daemon_files.socket_path()
 
     assert first == second
     assert first.parent == tmp_path
@@ -313,7 +314,7 @@ def test_socket_path_is_stable_and_keyed_by_device(
     assert first.suffix == ".sock"
 
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_DEVICE", "cpu")
-    assert embed_daemon.socket_path() != first
+    assert embed_daemon_files.socket_path() != first
 
 
 def test_socket_id_pins_rendezvous_across_differing_installs(
@@ -324,24 +325,28 @@ def test_socket_id_pins_rendezvous_across_differing_installs(
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_DEVICE", "auto")
 
     # Without a pinned id, a different install identity yields a different socket.
-    monkeypatch.setattr(embed_daemon, "_install_identity", lambda: "/opt/a:/usr/bin/python")
-    install_a = embed_daemon.socket_path()
-    monkeypatch.setattr(embed_daemon, "_install_identity", lambda: "/opt/b:/usr/local/bin/python")
-    assert embed_daemon.socket_path() != install_a
+    monkeypatch.setattr(embed_daemon_files, "_install_identity", lambda: "/opt/a:/usr/bin/python")
+    install_a = embed_daemon_files.socket_path()
+    monkeypatch.setattr(
+        embed_daemon_files, "_install_identity", lambda: "/opt/b:/usr/local/bin/python"
+    )
+    assert embed_daemon_files.socket_path() != install_a
 
     # With a pinned id, both installs rendezvous on the same socket.
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID", "shared-owner")
-    monkeypatch.setattr(embed_daemon, "_install_identity", lambda: "/opt/a:/usr/bin/python")
-    pinned_a = embed_daemon.socket_path()
-    monkeypatch.setattr(embed_daemon, "_install_identity", lambda: "/opt/b:/usr/local/bin/python")
-    assert embed_daemon.socket_path() == pinned_a
+    monkeypatch.setattr(embed_daemon_files, "_install_identity", lambda: "/opt/a:/usr/bin/python")
+    pinned_a = embed_daemon_files.socket_path()
+    monkeypatch.setattr(
+        embed_daemon_files, "_install_identity", lambda: "/opt/b:/usr/local/bin/python"
+    )
+    assert embed_daemon_files.socket_path() == pinned_a
     # A pinned id also subsumes the device policy: differing DEVICE still rendezvous (a client
     # whose policy differs is warned, not split onto a separate socket).
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_DEVICE", "cpu")
-    assert embed_daemon.socket_path() == pinned_a
+    assert embed_daemon_files.socket_path() == pinned_a
     # A different pinned id is a different rendezvous.
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID", "other-owner")
-    assert embed_daemon.socket_path() != pinned_a
+    assert embed_daemon_files.socket_path() != pinned_a
 
 
 def test_socket_dir_creates_private_runtime_directory(
@@ -350,7 +355,7 @@ def test_socket_dir_creates_private_runtime_directory(
     runtime_dir = tmp_path / "runtime"
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(runtime_dir))
 
-    path = embed_daemon.socket_path()
+    path = embed_daemon_files.socket_path()
 
     assert path.parent == runtime_dir
     mode = stat.S_IMODE(runtime_dir.stat().st_mode)
@@ -365,7 +370,7 @@ def test_socket_dir_repairs_overly_permissive_directory(
     os.chmod(runtime_dir, 0o777)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(runtime_dir))
 
-    embed_daemon.socket_path()
+    embed_daemon_files.socket_path()
 
     mode = stat.S_IMODE(runtime_dir.stat().st_mode)
     assert mode == 0o700
@@ -379,7 +384,7 @@ def test_socket_dir_rejects_symlink(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(runtime_dir))
 
     with pytest.raises(PermissionError):
-        embed_daemon.socket_path()
+        embed_daemon_files.socket_path()
 
 
 def test_ensure_daemon_starts_once_under_lock(
@@ -396,7 +401,7 @@ def test_ensure_daemon_starts_once_under_lock(
     def fake_can_connect(_path: Path, *, timeout_sec: float = 0.05) -> bool:
         return next(connectable, True)
 
-    monkeypatch.setattr(embed_daemon, "_can_connect", fake_can_connect)
+    monkeypatch.setattr(embed_daemon_files, "_can_connect", fake_can_connect)
 
     def no_wait(_path: Path, _timeout_sec: float) -> None:
         return None
@@ -410,7 +415,7 @@ def test_ensure_daemon_starts_once_under_lock(
     assert len(starts) == 1
     start = starts[0]
     assert start["command"][:3] == [
-        embed_daemon.sys.executable,
+        sys.executable,
         "-m",
         "agent_practice_docs.embed_daemon",
     ]
@@ -428,7 +433,7 @@ def test_ensure_daemon_does_not_unlink_non_socket_path(
     def cannot_connect(_path: Path, *, timeout_sec: float = 0.05) -> bool:
         return False
 
-    monkeypatch.setattr(embed_daemon, "_can_connect", cannot_connect)
+    monkeypatch.setattr(embed_daemon_files, "_can_connect", cannot_connect)
 
     with pytest.raises(RuntimeError, match="not a socket"):
         embed_daemon.ensure_daemon(path)
@@ -442,8 +447,8 @@ def test_ensure_daemon_does_not_replace_socket_when_recorded_pid_is_alive(
     path = tmp_path / "embed.sock"
     sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     sock.bind(str(path))
-    command = embed_daemon._process_command(os.getpid())
-    embed_daemon._write_metadata(path, nonce="secret", pid=os.getpid(), command=command)
+    command = embed_daemon_files._process_command(os.getpid())
+    embed_daemon_files._write_metadata(path, nonce="secret", pid=os.getpid(), command=command)
 
     class FailPopen:
         def __init__(self, *_args: object, **_kwargs: object) -> None:
@@ -463,9 +468,9 @@ def test_ensure_daemon_does_not_spawn_when_live_metadata_exists_without_socket(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = tmp_path / "embed.sock"
-    command = embed_daemon._process_command(os.getpid())
+    command = embed_daemon_files._process_command(os.getpid())
     assert command is not None
-    embed_daemon._write_metadata(path, nonce="secret", pid=os.getpid(), command=command)
+    embed_daemon_files._write_metadata(path, nonce="secret", pid=os.getpid(), command=command)
 
     class FailPopen:
         def __init__(self, *_args: object, **_kwargs: object) -> None:
@@ -476,7 +481,7 @@ def test_ensure_daemon_does_not_spawn_when_live_metadata_exists_without_socket(
     with pytest.raises(RuntimeError, match="still alive"):
         embed_daemon.ensure_daemon(path)
 
-    assert embed_daemon._metadata_path(path).exists()
+    assert embed_daemon_files._metadata_path(path).exists()
 
 
 def test_ensure_daemon_replaces_socket_when_recorded_pid_command_mismatches(
@@ -485,7 +490,7 @@ def test_ensure_daemon_replaces_socket_when_recorded_pid_command_mismatches(
     path = tmp_path / "embed.sock"
     sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     sock.bind(str(path))
-    embed_daemon._write_metadata(
+    embed_daemon_files._write_metadata(
         path,
         nonce="secret",
         pid=os.getpid(),
@@ -515,12 +520,12 @@ def test_ensure_daemon_replaces_socket_when_recorded_pid_command_mismatches(
 
 def test_remove_stale_socket_recovers_from_oversized_metadata(tmp_path: Path) -> None:
     path = tmp_path / "embed.sock"
-    metadata_path = embed_daemon._metadata_path(path)
+    metadata_path = embed_daemon_files._metadata_path(path)
     _bound_stale_socket(path)
-    metadata_path.write_text("x" * (embed_daemon.MAX_METADATA_BYTES + 1), encoding="utf-8")
+    metadata_path.write_text("x" * (embed_daemon_files.MAX_METADATA_BYTES + 1), encoding="utf-8")
     os.chmod(metadata_path, 0o600)
 
-    embed_daemon._remove_stale_socket_or_raise(path)
+    embed_daemon_files._remove_stale_socket_or_raise(path)
 
     assert not path.exists()
     assert not metadata_path.exists()
@@ -528,12 +533,12 @@ def test_remove_stale_socket_recovers_from_oversized_metadata(tmp_path: Path) ->
 
 def test_remove_stale_socket_recovers_from_invalid_json_metadata(tmp_path: Path) -> None:
     path = tmp_path / "embed.sock"
-    metadata_path = embed_daemon._metadata_path(path)
+    metadata_path = embed_daemon_files._metadata_path(path)
     _bound_stale_socket(path)
     metadata_path.write_text("{", encoding="utf-8")
     os.chmod(metadata_path, 0o600)
 
-    embed_daemon._remove_stale_socket_or_raise(path)
+    embed_daemon_files._remove_stale_socket_or_raise(path)
 
     assert not path.exists()
     assert not metadata_path.exists()
@@ -541,11 +546,11 @@ def test_remove_stale_socket_recovers_from_invalid_json_metadata(tmp_path: Path)
 
 def test_missing_metadata_command_does_not_validate_live_pid(tmp_path: Path) -> None:
     path = tmp_path / "embed.sock"
-    metadata_path = embed_daemon._metadata_path(path)
+    metadata_path = embed_daemon_files._metadata_path(path)
     _bound_stale_socket(path)
-    embed_daemon._write_metadata(path, nonce="secret", pid=os.getpid(), command=None)
+    embed_daemon_files._write_metadata(path, nonce="secret", pid=os.getpid(), command=None)
 
-    embed_daemon._remove_stale_socket_or_raise(path)
+    embed_daemon_files._remove_stale_socket_or_raise(path)
 
     assert not path.exists()
     assert not metadata_path.exists()
@@ -553,8 +558,8 @@ def test_missing_metadata_command_does_not_validate_live_pid(tmp_path: Path) -> 
 
 def test_missing_nonce_metadata_does_not_validate_live_pid(tmp_path: Path) -> None:
     path = tmp_path / "embed.sock"
-    metadata_path = embed_daemon._metadata_path(path)
-    command = embed_daemon._process_command(os.getpid())
+    metadata_path = embed_daemon_files._metadata_path(path)
+    command = embed_daemon_files._process_command(os.getpid())
     assert command is not None
     _bound_stale_socket(path)
     metadata_path.write_text(
@@ -562,7 +567,7 @@ def test_missing_nonce_metadata_does_not_validate_live_pid(tmp_path: Path) -> No
             {
                 "command": command,
                 "pid": os.getpid(),
-                "protocol": embed_daemon.PROTOCOL_VERSION,
+                "protocol": embed_daemon_files.PROTOCOL_VERSION,
                 "socket": str(path),
                 "source": "test",
             }
@@ -571,7 +576,7 @@ def test_missing_nonce_metadata_does_not_validate_live_pid(tmp_path: Path) -> No
     )
     os.chmod(metadata_path, 0o600)
 
-    embed_daemon._remove_stale_socket_or_raise(path)
+    embed_daemon_files._remove_stale_socket_or_raise(path)
 
     assert not path.exists()
     assert not metadata_path.exists()
@@ -579,14 +584,14 @@ def test_missing_nonce_metadata_does_not_validate_live_pid(tmp_path: Path) -> No
 
 def test_non_private_metadata_is_recoverable_corrupt(tmp_path: Path) -> None:
     path = tmp_path / "embed.sock"
-    metadata_path = embed_daemon._metadata_path(path)
-    command = embed_daemon._process_command(os.getpid())
+    metadata_path = embed_daemon_files._metadata_path(path)
+    command = embed_daemon_files._process_command(os.getpid())
     assert command is not None
     _bound_stale_socket(path)
-    embed_daemon._write_metadata(path, nonce="secret", pid=os.getpid(), command=command)
+    embed_daemon_files._write_metadata(path, nonce="secret", pid=os.getpid(), command=command)
     os.chmod(metadata_path, 0o644)
 
-    embed_daemon._remove_stale_socket_or_raise(path)
+    embed_daemon_files._remove_stale_socket_or_raise(path)
 
     assert not path.exists()
     assert not metadata_path.exists()
@@ -596,11 +601,11 @@ def test_wrong_owner_metadata_raises_before_socket_unlink(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = tmp_path / "embed.sock"
-    metadata_path = embed_daemon._metadata_path(path)
+    metadata_path = embed_daemon_files._metadata_path(path)
     _bound_stale_socket(path)
-    embed_daemon._write_metadata(path, nonce="secret", pid=os.getpid(), command=["daemon"])
+    embed_daemon_files._write_metadata(path, nonce="secret", pid=os.getpid(), command=["daemon"])
     metadata_identity = (metadata_path.lstat().st_dev, metadata_path.lstat().st_ino)
-    is_owned_by_current_user = embed_daemon._is_owned_by_current_user
+    is_owned_by_current_user = embed_daemon_files._is_owned_by_current_user
 
     def fake_is_owned_by_current_user(st_result: os.stat_result) -> bool:
         identity = (st_result.st_dev, st_result.st_ino)
@@ -609,13 +614,13 @@ def test_wrong_owner_metadata_raises_before_socket_unlink(
         return is_owned_by_current_user(st_result)
 
     monkeypatch.setattr(
-        embed_daemon,
+        embed_daemon_files,
         "_is_owned_by_current_user",
         fake_is_owned_by_current_user,
     )
 
     with pytest.raises(PermissionError, match="metadata is not owned"):
-        embed_daemon._remove_stale_socket_or_raise(path)
+        embed_daemon_files._remove_stale_socket_or_raise(path)
 
     assert path.exists()
     assert metadata_path.exists()
@@ -623,7 +628,7 @@ def test_wrong_owner_metadata_raises_before_socket_unlink(
 
 def test_read_metadata_rejects_symlink_without_following_target(tmp_path: Path) -> None:
     path = tmp_path / "embed.sock"
-    metadata_path = embed_daemon._metadata_path(path)
+    metadata_path = embed_daemon_files._metadata_path(path)
     target = tmp_path / "target.json"
     target.write_text(
         json.dumps(
@@ -631,7 +636,7 @@ def test_read_metadata_rejects_symlink_without_following_target(tmp_path: Path) 
                 "command": ["daemon"],
                 "nonce": "secret",
                 "pid": os.getpid(),
-                "protocol": embed_daemon.PROTOCOL_VERSION,
+                "protocol": embed_daemon_files.PROTOCOL_VERSION,
             }
         ),
         encoding="utf-8",
@@ -639,7 +644,7 @@ def test_read_metadata_rejects_symlink_without_following_target(tmp_path: Path) 
     metadata_path.symlink_to(target)
 
     with pytest.raises(PermissionError):
-        embed_daemon._read_metadata(path)
+        embed_daemon_files._read_metadata(path)
 
     assert target.read_text(encoding="utf-8").startswith("{")
 
@@ -649,13 +654,13 @@ def test_stale_cleanup_unlinks_metadata_symlink_without_touching_target(
 ) -> None:
     os.chmod(tmp_path, 0o700)
     path = tmp_path / "embed.sock"
-    metadata_path = embed_daemon._metadata_path(path)
+    metadata_path = embed_daemon_files._metadata_path(path)
     target = tmp_path / "target.json"
     target.write_text("keep", encoding="utf-8")
     _bound_stale_socket(path)
     metadata_path.symlink_to(target)
 
-    embed_daemon._remove_stale_socket_or_raise(path)
+    embed_daemon_files._remove_stale_socket_or_raise(path)
 
     assert not path.exists()
     assert not metadata_path.exists()
@@ -669,7 +674,7 @@ def test_open_private_lock_rejects_symlink(tmp_path: Path) -> None:
     lock_path.symlink_to(target)
 
     with pytest.raises(PermissionError):
-        embed_daemon._open_private_lock(lock_path)
+        embed_daemon_files._open_private_lock(lock_path)
 
     assert target.exists()
 
@@ -678,9 +683,9 @@ def test_unreadable_actual_command_does_not_validate_live_pid(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = tmp_path / "embed.sock"
-    metadata_path = embed_daemon._metadata_path(path)
+    metadata_path = embed_daemon_files._metadata_path(path)
     _bound_stale_socket(path)
-    embed_daemon._write_metadata(
+    embed_daemon_files._write_metadata(
         path,
         nonce="secret",
         pid=os.getpid(),
@@ -690,9 +695,9 @@ def test_unreadable_actual_command_does_not_validate_live_pid(
     def no_process_command(_pid: int) -> list[str] | None:
         return None
 
-    monkeypatch.setattr(embed_daemon, "_process_command", no_process_command)
+    monkeypatch.setattr(embed_daemon_files, "_process_command", no_process_command)
 
-    embed_daemon._remove_stale_socket_or_raise(path)
+    embed_daemon_files._remove_stale_socket_or_raise(path)
 
     assert not path.exists()
     assert not metadata_path.exists()
@@ -700,12 +705,12 @@ def test_unreadable_actual_command_does_not_validate_live_pid(
 
 def test_non_regular_metadata_raises_before_socket_unlink(tmp_path: Path) -> None:
     path = tmp_path / "embed.sock"
-    metadata_path = embed_daemon._metadata_path(path)
+    metadata_path = embed_daemon_files._metadata_path(path)
     _bound_stale_socket(path)
     metadata_path.mkdir()
 
     with pytest.raises(PermissionError, match="metadata"):
-        embed_daemon._remove_stale_socket_or_raise(path)
+        embed_daemon_files._remove_stale_socket_or_raise(path)
 
     assert path.exists()
     assert metadata_path.is_dir()
@@ -734,7 +739,7 @@ def test_request_round_trips_json_to_existing_socket(
     thread.start()
     assert ready.wait(timeout=1)
 
-    monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
+    monkeypatch.setattr(embed_daemon_files, "socket_path", lambda: path)
 
     def no_ensure(_path: Path) -> None:
         return None
@@ -755,7 +760,7 @@ def test_request_does_not_replace_live_daemon_on_transport_error(
     path.write_text("placeholder", encoding="utf-8")
     ensure_calls: list[Path] = []
 
-    monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
+    monkeypatch.setattr(embed_daemon_files, "socket_path", lambda: path)
 
     def record_ensure(target: Path) -> None:
         ensure_calls.append(target)
@@ -764,7 +769,7 @@ def test_request_does_not_replace_live_daemon_on_transport_error(
         return True
 
     monkeypatch.setattr(embed_daemon, "ensure_daemon", record_ensure)
-    monkeypatch.setattr(embed_daemon, "_can_connect", can_connect)
+    monkeypatch.setattr(embed_daemon_files, "_can_connect", can_connect)
 
     def raise_transport_error(*_args: object, **_kwargs: object) -> object:
         raise OSError("transient transport failure")
@@ -783,7 +788,7 @@ def test_request_raises_unavailable_when_daemon_cannot_be_started(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = tmp_path / "embed.sock"
-    monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
+    monkeypatch.setattr(embed_daemon_files, "socket_path", lambda: path)
 
     def fail_ensure(_target: Path) -> None:
         raise RuntimeError("embedding daemon did not start")
@@ -805,9 +810,9 @@ def test_request_raises_busy_when_socket_alive_but_request_fails(
     def always_connectable(_path: Path, *, timeout_sec: float = 0.05) -> bool:
         return True
 
-    monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
+    monkeypatch.setattr(embed_daemon_files, "socket_path", lambda: path)
     monkeypatch.setattr(embed_daemon, "ensure_daemon", no_ensure)
-    monkeypatch.setattr(embed_daemon, "_can_connect", always_connectable)
+    monkeypatch.setattr(embed_daemon_files, "_can_connect", always_connectable)
 
     def raise_timeout(*_args: object, **_kwargs: object) -> object:
         raise TimeoutError("daemon busy loading model")
@@ -838,7 +843,7 @@ def test_document_request_batches_respect_configured_count_and_order(
     assert [text for batch in batches for text in batch] == texts
     assert all(
         len(embed_daemon._encode_request({"op": "embed_documents", "texts": batch}, nonce="secret"))
-        <= embed_daemon.MAX_REQUEST_BYTES
+        <= embed_daemon_files.MAX_REQUEST_BYTES
         for batch in batches
     )
 
@@ -871,14 +876,14 @@ def test_request_document_embeddings_splits_exact_encoded_frames(
         frames.append(frame)
         return _ok([[float(ord(text[0]))] for text in _message_texts(message)])
 
-    monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
+    monkeypatch.setattr(embed_daemon_files, "socket_path", lambda: path)
     monkeypatch.setattr(embed_daemon, "ensure_daemon", _no_ensure)
     monkeypatch.setattr(
-        embed_daemon,
+        embed_daemon_files,
         "_read_metadata",
         _secret_metadata_reader(path),
     )
-    monkeypatch.setattr(embed_daemon, "MAX_REQUEST_BYTES", 110)
+    monkeypatch.setattr(embed_daemon_files, "MAX_REQUEST_BYTES", 110)
     monkeypatch.setattr(embed_daemon, "_request_once", fake_request_once)
 
     result = embed_daemon.request_document_embeddings(
@@ -887,7 +892,7 @@ def test_request_document_embeddings_splits_exact_encoded_frames(
 
     assert result == [[float(ord("p"))], [float(ord("q"))], [float(ord("é"))], [float(ord("t"))]]
     assert len(frames) > 1
-    assert all(len(frame) <= embed_daemon.MAX_REQUEST_BYTES for frame in frames)
+    assert all(len(frame) <= embed_daemon_files.MAX_REQUEST_BYTES for frame in frames)
 
 
 def test_document_request_batches_accept_an_exact_frame_boundary(
@@ -895,7 +900,7 @@ def test_document_request_batches_accept_an_exact_frame_boundary(
 ) -> None:
     message: dict[str, object] = {"op": "embed_documents", "texts": ["boundary"]}
     limit = len(embed_daemon._encode_request(message, nonce="secret"))
-    monkeypatch.setattr(embed_daemon, "MAX_REQUEST_BYTES", limit)
+    monkeypatch.setattr(embed_daemon_files, "MAX_REQUEST_BYTES", limit)
 
     batches = embed_daemon._document_request_batches(["boundary"], nonce="secret")
 
@@ -907,7 +912,7 @@ def test_request_once_rejects_oversized_frame_before_opening_socket(
 ) -> None:
     message: dict[str, object] = {"op": "embed_documents", "texts": ["too large"]}
     frame_size = len(embed_daemon._encode_request(message, nonce="secret"))
-    monkeypatch.setattr(embed_daemon, "MAX_REQUEST_BYTES", frame_size - 1)
+    monkeypatch.setattr(embed_daemon_files, "MAX_REQUEST_BYTES", frame_size - 1)
     monkeypatch.setattr(embed_daemon.socket, "socket", _forbidden_call("socket"))
 
     with pytest.raises(embed_daemon.DaemonRequestTooLargeError):
@@ -921,14 +926,14 @@ def test_request_document_embeddings_reports_oversized_text_position_and_size(
     text = "é" * 8
     message: dict[str, object] = {"op": "embed_documents", "texts": [text]}
     size = len(embed_daemon._encode_request(message, nonce="secret"))
-    monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
+    monkeypatch.setattr(embed_daemon_files, "socket_path", lambda: path)
     monkeypatch.setattr(embed_daemon, "ensure_daemon", _no_ensure)
     monkeypatch.setattr(
-        embed_daemon,
+        embed_daemon_files,
         "_read_metadata",
         _secret_metadata_reader(path),
     )
-    monkeypatch.setattr(embed_daemon, "MAX_REQUEST_BYTES", size - 1)
+    monkeypatch.setattr(embed_daemon_files, "MAX_REQUEST_BYTES", size - 1)
 
     with pytest.raises(
         embed_daemon.DaemonRequestTooLargeError,
@@ -948,7 +953,7 @@ def test_document_request_batches_report_oversized_text_after_a_flushed_batch(
         "texts": [oversized_text],
     }
     oversized_size = len(embed_daemon._encode_request(oversized_message, nonce=nonce))
-    monkeypatch.setattr(embed_daemon, "MAX_REQUEST_BYTES", oversized_size - 1)
+    monkeypatch.setattr(embed_daemon_files, "MAX_REQUEST_BYTES", oversized_size - 1)
 
     with pytest.raises(
         embed_daemon.DaemonRequestTooLargeError,
@@ -968,7 +973,7 @@ def test_request_document_embeddings_replans_remaining_texts_after_recovery(
     def fake_ensure(target: Path) -> None:
         ensure_calls.append(target)
 
-    def fake_read_metadata(_path: Path) -> embed_daemon._DaemonMetadata:
+    def fake_read_metadata(_path: Path) -> embed_daemon_files._DaemonMetadata:
         return _loader_metadata(path, nonce=next(nonces))
 
     def fake_request_once(
@@ -985,12 +990,12 @@ def test_request_document_embeddings_replans_remaining_texts_after_recovery(
             raise OSError("dead socket")
         return _ok([[float(ord(text[0]))] for text in request_texts])
 
-    monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
+    monkeypatch.setattr(embed_daemon_files, "socket_path", lambda: path)
     monkeypatch.setattr(embed_daemon, "ensure_daemon", fake_ensure)
-    monkeypatch.setattr(embed_daemon, "_read_metadata", fake_read_metadata)
+    monkeypatch.setattr(embed_daemon_files, "_read_metadata", fake_read_metadata)
     monkeypatch.setattr(embed_daemon, "_request_once", fake_request_once)
-    monkeypatch.setattr(embed_daemon, "_can_connect", _never_can_connect)
-    monkeypatch.setattr(embed_daemon, "MAX_REQUEST_BYTES", 85)
+    monkeypatch.setattr(embed_daemon_files, "_can_connect", _never_can_connect)
+    monkeypatch.setattr(embed_daemon_files, "MAX_REQUEST_BYTES", 85)
 
     result = embed_daemon.request_document_embeddings(["a" * 10, "b" * 10, "c" * 10, "d" * 10])
 
@@ -1019,7 +1024,7 @@ def test_request_document_embeddings_keeps_original_index_after_recovery(
     oversized_size = len(embed_daemon._encode_request(oversized_message, nonce=replacement_nonce))
     nonces = iter(["old", replacement_nonce])
 
-    def fake_read_metadata(_path: Path) -> embed_daemon._DaemonMetadata:
+    def fake_read_metadata(_path: Path) -> embed_daemon_files._DaemonMetadata:
         return _loader_metadata(path, nonce=next(nonces))
 
     def fake_request_once(
@@ -1034,12 +1039,12 @@ def test_request_document_embeddings_keeps_original_index_after_recovery(
             raise OSError("dead socket")
         return _ok([[1.0] for _text in _message_texts(message)])
 
-    monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
+    monkeypatch.setattr(embed_daemon_files, "socket_path", lambda: path)
     monkeypatch.setattr(embed_daemon, "ensure_daemon", _no_ensure)
-    monkeypatch.setattr(embed_daemon, "_read_metadata", fake_read_metadata)
+    monkeypatch.setattr(embed_daemon_files, "_read_metadata", fake_read_metadata)
     monkeypatch.setattr(embed_daemon, "_request_once", fake_request_once)
-    monkeypatch.setattr(embed_daemon, "_can_connect", _never_can_connect)
-    monkeypatch.setattr(embed_daemon, "MAX_REQUEST_BYTES", oversized_size - 1)
+    monkeypatch.setattr(embed_daemon_files, "_can_connect", _never_can_connect)
+    monkeypatch.setattr(embed_daemon_files, "MAX_REQUEST_BYTES", oversized_size - 1)
 
     with pytest.raises(
         embed_daemon.DaemonRequestTooLargeError,
@@ -1067,15 +1072,15 @@ def test_request_document_embeddings_discards_completed_vectors_after_later_none
         del nonce, timeout_sec
         return results.pop(0)
 
-    monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
+    monkeypatch.setattr(embed_daemon_files, "socket_path", lambda: path)
     monkeypatch.setattr(embed_daemon, "ensure_daemon", _no_ensure)
     monkeypatch.setattr(
-        embed_daemon,
+        embed_daemon_files,
         "_read_metadata",
         _secret_metadata_reader(path),
     )
     monkeypatch.setattr(embed_daemon, "_request_once", fake_request_once)
-    monkeypatch.setattr(embed_daemon, "MAX_REQUEST_BYTES", 75)
+    monkeypatch.setattr(embed_daemon_files, "MAX_REQUEST_BYTES", 75)
 
     assert embed_daemon.request_document_embeddings(["a" * 10, "b" * 10]) is None
 
@@ -1088,15 +1093,15 @@ def test_request_document_embeddings_raises_busy_for_a_live_failed_socket(
     def fail_request_once(*_args: object, **_kwargs: object) -> object:
         raise OSError("daemon busy")
 
-    monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
+    monkeypatch.setattr(embed_daemon_files, "socket_path", lambda: path)
     monkeypatch.setattr(embed_daemon, "ensure_daemon", _no_ensure)
     monkeypatch.setattr(
-        embed_daemon,
+        embed_daemon_files,
         "_read_metadata",
         _secret_metadata_reader(path),
     )
     monkeypatch.setattr(embed_daemon, "_request_once", fail_request_once)
-    monkeypatch.setattr(embed_daemon, "_can_connect", _always_can_connect)
+    monkeypatch.setattr(embed_daemon_files, "_can_connect", _always_can_connect)
 
     with pytest.raises(embed_daemon.DaemonBusyError, match="not responding"):
         embed_daemon.request_document_embeddings(["one"])
@@ -1116,15 +1121,15 @@ def test_request_document_embeddings_recovers_a_dead_socket_once(
         request_attempts.append(object())
         raise OSError("dead socket")
 
-    monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
+    monkeypatch.setattr(embed_daemon_files, "socket_path", lambda: path)
     monkeypatch.setattr(embed_daemon, "ensure_daemon", fake_ensure)
     monkeypatch.setattr(
-        embed_daemon,
+        embed_daemon_files,
         "_read_metadata",
         _secret_metadata_reader(path),
     )
     monkeypatch.setattr(embed_daemon, "_request_once", fail_request_once)
-    monkeypatch.setattr(embed_daemon, "_can_connect", _never_can_connect)
+    monkeypatch.setattr(embed_daemon_files, "_can_connect", _never_can_connect)
 
     assert embed_daemon.request_document_embeddings(["one"]) is None
     assert ensure_calls == [path, path]
@@ -1184,9 +1189,9 @@ def test_ensure_op_kicks_loader_without_blocking(
 
 
 def test_default_protocol_four_configuration_rejects_experimental_rerank() -> None:
-    configuration = embed_daemon._default_configuration()
+    configuration = embed_daemon_files._default_configuration()
 
-    assert configuration.protocol_version == embed_daemon.PROTOCOL_VERSION
+    assert configuration.protocol_version == embed_daemon_files.PROTOCOL_VERSION
     assert configuration.supports_embeddings is True
     assert configuration.supports_rerank is False
     with pytest.raises(ValueError, match="unknown embedding daemon operation"):
@@ -1233,7 +1238,7 @@ def test_read_semantic_error_returns_none_when_no_marker(
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
 
-    assert embed_daemon.read_semantic_error() is None
+    assert embed_daemon_files.read_semantic_error() is None
 
 
 def test_persist_and_read_semantic_error_round_trips(
@@ -1243,10 +1248,10 @@ def test_persist_and_read_semantic_error_round_trips(
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
 
     embed_daemon._persist_semantic_error("model load failed: kaboom")
-    assert embed_daemon.read_semantic_error() == "model load failed: kaboom"
+    assert embed_daemon_files.read_semantic_error() == "model load failed: kaboom"
 
     embed_daemon._persist_semantic_error(None)
-    assert embed_daemon.read_semantic_error() is None
+    assert embed_daemon_files.read_semantic_error() is None
 
 
 def test_loader_semantic_marker_uses_experimental_socket_and_preserves_production_marker(
@@ -1256,9 +1261,9 @@ def test_loader_semantic_marker_uses_experimental_socket_and_preserves_productio
     from agent_practice_docs import embed
 
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
-    production_marker = embed_daemon._semantic_error_path()
+    production_marker = embed_daemon_files._semantic_error_path()
     embed_daemon._persist_semantic_error("production failure")
-    production = embed_daemon._default_configuration()
+    production = embed_daemon_files._default_configuration()
     experimental = embed_daemon.DaemonConfiguration(
         identity=production.identity,
         protocol_version="test-experimental",
@@ -1267,7 +1272,7 @@ def test_loader_semantic_marker_uses_experimental_socket_and_preserves_productio
         command_builder=production.command_builder,
     )
     experimental_socket = tmp_path / "experimental.sock"
-    experimental_marker = embed_daemon._semantic_error_path(experimental_socket)
+    experimental_marker = embed_daemon_files._semantic_error_path(experimental_socket)
     monkeypatch.setattr(embed, "ensure_loaded", lambda: False)
     monkeypatch.setattr(embed, "last_semantic_error", lambda: "experimental failure")
 
@@ -1297,7 +1302,7 @@ def test_read_semantic_error_is_none_when_semantic_disabled(
     embed_daemon._persist_semantic_error("stale error")
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", "1")
 
-    assert embed_daemon.read_semantic_error() is None
+    assert embed_daemon_files.read_semantic_error() is None
 
 
 def test_read_semantic_error_heals_stale_marker(
@@ -1315,13 +1320,13 @@ def test_read_semantic_error_heals_stale_marker(
 
     embed_daemon._persist_semantic_error("model load failed: transient")
     # Fresh marker still surfaces.
-    assert embed_daemon.read_semantic_error() == "model load failed: transient"
+    assert embed_daemon_files.read_semantic_error() == "model load failed: transient"
 
     # Backdate the marker well beyond the idle TTL: now stale and de-surfaced.
-    marker = embed_daemon._semantic_error_path()
-    old = time.time() - (embed_daemon.DEFAULT_IDLE_TTL_SEC + 60.0)
+    marker = embed_daemon_files._semantic_error_path()
+    old = time.time() - (embed_daemon_files.DEFAULT_IDLE_TTL_SEC + 60.0)
     os.utime(marker, (old, old))
-    assert embed_daemon.read_semantic_error() is None
+    assert embed_daemon_files.read_semantic_error() is None
 
 
 def test_read_semantic_error_surfaces_fresh_marker_within_ttl(
@@ -1333,10 +1338,10 @@ def test_read_semantic_error_surfaces_fresh_marker_within_ttl(
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_IDLE_TTL_SEC", raising=False)
 
     embed_daemon._persist_semantic_error("model load failed: recent")
-    marker = embed_daemon._semantic_error_path()
-    recent = time.time() - (embed_daemon.DEFAULT_IDLE_TTL_SEC / 2.0)
+    marker = embed_daemon_files._semantic_error_path()
+    recent = time.time() - (embed_daemon_files.DEFAULT_IDLE_TTL_SEC / 2.0)
     os.utime(marker, (recent, recent))
-    assert embed_daemon.read_semantic_error() == "model load failed: recent"
+    assert embed_daemon_files.read_semantic_error() == "model load failed: recent"
 
 
 def test_idle_ttl_negative_means_never_exit(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1348,11 +1353,11 @@ def test_idle_ttl_negative_means_never_exit(monkeypatch: pytest.MonkeyPatch) -> 
     that regression: -1 must mean never exit.
     """
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_IDLE_TTL_SEC", "-1")
-    assert embed_daemon._idle_ttl_sec() == float("inf")
+    assert embed_daemon_files._idle_ttl_sec() == float("inf")
     # serve()'s idle-exit guard (idle_ttl_sec >= 0 and idle_for >= idle_ttl_sec) can
     # never fire against +inf, so the process stays up.
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_IDLE_TTL_SEC", "-0.5")
-    assert embed_daemon._idle_ttl_sec() == float("inf")
+    assert embed_daemon_files._idle_ttl_sec() == float("inf")
 
 
 def test_idle_ttl_never_exit_marker_is_not_stale(
@@ -1369,21 +1374,21 @@ def test_idle_ttl_never_exit_marker_is_not_stale(
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_IDLE_TTL_SEC", "-1")
 
     embed_daemon._persist_semantic_error("model load failed: persistent")
-    marker = embed_daemon._semantic_error_path()
-    ancient = time.time() - (embed_daemon.DEFAULT_IDLE_TTL_SEC * 1000.0)
+    marker = embed_daemon_files._semantic_error_path()
+    ancient = time.time() - (embed_daemon_files.DEFAULT_IDLE_TTL_SEC * 1000.0)
     os.utime(marker, (ancient, ancient))
-    assert embed_daemon.read_semantic_error() == "model load failed: persistent"
+    assert embed_daemon_files.read_semantic_error() == "model load failed: persistent"
 
 
 def test_request_returns_none_for_invalid_metadata(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = tmp_path / "embed.sock"
-    metadata_path = embed_daemon._metadata_path(path)
-    metadata_path.write_text("x" * (embed_daemon.MAX_METADATA_BYTES + 1), encoding="utf-8")
+    metadata_path = embed_daemon_files._metadata_path(path)
+    metadata_path.write_text("x" * (embed_daemon_files.MAX_METADATA_BYTES + 1), encoding="utf-8")
     request_calls: list[Path] = []
 
-    monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
+    monkeypatch.setattr(embed_daemon_files, "socket_path", lambda: path)
 
     def no_ensure(_path: Path) -> None:
         return None
@@ -1415,13 +1420,13 @@ def test_request_returns_none_for_oversized_daemon_response(
         sock.close()
         with conn:
             conn.recv(4096)
-            conn.sendall(b"x" * (embed_daemon.MAX_RESPONSE_BYTES + 1))
+            conn.sendall(b"x" * (embed_daemon_files.MAX_RESPONSE_BYTES + 1))
 
     thread = threading.Thread(target=server)
     thread.start()
     assert ready.wait(timeout=1)
 
-    monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
+    monkeypatch.setattr(embed_daemon_files, "socket_path", lambda: path)
 
     def no_ensure(_path: Path) -> None:
         return None
@@ -1446,7 +1451,7 @@ def test_private_socket_is_created_with_owner_only_permissions(
     )
     thread.start()
     deadline = time.monotonic() + 1
-    while not embed_daemon._can_connect(path):
+    while not embed_daemon_files._can_connect(path):
         assert time.monotonic() < deadline
         time.sleep(0.01)
 
@@ -1469,7 +1474,7 @@ def test_serve_rejects_wrong_nonce(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     )
     thread.start()
     deadline = time.monotonic() + 1
-    while not embed_daemon._can_connect(path):
+    while not embed_daemon_files._can_connect(path):
         assert time.monotonic() < deadline
         time.sleep(0.01)
 
@@ -1505,11 +1510,11 @@ def test_readiness_probe_does_not_stop_server(
     )
     thread.start()
     deadline = time.monotonic() + 1
-    while not embed_daemon._can_connect(path):
+    while not embed_daemon_files._can_connect(path):
         assert time.monotonic() < deadline
         time.sleep(0.01)
 
-    assert embed_daemon._can_connect(path)
+    assert embed_daemon_files._can_connect(path)
     assert embed_daemon._request_once(path, {"op": "status"}).result == "alive"
 
     thread.join(timeout=1)
@@ -1544,7 +1549,7 @@ def test_serve_stalled_client_does_not_block_accept_loop(
     )
     thread.start()
     deadline = time.monotonic() + 1
-    while not embed_daemon._can_connect(path):
+    while not embed_daemon_files._can_connect(path):
         assert time.monotonic() < deadline
         time.sleep(0.01)
 
@@ -1575,7 +1580,7 @@ def test_serve_stalled_client_does_not_block_accept_loop(
 
 def test_serve_drops_oversized_requests(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     path = tmp_path / "oversized.sock"
-    monkeypatch.setattr(embed_daemon, "MAX_REQUEST_BYTES", 32)
+    monkeypatch.setattr(embed_daemon_files, "MAX_REQUEST_BYTES", 32)
 
     def fake_handle(_message: dict[str, object], *_args: object) -> dict[str, object]:
         return {"ok": True}
@@ -1586,7 +1591,7 @@ def test_serve_drops_oversized_requests(tmp_path: Path, monkeypatch: pytest.Monk
     )
     thread.start()
     deadline = time.monotonic() + 1
-    while not embed_daemon._can_connect(path):
+    while not embed_daemon_files._can_connect(path):
         assert time.monotonic() < deadline
         time.sleep(0.01)
 
@@ -1609,7 +1614,7 @@ def test_serve_drops_oversized_requests(tmp_path: Path, monkeypatch: pytest.Monk
 def test_serve_connection_returns_error_after_draining_oversized_request(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(embed_daemon, "MAX_REQUEST_BYTES", 32)
+    monkeypatch.setattr(embed_daemon_files, "MAX_REQUEST_BYTES", 32)
     server, client = socket.socketpair()
 
     def serve_connection() -> None:
@@ -1641,7 +1646,7 @@ def test_serve_bounds_oversized_request_without_newline(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = tmp_path / "oversized-without-newline.sock"
-    monkeypatch.setattr(embed_daemon, "MAX_REQUEST_BYTES", 32)
+    monkeypatch.setattr(embed_daemon_files, "MAX_REQUEST_BYTES", 32)
     handled_requests: list[dict[str, object]] = []
 
     def fake_handle(message: dict[str, object], *_args: object) -> dict[str, object]:
@@ -1654,7 +1659,7 @@ def test_serve_bounds_oversized_request_without_newline(
     )
     thread.start()
     deadline = time.monotonic() + 1.0
-    while not embed_daemon._can_connect(path):
+    while not embed_daemon_files._can_connect(path):
         assert time.monotonic() < deadline
         time.sleep(0.01)
 
@@ -1714,13 +1719,13 @@ def test_daemon_status_does_not_spawn_when_socket_is_missing(tmp_path: Path) -> 
 
 def test_stop_daemon_sends_nonce_shutdown_without_spawning(tmp_path: Path) -> None:
     path = tmp_path / "shutdown.sock"
-    embed_daemon._write_metadata(path, nonce="secret", pid=None, command=None)
+    embed_daemon_files._write_metadata(path, nonce="secret", pid=None, command=None)
     thread = threading.Thread(
         target=lambda: embed_daemon.serve(path, idle_ttl_sec=30.0, expected_nonce="secret"),
     )
     thread.start()
     deadline = time.monotonic() + 1
-    while not embed_daemon._can_connect(path):
+    while not embed_daemon_files._can_connect(path):
         assert time.monotonic() < deadline
         time.sleep(0.01)
 
@@ -1731,21 +1736,21 @@ def test_stop_daemon_sends_nonce_shutdown_without_spawning(tmp_path: Path) -> No
     assert result["stopped"] is True
     assert not thread.is_alive()
     assert not path.exists()
-    assert not embed_daemon._metadata_path(path).exists()
+    assert not embed_daemon_files._metadata_path(path).exists()
 
 
 def test_stop_daemon_refuses_metadata_for_different_socket(tmp_path: Path) -> None:
     path = tmp_path / "shutdown-target.sock"
     other_path = tmp_path / "shutdown-other.sock"
-    metadata_path = embed_daemon._metadata_path(path)
-    embed_daemon._write_metadata(other_path, nonce="secret", pid=None, command=None)
-    embed_daemon._metadata_path(other_path).replace(metadata_path)
+    metadata_path = embed_daemon_files._metadata_path(path)
+    embed_daemon_files._write_metadata(other_path, nonce="secret", pid=None, command=None)
+    embed_daemon_files._metadata_path(other_path).replace(metadata_path)
     thread = threading.Thread(
         target=lambda: embed_daemon.serve(path, idle_ttl_sec=30.0, expected_nonce="secret"),
     )
     thread.start()
     deadline = time.monotonic() + 1
-    while not embed_daemon._can_connect(path):
+    while not embed_daemon_files._can_connect(path):
         assert time.monotonic() < deadline
         time.sleep(0.01)
 
@@ -1770,14 +1775,14 @@ def test_stop_daemon_refuses_metadata_for_different_socket(tmp_path: Path) -> No
 
 def test_stop_daemon_refuses_metadata_for_different_source(tmp_path: Path) -> None:
     path = tmp_path / "shutdown-source.sock"
-    metadata_path = embed_daemon._metadata_path(path)
+    metadata_path = embed_daemon_files._metadata_path(path)
     metadata_path.write_text(
         json.dumps(
             {
                 "command": None,
                 "nonce": "secret",
                 "pid": None,
-                "protocol": embed_daemon.PROTOCOL_VERSION,
+                "protocol": embed_daemon_files.PROTOCOL_VERSION,
                 "socket": str(path),
                 "source": "/tmp/other-agent-practice-docs/embed_daemon.py",
             }
@@ -1790,7 +1795,7 @@ def test_stop_daemon_refuses_metadata_for_different_source(tmp_path: Path) -> No
     )
     thread.start()
     deadline = time.monotonic() + 1
-    while not embed_daemon._can_connect(path):
+    while not embed_daemon_files._can_connect(path):
         assert time.monotonic() < deadline
         time.sleep(0.01)
 
@@ -1816,7 +1821,7 @@ def test_stop_daemon_refuses_metadata_for_different_source(tmp_path: Path) -> No
 def test_stop_daemon_requires_shutdown_ack(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     path = tmp_path / "shutdown-no-ack.sock"
     _bound_stale_socket(path)
-    embed_daemon._write_metadata(path, nonce="secret", pid=None, command=None)
+    embed_daemon_files._write_metadata(path, nonce="secret", pid=None, command=None)
 
     def fake_can_connect(_path: Path, *, timeout_sec: float = 0.05) -> bool:
         return True
@@ -1833,7 +1838,7 @@ def test_stop_daemon_requires_shutdown_ack(tmp_path: Path, monkeypatch: pytest.M
     def fake_wait_for_path_absent(_path: Path, _timeout_sec: float) -> bool:
         return True
 
-    monkeypatch.setattr(embed_daemon, "_can_connect", fake_can_connect)
+    monkeypatch.setattr(embed_daemon_files, "_can_connect", fake_can_connect)
     monkeypatch.setattr(embed_daemon, "_request_once", no_ack_request)
     monkeypatch.setattr(embed_daemon, "_wait_for_path_absent", fake_wait_for_path_absent)
 
@@ -1849,10 +1854,10 @@ def test_daemon_status_does_not_report_running_from_mismatched_metadata(
 ) -> None:
     path = tmp_path / "status-target.sock"
     other_path = tmp_path / "status-other.sock"
-    command = embed_daemon._process_command(os.getpid())
+    command = embed_daemon_files._process_command(os.getpid())
     assert command is not None
-    embed_daemon._write_metadata(other_path, nonce="secret", pid=os.getpid(), command=command)
-    embed_daemon._metadata_path(other_path).replace(embed_daemon._metadata_path(path))
+    embed_daemon_files._write_metadata(other_path, nonce="secret", pid=os.getpid(), command=command)
+    embed_daemon_files._metadata_path(other_path).replace(embed_daemon_files._metadata_path(path))
 
     status = embed_daemon.daemon_status(path)
 
@@ -1871,14 +1876,14 @@ def test_daemon_status_source_mismatch_reports_no_binding_error(tmp_path: Path) 
     ``source`` alone must not surface as a metadata_binding_error.
     """
     path = tmp_path / "status-source.sock"
-    metadata_path = embed_daemon._metadata_path(path)
+    metadata_path = embed_daemon_files._metadata_path(path)
     metadata_path.write_text(
         json.dumps(
             {
                 "command": None,
                 "nonce": "secret",
                 "pid": None,
-                "protocol": embed_daemon.PROTOCOL_VERSION,
+                "protocol": embed_daemon_files.PROTOCOL_VERSION,
                 "socket": str(path),
                 "source": "/tmp/other-agent-practice-docs/embed_daemon.py",
             }
@@ -1895,8 +1900,8 @@ def test_daemon_status_source_mismatch_reports_no_binding_error(tmp_path: Path) 
 def test_daemon_status_socket_mismatch_still_reports_binding_error(tmp_path: Path) -> None:
     path = tmp_path / "status-target.sock"
     other_path = tmp_path / "status-other.sock"
-    embed_daemon._write_metadata(other_path, nonce="secret", pid=None, command=None)
-    embed_daemon._metadata_path(other_path).replace(embed_daemon._metadata_path(path))
+    embed_daemon_files._write_metadata(other_path, nonce="secret", pid=None, command=None)
+    embed_daemon_files._metadata_path(other_path).replace(embed_daemon_files._metadata_path(path))
 
     status = embed_daemon.daemon_status(path)
 
@@ -1913,11 +1918,11 @@ def test_daemon_status_connect_only_never_reaps_or_probes_recorded_pid(
     """
     path = tmp_path / "connect-only-status.sock"
     _bound_stale_socket(path)
-    command = embed_daemon._process_command(os.getpid())
+    command = embed_daemon_files._process_command(os.getpid())
     assert command is not None
-    embed_daemon._write_metadata(path, nonce="secret", pid=os.getpid(), command=command)
+    embed_daemon_files._write_metadata(path, nonce="secret", pid=os.getpid(), command=command)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", "1")
-    monkeypatch.setattr(embed_daemon, "_can_connect", _always_can_connect)
+    monkeypatch.setattr(embed_daemon_files, "_can_connect", _always_can_connect)
 
     def _fail(name: str) -> Callable[..., NoReturn]:
         def _raise(*_args: object, **_kwargs: object) -> NoReturn:
@@ -1926,8 +1931,8 @@ def test_daemon_status_connect_only_never_reaps_or_probes_recorded_pid(
         return _raise
 
     monkeypatch.setattr(embed_daemon, "_reap_recorded_daemon", _fail("_reap_recorded_daemon"))
-    monkeypatch.setattr(embed_daemon, "_pid_is_alive", _fail("_pid_is_alive"))
-    monkeypatch.setattr(embed_daemon, "_process_command", _fail("_process_command"))
+    monkeypatch.setattr(embed_daemon_files, "_pid_is_alive", _fail("_pid_is_alive"))
+    monkeypatch.setattr(embed_daemon_files, "_process_command", _fail("_process_command"))
 
     status = embed_daemon.daemon_status(path)
 
@@ -1947,9 +1952,9 @@ def test_daemon_status_connect_only_running_not_inferred_from_foreign_pid(
     namespace can honestly attest to.
     """
     path = tmp_path / "connect-only-unreachable.sock"
-    command = embed_daemon._process_command(os.getpid())
+    command = embed_daemon_files._process_command(os.getpid())
     assert command is not None
-    embed_daemon._write_metadata(path, nonce="secret", pid=os.getpid(), command=command)
+    embed_daemon_files._write_metadata(path, nonce="secret", pid=os.getpid(), command=command)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", "1")
 
     def _fail(name: str) -> Callable[..., NoReturn]:
@@ -1959,8 +1964,8 @@ def test_daemon_status_connect_only_running_not_inferred_from_foreign_pid(
         return _raise
 
     monkeypatch.setattr(embed_daemon, "_reap_recorded_daemon", _fail("_reap_recorded_daemon"))
-    monkeypatch.setattr(embed_daemon, "_pid_is_alive", _fail("_pid_is_alive"))
-    monkeypatch.setattr(embed_daemon, "_process_command", _fail("_process_command"))
+    monkeypatch.setattr(embed_daemon_files, "_pid_is_alive", _fail("_pid_is_alive"))
+    monkeypatch.setattr(embed_daemon_files, "_process_command", _fail("_process_command"))
 
     status = embed_daemon.daemon_status(path)
 
@@ -2049,7 +2054,7 @@ def test_loader_status_returns_daemon_response_unchanged(
     metadata = _loader_metadata(path, nonce="loader-nonce")
     captured: list[tuple[Path, dict[str, object], str | None]] = []
 
-    def fake_read_metadata(_path: Path) -> embed_daemon._DaemonMetadata:
+    def fake_read_metadata(_path: Path) -> embed_daemon_files._DaemonMetadata:
         return metadata
 
     def fake_request_once(
@@ -2062,8 +2067,8 @@ def test_loader_status_returns_daemon_response_unchanged(
         captured.append((request_path, message, nonce))
         return _ok(response)
 
-    monkeypatch.setattr(embed_daemon, "_can_connect", _always_can_connect)
-    monkeypatch.setattr(embed_daemon, "_read_metadata", fake_read_metadata)
+    monkeypatch.setattr(embed_daemon_files, "_can_connect", _always_can_connect)
+    monkeypatch.setattr(embed_daemon_files, "_read_metadata", fake_read_metadata)
     monkeypatch.setattr(embed_daemon, "_request_once", fake_request_once)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS)
 
@@ -2078,11 +2083,11 @@ def test_loader_status_unreadable_metadata_reports_unavailable(
 ) -> None:
     path = tmp_path / "loader-unreadable.sock"
 
-    def fake_read_metadata(_path: Path) -> embed_daemon._DaemonMetadata:
+    def fake_read_metadata(_path: Path) -> embed_daemon_files._DaemonMetadata:
         raise PermissionError("embedding daemon metadata is not owned by this user")
 
-    monkeypatch.setattr(embed_daemon, "_can_connect", _always_can_connect)
-    monkeypatch.setattr(embed_daemon, "_read_metadata", fake_read_metadata)
+    monkeypatch.setattr(embed_daemon_files, "_can_connect", _always_can_connect)
+    monkeypatch.setattr(embed_daemon_files, "_read_metadata", fake_read_metadata)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS, "_request_once")
 
     result = embed_daemon.loader_status(path)
@@ -2097,11 +2102,11 @@ def test_loader_status_missing_nonce_reports_unavailable(
     path = tmp_path / "loader-missing-nonce.sock"
     metadata = _loader_metadata(path, nonce=None)
 
-    def fake_read_metadata(_path: Path) -> embed_daemon._DaemonMetadata:
+    def fake_read_metadata(_path: Path) -> embed_daemon_files._DaemonMetadata:
         return metadata
 
-    monkeypatch.setattr(embed_daemon, "_can_connect", _always_can_connect)
-    monkeypatch.setattr(embed_daemon, "_read_metadata", fake_read_metadata)
+    monkeypatch.setattr(embed_daemon_files, "_can_connect", _always_can_connect)
+    monkeypatch.setattr(embed_daemon_files, "_read_metadata", fake_read_metadata)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS, "_request_once")
 
     result = embed_daemon.loader_status(path)
@@ -2114,9 +2119,9 @@ def test_loader_status_empty_nonce_metadata_reports_unavailable(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = tmp_path / "loader-empty-nonce.sock"
-    embed_daemon._write_metadata(path, nonce="", pid=None, command=None)
+    embed_daemon_files._write_metadata(path, nonce="", pid=None, command=None)
 
-    monkeypatch.setattr(embed_daemon, "_can_connect", _always_can_connect)
+    monkeypatch.setattr(embed_daemon_files, "_can_connect", _always_can_connect)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS, "_request_once")
 
     result = embed_daemon.loader_status(path)
@@ -2130,10 +2135,10 @@ def test_loader_status_metadata_bound_to_another_socket_reports_unavailable(
 ) -> None:
     path = tmp_path / "loader-target.sock"
     other_path = tmp_path / "loader-other.sock"
-    embed_daemon._write_metadata(other_path, nonce="secret", pid=None, command=None)
-    embed_daemon._metadata_path(other_path).replace(embed_daemon._metadata_path(path))
+    embed_daemon_files._write_metadata(other_path, nonce="secret", pid=None, command=None)
+    embed_daemon_files._metadata_path(other_path).replace(embed_daemon_files._metadata_path(path))
 
-    monkeypatch.setattr(embed_daemon, "_can_connect", _always_can_connect)
+    monkeypatch.setattr(embed_daemon_files, "_can_connect", _always_can_connect)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS, "_request_once")
 
     result = embed_daemon.loader_status(path)
@@ -2152,14 +2157,14 @@ def test_loader_status_metadata_source_mismatch_is_not_a_binding_error(
     (checked elsewhere) should.
     """
     path = tmp_path / "loader-source.sock"
-    metadata_path = embed_daemon._metadata_path(path)
+    metadata_path = embed_daemon_files._metadata_path(path)
     metadata_path.write_text(
         json.dumps(
             {
                 "command": None,
                 "nonce": "secret",
                 "pid": None,
-                "protocol": embed_daemon.PROTOCOL_VERSION,
+                "protocol": embed_daemon_files.PROTOCOL_VERSION,
                 "socket": str(path),
                 "source": "/tmp/other-agent-practice-docs/embed_daemon.py",
             }
@@ -2187,7 +2192,7 @@ def test_loader_status_metadata_source_mismatch_is_not_a_binding_error(
     ) -> embed_daemon._RequestOutcome:
         return _ok(response)
 
-    monkeypatch.setattr(embed_daemon, "_can_connect", _always_can_connect)
+    monkeypatch.setattr(embed_daemon_files, "_can_connect", _always_can_connect)
     monkeypatch.setattr(embed_daemon, "_request_once", fake_request_once)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS)
 
@@ -2203,7 +2208,7 @@ def test_loader_status_socket_request_failure_reports_unavailable_without_retry(
     metadata = _loader_metadata(path)
     calls: list[Path] = []
 
-    def fake_read_metadata(_path: Path) -> embed_daemon._DaemonMetadata:
+    def fake_read_metadata(_path: Path) -> embed_daemon_files._DaemonMetadata:
         return metadata
 
     def fake_request_once(
@@ -2216,8 +2221,8 @@ def test_loader_status_socket_request_failure_reports_unavailable_without_retry(
         calls.append(request_path)
         raise ConnectionResetError("connection reset by peer")
 
-    monkeypatch.setattr(embed_daemon, "_can_connect", _always_can_connect)
-    monkeypatch.setattr(embed_daemon, "_read_metadata", fake_read_metadata)
+    monkeypatch.setattr(embed_daemon_files, "_can_connect", _always_can_connect)
+    monkeypatch.setattr(embed_daemon_files, "_read_metadata", fake_read_metadata)
     monkeypatch.setattr(embed_daemon, "_request_once", fake_request_once)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS)
 
@@ -2234,7 +2239,7 @@ def test_loader_status_malformed_response_envelope_reports_unavailable(
     path = tmp_path / "loader-malformed.sock"
     metadata = _loader_metadata(path)
 
-    def fake_read_metadata(_path: Path) -> embed_daemon._DaemonMetadata:
+    def fake_read_metadata(_path: Path) -> embed_daemon_files._DaemonMetadata:
         return metadata
 
     def fake_request_once(
@@ -2246,8 +2251,8 @@ def test_loader_status_malformed_response_envelope_reports_unavailable(
     ) -> object | None:
         raise json.JSONDecodeError("bad envelope", "{", 0)
 
-    monkeypatch.setattr(embed_daemon, "_can_connect", _always_can_connect)
-    monkeypatch.setattr(embed_daemon, "_read_metadata", fake_read_metadata)
+    monkeypatch.setattr(embed_daemon_files, "_can_connect", _always_can_connect)
+    monkeypatch.setattr(embed_daemon_files, "_read_metadata", fake_read_metadata)
     monkeypatch.setattr(embed_daemon, "_request_once", fake_request_once)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS)
 
@@ -2264,7 +2269,7 @@ def test_loader_status_non_dict_reply_reports_unavailable(
     path = tmp_path / "loader-non-dict.sock"
     metadata = _loader_metadata(path)
 
-    def fake_read_metadata(_path: Path) -> embed_daemon._DaemonMetadata:
+    def fake_read_metadata(_path: Path) -> embed_daemon_files._DaemonMetadata:
         return metadata
 
     def fake_request_once(
@@ -2276,8 +2281,8 @@ def test_loader_status_non_dict_reply_reports_unavailable(
     ) -> embed_daemon._RequestOutcome:
         return _ok(reply)
 
-    monkeypatch.setattr(embed_daemon, "_can_connect", _always_can_connect)
-    monkeypatch.setattr(embed_daemon, "_read_metadata", fake_read_metadata)
+    monkeypatch.setattr(embed_daemon_files, "_can_connect", _always_can_connect)
+    monkeypatch.setattr(embed_daemon_files, "_read_metadata", fake_read_metadata)
     monkeypatch.setattr(embed_daemon, "_request_once", fake_request_once)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS)
 
@@ -2291,10 +2296,10 @@ def test_loader_status_leaves_stale_socket_and_metadata_untouched(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = tmp_path / "loader-stale.sock"
-    metadata_path = embed_daemon._metadata_path(path)
+    metadata_path = embed_daemon_files._metadata_path(path)
     _bound_stale_socket(path)
     os.chmod(path, 0o600)
-    embed_daemon._write_metadata(path, nonce="secret", pid=None, command=None)
+    embed_daemon_files._write_metadata(path, nonce="secret", pid=None, command=None)
     socket_before = path.lstat()
     metadata_before = metadata_path.read_bytes()
 
@@ -2347,7 +2352,7 @@ def test_loader_status_uses_socket_path_default_when_no_path_given(
     }
     captured: list[Path] = []
 
-    def fake_read_metadata(_path: Path) -> embed_daemon._DaemonMetadata:
+    def fake_read_metadata(_path: Path) -> embed_daemon_files._DaemonMetadata:
         return metadata
 
     def fake_request_once(
@@ -2360,9 +2365,9 @@ def test_loader_status_uses_socket_path_default_when_no_path_given(
         captured.append(request_path)
         return _ok(response)
 
-    monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
-    monkeypatch.setattr(embed_daemon, "_can_connect", _always_can_connect)
-    monkeypatch.setattr(embed_daemon, "_read_metadata", fake_read_metadata)
+    monkeypatch.setattr(embed_daemon_files, "socket_path", lambda: path)
+    monkeypatch.setattr(embed_daemon_files, "_can_connect", _always_can_connect)
+    monkeypatch.setattr(embed_daemon_files, "_read_metadata", fake_read_metadata)
     monkeypatch.setattr(embed_daemon, "_request_once", fake_request_once)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS)
 
@@ -2383,7 +2388,7 @@ def test_loader_status_over_real_socket_surfaces_daemons_own_error_for_not_ok_re
     ``_request_once``) and pins that the daemon's own words survive end to end.
     """
     path = tmp_path / "loader-real.sock"
-    embed_daemon._write_metadata(path, nonce="secret", pid=None, command=None)
+    embed_daemon_files._write_metadata(path, nonce="secret", pid=None, command=None)
     ready = threading.Event()
 
     def server() -> None:
@@ -2425,8 +2430,8 @@ def test_kill_daemon_signals_only_matching_recorded_process(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = tmp_path / "kill.sock"
-    metadata_path = embed_daemon._metadata_path(path)
-    embed_daemon._write_metadata(path, nonce="secret", pid=4242, command=["daemon"])
+    metadata_path = embed_daemon_files._metadata_path(path)
+    embed_daemon_files._write_metadata(path, nonce="secret", pid=4242, command=["daemon"])
     killed: list[tuple[int, int]] = []
 
     def fake_pid_is_alive(pid: int) -> bool:
@@ -2440,8 +2445,8 @@ def test_kill_daemon_signals_only_matching_recorded_process(
     def fake_kill(pid: int, sig: int) -> None:
         killed.append((pid, sig))
 
-    monkeypatch.setattr(embed_daemon, "_pid_is_alive", fake_pid_is_alive)
-    monkeypatch.setattr(embed_daemon, "_process_command", fake_process_command)
+    monkeypatch.setattr(embed_daemon_files, "_pid_is_alive", fake_pid_is_alive)
+    monkeypatch.setattr(embed_daemon_files, "_process_command", fake_process_command)
     monkeypatch.setattr(embed_daemon.os, "kill", fake_kill)
 
     result = embed_daemon.kill_daemon(path, force=True, timeout_sec=0.1)
@@ -2456,7 +2461,7 @@ def test_kill_daemon_signals_only_matching_recorded_process(
 
 def test_kill_daemon_treats_non_child_zombie_as_exited(tmp_path: Path) -> None:
     path = tmp_path / "non-child-zombie.sock"
-    metadata_path = embed_daemon._metadata_path(path)
+    metadata_path = embed_daemon_files._metadata_path(path)
     pid_file = tmp_path / "child.pid"
     parent_code = (
         "import subprocess, sys, time\n"
@@ -2482,11 +2487,11 @@ def test_kill_daemon_treats_non_child_zombie_as_exited(tmp_path: Path) -> None:
         command: list[str] | None = None
         deadline = time.monotonic() + 1
         while time.monotonic() < deadline and command is None:
-            command = embed_daemon._process_command(child_pid)
+            command = embed_daemon_files._process_command(child_pid)
             if command is None:
                 time.sleep(0.01)
         assert command is not None
-        embed_daemon._write_metadata(path, nonce="secret", pid=child_pid, command=command)
+        embed_daemon_files._write_metadata(path, nonce="secret", pid=child_pid, command=command)
 
         result = embed_daemon.kill_daemon(path, force=True, timeout_sec=1.0)
 
@@ -2502,8 +2507,8 @@ def test_kill_daemon_refuses_command_mismatch(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = tmp_path / "mismatch.sock"
-    metadata_path = embed_daemon._metadata_path(path)
-    embed_daemon._write_metadata(path, nonce="secret", pid=4242, command=["daemon"])
+    metadata_path = embed_daemon_files._metadata_path(path)
+    embed_daemon_files._write_metadata(path, nonce="secret", pid=4242, command=["daemon"])
 
     def fake_pid_is_alive(pid: int) -> bool:
         assert pid == 4242
@@ -2516,8 +2521,8 @@ def test_kill_daemon_refuses_command_mismatch(
     def fail_kill(_pid: int, _sig: int) -> None:
         raise AssertionError("must not signal command-mismatched process")
 
-    monkeypatch.setattr(embed_daemon, "_pid_is_alive", fake_pid_is_alive)
-    monkeypatch.setattr(embed_daemon, "_process_command", fake_process_command)
+    monkeypatch.setattr(embed_daemon_files, "_pid_is_alive", fake_pid_is_alive)
+    monkeypatch.setattr(embed_daemon_files, "_process_command", fake_process_command)
     monkeypatch.setattr(embed_daemon.os, "kill", fail_kill)
 
     result = embed_daemon.kill_daemon(path, force=True, timeout_sec=0.1)
@@ -2532,8 +2537,8 @@ def test_kill_daemon_force_cleans_dead_recorded_metadata(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = tmp_path / "dead-record.sock"
-    metadata_path = embed_daemon._metadata_path(path)
-    embed_daemon._write_metadata(path, nonce="secret", pid=4242, command=["daemon"])
+    metadata_path = embed_daemon_files._metadata_path(path)
+    embed_daemon_files._write_metadata(path, nonce="secret", pid=4242, command=["daemon"])
 
     def fake_pid_is_alive(pid: int) -> bool:
         assert pid == 4242
@@ -2542,7 +2547,7 @@ def test_kill_daemon_force_cleans_dead_recorded_metadata(
     def fail_kill(_pid: int, _sig: int) -> None:
         raise AssertionError("must not signal a dead recorded process")
 
-    monkeypatch.setattr(embed_daemon, "_pid_is_alive", fake_pid_is_alive)
+    monkeypatch.setattr(embed_daemon_files, "_pid_is_alive", fake_pid_is_alive)
     monkeypatch.setattr(embed_daemon.os, "kill", fail_kill)
 
     result = embed_daemon.kill_daemon(path, force=True, timeout_sec=0.1)
@@ -2558,14 +2563,14 @@ def test_kill_daemon_force_cleans_dead_metadata_from_old_source(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = tmp_path / "dead-old-source.sock"
-    metadata_path = embed_daemon._metadata_path(path)
+    metadata_path = embed_daemon_files._metadata_path(path)
     metadata_path.write_text(
         json.dumps(
             {
                 "command": ["daemon"],
                 "nonce": "secret",
                 "pid": 4242,
-                "protocol": embed_daemon.PROTOCOL_VERSION,
+                "protocol": embed_daemon_files.PROTOCOL_VERSION,
                 "socket": str(path),
                 "source": "/tmp/old-agent-practice-docs/embed_daemon.py",
             }
@@ -2581,7 +2586,7 @@ def test_kill_daemon_force_cleans_dead_metadata_from_old_source(
     def fail_kill(_pid: int, _sig: int) -> None:
         raise AssertionError("must not signal a dead recorded process")
 
-    monkeypatch.setattr(embed_daemon, "_pid_is_alive", fake_pid_is_alive)
+    monkeypatch.setattr(embed_daemon_files, "_pid_is_alive", fake_pid_is_alive)
     monkeypatch.setattr(embed_daemon.os, "kill", fail_kill)
 
     result = embed_daemon.kill_daemon(path, force=True, timeout_sec=0.1)
@@ -2593,7 +2598,7 @@ def test_kill_daemon_force_cleans_dead_metadata_from_old_source(
 
 def test_kill_daemon_reaps_child_and_cleans_metadata(tmp_path: Path) -> None:
     path = tmp_path / "child-kill.sock"
-    metadata_path = embed_daemon._metadata_path(path)
+    metadata_path = embed_daemon_files._metadata_path(path)
     process = subprocess.Popen(
         [sys.executable, "-c", "import time; time.sleep(30)"],
         stdin=subprocess.DEVNULL,
@@ -2604,11 +2609,11 @@ def test_kill_daemon_reaps_child_and_cleans_metadata(tmp_path: Path) -> None:
         deadline = time.monotonic() + 1
         command: list[str] | None = None
         while time.monotonic() < deadline and command is None:
-            command = embed_daemon._process_command(process.pid)
+            command = embed_daemon_files._process_command(process.pid)
             if command is None:
                 time.sleep(0.01)
         assert command is not None
-        embed_daemon._write_metadata(path, nonce="secret", pid=process.pid, command=command)
+        embed_daemon_files._write_metadata(path, nonce="secret", pid=process.pid, command=command)
 
         result = embed_daemon.kill_daemon(path, force=True, timeout_sec=1.0)
 
@@ -2628,13 +2633,13 @@ def test_kill_daemon_refuses_metadata_missing_nonce(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = tmp_path / "missing-nonce.sock"
-    metadata_path = embed_daemon._metadata_path(path)
+    metadata_path = embed_daemon_files._metadata_path(path)
     metadata_path.write_text(
         json.dumps(
             {
                 "command": ["daemon"],
                 "pid": 4242,
-                "protocol": embed_daemon.PROTOCOL_VERSION,
+                "protocol": embed_daemon_files.PROTOCOL_VERSION,
                 "socket": str(path),
                 "source": str(Path(embed_daemon.__file__).resolve()),
             }
@@ -2646,8 +2651,8 @@ def test_kill_daemon_refuses_metadata_missing_nonce(
     def fail_kill(_pid: int, _sig: int) -> None:
         raise AssertionError("must not signal when metadata is missing nonce")
 
-    monkeypatch.setattr(embed_daemon, "_pid_is_alive", _always_pid_alive)
-    monkeypatch.setattr(embed_daemon, "_process_command", _daemon_command)
+    monkeypatch.setattr(embed_daemon_files, "_pid_is_alive", _always_pid_alive)
+    monkeypatch.setattr(embed_daemon_files, "_process_command", _daemon_command)
     monkeypatch.setattr(embed_daemon.os, "kill", fail_kill)
 
     result = embed_daemon.kill_daemon(path, force=True, timeout_sec=0.1)
@@ -2663,15 +2668,15 @@ def test_kill_daemon_refuses_metadata_for_different_socket(
 ) -> None:
     path = tmp_path / "target.sock"
     other_path = tmp_path / "other.sock"
-    metadata_path = embed_daemon._metadata_path(path)
-    embed_daemon._write_metadata(other_path, nonce="secret", pid=4242, command=["daemon"])
-    embed_daemon._metadata_path(other_path).replace(metadata_path)
+    metadata_path = embed_daemon_files._metadata_path(path)
+    embed_daemon_files._write_metadata(other_path, nonce="secret", pid=4242, command=["daemon"])
+    embed_daemon_files._metadata_path(other_path).replace(metadata_path)
 
     def fail_kill(_pid: int, _sig: int) -> None:
         raise AssertionError("must not signal when metadata belongs to another socket")
 
-    monkeypatch.setattr(embed_daemon, "_pid_is_alive", _always_pid_alive)
-    monkeypatch.setattr(embed_daemon, "_process_command", _daemon_command)
+    monkeypatch.setattr(embed_daemon_files, "_pid_is_alive", _always_pid_alive)
+    monkeypatch.setattr(embed_daemon_files, "_process_command", _daemon_command)
     monkeypatch.setattr(embed_daemon.os, "kill", fail_kill)
 
     result = embed_daemon.kill_daemon(path, force=True, timeout_sec=0.1)
@@ -2686,14 +2691,14 @@ def test_kill_daemon_refuses_metadata_for_different_source(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = tmp_path / "source-mismatch.sock"
-    metadata_path = embed_daemon._metadata_path(path)
+    metadata_path = embed_daemon_files._metadata_path(path)
     metadata_path.write_text(
         json.dumps(
             {
                 "command": ["daemon"],
                 "nonce": "secret",
                 "pid": 4242,
-                "protocol": embed_daemon.PROTOCOL_VERSION,
+                "protocol": embed_daemon_files.PROTOCOL_VERSION,
                 "socket": str(path),
                 "source": "/tmp/other-agent-practice-docs/embed_daemon.py",
             }
@@ -2705,8 +2710,8 @@ def test_kill_daemon_refuses_metadata_for_different_source(
     def fail_kill(_pid: int, _sig: int) -> None:
         raise AssertionError("must not signal when metadata belongs to another source")
 
-    monkeypatch.setattr(embed_daemon, "_pid_is_alive", _always_pid_alive)
-    monkeypatch.setattr(embed_daemon, "_process_command", _daemon_command)
+    monkeypatch.setattr(embed_daemon_files, "_pid_is_alive", _always_pid_alive)
+    monkeypatch.setattr(embed_daemon_files, "_process_command", _daemon_command)
     monkeypatch.setattr(embed_daemon.os, "kill", fail_kill)
 
     result = embed_daemon.kill_daemon(path, force=True, timeout_sec=0.1)
@@ -2731,7 +2736,7 @@ def test_shutdown_requires_nonce_even_when_server_was_started_without_one(
     )
     thread.start()
     deadline = time.monotonic() + 1
-    while not embed_daemon._can_connect(path):
+    while not embed_daemon_files._can_connect(path):
         assert time.monotonic() < deadline
         time.sleep(0.01)
 
@@ -3034,7 +3039,7 @@ def test_idle_unload_writes_only_the_actual_custom_socket_status(
 ) -> None:
     """The reaper keeps a custom server's unload status beside its actual socket."""
     _install_fake_loader(monkeypatch, tmp_path, available=True, device="cpu")
-    production = embed_daemon._default_configuration()
+    production = embed_daemon_files._default_configuration()
     experimental = embed_daemon.DaemonConfiguration(
         identity=production.identity,
         protocol_version="test-experimental",
@@ -3043,8 +3048,8 @@ def test_idle_unload_writes_only_the_actual_custom_socket_status(
         command_builder=production.command_builder,
     )
     served_socket = tmp_path / "served.sock"
-    served_status = embed_daemon._status_file_path(served_socket, configuration=experimental)
-    configured_status = embed_daemon._status_file_path(configuration=experimental)
+    served_status = embed_daemon_files._status_file_path(served_socket, configuration=experimental)
+    configured_status = embed_daemon_files._status_file_path(configuration=experimental)
     provider = embed_daemon._ProductionEmbeddingProvider()
 
     state, error = embed_daemon._wait_for_loader(5.0, provider, experimental, served_socket)
@@ -3321,7 +3326,7 @@ def test_connect_only_ensure_daemon_never_spawns(
         embed_daemon.ensure_daemon(path)
 
     assert not path.exists()
-    assert not embed_daemon._metadata_path(path).exists()
+    assert not embed_daemon_files._metadata_path(path).exists()
 
 
 def test_connect_wait_picks_up_socket_appearing_mid_wait(
@@ -3380,7 +3385,7 @@ def test_ensure_ready_spawn_true_returns_ready(
 ) -> None:
     """ensure_ready(spawn=True) kicks the loader via ``ensure`` then polls ``status`` to ready."""
     target = tmp_path / "embed.sock"
-    monkeypatch.setattr(embed_daemon, "socket_path", lambda: target)
+    monkeypatch.setattr(embed_daemon_files, "socket_path", lambda: target)
 
     def _no_ensure(_path: Path | None = None) -> None:
         return None
@@ -3418,7 +3423,7 @@ def test_ensure_ready_returns_loading_within_tight_timeout(
 ) -> None:
     """A still-loading daemon returns its loading status when the tight budget elapses."""
     target = tmp_path / "embed.sock"
-    monkeypatch.setattr(embed_daemon, "socket_path", lambda: target)
+    monkeypatch.setattr(embed_daemon_files, "socket_path", lambda: target)
 
     def _no_ensure(_path: Path | None = None) -> None:
         return None
@@ -3441,7 +3446,7 @@ def test_ensure_ready_connect_only_never_spawns_and_reports_unavailable(
 ) -> None:
     """ensure_ready under connect-only resolves spawn=False and never spawns; reports unavailable."""
     target = tmp_path / "embed.sock"
-    monkeypatch.setattr(embed_daemon, "socket_path", lambda: target)
+    monkeypatch.setattr(embed_daemon_files, "socket_path", lambda: target)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", "1")
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_WAIT_SEC", "0")
 
@@ -3467,7 +3472,7 @@ def test_ensure_ready_connect_only_polls_ready_when_socket_present(
 ) -> None:
     """ensure_ready(spawn=False) waits for the socket then polls to ready — without spawning."""
     target = tmp_path / "embed.sock"
-    monkeypatch.setattr(embed_daemon, "socket_path", lambda: target)
+    monkeypatch.setattr(embed_daemon_files, "socket_path", lambda: target)
 
     def _no_connect_only(_target: Path) -> None:
         return None
@@ -3488,7 +3493,7 @@ def test_ensure_ready_warns_on_device_policy_mismatch_but_proceeds(
 ) -> None:
     """A shared daemon whose device policy differs from the client's request warns, then serves."""
     target = tmp_path / "embed.sock"
-    monkeypatch.setattr(embed_daemon, "socket_path", lambda: target)
+    monkeypatch.setattr(embed_daemon_files, "socket_path", lambda: target)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_DEVICE", "cpu")
 
     def _no_ensure(_path: Path | None = None) -> None:
@@ -3512,7 +3517,7 @@ def test_ensure_ready_no_warning_when_device_policy_matches(
 ) -> None:
     """No mismatch warning when the daemon's policy equals the client's requested policy."""
     target = tmp_path / "embed.sock"
-    monkeypatch.setattr(embed_daemon, "socket_path", lambda: target)
+    monkeypatch.setattr(embed_daemon_files, "socket_path", lambda: target)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_DEVICE", "auto")
 
     def _no_ensure(_path: Path | None = None) -> None:
@@ -3535,7 +3540,7 @@ def test_stop_daemon_refuses_in_connect_only_mode(
 ) -> None:
     """A connect-only client must refuse to control the shared owner's daemon, poking no pid."""
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", "1")
-    monkeypatch.setattr(embed_daemon, "socket_path", lambda: tmp_path / "shared.sock")
+    monkeypatch.setattr(embed_daemon_files, "socket_path", lambda: tmp_path / "shared.sock")
 
     def _fail_status(_path: Path | None = None) -> dict[str, object]:
         pytest.fail("connect-only stop must not call daemon_status / poke pids")
@@ -3553,7 +3558,7 @@ def test_kill_daemon_refuses_in_connect_only_mode(
 ) -> None:
     """kill from a connect-only client must never os.kill a foreign-namespace pid."""
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", "1")
-    monkeypatch.setattr(embed_daemon, "socket_path", lambda: tmp_path / "shared.sock")
+    monkeypatch.setattr(embed_daemon_files, "socket_path", lambda: tmp_path / "shared.sock")
 
     def _boom(*_args: object, **_kwargs: object) -> None:
         pytest.fail("connect-only kill must not signal any pid")
@@ -3585,7 +3590,7 @@ def test_protocol_version_bumped_for_busy_reply_wire_change() -> None:
     a pre-bump client cannot parse a busy envelope, so the digest partition must keep it off a
     new daemon's socket rather than let the two rendezvous.
     """
-    assert embed_daemon.PROTOCOL_VERSION == "4"
+    assert embed_daemon_files.PROTOCOL_VERSION == "4"
 
 
 # --- Task 4b: daemon-maintained status file + heartbeat ---
@@ -3636,7 +3641,7 @@ def test_status_file_tracks_loader_transitions_and_matches_status_op(
     monkeypatch.setattr(embed, "last_degraded_reason", lambda: None, raising=False)
     monkeypatch.setattr(embed, "last_semantic_error", lambda: "unavailable")
 
-    status_path = embed_daemon._status_file_path()
+    status_path = embed_daemon_files._status_file_path()
 
     def read_body() -> dict[str, object]:
         return cast("dict[str, object]", json.loads(status_path.read_text(encoding="utf-8")))
@@ -3663,9 +3668,9 @@ def test_status_file_tracks_loader_transitions_and_matches_status_op(
     assert _status_snapshot_fields(idle) == _status_snapshot_fields(op_result())
     # Liveness fields the observer relies on.
     assert idle["schema_version"] == 1
-    assert idle["protocol"] == embed_daemon.PROTOCOL_VERSION
+    assert idle["protocol"] == embed_daemon_files.PROTOCOL_VERSION
     assert idle["pid"] == os.getpid()
-    assert idle["socket"] == str(embed_daemon.socket_path())
+    assert idle["socket"] == str(embed_daemon_files.socket_path())
     assert isinstance(idle["written_at"], float)
     assert isinstance(idle["written_at_iso"], str)
 
@@ -3699,7 +3704,7 @@ def test_status_file_is_atomic_and_private(
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
 
     embed_daemon._persist_status_file()
-    status_path = embed_daemon._status_file_path()
+    status_path = embed_daemon_files._status_file_path()
     assert stat.S_IMODE(status_path.stat().st_mode) == 0o600
 
     stop = threading.Event()
@@ -3750,13 +3755,13 @@ def _drive_heartbeat_advance(
         monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_MODEL_IDLE_SEC", model_idle_sec)
 
     path = tmp_path / "heartbeat.sock"
-    embed_daemon._write_metadata(path, nonce="secret", pid=None, command=None)
+    embed_daemon_files._write_metadata(path, nonce="secret", pid=None, command=None)
     thread = threading.Thread(
         target=lambda: embed_daemon.serve(path, idle_ttl_sec=30.0, expected_nonce="secret"),
         daemon=True,
     )
     thread.start()
-    status_path = embed_daemon._status_file_path(path)
+    status_path = embed_daemon_files._status_file_path(path)
     try:
         deadline = time.monotonic() + 2.0
         while not status_path.exists():
@@ -3806,13 +3811,13 @@ def test_heartbeat_is_not_stalled_by_model_lock(
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_MODEL_IDLE_SEC", "0")
 
     path = tmp_path / "locked.sock"
-    embed_daemon._write_metadata(path, nonce="secret", pid=None, command=None)
+    embed_daemon_files._write_metadata(path, nonce="secret", pid=None, command=None)
     thread = threading.Thread(
         target=lambda: embed_daemon.serve(path, idle_ttl_sec=30.0, expected_nonce="secret"),
         daemon=True,
     )
     thread.start()
-    status_path = embed_daemon._status_file_path(path)
+    status_path = embed_daemon_files._status_file_path(path)
     try:
         deadline = time.monotonic() + 2.0
         while not status_path.exists():
@@ -3851,7 +3856,7 @@ def test_status_file_goes_stale_when_writes_stop(
 
     # A daemon that wrote once and then died: the file is frozen at its last written_at.
     embed_daemon._persist_status_file()
-    status_path = embed_daemon._status_file_path()
+    status_path = embed_daemon_files._status_file_path()
     body = cast("dict[str, object]", json.loads(status_path.read_text(encoding="utf-8")))
     written_at = body["written_at"]
     assert isinstance(written_at, float)
@@ -3868,13 +3873,13 @@ def test_clean_shutdown_unlinks_status_file(
 ) -> None:
     """A clean daemon shutdown removes the status file next to the socket."""
     path = tmp_path / "shutdown-status.sock"
-    embed_daemon._write_metadata(path, nonce="secret", pid=None, command=None)
+    embed_daemon_files._write_metadata(path, nonce="secret", pid=None, command=None)
     thread = threading.Thread(
         target=lambda: embed_daemon.serve(path, idle_ttl_sec=30.0, expected_nonce="secret"),
         daemon=True,
     )
     thread.start()
-    status_path = embed_daemon._status_file_path(path)
+    status_path = embed_daemon_files._status_file_path(path)
     deadline = time.monotonic() + 2.0
     while not status_path.exists():
         assert time.monotonic() < deadline, "status file never appeared"
@@ -3895,7 +3900,7 @@ def test_status_file_not_resurrected_after_shutdown(
     serve() has begun shutdown — the _status_shutdown latch suppresses late writes (regression)."""
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
     embed_daemon._persist_status_file()
-    status_path = embed_daemon._status_file_path()
+    status_path = embed_daemon_files._status_file_path()
     assert status_path.exists()
 
     # Teardown begins exactly as serve()'s finally does: latch first, then unlink.
@@ -3920,9 +3925,9 @@ def test_reap_recorded_daemon_if_any_is_a_noop_for_a_connect_only_client(
     ``daemon_status``.
     """
     path = tmp_path / "reaper-connect-only.sock"
-    embed_daemon._write_metadata(path, nonce="secret", pid=os.getpid(), command=None)
+    embed_daemon_files._write_metadata(path, nonce="secret", pid=os.getpid(), command=None)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", "1")
-    monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
+    monkeypatch.setattr(embed_daemon_files, "socket_path", lambda: path)
 
     def _fail_reap(_pid: int | None) -> NoReturn:
         raise AssertionError("connect-only clients must not reap the recorded pid")
@@ -3937,9 +3942,9 @@ def test_reap_recorded_daemon_if_any_still_reaps_for_the_owner(
 ) -> None:
     """The owner keeps reaping: it does share the namespace and can leave a zombie."""
     path = tmp_path / "reaper-owner.sock"
-    embed_daemon._write_metadata(path, nonce="secret", pid=4321, command=None)
+    embed_daemon_files._write_metadata(path, nonce="secret", pid=4321, command=None)
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", raising=False)
-    monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
+    monkeypatch.setattr(embed_daemon_files, "socket_path", lambda: path)
     reaped: list[int | None] = []
     monkeypatch.setattr(embed_daemon, "_reap_recorded_daemon", reaped.append)
 
@@ -3997,9 +4002,9 @@ def test_request_retries_busy_reply_until_loader_finishes(
     the loader finishes, rather than surfacing ``DaemonBusyError`` on the first busy reply.
     """
     path = tmp_path / "embed.sock"
-    monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
+    monkeypatch.setattr(embed_daemon_files, "socket_path", lambda: path)
     monkeypatch.setattr(embed_daemon, "ensure_daemon", _no_ensure)
-    monkeypatch.setattr(embed_daemon, "_read_metadata", _secret_metadata_reader(path))
+    monkeypatch.setattr(embed_daemon_files, "_read_metadata", _secret_metadata_reader(path))
 
     outcomes = iter([_busy(), _busy(), _ok([0.5, 0.5])])
     attempts: list[None] = []
@@ -4029,9 +4034,9 @@ def test_request_raises_daemon_busy_error_after_deadline_with_elapsed_and_count(
     number of busy responses seen, once the query deadline is exceeded.
     """
     path = tmp_path / "embed.sock"
-    monkeypatch.setattr(embed_daemon, "socket_path", lambda: path)
+    monkeypatch.setattr(embed_daemon_files, "socket_path", lambda: path)
     monkeypatch.setattr(embed_daemon, "ensure_daemon", _no_ensure)
-    monkeypatch.setattr(embed_daemon, "_read_metadata", _secret_metadata_reader(path))
+    monkeypatch.setattr(embed_daemon_files, "_read_metadata", _secret_metadata_reader(path))
     monkeypatch.setattr(embed_daemon, "EMBED_QUERY_DEADLINE_SEC", 0.05)
 
     def always_busy(
@@ -4125,7 +4130,7 @@ def test_embed_client_timeout_scales_above_flat_timeout_for_a_near_max_frame(
     — asserted on the computed value only, never by timing a real call.
     """
     del monkeypatch
-    frame_bytes = embed_daemon.MAX_REQUEST_BYTES - 64
+    frame_bytes = embed_daemon_files.MAX_REQUEST_BYTES - 64
 
     budget = embed_daemon._embed_request_timeout_sec(frame_bytes)
 
@@ -4145,10 +4150,10 @@ def test_socket_path_differs_between_protocol_versions(
     """The protocol bump changes the socket digest so an old client never meets a new daemon."""
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path))
 
-    monkeypatch.setattr(embed_daemon, "PROTOCOL_VERSION", "3")
-    path_v3 = embed_daemon.socket_path()
-    monkeypatch.setattr(embed_daemon, "PROTOCOL_VERSION", "4")
-    path_v4 = embed_daemon.socket_path()
+    monkeypatch.setattr(embed_daemon_files, "PROTOCOL_VERSION", "3")
+    path_v3 = embed_daemon_files.socket_path()
+    monkeypatch.setattr(embed_daemon_files, "PROTOCOL_VERSION", "4")
+    path_v4 = embed_daemon_files.socket_path()
 
     assert path_v3 != path_v4
 
@@ -4187,3 +4192,9 @@ def test_busy_retry_backoff_is_capped_so_one_sleep_cannot_outlast_the_deadline()
         assert embed_daemon._busy_retry_sleep_sec(attempt, None) <= ceiling
 
     assert embed_daemon._busy_retry_sleep_sec(20, 2.0) <= ceiling
+
+
+def test_install_identity_stays_keyed_on_embed_daemon_module() -> None:
+    expected = Path(embed_daemon.__file__).resolve()
+    assert embed_daemon_files._install_identity().startswith(f"{expected}:")
+    assert embed_daemon_files._daemon_module_path() == expected

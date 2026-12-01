@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, Protocol, TypeIs
 
-from agent_practice_docs import embed_daemon
+from agent_practice_docs import embed_daemon, embed_daemon_files
 from agent_practice_docs.embed_provider import DaemonConfiguration, ModelIdentity
 
 if TYPE_CHECKING:
@@ -265,7 +265,7 @@ class LoopbackLlamaTransport:
 
     def post(self, *, path: str, payload: JsonObject, timeout_sec: float) -> JsonObject:
         request_bytes = json.dumps(payload, separators=(",", ":")).encode("utf-8")
-        if len(request_bytes) > embed_daemon.MAX_REQUEST_BYTES:
+        if len(request_bytes) > embed_daemon_files.MAX_REQUEST_BYTES:
             raise DaemonRuntimeTrialError("candidate HTTP request exceeds daemon frame bound")
         connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=timeout_sec)
         try:

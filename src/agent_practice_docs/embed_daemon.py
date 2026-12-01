@@ -1,9 +1,9 @@
 from __future__ import annotations
 
+# pyright: reportPrivateUsage=false
 import argparse
 import contextlib
 import datetime
-import hashlib
 import json
 import logging
 import os
@@ -11,18 +11,16 @@ import random
 import secrets
 import signal
 import socket
-import stat
 import struct
 import subprocess
-import sys
 import tempfile
 import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, BinaryIO, TypeIs, cast
+from typing import TYPE_CHECKING, TypeIs, cast
 
-from agent_practice_docs import embed_client, search_budget
+from agent_practice_docs import embed_client, embed_daemon_files, search_budget
 from agent_practice_docs.embed_client import (
     DaemonBusyError as DaemonBusyError,
 )
@@ -33,9 +31,6 @@ from agent_practice_docs.embed_client import (
     JsonObject as JsonObject,
 )
 from agent_practice_docs.embed_provider import (
-    PRODUCTION_DIM,
-    PRODUCTION_MODEL_ID,
-    PRODUCTION_PINNED_REVISION,
     DaemonConfiguration,
     EmbeddingProvider,
     ModelIdentity,
@@ -47,21 +42,6 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# Bumped to "3" for the side-effect-free wire contract: ``status`` became a pure read (it no
-# longer loads the model) and the new ``ensure`` op is the sole loader kick. A pre-bump ("2")
-# client polled ``status`` expecting it to start the load, so the two must not rendezvous — the
-# digest partition leaves a stale-protocol daemon to idle-exit rather than serving a client that
-# would never see the model load. (The "2" bump was the socket-identity digest change: normalized
-# device policy + the AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID pin.)
-# Bumped to "4" for the busy-reply wire contract: a slow-loading embed op now answers within
-# SERVER_BUSY_WAIT_SEC with an honest ``{"ok": False, "busy": True, ...}`` envelope instead of
-# holding the connection open for up to EMBED_LOADER_WAIT_SEC, and ``_request_once`` returns a
-# small result object instead of collapsing every non-ok reply to bare ``None``. A pre-bump ("3")
-# client cannot parse a busy envelope and would misread it as an empty response, so the two must
-# not rendezvous — the digest partition leaves a stale-protocol daemon to idle-exit rather than
-# serving a client that would never understand a busy reply.
-PROTOCOL_VERSION = "4"
-DEFAULT_IDLE_TTL_SEC = 300.0
 STARTUP_TIMEOUT_SEC = 30.0
 CLIENT_REQUEST_TIMEOUT_SEC = 30.0
 SERVER_READ_TIMEOUT_SEC = 5.0
@@ -94,9 +74,6 @@ EMBED_QUERY_DEADLINE_SEC = 60.0
 BUSY_RETRY_MAX_SLEEP_SEC = 30.0
 # Timeout for probe_embedding()'s single no-retry embed_query round trip.
 PROBE_TIMEOUT_SEC = 10.0
-MAX_REQUEST_BYTES = 1_048_576
-MAX_RESPONSE_BYTES = 67_108_864
-MAX_METADATA_BYTES = 16_384
 
 # Status-file heartbeat cadence and the observer-side staleness threshold. The daemon only
 # WRITES the status file (an initial ``idle`` at listen, every loader transition, and a dedicated
@@ -112,18 +89,6 @@ def _is_object_list(value: object) -> TypeIs[list[object]]:
     return isinstance(value, list)
 
 
-def _production_identity() -> ModelIdentity:
-    """Describe the unchanged sentence-transformers provider behind protocol 4."""
-    return ModelIdentity(
-        model_id=PRODUCTION_MODEL_ID,
-        revision=PRODUCTION_PINNED_REVISION or "latest",
-        artifact_sha256=None,
-        artifact_format="sentence-transformers",
-        dimensions=PRODUCTION_DIM,
-        preprocessing="normalize_embeddings=true",
-    )
-
-
 class _ProductionEmbeddingProvider:
     """Adapter that preserves the original ``agent_practice_docs.embed`` behavior exactly."""
 
@@ -135,7 +100,7 @@ class _ProductionEmbeddingProvider:
 
     @property
     def identity(self) -> ModelIdentity:
-        return _production_identity()
+        return embed_daemon_files._production_identity()
 
     def ensure_loaded(self) -> bool:
         return self._runtime.ensure_loaded()
@@ -167,40 +132,6 @@ class _ProductionEmbeddingProvider:
         except Exception:  # pragma: no cover - defensive
             return None
         return value if isinstance(value, str) and value else None
-
-
-def _production_command(socket_target: Path, idle_ttl_sec: float, nonce: str) -> list[str]:
-    return [
-        sys.executable,
-        "-m",
-        "agent_practice_docs.embed_daemon",
-        "serve",
-        "--socket",
-        str(socket_target),
-        "--idle-ttl-sec",
-        str(idle_ttl_sec),
-        "--nonce",
-        nonce,
-    ]
-
-
-def _default_configuration() -> DaemonConfiguration:
-    """Return the legacy protocol-4 configuration without changing its socket identity."""
-    device_component = "pinned" if _socket_id_pinned() else _device_policy()
-    return DaemonConfiguration(
-        identity=_production_identity(),
-        protocol_version=PROTOCOL_VERSION,
-        socket_partition=_socket_identity(),
-        device_component=device_component,
-        command_builder=_production_command,
-    )
-
-
-def _socket_path_for_configuration(configuration: DaemonConfiguration) -> Path:
-    """Resolve a configuration without changing legacy zero-argument socket callers."""
-    if configuration == _default_configuration():
-        return socket_path()
-    return socket_path(configuration)
 
 
 class DaemonRequestTooLargeError(ValueError):
@@ -262,14 +193,6 @@ def _loader_snapshot() -> tuple[str, str | None]:
         return _loader_state, _loader_error
 
 
-def _device_policy() -> str:
-    """Requested device policy (auto|cuda|cpu) from env — torch-free, safe when cold."""
-    raw = os.environ.get("AGENT_PRACTICE_DOCS_EMBED_DEVICE", "auto").strip().lower()
-    if raw in {"auto", "cuda", "cpu"}:
-        return raw
-    return "auto"
-
-
 def _touch_last_embed() -> None:
     """Refresh the last-successful-embed timestamp used by the model-idle reaper."""
     global _last_embed_monotonic
@@ -301,7 +224,7 @@ def _build_status_snapshot(provider: EmbeddingProvider | None = None) -> JsonObj
         # (embed.py) and existing tests still read it. Do not drop.
         "available": resident,
         "device": active_provider.model_device() if resident else None,
-        "device_policy": _device_policy(),
+        "device_policy": embed_daemon_files._device_policy(),
         "model_revision": active_provider.model_revision() if resident else "unknown",
         "last_embed_age_sec": (time.monotonic() - last) if last is not None else None,
         "degraded_reason": _loader_degraded_reason if resident else None,
@@ -327,7 +250,7 @@ def _start_loader(
 ) -> None:
     """Start the background model load (non-blocking, re-armable, idempotent while loading)."""
     active_provider = provider or _ProductionEmbeddingProvider()
-    active_configuration = configuration or _default_configuration()
+    active_configuration = configuration or embed_daemon_files._default_configuration()
     global _loader_thread, _loader_state
     with _loader_lock:
         if _loader_thread is not None:
@@ -391,7 +314,7 @@ def _mark_unloaded(
 ) -> None:
     """Transition ready -> unloaded and re-arm the loader latch (caller holds ``_model_lock``)."""
     active_provider = provider or _ProductionEmbeddingProvider()
-    active_configuration = configuration or _default_configuration()
+    active_configuration = configuration or embed_daemon_files._default_configuration()
     global _loader_thread, _loader_state, _loader_error, _loader_degraded_reason
     global _last_embed_monotonic
     with _loader_lock:
@@ -513,7 +436,7 @@ def _maybe_unload_idle_model(
     mid-call: the reaper blocks on the lock until the encode finishes, then re-evaluates idle.
     """
     active_provider = provider or _ProductionEmbeddingProvider()
-    active_configuration = configuration or _default_configuration()
+    active_configuration = configuration or embed_daemon_files._default_configuration()
     if idle_sec <= 0:
         return False
     state, _error = _loader_snapshot()
@@ -562,11 +485,6 @@ def _run_reaper(
             continue
 
 
-def _semantic_error_path(path: Path | None = None) -> Path:
-    target = path or socket_path()
-    return target.with_name(f"{target.name}.semantic-error")
-
-
 def _persist_semantic_error(
     error: str | None,
     *,
@@ -576,11 +494,11 @@ def _persist_semantic_error(
     """Persist (or clear) the daemon's last semantic error for lightweight, no-torch reads."""
     try:
         target = path or (
-            socket_path()
+            embed_daemon_files.socket_path()
             if configuration is None
-            else _socket_path_for_configuration(configuration)
+            else embed_daemon_files._socket_path_for_configuration(configuration)
         )
-        marker = _semantic_error_path(target)
+        marker = embed_daemon_files._semantic_error_path(target)
     except OSError:
         return
     if error is None:
@@ -601,19 +519,11 @@ def _persist_semantic_error(
     except OSError:
         return
     try:
-        os.write(fd, error.encode("utf-8", errors="replace")[:MAX_METADATA_BYTES])
+        os.write(
+            fd, error.encode("utf-8", errors="replace")[: embed_daemon_files.MAX_METADATA_BYTES]
+        )
     finally:
         os.close(fd)
-
-
-def _status_file_path(
-    path: Path | None = None, *, configuration: DaemonConfiguration | None = None
-) -> Path:
-    """Sibling of the socket, like ``.meta`` / ``.semantic-error`` (cf. ``_semantic_error_path``)."""
-    target = path or (
-        socket_path() if configuration is None else _socket_path_for_configuration(configuration)
-    )
-    return target.with_name(f"{target.name}.status.json")
 
 
 def _status_file_body(
@@ -627,7 +537,7 @@ def _status_file_body(
     so the wire and the file can never disagree — and stamps the liveness fields a host-side
     observer needs to detect a dead/stale daemon (``written_at`` is wall-clock ``time.time()``).
     """
-    active_configuration = configuration or _default_configuration()
+    active_configuration = configuration or embed_daemon_files._default_configuration()
     active_provider = provider or _ProductionEmbeddingProvider()
     now = time.time()
     body = _build_status_snapshot(
@@ -666,16 +576,20 @@ def _persist_status_file(
     No-ops once ``serve()`` has begun teardown (``_status_shutdown`` set): a late loader-thread
     write must not resurrect a file the shutdown path already unlinked.
     """
-    active_configuration = configuration or _default_configuration()
+    active_configuration = configuration or embed_daemon_files._default_configuration()
     active_provider = provider or _ProductionEmbeddingProvider()
     if _status_shutdown.is_set():
         return
     try:
-        socket_target = path or _socket_path_for_configuration(active_configuration)
+        socket_target = path or embed_daemon_files._socket_path_for_configuration(
+            active_configuration
+        )
     except OSError as exc:  # pragma: no cover - defensive; socket_path rarely raises
         logger.debug("embed daemon: could not resolve status file path: %s", exc)
         return
-    status_path = _status_file_path(socket_target, configuration=active_configuration)
+    status_path = embed_daemon_files._status_file_path(
+        socket_target, configuration=active_configuration
+    )
     tmp_name: str | None = None
     try:
         data = (
@@ -724,74 +638,6 @@ def _run_heartbeat(
         _persist_status_file(path, configuration=configuration, provider=provider)
 
 
-def read_semantic_error(path: Path | None = None) -> str | None:
-    """Read the daemon's persisted last semantic error without importing torch or spawning.
-
-    Returns None when semantic is explicitly disabled, when no error has been recorded,
-    or when the marker is STALE. A marker older than the daemon idle-TTL is stale: the
-    daemon that wrote it has since exited (it lives at most one idle-TTL without use) and
-    a later lexical-only reindex never refreshes it, so it must self-heal rather than keep
-    surfacing a transient error through ``status``.
-    """
-    if os.environ.get("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC") == "1":
-        return None
-    try:
-        marker = _semantic_error_path(path)
-    except OSError:
-        return None
-    try:
-        marker_stat = marker.stat()
-    except OSError:
-        return None
-    if time.time() - marker_stat.st_mtime > _idle_ttl_sec():
-        return None  # stale: predates the writing daemon's lifetime
-    try:
-        data = marker.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return None
-    data = data.strip()
-    return data or None
-
-
-def socket_path(configuration: DaemonConfiguration | None = None) -> Path:
-    active_configuration = configuration or _default_configuration()
-    parent = _socket_dir()
-    # A pinned SOCKET_ID subsumes both the install identity and the device policy: every
-    # container with the same token rendezvous on one daemon regardless of install path OR
-    # requested device (the daemon serves whatever device it loaded; a client whose policy
-    # differs is warned, not split onto a separate socket). Model/revision/dim still partition,
-    # since those change the vectors themselves.
-    key = "|".join(
-        [
-            str(_uid()),
-            active_configuration.device_component,
-            active_configuration.identity.model_id,
-            active_configuration.identity.revision,
-            str(active_configuration.identity.dimensions),
-            active_configuration.protocol_version,
-            active_configuration.socket_partition,
-        ]
-    )
-    digest = hashlib.sha256(key.encode("utf-8")).hexdigest()[:24]
-    return parent / f"embed-{digest}.sock"
-
-
-def _socket_id_pinned() -> bool:
-    return bool(os.environ.get("AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID", "").strip())
-
-
-def _socket_identity() -> str:
-    """The per-install component of the socket digest.
-
-    Defaults to ``_install_identity()`` (source path + interpreter), which makes containers
-    with different install layouts land on different sockets. Set ``AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID``
-    to an explicit shared token to pin the rendezvous name across containers regardless of
-    install path — every sharer sets the SAME value and the same uid.
-    """
-    explicit = os.environ.get("AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID", "").strip()
-    return f"id:{explicit}" if explicit else _install_identity()
-
-
 def _connect_only() -> bool:
     """Client role that never spawns a daemon: connect to a shared owner or degrade honestly."""
     return os.environ.get("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY") == "1"
@@ -816,16 +662,16 @@ def _ensure_connect_only(target: Path) -> None:
     meaningless and unsafe here. Raises ``DaemonUnavailableError`` when the socket never appears.
     """
     search_budget.check()
-    if _can_connect(target):
+    if embed_daemon_files._can_connect(target):
         return
     wait = _connect_wait_sec()
     if wait > 0:
         deadline = time.monotonic() + wait
         while time.monotonic() < deadline:
-            if _can_connect(target):
+            if embed_daemon_files._can_connect(target):
                 return
             search_budget.sleep(0.05)
-        if _can_connect(target):
+        if embed_daemon_files._can_connect(target):
             return
     raise DaemonUnavailableError("connect-only: daemon not reachable")
 
@@ -834,20 +680,20 @@ def ensure_daemon(
     path: Path | None = None, *, configuration: DaemonConfiguration | None = None
 ) -> None:
     search_budget.check()
-    active_configuration = configuration or _default_configuration()
-    target = path or _socket_path_for_configuration(active_configuration)
+    active_configuration = configuration or embed_daemon_files._default_configuration()
+    target = path or embed_daemon_files._socket_path_for_configuration(active_configuration)
     if _connect_only():
         _ensure_connect_only(target)
         return
 
     import fcntl
 
-    _prepare_runtime_dir(target.parent)
-    if _can_connect(target):
+    embed_daemon_files._prepare_runtime_dir(target.parent)
+    if embed_daemon_files._can_connect(target):
         return
 
     lock_path = target.with_suffix(".lock")
-    with _open_private_lock(lock_path) as lock_file:
+    with embed_daemon_files._open_private_lock(lock_path) as lock_file:
         if search_budget.current_budget() is None:
             fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
         else:
@@ -859,24 +705,26 @@ def ensure_daemon(
                 except BlockingIOError:
                     search_budget.sleep(0.02)
         try:
-            if _can_connect(target):
+            if embed_daemon_files._can_connect(target):
                 return
             # Capture the recorded pid before stale cleanup may remove the metadata file.
             _pid_to_reap: int | None = None
             try:
-                _pid_to_reap = _read_metadata(target).pid
+                _pid_to_reap = embed_daemon_files._read_metadata(target).pid
             except Exception:
                 pass
-            if _lstat(target) is None:
+            if embed_daemon_files._lstat(target) is None:
                 _remove_stale_metadata_or_raise(target)
-            _remove_stale_socket_or_raise(target)
+            embed_daemon_files._remove_stale_socket_or_raise(target)
             # Reap any zombie left by the previous daemon before spawning a replacement.
             _reap_recorded_daemon(_pid_to_reap)
             nonce = secrets.token_urlsafe(32)
             env = dict(os.environ)
             env["AGENT_PRACTICE_DOCS_EMBED_DAEMON"] = "1"
             env["AGENT_PRACTICE_DOCS_SEMANTIC_MODE"] = "inproc"
-            command = active_configuration.command_for(target, _idle_ttl_sec(), nonce)
+            command = active_configuration.command_for(
+                target, embed_daemon_files._idle_ttl_sec(), nonce
+            )
             process = subprocess.Popen(
                 command,
                 stdin=subprocess.DEVNULL,
@@ -885,7 +733,7 @@ def ensure_daemon(
                 start_new_session=True,
                 env=env,
             )
-            _write_metadata(
+            embed_daemon_files._write_metadata(
                 target,
                 nonce=nonce,
                 pid=getattr(process, "pid", None),
@@ -1038,10 +886,10 @@ def _send_embed_frame(
 
 def _request_transport() -> embed_client.RequestTransport:
     return embed_client.RequestTransport(
-        socket_path=socket_path,
+        socket_path=embed_daemon_files.socket_path,
         ensure_daemon=ensure_daemon,
-        read_nonce=lambda path: _read_metadata(path).nonce,
-        can_connect=_can_connect,
+        read_nonce=lambda path: embed_daemon_files._read_metadata(path).nonce,
+        can_connect=embed_daemon_files._can_connect,
         timeout_sec=_client_timeout_sec,
         deadline_sec=_client_deadline_sec,
         send_frame=_send_embed_frame,
@@ -1082,21 +930,21 @@ def _document_request_batches(
         encoded_text_size = len(json.dumps(text).encode("utf-8"))
         separator_size = list_separator_size if current_batch else 0
         candidate_size = batch_size + separator_size + encoded_text_size
-        if candidate_size > MAX_REQUEST_BYTES:
+        if candidate_size > embed_daemon_files.MAX_REQUEST_BYTES:
             if not current_batch:
                 raise DaemonRequestTooLargeError(
                     f"embedding daemon document at index {index} needs {candidate_size} bytes; "
-                    f"maximum request is {MAX_REQUEST_BYTES} bytes"
+                    f"maximum request is {embed_daemon_files.MAX_REQUEST_BYTES} bytes"
                 )
             message: JsonObject = {"op": "embed_documents", "texts": current_batch}
-            if len(_encode_request(message, nonce=nonce)) > MAX_REQUEST_BYTES:
+            if len(_encode_request(message, nonce=nonce)) > embed_daemon_files.MAX_REQUEST_BYTES:
                 raise RuntimeError("embedding daemon document batch exceeds request bound")
             batches.append(current_batch)
             singleton_size = empty_frame_size + encoded_text_size
-            if singleton_size > MAX_REQUEST_BYTES:
+            if singleton_size > embed_daemon_files.MAX_REQUEST_BYTES:
                 raise DaemonRequestTooLargeError(
                     f"embedding daemon document at index {index} needs {singleton_size} bytes; "
-                    f"maximum request is {MAX_REQUEST_BYTES} bytes"
+                    f"maximum request is {embed_daemon_files.MAX_REQUEST_BYTES} bytes"
                 )
             current_batch = [text]
             batch_size = singleton_size
@@ -1106,7 +954,7 @@ def _document_request_batches(
 
     if current_batch:
         message = {"op": "embed_documents", "texts": current_batch}
-        if len(_encode_request(message, nonce=nonce)) > MAX_REQUEST_BYTES:
+        if len(_encode_request(message, nonce=nonce)) > embed_daemon_files.MAX_REQUEST_BYTES:
             raise RuntimeError("embedding daemon document batch exceeds request bound")
         batches.append(current_batch)
     return batches
@@ -1140,9 +988,9 @@ def probe_embedding(timeout_sec: float = PROBE_TIMEOUT_SEC) -> JsonObject:
             "error": error,
         }
 
-    path = socket_path()
+    path = embed_daemon_files.socket_path()
     try:
-        nonce = _read_metadata(path).nonce
+        nonce = embed_daemon_files._read_metadata(path).nonce
     except Exception as exc:
         return _result(ok=False, error=f"embedding daemon metadata is unavailable: {exc}")
     message: JsonObject = {"op": "embed_query", "text": _PROBE_TEXT}
@@ -1166,7 +1014,7 @@ def _unavailable_status(reason: str) -> JsonObject:
         "state": "unavailable",
         "available": False,
         "resident": False,
-        "device_policy": _device_policy(),
+        "device_policy": embed_daemon_files._device_policy(),
         "degraded_reason": None,
         "device": None,
         "error": reason,
@@ -1219,7 +1067,7 @@ def ensure_ready(timeout_sec: float, *, spawn: bool | None = None) -> JsonObject
     """
     if spawn is None:
         spawn = not _connect_only()
-    target = socket_path()
+    target = embed_daemon_files.socket_path()
     if spawn:
         try:
             ensure_daemon(target)
@@ -1247,7 +1095,7 @@ def _warn_on_policy_mismatch(status: JsonObject) -> None:
     if status.get("state") not in {"ready", "loading"}:
         return
     daemon_policy = status.get("device_policy")
-    requested = _device_policy()
+    requested = embed_daemon_files._device_policy()
     if isinstance(daemon_policy, str) and daemon_policy != requested:
         logger.warning(
             "embed daemon device policy %r differs from this client's requested %r; "
@@ -1259,11 +1107,11 @@ def _warn_on_policy_mismatch(status: JsonObject) -> None:
 
 
 def daemon_status(path: Path | None = None) -> JsonObject:
-    target = path or socket_path()
-    metadata_path = _metadata_path(target)
-    socket_stat = _lstat(target)
-    metadata_stat = _lstat(metadata_path)
-    connectable = _can_connect(target) if socket_stat is not None else False
+    target = path or embed_daemon_files.socket_path()
+    metadata_path = embed_daemon_files._metadata_path(target)
+    socket_stat = embed_daemon_files._lstat(target)
+    metadata_stat = embed_daemon_files._lstat(metadata_path)
+    connectable = embed_daemon_files._can_connect(target) if socket_stat is not None else False
     status: JsonObject = {
         "socket": str(target),
         "metadata": str(metadata_path),
@@ -1277,7 +1125,7 @@ def daemon_status(path: Path | None = None) -> JsonObject:
         "running": connectable,
     }
     try:
-        metadata = _read_metadata(target)
+        metadata = embed_daemon_files._read_metadata(target)
     except Exception as exc:
         status["metadata_error"] = str(exc)
         return status
@@ -1298,10 +1146,10 @@ def daemon_status(path: Path | None = None) -> JsonObject:
     _reap_recorded_daemon(metadata.pid)
     if metadata.pid is None:
         return status
-    pid_alive = _pid_is_alive(metadata.pid)
+    pid_alive = embed_daemon_files._pid_is_alive(metadata.pid)
     status["pid_alive"] = pid_alive
     if metadata.command is not None:
-        actual_command = _process_command(metadata.pid)
+        actual_command = embed_daemon_files._process_command(metadata.pid)
         command_matches = actual_command == metadata.command
         status["command_matches"] = command_matches
         if binding_error is None:
@@ -1320,10 +1168,10 @@ def loader_status(path: Path | None = None) -> JsonObject:
     status instead of raising.
     """
     try:
-        target = path or socket_path()
-        if not _can_connect(target):
+        target = path or embed_daemon_files.socket_path()
+        if not embed_daemon_files._can_connect(target):
             return _unavailable_status("embedding daemon socket is not connectable")
-        metadata = _read_metadata(target)
+        metadata = embed_daemon_files._read_metadata(target)
         binding_error = _metadata_binding_error(metadata, target)
         if binding_error is not None:
             return _unavailable_status(binding_error)
@@ -1345,7 +1193,7 @@ def stop_daemon(
     *,
     timeout_sec: float = DAEMON_CONTROL_TIMEOUT_SEC,
 ) -> JsonObject:
-    target = path or socket_path()
+    target = path or embed_daemon_files.socket_path()
     if _connect_only():
         # A connect-only client does not own the shared daemon and does not share its PID
         # namespace; refuse before poking any recorded pid (see kill_daemon for the os.kill hazard).
@@ -1363,7 +1211,7 @@ def stop_daemon(
             "status": before,
         }
     try:
-        metadata = _read_metadata(target)
+        metadata = embed_daemon_files._read_metadata(target)
     except Exception as exc:
         return {
             "ok": False,
@@ -1409,7 +1257,7 @@ def stop_daemon(
             "status": before,
         }
     try:
-        ack = _json_object(outcome.result)
+        ack = embed_daemon_files._json_object(outcome.result)
     except TypeError:
         ack = None
     if ack is None or ack.get("stopping") is not True:
@@ -1452,7 +1300,7 @@ def kill_daemon(
     force: bool = False,
     timeout_sec: float = DAEMON_CONTROL_TIMEOUT_SEC,
 ) -> JsonObject:
-    target = path or socket_path()
+    target = path or embed_daemon_files.socket_path()
     if _connect_only():
         # Never signal a recorded pid from a connect-only client: that pid belongs to the owner's
         # PID namespace and could name an unrelated local process here. Owner-only, refuse early.
@@ -1463,7 +1311,7 @@ def kill_daemon(
         }
     before = daemon_status(target)
     try:
-        metadata = _read_metadata(target)
+        metadata = embed_daemon_files._read_metadata(target)
     except Exception as exc:
         return {
             "ok": False,
@@ -1485,13 +1333,13 @@ def kill_daemon(
             "reason": "daemon metadata is missing pid or command",
             "status": before,
         }
-    if not _pid_is_alive(metadata.pid):
+    if not embed_daemon_files._pid_is_alive(metadata.pid):
         stale_cleanup_error: str | None = None
         try:
-            if _lstat(target) is None:
+            if embed_daemon_files._lstat(target) is None:
                 _remove_stale_metadata_or_raise(target)
             else:
-                _remove_stale_socket_or_raise(target)
+                embed_daemon_files._remove_stale_socket_or_raise(target)
         except Exception as exc:
             stale_cleanup_error = str(exc)
         cleaned = stale_cleanup_error is None
@@ -1513,7 +1361,7 @@ def kill_daemon(
             "reason": binding_error,
             "status": before,
         }
-    if not _recorded_daemon_is_alive(metadata):
+    if not embed_daemon_files._recorded_daemon_is_alive(metadata):
         return {
             "ok": False,
             "killed": False,
@@ -1536,10 +1384,10 @@ def kill_daemon(
     cleanup_error: str | None = None
     if exited:
         try:
-            if _lstat(target) is None:
+            if embed_daemon_files._lstat(target) is None:
                 _remove_stale_metadata_or_raise(target)
             else:
-                _remove_stale_socket_or_raise(target)
+                embed_daemon_files._remove_stale_socket_or_raise(target)
         except Exception as exc:
             cleanup_error = str(exc)
     killed = exited and cleanup_error is None
@@ -1573,7 +1421,7 @@ def reap_recorded_daemon_if_any() -> None:
     if _connect_only():
         return
     try:
-        pid = _read_metadata(socket_path()).pid
+        pid = embed_daemon_files._read_metadata(embed_daemon_files.socket_path()).pid
     except Exception:
         return
     _reap_recorded_daemon(pid)
@@ -1582,17 +1430,17 @@ def reap_recorded_daemon_if_any() -> None:
 def serve(
     path: Path,
     *,
-    idle_ttl_sec: float = DEFAULT_IDLE_TTL_SEC,
+    idle_ttl_sec: float = embed_daemon_files.DEFAULT_IDLE_TTL_SEC,
     expected_nonce: str | None = None,
     provider: EmbeddingProvider | None = None,
     configuration: DaemonConfiguration | None = None,
 ) -> int:
-    active_configuration = configuration or _default_configuration()
+    active_configuration = configuration or embed_daemon_files._default_configuration()
     active_provider = provider or _ProductionEmbeddingProvider()
     if active_provider.identity != active_configuration.identity:
         raise ValueError("embedding provider identity does not match daemon configuration")
-    _prepare_runtime_dir(path.parent)
-    _remove_stale_socket_or_raise(path)
+    embed_daemon_files._prepare_runtime_dir(path.parent)
+    embed_daemon_files._remove_stale_socket_or_raise(path)
     # Fresh teardown latch for this serve run (module-level; a prior serve in the same process
     # may have left it set).
     _status_shutdown.clear()
@@ -1688,7 +1536,7 @@ def serve(
         server.close()
         if path.exists():
             path.unlink()
-        status_file = _status_file_path(path, configuration=active_configuration)
+        status_file = embed_daemon_files._status_file_path(path, configuration=active_configuration)
         try:
             status_file.unlink()
         except FileNotFoundError:
@@ -1702,7 +1550,9 @@ def main() -> int:
     subparsers = parser.add_subparsers(dest="command", required=True)
     serve_parser = subparsers.add_parser("serve")
     serve_parser.add_argument("--socket", type=Path, required=True)
-    serve_parser.add_argument("--idle-ttl-sec", type=float, default=DEFAULT_IDLE_TTL_SEC)
+    serve_parser.add_argument(
+        "--idle-ttl-sec", type=float, default=embed_daemon_files.DEFAULT_IDLE_TTL_SEC
+    )
     serve_parser.add_argument("--nonce")
     args = parser.parse_args()
     if args.command == "serve":
@@ -1712,329 +1562,6 @@ def main() -> int:
             expected_nonce=cast(str | None, args.nonce),
         )
     return 2
-
-
-def _socket_dir() -> Path:
-    configured = os.environ.get("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR")
-    if configured:
-        return _prepare_runtime_dir(Path(configured).expanduser())
-    runtime_dir = os.environ.get("XDG_RUNTIME_DIR")
-    if runtime_dir:
-        return _prepare_runtime_dir(Path(runtime_dir).expanduser() / "agent-practice-docs")
-    return _prepare_runtime_dir(Path("/tmp") / f"agent-practice-docs-{_uid()}")
-
-
-def _uid() -> int:
-    if hasattr(os, "getuid"):
-        return os.getuid()
-    return 0
-
-
-def _idle_ttl_sec() -> float:
-    raw = os.environ.get("AGENT_PRACTICE_DOCS_EMBED_IDLE_TTL_SEC")
-    if raw is None:
-        return DEFAULT_IDLE_TTL_SEC
-    try:
-        value = float(raw)
-    except ValueError:
-        return DEFAULT_IDLE_TTL_SEC
-    # A negative TTL means "never exit": the daemon stays alive as a stable rendezvous
-    # while the model unloads on its own timer (AGENT_PRACTICE_DOCS_EMBED_MODEL_IDLE_SEC). Represent
-    # it as +inf so the daemon never idles out (serve's idle check) AND a semantic-error
-    # marker written by a never-exit daemon is never judged stale (read_semantic_error).
-    # Clamping to 0.0 instead — the old behavior — made -1 mean "exit immediately", the
-    # exact opposite of the documented owner recipe.
-    if value < 0:
-        return float("inf")
-    return max(0.0, value)
-
-
-def _install_identity() -> str:
-    source = Path(__file__).resolve()
-    executable = Path(sys.executable).resolve()
-    return f"{source}:{executable}"
-
-
-def _metadata_path(path: Path) -> Path:
-    return path.with_name(f"{path.name}.meta")
-
-
-class _DaemonMetadata:
-    def __init__(
-        self,
-        *,
-        nonce: str | None,
-        pid: int | None,
-        command: list[str] | None,
-        socket_path: str | None,
-        source: str | None,
-    ) -> None:
-        self.nonce = nonce
-        self.pid = pid
-        self.command = command
-        self.socket_path = socket_path
-        self.source = source
-
-
-class _MetadataState:
-    def __init__(
-        self,
-        *,
-        metadata: _DaemonMetadata | None = None,
-        removable: bool = False,
-        unsafe_error: Exception | None = None,
-    ) -> None:
-        self.metadata = metadata
-        self.removable = removable
-        self.unsafe_error = unsafe_error
-
-
-def _lstat(path: Path) -> os.stat_result | None:
-    try:
-        return path.lstat()
-    except FileNotFoundError:
-        return None
-
-
-def _is_owned_by_current_user(st_result: os.stat_result) -> bool:
-    if not hasattr(os, "getuid"):
-        return True
-    return st_result.st_uid == _uid()
-
-
-def _prepare_runtime_dir(path: Path) -> Path:
-    st_result = _lstat(path)
-    if st_result is None:
-        path.mkdir(parents=True, mode=0o700, exist_ok=True)
-        st_result = path.lstat()
-    if stat.S_ISLNK(st_result.st_mode) or not stat.S_ISDIR(st_result.st_mode):
-        raise PermissionError(f"embedding daemon runtime path is not a directory: {path}")
-    if not _is_owned_by_current_user(st_result):
-        raise PermissionError(
-            f"embedding daemon runtime directory is not owned by this user: {path}"
-        )
-    mode = stat.S_IMODE(st_result.st_mode)
-    if mode & 0o077:
-        os.chmod(path, 0o700)
-    return path
-
-
-def _open_private_lock(path: Path) -> BinaryIO:
-    flags = os.O_RDWR | os.O_CREAT
-    if hasattr(os, "O_CLOEXEC"):
-        flags |= os.O_CLOEXEC
-    if hasattr(os, "O_NOFOLLOW"):
-        flags |= os.O_NOFOLLOW
-    try:
-        fd = os.open(path, flags, 0o600)
-    except OSError as exc:
-        raise PermissionError(f"could not open embedding daemon lock safely: {path}") from exc
-    try:
-        st_result = os.fstat(fd)
-        if not stat.S_ISREG(st_result.st_mode):
-            raise PermissionError(f"embedding daemon lock is not a regular file: {path}")
-        if not _is_owned_by_current_user(st_result):
-            raise PermissionError(f"embedding daemon lock is not owned by this user: {path}")
-        if stat.S_IMODE(st_result.st_mode) != 0o600:
-            os.fchmod(fd, 0o600)
-        return cast(BinaryIO, os.fdopen(fd, "r+b"))
-    except Exception:
-        os.close(fd)
-        raise
-
-
-def _open_metadata_fd(path: Path) -> int:
-    flags = os.O_RDONLY
-    if hasattr(os, "O_CLOEXEC"):
-        flags |= os.O_CLOEXEC
-    if hasattr(os, "O_NOFOLLOW"):
-        flags |= os.O_NOFOLLOW
-    try:
-        return os.open(path, flags)
-    except FileNotFoundError:
-        raise
-    except OSError as exc:
-        raise PermissionError(f"could not open embedding daemon metadata safely: {path}") from exc
-
-
-def _write_metadata(
-    path: Path,
-    *,
-    nonce: str,
-    pid: int | None,
-    command: list[str] | None = None,
-) -> None:
-    metadata_path = _metadata_path(path)
-    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
-    if hasattr(os, "O_CLOEXEC"):
-        flags |= os.O_CLOEXEC
-    if hasattr(os, "O_NOFOLLOW"):
-        flags |= os.O_NOFOLLOW
-    fd = os.open(metadata_path, flags, 0o600)
-    try:
-        st_result = os.fstat(fd)
-        if not stat.S_ISREG(st_result.st_mode):
-            raise PermissionError(
-                f"embedding daemon metadata is not a regular file: {metadata_path}"
-            )
-        if not _is_owned_by_current_user(st_result):
-            raise PermissionError(
-                f"embedding daemon metadata is not owned by this user: {metadata_path}"
-            )
-        if stat.S_IMODE(st_result.st_mode) != 0o600:
-            os.fchmod(fd, 0o600)
-        payload = {
-            "command": command,
-            "nonce": nonce,
-            "pid": pid,
-            "protocol": PROTOCOL_VERSION,
-            "socket": str(path),
-            "source": str(Path(__file__).resolve()),
-        }
-        os.write(fd, json.dumps(payload, sort_keys=True).encode("utf-8"))
-        os.write(fd, b"\n")
-    finally:
-        os.close(fd)
-
-
-def _read_metadata(path: Path) -> _DaemonMetadata:
-    metadata_path = _metadata_path(path)
-    try:
-        fd = _open_metadata_fd(metadata_path)
-    except FileNotFoundError:
-        return _DaemonMetadata(
-            nonce=None,
-            pid=None,
-            command=None,
-            socket_path=None,
-            source=None,
-        )
-    try:
-        st_result = os.fstat(fd)
-        if not stat.S_ISREG(st_result.st_mode):
-            raise PermissionError(
-                f"embedding daemon metadata is not a regular file: {metadata_path}"
-            )
-        if not _is_owned_by_current_user(st_result):
-            raise PermissionError(
-                f"embedding daemon metadata is not owned by this user: {metadata_path}"
-            )
-        if stat.S_IMODE(st_result.st_mode) & 0o077:
-            raise PermissionError(f"embedding daemon metadata is not private: {metadata_path}")
-        if st_result.st_size > MAX_METADATA_BYTES:
-            raise ValueError(f"embedding daemon metadata is too large: {metadata_path}")
-        raw_bytes = os.read(fd, MAX_METADATA_BYTES + 1)
-        if len(raw_bytes) > MAX_METADATA_BYTES:
-            raise ValueError(f"embedding daemon metadata is too large: {metadata_path}")
-        raw = json.loads(raw_bytes.decode("utf-8"))
-        metadata = _json_object(raw)
-        if metadata.get("protocol") != PROTOCOL_VERSION:
-            raise ValueError(f"embedding daemon metadata protocol mismatch: {metadata_path}")
-        nonce = metadata.get("nonce")
-        pid = metadata.get("pid")
-        raw_command = metadata.get("command")
-        raw_socket = metadata.get("socket")
-        raw_source = metadata.get("source")
-        command: list[str] | None = None
-        if isinstance(raw_command, list):
-            command_items = cast(list[object], raw_command)
-            if all(isinstance(item, str) for item in command_items):
-                command = cast(list[str], command_items)
-        return _DaemonMetadata(
-            nonce=nonce if isinstance(nonce, str) and nonce else None,
-            pid=pid if isinstance(pid, int) and pid > 0 else None,
-            command=command if command else None,
-            socket_path=raw_socket if isinstance(raw_socket, str) and raw_socket else None,
-            source=raw_source if isinstance(raw_source, str) and raw_source else None,
-        )
-    finally:
-        os.close(fd)
-
-
-def _private_runtime_dir(path: Path) -> bool:
-    try:
-        st_result = path.lstat()
-    except OSError:
-        return False
-    return (
-        stat.S_ISDIR(st_result.st_mode)
-        and _is_owned_by_current_user(st_result)
-        and not (stat.S_IMODE(st_result.st_mode) & 0o077)
-    )
-
-
-def _metadata_for_stale_cleanup(path: Path) -> _MetadataState:
-    metadata_path = _metadata_path(path)
-    try:
-        st_result = metadata_path.lstat()
-    except FileNotFoundError:
-        return _MetadataState()
-    except OSError:
-        return _MetadataState(
-            unsafe_error=PermissionError(
-                f"could not inspect embedding daemon metadata safely: {metadata_path}"
-            )
-        )
-    if not _is_owned_by_current_user(st_result):
-        return _MetadataState(
-            unsafe_error=PermissionError(
-                f"embedding daemon metadata is not owned by this user: {metadata_path}"
-            )
-        )
-    if stat.S_ISLNK(st_result.st_mode):
-        if _private_runtime_dir(metadata_path.parent):
-            return _MetadataState(removable=True)
-        return _MetadataState(
-            unsafe_error=PermissionError(
-                f"embedding daemon metadata symlink is not in a private runtime directory: {metadata_path}"
-            )
-        )
-    if not stat.S_ISREG(st_result.st_mode):
-        return _MetadataState(
-            unsafe_error=PermissionError(
-                f"embedding daemon metadata is not a regular file: {metadata_path}"
-            )
-        )
-    try:
-        metadata = _read_metadata(path)
-    except (
-        PermissionError,
-        ValueError,
-        json.JSONDecodeError,
-        TypeError,
-        UnicodeDecodeError,
-    ):
-        return _MetadataState(removable=True)
-    if metadata.nonce is None or metadata.pid is None or metadata.command is None:
-        return _MetadataState(removable=True)
-    return _MetadataState(metadata=metadata, removable=True)
-
-
-def _unlink_removable_metadata(path: Path) -> None:
-    metadata_path = _metadata_path(path)
-    try:
-        st_result = metadata_path.lstat()
-    except FileNotFoundError:
-        return
-    if not _is_owned_by_current_user(st_result):
-        raise PermissionError(
-            f"embedding daemon metadata is not owned by this user: {metadata_path}"
-        )
-    if not (stat.S_ISREG(st_result.st_mode) or stat.S_ISLNK(st_result.st_mode)):
-        raise PermissionError(f"embedding daemon metadata is not safely removable: {metadata_path}")
-    metadata_path.unlink()
-
-
-def _pid_is_alive(pid: int) -> bool:
-    if pid <= 0 or not hasattr(os, "kill"):
-        return False
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
 
 
 def _reap_recorded_daemon(pid: int | None) -> None:
@@ -2054,30 +1581,7 @@ def _reap_recorded_daemon(pid: int | None) -> None:
         pass
 
 
-def _process_command(pid: int) -> list[str] | None:
-    cmdline_path = Path("/proc") / str(pid) / "cmdline"
-    try:
-        raw = cmdline_path.read_bytes()
-    except OSError:
-        return None
-    parts = [part.decode("utf-8", errors="surrogateescape") for part in raw.split(b"\0") if part]
-    return parts or None
-
-
-def _recorded_daemon_is_alive(metadata: _DaemonMetadata) -> bool:
-    if metadata.nonce is None:
-        return False
-    if metadata.pid is None or not _pid_is_alive(metadata.pid):
-        return False
-    if metadata.command is None:
-        return False
-    actual_command = _process_command(metadata.pid)
-    if actual_command is None:
-        return False
-    return actual_command == metadata.command
-
-
-def _metadata_binding_error(metadata: _DaemonMetadata, path: Path) -> str | None:
+def _metadata_binding_error(metadata: embed_daemon_files._DaemonMetadata, path: Path) -> str | None:
     """Check that metadata was written for this socket path.
 
     Used by the read-only callers (``daemon_status``, ``loader_status``): they only
@@ -2094,7 +1598,9 @@ def _metadata_binding_error(metadata: _DaemonMetadata, path: Path) -> str | None
     return None
 
 
-def _metadata_signal_binding_error(metadata: _DaemonMetadata, path: Path) -> str | None:
+def _metadata_signal_binding_error(
+    metadata: embed_daemon_files._DaemonMetadata, path: Path
+) -> str | None:
     """Check that metadata was written for this socket path AND this installation.
 
     Used by the destructive callers (``stop_daemon``, ``kill_daemon``): they signal the
@@ -2104,81 +1610,28 @@ def _metadata_signal_binding_error(metadata: _DaemonMetadata, path: Path) -> str
     binding_error = _metadata_binding_error(metadata, path)
     if binding_error is not None:
         return binding_error
-    if metadata.source != str(Path(__file__).resolve()):
+    if metadata.source != str(embed_daemon_files._daemon_module_path()):
         return "daemon metadata does not match source"
     return None
 
 
 def _remove_stale_metadata_or_raise(path: Path) -> None:
-    metadata_state = _metadata_for_stale_cleanup(path)
+    metadata_state = embed_daemon_files._metadata_for_stale_cleanup(path)
     if metadata_state.unsafe_error is not None:
         raise metadata_state.unsafe_error
     metadata = metadata_state.metadata
-    if metadata is not None and _recorded_daemon_is_alive(metadata):
+    if metadata is not None and embed_daemon_files._recorded_daemon_is_alive(metadata):
         raise RuntimeError(
             f"embedding daemon socket is missing but recorded daemon pid is still alive: {metadata.pid}"
         )
     if metadata_state.removable:
-        _unlink_removable_metadata(path)
-
-
-def _remove_stale_socket_or_raise(path: Path) -> None:
-    st_result = _lstat(path)
-    if st_result is None:
-        return
-    if stat.S_ISLNK(st_result.st_mode):
-        raise PermissionError(f"embedding daemon socket path is a symlink: {path}")
-    if not stat.S_ISSOCK(st_result.st_mode):
-        raise RuntimeError(f"embedding daemon socket path exists but is not a socket: {path}")
-    if not _is_owned_by_current_user(st_result):
-        raise PermissionError(f"embedding daemon socket is not owned by this user: {path}")
-    if _can_connect(path):
-        raise RuntimeError(f"embedding daemon socket is already in use: {path}")
-    metadata_state = _metadata_for_stale_cleanup(path)
-    if metadata_state.unsafe_error is not None:
-        raise metadata_state.unsafe_error
-    metadata = metadata_state.metadata
-    if metadata is not None and _recorded_daemon_is_alive(metadata):
-        raise RuntimeError(
-            f"embedding daemon socket is unconnectable but recorded daemon pid is still alive: {metadata.pid}"
-        )
-    path.unlink()
-    if metadata_state.removable:
-        _unlink_removable_metadata(path)
-
-
-def _can_connect(path: Path, *, timeout_sec: float = 0.05) -> bool:
-    search_budget.check()
-    st_result = _lstat(path)
-    if st_result is None:
-        return False
-    if stat.S_ISLNK(st_result.st_mode) or not stat.S_ISSOCK(st_result.st_mode):
-        return False
-    if not _is_owned_by_current_user(st_result):
-        return False
-    if stat.S_IMODE(st_result.st_mode) & 0o077:
-        try:
-            os.chmod(path, 0o600)
-        except OSError:
-            return False
-    if not hasattr(socket, "AF_UNIX"):
-        return False
-    client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    try:
-        client.settimeout(search_budget.remaining_timeout(timeout_sec))
-        client.connect(str(path))
-    except OSError:
-        search_budget.check()
-        return False
-    finally:
-        client.close()
-    return True
+        embed_daemon_files._unlink_removable_metadata(path)
 
 
 def _wait_for_socket(path: Path, timeout_sec: float) -> None:
     deadline = time.monotonic() + timeout_sec
     while time.monotonic() < deadline:
-        if _can_connect(path):
+        if embed_daemon_files._can_connect(path):
             return
         search_budget.sleep(0.05)
     raise RuntimeError(f"embedding daemon did not start: {path}")
@@ -2187,10 +1640,10 @@ def _wait_for_socket(path: Path, timeout_sec: float) -> None:
 def _wait_for_path_absent(path: Path, timeout_sec: float) -> bool:
     deadline = time.monotonic() + timeout_sec
     while time.monotonic() < deadline:
-        if _lstat(path) is None:
+        if embed_daemon_files._lstat(path) is None:
             return True
         time.sleep(0.02)
-    return _lstat(path) is None
+    return embed_daemon_files._lstat(path) is None
 
 
 def _wait_for_pid_exit(pid: int, timeout_sec: float) -> bool:
@@ -2217,7 +1670,7 @@ def _pid_has_exited(pid: int) -> bool:
                 return True
     if _pid_is_zombie(pid):
         return True
-    return not _pid_is_alive(pid)
+    return not embed_daemon_files._pid_is_alive(pid)
 
 
 def _pid_is_zombie(pid: int) -> bool:
@@ -2244,10 +1697,10 @@ def _request_once(
 ) -> _RequestOutcome:
     search_budget.check()
     outbound = _encode_request(message, nonce=nonce)
-    if len(outbound) > MAX_REQUEST_BYTES:
+    if len(outbound) > embed_daemon_files.MAX_REQUEST_BYTES:
         raise DaemonRequestTooLargeError(
             f"embedding daemon request needs {len(outbound)} bytes; "
-            f"maximum request is {MAX_REQUEST_BYTES} bytes"
+            f"maximum request is {embed_daemon_files.MAX_REQUEST_BYTES} bytes"
         )
     client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     try:
@@ -2258,7 +1711,7 @@ def _request_once(
         client.sendall(outbound)
         line = _read_line_limited(
             client,
-            max_bytes=MAX_RESPONSE_BYTES,
+            max_bytes=embed_daemon_files.MAX_RESPONSE_BYTES,
             timeout_sec=search_budget.remaining_timeout(timeout_sec),
         )
     except TimeoutError:
@@ -2271,7 +1724,7 @@ def _request_once(
             ok=False, error="embedding daemon closed the connection without a response"
         )
     raw_response: object = json.loads(line.decode("utf-8"))
-    response = _json_object(raw_response)
+    response = embed_daemon_files._json_object(raw_response)
     if response.get("ok") is True:
         return _RequestOutcome(ok=True, result=response.get("result"))
     if response.get("busy") is True:
@@ -2304,14 +1757,14 @@ def _serve_connection(
     path: Path | None = None,
 ) -> bool | str:
     active_provider = provider or _ProductionEmbeddingProvider()
-    active_configuration = configuration or _default_configuration()
+    active_configuration = configuration or embed_daemon_files._default_configuration()
     try:
         _verify_peer_uid(conn)
         line = _read_line_limited(
             conn,
-            max_bytes=MAX_REQUEST_BYTES,
+            max_bytes=embed_daemon_files.MAX_REQUEST_BYTES,
             timeout_sec=SERVER_READ_TIMEOUT_SEC,
-            discard_after_limit=MAX_REQUEST_BYTES,
+            discard_after_limit=embed_daemon_files.MAX_REQUEST_BYTES,
         )
     except TimeoutError:
         return False
@@ -2325,7 +1778,7 @@ def _serve_connection(
     request: JsonObject | None = None
     try:
         raw_request: object = json.loads(line.decode("utf-8"))
-        request = _json_object(raw_request)
+        request = embed_daemon_files._json_object(raw_request)
         if request.get("op") == "shutdown" and expected_nonce is None:
             raise PermissionError("embedding daemon shutdown requires nonce")
         if expected_nonce is not None and request.get("nonce") != expected_nonce:
@@ -2399,7 +1852,7 @@ def _verify_peer_uid(conn: socket.socket) -> None:
     peer_uid = _peer_uid(conn)
     if peer_uid is None:
         raise PermissionError("embedding daemon peer uid could not be verified")
-    if peer_uid != _uid():
+    if peer_uid != embed_daemon_files._uid():
         raise PermissionError("embedding daemon peer uid mismatch")
 
 
@@ -2421,7 +1874,7 @@ def _handle_request(
     path: Path | None = None,
 ) -> JsonObject:
     active_provider = provider or _ProductionEmbeddingProvider()
-    active_configuration = configuration or _default_configuration()
+    active_configuration = configuration or embed_daemon_files._default_configuration()
     op = message.get("op")
     if op == "status":
         # Pure read: report explicit loader state WITHOUT loading the model or re-arming the
@@ -2493,12 +1946,6 @@ def _handle_request(
     if op == "shutdown":
         return {"ok": True, "result": {"stopping": True}}
     raise ValueError(f"unknown embedding daemon operation: {op!r}")
-
-
-def _json_object(value: object) -> JsonObject:
-    if not isinstance(value, dict):
-        raise TypeError("embedding daemon message must be a JSON object")
-    return cast(JsonObject, value)
 
 
 if __name__ == "__main__":

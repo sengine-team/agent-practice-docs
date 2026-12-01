@@ -27,7 +27,7 @@ from typing import cast
 
 import pytest
 
-from agent_practice_docs import embed, embed_daemon
+from agent_practice_docs import embed, embed_daemon, embed_daemon_files
 
 # AF_UNIX + SO_PEERCRED IPC is POSIX-only; mirror tests/test_embed_daemon.py's guard.
 pytestmark = pytest.mark.skipif(
@@ -121,7 +121,7 @@ def _wait_connectable(path: Path, proc: subprocess.Popen[bytes], log: Path) -> N
     """Poll until the daemon's socket accepts connections, failing fast if it dies."""
     deadline = time.monotonic() + 20.0
     while time.monotonic() < deadline:
-        if embed_daemon._can_connect(path):
+        if embed_daemon_files._can_connect(path):
             return
         if proc.poll() is not None:
             raise AssertionError(
@@ -157,7 +157,7 @@ def test_single_shared_model_across_real_processes(
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(socket_dir))
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID", "mptest")
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", raising=False)
-    path = embed_daemon.socket_path()
+    path = embed_daemon_files.socket_path()
 
     daemon_env = dict(os.environ)
     daemon_env["PYTHONPATH"] = f"{stub_dir}{os.pathsep}{os.environ.get('PYTHONPATH', '')}"

@@ -180,7 +180,7 @@ def test_hybrid_index_keeps_all_vectors_across_batched_daemon_requests(
     """A bounded daemon transport still selects HybridBackend and stores every chunk vector."""
     pytest.importorskip("sqlite_vec")
 
-    from agent_practice_docs import embed, embed_daemon
+    from agent_practice_docs import embed, embed_daemon_files
     from agent_practice_docs.config import Config
     from agent_practice_docs.indexer import build_index
 
@@ -234,7 +234,7 @@ def test_hybrid_index_keeps_all_vectors_across_batched_daemon_requests(
                 "command": None,
                 "nonce": nonce,
                 "pid": None,
-                "protocol": embed_daemon.PROTOCOL_VERSION,
+                "protocol": embed_daemon_files.PROTOCOL_VERSION,
                 "socket": str(socket_path),
                 "source": "test",
             }
@@ -271,8 +271,8 @@ def test_hybrid_index_keeps_all_vectors_across_batched_daemon_requests(
         transport.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
         transport.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "daemon")
         transport.setattr(embed, "_daemon_ipc_supported", lambda: True)
-        transport.setattr(embed_daemon, "socket_path", lambda: socket_path)
-        transport.setattr(embed_daemon, "MAX_REQUEST_BYTES", request_limit)
+        transport.setattr(embed_daemon_files, "socket_path", lambda: socket_path)
+        transport.setattr(embed_daemon_files, "MAX_REQUEST_BYTES", request_limit)
 
         try:
             index = build_index(

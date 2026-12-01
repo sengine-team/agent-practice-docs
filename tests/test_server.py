@@ -2912,7 +2912,7 @@ def test_registered_mcp_status_configuration_ignores_runtime_health(
 ) -> None:
     import asyncio
 
-    from agent_practice_docs import embed, embed_daemon
+    from agent_practice_docs import embed, embed_daemon, embed_daemon_files
     from agent_practice_docs.server import build_server
 
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
@@ -2927,7 +2927,7 @@ def test_registered_mcp_status_configuration_ignores_runtime_health(
     def forbidden(*args: object, **kwargs: object) -> object:
         raise AssertionError("status must not probe or load semantic runtime state")
 
-    monkeypatch.setattr(embed_daemon, "read_semantic_error", lambda: marker_error)
+    monkeypatch.setattr(embed_daemon_files, "read_semantic_error", lambda: marker_error)
     monkeypatch.setattr(embed_daemon, "daemon_status", forbidden)
     monkeypatch.setattr(embed_daemon, "loader_status", forbidden)
     monkeypatch.setattr(embed_daemon, "ensure_ready", forbidden)

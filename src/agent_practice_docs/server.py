@@ -500,10 +500,10 @@ class Tools:
         process); unlike ``backend``, it reflects what a search really did, not what
         this status call's own index happens to be bound to.
         """
-        from agent_practice_docs import embed, embed_daemon
+        from agent_practice_docs import embed, embed_daemon, embed_daemon_files
 
         serving_error = embed.last_serving_fallback()
-        marker_error = embed_daemon.read_semantic_error()
+        marker_error = embed_daemon_files.read_semantic_error()
         embed_daemon.reap_recorded_daemon_if_any()
         semantic_error = serving_error or marker_error
         preflight = _markdown_state_preflight_payload(self.repo, self.index.config)

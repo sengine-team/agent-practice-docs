@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, TypeIs
 
 import pytest
 
-from agent_practice_docs import embed_daemon
+from agent_practice_docs import embed_daemon, embed_daemon_files
 from agent_practice_docs.embed_provider import ModelIdentity
 from scripts.benchmarks import daemon_runtime_trial
 
@@ -272,9 +272,9 @@ def test_candidate_configuration_partitions_identity_socket_and_entrypoint(
     assert command[command.index("--context-size") + 1] == "32768"
     assert command[command.index("--operation") + 1] == "embedding"
     assert command[command.index("--pooling") + 1] == "last"
-    assert embed_daemon.socket_path(daemon_configuration) != embed_daemon.socket_path()
+    assert embed_daemon_files.socket_path(daemon_configuration) != embed_daemon_files.socket_path()
     other_context_configuration = _configuration(tmp_path, context_size=16384)
-    assert embed_daemon.socket_path(daemon_configuration) != embed_daemon.socket_path(
+    assert embed_daemon_files.socket_path(daemon_configuration) != embed_daemon_files.socket_path(
         other_context_configuration.daemon_configuration()
     )
 
