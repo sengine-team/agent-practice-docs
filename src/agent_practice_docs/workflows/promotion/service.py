@@ -95,10 +95,10 @@ def memory_service(
         if selected_operation == "promote-plan":
             if promotion_request_json is None:
                 raise ValueError("memory promote-plan requires promotion_request_json")
-            from agent_practice_docs.memory_promotion import (
-                MemoryPromotionService,
+            from agent_practice_docs.workflows.promotion.models import (
                 promotion_request_from_json,
             )
+            from agent_practice_docs.workflows.promotion.promoter import MemoryPromotionService
 
             current_repo_id = _require_current_repo_id(repo)
             plan = MemoryPromotionService(
@@ -108,10 +108,8 @@ def memory_service(
         if selected_operation == "promote-apply":
             if promotion_plan_json is None or confirmation_digest is None:
                 raise ValueError("memory promote-apply requires plan and exact confirmation digest")
-            from agent_practice_docs.memory_promotion import (
-                MemoryPromotionService,
-                promotion_plan_from_json,
-            )
+            from agent_practice_docs.workflows.promotion.models import promotion_plan_from_json
+            from agent_practice_docs.workflows.promotion.promoter import MemoryPromotionService
 
             current_repo_id = _require_current_repo_id(repo)
             receipt = MemoryPromotionService(

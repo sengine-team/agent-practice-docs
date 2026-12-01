@@ -21,8 +21,8 @@ from agent_practice_docs.memory.config import load_memory_config, select_memory_
 from agent_practice_docs.memory.identity import resolve_memory_repo_identity
 from agent_practice_docs.memory.state import open_memory_connection
 from agent_practice_docs.memory.store import MemoryIndex, MemoryModelIdentity
-from agent_practice_docs.memory_service import memory_service
 from agent_practice_docs.server import build_server
+from agent_practice_docs.workflows.promotion.service import memory_service
 from tests.conftest import make_git_repo
 
 if TYPE_CHECKING:
@@ -124,7 +124,7 @@ def memory_surface(
     config.chmod(0o600)
 
     monkeypatch.setattr(
-        "agent_practice_docs.memory_service.DefaultMemoryEmbeddingTransport",
+        "agent_practice_docs.workflows.promotion.service.DefaultMemoryEmbeddingTransport",
         FakeMemoryEmbeddingTransport,
     )
     monkeypatch.setattr(

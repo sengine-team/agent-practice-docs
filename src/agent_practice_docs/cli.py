@@ -192,7 +192,7 @@ def _memory_output(
     promotion_plan_json: str | None = None,
     confirmation_digest: str | None = None,
 ) -> None:
-    from agent_practice_docs.memory_service import memory_service
+    from agent_practice_docs.workflows.promotion.service import memory_service
 
     typer.echo(
         _json.dumps(

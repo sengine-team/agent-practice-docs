@@ -789,7 +789,7 @@ def build_server(repo: Path) -> FastMCP:
         profile: str | None = None, config: str | None = None, repo: str | None = None
     ) -> McpObject:
         """Report private memory index metadata without scanning sources or loading a model."""
-        from agent_practice_docs.memory_service import memory_service
+        from agent_practice_docs.workflows.promotion.service import memory_service
 
         return _as_mcp_object(
             memory_service(
@@ -805,7 +805,7 @@ def build_server(repo: Path) -> FastMCP:
         profile: str | None = None, config: str | None = None, repo: str | None = None
     ) -> McpObject:
         """Reindex explicitly configured private Markdown memory sources."""
-        from agent_practice_docs.memory_service import memory_service
+        from agent_practice_docs.workflows.promotion.service import memory_service
 
         return _as_mcp_object(
             memory_service(
@@ -827,7 +827,7 @@ def build_server(repo: Path) -> FastMCP:
         repo: str | None = None,
     ) -> McpObject:
         """Search private memory in the selected user/repository namespace."""
-        from agent_practice_docs.memory_service import memory_service
+        from agent_practice_docs.workflows.promotion.service import memory_service
 
         return _as_mcp_object(
             memory_service(
@@ -852,7 +852,7 @@ def build_server(repo: Path) -> FastMCP:
         repo: str | None = None,
     ) -> McpObject:
         """Return an original private memory body only within the selected namespace."""
-        from agent_practice_docs.memory_service import memory_service
+        from agent_practice_docs.workflows.promotion.service import memory_service
 
         return _as_mcp_object(
             memory_service(
@@ -877,7 +877,7 @@ def build_server(repo: Path) -> FastMCP:
         repo: str | None = None,
     ) -> McpObject:
         """Build a bounded, cited private-memory wakeup packet without a model."""
-        from agent_practice_docs.memory_service import memory_service
+        from agent_practice_docs.workflows.promotion.service import memory_service
 
         return _as_mcp_object(
             memory_service(
@@ -900,7 +900,7 @@ def build_server(repo: Path) -> FastMCP:
         repo: str | None = None,
     ) -> McpObject:
         """Create a read-only, evidence-bound private-memory promotion plan."""
-        from agent_practice_docs.memory_service import memory_service
+        from agent_practice_docs.workflows.promotion.service import memory_service
 
         return _as_mcp_object(
             memory_service(
@@ -921,7 +921,7 @@ def build_server(repo: Path) -> FastMCP:
         repo: str | None = None,
     ) -> McpObject:
         """Publish a revalidated promotion plan using its exact confirmation digest."""
-        from agent_practice_docs.memory_service import memory_service
+        from agent_practice_docs.workflows.promotion.service import memory_service
 
         return _as_mcp_object(
             memory_service(
