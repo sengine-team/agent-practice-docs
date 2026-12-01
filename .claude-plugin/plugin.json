@@ -14,7 +14,7 @@
         "--python",
         "3.13",
         "--from",
-        "agent-practice-docs[semantic] @ git+https://github.com/sengine-team/agent-practice-docs@b1063fde3d65fa04999707225d421a28ad283449",
+        "agent-practice-docs[semantic] @ git+https://github.com/sengine-team/agent-practice-docs@e71c7eb326d61c8b3536fdf059ad5d5c39f15ee5",
         "agent-practice-docs",
         "mcp"
       ],
