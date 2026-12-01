@@ -759,8 +759,8 @@ def test_build_index_reraises_semantic_daemon_error_in_forced_mode(
 def test_build_index_non_forced_hybrid_failure_falls_back_to_fts(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_practice_docs.index import hybrid
-    from agent_practice_docs.index.backend import SqliteFtsBackend
+    from agent_practice_docs.index.store import hybrid
+    from agent_practice_docs.index.store.backend import SqliteFtsBackend
     from agent_practice_docs.semantic.embedding import embed
 
     class FailingHybridBackend:

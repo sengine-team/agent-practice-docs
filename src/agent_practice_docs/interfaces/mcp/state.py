@@ -18,9 +18,9 @@ from agent_practice_docs.core.issues import (
 )
 from agent_practice_docs.core.model import EdgeKind
 from agent_practice_docs.core.repo import resolve_repo
-from agent_practice_docs.index.backend import RetrievalReport, SqliteFtsBackend
 from agent_practice_docs.index.export import to_dot, to_json, to_mermaid
 from agent_practice_docs.index.indexer import Index, build_index, current_mtimes
+from agent_practice_docs.index.store.backend import RetrievalReport, SqliteFtsBackend
 from agent_practice_docs.interfaces.mcp.helpers import (
     SEMANTIC_DEADLINE_REASON,
     MarkdownStateMcpError,
@@ -58,7 +58,7 @@ class _PublishedIndexSnapshot:
 
 def _read_semantic_health(db_path: Path) -> _SemanticHealthSnapshot:
     """Load semantic health only after an index tool has actually been called."""
-    from agent_practice_docs.index.db_health import read_semantic_index_health
+    from agent_practice_docs.index.store.db_health import read_semantic_index_health
 
     health = read_semantic_index_health(db_path)
     return _SemanticHealthSnapshot(

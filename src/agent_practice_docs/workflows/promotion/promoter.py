@@ -11,14 +11,14 @@ from typing import TYPE_CHECKING
 
 from agent_practice_docs.core.config import load_config
 from agent_practice_docs.index.indexer import build_index
-from agent_practice_docs.memory.retrieval import MemoryRetrieval, MemoryScopeRequest
+from agent_practice_docs.memory.search.retrieval import MemoryRetrieval, MemoryScopeRequest
+from agent_practice_docs.memory.search.store import MemoryIndex
 from agent_practice_docs.memory.sources import scan_memory_source
 from agent_practice_docs.memory.state import (
     MemoryStatePaths,
     open_memory_connection,
     profile_write_lock,
 )
-from agent_practice_docs.memory.store import MemoryIndex
 from agent_practice_docs.workflows.documents.checks import list_issues
 from agent_practice_docs.workflows.promotion.files import (
     anchor_mentions_destination,
@@ -68,7 +68,7 @@ from agent_practice_docs.workflows.promotion.values import hash_json, hash_text
 
 if TYPE_CHECKING:
     from agent_practice_docs.index.indexer import Index
-    from agent_practice_docs.memory.retrieval import MemoryEntryView
+    from agent_practice_docs.memory.search.retrieval import MemoryEntryView
 
 _RECEIPTS_TABLE = (
     "CREATE TABLE IF NOT EXISTS memory_promotion_receipts("

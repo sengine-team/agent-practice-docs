@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Literal
 import pytest
 
 from agent_practice_docs.core.parse import parse_markdown
-from agent_practice_docs.index.backend import SqliteFtsBackend
+from agent_practice_docs.index.store.backend import SqliteFtsBackend
 from agent_practice_docs.interfaces.mcp.state import build_tools
 from agent_practice_docs.workflows.documents.checks import list_issues
 from tests.conftest import json_string, make_git_repo

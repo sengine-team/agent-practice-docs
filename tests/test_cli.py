@@ -332,8 +332,8 @@ def test_read_only_graph_commands_do_not_request_semantic_index(
 def test_search_is_semantic_capable_by_default(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_practice_docs.index.backend import SqliteFtsBackend
     from agent_practice_docs.index.graph import Graph
+    from agent_practice_docs.index.store.backend import SqliteFtsBackend
 
     calls: list[bool] = []
 
@@ -1371,8 +1371,8 @@ def test_reindex_health_reports_pre_reindex_missing_and_final_current_disk(
     tmp_path: Path,
 ) -> None:
     from agent_practice_docs.core.config import load_config
-    from agent_practice_docs.index.backend import SqliteFtsBackend
     from agent_practice_docs.index.indexer import build_index
+    from agent_practice_docs.index.store.backend import SqliteFtsBackend
 
     _repo(
         tmp_path,
@@ -1406,8 +1406,8 @@ def test_reindex_health_reports_pre_reindex_missing_and_final_current_disk(
 
 def test_index_health_json_reports_filtered_findings(tmp_path: Path) -> None:
     from agent_practice_docs.core.config import load_config
-    from agent_practice_docs.index.backend import SqliteFtsBackend
     from agent_practice_docs.index.indexer import build_index
+    from agent_practice_docs.index.store.backend import SqliteFtsBackend
 
     _repo(
         tmp_path,
@@ -2042,8 +2042,8 @@ def test_check_uses_lexical_backend_not_embedder(tmp_path: Path):
     """check command must use SqliteFtsBackend (semantic=False), not HybridBackend."""
     _repo(tmp_path, {"docs/a.md": "# A\n\nsome content\n"})
 
-    from agent_practice_docs.index.backend import SqliteFtsBackend
     from agent_practice_docs.index.indexer import build_index
+    from agent_practice_docs.index.store.backend import SqliteFtsBackend
     from agent_practice_docs.interfaces.cli import common as _cli
 
     captured: list[tuple[bool, object]] = []

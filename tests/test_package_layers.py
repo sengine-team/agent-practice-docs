@@ -50,6 +50,12 @@ CLI = f"{PACKAGE}.interfaces.cli"
 SEMANTIC = f"{PACKAGE}.semantic"
 DAEMON_CLIENT_SIDE = (f"{SEMANTIC}.daemon_client", f"{SEMANTIC}.control")
 EMBEDDING_SIDE = (f"{SEMANTIC}.embedding", f"{SEMANTIC}.daemon")
+# ``index`` and ``memory`` each split in two. The indexer side of ``index`` builds on
+# ``index.store``, which never imports it back. ``memory.search`` builds on the memory base
+# (config, identity, sources, state), which never imports it back.
+INDEX = f"{PACKAGE}.index"
+INDEX_STORE = f"{INDEX}.store"
+MEMORY_SEARCH = f"{MEMORY}.search"
 
 
 # --- import collection ---------------------------------------------------------------------
@@ -139,7 +145,27 @@ def _layer_violations(source_dir: Path) -> list[str]:
             semantic = _semantic_side_violation(own_module, imp.target)
             if semantic is not None:
                 found.append(f"{where} ({semantic})")
+            split = _split_half_violation(own_module, imp.target)
+            if split is not None:
+                found.append(f"{where} ({split})")
     return found
+
+
+def _split_half_violation(own_module: str, target: str) -> str | None:
+    """Name the broken rule when the lower half of ``index`` or ``memory`` imports the upper."""
+    if (
+        _is_under(own_module, INDEX_STORE)
+        and _is_under(target, INDEX)
+        and not _is_under(target, INDEX_STORE)
+    ):
+        return "index store imports the indexer side"
+    if (
+        _is_under(own_module, MEMORY)
+        and not _is_under(own_module, MEMORY_SEARCH)
+        and _is_under(target, MEMORY_SEARCH)
+    ):
+        return "memory base imports memory search"
+    return None
 
 
 def _on_side(module: str, side: tuple[str, ...]) -> bool:
@@ -323,6 +349,24 @@ def test_layer_rules_flag_planted_violations(tmp_path: Path) -> None:
     )
     assert any("mcp imports cli" in v for v in layer)
     assert len(_writing_violations(tmp_path)) == 1
+
+
+def test_split_half_rules_flag_planted_violations(tmp_path: Path) -> None:
+    _write(tmp_path, "__init__.py", "")
+    _write(tmp_path, "index/store/s.py", "from agent_practice_docs.index import indexer\n")
+    _write(tmp_path, "index/indexer.py", "from agent_practice_docs.index.store import s\n")
+    _write(tmp_path, "memory/config.py", "from agent_practice_docs.memory.search import r\n")
+    _write(tmp_path, "memory/search/r.py", "from agent_practice_docs.memory import config\n")
+    layer = _layer_violations(tmp_path)
+    assert len(layer) == 2
+    assert any(
+        v.startswith("index/store/s.py:1") and "index store imports the indexer side" in v
+        for v in layer
+    )
+    assert any(
+        v.startswith("memory/config.py:1") and "memory base imports memory search" in v
+        for v in layer
+    )
 
 
 # --- stale patch targets -------------------------------------------------------------------

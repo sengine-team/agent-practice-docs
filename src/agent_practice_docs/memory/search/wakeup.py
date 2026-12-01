@@ -8,7 +8,7 @@ from datetime import date, datetime, timezone
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from agent_practice_docs.memory.retrieval import (
+    from agent_practice_docs.memory.search.retrieval import (
         MemoryCitation,
         MemoryRetrieval,
         MemoryScopeRequest,

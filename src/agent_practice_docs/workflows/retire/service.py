@@ -13,8 +13,8 @@ from agent_practice_docs.core.path_safety import (
     validate_repo_relative_path,
     validate_source_path,
 )
-from agent_practice_docs.index.db_baseline import DbBaseline
 from agent_practice_docs.index.indexer import build_index
+from agent_practice_docs.index.store.db_baseline import DbBaseline
 from agent_practice_docs.workflows.documents.checks import has_blocking, list_issues
 from agent_practice_docs.workflows.documents.refactor_refs import scan_references
 from agent_practice_docs.workflows.maintenance.index_health import build_index_health

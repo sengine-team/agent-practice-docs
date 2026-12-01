@@ -15,7 +15,6 @@ import pytest
 from agent_practice_docs.core.model import Node, Status
 from agent_practice_docs.core.parse import ParsedDoc, ParsedHeading, ParsedLink
 from agent_practice_docs.core.references import ReferenceMention
-from agent_practice_docs.index.backend import SqliteFtsBackend
 from agent_practice_docs.index.parse_cache import (
     CacheView,
     GitMtimeRow,
@@ -25,6 +24,7 @@ from agent_practice_docs.index.parse_cache import (
     load_cache,
     write_cache,
 )
+from agent_practice_docs.index.store.backend import SqliteFtsBackend
 
 # ---------------------------------------------------------------------------
 # Shared rich fixtures

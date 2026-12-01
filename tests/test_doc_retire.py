@@ -11,9 +11,9 @@ import pytest
 from agent_practice_docs.core.config import load_config
 from agent_practice_docs.core.model import Node, Status
 from agent_practice_docs.core.path_safety import PathSafetyError
-from agent_practice_docs.index.backend import SqliteFtsBackend
-from agent_practice_docs.index.db_baseline import DbBaseline
 from agent_practice_docs.index.indexer import build_index
+from agent_practice_docs.index.store.backend import SqliteFtsBackend
+from agent_practice_docs.index.store.db_baseline import DbBaseline
 from agent_practice_docs.retrieval.search import build_doc_payload
 from agent_practice_docs.workflows.maintenance import index_health
 from agent_practice_docs.workflows.retire import (

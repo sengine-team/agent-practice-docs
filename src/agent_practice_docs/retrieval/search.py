@@ -7,9 +7,9 @@ from agent_practice_docs.core.parse import ParsedHeading, parse_markdown
 from agent_practice_docs.core.safety import resolve_within
 from agent_practice_docs.core.slug import github_slug
 from agent_practice_docs.core.type_defs import AgentAttrs
-from agent_practice_docs.index.backend import RetrievalReport
 from agent_practice_docs.index.indexer import Index
 from agent_practice_docs.index.lifecycle import lifecycle_caution
+from agent_practice_docs.index.store.backend import RetrievalReport
 
 VIEWS = ("snippet", "compact", "agent_index")
 BODY_MODES = (

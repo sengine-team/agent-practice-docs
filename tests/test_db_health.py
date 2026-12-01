@@ -3,7 +3,7 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from agent_practice_docs.index.db_health import SemanticHealth, read_semantic_index_health
+from agent_practice_docs.index.store.db_health import SemanticHealth, read_semantic_index_health
 from agent_practice_docs.semantic.embedding import embed
 
 

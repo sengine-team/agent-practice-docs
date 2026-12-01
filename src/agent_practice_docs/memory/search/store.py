@@ -9,8 +9,8 @@ import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
-from agent_practice_docs.index.chunk import chunk_doc
-from agent_practice_docs.index.vectors import load_sqlite_vec, pack_vector
+from agent_practice_docs.index.store.chunk import chunk_doc
+from agent_practice_docs.index.store.vectors import load_sqlite_vec, pack_vector
 from agent_practice_docs.memory.identity import memory_entry_id
 from agent_practice_docs.memory.sources import MemorySourceScan, scan_memory_sources
 from agent_practice_docs.memory.state import (

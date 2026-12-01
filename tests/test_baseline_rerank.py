@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from agent_practice_docs.index.vectors import load_sqlite_vec, pack_vector
+from agent_practice_docs.index.store.vectors import load_sqlite_vec, pack_vector
 from scripts.benchmarks import baseline_rerank, model_trials, retrieval_eval
 
 if TYPE_CHECKING:

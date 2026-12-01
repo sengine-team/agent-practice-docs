@@ -7,13 +7,13 @@ from typing import TYPE_CHECKING
 import pytest
 
 from agent_practice_docs.core.model import Node, Status
-from agent_practice_docs.index.backend import (
+from agent_practice_docs.index.store.backend import (
     RetrievalReport,
     SqliteFtsBackend,
     fts5_available,
     fts_query,
 )
-from agent_practice_docs.index.hybrid import HybridBackend
+from agent_practice_docs.index.store.hybrid import HybridBackend
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator

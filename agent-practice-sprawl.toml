@@ -144,12 +144,36 @@ exceptions = []
 
 [[module]]
 name = "index"
-paths = ["src/agent_practice_docs/index/**"]
-budget_lines = 2947
-reason = "Measured 2562 nonblank lines plus 15 percent."
-owns = "Build and keep the document graph index: indexing, chunks, vectors, hybrid ranking, database health and lifecycle state."
+# The indexer side. Listing the flat files without __init__.py keeps this contract off the
+# store/ subpackage, as for semantic/. index-store never imports these files.
+paths = [
+  "src/agent_practice_docs/index/conflicts.py",
+  "src/agent_practice_docs/index/export.py",
+  "src/agent_practice_docs/index/gitdiff.py",
+  "src/agent_practice_docs/index/graph.py",
+  "src/agent_practice_docs/index/indexer.py",
+  "src/agent_practice_docs/index/infer.py",
+  "src/agent_practice_docs/index/lifecycle.py",
+  "src/agent_practice_docs/index/md_state.py",
+  "src/agent_practice_docs/index/operation_txn.py",
+  "src/agent_practice_docs/index/parse_cache.py",
+]
+budget_lines = 1865
+reason = "Measured 1621 nonblank lines plus 15 percent."
+owns = "Build the document graph from the repository: discover and parse documents, infer their attributes, cache parses, detect conflicts, and report Markdown state, lifecycle cautions, Git diffs, exports and operation transactions."
 capabilities = ["database", "network", "subprocess"]
-consumers = ["retrieval-trials", "retrieval", "memory", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "workflows-maintenance"]
+consumers = ["retrieval-trials", "retrieval", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "workflows-maintenance"]
+may_import = ["core", "semantic", "semantic-embedding", "index-store"]
+exceptions = []
+
+[[module]]
+name = "index-store"
+paths = ["src/agent_practice_docs/index/store/**"]
+budget_lines = 1084
+reason = "Measured 942 nonblank lines plus 15 percent."
+owns = "Keep the index's SQLite store: the FTS backend, chunks, vectors, hybrid ranking, semantic health and the read-only database baseline."
+capabilities = ["database", "network"]
+consumers = ["retrieval-trials", "index", "retrieval", "memory-search", "workflows-retire", "workflows-maintenance", "interfaces-mcp", "interfaces-cli"]
 may_import = ["core", "semantic", "semantic-embedding"]
 exceptions = []
 
@@ -166,13 +190,31 @@ exceptions = []
 
 [[module]]
 name = "memory"
-paths = ["src/agent_practice_docs/memory/**"]
-budget_lines = 2840
-reason = "Measured 2469 nonblank lines plus 15 percent."
-owns = "Read scoped agent memory: its configuration, identity, sources, state, store, retrieval and wake-up summary."
+# The memory base. Listing the flat files without __init__.py keeps this contract off the
+# search/ subpackage, as for semantic/. The base never imports memory-search.
+paths = [
+  "src/agent_practice_docs/memory/config.py",
+  "src/agent_practice_docs/memory/identity.py",
+  "src/agent_practice_docs/memory/sources.py",
+  "src/agent_practice_docs/memory/state.py",
+]
+budget_lines = 1292
+reason = "Measured 1123 nonblank lines plus 15 percent."
+owns = "Describe scoped agent memory without any index: its configuration, repository identity, sources and their scan, and the state database's paths and connection."
 capabilities = ["database", "network", "subprocess"]
-consumers = ["workflows-promotion", "interfaces-cli", "interfaces-mcp"]
-may_import = ["core", "semantic", "index", "retrieval", "semantic-embedding"]
+consumers = ["memory-search", "workflows-promotion"]
+may_import = ["core"]
+exceptions = []
+
+[[module]]
+name = "memory-search"
+paths = ["src/agent_practice_docs/memory/search/**"]
+budget_lines = 1550
+reason = "Measured 1347 nonblank lines plus 15 percent."
+owns = "Sync memory sources into the state database's text and vector tables, search them, and build the wake-up packet."
+capabilities = ["database", "network"]
+consumers = ["workflows-promotion"]
+may_import = ["core", "semantic-embedding", "index-store", "memory"]
 exceptions = []
 
 [[module]]
