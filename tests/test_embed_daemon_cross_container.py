@@ -95,7 +95,7 @@ def _stub_embed(
 
 def _serve_in_thread(path: Path, monkeypatch: pytest.MonkeyPatch) -> threading.Thread:
     """Start a real daemon on ``path`` and point the client path at it."""
-    embed_daemon_files._write_metadata(path, nonce=NONCE, pid=None, command=None)
+    embed_daemon_files.write_metadata(path, nonce=NONCE, pid=None, command=None)
     monkeypatch.setattr(embed_daemon_files, "socket_path", lambda: path)
     thread = threading.Thread(
         target=lambda: embed_daemon.serve(path, idle_ttl_sec=30.0, expected_nonce=NONCE),
@@ -103,7 +103,7 @@ def _serve_in_thread(path: Path, monkeypatch: pytest.MonkeyPatch) -> threading.T
     )
     thread.start()
     deadline = time.monotonic() + 2.0
-    while not embed_daemon_files._can_connect(path):
+    while not embed_daemon_files.can_connect(path):
         assert time.monotonic() < deadline, "daemon socket never became connectable"
         time.sleep(0.01)
     return thread

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-# pyright: reportPrivateUsage=false
 import argparse
 import contextlib
 import datetime
@@ -58,7 +57,7 @@ class _ProductionEmbeddingProvider:
 
     @property
     def identity(self) -> ModelIdentity:
-        return embed_daemon_files._production_identity()
+        return embed_daemon_files.production_identity()
 
     def ensure_loaded(self) -> bool:
         return self._runtime.ensure_loaded()
@@ -158,7 +157,7 @@ def _build_status_snapshot(provider: EmbeddingProvider | None = None) -> JsonObj
         # (embed.py) and existing tests still read it. Do not drop.
         "available": resident,
         "device": active_provider.model_device() if resident else None,
-        "device_policy": embed_daemon_files._device_policy(),
+        "device_policy": embed_daemon_files.device_policy(),
         "model_revision": active_provider.model_revision() if resident else "unknown",
         "last_embed_age_sec": (time.monotonic() - last) if last is not None else None,
         "degraded_reason": _loader_degraded_reason if resident else None,
@@ -184,7 +183,7 @@ def _start_loader(
 ) -> None:
     """Start the background model load (non-blocking, re-armable, idempotent while loading)."""
     active_provider = provider or _ProductionEmbeddingProvider()
-    active_configuration = configuration or embed_daemon_files._default_configuration()
+    active_configuration = configuration or embed_daemon_files.default_configuration()
     global _loader_thread, _loader_state
     with _loader_lock:
         if _loader_thread is not None:
@@ -248,7 +247,7 @@ def _mark_unloaded(
 ) -> None:
     """Transition ready -> unloaded and re-arm the loader latch (caller holds ``_model_lock``)."""
     active_provider = provider or _ProductionEmbeddingProvider()
-    active_configuration = configuration or embed_daemon_files._default_configuration()
+    active_configuration = configuration or embed_daemon_files.default_configuration()
     global _loader_thread, _loader_state, _loader_error, _loader_degraded_reason
     global _last_embed_monotonic
     with _loader_lock:
@@ -375,7 +374,7 @@ def _maybe_unload_idle_model(
     mid-call: the reaper blocks on the lock until the encode finishes, then re-evaluates idle.
     """
     active_provider = provider or _ProductionEmbeddingProvider()
-    active_configuration = configuration or embed_daemon_files._default_configuration()
+    active_configuration = configuration or embed_daemon_files.default_configuration()
     if idle_sec <= 0:
         return False
     state, _error = _loader_snapshot()
@@ -435,9 +434,9 @@ def _persist_semantic_error(
         target = path or (
             embed_daemon_files.socket_path()
             if configuration is None
-            else embed_daemon_files._socket_path_for_configuration(configuration)
+            else embed_daemon_files.socket_path_for_configuration(configuration)
         )
-        marker = embed_daemon_files._semantic_error_path(target)
+        marker = embed_daemon_files.semantic_error_path(target)
     except OSError:
         return
     if error is None:
@@ -476,7 +475,7 @@ def _status_file_body(
     so the wire and the file can never disagree — and stamps the liveness fields a host-side
     observer needs to detect a dead/stale daemon (``written_at`` is wall-clock ``time.time()``).
     """
-    active_configuration = configuration or embed_daemon_files._default_configuration()
+    active_configuration = configuration or embed_daemon_files.default_configuration()
     active_provider = provider or _ProductionEmbeddingProvider()
     now = time.time()
     body = _build_status_snapshot(
@@ -515,18 +514,18 @@ def _persist_status_file(
     No-ops once ``serve()`` has begun teardown (``_status_shutdown`` set): a late loader-thread
     write must not resurrect a file the shutdown path already unlinked.
     """
-    active_configuration = configuration or embed_daemon_files._default_configuration()
+    active_configuration = configuration or embed_daemon_files.default_configuration()
     active_provider = provider or _ProductionEmbeddingProvider()
     if _status_shutdown.is_set():
         return
     try:
-        socket_target = path or embed_daemon_files._socket_path_for_configuration(
+        socket_target = path or embed_daemon_files.socket_path_for_configuration(
             active_configuration
         )
     except OSError as exc:  # pragma: no cover - defensive; socket_path rarely raises
         logger.debug("embed daemon: could not resolve status file path: %s", exc)
         return
-    status_path = embed_daemon_files._status_file_path(
+    status_path = embed_daemon_files.status_file_path(
         socket_target, configuration=active_configuration
     )
     tmp_name: str | None = None
@@ -585,12 +584,12 @@ def serve(
     provider: EmbeddingProvider | None = None,
     configuration: DaemonConfiguration | None = None,
 ) -> int:
-    active_configuration = configuration or embed_daemon_files._default_configuration()
+    active_configuration = configuration or embed_daemon_files.default_configuration()
     active_provider = provider or _ProductionEmbeddingProvider()
     if active_provider.identity != active_configuration.identity:
         raise ValueError("embedding provider identity does not match daemon configuration")
-    embed_daemon_files._prepare_runtime_dir(path.parent)
-    embed_daemon_files._remove_stale_socket_or_raise(path)
+    embed_daemon_files.prepare_runtime_dir(path.parent)
+    embed_daemon_files.remove_stale_socket_or_raise(path)
     # Fresh teardown latch for this serve run (module-level; a prior serve in the same process
     # may have left it set).
     _status_shutdown.clear()
@@ -686,7 +685,7 @@ def serve(
         server.close()
         if path.exists():
             path.unlink()
-        status_file = embed_daemon_files._status_file_path(path, configuration=active_configuration)
+        status_file = embed_daemon_files.status_file_path(path, configuration=active_configuration)
         try:
             status_file.unlink()
         except FileNotFoundError:
@@ -723,10 +722,10 @@ def _serve_connection(
     path: Path | None = None,
 ) -> bool | str:
     active_provider = provider or _ProductionEmbeddingProvider()
-    active_configuration = configuration or embed_daemon_files._default_configuration()
+    active_configuration = configuration or embed_daemon_files.default_configuration()
     try:
-        embed_daemon_files._verify_peer_uid(conn)
-        line = embed_daemon_files._read_line_limited(
+        embed_daemon_files.verify_peer_uid(conn)
+        line = embed_daemon_files.read_line_limited(
             conn,
             max_bytes=embed_daemon_files.MAX_REQUEST_BYTES,
             timeout_sec=SERVER_READ_TIMEOUT_SEC,
@@ -744,7 +743,7 @@ def _serve_connection(
     request: JsonObject | None = None
     try:
         raw_request: object = json.loads(line.decode("utf-8"))
-        request = embed_daemon_files._json_object(raw_request)
+        request = embed_daemon_files.json_object(raw_request)
         if request.get("op") == "shutdown" and expected_nonce is None:
             raise PermissionError("embedding daemon shutdown requires nonce")
         if expected_nonce is not None and request.get("nonce") != expected_nonce:
@@ -772,7 +771,7 @@ def _handle_request(
     path: Path | None = None,
 ) -> JsonObject:
     active_provider = provider or _ProductionEmbeddingProvider()
-    active_configuration = configuration or embed_daemon_files._default_configuration()
+    active_configuration = configuration or embed_daemon_files.default_configuration()
     op = message.get("op")
     if op == "status":
         # Pure read: report explicit loader state WITHOUT loading the model or re-arming the

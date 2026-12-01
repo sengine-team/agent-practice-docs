@@ -121,7 +121,7 @@ def _wait_connectable(path: Path, proc: subprocess.Popen[bytes], log: Path) -> N
     """Poll until the daemon's socket accepts connections, failing fast if it dies."""
     deadline = time.monotonic() + 20.0
     while time.monotonic() < deadline:
-        if embed_daemon_files._can_connect(path):
+        if embed_daemon_files.can_connect(path):
             return
         if proc.poll() is not None:
             raise AssertionError(

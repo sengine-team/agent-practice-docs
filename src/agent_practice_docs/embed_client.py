@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-# pyright: reportPrivateUsage=false, reportUnusedFunction=false
 import json
 import logging
 import os
@@ -241,7 +240,7 @@ class DaemonRequestTooLargeError(ValueError):
 
 @dataclass(frozen=True, slots=True)
 class _RequestOutcome:
-    """The parsed result of one ``_request_once`` round trip, replacing the old contract where
+    """The parsed result of one ``request_once`` round trip, replacing the old contract where
     every non-ok reply (busy, error, or an empty line) collapsed to bare ``None`` — discarding
     the daemon's own error text and making a busy signal unreachable by any caller.
 
@@ -313,7 +312,7 @@ def _embed_query_deadline_sec() -> float:
         return EMBED_QUERY_DEADLINE_SEC
 
 
-def _client_deadline_sec(op: str) -> float:
+def client_deadline_sec(op: str) -> float:
     """Busy-retry budget for one op: short for a query, long for a document batch."""
     return _embed_query_deadline_sec() if op == "embed_query" else _embed_request_deadline_sec()
 
@@ -324,7 +323,7 @@ def _embed_request_timeout_sec(frame_bytes: int) -> float:
     return min(max(scaled, EMBED_REQUEST_MIN_SEC), _embed_request_max_sec())
 
 
-def _client_timeout_sec(op: str, message: JsonObject, *, nonce: str | None) -> float:
+def client_timeout_sec(op: str, message: JsonObject, *, nonce: str | None) -> float:
     """Per-request client timeout: size-scaled for embed ops, flat for control ops.
 
     Control ops (``status``/``ensure``/``shutdown``) never carry a document batch, so they
@@ -350,7 +349,7 @@ def _busy_retry_sleep_sec(attempt: int, retry_after_sec: float | None) -> float:
     return backoff + backoff * random.uniform(0.0, 0.5)
 
 
-def _send_embed_frame(
+def send_embed_frame(
     path: Path,
     message: JsonObject,
     *,
@@ -376,7 +375,7 @@ def _send_embed_frame(
                 "busy responses"
             )
         remaining = deadline_sec - elapsed
-        outcome = _request_once(
+        outcome = request_once(
             path,
             message,
             nonce=nonce,
@@ -408,7 +407,7 @@ def _encode_request(message: JsonObject, *, nonce: str | None) -> bytes:
     return json.dumps(outbound).encode("utf-8") + b"\n"
 
 
-def _document_request_batches(
+def document_request_batches(
     texts: Sequence[str], *, nonce: str | None, start_index: int = 0
 ) -> list[list[str]]:
     raw_limit = os.environ.get("AGENT_PRACTICE_DOCS_EMBED_DOCUMENT_BATCH_SIZE")
@@ -460,7 +459,7 @@ def _document_request_batches(
     return batches
 
 
-def _request_once(
+def request_once(
     path: Path,
     message: JsonObject,
     *,
@@ -478,10 +477,10 @@ def _request_once(
     try:
         client.settimeout(search_budget.remaining_timeout(timeout_sec))
         client.connect(str(path))
-        embed_daemon_files._verify_peer_uid(client)
+        embed_daemon_files.verify_peer_uid(client)
         client.settimeout(search_budget.remaining_timeout(timeout_sec))
         client.sendall(outbound)
-        line = embed_daemon_files._read_line_limited(
+        line = embed_daemon_files.read_line_limited(
             client,
             max_bytes=embed_daemon_files.MAX_RESPONSE_BYTES,
             timeout_sec=search_budget.remaining_timeout(timeout_sec),
@@ -496,7 +495,7 @@ def _request_once(
             ok=False, error="embedding daemon closed the connection without a response"
         )
     raw_response: object = json.loads(line.decode("utf-8"))
-    response = embed_daemon_files._json_object(raw_response)
+    response = embed_daemon_files.json_object(raw_response)
     if response.get("ok") is True:
         return _RequestOutcome(ok=True, result=response.get("result"))
     if response.get("busy") is True:
