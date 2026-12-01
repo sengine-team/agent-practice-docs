@@ -15,8 +15,8 @@ import pytest
 from mcp.types import TextContent
 from typer.testing import CliRunner
 
-from agent_practice_docs.cli import app
 from agent_practice_docs.core.type_defs import is_json_object, is_json_value
+from agent_practice_docs.interfaces.cli import app
 from agent_practice_docs.memory.config import load_memory_config, select_memory_profile
 from agent_practice_docs.memory.identity import resolve_memory_repo_identity
 from agent_practice_docs.memory.state import open_memory_connection

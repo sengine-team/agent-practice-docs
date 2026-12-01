@@ -2135,7 +2135,7 @@ def test_agent_practice_docs_reindex_health_captures_baseline_before_rebuild(
 def test_agent_practice_docs_reindex_reloads_include_in_the_same_server(tmp_path: Path) -> None:
     import asyncio
 
-    from agent_practice_docs.cli import app
+    from agent_practice_docs.interfaces.cli import app
     from agent_practice_docs.server import build_server
 
     repo = make_git_repo(
@@ -2219,7 +2219,7 @@ def test_cli_and_mcp_status_share_semantic_configuration(
 ) -> None:
     import asyncio
 
-    from agent_practice_docs.cli import app
+    from agent_practice_docs.interfaces.cli import app
     from agent_practice_docs.server import build_server
 
     repo = _repo(tmp_path)

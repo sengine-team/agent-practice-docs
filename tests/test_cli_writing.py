@@ -6,10 +6,10 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-import agent_practice_docs.cli as cli_module
 import agent_practice_docs.writing.inbound as inbound_module
 import agent_practice_docs.writing.payload as payload_module
-from agent_practice_docs.cli import app
+from agent_practice_docs.interfaces.cli import app
+from agent_practice_docs.interfaces.cli import writing_commands as cli_module
 from agent_practice_docs.writing.inbound import InboundUnavailableError
 from agent_practice_docs.writing.standard import standard_version
 from tests.conftest import git_run, json_object

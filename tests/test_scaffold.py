@@ -6,8 +6,8 @@ from pathlib import Path
 
 from typer.testing import CliRunner
 
-from agent_practice_docs.cli import app
 from agent_practice_docs.core.config import load_config
+from agent_practice_docs.interfaces.cli import app
 
 runner = CliRunner()
 

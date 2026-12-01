@@ -394,7 +394,7 @@ def test_field_conflict_surfaces_in_cli(tmp_path: Path):
     # CLI parity (spec §Testing). CliRunner pattern per tests/test_dogfood.py.
     from typer.testing import CliRunner
 
-    from agent_practice_docs.cli import app
+    from agent_practice_docs.interfaces.cli import app
 
     repo = _repo(tmp_path, {"docs/a.md": _FM + _AI})
     result = CliRunner().invoke(app, ["check", "--types", "field_conflict", "--repo", str(repo)])

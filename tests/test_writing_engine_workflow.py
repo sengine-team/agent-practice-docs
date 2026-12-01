@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 import pytest
 from typer.testing import CliRunner
 
-from agent_practice_docs.cli import app
+from agent_practice_docs.interfaces.cli import app
 from agent_practice_docs.writing.check import CheckOptions, scan_document
 from agent_practice_docs.writing.payload import check_payload
 from tests.writing_engine_support import compare_documents, contract_for, findings_in, scan_report

@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 import pytest
 from typer.testing import CliRunner
 
-from agent_practice_docs.cli import app
+from agent_practice_docs.interfaces.cli import app
 from tests.conftest import json_object, make_git_repo
 
 if TYPE_CHECKING:

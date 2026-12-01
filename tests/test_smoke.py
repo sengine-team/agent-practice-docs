@@ -10,5 +10,5 @@ def test_package_imports() -> None:
     assert agent_practice_docs.__version__ == installed.version
     assert agent_practice_docs.__version__ and agent_practice_docs.__version__[0].isdigit()
     assert {entry.name: entry.value for entry in installed.entry_points} == {
-        "agent-practice-docs": "agent_practice_docs.cli:app",
+        "agent-practice-docs": "agent_practice_docs.interfaces.cli:app",
     }

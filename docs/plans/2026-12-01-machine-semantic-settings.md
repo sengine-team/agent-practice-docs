@@ -32,7 +32,7 @@ Disposition: Splits the embedding daemon module, then implements the machine sem
 - **Relates to:** [machine semantic settings spec](../specs/2026-12-01-machine-semantic-settings.md)
 - **Evidence:** `src/agent_practice_docs/semantic/embed.py`, `src/agent_practice_docs/semantic/daemon.py`,
   `src/agent_practice_docs/semantic/client.py`, `src/agent_practice_docs/semantic/provider.py`,
-  `src/agent_practice_docs/cli.py`, `src/agent_practice_docs/server.py`, `tests/conftest.py`,
+  `src/agent_practice_docs/interfaces/cli/__init__.py`, `src/agent_practice_docs/server.py`, `tests/conftest.py`,
   `tests/test_embed_daemon.py`, `tests/test_embed_daemon_multiprocess.py`
 
 ## Goal

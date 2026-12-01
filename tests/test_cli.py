@@ -16,10 +16,9 @@ from typing import TYPE_CHECKING, cast
 import pytest
 from typer.testing import CliRunner
 
-import agent_practice_docs.cli as cli
-from agent_practice_docs.cli import app
 from agent_practice_docs.core.config import Config
 from agent_practice_docs.index.indexer import Index
+from agent_practice_docs.interfaces.cli import app, common, workflow_commands
 from tests.conftest import json_list, json_object, json_string, make_git_repo
 
 if TYPE_CHECKING:
@@ -296,7 +295,7 @@ def test_read_only_graph_commands_do_not_request_semantic_index(
 ) -> None:
     repo = _repo(tmp_path, {"docs/a.md": "# A\n\nbody\n"})
     calls: list[bool] = []
-    original = cli.build_index
+    original = common.build_index
 
     def wrapped(
         repo_root: Path,
@@ -317,7 +316,7 @@ def test_read_only_graph_commands_do_not_request_semantic_index(
             cache=cache,
         )
 
-    monkeypatch.setattr(cli, "build_index", wrapped)
+    monkeypatch.setattr(common, "build_index", wrapped)
 
     for args in (
         ["show", "docs/a.md", "--repo", str(repo)],
@@ -360,10 +359,10 @@ def test_search_is_semantic_capable_by_default(
             reference_edges=reference_edges,
         )
 
-    monkeypatch.setattr(cli, "build_index", fake_build_index)
+    monkeypatch.setattr(common, "build_index", fake_build_index)
 
     repo = _repo(tmp_path, {"docs/a.md": "# A\n\nreader\n"})
-    result = CliRunner().invoke(cli.app, ["search", "reader", "--repo", str(repo)])
+    result = CliRunner().invoke(app, ["search", "reader", "--repo", str(repo)])
 
     assert result.exit_code == 0, result.output
     assert calls == [True]
@@ -494,7 +493,7 @@ def test_embed_daemon_status_command_does_not_spawn_or_load_model(tmp_path: Path
         """
         import json
         from typer.testing import CliRunner
-        from agent_practice_docs.cli import app
+        from agent_practice_docs.interfaces.cli import app
 
         result = CliRunner().invoke(app, ["embed-daemon", "status"])
         print(result.exit_code)
@@ -604,7 +603,7 @@ def test_embed_daemon_loader_status_command_does_not_spawn_or_load_model(
         """
         import json
         from typer.testing import CliRunner
-        from agent_practice_docs.cli import app
+        from agent_practice_docs.interfaces.cli import app
 
         result = CliRunner().invoke(app, ["embed-daemon", "loader-status"])
         print(result.exit_code)
@@ -1674,7 +1673,7 @@ def test_doc_retire_apply_json_tracked_missing_markdown_returns_envelope_before_
     def forbidden_doc_retire_service(_repo_root: Path) -> object:
         raise AssertionError("doc-retirer apply reached service work")
 
-    monkeypatch.setattr(cli, "_doc_retire_service", forbidden_doc_retire_service)
+    monkeypatch.setattr(workflow_commands, "_doc_retire_service", forbidden_doc_retire_service)
 
     result = runner.invoke(
         app,
@@ -2001,7 +2000,7 @@ def test_governance_read_paths_do_not_import_semantic_dependencies(tmp_path: Pat
     code = textwrap.dedent(
         """
         from typer.testing import CliRunner
-        from agent_practice_docs.cli import app
+        from agent_practice_docs.interfaces.cli import app
         import sys
 
         commands = [
@@ -2042,9 +2041,9 @@ def test_check_uses_lexical_backend_not_embedder(tmp_path: Path):
     """check command must use SqliteFtsBackend (semantic=False), not HybridBackend."""
     _repo(tmp_path, {"docs/a.md": "# A\n\nsome content\n"})
 
-    import agent_practice_docs.cli as _cli
     from agent_practice_docs.index.backend import SqliteFtsBackend
     from agent_practice_docs.index.indexer import build_index
+    from agent_practice_docs.interfaces.cli import common as _cli
 
     captured: list[tuple[bool, object]] = []
 
@@ -2112,7 +2111,7 @@ def test_check_lexical_mode_does_not_load_embedder(tmp_path: Path) -> None:
     code = textwrap.dedent(
         """
         from typer.testing import CliRunner
-        from agent_practice_docs.cli import app
+        from agent_practice_docs.interfaces.cli import app
         import sys
 
         result = CliRunner().invoke(app, ["check", "--strict", "--repo", sys.argv[1]])
@@ -2178,7 +2177,7 @@ def test_status_command_stays_lexical_without_importing_semantic_dependencies(
         import json
         import sys
         from typer.testing import CliRunner
-        from agent_practice_docs.cli import app
+        from agent_practice_docs.interfaces.cli import app
 
         result = CliRunner().invoke(app, ["status", "--repo", sys.argv[1]])
         print(result.exit_code)
@@ -2266,7 +2265,7 @@ def test_status_with_vectors_stays_lexical_without_importing_semantic_dependenci
         import json
         import sys
         from typer.testing import CliRunner
-        from agent_practice_docs.cli import app
+        from agent_practice_docs.interfaces.cli import app
 
         result = CliRunner().invoke(app, ["status", "--repo", sys.argv[1]])
         print(result.exit_code)
@@ -2318,7 +2317,7 @@ def test_reindex_command_pinned_disabled_does_not_import_torch(tmp_path: Path) -
         """
         import sys
         from typer.testing import CliRunner
-        from agent_practice_docs.cli import app
+        from agent_practice_docs.interfaces.cli import app
 
         result = CliRunner().invoke(app, ["reindex", "--repo", sys.argv[1]])
         print(result.exit_code)

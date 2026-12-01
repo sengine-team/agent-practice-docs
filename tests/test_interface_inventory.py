@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 
 import typer.main
 
-from agent_practice_docs.cli import app
+from agent_practice_docs.interfaces.cli import app
 from agent_practice_docs.server import build_server
 
 if TYPE_CHECKING:

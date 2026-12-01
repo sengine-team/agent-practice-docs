@@ -21,7 +21,7 @@ semantic = [
 ]
 
 [project.scripts]
-agent-practice-docs = "agent_practice_docs.cli:app"
+agent-practice-docs = "agent_practice_docs.interfaces.cli:app"
 
 [build-system]
 requires = ["hatchling"]
