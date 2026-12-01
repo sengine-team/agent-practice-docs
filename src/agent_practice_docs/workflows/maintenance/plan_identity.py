@@ -15,6 +15,7 @@ from agent_practice_docs.core.path_safety import (
     validate_repo_relative_path,
 )
 from agent_practice_docs.core.type_defs import JsonObject, JsonValue, is_json_object
+from agent_practice_docs.index.operation_txn import file_sha256
 from agent_practice_docs.index.store.db_baseline import DbBaseline
 
 
@@ -141,7 +142,7 @@ def _fingerprint_path(repo_root: Path, path: str | Path) -> WriteSetFingerprint:
         path=rel_path,
         exists=True,
         kind="file",
-        sha256=_file_sha256(full_path),
+        sha256=file_sha256(full_path),
         size=stat.st_size,
     )
 
@@ -161,14 +162,6 @@ def _destination_path(repo_root: Path, path: str | Path) -> str:
     rel_path = _repo_relative_path(repo_root, path)
     validate_destination_path(repo_root, rel_path)
     return rel_path
-
-
-def _file_sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return f"sha256:{digest.hexdigest()}"
 
 
 def _hash_json(payload: JsonObject) -> str:
