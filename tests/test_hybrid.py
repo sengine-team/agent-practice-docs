@@ -30,7 +30,7 @@ if TYPE_CHECKING:
 
 @pytest.fixture(autouse=True)
 def reset_serving_fallback() -> Generator[None, None, None]:
-    from agent_practice_docs import embed
+    from agent_practice_docs.semantic import embed
 
     embed.record_serving_fallback(None)
     yield
@@ -40,7 +40,7 @@ def reset_serving_fallback() -> Generator[None, None, None]:
 def _small_hybrid_backend(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> HybridBackend:
     pytest.importorskip("sqlite_vec")
 
-    from agent_practice_docs import embed
+    from agent_practice_docs.semantic import embed
 
     def unavailable(*, load: bool = False) -> bool:
         return False
@@ -166,7 +166,7 @@ def _assert_bounded_whole_document_groups(
 
 
 def _skip_if_no_semantic() -> None:
-    from agent_practice_docs.embed import is_available
+    from agent_practice_docs.semantic.embed import is_available
 
     if os.environ.get("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC") == "1":
         pytest.skip("real semantic model explicitly disabled")
@@ -180,9 +180,9 @@ def test_hybrid_index_keeps_all_vectors_across_batched_daemon_requests(
     """A bounded daemon transport still selects HybridBackend and stores every chunk vector."""
     pytest.importorskip("sqlite_vec")
 
-    from agent_practice_docs import embed, embed_daemon_files
     from agent_practice_docs.core.config import Config
     from agent_practice_docs.indexer import build_index
+    from agent_practice_docs.semantic import daemon_files, embed
 
     socket_path = tmp_path / "embed.sock"
     nonce = "hybrid-batched-nonce"
@@ -234,7 +234,7 @@ def test_hybrid_index_keeps_all_vectors_across_batched_daemon_requests(
                 "command": None,
                 "nonce": nonce,
                 "pid": None,
-                "protocol": embed_daemon_files.PROTOCOL_VERSION,
+                "protocol": daemon_files.PROTOCOL_VERSION,
                 "socket": str(socket_path),
                 "source": "test",
             }
@@ -271,8 +271,8 @@ def test_hybrid_index_keeps_all_vectors_across_batched_daemon_requests(
         transport.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
         transport.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "daemon")
         transport.setattr(embed, "_daemon_ipc_supported", lambda: True)
-        transport.setattr(embed_daemon_files, "socket_path", lambda: socket_path)
-        transport.setattr(embed_daemon_files, "MAX_REQUEST_BYTES", request_limit)
+        transport.setattr(daemon_files, "socket_path", lambda: socket_path)
+        transport.setattr(daemon_files, "MAX_REQUEST_BYTES", request_limit)
 
         try:
             index = build_index(
@@ -302,7 +302,7 @@ def test_hybrid_lexical_fallback(tmp_path: Path) -> None:
     """When semantic availability is forced off, HybridBackend behaves like FTS5."""
     import unittest.mock as mock
 
-    from agent_practice_docs import embed
+    from agent_practice_docs.semantic import embed
 
     with mock.patch.object(embed, "is_available", return_value=False):
         from agent_practice_docs.hybrid import HybridBackend
@@ -325,7 +325,7 @@ def test_hybrid_status_filter_lexical(tmp_path: Path) -> None:
     """Status filter works in lexical-only mode."""
     import unittest.mock as mock
 
-    from agent_practice_docs import embed
+    from agent_practice_docs.semantic import embed
 
     with mock.patch.object(embed, "is_available", return_value=False):
         from agent_practice_docs.hybrid import HybridBackend
@@ -350,8 +350,8 @@ def test_hybrid_query_vector_failure_returns_bm25_results(
 ) -> None:
     pytest.importorskip("sqlite_vec")
 
-    from agent_practice_docs import embed
     from agent_practice_docs.hybrid import HybridBackend
+    from agent_practice_docs.semantic import embed
 
     be = HybridBackend(tmp_path / "idx.db")
     nodes = [
@@ -387,7 +387,7 @@ def test_hybrid_query_vector_failure_returns_bm25_results(
 def test_forced_daemon_search_propagates_semantic_daemon_error(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_practice_docs import embed
+    from agent_practice_docs.semantic import embed
 
     be = _small_hybrid_backend(tmp_path, monkeypatch)
 
@@ -404,7 +404,7 @@ def test_forced_daemon_search_propagates_semantic_daemon_error(
 def test_non_forced_daemon_search_error_returns_bm25_results(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_practice_docs import embed
+    from agent_practice_docs.semantic import embed
 
     be = _small_hybrid_backend(tmp_path, monkeypatch)
 
@@ -422,7 +422,7 @@ def test_non_forced_daemon_search_error_returns_bm25_results(
 def test_forced_daemon_search_propagates_wrong_dimension(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_practice_docs import embed
+    from agent_practice_docs.semantic import embed
 
     be = _small_hybrid_backend(tmp_path, monkeypatch)
 
@@ -442,8 +442,8 @@ def test_forced_daemon_index_propagates_document_embedding_error(
 ) -> None:
     pytest.importorskip("sqlite_vec")
 
-    from agent_practice_docs import embed
     from agent_practice_docs.hybrid import HybridBackend
+    from agent_practice_docs.semantic import embed
 
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
     monkeypatch.setattr(embed, "daemon_mode_forced", lambda: True)
@@ -468,8 +468,8 @@ def test_forced_daemon_index_rejects_vector_count_mismatch(
 ) -> None:
     pytest.importorskip("sqlite_vec")
 
-    from agent_practice_docs import embed
     from agent_practice_docs.hybrid import HybridBackend
+    from agent_practice_docs.semantic import embed
 
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
     monkeypatch.setattr(embed, "daemon_mode_forced", lambda: True)
@@ -494,8 +494,8 @@ def test_forced_daemon_index_rejects_vector_dimension_mismatch(
 ) -> None:
     pytest.importorskip("sqlite_vec")
 
-    from agent_practice_docs import embed
     from agent_practice_docs.hybrid import HybridBackend
+    from agent_practice_docs.semantic import embed
 
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
     monkeypatch.setattr(embed, "daemon_mode_forced", lambda: True)
@@ -520,8 +520,8 @@ def test_non_forced_invalid_embedding_result_cleans_stale_vectors(
 ) -> None:
     pytest.importorskip("sqlite_vec")
 
-    from agent_practice_docs import embed
     from agent_practice_docs.hybrid import HybridBackend
+    from agent_practice_docs.semantic import embed
 
     vec = _fake_vector(embed.DIM)
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
@@ -641,7 +641,7 @@ def test_model_revision_mismatch_triggers_rebuild(tmp_path: Path) -> None:
     be2.index(nodes, bodies)
 
     # Verify the revision was updated to current
-    from agent_practice_docs.embed import model_revision
+    from agent_practice_docs.semantic.embed import model_revision
 
     con2 = sqlite3.connect(str(db_path))
     row = con2.execute("SELECT revision FROM vec_meta").fetchone()
@@ -843,7 +843,7 @@ def test_index_does_not_store_duplicate_empty_chunk_vectors(
 def test_search_fallback_records_serving_reason(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_practice_docs import embed
+    from agent_practice_docs.semantic import embed
 
     be = _small_hybrid_backend(tmp_path, monkeypatch)
 
@@ -856,7 +856,7 @@ def test_search_fallback_records_serving_reason(
 
 
 def test_clean_serve_clears_prior_fallback(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from agent_practice_docs import embed
+    from agent_practice_docs.semantic import embed
 
     embed.record_serving_fallback("stale reason")
     be = _small_hybrid_backend(tmp_path, monkeypatch)
@@ -878,7 +878,7 @@ def test_search_fallback_records_serving_reason_when_embed_query_returns_none(
     the exception (raise) path. This tests the silent-None return path that was
     previously invisible in agent_practice_docs_status.semantic_error.
     """
-    from agent_practice_docs import embed
+    from agent_practice_docs.semantic import embed
 
     be = _small_hybrid_backend(tmp_path, monkeypatch)
 
@@ -907,7 +907,7 @@ def test_edited_document_keeps_prior_vectors_when_embed_fails(
     """
     pytest.importorskip("sqlite_vec")
 
-    from agent_practice_docs import embed
+    from agent_practice_docs.semantic import embed
 
     vec = _fake_vector(embed.DIM)
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
@@ -959,7 +959,8 @@ def test_rebuild_all_commits_earlier_groups_when_a_later_group_fails(
     """
     pytest.importorskip("sqlite_vec")
 
-    from agent_practice_docs import embed, hybrid
+    from agent_practice_docs import hybrid
+    from agent_practice_docs.semantic import embed
 
     monkeypatch.setattr(hybrid, "VECTOR_GROUP_TARGET_BYTES", 10)
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
@@ -1027,7 +1028,8 @@ def test_rebuild_all_production_groups_commit_before_third_failure_and_retry(
     """A fresh index persists its first two production-sized groups before group three fails."""
     pytest.importorskip("sqlite_vec")
 
-    from agent_practice_docs import embed, hybrid
+    from agent_practice_docs import hybrid
+    from agent_practice_docs.semantic import embed
 
     assert hybrid.VECTOR_GROUP_TARGET_BYTES == 262144
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
@@ -1103,7 +1105,7 @@ def test_cached_vectors_survive_reopen_and_only_changed_document_embeds(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     pytest.importorskip("sqlite_vec")
-    from agent_practice_docs import embed
+    from agent_practice_docs.semantic import embed
 
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
     monkeypatch.setattr(embed, "model_revision", lambda: "stable-test-revision")
@@ -1164,7 +1166,8 @@ def test_incremental_midway_group_failure_keeps_other_docs_prior_vectors(
     """
     pytest.importorskip("sqlite_vec")
 
-    from agent_practice_docs import embed, hybrid
+    from agent_practice_docs import hybrid
+    from agent_practice_docs.semantic import embed
 
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
     monkeypatch.setattr(embed, "daemon_mode_forced", lambda: False)
@@ -1232,7 +1235,8 @@ def test_incremental_production_groups_over_one_mib_keep_uncommitted_prior_vecto
     """A large incremental failure keeps failed and unattempted documents byte-for-byte intact."""
     pytest.importorskip("sqlite_vec")
 
-    from agent_practice_docs import embed, hybrid
+    from agent_practice_docs import hybrid
+    from agent_practice_docs.semantic import embed
 
     assert hybrid.VECTOR_GROUP_TARGET_BYTES == 262144
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
@@ -1325,7 +1329,7 @@ def test_orphan_purge_commits_even_when_every_embed_fails(
 
     import sqlite3
 
-    from agent_practice_docs import embed
+    from agent_practice_docs.semantic import embed
 
     vec = _fake_vector(embed.DIM)
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
@@ -1375,7 +1379,8 @@ def test_search_completes_during_multi_group_build(
     """
     pytest.importorskip("sqlite_vec")
 
-    from agent_practice_docs import embed, hybrid
+    from agent_practice_docs import hybrid
+    from agent_practice_docs.semantic import embed
 
     monkeypatch.setattr(hybrid, "VECTOR_GROUP_TARGET_BYTES", 10)
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
@@ -1441,7 +1446,7 @@ def test_failed_group_logs_document_paths_at_warning(
     """A failed group must log the document paths it covered, at warning level."""
     pytest.importorskip("sqlite_vec")
 
-    from agent_practice_docs import embed
+    from agent_practice_docs.semantic import embed
 
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
     monkeypatch.setattr(embed, "daemon_mode_forced", lambda: False)
@@ -1471,7 +1476,7 @@ def test_separate_processes_share_build_lock(tmp_path: Path, crash_first: bool) 
     code = """
 import json, sys, time
 from pathlib import Path
-from agent_practice_docs import embed
+from agent_practice_docs.semantic import embed
 from agent_practice_docs.hybrid import HybridBackend
 from agent_practice_docs.core.model import Node
 root = Path(sys.argv[1])
@@ -1536,8 +1541,8 @@ def test_editing_multichunk_document_preserves_other_document(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     pytest.importorskip("sqlite_vec")
-    from agent_practice_docs import embed
     from agent_practice_docs.chunk import chunk_doc
+    from agent_practice_docs.semantic import embed
 
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
     monkeypatch.setattr(embed, "model_revision", lambda: "stable-test-revision")
@@ -1581,7 +1586,8 @@ def test_two_builds_cannot_interleave_their_group_writes(
     """
     pytest.importorskip("sqlite_vec")
 
-    from agent_practice_docs import embed, hybrid
+    from agent_practice_docs import hybrid
+    from agent_practice_docs.semantic import embed
 
     monkeypatch.setattr(hybrid, "VECTOR_GROUP_TARGET_BYTES", 10)
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)

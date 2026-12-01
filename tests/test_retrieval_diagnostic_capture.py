@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from agent_practice_docs import embed
 from agent_practice_docs.retrieval_core import load_sqlite_vec, pack_vector
+from agent_practice_docs.semantic import embed
 from scripts.benchmarks import model_trials, retrieval_diagnostic_capture, retrieval_eval
 
 if TYPE_CHECKING:
@@ -134,9 +134,7 @@ def _install_capture_fixtures(
     monkeypatch.setattr(model_trials, "baseline_vector_scores", dense)
     if patch_coverage:
         monkeypatch.setattr(retrieval_diagnostic_capture, "_vector_coverage", coverage)
-    monkeypatch.setattr(
-        retrieval_diagnostic_capture.embed_daemon_control, "daemon_status", daemon_status
-    )
+    monkeypatch.setattr(retrieval_diagnostic_capture.control, "daemon_status", daemon_status)
 
 
 def test_capture_records_raw_and_public_controls_with_daemon_vector(

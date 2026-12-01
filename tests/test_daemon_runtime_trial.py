@@ -16,8 +16,9 @@ from typing import TYPE_CHECKING, TypeIs
 
 import pytest
 
-from agent_practice_docs import embed_daemon, embed_daemon_files
-from agent_practice_docs.embed_provider import ModelIdentity
+from agent_practice_docs.semantic import daemon as embed_daemon
+from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic.provider import ModelIdentity
 from scripts.benchmarks import daemon_runtime_trial
 
 if TYPE_CHECKING:
@@ -267,14 +268,14 @@ def test_candidate_configuration_partitions_identity_socket_and_entrypoint(
     assert daemon_configuration.supports_embeddings is True
     assert daemon_configuration.supports_rerank is False
     assert "scripts.benchmarks.daemon_runtime_trial" in command
-    assert "agent_practice_docs.embed_daemon" not in command
+    assert "agent_practice_docs.semantic.daemon" not in command
     assert command[command.index("--request-timeout-sec") + 1] == "1800.0"
     assert command[command.index("--context-size") + 1] == "32768"
     assert command[command.index("--operation") + 1] == "embedding"
     assert command[command.index("--pooling") + 1] == "last"
-    assert embed_daemon_files.socket_path(daemon_configuration) != embed_daemon_files.socket_path()
+    assert daemon_files.socket_path(daemon_configuration) != daemon_files.socket_path()
     other_context_configuration = _configuration(tmp_path, context_size=16384)
-    assert embed_daemon_files.socket_path(daemon_configuration) != embed_daemon_files.socket_path(
+    assert daemon_files.socket_path(daemon_configuration) != daemon_files.socket_path(
         other_context_configuration.daemon_configuration()
     )
 
@@ -442,7 +443,7 @@ def test_candidate_busy_response_is_bounded_by_existing_daemon_budget(
 ) -> None:
     configuration = _configuration(tmp_path)
     provider = _Provider(configuration.model.identity, load_delay_sec=0.2)
-    monkeypatch.setattr(embed_daemon_files, "SERVER_BUSY_WAIT_SEC", 0.02)
+    monkeypatch.setattr(daemon_files, "SERVER_BUSY_WAIT_SEC", 0.02)
     daemon = _start_daemon(tmp_path, provider, configuration=configuration)
     try:
         daemon.request({"op": "ensure"})

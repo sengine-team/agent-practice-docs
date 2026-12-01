@@ -30,8 +30,8 @@ Disposition: Splits the embedding daemon module, then implements the machine sem
   machine socket, endpoint, start, unload_after, settings_report, AGENT_PRACTICE_DOCS_CONFIG,
   embed_daemon_files, embed_daemon_control, embed_client, daemon split
 - **Relates to:** [machine semantic settings spec](../specs/2026-12-01-machine-semantic-settings.md)
-- **Evidence:** `src/agent_practice_docs/embed.py`, `src/agent_practice_docs/embed_daemon.py`,
-  `src/agent_practice_docs/embed_client.py`, `src/agent_practice_docs/embed_provider.py`,
+- **Evidence:** `src/agent_practice_docs/semantic/embed.py`, `src/agent_practice_docs/semantic/daemon.py`,
+  `src/agent_practice_docs/semantic/client.py`, `src/agent_practice_docs/semantic/provider.py`,
   `src/agent_practice_docs/cli.py`, `src/agent_practice_docs/server.py`, `tests/conftest.py`,
   `tests/test_embed_daemon.py`, `tests/test_embed_daemon_multiprocess.py`
 
@@ -82,7 +82,7 @@ The omarchy-main rollout plan changes it to `embed_daemon_control`.
 
 ### Settings ownership (Tasks 4–9)
 
-A new module, `src/agent_practice_docs/semantic_settings.py`, owns every read of the semantic
+A new module, `src/agent_practice_docs/semantic/settings.py`, owns every read of the semantic
 environment variables and the settings file. It resolves each setting to a value and a source.
 It imports only the standard library.
 
@@ -208,7 +208,7 @@ not needed: the standard library tomllib parses TOML, and durations use three fi
 These need the owner's agreement, since they edit `agent-practice-sprawl.toml`. They are not part
 of any task.
 
-- Add `src/agent_practice_docs/semantic_settings.py`, `embed_daemon_files.py` and
+- Add `src/agent_practice_docs/semantic/settings.py`, `embed_daemon_files.py` and
   `embed_daemon_control.py` to the `agent_practice_docs` module's `paths`. Without them the
   files count in `unassigned`. No `budget_lines` change.
 - Add `src/agent_practice_docs/lifecycle.py`, released in 0.14.1, to the same `paths` for the
@@ -223,8 +223,8 @@ lines against a 638-line budget.
 ## Task 1 — Move the shared daemon files and names into embed_daemon_files
 
 **Files:**
-- created: `src/agent_practice_docs/embed_daemon_files.py`
-- modified: `src/agent_practice_docs/embed_daemon.py`, every module and test that refers to a
+- created: `src/agent_practice_docs/semantic/daemon_files.py`
+- modified: `src/agent_practice_docs/semantic/daemon.py`, every module and test that refers to a
   moved name (find them with `grep -rn 'embed_daemon\.<name>' src scripts tests`)
 
 **Interfaces:**
@@ -259,7 +259,7 @@ lines against a 638-line budget.
 ## Task 2 — Move request sending into embed_client
 
 **Files:**
-- modified: `src/agent_practice_docs/embed_client.py`, `src/agent_practice_docs/embed_daemon.py`,
+- modified: `src/agent_practice_docs/semantic/client.py`, `src/agent_practice_docs/semantic/daemon.py`,
   callers and tests that refer to a moved name
 
 **Interfaces:**
@@ -283,8 +283,8 @@ lines against a 638-line budget.
 ## Task 3 — Move client lifecycle control into embed_daemon_control
 
 **Files:**
-- created: `src/agent_practice_docs/embed_daemon_control.py`
-- modified: `src/agent_practice_docs/embed_daemon.py`, `embed.py`, `cli.py`, `server.py`,
+- created: `src/agent_practice_docs/semantic/control.py`
+- modified: `src/agent_practice_docs/semantic/daemon.py`, `embed.py`, `cli.py`, `server.py`,
   `scripts/benchmarks/daemon_runtime_trial.py`, `scripts/benchmarks/retrieval_diagnostic_capture.py`,
   and the tests that refer to a moved name
 - created: `tests/test_embed_daemon_split.py`
@@ -321,7 +321,7 @@ lines against a 638-line budget.
   `# pyright: reportUnusedFunction=false` from `embed_daemon_files.py` that Task 1 added, and
   any similar file-level pragma Tasks 2 and 3 added to these modules. Tests may keep reaching
   underscore names that stay private.
-- [ ] Run `grep -n '^# pyright:' src/agent_practice_docs/embed_daemon*.py src/agent_practice_docs/embed_client.py`.
+- [ ] Run `grep -n '^# pyright:' src/agent_practice_docs/embed_daemon*.py src/agent_practice_docs/semantic/client.py`.
   Expected: no output.
 - [ ] Run `wc -l` on the four modules. Expected: none above 900 lines.
 - [ ] Run `make lint-check format-check typecheck`. Expected: clean.
@@ -332,7 +332,7 @@ lines against a 638-line budget.
 ## Task 4 — Resolve semantic settings from variables, the file and defaults
 
 **Files:**
-- created: `src/agent_practice_docs/semantic_settings.py`
+- created: `src/agent_practice_docs/semantic/settings.py`
 - created: `tests/test_semantic_settings.py`
 - modified: `tests/conftest.py` (extend `isolate_embed_daemon_env`)
 
@@ -395,7 +395,7 @@ lines against a 638-line budget.
 ## Task 5 — Decide semantic mode and device from the settings
 
 **Files:**
-- modified: `src/agent_practice_docs/embed.py` (`_semantic_mode`, `device_policy`,
+- modified: `src/agent_practice_docs/semantic/embed.py` (`_semantic_mode`, `device_policy`,
   `semantic_search_configuration`, `daemon_mode_forced`, `_inproc_fallback_requested`,
   `_maybe_inproc_fallback`, and the other `DISABLE_SEMANTIC` reads)
 - modified: `tests/test_embed.py`
@@ -437,9 +437,9 @@ lines against a 638-line budget.
 ## Task 6 — Use one socket per machine and honor endpoint and start
 
 **Files:**
-- modified: `src/agent_practice_docs/embed_daemon_files.py` (`_socket_dir`, `_socket_identity`,
+- modified: `src/agent_practice_docs/semantic/daemon_files.py` (`_socket_dir`, `_socket_identity`,
   `_socket_id_pinned`, `device_policy`, `socket_path`)
-- modified: `src/agent_practice_docs/embed_daemon_control.py` (`_connect_only`, `ensure_daemon`)
+- modified: `src/agent_practice_docs/semantic/control.py` (`_connect_only`, `ensure_daemon`)
 - modified: `tests/test_embed_daemon.py`
 
 **Interfaces:**
@@ -477,10 +477,10 @@ lines against a 638-line budget.
 ## Task 7 — Apply unload_after inside the daemon and report it
 
 **Files:**
-- modified: `src/agent_practice_docs/embed_daemon.py` (`_model_idle_sec`,
+- modified: `src/agent_practice_docs/semantic/daemon.py` (`_model_idle_sec`,
   `_build_status_snapshot`)
-- modified: `src/agent_practice_docs/embed_daemon_files.py` (`idle_ttl_sec`)
-- modified: `src/agent_practice_docs/embed_daemon_control.py` (`_warn_on_policy_mismatch`)
+- modified: `src/agent_practice_docs/semantic/daemon_files.py` (`idle_ttl_sec`)
+- modified: `src/agent_practice_docs/semantic/control.py` (`_warn_on_policy_mismatch`)
 - modified: `tests/test_embed_daemon.py`
 
 **Interfaces:**
@@ -508,7 +508,7 @@ lines against a 638-line budget.
 ## Task 8 — Show effective settings with config show and status
 
 **Files:**
-- modified: `src/agent_practice_docs/embed_daemon_control.py` (add `settings_report`)
+- modified: `src/agent_practice_docs/semantic/control.py` (add `settings_report`)
 - modified: `src/agent_practice_docs/cli.py` (add `config_app` with `show`)
 - modified: `tests/test_cli.py`, `tests/test_server.py`
 

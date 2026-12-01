@@ -388,42 +388,42 @@ def test_no_stale_module_references() -> None:
 def test_stale_scan_flags_planted_references(tmp_path: Path) -> None:
     sample = tmp_path / "sample.py"
     sample.write_text(
-        "import agent_practice_docs.embed as m\n"
+        "import agent_practice_docs.core.slug as m\n"
         "def t(monkeypatch):\n"
-        "    monkeypatch.setattr('agent_practice_docs.embed.nope_a', 1)\n"
+        "    monkeypatch.setattr('agent_practice_docs.core.slug.nope_a', 1)\n"
         "    monkeypatch.setattr(m, 'nope_b', 1)\n"
         "    monkeypatch.setattr(m, 'new_ok', 1, raising=False)\n"
-        "    monkeypatch.setattr('agent_practice_docs.embed.new_ok', 1, raising=False)\n"
+        "    monkeypatch.setattr('agent_practice_docs.core.slug.new_ok', 1, raising=False)\n"
         "    monkeypatch.setattr('agent_practice_docs.gone.new_ok', 1, raising=False)\n"
         "    with monkeypatch.context() as ctx:\n"
         "        ctx.setattr(m, 'nope_d', 1)\n"
-        "    with patch('agent_practice_docs.embed.nope_e'):\n"
+        "    with patch('agent_practice_docs.core.slug.nope_e'):\n"
         "        pass\n"
         "    with mock.patch.object(m, 'nope_f'):\n"
         "        pass\n"
-        "    with patch.object(m, 'is_available'):\n"
+        "    with patch.object(m, 'github_slug'):\n"
         "        pass\n"
-        "    with patch.multiple('agent_practice_docs.embed', nope_g=1, is_available=2):\n"
+        "    with patch.multiple('agent_practice_docs.core.slug', nope_g=1, github_slug=2):\n"
         "        pass\n"
-        "    with patch.dict('agent_practice_docs.embed.nope_h', {}):\n"
+        "    with patch.dict('agent_practice_docs.core.slug.nope_h', {}):\n"
         "        pass\n"
         "    return m.nope_c\n"
-        "@patch('agent_practice_docs.embed.nope_i')\n"
+        "@patch('agent_practice_docs.core.slug.nope_i')\n"
         "def deco(x): ...\n",
         encoding="utf-8",
     )
     misses = _stale_references(sample, tmp_path)
     assert sorted(m.rsplit(" ", 1)[1] for m in misses) == sorted(
         [
-            "agent_practice_docs.embed.nope_a",
-            "agent_practice_docs.embed.nope_b",
+            "agent_practice_docs.core.slug.nope_a",
+            "agent_practice_docs.core.slug.nope_b",
             "agent_practice_docs.gone.new_ok",
-            "agent_practice_docs.embed.nope_d",
-            "agent_practice_docs.embed.nope_e",
-            "agent_practice_docs.embed.nope_f",
-            "agent_practice_docs.embed.nope_g",
-            "agent_practice_docs.embed.nope_h",
-            "agent_practice_docs.embed.nope_c",
-            "agent_practice_docs.embed.nope_i",
+            "agent_practice_docs.core.slug.nope_d",
+            "agent_practice_docs.core.slug.nope_e",
+            "agent_practice_docs.core.slug.nope_f",
+            "agent_practice_docs.core.slug.nope_g",
+            "agent_practice_docs.core.slug.nope_h",
+            "agent_practice_docs.core.slug.nope_c",
+            "agent_practice_docs.core.slug.nope_i",
         ]
     )

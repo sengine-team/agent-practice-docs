@@ -22,7 +22,7 @@ Disposition: Core implementation released in 0.10.0; original acceptance work re
 - **Read when:** changing the deferred tool discovery gate, the embedding daemon's request timeouts or wire protocol, the hybrid index write path, the search result shape, or the semantic fields on `status` and `embed-daemon up`
 - **Search terms:** deferred discovery, ALL_TOOLS, tool_search, embedding timeout, busy response, PROTOCOL_VERSION 4, incremental vector commit, delete before embed, rebuild_all, search envelope, retrieval report, daemon probe
 - **Relates to:** [the issue this fixes](../issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md); [retrieval & semantic stack](../architecture/retrieval-semantic.md); [MCP/CLI parity](../architecture/mcp-cli-parity.md)
-- **Evidence:** `src/agent_practice_docs/embed_daemon.py`, `src/agent_practice_docs/embed.py`, `src/agent_practice_docs/hybrid.py`, `src/agent_practice_docs/search.py`, `src/agent_practice_docs/server.py`, `src/agent_practice_docs/cli.py`, `src/agent_practice_docs/db_health.py`, `skills/using-agent-practice-docs/SKILL.md`
+- **Evidence:** `src/agent_practice_docs/semantic/daemon.py`, `src/agent_practice_docs/semantic/embed.py`, `src/agent_practice_docs/hybrid.py`, `src/agent_practice_docs/search.py`, `src/agent_practice_docs/server.py`, `src/agent_practice_docs/cli.py`, `src/agent_practice_docs/db_health.py`, `skills/using-agent-practice-docs/SKILL.md`
 
 ## Problem
 
@@ -37,7 +37,7 @@ tools. An agent that follows the instruction literally concludes MCP is unavaila
 CLI, which is exactly what the gate exists to prevent.
 
 The embedding path abandons work the daemon is still doing. A single request is bounded by
-`CLIENT_REQUEST_TIMEOUT_SEC = 30.0` (`src/agent_practice_docs/embed_daemon.py:38`). Inside that same request,
+`CLIENT_REQUEST_TIMEOUT_SEC = 30.0` (`src/agent_practice_docs/semantic/daemon.py:38`). Inside that same request,
 though, the daemon's handler takes `_model_lock` and waits up to `EMBED_LOADER_WAIT_SEC = 300.0`
 (line 43). Any request that waits on the model loader, or behind another container's batch on the
 shared socket, is abandoned by the client while the server keeps working. The client reports
@@ -142,7 +142,7 @@ busy response and retries instead of holding a socket open through the reload.
 ### The busy flag needs a new client return contract and a protocol bump
 
 `_request_once` cannot carry a busy response today. It returns `response.get("result")` only when
-`ok is True` and collapses every other reply to bare `None` (`src/agent_practice_docs/embed_daemon.py:1804`),
+`ok is True` and collapses every other reply to bare `None` (`src/agent_practice_docs/semantic/daemon.py:1804`),
 discarding the daemon's own error text. `tests/test_embed_daemon.py` pins that behavior. Without
 changing it, the busy flag never reaches a caller and the whole retry mechanism is inert.
 
@@ -241,7 +241,7 @@ Every search response gains a retrieval report with two fields: `backend` and `d
 `degraded_reason` is a string, or `null` when nothing degraded.
 
 The report is returned by the search call itself, not read from `embed.last_serving_fallback()`
-afterwards. That global is one process-wide variable (`src/agent_practice_docs/embed.py:283`) shared by every
+afterwards. That global is one process-wide variable (`src/agent_practice_docs/semantic/embed.py:283`) shared by every
 repository's backend through `LazyTools`, and `Tools.status` already reads it before taking
 `Tools._lock` (`src/agent_practice_docs/server.py:334`, `server.py:345`). A concurrent search on any repository
 can overwrite it mid-read, which would attribute one query's degradation to another.

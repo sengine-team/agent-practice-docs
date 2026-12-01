@@ -29,7 +29,7 @@ def _make_repo(tmp_path: Path) -> Path:
 
 def test_build_index_selects_hybrid_when_available(tmp_path: Path) -> None:
     """build_index must return an Index whose backend is HybridBackend when semantic is installed."""
-    from agent_practice_docs.embed import is_available
+    from agent_practice_docs.semantic.embed import is_available
 
     if not is_available():
         pytest.skip("semantic extra not installed")
@@ -48,9 +48,9 @@ def test_required_semantic_build_uses_hybrid_when_requested(tmp_path: Path) -> N
     if os.environ.get("AGENT_PRACTICE_DOCS_REQUIRE_SEMANTIC") != "1":
         pytest.skip("AGENT_PRACTICE_DOCS_REQUIRE_SEMANTIC is not set")
 
-    from agent_practice_docs.embed import is_available
     from agent_practice_docs.hybrid import HybridBackend
     from agent_practice_docs.indexer import build_index
+    from agent_practice_docs.semantic.embed import is_available
 
     # load=True so the assertion is deterministic in isolation: is_available()
     # without a load only reflects the lazy per-process flag, which makes this
@@ -67,7 +67,7 @@ def test_build_index_selects_fts_when_semantic_unavailable(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """build_index falls back to SqliteFtsBackend when semantic availability is false."""
-    from agent_practice_docs import embed
+    from agent_practice_docs.semantic import embed
 
     def unavailable(*, load: bool = False) -> bool:
         return False
@@ -87,9 +87,9 @@ def test_build_index_selects_fts_when_semantic_unavailable(
 def test_build_index_falls_back_when_hybrid_backend_unavailable(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_practice_docs import embed
     from agent_practice_docs.backend import SqliteFtsBackend
     from agent_practice_docs.indexer import build_index
+    from agent_practice_docs.semantic import embed
 
     def available(*, load: bool = False) -> bool:
         return True
@@ -108,9 +108,9 @@ def test_build_index_falls_back_when_hybrid_backend_unavailable(
 def test_build_index_falls_back_when_hybrid_indexing_fails(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_practice_docs import embed
     from agent_practice_docs.backend import SqliteFtsBackend
     from agent_practice_docs.indexer import build_index
+    from agent_practice_docs.semantic import embed
 
     class FailingHybridBackend:
         def __init__(self, db_path: Path) -> None:
@@ -142,7 +142,7 @@ def test_build_index_falls_back_when_hybrid_indexing_fails(
 
 def test_search_docs_filters_apply_on_hybrid_results(tmp_path: Path) -> None:
     """search_docs lifecycle/kind/level filters still work on top of hybrid results."""
-    from agent_practice_docs.embed import is_available
+    from agent_practice_docs.semantic.embed import is_available
 
     if not is_available():
         pytest.skip("semantic extra not installed")
@@ -172,7 +172,7 @@ def test_search_docs_filters_apply_on_hybrid_results(tmp_path: Path) -> None:
 
 def test_incremental_reindex_only_reembeds_changed_chunks(tmp_path: Path) -> None:
     """On second build_index with same db_path, only changed chunks are re-embedded."""
-    from agent_practice_docs.embed import is_available
+    from agent_practice_docs.semantic.embed import is_available
 
     if not is_available():
         pytest.skip("semantic extra not installed")
@@ -225,7 +225,7 @@ def test_incremental_reindex_only_reembeds_changed_chunks(tmp_path: Path) -> Non
 
 def test_incremental_reindex_purges_removed_heading_chunks(tmp_path: Path) -> None:
     """Removing a heading in a doc must purge the old section's chunk from chunk_meta/chunks_vec."""
-    from agent_practice_docs.embed import is_available
+    from agent_practice_docs.semantic.embed import is_available
 
     if not is_available():
         pytest.skip("semantic extra not installed")

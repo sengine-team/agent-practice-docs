@@ -19,14 +19,14 @@ from pathlib import Path
 from typing import BinaryIO, cast
 
 from agent_practice_docs.core import search_budget
-from agent_practice_docs.embed_provider import (
+from agent_practice_docs.semantic.provider import (
     PRODUCTION_DIM,
     PRODUCTION_MODEL_ID,
     PRODUCTION_PINNED_REVISION,
     DaemonConfiguration,
     ModelIdentity,
 )
-from agent_practice_docs.semantic_settings import load_semantic_settings
+from agent_practice_docs.semantic.settings import load_semantic_settings
 
 type JsonObject = dict[str, object]
 
@@ -71,7 +71,7 @@ def _production_command(socket_target: Path, idle_ttl_sec: float, nonce: str) ->
     return [
         sys.executable,
         "-m",
-        "agent_practice_docs.embed_daemon",
+        "agent_practice_docs.semantic.daemon",
         "serve",
         "--socket",
         str(socket_target),
@@ -641,8 +641,8 @@ def json_object(value: object) -> JsonObject:
 
 
 def daemon_module_path() -> Path:
-    """Resolved path of ``embed_daemon.py``, the identity every daemon install is keyed on."""
-    return Path(__file__).with_name("embed_daemon.py").resolve()
+    """Resolved path of ``daemon.py``, the identity every daemon install is keyed on."""
+    return Path(__file__).with_name("daemon.py").resolve()
 
 
 def read_line_limited(

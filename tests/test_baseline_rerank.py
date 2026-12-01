@@ -154,7 +154,7 @@ def _write_receipts(
                     "model_id": "BAAI/bge-m3",
                     "revision": "baseline-revision",
                     "dimensions": 1024,
-                    "preprocessing": "agent_practice_docs.embed.embed_query raw query",
+                    "preprocessing": "agent_practice_docs.semantic.embed.embed_query raw query",
                 },
                 "vectors": {"q1": [0.0] * 1024},
             }

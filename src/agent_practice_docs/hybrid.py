@@ -20,7 +20,6 @@ from contextlib import closing
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from agent_practice_docs import embed as _embed
 from agent_practice_docs.backend import SQLITE_BUSY_TIMEOUT_MS, RetrievalReport, fts_query
 from agent_practice_docs.chunk import chunk_doc
 from agent_practice_docs.core.model import Node
@@ -39,6 +38,7 @@ from agent_practice_docs.retrieval_core import (
     normalized_weighted_fusion,
     pack_vector,
 )
+from agent_practice_docs.semantic import embed as _embed
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence

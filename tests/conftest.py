@@ -11,8 +11,8 @@ from typing import cast
 
 import pytest
 
-from agent_practice_docs import semantic_settings
 from agent_practice_docs.core.type_defs import JsonObject, JsonValue, is_json_object, is_json_value
+from agent_practice_docs.semantic import settings
 
 
 @pytest.fixture(autouse=True)
@@ -55,7 +55,7 @@ def isolate_embed_daemon_env(
     empty_dir = tmp_path_factory.mktemp("settings")
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_CONFIG", raising=False)
     monkeypatch.setenv("XDG_CONFIG_HOME", str(empty_dir))
-    monkeypatch.setattr(semantic_settings, "SYSTEM_SETTINGS_PATH", empty_dir / "no-system.toml")
+    monkeypatch.setattr(settings, "SYSTEM_SETTINGS_PATH", empty_dir / "no-system.toml")
     yield
 
 

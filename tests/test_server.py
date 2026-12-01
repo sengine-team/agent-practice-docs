@@ -16,11 +16,11 @@ import pytest
 from mcp.server.fastmcp.exceptions import ToolError
 from typer.testing import CliRunner
 
-from agent_practice_docs import embed
 from agent_practice_docs.core.config import Config
 from agent_practice_docs.core.repo import RepoResolutionError, resolve_repo
 from agent_practice_docs.indexer import Index
 from agent_practice_docs.md_state import MarkdownStateInspectionError
+from agent_practice_docs.semantic import embed
 from agent_practice_docs.server import build_tools
 from tests.conftest import json_list, json_object, json_string, make_git_repo
 
@@ -2693,7 +2693,7 @@ def test_agent_practice_docs_check_baseline_update_is_limited_to_agent_practice_
 def test_mcp_daemon_lifecycle_tools_delegate_without_repo_index(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_practice_docs import embed_daemon_control
+    from agent_practice_docs.semantic import control
 
     tools = build_tools(_repo(tmp_path))
     calls: list[str] = []
@@ -2710,9 +2710,9 @@ def test_mcp_daemon_lifecycle_tools_delegate_without_repo_index(
         calls.append(f"kill:{force}")
         return {"ok": True, "killed": True, "signal": "SIGKILL" if force else "SIGTERM"}
 
-    monkeypatch.setattr(embed_daemon_control, "daemon_status", fake_status)
-    monkeypatch.setattr(embed_daemon_control, "stop_daemon", fake_stop)
-    monkeypatch.setattr(embed_daemon_control, "kill_daemon", fake_kill)
+    monkeypatch.setattr(control, "daemon_status", fake_status)
+    monkeypatch.setattr(control, "stop_daemon", fake_stop)
+    monkeypatch.setattr(control, "kill_daemon", fake_kill)
 
     assert tools.agent_practice_docs_semantic_daemon_status() == {"running": False}
     assert tools.agent_practice_docs_semantic_daemon_stop() == {"ok": True, "stopped": True}
@@ -2726,7 +2726,7 @@ def test_mcp_daemon_lifecycle_registered_tools_do_not_build_repo_index(
     import asyncio
 
     import agent_practice_docs.server as _srv
-    from agent_practice_docs import embed_daemon_control
+    from agent_practice_docs.semantic import control
 
     calls: list[str] = []
 
@@ -2742,9 +2742,9 @@ def test_mcp_daemon_lifecycle_registered_tools_do_not_build_repo_index(
         calls.append(f"kill:{force}")
         return {"ok": True, "killed": True, "signal": "SIGKILL" if force else "SIGTERM"}
 
-    monkeypatch.setattr(embed_daemon_control, "daemon_status", fake_status)
-    monkeypatch.setattr(embed_daemon_control, "stop_daemon", fake_stop)
-    monkeypatch.setattr(embed_daemon_control, "kill_daemon", fake_kill)
+    monkeypatch.setattr(control, "daemon_status", fake_status)
+    monkeypatch.setattr(control, "stop_daemon", fake_stop)
+    monkeypatch.setattr(control, "kill_daemon", fake_kill)
     monkeypatch.setattr(_srv, "build_tools", mock.Mock(side_effect=AssertionError("no index")))
 
     mcp = _srv.build_server(_repo(tmp_path))
@@ -2766,7 +2766,7 @@ def test_mcp_daemon_lifecycle_registered_tools_do_not_build_repo_index(
 def test_mcp_daemon_ensure_returns_status_dict(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_practice_docs import embed_daemon_control
+    from agent_practice_docs.semantic import control
 
     tools = build_tools(_repo(tmp_path))
     calls: list[float] = []
@@ -2782,7 +2782,7 @@ def test_mcp_daemon_ensure_returns_status_dict(
             "error": None,
         }
 
-    monkeypatch.setattr(embed_daemon_control, "ensure_ready", fake_ensure_ready, raising=False)
+    monkeypatch.setattr(control, "ensure_ready", fake_ensure_ready, raising=False)
 
     payload = tools.agent_practice_docs_semantic_daemon_ensure()
     assert payload["state"] == "ready"
@@ -2796,7 +2796,7 @@ def test_mcp_daemon_ensure_registered_tool_returns_status(
     import asyncio
 
     import agent_practice_docs.server as _srv
-    from agent_practice_docs import embed_daemon_control
+    from agent_practice_docs.semantic import control
 
     calls: list[float] = []
 
@@ -2804,7 +2804,7 @@ def test_mcp_daemon_ensure_registered_tool_returns_status(
         calls.append(timeout_sec)
         return {"state": "unavailable", "resident": False, "error": "no socket"}
 
-    monkeypatch.setattr(embed_daemon_control, "ensure_ready", fake_ensure_ready, raising=False)
+    monkeypatch.setattr(control, "ensure_ready", fake_ensure_ready, raising=False)
     monkeypatch.setattr(_srv, "build_tools", mock.Mock(side_effect=AssertionError("no index")))
 
     mcp = _srv.build_server(_repo(tmp_path))
@@ -2820,7 +2820,7 @@ def test_daemon_ensure_probes_when_ready_and_preserves_state_on_probe_failure(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A ready-but-unable-to-embed daemon reports the probe failure without downgrading state."""
-    from agent_practice_docs import embed_daemon_control
+    from agent_practice_docs.semantic import control
 
     tools = build_tools(_repo(tmp_path))
 
@@ -2837,10 +2837,8 @@ def test_daemon_ensure_probes_when_ready_and_preserves_state_on_probe_failure(
     def fake_probe_embedding(timeout_sec: float) -> dict[str, object]:
         return {"ok": False, "duration_ms": 5.0, "error": "embedding daemon is busy"}
 
-    monkeypatch.setattr(embed_daemon_control, "ensure_ready", fake_ensure_ready, raising=False)
-    monkeypatch.setattr(
-        embed_daemon_control, "probe_embedding", fake_probe_embedding, raising=False
-    )
+    monkeypatch.setattr(control, "ensure_ready", fake_ensure_ready, raising=False)
+    monkeypatch.setattr(control, "probe_embedding", fake_probe_embedding, raising=False)
 
     payload = tools.agent_practice_docs_semantic_daemon_ensure()
 
@@ -2853,7 +2851,7 @@ def test_daemon_ensure_probes_when_ready_and_preserves_state_on_probe_failure(
 def test_daemon_ensure_probe_is_null_when_not_ready(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_practice_docs import embed_daemon_control
+    from agent_practice_docs.semantic import control
 
     tools = build_tools(_repo(tmp_path))
 
@@ -2863,8 +2861,8 @@ def test_daemon_ensure_probe_is_null_when_not_ready(
     def forbidden_probe(timeout_sec: float) -> dict[str, object]:
         raise AssertionError("probe must not run when the daemon is not ready")
 
-    monkeypatch.setattr(embed_daemon_control, "ensure_ready", fake_ensure_ready, raising=False)
-    monkeypatch.setattr(embed_daemon_control, "probe_embedding", forbidden_probe, raising=False)
+    monkeypatch.setattr(control, "ensure_ready", fake_ensure_ready, raising=False)
+    monkeypatch.setattr(control, "probe_embedding", forbidden_probe, raising=False)
 
     payload = tools.agent_practice_docs_semantic_daemon_ensure()
 
@@ -2875,14 +2873,14 @@ def test_daemon_ensure_probe_is_null_when_not_ready(
 def test_agent_practice_docs_status_does_not_invoke_ensure_ready(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_practice_docs import embed, embed_daemon_control
+    from agent_practice_docs.semantic import control, embed
 
     def forbidden(*args: object, **kwargs: object) -> object:
         raise AssertionError("status must not probe or load semantic runtime state")
 
-    monkeypatch.setattr(embed_daemon_control, "daemon_status", forbidden)
-    monkeypatch.setattr(embed_daemon_control, "loader_status", forbidden)
-    monkeypatch.setattr(embed_daemon_control, "ensure_ready", forbidden)
+    monkeypatch.setattr(control, "daemon_status", forbidden)
+    monkeypatch.setattr(control, "loader_status", forbidden)
+    monkeypatch.setattr(control, "ensure_ready", forbidden)
     monkeypatch.setattr(embed, "ensure_loaded", forbidden)
     monkeypatch.setattr(embed, "is_available", forbidden)
     monkeypatch.setattr(embed, "_semantic_mode", forbidden)
@@ -2914,7 +2912,7 @@ def test_registered_mcp_status_configuration_ignores_runtime_health(
 ) -> None:
     import asyncio
 
-    from agent_practice_docs import embed, embed_daemon, embed_daemon_control, embed_daemon_files
+    from agent_practice_docs.semantic import control, daemon, daemon_files, embed
     from agent_practice_docs.server import build_server
 
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
@@ -2922,17 +2920,17 @@ def test_registered_mcp_status_configuration_ignores_runtime_health(
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", "1")
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_DEVICE", "auto")
     if runtime_state is None:
-        monkeypatch.delattr(embed_daemon, "_loader_state", raising=False)
+        monkeypatch.delattr(daemon, "_loader_state", raising=False)
     else:
-        monkeypatch.setattr(embed_daemon, "_loader_state", runtime_state)
+        monkeypatch.setattr(daemon, "_loader_state", runtime_state)
 
     def forbidden(*args: object, **kwargs: object) -> object:
         raise AssertionError("status must not probe or load semantic runtime state")
 
-    monkeypatch.setattr(embed_daemon_files, "read_semantic_error", lambda: marker_error)
-    monkeypatch.setattr(embed_daemon_control, "daemon_status", forbidden)
-    monkeypatch.setattr(embed_daemon_control, "loader_status", forbidden)
-    monkeypatch.setattr(embed_daemon_control, "ensure_ready", forbidden)
+    monkeypatch.setattr(daemon_files, "read_semantic_error", lambda: marker_error)
+    monkeypatch.setattr(control, "daemon_status", forbidden)
+    monkeypatch.setattr(control, "loader_status", forbidden)
+    monkeypatch.setattr(control, "ensure_ready", forbidden)
     monkeypatch.setattr(embed, "ensure_loaded", forbidden)
     monkeypatch.setattr(embed, "is_available", forbidden)
     monkeypatch.setattr(embed, "_semantic_mode", forbidden)
@@ -2981,7 +2979,7 @@ def test_build_server_list_tools_does_not_import_embed_in_fresh_process(tmp_path
         "from agent_practice_docs.server import build_server; "
         "mcp = build_server(Path(sys.argv[1])); "
         "asyncio.run(mcp.list_tools()); "
-        "print('agent_practice_docs.embed' in sys.modules)"
+        "print('agent_practice_docs.semantic.embed' in sys.modules)"
     )
     result = subprocess.run(
         [sys.executable, "-c", code, str(repo)],
@@ -3271,7 +3269,7 @@ def test_reindex_reports_selected_backend(tmp_path: Path) -> None:
 
 
 def test_reindex_clears_stale_serving_fallback(tmp_path: Path) -> None:
-    from agent_practice_docs import embed as _embed
+    from agent_practice_docs.semantic import embed as _embed
 
     tools = build_tools(_repo(tmp_path))
     _embed.record_serving_fallback("prior search failure")  # stale from an earlier search

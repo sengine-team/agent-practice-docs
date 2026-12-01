@@ -55,7 +55,7 @@ from agent_practice_docs.md_state import (
 from agent_practice_docs.migrate import MigrationPlan, build_migration_plan
 from agent_practice_docs.scaffold_doc import KIND_DIRS as _KIND_DIRS
 from agent_practice_docs.search import build_doc_payload, build_search_rows, search_docs_with_report
-from agent_practice_docs.semantic_settings import SettingsError
+from agent_practice_docs.semantic.settings import SettingsError
 from agent_practice_docs.writing.check import (
     CheckOptions,
     ScanResult,
@@ -733,15 +733,15 @@ def status(repo: Path = Path(".")) -> None:
         typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(code=1) from exc
 
-    # embed_daemon_files imports no torch; read_semantic_error only reads a
+    # daemon_files imports no torch; read_semantic_error only reads a
     # marker file (no torch import, no daemon spawn); read_semantic_index_health only reads
     # plain sqlite3 tables (no sqlite_vec, no torch). This preserves the lexical invariant:
     # `agent-practice-docs status` must not import torch or build a semantic index.
-    from agent_practice_docs import embed, embed_daemon_files
     from agent_practice_docs.checks import list_issues as _list_issues
     from agent_practice_docs.db_health import (
         read_semantic_index_health as _read_semantic_index_health,
     )
+    from agent_practice_docs.semantic import daemon_files, embed
 
     issue_count = len(_list_issues(idx))
     health = _read_semantic_index_health(db)
@@ -756,7 +756,7 @@ def status(repo: Path = Path(".")) -> None:
         "model_id": health.model_id,
         "revision": health.revision,
         "device": None,
-        "semantic_error": embed_daemon_files.read_semantic_error(),
+        "semantic_error": daemon_files.read_semantic_error(),
         **embed.semantic_search_configuration(),
     }
     typer.echo(_json.dumps(info, indent=2))
@@ -770,7 +770,7 @@ def warm() -> None:
     instant — no cold model download on the request path. Reports JSON and always
     exits 0 (best-effort warming; a disabled/unavailable backend is not an error).
     """
-    from agent_practice_docs import embed
+    from agent_practice_docs.semantic import embed
 
     ready = embed.ensure_loaded()
     typer.echo(
@@ -788,7 +788,7 @@ def warm() -> None:
 def _shown_setting(key: str, value: object) -> str:
     """Show ``unload_after`` seconds the way the file writes them (``15m``, ``never``)."""
     if key == "unload_after" and isinstance(value, int | float) and not isinstance(value, bool):
-        from agent_practice_docs.semantic_settings import format_duration
+        from agent_practice_docs.semantic.settings import format_duration
 
         return format_duration(float(value))
     return str(value)
@@ -832,9 +832,9 @@ def config_show(
 
     Read-only: starts no daemon and creates no socket, directory or metadata file.
     """
-    from agent_practice_docs import embed_daemon_control
+    from agent_practice_docs.semantic import control
 
-    report = embed_daemon_control.settings_report()
+    report = control.settings_report()
     if json_output:
         typer.echo(_json.dumps(report, indent=2))
         return
@@ -844,17 +844,17 @@ def config_show(
 @embed_daemon_app.command("status")
 def embed_daemon_status() -> None:
     """Report semantic daemon process/socket state without spawning it."""
-    from agent_practice_docs import embed_daemon_control
+    from agent_practice_docs.semantic import control
 
-    typer.echo(_json.dumps(embed_daemon_control.daemon_status(), indent=2))
+    typer.echo(_json.dumps(control.daemon_status(), indent=2))
 
 
 @embed_daemon_app.command("loader-status")
 def embed_daemon_loader_status() -> None:
     """Report the existing daemon's loader state without spawning or loading it."""
-    from agent_practice_docs import embed_daemon_control
+    from agent_practice_docs.semantic import control
 
-    payload = embed_daemon_control.loader_status()
+    payload = control.loader_status()
     typer.echo(_json.dumps(payload, indent=2))
     if payload.get("state") == "unavailable":
         raise typer.Exit(code=1)
@@ -870,14 +870,14 @@ def embed_daemon_start() -> None:
     timer) so clients never miss the owner. Reports process/socket state without querying
     the loader. Exits non-zero when the daemon cannot be reached.
     """
-    from agent_practice_docs import embed_client, embed_daemon_control
+    from agent_practice_docs.semantic import client, control
 
     try:
-        embed_daemon_control.ensure_daemon()
-    except embed_client.DaemonUnavailableError as exc:
+        control.ensure_daemon()
+    except client.DaemonUnavailableError as exc:
         typer.echo(_json.dumps({"ok": False, "error": str(exc)}, indent=2))
         raise typer.Exit(code=1) from exc
-    typer.echo(_json.dumps(embed_daemon_control.daemon_status(), indent=2))
+    typer.echo(_json.dumps(control.daemon_status(), indent=2))
 
 
 def _echo_daemon_control_result(payload: dict[str, object]) -> None:
@@ -897,9 +897,9 @@ def embed_daemon_stop(
     socket_path: Path | None = typer.Option(None, "--socket", help=_DAEMON_SOCKET_HELP),
 ) -> None:
     """Ask the running semantic daemon to shut down gracefully."""
-    from agent_practice_docs import embed_daemon_control
+    from agent_practice_docs.semantic import control
 
-    _echo_daemon_control_result(embed_daemon_control.stop_daemon(socket_path))
+    _echo_daemon_control_result(control.stop_daemon(socket_path))
 
 
 @embed_daemon_app.command("kill")
@@ -908,9 +908,9 @@ def embed_daemon_kill(
     socket_path: Path | None = typer.Option(None, "--socket", help=_DAEMON_SOCKET_HELP),
 ) -> None:
     """Signal the recorded semantic daemon after validating private metadata."""
-    from agent_practice_docs import embed_daemon_control
+    from agent_practice_docs.semantic import control
 
-    _echo_daemon_control_result(embed_daemon_control.kill_daemon(socket_path, force=force))
+    _echo_daemon_control_result(control.kill_daemon(socket_path, force=force))
 
 
 def _echo_daemon_ensure_result(payload: dict[str, object]) -> None:
@@ -938,14 +938,12 @@ def embed_daemon_up(
     did not reach ``ready``). A failed probe never changes ``state`` — the daemon
     really is ready in the sense that field means.
     """
-    from agent_practice_docs import embed_daemon_control
+    from agent_practice_docs.semantic import control
 
-    payload = embed_daemon_control.ensure_ready(wait, spawn=False if no_spawn else None)
+    payload = control.ensure_ready(wait, spawn=False if no_spawn else None)
     probe: dict[str, object] | None = None
     if payload.get("state") == "ready":
-        probe = embed_daemon_control.probe_embedding(
-            timeout_sec=embed_daemon_control.PROBE_TIMEOUT_SEC
-        )
+        probe = control.probe_embedding(timeout_sec=control.PROBE_TIMEOUT_SEC)
     _echo_daemon_ensure_result({**payload, "probe": probe})
 
 

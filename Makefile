@@ -262,7 +262,7 @@ release-source-check: ## Verify release-critical files are tracked and archives 
 	done
 
 semantic-smoke: ## Run hybrid smoke when semantic embeddings are available
-	@uv run python -c "import agent_practice_docs.embed as m; raise SystemExit(0 if m.is_available(load=True) else 77)"; status=$$?; \
+	@uv run python -c "import agent_practice_docs.semantic.embed as m; raise SystemExit(0 if m.is_available(load=True) else 77)"; status=$$?; \
 	if [ $$status -eq 0 ]; then \
 		AGENT_PRACTICE_DOCS_REQUIRE_SEMANTIC=1 uv run pytest -q \
 			tests/test_embed.py::test_required_semantic_available_when_requested \

@@ -22,7 +22,7 @@ Disposition: Implementation shipped in 0.10.0; original acceptance work remains 
 - **Read when:** implementing the 2026-08-29 spec, or picking up part-finished work on the busy protocol, grouped vector commits, or the search envelope
 - **Search terms:** implementation plan, busy response, PROTOCOL_VERSION 4, grouped vector commits, rebuild_all grouping, retrieval envelope, search_with_report, last_query_backend, probe timeout, ALL_TOOLS
 - **Relates to:** [the governing spec](../specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md); [the issue](../issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md)
-- **Evidence:** `src/agent_practice_docs/embed_daemon.py`, `src/agent_practice_docs/embed.py`, `src/agent_practice_docs/hybrid.py`, `src/agent_practice_docs/search.py`, `src/agent_practice_docs/server.py`, `src/agent_practice_docs/cli.py`, `skills/using-agent-practice-docs/SKILL.md`
+- **Evidence:** `src/agent_practice_docs/semantic/daemon.py`, `src/agent_practice_docs/semantic/embed.py`, `src/agent_practice_docs/hybrid.py`, `src/agent_practice_docs/search.py`, `src/agent_practice_docs/server.py`, `src/agent_practice_docs/cli.py`, `skills/using-agent-practice-docs/SKILL.md`
 
 ## Goal
 
@@ -140,7 +140,7 @@ builds a semantic index, which is why it reads vector health from plain sqlite t
 ## Task 2 — Daemon transport: busy replies, honest results, scaled budgets
 
 **Files:**
-- modified: `src/agent_practice_docs/embed_daemon.py`, `tests/test_embed_daemon.py`,
+- modified: `src/agent_practice_docs/semantic/daemon.py`, `tests/test_embed_daemon.py`,
   `tests/test_embed_daemon_multiprocess.py`, `tests/test_embed_daemon_cross_container.py`
 
 **Interfaces:**
@@ -189,15 +189,15 @@ builds a semantic index, which is why it reads vector health from plain sqlite t
         asserted on the value not by timing
       - the socket path for `"4"` differs from `"3"`
 - [ ] Gate: `uv run --no-group semantic pytest tests/test_embed_daemon*.py`, `ruff check`,
-      `basedpyright src/agent_practice_docs/embed_daemon.py`.
+      `basedpyright src/agent_practice_docs/semantic/daemon.py`.
 
 ---
 
 ## Task 3 — `embed.py` consumes the new contract
 
 **Files:**
-- modified: `src/agent_practice_docs/embed.py`, `tests/test_embed.py`
-- referenced: `src/agent_practice_docs/embed_daemon.py`
+- modified: `src/agent_practice_docs/semantic/embed.py`, `tests/test_embed.py`
+- referenced: `src/agent_practice_docs/semantic/daemon.py`
 
 **Interfaces:**
 - in: task 2's result object and `DaemonBusyError` semantics
@@ -219,7 +219,7 @@ builds a semantic index, which is why it reads vector health from plain sqlite t
       - forced daemon mode still raises `SemanticDaemonError` out of `embed_documents`
       - a non-busy daemon error surfaces the daemon's own text rather than a generic message
 - [ ] Gate: `uv run --no-group semantic pytest tests/test_embed.py`, `ruff check`,
-      `basedpyright src/agent_practice_docs/embed.py`.
+      `basedpyright src/agent_practice_docs/semantic/embed.py`.
 
 ---
 

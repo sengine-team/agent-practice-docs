@@ -3,7 +3,7 @@
 Module-level singleton: the model loads ONCE on first semantic use (if available).
 All public functions return None when semantic embeddings are unavailable.
 
-Mode and device come from ``semantic_settings`` (variables, the machine file, defaults).
+Mode and device come from ``semantic.settings`` (variables, the machine file, defaults).
 
 Environment:
   HF_HUB_OFFLINE=1  → disables all HuggingFace network calls (model must be cached).
@@ -22,7 +22,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Protocol, TypedDict, TypeGuard, cast, overload, runtime_checkable
 
-from agent_practice_docs import embed_daemon_files
 from agent_practice_docs.core.search_budget import (
     SearchDeadlineExceeded,
 )
@@ -32,12 +31,13 @@ from agent_practice_docs.core.search_budget import (
 from agent_practice_docs.core.search_budget import (
     sleep as sleep_search_budget,
 )
-from agent_practice_docs.embed_provider import (
+from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic.provider import (
     PRODUCTION_DIM,
     PRODUCTION_MODEL_ID,
     PRODUCTION_PINNED_REVISION,
 )
-from agent_practice_docs.semantic_settings import load_semantic_settings
+from agent_practice_docs.semantic.settings import load_semantic_settings
 
 logger = logging.getLogger(__name__)
 
@@ -144,7 +144,7 @@ _inproc_fallback_active: bool = False
 # loader keeps going. So a cold FIRST load (model download) that exceeds this budget is
 # safe and self-heals: this caller falls back to lexical, but the next invocation re-probes
 # and finds the model ready. 300s matches the daemon-side cold-load budget
-# (embed_daemon.EMBED_LOADER_WAIT_SEC) so a normal cold load completes within one invocation;
+# (daemon.EMBED_LOADER_WAIT_SEC) so a normal cold load completes within one invocation;
 # raise AGENT_PRACTICE_DOCS_EMBED_LOAD_TIMEOUT_SEC further only for an unusually slow first download.
 # This budget governs how long a client polls availability; EMBED_LOADER_WAIT_SEC governs the
 # daemon answering an embed request.
@@ -272,7 +272,7 @@ def device_policy() -> str:
 
 def semantic_search_configuration() -> SemanticSearchConfiguration:
     """Return configured default-search intent without touching semantic runtime state."""
-    from agent_practice_docs import embed_daemon_control
+    from agent_practice_docs.semantic import control
 
     settings = load_semantic_settings()
     mode: Literal["auto", "daemon", "inproc", "disabled"]
@@ -295,7 +295,7 @@ def semantic_search_configuration() -> SemanticSearchConfiguration:
         "semantic_mode": mode,
         # The same predicate the daemon client acts on: start never, an explicit endpoint, or
         # an install without the semantic extra.
-        "semantic_connect_only": embed_daemon_control.connect_only(),
+        "semantic_connect_only": control.connect_only(),
         "semantic_device_policy": settings.device.value,
         "semantic_settings_source": None if settings.file is None else str(settings.file),
         "semantic_overrides": [
@@ -406,7 +406,7 @@ def _record_daemon_unavailable(message: str | None) -> None:
 
 
 def _daemon_ipc_supported() -> bool:
-    return embed_daemon_files.daemon_ipc_supported()
+    return daemon_files.daemon_ipc_supported()
 
 
 def daemon_mode_forced() -> bool:
@@ -443,7 +443,7 @@ def _ensure_daemon_available() -> bool:
     (alive-but-unresponsive) daemon raises DaemonBusyError and is treated as transient, not
     collapsed to "no result".
     """
-    from agent_practice_docs import embed_client, embed_daemon_control
+    from agent_practice_docs.semantic import client, control
 
     check_search_budget()
     if not _daemon_ipc_supported():
@@ -460,12 +460,12 @@ def _ensure_daemon_available() -> bool:
     # ``status`` poll below (so a warm daemon still gets one confirming ``status`` read). A busy
     # daemon is already loading, so swallow the transient and fall through to polling.
     try:
-        embed_daemon_control.request("ensure", {})
+        control.request("ensure", {})
     except SearchDeadlineExceeded:
         raise
-    except embed_client.DaemonUnavailableError as exc:
+    except client.DaemonUnavailableError as exc:
         return _on_daemon_unavailable("availability check", exc)
-    except embed_client.DaemonBusyError:
+    except client.DaemonBusyError:
         pass
     except Exception as exc:
         _handle_daemon_failure("availability check", exc)
@@ -475,12 +475,12 @@ def _ensure_daemon_available() -> bool:
     while True:
         check_search_budget()
         try:
-            result = embed_daemon_control.request("status", {})
+            result = control.request("status", {})
         except SearchDeadlineExceeded:
             raise
-        except embed_client.DaemonUnavailableError as exc:
+        except client.DaemonUnavailableError as exc:
             return _on_daemon_unavailable("availability check", exc)
-        except embed_client.DaemonBusyError as exc:
+        except client.DaemonBusyError as exc:
             if time.monotonic() < deadline:
                 sleep_search_budget(_DAEMON_POLL_INTERVAL_SEC)
                 continue
@@ -797,9 +797,9 @@ def embed_documents(texts: list[str]) -> list[list[float]] | None:
     check_search_budget()
     if _semantic_mode() == "daemon":
         try:
-            from agent_practice_docs import embed_daemon_control
+            from agent_practice_docs.semantic import control
 
-            result = embed_daemon_control.request_document_embeddings(texts)
+            result = control.request_document_embeddings(texts)
         except SearchDeadlineExceeded:
             raise
         except Exception as exc:
@@ -823,9 +823,9 @@ def embed_query(text: str) -> list[float] | None:
     check_search_budget()
     if _semantic_mode() == "daemon":
         try:
-            from agent_practice_docs import embed_daemon_control
+            from agent_practice_docs.semantic import control
 
-            result = embed_daemon_control.request("embed_query", {"text": text})
+            result = control.request("embed_query", {"text": text})
         except SearchDeadlineExceeded:
             raise
         except Exception as exc:

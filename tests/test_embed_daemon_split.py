@@ -9,9 +9,11 @@ from pathlib import Path
 
 import pytest
 
+from agent_practice_docs.semantic import daemon_files
+
 TESTS_DIR = Path(__file__).parent
 SOURCE_DIR = TESTS_DIR.parent / "src" / "agent_practice_docs"
-CLIENT_MODULES = {"embed_client", "embed_daemon_control"}
+CLIENT_MODULES = {"client", "control"}
 
 
 def _parse(path: Path) -> ast.Module:
@@ -32,13 +34,13 @@ def _imported_modules(tree: ast.Module) -> set[str]:
 
 
 def test_server_does_not_import_client_modules() -> None:
-    imported = _imported_modules(_parse(SOURCE_DIR / "embed_daemon.py"))
+    imported = _imported_modules(_parse(SOURCE_DIR / "semantic" / "daemon.py"))
     assert imported.isdisjoint(CLIENT_MODULES)
 
 
 def test_module_entry_point_still_serves() -> None:
     result = subprocess.run(
-        [sys.executable, "-m", "agent_practice_docs.embed_daemon", "--help"],
+        [sys.executable, "-m", "agent_practice_docs.semantic.daemon", "--help"],
         capture_output=True,
         text=True,
         check=False,
@@ -48,7 +50,14 @@ def test_module_entry_point_still_serves() -> None:
     assert "serve" in result.stdout
 
 
-@pytest.mark.parametrize("module", ["embed_daemon_control", "embed_client"])
+@pytest.mark.parametrize("module", ["control", "client"])
 def test_client_modules_do_not_import_the_server(module: str) -> None:
-    imported = _imported_modules(_parse(SOURCE_DIR / f"{module}.py"))
-    assert "embed_daemon" not in imported
+    imported = _imported_modules(_parse(SOURCE_DIR / "semantic" / f"{module}.py"))
+    assert "daemon" not in imported
+
+
+def test_spawn_command_names_semantic_daemon(tmp_path: Path) -> None:
+    command = daemon_files.default_configuration().command_builder(
+        tmp_path / "embed.sock", 60.0, "nonce"
+    )
+    assert " ".join(command[1:]).startswith("-m agent_practice_docs.semantic.daemon serve --socket")

@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from agent_practice_docs import semantic_settings
-from agent_practice_docs.semantic_settings import (
+from agent_practice_docs.semantic import settings as semantic_settings
+from agent_practice_docs.semantic.settings import (
     SettingsError,
     load_semantic_settings,
     parse_duration,

@@ -581,7 +581,7 @@ def build_index(
 
     # Select backend: HybridBackend when semantic is requested AND available, else FTS only
     if semantic:
-        from agent_practice_docs import embed as _embed
+        from agent_practice_docs.semantic import embed as _embed
 
         if _embed.is_available(load=True):
             check_search_budget()

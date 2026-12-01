@@ -19,12 +19,14 @@ from typing import cast
 
 import pytest
 
-from agent_practice_docs import (
+from agent_practice_docs.semantic import (
+    client as embed_client,
+)
+from agent_practice_docs.semantic import (
+    control,
+    daemon,
+    daemon_files,
     embed,
-    embed_client,
-    embed_daemon,
-    embed_daemon_control,
-    embed_daemon_files,
 )
 
 NONCE = "secret"
@@ -45,11 +47,11 @@ def loader_reset() -> Iterator[None]:
     """Reset the module-level loader/model state around each cross-container test."""
 
     def _reset() -> None:
-        embed_daemon._loader_thread = None
-        embed_daemon._loader_state = "idle"
-        embed_daemon._loader_error = None
-        embed_daemon._loader_degraded_reason = None
-        embed_daemon._last_embed_monotonic = None
+        daemon._loader_thread = None
+        daemon._loader_state = "idle"
+        daemon._loader_error = None
+        daemon._loader_degraded_reason = None
+        daemon._last_embed_monotonic = None
 
     _reset()
     try:
@@ -95,15 +97,15 @@ def _stub_embed(
 
 def _serve_in_thread(path: Path, monkeypatch: pytest.MonkeyPatch) -> threading.Thread:
     """Start a real daemon on ``path`` and point the client path at it."""
-    embed_daemon_files.write_metadata(path, nonce=NONCE, pid=None, command=None)
-    monkeypatch.setattr(embed_daemon_files, "socket_path", lambda: path)
+    daemon_files.write_metadata(path, nonce=NONCE, pid=None, command=None)
+    monkeypatch.setattr(daemon_files, "socket_path", lambda: path)
     thread = threading.Thread(
-        target=lambda: embed_daemon.serve(path, idle_ttl_sec=30.0, expected_nonce=NONCE),
+        target=lambda: daemon.serve(path, idle_ttl_sec=30.0, expected_nonce=NONCE),
         daemon=True,
     )
     thread.start()
     deadline = time.monotonic() + 2.0
-    while not embed_daemon_files.can_connect(path):
+    while not daemon_files.can_connect(path):
         assert time.monotonic() < deadline, "daemon socket never became connectable"
         time.sleep(0.01)
     return thread
@@ -111,7 +113,7 @@ def _serve_in_thread(path: Path, monkeypatch: pytest.MonkeyPatch) -> threading.T
 
 def _shutdown(path: Path, thread: threading.Thread) -> None:
     if thread.is_alive() and path.exists():
-        embed_daemon_control.stop_daemon(path, timeout_sec=1.0)
+        control.stop_daemon(path, timeout_sec=1.0)
     thread.join(timeout=2.0)
 
 
@@ -131,30 +133,30 @@ def test_shared_daemon_single_load_across_owner_and_connect_only_client(
         def __init__(self, *_args: object, **_kwargs: object) -> None:
             raise AssertionError("no client should spawn a daemon while one is up")
 
-    monkeypatch.setattr(embed_daemon_control.subprocess, "Popen", FailPopen)
+    monkeypatch.setattr(control.subprocess, "Popen", FailPopen)
 
     try:
         # Owner: may spawn, but the socket is already up so it just connects + waits.
-        owner = embed_daemon_control.ensure_ready(5.0, spawn=True)
+        owner = control.ensure_ready(5.0, spawn=True)
         assert owner["state"] == "ready"
         assert owner["resident"] is True
 
         # Connect-only client: never spawns; connects to the shared daemon.
         monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", "1")
         monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_WAIT_SEC", "2")
-        client = embed_daemon_control.ensure_ready(5.0)
+        client = control.ensure_ready(5.0)
         assert client["state"] == "ready"
 
         # Both routes serve real-shaped vectors from the one shared model. The client request
         # limit permits one text per frame but not the aggregate, so this proves the
         # connect-only route frames document requests without starting another owner.
-        _assert_vector(embed_daemon_control.request("embed_query", {"text": "hello"}))
+        _assert_vector(control.request("embed_query", {"text": "hello"}))
         texts = ["a" * 30, "b" * 30, "c" * 30]
         one_text_frame = embed_client._encode_request(
             {"op": "embed_documents", "texts": [texts[0]]}, nonce=NONCE
         )
-        monkeypatch.setattr(embed_daemon_files, "MAX_REQUEST_BYTES", len(one_text_frame))
-        _assert_vectors(embed_daemon_control.request_document_embeddings(texts), len(texts))
+        monkeypatch.setattr(daemon_files, "MAX_REQUEST_BYTES", len(one_text_frame))
+        _assert_vectors(control.request_document_embeddings(texts), len(texts))
         assert calls["documents"] == [[text] for text in texts]
 
         # The point of the whole design: a single shared load, not one per client.
@@ -175,17 +177,17 @@ def test_shared_daemon_idle_unload_then_reload_serves_vectors(
     thread = _serve_in_thread(path, monkeypatch)
 
     try:
-        _assert_vector(embed_daemon_control.request("embed_query", {"text": "warm"}))
+        _assert_vector(control.request("embed_query", {"text": "warm"}))
         assert len(calls["load"]) == 1
 
         # Backdate the last embed so the idle budget is exceeded, then unload.
-        embed_daemon._last_embed_monotonic = time.monotonic() - 100.0
-        assert embed_daemon._maybe_unload_idle_model(1.0) is True
-        assert embed_daemon._loader_snapshot()[0] == "unloaded"
+        daemon._last_embed_monotonic = time.monotonic() - 100.0
+        assert daemon._maybe_unload_idle_model(1.0) is True
+        assert daemon._loader_snapshot()[0] == "unloaded"
         assert len(calls["unload"]) == 1
 
         # Next embed reloads the one shared model and still returns a valid vector.
-        _assert_vector(embed_daemon_control.request("embed_query", {"text": "again"}))
+        _assert_vector(control.request("embed_query", {"text": "again"}))
         assert len(calls["load"]) == 2
     finally:
         _shutdown(path, thread)
@@ -209,7 +211,7 @@ def test_shared_daemon_status_reports_cpu_fallback(
     thread = _serve_in_thread(path, monkeypatch)
 
     try:
-        status = embed_daemon_control.ensure_ready(5.0, spawn=True)
+        status = control.ensure_ready(5.0, spawn=True)
         assert status["state"] == "ready"
         assert status["resident"] is True
         # ``available`` is retained as a derived alias of ``resident``.
@@ -226,7 +228,7 @@ def test_shared_daemon_status_reports_cpu_fallback(
         assert "resident_vram_bytes" not in status
 
         # A pure ``status`` poll round-trips the same snapshot without loading anything.
-        polled = embed_daemon_control.request("status", {})
+        polled = control.request("status", {})
         assert isinstance(polled, dict)
         assert polled["state"] == "ready"
         assert polled["available"] is True

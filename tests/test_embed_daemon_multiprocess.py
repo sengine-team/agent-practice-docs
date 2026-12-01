@@ -7,7 +7,7 @@ real OS processes. This module proves it with actual ``subprocess`` processes.
 
 It never needs real torch or the real model: tiny ``torch`` / ``sentence_transformers``
 stub modules are written to a tmp dir and put FIRST on the DAEMON's ``PYTHONPATH``, so the
-real daemon code (``agent_practice_docs.embed._load``) loads a fake model that records every load to a
+real daemon code (``agent_practice_docs.semantic.embed._load``) loads a fake model that records every load to a
 shared counter file. The "connect-only never spawns" invariant is proved directly, not by
 relying on torch being absent: the counter file must show exactly ONE load and the socket
 dir must hold exactly ONE ``*.sock`` — a wrongly-spawned second daemon would bind a second
@@ -31,7 +31,7 @@ from typing import cast
 
 import pytest
 
-from agent_practice_docs import embed, embed_daemon_control, embed_daemon_files
+from agent_practice_docs.semantic import control, daemon_files, embed
 
 # AF_UNIX + SO_PEERCRED IPC is POSIX-only; mirror tests/test_embed_daemon.py's guard.
 pytestmark = pytest.mark.skipif(
@@ -40,14 +40,14 @@ pytestmark = pytest.mark.skipif(
 )
 
 # --- stub modules loaded by the REAL daemon in place of torch / sentence_transformers ---
-# Shapes are pinned to agent_practice_docs.embed's runtime_checkable Protocols:
+# Shapes are pinned to agent_practice_docs.semantic.embed's runtime_checkable Protocols:
 #   torch:                 module-level ``cuda`` with is_available()/empty_cache()  (_TorchModule)
 #   SentenceTransformer:   ``.device`` (str), ``.tokenizer.name_or_path`` (str),
 #                          ``encode(...)`` returning a plain list[list[float]]       (_SentenceModel)
 # Each SentenceTransformer construction appends ONE byte to $STUB_LOAD_COUNT_FILE — that
 # file is how we count model loads across independent processes.
 _STUB_TORCH = '''\
-"""Stub torch: just enough surface for agent_practice_docs.embed._import_torch / _select_device."""
+"""Stub torch: just enough surface for agent_practice_docs.semantic.embed._import_torch / _select_device."""
 
 
 class _Cuda:
@@ -98,7 +98,7 @@ class SentenceTransformer:
         show_progress_bar,
         device=None,
     ):
-        from agent_practice_docs.embed import DIM
+        from agent_practice_docs.semantic.embed import DIM
 
         return [[0.0] * DIM for _ in texts]
 '''
@@ -106,7 +106,7 @@ class SentenceTransformer:
 # Connect-only client body: NO torch on its path, daemon mode. It must reach the shared
 # daemon over IPC and get a full-dimension vector back, or exit non-zero.
 _CLIENT_CODE = (
-    "from agent_practice_docs import embed\n"
+    "from agent_practice_docs.semantic import embed\n"
     "vector = embed.embed_query('b')\n"
     "import sys\n"
     "sys.exit(0 if (vector is not None and len(vector) == embed.DIM) else 3)\n"
@@ -125,7 +125,7 @@ def _wait_connectable(path: Path, proc: subprocess.Popen[bytes], log: Path) -> N
     """Poll until the daemon's socket accepts connections, failing fast if it dies."""
     deadline = time.monotonic() + 20.0
     while time.monotonic() < deadline:
-        if embed_daemon_files.can_connect(path):
+        if daemon_files.can_connect(path):
             return
         if proc.poll() is not None:
             raise AssertionError(
@@ -161,7 +161,7 @@ def test_single_shared_model_across_real_processes(
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(socket_dir))
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID", "mptest")
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", raising=False)
-    path = embed_daemon_files.socket_path()
+    path = daemon_files.socket_path()
 
     # Child processes do not inherit conftest's in-process patch of the /etc settings path, so
     # point them at an explicit empty settings file: a developer's /etc file cannot leak in.
@@ -186,7 +186,7 @@ def test_single_shared_model_across_real_processes(
         [
             sys.executable,
             "-m",
-            "agent_practice_docs.embed_daemon",
+            "agent_practice_docs.semantic.daemon",
             "serve",
             "--socket",
             str(path),
@@ -203,7 +203,7 @@ def test_single_shared_model_across_real_processes(
 
         # Client 1 = this test process. A raw IPC request (no torch here) must return a full vector.
         # ensure_daemon() inside request() sees the already-running socket and never spawns.
-        result = embed_daemon_control.request("embed_query", {"text": "a"})
+        result = control.request("embed_query", {"text": "a"})
         assert isinstance(result, list)
         vector = cast(list[object], result)
         assert len(vector) == embed.DIM
@@ -261,8 +261,8 @@ def test_single_shared_model_across_real_processes(
 # Client body for the two-installs proof: report the socket this install computes, then embed.
 _INSTALL_CLIENT_CODE = (
     "import sys\n"
-    "from agent_practice_docs import embed, embed_daemon_files\n"
-    "print(embed_daemon_files.socket_path())\n"
+    "from agent_practice_docs.semantic import embed, daemon_files\n"
+    "print(daemon_files.socket_path())\n"
     "vector = embed.embed_query('b')\n"
     "sys.exit(0 if (vector is not None and len(vector) == embed.DIM) else 3)\n"
 )
@@ -289,7 +289,7 @@ def _stop_spawned_daemons(socket_dir: Path) -> None:
     """Kill every daemon the clients autospawned, found through its recorded metadata."""
     for sock in socket_dir.glob("*.sock"):
         try:
-            pid = embed_daemon_files.read_metadata(sock).pid
+            pid = daemon_files.read_metadata(sock).pid
         except (OSError, ValueError):
             continue
         if pid is None:
@@ -327,7 +327,7 @@ def test_two_installs_share_one_model(tmp_path: Path) -> None:
     original = Path(sys.executable)
     assert copied.resolve() != original.resolve()
 
-    source_root = Path(embed.__file__).resolve().parent.parent
+    source_root = Path(embed.__file__).resolve().parent.parent.parent
     site_packages = Path(sysconfig.get_path("purelib"))
     env = dict(os.environ)
     for name in list(env):

@@ -98,7 +98,7 @@ def _recall_at_k(top_k_paths: list[str], expected: list[str]) -> float:
 
 
 @pytest.mark.skipif(
-    not __import__("agent_practice_docs.embed", fromlist=["is_available"]).is_available(),
+    not __import__("agent_practice_docs.semantic.embed", fromlist=["is_available"]).is_available(),
     reason="semantic extra not installed — eval requires hybrid",
 )
 def test_eval_recall_hybrid_vs_lexical(tmp_path: Path) -> None:
@@ -115,7 +115,7 @@ def test_eval_recall_hybrid_vs_lexical(tmp_path: Path) -> None:
     # Build lexical-only index (forced)
     import unittest.mock as mock
 
-    from agent_practice_docs import embed as _embed
+    from agent_practice_docs.semantic import embed as _embed
 
     with mock.patch.object(_embed, "is_available", return_value=False):
         lex_idx = build_index(repo, Config(roots=["docs"]), tmp_path / "lex.db")

@@ -12,7 +12,7 @@ import statistics
 import time
 from typing import TypedDict
 
-from agent_practice_docs import embed
+from agent_practice_docs.semantic import embed
 
 
 class QueryResult(TypedDict):
