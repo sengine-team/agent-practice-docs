@@ -26,6 +26,7 @@ from agent_practice_docs.core.type_defs import AgentAttrs, JsonObject
 from agent_practice_docs.index.conflicts import detect_field_conflicts
 from agent_practice_docs.index.db_baseline import DbBaseline, read_db_baseline
 from agent_practice_docs.index.infer import git_mtime, infer_attrs
+from agent_practice_docs.workflows.documents.refactor_refs import scan_references
 from agent_practice_docs.workflows.maintenance.abandonment import (
     compute_abandonment,
     is_shallow,
@@ -33,7 +34,6 @@ from agent_practice_docs.workflows.maintenance.abandonment import (
     subject_commits_since,
     subject_pathspec,
 )
-from agent_practice_docs.workflows.documents.refactor_refs import scan_references
 
 MissingDetection = Literal["available", "unavailable"]
 

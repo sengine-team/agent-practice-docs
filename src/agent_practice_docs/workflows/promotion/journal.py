@@ -6,6 +6,7 @@ import stat
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
+
 from agent_practice_docs.memory.state import MemoryStatePaths
 from agent_practice_docs.workflows.promotion.files import (
     atomic_json,

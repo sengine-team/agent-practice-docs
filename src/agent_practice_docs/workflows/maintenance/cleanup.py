@@ -31,7 +31,6 @@ from agent_practice_docs.index.operation_txn import (
     capture_manifest_operation,
 )
 from agent_practice_docs.workflows.documents.checks import list_issues
-from agent_practice_docs.workflows.maintenance.plan_identity import compute_plan_id
 from agent_practice_docs.workflows.maintenance.cleanup_references import (
     ReferenceEdit,
     apply_edits,
@@ -39,6 +38,7 @@ from agent_practice_docs.workflows.maintenance.cleanup_references import (
     collect_reference_edits,
     edits_by_path,
 )
+from agent_practice_docs.workflows.maintenance.plan_identity import compute_plan_id
 
 _SUPERPOWERS_PREFIX = "docs/superpowers/"
 _LIFECYCLE_STATUSES = frozenset({"implemented", "retired", "superseded", "abandoned"})

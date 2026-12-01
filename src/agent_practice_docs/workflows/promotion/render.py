@@ -6,10 +6,9 @@ import posixpath
 from datetime import date
 from pathlib import Path
 
+from agent_practice_docs.workflows.documents.scaffold_doc import render as render_scaffold
 from agent_practice_docs.workflows.promotion.models import PromotionRequest
 from agent_practice_docs.workflows.promotion.values import hash_text
-from agent_practice_docs.workflows.documents.scaffold_doc import render as render_scaffold
-
 
 _CANONICAL_RELATES_PLACEHOLDER = "- **Relates to:** [<governed doc>](<relative/path.md>)"
 

@@ -16,9 +16,9 @@ from agent_practice_docs.interfaces.mcp.helpers import (
 from agent_practice_docs.interfaces.mcp.state import (
     LazyTools,
 )
+from agent_practice_docs.workflows.documents.migrate import build_migration_plan
 from agent_practice_docs.workflows.maintenance.cleanup import apply_cleanup_plan, build_cleanup_plan
 from agent_practice_docs.workflows.maintenance.index_health import build_index_health
-from agent_practice_docs.workflows.documents.migrate import build_migration_plan
 from agent_practice_docs.workflows.retire import DocRetireService, retirement_requests_from_json
 
 
