@@ -2461,3 +2461,135 @@ def test_check_blocking_only_rejected_with_advisory(tmp_path: Path) -> None:
     repo = _repo(tmp_path, {"docs/a.md": "# A\n\nbody\n"})
     result = runner.invoke(app, ["check", "--blocking-only", "--advisory", "--repo", str(repo)])
     assert result.exit_code != 0, "expected rejection of --blocking-only --advisory"
+
+
+def _settings_file(tmp_path: Path, text: str) -> Path:
+    path = tmp_path / "machine-settings.toml"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def test_config_show_reports_sources(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = _settings_file(tmp_path, '[semantic]\nmode = "inproc"\nunload_after = "5m"\n')
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_CONFIG", str(path))
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_DEVICE", "cpu")
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "no-sockets"))
+
+    result = runner.invoke(app, ["config", "show", "--json"])
+
+    assert result.exit_code == 0, result.output
+    report = json_object(json.loads(result.output))
+    settings = json_object(report["settings"])
+    assert report["file"] == str(path)
+    assert json_object(settings["mode"]) == {"value": "inproc", "source": "file", "variable": None}
+    assert json_object(settings["device"]) == {
+        "value": "cpu",
+        "source": "environment",
+        "variable": "AGENT_PRACTICE_DOCS_EMBED_DEVICE",
+    }
+    assert json_object(settings["unload_after"])["value"] == 300.0
+    assert json_object(settings["start"])["source"] == "default"
+
+
+def test_config_show_human_output_is_one_line_per_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_DEVICE", "cuda")
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "no-sockets"))
+
+    result = runner.invoke(app, ["config", "show"])
+
+    assert result.exit_code == 0, result.output
+    lines = result.output.splitlines()
+    assert "mode = shared  (default)" in lines
+    assert "device = cuda  (environment: AGENT_PRACTICE_DOCS_EMBED_DEVICE)" in lines
+    assert any(line.startswith("socket = ") and "not reachable" in line for line in lines)
+
+
+def test_config_show_starts_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    socket_dir = tmp_path / "sockets"
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(socket_dir))
+
+    result = runner.invoke(app, ["config", "show", "--json"])
+
+    assert result.exit_code == 0, result.output
+    report = json_object(json.loads(result.output))
+    assert report["reachable"] is False
+    assert report["daemon_model_idle_sec"] is None
+    assert report["other_daemons"] == []
+    assert not socket_dir.exists()
+
+
+def test_config_show_invalid_file_exits_1(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = _settings_file(tmp_path, '[semantic]\ndevice = "tpu"\n')
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_CONFIG", str(path))
+
+    result = runner.invoke(app, ["config", "show"])
+
+    assert result.exit_code == 1
+    assert str(path) in result.stderr
+    assert "semantic.device" in result.stderr
+    assert "Traceback" not in result.output
+
+
+def test_config_show_inproc_warns_per_client_copy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = _settings_file(tmp_path, '[semantic]\nmode = "inproc"\n')
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_CONFIG", str(path))
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "no-sockets"))
+
+    result = runner.invoke(app, ["config", "show", "--json"])
+
+    report = json_object(json.loads(result.output))
+    warnings = [json_string(item) for item in json_list(report["warnings"])]
+    assert any("one copy per client" in item for item in warnings)
+
+
+def test_config_show_warns_when_environment_overrides_the_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = _settings_file(tmp_path, "[semantic]\n")
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_CONFIG", str(path))
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_DEVICE", "cpu")
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "no-sockets"))
+
+    report = json_object(json.loads(runner.invoke(app, ["config", "show", "--json"]).output))
+
+    warnings = [json_string(item) for item in json_list(report["warnings"])]
+    assert any("device is set by AGENT_PRACTICE_DOCS_EMBED_DEVICE" in item for item in warnings)
+
+
+def test_status_reports_settings_source(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = _repo(tmp_path, {"docs/a.md": "# A\n\nbody\n"})
+    path = _settings_file(tmp_path, '[semantic]\ndevice = "cpu"\n')
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_CONFIG", str(path))
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", "1")
+
+    result = runner.invoke(app, ["status", "--repo", str(repo)])
+
+    assert result.exit_code == 0, result.output
+    data = json_object(json.loads(result.output))
+    assert data["semantic_settings_source"] == str(path)
+    assert data["semantic_overrides"] == [
+        {"key": "start", "variable": "AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY"}
+    ]
+
+
+@pytest.mark.parametrize("command", ["status", "search"])
+def test_invalid_settings_file_exits_1_with_file_and_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, command: str
+) -> None:
+    repo = _repo(tmp_path, {"docs/a.md": "# A\n\nbody\n"})
+    path = _settings_file(tmp_path, '[semantic]\nstart = "sometimes"\n')
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_CONFIG", str(path))
+    args = [command, "--repo", str(repo)]
+    if command == "search":
+        args.insert(1, "body")
+
+    result = runner.invoke(app, args)
+
+    assert result.exit_code == 1, result.output
+    assert str(path) in result.stderr
+    assert "semantic.start" in result.stderr
+    assert "Traceback" not in result.output

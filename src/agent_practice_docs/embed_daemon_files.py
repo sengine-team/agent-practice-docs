@@ -149,8 +149,13 @@ def read_semantic_error(path: Path | None = None) -> str | None:
     return data or None
 
 
-def socket_path(configuration: DaemonConfiguration | None = None) -> Path:
+def socket_path(
+    configuration: DaemonConfiguration | None = None, *, create_dir: bool = True
+) -> Path:
     """Return the socket for *configuration*.
+
+    ``create_dir=False`` computes the path without creating or chmodding the socket directory,
+    for read-only callers such as ``config show``.
 
     An explicit ``endpoint`` setting names the default configuration's socket exactly. Otherwise
     the name is one digest per machine, so every compatible install computes the same socket.
@@ -160,7 +165,7 @@ def socket_path(configuration: DaemonConfiguration | None = None) -> Path:
     endpoint = load_semantic_settings().endpoint.value
     if endpoint is not None and active_configuration == default:
         return endpoint
-    parent = _socket_dir()
+    parent = _socket_dir() if create_dir else socket_dir_location()
     # A pinned SOCKET_ID subsumes the device policy: every container with the same token
     # rendezvous on one daemon regardless of requested device (the daemon serves whatever device it loaded; a client whose policy
     # differs is warned, not split onto a separate socket). Model/revision/dim still partition,
@@ -199,14 +204,19 @@ def _socket_identity() -> str:
     return f"id:{os.environ.get(_SOCKET_ID_VARIABLE, '').strip()}"
 
 
-def _socket_dir() -> Path:
+def socket_dir_location() -> Path:
+    """Return the socket directory path without creating or checking it."""
     configured = os.environ.get("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", "").strip()
     if configured:
-        return prepare_runtime_dir(Path(configured).expanduser())
+        return Path(configured).expanduser()
     runtime_dir = os.environ.get("XDG_RUNTIME_DIR")
     if runtime_dir:
-        return prepare_runtime_dir(Path(runtime_dir).expanduser() / "agent-practice-docs")
-    return prepare_runtime_dir(Path("/tmp") / f"agent-practice-docs-{_uid()}")
+        return Path(runtime_dir).expanduser() / "agent-practice-docs"
+    return Path("/tmp") / f"agent-practice-docs-{_uid()}"
+
+
+def _socket_dir() -> Path:
+    return prepare_runtime_dir(socket_dir_location())
 
 
 def _uid() -> int:

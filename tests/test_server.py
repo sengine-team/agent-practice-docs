@@ -3842,3 +3842,42 @@ def test_agent_practice_docs_handoff_prune_rejects_traversal_archive_dir(tmp_pat
                 },
             )
         )
+
+
+def test_mcp_status_reports_settings_source(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    from agent_practice_docs.server import build_server
+
+    repo = _repo(tmp_path)
+    path = tmp_path / "machine-settings.toml"
+    path.write_text('[semantic]\ndevice = "cpu"\n', encoding="utf-8")
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_CONFIG", str(path))
+
+    status = _mcp_object(
+        asyncio.run(build_server(repo).call_tool("agent_practice_docs_status", {"repo": str(repo)}))
+    )
+
+    assert status["semantic_settings_source"] == str(path)
+    assert status["semantic_device_policy"] == "cpu"
+
+
+def test_mcp_status_with_invalid_settings_file_returns_error_naming_file_and_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    from agent_practice_docs.server import build_server
+
+    repo = _repo(tmp_path)
+    path = tmp_path / "machine-settings.toml"
+    path.write_text('[semantic]\nmode = "everywhere"\n', encoding="utf-8")
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_CONFIG", str(path))
+
+    with pytest.raises(ToolError) as caught:
+        asyncio.run(build_server(repo).call_tool("agent_practice_docs_status", {"repo": str(repo)}))
+
+    assert str(path) in str(caught.value)
+    assert "semantic.mode" in str(caught.value)

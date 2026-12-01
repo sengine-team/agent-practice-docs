@@ -11,9 +11,10 @@ import sys
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import TYPE_CHECKING, NoReturn, cast
+from typing import TYPE_CHECKING, Any, NoReturn, cast, override
 
 import typer
+from typer.core import TyperGroup
 
 from agent_practice_docs import handoff as _ho
 from agent_practice_docs.checks import blocking_capable_types, list_issues
@@ -53,6 +54,7 @@ from agent_practice_docs.migrate import MigrationPlan, build_migration_plan
 from agent_practice_docs.path_safety import PathSafetyError, ensure_agent_practice_docs_dir
 from agent_practice_docs.scaffold_doc import KIND_DIRS as _KIND_DIRS
 from agent_practice_docs.search import build_doc_payload, build_search_rows, search_docs_with_report
+from agent_practice_docs.semantic_settings import SettingsError
 from agent_practice_docs.type_defs import JsonValue, is_json_object
 from agent_practice_docs.writing.check import (
     CheckOptions,
@@ -104,7 +106,41 @@ class GraphFormat(str, enum.Enum):
     mermaid = "mermaid"
 
 
-app = typer.Typer(help="Queryable graph + lexical search over a repo's markdown.")
+class _SettingsErrorGroup(TyperGroup):
+    """Root command group that turns an invalid settings file into a one-line exit 1.
+
+    Every command that reads semantic settings can raise ``SettingsError``, whose message
+    already names the file and key. Catching it here keeps that rule in one place.
+    """
+
+    @override
+    def main(
+        self,
+        args: Sequence[str] | None = None,
+        prog_name: str | None = None,
+        complete_var: str | None = None,
+        standalone_mode: bool = True,
+        windows_expand_args: bool = True,
+        **extra: Any,
+    ) -> Any:
+        try:
+            return super().main(
+                args=args,
+                prog_name=prog_name,
+                complete_var=complete_var,
+                standalone_mode=standalone_mode,
+                windows_expand_args=windows_expand_args,
+                **extra,
+            )
+        except SettingsError as exc:
+            typer.echo(f"error: {exc}", err=True)
+            raise SystemExit(1) from exc
+
+
+app = typer.Typer(
+    cls=_SettingsErrorGroup, help="Queryable graph + lexical search over a repo's markdown."
+)
+config_app = typer.Typer(help="Inspect the machine's semantic settings.")
 migrate_app = typer.Typer(help="Agent Practice Docs migration planning workflows.")
 embed_daemon_app = typer.Typer(help="Manage the singleton semantic embedding daemon.")
 doc_retirer_app = typer.Typer(help="Plan and apply document retirement workflows.")
@@ -115,6 +151,7 @@ memory_app = typer.Typer(help="Private, scoped read-only memory retrieval.")
 memory_promotion_app = typer.Typer(help="Evidence-bound private-memory promotion.")
 app.add_typer(migrate_app, name="migrate-docs")
 app.add_typer(embed_daemon_app, name="embed-daemon")
+app.add_typer(config_app, name="config")
 app.add_typer(doc_retirer_app, name="doc-retirer")
 app.add_typer(handoff_app, name="handoff")
 app.add_typer(doctor_app, name="doctor")
@@ -745,6 +782,56 @@ def warm() -> None:
             indent=2,
         )
     )
+
+
+def _settings_lines(report: Mapping[str, object]) -> list[str]:
+    """Format a ``settings_report`` for people: one line per key, then socket and warnings."""
+    settings = report.get("settings")
+    lines = [f"file = {report.get('file') or '(none)'}"]
+    if isinstance(settings, dict):
+        for key, raw in cast(dict[str, object], settings).items():
+            if not isinstance(raw, dict):
+                continue
+            entry = cast(dict[str, object], raw)
+            origin = str(entry.get("source"))
+            if entry.get("variable"):
+                origin += f": {entry['variable']}"
+            value = entry.get("value")
+            shown = "(unset)" if value is None else str(value)
+            lines.append(f"{key} = {shown}  ({origin})")
+    state = "reachable" if report.get("reachable") else "not reachable"
+    lines.append(f"socket = {report.get('socket')}  ({state})")
+    idle = report.get("daemon_model_idle_sec")
+    if idle is not None:
+        lines.append(f"daemon unload_after = {idle}s")
+    others = report.get("other_daemons")
+    if isinstance(others, list):
+        lines.extend(
+            f"other daemon: {cast(dict[str, object], other).get('socket')}"
+            for other in cast(list[object], others)
+            if isinstance(other, dict)
+        )
+    warnings = report.get("warnings")
+    if isinstance(warnings, list):
+        lines.extend(f"warning: {warning}" for warning in cast(list[object], warnings))
+    return lines
+
+
+@config_app.command("show")
+def config_show(
+    json_output: bool = typer.Option(False, "--json", help="Print the report as JSON."),
+) -> None:
+    """Show the effective semantic settings, where each came from, and the daemon's state.
+
+    Read-only: starts no daemon and creates no socket, directory or metadata file.
+    """
+    from agent_practice_docs import embed_daemon_control
+
+    report = embed_daemon_control.settings_report()
+    if json_output:
+        typer.echo(_json.dumps(report, indent=2))
+        return
+    typer.echo("\n".join(_settings_lines(report)))
 
 
 @embed_daemon_app.command("status")
