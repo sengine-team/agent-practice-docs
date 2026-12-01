@@ -25,7 +25,7 @@ from agent_practice_docs.doc_retire import (
 )
 from agent_practice_docs.index.backend import SqliteFtsBackend
 from agent_practice_docs.index.indexer import build_index
-from agent_practice_docs.search import build_doc_payload
+from agent_practice_docs.retrieval.search import build_doc_payload
 from tests.conftest import git_run, make_git_repo
 
 

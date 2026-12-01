@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_practice_docs.memory_config import (
+from agent_practice_docs.memory.config import (
     MemoryConfigError,
     MemoryProfileRequiredError,
     default_memory_config_path,

@@ -24,8 +24,10 @@ from agent_practice_docs.cli import app
 from agent_practice_docs.core.config import load_config
 from agent_practice_docs.core.discover import discover_docs
 from agent_practice_docs.core.type_defs import JsonObject, JsonValue, is_json_object, is_json_value
-from agent_practice_docs.memory_config import load_memory_config, select_memory_profile
-from agent_practice_docs.memory_identity import memory_entry_id, resolve_memory_repo_identity
+from agent_practice_docs.memory.config import load_memory_config, select_memory_profile
+from agent_practice_docs.memory.identity import memory_entry_id, resolve_memory_repo_identity
+from agent_practice_docs.memory.state import MemoryStateBusyError, open_memory_connection
+from agent_practice_docs.memory.store import MemoryIndex, MemoryModelIdentity
 from agent_practice_docs.memory_promotion import (
     MemoryPromotionError,
     MemoryPromotionRecoveryRequiredError,
@@ -36,8 +38,6 @@ from agent_practice_docs.memory_promotion import (
     promotion_request_from_json,
     render_promotion_output,
 )
-from agent_practice_docs.memory_state import MemoryStateBusyError, open_memory_connection
-from agent_practice_docs.memory_store import MemoryIndex, MemoryModelIdentity
 from agent_practice_docs.server import build_server
 from tests.conftest import make_git_repo
 

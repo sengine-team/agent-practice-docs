@@ -148,7 +148,7 @@ def test_search_docs_filters_apply_on_hybrid_results(tmp_path: Path) -> None:
         pytest.skip("semantic extra not installed")
 
     from agent_practice_docs.index.indexer import build_index
-    from agent_practice_docs.search import search_docs
+    from agent_practice_docs.retrieval.search import search_docs
 
     _git(tmp_path, "init")
     d = tmp_path / "docs"

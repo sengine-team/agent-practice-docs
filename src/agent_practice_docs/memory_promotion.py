@@ -46,21 +46,21 @@ from agent_practice_docs.core.discover import discover_docs
 from agent_practice_docs.core.parse import parse_markdown
 from agent_practice_docs.core.type_defs import is_json_object
 from agent_practice_docs.index.indexer import build_index
-from agent_practice_docs.memory_retrieval import MemoryRetrieval, MemoryScopeRequest
-from agent_practice_docs.memory_sources import scan_memory_source
-from agent_practice_docs.memory_state import (
+from agent_practice_docs.memory.retrieval import MemoryRetrieval, MemoryScopeRequest
+from agent_practice_docs.memory.sources import scan_memory_source
+from agent_practice_docs.memory.state import (
     MemoryStatePaths,
     open_memory_connection,
     profile_write_lock,
 )
-from agent_practice_docs.memory_store import MemoryIndex
+from agent_practice_docs.memory.store import MemoryIndex
 from agent_practice_docs.scaffold_doc import render as render_scaffold
 
 if TYPE_CHECKING:
     from collections.abc import Generator, Mapping, Sequence
 
     from agent_practice_docs.index.indexer import Index
-    from agent_practice_docs.memory_retrieval import MemoryEntryView
+    from agent_practice_docs.memory.retrieval import MemoryEntryView
 
 PromotionKind = Literal["research", "spec"]
 PromotionStatus = Literal["draft", "active"]

@@ -9,10 +9,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 from urllib.parse import urlsplit
 
-from agent_practice_docs.memory_config import MemoryConfigError, load_memory_repo_config
+from agent_practice_docs.memory.config import MemoryConfigError, load_memory_repo_config
 
 if TYPE_CHECKING:
-    from agent_practice_docs.memory_config import MemoryRepoConfig
+    from agent_practice_docs.memory.config import MemoryRepoConfig
 
 
 class MemoryIdentityError(MemoryConfigError):

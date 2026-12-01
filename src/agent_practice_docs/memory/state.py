@@ -12,12 +12,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from agent_practice_docs.memory_config import MemoryConfigError, memory_profile_state_dir
+from agent_practice_docs.memory.config import MemoryConfigError, memory_profile_state_dir
 
 if TYPE_CHECKING:
     from collections.abc import Generator
 
-    from agent_practice_docs.memory_config import MemoryConfig, MemoryProfileConfig
+    from agent_practice_docs.memory.config import MemoryConfig, MemoryProfileConfig
 
 
 WRITE_LOCK_TIMEOUT_SECONDS = 5.0

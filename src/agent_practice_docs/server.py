@@ -58,7 +58,11 @@ from agent_practice_docs.index.md_state import (
 )
 from agent_practice_docs.index_health import build_index_health
 from agent_practice_docs.migrate import build_migration_plan
-from agent_practice_docs.search import build_doc_payload, build_search_rows, search_docs_with_report
+from agent_practice_docs.retrieval.search import (
+    build_doc_payload,
+    build_search_rows,
+    search_docs_with_report,
+)
 from agent_practice_docs.writing.check import CheckOptions
 from agent_practice_docs.writing.payload import (
     active_region_kinds,

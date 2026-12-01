@@ -13,8 +13,8 @@ from agent_practice_docs.index.vectors import (
     normalized_weighted_fusion,
     pack_vector,
 )
-from agent_practice_docs.memory_state import MemoryStateError, open_memory_connection, state_exists
-from agent_practice_docs.memory_store import (
+from agent_practice_docs.memory.state import MemoryStateError, open_memory_connection, state_exists
+from agent_practice_docs.memory.store import (
     DefaultMemoryEmbeddingTransport,
     MemoryEmbeddingTransport,
     MemoryIndex,

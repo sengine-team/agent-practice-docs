@@ -17,11 +17,11 @@ from typer.testing import CliRunner
 
 from agent_practice_docs.cli import app
 from agent_practice_docs.core.type_defs import is_json_object, is_json_value
-from agent_practice_docs.memory_config import load_memory_config, select_memory_profile
-from agent_practice_docs.memory_identity import resolve_memory_repo_identity
+from agent_practice_docs.memory.config import load_memory_config, select_memory_profile
+from agent_practice_docs.memory.identity import resolve_memory_repo_identity
+from agent_practice_docs.memory.state import open_memory_connection
+from agent_practice_docs.memory.store import MemoryIndex, MemoryModelIdentity
 from agent_practice_docs.memory_service import memory_service
-from agent_practice_docs.memory_state import open_memory_connection
-from agent_practice_docs.memory_store import MemoryIndex, MemoryModelIdentity
 from agent_practice_docs.server import build_server
 from tests.conftest import make_git_repo
 
@@ -128,10 +128,10 @@ def memory_surface(
         FakeMemoryEmbeddingTransport,
     )
     monkeypatch.setattr(
-        "agent_practice_docs.memory_retrieval.DefaultMemoryEmbeddingTransport",
+        "agent_practice_docs.memory.retrieval.DefaultMemoryEmbeddingTransport",
         FakeMemoryEmbeddingTransport,
     )
-    monkeypatch.setattr("agent_practice_docs.memory_retrieval._now_ns", _fixed_retrieval_now_ns)
+    monkeypatch.setattr("agent_practice_docs.memory.retrieval._now_ns", _fixed_retrieval_now_ns)
     try:
         yield MemorySurfaceFixture(repo, config, "alice", repo_id)
     finally:
@@ -448,9 +448,9 @@ def test_status_does_not_scan_sources_or_load_an_embedding_model(
     def forbidden(*args: object, **kwargs: object) -> object:
         raise AssertionError("status must not scan sources or load a model")
 
-    monkeypatch.setattr("agent_practice_docs.memory_store.scan_memory_sources", forbidden)
+    monkeypatch.setattr("agent_practice_docs.memory.store.scan_memory_sources", forbidden)
     monkeypatch.setattr(
-        "agent_practice_docs.memory_store.DefaultMemoryEmbeddingTransport", forbidden
+        "agent_practice_docs.memory.store.DefaultMemoryEmbeddingTransport", forbidden
     )
     result = memory_service(
         "status",

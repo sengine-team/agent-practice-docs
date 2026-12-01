@@ -6,17 +6,17 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, Required, TypedDict
 
-from agent_practice_docs.memory_config import load_memory_config, select_memory_profile
-from agent_practice_docs.memory_identity import (
+from agent_practice_docs.memory.config import load_memory_config, select_memory_profile
+from agent_practice_docs.memory.identity import (
     MemoryIdentityError,
     resolve_memory_repo_identity,
 )
-from agent_practice_docs.memory_retrieval import MemoryRetrieval, MemoryScopeRequest
-from agent_practice_docs.memory_store import DefaultMemoryEmbeddingTransport, MemoryIndex
-from agent_practice_docs.memory_wakeup import build_wakeup_packet
+from agent_practice_docs.memory.retrieval import MemoryRetrieval, MemoryScopeRequest
+from agent_practice_docs.memory.store import DefaultMemoryEmbeddingTransport, MemoryIndex
+from agent_practice_docs.memory.wakeup import build_wakeup_packet
 
 if TYPE_CHECKING:
-    from agent_practice_docs.memory_identity import MemoryRepoIdentity
+    from agent_practice_docs.memory.identity import MemoryRepoIdentity
 
 MemoryOperation = Literal[
     "status",

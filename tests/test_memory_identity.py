@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from agent_practice_docs.memory_config import MemoryRepoConfig
-from agent_practice_docs.memory_identity import (
+from agent_practice_docs.memory.config import MemoryRepoConfig
+from agent_practice_docs.memory.identity import (
     MemoryIdentityError,
     canonicalize_origin_remote,
     memory_entry_id,

@@ -796,7 +796,7 @@ def test_agent_practice_docs_status_returns_snapshot_while_search_holds_reposito
 
     import agent_practice_docs.server as server
     from agent_practice_docs.index.backend import RetrievalReport
-    from agent_practice_docs.search import SearchHit
+    from agent_practice_docs.retrieval.search import SearchHit
 
     repo = _repo(tmp_path)
     mcp = server.build_server(repo)

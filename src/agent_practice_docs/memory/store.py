@@ -11,9 +11,9 @@ from typing import TYPE_CHECKING, Protocol
 
 from agent_practice_docs.index.chunk import chunk_doc
 from agent_practice_docs.index.vectors import load_sqlite_vec, pack_vector
-from agent_practice_docs.memory_identity import memory_entry_id
-from agent_practice_docs.memory_sources import MemorySourceScan, scan_memory_sources
-from agent_practice_docs.memory_state import (
+from agent_practice_docs.memory.identity import memory_entry_id
+from agent_practice_docs.memory.sources import MemorySourceScan, scan_memory_sources
+from agent_practice_docs.memory.state import (
     memory_state_paths,
     open_memory_connection,
     profile_write_lock,
@@ -24,12 +24,12 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from agent_practice_docs.core.type_defs import JsonValue
-    from agent_practice_docs.memory_config import (
+    from agent_practice_docs.memory.config import (
         MemoryConfig,
         MemoryProfileConfig,
         MemorySourceConfig,
     )
-    from agent_practice_docs.memory_sources import MemorySourceDocument
+    from agent_practice_docs.memory.sources import MemorySourceDocument
 
 
 class MemoryIndexError(RuntimeError):
