@@ -7,7 +7,7 @@ Kind: plan
 Level: I1
 Supersedes: N/A
 Promotes to: docs/architecture/retrieval-semantic.md
-Disposition: Implements the machine semantic settings spec in this repository; the omarchy-main rollout is a later plan.
+Disposition: Splits the embedding daemon module, then implements the machine semantic settings spec in this repository; the omarchy-main rollout is a later plan.
 ---
 
 # Machine Semantic Settings
@@ -24,53 +24,85 @@ Disposition: Implements the machine semantic settings spec in this repository; t
 - **Level:** I1
 - **Last verified:** 2026-12-01
 - **Audience:** how-to
-- **Read when:** implementing the machine settings file, the machine socket, `config show`, or
-  the shared-mode fallback rules
+- **Read when:** splitting embed_daemon.py, implementing the machine settings file, the machine
+  socket, `config show`, or the shared-mode fallback rules
 - **Search terms:** semantic_settings, SemanticSettings, load_semantic_settings, config show,
-  machine socket, endpoint, start, unload_after, settings_report, AGENT_PRACTICE_DOCS_CONFIG
+  machine socket, endpoint, start, unload_after, settings_report, AGENT_PRACTICE_DOCS_CONFIG,
+  embed_daemon_files, embed_daemon_control, embed_client, daemon split
 - **Relates to:** [machine semantic settings spec](../specs/2026-12-01-machine-semantic-settings.md)
 - **Evidence:** `src/agent_practice_docs/embed.py`, `src/agent_practice_docs/embed_daemon.py`,
+  `src/agent_practice_docs/embed_client.py`, `src/agent_practice_docs/embed_provider.py`,
   `src/agent_practice_docs/cli.py`, `src/agent_practice_docs/server.py`, `tests/conftest.py`,
-  `tests/test_embed_daemon_multiprocess.py`
+  `tests/test_embed_daemon.py`, `tests/test_embed_daemon_multiprocess.py`
 
 ## Goal
 
-Ship a machine settings file that every client reads, one daemon socket per machine, and a
-`config show` command, so all clients on a machine share one loaded model unless the file says
-otherwise. Rolling it out on omarchy-main, and the remote endpoint, are out of scope.
+First split `embed_daemon.py`, which holds both the daemon and its clients in 2,505 lines, into
+a server module and the client-side modules, with no behavior change. Then ship a machine
+settings file that every client reads, one daemon socket per machine, and a `config show`
+command, so all clients on a machine share one loaded model unless the file says otherwise.
+Rolling it out on omarchy-main, and the remote endpoint, are out of scope.
 
 ## Architecture
 
+### The module split (Tasks 1–3)
+
+The owner asked on 2026-12-01 to do this refactor now rather than as a follow-up. Sizes
+measured with `ast` on 2026-12-01: server code 822 lines, shared on-disk code 286, request
+sending 272, find/start/stop/status control 774, module-level constants 78.
+
+| Module | Owns | Status |
+|---|---|---|
+| `embed_daemon.py` | The daemon process: `serve`, `main`, request handling, model loader, idle unload, heartbeat, writing status and semantic-error files, peer checks. `python -m agent_practice_docs.embed_daemon serve` stays. | existing, shrinks to the server |
+| `embed_daemon_files.py` | Names and files both sides share: default configuration, socket naming (`socket_path`, socket directory, socket identity, install identity, device policy), production identity and command, metadata read and write, status and semantic-error file paths and readers, runtime directory and private lock, stale socket removal. | new |
+| `embed_client.py` | Sending requests: frames, size-scaled deadlines, busy retry, document batching, `_request_once`, `request`, `request_document_embeddings`. | existing, grows |
+| `embed_daemon_control.py` | Finding, starting and controlling a daemon from a client: `ensure_daemon`, connect-only, `ensure_ready`, `probe_embedding`, `daemon_status`, `loader_status`, `stop_daemon`, `kill_daemon`, `reap_recorded_daemon_if_any`, PID and wait helpers. | new |
+
+Deletion test, as the refactor skill asks:
+
+- **`embed_daemon_files`:** deleting it would copy the metadata, status-file and socket-naming
+  rules into both the server and the control module, where they could drift. It earns its place.
+- **`embed_daemon_control`:** deleting it would put client lifecycle code back beside the server,
+  which is the coupling this split removes. CLI, MCP server and `embed` all call it. It earns
+  its place.
+
+Permitted edges after the split, as consumer → contract:
+
+- `embed_daemon` (server) → `embed_daemon_files`, `embed_provider`, `search_budget`. Never
+  `embed_daemon_control` or `embed_client`.
+- `embed_daemon_control` → `embed_daemon_files`, `embed_client`, `embed_provider`, `search_budget`.
+- `embed_client` → `embed_daemon_files` only for metadata reads, `search_budget`.
+- `embed`, `cli`, `server`, `scripts/benchmarks/*` → `embed_daemon_control` and `embed_client`
+  for what they call today. `cli` keeps importing `embed_daemon` only for `serve`.
+
+No adapter or re-export stays behind in `embed_daemon.py`. Every in-repo caller and test patch
+target moves in the task that moves its function. The one outside caller is the CPU owner
+container's entrypoint in shared-devtools, which imports `ensure_daemon` from the old module.
+The omarchy-main rollout plan changes it to `embed_daemon_control`.
+
+### Settings ownership (Tasks 4–9)
+
 A new module, `src/agent_practice_docs/semantic_settings.py`, owns every read of the semantic
 environment variables and the settings file. It resolves each setting to a value and a source.
-It imports only the standard library. `embed.py` and `embed_daemon.py` stop reading those
-variables and ask it instead. `cli.py` and `server.py` keep calling `embed` and `embed_daemon`
-as today.
+It imports only the standard library.
 
 ![Semantic settings ownership](../diagrams/machine-semantic-settings.svg)
 
 Source: [machine-semantic-settings.puml](../diagrams/machine-semantic-settings.puml).
 
-### Ownership and dependencies
-
 | Rule or state | Owner | Readers |
 |---|---|---|
-| Settings file lookup, parsing, validation, precedence, defaults | `semantic_settings` | `embed`, `embed_daemon` |
+| Settings file lookup, parsing, validation, precedence, defaults | `semantic_settings` | `embed`, `embed_daemon_files`, `embed_daemon_control`, `embed_daemon` |
 | Semantic mode, device policy, forced-daemon and in-process fallback decisions | `embed` | `server`, `cli`, `search`, `indexer` (unchanged callers) |
-| Socket path, connect-only role, model idle time, settings report | `embed_daemon` | `embed`, `cli` |
+| Socket path and explicit endpoint | `embed_daemon_files` | server, control |
+| Connect-only role, spawning, settings report | `embed_daemon_control` | `embed`, `cli` |
+| Model idle time inside the daemon | `embed_daemon` | none |
 
-Changed edges, as consumer → contract:
-
-- `embed` → `semantic_settings.load_semantic_settings()`
-- `embed_daemon` → `semantic_settings.load_semantic_settings()`
-- `cli` → `embed_daemon.settings_report()`
-- `cli`, `server` → `embed.semantic_search_configuration()` (existing; gains fields)
-
-`semantic_settings` imports no project module, so the edges add no cycle. The existing lazy
-import from `embed` to `embed_daemon` is unchanged.
+`semantic_settings` imports no project module, so these edges add no cycle.
 
 ### Consumer compatibility
 
+- Tasks 1–3 change no behavior. Public names keep their signatures in their new modules.
 - `semantic_search_configuration()` keeps every existing key and value vocabulary.
   `semantic_mode` still reports `auto`, `daemon`, `inproc` or `disabled`: file or default
   `shared` reports `auto`, `SEMANTIC_MODE=daemon` reports `daemon`, `lexical` reports
@@ -96,6 +128,8 @@ import from `embed` to `embed_daemon` is unchanged.
 
 ## Global Constraints
 
+- Tasks 1–3 move code without changing behavior. The daemon test files must pass with the same
+  pass, skip and fail counts recorded before Task 1.
 - Settings file lookup order, first existing file only, no merging: `AGENT_PRACTICE_DOCS_CONFIG`,
   then `${XDG_CONFIG_HOME:-~/.config}/agent-practice-docs/config.toml`, then
   `/etc/agent-practice-docs/config.toml`.
@@ -121,33 +155,37 @@ import from `embed` to `embed_daemon` is unchanged.
 ## Review Focus
 
 1. **A settings file that exists but cannot be read**, as a directory or without read
-   permission, errors with the path, not a silent fallback to defaults. Pinned in Task 1.
+   permission, errors with the path, not a silent fallback to defaults. Pinned in Task 4.
 2. **`AGENT_PRACTICE_DOCS_CONFIG` naming a missing file** errors, since the user asked for that
-   file. An empty value counts as unset. Pinned in Task 1.
+   file. An empty value counts as unset. Pinned in Task 4.
 3. **A relative `XDG_CONFIG_HOME`** is ignored, as the XDG spec requires, and `~/.config` is used.
-   Pinned in Task 1.
+   Pinned in Task 4.
 4. **A platform without daemon IPC**, such as macOS without `SO_PEERCRED`, in `shared` mode
    returns lexical results with a reason. Today it silently loads in-process, one copy per
-   process. Pinned in Task 2.
-5. **`endpoint = "https://…"` written early** is rejected with "remote endpoints are not
-   supported yet", not as an unknown value. Pinned in Task 1.
+   process. Pinned in Task 5.
+5. **A test that still patches a moved function on its old module** passes without testing
+   anything, because the patch no longer reaches the code. Pinned in Task 3 by a check that no
+   test patches a name `embed_daemon` no longer defines.
 
 ## Complexity budget
 
 | Item | Budget | Planned | Over by | Reason |
 |---|---|---|---|---|
-| New modules or packages | 1 | 1 | 0 | |
+| New modules or packages | 3 | 3 | 0 | |
 | New external services or daemons | 0 | 0 | 0 | |
 | New protocols or wire formats | 0 | 0 | 0 | |
 | New abstraction layers or wrappers around a framework | 0 | 0 | 0 | |
-| New lines, estimated | 900 | 850 | 0 | |
+| New lines, estimated | 950 | 910 | 0 | |
 
-The estimate is about 230 source lines in `semantic_settings.py`, a net 120 across `embed.py`,
-`embed_daemon.py` and `cli.py`, and about 500 test lines. The `agent_practice_docs` Sprawl
-module measured 18,843 lines against its 21,564-line budget on 2026-12-01, and `tests`
-measured 37,464 against 38,951. Both stay within budget.
+The three new modules are `semantic_settings.py`, `embed_daemon_files.py` and
+`embed_daemon_control.py`. The owner set the module budget at 3 by asking for the split in this
+plan. Moved lines are not new lines: Tasks 1–3 add about 60 lines of imports and module
+docstrings. The settings work adds about 230 source lines in `semantic_settings.py`, a net 120
+across the other modules, and about 500 test lines. The `agent_practice_docs` Sprawl module
+measured 18,843 lines against its 21,564-line budget on 2026-12-01, and `tests` measured
+37,464 against 38,951. Both stay within budget.
 
-The removals: `embed.py` and `embed_daemon.py` drop their direct reads of the variables in the
+The removals: `embed.py` and the daemon modules drop their direct reads of the variables in the
 precedence table and of `AGENT_PRACTICE_DOCS_SEMANTIC_FALLBACK`.
 
 ## Library search
@@ -159,8 +197,9 @@ not needed: the standard library tomllib parses TOML, and durations use three fi
 These need the owner's agreement, since they edit `agent-practice-sprawl.toml`. They are not part
 of any task.
 
-- Add `src/agent_practice_docs/semantic_settings.py` to the `agent_practice_docs` module's
-  `paths`. Without it the file counts in `unassigned`. No `budget_lines` change.
+- Add `src/agent_practice_docs/semantic_settings.py`, `embed_daemon_files.py` and
+  `embed_daemon_control.py` to the `agent_practice_docs` module's `paths`. Without them the
+  files count in `unassigned`. No `budget_lines` change.
 - Add `src/agent_practice_docs/lifecycle.py`, released in 0.14.1, to the same `paths` for the
   same reason.
 
@@ -170,7 +209,99 @@ lines against a 638-line budget.
 
 ---
 
-## Task 1 — Resolve semantic settings from variables, the file and defaults
+## Task 1 — Move the shared daemon files and names into embed_daemon_files
+
+**Files:**
+- created: `src/agent_practice_docs/embed_daemon_files.py`
+- modified: `src/agent_practice_docs/embed_daemon.py`, every module and test that refers to a
+  moved name (find them with `grep -rn 'embed_daemon\.<name>' src scripts tests`)
+
+**Interfaces:**
+- in: nothing from other tasks.
+- out: `embed_daemon_files` defines `_default_configuration`, `_socket_path_for_configuration`,
+  `socket_path`, `_socket_dir`, `_socket_identity`, `_socket_id_pinned`, `_install_identity`,
+  `_uid`, `_device_policy`, `_production_identity`, `_production_command`, `PROTOCOL_VERSION`,
+  `_metadata_path`, `_DaemonMetadata`, `_MetadataState`, `_lstat`, `_is_owned_by_current_user`,
+  `_prepare_runtime_dir`, `_open_private_lock`, `_open_metadata_fd`, `_write_metadata`,
+  `_read_metadata`, `_private_runtime_dir`, `_metadata_for_stale_cleanup`,
+  `_unlink_removable_metadata`, `_remove_stale_socket_or_raise`, `_status_file_path`,
+  `_semantic_error_path`, `read_semantic_error`, and the constants these use. Signatures are
+  unchanged.
+
+**Steps:**
+- [ ] Record the baseline: run `make test-single TEST='tests/test_embed_daemon.py tests/test_embed_daemon_cross_container.py tests/test_embed_daemon_multiprocess.py tests/test_embed.py tests/test_cli.py tests/test_server.py tests/test_daemon_runtime_trial.py'`
+  and write the pass, skip and fail counts in the task's commit message.
+- [ ] Move the names above. Update every caller and every `monkeypatch.setattr` target to the
+  new module. Leave no alias in `embed_daemon.py`.
+- [ ] Run the same command. Expected: identical counts.
+- [ ] Run `make lint-check format-check typecheck`. Expected: clean.
+- [ ] Commit: `Move shared daemon files and names into embed_daemon_files`.
+
+---
+
+## Task 2 — Move request sending into embed_client
+
+**Files:**
+- modified: `src/agent_practice_docs/embed_client.py`, `src/agent_practice_docs/embed_daemon.py`,
+  callers and tests that refer to a moved name
+
+**Interfaces:**
+- in: `embed_daemon_files` from Task 1.
+- out: `embed_client` defines `DaemonRequestTooLargeError`, `_RequestOutcome`, the request
+  deadline and timeout functions and constants, `_busy_retry_sleep_sec`, `_send_embed_frame`,
+  `_request_transport`, `_encode_request`, `_document_request_batches`, `_request_once`, and the
+  daemon-bound `request` and `request_document_embeddings`. Where a name already exists in
+  `embed_client` with a different signature, the daemon-bound function takes the name
+  `daemon_request` or `daemon_request_document_embeddings`, and callers move to it.
+
+**Steps:**
+- [ ] Move the names. Update callers and patch targets.
+- [ ] Run the Task 1 baseline command. Expected: identical counts.
+- [ ] Run `make lint-check format-check typecheck`. Expected: clean.
+- [ ] Commit: `Move daemon request sending into embed_client`.
+
+---
+
+## Task 3 — Move client lifecycle control into embed_daemon_control
+
+**Files:**
+- created: `src/agent_practice_docs/embed_daemon_control.py`
+- modified: `src/agent_practice_docs/embed_daemon.py`, `embed.py`, `cli.py`, `server.py`,
+  `scripts/benchmarks/daemon_runtime_trial.py`, `scripts/benchmarks/retrieval_diagnostic_capture.py`,
+  and the tests that refer to a moved name
+- created: `tests/test_embed_daemon_split.py`
+
+**Interfaces:**
+- in: Tasks 1 and 2.
+- out: `embed_daemon_control` defines `ensure_daemon`, `_connect_only`, `_connect_wait_sec`,
+  `_ensure_connect_only`, `probe_embedding`, `_unavailable_status`, `_poll_status_to_terminal`,
+  `ensure_ready`, `_warn_on_policy_mismatch`, `daemon_status`, `loader_status`, `stop_daemon`,
+  `kill_daemon`, `reap_recorded_daemon_if_any`, `_pid_is_alive`, `_reap_recorded_daemon`,
+  `_process_command`, `_recorded_daemon_is_alive`, `_metadata_binding_error`,
+  `_metadata_signal_binding_error`, `_remove_stale_metadata_or_raise`, `_can_connect`,
+  `_wait_for_socket`, `_wait_for_path_absent`, `_wait_for_pid_exit`, `_pid_has_exited`,
+  `_pid_is_zombie`. `embed_daemon` keeps only the server.
+
+**Steps:**
+- [ ] Write `tests/test_embed_daemon_split.py`:
+  - `test_server_does_not_import_client_modules`: parse `embed_daemon.py` with `ast`; it imports
+    neither `embed_daemon_control` nor `embed_client`.
+  - `test_no_test_patches_missing_daemon_names`: parse every file under `tests/`; each
+    `monkeypatch.setattr(embed_daemon, "<name>", ...)` and each `embed_daemon.<name>` attribute
+    access names something `embed_daemon` defines.
+  - `test_module_entry_point_still_serves`: `python -m agent_practice_docs.embed_daemon --help`
+    exits 0 and mentions `serve`.
+- [ ] Run `make test-single TEST='tests/test_embed_daemon_split.py'`. Expected: fail.
+- [ ] Move the names. Update callers and patch targets.
+- [ ] Run `tests/test_embed_daemon_split.py` and the Task 1 baseline command. Expected: the new
+  tests pass, and the baseline counts are identical.
+- [ ] Run `wc -l` on the four modules. Expected: none above 900 lines.
+- [ ] Run `make lint-check format-check typecheck`. Expected: clean.
+- [ ] Commit: `Move client lifecycle control into embed_daemon_control`.
+
+---
+
+## Task 4 — Resolve semantic settings from variables, the file and defaults
 
 **Files:**
 - created: `src/agent_practice_docs/semantic_settings.py`
@@ -217,7 +348,7 @@ lines against a 638-line budget.
     `remote endpoints are not supported yet`.
   - `test_unix_endpoint_must_be_absolute`.
   - `test_durations`: `"90s" → 90.0`, `"15m" → 900.0`, `"2h" → 7200.0`, `"never" → 0.0`,
-    `"15" ` raises.
+    `"15"` raises.
   - One test per precedence row, asserting value, `source == "environment"` and `variable`:
     `DISABLE_SEMANTIC=1 → lexical`; `SEMANTIC_MODE=daemon → shared` with `daemon_forced`;
     `SEMANTIC_MODE=auto → shared`; `SEMANTIC_MODE=disabled → lexical`;
@@ -233,7 +364,7 @@ lines against a 638-line budget.
 
 ---
 
-## Task 2 — Decide semantic mode and device from the settings
+## Task 5 — Decide semantic mode and device from the settings
 
 **Files:**
 - modified: `src/agent_practice_docs/embed.py` (`_semantic_mode`, `device_policy`,
@@ -242,7 +373,7 @@ lines against a 638-line budget.
 - modified: `tests/test_embed.py`
 
 **Interfaces:**
-- in: `load_semantic_settings()`, `SemanticSettings` from Task 1.
+- in: `load_semantic_settings()`, `SemanticSettings` from Task 4.
 - out: `semantic_search_configuration()` returns the existing keys plus
   `semantic_settings_source: str | None` and `semantic_overrides: list[dict[str, str]]`.
   `_semantic_mode()` keeps its return type.
@@ -275,19 +406,21 @@ lines against a 638-line budget.
 
 ---
 
-## Task 3 — Use one socket per machine and honor endpoint and start
+## Task 6 — Use one socket per machine and honor endpoint and start
 
 **Files:**
-- modified: `src/agent_practice_docs/embed_daemon.py` (`_socket_dir`, `_socket_identity`,
-  `_socket_id_pinned`, `_connect_only`, `_device_policy`, `socket_path`, `ensure_daemon`)
+- modified: `src/agent_practice_docs/embed_daemon_files.py` (`_socket_dir`, `_socket_identity`,
+  `_socket_id_pinned`, `_device_policy`, `socket_path`)
+- modified: `src/agent_practice_docs/embed_daemon_control.py` (`_connect_only`, `ensure_daemon`)
 - modified: `tests/test_embed_daemon.py`
 
 **Interfaces:**
-- in: `load_semantic_settings()` from Task 1.
-- out: `socket_path()` keeps its signature. `_connect_only() -> bool` is true when `start` is
-  `never`, when the endpoint is explicit, or when the semantic extra is missing. Add
-  `semantic_extra_installed() -> bool`, which checks `importlib.util.find_spec` for `torch` and
-  `sentence_transformers` without importing them.
+- in: `load_semantic_settings()` from Task 4.
+- out: `socket_path()` keeps its signature and returns the explicit endpoint when one is in
+  effect. `embed_daemon_control._connect_only() -> bool` is true when `start` is `never`, when
+  the endpoint is explicit, or when the semantic extra is missing. Add
+  `embed_daemon_control.semantic_extra_installed() -> bool`, which checks
+  `importlib.util.find_spec` for `torch` and `sentence_transformers` without importing them.
 
 **Steps:**
 - [ ] Write failing tests in `tests/test_embed_daemon.py`:
@@ -313,15 +446,16 @@ lines against a 638-line budget.
 
 ---
 
-## Task 4 — Apply unload_after inside the daemon and report it
+## Task 7 — Apply unload_after inside the daemon and report it
 
 **Files:**
 - modified: `src/agent_practice_docs/embed_daemon.py` (`_model_idle_sec`, `_idle_ttl_sec`,
-  `_build_status_snapshot`, `_warn_on_policy_mismatch`)
+  `_build_status_snapshot`)
+- modified: `src/agent_practice_docs/embed_daemon_control.py` (`_warn_on_policy_mismatch`)
 - modified: `tests/test_embed_daemon.py`
 
 **Interfaces:**
-- in: `load_semantic_settings()` from Task 1.
+- in: `load_semantic_settings()` from Task 4.
 - out: the daemon status snapshot gains `model_idle_sec: float`. `_idle_ttl_sec()` returns
   `inf` by default when a settings file is in effect; an explicit
   `AGENT_PRACTICE_DOCS_EMBED_IDLE_TTL_SEC` still wins.
@@ -342,17 +476,17 @@ lines against a 638-line budget.
 
 ---
 
-## Task 5 — Show effective settings with config show and status
+## Task 8 — Show effective settings with config show and status
 
 **Files:**
-- modified: `src/agent_practice_docs/embed_daemon.py` (add `settings_report`)
+- modified: `src/agent_practice_docs/embed_daemon_control.py` (add `settings_report`)
 - modified: `src/agent_practice_docs/cli.py` (add `config_app` with `show`)
 - modified: `tests/test_cli.py`, `tests/test_server.py`
 
 **Interfaces:**
-- in: Tasks 1–4.
-- out: `embed_daemon.settings_report() -> JsonObject` with `file`, `settings` (each key's
-  `value`, `source`, `variable`), `socket`, `reachable`, `daemon_model_idle_sec`,
+- in: Tasks 4–7.
+- out: `embed_daemon_control.settings_report() -> JsonObject` with `file`, `settings` (each
+  key's `value`, `source`, `variable`), `socket`, `reachable`, `daemon_model_idle_sec`,
   `other_daemons` (sockets in the same directory that answer `status`), and `warnings`
   (`inproc` copies per client, unload mismatch, overrides). It only reads. CLI:
   `agent-practice-docs config show [--json]`, exit 0, or exit 1 with the `SettingsError`
@@ -378,13 +512,13 @@ lines against a 638-line budget.
 
 ---
 
-## Task 6 — Prove two installs share one model
+## Task 9 — Prove two installs share one model
 
 **Files:**
 - modified: `tests/test_embed_daemon_multiprocess.py`
 
 **Interfaces:**
-- in: Tasks 1–3, and the fake model in that file that records each load.
+- in: Tasks 4–6, and the fake model in that file that records each load.
 
 **Steps:**
 - [ ] Write `test_two_installs_share_one_model`: two client processes with different
@@ -392,19 +526,19 @@ lines against a 638-line budget.
   `mode = "shared"` each embed a query. Assert both succeed, both report the same socket, and
   the fake model recorded exactly one load.
 - [ ] Run `make test-single TEST='tests/test_embed_daemon_multiprocess.py::test_two_installs_share_one_model'`.
-  Expected: pass. Run on the commit before Task 3, the same test records two loads, which is
+  Expected: pass. Run on the commit before Task 6, the same test records two loads, which is
   the bug this plan fixes.
 - [ ] Commit: `Prove two installs share one model`.
 
 ---
 
-## Task 7 — Document the settings and verify the whole change
+## Task 10 — Document the settings and the split, and verify the whole change
 
 **Files:**
 - modified: `docs/user-manual.md` (new section on the settings file, `config show` and the
   three modes, with the precedence table)
 - modified: `docs/architecture/retrieval-semantic.md` (the single-daemon bullet: settings owner,
-  machine socket, explicit endpoint rule)
+  machine socket, explicit endpoint rule, and the four daemon modules)
 - modified: `README.md` (one line pointing to the manual section)
 - referenced: `docs/diagrams/machine-semantic-settings.puml` and `.svg`
 
@@ -417,7 +551,8 @@ lines against a 638-line budget.
 - [ ] On the clean tree, run `make ci`. Expected: exit 0, all tests pass. This is the required
   gate.
 - [ ] Run `agent-practice-sprawl check --no-update --strict`. Advisory, observe mode. Expected:
-  no new findings in `agent_practice_docs` beyond the existing rename edges. Report the result.
+  no `large-file` warning for the four daemon modules and no new findings beyond the existing
+  rename edges and the unassigned new files. Report the result.
 - [ ] Run `agent-practice-sprawl plan-lint`. Expected: no findings for this plan.
 
 ## Verification handoff
@@ -425,6 +560,7 @@ lines against a 638-line budget.
 | Check | Command | Directory | Status | Expected |
 |---|---|---|---|---|
 | Full gate | `make ci` | repo root, clean tree | required | exit 0 |
+| Behavior preserved by the split | Task 1 baseline command | repo root | required, Tasks 1–3 | identical counts |
 | Focused tests | `make test-single TEST=...`, `make test-k K=...` | repo root | per task | pass |
 | Lint, format, types | `make lint-check format-check typecheck` | repo root | per task | clean |
 | Documentation | `agent-practice-docs check --strict` | repo root | required | no new findings |
