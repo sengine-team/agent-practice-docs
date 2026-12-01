@@ -301,6 +301,15 @@ lines against a 638-line budget.
 - [ ] Move the names. Update callers and patch targets.
 - [ ] Run `tests/test_embed_daemon_split.py` and the Task 1 baseline command. Expected: the new
   tests pass, and the baseline counts are identical.
+- [ ] Make cross-module names public. Every name that one of the four daemon modules, `embed`,
+  `cli`, `server` or a script imports from another of the four daemon modules drops its leading
+  underscore. Rename callers and test patch targets with it. Then remove the file-level
+  `# pyright: reportPrivateUsage=false` from `embed_daemon.py` and
+  `# pyright: reportUnusedFunction=false` from `embed_daemon_files.py` that Task 1 added, and
+  any similar file-level pragma Tasks 2 and 3 added to these modules. Tests may keep reaching
+  underscore names that stay private.
+- [ ] Run `grep -n '^# pyright:' src/agent_practice_docs/embed_daemon*.py src/agent_practice_docs/embed_client.py`.
+  Expected: no output.
 - [ ] Run `wc -l` on the four modules. Expected: none above 900 lines.
 - [ ] Run `make lint-check format-check typecheck`. Expected: clean.
 - [ ] Commit: `Move client lifecycle control into embed_daemon_control`.
