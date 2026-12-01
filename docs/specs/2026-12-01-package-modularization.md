@@ -1,5 +1,5 @@
 ---
-Status: draft
+Status: active
 Owner: NW
 Created: 2026-12-01
 Last verified: 2026-12-01
@@ -15,7 +15,7 @@ Disposition: Moves the flat agent_practice_docs package into layered subpackages
 ## Agent Index
 
 - **Kind:** spec
-- **Status:** draft
+- **Status:** active
 - **Level:** C1
 - **Last verified:** 2026-12-01
 - **Audience:** reference
@@ -225,7 +225,6 @@ table above lists.
 
 ## Resolution
 
-_Draft._ When accepted: set frontmatter + Agent Index `Status: active`, record
-the approving session or PR here, and update any governing intent-map pointer.
-Acceptance is a review outcome recorded here, not a lifecycle status.
-When superseded: route through `doc-retirer` to choose and apply the lifecycle change.
+Accepted on 2026-12-01 by the owner in a Claude Code session in agent-practice-docs, after the builder check's corrections (vector helpers to `index`, promotion and the memory service to `workflows`, `__version__` to `core`).
+
+[Package Modularization](../plans/2026-12-01-package-modularization.md)
