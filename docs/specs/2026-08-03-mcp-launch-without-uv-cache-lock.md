@@ -75,7 +75,7 @@ four hold the lock:
 | local | `uv run --project … --extra semantic agentic-docs-mcp` | Yes |
 | client | `uvx --python 3.13 --find-links … --from agentic_docs-mcp agentic-docs-mcp` | Yes |
 | repo | `uvx --python 3.13 --from agentic_docs-mcp[semantic] @ git+…@<ref>` | Yes |
-| bridge | `/home/user/.local/bin/agent-practice-docs-host-bridge mcp` | No |
+| bridge | `/home/user/.local/bin/agentic-docs-host-bridge mcp` | No |
 
 ## Goals
 
@@ -107,9 +107,9 @@ devcontainer on 2026-08-04: `~/.local/bin/agentic-docs-mcp` is a symlink to a sc
 `#!/home/local-contributor/.local/share/uv/tools/agentic-docs-mcp/bin/python`, and running it produced a bare
 Python process with no uv parent.
 
-The tool bin directory is environment-dependent, so never hardcode it. `/opt/agent-practice-docs/bin`, which
+The tool bin directory is environment-dependent, so never hardcode it. `/opt/agentic-docs/bin`, which
 an earlier draft cited as the client-mode path, belongs to the host-bridge Docker image — it comes
-from `UV_TOOL_BIN_DIR` set in `shared-devtools/shell/agent-practice-docs/install-host-client-image.sh`. A
+from `UV_TOOL_BIN_DIR` set in `shared-devtools/shell/agentic-docs/install-host-client-image.sh`. A
 client devcontainer uses `~/.local/bin`. `uv tool dir --bin` answers the question wherever it is
 asked.
 
@@ -119,7 +119,7 @@ mode, and with `--editable ".[semantic]"` in the local path. The host bridge wra
 image's installed `agentic-docs-mcp` directly, with no uvx involved.
 
 Neither `install.sh` path pins the interpreter today. This spec adds that pin. The fleet's own
-client install, `shared-devtools/shell/agent-practice-docs/install-agent-practice-docs.sh`, already pins `3.13.14` —
+client install, `shared-devtools/shell/agentic-docs/install-agentic-docs.sh`, already pins `3.13.14` —
 finer than the `3.13` floor here, and unaffected.
 
 ### Client mode
@@ -146,7 +146,7 @@ it cannot be assumed to inherit a usable `PATH` either.
 
 The builder cannot currently produce that path, because it has no parameter for the tool bin
 directory. Add one that mirrors the existing wheel directory parameter: a `--tool-bin-dir` flag
-with a `AGENT_PRACTICE_DOCS_TOOL_BIN_DIR` environment override, threaded through the call chain `main` →
+with a `AGENTIC_DOCS_TOOL_BIN_DIR` environment override, threaded through the call chain `main` →
 `build_plugin` → `_mcp_config`. (An earlier draft named a `_build` function; there is none.) The
 wheel directory already works exactly this way, so the new parameter follows a shape the file
 establishes.
@@ -156,8 +156,8 @@ establishes.
 the install trigger". The equivalent local-mode flag is `--local-bin-dir`, defaulting to the
 project venv and honoring `UV_PROJECT_ENVIRONMENT`.
 
-Keep the client-mode `env` block exactly as it is: five `AGENT_PRACTICE_DOCS_EMBED_*` entries plus
-`AGENT_PRACTICE_DOCS_SEMANTIC_MODE`, six in all. (An earlier draft counted six `AGENT_PRACTICE_DOCS_EMBED_*` keys.) They
+Keep the client-mode `env` block exactly as it is: five `AGENTIC_DOCS_EMBED_*` entries plus
+`AGENTIC_DOCS_SEMANTIC_MODE`, six in all. (An earlier draft counted six `AGENTIC_DOCS_EMBED_*` keys.) They
 are what puts the client in connect-only mode against the shared daemon.
 
 ### Local mode
@@ -178,8 +178,8 @@ Each changed mode needs a defined moment at which the install runs. Without one,
 points at an entry point that may not exist.
 
 **The ordering this requires already holds, and no shared-devtools change ships.** On the fleet,
-`shell/setup-plugins.sh` first runs `shell/agent-practice-docs/install-agent-practice-docs.sh`, whose `uv tool install
---python "$AGENT_PRACTICE_DOCS_PYTHON" --force --find-links "$AGENT_PRACTICE_DOCS_WHEEL_DIR"
+`shell/setup-plugins.sh` first runs `shell/agentic-docs/install-agentic-docs.sh`, whose `uv tool install
+--python "$AGENTIC_DOCS_PYTHON" --force --find-links "$AGENTIC_DOCS_WHEEL_DIR"
 "agentic-docs-mcp==${AGENTIC_DOCS_VERSION}"` installs the server after verifying the wheel's SHA-256. Only
 then does it run `./install.sh client --host both --skip-cli`, which builds the manifest. Install
 already precedes manifest build.
@@ -191,8 +191,8 @@ For local mode the trigger is any `uv run` or `uv sync` in the checkout, which t
 group already covers.
 
 **The two repos cannot ship together, which is why the builder resolves the directory itself.**
-shared-devtools builds agent-practice-docs from a commit-pinned source cache (`AGENT_PRACTICE_DOCS_COMMIT` in
-`shell/agent-practice-docs/agent-practice-docs-pins.sh`). A new builder flag is unusable there until an agent-practice-docs release
+shared-devtools builds agentic-docs from a commit-pinned source cache (`AGENTIC_DOCS_COMMIT` in
+`shell/agentic-docs/agentic-docs-pins.sh`). A new builder flag is unusable there until an agentic-docs release
 lands *and* the pin bumps. Had `--tool-bin-dir` been mandatory, shared-devtools passing it before
 the pin bump would run it against the old cached source and fail hard. With `uv tool dir --bin` as
 the default, the flag is an override and the ordering problem disappears. This is sound because
@@ -204,7 +204,7 @@ Keep `UVX_PYTHON = "3.13"` — repo mode still passes it to uvx — and pass the
 `--python` on `install.sh`'s client `uv tool install`, bound by a test so the two cannot drift.
 Note the scope: `setup-plugins.sh` passes `--skip-cli`, so `install.sh`'s `install_cli` never runs
 on the fleet. This pin covers a standalone `./install.sh client`; the fleet's pin comes from
-`install-agent-practice-docs.sh`. The constraint that
+`install-agentic-docs.sh`. The constraint that
 motivated it still applies. An isolated environment picks its own interpreter, and a stray
 managed interpreter older than 3.13 fails to resolve the wheel. That failure surfaces to the
 client as a generic startup error, which is hard to diagnose.

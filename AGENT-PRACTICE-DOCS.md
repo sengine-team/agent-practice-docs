@@ -6,7 +6,7 @@ last_verified: 2026-11-30
 
 # AGENT-PRACTICE-DOCS.md
 
-Historical reports preserve the names and commands used at the time. For original transcripts, benchmark inputs and recorded checksums, see the [pre-migration repository snapshot](https://github.com/sengine-team/agent-practice-docs/tree/5115f3655f1967ff794d5ec4bcf763517746a8ed).
+Historical receipts preserve the identifiers and commands they recorded. The surrounding prose uses current project names. For original transcripts, benchmark inputs and recorded checksums, see the [pre-migration repository snapshot](https://github.com/sengine-team/agent-practice-docs/tree/5115f3655f1967ff794d5ec4bcf763517746a8ed).
 
 ## Agent Index
 - **Kind:** process

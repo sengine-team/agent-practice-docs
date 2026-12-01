@@ -1,5 +1,5 @@
 ---
-Status: active
+Status: superseded
 Owner: agent-practice-docs
 Created: 2026-11-30
 Last verified: 2026-11-30
@@ -12,11 +12,11 @@ Level: I1
 ## Agent Index
 
 - **Kind:** runbook
-- **Status:** active
+- **Status:** superseded
 - **Level:** I1
 - **Last verified:** 2026-11-30
 - **Audience:** how-to
-- **Read when:** moving a Docgraph checkout to Agentic Docs or adopting Agentic Docs in a repository with existing documentation.
+- **Read when:** checking evidence from the earlier Docgraph migration.
 - **Search terms:** local repository migration, Docgraph rename, context-init, index rebuild, strict check, rollback
 - **Relates to:** [Agent Practice Docs user manual](../user-manual.md)
 
