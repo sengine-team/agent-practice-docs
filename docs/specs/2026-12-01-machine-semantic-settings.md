@@ -1,5 +1,5 @@
 ---
-Status: draft
+Status: active
 Owner: NW
 Created: 2026-12-01
 Last verified: 2026-12-01
@@ -15,7 +15,7 @@ Disposition: One machine settings file decides how semantic search runs, and eve
 ## Agent Index
 
 - **Kind:** spec
-- **Status:** draft
+- **Status:** active
 - **Level:** C1
 - **Last verified:** 2026-12-01
 - **Audience:** reference
@@ -336,7 +336,6 @@ shape does not change:
 
 ## Resolution
 
-_Draft._ When accepted: set frontmatter + Agent Index `Status: active`, record
-the approving session or PR here, and update any governing intent-map pointer.
-Acceptance is a review outcome recorded here, not a lifecycle status.
-When superseded: route through `doc-retirer` to choose and apply the lifecycle change.
+Accepted on 2026-12-01 by the owner in a Claude Code session in agent-practice-docs, with approach A and the builder's calls recorded above. The omarchy-main rollout is a separate plan after the release that ships this feature.
+
+[Machine Semantic Settings](../plans/2026-12-01-machine-semantic-settings.md)

@@ -1,0 +1,41 @@
+@startuml machine-semantic-settings
+' Proposal from docs/specs/2026-12-01-machine-semantic-settings.md and
+' docs/plans/2026-12-01-machine-semantic-settings.md.
+' Current readers traced on 2026-12-01: embed.py reads AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC,
+' _SEMANTIC_MODE, _SEMANTIC_FALLBACK, _EMBED_DEVICE; embed_daemon.py reads _EMBED_SOCKET_DIR,
+' _EMBED_SOCKET_ID, _EMBED_CONNECT_ONLY, _EMBED_MODEL_IDLE_SEC, _EMBED_IDLE_TTL_SEC.
+title Proposal: one owner resolves semantic settings
+
+skinparam componentStyle rectangle
+skinparam shadowing false
+skinparam defaultFontName sans-serif
+
+rectangle "Inputs, highest precedence first" as inputs {
+  card "AGENT_PRACTICE_DOCS_* variables" as env
+  card "Settings file\n$AGENT_PRACTICE_DOCS_CONFIG, else\n~~/.config/agent-practice-docs/config.toml, else\n/etc/agent-practice-docs/config.toml" as file
+  card "Built-in defaults\nmode=shared, device=auto,\nendpoint=auto, start=auto,\nunload_after=15m" as defaults
+}
+
+component "semantic_settings.py\n(new, stdlib only)\nload_semantic_settings()\n-> SemanticSettings\nvalue + source per key" as settings
+
+component "embed.py\nmode, device, fallback,\nsemantic_search_configuration()" as embed
+component "embed_daemon.py\nsocket path, connect-only,\nmodel idle, settings_report()" as daemon
+component "cli.py\nconfig show, status" as cli
+component "server.py\nMCP status" as server
+
+env --> settings
+file --> settings
+defaults --> settings
+
+settings --> embed : SemanticSettings
+settings --> daemon : SemanticSettings
+cli --> daemon : settings_report()
+cli --> embed : semantic_search_configuration()
+server --> embed : semantic_search_configuration()
+embed ..> daemon : existing lazy import
+
+note bottom of settings
+  Owns every read of the semantic variables
+  and the file. Imports no other project module.
+end note
+@enduml
