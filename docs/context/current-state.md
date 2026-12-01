@@ -22,6 +22,12 @@ Level: I1
 
 ## What matters now
 
+### November roadmap audit awaiting review, 2026-12-01
+
+A [roadmap audit from 2026-11-28](../plans/2026-11-28-roadmap.md) was written in the old
+checkout before the rename and never committed. It is kept as a draft for review. Check each
+item against the current code before acting on it.
+
 ### Agent Practice Docs source migration, 2026-11-30
 
 The checkout uses `agent-practice-docs` for the CLI and MCP server, `agent_practice_docs` for
