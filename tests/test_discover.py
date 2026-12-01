@@ -6,8 +6,8 @@ from typing import TYPE_CHECKING, cast, override
 
 import pytest
 
-from agent_practice_docs.config import Config
-from agent_practice_docs.discover import DEFAULT_EXCLUDES, HARD_EXCLUDE_GLOBS, discover_docs
+from agent_practice_docs.core.config import Config
+from agent_practice_docs.core.discover import DEFAULT_EXCLUDES, HARD_EXCLUDE_GLOBS, discover_docs
 from agent_practice_docs.indexer import build_index, current_mtimes
 from tests.conftest import git_run as _git
 from tests.conftest import json_list, json_object, make_git_repo
@@ -163,7 +163,7 @@ def test_discover_respects_agent_practice_docs_ignore_marker(tmp_path: Path) -> 
 
 
 def test_classify_doc_candidate_does_not_read_missing_included_file(tmp_path: Path) -> None:
-    from agent_practice_docs.discover import classify_doc_candidate
+    from agent_practice_docs.core.discover import classify_doc_candidate
 
     rel = Path("docs/missing.md")
     result = classify_doc_candidate(
@@ -182,7 +182,7 @@ def test_classify_doc_candidate_does_not_read_missing_included_file(tmp_path: Pa
 
 
 def test_classify_doc_candidate_excludes_missing_archived_file(tmp_path: Path) -> None:
-    from agent_practice_docs.discover import classify_doc_candidate
+    from agent_practice_docs.core.discover import classify_doc_candidate
 
     result = classify_doc_candidate(
         tmp_path,

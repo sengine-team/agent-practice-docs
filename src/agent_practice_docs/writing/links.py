@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from urllib.parse import unquote, urlsplit
 
-from agent_practice_docs.type_defs import is_list, is_object, records
+from agent_practice_docs.core.type_defs import is_list, is_object, records
 from agent_practice_docs.writing.inbound import destinations, heading_slugs
 from agent_practice_docs.writing.scope import inline_links
 

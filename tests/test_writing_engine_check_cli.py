@@ -12,8 +12,8 @@ from mcp.server.fastmcp.exceptions import ToolError
 from typer.testing import CliRunner
 
 from agent_practice_docs.cli import app
+from agent_practice_docs.core.type_defs import JsonObject, is_object, records
 from agent_practice_docs.server import build_server
-from agent_practice_docs.type_defs import JsonObject, is_object, records
 from agent_practice_docs.writing.payload import RULE_NAMES
 from tests.conftest import json_object, make_git_repo
 

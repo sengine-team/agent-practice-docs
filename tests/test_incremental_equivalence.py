@@ -47,7 +47,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from agent_practice_docs.checks import list_issues
-from agent_practice_docs.config import Config
+from agent_practice_docs.core.config import Config
 from agent_practice_docs.indexer import build_index
 from tests.conftest import git_run, make_git_repo
 
@@ -496,9 +496,9 @@ def test_warm_equals_full(
         pass  # edit is purely the Config change (cfg_warm != cfg_cold)
 
     elif shape == "version_bump":
-        import agent_practice_docs
+        from agent_practice_docs.core import version
 
-        monkeypatch.setattr(agent_practice_docs, "__version__", "99.0.0")
+        monkeypatch.setattr(version, "__version__", "99.0.0")
 
     elif shape == "git_head_change_byte_identical_file":
         # Add an unrelated file and commit; docs/a.md is NOT touched

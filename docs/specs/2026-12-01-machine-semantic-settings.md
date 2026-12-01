@@ -26,7 +26,7 @@ Disposition: One machine settings file decides how semantic search runs, and eve
   inproc, endpoint, remote embedding, Legion GPU, https, token
 - **Relates to:** [retrieval and semantic stack](../architecture/retrieval-semantic.md)
 - **Evidence:** `src/agent_practice_docs/embed.py`, `src/agent_practice_docs/embed_daemon.py`,
-  `src/agent_practice_docs/config.py`
+  `src/agent_practice_docs/core/config.py`
 
 ## Problem
 

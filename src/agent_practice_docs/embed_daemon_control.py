@@ -17,7 +17,8 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
-from agent_practice_docs import embed_client, embed_daemon_files, search_budget
+from agent_practice_docs import embed_client, embed_daemon_files
+from agent_practice_docs.core import search_budget
 from agent_practice_docs.embed_client import DaemonBusyError, DaemonUnavailableError
 from agent_practice_docs.embed_daemon_files import JsonObject
 from agent_practice_docs.semantic_settings import (

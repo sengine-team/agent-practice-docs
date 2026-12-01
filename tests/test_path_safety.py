@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_practice_docs.path_safety import (
+from agent_practice_docs.core.path_safety import (
     PathSafetyError,
     ensure_agent_practice_docs_dir,
     validate_destination_path,

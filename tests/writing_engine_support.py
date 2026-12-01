@@ -8,7 +8,7 @@ from hashlib import sha256
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from agent_practice_docs.type_defs import is_object, records
+from agent_practice_docs.core.type_defs import is_object, records
 from agent_practice_docs.writing.check import CheckOptions, load_contract, scan_document
 from agent_practice_docs.writing.git_links import GitLinks
 from agent_practice_docs.writing.inbound import link_source_paths

@@ -23,13 +23,13 @@ from agent_practice_docs.retrieval_core import load_sqlite_vec, pack_vector
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from agent_practice_docs.core.type_defs import JsonValue
     from agent_practice_docs.memory_config import (
         MemoryConfig,
         MemoryProfileConfig,
         MemorySourceConfig,
     )
     from agent_practice_docs.memory_sources import MemorySourceDocument
-    from agent_practice_docs.type_defs import JsonValue
 
 
 class MemoryIndexError(RuntimeError):

@@ -21,8 +21,8 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
+from agent_practice_docs.core.model import Node, Status
 from agent_practice_docs.hybrid import HybridBackend
-from agent_practice_docs.model import Node, Status
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -181,7 +181,7 @@ def test_hybrid_index_keeps_all_vectors_across_batched_daemon_requests(
     pytest.importorskip("sqlite_vec")
 
     from agent_practice_docs import embed, embed_daemon_files
-    from agent_practice_docs.config import Config
+    from agent_practice_docs.core.config import Config
     from agent_practice_docs.indexer import build_index
 
     socket_path = tmp_path / "embed.sock"
@@ -1473,7 +1473,7 @@ import json, sys, time
 from pathlib import Path
 from agent_practice_docs import embed
 from agent_practice_docs.hybrid import HybridBackend
-from agent_practice_docs.model import Node
+from agent_practice_docs.core.model import Node
 root = Path(sys.argv[1])
 embed.is_available = lambda **kwargs: True
 embed.model_revision = lambda: 'process-test-revision'

@@ -6,7 +6,7 @@ import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 
-from agent_practice_docs.type_defs import JsonObject
+from agent_practice_docs.core.type_defs import JsonObject
 
 
 @dataclass(frozen=True)

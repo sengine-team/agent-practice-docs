@@ -18,8 +18,8 @@ from yaml.tokens import AliasToken
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
 
+    from agent_practice_docs.core.type_defs import JsonValue
     from agent_practice_docs.memory_config import MemoryScope, MemorySourceConfig, MemorySourceKind
-    from agent_practice_docs.type_defs import JsonValue
 
 MAX_MEMORY_SOURCE_FILE_BYTES = 1024 * 1024
 MAX_MEMORY_SOURCE_SCAN_BYTES = 100 * 1024 * 1024

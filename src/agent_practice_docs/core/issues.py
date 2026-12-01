@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, cast
 
-from agent_practice_docs.type_defs import JsonObject
+from agent_practice_docs.core.type_defs import JsonObject
 
 IssueSeverity = Literal["error", "warning", "advisory"]
 

@@ -7,13 +7,13 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Literal
 
-from agent_practice_docs.discover import classify_doc_candidate
+from agent_practice_docs.core.discover import classify_doc_candidate
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from agent_practice_docs.config import Config
-    from agent_practice_docs.type_defs import JsonObject, JsonValue
+    from agent_practice_docs.core.config import Config
+    from agent_practice_docs.core.type_defs import JsonObject, JsonValue
 
 MarkdownStateSeverity = Literal["error", "warning", "advisory"]
 MarkdownStateMutation = Literal["git_index", "filesystem", "git_index_and_filesystem", "none"]

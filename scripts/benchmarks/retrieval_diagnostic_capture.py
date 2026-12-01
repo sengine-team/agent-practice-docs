@@ -21,8 +21,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable, TypedDict
 
 from agent_practice_docs import embed, embed_daemon_control
+from agent_practice_docs.core.type_defs import JsonObject, JsonValue, is_json_object
 from agent_practice_docs.retrieval_core import load_sqlite_vec, normalized_weighted_fusion
-from agent_practice_docs.type_defs import JsonObject, JsonValue, is_json_object
 from scripts.benchmarks import model_trials, retrieval_eval
 
 if TYPE_CHECKING:

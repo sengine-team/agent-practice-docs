@@ -12,7 +12,7 @@ from typing import cast
 import pytest
 
 from agent_practice_docs import semantic_settings
-from agent_practice_docs.type_defs import JsonObject, JsonValue, is_json_object, is_json_value
+from agent_practice_docs.core.type_defs import JsonObject, JsonValue, is_json_object, is_json_value
 
 
 @pytest.fixture(autouse=True)

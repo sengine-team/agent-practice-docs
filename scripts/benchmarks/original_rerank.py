@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, Protocol, TypedDict, runtime_checkable
 
-from agent_practice_docs.type_defs import is_json_object, is_json_value
+from agent_practice_docs.core.type_defs import is_json_object, is_json_value
 from scripts.benchmarks import baseline_rerank, model_trials
 
 if TYPE_CHECKING:

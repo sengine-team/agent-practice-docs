@@ -21,13 +21,13 @@ from dataclasses import dataclass
 from importlib.resources import files
 from typing import TYPE_CHECKING
 
-from agent_practice_docs.parse import agent_index_span, metadata_span, parse_markdown
-from agent_practice_docs.slug import github_slug
+from agent_practice_docs.core.parse import agent_index_span, metadata_span, parse_markdown
+from agent_practice_docs.core.slug import github_slug
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from agent_practice_docs.config import Config
+    from agent_practice_docs.core.config import Config
     from agent_practice_docs.writing.inbound import LinkedHeading
 
 _DATA_PACKAGE = "agent_practice_docs.writing.data"

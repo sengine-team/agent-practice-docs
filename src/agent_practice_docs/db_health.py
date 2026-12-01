@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from agent_practice_docs import embed
-from agent_practice_docs.sqlite_budget import connect as budgeted_sqlite_connect
+from agent_practice_docs.core.sqlite_budget import connect as budgeted_sqlite_connect
 
 
 @dataclass(frozen=True)

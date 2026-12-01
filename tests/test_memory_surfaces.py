@@ -16,13 +16,13 @@ from mcp.types import TextContent
 from typer.testing import CliRunner
 
 from agent_practice_docs.cli import app
+from agent_practice_docs.core.type_defs import is_json_object, is_json_value
 from agent_practice_docs.memory_config import load_memory_config, select_memory_profile
 from agent_practice_docs.memory_identity import resolve_memory_repo_identity
 from agent_practice_docs.memory_service import memory_service
 from agent_practice_docs.memory_state import open_memory_connection
 from agent_practice_docs.memory_store import MemoryIndex, MemoryModelIdentity
 from agent_practice_docs.server import build_server
-from agent_practice_docs.type_defs import is_json_object, is_json_value
 from tests.conftest import make_git_repo
 
 if TYPE_CHECKING:
@@ -30,7 +30,7 @@ if TYPE_CHECKING:
 
     from typer.testing import Result
 
-    from agent_practice_docs.type_defs import JsonObject, JsonValue
+    from agent_practice_docs.core.type_defs import JsonObject, JsonValue
 
 
 runner = CliRunner()

@@ -1,8 +1,8 @@
 import json
 
+from agent_practice_docs.core.model import Edge, EdgeKind, Node
 from agent_practice_docs.export import to_dot, to_json, to_mermaid
 from agent_practice_docs.graph import Graph
-from agent_practice_docs.model import Edge, EdgeKind, Node
 
 
 def _g():

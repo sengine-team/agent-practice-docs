@@ -8,12 +8,12 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from agent_practice_docs.search_budget import (
+from agent_practice_docs.core.search_budget import (
     SearchBudget,
     SearchDeadlineExceeded,
     use_search_budget,
 )
-from agent_practice_docs.sqlite_budget import connect
+from agent_practice_docs.core.sqlite_budget import connect
 
 if TYPE_CHECKING:
     from pathlib import Path

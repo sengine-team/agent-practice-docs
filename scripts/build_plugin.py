@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 if TYPE_CHECKING:
-    from agent_practice_docs.type_defs import JsonObject
+    from agent_practice_docs.core.type_defs import JsonObject
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN_NAME = "agent-practice-docs"

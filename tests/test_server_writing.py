@@ -21,8 +21,8 @@ from typer.testing import CliRunner
 
 import agent_practice_docs.writing.payload as payload_module
 from agent_practice_docs.cli import app
+from agent_practice_docs.core.type_defs import JsonObject
 from agent_practice_docs.server import build_server
-from agent_practice_docs.type_defs import JsonObject
 from agent_practice_docs.writing.inbound import InboundUnavailableError
 from agent_practice_docs.writing.standard import standard_version
 from tests.conftest import json_object, json_string, make_git_repo

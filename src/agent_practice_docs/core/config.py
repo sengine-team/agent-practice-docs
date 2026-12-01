@@ -6,8 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from agent_practice_docs.issues import IssueSeverity
-from agent_practice_docs.type_defs import InferMap
+from agent_practice_docs.core.issues import IssueSeverity
+from agent_practice_docs.core.type_defs import InferMap
 
 SCHEMA_VERSION = 1
 

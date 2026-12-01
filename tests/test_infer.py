@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from agent_practice_docs.config import Config
+from agent_practice_docs.core.config import Config
 from agent_practice_docs.infer import infer_attrs
 
 

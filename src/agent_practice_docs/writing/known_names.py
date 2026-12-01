@@ -7,7 +7,7 @@ import re
 import tomllib
 from typing import TYPE_CHECKING
 
-from agent_practice_docs.type_defs import is_list, is_object
+from agent_practice_docs.core.type_defs import is_list, is_object
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator

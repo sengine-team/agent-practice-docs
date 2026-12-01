@@ -11,7 +11,8 @@ import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol, TypeIs
 
-from agent_practice_docs import embed_daemon_files, search_budget
+from agent_practice_docs import embed_daemon_files
+from agent_practice_docs.core import search_budget
 from agent_practice_docs.embed_daemon_files import JsonObject
 
 if TYPE_CHECKING:

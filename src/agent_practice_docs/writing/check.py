@@ -9,8 +9,8 @@ from hashlib import sha256
 from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
-from agent_practice_docs.config import Config, load_config
-from agent_practice_docs.type_defs import is_integer, is_list, is_object, records
+from agent_practice_docs.core.config import Config, load_config
+from agent_practice_docs.core.type_defs import is_integer, is_list, is_object, records
 from agent_practice_docs.writing.definitions import REFERENCE_RULES, group_references
 from agent_practice_docs.writing.git_links import (
     MISSING_GUIDANCE,

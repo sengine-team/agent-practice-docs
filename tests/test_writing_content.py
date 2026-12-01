@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from importlib.resources import files
 
-from agent_practice_docs.config import DEFAULT_INCLUDE, DEFAULT_ROOTS
+from agent_practice_docs.core.config import DEFAULT_INCLUDE, DEFAULT_ROOTS
 from agent_practice_docs.writing.standard import (
     load_avoided_words,
     load_communication_standard,

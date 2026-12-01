@@ -4,13 +4,13 @@ from pathlib import Path
 
 import pytest
 
+from agent_practice_docs.core.path_safety import PathSafetyError
 from agent_practice_docs.operation_txn import (
     InverseOperation,
     OperationTransactionManifest,
     capture_manifest_operation,
     file_sha256,
 )
-from agent_practice_docs.path_safety import PathSafetyError
 from tests.conftest import json_list, json_object, json_string
 
 

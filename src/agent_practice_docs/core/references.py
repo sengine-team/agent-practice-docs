@@ -17,14 +17,14 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from agent_practice_docs.discover import (
+from agent_practice_docs.core.discover import (
     _excluded,  # type: ignore[reportPrivateUsage]
     _git_listed,  # type: ignore[reportPrivateUsage]
     _has_glob_magic,  # type: ignore[reportPrivateUsage]
     matches_any,
     normalize_patterns,
 )
-from agent_practice_docs.parse import INLINE_LINK_TARGET_RE
+from agent_practice_docs.core.parse import INLINE_LINK_TARGET_RE
 
 logger = logging.getLogger(__name__)
 

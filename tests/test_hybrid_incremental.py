@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_practice_docs.config import Config
+from agent_practice_docs.core.config import Config
 
 
 def _git(root: Path, *a: str) -> None:

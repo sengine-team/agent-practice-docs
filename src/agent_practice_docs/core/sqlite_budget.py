@@ -3,7 +3,7 @@ from __future__ import annotations
 import sqlite3
 from typing import TYPE_CHECKING, Protocol, override
 
-from agent_practice_docs import search_budget
+from agent_practice_docs.core import search_budget
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping

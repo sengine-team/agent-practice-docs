@@ -2,11 +2,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from agent_practice_docs.config import SCHEMA_VERSION, load_config
+from agent_practice_docs.core.config import SCHEMA_VERSION, load_config
 
 
 def test_workflow_abandonment_config_parses(tmp_path: Path):
-    from agent_practice_docs.config import load_config
+    from agent_practice_docs.core.config import load_config
 
     (tmp_path / "agent-practice-docs.toml").write_text(
         "[workflow.abandonment]\nenabled = true\ncommit_floor = 40\nmax_age_days = 200\n"
@@ -19,7 +19,7 @@ def test_workflow_abandonment_config_parses(tmp_path: Path):
 
 
 def test_workflow_config_defaults_off(tmp_path: Path):
-    from agent_practice_docs.config import load_config
+    from agent_practice_docs.core.config import load_config
 
     cfg = load_config(tmp_path)
     assert cfg.workflow.enabled is False
@@ -27,7 +27,7 @@ def test_workflow_config_defaults_off(tmp_path: Path):
 
 
 def test_workflow_config_parsed(tmp_path: Path):
-    from agent_practice_docs.config import load_config
+    from agent_practice_docs.core.config import load_config
 
     (tmp_path / "agent-practice-docs.toml").write_text(
         "[workflow]\nenabled = true\nenforce_frontmatter_on_touched = true\n"

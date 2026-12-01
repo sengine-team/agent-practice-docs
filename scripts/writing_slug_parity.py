@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from agent_practice_docs.parse import parse_markdown
+from agent_practice_docs.core.parse import parse_markdown
 from agent_practice_docs.writing.inbound import heading_slugs
 
 if TYPE_CHECKING:

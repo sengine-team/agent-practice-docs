@@ -18,7 +18,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, TypedDict
 
-from agent_practice_docs.type_defs import JsonObject, JsonValue, is_json_object, is_json_value
+from agent_practice_docs.core.type_defs import JsonObject, JsonValue, is_json_object, is_json_value
 from scripts.benchmarks import model_trials, retrieval_eval
 
 if TYPE_CHECKING:

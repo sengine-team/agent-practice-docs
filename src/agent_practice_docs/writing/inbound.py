@@ -21,10 +21,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from urllib.parse import unquote, urlsplit
 
-from agent_practice_docs.parse import HtmlLinkParser
-from agent_practice_docs.references import discover_reference_sources, scan_reference_source
-from agent_practice_docs.slug import SlugCounter
-from agent_practice_docs.type_defs import is_object
+from agent_practice_docs.core.parse import HtmlLinkParser
+from agent_practice_docs.core.references import discover_reference_sources, scan_reference_source
+from agent_practice_docs.core.slug import SlugCounter
+from agent_practice_docs.core.type_defs import is_object
 from agent_practice_docs.writing.scope import Source, markdown, markdown_source
 
 if TYPE_CHECKING:
@@ -32,7 +32,7 @@ if TYPE_CHECKING:
 
     from markdown_it.token import Token
 
-    from agent_practice_docs.config import Config
+    from agent_practice_docs.core.config import Config
 
 _MARKDOWN_SUFFIXES = frozenset({".md", ".markdown"})
 _SESSION_SCHEMA = 2

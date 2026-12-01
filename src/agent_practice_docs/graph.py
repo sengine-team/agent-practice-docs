@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-from agent_practice_docs.model import Edge, EdgeKind, Node
+from agent_practice_docs.core.model import Edge, EdgeKind, Node
 
 _REVERSE = {
     EdgeKind.refers_to: EdgeKind.referred_by,

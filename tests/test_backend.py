@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING
 import pytest
 
 from agent_practice_docs.backend import RetrievalReport, SqliteFtsBackend, fts5_available, fts_query
+from agent_practice_docs.core.model import Node, Status
 from agent_practice_docs.hybrid import HybridBackend
-from agent_practice_docs.model import Node, Status
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator

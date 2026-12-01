@@ -6,8 +6,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from agent_practice_docs.config import Config
-from agent_practice_docs.discover import discover_docs
+from agent_practice_docs.core.config import Config
+from agent_practice_docs.core.discover import discover_docs
 from tests.conftest import git_run
 
 if TYPE_CHECKING:

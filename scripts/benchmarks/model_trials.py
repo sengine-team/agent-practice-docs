@@ -25,14 +25,14 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from agent_practice_docs.backend import fts_query
 from agent_practice_docs.chunk import chunk_doc
-from agent_practice_docs.config import load_config
+from agent_practice_docs.core.config import load_config
+from agent_practice_docs.core.type_defs import JsonObject, JsonValue, is_json_object, is_json_value
 from agent_practice_docs.indexer import build_index
 from agent_practice_docs.retrieval_core import (
     load_sqlite_vec,
     normalized_weighted_fusion,
     pack_vector,
 )
-from agent_practice_docs.type_defs import JsonObject, JsonValue, is_json_object, is_json_value
 from scripts.benchmarks import retrieval_eval
 
 if TYPE_CHECKING:

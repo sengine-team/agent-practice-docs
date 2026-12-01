@@ -9,11 +9,11 @@ from typing import cast
 from pydantic import BaseModel, Field
 
 from agent_practice_docs.checks import list_issues
-from agent_practice_docs.config import load_config
+from agent_practice_docs.core.config import load_config
+from agent_practice_docs.core.issues import summarize_issues
+from agent_practice_docs.core.model import EdgeKind
+from agent_practice_docs.core.path_safety import ensure_agent_practice_docs_dir
 from agent_practice_docs.indexer import Index, build_index
-from agent_practice_docs.issues import summarize_issues
-from agent_practice_docs.model import EdgeKind
-from agent_practice_docs.path_safety import ensure_agent_practice_docs_dir
 
 _ACCEPTED_STATUSES: frozenset[str] = frozenset(
     {

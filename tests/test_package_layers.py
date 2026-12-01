@@ -143,7 +143,6 @@ def test_writing_imports_only_core() -> None:
     assert _writing_violations(SOURCE_DIR) == []
 
 
-@pytest.mark.xfail(strict=True, reason="Task 2 adds core.version and the root imports it")
 def test_package_root_imports_only_version() -> None:
     assert _root_import_ok(SOURCE_DIR)
 

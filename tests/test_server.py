@@ -17,10 +17,10 @@ from mcp.server.fastmcp.exceptions import ToolError
 from typer.testing import CliRunner
 
 from agent_practice_docs import embed
-from agent_practice_docs.config import Config
+from agent_practice_docs.core.config import Config
+from agent_practice_docs.core.repo import RepoResolutionError, resolve_repo
 from agent_practice_docs.indexer import Index
 from agent_practice_docs.md_state import MarkdownStateInspectionError
-from agent_practice_docs.repo import RepoResolutionError, resolve_repo
 from agent_practice_docs.server import build_tools
 from tests.conftest import json_list, json_object, json_string, make_git_repo
 
@@ -1105,7 +1105,7 @@ def test_agent_practice_docs_search_deadline_returns_current_lexical_filtered_re
     import asyncio
 
     import agent_practice_docs.server as server
-    from agent_practice_docs.search_budget import sleep as sleep_search_budget
+    from agent_practice_docs.core.search_budget import sleep as sleep_search_budget
 
     repo = _repo(tmp_path)
     mcp = server.build_server(repo)
@@ -1165,7 +1165,7 @@ def test_cancelled_search_releases_repository_admission(
     import asyncio
 
     import agent_practice_docs.server as server
-    from agent_practice_docs.search_budget import sleep as sleep_search_budget
+    from agent_practice_docs.core.search_budget import sleep as sleep_search_budget
 
     repo = _repo(tmp_path)
     mcp = server.build_server(repo)
@@ -1280,7 +1280,7 @@ def test_same_mcp_instance_recovers_after_deadline_fallback(
     import asyncio
 
     import agent_practice_docs.server as server
-    from agent_practice_docs.search_budget import sleep as sleep_search_budget
+    from agent_practice_docs.core.search_budget import sleep as sleep_search_budget
 
     repo = _repo(tmp_path)
     mcp = server.build_server(repo)

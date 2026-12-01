@@ -4,22 +4,22 @@ import json
 from pathlib import Path
 
 from agent_practice_docs import scaffold
-from agent_practice_docs.discover import (
+from agent_practice_docs.core.discover import (
     matches_any,
     normalize_patterns,
 )
+from agent_practice_docs.core.issues import Issue
+from agent_practice_docs.core.model import EdgeKind, Level
+from agent_practice_docs.core.parse import ParsedDoc, parse_markdown
+from agent_practice_docs.core.type_defs import is_json_object
 from agent_practice_docs.gitdiff import base_resolves, touched_md
 from agent_practice_docs.indexer import Index
 from agent_practice_docs.infer import infer_attrs
-from agent_practice_docs.issues import Issue
 from agent_practice_docs.lifecycle import (
     DEAD_STATUSES,
     LEGACY_UNVERIFIED_DETAIL,
     is_legacy_unverified,
 )
-from agent_practice_docs.model import EdgeKind, Level
-from agent_practice_docs.parse import ParsedDoc, parse_markdown
-from agent_practice_docs.type_defs import is_json_object
 
 _LATTICE = {Level.I0: 0, Level.I1: 1, Level.I2: 2, Level.C1: 3, Level.C2: 4}
 _ADVISORY = {"orphan"}
@@ -401,7 +401,7 @@ def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
         )
         dead_section_severity = cfg.checks.required_section_dead_status_severity
         live_section_severity = cfg.checks.required_section_live_status_severity
-        from agent_practice_docs.slug import github_slug
+        from agent_practice_docs.core.slug import github_slug
 
         for path, node in g.nodes.items():
             if not node.kind:

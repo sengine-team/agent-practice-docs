@@ -12,17 +12,17 @@ from typing import TYPE_CHECKING
 from urllib.parse import unquote
 
 from agent_practice_docs.backend import IndexBackend, SqliteFtsBackend
-from agent_practice_docs.config import Config
 from agent_practice_docs.conflicts import detect_field_conflicts
-from agent_practice_docs.discover import classify_doc_candidate, discover_docs
+from agent_practice_docs.core.config import Config
+from agent_practice_docs.core.discover import classify_doc_candidate, discover_docs
+from agent_practice_docs.core.model import Edge, EdgeKind, Kind, Level, Node, Provenance, Status
+from agent_practice_docs.core.parse import INLINE_LINK_TARGET_RE, ParsedDoc, parse_markdown
+from agent_practice_docs.core.safety import resolve_within
+from agent_practice_docs.core.search_budget import SearchDeadlineExceeded
+from agent_practice_docs.core.search_budget import check as check_search_budget
+from agent_practice_docs.core.type_defs import AgentAttrs
 from agent_practice_docs.graph import Graph
 from agent_practice_docs.infer import git_mtime, infer_attrs
-from agent_practice_docs.model import Edge, EdgeKind, Kind, Level, Node, Provenance, Status
-from agent_practice_docs.parse import INLINE_LINK_TARGET_RE, ParsedDoc, parse_markdown
-from agent_practice_docs.safety import resolve_within
-from agent_practice_docs.search_budget import SearchDeadlineExceeded
-from agent_practice_docs.search_budget import check as check_search_budget
-from agent_practice_docs.type_defs import AgentAttrs
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -546,7 +546,7 @@ def build_index(
     # non-md mentions therefore never produce unresolved/dangling edges.
     # Skipped when reference_edges=False (blocking-only mode).
     if reference_edges:
-        from agent_practice_docs import references as _references
+        from agent_practice_docs.core import references as _references
 
         for ref_path in _references.discover_reference_sources(
             repo_root,

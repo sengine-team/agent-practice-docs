@@ -41,8 +41,10 @@ from yaml.nodes import MappingNode, Node, ScalarNode, SequenceNode
 from yaml.tokens import AliasToken
 
 from agent_practice_docs.checks import list_issues
-from agent_practice_docs.config import load_config
-from agent_practice_docs.discover import discover_docs
+from agent_practice_docs.core.config import load_config
+from agent_practice_docs.core.discover import discover_docs
+from agent_practice_docs.core.parse import parse_markdown
+from agent_practice_docs.core.type_defs import is_json_object
 from agent_practice_docs.indexer import build_index
 from agent_practice_docs.memory_retrieval import MemoryRetrieval, MemoryScopeRequest
 from agent_practice_docs.memory_sources import scan_memory_source
@@ -52,9 +54,7 @@ from agent_practice_docs.memory_state import (
     profile_write_lock,
 )
 from agent_practice_docs.memory_store import MemoryIndex
-from agent_practice_docs.parse import parse_markdown
 from agent_practice_docs.scaffold_doc import render as render_scaffold
-from agent_practice_docs.type_defs import is_json_object
 
 if TYPE_CHECKING:
     from collections.abc import Generator, Mapping, Sequence

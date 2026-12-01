@@ -7,7 +7,7 @@ from pathlib import Path
 
 from markdown_it import MarkdownIt
 
-from agent_practice_docs.slug import github_slug
+from agent_practice_docs.core.slug import github_slug
 
 
 class HandoffError(Exception): ...

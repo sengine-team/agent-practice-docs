@@ -15,7 +15,7 @@ import pytest
 from typer.testing import CliRunner
 
 from agent_practice_docs.cli import app
-from agent_practice_docs.model import Status
+from agent_practice_docs.core.model import Status
 from agent_practice_docs.scaffold_doc import (
     KIND_DIRS,
     KIND_STATUS_DEFAULT,

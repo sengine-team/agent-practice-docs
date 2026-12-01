@@ -18,7 +18,7 @@ import time
 from pathlib import Path
 from typing import BinaryIO, cast
 
-from agent_practice_docs import search_budget
+from agent_practice_docs.core import search_budget
 from agent_practice_docs.embed_provider import (
     PRODUCTION_DIM,
     PRODUCTION_MODEL_ID,

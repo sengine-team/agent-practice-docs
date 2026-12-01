@@ -1,4 +1,4 @@
-from agent_practice_docs.parse import parse_markdown
+from agent_practice_docs.core.parse import parse_markdown
 
 DOC = """# Title Here
 
@@ -162,7 +162,7 @@ def test_doc_with_no_headings_has_empty_heading_lists():
 
 
 def test_heading_text_preserves_inline_content_and_slug_matches_github_slug():
-    from agent_practice_docs.slug import github_slug
+    from agent_practice_docs.core.slug import github_slug
 
     d = parse_markdown("# 1. Problem\n\n## Open Questions\n")
     first = d.headings[0]

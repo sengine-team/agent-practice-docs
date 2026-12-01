@@ -6,7 +6,7 @@ import re
 import sys
 from pathlib import Path
 
-from agent_practice_docs.type_defs import JsonObject, JsonValue, is_json_object
+from agent_practice_docs.core.type_defs import JsonObject, JsonValue, is_json_object
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN_NAME = "agent-practice-docs"

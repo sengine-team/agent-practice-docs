@@ -14,26 +14,26 @@ from agent_practice_docs.abandonment import (
     subject_commits_since,
     subject_pathspec,
 )
-from agent_practice_docs.config import Config
 from agent_practice_docs.conflicts import detect_field_conflicts
-from agent_practice_docs.db_baseline import DbBaseline, read_db_baseline
-from agent_practice_docs.discover import (  # type: ignore[reportPrivateUsage]
+from agent_practice_docs.core.config import Config
+from agent_practice_docs.core.discover import (  # type: ignore[reportPrivateUsage]
     IGNORE_MARKER,
     _git_listed,
     classify_doc_candidate,
     normalize_patterns,
 )
-from agent_practice_docs.infer import git_mtime, infer_attrs
-from agent_practice_docs.issues import IssueSeverity
-from agent_practice_docs.model import FieldConflict
-from agent_practice_docs.parse import ParsedDoc, parse_markdown
-from agent_practice_docs.path_safety import (
+from agent_practice_docs.core.issues import IssueSeverity
+from agent_practice_docs.core.model import FieldConflict
+from agent_practice_docs.core.parse import ParsedDoc, parse_markdown
+from agent_practice_docs.core.path_safety import (
     PathSafetyError,
     validate_repo_relative_path,
     validate_source_path,
 )
+from agent_practice_docs.core.type_defs import AgentAttrs, JsonObject
+from agent_practice_docs.db_baseline import DbBaseline, read_db_baseline
+from agent_practice_docs.infer import git_mtime, infer_attrs
 from agent_practice_docs.refactor_refs import scan_references
-from agent_practice_docs.type_defs import AgentAttrs, JsonObject
 
 MissingDetection = Literal["available", "unavailable"]
 

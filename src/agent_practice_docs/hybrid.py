@@ -23,22 +23,22 @@ from typing import TYPE_CHECKING
 from agent_practice_docs import embed as _embed
 from agent_practice_docs.backend import SQLITE_BUSY_TIMEOUT_MS, RetrievalReport, fts_query
 from agent_practice_docs.chunk import chunk_doc
-from agent_practice_docs.model import Node
+from agent_practice_docs.core.model import Node
+from agent_practice_docs.core.search_budget import (
+    SearchDeadlineExceeded,
+    current_budget,
+    remaining_timeout,
+)
+from agent_practice_docs.core.search_budget import (
+    check as check_search_budget,
+)
+from agent_practice_docs.core.sqlite_budget import connect as budgeted_sqlite_connect
 from agent_practice_docs.retrieval_core import (
     embedding_validation_error,
     load_sqlite_vec,
     normalized_weighted_fusion,
     pack_vector,
 )
-from agent_practice_docs.search_budget import (
-    SearchDeadlineExceeded,
-    current_budget,
-    remaining_timeout,
-)
-from agent_practice_docs.search_budget import (
-    check as check_search_budget,
-)
-from agent_practice_docs.sqlite_budget import connect as budgeted_sqlite_connect
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence

@@ -11,8 +11,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from agent_practice_docs import __version__
-from agent_practice_docs.type_defs import is_integer, is_list, is_object, records
+from agent_practice_docs.core.type_defs import is_integer, is_list, is_object, records
+from agent_practice_docs.core.version import __version__
 from agent_practice_docs.writing import session as session_module
 from agent_practice_docs.writing.brief import render_brief
 from agent_practice_docs.writing.check import read_json

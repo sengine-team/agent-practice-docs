@@ -10,7 +10,7 @@ Template strings are kept intentionally concise:
 
 from __future__ import annotations
 
-from agent_practice_docs.config import (
+from agent_practice_docs.core.config import (
     DEFAULT_EXCLUDE,
     DEFAULT_INCLUDE,
     DEFAULT_REFERENCE_EXCLUDE,

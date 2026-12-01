@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING
 
-from agent_practice_docs.type_defs import is_list, is_object, records
+from agent_practice_docs.core.type_defs import is_list, is_object, records
 from agent_practice_docs.writing.definitions import REFERENCE_RULES
 from agent_practice_docs.writing.git_links import MISSING_GUIDANCE
 

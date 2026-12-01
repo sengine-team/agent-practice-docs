@@ -5,12 +5,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from agent_practice_docs.path_safety import (
+from agent_practice_docs.core.path_safety import (
     PathSafetyError,
     validate_destination_path,
     validate_repo_relative_path,
 )
-from agent_practice_docs.type_defs import JsonObject
+from agent_practice_docs.core.type_defs import JsonObject
 
 
 @dataclass(frozen=True)

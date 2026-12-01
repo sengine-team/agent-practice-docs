@@ -6,8 +6,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Protocol
 
-from agent_practice_docs.model import Node
-from agent_practice_docs.sqlite_budget import connect as budgeted_sqlite_connect
+from agent_practice_docs.core.model import Node
+from agent_practice_docs.core.sqlite_budget import connect as budgeted_sqlite_connect
 
 SQLITE_BUSY_TIMEOUT_MS = 30_000
 

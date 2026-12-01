@@ -18,7 +18,7 @@ from typer.testing import CliRunner
 
 import agent_practice_docs.cli as cli
 from agent_practice_docs.cli import app
-from agent_practice_docs.config import Config
+from agent_practice_docs.core.config import Config
 from agent_practice_docs.indexer import Index
 from tests.conftest import json_list, json_object, json_string, make_git_repo
 
@@ -1373,7 +1373,7 @@ def test_reindex_health_reports_pre_reindex_missing_and_final_current_disk(
     tmp_path: Path,
 ) -> None:
     from agent_practice_docs.backend import SqliteFtsBackend
-    from agent_practice_docs.config import load_config
+    from agent_practice_docs.core.config import load_config
     from agent_practice_docs.indexer import build_index
 
     _repo(
@@ -1408,7 +1408,7 @@ def test_reindex_health_reports_pre_reindex_missing_and_final_current_disk(
 
 def test_index_health_json_reports_filtered_findings(tmp_path: Path) -> None:
     from agent_practice_docs.backend import SqliteFtsBackend
-    from agent_practice_docs.config import load_config
+    from agent_practice_docs.core.config import load_config
     from agent_practice_docs.indexer import build_index
 
     _repo(
@@ -2355,7 +2355,7 @@ def test_reindex_command_pinned_disabled_does_not_import_torch(tmp_path: Path) -
 # ---------------------------------------------------------------------------
 # --blocking-only: reference-scan spy tests
 # ---------------------------------------------------------------------------
-# All spy tests monkeypatch ``agent_practice_docs.references.discover_reference_sources``
+# All spy tests monkeypatch ``agent_practice_docs.core.references.discover_reference_sources``
 # — the module-level attribute the indexer calls via
 # ``_references.discover_reference_sources(…)`` — so the spy captures calls
 # regardless of whether the function returns an empty list (default config has
@@ -2367,7 +2367,7 @@ def _make_spy(
     monkeypatch: pytest.MonkeyPatch,
 ) -> list[bool]:
     """Patch discover_reference_sources with a spy; return the call-log list."""
-    import agent_practice_docs.references as _refs
+    import agent_practice_docs.core.references as _refs
 
     calls: list[bool] = []
     original = _refs.discover_reference_sources

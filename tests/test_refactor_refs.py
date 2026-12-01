@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_practice_docs.path_safety import PathSafetyError
+from agent_practice_docs.core.path_safety import PathSafetyError
 from agent_practice_docs.refactor_refs import ReferenceOccurrence, scan_references
 
 

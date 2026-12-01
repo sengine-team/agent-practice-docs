@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from agent_practice_docs.type_defs import is_list, records
+from agent_practice_docs.core.type_defs import is_list, records
 from agent_practice_docs.writing import resolve
 from agent_practice_docs.writing.check import read_json
 from tests.writing_engine_support import findings_in, prepare_session, scan_report, verify_session

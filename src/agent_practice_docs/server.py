@@ -23,12 +23,8 @@ from agent_practice_docs import handoff, scaffold
 from agent_practice_docs.backend import RetrievalReport, SqliteFtsBackend
 from agent_practice_docs.checks import list_issues
 from agent_practice_docs.cleanup import apply_cleanup_plan, build_cleanup_plan
-from agent_practice_docs.config import Config, load_config
-from agent_practice_docs.doc_retire import DocRetireService, retirement_requests_from_json
-from agent_practice_docs.export import to_dot, to_json, to_mermaid
-from agent_practice_docs.index_health import build_index_health
-from agent_practice_docs.indexer import Index, build_index, current_mtimes
-from agent_practice_docs.issues import (
+from agent_practice_docs.core.config import Config, load_config
+from agent_practice_docs.core.issues import (
     classify_baseline,
     issue_to_json,
     load_baseline,
@@ -36,6 +32,25 @@ from agent_practice_docs.issues import (
     summarize_issues,
     write_baseline,
 )
+from agent_practice_docs.core.model import EdgeKind, Kind, Level, Status
+from agent_practice_docs.core.path_safety import (
+    ensure_agent_practice_docs_dir,
+    validate_destination_path,
+    validate_repo_relative_base,
+    validate_repo_relative_path,
+    validate_source_path,
+)
+from agent_practice_docs.core.repo import RepoResolutionError, resolve_repo
+from agent_practice_docs.core.search_budget import (
+    SearchBudget,
+    SearchDeadlineExceeded,
+    current_budget,
+    use_search_budget,
+)
+from agent_practice_docs.doc_retire import DocRetireService, retirement_requests_from_json
+from agent_practice_docs.export import to_dot, to_json, to_mermaid
+from agent_practice_docs.index_health import build_index_health
+from agent_practice_docs.indexer import Index, build_index, current_mtimes
 from agent_practice_docs.md_state import (
     MarkdownStateInspectionError,
     MarkdownStateReport,
@@ -43,22 +58,7 @@ from agent_practice_docs.md_state import (
     inspect_markdown_state,
 )
 from agent_practice_docs.migrate import build_migration_plan
-from agent_practice_docs.model import EdgeKind, Kind, Level, Status
-from agent_practice_docs.path_safety import (
-    ensure_agent_practice_docs_dir,
-    validate_destination_path,
-    validate_repo_relative_base,
-    validate_repo_relative_path,
-    validate_source_path,
-)
-from agent_practice_docs.repo import RepoResolutionError, resolve_repo
 from agent_practice_docs.search import build_doc_payload, build_search_rows, search_docs_with_report
-from agent_practice_docs.search_budget import (
-    SearchBudget,
-    SearchDeadlineExceeded,
-    current_budget,
-    use_search_budget,
-)
 from agent_practice_docs.writing.check import CheckOptions
 from agent_practice_docs.writing.payload import (
     active_region_kinds,

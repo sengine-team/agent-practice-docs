@@ -8,8 +8,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from agent_practice_docs.config import Config
-from agent_practice_docs.type_defs import is_list, is_object
+from agent_practice_docs.core.config import Config
+from agent_practice_docs.core.type_defs import is_list, is_object
 from agent_practice_docs.writing.check import draft_scope, read_json
 from agent_practice_docs.writing.inbound import (
     InboundLinks,

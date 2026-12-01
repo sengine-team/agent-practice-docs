@@ -11,9 +11,9 @@ from agent_practice_docs.cleanup import (
     build_cleanup_plan,
     cleanup_manifest_relpath,
 )
-from agent_practice_docs.config import load_config
+from agent_practice_docs.core.config import load_config
+from agent_practice_docs.core.path_safety import PathSafetyError
 from agent_practice_docs.indexer import build_index
-from agent_practice_docs.path_safety import PathSafetyError
 from tests.conftest import git_run, load_json_object, make_git_repo
 
 

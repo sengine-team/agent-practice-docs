@@ -3,13 +3,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from agent_practice_docs.backend import RetrievalReport
+from agent_practice_docs.core.model import Node
+from agent_practice_docs.core.parse import ParsedHeading, parse_markdown
+from agent_practice_docs.core.safety import resolve_within
+from agent_practice_docs.core.slug import github_slug
+from agent_practice_docs.core.type_defs import AgentAttrs
 from agent_practice_docs.indexer import Index
 from agent_practice_docs.lifecycle import lifecycle_caution
-from agent_practice_docs.model import Node
-from agent_practice_docs.parse import ParsedHeading, parse_markdown
-from agent_practice_docs.safety import resolve_within
-from agent_practice_docs.slug import github_slug
-from agent_practice_docs.type_defs import AgentAttrs
 
 VIEWS = ("snippet", "compact", "agent_index")
 BODY_MODES = (

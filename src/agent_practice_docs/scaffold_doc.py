@@ -12,7 +12,7 @@ from importlib.resources import files as package_files
 from pathlib import Path
 from shlex import quote
 
-from agent_practice_docs.model import Status
+from agent_practice_docs.core.model import Status
 
 # ─── Public maps ──────────────────────────────────────────────────────────────
 
@@ -162,7 +162,7 @@ def render(
     TemplateNotFoundError
         If the repository template and shipped default are unavailable.
     InvalidStatusError
-        If *status* is not a value of :class:`agent_practice_docs.model.Status`.
+        If *status* is not a value of :class:`agent_practice_docs.core.model.Status`.
     """
     if kind not in KIND_DIRS:
         raise UnknownKindError(kind)

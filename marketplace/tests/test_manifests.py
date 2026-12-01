@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from writing_plugin_support import PLUGIN_DIR, load_json
 
-from agent_practice_docs.type_defs import is_object
+from agent_practice_docs.core.type_defs import is_object
 
 
 @pytest.mark.parametrize("host", ["claude", "codex"])

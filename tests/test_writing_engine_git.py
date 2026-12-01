@@ -6,7 +6,7 @@ import os
 import subprocess
 from typing import TYPE_CHECKING, TypedDict
 
-from agent_practice_docs.type_defs import is_object, records
+from agent_practice_docs.core.type_defs import is_object, records
 from tests.writing_engine_support import findings_in, scan_report
 
 if TYPE_CHECKING:

@@ -11,15 +11,15 @@ from typing import TYPE_CHECKING
 import pytest
 
 from agent_practice_docs import index_health
-from agent_practice_docs.config import AbandonmentConfig, Config, WorkflowConfig
+from agent_practice_docs.core.config import AbandonmentConfig, Config, WorkflowConfig
+from agent_practice_docs.core.parse import parse_markdown
 from agent_practice_docs.index_health import IndexHealthFinding, build_index_health
-from agent_practice_docs.parse import parse_markdown
 from tests.conftest import make_git_repo
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from agent_practice_docs.discover import DocCandidateClassification
+    from agent_practice_docs.core.discover import DocCandidateClassification
 
 ROOT_SRC = Path(__file__).resolve().parents[1] / "src"
 
@@ -141,7 +141,9 @@ def test_tracked_symlink_markdown_source_reports_unsafe_finding(
 def test_index_health_uses_discovery_classifier_for_misplaced_superpowers_doc(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_practice_docs.discover import classify_doc_candidate as real_classify_doc_candidate
+    from agent_practice_docs.core.discover import (
+        classify_doc_candidate as real_classify_doc_candidate,
+    )
 
     repo = _repo(
         tmp_path,
@@ -255,7 +257,7 @@ def test_health_import_and_build_path_does_not_import_semantic_stack(tmp_path: P
         """
         import sys
         from pathlib import Path
-        from agent_practice_docs.config import Config
+        from agent_practice_docs.core.config import Config
         from agent_practice_docs.index_health import build_index_health
 
         report = build_index_health(Path(sys.argv[1]), Config(roots=["docs"]), Path(sys.argv[2]))
@@ -490,7 +492,7 @@ def test_doc_health_resolves_kind(tmp_path: Path):
 
 
 def test_abandonment_candidate_for_churned_old_spec(tmp_path: Path) -> None:
-    from agent_practice_docs.config import Config, WorkflowConfig
+    from agent_practice_docs.core.config import Config, WorkflowConfig
     from agent_practice_docs.index_health import build_index_health
 
     repo = _repo(
@@ -570,7 +572,7 @@ def test_abandonment_uses_configured_subject_paths(
 
 
 def test_implemented_doc_not_abandonment_candidate(tmp_path: Path) -> None:
-    from agent_practice_docs.config import Config, WorkflowConfig
+    from agent_practice_docs.core.config import Config, WorkflowConfig
     from agent_practice_docs.index_health import build_index_health
 
     repo = _repo(

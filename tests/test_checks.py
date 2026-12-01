@@ -6,9 +6,9 @@ import json
 from pathlib import Path
 
 from agent_practice_docs.checks import Issue, blocking_capable_types, has_blocking, list_issues
-from agent_practice_docs.config import CheckConfig, Config, WorkflowConfig
+from agent_practice_docs.core.config import CheckConfig, Config, WorkflowConfig
+from agent_practice_docs.core.issues import make_issue_id
 from agent_practice_docs.indexer import build_index
-from agent_practice_docs.issues import make_issue_id
 from tests.conftest import make_git_repo
 
 # Positional index of the severity argument in Issue() call sites — used by the
@@ -83,7 +83,7 @@ def test_contradiction_detected(tmp_path: Path):
 
 
 def test_schema_skew_emits_issue(tmp_path: Path):
-    from agent_practice_docs.config import load_config
+    from agent_practice_docs.core.config import load_config
 
     (tmp_path / "agent-practice-docs.toml").write_text('schema_version = 999\nroots = ["docs"]\n')
     repo = _repo(tmp_path, {"docs/a.md": "# A\n"})
@@ -244,7 +244,7 @@ def test_agent_structure_reports_agents_link_to_claude_as_inverted(tmp_path: Pat
 def test_convention_edge_promotes_to_and_level_violation(tmp_path: Path):
     """C1->I0 via Promotes: in agent_index should produce a promotes_to edge
     AND trigger a level_violation issue (C1 is deeper than I0 on the lattice)."""
-    from agent_practice_docs.model import EdgeKind
+    from agent_practice_docs.core.model import EdgeKind
 
     repo = _repo(
         tmp_path,
@@ -283,7 +283,7 @@ def test_convention_edge_promotes_to_and_level_violation(tmp_path: Path):
 # M3: cycle case -- X supersedes Y, Y supersedes X -> cycle issue
 def test_convention_edge_cycle_detected(tmp_path: Path):
     """Bidirectional Supersedes via agent_index should produce a cycle issue."""
-    from agent_practice_docs.model import EdgeKind
+    from agent_practice_docs.core.model import EdgeKind
 
     repo = _repo(
         tmp_path,

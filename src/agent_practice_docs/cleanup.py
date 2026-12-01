@@ -14,17 +14,9 @@ from typing import Literal, cast
 from pydantic import BaseModel, Field
 
 from agent_practice_docs.checks import list_issues
-from agent_practice_docs.config import Config, load_config
-from agent_practice_docs.db_baseline import DbBaseline, read_db_baseline
-from agent_practice_docs.discover import discover_docs
-from agent_practice_docs.indexer import build_index
-from agent_practice_docs.operation_txn import (
-    InverseOperation,
-    ManifestOperation,
-    OperationTransactionManifest,
-    capture_manifest_operation,
-)
-from agent_practice_docs.path_safety import (
+from agent_practice_docs.core.config import Config, load_config
+from agent_practice_docs.core.discover import discover_docs
+from agent_practice_docs.core.path_safety import (
     PathSafetyError,
     ensure_agent_practice_docs_dir,
     validate_destination_path,
@@ -32,9 +24,17 @@ from agent_practice_docs.path_safety import (
     validate_repo_relative_path,
     validate_source_path,
 )
+from agent_practice_docs.core.type_defs import JsonObject
+from agent_practice_docs.db_baseline import DbBaseline, read_db_baseline
+from agent_practice_docs.indexer import build_index
+from agent_practice_docs.operation_txn import (
+    InverseOperation,
+    ManifestOperation,
+    OperationTransactionManifest,
+    capture_manifest_operation,
+)
 from agent_practice_docs.plan_identity import compute_plan_id
 from agent_practice_docs.refactor_refs import ReferenceOccurrence, scan_references
-from agent_practice_docs.type_defs import JsonObject
 
 _SUPERPOWERS_PREFIX = "docs/superpowers/"
 _LIFECYCLE_STATUSES = frozenset({"implemented", "retired", "superseded", "abandoned"})

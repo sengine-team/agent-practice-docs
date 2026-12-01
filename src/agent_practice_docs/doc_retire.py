@@ -14,9 +14,19 @@ from pathlib import Path
 from typing import cast
 
 from agent_practice_docs.checks import has_blocking, list_issues
-from agent_practice_docs.config import Config, load_config
+from agent_practice_docs.core.config import Config, load_config
+from agent_practice_docs.core.discover import discover_docs
+from agent_practice_docs.core.parse import ParsedDoc, metadata_span, parse_markdown
+from agent_practice_docs.core.path_safety import (
+    PathSafetyError,
+    ensure_agent_practice_docs_dir,
+    validate_destination_path,
+    validate_operations_dir,
+    validate_repo_relative_path,
+    validate_source_path,
+)
+from agent_practice_docs.core.type_defs import JsonObject, JsonValue
 from agent_practice_docs.db_baseline import DbBaseline
-from agent_practice_docs.discover import discover_docs
 from agent_practice_docs.index_health import build_index_health
 from agent_practice_docs.indexer import build_index, resolve_evidence_target
 from agent_practice_docs.infer import infer_attrs
@@ -26,15 +36,6 @@ from agent_practice_docs.operation_txn import (
     OperationTransactionManifest,
     capture_manifest_operation,
 )
-from agent_practice_docs.parse import ParsedDoc, metadata_span, parse_markdown
-from agent_practice_docs.path_safety import (
-    PathSafetyError,
-    ensure_agent_practice_docs_dir,
-    validate_destination_path,
-    validate_operations_dir,
-    validate_repo_relative_path,
-    validate_source_path,
-)
 from agent_practice_docs.plan_identity import (
     WriteSetFingerprint,
     compute_config_fingerprint,
@@ -43,7 +44,6 @@ from agent_practice_docs.plan_identity import (
     fingerprint_write_set,
 )
 from agent_practice_docs.refactor_refs import scan_references
-from agent_practice_docs.type_defs import JsonObject, JsonValue
 
 _DEAD_STATUSES = {"retired", "superseded", "abandoned", "obsolete-or-exploratory"}
 _RETIREMENT_SIGNALS = _DEAD_STATUSES | {"implemented"}

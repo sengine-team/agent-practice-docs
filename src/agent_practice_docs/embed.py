@@ -23,19 +23,19 @@ from pathlib import Path
 from typing import Literal, Protocol, TypedDict, TypeGuard, cast, overload, runtime_checkable
 
 from agent_practice_docs import embed_daemon_files
+from agent_practice_docs.core.search_budget import (
+    SearchDeadlineExceeded,
+)
+from agent_practice_docs.core.search_budget import (
+    check as check_search_budget,
+)
+from agent_practice_docs.core.search_budget import (
+    sleep as sleep_search_budget,
+)
 from agent_practice_docs.embed_provider import (
     PRODUCTION_DIM,
     PRODUCTION_MODEL_ID,
     PRODUCTION_PINNED_REVISION,
-)
-from agent_practice_docs.search_budget import (
-    SearchDeadlineExceeded,
-)
-from agent_practice_docs.search_budget import (
-    check as check_search_budget,
-)
-from agent_practice_docs.search_budget import (
-    sleep as sleep_search_budget,
 )
 from agent_practice_docs.semantic_settings import load_semantic_settings
 

@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 import scripts.validate_plugin_artifacts as validate_plugin_artifacts
-from agent_practice_docs.type_defs import JsonObject
+from agent_practice_docs.core.type_defs import JsonObject
 from scripts import build_plugin
 from tests.conftest import json_list, json_object, json_string, load_json_object
 
@@ -745,7 +745,7 @@ def test_build_plugin_runs_without_the_agent_practice_docs_package_installed(
         [
             "import runpy, sys",
             "sys.modules['agent-practice-docs'] = None",
-            "sys.modules['agent_practice_docs.type_defs'] = None",
+            "sys.modules['agent_practice_docs.core.type_defs'] = None",
             "sys.argv = ['build_plugin.py', '--host', 'codex', '--mode', 'local',"
             f" '--target', {str(target)!r}, '--local-source', {str(ROOT)!r}]",
             f"runpy.run_path({str(script)!r}, run_name='__main__')",

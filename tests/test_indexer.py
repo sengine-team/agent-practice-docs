@@ -8,13 +8,13 @@ import pytest
 
 import agent_practice_docs.indexer as _idx_mod
 from agent_practice_docs.checks import list_issues
-from agent_practice_docs.config import Config
+from agent_practice_docs.core.config import Config
+from agent_practice_docs.core.model import EdgeKind
 from agent_practice_docs.indexer import build_index
-from agent_practice_docs.model import EdgeKind
 from tests.conftest import make_git_repo
 
 if TYPE_CHECKING:
-    from agent_practice_docs.parse import ParsedDoc
+    from agent_practice_docs.core.parse import ParsedDoc
 
 
 def test_build_index_resolves_and_infers(tmp_path: Path):
@@ -411,7 +411,7 @@ def test_inverted_level_range_emits_warning(tmp_path: Path):
 def test_agent_index_overrides_metadata_per_field(tmp_path: Path):
     from datetime import date
 
-    from agent_practice_docs.model import Status
+    from agent_practice_docs.core.model import Status
 
     make_git_repo(
         tmp_path,

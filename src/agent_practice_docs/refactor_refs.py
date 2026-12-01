@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from agent_practice_docs.path_safety import (
+from agent_practice_docs.core.path_safety import (
     PathSafetyError,
     validate_destination_path,
     validate_repo_relative_path,

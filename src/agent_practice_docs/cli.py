@@ -19,7 +19,20 @@ from typer.core import TyperGroup
 from agent_practice_docs import handoff as _ho
 from agent_practice_docs.checks import blocking_capable_types, list_issues
 from agent_practice_docs.cleanup import CleanupApplyError, apply_cleanup_plan, build_cleanup_plan
-from agent_practice_docs.config import load_config
+from agent_practice_docs.core.config import load_config
+from agent_practice_docs.core.issues import (
+    BaselineDiff,
+    BaselineIssue,
+    JsonObject,
+    classify_baseline,
+    issue_to_json,
+    load_baseline,
+    make_issue_id,
+    summarize_issues,
+    write_baseline,
+)
+from agent_practice_docs.core.path_safety import PathSafetyError, ensure_agent_practice_docs_dir
+from agent_practice_docs.core.type_defs import JsonValue, is_json_object, is_list
 from agent_practice_docs.doc_retire import (
     ApplyConfirmationError,
     DocRetireError,
@@ -32,17 +45,6 @@ from agent_practice_docs.export import to_dot, to_json, to_mermaid
 from agent_practice_docs.gitdiff import base_resolves, touched_md
 from agent_practice_docs.index_health import IndexHealthReport, build_index_health
 from agent_practice_docs.indexer import Index, build_index
-from agent_practice_docs.issues import (
-    BaselineDiff,
-    BaselineIssue,
-    JsonObject,
-    classify_baseline,
-    issue_to_json,
-    load_baseline,
-    make_issue_id,
-    summarize_issues,
-    write_baseline,
-)
 from agent_practice_docs.md_state import (
     MarkdownStateInspectionError,
     MarkdownStateReport,
@@ -51,11 +53,9 @@ from agent_practice_docs.md_state import (
     inspect_markdown_state,
 )
 from agent_practice_docs.migrate import MigrationPlan, build_migration_plan
-from agent_practice_docs.path_safety import PathSafetyError, ensure_agent_practice_docs_dir
 from agent_practice_docs.scaffold_doc import KIND_DIRS as _KIND_DIRS
 from agent_practice_docs.search import build_doc_payload, build_search_rows, search_docs_with_report
 from agent_practice_docs.semantic_settings import SettingsError
-from agent_practice_docs.type_defs import JsonValue, is_json_object, is_list
 from agent_practice_docs.writing.check import (
     CheckOptions,
     ScanResult,
@@ -96,7 +96,7 @@ from agent_practice_docs.writing.standard import (
 )
 
 if TYPE_CHECKING:
-    from agent_practice_docs.config import Config
+    from agent_practice_docs.core.config import Config
     from agent_practice_docs.md_state import MarkdownStateAction, MarkdownStateFinding
 
 
@@ -724,7 +724,7 @@ def status(repo: Path = Path(".")) -> None:
         db = repo_root / ".agent-practice-docs" / "index.db"
         ensure_agent_practice_docs_dir(repo_root)
         # Use lexical for speed
-        from agent_practice_docs.config import load_config as _load_config
+        from agent_practice_docs.core.config import load_config as _load_config
         from agent_practice_docs.indexer import build_index as _build_index
 
         cfg = _load_config(repo_root)

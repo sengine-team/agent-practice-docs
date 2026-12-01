@@ -12,8 +12,8 @@ from itertools import pairwise
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
-from agent_practice_docs import __version__
-from agent_practice_docs.type_defs import is_integer, is_list, is_object
+from agent_practice_docs.core.type_defs import is_integer, is_list, is_object
+from agent_practice_docs.core.version import __version__
 from agent_practice_docs.writing.brief import decoded_json, render_brief
 from agent_practice_docs.writing.check import (
     CheckOptions,
@@ -43,7 +43,7 @@ from agent_practice_docs.writing.transfer import (
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
-    from agent_practice_docs.config import Config
+    from agent_practice_docs.core.config import Config
     from agent_practice_docs.writing.inbound import InboundLinks
     from agent_practice_docs.writing.integrity import IntegrityReport
     from agent_practice_docs.writing.links import OfferedLink

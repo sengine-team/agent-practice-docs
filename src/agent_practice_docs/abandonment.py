@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-from agent_practice_docs.config import AbandonmentConfig
+from agent_practice_docs.core.config import AbandonmentConfig
 
 _EPSILON = 1e-9
 

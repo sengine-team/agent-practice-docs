@@ -8,14 +8,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
-from agent_practice_docs.config import Config
-from agent_practice_docs.db_baseline import DbBaseline
-from agent_practice_docs.path_safety import (
+from agent_practice_docs.core.config import Config
+from agent_practice_docs.core.path_safety import (
     PathSafetyError,
     validate_destination_path,
     validate_repo_relative_path,
 )
-from agent_practice_docs.type_defs import JsonObject, JsonValue, is_json_object
+from agent_practice_docs.core.type_defs import JsonObject, JsonValue, is_json_object
+from agent_practice_docs.db_baseline import DbBaseline
 
 
 @dataclass(frozen=True)

@@ -8,8 +8,8 @@ from hashlib import sha256
 from pathlib import Path
 from typing import TYPE_CHECKING, TypedDict
 
-from agent_practice_docs.repo import RepoResolutionError, resolve_repo
-from agent_practice_docs.type_defs import JsonObject, is_json_object, is_object, records
+from agent_practice_docs.core.repo import RepoResolutionError, resolve_repo
+from agent_practice_docs.core.type_defs import JsonObject, is_json_object, is_object, records
 from agent_practice_docs.writing.check import (
     RULE_NAMES,
     CheckOptions,
@@ -30,7 +30,7 @@ from agent_practice_docs.writing.standard import (
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
-    from agent_practice_docs.config import Config
+    from agent_practice_docs.core.config import Config
 
 __all__ = [
     "RULE_NAMES",

@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from agent_practice_docs.references import (
+from agent_practice_docs.core.references import (
     ReferenceMention,
     discover_reference_sources,
     scan_file,
@@ -169,9 +169,9 @@ def test_reference_surfaces_in_doc_neighbors(tmp_path: Path) -> None:
 
 def test_leading_slash_reference_resolves_repo_root_edge(tmp_path: Path) -> None:
     """`# Doc: /docs/a.md` from src/x.py yields a resolved repo-root edge to docs/a.md."""
-    from agent_practice_docs.config import Config
+    from agent_practice_docs.core.config import Config
+    from agent_practice_docs.core.model import EdgeKind
     from agent_practice_docs.indexer import build_index
-    from agent_practice_docs.model import EdgeKind
 
     make_git_repo(
         tmp_path,
@@ -207,9 +207,9 @@ def test_non_md_source_get_doc_returns_null_node(tmp_path: Path) -> None:
 
 
 def test_encoded_fragment_is_not_truncated_or_counted_twice(tmp_path: Path) -> None:
-    from agent_practice_docs.config import Config
+    from agent_practice_docs.core.config import Config
+    from agent_practice_docs.core.model import EdgeKind
     from agent_practice_docs.indexer import build_index
-    from agent_practice_docs.model import EdgeKind
     from agent_practice_docs.writing.inbound import linked_headings
 
     files = {

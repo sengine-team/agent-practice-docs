@@ -17,10 +17,10 @@ from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple, cast
 
-import agent_practice_docs
 from agent_practice_docs.backend import SQLITE_BUSY_TIMEOUT_MS
-from agent_practice_docs.parse import ParsedDoc, ParsedHeading, ParsedLink
-from agent_practice_docs.references import ReferenceMention
+from agent_practice_docs.core import version
+from agent_practice_docs.core.parse import ParsedDoc, ParsedHeading, ParsedLink
+from agent_practice_docs.core.references import ReferenceMention
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -55,14 +55,14 @@ _DDL_REF_MENTIONS = (
 
 
 def current_version_key() -> str:
-    """Build the cache version key via live attribute access on the agent-practice-docs module.
+    """Build the cache version key via live attribute access on the ``core.version`` module.
 
-    Uses ``agent_practice_docs.__version__`` (NOT ``from agent_practice_docs import __version__``).
+    Uses ``core.version.__version__`` (NOT ``from ...core.version import __version__``).
     A captured binding misses monkeypatches applied during tests (e.g.
-    ``monkeypatch.setattr(agent-practice-docs, "__version__", "99.0.0")``), which would
+    ``monkeypatch.setattr(core.version, "__version__", "99.0.0")``), which would
     break the equivalence gate's version-bump shape.
     """
-    return f"{agent_practice_docs.__version__}:{_PARSE_SCHEMA_VERSION}"
+    return f"{version.__version__}:{_PARSE_SCHEMA_VERSION}"
 
 
 class ParseRow(NamedTuple):

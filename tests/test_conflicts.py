@@ -2,10 +2,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from agent_practice_docs.config import Config
 from agent_practice_docs.conflicts import CONFLICT_FIELDS, detect_field_conflicts
+from agent_practice_docs.core.config import Config
+from agent_practice_docs.core.model import FieldConflict, Node
 from agent_practice_docs.indexer import build_index
-from agent_practice_docs.model import FieldConflict, Node
 from tests.conftest import make_git_repo
 
 

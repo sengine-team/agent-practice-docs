@@ -5,15 +5,15 @@ from pathlib import Path
 
 import pytest
 
-from agent_practice_docs.config import Config
+from agent_practice_docs.core.config import Config
+from agent_practice_docs.core.path_safety import PathSafetyError
+from agent_practice_docs.core.type_defs import JsonObject
 from agent_practice_docs.db_baseline import DbBaseline
-from agent_practice_docs.path_safety import PathSafetyError
 from agent_practice_docs.plan_identity import (
     compute_config_fingerprint,
     compute_plan_id,
     fingerprint_write_set,
 )
-from agent_practice_docs.type_defs import JsonObject
 
 
 @dataclass(frozen=True)

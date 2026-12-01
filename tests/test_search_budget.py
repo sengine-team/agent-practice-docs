@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from agent_practice_docs.search_budget import (
+from agent_practice_docs.core.search_budget import (
     SearchBudget,
     SearchDeadlineExceeded,
     check,

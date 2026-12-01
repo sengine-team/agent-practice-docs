@@ -1,4 +1,4 @@
-from agent_practice_docs.slug import SlugCounter, github_slug
+from agent_practice_docs.core.slug import SlugCounter, github_slug
 
 
 def test_basic_slug():

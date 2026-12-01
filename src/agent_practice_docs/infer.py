@@ -5,7 +5,7 @@ from datetime import date
 from fnmatch import fnmatch
 from pathlib import Path
 
-from agent_practice_docs.type_defs import AgentAttrs, InferMap
+from agent_practice_docs.core.type_defs import AgentAttrs, InferMap
 
 
 def infer_attrs(rel_path: str, infer_map: InferMap) -> AgentAttrs:
