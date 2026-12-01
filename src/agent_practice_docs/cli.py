@@ -750,17 +750,17 @@ def warm() -> None:
 @embed_daemon_app.command("status")
 def embed_daemon_status() -> None:
     """Report semantic daemon process/socket state without spawning it."""
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_daemon_control
 
-    typer.echo(_json.dumps(embed_daemon.daemon_status(), indent=2))
+    typer.echo(_json.dumps(embed_daemon_control.daemon_status(), indent=2))
 
 
 @embed_daemon_app.command("loader-status")
 def embed_daemon_loader_status() -> None:
     """Report the existing daemon's loader state without spawning or loading it."""
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_daemon_control
 
-    payload = embed_daemon.loader_status()
+    payload = embed_daemon_control.loader_status()
     typer.echo(_json.dumps(payload, indent=2))
     if payload.get("state") == "unavailable":
         raise typer.Exit(code=1)
@@ -776,14 +776,14 @@ def embed_daemon_start() -> None:
     timer) so clients never miss the owner. Reports process/socket state without querying
     the loader. Exits non-zero when the daemon cannot be reached.
     """
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_client, embed_daemon_control
 
     try:
-        embed_daemon.ensure_daemon()
-    except embed_daemon.DaemonUnavailableError as exc:
+        embed_daemon_control.ensure_daemon()
+    except embed_client.DaemonUnavailableError as exc:
         typer.echo(_json.dumps({"ok": False, "error": str(exc)}, indent=2))
         raise typer.Exit(code=1) from exc
-    typer.echo(_json.dumps(embed_daemon.daemon_status(), indent=2))
+    typer.echo(_json.dumps(embed_daemon_control.daemon_status(), indent=2))
 
 
 def _echo_daemon_control_result(payload: dict[str, object]) -> None:
@@ -795,17 +795,17 @@ def _echo_daemon_control_result(payload: dict[str, object]) -> None:
 @embed_daemon_app.command("stop")
 def embed_daemon_stop() -> None:
     """Ask the running semantic daemon to shut down gracefully."""
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_daemon_control
 
-    _echo_daemon_control_result(embed_daemon.stop_daemon())
+    _echo_daemon_control_result(embed_daemon_control.stop_daemon())
 
 
 @embed_daemon_app.command("kill")
 def embed_daemon_kill(force: bool = typer.Option(False, "--force")) -> None:
     """Signal the recorded semantic daemon after validating private metadata."""
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_daemon_control
 
-    _echo_daemon_control_result(embed_daemon.kill_daemon(force=force))
+    _echo_daemon_control_result(embed_daemon_control.kill_daemon(force=force))
 
 
 def _echo_daemon_ensure_result(payload: dict[str, object]) -> None:
@@ -833,12 +833,14 @@ def embed_daemon_up(
     did not reach ``ready``). A failed probe never changes ``state`` — the daemon
     really is ready in the sense that field means.
     """
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_daemon_control
 
-    payload = embed_daemon.ensure_ready(wait, spawn=False if no_spawn else None)
+    payload = embed_daemon_control.ensure_ready(wait, spawn=False if no_spawn else None)
     probe: dict[str, object] | None = None
     if payload.get("state") == "ready":
-        probe = embed_daemon.probe_embedding(timeout_sec=embed_daemon.PROBE_TIMEOUT_SEC)
+        probe = embed_daemon_control.probe_embedding(
+            timeout_sec=embed_daemon_control.PROBE_TIMEOUT_SEC
+        )
     _echo_daemon_ensure_result({**payload, "probe": probe})
 
 

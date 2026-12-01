@@ -420,7 +420,7 @@ def _ensure_daemon_available() -> bool:
     (alive-but-unresponsive) daemon raises DaemonBusyError and is treated as transient, not
     collapsed to "no result".
     """
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_client, embed_daemon_control
 
     check_search_budget()
     deadline = time.monotonic() + _embed_load_timeout_sec()
@@ -430,12 +430,12 @@ def _ensure_daemon_available() -> bool:
     # ``status`` poll below (so a warm daemon still gets one confirming ``status`` read). A busy
     # daemon is already loading, so swallow the transient and fall through to polling.
     try:
-        embed_daemon.request("ensure", {})
+        embed_daemon_control.request("ensure", {})
     except SearchDeadlineExceeded:
         raise
-    except embed_daemon.DaemonUnavailableError as exc:
+    except embed_client.DaemonUnavailableError as exc:
         return _on_daemon_unavailable("availability check", exc)
-    except embed_daemon.DaemonBusyError:
+    except embed_client.DaemonBusyError:
         pass
     except Exception as exc:
         _handle_daemon_failure("availability check", exc)
@@ -445,12 +445,12 @@ def _ensure_daemon_available() -> bool:
     while True:
         check_search_budget()
         try:
-            result = embed_daemon.request("status", {})
+            result = embed_daemon_control.request("status", {})
         except SearchDeadlineExceeded:
             raise
-        except embed_daemon.DaemonUnavailableError as exc:
+        except embed_client.DaemonUnavailableError as exc:
             return _on_daemon_unavailable("availability check", exc)
-        except embed_daemon.DaemonBusyError as exc:
+        except embed_client.DaemonBusyError as exc:
             if time.monotonic() < deadline:
                 sleep_search_budget(_DAEMON_POLL_INTERVAL_SEC)
                 continue
@@ -767,9 +767,9 @@ def embed_documents(texts: list[str]) -> list[list[float]] | None:
     check_search_budget()
     if _semantic_mode() == "daemon":
         try:
-            from agent_practice_docs import embed_daemon
+            from agent_practice_docs import embed_daemon_control
 
-            result = embed_daemon.request_document_embeddings(texts)
+            result = embed_daemon_control.request_document_embeddings(texts)
         except SearchDeadlineExceeded:
             raise
         except Exception as exc:
@@ -793,9 +793,9 @@ def embed_query(text: str) -> list[float] | None:
     check_search_budget()
     if _semantic_mode() == "daemon":
         try:
-            from agent_practice_docs import embed_daemon
+            from agent_practice_docs import embed_daemon_control
 
-            result = embed_daemon.request("embed_query", {"text": text})
+            result = embed_daemon_control.request("embed_query", {"text": text})
         except SearchDeadlineExceeded:
             raise
         except Exception as exc:

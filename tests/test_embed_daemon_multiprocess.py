@@ -27,7 +27,7 @@ from typing import cast
 
 import pytest
 
-from agent_practice_docs import embed, embed_daemon, embed_daemon_files
+from agent_practice_docs import embed, embed_daemon_control, embed_daemon_files
 
 # AF_UNIX + SO_PEERCRED IPC is POSIX-only; mirror tests/test_embed_daemon.py's guard.
 pytestmark = pytest.mark.skipif(
@@ -194,7 +194,7 @@ def test_single_shared_model_across_real_processes(
 
         # Client 1 = this test process. A raw IPC request (no torch here) must return a full vector.
         # ensure_daemon() inside request() sees the already-running socket and never spawns.
-        result = embed_daemon.request("embed_query", {"text": "a"})
+        result = embed_daemon_control.request("embed_query", {"text": "a"})
         assert isinstance(result, list)
         vector = cast(list[object], result)
         assert len(vector) == embed.DIM

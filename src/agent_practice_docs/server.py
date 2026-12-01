@@ -281,12 +281,14 @@ def _ensure_daemon_ready_with_probe(timeout_sec: float) -> McpObject:
     the sense that field means, it just could not answer this one request. ``probe`` is
     ``None`` for any non-ready terminal state (``loading``, ``error``, ``unavailable``).
     """
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_daemon_control
 
-    status = embed_daemon.ensure_ready(timeout_sec)
+    status = embed_daemon_control.ensure_ready(timeout_sec)
     probe: McpObject | None = None
     if status.get("state") == "ready":
-        probe = embed_daemon.probe_embedding(timeout_sec=embed_daemon.PROBE_TIMEOUT_SEC)
+        probe = embed_daemon_control.probe_embedding(
+            timeout_sec=embed_daemon_control.PROBE_TIMEOUT_SEC
+        )
     return {**status, "probe": probe}
 
 
@@ -500,11 +502,11 @@ class Tools:
         process); unlike ``backend``, it reflects what a search really did, not what
         this status call's own index happens to be bound to.
         """
-        from agent_practice_docs import embed, embed_daemon, embed_daemon_files
+        from agent_practice_docs import embed, embed_daemon_control, embed_daemon_files
 
         serving_error = embed.last_serving_fallback()
         marker_error = embed_daemon_files.read_semantic_error()
-        embed_daemon.reap_recorded_daemon_if_any()
+        embed_daemon_control.reap_recorded_daemon_if_any()
         semantic_error = serving_error or marker_error
         preflight = _markdown_state_preflight_payload(self.repo, self.index.config)
         if preflight is not None:
@@ -697,9 +699,9 @@ class Tools:
         return _doctor_markdown_state(self.repo, self.index.config)
 
     def agent_practice_docs_semantic_daemon_status(self) -> McpObject:
-        from agent_practice_docs import embed_daemon
+        from agent_practice_docs import embed_daemon_control
 
-        return embed_daemon.daemon_status()
+        return embed_daemon_control.daemon_status()
 
     def agent_practice_docs_semantic_daemon_ensure(
         self, *, timeout_sec: float = 300.0
@@ -712,14 +714,14 @@ class Tools:
         return _ensure_daemon_ready_with_probe(timeout_sec)
 
     def agent_practice_docs_semantic_daemon_stop(self) -> McpObject:
-        from agent_practice_docs import embed_daemon
+        from agent_practice_docs import embed_daemon_control
 
-        return embed_daemon.stop_daemon()
+        return embed_daemon_control.stop_daemon()
 
     def agent_practice_docs_semantic_daemon_kill(self, *, force: bool = False) -> McpObject:
-        from agent_practice_docs import embed_daemon
+        from agent_practice_docs import embed_daemon_control
 
-        return embed_daemon.kill_daemon(force=force)
+        return embed_daemon_control.kill_daemon(force=force)
 
 
 def build_tools(repo: Path, *, semantic: bool = False) -> Tools:
@@ -1379,9 +1381,9 @@ def build_server(repo: Path) -> FastMCP:
     @mcp.tool()
     def agent_practice_docs_semantic_daemon_status() -> McpObject:
         """Report semantic daemon process/socket state without spawning it."""
-        from agent_practice_docs import embed_daemon
+        from agent_practice_docs import embed_daemon_control
 
-        return embed_daemon.daemon_status()
+        return embed_daemon_control.daemon_status()
 
     @mcp.tool()
     def agent_practice_docs_semantic_daemon_ensure(timeout_sec: float = 300.0) -> McpObject:
@@ -1400,16 +1402,16 @@ def build_server(repo: Path) -> FastMCP:
     @mcp.tool()
     def agent_practice_docs_semantic_daemon_stop() -> McpObject:
         """Ask the running semantic daemon to shut down gracefully."""
-        from agent_practice_docs import embed_daemon
+        from agent_practice_docs import embed_daemon_control
 
-        return embed_daemon.stop_daemon()
+        return embed_daemon_control.stop_daemon()
 
     @mcp.tool()
     def agent_practice_docs_semantic_daemon_kill(force: bool = False) -> McpObject:
         """Signal the recorded semantic daemon after validating private metadata."""
-        from agent_practice_docs import embed_daemon
+        from agent_practice_docs import embed_daemon_control
 
-        return embed_daemon.kill_daemon(force=force)
+        return embed_daemon_control.kill_daemon(force=force)
 
     @mcp.tool()
     def agent_practice_docs_handoff_name(slug: str, repo: str | None = None) -> McpObject:

@@ -363,10 +363,10 @@ def test_search_is_semantic_capable_by_default(
 
 
 def test_embed_daemon_status_command_reports_json(monkeypatch: pytest.MonkeyPatch) -> None:
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_daemon_control
 
     monkeypatch.setattr(
-        embed_daemon,
+        embed_daemon_control,
         "daemon_status",
         lambda: {"running": False, "socket": "/tmp/agent-practice-docs.sock"},
     )
@@ -384,7 +384,7 @@ def test_embed_daemon_start_spawns_socket_and_reports_without_loading(
 ) -> None:
     """`start` brings the socket up via ensure_daemon and reports status; it never loads
     the model (no embed.ensure_loaded / no status op that kicks the loader)."""
-    from agent_practice_docs import embed, embed_daemon
+    from agent_practice_docs import embed, embed_daemon_control
 
     calls = {"ensure": 0}
 
@@ -394,10 +394,10 @@ def test_embed_daemon_start_spawns_socket_and_reports_without_loading(
     def fail_load() -> bool:
         raise AssertionError("start must not load the model")
 
-    monkeypatch.setattr(embed_daemon, "ensure_daemon", fake_ensure)
+    monkeypatch.setattr(embed_daemon_control, "ensure_daemon", fake_ensure)
     monkeypatch.setattr(embed, "ensure_loaded", fail_load)
     monkeypatch.setattr(
-        embed_daemon,
+        embed_daemon_control,
         "daemon_status",
         lambda: {"running": True, "connectable": True, "socket": "/tmp/agent-practice-docs.sock"},
     )
@@ -414,12 +414,12 @@ def test_embed_daemon_start_spawns_socket_and_reports_without_loading(
 def test_embed_daemon_start_exits_nonzero_when_unreachable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_client, embed_daemon_control
 
     def boom(path: object = None) -> None:
-        raise embed_daemon.DaemonUnavailableError("connect-only: daemon not reachable")
+        raise embed_client.DaemonUnavailableError("connect-only: daemon not reachable")
 
-    monkeypatch.setattr(embed_daemon, "ensure_daemon", boom)
+    monkeypatch.setattr(embed_daemon_control, "ensure_daemon", boom)
 
     result = runner.invoke(app, ["embed-daemon", "start"])
 
@@ -524,7 +524,7 @@ def test_embed_daemon_status_command_does_not_spawn_or_load_model(tmp_path: Path
 def test_embed_daemon_loader_status_command_reports_observed_state(
     monkeypatch: pytest.MonkeyPatch, state: str
 ) -> None:
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_daemon_control
 
     payload = {
         "state": state,
@@ -536,7 +536,7 @@ def test_embed_daemon_loader_status_command_reports_observed_state(
         "last_embed_age_sec": None,
         "degraded_reason": "boom" if state == "error" else None,
     }
-    monkeypatch.setattr(embed_daemon, "loader_status", lambda: payload)
+    monkeypatch.setattr(embed_daemon_control, "loader_status", lambda: payload)
 
     result = runner.invoke(app, ["embed-daemon", "loader-status"])
 
@@ -547,7 +547,7 @@ def test_embed_daemon_loader_status_command_reports_observed_state(
 def test_embed_daemon_loader_status_command_exits_nonzero_when_unavailable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_daemon_control
 
     payload = {
         "state": "unavailable",
@@ -558,7 +558,7 @@ def test_embed_daemon_loader_status_command_exits_nonzero_when_unavailable(
         "device": None,
         "error": "embedding daemon socket is not connectable",
     }
-    monkeypatch.setattr(embed_daemon, "loader_status", lambda: payload)
+    monkeypatch.setattr(embed_daemon_control, "loader_status", lambda: payload)
 
     result = runner.invoke(app, ["embed-daemon", "loader-status"])
 
@@ -629,10 +629,10 @@ def test_embed_daemon_loader_status_command_does_not_spawn_or_load_model(
 
 
 def test_embed_daemon_stop_command_reports_json(monkeypatch: pytest.MonkeyPatch) -> None:
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_daemon_control
 
     monkeypatch.setattr(
-        embed_daemon,
+        embed_daemon_control,
         "stop_daemon",
         lambda: {"ok": True, "stopped": True},
     )
@@ -647,10 +647,10 @@ def test_embed_daemon_stop_command_reports_json(monkeypatch: pytest.MonkeyPatch)
 def test_embed_daemon_stop_command_exits_nonzero_on_failure(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_daemon_control
 
     monkeypatch.setattr(
-        embed_daemon,
+        embed_daemon_control,
         "stop_daemon",
         lambda: {
             "ok": False,
@@ -668,7 +668,7 @@ def test_embed_daemon_stop_command_exits_nonzero_on_failure(
 
 
 def test_embed_daemon_kill_command_supports_force(monkeypatch: pytest.MonkeyPatch) -> None:
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_daemon_control
 
     calls: list[bool] = []
 
@@ -676,7 +676,7 @@ def test_embed_daemon_kill_command_supports_force(monkeypatch: pytest.MonkeyPatc
         calls.append(force)
         return {"ok": True, "killed": True, "signal": "SIGKILL" if force else "SIGTERM"}
 
-    monkeypatch.setattr(embed_daemon, "kill_daemon", fake_kill_daemon)
+    monkeypatch.setattr(embed_daemon_control, "kill_daemon", fake_kill_daemon)
 
     result = runner.invoke(app, ["embed-daemon", "kill", "--force"])
 
@@ -689,10 +689,10 @@ def test_embed_daemon_kill_command_supports_force(monkeypatch: pytest.MonkeyPatc
 def test_embed_daemon_kill_command_exits_nonzero_on_failure(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_daemon_control
 
     monkeypatch.setattr(
-        embed_daemon,
+        embed_daemon_control,
         "kill_daemon",
         lambda *, force=False: {
             "ok": False,
@@ -723,12 +723,12 @@ def _ready_status() -> dict[str, object]:
 def test_embed_daemon_up_echoes_status_and_exits_zero_when_ready(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_daemon_control
 
     def _ensure_ready(wait: float, *, spawn: bool | None = None) -> dict[str, object]:
         return _ready_status()
 
-    monkeypatch.setattr(embed_daemon, "ensure_ready", _ensure_ready, raising=False)
+    monkeypatch.setattr(embed_daemon_control, "ensure_ready", _ensure_ready, raising=False)
 
     result = runner.invoke(app, ["embed-daemon", "up"])
 
@@ -742,12 +742,12 @@ def test_embed_daemon_up_echoes_status_and_exits_zero_when_ready(
 def test_embed_daemon_up_exits_nonzero_on_terminal_state(
     monkeypatch: pytest.MonkeyPatch, terminal_state: str
 ) -> None:
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_daemon_control
 
     def _ensure_ready(wait: float, *, spawn: bool | None = None) -> dict[str, object]:
         return {"state": terminal_state, "resident": False, "error": "boom"}
 
-    monkeypatch.setattr(embed_daemon, "ensure_ready", _ensure_ready, raising=False)
+    monkeypatch.setattr(embed_daemon_control, "ensure_ready", _ensure_ready, raising=False)
 
     result = runner.invoke(app, ["embed-daemon", "up"])
 
@@ -761,7 +761,7 @@ def test_embed_daemon_up_probes_when_ready_and_preserves_state_on_probe_failure(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A ready-but-unable-to-embed daemon reports the probe failure without downgrading state."""
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_daemon_control
 
     def fake_ensure_ready(wait: float, *, spawn: object = None) -> dict[str, object]:
         return _ready_status()
@@ -769,8 +769,10 @@ def test_embed_daemon_up_probes_when_ready_and_preserves_state_on_probe_failure(
     def fake_probe_embedding(timeout_sec: float) -> dict[str, object]:
         return {"ok": False, "duration_ms": 5.0, "error": "embedding daemon is busy"}
 
-    monkeypatch.setattr(embed_daemon, "ensure_ready", fake_ensure_ready, raising=False)
-    monkeypatch.setattr(embed_daemon, "probe_embedding", fake_probe_embedding, raising=False)
+    monkeypatch.setattr(embed_daemon_control, "ensure_ready", fake_ensure_ready, raising=False)
+    monkeypatch.setattr(
+        embed_daemon_control, "probe_embedding", fake_probe_embedding, raising=False
+    )
 
     result = runner.invoke(app, ["embed-daemon", "up"])
 
@@ -785,7 +787,7 @@ def test_embed_daemon_up_probes_when_ready_and_preserves_state_on_probe_failure(
 
 
 def test_embed_daemon_up_probe_is_null_when_not_ready(monkeypatch: pytest.MonkeyPatch) -> None:
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_daemon_control
 
     def fake_ensure_ready(wait: float, *, spawn: object = None) -> dict[str, object]:
         return {"state": "unavailable", "resident": False, "error": "no socket"}
@@ -793,8 +795,8 @@ def test_embed_daemon_up_probe_is_null_when_not_ready(monkeypatch: pytest.Monkey
     def forbidden_probe(timeout_sec: float) -> dict[str, object]:
         raise AssertionError("probe must not run when the daemon is not ready")
 
-    monkeypatch.setattr(embed_daemon, "ensure_ready", fake_ensure_ready, raising=False)
-    monkeypatch.setattr(embed_daemon, "probe_embedding", forbidden_probe, raising=False)
+    monkeypatch.setattr(embed_daemon_control, "ensure_ready", fake_ensure_ready, raising=False)
+    monkeypatch.setattr(embed_daemon_control, "probe_embedding", forbidden_probe, raising=False)
 
     result = runner.invoke(app, ["embed-daemon", "up"])
 
@@ -805,7 +807,7 @@ def test_embed_daemon_up_probe_is_null_when_not_ready(monkeypatch: pytest.Monkey
 
 
 def test_embed_daemon_up_passes_wait_and_default_spawn(monkeypatch: pytest.MonkeyPatch) -> None:
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_daemon_control
 
     calls: list[tuple[float, object]] = []
 
@@ -813,7 +815,7 @@ def test_embed_daemon_up_passes_wait_and_default_spawn(monkeypatch: pytest.Monke
         calls.append((wait, spawn))
         return _ready_status()
 
-    monkeypatch.setattr(embed_daemon, "ensure_ready", fake_ensure_ready, raising=False)
+    monkeypatch.setattr(embed_daemon_control, "ensure_ready", fake_ensure_ready, raising=False)
 
     result = runner.invoke(app, ["embed-daemon", "up", "--wait", "42"])
 
@@ -822,7 +824,7 @@ def test_embed_daemon_up_passes_wait_and_default_spawn(monkeypatch: pytest.Monke
 
 
 def test_embed_daemon_up_no_spawn_passes_spawn_false(monkeypatch: pytest.MonkeyPatch) -> None:
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_daemon_control
 
     calls: list[tuple[float, object]] = []
 
@@ -830,7 +832,7 @@ def test_embed_daemon_up_no_spawn_passes_spawn_false(monkeypatch: pytest.MonkeyP
         calls.append((wait, spawn))
         return _ready_status()
 
-    monkeypatch.setattr(embed_daemon, "ensure_ready", fake_ensure_ready, raising=False)
+    monkeypatch.setattr(embed_daemon_control, "ensure_ready", fake_ensure_ready, raising=False)
 
     result = runner.invoke(app, ["embed-daemon", "up", "--no-spawn", "-w", "5"])
 
@@ -839,7 +841,7 @@ def test_embed_daemon_up_no_spawn_passes_spawn_false(monkeypatch: pytest.MonkeyP
 
 
 def test_embed_daemon_warm_waits_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_daemon_control
 
     calls: list[tuple[float, object]] = []
 
@@ -847,7 +849,7 @@ def test_embed_daemon_warm_waits_by_default(monkeypatch: pytest.MonkeyPatch) -> 
         calls.append((wait, spawn))
         return _ready_status()
 
-    monkeypatch.setattr(embed_daemon, "ensure_ready", fake_ensure_ready, raising=False)
+    monkeypatch.setattr(embed_daemon_control, "ensure_ready", fake_ensure_ready, raising=False)
 
     result = runner.invoke(app, ["embed-daemon", "warm"])
 

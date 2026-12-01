@@ -269,7 +269,7 @@ def test_explicit_daemon_mode_raises_when_request_fails(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import agent_practice_docs.embed as m
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_daemon_control
 
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "daemon")
@@ -278,7 +278,7 @@ def test_explicit_daemon_mode_raises_when_request_fails(
     def fail_request(_op: str, _payload: dict[str, object]) -> object:
         raise OSError("daemon unavailable")
 
-    monkeypatch.setattr(embed_daemon, "request", fail_request)
+    monkeypatch.setattr(embed_daemon_control, "request", fail_request)
 
     with pytest.raises(RuntimeError, match="semantic daemon request failed"):
         m.embed_query("hello")
@@ -288,7 +288,7 @@ def test_explicit_daemon_mode_raises_when_request_returns_none(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import agent_practice_docs.embed as m
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_daemon_control
 
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "daemon")
@@ -297,7 +297,7 @@ def test_explicit_daemon_mode_raises_when_request_returns_none(
     def unavailable_request(_op: str, _payload: dict[str, object]) -> object | None:
         return None
 
-    monkeypatch.setattr(embed_daemon, "request", unavailable_request)
+    monkeypatch.setattr(embed_daemon_control, "request", unavailable_request)
 
     with pytest.raises(RuntimeError, match="semantic daemon request returned no result"):
         m.embed_query("hello")
@@ -307,7 +307,7 @@ def test_explicit_daemon_mode_raises_when_status_missing_available(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import agent_practice_docs.embed as m
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_daemon_control
 
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "daemon")
@@ -316,7 +316,7 @@ def test_explicit_daemon_mode_raises_when_status_missing_available(
     def malformed_status(_op: str, _payload: dict[str, object]) -> object:
         return {}
 
-    monkeypatch.setattr(embed_daemon, "request", malformed_status)
+    monkeypatch.setattr(embed_daemon_control, "request", malformed_status)
 
     with pytest.raises(RuntimeError, match="semantic daemon request returned no result"):
         m.is_available(load=True)
@@ -340,7 +340,7 @@ def test_embed_documents_empty_list_does_not_call_daemon(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import agent_practice_docs.embed as m
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_daemon_control
 
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "daemon")
@@ -349,7 +349,7 @@ def test_embed_documents_empty_list_does_not_call_daemon(
     def fail_request(_op: str, _payload: dict[str, object]) -> object:
         pytest.fail("embed_documents([]) must not call the daemon")
 
-    monkeypatch.setattr(embed_daemon, "request", fail_request)
+    monkeypatch.setattr(embed_daemon_control, "request", fail_request)
 
     assert m.embed_documents([]) == []
 
@@ -358,7 +358,7 @@ def test_daemon_embed_documents_uses_batched_transport(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import agent_practice_docs.embed as m
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_daemon_control
 
     _enter_daemon_mode(monkeypatch)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "daemon")
@@ -369,8 +369,8 @@ def test_daemon_embed_documents_uses_batched_transport(
     def batched_request(texts: list[str]) -> list[object]:
         return [[float(index + 1)] * m.DIM for index, _text in enumerate(texts)]
 
-    monkeypatch.setattr(embed_daemon, "request", fail_single_request)
-    monkeypatch.setattr(embed_daemon, "request_document_embeddings", batched_request)
+    monkeypatch.setattr(embed_daemon_control, "request", fail_single_request)
+    monkeypatch.setattr(embed_daemon_control, "request_document_embeddings", batched_request)
 
     result = m.embed_documents(["first", "second"])
 
@@ -392,7 +392,7 @@ def test_forced_daemon_embed_query_rejects_invalid_results(
     result: object,
 ) -> None:
     import agent_practice_docs.embed as m
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_daemon_control
 
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "daemon")
@@ -401,7 +401,7 @@ def test_forced_daemon_embed_query_rejects_invalid_results(
     def invalid_request(_op: str, _payload: dict[str, object]) -> object:
         return result
 
-    monkeypatch.setattr(embed_daemon, "request", invalid_request)
+    monkeypatch.setattr(embed_daemon_control, "request", invalid_request)
 
     with pytest.raises(m.SemanticDaemonError):
         m.embed_query("hello")
@@ -422,7 +422,7 @@ def test_forced_daemon_embed_documents_rejects_invalid_results(
     result: object,
 ) -> None:
     import agent_practice_docs.embed as m
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_daemon_control
 
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "daemon")
@@ -431,7 +431,7 @@ def test_forced_daemon_embed_documents_rejects_invalid_results(
     def invalid_request(_texts: list[str]) -> object:
         return result
 
-    monkeypatch.setattr(embed_daemon, "request_document_embeddings", invalid_request)
+    monkeypatch.setattr(embed_daemon_control, "request_document_embeddings", invalid_request)
 
     with pytest.raises(m.SemanticDaemonError):
         m.embed_documents(["hello", "world"])
@@ -443,7 +443,7 @@ def test_daemon_embed_documents_reports_individually_oversized_text(
     forced: bool,
 ) -> None:
     import agent_practice_docs.embed as m
-    from agent_practice_docs import embed_client, embed_daemon
+    from agent_practice_docs import embed_client, embed_daemon_control
 
     _enter_daemon_mode(monkeypatch)
     m.record_serving_fallback(None)
@@ -455,7 +455,7 @@ def test_daemon_embed_documents_reports_individually_oversized_text(
     def individually_oversized(_texts: list[str]) -> list[object]:
         raise embed_client.DaemonRequestTooLargeError(detail)
 
-    monkeypatch.setattr(embed_daemon, "request_document_embeddings", individually_oversized)
+    monkeypatch.setattr(embed_daemon_control, "request_document_embeddings", individually_oversized)
     message = f"semantic daemon request failed during document embedding: {detail}"
 
     if forced:
@@ -472,7 +472,7 @@ def test_default_daemon_result_validation_propagates_unexpected_errors(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import agent_practice_docs.embed as m
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_daemon_control
 
     class BrokenToList:
         def tolist(self) -> object:
@@ -486,7 +486,7 @@ def test_default_daemon_result_validation_propagates_unexpected_errors(
     def broken_request(_op: str, _payload: dict[str, object]) -> object:
         return BrokenToList()
 
-    monkeypatch.setattr(embed_daemon, "request", broken_request)
+    monkeypatch.setattr(embed_daemon_control, "request", broken_request)
 
     with pytest.raises(AssertionError, match="unexpected validator regression"):
         m.embed_query("hello")
@@ -945,7 +945,7 @@ def test_availability_waits_for_loading_daemon_then_reports_ready(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import agent_practice_docs.embed as m
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_daemon_control
 
     _enter_daemon_mode(monkeypatch)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_LOAD_TIMEOUT_SEC", "5")
@@ -961,7 +961,7 @@ def test_availability_waits_for_loading_daemon_then_reports_ready(
         calls.append(op)
         return states[min(len(calls) - 1, len(states) - 1)]
 
-    monkeypatch.setattr(embed_daemon, "request", fake_request)
+    monkeypatch.setattr(embed_daemon_control, "request", fake_request)
     monkeypatch.setattr(m, "_DAEMON_POLL_INTERVAL_SEC", 0.01, raising=False)
 
     assert m.is_available(load=True) is True
@@ -982,7 +982,7 @@ def test_availability_cold_idle_daemon_loads_via_ensure_then_ready(
     Without the ensure kick this cold daemon would sit at `idle` forever and fall to lexical.
     """
     import agent_practice_docs.embed as m
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_daemon_control
 
     _enter_daemon_mode(monkeypatch)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_LOAD_TIMEOUT_SEC", "5")
@@ -1019,7 +1019,7 @@ def test_availability_cold_idle_daemon_loads_via_ensure_then_ready(
             return {"state": "idle", "available": False}
         return next(after_kick, ready)
 
-    monkeypatch.setattr(embed_daemon, "request", fake_request)
+    monkeypatch.setattr(embed_daemon_control, "request", fake_request)
 
     assert m.is_available(load=True) is True
     assert m.model_revision() == "rev-cold"
@@ -1033,7 +1033,7 @@ def test_availability_busy_daemon_is_not_collapsed_to_unavailable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import agent_practice_docs.embed as m
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_client, embed_daemon_control
 
     _enter_daemon_mode(monkeypatch)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_LOAD_TIMEOUT_SEC", "5")
@@ -1044,10 +1044,10 @@ def test_availability_busy_daemon_is_not_collapsed_to_unavailable(
     def fake_request(op: str, _payload: dict[str, object]) -> object:
         calls.append(op)
         if len(calls) < 3:
-            raise embed_daemon.DaemonBusyError("daemon busy loading model")
+            raise embed_client.DaemonBusyError("daemon busy loading model")
         return {"state": "ready", "available": True, "model_revision": "rev-busy"}
 
-    monkeypatch.setattr(embed_daemon, "request", fake_request)
+    monkeypatch.setattr(embed_daemon_control, "request", fake_request)
 
     assert m.is_available(load=True) is True
     assert m.model_revision() == "rev-busy"
@@ -1058,7 +1058,7 @@ def test_availability_captures_last_semantic_error_on_error_state(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import agent_practice_docs.embed as m
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_daemon_control
 
     _enter_daemon_mode(monkeypatch)
 
@@ -1069,7 +1069,7 @@ def test_availability_captures_last_semantic_error_on_error_state(
             "error": "model load failed: missing weights",
         }
 
-    monkeypatch.setattr(embed_daemon, "request", fake_request)
+    monkeypatch.setattr(embed_daemon_control, "request", fake_request)
 
     assert m.is_available(load=True) is False
     assert m.last_semantic_error() == "model load failed: missing weights"
@@ -1079,7 +1079,7 @@ def test_availability_still_loading_after_budget_reports_unavailable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import agent_practice_docs.embed as m
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_daemon_control
 
     _enter_daemon_mode(monkeypatch)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_LOAD_TIMEOUT_SEC", "0")
@@ -1088,7 +1088,7 @@ def test_availability_still_loading_after_budget_reports_unavailable(
     def fake_request(_op: str, _payload: dict[str, object]) -> object:
         return {"state": "loading", "available": False}
 
-    monkeypatch.setattr(embed_daemon, "request", fake_request)
+    monkeypatch.setattr(embed_daemon_control, "request", fake_request)
 
     assert m.is_available(load=True) is False
 
@@ -1119,7 +1119,7 @@ def test_budget_bounds_one_client_then_self_heals_on_reprobe(
     default budget can be shorter than a cold download yet remain safe.
     """
     import agent_practice_docs.embed as m
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_daemon_control
 
     _enter_daemon_mode(monkeypatch)
     monkeypatch.setattr(m, "_DAEMON_POLL_INTERVAL_SEC", 0.01, raising=False)
@@ -1131,7 +1131,7 @@ def test_budget_bounds_one_client_then_self_heals_on_reprobe(
     def fake_request(_op: str, _payload: dict[str, object]) -> object:
         return state_box[0]
 
-    monkeypatch.setattr(embed_daemon, "request", fake_request)
+    monkeypatch.setattr(embed_daemon_control, "request", fake_request)
 
     # First client: budget exhausted while still loading -> unavailable, no raise.
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_LOAD_TIMEOUT_SEC", "0")
@@ -1149,15 +1149,15 @@ def test_inproc_fallback_flips_mode_when_daemon_unstartable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import agent_practice_docs.embed as m
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_client, embed_daemon_control
 
     _enter_daemon_mode(monkeypatch)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_FALLBACK", "inproc")
 
     def unstartable(_op: str, _payload: dict[str, object]) -> object:
-        raise embed_daemon.DaemonUnavailableError("daemon could not be started")
+        raise embed_client.DaemonUnavailableError("daemon could not be started")
 
-    monkeypatch.setattr(embed_daemon, "request", unstartable)
+    monkeypatch.setattr(embed_daemon_control, "request", unstartable)
 
     def fake_inproc_load() -> bool:
         m._set_available(True)
@@ -1175,15 +1175,15 @@ def test_no_fallback_without_flag_reports_unavailable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import agent_practice_docs.embed as m
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_client, embed_daemon_control
 
     _enter_daemon_mode(monkeypatch)
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_SEMANTIC_FALLBACK", raising=False)
 
     def unstartable(_op: str, _payload: dict[str, object]) -> object:
-        raise embed_daemon.DaemonUnavailableError("daemon could not be started")
+        raise embed_client.DaemonUnavailableError("daemon could not be started")
 
-    monkeypatch.setattr(embed_daemon, "request", unstartable)
+    monkeypatch.setattr(embed_daemon_control, "request", unstartable)
 
     def fail_load() -> bool:
         raise AssertionError("must not load inproc when fallback is not requested")
@@ -1198,7 +1198,7 @@ def test_forced_daemon_mode_does_not_fall_back_even_with_flag(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import agent_practice_docs.embed as m
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_client, embed_daemon_control
 
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "daemon")
@@ -1207,9 +1207,9 @@ def test_forced_daemon_mode_does_not_fall_back_even_with_flag(
     monkeypatch.setattr(m, "_inproc_fallback_active", False)
 
     def unstartable(_op: str, _payload: dict[str, object]) -> object:
-        raise embed_daemon.DaemonUnavailableError("daemon could not be started")
+        raise embed_client.DaemonUnavailableError("daemon could not be started")
 
-    monkeypatch.setattr(embed_daemon, "request", unstartable)
+    monkeypatch.setattr(embed_daemon_control, "request", unstartable)
 
     def fail_load() -> bool:
         raise AssertionError("forced daemon mode must not fall back to inproc")
@@ -1463,18 +1463,18 @@ def test_busy_exhaustion_surfaces_the_daemons_wait_rather_than_a_generic_failure
     broken", so it has to reach the recorded serving fallback intact.
     """
     import agent_practice_docs.embed as m
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_client, embed_daemon_control
 
     _enter_daemon_mode(monkeypatch)
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", raising=False)
     m.record_serving_fallback(None)
 
     def busy_request(_op: str, _payload: dict[str, object]) -> object:
-        raise embed_daemon.DaemonBusyError(
+        raise embed_client.DaemonBusyError(
             "embedding daemon is busy: 600.0s elapsed across 12 busy responses"
         )
 
-    monkeypatch.setattr(embed_daemon, "request", busy_request)
+    monkeypatch.setattr(embed_daemon_control, "request", busy_request)
 
     assert m.embed_query("hello") is None
     recorded = m.last_serving_fallback()
@@ -1488,15 +1488,15 @@ def test_forced_daemon_mode_still_raises_when_the_daemon_stays_busy(
 ) -> None:
     """Forced daemon mode must fail loudly, so an index build writes nothing on a busy daemon."""
     import agent_practice_docs.embed as m
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_client, embed_daemon_control
 
     _enter_daemon_mode(monkeypatch)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "daemon")
 
     def busy_batch(_texts: object) -> object:
-        raise embed_daemon.DaemonBusyError("embedding daemon is busy: 600.0s elapsed")
+        raise embed_client.DaemonBusyError("embedding daemon is busy: 600.0s elapsed")
 
-    monkeypatch.setattr(embed_daemon, "request_document_embeddings", busy_batch)
+    monkeypatch.setattr(embed_daemon_control, "request_document_embeddings", busy_batch)
 
     with pytest.raises(m.SemanticDaemonError, match="600.0s elapsed"):
         m.embed_documents(["one", "two"])
@@ -1507,7 +1507,7 @@ def test_daemon_error_text_survives_into_the_recorded_fallback(
 ) -> None:
     """A non-busy daemon error keeps the daemon's own words, not a generic substitute."""
     import agent_practice_docs.embed as m
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_daemon_control
 
     _enter_daemon_mode(monkeypatch)
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", raising=False)
@@ -1516,7 +1516,7 @@ def test_daemon_error_text_survives_into_the_recorded_fallback(
     def failing_request(_op: str, _payload: dict[str, object]) -> object:
         raise RuntimeError("model download failed")
 
-    monkeypatch.setattr(embed_daemon, "request", failing_request)
+    monkeypatch.setattr(embed_daemon_control, "request", failing_request)
 
     assert m.embed_query("hello") is None
     recorded = m.last_serving_fallback()

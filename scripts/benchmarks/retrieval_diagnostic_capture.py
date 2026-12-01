@@ -20,7 +20,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, TypedDict
 
-from agent_practice_docs import embed, embed_daemon
+from agent_practice_docs import embed, embed_daemon_control
 from agent_practice_docs.retrieval_core import load_sqlite_vec, normalized_weighted_fusion
 from agent_practice_docs.type_defs import JsonObject, JsonValue, is_json_object
 from scripts.benchmarks import model_trials, retrieval_eval
@@ -150,7 +150,7 @@ def _validate_connect_only_environment() -> None:
 
 def _require_ready_shared_daemon() -> dict[str, object]:
     """Require the shared daemon to be ready without granting it spawn authority."""
-    status = embed_daemon.ensure_ready(timeout_sec=30.0, spawn=False)
+    status = embed_daemon_control.ensure_ready(timeout_sec=30.0, spawn=False)
     expected_revision = embed.PINNED_REVISION
     if (
         status.get("state") != "ready"
@@ -397,7 +397,7 @@ def capture(
                 "revision": embed.PINNED_REVISION,
                 "dimensions": embed.DIM,
             },
-            "transport_status_after_capture": embed_daemon.daemon_status(),
+            "transport_status_after_capture": embed_daemon_control.daemon_status(),
         },
         "inputs": input_json,
         "vectors": vectors,
