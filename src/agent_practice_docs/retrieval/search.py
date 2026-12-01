@@ -246,6 +246,76 @@ def _cap_body(text: str, max_chars: int) -> tuple[str, int, int, bool]:
     return text, total, total, False
 
 
+_PARSED_MODES = ("agent_index", "headings", "agent_index+headings")
+
+
+def _body_view(text: str, max_chars: int) -> dict[str, object]:
+    sliced, returned, total, truncated = _cap_body(text, max_chars)
+    return {
+        "body": sliced,
+        "returned_chars": returned,
+        "total_chars": total,
+        "truncated": truncated,
+    }
+
+
+def _parsed_view(body: str, mode: str) -> dict[str, object]:
+    """Return the agent index and/or the heading outline, never the body text."""
+    parsed = parse_markdown(body)
+    view: dict[str, object] = {}
+    if mode in ("agent_index", "agent_index+headings"):
+        view["agent_index"] = parsed.agent_index
+    if mode in ("headings", "agent_index+headings"):
+        view["headings"] = [_full_heading_row(h) for h in parsed.headings]
+        view["line_count"] = parsed.line_count
+        view["word_count"] = parsed.word_count
+        view["parse_warnings"] = parsed.warnings
+    return view
+
+
+def _section_view(body: str, heading: str | None, max_chars: int) -> dict[str, object]:
+    """Return one section's text, or ``heading_not_found`` with the headings available."""
+    parsed = parse_markdown(body)
+    wanted = github_slug(heading or "")
+    match = next((h for h in parsed.headings if h.slug == wanted), None)
+    if match is None:
+        return {
+            "error": "heading_not_found",
+            "requested_heading": heading,
+            "available_headings": [_heading_row(h) for h in parsed.headings],
+        }
+    section_text = "\n".join(body.splitlines()[match.line - 1 : match.end_line - 1])
+    return {
+        "heading": match.slug,
+        "heading_text": match.text,
+        "start_line": match.line,
+        "end_line": match.end_line,
+        **_body_view(section_text, max_chars),
+    }
+
+
+def _range_view(
+    body: str, start_line: int | None, end_line: int | None, max_chars: int
+) -> dict[str, object]:
+    """Return lines START..END inclusive; raise ValueError when the range is invalid."""
+    # EOF is the same line_count the headings view reports (body.count("\n") + 1), so
+    # range 1:<reported line_count> is always valid even when the body ends in a
+    # trailing newline (NIT-1 consistency).
+    line_count = body.count("\n") + 1
+    if (
+        start_line is None
+        or end_line is None
+        or start_line < 1
+        or start_line > end_line
+        or end_line > line_count
+    ):
+        raise ValueError(
+            f"invalid range: start_line={start_line}, end_line={end_line}, line_count={line_count}"
+        )
+    range_text = "\n".join(body.splitlines()[start_line - 1 : end_line])
+    return {"start_line": start_line, "end_line": end_line, **_body_view(range_text, max_chars)}
+
+
 def build_doc_payload(
     index: Index,
     path: str,
@@ -287,69 +357,13 @@ def build_doc_payload(
     }
     if node is None or effective == "none":
         return payload
-
     body = index.bodies.get(rel, "")
-
-    if effective in ("agent_index", "headings", "agent_index+headings"):
-        parsed = parse_markdown(body)
-        if effective in ("agent_index", "agent_index+headings"):
-            payload["agent_index"] = parsed.agent_index
-        if effective in ("headings", "agent_index+headings"):
-            payload["headings"] = [_full_heading_row(h) for h in parsed.headings]
-            payload["line_count"] = parsed.line_count
-            payload["word_count"] = parsed.word_count
-            payload["parse_warnings"] = parsed.warnings
-        return payload
-
-    if effective == "full":
-        payload["body"] = body
-        payload["returned_chars"] = len(body)
-        payload["total_chars"] = len(body)
-        payload["truncated"] = False
-        return payload
-
-    lines = body.splitlines()
-    if effective == "section":
-        parsed = parse_markdown(body)
-        wanted = github_slug(heading or "")
-        match = next((h for h in parsed.headings if h.slug == wanted), None)
-        if match is None:
-            payload["error"] = "heading_not_found"
-            payload["requested_heading"] = heading
-            payload["available_headings"] = [_heading_row(h) for h in parsed.headings]
-            return payload
-        section_text = "\n".join(lines[match.line - 1 : match.end_line - 1])
-        sliced, returned, total, truncated = _cap_body(section_text, max_chars)
-        payload["heading"] = match.slug
-        payload["heading_text"] = match.text
-        payload["start_line"] = match.line
-        payload["end_line"] = match.end_line
-        payload["body"] = sliced
-        payload["returned_chars"] = returned
-        payload["total_chars"] = total
-        payload["truncated"] = truncated
-        return payload
-
-    # effective == "range". EOF is the same line_count the headings view reports
-    # (body.count("\n") + 1), so range 1:<reported line_count> is always valid even
-    # when the body ends in a trailing newline (NIT-1 consistency).
-    line_count = body.count("\n") + 1
-    if (
-        start_line is None
-        or end_line is None
-        or start_line < 1
-        or start_line > end_line
-        or end_line > line_count
-    ):
-        raise ValueError(
-            f"invalid range: start_line={start_line}, end_line={end_line}, line_count={line_count}"
-        )
-    range_text = "\n".join(lines[start_line - 1 : end_line])
-    sliced, returned, total, truncated = _cap_body(range_text, max_chars)
-    payload["start_line"] = start_line
-    payload["end_line"] = end_line
-    payload["body"] = sliced
-    payload["returned_chars"] = returned
-    payload["total_chars"] = total
-    payload["truncated"] = truncated
-    return payload
+    if effective in _PARSED_MODES:
+        view = _parsed_view(body, effective)
+    elif effective == "full":
+        view = _body_view(body, 0)  # the full view ignores max_chars
+    elif effective == "section":
+        view = _section_view(body, heading, max_chars)
+    else:
+        view = _range_view(body, start_line, end_line, max_chars)
+    return {**payload, **view}
