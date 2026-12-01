@@ -36,7 +36,7 @@ else
 		mcp-startup-smoke mcp-startup-smoke-codex-local mcp-startup-smoke-claude-local \
 		mcp-startup-smoke-repo mcp-startup-smoke-codex-repo mcp-startup-smoke-claude-repo \
 		mcp-dogfood mcp-dogfood-codex-local mcp-dogfood-claude-local \
-		release-source-check semantic-smoke clean ci ci-slow
+		release-source-check semantic-smoke clean ci ci-slow writing-fallback
 
 .DEFAULT_GOAL := help
 
@@ -169,6 +169,9 @@ pre-commit-check: ## Run pre-commit on all files; fails if any hook modified a f
 		git --no-pager diff --stat; \
 		exit 1; \
 	fi
+
+writing-fallback: ## Rewrite the writing-docs plugin's fallback scan copies from the package source
+	uv run python scripts/sync_writing_fallback.py
 
 plugin-check: build-plugins-local build-plugins-repo ## Validate staged Codex and Claude plugin artifacts
 	uv run python scripts/validate_plugin_artifacts.py

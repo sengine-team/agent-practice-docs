@@ -22,21 +22,13 @@ from agent_practice_docs.interfaces.cli.common import (
     jsonable,
     resolve_repo,
 )
-from agent_practice_docs.writing.check import (
-    CheckOptions,
-    ScanResult,
-    draft_scope,
-    inspect_git,
-    scan_text,
-)
-from agent_practice_docs.writing.git_links import GitLinks, preview_links
-from agent_practice_docs.writing.inbound import (
+from agent_practice_docs.writing.check.inbound import (
     InboundUnavailableError,
     heading_slugs,
     inbound_fragment_map,
     link_source_paths,
 )
-from agent_practice_docs.writing.payload import (
+from agent_practice_docs.writing.check.payload import (
     Coverage,
     active_region_kinds,
     communication_standard_payload,
@@ -47,7 +39,14 @@ from agent_practice_docs.writing.payload import (
     resolve_writing_repo,
     run_check,
 )
-from agent_practice_docs.writing.session import (
+from agent_practice_docs.writing.check.render import scan_text
+from agent_practice_docs.writing.check.report import (
+    CheckOptions,
+    ScanResult,
+    draft_scope,
+    inspect_git,
+)
+from agent_practice_docs.writing.edit.session import (
     PrepareOptions,
     Session,
     Verification,
@@ -56,6 +55,7 @@ from agent_practice_docs.writing.session import (
     prepare,
     verify,
 )
+from agent_practice_docs.writing.scan.git_links import GitLinks, preview_links
 from agent_practice_docs.writing.standard import (
     FrozenRegion,
     compute_frozen_regions,

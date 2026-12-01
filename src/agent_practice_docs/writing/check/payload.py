@@ -10,15 +10,15 @@ from typing import TYPE_CHECKING, TypedDict
 
 from agent_practice_docs.core.repo import RepoResolutionError, resolve_repo
 from agent_practice_docs.core.type_defs import JsonObject, is_json_object, is_object, records
-from agent_practice_docs.writing.check import (
-    RULE_NAMES,
+from agent_practice_docs.writing.check.inbound import InboundUnavailableError, linked_headings
+from agent_practice_docs.writing.check.render import RULE_NAMES
+from agent_practice_docs.writing.check.report import (
     CheckOptions,
     ScanResult,
     coverage_of,
     repo_config,
     scan_document,
 )
-from agent_practice_docs.writing.inbound import InboundUnavailableError, linked_headings
 from agent_practice_docs.writing.standard import (
     FrozenRegion,
     compute_frozen_regions,

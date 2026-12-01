@@ -21,8 +21,7 @@ from agent_practice_docs.interfaces.mcp.helpers import (
 from agent_practice_docs.interfaces.mcp.state import (
     LazyTools,
 )
-from agent_practice_docs.writing.check import CheckOptions
-from agent_practice_docs.writing.payload import (
+from agent_practice_docs.writing.check.payload import (
     active_region_kinds,
     communication_standard_payload,
     doc_standard_payload,
@@ -31,6 +30,7 @@ from agent_practice_docs.writing.payload import (
     resolve_writing_repo,
     run_check,
 )
+from agent_practice_docs.writing.check.report import CheckOptions
 from agent_practice_docs.writing.standard import (
     load_avoided_words,
     load_communication_standard,

@@ -19,13 +19,15 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
-from urllib.parse import unquote, urlsplit
+from urllib.parse import unquote
 
 from agent_practice_docs.core.parse import HtmlLinkParser
 from agent_practice_docs.core.references import discover_reference_sources, scan_reference_source
 from agent_practice_docs.core.slug import SlugCounter
 from agent_practice_docs.core.type_defs import is_object
-from agent_practice_docs.writing.scope import Source, markdown, markdown_source
+from agent_practice_docs.writing.scan.link_targets import fragment_target, markdown_hrefs
+from agent_practice_docs.writing.scan.scope import Source, markdown, markdown_source
+from agent_practice_docs.writing.standard import LinkedHeading
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
@@ -43,15 +45,6 @@ class InboundUnavailableError(ValueError):
 
 
 @dataclass(frozen=True)
-class LinkedHeading:
-    """A heading that at least one link names by fragment."""
-
-    slug: str
-    line: int
-    linked_from: tuple[str, ...]
-
-
-@dataclass(frozen=True)
 class InboundLinks:
     """The linked headings of one document and the fragments that named nothing."""
 
@@ -65,18 +58,8 @@ class InboundLinks:
 
 
 def _destinations(tokens: list[Token]) -> list[str]:
-    links: list[str] = []
     html = HtmlLinkParser()
-    for token in tokens:
-        if token.type == "html_block":
-            html.feed(token.content)
-        for child in token.children or ():
-            if child.type == "html_inline":
-                html.feed(child.content)
-            href = child.attrGet("href")
-            if isinstance(href, str):
-                links.append(href)
-    html.close()
+    links = markdown_hrefs(tokens, html)
     return [*links, *(href for href, _ in html.links)]
 
 
@@ -118,21 +101,8 @@ def _headings(tokens: list[Token]) -> dict[str, int]:
 
 def _fragment_links(tokens: list[Token], source: Path, repo: Path | None) -> list[tuple[Path, str]]:
     """List each link with a fragment as its resolved destination and decoded fragment."""
-    links: list[tuple[Path, str]] = []
-    for href in _destinations(tokens):
-        if "#" not in href:
-            continue
-        parts = urlsplit(href)
-        if parts.scheme or parts.netloc or not parts.fragment:
-            continue
-        if parts.path.startswith("/"):
-            if repo is None:
-                continue
-            destination = repo / unquote(parts.path).lstrip("/")
-        else:
-            destination = source.parent / unquote(parts.path) if parts.path else source
-        links.append((destination.resolve(), unquote(parts.fragment)))
-    return links
+    targets = (fragment_target(href, source, repo) for href in _destinations(tokens))
+    return [target for target in targets if target is not None]
 
 
 # A link's repo-relative destination and its decoded fragment.

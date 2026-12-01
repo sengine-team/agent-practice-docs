@@ -38,6 +38,11 @@ class TrackedPaths:
                 return True
         return False
 
+    def missing_heading(self, value: str) -> bool:
+        """Say whether ``value`` names a heading its file lacks; the fallback reads no headings."""
+        del value
+        return False
+
 
 def tracked_paths(repo: Path, file: Path) -> TrackedPaths:
     """List the files Git tracks in ``repo``, as seen from ``file``'s folder."""

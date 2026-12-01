@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from agent_practice_docs.writing.rules import RuleProfile, scan
-from agent_practice_docs.writing.scope import ScopeContract, extract_scope
+from agent_practice_docs.writing.scan.rules import RuleProfile, scan
+from agent_practice_docs.writing.scan.scope import ScopeContract, extract_scope
 from tests.writing_engine_support import (
     compare_documents,
     contract_for,

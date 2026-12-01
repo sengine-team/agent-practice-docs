@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 from urllib.parse import urlsplit
 
-from agent_practice_docs.writing.git_refs import (
+from agent_practice_docs.writing.scan.git_refs import (
     COMMIT_REFERENCES,
     commit_reference,
     commit_role,
@@ -20,8 +20,8 @@ from agent_practice_docs.writing.git_refs import (
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from agent_practice_docs.writing.git_refs import CommitReference
-    from agent_practice_docs.writing.scope import Block, ProseScope, Span
+    from agent_practice_docs.writing.scan.git_refs import CommitReference
+    from agent_practice_docs.writing.scan.scope import Block, ProseScope, Span
 
 _REPOSITORY_ENV = {
     "GIT_DIR",

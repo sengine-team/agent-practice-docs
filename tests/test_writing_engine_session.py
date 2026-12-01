@@ -13,13 +13,11 @@ import pytest
 
 from agent_practice_docs.core.type_defs import is_integer, is_list, is_object, records
 from agent_practice_docs.core.version import __version__
-from agent_practice_docs.writing import session as session_module
-from agent_practice_docs.writing.brief import render_brief
-from agent_practice_docs.writing.check import read_json
-from agent_practice_docs.writing.git_links import GitLinks
-from agent_practice_docs.writing.inbound import InboundLinks, LinkedHeading, heading_slugs
-from agent_practice_docs.writing.scope import inline_links
-from agent_practice_docs.writing.session import (
+from agent_practice_docs.writing.check.contract import read_json
+from agent_practice_docs.writing.check.inbound import InboundLinks, LinkedHeading, heading_slugs
+from agent_practice_docs.writing.edit import session as session_module
+from agent_practice_docs.writing.edit.brief import render_brief
+from agent_practice_docs.writing.edit.session import (
     FrozenLines,
     build_contract,
     line_span,
@@ -28,19 +26,21 @@ from agent_practice_docs.writing.session import (
     region_lines,
     session_digest,
 )
-from agent_practice_docs.writing.standard import FrozenRegion
-from agent_practice_docs.writing.transfer import (
+from agent_practice_docs.writing.edit.transfer import (
     TransferReadBackError,
     TransferRefusedError,
     TransferSyncError,
     transfer,
 )
+from agent_practice_docs.writing.scan.git_links import GitLinks
+from agent_practice_docs.writing.scan.scope import inline_links
+from agent_practice_docs.writing.standard import FrozenRegion
 from tests.writing_engine_support import prepare_session, scan_report, verify_session
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from agent_practice_docs.writing.session import Session
+    from agent_practice_docs.writing.edit.session import Session
 
 
 SCAN_DOC = (

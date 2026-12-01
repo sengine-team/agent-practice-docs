@@ -9,13 +9,13 @@ from typing import TYPE_CHECKING
 from urllib.parse import unquote, urlsplit
 
 from agent_practice_docs.core.type_defs import is_list, is_object, records
-from agent_practice_docs.writing.inbound import destinations, heading_slugs
-from agent_practice_docs.writing.scope import inline_links
+from agent_practice_docs.writing.check.inbound import destinations, heading_slugs
+from agent_practice_docs.writing.scan.scope import inline_links
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
-    from agent_practice_docs.writing.scope import InlineLink, Span
+    from agent_practice_docs.writing.scan.scope import InlineLink, Span
 
 type OfferedLink = dict[str, str]
 

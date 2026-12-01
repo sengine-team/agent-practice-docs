@@ -4,8 +4,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from agent_practice_docs.writing.check import draft_scope
-from agent_practice_docs.writing.scope import InlineReference, SectionPosition
+from agent_practice_docs.writing.check.report import draft_scope
+from agent_practice_docs.writing.scan.scope import InlineReference, SectionPosition
 from tests.conftest import make_git_repo
 from tests.writing_engine_support import contract_for, findings_in, scan_report
 

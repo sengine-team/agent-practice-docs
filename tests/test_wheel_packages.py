@@ -23,10 +23,15 @@ ROOT = SOURCE_DIR.parents[1]
 NESTED_SUBPACKAGES = (
     "semantic/daemon_client",
     "semantic/embedding",
+    "workflows/documents",
+    "workflows/maintenance",
     "workflows/retire",
     "workflows/promotion",
     "interfaces/cli",
     "interfaces/mcp",
+    "writing/scan",
+    "writing/check",
+    "writing/edit",
 )
 SIDE_PACKAGES = ("writing",)
 _NETWORK_MARKERS = (

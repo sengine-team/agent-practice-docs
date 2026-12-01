@@ -3,7 +3,21 @@ mode = "observe"
 dup_min_lines = 8
 source = ["**/*.py", "**/*.sh"]
 tests = ["tests/**", "**/tests/**", "**/test_*.py", "**/*_test.py", "**/*.test.*", "**/*.spec.*"]
-generated = []
+# Copies of package modules that scripts/sync_writing_fallback.py writes for the standalone
+# writing-docs plugin. tests/test_writing_fallback_sync.py fails when a copy differs from its
+# source or when this list stops naming exactly those copies.
+generated = [
+  "marketplace/plugins/writing-docs/skills/write-readably/scripts/prose_contract.py",
+  "marketplace/plugins/writing-docs/skills/write-readably/scripts/prose_definitions.py",
+  "marketplace/plugins/writing-docs/skills/write-readably/scripts/prose_git.py",
+  "marketplace/plugins/writing-docs/skills/write-readably/scripts/prose_git_refs.py",
+  "marketplace/plugins/writing-docs/skills/write-readably/scripts/prose_known.py",
+  "marketplace/plugins/writing-docs/skills/write-readably/scripts/prose_link_targets.py",
+  "marketplace/plugins/writing-docs/skills/write-readably/scripts/prose_render.py",
+  "marketplace/plugins/writing-docs/skills/write-readably/scripts/prose_rules.py",
+  "marketplace/plugins/writing-docs/skills/write-readably/scripts/prose_scope.py",
+  "marketplace/plugins/writing-docs/skills/write-readably/scripts/prose_types.py",
+]
 vendor = []
 
 [hygiene]
@@ -231,13 +245,67 @@ exceptions = []
 
 [[module]]
 name = "writing"
-paths = ["src/agent_practice_docs/writing/**"]
-budget_lines = 4991
-reason = "Set by sprawl init 2026-11-27: current size plus 15%. Owner to review."
-owns = "Ship the writing standard as package data and check prose against it."
-capabilities = ["network", "subprocess"]
-consumers = ["scripts", "interfaces-cli", "interfaces-mcp"]
+paths = [
+  "src/agent_practice_docs/writing/__init__.py",
+  "src/agent_practice_docs/writing/standard.py",
+]
+budget_lines = 227
+reason = "Measured 197 nonblank lines plus 15 percent."
+owns = "Ship the writing standard as package data, load it, and derive a document's frozen regions."
+capabilities = []
+consumers = ["writing-check", "writing-edit", "interfaces-cli", "interfaces-mcp"]
 may_import = ["core"]
+exceptions = []
+
+[[module]]
+name = "writing-scan"
+paths = ["src/agent_practice_docs/writing/scan/**"]
+budget_lines = 1999
+reason = "Capped below the 2000-line charter ceiling instead of measured 1793 nonblank lines plus 15 percent."
+owns = "Split one Markdown document into editable prose and protected regions and flag readability problems in it, with no repository."
+capabilities = ["network", "subprocess"]
+consumers = ["writing-check", "writing-edit", "interfaces-cli"]
+may_import = ["core"]
+exceptions = []
+
+[[module]]
+name = "writing-check"
+paths = ["src/agent_practice_docs/writing/check/**"]
+budget_lines = 1466
+reason = "Measured 1274 nonblank lines plus 15 percent."
+owns = "Check one document in its repository: linked headings, resolved paths, the scan report and the CLI and MCP check payloads."
+capabilities = ["network", "subprocess"]
+consumers = ["writing-edit", "scripts", "interfaces-cli", "interfaces-mcp"]
+may_import = ["core", "writing", "writing-scan"]
+exceptions = []
+
+[[module]]
+name = "writing-edit"
+paths = ["src/agent_practice_docs/writing/edit/**"]
+budget_lines = 1336
+reason = "Measured 1161 nonblank lines plus 15 percent."
+owns = "Prepare an edit session for a document and verify and apply the edited copy."
+capabilities = ["network", "subprocess"]
+consumers = ["interfaces-cli"]
+may_import = ["core", "writing", "writing-scan", "writing-check"]
+exceptions = []
+
+[[module]]
+name = "writing-fallback"
+paths = [
+  "scripts/sync_writing_fallback.py",
+  "marketplace/plugins/writing-docs/skills/write-readably/scripts/check_prose.py",
+  "marketplace/plugins/writing-docs/skills/write-readably/scripts/prose_anchors.py",
+  "marketplace/plugins/writing-docs/skills/write-readably/scripts/prose_paths.py",
+  "marketplace/plugins/writing-docs/skills/write-readably/scripts/prose_report.py",
+  "marketplace/plugins/writing-docs/skills/write-readably/scripts/writing_engine.py",
+]
+budget_lines = 955
+reason = "Measured 830 nonblank lines plus 15 percent."
+owns = "Run the writing-docs plugin without the package: pick the engine or the fallback scan, and write the fallback's copies of the portable scan modules."
+capabilities = ["network", "subprocess"]
+consumers = []
+may_import = []
 exceptions = []
 
 [[module]]

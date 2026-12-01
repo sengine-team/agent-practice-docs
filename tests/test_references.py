@@ -210,7 +210,7 @@ def test_encoded_fragment_is_not_truncated_or_counted_twice(tmp_path: Path) -> N
     from agent_practice_docs.core.config import Config
     from agent_practice_docs.core.model import EdgeKind
     from agent_practice_docs.index.indexer import build_index
-    from agent_practice_docs.writing.inbound import linked_headings
+    from agent_practice_docs.writing.check.inbound import linked_headings
 
     files = {
         "docs/menu.md": "# Menu\n\n## Café\n",

@@ -63,7 +63,7 @@ imports a higher one; lazy imports count. `writing` sits beside the stack and im
 | 5 | `memory` | the read-only memory core: `config`, `identity`, `retrieval`, `sources`, `state`, `store` and `wakeup` |
 | 6 | `workflows` | `documents/` (checks, scaffolds, migration, handoffs and refactor references), `maintenance/` (cleanup, index health, abandonment and plan identity), `retire/` and `promotion/` |
 | 7 | `interfaces` | `cli/`, the Typer command line, and `mcp/`, the MCP server |
-| side | `writing` | the writing standard and prose checker |
+| side | `writing` | the writing standard and its frozen regions in `standard`, plus three parts: `scan/`, the prose scan that needs no repository; `check/`, the check of one document in its repository; and `edit/`, prepare and verify-edit sessions |
 
 The entry points follow the packages. The console script is
 `agent_practice_docs.interfaces.cli:app`. The embedding daemon runs as
@@ -92,7 +92,11 @@ layers, and the generated import-linter rules in `.agent-practice-sprawl/rules/`
 | `workflows-promotion` | `workflows/promotion/**` | `core`, `semantic`, `index`, `retrieval`, `memory`, `workflows` |
 | `interfaces-cli` | `interfaces/cli/**` | every layer below, `writing` and `interfaces-mcp`, because the CLI hosts the `mcp` command |
 | `interfaces-mcp` | `interfaces/mcp/**` | every layer below and `writing` |
-| `writing` | `writing/**` | `core` |
+| `writing` | `writing/__init__.py` and `writing/standard.py` | `core` |
+| `writing-scan` | `writing/scan/**` | `core`, and only `core.type_defs` |
+| `writing-check` | `writing/check/**` | `core`, `writing`, `writing-scan` |
+| `writing-edit` | `writing/edit/**` | `core`, `writing`, `writing-scan`, `writing-check` |
+| `writing-fallback` | `scripts/sync_writing_fallback.py` and the writing-docs plugin's hand-written scripts | nothing from the package |
 
 Each package's own `__init__.py` counts in its charter, except `workflows/__init__.py` and
 `semantic/__init__.py`, which no charter lists and so count in `unassigned`. The
@@ -110,6 +114,16 @@ The `semantic` charter lists its three flat files and leaves out `semantic/__ini
 which counts in `unassigned`. `embedding` may import `daemon_client`, which never imports
 `embedding`, and the shared base imports neither; `tests/test_package_layers.py` checks that
 direction too.
+
+The writing-docs plugin in `marketplace/plugins/writing-docs/` installs on its own, without
+the package, and falls back to a bundled scan when the package's writing engine is missing.
+That scan's `prose_*` modules are copies of `writing/scan/`, `writing/check/contract.py`,
+`writing/check/render.py` and `core/type_defs.py`, which import nothing else from the
+package. `scripts/sync_writing_fallback.py` writes the copies; run it after editing one of
+those sources. `tests/test_writing_fallback_sync.py` fails while a copy is stale, and Sprawl
+lists the copies under `[growth] generated`, so they count once. `tests/test_package_layers.py`
+keeps `writing/scan/` portable and the writing parts importing downward: root and `scan`,
+then `check`, then `edit`.
 
 ## Retrieval & semantic stack
 

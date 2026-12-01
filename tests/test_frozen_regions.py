@@ -1,8 +1,7 @@
 from __future__ import annotations
 
 from agent_practice_docs.core.config import Config
-from agent_practice_docs.writing.inbound import LinkedHeading
-from agent_practice_docs.writing.standard import FrozenRegion, compute_frozen_regions
+from agent_practice_docs.writing.standard import FrozenRegion, LinkedHeading, compute_frozen_regions
 
 _FRONTMATTER_AND_INDEX = """\
 ---

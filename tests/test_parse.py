@@ -291,7 +291,7 @@ def test_agent_index_stops_at_subsection_heading():
 
 
 def test_rendered_heading_slugs_match_writing_and_keep_source_text() -> None:
-    from agent_practice_docs.writing.inbound import heading_slugs
+    from agent_practice_docs.writing.check.inbound import heading_slugs
 
     text = "# See [the *guide*](guide.md)\n\n## See the guide\n\n## See the guide-1\n"
     parsed = parse_markdown(text)

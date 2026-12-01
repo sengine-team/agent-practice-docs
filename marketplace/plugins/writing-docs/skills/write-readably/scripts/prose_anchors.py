@@ -8,8 +8,8 @@ from collections import Counter
 from dataclasses import dataclass
 from html.parser import HTMLParser
 from typing import TYPE_CHECKING, override
-from urllib.parse import unquote, urlsplit
 
+from prose_link_targets import fragment_target, markdown_hrefs
 from prose_scope import Source, markdown, markdown_source
 
 if TYPE_CHECKING:
@@ -36,18 +36,8 @@ class _HtmlLinks(HTMLParser):
 
 
 def _destinations(tokens: list[Token]) -> list[str]:
-    links: list[str] = []
     html = _HtmlLinks()
-    for token in tokens:
-        if token.type == "html_block":
-            html.feed(token.content)
-        for child in token.children or ():
-            if child.type == "html_inline":
-                html.feed(child.content)
-            href = child.attrGet("href")
-            if isinstance(href, str):
-                links.append(href)
-    html.close()
+    links = markdown_hrefs(tokens, html)
     return [*links, *html.links]
 
 
@@ -80,22 +70,8 @@ def _headings(tokens: list[Token]) -> dict[str, int]:
 def _matching_fragments(
     tokens: list[Token], source: Path, target: Path, repo: Path | None
 ) -> set[str]:
-    fragments: set[str] = set()
-    for href in _destinations(tokens):
-        if "#" not in href:
-            continue
-        parts = urlsplit(href)
-        if parts.scheme or parts.netloc or not parts.fragment:
-            continue
-        if parts.path.startswith("/"):
-            if repo is None:
-                continue
-            destination = repo / unquote(parts.path).lstrip("/")
-        else:
-            destination = source.parent / unquote(parts.path) if parts.path else source
-        if destination.resolve() == target:
-            fragments.add(unquote(parts.fragment))
-    return fragments
+    targets = (fragment_target(href, source, repo) for href in _destinations(tokens))
+    return {found[1] for found in targets if found is not None and found[0] == target}
 
 
 def _coverage(fragments: set[str], headings: dict[str, int], label: str) -> AnchorCoverage:

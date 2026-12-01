@@ -11,11 +11,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Final
 from urllib.parse import quote, unquote
 
-from agent_practice_docs.writing.inbound import heading_slugs
-from agent_practice_docs.writing.rules import location
+from agent_practice_docs.writing.check.inbound import heading_slugs
+from agent_practice_docs.writing.scan.rules import location
 
 if TYPE_CHECKING:
-    from agent_practice_docs.writing.scope import Block, ProseScope
+    from agent_practice_docs.writing.scan.scope import Block, ProseScope
 
 # The one place the untracked-file policy lives. An untracked file may never be
 # committed, so a link to it could break; flip this to offer those links too.

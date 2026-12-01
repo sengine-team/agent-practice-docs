@@ -8,16 +8,16 @@ from hashlib import sha256
 from statistics import mean
 from typing import TYPE_CHECKING, Protocol
 
-from agent_practice_docs.writing.git_refs import (
+from agent_practice_docs.writing.scan.git_refs import (
     commit_reference,
     commit_role,
     has_short_id_label,
     is_labeled_digest,
 )
-from agent_practice_docs.writing.known_names import KNOWN_MODULES
+from agent_practice_docs.writing.scan.known_names import KNOWN_MODULES
 
 if TYPE_CHECKING:
-    from agent_practice_docs.writing.scope import Block, InlineReference, ProseScope, Span
+    from agent_practice_docs.writing.scan.scope import Block, InlineReference, ProseScope, Span
 
 
 class PathResolver(Protocol):
