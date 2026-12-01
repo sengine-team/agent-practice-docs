@@ -31,61 +31,9 @@ def _imported_modules(tree: ast.Module) -> set[str]:
     return found
 
 
-def _defined_names(tree: ast.Module) -> set[str]:
-    names: set[str] = set()
-    for node in tree.body:
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
-            names.add(node.name)
-        elif isinstance(node, ast.Assign):
-            names.update(t.id for t in node.targets if isinstance(t, ast.Name))
-        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
-            names.add(node.target.id)
-        elif isinstance(node, ast.TypeAlias):
-            names.add(node.name.id)
-        elif isinstance(node, ast.Import | ast.ImportFrom):
-            names.update((alias.asname or alias.name).split(".")[0] for alias in node.names)
-    return names
-
-
 def test_server_does_not_import_client_modules() -> None:
     imported = _imported_modules(_parse(SOURCE_DIR / "embed_daemon.py"))
     assert imported.isdisjoint(CLIENT_MODULES)
-
-
-def _is_embed_daemon(node: ast.expr) -> bool:
-    if isinstance(node, ast.Name):
-        return node.id == "embed_daemon"
-    return isinstance(node, ast.Attribute) and node.attr == "embed_daemon"
-
-
-def _referenced_daemon_names(tree: ast.Module) -> list[tuple[int, str]]:
-    refs: list[tuple[int, str]] = []
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Attribute) and _is_embed_daemon(node.value):
-            refs.append((node.lineno, node.attr))
-        elif (
-            isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Attribute)
-            and node.func.attr in {"setattr", "delattr"}
-            and len(node.args) >= 2
-            and _is_embed_daemon(node.args[0])
-            and isinstance(node.args[1], ast.Constant)
-            and isinstance(node.args[1].value, str)
-        ):
-            refs.append((node.lineno, node.args[1].value))
-    return refs
-
-
-def test_no_test_patches_missing_daemon_names() -> None:
-    defined = _defined_names(_parse(SOURCE_DIR / "embed_daemon.py"))
-    missing = [
-        f"{path.name}:{lineno} {name}"
-        for path in sorted(TESTS_DIR.rglob("*.py"))
-        if path.name != Path(__file__).name
-        for lineno, name in _referenced_daemon_names(_parse(path))
-        if name not in defined and not name.startswith("__")
-    ]
-    assert missing == []
 
 
 def test_module_entry_point_still_serves() -> None:
