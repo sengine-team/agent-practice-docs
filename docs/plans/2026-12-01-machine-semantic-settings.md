@@ -224,14 +224,18 @@ lines against a 638-line budget.
   `_metadata_path`, `_DaemonMetadata`, `_MetadataState`, `_lstat`, `_is_owned_by_current_user`,
   `_prepare_runtime_dir`, `_open_private_lock`, `_open_metadata_fd`, `_write_metadata`,
   `_read_metadata`, `_private_runtime_dir`, `_metadata_for_stale_cleanup`,
-  `_unlink_removable_metadata`, `_remove_stale_socket_or_raise`, `_status_file_path`,
+  `_unlink_removable_metadata`, `_remove_stale_socket_or_raise` with the probes it needs
+  (`_can_connect`, `_recorded_daemon_is_alive`, `_pid_is_alive`, `_process_command`),
+  `_daemon_module_path()` (the path of `embed_daemon.py`, so socket digests and the kill check
+  do not change with the move), `_json_object`, `MAX_METADATA_BYTES`, `_status_file_path`,
   `_semantic_error_path`, `read_semantic_error`, `_idle_ttl_sec` with `DEFAULT_IDLE_TTL_SEC`
   (the control code passes it when spawning), and the constants these use. A constant that
   both the server and client-side code use, such as `MAX_REQUEST_BYTES` or
   `MAX_RESPONSE_BYTES`, also lives here. Signatures are unchanged.
 
 **Steps:**
-- [ ] Record the baseline: run `make test-single TEST='tests/test_embed_daemon.py tests/test_embed_daemon_cross_container.py tests/test_embed_daemon_multiprocess.py tests/test_embed.py tests/test_cli.py tests/test_server.py tests/test_daemon_runtime_trial.py'`
+- [ ] Record the baseline: run `uv run pytest -q tests/test_embed_daemon.py tests/test_embed_daemon_cross_container.py tests/test_embed_daemon_multiprocess.py tests/test_embed.py tests/test_cli.py tests/test_server.py tests/test_daemon_runtime_trial.py`
+  (`make test-single` passes TEST as one argument, so it cannot take several files)
   and write the pass, skip and fail counts in the task's commit message.
 - [ ] Move the names above. Update every caller and every `monkeypatch.setattr` target to the
   new module. Leave no alias in `embed_daemon.py`.
@@ -280,10 +284,8 @@ lines against a 638-line budget.
   `_ensure_connect_only`, `_request_transport`, `request`, `request_document_embeddings`,
   `probe_embedding`, `_unavailable_status`, `_poll_status_to_terminal`,
   `ensure_ready`, `_warn_on_policy_mismatch`, `daemon_status`, `loader_status`, `stop_daemon`,
-  `kill_daemon`, `reap_recorded_daemon_if_any`, `_pid_is_alive`, `_reap_recorded_daemon`,
-  `_process_command`, `_recorded_daemon_is_alive`, `_metadata_binding_error`,
-  `_metadata_signal_binding_error`, `_remove_stale_metadata_or_raise`, `_can_connect`,
-  `_wait_for_socket`, `_wait_for_path_absent`, `_wait_for_pid_exit`, `_pid_has_exited`,
+  `kill_daemon`, `reap_recorded_daemon_if_any`, `_reap_recorded_daemon`, `_metadata_binding_error`,
+  `_metadata_signal_binding_error`, `_remove_stale_metadata_or_raise`, `_wait_for_socket`, `_wait_for_path_absent`, `_wait_for_pid_exit`, `_pid_has_exited`,
   `_pid_is_zombie`. `embed_daemon` keeps only the server.
 
 **Steps:**
