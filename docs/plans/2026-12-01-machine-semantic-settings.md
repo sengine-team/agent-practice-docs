@@ -55,8 +55,8 @@ sending 272, find/start/stop/status control 774, module-level constants 78.
 |---|---|---|
 | `embed_daemon.py` | The daemon process: `serve`, `main`, request handling, model loader, idle unload, heartbeat, writing status and semantic-error files, peer checks. `python -m agent_practice_docs.embed_daemon serve` stays. | existing, shrinks to the server |
 | `embed_daemon_files.py` | Names and files both sides share: default configuration, socket naming (`socket_path`, socket directory, socket identity, install identity, device policy), production identity and command, metadata read and write, status and semantic-error file paths and readers, runtime directory and private lock, stale socket removal. | new |
-| `embed_client.py` | Sending requests: frames, size-scaled deadlines, busy retry, document batching, `_request_once`, `request`, `request_document_embeddings`. | existing, grows |
-| `embed_daemon_control.py` | Finding, starting and controlling a daemon from a client: `ensure_daemon`, connect-only, `ensure_ready`, `probe_embedding`, `daemon_status`, `loader_status`, `stop_daemon`, `kill_daemon`, `reap_recorded_daemon_if_any`, PID and wait helpers. | new |
+| `embed_client.py` | Sending requests: frames, size-scaled deadlines, busy retry, document batching, `_request_once`. | existing, grows |
+| `embed_daemon_control.py` | Finding, starting and controlling a daemon from a client: `ensure_daemon`, connect-only, the daemon-bound `request` and `request_document_embeddings` with their transport, `ensure_ready`, `probe_embedding`, `daemon_status`, `loader_status`, `stop_daemon`, `kill_daemon`, `reap_recorded_daemon_if_any`, PID and wait helpers. | new |
 
 Deletion test, as the refactor skill asks:
 
@@ -225,8 +225,10 @@ lines against a 638-line budget.
   `_prepare_runtime_dir`, `_open_private_lock`, `_open_metadata_fd`, `_write_metadata`,
   `_read_metadata`, `_private_runtime_dir`, `_metadata_for_stale_cleanup`,
   `_unlink_removable_metadata`, `_remove_stale_socket_or_raise`, `_status_file_path`,
-  `_semantic_error_path`, `read_semantic_error`, and the constants these use. Signatures are
-  unchanged.
+  `_semantic_error_path`, `read_semantic_error`, `_idle_ttl_sec` with `DEFAULT_IDLE_TTL_SEC`
+  (the control code passes it when spawning), and the constants these use. A constant that
+  both the server and client-side code use, such as `MAX_REQUEST_BYTES` or
+  `MAX_RESPONSE_BYTES`, also lives here. Signatures are unchanged.
 
 **Steps:**
 - [ ] Record the baseline: run `make test-single TEST='tests/test_embed_daemon.py tests/test_embed_daemon_cross_container.py tests/test_embed_daemon_multiprocess.py tests/test_embed.py tests/test_cli.py tests/test_server.py tests/test_daemon_runtime_trial.py'`
@@ -249,10 +251,11 @@ lines against a 638-line budget.
 - in: `embed_daemon_files` from Task 1.
 - out: `embed_client` defines `DaemonRequestTooLargeError`, `_RequestOutcome`, the request
   deadline and timeout functions and constants, `_busy_retry_sleep_sec`, `_send_embed_frame`,
-  `_request_transport`, `_encode_request`, `_document_request_batches`, `_request_once`, and the
-  daemon-bound `request` and `request_document_embeddings`. Where a name already exists in
-  `embed_client` with a different signature, the daemon-bound function takes the name
-  `daemon_request` or `daemon_request_document_embeddings`, and callers move to it.
+  `_encode_request`, `_document_request_batches` and `_request_once`. The daemon-bound
+  `_request_transport`, `request` and `request_document_embeddings` do not move here, because
+  `_request_transport` calls `ensure_daemon` and `_can_connect`; they move to
+  `embed_daemon_control` in Task 3. `embed_client` imports no daemon module except
+  `embed_daemon_files`.
 
 **Steps:**
 - [ ] Move the names. Update callers and patch targets.
@@ -274,7 +277,8 @@ lines against a 638-line budget.
 **Interfaces:**
 - in: Tasks 1 and 2.
 - out: `embed_daemon_control` defines `ensure_daemon`, `_connect_only`, `_connect_wait_sec`,
-  `_ensure_connect_only`, `probe_embedding`, `_unavailable_status`, `_poll_status_to_terminal`,
+  `_ensure_connect_only`, `_request_transport`, `request`, `request_document_embeddings`,
+  `probe_embedding`, `_unavailable_status`, `_poll_status_to_terminal`,
   `ensure_ready`, `_warn_on_policy_mismatch`, `daemon_status`, `loader_status`, `stop_daemon`,
   `kill_daemon`, `reap_recorded_daemon_if_any`, `_pid_is_alive`, `_reap_recorded_daemon`,
   `_process_command`, `_recorded_daemon_is_alive`, `_metadata_binding_error`,
@@ -449,8 +453,9 @@ lines against a 638-line budget.
 ## Task 7 — Apply unload_after inside the daemon and report it
 
 **Files:**
-- modified: `src/agent_practice_docs/embed_daemon.py` (`_model_idle_sec`, `_idle_ttl_sec`,
+- modified: `src/agent_practice_docs/embed_daemon.py` (`_model_idle_sec`,
   `_build_status_snapshot`)
+- modified: `src/agent_practice_docs/embed_daemon_files.py` (`_idle_ttl_sec`)
 - modified: `src/agent_practice_docs/embed_daemon_control.py` (`_warn_on_policy_mismatch`)
 - modified: `tests/test_embed_daemon.py`
 
