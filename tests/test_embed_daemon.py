@@ -242,11 +242,15 @@ def _daemon_command(_pid: int) -> list[str]:
     return ["daemon"]
 
 
-def _always_can_connect(_path: Path, *, timeout_sec: float = 0.05) -> bool:
+def _always_can_connect(
+    _path: Path, *, timeout_sec: float = 0.05, tighten_mode: bool = True
+) -> bool:
     return True
 
 
-def _never_can_connect(_path: Path, *, timeout_sec: float = 0.05) -> bool:
+def _never_can_connect(
+    _path: Path, *, timeout_sec: float = 0.05, tighten_mode: bool = True
+) -> bool:
     return False
 
 
@@ -401,7 +405,9 @@ def test_ensure_daemon_starts_once_under_lock(
         def __init__(self, command: list[str], **kwargs: Any) -> None:
             starts.append({"command": command, **kwargs})
 
-    def fake_can_connect(_path: Path, *, timeout_sec: float = 0.05) -> bool:
+    def fake_can_connect(
+        _path: Path, *, timeout_sec: float = 0.05, tighten_mode: bool = True
+    ) -> bool:
         return next(connectable, True)
 
     monkeypatch.setattr(embed_daemon_files, "can_connect", fake_can_connect)
@@ -433,7 +439,9 @@ def test_ensure_daemon_does_not_unlink_non_socket_path(
     path = tmp_path / "embed.sock"
     path.write_text("not a socket", encoding="utf-8")
 
-    def cannot_connect(_path: Path, *, timeout_sec: float = 0.05) -> bool:
+    def cannot_connect(
+        _path: Path, *, timeout_sec: float = 0.05, tighten_mode: bool = True
+    ) -> bool:
         return False
 
     monkeypatch.setattr(embed_daemon_files, "can_connect", cannot_connect)
@@ -768,7 +776,7 @@ def test_request_does_not_replace_live_daemon_on_transport_error(
     def record_ensure(target: Path) -> None:
         ensure_calls.append(target)
 
-    def can_connect(_path: Path, *, timeout_sec: float = 0.05) -> bool:
+    def can_connect(_path: Path, *, timeout_sec: float = 0.05, tighten_mode: bool = True) -> bool:
         return True
 
     monkeypatch.setattr(embed_daemon_control, "ensure_daemon", record_ensure)
@@ -810,7 +818,9 @@ def test_request_raises_busy_when_socket_alive_but_request_fails(
     def no_ensure(_target: Path) -> None:
         return None
 
-    def always_connectable(_path: Path, *, timeout_sec: float = 0.05) -> bool:
+    def always_connectable(
+        _path: Path, *, timeout_sec: float = 0.05, tighten_mode: bool = True
+    ) -> bool:
         return True
 
     monkeypatch.setattr(embed_daemon_files, "socket_path", lambda: path)
@@ -1828,7 +1838,9 @@ def test_stop_daemon_requires_shutdown_ack(tmp_path: Path, monkeypatch: pytest.M
     _bound_stale_socket(path)
     embed_daemon_files.write_metadata(path, nonce="secret", pid=None, command=None)
 
-    def fake_can_connect(_path: Path, *, timeout_sec: float = 0.05) -> bool:
+    def fake_can_connect(
+        _path: Path, *, timeout_sec: float = 0.05, tighten_mode: bool = True
+    ) -> bool:
         return True
 
     def no_ack_request(

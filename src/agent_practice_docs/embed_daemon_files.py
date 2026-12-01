@@ -582,7 +582,13 @@ def remove_stale_socket_or_raise(path: Path) -> None:
         unlink_removable_metadata(path)
 
 
-def can_connect(path: Path, *, timeout_sec: float = 0.05) -> bool:
+def can_connect(path: Path, *, timeout_sec: float = 0.05, tighten_mode: bool = True) -> bool:
+    """Return whether *path* is a same-user socket that accepts a connection.
+
+    With ``tighten_mode`` (the client default) a socket with group or other bits is chmodded to
+    ``0o600`` first. Read-only callers pass ``tighten_mode=False``: they probe by connecting and
+    leave the mode alone.
+    """
     search_budget.check()
     st_result = lstat(path)
     if st_result is None:
@@ -591,7 +597,7 @@ def can_connect(path: Path, *, timeout_sec: float = 0.05) -> bool:
         return False
     if not _is_owned_by_current_user(st_result):
         return False
-    if stat.S_IMODE(st_result.st_mode) & 0o077:
+    if tighten_mode and stat.S_IMODE(st_result.st_mode) & 0o077:
         try:
             os.chmod(path, 0o600)
         except OSError:

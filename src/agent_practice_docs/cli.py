@@ -55,7 +55,7 @@ from agent_practice_docs.path_safety import PathSafetyError, ensure_agent_practi
 from agent_practice_docs.scaffold_doc import KIND_DIRS as _KIND_DIRS
 from agent_practice_docs.search import build_doc_payload, build_search_rows, search_docs_with_report
 from agent_practice_docs.semantic_settings import SettingsError
-from agent_practice_docs.type_defs import JsonValue, is_json_object
+from agent_practice_docs.type_defs import JsonValue, is_json_object, is_list
 from agent_practice_docs.writing.check import (
     CheckOptions,
     ScanResult,
@@ -113,6 +113,7 @@ class _SettingsErrorGroup(TyperGroup):
     already names the file and key. Catching it here keeps that rule in one place.
     """
 
+    # ``-> Any`` and ``**extra: Any`` match the base ``TyperGroup.main`` signature exactly.
     @override
     def main(
         self,
@@ -788,11 +789,10 @@ def _settings_lines(report: Mapping[str, object]) -> list[str]:
     """Format a ``settings_report`` for people: one line per key, then socket and warnings."""
     settings = report.get("settings")
     lines = [f"file = {report.get('file') or '(none)'}"]
-    if isinstance(settings, dict):
-        for key, raw in cast(dict[str, object], settings).items():
-            if not isinstance(raw, dict):
+    if is_json_object(settings):
+        for key, entry in settings.items():
+            if not is_json_object(entry):
                 continue
-            entry = cast(dict[str, object], raw)
             origin = str(entry.get("source"))
             if entry.get("variable"):
                 origin += f": {entry['variable']}"
@@ -805,15 +805,13 @@ def _settings_lines(report: Mapping[str, object]) -> list[str]:
     if idle is not None:
         lines.append(f"daemon unload_after = {idle}s")
     others = report.get("other_daemons")
-    if isinstance(others, list):
+    if is_list(others):
         lines.extend(
-            f"other daemon: {cast(dict[str, object], other).get('socket')}"
-            for other in cast(list[object], others)
-            if isinstance(other, dict)
+            f"other daemon: {other.get('socket')}" for other in others if is_json_object(other)
         )
     warnings = report.get("warnings")
-    if isinstance(warnings, list):
-        lines.extend(f"warning: {warning}" for warning in cast(list[object], warnings))
+    if is_list(warnings):
+        lines.extend(f"warning: {warning}" for warning in warnings)
     return lines
 
 

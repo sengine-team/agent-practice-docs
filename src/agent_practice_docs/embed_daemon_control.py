@@ -397,19 +397,19 @@ def daemon_status(path: Path | None = None) -> JsonObject:
     return status
 
 
-def loader_status(path: Path | None = None) -> JsonObject:
+def loader_status(path: Path | None = None, *, tighten_mode: bool = True) -> JsonObject:
     """Read the existing daemon's loader state.
 
     Never spawns the daemon, never loads the model, never removes stale sockets or
     metadata, and never kills anything. It is not a zero-filesystem-write read: resolving
     the default socket path can create/chmod the runtime directory, and probing the
-    connection can chmod a non-private socket to ``0o600``. Any failure along the way
+    connection can chmod a non-private socket to ``0o600`` unless ``tighten_mode`` is false. Any failure along the way
     (including a runtime directory the caller cannot use) degrades to an ``unavailable``
     status instead of raising.
     """
     try:
         target = path or embed_daemon_files.socket_path()
-        if not embed_daemon_files.can_connect(target):
+        if not embed_daemon_files.can_connect(target, tighten_mode=tighten_mode):
             return _unavailable_status("embedding daemon socket is not connectable")
         metadata = embed_daemon_files.read_metadata(target)
         binding_error = _metadata_binding_error(metadata, target)
@@ -446,7 +446,7 @@ def _other_daemons(active: Path) -> list[JsonObject]:
         candidate = directory / name
         if not name.endswith(".sock") or candidate == active:
             continue
-        status = loader_status(candidate)
+        status = loader_status(candidate, tighten_mode=False)
         if status.get("state") == "unavailable":
             continue
         found.append(
@@ -464,12 +464,19 @@ def settings_report() -> JsonObject:
     """Describe the effective semantic settings and the daemon they meet, read-only.
 
     Never spawns a daemon, writes metadata, creates the socket directory or removes anything.
-    The one daemon call is the pure ``status`` op through ``loader_status``.
+    The one daemon call is the pure ``status`` op through ``loader_status`` without tightening
+    socket modes: a non-private socket is probed by connecting and its mode is left alone.
     """
     settings = load_semantic_settings()
     endpoint = settings.endpoint
-    target = embed_daemon_files.socket_path(create_dir=False)
-    status = loader_status(target)
+    # An endpoint from these settings names the socket exactly; otherwise the digest path uses
+    # the same settings (the loader caches by file identity, so both reads agree).
+    target = (
+        endpoint.value
+        if endpoint.value is not None
+        else embed_daemon_files.socket_path(create_dir=False)
+    )
+    status = loader_status(target, tighten_mode=False)
     reachable = status.get("state") != "unavailable"
     idle = status.get("model_idle_sec")
     daemon_idle = (
@@ -527,7 +534,7 @@ def settings_report() -> JsonObject:
         "reachable": reachable,
         "daemon_model_idle_sec": daemon_idle,
         "other_daemons": _other_daemons(target),
-        "warnings": list(warnings),
+        "warnings": warnings,
     }
 
 

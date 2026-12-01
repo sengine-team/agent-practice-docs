@@ -1,13 +1,17 @@
 from __future__ import annotations
 
+import contextlib
 import json
 import os
+import socket
 import sqlite3
+import stat
 import subprocess
 import sys
 import textwrap
+import threading
 from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 import pytest
 from typer.testing import CliRunner
@@ -17,6 +21,9 @@ from agent_practice_docs.cli import app
 from agent_practice_docs.config import Config
 from agent_practice_docs.indexer import Index
 from tests.conftest import json_list, json_object, json_string, make_git_repo
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
 
 runner = CliRunner()
 ROOT_SRC = Path(__file__).resolve().parents[1] / "src"
@@ -2593,3 +2600,94 @@ def test_invalid_settings_file_exits_1_with_file_and_key(
     assert str(path) in result.stderr
     assert "semantic.start" in result.stderr
     assert "Traceback" not in result.output
+
+
+@contextlib.contextmanager
+def _fake_daemon(path: Path, result: dict[str, object], *, mode: int = 0o600) -> Generator[None]:
+    """Serve one fixed ``status`` result on a real AF_UNIX socket, with matching metadata."""
+    from agent_practice_docs import embed_daemon_files
+
+    server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    server.bind(str(path))
+    path.chmod(mode)
+    server.listen()
+    server.settimeout(0.1)
+    stop = threading.Event()
+
+    def serve() -> None:
+        while not stop.is_set():
+            try:
+                conn, _ = server.accept()
+            except OSError:
+                continue
+            with conn:
+                conn.settimeout(1.0)
+                with contextlib.suppress(OSError):
+                    conn.makefile("rb").readline()
+                    reply = json.dumps({"ok": True, "result": result}) + "\n"
+                    conn.sendall(reply.encode())
+
+    thread = threading.Thread(target=serve, daemon=True)
+    thread.start()
+    embed_daemon_files.write_metadata(path, nonce="n", pid=None)
+    try:
+        yield
+    finally:
+        stop.set()
+        thread.join()
+        server.close()
+
+
+def _socket_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    directory = tmp_path / "s"
+    directory.mkdir(mode=0o700)
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(directory))
+    return directory
+
+
+def _active_socket() -> Path:
+    from agent_practice_docs import embed_daemon_files
+
+    return embed_daemon_files.socket_path(create_dir=False)
+
+
+def test_config_show_does_not_chmod_a_world_writable_socket(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _socket_dir(tmp_path, monkeypatch)
+    active = _active_socket()
+    with _fake_daemon(active, {"state": "ready", "model_idle_sec": 900.0}, mode=0o666):
+        result = runner.invoke(app, ["config", "show", "--json"])
+        mode = stat.S_IMODE(active.stat().st_mode)
+
+    assert result.exit_code == 0, result.output
+    assert json_object(json.loads(result.output))["reachable"] is True
+    assert mode == 0o666
+
+
+def test_config_show_lists_other_daemons_and_warns_on_mismatch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_DEVICE", "cuda")
+    path = _settings_file(tmp_path, '[semantic]\nunload_after = "5m"\n')
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_CONFIG", str(path))
+    directory = _socket_dir(tmp_path, monkeypatch)
+    active = _active_socket()
+    other = directory / "embed-other.sock"
+    (directory / "embed-note.txt").write_text("not a socket", encoding="utf-8")
+    daemon: dict[str, object] = {"state": "ready", "model_idle_sec": 60.0, "device_policy": "cpu"}
+    with _fake_daemon(active, daemon), _fake_daemon(other, daemon, mode=0o666):
+        result = runner.invoke(app, ["config", "show", "--json"])
+        other_mode = stat.S_IMODE(other.stat().st_mode)
+
+    assert result.exit_code == 0, result.output
+    report = json_object(json.loads(result.output))
+    assert report["reachable"] is True
+    assert report["daemon_model_idle_sec"] == 60.0
+    others = [json_object(item) for item in json_list(report["other_daemons"])]
+    assert [item["socket"] for item in others] == [str(other)]
+    assert others[0]["model_idle_sec"] == 60.0
+    warnings = " | ".join(json_string(item) for item in json_list(report["warnings"]))
+    assert "unloads its model after 60s" in warnings
+    assert "daemon uses device cpu" in warnings
+    assert other_mode == 0o666
