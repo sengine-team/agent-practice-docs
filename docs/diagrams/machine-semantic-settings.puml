@@ -7,7 +7,9 @@
 ' Then embed_daemon.py (2,505 lines) held server and client; the plan split it into the
 ' four daemon modules below before adding settings. The package modularization
 ' (docs/specs/2026-12-01-package-modularization.md) moved them into the semantic/ package.
-title One owner resolves semantic settings; the daemon module split in four
+' The sprawl reduction (docs/plans/2026-12-01-sprawl-reduction.md) moved the client side into
+' semantic/daemon_client/ and the embedding API and server into semantic/embedding/.
+title One owner resolves semantic settings for the client side and the daemon side
 
 skinparam componentStyle rectangle
 skinparam shadowing false
@@ -23,17 +25,18 @@ component "semantic/settings.py\n(stdlib only)\nload_semantic_settings()\n-> Sem
 
 component "interfaces/cli/\nconfig show, status,\nembed-daemon commands" as cli
 component "interfaces/mcp/\nMCP status" as server
-component "semantic/embed.py\nmode, device, fallback,\nsemantic_search_configuration()" as embed
+component "semantic/embedding/embed.py\nmode, device, fallback,\nsemantic_search_configuration()" as embed
 
-rectangle "Client side (runs in every client process)" as clientside {
-  component "semantic/control.py\nfind, start, connect,\nstatus, stop, kill,\nsettings_report()" as control
-  component "semantic/client.py\nsend requests,\ndeadlines, retry" as client
+rectangle "Client side, semantic/daemon_client/ (runs in every client process)" as clientside {
+  component "daemon_client/report.py\nsettings_report()" as report
+  component "daemon_client/control.py\nfind, start, connect,\nstatus, stop, kill" as control
+  component "daemon_client/client.py\nsend requests,\ndeadlines, retry" as client
 }
 
 component "semantic/daemon_files.py\nsocket naming, endpoint,\nmetadata, status files, locks" as files
 
 rectangle "Daemon process" as daemonside {
-  component "semantic/daemon.py\nserve, load model,\nunload after idle" as daemon
+  component "semantic/embedding/server.py\nserve, load model,\nunload after idle" as daemon
 }
 
 env --> settings
@@ -45,7 +48,9 @@ settings --> control : start
 settings --> files : endpoint
 settings --> daemon : unload_after
 
-cli --> control : settings_report(), status, stop
+cli --> report : settings_report()
+cli --> control : status, stop
+report --> control : loader status
 cli --> embed : semantic_search_configuration()
 server --> embed : semantic_search_configuration()
 embed --> control : ensure, probe
@@ -56,7 +61,7 @@ daemon --> files
 client ..> daemon : Unix socket requests
 
 note bottom of daemon
-  Imports neither semantic/control.py
-  nor semantic/client.py.
+  Imports neither daemon_client/control.py
+  nor daemon_client/client.py.
 end note
 @enduml

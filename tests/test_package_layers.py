@@ -44,6 +44,12 @@ CORE_VERSION = f"{PACKAGE}.core.version"
 PROMOTION = f"{PACKAGE}.workflows.promotion"
 MEMORY = f"{PACKAGE}.memory"
 CLI = f"{PACKAGE}.interfaces.cli"
+# ``semantic`` splits into two sides over a shared base (settings, provider, daemon_files).
+# ``embedding`` may import ``daemon_client``, never the reverse; the base imports neither.
+# ``semantic.daemon`` and ``semantic.control`` are the public entry modules of each side.
+SEMANTIC = f"{PACKAGE}.semantic"
+DAEMON_CLIENT_SIDE = (f"{SEMANTIC}.daemon_client", f"{SEMANTIC}.control")
+EMBEDDING_SIDE = (f"{SEMANTIC}.embedding", f"{SEMANTIC}.daemon")
 
 
 # --- import collection ---------------------------------------------------------------------
@@ -130,7 +136,27 @@ def _layer_violations(source_dir: Path) -> list[str]:
                 found.append(f"{where} (workflows outside promotion import memory)")
             if _is_under(own_module, f"{PACKAGE}.interfaces.mcp") and _is_under(imp.target, CLI):
                 found.append(f"{where} (mcp imports cli)")
+            semantic = _semantic_side_violation(own_module, imp.target)
+            if semantic is not None:
+                found.append(f"{where} ({semantic})")
     return found
+
+
+def _on_side(module: str, side: tuple[str, ...]) -> bool:
+    return any(_is_under(module, prefix) for prefix in side)
+
+
+def _semantic_side_violation(own_module: str, target: str) -> str | None:
+    """Name the broken rule when a ``semantic`` module imports across the client/daemon seam."""
+    if not _is_under(own_module, SEMANTIC) or _on_side(own_module, EMBEDDING_SIDE):
+        return None
+    if _on_side(target, EMBEDDING_SIDE):
+        if _on_side(own_module, DAEMON_CLIENT_SIDE):
+            return "semantic daemon client imports embedding"
+        return "semantic base imports embedding"
+    if _on_side(target, DAEMON_CLIENT_SIDE) and not _on_side(own_module, DAEMON_CLIENT_SIDE):
+        return "semantic base imports daemon client"
+    return None
 
 
 def _writing_violations(source_dir: Path) -> list[str]:
@@ -213,8 +239,21 @@ def test_layer_rules_flag_planted_violations(tmp_path: Path) -> None:
     _write(tmp_path, "flat.py", "")
     _write(tmp_path, "memory.py", "")
     _write(tmp_path, "core/flat_user.py", "from agent_practice_docs import memory\n")
+    _write(
+        tmp_path,
+        "semantic/daemon_client/c.py",
+        "from agent_practice_docs.semantic.embedding import embed\n",
+    )
+    _write(tmp_path, "semantic/base.py", "from agent_practice_docs.semantic import control\n")
+    _write(
+        tmp_path,
+        "semantic/embedding/e.py",
+        "from agent_practice_docs.semantic.daemon_client import control\n",
+    )
     layer = _layer_violations(tmp_path)
-    assert len(layer) == 4
+    assert len(layer) == 6
+    assert any("semantic daemon client imports embedding" in v for v in layer)
+    assert any("semantic base imports daemon client" in v for v in layer)
     assert any(v.startswith("core/a.py:2") for v in layer)
     assert any("workflows outside promotion import promotion" in v for v in layer)
     assert any(

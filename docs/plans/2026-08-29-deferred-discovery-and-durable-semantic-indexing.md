@@ -22,7 +22,7 @@ Disposition: Implementation shipped in 0.10.0; original acceptance work remains 
 - **Read when:** implementing the 2026-08-29 spec, or picking up part-finished work on the busy protocol, grouped vector commits, or the search envelope
 - **Search terms:** implementation plan, busy response, PROTOCOL_VERSION 4, grouped vector commits, rebuild_all grouping, retrieval envelope, search_with_report, last_query_backend, probe timeout, ALL_TOOLS
 - **Relates to:** [the governing spec](../specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md); [the issue](../issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md)
-- **Evidence:** `src/agent_practice_docs/semantic/daemon.py`, `src/agent_practice_docs/semantic/embed.py`, `src/agent_practice_docs/index/hybrid.py`, `src/agent_practice_docs/retrieval/search.py`, `src/agent_practice_docs/interfaces/mcp/__init__.py`, `src/agent_practice_docs/interfaces/cli/__init__.py`, `skills/using-agent-practice-docs/SKILL.md`
+- **Evidence:** `src/agent_practice_docs/semantic/daemon.py`, `src/agent_practice_docs/semantic/embedding/embed.py`, `src/agent_practice_docs/index/hybrid.py`, `src/agent_practice_docs/retrieval/search.py`, `src/agent_practice_docs/interfaces/mcp/__init__.py`, `src/agent_practice_docs/interfaces/cli/__init__.py`, `skills/using-agent-practice-docs/SKILL.md`
 
 ## Goal
 

@@ -38,7 +38,7 @@ from agent_practice_docs.index.vectors import (
     normalized_weighted_fusion,
     pack_vector,
 )
-from agent_practice_docs.semantic import embed as _embed
+from agent_practice_docs.semantic.embedding import embed as _embed
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence

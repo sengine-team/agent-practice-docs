@@ -18,15 +18,10 @@ import pytest
 from typer.testing import CliRunner
 
 from agent_practice_docs.interfaces.cli import app
-from agent_practice_docs.semantic import (
-    client,
-    control,
-    daemon,
-    daemon_files,
-)
-from agent_practice_docs.semantic import (
-    settings as semantic_settings,
-)
+from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic import settings as semantic_settings
+from agent_practice_docs.semantic.daemon_client import client, control
+from agent_practice_docs.semantic.embedding import server as daemon
 
 runner = CliRunner()
 

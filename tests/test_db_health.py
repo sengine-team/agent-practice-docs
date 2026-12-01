@@ -4,7 +4,7 @@ import sqlite3
 from pathlib import Path
 
 from agent_practice_docs.index.db_health import SemanticHealth, read_semantic_index_health
-from agent_practice_docs.semantic import embed
+from agent_practice_docs.semantic.embedding import embed
 
 
 def _make_db(path: Path, *, model_id: str | None, chunk_rows: int) -> None:

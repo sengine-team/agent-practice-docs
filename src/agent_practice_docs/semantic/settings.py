@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Callable, Mapping
 
 SYSTEM_SETTINGS_PATH = Path("/etc/agent-practice-docs/config.toml")
 
@@ -239,7 +239,8 @@ def _parse_start(raw: str) -> Start | None:
             return None
 
 
-def _read_file(path: Path) -> _FileValues:
+def _semantic_table(path: Path) -> dict[str, object]:
+    """Read *path* and return its ``[semantic]`` table, rejecting unknown tables and keys."""
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError) as error:
@@ -256,49 +257,65 @@ def _read_file(path: Path) -> _FileValues:
     for key in table:
         if key not in _FILE_KEYS:
             raise SettingsError(f"{path}: unknown key semantic.{key}")
+    return table
 
-    def text(key: str) -> str | None:
-        value = table.get(key)
-        if value is None:
-            return None
-        if not isinstance(value, str):
-            raise SettingsError(f"{path}: semantic.{key} must be a string")
-        return value
 
-    def invalid(key: str, value: str, expected: str) -> SettingsError:
-        return SettingsError(
-            f"{path}: invalid value {value!r} for semantic.{key}; expected {expected}"
+def _invalid(path: Path, key: str, value: str, expected: str) -> SettingsError:
+    return SettingsError(f"{path}: invalid value {value!r} for semantic.{key}; expected {expected}")
+
+
+def _text(path: Path, table: Mapping[str, object], key: str) -> str | None:
+    value = table.get(key)
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise SettingsError(f"{path}: semantic.{key} must be a string")
+    return value
+
+
+def _parsed[T](
+    path: Path,
+    table: Mapping[str, object],
+    key: str,
+    parse: Callable[[str], T | None],
+    expected: str,
+) -> T | None:
+    """Parse ``semantic.<key>`` when it is set; raise when the value is not one *parse* knows."""
+    raw = _text(path, table, key)
+    if raw is None:
+        return None
+    value = parse(raw)
+    if value is None:
+        raise _invalid(path, key, raw, expected)
+    return value
+
+
+def _file_endpoint(path: Path, raw: str | None) -> Path | None:
+    if raw is None or raw == "auto":
+        return None
+    if raw.startswith(("http://", "https://")):
+        raise SettingsError(
+            f"{path}: semantic.endpoint {raw!r}: remote endpoints are not supported yet"
         )
+    if not raw.startswith("unix:///") or raw == "unix:///":
+        raise _invalid(path, "endpoint", raw, "auto or unix:///absolute/path.sock")
+    return Path(raw.removeprefix("unix://"))
 
-    mode: Mode | None = None
-    if (raw := text("mode")) is not None:
-        mode = _parse_mode(raw)
-        if mode is None:
-            raise invalid("mode", raw, "shared, inproc or lexical")
-    device: Device | None = None
-    if (raw := text("device")) is not None:
-        device = _parse_device(raw)
-        if device is None:
-            raise invalid("device", raw, "auto, cpu or cuda")
-    start: Start | None = None
-    if (raw := text("start")) is not None:
-        start = _parse_start(raw)
-        if start is None:
-            raise invalid("start", raw, "auto or never")
-    unload: float | None = None
-    if (raw := text("unload_after")) is not None:
-        unload = parse_duration(raw)
-        if unload is None:
-            raise invalid("unload_after", raw, "a duration such as 90s, 15m or 2h, or never")
-    endpoint: Path | None = None
-    if (raw := text("endpoint")) is not None and raw != "auto":
-        if raw.startswith(("http://", "https://")):
-            raise SettingsError(
-                f"{path}: semantic.endpoint {raw!r}: remote endpoints are not supported yet"
-            )
-        if not raw.startswith("unix:///") or raw == "unix:///":
-            raise invalid("endpoint", raw, "auto or unix:///absolute/path.sock")
-        endpoint = Path(raw.removeprefix("unix://"))
+
+def _read_file(path: Path) -> _FileValues:
+    table = _semantic_table(path)
+    # Checked in this order so the first bad key reported stays the same.
+    mode = _parsed(path, table, "mode", _parse_mode, "shared, inproc or lexical")
+    device = _parsed(path, table, "device", _parse_device, "auto, cpu or cuda")
+    start = _parsed(path, table, "start", _parse_start, "auto or never")
+    unload = _parsed(
+        path,
+        table,
+        "unload_after",
+        parse_duration,
+        "a duration such as 90s, 15m or 2h, or never",
+    )
+    endpoint = _file_endpoint(path, _text(path, table, "endpoint"))
     return _FileValues(mode, device, endpoint, start, unload)
 
 

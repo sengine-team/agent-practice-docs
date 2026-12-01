@@ -219,7 +219,7 @@ def ensure_daemon_ready_with_probe(timeout_sec: float) -> McpObject:
     the sense that field means, it just could not answer this one request. ``probe`` is
     ``None`` for any non-ready terminal state (``loading``, ``error``, ``unavailable``).
     """
-    from agent_practice_docs.semantic import control
+    from agent_practice_docs.semantic.daemon_client import control
 
     status = control.ensure_ready(timeout_sec)
     probe: McpObject | None = None

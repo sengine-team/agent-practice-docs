@@ -22,7 +22,7 @@ Disposition: Core implementation released in 0.10.0; original acceptance work re
 - **Read when:** changing the deferred tool discovery gate, the embedding daemon's request timeouts or wire protocol, the hybrid index write path, the search result shape, or the semantic fields on `status` and `embed-daemon up`
 - **Search terms:** deferred discovery, ALL_TOOLS, tool_search, embedding timeout, busy response, PROTOCOL_VERSION 4, incremental vector commit, delete before embed, rebuild_all, search envelope, retrieval report, daemon probe
 - **Relates to:** [the issue this fixes](../issues/2026-08-29-codex-deferred-discovery-and-empty-worktree-vectors.md); [retrieval & semantic stack](../architecture/retrieval-semantic.md); [MCP/CLI parity](../architecture/mcp-cli-parity.md)
-- **Evidence:** `src/agent_practice_docs/semantic/daemon.py`, `src/agent_practice_docs/semantic/embed.py`, `src/agent_practice_docs/index/hybrid.py`, `src/agent_practice_docs/retrieval/search.py`, `src/agent_practice_docs/interfaces/mcp/__init__.py`, `src/agent_practice_docs/interfaces/cli/__init__.py`, `src/agent_practice_docs/index/db_health.py`, `skills/using-agent-practice-docs/SKILL.md`
+- **Evidence:** `src/agent_practice_docs/semantic/daemon.py`, `src/agent_practice_docs/semantic/embedding/embed.py`, `src/agent_practice_docs/index/hybrid.py`, `src/agent_practice_docs/retrieval/search.py`, `src/agent_practice_docs/interfaces/mcp/__init__.py`, `src/agent_practice_docs/interfaces/cli/__init__.py`, `src/agent_practice_docs/index/db_health.py`, `skills/using-agent-practice-docs/SKILL.md`
 
 ## Problem
 
@@ -241,7 +241,7 @@ Every search response gains a retrieval report with two fields: `backend` and `d
 `degraded_reason` is a string, or `null` when nothing degraded.
 
 The report is returned by the search call itself, not read from `embed.last_serving_fallback()`
-afterwards. That global is one process-wide variable (`src/agent_practice_docs/semantic/embed.py:283`) shared by every
+afterwards. That global is one process-wide variable (`src/agent_practice_docs/semantic/embedding/embed.py:283`) shared by every
 repository's backend through `LazyTools`, and `Tools.status` already reads it before taking
 `Tools._lock` (`src/agent_practice_docs/server.py:334`, `server.py:345`). A concurrent search on any repository
 can overwrite it mid-read, which would attribute one query's degradation to another.

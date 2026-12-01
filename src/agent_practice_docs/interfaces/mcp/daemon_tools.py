@@ -17,7 +17,7 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
     @mcp.tool()
     def agent_practice_docs_semantic_daemon_status() -> McpObject:
         """Report semantic daemon process/socket state without spawning it."""
-        from agent_practice_docs.semantic import control
+        from agent_practice_docs.semantic.daemon_client import control
 
         return control.daemon_status()
 
@@ -38,14 +38,14 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
     @mcp.tool()
     def agent_practice_docs_semantic_daemon_stop() -> McpObject:
         """Ask the running semantic daemon to shut down gracefully."""
-        from agent_practice_docs.semantic import control
+        from agent_practice_docs.semantic.daemon_client import control
 
         return control.stop_daemon()
 
     @mcp.tool()
     def agent_practice_docs_semantic_daemon_kill(force: bool = False) -> McpObject:
         """Signal the recorded semantic daemon after validating private metadata."""
-        from agent_practice_docs.semantic import control
+        from agent_practice_docs.semantic.daemon_client import control
 
         return control.kill_daemon(force=force)
 

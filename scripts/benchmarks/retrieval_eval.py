@@ -21,7 +21,7 @@ from agent_practice_docs.core.discover import classify_doc_candidate, discover_d
 from agent_practice_docs.index.backend import RetrievalReport
 from agent_practice_docs.index.indexer import Index, build_index
 from agent_practice_docs.retrieval.search import search_docs_with_report
-from agent_practice_docs.semantic.embed import semantic_search_configuration
+from agent_practice_docs.semantic.embedding.embed import semantic_search_configuration
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence

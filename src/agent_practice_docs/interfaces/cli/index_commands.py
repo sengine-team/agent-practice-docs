@@ -80,7 +80,8 @@ def status(repo: Path = Path(".")) -> None:
     from agent_practice_docs.index.db_health import (
         read_semantic_index_health as _read_semantic_index_health,
     )
-    from agent_practice_docs.semantic import daemon_files, embed
+    from agent_practice_docs.semantic import daemon_files
+    from agent_practice_docs.semantic.embedding import embed
     from agent_practice_docs.workflows.checks import list_issues as _list_issues
 
     issue_count = len(_list_issues(idx))

@@ -19,15 +19,11 @@ from typing import cast
 
 import pytest
 
-from agent_practice_docs.semantic import (
-    client as embed_client,
-)
-from agent_practice_docs.semantic import (
-    control,
-    daemon,
-    daemon_files,
-    embed,
-)
+from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic.daemon_client import client as embed_client
+from agent_practice_docs.semantic.daemon_client import control
+from agent_practice_docs.semantic.embedding import embed
+from agent_practice_docs.semantic.embedding import server as daemon
 
 NONCE = "secret"
 

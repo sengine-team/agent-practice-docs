@@ -30,8 +30,8 @@ Disposition: Splits the embedding daemon module, then implements the machine sem
   machine socket, endpoint, start, unload_after, settings_report, AGENT_PRACTICE_DOCS_CONFIG,
   embed_daemon_files, embed_daemon_control, embed_client, daemon split
 - **Relates to:** [machine semantic settings spec](../specs/2026-12-01-machine-semantic-settings.md)
-- **Evidence:** `src/agent_practice_docs/semantic/embed.py`, `src/agent_practice_docs/semantic/daemon.py`,
-  `src/agent_practice_docs/semantic/client.py`, `src/agent_practice_docs/semantic/provider.py`,
+- **Evidence:** `src/agent_practice_docs/semantic/embedding/embed.py`, `src/agent_practice_docs/semantic/daemon.py`,
+  `src/agent_practice_docs/semantic/daemon_client/client.py`, `src/agent_practice_docs/semantic/provider.py`,
   `src/agent_practice_docs/interfaces/cli/__init__.py`, `src/agent_practice_docs/interfaces/mcp/__init__.py`, `tests/conftest.py`,
   `tests/test_embed_daemon.py`, `tests/test_embed_daemon_multiprocess.py`
 
@@ -259,7 +259,7 @@ lines against a 638-line budget.
 ## Task 2 — Move request sending into embed_client
 
 **Files:**
-- modified: `src/agent_practice_docs/semantic/client.py`, `src/agent_practice_docs/semantic/daemon.py`,
+- modified: `src/agent_practice_docs/semantic/daemon_client/client.py`, `src/agent_practice_docs/semantic/daemon.py`,
   callers and tests that refer to a moved name
 
 **Interfaces:**
@@ -321,7 +321,7 @@ lines against a 638-line budget.
   `# pyright: reportUnusedFunction=false` from `embed_daemon_files.py` that Task 1 added, and
   any similar file-level pragma Tasks 2 and 3 added to these modules. Tests may keep reaching
   underscore names that stay private.
-- [ ] Run `grep -n '^# pyright:' src/agent_practice_docs/embed_daemon*.py src/agent_practice_docs/semantic/client.py`.
+- [ ] Run `grep -n '^# pyright:' src/agent_practice_docs/embed_daemon*.py src/agent_practice_docs/semantic/daemon_client/client.py`.
   Expected: no output.
 - [ ] Run `wc -l` on the four modules. Expected: none above 900 lines.
 - [ ] Run `make lint-check format-check typecheck`. Expected: clean.
@@ -395,7 +395,7 @@ lines against a 638-line budget.
 ## Task 5 — Decide semantic mode and device from the settings
 
 **Files:**
-- modified: `src/agent_practice_docs/semantic/embed.py` (`_semantic_mode`, `device_policy`,
+- modified: `src/agent_practice_docs/semantic/embedding/embed.py` (`_semantic_mode`, `device_policy`,
   `semantic_search_configuration`, `daemon_mode_forced`, `_inproc_fallback_requested`,
   `_maybe_inproc_fallback`, and the other `DISABLE_SEMANTIC` reads)
 - modified: `tests/test_embed.py`

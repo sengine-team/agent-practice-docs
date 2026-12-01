@@ -21,7 +21,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, Protocol, TypeIs
 
-from agent_practice_docs.semantic import daemon, daemon_files
+from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic.embedding import server as daemon
 from agent_practice_docs.semantic.provider import DaemonConfiguration, ModelIdentity
 
 if TYPE_CHECKING:

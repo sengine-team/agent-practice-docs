@@ -21,7 +21,7 @@ from agent_practice_docs.core.repo import RepoResolutionError, resolve_repo
 from agent_practice_docs.index.indexer import Index
 from agent_practice_docs.index.md_state import MarkdownStateInspectionError
 from agent_practice_docs.interfaces.mcp.state import build_tools
-from agent_practice_docs.semantic import embed
+from agent_practice_docs.semantic.embedding import embed
 from tests.conftest import json_list, json_object, json_string, make_git_repo
 
 if TYPE_CHECKING:
@@ -2724,7 +2724,7 @@ def test_agent_practice_docs_check_baseline_update_is_limited_to_agent_practice_
 def test_mcp_daemon_lifecycle_tools_delegate_without_repo_index(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_practice_docs.semantic import control
+    from agent_practice_docs.semantic.daemon_client import control
 
     tools = build_tools(_repo(tmp_path))
     calls: list[str] = []
@@ -2758,7 +2758,7 @@ def test_mcp_daemon_lifecycle_registered_tools_do_not_build_repo_index(
 
     import agent_practice_docs.interfaces.mcp as _srv
     import agent_practice_docs.interfaces.mcp.state as _srv_state
-    from agent_practice_docs.semantic import control
+    from agent_practice_docs.semantic.daemon_client import control
 
     calls: list[str] = []
 
@@ -2800,7 +2800,7 @@ def test_mcp_daemon_lifecycle_registered_tools_do_not_build_repo_index(
 def test_mcp_daemon_ensure_returns_status_dict(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_practice_docs.semantic import control
+    from agent_practice_docs.semantic.daemon_client import control
 
     tools = build_tools(_repo(tmp_path))
     calls: list[float] = []
@@ -2831,7 +2831,7 @@ def test_mcp_daemon_ensure_registered_tool_returns_status(
 
     import agent_practice_docs.interfaces.mcp as _srv
     import agent_practice_docs.interfaces.mcp.state as _srv_state
-    from agent_practice_docs.semantic import control
+    from agent_practice_docs.semantic.daemon_client import control
 
     calls: list[float] = []
 
@@ -2857,7 +2857,7 @@ def test_daemon_ensure_probes_when_ready_and_preserves_state_on_probe_failure(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A ready-but-unable-to-embed daemon reports the probe failure without downgrading state."""
-    from agent_practice_docs.semantic import control
+    from agent_practice_docs.semantic.daemon_client import control
 
     tools = build_tools(_repo(tmp_path))
 
@@ -2888,7 +2888,7 @@ def test_daemon_ensure_probes_when_ready_and_preserves_state_on_probe_failure(
 def test_daemon_ensure_probe_is_null_when_not_ready(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_practice_docs.semantic import control
+    from agent_practice_docs.semantic.daemon_client import control
 
     tools = build_tools(_repo(tmp_path))
 
@@ -2910,7 +2910,8 @@ def test_daemon_ensure_probe_is_null_when_not_ready(
 def test_agent_practice_docs_status_does_not_invoke_ensure_ready(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_practice_docs.semantic import control, embed
+    from agent_practice_docs.semantic.daemon_client import control
+    from agent_practice_docs.semantic.embedding import embed
 
     def forbidden(*args: object, **kwargs: object) -> object:
         raise AssertionError("status must not probe or load semantic runtime state")
@@ -2950,7 +2951,10 @@ def test_registered_mcp_status_configuration_ignores_runtime_health(
     import asyncio
 
     from agent_practice_docs.interfaces.mcp import build_server
-    from agent_practice_docs.semantic import control, daemon, daemon_files, embed
+    from agent_practice_docs.semantic import daemon_files
+    from agent_practice_docs.semantic.daemon_client import control
+    from agent_practice_docs.semantic.embedding import embed
+    from agent_practice_docs.semantic.embedding import server as daemon
 
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "daemon")
@@ -3019,7 +3023,7 @@ def test_build_server_list_tools_does_not_import_embed_in_fresh_process(tmp_path
         "from agent_practice_docs.interfaces.mcp import build_server; "
         "mcp = build_server(Path(sys.argv[1])); "
         "asyncio.run(mcp.list_tools()); "
-        "print('agent_practice_docs.semantic.embed' in sys.modules)"
+        "print('agent_practice_docs.semantic.embedding.embed' in sys.modules)"
     )
     result = subprocess.run(
         [sys.executable, "-c", code, str(repo)],
@@ -3311,7 +3315,7 @@ def test_reindex_reports_selected_backend(tmp_path: Path) -> None:
 
 
 def test_reindex_clears_stale_serving_fallback(tmp_path: Path) -> None:
-    from agent_practice_docs.semantic import embed as _embed
+    from agent_practice_docs.semantic.embedding import embed as _embed
 
     tools = build_tools(_repo(tmp_path))
     _embed.record_serving_fallback("prior search failure")  # stale from an earlier search

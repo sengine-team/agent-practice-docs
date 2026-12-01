@@ -83,13 +83,49 @@ exceptions = []
 
 [[module]]
 name = "semantic"
-paths = ["src/agent_practice_docs/semantic/**"]
-budget_lines = 4000
-reason = "Capped at the 4000-line module ceiling instead of measured 3911 nonblank lines plus 15 percent; the next sizable addition splits the client side from the daemon process."
-owns = "Resolve semantic settings, choose the embedding provider, and run, reach and control the embedding daemon."
-capabilities = ["network", "subprocess"]
-consumers = ["retrieval-trials", "runtime-trials", "index", "retrieval", "memory", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp"]
+# The base both sides share. Listing the flat files without __init__.py keeps this contract
+# off the daemon_client/ and embedding/ subpackages, as for workflows/.
+paths = [
+  "src/agent_practice_docs/semantic/daemon_files.py",
+  "src/agent_practice_docs/semantic/provider.py",
+  "src/agent_practice_docs/semantic/settings.py",
+]
+budget_lines = 1194
+reason = "Measured 1038 nonblank lines plus 15 percent."
+owns = "Resolve semantic settings, describe the embedding provider, and define the daemon's socket, metadata and status files that the client and the daemon share."
+capabilities = ["network"]
+consumers = ["retrieval-trials", "runtime-trials", "semantic-daemon-client", "semantic-embedding", "index", "retrieval", "memory", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp"]
 may_import = ["core"]
+exceptions = []
+
+[[module]]
+name = "semantic-daemon-client"
+# semantic/control.py is the public entry module for ensure_daemon (installed hosts call it).
+paths = [
+  "src/agent_practice_docs/semantic/daemon_client/**",
+  "src/agent_practice_docs/semantic/control.py",
+]
+budget_lines = 1563
+reason = "Measured 1359 nonblank lines plus 15 percent."
+owns = "Reach, start, stop and report the shared embedding daemon from a client process, without loading the model."
+capabilities = ["network", "subprocess"]
+consumers = ["retrieval-trials", "semantic-embedding", "interfaces-cli", "interfaces-mcp"]
+may_import = ["core", "semantic"]
+exceptions = []
+
+[[module]]
+name = "semantic-embedding"
+# semantic/daemon.py is the public entry module for `python -m agent_practice_docs.semantic.daemon serve`.
+paths = [
+  "src/agent_practice_docs/semantic/embedding/**",
+  "src/agent_practice_docs/semantic/daemon.py",
+]
+budget_lines = 1841
+reason = "Measured 1601 nonblank lines plus 15 percent."
+owns = "Produce embeddings by asking the shared daemon or loading the model in-process, and run the daemon process that serves the model."
+capabilities = ["network"]
+consumers = ["retrieval-trials", "runtime-trials", "index", "memory", "interfaces-cli", "interfaces-mcp"]
+may_import = ["core", "semantic", "semantic-daemon-client"]
 exceptions = []
 
 [[module]]

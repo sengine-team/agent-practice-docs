@@ -7,8 +7,7 @@ Mode and device come from ``semantic.settings`` (variables, the machine file, de
 
 Environment:
   HF_HUB_OFFLINE=1  → disables all HuggingFace network calls (model must be cached).
-  AGENT_PRACTICE_DOCS_MODEL_CACHE=/path → explicit SentenceTransformer/HF model cache.
-  AGENT_PRACTICE_DOCS_SHARED_AI_CACHE=/path → explicit shared container cache root.
+  The model cache variables are described in ``model_cache``.
 """
 
 from __future__ import annotations
@@ -32,6 +31,7 @@ from agent_practice_docs.core.search_budget import (
     sleep as sleep_search_budget,
 )
 from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic.embedding import model_cache
 from agent_practice_docs.semantic.provider import (
     PRODUCTION_DIM,
     PRODUCTION_MODEL_ID,
@@ -272,7 +272,7 @@ def device_policy() -> str:
 
 def semantic_search_configuration() -> SemanticSearchConfiguration:
     """Return configured default-search intent without touching semantic runtime state."""
-    from agent_practice_docs.semantic import control
+    from agent_practice_docs.semantic.daemon_client import control
 
     settings = load_semantic_settings()
     mode: Literal["auto", "daemon", "inproc", "disabled"]
@@ -443,8 +443,6 @@ def _ensure_daemon_available() -> bool:
     (alive-but-unresponsive) daemon raises DaemonBusyError and is treated as transient, not
     collapsed to "no result".
     """
-    from agent_practice_docs.semantic import client, control
-
     check_search_budget()
     if not _daemon_ipc_supported():
         # Shared mode never loads in-process by itself; say why it is off and degrade.
@@ -454,11 +452,25 @@ def _ensure_daemon_available() -> bool:
         _record_daemon_unavailable(_NO_IPC_REASON)
         return False
     deadline = time.monotonic() + _embed_load_timeout_sec()
+    outcome = _kick_daemon_loader()
+    while outcome is None:
+        check_search_budget()
+        outcome = _poll_daemon_status(deadline)
+        if outcome is None:
+            sleep_search_budget(_DAEMON_POLL_INTERVAL_SEC)
+    return outcome
 
-    # Arm the loader before polling. ``ensure`` returns the same snapshot as ``status`` but is a
-    # kick, not the source of truth: we ignore its result and read authoritative state from the
-    # ``status`` poll below (so a warm daemon still gets one confirming ``status`` read). A busy
-    # daemon is already loading, so swallow the transient and fall through to polling.
+
+def _kick_daemon_loader() -> bool | None:
+    """Arm the daemon's loader; ``None`` means go on polling, else the final availability.
+
+    ``ensure`` returns the same snapshot as ``status`` but is a kick, not the source of truth:
+    its result is ignored and authoritative state comes from the ``status`` poll (so a warm
+    daemon still gets one confirming ``status`` read). A busy daemon is already loading, so the
+    transient is swallowed and polling starts.
+    """
+    from agent_practice_docs.semantic.daemon_client import client, control
+
     try:
         control.request("ensure", {})
     except SearchDeadlineExceeded:
@@ -466,70 +478,72 @@ def _ensure_daemon_available() -> bool:
     except client.DaemonUnavailableError as exc:
         return _on_daemon_unavailable("availability check", exc)
     except client.DaemonBusyError:
-        pass
+        return None
     except Exception as exc:
         _handle_daemon_failure("availability check", exc)
         _record_daemon_unavailable(str(exc))
         return False
+    return None
 
-    while True:
-        check_search_budget()
-        try:
-            result = control.request("status", {})
-        except SearchDeadlineExceeded:
-            raise
-        except client.DaemonUnavailableError as exc:
-            return _on_daemon_unavailable("availability check", exc)
-        except client.DaemonBusyError as exc:
-            if time.monotonic() < deadline:
-                sleep_search_budget(_DAEMON_POLL_INTERVAL_SEC)
-                continue
-            # Forced mode raises BEFORE mutating shared availability state.
-            _handle_daemon_empty_result("availability check")
-            _record_daemon_unavailable(f"semantic daemon busy: {exc}")
-            return False
-        except Exception as exc:
-            _handle_daemon_failure("availability check", exc)
-            _record_daemon_unavailable(str(exc))
-            return False
 
-        if not isinstance(result, dict):
-            _handle_daemon_empty_result("availability check")
-            _record_daemon_unavailable("semantic daemon returned no status")
-            return False
+def _poll_daemon_status(deadline: float) -> bool | None:
+    """Read the daemon's ``status`` once; ``None`` means wait and poll again before *deadline*."""
+    from agent_practice_docs.semantic.daemon_client import client, control
 
-        status = cast(dict[str, object], result)
-        state = status.get("state")
-        error = status.get("error")
-        error_text = error if isinstance(error, str) else None
-
-        # NON-terminal after the ensure kick: ``loading`` (load underway) plus ``idle``/
-        # ``unloaded`` (the loader was just armed and will transition loading -> ready). Keep
-        # polling within the budget rather than collapsing to unavailable — that immediate
-        # give-up on idle/unloaded was the pre-Task-5 bug that stranded a cold daemon at lexical.
-        if state in ("loading", "idle", "unloaded"):
-            if time.monotonic() < deadline:
-                sleep_search_budget(_DAEMON_POLL_INTERVAL_SEC)
-                continue
-            _handle_daemon_empty_result("availability check")
-            _record_daemon_unavailable(error_text or "semantic model still loading")
-            return False
-
-        # Ready, error, or a legacy result that only carries "available".
-        raw_available = status.get("available")
-        available = state == "ready" or raw_available is True
-        if available:
-            _set_available(True)
-            revision = status.get("model_revision")
-            _set_model_revision(revision if isinstance(revision, str) else "unknown")
-            device = status.get("device")
-            _STATE.daemon_device = device if isinstance(device, str) else None
-            _set_last_semantic_error(None)
-            return True
-
+    try:
+        result = control.request("status", {})
+    except SearchDeadlineExceeded:
+        raise
+    except client.DaemonUnavailableError as exc:
+        return _on_daemon_unavailable("availability check", exc)
+    except client.DaemonBusyError as exc:
+        if time.monotonic() < deadline:
+            return None
+        # Forced mode raises BEFORE mutating shared availability state.
         _handle_daemon_empty_result("availability check")
-        _record_daemon_unavailable(error_text or "semantic embeddings unavailable")
+        _record_daemon_unavailable(f"semantic daemon busy: {exc}")
         return False
+    except Exception as exc:
+        _handle_daemon_failure("availability check", exc)
+        _record_daemon_unavailable(str(exc))
+        return False
+    if not isinstance(result, dict):
+        _handle_daemon_empty_result("availability check")
+        _record_daemon_unavailable("semantic daemon returned no status")
+        return False
+    return _apply_daemon_status(cast(dict[str, object], result), deadline)
+
+
+def _apply_daemon_status(status: dict[str, object], deadline: float) -> bool | None:
+    """Record one daemon status read; ``None`` means the model is still on its way."""
+    state = status.get("state")
+    error = status.get("error")
+    error_text = error if isinstance(error, str) else None
+
+    # NON-terminal after the ensure kick: ``loading`` (load underway) plus ``idle``/
+    # ``unloaded`` (the loader was just armed and will transition loading -> ready). Keep
+    # polling within the budget rather than collapsing to unavailable — that immediate
+    # give-up on idle/unloaded was the pre-Task-5 bug that stranded a cold daemon at lexical.
+    if state in ("loading", "idle", "unloaded"):
+        if time.monotonic() < deadline:
+            return None
+        _handle_daemon_empty_result("availability check")
+        _record_daemon_unavailable(error_text or "semantic model still loading")
+        return False
+
+    # Ready, error, or a legacy result that only carries "available".
+    if state == "ready" or status.get("available") is True:
+        _set_available(True)
+        revision = status.get("model_revision")
+        _set_model_revision(revision if isinstance(revision, str) else "unknown")
+        device = status.get("device")
+        _STATE.daemon_device = device if isinstance(device, str) else None
+        _set_last_semantic_error(None)
+        return True
+
+    _handle_daemon_empty_result("availability check")
+    _record_daemon_unavailable(error_text or "semantic embeddings unavailable")
+    return False
 
 
 def _on_daemon_unavailable(action: str, exc: Exception) -> bool:
@@ -578,56 +592,6 @@ def _set_model_revision(value: str) -> None:
 
 def _is_sentence_model(value: object) -> TypeGuard[_SentenceModel]:
     return isinstance(value, _SentenceModel) and callable(value.encode)
-
-
-def _env_path(name: str) -> Path | None:
-    value = os.environ.get(name)
-    return Path(value).expanduser() if value else None
-
-
-def _shared_ai_cache_root() -> Path | None:
-    return _env_path("AGENT_PRACTICE_DOCS_SHARED_AI_CACHE")
-
-
-def _preferred_model_cache() -> Path | None:
-    explicit = _env_path("AGENT_PRACTICE_DOCS_MODEL_CACHE")
-    if explicit is not None:
-        return explicit
-    sentence_transformers_home = _env_path("SENTENCE_TRANSFORMERS_HOME")
-    if sentence_transformers_home is not None:
-        return sentence_transformers_home
-    hf_hub_cache = _env_path("HF_HUB_CACHE")
-    if hf_hub_cache is not None:
-        return hf_hub_cache
-    hf_home = _env_path("HF_HOME")
-    if hf_home is not None:
-        return hf_home / "hub"
-    transformers_cache = _env_path("TRANSFORMERS_CACHE")
-    if transformers_cache is not None:
-        return transformers_cache
-    shared_root = _shared_ai_cache_root()
-    if shared_root is not None:
-        return shared_root / "huggingface" / "hub"
-    return None
-
-
-def _configure_model_cache() -> Path | None:
-    cache = _preferred_model_cache()
-    if cache is None:
-        return None
-
-    shared_root = _shared_ai_cache_root()
-    if "HF_HOME" not in os.environ and shared_root is not None:
-        os.environ["HF_HOME"] = str(shared_root / "huggingface")
-    os.environ.setdefault("HF_HUB_CACHE", str(cache))
-    os.environ.setdefault("SENTENCE_TRANSFORMERS_HOME", str(cache))
-    os.environ.setdefault("TRANSFORMERS_CACHE", str(cache))
-
-    try:
-        cache.mkdir(parents=True, exist_ok=True)
-    except OSError as exc:
-        logger.debug("embed: could not create model cache %s: %s", cache, exc)
-    return cache
 
 
 def _construct_model(
@@ -685,7 +649,7 @@ def _load() -> bool:
             _set_last_semantic_error("semantic stack not installed (torch/sentence_transformers)")
             return False
 
-        cache_folder = _configure_model_cache()
+        cache_folder = model_cache.configure()
         policy = device_policy()
         device = _select_device(policy, torch)
         if device is None:
@@ -725,45 +689,14 @@ def _load() -> bool:
         _STATE.model = model_candidate
         _STATE.degraded_reason = degraded_reason
 
-        # Resolve and record the actual revision from cache metadata.
-        # Priority: (1) pinned revision we loaded with; (2) SHA in tokenizer path;
-        # (3) HF hub cache scan; (4) "latest" fallback.
+        # Resolve and record the actual revision: the pinned one we loaded with, else the
+        # revision the cache holds (see ``model_cache.revision_from_cache``).
         try:
             if _PINNED_REVISION is not None:
                 _set_model_revision(_PINNED_REVISION)
             else:
-                import re as _re
-
-                rev = model_candidate.tokenizer.name_or_path
-                sha_m = _re.search(r"[0-9a-f]{40}", rev)
-                if sha_m:
-                    _set_model_revision(sha_m.group(0))
-                else:
-                    # Scan HF hub cache dirs for a snapshot SHA
-                    import pathlib
-
-                    found = False
-                    configured_cache = _preferred_model_cache()
-                    for cache_root in [
-                        configured_cache,
-                        pathlib.Path(os.environ.get("HF_HOME", "")) / "hub",
-                        pathlib.Path.home() / ".cache" / "huggingface" / "hub",
-                    ]:
-                        if cache_root is None:
-                            continue
-                        snaps = cache_root / "models--BAAI--bge-m3" / "snapshots"
-                        if snaps.is_dir():
-                            shas = sorted(
-                                d.name
-                                for d in snaps.iterdir()
-                                if _re.fullmatch(r"[0-9a-f]{40}", d.name)
-                            )
-                            if shas:
-                                _set_model_revision(shas[-1])  # most recent (lexicographic)
-                                found = True
-                                break
-                    if not found:
-                        _set_model_revision("latest")
+                name_or_path = model_candidate.tokenizer.name_or_path
+                _set_model_revision(model_cache.revision_from_cache(name_or_path))
         except Exception:
             _set_model_revision(_PINNED_REVISION or "latest")
 
@@ -797,7 +730,7 @@ def embed_documents(texts: list[str]) -> list[list[float]] | None:
     check_search_budget()
     if _semantic_mode() == "daemon":
         try:
-            from agent_practice_docs.semantic import control
+            from agent_practice_docs.semantic.daemon_client import control
 
             result = control.request_document_embeddings(texts)
         except SearchDeadlineExceeded:
@@ -823,7 +756,7 @@ def embed_query(text: str) -> list[float] | None:
     check_search_budget()
     if _semantic_mode() == "daemon":
         try:
-            from agent_practice_docs.semantic import control
+            from agent_practice_docs.semantic.daemon_client import control
 
             result = control.request("embed_query", {"text": text})
         except SearchDeadlineExceeded:

@@ -48,11 +48,11 @@ def _is_object_list(value: object) -> TypeIs[list[object]]:
 
 
 class _ProductionEmbeddingProvider:
-    """Adapter that preserves the original ``agent_practice_docs.semantic.embed`` behavior exactly."""
+    """Adapter that preserves the behavior of the ``embed`` module exactly."""
 
     def __init__(self) -> None:
         # Client-side daemon configuration only needs the shared model facts above.
-        from agent_practice_docs.semantic import embed
+        from agent_practice_docs.semantic.embedding import embed
 
         self._runtime = embed
 

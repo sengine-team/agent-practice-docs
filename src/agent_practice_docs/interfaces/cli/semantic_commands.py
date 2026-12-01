@@ -26,7 +26,7 @@ def warm() -> None:
     instant — no cold model download on the request path. Reports JSON and always
     exits 0 (best-effort warming; a disabled/unavailable backend is not an error).
     """
-    from agent_practice_docs.semantic import embed
+    from agent_practice_docs.semantic.embedding import embed
 
     ready = embed.ensure_loaded()
     typer.echo(
@@ -88,9 +88,9 @@ def config_show(
 
     Read-only: starts no daemon and creates no socket, directory or metadata file.
     """
-    from agent_practice_docs.semantic import control
+    from agent_practice_docs.semantic.daemon_client import report as semantic_report
 
-    report = control.settings_report()
+    report = semantic_report.settings_report()
     if json_output:
         typer.echo(_json.dumps(report, indent=2))
         return
@@ -100,7 +100,7 @@ def config_show(
 @embed_daemon_app.command("status")
 def embed_daemon_status() -> None:
     """Report semantic daemon process/socket state without spawning it."""
-    from agent_practice_docs.semantic import control
+    from agent_practice_docs.semantic.daemon_client import control
 
     typer.echo(_json.dumps(control.daemon_status(), indent=2))
 
@@ -108,7 +108,7 @@ def embed_daemon_status() -> None:
 @embed_daemon_app.command("loader-status")
 def embed_daemon_loader_status() -> None:
     """Report the existing daemon's loader state without spawning or loading it."""
-    from agent_practice_docs.semantic import control
+    from agent_practice_docs.semantic.daemon_client import control
 
     payload = control.loader_status()
     typer.echo(_json.dumps(payload, indent=2))
@@ -126,7 +126,7 @@ def embed_daemon_start() -> None:
     timer) so clients never miss the owner. Reports process/socket state without querying
     the loader. Exits non-zero when the daemon cannot be reached.
     """
-    from agent_practice_docs.semantic import client, control
+    from agent_practice_docs.semantic.daemon_client import client, control
 
     try:
         control.ensure_daemon()
@@ -153,7 +153,7 @@ def embed_daemon_stop(
     socket_path: Path | None = typer.Option(None, "--socket", help=_DAEMON_SOCKET_HELP),
 ) -> None:
     """Ask the running semantic daemon to shut down gracefully."""
-    from agent_practice_docs.semantic import control
+    from agent_practice_docs.semantic.daemon_client import control
 
     _echo_daemon_control_result(control.stop_daemon(socket_path))
 
@@ -164,7 +164,7 @@ def embed_daemon_kill(
     socket_path: Path | None = typer.Option(None, "--socket", help=_DAEMON_SOCKET_HELP),
 ) -> None:
     """Signal the recorded semantic daemon after validating private metadata."""
-    from agent_practice_docs.semantic import control
+    from agent_practice_docs.semantic.daemon_client import control
 
     _echo_daemon_control_result(control.kill_daemon(socket_path, force=force))
 
@@ -194,7 +194,7 @@ def embed_daemon_up(
     did not reach ``ready``). A failed probe never changes ``state`` — the daemon
     really is ready in the sense that field means.
     """
-    from agent_practice_docs.semantic import control
+    from agent_practice_docs.semantic.daemon_client import control
 
     payload = control.ensure_ready(wait, spawn=False if no_spawn else None)
     probe: dict[str, object] | None = None

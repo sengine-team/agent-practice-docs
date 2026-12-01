@@ -22,7 +22,8 @@ from typing import TYPE_CHECKING, Callable, TypedDict
 
 from agent_practice_docs.core.type_defs import JsonObject, JsonValue, is_json_object
 from agent_practice_docs.index.vectors import load_sqlite_vec, normalized_weighted_fusion
-from agent_practice_docs.semantic import control, embed
+from agent_practice_docs.semantic.daemon_client import control
+from agent_practice_docs.semantic.embedding import embed
 from scripts.benchmarks import model_trials, retrieval_eval
 
 if TYPE_CHECKING:
@@ -391,7 +392,7 @@ def capture(
         "schema_version": _SCHEMA_VERSION,
         "identity": {
             **model_identity,
-            "preprocessing": "agent_practice_docs.semantic.embed.embed_query raw query",
+            "preprocessing": "agent_practice_docs.semantic.embedding.embed.embed_query raw query",
             "preflight_expected_identity": {
                 "model_id": embed.MODEL_ID,
                 "revision": embed.PINNED_REVISION,

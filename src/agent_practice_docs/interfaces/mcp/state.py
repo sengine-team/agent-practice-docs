@@ -279,7 +279,9 @@ class Tools:
         process); unlike ``backend``, it reflects what a search really did, not what
         this status call's own index happens to be bound to.
         """
-        from agent_practice_docs.semantic import control, daemon_files, embed
+        from agent_practice_docs.semantic import daemon_files
+        from agent_practice_docs.semantic.daemon_client import control
+        from agent_practice_docs.semantic.embedding import embed
 
         serving_error = embed.last_serving_fallback()
         marker_error = daemon_files.read_semantic_error()
@@ -445,7 +447,7 @@ class Tools:
             return result
 
     def reindex(self, *, semantic: bool = False) -> McpObject:
-        from agent_practice_docs.semantic import embed
+        from agent_practice_docs.semantic.embedding import embed
 
         with self._lock:
             start = datetime.now()
@@ -476,7 +478,7 @@ class Tools:
         return doctor_markdown_state(self.repo, self.index.config)
 
     def agent_practice_docs_semantic_daemon_status(self) -> McpObject:
-        from agent_practice_docs.semantic import control
+        from agent_practice_docs.semantic.daemon_client import control
 
         return control.daemon_status()
 
@@ -491,12 +493,12 @@ class Tools:
         return ensure_daemon_ready_with_probe(timeout_sec)
 
     def agent_practice_docs_semantic_daemon_stop(self) -> McpObject:
-        from agent_practice_docs.semantic import control
+        from agent_practice_docs.semantic.daemon_client import control
 
         return control.stop_daemon()
 
     def agent_practice_docs_semantic_daemon_kill(self, *, force: bool = False) -> McpObject:
-        from agent_practice_docs.semantic import control
+        from agent_practice_docs.semantic.daemon_client import control
 
         return control.kill_daemon(force=force)
 

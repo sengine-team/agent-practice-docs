@@ -57,7 +57,7 @@ imports a higher one; lazy imports count. `writing` sits beside the stack and im
 | Layer | Package | Holds |
 |---|---|---|
 | 1 | `core` | configuration, discovery, issues, models, parsing, path safety, references, slugs, shared types, repository resolution, search and SQLite budgets, and `version` |
-| 2 | `semantic` | `settings`, `provider`, `daemon_files`, `client`, `control`, `daemon` and `embed` |
+| 2 | `semantic` | the shared base `settings`, `provider` and `daemon_files`; `daemon_client/`, which reaches, starts, stops and reports the daemon (`client`, `control`, `report`); and `embedding/`, which produces embeddings and runs the daemon (`embed`, `model_cache`, `server`) |
 | 3 | `index` | `indexer`, `backend`, `hybrid`, `chunk`, `vectors`, `parse_cache`, `graph`, database baseline and health, Markdown state, operation transactions, inference, Git diffs, export, lifecycle and conflicts |
 | 4 | `retrieval` | `search` |
 | 5 | `memory` | the read-only memory core: `config`, `identity`, `retrieval`, `sources`, `state`, `store` and `wakeup` |
@@ -67,8 +67,10 @@ imports a higher one; lazy imports count. `writing` sits beside the stack and im
 
 The entry points follow the packages. The console script is
 `agent_practice_docs.interfaces.cli:app`. The embedding daemon runs as
-`python -m agent_practice_docs.semantic.daemon serve`. The `mcp` command builds its server
-with `agent_practice_docs.interfaces.mcp.build_server`.
+`python -m agent_practice_docs.semantic.daemon serve`, a thin entry module for
+`semantic/embedding/server.py`. `agent_practice_docs.semantic.control.ensure_daemon` stays
+importable for installed hosts and re-exports `semantic/daemon_client/control.py`. The `mcp`
+command builds its server with `agent_practice_docs.interfaces.mcp.build_server`.
 
 ### Sprawl charters
 
@@ -78,7 +80,9 @@ layers, and the generated import-linter rules in `.agent-practice-sprawl/rules/`
 | Sprawl module | Paths under `src/agent_practice_docs/` | May import |
 |---|---|---|
 | `core` | `core/**` | nothing |
-| `semantic` | `semantic/**` | `core` |
+| `semantic` | the flat `semantic/settings.py`, `provider.py` and `daemon_files.py` | `core` |
+| `semantic-daemon-client` | `semantic/daemon_client/**` and the `semantic/control.py` entry module | `core`, `semantic` |
+| `semantic-embedding` | `semantic/embedding/**` and the `semantic/daemon.py` entry module | `core`, `semantic`, `semantic-daemon-client` |
 | `index` | `index/**` | `core`, `semantic` |
 | `retrieval` | `retrieval/**` | `core`, `semantic`, `index` |
 | `memory` | `memory/**` | `core`, `semantic`, `index`, `retrieval` |
@@ -89,7 +93,8 @@ layers, and the generated import-linter rules in `.agent-practice-sprawl/rules/`
 | `interfaces-mcp` | `interfaces/mcp/**` | every layer below and `writing` |
 | `writing` | `writing/**` | `core` |
 
-Each package's own `__init__.py` counts in its charter, except `workflows/__init__.py`. The
+Each package's own `__init__.py` counts in its charter, except `workflows/__init__.py` and
+`semantic/__init__.py`, which no charter lists and so count in `unassigned`. The
 `unassigned` module lists the root package, `interfaces/`, `workflows/` and the two script
 packages' `__init__.py` files. The `scripts`, `retrieval-trials` and `runtime-trials` charters
 name the packages each one imports.
@@ -98,6 +103,9 @@ The `workflows` charter lists its flat files one by one and leaves out
 `workflows/__init__.py`, which counts in `unassigned`. Listed that way, the generated
 import-linter contract for `workflows` covers only those files, not `retire/` or
 `promotion/`, so `promotion/` can read the memory core while the flat workflows cannot.
+The `semantic` charter lists its flat files the same way. `embedding` may import
+`daemon_client`, which never imports `embedding`, and the shared base imports neither;
+`tests/test_package_layers.py` checks that direction too.
 `tests/test_package_layers.py` enforces the same rule. A new flat workflows file must be added
 to the charter's `paths`.
 

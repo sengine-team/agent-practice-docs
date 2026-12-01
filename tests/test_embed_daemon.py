@@ -21,8 +21,10 @@ from agent_practice_docs.core.search_budget import (
     SearchDeadlineExceeded,
     use_search_budget,
 )
-from agent_practice_docs.semantic import client as embed_client
-from agent_practice_docs.semantic import control, daemon, daemon_files
+from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic.daemon_client import client as embed_client
+from agent_practice_docs.semantic.daemon_client import control
+from agent_practice_docs.semantic.embedding import server as daemon
 
 
 def test_daemon_client_configuration_does_not_import_embed_runtime(tmp_path: Path) -> None:
@@ -32,13 +34,14 @@ def test_daemon_client_configuration_does_not_import_embed_runtime(tmp_path: Pat
             "-c",
             """
 import sys
-from agent_practice_docs.semantic import control, daemon_files
+from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic.daemon_client import control
 
 target = daemon_files.socket_path()
 status = control.daemon_status()
 assert status["socket"] == str(target)
 assert status["running"] is False
-assert "agent_practice_docs.semantic.embed" not in sys.modules
+assert "agent_practice_docs.semantic.embedding.embed" not in sys.modules
 """,
         ],
         env={**os.environ, "AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR": str(tmp_path)},
@@ -1174,7 +1177,7 @@ def test_request_document_embeddings_recovers_a_dead_socket_once(
 def test_status_op_reports_state_without_synchronous_model_load(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from agent_practice_docs.semantic import embed
+    from agent_practice_docs.semantic.embedding import embed
 
     started: list[bool] = []
     monkeypatch.setattr(daemon, "_start_loader", _record_loader_start(started))
@@ -1200,7 +1203,7 @@ def test_status_op_reports_state_without_synchronous_model_load(
 def test_ensure_op_kicks_loader_without_blocking(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from agent_practice_docs.semantic import embed
+    from agent_practice_docs.semantic.embedding import embed
 
     started: list[bool] = []
     monkeypatch.setattr(daemon, "_start_loader", _record_loader_start(started))
@@ -1237,7 +1240,7 @@ def test_default_protocol_four_configuration_rejects_experimental_rerank() -> No
 
 
 def test_status_op_reports_ready_state(monkeypatch: pytest.MonkeyPatch) -> None:
-    from agent_practice_docs.semantic import embed
+    from agent_practice_docs.semantic.embedding import embed
 
     monkeypatch.setattr(daemon, "_start_loader", _noop_loader_start)
     monkeypatch.setattr(daemon, "_loader_snapshot", lambda: ("ready", None))
@@ -1291,7 +1294,7 @@ def test_loader_semantic_marker_uses_experimental_socket_and_preserves_productio
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, loader_reset: None
 ) -> None:
     """Experimental loader failures and recovery never mutate the production marker."""
-    from agent_practice_docs.semantic import embed
+    from agent_practice_docs.semantic.embedding import embed
 
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
     production_marker = daemon_files.semantic_error_path()
@@ -2881,7 +2884,7 @@ def test_serve_exits_after_idle_without_requests(tmp_path: Path) -> None:
 def test_embed_availability_uses_daemon_by_default(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from agent_practice_docs.semantic import embed
+    from agent_practice_docs.semantic.embedding import embed
 
     calls: list[tuple[str, dict[str, object]]] = []
 
@@ -2909,7 +2912,7 @@ def test_embed_availability_uses_daemon_by_default(
 
 
 def test_embed_query_uses_daemon_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
-    from agent_practice_docs.semantic import embed
+    from agent_practice_docs.semantic.embedding import embed
 
     calls: list[tuple[str, dict[str, object]]] = []
 
@@ -2939,7 +2942,7 @@ def _semantic_inproc_available() -> bool:
     old_mode = os.environ.get("AGENT_PRACTICE_DOCS_SEMANTIC_MODE")
     os.environ["AGENT_PRACTICE_DOCS_SEMANTIC_MODE"] = "inproc"
     try:
-        from agent_practice_docs.semantic import embed
+        from agent_practice_docs.semantic.embedding import embed
 
         return embed.is_available(load=True)
     finally:
@@ -2963,7 +2966,8 @@ def test_build_index_semantic_recovers_via_daemon_shared_model(
     from agent_practice_docs.core.config import load_config
     from agent_practice_docs.index.hybrid import HybridBackend
     from agent_practice_docs.index.indexer import build_index
-    from agent_practice_docs.semantic import control, embed
+    from agent_practice_docs.semantic.daemon_client import control
+    from agent_practice_docs.semantic.embedding import embed
     from tests.conftest import make_git_repo
 
     # A short AF_UNIX runtime dir: deep pytest tmp paths exceed the ~108-char socket limit.
@@ -3054,7 +3058,7 @@ def _install_fake_loader(
     semantic_error: str | None = "semantic embeddings unavailable",
 ) -> dict[str, list[object]]:
     """Stub the embed contract so the daemon loader runs torch-free; return a call log."""
-    from agent_practice_docs.semantic import embed
+    from agent_practice_docs.semantic.embedding import embed
 
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
@@ -3238,7 +3242,7 @@ def test_status_fields_present_at_each_state(
     monkeypatch: pytest.MonkeyPatch, loader_reset: None
 ) -> None:
     """status carries state/resident/device_policy/degraded_reason/device at every edge."""
-    from agent_practice_docs.semantic import embed
+    from agent_practice_docs.semantic.embedding import embed
 
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_DEVICE", "auto")
     monkeypatch.setattr(daemon, "_start_loader", _noop_loader_start)
@@ -3294,7 +3298,7 @@ def test_status_snapshot_available_is_alias_of_resident(
     Guards against a future refactor silently dropping ``available`` (still read by embed.py and
     asserted across the status tests).
     """
-    from agent_practice_docs.semantic import embed
+    from agent_practice_docs.semantic.embedding import embed
 
     monkeypatch.setattr(embed, "model_device", lambda: "cpu")
     monkeypatch.setattr(embed, "model_revision", lambda: "rev-1")
@@ -3312,7 +3316,7 @@ def test_status_snapshot_stays_torch_free_off_cuda_resident_path(
     """idle/loading/unloaded/error (and a non-cuda ready) snapshots never import torch."""
     import builtins
 
-    from agent_practice_docs.semantic import embed
+    from agent_practice_docs.semantic.embedding import embed
 
     monkeypatch.setattr(embed, "model_device", lambda: "cpu")
     monkeypatch.setattr(embed, "model_revision", lambda: "rev-1")
@@ -3692,7 +3696,7 @@ def test_status_file_tracks_loader_transitions_and_matches_status_op(
 ) -> None:
     """The status file appears at ``idle`` and follows loading -> ready -> unloaded, and its
     state fields equal the ``status`` op's at every point (one producer, C3)."""
-    from agent_practice_docs.semantic import embed
+    from agent_practice_docs.semantic.embedding import embed
 
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
@@ -4033,7 +4037,7 @@ def test_embed_query_returns_busy_within_server_busy_wait_sec_when_loader_not_re
     envelope instead of holding the connection open for the full ``EMBED_LOADER_WAIT_SEC`` —
     the production failure this feature fixes.
     """
-    from agent_practice_docs.semantic import embed
+    from agent_practice_docs.semantic.embedding import embed
 
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
     monkeypatch.setattr(daemon_files, "SERVER_BUSY_WAIT_SEC", 0.05)
@@ -4265,7 +4269,9 @@ def test_busy_retry_backoff_is_capped_so_one_sleep_cannot_outlast_the_deadline()
 
 
 def test_daemon_module_path_is_the_embed_daemon_module() -> None:
-    expected = Path(daemon.__file__).resolve()
+    from agent_practice_docs.semantic import daemon as daemon_entry
+
+    expected = Path(daemon_entry.__file__).resolve()
     assert daemon_files.daemon_module_path() == expected
 
 

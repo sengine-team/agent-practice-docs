@@ -16,8 +16,8 @@ from typing import TYPE_CHECKING, TypeIs
 
 import pytest
 
-from agent_practice_docs.semantic import daemon as embed_daemon
 from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic.embedding import server as embed_daemon
 from agent_practice_docs.semantic.provider import ModelIdentity
 from scripts.benchmarks import daemon_runtime_trial
 

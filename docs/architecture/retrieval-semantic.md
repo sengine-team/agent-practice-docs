@@ -34,7 +34,7 @@ embedders, a torch-free backend) are surveyed in the
 - **Optional hybrid retrieval.** A shared embedding owner can serve base-only
   clients. The `[semantic]` extra supplies local model dependencies.
   `HybridBackend` (`src/agent_practice_docs/index/hybrid.py`) adds sqlite-vec chunk vectors
-  (`src/agent_practice_docs/index/chunk.py`, `src/agent_practice_docs/semantic/embed.py`, BAAI/bge-m3, 1024-dim).
+  (`src/agent_practice_docs/index/chunk.py`, `src/agent_practice_docs/semantic/embedding/embed.py`, BAAI/bge-m3, 1024-dim).
   It fuses per-doc scores with **normalized-weighted fusion**
   (`score = α·bm25_norm + (1-α)·vec_norm`, α=0.5). This is deliberately **not**
   RRF. When semantic indexing is requested, `build_index` selects the backend
@@ -57,12 +57,18 @@ embedders, a torch-free backend) are surveyed in the
   always connect-only: the client never spawns there or removes files there, and `stop` and
   `kill` refuse it. The daemon resolves `unload_after` and its device policy once at startup
   and reports them in status as `model_idle_sec` and `device_policy`. `config show`
-  (`control.settings_report()`) is read-only and never changes socket modes.
-- **Four daemon modules.** `semantic/daemon.py` is the server only. `semantic/daemon_files.py` owns
-  socket naming, metadata, status files, locks and shared constants. `semantic/client.py` sends
-  requests, with deadlines and busy retry. `semantic/control.py` finds, starts, reports
-  on, stops and kills a daemon. The server never imports the control or client modules.
-- **Single shared embedding daemon.** `src/agent_practice_docs/semantic/daemon.py` is the
+  (`daemon_client/report.py`, `settings_report()`) is read-only and never changes socket modes.
+- **A client side and a daemon side over a shared base.** `semantic/daemon_files.py` owns
+  socket naming, metadata, status files, locks and shared constants, beside `settings.py` and
+  `provider.py`. The client side, `semantic/daemon_client/`, holds `client.py`, which sends
+  requests with deadlines and busy retry, `control.py`, which finds, starts, stops and kills a
+  daemon, and `report.py` for `config show`. The daemon side, `semantic/embedding/`, holds
+  `embed.py`, the embedding API that asks the daemon or loads the model in-process,
+  `model_cache.py`, and `server.py`, the daemon's server. The client side never imports the
+  daemon side, and the server never imports the client modules.
+  `semantic/daemon.py` and `semantic/control.py` stay as thin entry modules for
+  `python -m agent_practice_docs.semantic.daemon serve` and `semantic.control.ensure_daemon`.
+- **Single shared embedding daemon.** `src/agent_practice_docs/semantic/embedding/server.py` is the
   Unix-socket server, brokering one CPU or CUDA model per user/device/model so parallel
   agent-practice-docs processes share it instead of each loading their own.
   `AGENT_PRACTICE_DOCS_SEMANTIC_MODE` selects `auto | daemon | inproc | disabled`; forced daemon mode fails loudly through
@@ -190,7 +196,7 @@ embedders, a torch-free backend) are surveyed in the
   split, the `SOCKET_ID`/same-uid requirements, and the bring-up.
 - **Side-effect-free pollable status + `ensure` load-trigger (shipped 0.8.0).**
   Polling readiness no longer pins VRAM. The `status` op is a **pure read** built by
-  `_build_status_snapshot()` (`src/agent_practice_docs/semantic/daemon.py`). It reports the loader
+  `_build_status_snapshot()` (`src/agent_practice_docs/semantic/embedding/server.py`). It reports the loader
   state but **never loads the model**. An observer can therefore poll it at any rate
   without defeating idle-unload. A separate **`ensure`** op triggers loading. It
   starts the background loader without blocking and returns `loading`. Embedding
@@ -237,7 +243,7 @@ embedders, a torch-free backend) are surveyed in the
   synthesized `state=unavailable` exits `1`. A supervisor therefore branches on the
   `state` field, treating `error` as a successful read of a failed load rather than a
   failed read. Backed by `control.loader_status()`
-  (`src/agent_practice_docs/semantic/control.py`), which connects only when the socket is reachable
+  (`src/agent_practice_docs/semantic/daemon_client/control.py`), which connects only when the socket is reachable
   and then sends the pure `status` op with the metadata nonce.
   The command is torch-free and safe to poll at any rate: it never spawns a daemon,
   never loads the model, never removes stale sockets or metadata, and never kills
@@ -326,9 +332,9 @@ embedders, a torch-free backend) are surveyed in the
 
 ## Evidence
 
-- Code: `src/agent_practice_docs/index/hybrid.py`, `index/chunk.py`, `semantic/embed.py`, `semantic/daemon.py`,
-  `semantic/daemon_files.py`, `semantic/client.py`, `semantic/control.py`,
-  `semantic/settings.py`, `index/db_health.py`, `index/indexer.py`, `interfaces/cli/`, `interfaces/mcp/`.
+- Code: `src/agent_practice_docs/index/hybrid.py`, `index/chunk.py`, `semantic/embedding/embed.py`,
+  `semantic/embedding/server.py`, `semantic/daemon_files.py`, `semantic/daemon_client/client.py`,
+  `semantic/daemon_client/control.py`, `semantic/daemon_client/report.py`, `semantic/settings.py`, `index/db_health.py`, `index/indexer.py`, `interfaces/cli/`, `interfaces/mcp/`.
 - Tests: `tests/test_hybrid.py`, `test_embed_daemon.py`, `test_db_health.py`,
   `test_chunk.py`, `test_search.py`, `test_cli.py`, `test_server.py`, including
   `test_semantic_search_configuration_*`,

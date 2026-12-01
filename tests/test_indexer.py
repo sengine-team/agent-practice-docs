@@ -741,7 +741,7 @@ def test_build_index_reraises_semantic_daemon_error_in_forced_mode(
 ) -> None:
     pytest.importorskip("sqlite_vec")
 
-    from agent_practice_docs.semantic import embed
+    from agent_practice_docs.semantic.embedding import embed
 
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
     monkeypatch.setattr(embed, "daemon_mode_forced", lambda: True)
@@ -761,7 +761,7 @@ def test_build_index_non_forced_hybrid_failure_falls_back_to_fts(
 ) -> None:
     from agent_practice_docs.index import hybrid
     from agent_practice_docs.index.backend import SqliteFtsBackend
-    from agent_practice_docs.semantic import embed
+    from agent_practice_docs.semantic.embedding import embed
 
     class FailingHybridBackend:
         def __init__(self, _db_path: Path) -> None:

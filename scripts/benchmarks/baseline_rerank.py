@@ -30,7 +30,7 @@ _RAW_CANDIDATE_LIMIT = 30
 _REPORT_SCHEMA_VERSION = 1
 _BGE_DIMENSIONS = 1024
 _BGE_MODEL_ID = "BAAI/bge-m3"
-_BGE_QUERY_PREPROCESSING = "agent_practice_docs.semantic.embed.embed_query raw query"
+_BGE_QUERY_PREPROCESSING = "agent_practice_docs.semantic.embedding.embed.embed_query raw query"
 
 
 class BaselineRerankError(RuntimeError):

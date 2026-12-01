@@ -13,7 +13,8 @@ from agent_practice_docs.semantic import daemon_files
 
 TESTS_DIR = Path(__file__).parent
 SOURCE_DIR = TESTS_DIR.parent / "src" / "agent_practice_docs"
-CLIENT_MODULES = {"client", "control"}
+CLIENT_MODULES = {"client", "control", "daemon_client"}
+SERVER_MODULES = {"daemon", "server", "embedding", "embed"}
 
 
 def _parse(path: Path) -> ast.Module:
@@ -34,7 +35,7 @@ def _imported_modules(tree: ast.Module) -> set[str]:
 
 
 def test_server_does_not_import_client_modules() -> None:
-    imported = _imported_modules(_parse(SOURCE_DIR / "semantic" / "daemon.py"))
+    imported = _imported_modules(_parse(SOURCE_DIR / "semantic" / "embedding" / "server.py"))
     assert imported.isdisjoint(CLIENT_MODULES)
 
 
@@ -52,8 +53,8 @@ def test_module_entry_point_still_serves() -> None:
 
 @pytest.mark.parametrize("module", ["control", "client"])
 def test_client_modules_do_not_import_the_server(module: str) -> None:
-    imported = _imported_modules(_parse(SOURCE_DIR / "semantic" / f"{module}.py"))
-    assert "daemon" not in imported
+    imported = _imported_modules(_parse(SOURCE_DIR / "semantic" / "daemon_client" / f"{module}.py"))
+    assert imported.isdisjoint(SERVER_MODULES)
 
 
 def test_spawn_command_names_semantic_daemon(tmp_path: Path) -> None:
@@ -61,3 +62,11 @@ def test_spawn_command_names_semantic_daemon(tmp_path: Path) -> None:
         tmp_path / "embed.sock", 60.0, "nonce"
     )
     assert " ".join(command[1:]).startswith("-m agent_practice_docs.semantic.daemon serve --socket")
+
+
+def test_public_ensure_daemon_path_is_the_daemon_client_function() -> None:
+    """Installed hosts and an owner container import ``ensure_daemon`` from this path."""
+    from agent_practice_docs.semantic.control import ensure_daemon as public_ensure_daemon
+    from agent_practice_docs.semantic.daemon_client.control import ensure_daemon
+
+    assert public_ensure_daemon is ensure_daemon
