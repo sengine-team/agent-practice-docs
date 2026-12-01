@@ -24,7 +24,7 @@ from agent_practice_docs.core.type_defs import JsonObject, JsonValue, is_json_ob
 from agent_practice_docs.index.vectors import load_sqlite_vec, normalized_weighted_fusion
 from agent_practice_docs.semantic.daemon_client import control
 from agent_practice_docs.semantic.embedding import embed
-from scripts.benchmarks import model_trials, retrieval_eval
+from scripts.benchmarks import frozen_baseline, retrieval_eval
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -166,7 +166,7 @@ def _require_ready_shared_daemon() -> dict[str, object]:
 def _load_queries_for_report(
     *, repo: Path, queries_path: Path, baseline_report: Path
 ) -> tuple[list[retrieval_eval.EvalQuery], CaptureInputs, list[str]]:
-    bound = model_trials.verify_baseline_inputs(
+    bound = frozen_baseline.verify_baseline_inputs(
         repo=repo, queries_path=queries_path, baseline_report_path=baseline_report
     )
     report = _json_object(baseline_report, context="baseline report")
@@ -303,18 +303,18 @@ def capture(
     queries, unbound_inputs, report_paths = _load_queries_for_report(
         repo=repo, queries_path=queries_path, baseline_report=baseline_report
     )
-    chunks = model_trials.frozen_chunks(hybrid_index)
+    chunks = frozen_baseline.frozen_chunks(hybrid_index)
     inputs = CaptureInputs(
         corpus_sha256=unbound_inputs.corpus_sha256,
         dataset_sha256=unbound_inputs.dataset_sha256,
         configuration_sha256=unbound_inputs.configuration_sha256,
         baseline_report_sha256=unbound_inputs.baseline_report_sha256,
         hybrid_index_sha256=_sha256_file(hybrid_index),
-        chunks_sha256=model_trials.chunks_fingerprint(chunks),
+        chunks_sha256=frozen_baseline.chunks_fingerprint(chunks),
     )
     coverage = _vector_coverage(hybrid_index, chunks=chunks)
     model_identity = _index_model_identity(coverage)
-    reasons = model_trials.frozen_lifecycle_reasons(repo)
+    reasons = frozen_baseline.frozen_lifecycle_reasons(repo)
     if set(reasons) != set(report_paths):
         raise CaptureError("frozen lifecycle graph paths do not match baseline report paths")
     expected_public = _baseline_public_paths(baseline_report)
@@ -338,14 +338,14 @@ def capture(
                 f"shared daemon returned an invalid query vector for {query.identifier!r}"
             )
         vectors[query.identifier] = vector
-        lexical = model_trials.lexical_scores(
+        lexical = frozen_baseline.lexical_scores(
             index_path=hybrid_index, query=query.query, candidate_limit=_CANDIDATE_LIMIT
         )
-        dense = model_trials.baseline_vector_scores(
+        dense = frozen_baseline.baseline_vector_scores(
             index_path=hybrid_index, query_vector=vector, candidate_limit=_CANDIDATE_LIMIT
         )
         raw = normalized_weighted_fusion(lexical, dense, alpha=0.5)[:_CANDIDATE_LIMIT]
-        replayed = model_trials.apply_lifecycle_order(raw, reasons=reasons)[:_PUBLIC_LIMIT]
+        replayed = frozen_baseline.apply_lifecycle_order(raw, reasons=reasons)[:_PUBLIC_LIMIT]
         replayed_paths = [item.path for item in replayed]
         public_paths = expected_public[query.identifier]
         if replayed_paths != public_paths:
@@ -484,7 +484,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         _validate_output(vectors_output, repo=repo, protected=protected)
         if diagnostic_output == vectors_output:
             raise ValueError("diagnostic and vector outputs must be distinct")
-        before_binding = model_trials.verify_baseline_inputs(
+        before_binding = frozen_baseline.verify_baseline_inputs(
             repo=repo, queries_path=queries, baseline_report_path=report
         )
         before = (_sha256_file(queries), _sha256_file(report), _sha256_file(index))
@@ -497,14 +497,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             query_vector=embed.embed_query,
         )
         after = (_sha256_file(queries), _sha256_file(report), _sha256_file(index))
-        after_binding = model_trials.verify_baseline_inputs(
+        after_binding = frozen_baseline.verify_baseline_inputs(
             repo=repo, queries_path=queries, baseline_report_path=report
         )
         if before != after or before_binding != after_binding:
             raise CaptureError("capture inputs changed; refusing to publish partial receipts")
     except (
         OSError,
-        model_trials.ProvenanceError,
+        frozen_baseline.ProvenanceError,
         retrieval_eval.DatasetValidationError,
         CaptureError,
         ValueError,

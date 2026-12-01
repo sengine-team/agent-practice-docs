@@ -9,7 +9,7 @@ import pytest
 
 from agent_practice_docs.index.vectors import load_sqlite_vec, pack_vector
 from agent_practice_docs.semantic.embedding import embed
-from scripts.benchmarks import model_trials, retrieval_diagnostic_capture, retrieval_eval
+from scripts.benchmarks import frozen_baseline, retrieval_diagnostic_capture, retrieval_eval
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -127,11 +127,11 @@ def _install_capture_fixtures(
         return {"running": True, "metadata_binding_error": "preserved"}
 
     monkeypatch.setattr(retrieval_diagnostic_capture, "_load_queries_for_report", load_queries)
-    monkeypatch.setattr(model_trials, "frozen_chunks", frozen_chunks)
-    monkeypatch.setattr(model_trials, "frozen_lifecycle_reasons", lifecycle_reasons)
+    monkeypatch.setattr(frozen_baseline, "frozen_chunks", frozen_chunks)
+    monkeypatch.setattr(frozen_baseline, "frozen_lifecycle_reasons", lifecycle_reasons)
     monkeypatch.setattr(retrieval_diagnostic_capture, "_baseline_public_paths", public_rankings)
-    monkeypatch.setattr(model_trials, "lexical_scores", lexical)
-    monkeypatch.setattr(model_trials, "baseline_vector_scores", dense)
+    monkeypatch.setattr(frozen_baseline, "lexical_scores", lexical)
+    monkeypatch.setattr(frozen_baseline, "baseline_vector_scores", dense)
     if patch_coverage:
         monkeypatch.setattr(retrieval_diagnostic_capture, "_vector_coverage", coverage)
     monkeypatch.setattr(retrieval_diagnostic_capture.control, "daemon_status", daemon_status)
