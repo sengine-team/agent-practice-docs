@@ -45,7 +45,7 @@ reason = "Measured 1569 nonblank lines plus 15 percent."
 owns = "Build and validate plugins and run repository completion, startup and parity checks."
 capabilities = ["subprocess"]
 consumers = []
-may_import = ["core", "writing"]
+may_import = ["core", "writing", "writing-check"]
 public = []
 external = ["mcp", "anyio"]
 exceptions = []
@@ -90,7 +90,7 @@ budget_lines = 1587
 reason = "Measured 1380 nonblank lines plus 15 percent."
 owns = "Read repository configuration and documents, define the shared models and values, resolve links and paths, and hold the package version."
 capabilities = ["database", "network", "subprocess"]
-consumers = ["unassigned", "scripts", "retrieval-trials", "semantic", "index", "retrieval", "memory", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "writing"]
+consumers = ["unassigned", "scripts", "retrieval-trials", "semantic", "index", "retrieval", "memory", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "writing", "semantic-daemon-client", "semantic-embedding", "workflows-maintenance", "writing-scan", "writing-check", "writing-edit"]
 may_import = []
 external = ["markdown_it", "mdit_py_plugins", "pydantic"]
 exceptions = []
@@ -108,7 +108,7 @@ budget_lines = 1194
 reason = "Measured 1038 nonblank lines plus 15 percent."
 owns = "Resolve semantic settings, describe the embedding provider, and define the daemon's socket, metadata and status files that the client and the daemon share."
 capabilities = ["network"]
-consumers = ["retrieval-trials", "runtime-trials", "semantic-daemon-client", "semantic-embedding", "index", "retrieval", "memory", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp"]
+consumers = ["retrieval-trials", "runtime-trials", "semantic-daemon-client", "semantic-embedding", "index", "retrieval", "memory", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "workflows-maintenance"]
 may_import = ["core"]
 exceptions = []
 
@@ -149,7 +149,7 @@ budget_lines = 2947
 reason = "Measured 2562 nonblank lines plus 15 percent."
 owns = "Build and keep the document graph index: indexing, chunks, vectors, hybrid ranking, database health and lifecycle state."
 capabilities = ["database", "network", "subprocess"]
-consumers = ["retrieval-trials", "retrieval", "memory", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp"]
+consumers = ["retrieval-trials", "retrieval", "memory", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "workflows-maintenance"]
 may_import = ["core", "semantic", "semantic-embedding"]
 exceptions = []
 
@@ -160,7 +160,7 @@ budget_lines = 367
 reason = "Measured 319 nonblank lines plus 15 percent."
 owns = "Answer document search queries over the index."
 capabilities = []
-consumers = ["retrieval-trials", "memory", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp"]
+consumers = ["retrieval-trials", "memory", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "workflows-maintenance"]
 may_import = ["core", "semantic", "index"]
 exceptions = []
 
@@ -183,7 +183,7 @@ reason = "Measured 1561 nonblank lines plus 15 percent."
 owns = "Plan and apply document retirement and render its reports."
 capabilities = ["subprocess"]
 consumers = ["interfaces-cli", "interfaces-mcp"]
-may_import = ["core", "semantic", "index", "retrieval", "workflows"]
+may_import = ["core", "semantic", "index", "retrieval", "workflows", "workflows-maintenance"]
 exceptions = []
 
 [[module]]
@@ -229,7 +229,7 @@ reason = "Measured 2062 nonblank lines plus 15 percent."
 owns = "Expose every capability as the agent-practice-docs command line."
 capabilities = ["subprocess"]
 consumers = []
-may_import = ["core", "semantic", "index", "retrieval", "memory", "workflows", "workflows-retire", "workflows-promotion", "writing", "interfaces-mcp", "semantic-embedding", "semantic-daemon-client"]
+may_import = ["core", "semantic", "index", "retrieval", "memory", "workflows", "workflows-retire", "workflows-promotion", "writing", "interfaces-mcp", "semantic-embedding", "semantic-daemon-client", "workflows-maintenance", "writing-scan", "writing-check", "writing-edit"]
 exceptions = []
 
 [[module]]
@@ -240,7 +240,7 @@ reason = "Measured 1728 nonblank lines plus 15 percent."
 owns = "Expose every capability as MCP tools, resources and prompts."
 capabilities = ["subprocess"]
 consumers = ["interfaces-cli"]
-may_import = ["core", "semantic", "index", "retrieval", "memory", "workflows", "workflows-retire", "workflows-promotion", "writing", "semantic-embedding", "semantic-daemon-client"]
+may_import = ["core", "semantic", "index", "retrieval", "memory", "workflows", "workflows-retire", "workflows-promotion", "writing", "semantic-embedding", "semantic-daemon-client", "workflows-maintenance", "writing-check"]
 exceptions = []
 
 [[module]]
@@ -253,7 +253,7 @@ budget_lines = 227
 reason = "Measured 197 nonblank lines plus 15 percent."
 owns = "Ship the writing standard as package data, load it, and derive a document's frozen regions."
 capabilities = []
-consumers = ["writing-check", "writing-edit", "interfaces-cli", "interfaces-mcp"]
+consumers = ["writing-check", "writing-edit", "interfaces-cli", "interfaces-mcp", "scripts"]
 may_import = ["core"]
 exceptions = []
 
