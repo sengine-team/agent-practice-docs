@@ -442,7 +442,7 @@ def test_candidate_busy_response_is_bounded_by_existing_daemon_budget(
 ) -> None:
     configuration = _configuration(tmp_path)
     provider = _Provider(configuration.model.identity, load_delay_sec=0.2)
-    monkeypatch.setattr(embed_daemon, "SERVER_BUSY_WAIT_SEC", 0.02)
+    monkeypatch.setattr(embed_daemon_files, "SERVER_BUSY_WAIT_SEC", 0.02)
     daemon = _start_daemon(tmp_path, provider, configuration=configuration)
     try:
         daemon.request({"op": "ensure"})

@@ -443,7 +443,7 @@ def test_daemon_embed_documents_reports_individually_oversized_text(
     forced: bool,
 ) -> None:
     import agent_practice_docs.embed as m
-    from agent_practice_docs import embed_daemon
+    from agent_practice_docs import embed_client, embed_daemon
 
     _enter_daemon_mode(monkeypatch)
     m.record_serving_fallback(None)
@@ -453,7 +453,7 @@ def test_daemon_embed_documents_reports_individually_oversized_text(
     detail = "embedding daemon document at index 0 needs 123 bytes; maximum request is 122 bytes"
 
     def individually_oversized(_texts: list[str]) -> list[object]:
-        raise embed_daemon.DaemonRequestTooLargeError(detail)
+        raise embed_client.DaemonRequestTooLargeError(detail)
 
     monkeypatch.setattr(embed_daemon, "request_document_embeddings", individually_oversized)
     message = f"semantic daemon request failed during document embedding: {detail}"

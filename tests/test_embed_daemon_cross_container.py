@@ -19,7 +19,7 @@ from typing import cast
 
 import pytest
 
-from agent_practice_docs import embed, embed_daemon, embed_daemon_files
+from agent_practice_docs import embed, embed_client, embed_daemon, embed_daemon_files
 
 NONCE = "secret"
 
@@ -144,7 +144,7 @@ def test_shared_daemon_single_load_across_owner_and_connect_only_client(
         # connect-only route frames document requests without starting another owner.
         _assert_vector(embed_daemon.request("embed_query", {"text": "hello"}))
         texts = ["a" * 30, "b" * 30, "c" * 30]
-        one_text_frame = embed_daemon._encode_request(
+        one_text_frame = embed_client._encode_request(
             {"op": "embed_documents", "texts": [texts[0]]}, nonce=NONCE
         )
         monkeypatch.setattr(embed_daemon_files, "MAX_REQUEST_BYTES", len(one_text_frame))

@@ -12,13 +12,13 @@ import json
 import os
 import socket
 import stat
+import struct
 import sys
 import time
 from pathlib import Path
 from typing import BinaryIO, cast
 
 from agent_practice_docs import search_budget
-from agent_practice_docs.embed_client import JsonObject
 from agent_practice_docs.embed_provider import (
     PRODUCTION_DIM,
     PRODUCTION_MODEL_ID,
@@ -27,6 +27,13 @@ from agent_practice_docs.embed_provider import (
     ModelIdentity,
 )
 
+type JsonObject = dict[str, object]
+
+# Server-side budget for one embed op to (a) acquire the model lock and (b) see the loader reach
+# a terminal state, split across both waits. Bounds the connection well inside a client's
+# request timeout so a client that gives up sees an honest busy reply instead of a live socket
+# that never answers. Clients also read it as the default busy-retry hint.
+SERVER_BUSY_WAIT_SEC = 2.0
 # Bumped to "3" for the side-effect-free wire contract: ``status`` became a pure read (it no
 # longer loads the model) and the new ``ensure`` op is the sole loader kick. A pre-bump ("2")
 # client polled ``status`` expecting it to start the load, so the two must not rendezvous — the
@@ -592,3 +599,71 @@ def _json_object(value: object) -> JsonObject:
 def _daemon_module_path() -> Path:
     """Resolved path of ``embed_daemon.py``, the identity every daemon install is keyed on."""
     return Path(__file__).with_name("embed_daemon.py").resolve()
+
+
+def _read_line_limited(
+    conn: socket.socket,
+    *,
+    max_bytes: int,
+    timeout_sec: float,
+    discard_after_limit: int = 0,
+) -> bytes:
+    deadline = time.monotonic() + timeout_sec
+    chunks: list[bytes] = []
+    total = 0
+    oversized = False
+    total_limit = max_bytes + discard_after_limit
+    while True:
+        search_budget.check()
+        remaining_timeout = deadline - time.monotonic()
+        if remaining_timeout <= 0:
+            raise TimeoutError("embedding daemon message read timed out")
+        timeout = search_budget.remaining_timeout(remaining_timeout)
+        if search_budget.current_budget() is not None:
+            timeout = min(timeout, 0.05)
+        conn.settimeout(timeout)
+        remaining = total_limit - total
+        if remaining <= 0:
+            raise ValueError("embedding daemon message too large")
+        try:
+            chunk = conn.recv(min(4096, remaining))
+        except TimeoutError:
+            search_budget.check()
+            if search_budget.current_budget() is not None and time.monotonic() < deadline:
+                continue
+            raise
+        if not chunk:
+            if oversized:
+                raise ValueError("embedding daemon message too large")
+            return b"".join(chunks)
+        total += len(chunk)
+        if total > max_bytes:
+            oversized = True
+            chunks.clear()
+        if not oversized:
+            chunks.append(chunk)
+        if b"\n" in chunk:
+            if oversized:
+                raise ValueError("embedding daemon message too large")
+            line = b"".join(chunks)
+            line, _separator, _rest = line.partition(b"\n")
+            return line
+
+
+def _verify_peer_uid(conn: socket.socket) -> None:
+    peer_uid = _peer_uid(conn)
+    if peer_uid is None:
+        raise PermissionError("embedding daemon peer uid could not be verified")
+    if peer_uid != _uid():
+        raise PermissionError("embedding daemon peer uid mismatch")
+
+
+def _peer_uid(conn: socket.socket) -> int | None:
+    if not hasattr(socket, "SO_PEERCRED"):
+        return None
+    try:
+        raw = conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i"))
+    except OSError:
+        return None
+    _pid, uid, _gid = struct.unpack("3i", raw)
+    return uid

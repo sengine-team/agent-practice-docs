@@ -16,7 +16,7 @@ from typing import Any, NoReturn, cast
 
 import pytest
 
-from agent_practice_docs import embed_daemon, embed_daemon_files
+from agent_practice_docs import embed_client, embed_daemon, embed_daemon_files
 from agent_practice_docs.search_budget import (
     SearchBudget,
     SearchDeadlineExceeded,
@@ -55,7 +55,7 @@ def test_interactive_budget_caps_a_silent_socket_read() -> None:
     started = time.monotonic()
     try:
         with use_search_budget(budget), pytest.raises(SearchDeadlineExceeded):
-            embed_daemon._read_line_limited(reader, max_bytes=1024, timeout_sec=0.2)
+            embed_daemon_files._read_line_limited(reader, max_bytes=1024, timeout_sec=0.2)
         assert time.monotonic() - started < 0.15
     finally:
         reader.close()
@@ -71,7 +71,7 @@ def test_interactive_cancellation_interrupts_a_silent_socket_read() -> None:
     timer.start()
     try:
         with use_search_budget(budget), pytest.raises(SearchDeadlineExceeded, match="cancel"):
-            embed_daemon._read_line_limited(reader, max_bytes=1024, timeout_sec=30.0)
+            embed_daemon_files._read_line_limited(reader, max_bytes=1024, timeout_sec=30.0)
         assert time.monotonic() - started < 1.0
     finally:
         timer.cancel()
@@ -89,18 +89,18 @@ def test_interactive_budget_caps_busy_document_retry(
         *,
         nonce: str | None,
         timeout_sec: float,
-    ) -> embed_daemon._RequestOutcome:
-        return embed_daemon._RequestOutcome(ok=False, busy=True, retry_after_sec=0.1)
+    ) -> embed_client._RequestOutcome:
+        return embed_client._RequestOutcome(ok=False, busy=True, retry_after_sec=0.1)
 
     def retry_sleep(_attempt: int, _retry_after_sec: float | None) -> float:
         return 0.1
 
-    monkeypatch.setattr(embed_daemon, "_request_once", always_busy)
-    monkeypatch.setattr(embed_daemon, "_busy_retry_sleep_sec", retry_sleep)
+    monkeypatch.setattr(embed_client, "_request_once", always_busy)
+    monkeypatch.setattr(embed_client, "_busy_retry_sleep_sec", retry_sleep)
     budget = SearchBudget(time.monotonic() + 0.03, threading.Event())
     started = time.monotonic()
     with use_search_budget(budget), pytest.raises(SearchDeadlineExceeded):
-        embed_daemon._send_embed_frame(
+        embed_client._send_embed_frame(
             tmp_path / "daemon.sock",
             {"op": "embed_documents", "texts": ["test"]},
             nonce="test",
@@ -133,17 +133,17 @@ def test_interactive_budget_rejects_an_embedding_returned_after_deadline(
         *,
         nonce: str | None,
         timeout_sec: float,
-    ) -> embed_daemon._RequestOutcome:
+    ) -> embed_client._RequestOutcome:
         clock[0] = 2.0
-        return embed_daemon._RequestOutcome(ok=True, result=[0.1])
+        return embed_client._RequestOutcome(ok=True, result=[0.1])
 
     monkeypatch.setattr(time, "monotonic", lambda: clock[0])
-    monkeypatch.setattr(embed_daemon, "_request_once", late_result)
+    monkeypatch.setattr(embed_client, "_request_once", late_result)
     with (
         use_search_budget(SearchBudget(1.0, threading.Event())),
         pytest.raises(SearchDeadlineExceeded),
     ):
-        embed_daemon._send_embed_frame(
+        embed_client._send_embed_frame(
             tmp_path / "daemon.sock",
             {"op": "embed_query", "text": "test"},
             nonce="test",
@@ -200,7 +200,10 @@ def _forbidden_call(name: str) -> Callable[..., NoReturn]:
 def _guard_daemon_side_effects(monkeypatch: pytest.MonkeyPatch, *names: str) -> None:
     """Patch each named ``embed_daemon`` attribute so calling it fails the test."""
     for name in names:
-        owner = embed_daemon_files if hasattr(embed_daemon_files, name) else embed_daemon
+        owner = next(
+            (module for module in (embed_daemon_files, embed_client) if hasattr(module, name)),
+            embed_daemon,
+        )
         monkeypatch.setattr(owner, name, _forbidden_call(name))
 
 
@@ -282,19 +285,19 @@ def _loader_metadata(
     )
 
 
-def _ok(result: object) -> embed_daemon._RequestOutcome:
+def _ok(result: object) -> embed_client._RequestOutcome:
     """A ``_request_once`` stand-in for an ``{"ok": true, "result": ...}`` reply."""
-    return embed_daemon._RequestOutcome(ok=True, result=result)
+    return embed_client._RequestOutcome(ok=True, result=result)
 
 
-def _err(error: str) -> embed_daemon._RequestOutcome:
+def _err(error: str) -> embed_client._RequestOutcome:
     """A ``_request_once`` stand-in for a non-busy ``{"ok": false, "error": ...}`` reply."""
-    return embed_daemon._RequestOutcome(ok=False, error=error)
+    return embed_client._RequestOutcome(ok=False, error=error)
 
 
-def _busy(*, state: str = "loading", retry_after_sec: float = 0.01) -> embed_daemon._RequestOutcome:
+def _busy(*, state: str = "loading", retry_after_sec: float = 0.01) -> embed_client._RequestOutcome:
     """A ``_request_once`` stand-in for a ``{"ok": false, "busy": true, ...}`` reply."""
-    return embed_daemon._RequestOutcome(
+    return embed_client._RequestOutcome(
         ok=False, busy=True, retry_after_sec=retry_after_sec, state=state
     )
 
@@ -774,7 +777,7 @@ def test_request_does_not_replace_live_daemon_on_transport_error(
     def raise_transport_error(*_args: object, **_kwargs: object) -> object:
         raise OSError("transient transport failure")
 
-    monkeypatch.setattr(embed_daemon, "_request_once", raise_transport_error)
+    monkeypatch.setattr(embed_client, "_request_once", raise_transport_error)
 
     # A connectable (alive) socket that fails the request is BUSY, not empty:
     # it must be surfaced as DaemonBusyError, never silently collapsed to None.
@@ -817,7 +820,7 @@ def test_request_raises_busy_when_socket_alive_but_request_fails(
     def raise_timeout(*_args: object, **_kwargs: object) -> object:
         raise TimeoutError("daemon busy loading model")
 
-    monkeypatch.setattr(embed_daemon, "_request_once", raise_timeout)
+    monkeypatch.setattr(embed_client, "_request_once", raise_timeout)
 
     with pytest.raises(embed_daemon.DaemonBusyError):
         embed_daemon.request("status", {})
@@ -826,7 +829,7 @@ def test_request_raises_busy_when_socket_alive_but_request_fails(
 def test_encode_request_uses_exact_json_frame_with_nonce() -> None:
     message: dict[str, object] = {"op": "embed_documents", "texts": ['quote"slash\\', "é"]}
 
-    frame = embed_daemon._encode_request(message, nonce="secret")
+    frame = embed_client._encode_request(message, nonce="secret")
 
     assert frame == json.dumps({**message, "nonce": "secret"}).encode("utf-8") + b"\n"
 
@@ -837,12 +840,12 @@ def test_document_request_batches_respect_configured_count_and_order(
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_DOCUMENT_BATCH_SIZE", "3")
     texts = [f"document {index}" for index in range(7)]
 
-    batches = embed_daemon._document_request_batches(texts, nonce="secret")
+    batches = embed_client._document_request_batches(texts, nonce="secret")
 
     assert [len(batch) for batch in batches] == [3, 3, 1]
     assert [text for batch in batches for text in batch] == texts
     assert all(
-        len(embed_daemon._encode_request({"op": "embed_documents", "texts": batch}, nonce="secret"))
+        len(embed_client._encode_request({"op": "embed_documents", "texts": batch}, nonce="secret"))
         <= embed_daemon_files.MAX_REQUEST_BYTES
         for batch in batches
     )
@@ -855,7 +858,7 @@ def test_document_request_batches_reject_invalid_count(
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_DOCUMENT_BATCH_SIZE", limit)
 
     with pytest.raises(ValueError):
-        embed_daemon._document_request_batches(["document"], nonce=None)
+        embed_client._document_request_batches(["document"], nonce=None)
 
 
 def test_request_document_embeddings_splits_exact_encoded_frames(
@@ -869,10 +872,10 @@ def test_request_document_embeddings_splits_exact_encoded_frames(
         message: dict[str, object],
         *,
         nonce: str | None = None,
-        timeout_sec: float = embed_daemon.CLIENT_REQUEST_TIMEOUT_SEC,
-    ) -> embed_daemon._RequestOutcome:
+        timeout_sec: float = embed_client.CLIENT_REQUEST_TIMEOUT_SEC,
+    ) -> embed_client._RequestOutcome:
         del timeout_sec
-        frame = embed_daemon._encode_request(message, nonce=nonce)
+        frame = embed_client._encode_request(message, nonce=nonce)
         frames.append(frame)
         return _ok([[float(ord(text[0]))] for text in _message_texts(message)])
 
@@ -884,7 +887,7 @@ def test_request_document_embeddings_splits_exact_encoded_frames(
         _secret_metadata_reader(path),
     )
     monkeypatch.setattr(embed_daemon_files, "MAX_REQUEST_BYTES", 110)
-    monkeypatch.setattr(embed_daemon, "_request_once", fake_request_once)
+    monkeypatch.setattr(embed_client, "_request_once", fake_request_once)
 
     result = embed_daemon.request_document_embeddings(
         ["plain" * 6, 'quote"slash\\', "é" * 8, "tail" * 6]
@@ -899,10 +902,10 @@ def test_document_request_batches_accept_an_exact_frame_boundary(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     message: dict[str, object] = {"op": "embed_documents", "texts": ["boundary"]}
-    limit = len(embed_daemon._encode_request(message, nonce="secret"))
+    limit = len(embed_client._encode_request(message, nonce="secret"))
     monkeypatch.setattr(embed_daemon_files, "MAX_REQUEST_BYTES", limit)
 
-    batches = embed_daemon._document_request_batches(["boundary"], nonce="secret")
+    batches = embed_client._document_request_batches(["boundary"], nonce="secret")
 
     assert batches == [["boundary"]]
 
@@ -911,12 +914,12 @@ def test_request_once_rejects_oversized_frame_before_opening_socket(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     message: dict[str, object] = {"op": "embed_documents", "texts": ["too large"]}
-    frame_size = len(embed_daemon._encode_request(message, nonce="secret"))
+    frame_size = len(embed_client._encode_request(message, nonce="secret"))
     monkeypatch.setattr(embed_daemon_files, "MAX_REQUEST_BYTES", frame_size - 1)
     monkeypatch.setattr(embed_daemon.socket, "socket", _forbidden_call("socket"))
 
-    with pytest.raises(embed_daemon.DaemonRequestTooLargeError):
-        embed_daemon._request_once(tmp_path / "embed.sock", message, nonce="secret")
+    with pytest.raises(embed_client.DaemonRequestTooLargeError):
+        embed_client._request_once(tmp_path / "embed.sock", message, nonce="secret")
 
 
 def test_request_document_embeddings_reports_oversized_text_position_and_size(
@@ -925,7 +928,7 @@ def test_request_document_embeddings_reports_oversized_text_position_and_size(
     path = tmp_path / "embed.sock"
     text = "é" * 8
     message: dict[str, object] = {"op": "embed_documents", "texts": [text]}
-    size = len(embed_daemon._encode_request(message, nonce="secret"))
+    size = len(embed_client._encode_request(message, nonce="secret"))
     monkeypatch.setattr(embed_daemon_files, "socket_path", lambda: path)
     monkeypatch.setattr(embed_daemon, "ensure_daemon", _no_ensure)
     monkeypatch.setattr(
@@ -936,7 +939,7 @@ def test_request_document_embeddings_reports_oversized_text_position_and_size(
     monkeypatch.setattr(embed_daemon_files, "MAX_REQUEST_BYTES", size - 1)
 
     with pytest.raises(
-        embed_daemon.DaemonRequestTooLargeError,
+        embed_client.DaemonRequestTooLargeError,
         match=rf"index 0 needs {size} bytes; maximum request is {size - 1} bytes",
     ):
         embed_daemon.request_document_embeddings([text])
@@ -952,14 +955,14 @@ def test_document_request_batches_report_oversized_text_after_a_flushed_batch(
         "op": "embed_documents",
         "texts": [oversized_text],
     }
-    oversized_size = len(embed_daemon._encode_request(oversized_message, nonce=nonce))
+    oversized_size = len(embed_client._encode_request(oversized_message, nonce=nonce))
     monkeypatch.setattr(embed_daemon_files, "MAX_REQUEST_BYTES", oversized_size - 1)
 
     with pytest.raises(
-        embed_daemon.DaemonRequestTooLargeError,
+        embed_client.DaemonRequestTooLargeError,
         match=rf"index 1 needs {oversized_size} bytes; maximum request is {oversized_size - 1} bytes",
     ):
-        embed_daemon._document_request_batches([small_text, oversized_text], nonce=nonce)
+        embed_client._document_request_batches([small_text, oversized_text], nonce=nonce)
 
 
 def test_request_document_embeddings_replans_remaining_texts_after_recovery(
@@ -981,8 +984,8 @@ def test_request_document_embeddings_replans_remaining_texts_after_recovery(
         message: dict[str, object],
         *,
         nonce: str | None = None,
-        timeout_sec: float = embed_daemon.CLIENT_REQUEST_TIMEOUT_SEC,
-    ) -> embed_daemon._RequestOutcome:
+        timeout_sec: float = embed_client.CLIENT_REQUEST_TIMEOUT_SEC,
+    ) -> embed_client._RequestOutcome:
         del timeout_sec
         request_texts = _message_texts(message)
         attempts.append((nonce, request_texts))
@@ -993,7 +996,7 @@ def test_request_document_embeddings_replans_remaining_texts_after_recovery(
     monkeypatch.setattr(embed_daemon_files, "socket_path", lambda: path)
     monkeypatch.setattr(embed_daemon, "ensure_daemon", fake_ensure)
     monkeypatch.setattr(embed_daemon_files, "_read_metadata", fake_read_metadata)
-    monkeypatch.setattr(embed_daemon, "_request_once", fake_request_once)
+    monkeypatch.setattr(embed_client, "_request_once", fake_request_once)
     monkeypatch.setattr(embed_daemon_files, "_can_connect", _never_can_connect)
     monkeypatch.setattr(embed_daemon_files, "MAX_REQUEST_BYTES", 85)
 
@@ -1021,7 +1024,7 @@ def test_request_document_embeddings_keeps_original_index_after_recovery(
         "op": "embed_documents",
         "texts": [oversized_text],
     }
-    oversized_size = len(embed_daemon._encode_request(oversized_message, nonce=replacement_nonce))
+    oversized_size = len(embed_client._encode_request(oversized_message, nonce=replacement_nonce))
     nonces = iter(["old", replacement_nonce])
 
     def fake_read_metadata(_path: Path) -> embed_daemon_files._DaemonMetadata:
@@ -1032,8 +1035,8 @@ def test_request_document_embeddings_keeps_original_index_after_recovery(
         message: dict[str, object],
         *,
         nonce: str | None = None,
-        timeout_sec: float = embed_daemon.CLIENT_REQUEST_TIMEOUT_SEC,
-    ) -> embed_daemon._RequestOutcome:
+        timeout_sec: float = embed_client.CLIENT_REQUEST_TIMEOUT_SEC,
+    ) -> embed_client._RequestOutcome:
         del timeout_sec
         if nonce == "old" and _message_texts(message) == [failed_text]:
             raise OSError("dead socket")
@@ -1042,12 +1045,12 @@ def test_request_document_embeddings_keeps_original_index_after_recovery(
     monkeypatch.setattr(embed_daemon_files, "socket_path", lambda: path)
     monkeypatch.setattr(embed_daemon, "ensure_daemon", _no_ensure)
     monkeypatch.setattr(embed_daemon_files, "_read_metadata", fake_read_metadata)
-    monkeypatch.setattr(embed_daemon, "_request_once", fake_request_once)
+    monkeypatch.setattr(embed_client, "_request_once", fake_request_once)
     monkeypatch.setattr(embed_daemon_files, "_can_connect", _never_can_connect)
     monkeypatch.setattr(embed_daemon_files, "MAX_REQUEST_BYTES", oversized_size - 1)
 
     with pytest.raises(
-        embed_daemon.DaemonRequestTooLargeError,
+        embed_client.DaemonRequestTooLargeError,
         match=rf"index 2 needs {oversized_size} bytes; maximum request is {oversized_size - 1} bytes",
     ):
         embed_daemon.request_document_embeddings([first_text, failed_text, oversized_text])
@@ -1057,7 +1060,7 @@ def test_request_document_embeddings_discards_completed_vectors_after_later_none
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = tmp_path / "embed.sock"
-    results: list[embed_daemon._RequestOutcome] = [
+    results: list[embed_client._RequestOutcome] = [
         _ok([[1.0]]),
         _err("embed_documents failed"),
     ]
@@ -1067,8 +1070,8 @@ def test_request_document_embeddings_discards_completed_vectors_after_later_none
         _message: dict[str, object],
         *,
         nonce: str | None = None,
-        timeout_sec: float = embed_daemon.CLIENT_REQUEST_TIMEOUT_SEC,
-    ) -> embed_daemon._RequestOutcome:
+        timeout_sec: float = embed_client.CLIENT_REQUEST_TIMEOUT_SEC,
+    ) -> embed_client._RequestOutcome:
         del nonce, timeout_sec
         return results.pop(0)
 
@@ -1079,7 +1082,7 @@ def test_request_document_embeddings_discards_completed_vectors_after_later_none
         "_read_metadata",
         _secret_metadata_reader(path),
     )
-    monkeypatch.setattr(embed_daemon, "_request_once", fake_request_once)
+    monkeypatch.setattr(embed_client, "_request_once", fake_request_once)
     monkeypatch.setattr(embed_daemon_files, "MAX_REQUEST_BYTES", 75)
 
     assert embed_daemon.request_document_embeddings(["a" * 10, "b" * 10]) is None
@@ -1100,7 +1103,7 @@ def test_request_document_embeddings_raises_busy_for_a_live_failed_socket(
         "_read_metadata",
         _secret_metadata_reader(path),
     )
-    monkeypatch.setattr(embed_daemon, "_request_once", fail_request_once)
+    monkeypatch.setattr(embed_client, "_request_once", fail_request_once)
     monkeypatch.setattr(embed_daemon_files, "_can_connect", _always_can_connect)
 
     with pytest.raises(embed_daemon.DaemonBusyError, match="not responding"):
@@ -1128,7 +1131,7 @@ def test_request_document_embeddings_recovers_a_dead_socket_once(
         "_read_metadata",
         _secret_metadata_reader(path),
     )
-    monkeypatch.setattr(embed_daemon, "_request_once", fail_request_once)
+    monkeypatch.setattr(embed_client, "_request_once", fail_request_once)
     monkeypatch.setattr(embed_daemon_files, "_can_connect", _never_can_connect)
 
     assert embed_daemon.request_document_embeddings(["one"]) is None
@@ -1399,7 +1402,7 @@ def test_request_returns_none_for_invalid_metadata(
         request_calls.append(target)
         return "unexpected"
 
-    monkeypatch.setattr(embed_daemon, "_request_once", record_request_once)
+    monkeypatch.setattr(embed_client, "_request_once", record_request_once)
 
     assert embed_daemon.request("status", {}) is None
     assert request_calls == []
@@ -1491,7 +1494,7 @@ def test_serve_rejects_wrong_nonce(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     assert response["ok"] is False
     assert "nonce" in response["error"]
 
-    assert embed_daemon._request_once(path, {"op": "status"}, nonce="secret").result == "accepted"
+    assert embed_client._request_once(path, {"op": "status"}, nonce="secret").result == "accepted"
     thread.join(timeout=1)
     assert not thread.is_alive()
 
@@ -1515,7 +1518,7 @@ def test_readiness_probe_does_not_stop_server(
         time.sleep(0.01)
 
     assert embed_daemon_files._can_connect(path)
-    assert embed_daemon._request_once(path, {"op": "status"}).result == "alive"
+    assert embed_client._request_once(path, {"op": "status"}).result == "alive"
 
     thread.join(timeout=1)
     assert not thread.is_alive()
@@ -1561,7 +1564,7 @@ def test_serve_stalled_client_does_not_block_accept_loop(
 
     def second_request() -> None:
         try:
-            result.append(embed_daemon._request_once(path, {"op": "status"}).result)
+            result.append(embed_client._request_once(path, {"op": "status"}).result)
         except Exception as exc:  # pragma: no cover - assertion reports the exception
             result.append(exc)
 
@@ -1697,7 +1700,7 @@ def test_request_once_times_out_when_daemon_does_not_respond(tmp_path: Path) -> 
 
     start = time.monotonic()
     with pytest.raises(TimeoutError):
-        embed_daemon._request_once(path, {"op": "status"}, timeout_sec=0.05)
+        embed_client._request_once(path, {"op": "status"}, timeout_sec=0.05)
     elapsed = time.monotonic() - start
 
     thread.join(timeout=1)
@@ -1763,7 +1766,7 @@ def test_stop_daemon_refuses_metadata_for_different_socket(tmp_path: Path) -> No
         assert thread.is_alive()
     finally:
         if thread.is_alive() and path.exists():
-            embed_daemon._request_once(
+            embed_client._request_once(
                 path,
                 {"op": "shutdown"},
                 nonce="secret",
@@ -1808,7 +1811,7 @@ def test_stop_daemon_refuses_metadata_for_different_source(tmp_path: Path) -> No
         assert thread.is_alive()
     finally:
         if thread.is_alive() and path.exists():
-            embed_daemon._request_once(
+            embed_client._request_once(
                 path,
                 {"op": "shutdown"},
                 nonce="secret",
@@ -1831,15 +1834,15 @@ def test_stop_daemon_requires_shutdown_ack(tmp_path: Path, monkeypatch: pytest.M
         _message: dict[str, object],
         *,
         nonce: str | None = None,
-        timeout_sec: float = embed_daemon.CLIENT_REQUEST_TIMEOUT_SEC,
-    ) -> embed_daemon._RequestOutcome:
+        timeout_sec: float = embed_client.CLIENT_REQUEST_TIMEOUT_SEC,
+    ) -> embed_client._RequestOutcome:
         return _ok(None)
 
     def fake_wait_for_path_absent(_path: Path, _timeout_sec: float) -> bool:
         return True
 
     monkeypatch.setattr(embed_daemon_files, "_can_connect", fake_can_connect)
-    monkeypatch.setattr(embed_daemon, "_request_once", no_ack_request)
+    monkeypatch.setattr(embed_client, "_request_once", no_ack_request)
     monkeypatch.setattr(embed_daemon, "_wait_for_path_absent", fake_wait_for_path_absent)
 
     result = embed_daemon.stop_daemon(path, timeout_sec=0.1)
@@ -2062,14 +2065,14 @@ def test_loader_status_returns_daemon_response_unchanged(
         message: dict[str, object],
         *,
         nonce: str | None = None,
-        timeout_sec: float = embed_daemon.CLIENT_REQUEST_TIMEOUT_SEC,
-    ) -> embed_daemon._RequestOutcome:
+        timeout_sec: float = embed_client.CLIENT_REQUEST_TIMEOUT_SEC,
+    ) -> embed_client._RequestOutcome:
         captured.append((request_path, message, nonce))
         return _ok(response)
 
     monkeypatch.setattr(embed_daemon_files, "_can_connect", _always_can_connect)
     monkeypatch.setattr(embed_daemon_files, "_read_metadata", fake_read_metadata)
-    monkeypatch.setattr(embed_daemon, "_request_once", fake_request_once)
+    monkeypatch.setattr(embed_client, "_request_once", fake_request_once)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS)
 
     result = embed_daemon.loader_status(path)
@@ -2188,12 +2191,12 @@ def test_loader_status_metadata_source_mismatch_is_not_a_binding_error(
         _message: dict[str, object],
         *,
         nonce: str | None = None,
-        timeout_sec: float = embed_daemon.CLIENT_REQUEST_TIMEOUT_SEC,
-    ) -> embed_daemon._RequestOutcome:
+        timeout_sec: float = embed_client.CLIENT_REQUEST_TIMEOUT_SEC,
+    ) -> embed_client._RequestOutcome:
         return _ok(response)
 
     monkeypatch.setattr(embed_daemon_files, "_can_connect", _always_can_connect)
-    monkeypatch.setattr(embed_daemon, "_request_once", fake_request_once)
+    monkeypatch.setattr(embed_client, "_request_once", fake_request_once)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS)
 
     result = embed_daemon.loader_status(path)
@@ -2216,14 +2219,14 @@ def test_loader_status_socket_request_failure_reports_unavailable_without_retry(
         _message: dict[str, object],
         *,
         nonce: str | None = None,
-        timeout_sec: float = embed_daemon.CLIENT_REQUEST_TIMEOUT_SEC,
+        timeout_sec: float = embed_client.CLIENT_REQUEST_TIMEOUT_SEC,
     ) -> object | None:
         calls.append(request_path)
         raise ConnectionResetError("connection reset by peer")
 
     monkeypatch.setattr(embed_daemon_files, "_can_connect", _always_can_connect)
     monkeypatch.setattr(embed_daemon_files, "_read_metadata", fake_read_metadata)
-    monkeypatch.setattr(embed_daemon, "_request_once", fake_request_once)
+    monkeypatch.setattr(embed_client, "_request_once", fake_request_once)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS)
 
     result = embed_daemon.loader_status(path)
@@ -2247,13 +2250,13 @@ def test_loader_status_malformed_response_envelope_reports_unavailable(
         _message: dict[str, object],
         *,
         nonce: str | None = None,
-        timeout_sec: float = embed_daemon.CLIENT_REQUEST_TIMEOUT_SEC,
+        timeout_sec: float = embed_client.CLIENT_REQUEST_TIMEOUT_SEC,
     ) -> object | None:
         raise json.JSONDecodeError("bad envelope", "{", 0)
 
     monkeypatch.setattr(embed_daemon_files, "_can_connect", _always_can_connect)
     monkeypatch.setattr(embed_daemon_files, "_read_metadata", fake_read_metadata)
-    monkeypatch.setattr(embed_daemon, "_request_once", fake_request_once)
+    monkeypatch.setattr(embed_client, "_request_once", fake_request_once)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS)
 
     result = embed_daemon.loader_status(path)
@@ -2277,13 +2280,13 @@ def test_loader_status_non_dict_reply_reports_unavailable(
         _message: dict[str, object],
         *,
         nonce: str | None = None,
-        timeout_sec: float = embed_daemon.CLIENT_REQUEST_TIMEOUT_SEC,
-    ) -> embed_daemon._RequestOutcome:
+        timeout_sec: float = embed_client.CLIENT_REQUEST_TIMEOUT_SEC,
+    ) -> embed_client._RequestOutcome:
         return _ok(reply)
 
     monkeypatch.setattr(embed_daemon_files, "_can_connect", _always_can_connect)
     monkeypatch.setattr(embed_daemon_files, "_read_metadata", fake_read_metadata)
-    monkeypatch.setattr(embed_daemon, "_request_once", fake_request_once)
+    monkeypatch.setattr(embed_client, "_request_once", fake_request_once)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS)
 
     result = embed_daemon.loader_status(path)
@@ -2360,15 +2363,15 @@ def test_loader_status_uses_socket_path_default_when_no_path_given(
         _message: dict[str, object],
         *,
         nonce: str | None = None,
-        timeout_sec: float = embed_daemon.CLIENT_REQUEST_TIMEOUT_SEC,
-    ) -> embed_daemon._RequestOutcome:
+        timeout_sec: float = embed_client.CLIENT_REQUEST_TIMEOUT_SEC,
+    ) -> embed_client._RequestOutcome:
         captured.append(request_path)
         return _ok(response)
 
     monkeypatch.setattr(embed_daemon_files, "socket_path", lambda: path)
     monkeypatch.setattr(embed_daemon_files, "_can_connect", _always_can_connect)
     monkeypatch.setattr(embed_daemon_files, "_read_metadata", fake_read_metadata)
-    monkeypatch.setattr(embed_daemon, "_request_once", fake_request_once)
+    monkeypatch.setattr(embed_client, "_request_once", fake_request_once)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS)
 
     result = embed_daemon.loader_status()
@@ -2763,7 +2766,7 @@ def test_read_line_limited_uses_total_timeout_not_per_recv() -> None:
     def reader() -> None:
         start = time.monotonic()
         try:
-            embed_daemon._read_line_limited(server, max_bytes=1024, timeout_sec=0.05)
+            embed_daemon_files._read_line_limited(server, max_bytes=1024, timeout_sec=0.05)
             result.append(("returned", time.monotonic() - start))
         except Exception as exc:
             result.append((type(exc).__name__, time.monotonic() - start))
@@ -2794,11 +2797,11 @@ def test_verify_peer_uid_rejects_unverifiable_peer(
     def no_peer_uid(_conn: socket.socket) -> int | None:
         return None
 
-    monkeypatch.setattr(embed_daemon, "_peer_uid", no_peer_uid)
+    monkeypatch.setattr(embed_daemon_files, "_peer_uid", no_peer_uid)
 
     try:
         with pytest.raises(PermissionError, match="peer uid"):
-            embed_daemon._verify_peer_uid(server)
+            embed_daemon_files._verify_peer_uid(server)
     finally:
         server.close()
         client.close()
@@ -3783,7 +3786,7 @@ def _drive_heartbeat_advance(
             assert time.monotonic() < deadline, "heartbeat did not advance written_at"
             time.sleep(0.02)
     finally:
-        embed_daemon._request_once(path, {"op": "shutdown"}, nonce="secret", timeout_sec=1.0)
+        embed_client._request_once(path, {"op": "shutdown"}, nonce="secret", timeout_sec=1.0)
         thread.join(timeout=2.0)
     assert not thread.is_alive()
 
@@ -3841,7 +3844,7 @@ def test_heartbeat_is_not_stalled_by_model_lock(
                 time.sleep(0.02)
             assert advanced, "heartbeat stalled behind a _model_lock holder (false staleness)"
     finally:
-        embed_daemon._request_once(path, {"op": "shutdown"}, nonce="secret", timeout_sec=1.0)
+        embed_client._request_once(path, {"op": "shutdown"}, nonce="secret", timeout_sec=1.0)
         thread.join(timeout=2.0)
     assert not thread.is_alive()
 
@@ -3886,7 +3889,7 @@ def test_clean_shutdown_unlinks_status_file(
         time.sleep(0.01)
     assert status_path.exists()
 
-    embed_daemon._request_once(path, {"op": "shutdown"}, nonce="secret", timeout_sec=1.0)
+    embed_client._request_once(path, {"op": "shutdown"}, nonce="secret", timeout_sec=1.0)
     thread.join(timeout=2.0)
     assert not thread.is_alive()
     assert not status_path.exists()
@@ -3966,7 +3969,7 @@ def test_embed_query_returns_busy_within_server_busy_wait_sec_when_loader_not_re
     from agent_practice_docs import embed
 
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
-    monkeypatch.setattr(embed_daemon, "SERVER_BUSY_WAIT_SEC", 0.05)
+    monkeypatch.setattr(embed_daemon_files, "SERVER_BUSY_WAIT_SEC", 0.05)
     release = threading.Event()
 
     def blocking_load() -> bool:
@@ -4014,12 +4017,12 @@ def test_request_retries_busy_reply_until_loader_finishes(
         _message: dict[str, object],
         *,
         nonce: str | None = None,
-        timeout_sec: float = embed_daemon.CLIENT_REQUEST_TIMEOUT_SEC,
-    ) -> embed_daemon._RequestOutcome:
+        timeout_sec: float = embed_client.CLIENT_REQUEST_TIMEOUT_SEC,
+    ) -> embed_client._RequestOutcome:
         attempts.append(None)
         return next(outcomes)
 
-    monkeypatch.setattr(embed_daemon, "_request_once", fake_request_once)
+    monkeypatch.setattr(embed_client, "_request_once", fake_request_once)
 
     result = embed_daemon.request("embed_query", {"text": "hello"})
 
@@ -4037,18 +4040,18 @@ def test_request_raises_daemon_busy_error_after_deadline_with_elapsed_and_count(
     monkeypatch.setattr(embed_daemon_files, "socket_path", lambda: path)
     monkeypatch.setattr(embed_daemon, "ensure_daemon", _no_ensure)
     monkeypatch.setattr(embed_daemon_files, "_read_metadata", _secret_metadata_reader(path))
-    monkeypatch.setattr(embed_daemon, "EMBED_QUERY_DEADLINE_SEC", 0.05)
+    monkeypatch.setattr(embed_client, "EMBED_QUERY_DEADLINE_SEC", 0.05)
 
     def always_busy(
         _path: Path,
         _message: dict[str, object],
         *,
         nonce: str | None = None,
-        timeout_sec: float = embed_daemon.CLIENT_REQUEST_TIMEOUT_SEC,
-    ) -> embed_daemon._RequestOutcome:
+        timeout_sec: float = embed_client.CLIENT_REQUEST_TIMEOUT_SEC,
+    ) -> embed_client._RequestOutcome:
         return _busy(retry_after_sec=0.01)
 
-    monkeypatch.setattr(embed_daemon, "_request_once", always_busy)
+    monkeypatch.setattr(embed_client, "_request_once", always_busy)
 
     started = time.monotonic()
     with pytest.raises(
@@ -4070,16 +4073,16 @@ def test_send_embed_frame_does_not_start_a_request_after_its_deadline(
         *,
         nonce: str | None,
         timeout_sec: float,
-    ) -> embed_daemon._RequestOutcome:
+    ) -> embed_client._RequestOutcome:
         del nonce
         calls.append(timeout_sec)
         return _ok("unexpected")
 
     monkeypatch.setattr(embed_daemon.time, "monotonic", lambda: 11.0)
-    monkeypatch.setattr(embed_daemon, "_request_once", record_request)
+    monkeypatch.setattr(embed_client, "_request_once", record_request)
 
     with pytest.raises(embed_daemon.DaemonBusyError, match="across 0 busy responses"):
-        embed_daemon._send_embed_frame(
+        embed_client._send_embed_frame(
             tmp_path / "embed.sock",
             {"op": "embed_query", "text": "query"},
             nonce="nonce",
@@ -4102,15 +4105,15 @@ def test_send_embed_frame_caps_each_request_timeout_to_remaining_deadline(
         *,
         nonce: str | None,
         timeout_sec: float,
-    ) -> embed_daemon._RequestOutcome:
+    ) -> embed_client._RequestOutcome:
         del nonce
         timeouts.append(timeout_sec)
         return _ok("completed")
 
     monkeypatch.setattr(embed_daemon.time, "monotonic", lambda: 10.0)
-    monkeypatch.setattr(embed_daemon, "_request_once", record_request)
+    monkeypatch.setattr(embed_client, "_request_once", record_request)
 
-    result = embed_daemon._send_embed_frame(
+    result = embed_client._send_embed_frame(
         tmp_path / "embed.sock",
         {"op": "embed_query", "text": "query"},
         nonce="nonce",
@@ -4132,16 +4135,16 @@ def test_embed_client_timeout_scales_above_flat_timeout_for_a_near_max_frame(
     del monkeypatch
     frame_bytes = embed_daemon_files.MAX_REQUEST_BYTES - 64
 
-    budget = embed_daemon._embed_request_timeout_sec(frame_bytes)
+    budget = embed_client._embed_request_timeout_sec(frame_bytes)
 
     scaled = (
-        embed_daemon.EMBED_REQUEST_BASE_SEC + frame_bytes / embed_daemon.EMBED_REQUEST_BYTES_PER_SEC
+        embed_client.EMBED_REQUEST_BASE_SEC + frame_bytes / embed_client.EMBED_REQUEST_BYTES_PER_SEC
     )
     expected = min(
-        max(scaled, embed_daemon.EMBED_REQUEST_MIN_SEC), embed_daemon.EMBED_REQUEST_MAX_SEC
+        max(scaled, embed_client.EMBED_REQUEST_MIN_SEC), embed_client.EMBED_REQUEST_MAX_SEC
     )
     assert budget == expected
-    assert budget > embed_daemon.CLIENT_REQUEST_TIMEOUT_SEC
+    assert budget > embed_client.CLIENT_REQUEST_TIMEOUT_SEC
 
 
 def test_socket_path_differs_between_protocol_versions(
@@ -4164,20 +4167,20 @@ def test_query_busy_deadline_is_shorter_than_the_document_deadline() -> None:
     Waiting ten minutes for a busy daemon is worse there than returning the BM25 result the
     caller already has, so ``embed_query`` gets its own, much shorter busy-retry budget.
     """
-    query_deadline = embed_daemon._client_deadline_sec("embed_query")
-    document_deadline = embed_daemon._client_deadline_sec("embed_documents")
+    query_deadline = embed_client._client_deadline_sec("embed_query")
+    document_deadline = embed_client._client_deadline_sec("embed_documents")
 
-    assert query_deadline == embed_daemon.EMBED_QUERY_DEADLINE_SEC
-    assert document_deadline == embed_daemon.EMBED_REQUEST_DEADLINE_SEC
+    assert query_deadline == embed_client.EMBED_QUERY_DEADLINE_SEC
+    assert document_deadline == embed_client.EMBED_REQUEST_DEADLINE_SEC
     assert query_deadline < document_deadline
 
 
 def test_query_busy_deadline_honors_its_env_override(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_QUERY_DEADLINE_SEC", "5")
-    assert embed_daemon._client_deadline_sec("embed_query") == 5.0
+    assert embed_client._client_deadline_sec("embed_query") == 5.0
 
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_QUERY_DEADLINE_SEC", "not-a-number")
-    assert embed_daemon._client_deadline_sec("embed_query") == embed_daemon.EMBED_QUERY_DEADLINE_SEC
+    assert embed_client._client_deadline_sec("embed_query") == embed_client.EMBED_QUERY_DEADLINE_SEC
 
 
 def test_busy_retry_backoff_is_capped_so_one_sleep_cannot_outlast_the_deadline() -> None:
@@ -4186,12 +4189,12 @@ def test_busy_retry_backoff_is_capped_so_one_sleep_cannot_outlast_the_deadline()
     A single sleep that long would overshoot the very deadline the retry loop exists to
     respect, so the backoff is capped before jitter is applied.
     """
-    ceiling = embed_daemon.BUSY_RETRY_MAX_SLEEP_SEC * 1.5  # cap plus the maximum jitter
+    ceiling = embed_client.BUSY_RETRY_MAX_SLEEP_SEC * 1.5  # cap plus the maximum jitter
 
     for attempt in range(1, 21):
-        assert embed_daemon._busy_retry_sleep_sec(attempt, None) <= ceiling
+        assert embed_client._busy_retry_sleep_sec(attempt, None) <= ceiling
 
-    assert embed_daemon._busy_retry_sleep_sec(20, 2.0) <= ceiling
+    assert embed_client._busy_retry_sleep_sec(20, 2.0) <= ceiling
 
 
 def test_install_identity_stays_keyed_on_embed_daemon_module() -> None:
