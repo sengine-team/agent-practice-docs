@@ -363,7 +363,7 @@ Current work is memory promotion planning, apply and recovery, plus baseline-rer
 - **Doc-templates P1/P2 shipped and P1 was promoted** (2026-06-30).
   Delivered: five per-kind authoring templates (`docs/{research,specs,plans,runbooks,decisions}/TEMPLATE.md`,
   each `agent-practice-docs: ignore`-marked); the `agent-practice-docs new <kind> <slug>` scaffolder
-  (`src/agent_practice_docs/workflows/scaffold_doc.py` + CLI wired in `interfaces/cli/`), valid kinds
+  (`src/agent_practice_docs/workflows/documents/scaffold_doc.py` + CLI wired in `interfaces/cli/`), valid kinds
   `{research, spec, plan, runbook}`; and an "Authoring by kind" routing table in
   `AGENT-PRACTICE-DOCS.md` + `skills/using-agent-practice-docs/SKILL.md`. P2 shipped first-class
   `issue`/`decision` `Kind` values plus default inference for `docs/issues/**`

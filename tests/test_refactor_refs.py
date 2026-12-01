@@ -5,7 +5,10 @@ from pathlib import Path
 import pytest
 
 from agent_practice_docs.core.path_safety import PathSafetyError
-from agent_practice_docs.workflows.refactor_refs import ReferenceOccurrence, scan_references
+from agent_practice_docs.workflows.documents.refactor_refs import (
+    ReferenceOccurrence,
+    scan_references,
+)
 
 
 def _by_raw(occurrences: list[ReferenceOccurrence]) -> dict[str, ReferenceOccurrence]:

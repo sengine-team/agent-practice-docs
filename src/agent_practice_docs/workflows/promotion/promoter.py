@@ -19,7 +19,7 @@ from agent_practice_docs.memory.state import (
     profile_write_lock,
 )
 from agent_practice_docs.memory.store import MemoryIndex
-from agent_practice_docs.workflows.checks import list_issues
+from agent_practice_docs.workflows.documents.checks import list_issues
 from agent_practice_docs.workflows.promotion.files import (
     anchor_mentions_destination,
     date_from_destination,

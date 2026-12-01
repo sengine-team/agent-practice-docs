@@ -23,8 +23,8 @@ from agent_practice_docs.interfaces.cli.common import (
     markdown_preflight,
     resolve_repo,
 )
-from agent_practice_docs.workflows import handoff as _ho
-from agent_practice_docs.workflows.migrate import MigrationPlan, build_migration_plan
+from agent_practice_docs.workflows.documents import handoff as _ho
+from agent_practice_docs.workflows.documents.migrate import MigrationPlan, build_migration_plan
 from agent_practice_docs.workflows.retire import (
     ApplyConfirmationError,
     DocRetireError,

@@ -18,7 +18,7 @@ import ast
 import importlib
 import tomllib
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
 import pytest
@@ -446,12 +446,23 @@ def test_stale_scan_flags_planted_references(tmp_path: Path) -> None:
     )
 
 
-def test_flat_workflows_files_match_the_workflows_charter() -> None:
+def test_workflows_modules_live_in_chartered_subpackages() -> None:
+    """Only ``workflows/__init__.py`` stays flat, so no charter contract spans two subpackages."""
     config = tomllib.loads((ROOT / "agent-practice-sprawl.toml").read_text(encoding="utf-8"))
-    charter = next(module for module in config["module"] if module["name"] == "workflows")
-    flat = {
-        path.relative_to(ROOT).as_posix()
-        for path in (SOURCE_DIR / "workflows").glob("*.py")
-        if path.name != "__init__.py"
-    }
-    assert flat == set(charter["paths"])
+    patterns = [
+        pattern
+        for module in config["module"]
+        if module["name"].startswith("workflows")
+        for pattern in module["paths"]
+    ]
+    workflows_dir = SOURCE_DIR / "workflows"
+    flat = [path.name for path in workflows_dir.glob("*.py") if path.name != "__init__.py"]
+    assert flat == []
+    nested = [
+        PurePosixPath(path.relative_to(ROOT).as_posix())
+        for path in sorted(workflows_dir.rglob("*.py"))
+        if path.parent != workflows_dir
+    ]
+    uncovered = [rel.as_posix() for rel in nested if not any(rel.full_match(p) for p in patterns)]
+    assert nested
+    assert uncovered == []

@@ -33,7 +33,7 @@ resolution, issue shape, and the canonical tool/command set
 (`src/agent_practice_docs/interfaces/mcp/`, `src/agent_practice_docs/interfaces/cli/`). The MCP surface covers the
 full handoff lifecycle — `agent_practice_docs_handoff_name`/`_active`/`_list`/
 `_check_pointers`/`_scan`/`_retire`/`_prune` — plus `agent_practice_docs_list_issues`, each
-wrapping the same pure functions (`src/agent_practice_docs/workflows/handoff.py`,
+wrapping the same pure functions (`src/agent_practice_docs/workflows/documents/handoff.py`,
 `Tools.list_issues_tool`) the CLI calls; the mutating handoff tools
 (`_retire`/`_prune`) are `confirm=True`-gated
 like `agent_practice_docs_cleanup` and `agent_practice_docs_doc_retirer_apply` (raise before any
@@ -147,7 +147,7 @@ measured improvement in agent success rate.
 
 ## Evidence
 
-- Code: `src/agent_practice_docs/interfaces/mcp/`, `interfaces/cli/`, `workflows/handoff.py`, `core/path_safety.py`,
+- Code: `src/agent_practice_docs/interfaces/mcp/`, `interfaces/cli/`, `workflows/documents/handoff.py`, `core/path_safety.py`,
   `core/issues.py`, `index/md_state.py`, `workflows/retire/` (`retirement_request_from_json`,
   `retirement_requests_from_json`, `RetirementRequestError`).
 - Tests: `tests/test_server.py` (handoff CLI + MCP tools; `CANONICAL_MCP_TOOLS`;

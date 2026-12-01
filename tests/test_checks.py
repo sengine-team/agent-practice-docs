@@ -8,7 +8,7 @@ from pathlib import Path
 from agent_practice_docs.core.config import CheckConfig, Config, WorkflowConfig
 from agent_practice_docs.core.issues import make_issue_id
 from agent_practice_docs.index.indexer import build_index
-from agent_practice_docs.workflows.checks import (
+from agent_practice_docs.workflows.documents.checks import (
     Issue,
     blocking_capable_types,
     has_blocking,
@@ -97,7 +97,7 @@ def test_schema_skew_emits_issue(tmp_path: Path):
 
 
 def test_agent_structure_reports_legacy_context_init_stubs(tmp_path: Path) -> None:
-    from agent_practice_docs.workflows.scaffold import CLAUDE_STUB, CODEX_STUB
+    from agent_practice_docs.workflows.documents.scaffold import CLAUDE_STUB, CODEX_STUB
 
     repo = _repo(
         tmp_path,
@@ -199,7 +199,7 @@ def test_agent_structure_is_not_returned_by_another_type_filter(tmp_path: Path) 
 
 
 def test_agent_structure_accepts_fresh_context_init_layout(tmp_path: Path) -> None:
-    from agent_practice_docs.workflows.scaffold import AGENTS_STUB
+    from agent_practice_docs.workflows.documents.scaffold import AGENTS_STUB
 
     repo = _repo(
         tmp_path,
@@ -464,7 +464,7 @@ def test_blocking_capable_types_drift_guard() -> None:
     - The ``severity`` argument is always the fifth positional arg (no keyword
       form is currently used in list_issues).
     """
-    import agent_practice_docs.workflows.checks as checks_mod
+    import agent_practice_docs.workflows.documents.checks as checks_mod
 
     src = inspect.getsource(checks_mod)
     tree = ast.parse(src)

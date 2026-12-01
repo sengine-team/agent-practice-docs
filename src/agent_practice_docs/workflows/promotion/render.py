@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from agent_practice_docs.workflows.promotion.models import PromotionRequest
 from agent_practice_docs.workflows.promotion.values import hash_text
-from agent_practice_docs.workflows.scaffold_doc import render as render_scaffold
+from agent_practice_docs.workflows.documents.scaffold_doc import render as render_scaffold
 
 if TYPE_CHECKING:
     pass

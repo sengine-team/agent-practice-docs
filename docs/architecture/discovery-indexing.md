@@ -49,7 +49,7 @@ reference scan. Two mechanisms keep that cheap without changing results.
 
 - **Reference-scan gating.** The repo-wide non-`.md` reference scan exists only to resolve `orphan` (no-inbound-link) findings. `build_index` therefore takes a `reference_edges` flag (`src/agent_practice_docs/index/indexer.py`) that skips the scan entirely when no consumer needs it. The CLI derives `want_orphan` from the requested check types and passes `reference_edges=want_orphan`. A type filter that omits `orphan`, including `--blocking-only`, skips the scan. `--strict` alone changes failure policy. It does not change the type filter, so it does not disable the scan.
 - **`--blocking-only` check mode.** `agent-practice-docs check --blocking-only` restricts the
-  run to the blocking-capable types (`workflows/checks.py` `blocking_capable_types()` is the
+  run to the blocking-capable types (`workflows/documents/checks.py` `blocking_capable_types()` is the
   authoritative set), which both shrinks the work and lets the reference scan be
   skipped. It is mutually exclusive with explicit `--types` and `--advisory`.
 - **Incremental CLI build.** `index/parse_cache.py` stores raw parses and Git dates.
@@ -68,7 +68,7 @@ reference scan. Two mechanisms keep that cheap without changing results.
 
 - Code: `src/agent_practice_docs/core/discover.py`, `src/agent_practice_docs/index/md_state.py`, `core/config.py`, `core/references.py`,
   `index/indexer.py` (`reference_edges` gate), `core/path_safety.py`, `retrieval/search.py`
-  (`build_doc_payload`), `core/safety.py` (`resolve_within`); `workflows/checks.py`
+  (`build_doc_payload`), `core/safety.py` (`resolve_within`); `workflows/documents/checks.py`
   (`blocking_capable_types`), `interfaces/cli/` (`--blocking-only`, `cache=True`),
   `index/parse_cache.py` (incremental parses), `index/db_baseline.py` (read-only health snapshot).
 - Tests: `tests/test_discover.py`, `tests/test_md_state.py`, `test_config.py`,

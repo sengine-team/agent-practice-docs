@@ -32,8 +32,8 @@ from agent_practice_docs.interfaces.mcp.state import (
     LazyTools,
     Tools,
 )
-from agent_practice_docs.workflows import scaffold
-from agent_practice_docs.workflows.index_health import build_index_health
+from agent_practice_docs.workflows.documents import scaffold
+from agent_practice_docs.workflows.maintenance.index_health import build_index_health
 
 
 def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:

@@ -2,11 +2,9 @@ from __future__ import annotations
 
 import json
 import os
-import posixpath
 import subprocess
 import tempfile
 import uuid
-from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from pathlib import Path, PurePosixPath
 from typing import Literal, cast
@@ -32,9 +30,15 @@ from agent_practice_docs.index.operation_txn import (
     OperationTransactionManifest,
     capture_manifest_operation,
 )
-from agent_practice_docs.workflows.checks import list_issues
-from agent_practice_docs.workflows.plan_identity import compute_plan_id
-from agent_practice_docs.workflows.refactor_refs import ReferenceOccurrence, scan_references
+from agent_practice_docs.workflows.documents.checks import list_issues
+from agent_practice_docs.workflows.maintenance.plan_identity import compute_plan_id
+from agent_practice_docs.workflows.maintenance.cleanup_references import (
+    ReferenceEdit,
+    apply_edits,
+    collect_reference_counts,
+    collect_reference_edits,
+    edits_by_path,
+)
 
 _SUPERPOWERS_PREFIX = "docs/superpowers/"
 _LIFECYCLE_STATUSES = frozenset({"implemented", "retired", "superseded", "abandoned"})
@@ -113,13 +117,6 @@ class CleanupApplyResult(BaseModel):
     check: CleanupCheckResult
 
 
-class _ReferenceEdit(BaseModel):
-    path: str
-    byte_start: int
-    byte_end: int
-    replacement_text: str
-
-
 def build_cleanup_plan(
     repo: Path,
     *,
@@ -159,7 +156,7 @@ def build_cleanup_plan(
         if destination_path.exists() or destination_path.is_symlink():
             blocking_reasons.append(f"destination exists: {destination}")
 
-    reference_counts = _collect_reference_counts(repo_root, docs, replacements)
+    reference_counts = collect_reference_counts(repo_root, docs, replacements)
     operations = [
         CleanupMoveOperation(
             from_path=source,
@@ -240,7 +237,7 @@ def apply_cleanup_plan(
     replacements = {
         operation.from_path: operation.to_path for operation in current_plan.proposed_operations
     }
-    edits = _collect_reference_edits(repo_root, docs, replacements)
+    edits = collect_reference_edits(repo_root, docs, replacements)
     index_db = _default_db_path(repo_root, db_path)
     manifest = _prepare_manifest(repo_root, current_plan, edits)
     manifest_rel = cleanup_manifest_relpath(current_plan.plan_id)
@@ -420,89 +417,6 @@ def _type_enabled(type_filters: Sequence[str], accepted: frozenset[str]) -> bool
     return any(item in accepted for item in type_filters)
 
 
-def _collect_reference_counts(
-    repo_root: Path,
-    docs: Sequence[str],
-    replacements: Mapping[str, str],
-) -> dict[str, dict[str, int]]:
-    counts: dict[str, dict[str, int]] = defaultdict(dict)
-    for source in docs:
-        for occurrence in scan_references(repo_root, source, replacements=replacements):
-            moved_source = occurrence.resolved_repo_path
-            if moved_source is None or moved_source not in replacements:
-                continue
-            replacement = _replacement_for_occurrence(occurrence, replacements)
-            if replacement is None or replacement == occurrence.raw_target:
-                continue
-            counts.setdefault(moved_source, {})
-            counts[moved_source][source] = counts[moved_source].get(source, 0) + 1
-    return {source: dict(paths) for source, paths in counts.items()}
-
-
-def _collect_reference_edits(
-    repo_root: Path,
-    docs: Sequence[str],
-    replacements: Mapping[str, str],
-) -> list[_ReferenceEdit]:
-    if not replacements:
-        return []
-
-    edits: list[_ReferenceEdit] = []
-    seen: set[tuple[str, int, int, str]] = set()
-    for source in docs:
-        validate_destination_path(repo_root, source)
-        for occurrence in scan_references(repo_root, source, replacements=replacements):
-            if occurrence.resolved_repo_path is None:
-                continue
-            if occurrence.resolved_repo_path not in replacements:
-                continue
-            replacement = _replacement_for_occurrence(occurrence, replacements)
-            if replacement is None or replacement == occurrence.raw_target:
-                continue
-            key = (source, occurrence.byte_start, occurrence.byte_end, replacement)
-            if key in seen:
-                continue
-            seen.add(key)
-            edits.append(
-                _ReferenceEdit(
-                    path=source,
-                    byte_start=occurrence.byte_start,
-                    byte_end=occurrence.byte_end,
-                    replacement_text=replacement,
-                )
-            )
-    return sorted(edits, key=lambda item: (item.path, item.byte_start, item.byte_end))
-
-
-def _replacement_for_occurrence(
-    occurrence: ReferenceOccurrence,
-    replacements: Mapping[str, str],
-) -> str | None:
-    if occurrence.resolved_repo_path is None:
-        return None
-    moved_target = replacements.get(occurrence.resolved_repo_path)
-    if moved_target is None:
-        return None
-    final_source = replacements.get(occurrence.source_path, occurrence.source_path)
-    _target_path, suffix = _split_target_suffix(occurrence.raw_target)
-    return f"{_relative_from_source(final_source, moved_target)}{suffix}"
-
-
-def _split_target_suffix(raw_target: str) -> tuple[str, str]:
-    indexes = [idx for idx in (raw_target.find("#"), raw_target.find("?")) if idx >= 0]
-    if not indexes:
-        return raw_target, ""
-    split_at = min(indexes)
-    return raw_target[:split_at], raw_target[split_at:]
-
-
-def _relative_from_source(source_rel: str, target_repo_path: str) -> str:
-    source_dir = PurePosixPath(source_rel).parent.as_posix()
-    if source_dir == ".":
-        source_dir = "."
-    return posixpath.relpath(target_repo_path, start=source_dir)
-
-
 def _identity_operations(
     operations: Sequence[CleanupMoveOperation],
     queued_retirements: Sequence[QueuedDocRetirement],
@@ -612,16 +526,16 @@ def _string_tuple(value: object) -> tuple[str, ...]:
 def _prepare_manifest(
     repo_root: Path,
     plan: CleanupPlan,
-    edits: Sequence[_ReferenceEdit],
+    edits: Sequence[ReferenceEdit],
 ) -> OperationTransactionManifest:
     ensure_agent_practice_docs_dir(repo_root)
     operations_dir = validate_operations_dir(repo_root)
     operations_dir.mkdir(parents=True, exist_ok=True)
     validate_destination_path(repo_root, cleanup_manifest_relpath(plan.plan_id))
 
-    edits_by_path = _edits_by_path(edits)
+    grouped_edits = edits_by_path(edits)
     operations: list[ManifestOperation] = []
-    for path in sorted(edits_by_path):
+    for path in sorted(grouped_edits):
         backup = _backup_relpath(plan.plan_id, path)
         operations.append(
             capture_manifest_operation(
@@ -665,22 +579,22 @@ def _prepare_manifest(
 def _execute_mutations(
     repo_root: Path,
     plan: CleanupPlan,
-    edits: Sequence[_ReferenceEdit],
+    edits: Sequence[ReferenceEdit],
     manifest: OperationTransactionManifest,
 ) -> tuple[list[CleanupReferenceUpdate], list[ManifestOperation]]:
-    edits_by_path = _edits_by_path(edits)
+    grouped_edits = edits_by_path(edits)
     manifest_by_action_path = _manifest_operations_by_action_path(manifest)
     applied_operations: list[ManifestOperation] = []
     references_updated: list[CleanupReferenceUpdate] = []
 
-    for path, path_edits in sorted(edits_by_path.items()):
+    for path, path_edits in sorted(grouped_edits.items()):
         operation = manifest_by_action_path[("rewrite", path)]
         backup = operation.backup_path
         if backup is None:
             raise CleanupApplyError(f"missing backup path for rewrite: {path}")
         original = validate_source_path(repo_root, path).read_bytes()
         _atomic_write_bytes(repo_root, backup, original)
-        rewritten = _apply_edits(original, path_edits)
+        rewritten = apply_edits(original, path_edits)
         _atomic_write_bytes(repo_root, path, rewritten)
         applied_operations.append(operation)
         references_updated.append(CleanupReferenceUpdate(path=path, replacements=len(path_edits)))
@@ -701,16 +615,6 @@ def _execute_mutations(
     return references_updated, applied_operations
 
 
-def _edits_by_path(edits: Sequence[_ReferenceEdit]) -> dict[str, list[_ReferenceEdit]]:
-    out: dict[str, list[_ReferenceEdit]] = defaultdict(list)
-    for edit in edits:
-        out[edit.path].append(edit)
-    return {
-        path: sorted(path_edits, key=lambda item: item.byte_start, reverse=True)
-        for path, path_edits in out.items()
-    }
-
-
 def _manifest_operations_by_action_path(
     manifest: OperationTransactionManifest,
 ) -> dict[tuple[str, str], ManifestOperation]:
@@ -721,17 +625,6 @@ def _manifest_operations_by_action_path(
             continue
         out[(operation.action, key_path)] = operation
     return out
-
-
-def _apply_edits(original: bytes, edits: Sequence[_ReferenceEdit]) -> bytes:
-    rewritten = original
-    for edit in edits:
-        rewritten = (
-            rewritten[: edit.byte_start]
-            + edit.replacement_text.encode("utf-8")
-            + rewritten[edit.byte_end :]
-        )
-    return rewritten
 
 
 def _run_post_apply_checks(repo_root: Path, db_path: Path) -> CleanupCheckResult:

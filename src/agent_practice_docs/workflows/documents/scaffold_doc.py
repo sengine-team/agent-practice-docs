@@ -112,9 +112,10 @@ def _default_template(kind: str) -> str | None:
     if resource.is_file():
         return resource.read_text(encoding="utf-8")
 
-    source_root = Path(__file__).parents[3]
+    # This file is src/agent_practice_docs/workflows/documents/scaffold_doc.py in a checkout.
+    source_root = Path(__file__).parents[4]
     source_template = source_root / KIND_DIRS[kind] / "TEMPLATE.md"
-    if Path(__file__).parent.parent.parent == source_root / "src" and source_template.is_file():
+    if Path(__file__).parents[3] == source_root / "src" and source_template.is_file():
         return source_template.read_text(encoding="utf-8")
     return None
 

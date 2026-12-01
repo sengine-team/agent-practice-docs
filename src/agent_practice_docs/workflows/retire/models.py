@@ -10,7 +10,7 @@ from agent_practice_docs.index.db_baseline import DbBaseline
 from agent_practice_docs.index.operation_txn import (
     OperationTransactionManifest,
 )
-from agent_practice_docs.workflows.plan_identity import (
+from agent_practice_docs.workflows.maintenance.plan_identity import (
     WriteSetFingerprint,
 )
 

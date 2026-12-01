@@ -184,7 +184,7 @@ def _classify_markdown_target(
 ) -> tuple[str, str | None]:
     if _EXTERNAL_RE.match(raw_target):
         return "external", None
-    target_path, _suffix = _split_target_suffix(raw_target)
+    target_path, _suffix = split_target_suffix(raw_target)
     if not target_path and raw_target.startswith("#"):
         return "anchor", source_rel
     resolved = _resolve_repo_path(source_rel, target_path)
@@ -203,11 +203,11 @@ def _replacement_text(
     replacement = replacements.get(resolved_repo_path)
     if replacement is None:
         return None
-    _target_path, suffix = _split_target_suffix(raw_target)
-    return f"{_relative_from_source(source_rel, replacement)}{suffix}"
+    _target_path, suffix = split_target_suffix(raw_target)
+    return f"{relative_from_source(source_rel, replacement)}{suffix}"
 
 
-def _split_target_suffix(raw_target: str) -> tuple[str, str]:
+def split_target_suffix(raw_target: str) -> tuple[str, str]:
     indexes = [idx for idx in (raw_target.find("#"), raw_target.find("?")) if idx >= 0]
     if not indexes:
         return raw_target, ""
@@ -239,7 +239,7 @@ def _resolve_repo_path(source_rel: str, target_path: str) -> str | None:
 def _resolve_code_markdown_path(repo_root: Path, source_rel: str, raw_target: str) -> str | None:
     if _EXTERNAL_RE.match(raw_target) or any(char.isspace() for char in raw_target):
         return None
-    target_path, _suffix = _split_target_suffix(raw_target)
+    target_path, _suffix = split_target_suffix(raw_target)
     if not target_path.lower().endswith(".md"):
         return None
 
@@ -257,7 +257,7 @@ def _resolve_code_markdown_path(repo_root: Path, source_rel: str, raw_target: st
     return resolved
 
 
-def _relative_from_source(source_rel: str, target_repo_path: str) -> str:
+def relative_from_source(source_rel: str, target_repo_path: str) -> str:
     source_dir = PurePosixPath(source_rel).parent.as_posix()
     if source_dir == ".":
         source_dir = "."
