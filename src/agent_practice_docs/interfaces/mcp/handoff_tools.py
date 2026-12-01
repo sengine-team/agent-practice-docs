@@ -17,7 +17,7 @@ from agent_practice_docs.interfaces.mcp.helpers import (
 from agent_practice_docs.interfaces.mcp.state import (
     LazyTools,
 )
-from agent_practice_docs.workflows import handoff
+from agent_practice_docs.workflows.documents import handoff
 
 
 def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:

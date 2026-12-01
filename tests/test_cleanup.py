@@ -8,7 +8,7 @@ import pytest
 from agent_practice_docs.core.config import load_config
 from agent_practice_docs.core.path_safety import PathSafetyError
 from agent_practice_docs.index.indexer import build_index
-from agent_practice_docs.workflows.cleanup import (
+from agent_practice_docs.workflows.maintenance.cleanup import (
     CleanupApplyError,
     apply_cleanup_plan,
     build_cleanup_plan,
@@ -24,7 +24,7 @@ def _repo(tmp_path: Path, files: dict[str, str]) -> Path:
 def test_cleanup_discovery_includes_untracked_docs_like_the_index(tmp_path: Path) -> None:
     """cleanup.discover_doc_paths must see the same doc set the index does (index_untracked),
     or it would rewrite/flag references inconsistently for freshly authored, uncommitted docs."""
-    from agent_practice_docs.workflows.cleanup import discover_doc_paths
+    from agent_practice_docs.workflows.maintenance.cleanup import discover_doc_paths
 
     repo = make_git_repo(tmp_path, {"docs/committed.md": "# Committed\n"})
     (repo / "docs" / "untracked.md").write_text("# Untracked\n", encoding="utf-8")
@@ -437,7 +437,8 @@ def test_forced_strict_check_failure_rolls_back_reference_rewrites_and_moves(
         raise CleanupApplyError("forced strict check failure")
 
     monkeypatch.setattr(
-        "agent_practice_docs.workflows.cleanup._run_post_apply_checks", fail_post_apply_checks
+        "agent_practice_docs.workflows.maintenance.cleanup._run_post_apply_checks",
+        fail_post_apply_checks,
     )
 
     with pytest.raises(CleanupApplyError, match="forced strict check failure"):

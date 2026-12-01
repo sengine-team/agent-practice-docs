@@ -29,6 +29,8 @@ from agent_practice_docs.workflows.promotion.values import is_object_list, strin
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
+_PROOF_FIELDS = frozenset({"path", "sha256", "method", "result"})
+
 
 def validate_request(request: PromotionRequest) -> None:
     if request.scope not in {"repo", "user", "all"}:
@@ -111,12 +113,7 @@ def validate_approval(
         seen: set[str] = set()
         for proof in claim_evidence:
             proof_binding = string_key_mapping(proof, "promotion approval evidence")
-            if proof_binding is None or set(proof_binding) != {
-                "path",
-                "sha256",
-                "method",
-                "result",
-            }:
+            if proof_binding is None or frozenset(proof_binding) != _PROOF_FIELDS:
                 raise MemoryPromotionError("promotion approval evidence is malformed")
             evidence_path = proof_binding.get("path")
             method = proof_binding.get("method")
@@ -186,7 +183,7 @@ def _reject_approval_aliases(frontmatter: str) -> None:
     loader: object = yaml.SafeLoader(frontmatter)
     try:
         while _loader_has_token(loader):
-            token = _loader_next_token(loader)
+            token = _loader_call(loader, "get_token", "scanner")
             if isinstance(token, AliasToken):
                 raise MemoryPromotionError("promotion approval YAML aliases are not supported")
     except yaml.YAMLError as exc:
@@ -199,7 +196,7 @@ def _reject_duplicate_approval_keys(frontmatter: str) -> None:
     """Reject ambiguous YAML mappings before safe loading collapses duplicate keys."""
     loader: object = yaml.SafeLoader(frontmatter)
     try:
-        document = _loader_single_node(loader)
+        document = _loader_call(loader, "get_single_node", "parser")
     except yaml.YAMLError as exc:
         raise MemoryPromotionError("promotion approval frontmatter is malformed YAML") from exc
     finally:
@@ -235,17 +232,10 @@ def _loader_has_token(loader: object) -> bool:
     return checked
 
 
-def _loader_next_token(loader: object) -> object:
-    candidate = getattr(loader, "get_token", None)
+def _loader_call(loader: object, method: str, role: str) -> object:
+    candidate = getattr(loader, method, None)
     if not callable(candidate):
-        raise MemoryPromotionError("promotion approval YAML scanner is unavailable")
-    return candidate()
-
-
-def _loader_single_node(loader: object) -> object:
-    candidate = getattr(loader, "get_single_node", None)
-    if not callable(candidate):
-        raise MemoryPromotionError("promotion approval YAML parser is unavailable")
+        raise MemoryPromotionError(f"promotion approval YAML {role} is unavailable")
     return candidate()
 
 

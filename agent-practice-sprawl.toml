@@ -175,8 +175,8 @@ exceptions = []
 [[module]]
 name = "workflows-promotion"
 paths = ["src/agent_practice_docs/workflows/promotion/**"]
-budget_lines = 2641
-reason = "Measured 2296 nonblank lines plus 15 percent."
+budget_lines = 2293
+reason = "Measured 1994 nonblank lines plus 15 percent, after removing duplicated copy, parsing and validation code."
 owns = "Plan, validate and apply memory promotion into repository documents."
 capabilities = []
 consumers = ["interfaces-cli", "interfaces-mcp"]
@@ -185,24 +185,26 @@ exceptions = []
 
 [[module]]
 name = "workflows"
-paths = [
-  "src/agent_practice_docs/workflows/abandonment.py",
-  "src/agent_practice_docs/workflows/checks.py",
-  "src/agent_practice_docs/workflows/cleanup.py",
-  "src/agent_practice_docs/workflows/handoff.py",
-  "src/agent_practice_docs/workflows/index_health.py",
-  "src/agent_practice_docs/workflows/migrate.py",
-  "src/agent_practice_docs/workflows/plan_identity.py",
-  "src/agent_practice_docs/workflows/refactor_refs.py",
-  "src/agent_practice_docs/workflows/scaffold.py",
-  "src/agent_practice_docs/workflows/scaffold_doc.py",
-]
-budget_lines = 3622
-reason = "Measured 3149 nonblank lines plus 15 percent."
-owns = "Run the document maintenance workflows: checks, cleanup, migration, handoffs, scaffolding, index health and refactor references."
-capabilities = ["subprocess"]
-consumers = ["workflows-retire", "workflows-promotion", "interfaces-cli", "interfaces-mcp"]
+# The document workflows in workflows/documents/. The charter keeps the name `workflows` so the
+# charters that already import it keep their rules; workflows-maintenance builds on it.
+paths = ["src/agent_practice_docs/workflows/documents/**"]
+budget_lines = 1839
+reason = "Measured 1599 nonblank lines plus 15 percent."
+owns = "Check, scaffold, migrate and hand off governed documents, and scan their Markdown references."
+capabilities = []
+consumers = ["workflows-maintenance", "workflows-retire", "workflows-promotion", "interfaces-cli", "interfaces-mcp"]
 may_import = ["core", "semantic", "index", "retrieval"]
+exceptions = []
+
+[[module]]
+name = "workflows-maintenance"
+paths = ["src/agent_practice_docs/workflows/maintenance/**"]
+budget_lines = 1795
+reason = "Measured 1561 nonblank lines plus 15 percent."
+owns = "Plan and apply document cleanup, report index health and abandonment, and compute plan identity."
+capabilities = ["subprocess"]
+consumers = ["workflows-retire", "interfaces-cli", "interfaces-mcp"]
+may_import = ["core", "semantic", "index", "retrieval", "workflows"]
 exceptions = []
 
 [[module]]

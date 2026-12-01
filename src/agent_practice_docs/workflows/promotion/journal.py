@@ -3,13 +3,11 @@
 from __future__ import annotations
 
 import stat
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from agent_practice_docs.memory.state import (
-    MemoryStatePaths,
-)
+from agent_practice_docs.memory.state import MemoryStatePaths
 from agent_practice_docs.workflows.promotion.files import (
     atomic_json,
     ensure_operation_directory,
@@ -23,7 +21,7 @@ from agent_practice_docs.workflows.promotion.models import (
 from agent_practice_docs.workflows.promotion.values import hash_json
 
 if TYPE_CHECKING:
-    pass
+    from collections.abc import Mapping
 
 
 @dataclass(frozen=True)
@@ -58,104 +56,18 @@ class Journal:
     schema_version: int = 1
 
     def with_phase(self, phase: str) -> Journal:
-        return Journal(
-            self.operation_id,
-            self.plan_digest,
-            self.destination,
-            self.output_hash,
-            self.stage_path,
-            self.stage_device,
-            self.stage_inode,
-            phase,
-            self.profile,
-            self.repo_id,
-            self.source_hash,
-            self.config_hash,
-            self.anchor_hash,
-            self.evidence_hash,
-            self.approval_hash,
-            self.parent_identity,
-            self.check_result,
-            self.receipt_id,
-            self.physical_repo,
-            self.recovery_error,
-            self.schema_version,
-        )
+        return replace(self, phase=phase)
 
     def with_receipt(self, check_result: str, receipt_id: str) -> Journal:
-        return Journal(
-            self.operation_id,
-            self.plan_digest,
-            self.destination,
-            self.output_hash,
-            self.stage_path,
-            self.stage_device,
-            self.stage_inode,
-            "receipt_committed",
-            self.profile,
-            self.repo_id,
-            self.source_hash,
-            self.config_hash,
-            self.anchor_hash,
-            self.evidence_hash,
-            self.approval_hash,
-            self.parent_identity,
-            check_result,
-            receipt_id,
-            self.physical_repo,
-            self.recovery_error,
-            self.schema_version,
+        return replace(
+            self, phase="receipt_committed", check_result=check_result, receipt_id=receipt_id
         )
 
     def with_check_result(self, check_result: str) -> Journal:
-        return Journal(
-            self.operation_id,
-            self.plan_digest,
-            self.destination,
-            self.output_hash,
-            self.stage_path,
-            self.stage_device,
-            self.stage_inode,
-            "checked",
-            self.profile,
-            self.repo_id,
-            self.source_hash,
-            self.config_hash,
-            self.anchor_hash,
-            self.evidence_hash,
-            self.approval_hash,
-            self.parent_identity,
-            check_result,
-            self.receipt_id,
-            self.physical_repo,
-            self.recovery_error,
-            self.schema_version,
-        )
+        return replace(self, phase="checked", check_result=check_result)
 
     def with_recovery_error(self, detail: str) -> Journal:
-        return Journal(
-            self.operation_id,
-            self.plan_digest,
-            self.destination,
-            self.output_hash,
-            self.stage_path,
-            self.stage_device,
-            self.stage_inode,
-            "recovery_required",
-            self.profile,
-            self.repo_id,
-            self.source_hash,
-            self.config_hash,
-            self.anchor_hash,
-            self.evidence_hash,
-            self.approval_hash,
-            self.parent_identity,
-            self.check_result,
-            self.receipt_id,
-            self.physical_repo,
-            detail,
-            self.schema_version,
-        )
+        return replace(self, phase="recovery_required", recovery_error=detail)
 
 
 def operation_paths(
@@ -218,72 +130,24 @@ def validate_stage(path: Path, journal: Journal) -> None:
         raise MemoryPromotionRecoveryRequiredError("promotion staging file identity changed")
 
 
-def read_journal(path: Path) -> Journal:
-    data = read_json_object(path, "promotion journal")
-    version = data.get("schema_version")
-    if version != 1:
-        raise MemoryPromotionRecoveryRequiredError(
-            "promotion journal has an unsupported or missing schema version"
-        )
-    fields = (
-        "operation_id",
-        "plan_digest",
-        "destination",
-        "output_hash",
-        "stage_path",
-        "phase",
-        "profile",
-        "repo_id",
-        "source_hash",
-        "config_hash",
-        "anchor_hash",
-        "evidence_hash",
-        "parent_identity",
-        "physical_repo",
-    )
-    values = tuple(data.get(field) for field in fields)
-    device = data.get("stage_device")
-    inode = data.get("stage_inode")
-    if (
-        not all(isinstance(value, str) for value in values)
-        or not isinstance(device, int)
-        or not isinstance(inode, int)
-    ):
-        raise MemoryPromotionRecoveryRequiredError("promotion journal is malformed")
-    (
-        operation_id,
-        plan_digest,
-        destination,
-        output_hash,
-        stage_path,
-        phase,
-        profile,
-        repo_id,
-        source_hash,
-        config_hash,
-        anchor_hash,
-        evidence_hash,
-        parent_identity,
-        physical_repo,
-    ) = values
-    if not (
-        isinstance(operation_id, str)
-        and isinstance(plan_digest, str)
-        and isinstance(destination, str)
-        and isinstance(output_hash, str)
-        and isinstance(stage_path, str)
-        and isinstance(phase, str)
-        and isinstance(profile, str)
-        and isinstance(repo_id, str)
-        and isinstance(source_hash, str)
-        and isinstance(config_hash, str)
-        and isinstance(anchor_hash, str)
-        and isinstance(evidence_hash, str)
-        and isinstance(parent_identity, str)
-        and isinstance(physical_repo, str)
-    ):
-        raise MemoryPromotionRecoveryRequiredError("promotion journal is malformed")
-    if phase not in {
+_JOURNAL_STRINGS = (
+    "operation_id",
+    "plan_digest",
+    "destination",
+    "output_hash",
+    "stage_path",
+    "phase",
+    "profile",
+    "repo_id",
+    "source_hash",
+    "config_hash",
+    "anchor_hash",
+    "evidence_hash",
+    "parent_identity",
+    "physical_repo",
+)
+_JOURNAL_PHASES = frozenset(
+    {
         "prepared",
         "file_created",
         "checked",
@@ -291,60 +155,61 @@ def read_journal(path: Path) -> Journal:
         "committed",
         "rolled_back",
         "recovery_required",
-    }:
-        raise MemoryPromotionRecoveryRequiredError("promotion journal has an unsupported phase")
-    approval_hash = data.get("approval_hash")
-    check_result = data.get("check_result")
-    receipt_id = data.get("receipt_id")
-    recovery_error = data.get("recovery_error")
+    }
+)
+
+
+def read_journal(path: Path) -> Journal:
+    data = read_json_object(path, "promotion journal")
+    version = data.get("schema_version")
+    if version != 1:
+        raise MemoryPromotionRecoveryRequiredError(
+            "promotion journal has an unsupported or missing schema version"
+        )
+    strings = {
+        field: value for field in _JOURNAL_STRINGS if isinstance(value := data.get(field), str)
+    }
+    device = data.get("stage_device")
+    inode = data.get("stage_inode")
     if (
-        approval_hash is not None
-        and not isinstance(approval_hash, str)
-        or check_result is not None
-        and not isinstance(check_result, str)
-        or receipt_id is not None
-        and not isinstance(receipt_id, str)
-        or recovery_error is not None
-        and not isinstance(recovery_error, str)
+        len(strings) != len(_JOURNAL_STRINGS)
+        or not isinstance(device, int)
+        or not isinstance(inode, int)
     ):
         raise MemoryPromotionRecoveryRequiredError("promotion journal is malformed")
-    if phase == "checked" and (not isinstance(check_result, str) or not check_result):
+    phase = strings["phase"]
+    if phase not in _JOURNAL_PHASES:
+        raise MemoryPromotionRecoveryRequiredError("promotion journal has an unsupported phase")
+    approval_hash = _optional_journal_string(data, "approval_hash")
+    check_result = _optional_journal_string(data, "check_result")
+    receipt_id = _optional_journal_string(data, "receipt_id")
+    recovery_error = _optional_journal_string(data, "recovery_error")
+    if phase == "checked" and not check_result:
         raise MemoryPromotionRecoveryRequiredError(
             "checked promotion journal has no strict-check result"
         )
-    if phase in {"receipt_committed", "committed"} and (
-        not isinstance(check_result, str)
-        or not check_result
-        or not isinstance(receipt_id, str)
-        or not receipt_id
-    ):
+    if phase in {"receipt_committed", "committed"} and (not check_result or not receipt_id):
         raise MemoryPromotionRecoveryRequiredError(
             "receipted promotion journal has incomplete receipt bindings"
         )
-    if phase == "recovery_required" and (not isinstance(recovery_error, str) or not recovery_error):
+    if phase == "recovery_required" and not recovery_error:
         raise MemoryPromotionRecoveryRequiredError(
             "recovery-required promotion journal has no recovery error"
         )
     return Journal(
-        operation_id,
-        plan_digest,
-        destination,
-        output_hash,
-        stage_path,
-        device,
-        inode,
-        phase,
-        profile,
-        repo_id,
-        source_hash,
-        config_hash,
-        anchor_hash,
-        evidence_hash,
-        approval_hash,
-        parent_identity,
-        check_result,
-        receipt_id,
-        physical_repo,
-        recovery_error,
-        1,
+        **strings,
+        stage_device=device,
+        stage_inode=inode,
+        approval_hash=approval_hash,
+        check_result=check_result,
+        receipt_id=receipt_id,
+        recovery_error=recovery_error,
+        schema_version=1,
     )
+
+
+def _optional_journal_string(data: Mapping[str, object], field: str) -> str | None:
+    value = data.get(field)
+    if value is not None and not isinstance(value, str):
+        raise MemoryPromotionRecoveryRequiredError("promotion journal is malformed")
+    return value

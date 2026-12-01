@@ -11,9 +11,18 @@ from agent_practice_docs.memory.identity import (
     MemoryIdentityError,
     resolve_memory_repo_identity,
 )
-from agent_practice_docs.memory.retrieval import MemoryRetrieval, MemoryScopeRequest
+from agent_practice_docs.memory.retrieval import (
+    MemoryRetrieval,
+    MemoryScopeRequest,
+    MemorySearchScope,
+)
 from agent_practice_docs.memory.store import DefaultMemoryEmbeddingTransport, MemoryIndex
 from agent_practice_docs.memory.wakeup import build_wakeup_packet
+from agent_practice_docs.workflows.promotion.models import (
+    promotion_plan_from_json,
+    promotion_request_from_json,
+)
+from agent_practice_docs.workflows.promotion.promoter import MemoryPromotionService
 
 if TYPE_CHECKING:
     from agent_practice_docs.memory.identity import MemoryRepoIdentity
@@ -27,6 +36,16 @@ MemoryOperation = Literal[
     "promote-plan",
     "promote-apply",
 ]
+_OPERATIONS: tuple[MemoryOperation, ...] = (
+    "status",
+    "reindex",
+    "search",
+    "show",
+    "wakeup",
+    "promote-plan",
+    "promote-apply",
+)
+_SCOPES: tuple[MemorySearchScope, ...] = ("repo", "user", "all")
 
 
 class MemorySuccessEnvelope(TypedDict, total=False):
@@ -95,11 +114,6 @@ def memory_service(
         if selected_operation == "promote-plan":
             if promotion_request_json is None:
                 raise ValueError("memory promote-plan requires promotion_request_json")
-            from agent_practice_docs.workflows.promotion.models import (
-                promotion_request_from_json,
-            )
-            from agent_practice_docs.workflows.promotion.promoter import MemoryPromotionService
-
             current_repo_id = _require_current_repo_id(repo)
             plan = MemoryPromotionService(
                 repo=repo, index=index, current_repo_id=current_repo_id
@@ -108,9 +122,6 @@ def memory_service(
         if selected_operation == "promote-apply":
             if promotion_plan_json is None or confirmation_digest is None:
                 raise ValueError("memory promote-apply requires plan and exact confirmation digest")
-            from agent_practice_docs.workflows.promotion.models import promotion_plan_from_json
-            from agent_practice_docs.workflows.promotion.promoter import MemoryPromotionService
-
             current_repo_id = _require_current_repo_id(repo)
             receipt = MemoryPromotionService(
                 repo=repo, index=index, current_repo_id=current_repo_id
@@ -120,14 +131,7 @@ def memory_service(
             )
             return {"ok": True, "operation": selected_operation, "result": asdict(receipt)}
         retrieval = MemoryRetrieval(index)
-        if scope == "repo":
-            request = MemoryScopeRequest("repo", repo_id)
-        elif scope == "user":
-            request = MemoryScopeRequest("user", repo_id)
-        elif scope == "all":
-            request = MemoryScopeRequest("all", repo_id)
-        else:
-            raise ValueError("memory scope must be repo, user, or all")
+        request = MemoryScopeRequest(_parse_scope(scope), repo_id)
         current_repo_id = _current_repo_id(repo, request)
         if selected_operation == "search":
             if query is None:
@@ -171,21 +175,17 @@ def memory_service(
 
 
 def _parse_operation(operation: str) -> MemoryOperation:
-    if operation == "status":
-        return "status"
-    if operation == "reindex":
-        return "reindex"
-    if operation == "search":
-        return "search"
-    if operation == "show":
-        return "show"
-    if operation == "wakeup":
-        return "wakeup"
-    if operation == "promote-plan":
-        return "promote-plan"
-    if operation == "promote-apply":
-        return "promote-apply"
+    for candidate in _OPERATIONS:
+        if candidate == operation:
+            return candidate
     raise ValueError(f"unsupported memory operation: {operation}")
+
+
+def _parse_scope(scope: str) -> MemorySearchScope:
+    for candidate in _SCOPES:
+        if candidate == scope:
+            return candidate
+    raise ValueError("memory scope must be repo, user, or all")
 
 
 def _current_repo_id(repo: Path, request: MemoryScopeRequest) -> str | None:

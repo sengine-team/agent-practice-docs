@@ -61,7 +61,7 @@ imports a higher one; lazy imports count. `writing` sits beside the stack and im
 | 3 | `index` | `indexer`, `backend`, `hybrid`, `chunk`, `vectors`, `parse_cache`, `graph`, database baseline and health, Markdown state, operation transactions, inference, Git diffs, export, lifecycle and conflicts |
 | 4 | `retrieval` | `search` |
 | 5 | `memory` | the read-only memory core: `config`, `identity`, `retrieval`, `sources`, `state`, `store` and `wakeup` |
-| 6 | `workflows` | index health, abandonment, refactor references, checks, cleanup, migration, handoffs, scaffolds and plan identity, plus `retire/` and `promotion/` |
+| 6 | `workflows` | `documents/` (checks, scaffolds, migration, handoffs and refactor references), `maintenance/` (cleanup, index health, abandonment and plan identity), `retire/` and `promotion/` |
 | 7 | `interfaces` | `cli/`, the Typer command line, and `mcp/`, the MCP server |
 | side | `writing` | the writing standard and prose checker |
 
@@ -86,7 +86,8 @@ layers, and the generated import-linter rules in `.agent-practice-sprawl/rules/`
 | `index` | `index/**` | `core`, `semantic` |
 | `retrieval` | `retrieval/**` | `core`, `semantic`, `index` |
 | `memory` | `memory/**` | `core`, `semantic`, `index`, `retrieval` |
-| `workflows` | the flat `workflows/*.py` files, listed one by one | `core`, `semantic`, `index`, `retrieval` |
+| `workflows` | `workflows/documents/**` | `core`, `semantic`, `index`, `retrieval` |
+| `workflows-maintenance` | `workflows/maintenance/**` | `core`, `semantic`, `index`, `retrieval`, `workflows` |
 | `workflows-retire` | `workflows/retire/**` | `core`, `semantic`, `index`, `retrieval`, `workflows` |
 | `workflows-promotion` | `workflows/promotion/**` | `core`, `semantic`, `index`, `retrieval`, `memory`, `workflows` |
 | `interfaces-cli` | `interfaces/cli/**` | every layer below, `writing` and `interfaces-mcp`, because the CLI hosts the `mcp` command |
@@ -99,15 +100,16 @@ Each package's own `__init__.py` counts in its charter, except `workflows/__init
 packages' `__init__.py` files. The `scripts`, `retrieval-trials` and `runtime-trials` charters
 name the packages each one imports.
 
-The `workflows` charter lists its flat files one by one and leaves out
-`workflows/__init__.py`, which counts in `unassigned`. Listed that way, the generated
-import-linter contract for `workflows` covers only those files, not `retire/` or
-`promotion/`, so `promotion/` can read the memory core while the flat workflows cannot.
-The `semantic` charter lists its flat files the same way. `embedding` may import
-`daemon_client`, which never imports `embedding`, and the shared base imports neither;
-`tests/test_package_layers.py` checks that direction too.
-`tests/test_package_layers.py` enforces the same rule. A new flat workflows file must be added
-to the charter's `paths`.
+Every workflows module lives in a subpackage with its own charter, and only
+`workflows/__init__.py` stays at the top, counted in `unassigned`. The `workflows` charter
+covers `documents/`, so its generated import-linter contract stays off `maintenance/`,
+`retire/` and `promotion/`. Only `promotion/` may read the memory core.
+`tests/test_package_layers.py` enforces that rule and fails if a module sits directly in
+`workflows/` or in a subpackage that no `workflows` charter covers.
+The `semantic` charter lists its three flat files and leaves out `semantic/__init__.py`,
+which counts in `unassigned`. `embedding` may import `daemon_client`, which never imports
+`embedding`, and the shared base imports neither; `tests/test_package_layers.py` checks that
+direction too.
 
 ## Retrieval & semantic stack
 

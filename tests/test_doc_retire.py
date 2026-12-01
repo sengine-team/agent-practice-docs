@@ -15,7 +15,7 @@ from agent_practice_docs.index.backend import SqliteFtsBackend
 from agent_practice_docs.index.db_baseline import DbBaseline
 from agent_practice_docs.index.indexer import build_index
 from agent_practice_docs.retrieval.search import build_doc_payload
-from agent_practice_docs.workflows import index_health
+from agent_practice_docs.workflows.maintenance import index_health
 from agent_practice_docs.workflows.retire import (
     ApplyConfirmationError,
     DocRetireService,
@@ -887,7 +887,8 @@ def test_default_health_uses_index_health_without_rebuilding(
         "agent_practice_docs.workflows.retire.service.build_index", forbidden_build_index
     )
     monkeypatch.setattr(
-        "agent_practice_docs.workflows.index_health.read_db_baseline", counted_read_db_baseline
+        "agent_practice_docs.workflows.maintenance.index_health.read_db_baseline",
+        counted_read_db_baseline,
     )
 
     plan = _service(repo).plan()

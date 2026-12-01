@@ -39,7 +39,7 @@ from agent_practice_docs.retrieval.search import (
     build_search_rows,
     search_docs_with_report,
 )
-from agent_practice_docs.workflows.checks import list_issues
+from agent_practice_docs.workflows.documents.checks import list_issues
 
 
 @dataclass(frozen=True)

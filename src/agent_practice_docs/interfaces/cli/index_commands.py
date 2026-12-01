@@ -26,12 +26,15 @@ from agent_practice_docs.interfaces.cli.common import (
     reindex_summary,
     resolve_repo,
 )
-from agent_practice_docs.workflows.cleanup import (
+from agent_practice_docs.workflows.maintenance.cleanup import (
     CleanupApplyError,
     apply_cleanup_plan,
     build_cleanup_plan,
 )
-from agent_practice_docs.workflows.index_health import IndexHealthReport, build_index_health
+from agent_practice_docs.workflows.maintenance.index_health import (
+    IndexHealthReport,
+    build_index_health,
+)
 
 if TYPE_CHECKING:
     pass
@@ -82,7 +85,7 @@ def status(repo: Path = Path(".")) -> None:
     )
     from agent_practice_docs.semantic import daemon_files
     from agent_practice_docs.semantic.embedding import embed
-    from agent_practice_docs.workflows.checks import list_issues as _list_issues
+    from agent_practice_docs.workflows.documents.checks import list_issues as _list_issues
 
     issue_count = len(_list_issues(idx))
     health = _read_semantic_index_health(db)

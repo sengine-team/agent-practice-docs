@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import date
 
 from agent_practice_docs.core.config import AbandonmentConfig
-from agent_practice_docs.workflows.abandonment import (
+from agent_practice_docs.workflows.maintenance.abandonment import (
     AbandonmentMetric,
     compute_abandonment,
     subject_pathspec,

@@ -39,8 +39,8 @@ from agent_practice_docs.retrieval.search import (
     build_search_rows,
     search_docs_with_report,
 )
-from agent_practice_docs.workflows.checks import blocking_capable_types, list_issues
-from agent_practice_docs.workflows.scaffold_doc import KIND_DIRS as _KIND_DIRS
+from agent_practice_docs.workflows.documents.checks import blocking_capable_types, list_issues
+from agent_practice_docs.workflows.documents.scaffold_doc import KIND_DIRS as _KIND_DIRS
 
 if TYPE_CHECKING:
     pass
@@ -202,7 +202,7 @@ def new_doc(
     """
     from datetime import date
 
-    from agent_practice_docs.workflows.scaffold_doc import (
+    from agent_practice_docs.workflows.documents.scaffold_doc import (
         KIND_DIRS,
         InvalidStatusError,
         TemplateNotFoundError,
@@ -264,7 +264,7 @@ def new_doc(
 
 def context_init(repo: Path = typer.Option(Path("."), "--repo")) -> None:
     """Write bootstrap context files and the CLAUDE.md pointer if absent."""
-    from agent_practice_docs.workflows import scaffold
+    from agent_practice_docs.workflows.documents import scaffold
 
     for name in scaffold.directories():
         p = repo / name

@@ -19,6 +19,9 @@ if TYPE_CHECKING:
 PromotionKind = Literal["research", "spec"]
 
 
+PromotionScope = Literal["repo", "user", "all"]
+
+
 PromotionStatus = Literal["draft", "active"]
 
 
@@ -52,7 +55,7 @@ class PromotionRequest:
     """All explicit inputs needed to make a read-only promotion plan."""
 
     entry_id: str
-    scope: Literal["repo", "user", "all"]
+    scope: PromotionScope
     repo_id: str | None
     kind: PromotionKind
     status: PromotionStatus
@@ -70,7 +73,7 @@ class PromotionPlan:
     profile: str
     entry_id: str
     repo_id: str
-    scope: Literal["repo", "user", "all"]
+    scope: PromotionScope
     kind: PromotionKind
     status: PromotionStatus
     destination: str
@@ -114,17 +117,14 @@ def promotion_request_from_json(value: str) -> PromotionRequest:
     ):
         raise MemoryPromotionError("promotion request has unsupported or missing fields")
     entry_id = mapping.get("entry_id")
-    scope = mapping.get("scope")
     repo_id = mapping.get("repo_id")
-    kind = mapping.get("kind")
-    status = mapping.get("status")
     slug = mapping.get("slug")
     anchor_path = mapping.get("anchor_path")
     approval_path = mapping.get("approval_path")
     claims_value = mapping.get("claims")
-    parsed_scope = _scope_from_object(scope)
-    parsed_kind = _kind_from_object(kind)
-    parsed_status = _status_from_object(status)
+    parsed_scope = _scope_from_object(mapping.get("scope"))
+    parsed_kind = _kind_from_object(mapping.get("kind"))
+    parsed_status = _status_from_object(mapping.get("status"))
     if not (
         isinstance(entry_id, str)
         and parsed_scope is not None
@@ -151,6 +151,31 @@ def promotion_request_from_json(value: str) -> PromotionRequest:
     )
 
 
+_PLAN_STRINGS = (
+    "plan_digest",
+    "profile",
+    "entry_id",
+    "repo_id",
+    "destination",
+    "anchor_path",
+    "source_hash",
+    "config_hash",
+    "anchor_hash",
+    "output_hash",
+    "output",
+    "parent_identity",
+)
+_PLAN_STRUCTURED = (
+    "scope",
+    "kind",
+    "status",
+    "claims",
+    "evidence",
+    "approval_path",
+    "approval_hash",
+)
+
+
 def promotion_plan_to_json(plan: PromotionPlan) -> str:
     """Encode a complete, confirmation-ready plan without changing its digest."""
     return json.dumps(asdict(plan), sort_keys=True, separators=(",", ":"))
@@ -162,54 +187,16 @@ def promotion_plan_from_json(value: str) -> PromotionPlan:
     mapping = string_key_mapping(raw, "promotion plan")
     if mapping is None:
         raise MemoryPromotionError("promotion plan must be a JSON object")
-    required = {
-        "plan_digest",
-        "profile",
-        "entry_id",
-        "repo_id",
-        "scope",
-        "kind",
-        "status",
-        "destination",
-        "anchor_path",
-        "source_hash",
-        "config_hash",
-        "anchor_hash",
-        "output_hash",
-        "output",
-        "claims",
-        "evidence",
-        "approval_path",
-        "approval_hash",
-        "parent_identity",
-    }
-    if set(mapping) != required:
+    if set(mapping) != {*_PLAN_STRINGS, *_PLAN_STRUCTURED}:
         raise MemoryPromotionError("promotion plan has unsupported or missing fields")
-    string_fields = (
-        "plan_digest",
-        "profile",
-        "entry_id",
-        "repo_id",
-        "destination",
-        "anchor_path",
-        "source_hash",
-        "config_hash",
-        "anchor_hash",
-        "output_hash",
-        "output",
-        "parent_identity",
-    )
-    strings = {field: _required_string(mapping, field, "promotion plan") for field in string_fields}
-    scope = mapping.get("scope")
-    kind = mapping.get("kind")
-    status = mapping.get("status")
+    strings = {field: _required_string(mapping, field, "promotion plan") for field in _PLAN_STRINGS}
     approval_path = mapping.get("approval_path")
     approval_hash = mapping.get("approval_hash")
     claims_value = mapping.get("claims")
     evidence_value = mapping.get("evidence")
-    parsed_scope = _scope_from_object(scope)
-    parsed_kind = _kind_from_object(kind)
-    parsed_status = _status_from_object(status)
+    parsed_scope = _scope_from_object(mapping.get("scope"))
+    parsed_kind = _kind_from_object(mapping.get("kind"))
+    parsed_status = _status_from_object(mapping.get("status"))
     if not (
         parsed_scope is not None
         and parsed_kind is not None
@@ -223,25 +210,14 @@ def promotion_plan_from_json(value: str) -> PromotionPlan:
     claims = tuple(_claim_from_object(item) for item in claims_value)
     evidence = tuple(_evidence_from_object(item) for item in evidence_value)
     plan = PromotionPlan(
-        strings["plan_digest"],
-        strings["profile"],
-        strings["entry_id"],
-        strings["repo_id"],
-        parsed_scope,
-        parsed_kind,
-        parsed_status,
-        strings["destination"],
-        strings["anchor_path"],
-        strings["source_hash"],
-        strings["config_hash"],
-        strings["anchor_hash"],
-        strings["output_hash"],
-        strings["output"],
-        claims,
-        evidence,
-        approval_path,
-        approval_hash,
-        strings["parent_identity"],
+        **strings,
+        scope=parsed_scope,
+        kind=parsed_kind,
+        status=parsed_status,
+        claims=claims,
+        evidence=evidence,
+        approval_path=approval_path,
+        approval_hash=approval_hash,
     )
     if hash_json(plan_digest_input(plan)) != plan.plan_digest:
         raise MemoryPromotionError("promotion plan digest does not match its contents")
@@ -276,30 +252,21 @@ def _required_string(mapping: Mapping[str, object], field: str, label: str) -> s
     return value
 
 
-def _scope_from_object(value: object) -> Literal["repo", "user", "all"] | None:
-    if value == "repo":
-        return "repo"
-    if value == "user":
-        return "user"
-    if value == "all":
-        return "all"
-    return None
+_SCOPES: tuple[PromotionScope, ...] = ("repo", "user", "all")
+_KINDS: tuple[PromotionKind, ...] = ("research", "spec")
+_STATUSES: tuple[PromotionStatus, ...] = ("draft", "active")
+
+
+def _scope_from_object(value: object) -> PromotionScope | None:
+    return next((scope for scope in _SCOPES if scope == value), None)
 
 
 def _kind_from_object(value: object) -> PromotionKind | None:
-    if value == "research":
-        return "research"
-    if value == "spec":
-        return "spec"
-    return None
+    return next((kind for kind in _KINDS if kind == value), None)
 
 
 def _status_from_object(value: object) -> PromotionStatus | None:
-    if value == "draft":
-        return "draft"
-    if value == "active":
-        return "active"
-    return None
+    return next((status for status in _STATUSES if status == value), None)
 
 
 def _evidence_from_object(value: object) -> PromotionEvidence:
@@ -314,25 +281,19 @@ def _evidence_from_object(value: object) -> PromotionEvidence:
 
 
 def plan_digest_input(plan: PromotionPlan) -> dict[str, object]:
-    return {
-        "profile": plan.profile,
-        "entry_id": plan.entry_id,
-        "repo_id": plan.repo_id,
-        "scope": plan.scope,
-        "kind": plan.kind,
-        "status": plan.status,
-        "destination": plan.destination,
-        "anchor_path": plan.anchor_path,
-        "source_hash": plan.source_hash,
-        "config_hash": plan.config_hash,
-        "anchor_hash": plan.anchor_hash,
-        "output_hash": plan.output_hash,
-        "claims": [asdict(claim) for claim in plan.claims],
-        "evidence": [asdict(item) for item in plan.evidence],
-        "approval_path": plan.approval_path,
-        "approval_hash": plan.approval_hash,
-        "parent_identity": plan.parent_identity,
-    }
+    """Every plan field except the digest itself and the output, which output_hash binds."""
+    fields: dict[str, object] = asdict(plan)
+    return {key: value for key, value in fields.items() if key not in {"plan_digest", "output"}}
+
+
+_RECEIPT_STRINGS = (
+    "receipt_id",
+    "plan_digest",
+    "destination",
+    "output_hash",
+    "source_hash",
+    "check_result",
+)
 
 
 def receipt_from_json(value: str) -> PromotionReceipt:
@@ -353,46 +314,18 @@ def receipt_from_json(value: str) -> PromotionReceipt:
         if not isinstance(path, str) or not isinstance(sha256, str):
             raise MemoryPromotionRecoveryRequiredError("promotion receipt evidence is malformed")
         evidence.append(PromotionEvidence(path, sha256))
-    required_strings = (
-        "receipt_id",
-        "plan_digest",
-        "destination",
-        "output_hash",
-        "source_hash",
-        "check_result",
-    )
-    if any(not isinstance(mapping.get(key), str) for key in required_strings) or not isinstance(
-        mapping.get("committed_ns"), int
-    ):
-        raise MemoryPromotionRecoveryRequiredError("promotion receipt is malformed")
     approval_hash = mapping.get("approval_hash")
     if approval_hash is not None and not isinstance(approval_hash, str):
         raise MemoryPromotionRecoveryRequiredError("promotion receipt is malformed")
-    receipt_id = mapping.get("receipt_id")
-    plan_digest = mapping.get("plan_digest")
-    destination = mapping.get("destination")
-    output_hash = mapping.get("output_hash")
-    source_hash = mapping.get("source_hash")
-    check_result = mapping.get("check_result")
+    strings = {
+        field: text for field in _RECEIPT_STRINGS if isinstance(text := mapping.get(field), str)
+    }
     committed_ns = mapping.get("committed_ns")
-    if not (
-        isinstance(receipt_id, str)
-        and isinstance(plan_digest, str)
-        and isinstance(destination, str)
-        and isinstance(output_hash, str)
-        and isinstance(source_hash, str)
-        and isinstance(check_result, str)
-        and isinstance(committed_ns, int)
-    ):
+    if len(strings) != len(_RECEIPT_STRINGS) or not isinstance(committed_ns, int):
         raise MemoryPromotionRecoveryRequiredError("promotion receipt is malformed")
     return PromotionReceipt(
-        receipt_id,
-        plan_digest,
-        destination,
-        output_hash,
-        source_hash,
-        tuple(evidence),
-        approval_hash,
-        check_result,
-        committed_ns,
+        **strings,
+        evidence=tuple(evidence),
+        approval_hash=approval_hash,
+        committed_ns=committed_ns,
     )
