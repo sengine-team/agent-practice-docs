@@ -341,3 +341,90 @@ def test_file_edit_invalidates_cache(tmp_path: Path) -> None:
     second = load_semantic_settings(env)
     assert second.device.value == "cuda"
     assert second is not first
+
+
+def _home_unknown(monkeypatch: pytest.MonkeyPatch) -> None:
+    def no_home() -> Path:
+        raise RuntimeError("Could not determine home directory.")
+
+    monkeypatch.setattr(semantic_settings.Path, "home", staticmethod(no_home))
+
+
+def test_unknown_home_still_reads_the_config_variable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _home_unknown(monkeypatch)
+    path = write(tmp_path / "explicit.toml", '[semantic]\nmode = "lexical"\n')
+
+    settings = load_semantic_settings({f"{P}CONFIG": str(path)})
+
+    assert settings.file == path
+    assert settings.mode.value == "lexical"
+    assert settings.user_file is None
+
+
+def test_unknown_home_skips_the_user_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _home_unknown(monkeypatch)
+    etc = write(tmp_path / "etc.toml", '[semantic]\ndevice = "cpu"\n')
+    monkeypatch.setattr(semantic_settings, "SYSTEM_SETTINGS_PATH", etc)
+
+    settings = load_semantic_settings({})
+
+    assert settings.file == etc
+    assert settings.user_file is None
+    assert semantic_settings.settings_file_label(settings) == str(etc)
+    monkeypatch.setattr(semantic_settings, "SYSTEM_SETTINGS_PATH", tmp_path / "absent.toml")
+    none = load_semantic_settings({})
+    assert none.file is None
+    assert (
+        semantic_settings.settings_file_label(none)
+        == "the user settings file (home directory unknown)"
+    )
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root can traverse any directory")
+def test_unreadable_user_directory_is_an_error_not_absent(tmp_path: Path) -> None:
+    xdg = tmp_path / "xdg"
+    write(xdg / "agent-practice-docs" / "config.toml", '[semantic]\nmode = "lexical"\n')
+    locked = xdg / "agent-practice-docs"
+    locked.chmod(0o000)
+    try:
+        with pytest.raises(SettingsError, match=str(locked / "config.toml")):
+            load_semantic_settings(env_for(tmp_path, XDG_CONFIG_HOME=str(xdg)))
+    finally:
+        locked.chmod(0o700)
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root can traverse any directory")
+def test_unreadable_config_variable_directory_is_not_called_missing(tmp_path: Path) -> None:
+    locked = tmp_path / "locked"
+    path = write(locked / "config.toml", "")
+    locked.chmod(0o000)
+    try:
+        with pytest.raises(SettingsError) as raised:
+            load_semantic_settings(env_for(tmp_path, **{f"{P}CONFIG": str(path)}))
+    finally:
+        locked.chmod(0o700)
+    assert str(path) in str(raised.value)
+    assert "does not exist" not in str(raised.value)
+
+
+def test_relative_config_variable_resolves_to_absolute(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write(tmp_path / "rel.toml", '[semantic]\ndevice = "cpu"\n')
+    monkeypatch.chdir(tmp_path)
+
+    settings = load_semantic_settings(env_for(tmp_path, **{f"{P}CONFIG": "rel.toml"}))
+
+    assert settings.file == tmp_path / "rel.toml"
+    assert settings.file is not None
+    assert settings.file.is_absolute()
+
+
+@pytest.mark.parametrize(
+    ("seconds", "text"),
+    [(900.0, "15m"), (90.0, "90s"), (7200.0, "2h"), (0.0, "never"), (1.5, "1.5s")],
+)
+def test_format_duration(seconds: float, text: str) -> None:
+    assert semantic_settings.format_duration(seconds) == text

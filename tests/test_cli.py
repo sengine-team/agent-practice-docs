@@ -638,11 +638,10 @@ def test_embed_daemon_loader_status_command_does_not_spawn_or_load_model(
 def test_embed_daemon_stop_command_reports_json(monkeypatch: pytest.MonkeyPatch) -> None:
     from agent_practice_docs import embed_daemon_control
 
-    monkeypatch.setattr(
-        embed_daemon_control,
-        "stop_daemon",
-        lambda: {"ok": True, "stopped": True},
-    )
+    def fake_stop(_path: Path | None = None) -> dict[str, object]:
+        return {"ok": True, "stopped": True}
+
+    monkeypatch.setattr(embed_daemon_control, "stop_daemon", fake_stop)
 
     result = runner.invoke(app, ["embed-daemon", "stop"])
 
@@ -656,15 +655,10 @@ def test_embed_daemon_stop_command_exits_nonzero_on_failure(
 ) -> None:
     from agent_practice_docs import embed_daemon_control
 
-    monkeypatch.setattr(
-        embed_daemon_control,
-        "stop_daemon",
-        lambda: {
-            "ok": False,
-            "stopped": False,
-            "reason": "daemon socket is not connectable",
-        },
-    )
+    def fake_stop(_path: Path | None = None) -> dict[str, object]:
+        return {"ok": False, "stopped": False, "reason": "daemon socket is not connectable"}
+
+    monkeypatch.setattr(embed_daemon_control, "stop_daemon", fake_stop)
 
     result = runner.invoke(app, ["embed-daemon", "stop"])
 
@@ -679,7 +673,7 @@ def test_embed_daemon_kill_command_supports_force(monkeypatch: pytest.MonkeyPatc
 
     calls: list[bool] = []
 
-    def fake_kill_daemon(*, force: bool = False) -> dict[str, object]:
+    def fake_kill_daemon(_path: Path | None = None, *, force: bool = False) -> dict[str, object]:
         calls.append(force)
         return {"ok": True, "killed": True, "signal": "SIGKILL" if force else "SIGTERM"}
 
@@ -698,15 +692,11 @@ def test_embed_daemon_kill_command_exits_nonzero_on_failure(
 ) -> None:
     from agent_practice_docs import embed_daemon_control
 
-    monkeypatch.setattr(
-        embed_daemon_control,
-        "kill_daemon",
-        lambda *, force=False: {
-            "ok": False,
-            "killed": False,
-            "reason": "recorded daemon command mismatch",
-        },
-    )
+    def fake_kill(_path: Path | None = None, *, force: bool = False) -> dict[str, object]:
+        del force
+        return {"ok": False, "killed": False, "reason": "recorded daemon command mismatch"}
+
+    monkeypatch.setattr(embed_daemon_control, "kill_daemon", fake_kill)
 
     result = runner.invoke(app, ["embed-daemon", "kill", "--force"])
 
@@ -2565,6 +2555,62 @@ def test_config_show_warns_when_environment_overrides_the_file(
 
     warnings = [json_string(item) for item in json_list(report["warnings"])]
     assert any("device is set by AGENT_PRACTICE_DOCS_EMBED_DEVICE" in item for item in warnings)
+
+
+def test_config_show_prints_unload_after_as_a_duration(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "no-sockets"))
+    assert (
+        "unload_after = 15m  (default)"
+        in runner.invoke(app, ["config", "show"]).output.splitlines()
+    )
+
+    path = _settings_file(tmp_path, '[semantic]\nunload_after = "never"\n')
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_CONFIG", str(path))
+    assert (
+        "unload_after = never  (file)" in runner.invoke(app, ["config", "show"]).output.splitlines()
+    )
+
+
+def test_config_show_warns_when_daemon_ipc_is_unsupported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from agent_practice_docs import embed_daemon_files
+
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "no-sockets"))
+    monkeypatch.setattr(embed_daemon_files, "daemon_ipc_supported", lambda: False)
+
+    report = json_object(json.loads(runner.invoke(app, ["config", "show", "--json"]).output))
+
+    warnings = [json_string(item) for item in json_list(report["warnings"])]
+    assert any(
+        "shared mode cannot work on this platform" in item and 'set mode = "inproc"' in item
+        for item in warnings
+    )
+
+    path = _settings_file(tmp_path, '[semantic]\nmode = "lexical"\n')
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_CONFIG", str(path))
+    lexical = json_object(json.loads(runner.invoke(app, ["config", "show", "--json"]).output))
+    assert not any("platform" in json_string(item) for item in json_list(lexical["warnings"]))
+
+
+def test_commands_run_when_home_is_unknown(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from agent_practice_docs import semantic_settings
+
+    for name in ("AGENT_PRACTICE_DOCS_CONFIG", "XDG_CONFIG_HOME", "HOME"):
+        monkeypatch.delenv(name, raising=False)
+
+    def no_home() -> Path:
+        raise RuntimeError("Could not determine home directory.")
+
+    monkeypatch.setattr(semantic_settings.Path, "home", staticmethod(no_home))
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "no-sockets"))
+
+    result = runner.invoke(app, ["config", "show", "--json"])
+
+    assert result.exit_code == 0, result.output
+    assert json_object(json.loads(result.output))["file"] is None
 
 
 def test_status_reports_settings_source(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -7,6 +7,7 @@ checks, and the small process probes that both sides need.
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import os
 import socket
@@ -532,6 +533,23 @@ def pid_is_alive(pid: int) -> bool:
     except PermissionError:
         return True
     return True
+
+
+def daemon_ipc_supported() -> bool:
+    """Whether this platform can run the shared daemon: Unix sockets, peer credentials, flock.
+
+    macOS has Unix sockets but no ``SO_PEERCRED``, so the daemon cannot verify a peer's uid there.
+    """
+    if os.name != "posix" or not hasattr(socket, "AF_UNIX"):
+        return False
+    if not hasattr(socket, "SO_PEERCRED"):
+        return False
+    return importlib.util.find_spec("fcntl") is not None
+
+
+def proc_available() -> bool:
+    """Whether ``/proc/<pid>/cmdline`` can be read on this system (Linux procfs)."""
+    return Path("/proc/self/cmdline").exists()
 
 
 def process_command(pid: int) -> list[str] | None:

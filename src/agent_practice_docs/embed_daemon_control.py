@@ -20,7 +20,12 @@ from typing import TYPE_CHECKING, cast
 from agent_practice_docs import embed_client, embed_daemon_files, search_budget
 from agent_practice_docs.embed_client import DaemonBusyError, DaemonUnavailableError
 from agent_practice_docs.embed_daemon_files import JsonObject
-from agent_practice_docs.semantic_settings import load_semantic_settings
+from agent_practice_docs.semantic_settings import (
+    SemanticSettings,
+    format_duration,
+    load_semantic_settings,
+    settings_file_label,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -42,27 +47,44 @@ def semantic_extra_installed() -> bool:
     )
 
 
-def _connect_only() -> bool:
+def _settings_connect_only(settings: SemanticSettings) -> bool:
+    """The settings forbid owning a daemon: ``start = "never"`` or an explicit endpoint."""
+    return settings.start.value == "never" or settings.endpoint.value is not None
+
+
+def connect_only() -> bool:
     """Client role that never spawns a daemon: connect to a shared owner or degrade honestly.
 
     True when ``start`` is ``never``, when the endpoint is an explicit socket that another
     container or sandbox owns, or when this install cannot load the model.
     """
-    settings = load_semantic_settings()
-    return (
-        settings.start.value == "never"
-        or settings.endpoint.value is not None
-        or not semantic_extra_installed()
-    )
+    return _settings_connect_only(load_semantic_settings()) or not semantic_extra_installed()
 
 
 def _missing_daemon_message(target: Path) -> str:
+    """Say why this client cannot start the missing daemon, and the fix that applies."""
     settings = load_semantic_settings()
-    settings_file = settings.file or settings.user_file
+    settings_file = settings_file_label(settings)
+    prefix = f"no shared embedding daemon at {target}; "
+    if settings.endpoint.value is not None:
+        return (
+            f"{prefix}this endpoint is set in {settings_file}, so only its owner can start it. "
+            f'Start that daemon, or set mode = "lexical" in {settings_file}'
+        )
+    if settings.start.value == "never":
+        variable = settings.start.variable
+        if variable is not None:
+            return (
+                f"{prefix}this client only connects ({variable}=1). Start the daemon's owner, "
+                f'or unset {variable}, or set mode = "lexical" in {settings_file}'
+            )
+        return (
+            f'{prefix}this client only connects (start = "never"). Start the daemon\'s owner, '
+            f'or set start = "auto" or mode = "lexical" in {settings_file}'
+        )
     return (
-        f"no shared embedding daemon at {target}; start one with "
-        "agent-practice-docs embed-daemon up from an install with the semantic extra, "
-        f'or set mode = "lexical" in {settings_file}'
+        f"{prefix}start one with agent-practice-docs embed-daemon up from an install with the "
+        f'semantic extra, or set mode = "lexical" in {settings_file}'
     )
 
 
@@ -85,16 +107,22 @@ def _ensure_connect_only(target: Path) -> None:
     meaningless and unsafe here. Raises ``DaemonUnavailableError`` when the socket never appears.
     """
     search_budget.check()
-    if embed_daemon_files.can_connect(target):
+    # An explicit endpoint is another owner's socket: probe it without changing its mode.
+    tighten = load_semantic_settings().endpoint.value is None
+
+    def reachable() -> bool:
+        return embed_daemon_files.can_connect(target, tighten_mode=tighten)
+
+    if reachable():
         return
     wait = _connect_wait_sec()
     if wait > 0:
         deadline = time.monotonic() + wait
         while time.monotonic() < deadline:
-            if embed_daemon_files.can_connect(target):
+            if reachable():
                 return
             search_budget.sleep(0.05)
-        if embed_daemon_files.can_connect(target):
+        if reachable():
             return
     raise DaemonUnavailableError(_missing_daemon_message(target))
 
@@ -105,7 +133,7 @@ def ensure_daemon(
     search_budget.check()
     active_configuration = configuration or embed_daemon_files.default_configuration()
     target = path or embed_daemon_files.socket_path_for_configuration(active_configuration)
-    if _connect_only():
+    if connect_only():
         _ensure_connect_only(target)
         return
 
@@ -290,7 +318,7 @@ def ensure_ready(timeout_sec: float, *, spawn: bool | None = None) -> JsonObject
     synthesized ``{"state": "unavailable", ...}`` when the daemon cannot be reached).
     """
     if spawn is None:
-        spawn = not _connect_only()
+        spawn = not connect_only()
     target = embed_daemon_files.socket_path()
     if spawn:
         try:
@@ -374,7 +402,7 @@ def daemon_status(path: Path | None = None) -> JsonObject:
     binding_error = _metadata_binding_error(metadata, target) if metadata_stat is not None else None
     if binding_error is not None:
         status["metadata_binding_error"] = binding_error
-    if _connect_only():
+    if connect_only():
         # The recorded pid names a process in the OWNER's PID namespace, not this one: it
         # can coincidentally name an unrelated local process here. Never reap, signal, or
         # read /proc for it, and never let a liveness/command claim we cannot honestly make
@@ -485,6 +513,12 @@ def settings_report() -> JsonObject:
         else None
     )
     warnings: list[str] = []
+    if settings.mode.value == "shared" and not embed_daemon_files.daemon_ipc_supported():
+        warnings.append(
+            "shared mode cannot work on this platform: it has no Unix socket peer credentials "
+            '(SO_PEERCRED), so semantic search stays lexical; set mode = "inproc" to load the '
+            "model in each client"
+        )
     if settings.mode.value == "inproc":
         warnings.append(
             "mode is inproc: every client process loads its own copy of the model "
@@ -493,8 +527,8 @@ def settings_report() -> JsonObject:
     if daemon_idle is not None and daemon_idle != settings.unload_after_sec.value:
         warnings.append(
             f"the running daemon unloads its model after {daemon_idle:g}s but unload_after "
-            f"resolves to {settings.unload_after_sec.value:g}s; the daemon keeps its own value "
-            "until it restarts"
+            f"resolves to {format_duration(settings.unload_after_sec.value)}; the daemon keeps "
+            "its own value until it restarts"
         )
     daemon_policy = status.get("device_policy")
     if reachable and isinstance(daemon_policy, str) and daemon_policy != settings.device.value:
@@ -544,9 +578,11 @@ def stop_daemon(
     timeout_sec: float = DAEMON_CONTROL_TIMEOUT_SEC,
 ) -> JsonObject:
     target = path or embed_daemon_files.socket_path()
-    if _connect_only():
-        # A connect-only client does not own the shared daemon and does not share its PID
-        # namespace; refuse before poking any recorded pid (see kill_daemon for the os.kill hazard).
+    if _settings_connect_only(load_semantic_settings()):
+        # The settings make this client connect-only: the daemon belongs to another container or
+        # sandbox, whose PID namespace this one may not share. Refuse before poking any recorded
+        # pid (see kill_daemon for the os.kill hazard). A missing semantic extra is not a reason:
+        # a Torch-free install may stop a daemon on its own machine.
         return {
             "ok": False,
             "stopped": False,
@@ -651,7 +687,7 @@ def kill_daemon(
     timeout_sec: float = DAEMON_CONTROL_TIMEOUT_SEC,
 ) -> JsonObject:
     target = path or embed_daemon_files.socket_path()
-    if _connect_only():
+    if _settings_connect_only(load_semantic_settings()):
         # Never signal a recorded pid from a connect-only client: that pid belongs to the owner's
         # PID namespace and could name an unrelated local process here. Owner-only, refuse early.
         return {
@@ -768,7 +804,7 @@ def reap_recorded_daemon_if_any() -> None:
     reap anyway: only the owner can leave one behind. ``daemon_status`` skips the same
     pid work for the same reason.
     """
-    if _connect_only():
+    if connect_only():
         return
     try:
         pid = embed_daemon_files.read_metadata(embed_daemon_files.socket_path()).pid
@@ -811,20 +847,39 @@ def _metadata_binding_error(metadata: embed_daemon_files.DaemonMetadata, path: P
     return None
 
 
+_DAEMON_MODULE = "agent_practice_docs.embed_daemon"
+
+
+def _command_serves_socket(command: Sequence[str], path: Path) -> bool:
+    """Whether *command* runs ``agent_practice_docs.embed_daemon serve --socket <path>``."""
+    if _DAEMON_MODULE not in command or "serve" not in command:
+        return False
+    target = str(path)
+    return any(
+        flag == "--socket" and value == target
+        for flag, value in zip(command, command[1:], strict=False)
+    )
+
+
 def _metadata_signal_binding_error(
     metadata: embed_daemon_files.DaemonMetadata, path: Path
 ) -> str | None:
-    """Check that metadata was written for this socket path AND this installation.
+    """Check that metadata was written for this socket and its pid runs the daemon for it.
 
-    Used by the destructive callers (``stop_daemon``, ``kill_daemon``): they signal the
-    recorded pid, so refusing to act on metadata recorded by a different installation's
-    ``embed_daemon.py`` is a legitimate safety property, on top of the socket check.
+    Used by the destructive callers (``stop_daemon``, ``kill_daemon``). One daemon serves every
+    install on the machine, so the install that started it does not matter. What matters is
+    that the recorded pid, read from ``/proc/<pid>/cmdline``, is the embedding daemon serving
+    this socket; a reused pid fails that. Without ``/proc`` the socket check alone applies, and
+    ``stop`` still needs the nonce while ``kill`` still needs the exact recorded command line.
     """
     binding_error = _metadata_binding_error(metadata, path)
     if binding_error is not None:
         return binding_error
-    if metadata.source != str(embed_daemon_files.daemon_module_path()):
-        return "daemon metadata does not match source"
+    if metadata.pid is None or not embed_daemon_files.proc_available():
+        return None
+    command = embed_daemon_files.process_command(metadata.pid)
+    if command is None or not _command_serves_socket(command, path):
+        return f"recorded daemon pid {metadata.pid} is not an embedding daemon serving {path}"
     return None
 
 
@@ -898,4 +953,11 @@ def _pid_is_zombie(pid: int) -> bool:
     rest = raw[close_paren + 1 :].strip()
     if not rest:
         return False
-    return rest.split(maxsplit=1)[0] == "Z"
+    if rest.split(maxsplit=1)[0] != "Z":
+        return False
+    # A killed multithreaded process shows its leader as a zombie while its other threads are
+    # still exiting and still hold its sockets open. It has exited only once the leader is alone.
+    try:
+        return len(os.listdir(Path("/proc") / str(pid) / "task")) <= 1
+    except OSError:
+        return True

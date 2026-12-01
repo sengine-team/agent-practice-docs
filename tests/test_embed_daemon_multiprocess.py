@@ -163,7 +163,12 @@ def test_single_shared_model_across_real_processes(
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", raising=False)
     path = embed_daemon_files.socket_path()
 
+    # Child processes do not inherit conftest's in-process patch of the /etc settings path, so
+    # point them at an explicit empty settings file: a developer's /etc file cannot leak in.
+    empty_settings = tmp_path / "empty-settings.toml"
+    empty_settings.write_text("", encoding="utf-8")
     daemon_env = dict(os.environ)
+    daemon_env["AGENT_PRACTICE_DOCS_CONFIG"] = str(empty_settings)
     daemon_env["PYTHONPATH"] = f"{stub_dir}{os.pathsep}{os.environ.get('PYTHONPATH', '')}"
     daemon_env["AGENT_PRACTICE_DOCS_SEMANTIC_MODE"] = "inproc"
     daemon_env["AGENT_PRACTICE_DOCS_EMBED_DEVICE"] = "cpu"
@@ -206,6 +211,7 @@ def test_single_shared_model_across_real_processes(
         # Client 2 = a SEPARATE process with NO torch stub on its path, proving a client needs no
         # torch/model of its own — it connects to the shared daemon (connect-only, never spawns).
         client_env = dict(os.environ)
+        client_env["AGENT_PRACTICE_DOCS_CONFIG"] = str(empty_settings)
         client_env["AGENT_PRACTICE_DOCS_SEMANTIC_MODE"] = "daemon"
         client_env["AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY"] = "1"
         client_env["AGENT_PRACTICE_DOCS_EMBED_CONNECT_WAIT_SEC"] = "5"

@@ -242,6 +242,31 @@ def _daemon_command(_pid: int) -> list[str]:
     return ["daemon"]
 
 
+def _serving_command(path: Path) -> list[str]:
+    """A command line that, read from /proc, names a daemon serving *path*."""
+    return [
+        "/usr/bin/python3",
+        "-m",
+        "agent_practice_docs.embed_daemon",
+        "serve",
+        "--socket",
+        str(path),
+    ]
+
+
+def _sleeper_serving(path: Path) -> list[str]:
+    """A harmless real process whose argv carries the daemon markers for *path*."""
+    return [
+        sys.executable,
+        "-c",
+        "import time; time.sleep(30)",
+        "agent_practice_docs.embed_daemon",
+        "serve",
+        "--socket",
+        str(path),
+    ]
+
+
 def _always_can_connect(
     _path: Path, *, timeout_sec: float = 0.05, tighten_mode: bool = True
 ) -> bool:
@@ -1788,7 +1813,8 @@ def test_stop_daemon_refuses_metadata_for_different_socket(tmp_path: Path) -> No
         metadata_path.unlink(missing_ok=True)
 
 
-def test_stop_daemon_refuses_metadata_for_different_source(tmp_path: Path) -> None:
+def test_stop_daemon_accepts_metadata_from_a_different_source(tmp_path: Path) -> None:
+    """Another install's source path no longer blocks stop: one daemon serves the machine."""
     path = tmp_path / "shutdown-source.sock"
     metadata_path = embed_daemon_files.metadata_file_path(path)
     metadata_path.write_text(
@@ -1815,12 +1841,10 @@ def test_stop_daemon_refuses_metadata_for_different_source(tmp_path: Path) -> No
         time.sleep(0.01)
 
     try:
-        result = embed_daemon_control.stop_daemon(path, timeout_sec=0.2)
+        result = embed_daemon_control.stop_daemon(path, timeout_sec=1.0)
 
-        assert result["ok"] is False
-        assert result["stopped"] is False
-        assert "does not match source" in str(result["reason"])
-        assert thread.is_alive()
+        assert result["ok"] is True, result
+        assert result["stopped"] is True
     finally:
         if thread.is_alive() and path.exists():
             embed_client.request_once(
@@ -2458,7 +2482,8 @@ def test_kill_daemon_signals_only_matching_recorded_process(
 ) -> None:
     path = tmp_path / "kill.sock"
     metadata_path = embed_daemon_files.metadata_file_path(path)
-    embed_daemon_files.write_metadata(path, nonce="secret", pid=4242, command=["daemon"])
+    command = _serving_command(path)
+    embed_daemon_files.write_metadata(path, nonce="secret", pid=4242, command=command)
     killed: list[tuple[int, int]] = []
 
     def fake_pid_is_alive(pid: int) -> bool:
@@ -2467,7 +2492,7 @@ def test_kill_daemon_signals_only_matching_recorded_process(
 
     def fake_process_command(pid: int) -> list[str] | None:
         assert pid == 4242
-        return ["daemon"]
+        return command
 
     def fake_kill(pid: int, sig: int) -> None:
         killed.append((pid, sig))
@@ -2492,12 +2517,13 @@ def test_kill_daemon_treats_non_child_zombie_as_exited(tmp_path: Path) -> None:
     pid_file = tmp_path / "child.pid"
     parent_code = (
         "import subprocess, sys, time\n"
-        "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)'])\n"
+        "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)',"
+        " 'agent_practice_docs.embed_daemon', 'serve', '--socket', sys.argv[2]])\n"
         "open(sys.argv[1], 'w', encoding='utf-8').write(str(child.pid))\n"
         "time.sleep(30)\n"
     )
     parent = subprocess.Popen(
-        [sys.executable, "-c", parent_code, str(pid_file)],
+        [sys.executable, "-c", parent_code, str(pid_file), str(path)],
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -2556,6 +2582,33 @@ def test_kill_daemon_refuses_command_mismatch(
 
     assert result["ok"] is False
     assert result["killed"] is False
+    assert "is not an embedding daemon serving" in str(result["reason"])
+    assert metadata_path.exists()
+
+
+def test_kill_daemon_refuses_a_daemon_whose_command_differs_from_the_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A daemon for this socket but with a different nonce in argv is a PID-reuse mismatch."""
+    path = tmp_path / "reused.sock"
+    metadata_path = embed_daemon_files.metadata_file_path(path)
+    recorded = [*_serving_command(path), "--nonce", "old"]
+    embed_daemon_files.write_metadata(path, nonce="secret", pid=4242, command=recorded)
+
+    def fail_kill(_pid: int, _sig: int) -> None:
+        raise AssertionError("must not signal a process that differs from the record")
+
+    monkeypatch.setattr(embed_daemon_files, "pid_is_alive", _always_pid_alive)
+
+    def replaced_command(_pid: int) -> list[str]:
+        return [*_serving_command(path), "--nonce", "new"]
+
+    monkeypatch.setattr(embed_daemon_files, "process_command", replaced_command)
+    monkeypatch.setattr(embed_daemon.os, "kill", fail_kill)
+
+    result = embed_daemon_control.kill_daemon(path, force=True, timeout_sec=0.1)
+
+    assert result["ok"] is False
     assert "recorded daemon is not alive" in str(result["reason"])
     assert metadata_path.exists()
 
@@ -2627,7 +2680,7 @@ def test_kill_daemon_reaps_child_and_cleans_metadata(tmp_path: Path) -> None:
     path = tmp_path / "child-kill.sock"
     metadata_path = embed_daemon_files.metadata_file_path(path)
     process = subprocess.Popen(
-        [sys.executable, "-c", "import time; time.sleep(30)"],
+        _sleeper_serving(path),
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -2714,15 +2767,17 @@ def test_kill_daemon_refuses_metadata_for_different_socket(
     assert metadata_path.exists()
 
 
-def test_kill_daemon_refuses_metadata_for_different_source(
+def test_kill_daemon_accepts_metadata_from_a_different_source(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """Kill binds to the socket and the daemon's command line, not to the starting install."""
     path = tmp_path / "source-mismatch.sock"
     metadata_path = embed_daemon_files.metadata_file_path(path)
+    command = _serving_command(path)
     metadata_path.write_text(
         json.dumps(
             {
-                "command": ["daemon"],
+                "command": command,
                 "nonce": "secret",
                 "pid": 4242,
                 "protocol": embed_daemon_files.PROTOCOL_VERSION,
@@ -2733,20 +2788,26 @@ def test_kill_daemon_refuses_metadata_for_different_source(
         encoding="utf-8",
     )
     os.chmod(metadata_path, 0o600)
+    killed: list[tuple[int, int]] = []
 
-    def fail_kill(_pid: int, _sig: int) -> None:
-        raise AssertionError("must not signal when metadata belongs to another source")
+    def fake_pid_is_alive(_pid: int) -> bool:
+        return not killed
 
-    monkeypatch.setattr(embed_daemon_files, "pid_is_alive", _always_pid_alive)
-    monkeypatch.setattr(embed_daemon_files, "process_command", _daemon_command)
-    monkeypatch.setattr(embed_daemon.os, "kill", fail_kill)
+    def fake_kill(pid: int, sig: int) -> None:
+        killed.append((pid, sig))
+
+    def recorded_command(_pid: int) -> list[str]:
+        return command
+
+    monkeypatch.setattr(embed_daemon_files, "pid_is_alive", fake_pid_is_alive)
+    monkeypatch.setattr(embed_daemon_files, "process_command", recorded_command)
+    monkeypatch.setattr(embed_daemon.os, "kill", fake_kill)
 
     result = embed_daemon_control.kill_daemon(path, force=True, timeout_sec=0.1)
 
-    assert result["ok"] is False
-    assert result["killed"] is False
-    assert "does not match source" in str(result["reason"])
-    assert metadata_path.exists()
+    assert result["ok"] is True, result
+    assert killed == [(4242, signal.SIGKILL)]
+    assert not metadata_path.exists()
 
 
 def test_shutdown_requires_nonce_even_when_server_was_started_without_one(
@@ -3083,6 +3144,11 @@ def test_idle_unload_writes_only_the_actual_custom_socket_status(
 
     assert state == "ready"
     assert error is None
+    # The loader publishes "ready" before it stamps the last-embed time; join it so that stamp
+    # cannot land after the backdate below.
+    loader = embed_daemon._loader_thread
+    assert loader is not None
+    loader.join(timeout=5)
     assert served_status.exists()
     assert not configured_status.exists()
 
@@ -4294,7 +4360,7 @@ def test_socket_variables_override_endpoint(
     computed = embed_daemon_files.socket_path()
     assert computed != endpoint
     assert computed.parent == tmp_path / "sockets"
-    assert not embed_daemon_control._connect_only()
+    assert not embed_daemon_control.connect_only()
 
 
 def test_explicit_endpoint_never_spawns(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -4310,6 +4376,22 @@ def test_explicit_endpoint_never_spawns(tmp_path: Path, monkeypatch: pytest.Monk
         embed_daemon_control.ensure_daemon()
 
     assert not endpoint_dir.exists()
+
+    # A stale socket and metadata left by the endpoint's owner survive, mode untouched.
+    endpoint_dir.mkdir(mode=0o700)
+    stale = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    stale.bind(str(endpoint))
+    stale.close()
+    endpoint.chmod(0o666)
+    metadata = embed_daemon_files.metadata_file_path(endpoint)
+    metadata.write_text("{}", encoding="utf-8")
+
+    with pytest.raises(embed_client.DaemonUnavailableError, match="no shared embedding daemon"):
+        embed_daemon_control.ensure_daemon()
+
+    assert stat.S_ISSOCK(endpoint.lstat().st_mode)
+    assert stat.S_IMODE(endpoint.lstat().st_mode) == 0o666
+    assert metadata.read_text(encoding="utf-8") == "{}"
 
 
 def test_stop_and_kill_refuse_explicit_endpoint(
@@ -4360,9 +4442,9 @@ def test_missing_daemon_message_names_user_file_when_no_file_in_effect(
 
 def test_start_never_is_connect_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(embed_daemon_control, "semantic_extra_installed", lambda: True)
-    assert embed_daemon_control._connect_only() is False
+    assert embed_daemon_control.connect_only() is False
     _write_settings(monkeypatch, tmp_path, '[semantic]\nstart = "never"\n')
-    assert embed_daemon_control._connect_only() is True
+    assert embed_daemon_control.connect_only() is True
     _forbid_spawn(monkeypatch)
     with pytest.raises(embed_client.DaemonUnavailableError, match="no shared embedding daemon"):
         embed_daemon_control.ensure_daemon(tmp_path / "embed.sock")

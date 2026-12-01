@@ -106,6 +106,10 @@ def test_public_legacy_embed_flags_are_readable() -> None:
 
 
 def _clear_semantic_configuration(monkeypatch: pytest.MonkeyPatch) -> None:
+    from agent_practice_docs import embed_daemon_control
+
+    # semantic_connect_only also reports an install without the semantic extra; pin it.
+    monkeypatch.setattr(embed_daemon_control, "semantic_extra_installed", lambda: True)
     for name in (
         "AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC",
         "AGENT_PRACTICE_DOCS_SEMANTIC_MODE",
@@ -241,7 +245,7 @@ def test_default_mode_degrades_when_daemon_ipc_is_unsupported(
     monkeypatch.setattr(m, "_STATE", m._EmbedState())
     _forbid_inproc_load(monkeypatch)
 
-    assert m._semantic_mode() == "daemon"
+    assert m._semantic_mode() == "disabled"
     assert m.is_available(load=True) is False
     assert "platform" in (m.last_semantic_error() or "")
 
@@ -250,17 +254,18 @@ def test_default_mode_degrades_without_peer_credentials(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import agent_practice_docs.embed as m
+    from agent_practice_docs import embed_daemon_files
 
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", raising=False)
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_DAEMON", raising=False)
-    monkeypatch.delattr(m.socket, "SO_PEERCRED", raising=False)
+    monkeypatch.delattr(embed_daemon_files.socket, "SO_PEERCRED", raising=False)
     monkeypatch.setattr(m, "_inproc_fallback_active", False)
     monkeypatch.setattr(m, "_STATE", m._EmbedState())
     _forbid_inproc_load(monkeypatch)
 
     assert m._daemon_ipc_supported() is False
-    assert m._semantic_mode() == "daemon"
+    assert m._semantic_mode() == "disabled"
     assert m.is_available(load=True) is False
 
 
@@ -1551,6 +1556,7 @@ _SETTINGS_VARIABLES = (
 def _use_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, body: str) -> Path:
     """Point the settings file at *body* and clear every variable that could override it."""
     import agent_practice_docs.embed as m
+    from agent_practice_docs import embed_daemon_control
 
     for name in _SETTINGS_VARIABLES:
         monkeypatch.delenv(name, raising=False)
@@ -1558,6 +1564,7 @@ def _use_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, body: str) ->
     path.write_text(body, encoding="utf-8")
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_CONFIG", str(path))
     monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: True)
+    monkeypatch.setattr(embed_daemon_control, "semantic_extra_installed", lambda: True)
     monkeypatch.setattr(m, "_inproc_fallback_active", False)
     monkeypatch.setattr(m, "_load_attempted", False)
     monkeypatch.setattr(m, "_STATE", m._EmbedState())
@@ -1647,9 +1654,8 @@ def test_shared_failure_degrades_without_inproc(
     assert m.is_available(load=True) is False
     socket = embed_daemon_files.socket_path()
     missing = (
-        f"no shared embedding daemon at {socket}; start one with "
-        "agent-practice-docs embed-daemon up from an install with the semantic extra, "
-        f'or set mode = "lexical" in {settings}'
+        f'no shared embedding daemon at {socket}; this client only connects (start = "never"). '
+        f'Start the daemon\'s owner, or set start = "auto" or mode = "lexical" in {settings}'
     )
     error = m.last_semantic_error()
     assert error is not None
@@ -1722,6 +1728,65 @@ def test_shared_without_ipc_degrades(monkeypatch: pytest.MonkeyPatch, tmp_path: 
     monkeypatch.setattr(m, "_load", fake_load)
     assert m.is_available(load=True) is True
     assert loads == [True]
+
+
+def test_shared_without_ipc_never_sends_a_daemon_request(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Embedding calls under shared mode on a platform without daemon IPC stay lexical."""
+    import agent_practice_docs.embed as m
+    from agent_practice_docs import embed_daemon_control
+
+    _use_settings(monkeypatch, tmp_path, '[semantic]\nmode = "shared"\n')
+    monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: False)
+    _forbid_inproc_load(monkeypatch)
+
+    def refuse(*_args: object) -> object:
+        raise AssertionError("no daemon request on a platform without daemon IPC")
+
+    monkeypatch.setattr(embed_daemon_control, "request", refuse)
+    monkeypatch.setattr(embed_daemon_control, "request_document_embeddings", refuse)
+
+    assert m._semantic_mode() == "disabled"
+    assert m.embed_query("hello") is None
+    assert m.embed_documents(["hello", "world"]) is None
+    error = m.last_semantic_error()
+    assert error is not None
+    assert "platform" in error
+    assert 'mode = "inproc"' in error
+
+
+def test_forced_daemon_without_ipc_still_raises(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import agent_practice_docs.embed as m
+
+    _use_settings(monkeypatch, tmp_path, "")
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "daemon")
+    monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: False)
+
+    with pytest.raises(m.SemanticDaemonError, match="daemon IPC"):
+        m.embed_query("hello")
+
+
+def test_semantic_connect_only_matches_the_control_predicate(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import agent_practice_docs.embed as m
+    from agent_practice_docs import embed_daemon_control
+
+    endpoint = tmp_path / "owner" / "shared.sock"
+    cases = [
+        ("", True, False),
+        ('[semantic]\nstart = "never"\n', True, True),
+        (f'[semantic]\nendpoint = "unix://{endpoint}"\n', True, True),
+        ("", False, True),
+    ]
+    for body, extra, expected in cases:
+        _use_settings(monkeypatch, tmp_path, body)
+        monkeypatch.setattr(embed_daemon_control, "semantic_extra_installed", lambda e=extra: e)
+        assert m.semantic_search_configuration()["semantic_connect_only"] is expected
+        assert embed_daemon_control.connect_only() is expected
 
 
 @pytest.mark.parametrize(

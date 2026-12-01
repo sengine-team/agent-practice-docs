@@ -785,6 +785,15 @@ def warm() -> None:
     )
 
 
+def _shown_setting(key: str, value: object) -> str:
+    """Show ``unload_after`` seconds the way the file writes them (``15m``, ``never``)."""
+    if key == "unload_after" and isinstance(value, int | float) and not isinstance(value, bool):
+        from agent_practice_docs.semantic_settings import format_duration
+
+        return format_duration(float(value))
+    return str(value)
+
+
 def _settings_lines(report: Mapping[str, object]) -> list[str]:
     """Format a ``settings_report`` for people: one line per key, then socket and warnings."""
     settings = report.get("settings")
@@ -797,13 +806,13 @@ def _settings_lines(report: Mapping[str, object]) -> list[str]:
             if entry.get("variable"):
                 origin += f": {entry['variable']}"
             value = entry.get("value")
-            shown = "(unset)" if value is None else str(value)
+            shown = "(unset)" if value is None else _shown_setting(key, value)
             lines.append(f"{key} = {shown}  ({origin})")
     state = "reachable" if report.get("reachable") else "not reachable"
     lines.append(f"socket = {report.get('socket')}  ({state})")
     idle = report.get("daemon_model_idle_sec")
     if idle is not None:
-        lines.append(f"daemon unload_after = {idle}s")
+        lines.append(f"daemon unload_after = {_shown_setting('unload_after', idle)}")
     others = report.get("other_daemons")
     if is_list(others):
         lines.extend(
@@ -877,20 +886,31 @@ def _echo_daemon_control_result(payload: dict[str, object]) -> None:
         raise typer.Exit(code=1)
 
 
+_DAEMON_SOCKET_HELP = (
+    "Target the daemon on this socket, such as one `config show` lists under other daemons, "
+    "instead of this client's own socket."
+)
+
+
 @embed_daemon_app.command("stop")
-def embed_daemon_stop() -> None:
+def embed_daemon_stop(
+    socket_path: Path | None = typer.Option(None, "--socket", help=_DAEMON_SOCKET_HELP),
+) -> None:
     """Ask the running semantic daemon to shut down gracefully."""
     from agent_practice_docs import embed_daemon_control
 
-    _echo_daemon_control_result(embed_daemon_control.stop_daemon())
+    _echo_daemon_control_result(embed_daemon_control.stop_daemon(socket_path))
 
 
 @embed_daemon_app.command("kill")
-def embed_daemon_kill(force: bool = typer.Option(False, "--force")) -> None:
+def embed_daemon_kill(
+    force: bool = typer.Option(False, "--force"),
+    socket_path: Path | None = typer.Option(None, "--socket", help=_DAEMON_SOCKET_HELP),
+) -> None:
     """Signal the recorded semantic daemon after validating private metadata."""
     from agent_practice_docs import embed_daemon_control
 
-    _echo_daemon_control_result(embed_daemon_control.kill_daemon(force=force))
+    _echo_daemon_control_result(embed_daemon_control.kill_daemon(socket_path, force=force))
 
 
 def _echo_daemon_ensure_result(payload: dict[str, object]) -> None:

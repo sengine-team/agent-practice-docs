@@ -5,11 +5,16 @@ among ``AGENT_PRACTICE_DOCS_CONFIG``, ``${XDG_CONFIG_HOME:-~/.config}/agent-prac
 and ``/etc/agent-practice-docs/config.toml``. Files are never merged. A variable overrides the file
 value it maps to only when it is non-empty and has a value the runtime acts on.
 
+A relative ``AGENT_PRACTICE_DOCS_CONFIG`` is resolved against the working directory at lookup, so
+the path reported and cached is always absolute. When no home directory can be found, the user file
+is skipped rather than failing every command.
+
 This module imports only the standard library so every client can load it cold.
 """
 
 from __future__ import annotations
 
+import errno
 import os
 import re
 import tomllib
@@ -51,6 +56,8 @@ DEFAULT_UNLOAD_SEC = 900.0
 _DURATION = re.compile(r"(\d+(?:\.\d+)?)([smh])")
 _UNIT_SECONDS = {"s": 1.0, "m": 60.0, "h": 3600.0}
 _FILE_KEYS = frozenset({"mode", "device", "endpoint", "start", "unload_after"})
+_ABSENT_ERRNOS = frozenset({errno.ENOENT, errno.ENOTDIR})
+UNKNOWN_USER_FILE = "the user settings file (home directory unknown)"
 
 type Mode = Literal["shared", "inproc", "lexical"]
 type Device = Literal["auto", "cpu", "cuda"]
@@ -84,7 +91,7 @@ class SemanticSettings:
     unload_after_sec: Setting[float]
     inproc_fallback: bool
     file: Path | None
-    user_file: Path
+    user_file: Path | None
 
     def overrides(self) -> list[tuple[str, str]]:
         """Return ``(key, variable)`` for each setting an environment variable decided."""
@@ -114,29 +121,63 @@ def _clean(environ: Mapping[str, str], name: str) -> str:
     return environ.get(name, "").strip()
 
 
-def _user_file(environ: Mapping[str, str]) -> Path:
+def _user_file(environ: Mapping[str, str]) -> Path | None:
+    """Return the user settings path, or ``None`` when no home directory can be found."""
     xdg = _clean(environ, "XDG_CONFIG_HOME")
     if xdg and Path(xdg).is_absolute():
         base = Path(xdg)
     else:
         home = _clean(environ, "HOME")
-        base = (Path(home) if home else Path.home()) / ".config"
+        if home:
+            base = Path(home) / ".config"
+        else:
+            try:
+                base = Path.home() / ".config"
+            except (RuntimeError, KeyError):
+                # No HOME and no passwd entry for this uid: there is no user file to read.
+                return None
     return base / "agent-practice-docs" / "config.toml"
 
 
-def _locate(environ: Mapping[str, str]) -> tuple[Path | None, Path]:
-    """Return the file in effect (or ``None``) and the user lookup path."""
+def _exists(path: Path) -> bool:
+    """Whether *path* exists; only a missing entry counts as absent.
+
+    ``Path.exists`` also answers ``False`` when a parent directory cannot be searched, which
+    would silently skip a file the user did write. Any error other than ENOENT or ENOTDIR is a
+    ``SettingsError`` that names the path.
+    """
+    try:
+        os.stat(path)
+    except OSError as error:
+        if error.errno in _ABSENT_ERRNOS:
+            return False
+        raise SettingsError(f"{path}: cannot read settings file: {error}") from error
+    return True
+
+
+def _locate(environ: Mapping[str, str]) -> tuple[Path | None, Path | None]:
+    """Return the file in effect (or ``None``) and the user lookup path (``None`` if unknown)."""
     user_file = _user_file(environ)
     explicit = _clean(environ, _CONFIG_VAR)
     if explicit:
-        path = Path(explicit)
-        if not path.exists():
+        path = Path(explicit).absolute()
+        if not _exists(path):
             raise SettingsError(f"{_CONFIG_VAR} points at {path}, which does not exist")
         return path, user_file
-    for candidate in (user_file, SYSTEM_SETTINGS_PATH):
-        if candidate.exists():
+    candidates = (SYSTEM_SETTINGS_PATH,) if user_file is None else (user_file, SYSTEM_SETTINGS_PATH)
+    for candidate in candidates:
+        if _exists(candidate):
             return candidate, user_file
     return None, user_file
+
+
+def settings_file_label(settings: SemanticSettings) -> str:
+    """Name the file a user should edit: the one in effect, else the user lookup path."""
+    if settings.file is not None:
+        return str(settings.file)
+    if settings.user_file is not None:
+        return str(settings.user_file)
+    return UNKNOWN_USER_FILE
 
 
 def parse_duration(raw: str) -> float | None:
@@ -152,6 +193,16 @@ def parse_duration(raw: str) -> float | None:
         return None
     seconds = float(found.group(1)) * _UNIT_SECONDS[found.group(2)]
     return seconds if seconds > 0 else None
+
+
+def format_duration(seconds: float) -> str:
+    """Render seconds as the file writes them: ``15m``, ``90s``, ``2h``; ``0`` is ``never``."""
+    if seconds <= 0:
+        return "never"
+    for unit, size in (("h", 3600.0), ("m", 60.0)):
+        if seconds % size == 0:
+            return f"{seconds / size:g}{unit}"
+    return f"{seconds:g}s"
 
 
 def _parse_mode(raw: str) -> Mode | None:
@@ -286,7 +337,9 @@ def _pick[T](env: tuple[T, str] | None, from_file: T | None, default: T) -> Sett
     return Setting(default, "default")
 
 
-def _resolve(environ: Mapping[str, str], file: Path | None, user_file: Path) -> SemanticSettings:
+def _resolve(
+    environ: Mapping[str, str], file: Path | None, user_file: Path | None
+) -> SemanticSettings:
     values = _read_file(file) if file is not None else _FileValues()
     env_mode = _env_mode(environ)
     device_raw = _parse_device(_clean(environ, _DEVICE_VAR).lower())
@@ -329,7 +382,7 @@ def _resolve(environ: Mapping[str, str], file: Path | None, user_file: Path) -> 
     )
 
 
-type _CacheKey = tuple[tuple[str, ...], Path, Path | None, int, int]
+type _CacheKey = tuple[tuple[str, ...], Path, Path | None, Path | None, int, int]
 _CACHE: dict[_CacheKey, SemanticSettings] = {}
 
 
@@ -351,6 +404,7 @@ def load_semantic_settings(environ: Mapping[str, str] | None = None) -> Semantic
     key: _CacheKey = (
         tuple(env.get(name, "") for name in _RELEVANT_VARS),
         SYSTEM_SETTINGS_PATH,
+        user_file,
         file,
         mtime_ns,
         size,

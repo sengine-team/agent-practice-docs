@@ -95,7 +95,9 @@ def request(transport: RequestTransport, op: str, payload: JsonObject) -> object
     path = transport.socket_path()
     try:
         transport.ensure_daemon(path)
-    except search_budget.SearchDeadlineExceeded:
+    except (search_budget.SearchDeadlineExceeded, DaemonUnavailableError):
+        # A connect-only client raises DaemonUnavailableError with its own cause-specific text;
+        # it never tried to start anything, so it is not re-labelled as a failed start.
         raise
     except Exception as exc:
         raise DaemonUnavailableError(f"embedding daemon could not be started: {exc}") from exc
@@ -127,7 +129,7 @@ def request(transport: RequestTransport, op: str, payload: JsonObject) -> object
         # Socket is dead: try a single respawn + retry; a still-dead socket is unavailable.
         try:
             transport.ensure_daemon(path)
-        except search_budget.SearchDeadlineExceeded:
+        except (search_budget.SearchDeadlineExceeded, DaemonUnavailableError):
             raise
         except Exception as respawn_exc:
             raise DaemonUnavailableError(
@@ -162,7 +164,9 @@ def request_document_embeddings(
     path = transport.socket_path()
     try:
         transport.ensure_daemon(path)
-    except search_budget.SearchDeadlineExceeded:
+    except (search_budget.SearchDeadlineExceeded, DaemonUnavailableError):
+        # A connect-only client raises DaemonUnavailableError with its own cause-specific text;
+        # it never tried to start anything, so it is not re-labelled as a failed start.
         raise
     except Exception as exc:
         raise DaemonUnavailableError(f"embedding daemon could not be started: {exc}") from exc
@@ -210,7 +214,7 @@ def request_document_embeddings(
                 pending_start_index += consumed
                 try:
                     transport.ensure_daemon(path)
-                except search_budget.SearchDeadlineExceeded:
+                except (search_budget.SearchDeadlineExceeded, DaemonUnavailableError):
                     raise
                 except Exception as recovery_exc:
                     raise DaemonUnavailableError(

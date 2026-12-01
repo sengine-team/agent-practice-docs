@@ -16,13 +16,13 @@ from __future__ import annotations
 import importlib
 import logging
 import os
-import socket
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Protocol, TypedDict, TypeGuard, cast, overload, runtime_checkable
 
+from agent_practice_docs import embed_daemon_files
 from agent_practice_docs.embed_provider import (
     PRODUCTION_DIM,
     PRODUCTION_MODEL_ID,
@@ -164,7 +164,10 @@ def ensure_loaded() -> bool:
         _set_model_revision("unknown")
         _STATE.model = None
         _STATE.daemon_device = None
-        _set_last_semantic_error(None)
+        reason = _platform_disabled_reason()
+        _set_last_semantic_error(reason)
+        if reason is not None:
+            record_serving_fallback(reason)
         return False
     if mode == "daemon":
         return _ensure_daemon_available()
@@ -213,9 +216,9 @@ def _semantic_mode() -> Literal["daemon", "disabled", "inproc"]:
     """Route calls by the settings: ``lexical`` is disabled, ``shared`` goes through the daemon.
 
     Shared mode never answers ``inproc`` on its own account. The one exception is the
-    process-wide latch set by the opt-in ``SEMANTIC_FALLBACK=inproc`` fallback. A platform
-    without daemon IPC still answers ``daemon``: ``_ensure_daemon_available`` records the reason
-    and reports unavailable, so the in-process loader never runs by default.
+    process-wide latch set by the opt-in ``SEMANTIC_FALLBACK=inproc`` fallback. On a platform
+    without daemon IPC, such as macOS without ``SO_PEERCRED``, shared mode answers ``disabled``
+    so no embedding call ever reaches the daemon client; ``ensure_loaded`` records the reason.
     """
     settings = load_semantic_settings()
     if settings.mode.value == "lexical":
@@ -234,7 +237,23 @@ def _semantic_mode() -> Literal["daemon", "disabled", "inproc"]:
         return "inproc"
     if os.environ.get("AGENT_PRACTICE_DOCS_EMBED_DAEMON") == "1":
         return "inproc"
+    if not _daemon_ipc_supported():
+        return "inproc" if settings.inproc_fallback else "disabled"
     return "daemon"
+
+
+_NO_IPC_REASON = (
+    "semantic daemon IPC is unavailable on this platform (no Unix socket peer credentials, "
+    'as on macOS), so shared mode cannot run; set mode = "inproc" in the settings file to '
+    "load the model in-process"
+)
+
+
+def _platform_disabled_reason() -> str | None:
+    """Why shared mode is off on this platform, or ``None`` when another cause disabled it."""
+    if load_semantic_settings().mode.value == "lexical":
+        return None
+    return _NO_IPC_REASON
 
 
 def last_semantic_error() -> str | None:
@@ -253,6 +272,8 @@ def device_policy() -> str:
 
 def semantic_search_configuration() -> SemanticSearchConfiguration:
     """Return configured default-search intent without touching semantic runtime state."""
+    from agent_practice_docs import embed_daemon_control
+
     settings = load_semantic_settings()
     mode: Literal["auto", "daemon", "inproc", "disabled"]
     if settings.mode.value == "lexical":
@@ -272,7 +293,9 @@ def semantic_search_configuration() -> SemanticSearchConfiguration:
         "semantic_search_configured": configured,
         "semantic_search_backend": backend,
         "semantic_mode": mode,
-        "semantic_connect_only": settings.start.value == "never",
+        # The same predicate the daemon client acts on: start never, an explicit endpoint, or
+        # an install without the semantic extra.
+        "semantic_connect_only": embed_daemon_control.connect_only(),
         "semantic_device_policy": settings.device.value,
         "semantic_settings_source": None if settings.file is None else str(settings.file),
         "semantic_overrides": [
@@ -383,15 +406,7 @@ def _record_daemon_unavailable(message: str | None) -> None:
 
 
 def _daemon_ipc_supported() -> bool:
-    if os.name != "posix" or not hasattr(socket, "AF_UNIX"):
-        return False
-    if not hasattr(socket, "SO_PEERCRED"):
-        return False
-    try:
-        importlib.import_module("fcntl")
-    except ImportError:
-        return False
-    return True
+    return embed_daemon_files.daemon_ipc_supported()
 
 
 def daemon_mode_forced() -> bool:
@@ -436,10 +451,7 @@ def _ensure_daemon_available() -> bool:
         fallback = _maybe_inproc_fallback()
         if fallback is not None:
             return fallback
-        _record_daemon_unavailable(
-            "semantic daemon IPC is unavailable on this platform; "
-            'set mode = "inproc" in the settings file to load the model in-process'
-        )
+        _record_daemon_unavailable(_NO_IPC_REASON)
         return False
     deadline = time.monotonic() + _embed_load_timeout_sec()
 
