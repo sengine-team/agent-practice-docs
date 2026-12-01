@@ -142,6 +142,8 @@ imports only `core.version`.
 | New abstraction layers or wrappers around a framework | 0 | 0 | 0 | |
 | New lines, estimated | 900 | 700 | 0 | |
 
+Owner approved over-budget items: 2026-12-01: "approved new modules"
+
 The owner set the module budget by choosing subpackages plus file splits on 2026-12-01.
 New packages: `core`, `semantic`, `index`, `retrieval`, `memory`, `workflows`,
 `workflows/retire`, `workflows/promotion`, `interfaces`, `interfaces/cli`,
