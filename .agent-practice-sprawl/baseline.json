@@ -1033,6 +1033,41 @@
         "reason": "package split made retrieval import index/store/backend.py, which its may_import charter allows",
         "value": 1
       },
+      "retrieval-model-trials -> index-store : src/agent_practice_docs/index/store/vectors.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made retrieval-model-trials import index/store/vectors.py, which its may_import charter allows",
+        "value": 1
+      },
+      "retrieval-model-trials -> retrieval-trials : scripts/benchmarks/frozen_baseline.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made retrieval-model-trials import scripts/benchmarks/frozen_baseline.py, which its may_import charter allows",
+        "value": 1
+      },
+      "retrieval-model-trials -> retrieval-trials : scripts/benchmarks/retrieval_eval.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made retrieval-model-trials import scripts/benchmarks/retrieval_eval.py, which its may_import charter allows",
+        "value": 1
+      },
+      "retrieval-rerank-trials -> core : src/agent_practice_docs/core/type_defs.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made retrieval-rerank-trials import core/type_defs.py, which its may_import charter allows",
+        "value": 1
+      },
+      "retrieval-rerank-trials -> retrieval-model-trials : scripts/benchmarks/trial_endpoints.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made retrieval-rerank-trials import scripts/benchmarks/trial_endpoints.py, which its may_import charter allows",
+        "value": 1
+      },
+      "retrieval-rerank-trials -> retrieval-trials : scripts/benchmarks/frozen_baseline.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made retrieval-rerank-trials import scripts/benchmarks/frozen_baseline.py, which its may_import charter allows",
+        "value": 1
+      },
+      "retrieval-rerank-trials -> retrieval-trials : scripts/benchmarks/retrieval_eval.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made retrieval-rerank-trials import scripts/benchmarks/retrieval_eval.py, which its may_import charter allows",
+        "value": 1
+      },
       "retrieval-trials -> core : src/agent_practice_docs/core/config.py": {
         "accepted": "2026-12-01",
         "reason": "package split made retrieval-trials import core/config.py, which its may_import charter allows",
