@@ -48,8 +48,13 @@ still requires final source gates, a new immutable release and per-consumer acce
 1. Publish the base wheel from an Agent Practice Docs checkout at the tag.
 
    ```
-   ./install.sh --publish-wheel
+   ./install.sh client --skip-cli --host none --publish-wheel
    ```
+
+   Pass all three of `client`, `--skip-cli` and `--host none`. Without them, `install.sh`
+   also runs its default repo-mode install. That replaces `~/.local/bin/agent-practice-docs`
+   with a plain `uv tool` link and reinstalls the Claude and Codex plugins. On native
+   hosts, that link displaces the `docgraph-host` wrapper. This happened on 2026-12-01.
 
    By default it writes `/cache/shared-ai/agent-practice-docs-dist/agent_practice_docs-<version>-py3-none-any.whl`;
    `AGENT_PRACTICE_DOCS_WHEEL_DIR` selects another publication directory. The script keeps an existing
@@ -98,9 +103,17 @@ still requires final source gates, a new immutable release and per-consumer acce
 
 5. Update native hosts and daemon owners through their maintained installers. The container
    bootstrap does not cover them. On local-desktop,
-   `shared-devtools/services/agent-practice-docs-cpu/install-host-client.sh` prepares or activates the
+   `shared-devtools/services/docgraph-cpu/install-host-client.sh` prepares or activates the
    native host runtime, and the CPU service owns the shared model. These paths need their
    own package, wrapper, socket-mount, plugin and loaded-process checks.
+
+   The first line of `services/docgraph-cpu/environment.txt` pins the exact Agent Practice
+   Docs version, so change it for each release. The installer names the runtime after the
+   version and that file's hash. A rebuilt wheel with an unchanged version and constraints
+   lands in the live release directory, and `uv` keeps the installed copy. The installer
+   reads `DOCGRAPH_VERSION` and `DOCGRAPH_WHEEL_SHA256` from the environment before the
+   pins file. Its wheel directory is `DOCGRAPH_NATIVE_WHEEL_DIR`, which defaults to
+   `/mnt/tools/docgraph-cpu`.
 
    The legacy `shell/agent-practice-docs/host-update-agent-practice-docs.sh` still builds bridge mode and requires
    `agent-practice-docs-host-bridge`. Its native replacement remains unresolved. Do not treat a successful
