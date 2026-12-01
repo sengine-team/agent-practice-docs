@@ -1,17 +1,35 @@
+---
+Status: draft
+Owner: NW
+Created: 2026-12-01
+Last verified: 2026-12-01
+Kind: plan
+Level: I1
+Supersedes: N/A
+Promotes to: docs/architecture/agent-practice-docs-engine.md
+Disposition: Splits each oversized Sprawl charter into subpackages below 2,000 lines and every source file below 800 lines, without behavior change.
+---
+
 # Sprawl reduction and module size Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Every Sprawl charter except `tests` holds under 2,000 nonblank source lines, the
+## Goal
+
+Every Sprawl charter except `tests` holds under 2,000 nonblank source lines, the
 Sprawl `FAIL` findings are gone, and the docs give a new user a clear install, use and
 architecture picture.
 
-**Architecture:** Split each oversized charter along the seam where its files already stop
+## Architecture
+
+Split each oversized charter along the seam where its files already stop
 importing each other, as a subpackage with its own charter and import rules. Remove the
 second copy of the writing engine instead of chartering it. No behavior change: the CLI
 and MCP inventory, the layer test and `make ci` stay green after every task.
 
-**Tech Stack:** Python 3.13, uv, pytest, import-linter, Agent Practice Sprawl, PlantUML.
+## Tech Stack
+
+Python 3.13, uv, pytest, import-linter, Agent Practice Sprawl, PlantUML.
 
 **Spec:** the owner's request of 2026-12-01: "work and /loop to get sprawl down and modules
 below 2000. build documentation, diagrams, architetural pictures, and very clear install
