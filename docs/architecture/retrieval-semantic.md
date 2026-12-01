@@ -51,8 +51,9 @@ embedders, a torch-free backend) are surveyed in the
   manual's "Machine semantic settings" section is the user-facing reference.
 - **One socket per machine.** With `endpoint = "auto"`, the socket name hashes the user ID,
   device policy, model, revision, dimensions and protocol version. It does not include the
-  install identity, so every compatible install reaches one daemon.
-  `AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID` still pins the name. An explicit `unix://` endpoint is
+  install identity, so every compatible install reaches one daemon. Setting
+  `AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID` adds its token and replaces the device policy in the
+  hash with the fixed word `pinned`. An explicit `unix://` endpoint is
   always connect-only: the client never spawns there or removes files there, and `stop` and
   `kill` refuse it. The daemon resolves `unload_after` and its device policy once at startup
   and reports them in status as `model_idle_sec` and `device_policy`. `config show`
@@ -64,8 +65,7 @@ embedders, a torch-free backend) are surveyed in the
 - **Single shared embedding daemon.** `src/agent_practice_docs/embed_daemon.py` is the
   Unix-socket server, brokering one CPU or CUDA model per user/device/model so parallel
   agent-practice-docs processes share it instead of each loading their own.
-  `AGENT_PRACTICE_DOCS_SEMANTIC_MODE`
-  selects `auto | daemon | inproc | disabled`; forced daemon mode fails loudly through
+  `AGENT_PRACTICE_DOCS_SEMANTIC_MODE` selects `auto | daemon | inproc | disabled`; forced daemon mode fails loudly through
   indexing/search; idle TTL unloads the model. Status probes do not start or load
   a model. Explicit ensure/up operations can test readiness with an embedding.
   Startup is lock-guarded with stale-socket/metadata recovery. Default-mode

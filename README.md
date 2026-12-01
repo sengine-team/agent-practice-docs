@@ -47,7 +47,7 @@ and exits nonzero on a blocking finding.
 
 - [Start a documentation set](docs/user-manual.md#start-a-documentation-set) to initialize an existing Git repository and write its first runbook.
 - [User manual](docs/user-manual.md) for search, check baselines, configuration, and MCP setup.
-- [Machine semantic settings](docs/user-manual.md#machine-semantic-settings) to choose shared, in-process or lexical search with one settings file and check it with `config show`.
+- One settings file per machine decides how semantic search runs: see [Machine semantic settings](docs/user-manual.md#machine-semantic-settings) to choose shared, in-process or lexical search and check it with `config show`.
 - [Agent and contributor entry point](AGENTS.md) for project checks and documentation rules.
 - [Agent Practice Builds](https://github.com/sengine-team/agent-practice-builds/blob/main/docs/manual.md) explains how to include the documentation check in a project’s existing build recipes.
 - [Release notes and tags](https://github.com/sengine-team/agent-practice-docs/releases) for published versions.

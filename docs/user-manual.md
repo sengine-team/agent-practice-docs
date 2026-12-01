@@ -543,7 +543,7 @@ Order of precedence: variable, then file, then default.
 
 | File key | Variables that override it, in order | Notes |
 |---|---|---|
-| `mode` | `AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC=1`, then `AGENT_PRACTICE_DOCS_SEMANTIC_MODE` | `SEMANTIC_MODE=daemon` makes failures raise `SemanticDaemonError`. File `shared` degrades instead. `SEMANTIC_MODE=auto` maps to `shared`. |
+| `mode` | `AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC=1`, then `AGENT_PRACTICE_DOCS_SEMANTIC_MODE` | `SEMANTIC_MODE=daemon` makes failures raise `SemanticDaemonError`. File `shared` degrades instead. `SEMANTIC_MODE=auto` maps to `shared`, `SEMANTIC_MODE=inproc` to `inproc`, and `SEMANTIC_MODE=disabled` to `lexical`. |
 | `device` | `AGENT_PRACTICE_DOCS_EMBED_DEVICE` | |
 | `endpoint` | `AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR`, `AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID` | Either variable makes the client compute its socket name and ignore an explicit file endpoint. |
 | `start` | `AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY=1` | Maps to `never`. |
@@ -557,7 +557,8 @@ no variables, a client never falls back to loading the model in-process.
 Under `endpoint = "auto"`, the socket name hashes the user ID, device policy, model,
 revision, dimensions and protocol version. It does not include the install path or
 interpreter, so a native install, a `uvx` plugin and a repo `.venv` all reach the same
-daemon. `AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID` still adds its token when set.
+daemon. When `AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID` is set, its token is added and the
+device component of the hash is the fixed word `pinned` instead of the device policy.
 
 Upgrading changes the default socket name once. A daemon started under the old name is not
 found. A client with the `[semantic]` extra starts a new one, and the old daemon unloads
@@ -570,7 +571,7 @@ value came from: `environment`, `file` or `default`. It also prints the socket t
 would use, whether a daemon answers there, and any daemon on another socket in the same
 directory. It only reads. It starts no daemon and does not change socket permissions. Add
 `--json` for a machine-readable report. The `status` command also reports the file in
-effect as `settings_source`, and lists settings that a variable overrides.
+effect as `semantic_settings_source`, and lists settings that a variable overrides under `semantic_overrides`.
 
 ```text
 $ AGENT_PRACTICE_DOCS_EMBED_DEVICE=cuda agent-practice-docs config show
