@@ -7,21 +7,20 @@ import re
 import subprocess
 from collections.abc import Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, NoReturn
+from typing import Annotated, NoReturn
 
 import typer
 
 from agent_practice_docs.core.config import load_config
-from agent_practice_docs.core.issues import (
-    JsonObject,
-)
+from agent_practice_docs.core.issues import JsonObject
 from agent_practice_docs.index.gitdiff import base_resolves, touched_md
 from agent_practice_docs.interfaces.cli.common import (
     echo_json,
-    fail,
+    echo_lines,
     jsonable,
     resolve_repo,
 )
+from agent_practice_docs.interfaces.cli.errors import fail
 from agent_practice_docs.writing.check.inbound import (
     InboundUnavailableError,
     heading_slugs,
@@ -61,11 +60,15 @@ from agent_practice_docs.writing.standard import (
     compute_frozen_regions,
 )
 
-if TYPE_CHECKING:
-    pass
-
-
 writing_app = typer.Typer(help="Writing standard, freeze contract, and verification.")
+
+LinkSources = Annotated[
+    list[Path] | None,
+    typer.Option(
+        "--link-source",
+        help="A Markdown file in the repo whose links count, even if Git ignores it.",
+    ),
+]
 
 
 class WritingScope(str, enum.Enum):
@@ -149,7 +152,7 @@ def writing_standard(
     note = payload.get("note")
     if isinstance(note, str):
         lines.append(f"\nnote: {note}")
-    typer.echo("\n".join(lines))
+    echo_lines(*lines)
 
 
 def _writing_path(path: Path, label: str) -> Path:
@@ -212,11 +215,7 @@ def writing_check(
     format: CheckFormat = typer.Option(CheckFormat.text, "--format"),
     profile: Path | None = typer.Option(None, "--profile"),
     definition_source: list[Path] | None = typer.Option(None, "--definition-source"),
-    link_source: list[Path] | None = typer.Option(
-        None,
-        "--link-source",
-        help="A Markdown file in the repo whose links count, even if Git ignores it.",
-    ),
+    link_source: LinkSources = None,
     git_repo: Path | None = typer.Option(None, "--git-repo"),
     commit_url_template: str | None = typer.Option(None, "--commit-url-template"),
     compare_url_template: str | None = typer.Option(None, "--compare-url-template"),
@@ -289,11 +288,7 @@ def writing_prepare(
     ),
     profile: Path | None = typer.Option(None, "--profile"),
     definition_source: list[Path] | None = typer.Option(None, "--definition-source"),
-    link_source: list[Path] | None = typer.Option(
-        None,
-        "--link-source",
-        help="A Markdown file in the repo whose links count, even if Git ignores it.",
-    ),
+    link_source: LinkSources = None,
     git_repo: Path | None = typer.Option(None, "--git-repo"),
     commit_url_template: str | None = typer.Option(None, "--commit-url-template"),
     compare_url_template: str | None = typer.Option(None, "--compare-url-template"),
@@ -397,11 +392,7 @@ def writing_link_commits(
     commit_url_template: str = typer.Option(..., "--commit-url-template"),
     compare_url_template: str | None = typer.Option(None, "--compare-url-template"),
     repo: Path | None = typer.Option(None, "--repo"),
-    link_source: list[Path] | None = typer.Option(
-        None,
-        "--link-source",
-        help="A Markdown file in the repo whose links count, even if Git ignores it.",
-    ),
+    link_source: LinkSources = None,
 ) -> None:
     """Print FILE with verified Git links added. FILE itself is not changed."""
     file = _writing_path(file, "source file")
@@ -437,11 +428,7 @@ def writing_frozen_regions(
     file: str | None = typer.Argument(None),
     repo: Path = typer.Option(Path("."), "--repo"),
     json_output: bool = typer.Option(False, "--json"),
-    link_source: list[Path] | None = typer.Option(
-        None,
-        "--link-source",
-        help="A Markdown file in the repo whose links count, even if Git ignores it.",
-    ),
+    link_source: LinkSources = None,
 ) -> None:
     """Print the frozen regions of a doc, or the active contract shape.
 
