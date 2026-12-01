@@ -11,6 +11,7 @@ from typing import cast
 
 import pytest
 
+from agent_practice_docs import semantic_settings
 from agent_practice_docs.type_defs import JsonObject, JsonValue, is_json_object, is_json_value
 
 
@@ -48,10 +49,13 @@ def isolate_embed_daemon_env(
     """
     for name in [key for key in os.environ if key.startswith("AGENT_PRACTICE_DOCS_EMBED_")]:
         monkeypatch.delenv(name, raising=False)
-    # An empty settings file keeps tests from reading the developer's own machine settings.
-    empty_settings = tmp_path_factory.mktemp("settings") / "config.toml"
-    empty_settings.write_text("")
-    monkeypatch.setenv("AGENT_PRACTICE_DOCS_CONFIG", str(empty_settings))
+    # No settings file in effect: keeps tests from reading the developer's own machine settings
+    # and from taking the stay-up daemon default that applies whenever a file exists. Tests that
+    # need a file write one and set AGENT_PRACTICE_DOCS_CONFIG themselves.
+    empty_dir = tmp_path_factory.mktemp("settings")
+    monkeypatch.delenv("AGENT_PRACTICE_DOCS_CONFIG", raising=False)
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(empty_dir))
+    monkeypatch.setattr(semantic_settings, "SYSTEM_SETTINGS_PATH", empty_dir / "no-system.toml")
     yield
 
 

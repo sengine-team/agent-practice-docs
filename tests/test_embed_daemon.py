@@ -3590,14 +3590,12 @@ def test_kill_daemon_refuses_in_connect_only_mode(
     assert "owner-only" in str(result["reason"])
 
 
-def test_model_idle_sec_warns_on_unparseable_value(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+def test_model_idle_sec_ignores_unparseable_value(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """An unparseable MODEL_IDLE_SEC logs a warning and falls back to the default (not silent)."""
+    """The settings layer skips an unparseable MODEL_IDLE_SEC, so the default applies."""
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_MODEL_IDLE_SEC", "off")
-    with caplog.at_level("WARNING"):
-        assert embed_daemon._model_idle_sec() == 900.0
-    assert any("unparseable" in record.getMessage() for record in caplog.records)
+    assert embed_daemon._model_idle_sec() == 900.0
 
 
 def test_protocol_version_bumped_for_busy_reply_wire_change() -> None:
@@ -4338,7 +4336,7 @@ def test_base_install_does_not_spawn(tmp_path: Path, monkeypatch: pytest.MonkeyP
 def test_missing_daemon_message_names_user_file_when_no_file_in_effect(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.delenv("AGENT_PRACTICE_DOCS_CONFIG")
+    monkeypatch.delenv("AGENT_PRACTICE_DOCS_CONFIG", raising=False)
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", "1")
     target = tmp_path / "embed.sock"
@@ -4386,3 +4384,52 @@ def test_device_policy_and_disable_follow_settings(
     assert embed_daemon_files.read_semantic_error(tmp_path / "embed.sock") is None
     _write_settings(monkeypatch, tmp_path, '[semantic]\nmode = "shared"\n')
     assert embed_daemon_files.read_semantic_error(tmp_path / "embed.sock") == "boom"
+
+
+def test_daemon_reads_unload_after_from_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _write_settings(monkeypatch, tmp_path, '[semantic]\nunload_after = "90s"\n')
+
+    assert embed_daemon._model_idle_sec() == 90.0
+    assert embed_daemon._build_status_snapshot()["model_idle_sec"] == 90.0
+
+
+def test_idle_ttl_defaults_to_stay_up_with_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _write_settings(monkeypatch, tmp_path, '[semantic]\nunload_after = "90s"\n')
+
+    assert embed_daemon_files.idle_ttl_sec() == float("inf")
+
+
+def test_explicit_idle_ttl_still_exits(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _write_settings(monkeypatch, tmp_path, '[semantic]\nunload_after = "90s"\n')
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_IDLE_TTL_SEC", "120")
+
+    assert embed_daemon_files.idle_ttl_sec() == 120.0
+
+
+def test_idle_ttl_keeps_today_default_without_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("AGENT_PRACTICE_DOCS_CONFIG", raising=False)
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "no-config"))
+    monkeypatch.setattr(
+        "agent_practice_docs.semantic_settings.SYSTEM_SETTINGS_PATH", tmp_path / "no-system.toml"
+    )
+
+    assert embed_daemon_files.idle_ttl_sec() == embed_daemon_files.DEFAULT_IDLE_TTL_SEC
+
+
+def test_unload_after_mismatch_warns(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    _write_settings(monkeypatch, tmp_path, '[semantic]\nunload_after = "90s"\n')
+    status: embed_daemon_files.JsonObject = {"state": "ready", "model_idle_sec": 600.0}
+
+    with caplog.at_level("WARNING"):
+        embed_daemon_control._warn_on_policy_mismatch(status)
+
+    messages = [record.getMessage() for record in caplog.records]
+    assert any("600" in message and "90" in message for message in messages)

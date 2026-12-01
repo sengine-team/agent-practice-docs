@@ -21,6 +21,7 @@ from agent_practice_docs.embed_provider import (
     ModelIdentity,
     RerankingEmbeddingProvider,
 )
+from agent_practice_docs.semantic_settings import load_semantic_settings
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -161,6 +162,7 @@ def _build_status_snapshot(provider: EmbeddingProvider | None = None) -> JsonObj
         "model_revision": active_provider.model_revision() if resident else "unknown",
         "last_embed_age_sec": (time.monotonic() - last) if last is not None else None,
         "degraded_reason": _loader_degraded_reason if resident else None,
+        "model_idle_sec": _model_idle_sec(),
     }
     if resident:
         device = snapshot["device"]
@@ -337,28 +339,13 @@ def _model_ready_for_encode(
         _model_lock.release()
 
 
-_DEFAULT_MODEL_IDLE_SEC = 900.0
-
-
 def _model_idle_sec() -> float:
     """Idle budget (seconds) before the model is unloaded from the device.
 
-    Defaults to 900s (15 min) so an idle daemon frees VRAM without exiting; set
-    ``AGENT_PRACTICE_DOCS_EMBED_MODEL_IDLE_SEC=0`` to keep the model resident for the process lifetime.
+    Comes from the resolved semantic settings: ``AGENT_PRACTICE_DOCS_EMBED_MODEL_IDLE_SEC``, then
+    the settings file's ``unload_after``, then 900s. Zero keeps the model resident.
     """
-    raw = os.environ.get("AGENT_PRACTICE_DOCS_EMBED_MODEL_IDLE_SEC")
-    if raw is None:
-        return _DEFAULT_MODEL_IDLE_SEC
-    try:
-        return max(0.0, float(raw))
-    except ValueError:
-        logger.warning(
-            "embed daemon: unparseable AGENT_PRACTICE_DOCS_EMBED_MODEL_IDLE_SEC=%r — using default %.0fs "
-            "(set '0' to keep the model resident)",
-            raw,
-            _DEFAULT_MODEL_IDLE_SEC,
-        )
-        return _DEFAULT_MODEL_IDLE_SEC
+    return load_semantic_settings().unload_after_sec.value
 
 
 def _maybe_unload_idle_model(
@@ -699,15 +686,17 @@ def main() -> int:
     subparsers = parser.add_subparsers(dest="command", required=True)
     serve_parser = subparsers.add_parser("serve")
     serve_parser.add_argument("--socket", type=Path, required=True)
-    serve_parser.add_argument(
-        "--idle-ttl-sec", type=float, default=embed_daemon_files.DEFAULT_IDLE_TTL_SEC
-    )
+    serve_parser.add_argument("--idle-ttl-sec", type=float, default=None)
     serve_parser.add_argument("--nonce")
     args = parser.parse_args()
     if args.command == "serve":
         return serve(
             cast(Path, args.socket),
-            idle_ttl_sec=cast(float, args.idle_ttl_sec),
+            idle_ttl_sec=(
+                embed_daemon_files.idle_ttl_sec()
+                if args.idle_ttl_sec is None
+                else cast(float, args.idle_ttl_sec)
+            ),
             expected_nonce=cast(str | None, args.nonce),
         )
     return 2

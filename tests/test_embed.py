@@ -129,7 +129,7 @@ def test_semantic_search_configuration_defaults_to_hybrid_auto(
         "semantic_mode": "auto",
         "semantic_connect_only": False,
         "semantic_device_policy": "auto",
-        "semantic_settings_source": os.environ["AGENT_PRACTICE_DOCS_CONFIG"],
+        "semantic_settings_source": None,
         "semantic_overrides": [],
     }
 

@@ -318,6 +318,7 @@ def _warn_on_policy_mismatch(status: JsonObject) -> None:
     """
     if status.get("state") not in {"ready", "loading"}:
         return
+    _warn_on_unload_mismatch(status)
     daemon_policy = status.get("device_policy")
     requested = embed_daemon_files.device_policy()
     if isinstance(daemon_policy, str) and daemon_policy != requested:
@@ -326,6 +327,21 @@ def _warn_on_policy_mismatch(status: JsonObject) -> None:
             "using the shared daemon as-is (set AGENT_PRACTICE_DOCS_EMBED_DEVICE to match, or clear "
             "AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID to isolate)",
             daemon_policy,
+            requested,
+        )
+
+
+def _warn_on_unload_mismatch(status: JsonObject) -> None:
+    """Warn when the daemon unloads its model on a different budget than this client resolves."""
+    daemon_idle = status.get("model_idle_sec")
+    if isinstance(daemon_idle, bool) or not isinstance(daemon_idle, int | float):
+        return
+    requested = load_semantic_settings().unload_after_sec.value
+    if float(daemon_idle) != requested:
+        logger.warning(
+            "embed daemon unloads its model after %gs, but this client's unload_after resolves to "
+            "%gs; the running daemon keeps its own value until it restarts",
+            float(daemon_idle),
             requested,
         )
 
