@@ -82,19 +82,24 @@ layers, and the generated import-linter rules in `.agent-practice-sprawl/rules/`
 | `index` | `index/**` | `core`, `semantic` |
 | `retrieval` | `retrieval/**` | `core`, `semantic`, `index` |
 | `memory` | `memory/**` | `core`, `semantic`, `index`, `retrieval` |
-| `workflows` | `workflows/*.py` | `core`, `semantic`, `index`, `retrieval`, `memory` |
+| `workflows` | the flat `workflows/*.py` files, listed one by one | `core`, `semantic`, `index`, `retrieval` |
 | `workflows-retire` | `workflows/retire/**` | `core`, `semantic`, `index`, `retrieval`, `workflows` |
 | `workflows-promotion` | `workflows/promotion/**` | `core`, `semantic`, `index`, `retrieval`, `memory`, `workflows` |
 | `interfaces-cli` | `interfaces/cli/**` | every layer below, `writing` and `interfaces-mcp`, because the CLI hosts the `mcp` command |
 | `interfaces-mcp` | `interfaces/mcp/**` | every layer below and `writing` |
 | `writing` | `writing/**` | `core` |
 
-Each package's own `__init__.py` counts in its charter. The `unassigned` module lists only
-the root package, `interfaces/` and the two script packages' `__init__.py` files. The
-`scripts`, `retrieval-trials` and `runtime-trials` charters name the packages each one imports.
-The `workflows` charter also names `memory`, although its own files do not import it. The
-generated import-linter contract for `workflows` covers the whole package, so it includes
-`promotion/`, which reads the memory core.
+Each package's own `__init__.py` counts in its charter, except `workflows/__init__.py`. The
+`unassigned` module lists the root package, `interfaces/`, `workflows/` and the two script
+packages' `__init__.py` files. The `scripts`, `retrieval-trials` and `runtime-trials` charters
+name the packages each one imports.
+
+The `workflows` charter lists its flat files one by one and leaves out
+`workflows/__init__.py`, which counts in `unassigned`. Listed that way, the generated
+import-linter contract for `workflows` covers only those files, not `retire/` or
+`promotion/`, so `promotion/` can read the memory core while the flat workflows cannot.
+`tests/test_package_layers.py` enforces the same rule. A new flat workflows file must be added
+to the charter's `paths`.
 
 ## Retrieval & semantic stack
 

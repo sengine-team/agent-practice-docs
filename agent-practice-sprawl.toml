@@ -121,7 +121,7 @@ budget_lines = 2840
 reason = "Measured 2469 nonblank lines plus 15 percent."
 owns = "Read scoped agent memory: its configuration, identity, sources, state, store, retrieval and wake-up summary."
 capabilities = ["database", "network", "subprocess"]
-consumers = ["workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp"]
+consumers = ["workflows-promotion", "interfaces-cli", "interfaces-mcp"]
 may_import = ["core", "semantic", "index", "retrieval"]
 exceptions = []
 
@@ -149,20 +149,31 @@ exceptions = []
 
 [[module]]
 name = "workflows"
-paths = ["src/agent_practice_docs/workflows/*.py"]
-budget_lines = 3623
-reason = "Measured 3150 nonblank lines plus 15 percent."
+paths = [
+  "src/agent_practice_docs/workflows/abandonment.py",
+  "src/agent_practice_docs/workflows/checks.py",
+  "src/agent_practice_docs/workflows/cleanup.py",
+  "src/agent_practice_docs/workflows/handoff.py",
+  "src/agent_practice_docs/workflows/index_health.py",
+  "src/agent_practice_docs/workflows/migrate.py",
+  "src/agent_practice_docs/workflows/plan_identity.py",
+  "src/agent_practice_docs/workflows/refactor_refs.py",
+  "src/agent_practice_docs/workflows/scaffold.py",
+  "src/agent_practice_docs/workflows/scaffold_doc.py",
+]
+budget_lines = 3622
+reason = "Measured 3149 nonblank lines plus 15 percent."
 owns = "Run the document maintenance workflows: checks, cleanup, migration, handoffs, scaffolding, index health and refactor references."
 capabilities = ["subprocess"]
 consumers = ["workflows-retire", "workflows-promotion", "interfaces-cli", "interfaces-mcp"]
-may_import = ["core", "semantic", "index", "retrieval", "memory"]
+may_import = ["core", "semantic", "index", "retrieval"]
 exceptions = []
 
 [[module]]
 name = "interfaces-cli"
 paths = ["src/agent_practice_docs/interfaces/cli/**"]
 budget_lines = 2371
-reason = "Measured 2061 nonblank lines plus 15 percent."
+reason = "Measured 2062 nonblank lines plus 15 percent."
 owns = "Expose every capability as the agent-practice-docs command line."
 capabilities = ["subprocess"]
 consumers = []
@@ -194,13 +205,16 @@ exceptions = []
 [[module]]
 name = "unassigned"
 # Let import-linter scope each charter to its own modules within these packages. Each layer
-# counts its own __init__.py; only the root package, interfaces/ and the script packages stay
-# here. Files no charter claims (install.sh, shell scripts, marketplace scripts) also count here.
+# counts its own __init__.py, except workflows/: listing its flat files without __init__.py
+# keeps the workflows contract off the retire/ and promotion/ subpackages. The root package,
+# interfaces/ and the script packages stay here too. Files no charter claims (install.sh,
+# shell scripts, marketplace scripts) also count here.
 paths = [
   "scripts/__init__.py",
   "scripts/benchmarks/__init__.py",
   "src/agent_practice_docs/__init__.py",
   "src/agent_practice_docs/interfaces/__init__.py",
+  "src/agent_practice_docs/workflows/__init__.py",
 ]
 budget_lines = 638
 reason = "Set by sprawl init 2026-11-27: current size plus 15%. Owner to review."

@@ -41,6 +41,7 @@ LAYERS: dict[str, int] = {
 }
 CORE_VERSION = f"{PACKAGE}.core.version"
 PROMOTION = f"{PACKAGE}.workflows.promotion"
+MEMORY = f"{PACKAGE}.memory"
 CLI = f"{PACKAGE}.interfaces.cli"
 
 
@@ -120,6 +121,12 @@ def _layer_violations(source_dir: Path) -> list[str]:
                 and not _is_under(own_module, PROMOTION)
             ):
                 found.append(f"{where} (workflows outside promotion import promotion)")
+            if (
+                owner == "workflows"
+                and _is_under(imp.target, MEMORY)
+                and not _is_under(own_module, PROMOTION)
+            ):
+                found.append(f"{where} (workflows outside promotion import memory)")
             if _is_under(own_module, f"{PACKAGE}.interfaces.mcp") and _is_under(imp.target, CLI):
                 found.append(f"{where} (mcp imports cli)")
     return found
@@ -189,7 +196,12 @@ def test_layer_rules_flag_planted_violations(tmp_path: Path) -> None:
     )
     _write(tmp_path, "semantic/b.py", "from agent_practice_docs.core import a\n")
     _write(tmp_path, "workflows/c.py", "from .promotion import service\n")
-    _write(tmp_path, "workflows/promotion/service.py", "from agent_practice_docs.core import a\n")
+    _write(
+        tmp_path,
+        "workflows/promotion/service.py",
+        "from agent_practice_docs.core import a\nfrom agent_practice_docs.memory import store\n",
+    )
+    _write(tmp_path, "workflows/d.py", "import agent_practice_docs.memory.store\n")
     _write(tmp_path, "interfaces/mcp/m.py", "from agent_practice_docs.interfaces import cli\n")
     _write(
         tmp_path,
@@ -201,9 +213,13 @@ def test_layer_rules_flag_planted_violations(tmp_path: Path) -> None:
     _write(tmp_path, "memory.py", "")
     _write(tmp_path, "core/flat_user.py", "from agent_practice_docs import memory\n")
     layer = _layer_violations(tmp_path)
-    assert len(layer) == 3
+    assert len(layer) == 4
     assert any(v.startswith("core/a.py:2") for v in layer)
-    assert any("workflows outside promotion" in v for v in layer)
+    assert any("workflows outside promotion import promotion" in v for v in layer)
+    assert any(
+        v.startswith("workflows/d.py:1") and "workflows outside promotion import memory" in v
+        for v in layer
+    )
     assert any("mcp imports cli" in v for v in layer)
     assert len(_writing_violations(tmp_path)) == 1
 

@@ -872,7 +872,7 @@
       },
       "unassigned -> core : src/agent_practice_docs/core/version.py": {
         "accepted": "2026-12-01",
-        "reason": "package split made unassigned import core/version.py, which its may_import charter allows",
+        "reason": "root package __init__ re-exports __version__ from core.version",
         "value": 1
       },
       "workflows -> core : src/agent_practice_docs/core/config.py": {
