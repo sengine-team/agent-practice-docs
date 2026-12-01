@@ -16,16 +16,16 @@ from agent_practice_docs.core.config import Config
 from agent_practice_docs.core.type_defs import JsonObject, is_list, is_object
 from agent_practice_docs.interfaces.cli import app
 from agent_practice_docs.interfaces.cli import writing_commands as cli_module
-from agent_practice_docs.writing.check import draft_scope
-from agent_practice_docs.writing.inbound import linked_headings
-from agent_practice_docs.writing.session import session_digest
+from agent_practice_docs.writing.check.inbound import linked_headings
+from agent_practice_docs.writing.check.report import draft_scope
+from agent_practice_docs.writing.edit.session import session_digest
 from tests.conftest import json_object
 from tests.conftest import make_git_repo as _make_git_repo
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from agent_practice_docs.writing.scope import ProseScope, ScopeContract
+    from agent_practice_docs.writing.scan.scope import ProseScope, ScopeContract
 
 runner = CliRunner()
 

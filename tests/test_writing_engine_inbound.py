@@ -10,8 +10,8 @@ import pytest
 
 from agent_practice_docs.core.config import Config
 from agent_practice_docs.core.type_defs import is_list, is_object
-from agent_practice_docs.writing.check import draft_scope, read_json
-from agent_practice_docs.writing.inbound import (
+from agent_practice_docs.writing.check.contract import read_json
+from agent_practice_docs.writing.check.inbound import (
     InboundLinks,
     InboundUnavailableError,
     LinkedHeading,
@@ -19,12 +19,13 @@ from agent_practice_docs.writing.inbound import (
     inbound_fragments,
     linked_headings,
 )
+from agent_practice_docs.writing.check.report import draft_scope
 from tests.writing_engine_support import prepare_session, verify_session
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from agent_practice_docs.writing.session import Session
+    from agent_practice_docs.writing.edit.session import Session
 
 GIT_ENV = {
     "GIT_CONFIG_GLOBAL": "/dev/null",

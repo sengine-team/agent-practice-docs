@@ -6,8 +6,8 @@ import json
 from typing import TYPE_CHECKING
 
 from agent_practice_docs.core.type_defs import is_list, is_object, records
-from agent_practice_docs.writing.definitions import REFERENCE_RULES
-from agent_practice_docs.writing.git_links import MISSING_GUIDANCE
+from agent_practice_docs.writing.scan.definitions import REFERENCE_RULES
+from agent_practice_docs.writing.scan.git_links import MISSING_GUIDANCE
 
 if TYPE_CHECKING:
     from pathlib import Path

@@ -28,9 +28,18 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from agent_practice_docs.core.config import Config
-    from agent_practice_docs.writing.inbound import LinkedHeading
 
 _DATA_PACKAGE = "agent_practice_docs.writing.data"
+
+
+@dataclass(frozen=True)
+class LinkedHeading:
+    """A heading that at least one link names by fragment."""
+
+    slug: str
+    line: int
+    linked_from: tuple[str, ...]
+
 
 _VERSION_ROW = re.compile(r"^standard_version\s*:\s*(?P<val>\d+)\s*$")
 

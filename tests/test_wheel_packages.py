@@ -20,7 +20,15 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 ROOT = SOURCE_DIR.parents[1]
-NESTED_SUBPACKAGES = ("workflows/retire", "workflows/promotion", "interfaces/cli", "interfaces/mcp")
+NESTED_SUBPACKAGES = (
+    "workflows/retire",
+    "workflows/promotion",
+    "interfaces/cli",
+    "interfaces/mcp",
+    "writing/scan",
+    "writing/check",
+    "writing/edit",
+)
 SIDE_PACKAGES = ("writing",)
 _NETWORK_MARKERS = (
     "no solution found",

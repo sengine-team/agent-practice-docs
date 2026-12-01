@@ -143,6 +143,67 @@ def _writing_violations(source_dir: Path) -> list[str]:
     return found
 
 
+# Inside writing, a part may import its own rank and lower ranks. The root modules, such as
+# standard, rank with scan. scan imports nothing else of the package except core.type_defs,
+# because scripts/sync_writing_fallback.py copies it into the standalone writing-docs plugin.
+WRITING = f"{PACKAGE}.writing"
+WRITING_RANKS: dict[str, int] = {"root": 1, "scan": 1, "check": 2, "edit": 3}
+PORTABLE_CORE = f"{PACKAGE}.core.type_defs"
+
+
+def _writing_part(target: str) -> str | None:
+    """Return the part of writing a dotted target lives in, or None outside writing."""
+    if not _is_under(target, WRITING):
+        return None
+    parts = target.split(".")
+    return parts[2] if len(parts) > 3 and parts[2] in WRITING_RANKS else "root"
+
+
+def _writing_seam_violations(source_dir: Path) -> list[str]:
+    found: list[str] = []
+    for path in sorted((source_dir / "writing").rglob("*.py")):
+        own = _writing_part(".".join(_module_parts(source_dir, path)))
+        if own is None:
+            continue
+        for imp in _imports(source_dir, path):
+            where = f"{path.relative_to(source_dir)}:{imp.lineno} imports {imp.target}"
+            target = _writing_part(imp.target)
+            if target is not None and WRITING_RANKS[target] > WRITING_RANKS[own]:
+                found.append(f"{where} (writing.{own} imports writing.{target})")
+            portable = target == "scan" or _is_under(imp.target, PORTABLE_CORE)
+            if own == "scan" and imp.target.startswith(f"{PACKAGE}.") and not portable:
+                found.append(f"{where} (writing.scan must stay portable)")
+    return found
+
+
+def test_writing_parts_import_downward() -> None:
+    assert _writing_seam_violations(SOURCE_DIR) == []
+
+
+def test_writing_seam_rules_flag_planted_violations(tmp_path: Path) -> None:
+    _write(tmp_path, "__init__.py", "")
+    _write(tmp_path, "writing/standard.py", "")
+    for part in WRITING_RANKS.keys() - {"root"}:
+        (tmp_path / "writing" / part).mkdir()
+        (tmp_path / "writing" / part / "__init__.py").touch()
+    (tmp_path / "writing" / "scan" / "rules.py").write_text(
+        "from agent_practice_docs.writing.check import report\n"
+        "from agent_practice_docs.writing import standard\n"
+        "from agent_practice_docs.core.type_defs import is_object\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "writing" / "check" / "report.py").write_text(
+        "from agent_practice_docs.writing.edit import session\n"
+        "from agent_practice_docs.writing.scan import rules\n",
+        encoding="utf-8",
+    )
+    found = _writing_seam_violations(tmp_path)
+    assert len(found) == 4
+    assert sum("must stay portable" in v for v in found) == 2
+    assert any("writing.scan imports writing.check" in v for v in found)
+    assert any("writing.check imports writing.edit" in v for v in found)
+
+
 def test_layers_import_downward() -> None:
     assert _layer_violations(SOURCE_DIR) == []
 

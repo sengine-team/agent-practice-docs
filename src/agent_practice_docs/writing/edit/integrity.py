@@ -9,7 +9,7 @@ from hashlib import sha256
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from agent_practice_docs.writing.scope import ProseScope
+    from agent_practice_docs.writing.scan.scope import ProseScope
 
 _LITERAL = re.compile(
     r"(?<![\w.])[+-]?\d+(?:[.,]\d+)*(?:[ \t]*(?:%|[µμ]s|ms|s|min|h|Hz|kHz|MHz|GB|MB|GiB|MiB|kg|km|m)\b|%)?"

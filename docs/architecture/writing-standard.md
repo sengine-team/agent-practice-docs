@@ -98,7 +98,7 @@ unreachable and graph-free by design. That is no longer true. The engine does
 not use the index. It reads the working tree on each call, so a stale index
 cannot leave a linked heading unfrozen. `compute_frozen_regions` itself stays
 pure: its caller passes `linked_headings`, a sequence of entries from
-`agent_practice_docs.writing.inbound`. Each region carries `linked_from`, the files whose
+`agent_practice_docs.writing.check.inbound`. Each region carries `linked_from`, the files whose
 links name the heading. A heading that is both required and linked gets one
 `required_heading` region that carries `linked_from`. A linked heading inside the
 frontmatter or the Agent Index gets no region of its own, since regions may not
@@ -307,7 +307,7 @@ exit 2, since a linked heading could otherwise go unfrozen.
 Markdown file, or to a file that Git lists as untracked but not ignored. It
 offers a link only to a tracked target, because an untracked file may never be
 committed and the link could break. The rule lives in one setting,
-`OFFER_LINKS_TO_UNTRACKED` in `src/agent_practice_docs/writing/resolve.py`. It is `False`.
+`OFFER_LINKS_TO_UNTRACKED` in `src/agent_practice_docs/writing/check/resolve.py`. It is `False`.
 Set it to `True` to offer links to untracked files too. In filesystem mode every
 file counts as tracked.
 
@@ -396,8 +396,9 @@ See the [writing-docs install instructions](../user-manual.md#install-writing-do
 ## Evidence
 
 - Code: `src/agent_practice_docs/writing/standard.py`, `src/agent_practice_docs/writing/data/*.md`,
-  the engine modules `check.py`, `inbound.py`, `resolve.py`, `session.py` and
-  `payload.py` beside them,
+  the engine subpackages `writing/scan/` (scope and rules), `writing/check/`
+  (`report.py`, `inbound.py`, `resolve.py` and `payload.py`) and `writing/edit/`
+  (`session.py`),
   `src/agent_practice_docs/core/parse.py` (`agent_index_span`, `metadata_span`),
   `src/agent_practice_docs/interfaces/cli/` (the `writing` group), `src/agent_practice_docs/interfaces/mcp/` (the
   `agent_practice_docs_writing_*` tools, resources, and prompt).
@@ -414,7 +415,7 @@ See the [writing-docs install instructions](../user-manual.md#install-writing-do
 
 ### Writing payload verification on 2026-10-16
 
-Shared payload code lives in `src/agent_practice_docs/writing/payload.py`. Regression
+Shared payload code lives in `src/agent_practice_docs/writing/check/payload.py`. Regression
 coverage in `tests/test_cli_writing.py` and `tests/test_server_writing.py`
 compares the registered tools with the CLI. It preserves off-repo communication,
 the doc addendum and deliberate CLI external-file access while checking

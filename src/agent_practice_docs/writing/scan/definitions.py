@@ -8,15 +8,15 @@ from dataclasses import dataclass
 from hashlib import sha256
 from typing import TYPE_CHECKING, Literal
 
-from agent_practice_docs.writing.rules import is_opaque_reference, sentence_spans
-from agent_practice_docs.writing.scope import Source, markdown, markdown_source
+from agent_practice_docs.writing.scan.rules import is_opaque_reference, sentence_spans
+from agent_practice_docs.writing.scan.scope import Source, markdown, markdown_source
 
 if TYPE_CHECKING:
     from pathlib import Path
 
     from markdown_it.token import Token
 
-    from agent_practice_docs.writing.rules import Finding
+    from agent_practice_docs.writing.scan.rules import Finding
 
 REFERENCE_RULES = frozenset({"bare-plan-id", "unexplained-reference"})
 _ID_COLUMN = frozenset({"id", "reference", "identifier"})

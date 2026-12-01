@@ -1,111 +1,16 @@
-"""Frozen fallback prose scan, used when agent-practice-docs's writing engine is absent."""
+"""Fallback prose scan, used when agent-practice-docs's writing engine is absent.
+
+The scan modules beside it are copies of the package's, written by
+``scripts/sync_writing_fallback.py``. Edit the package source, not the copies.
+"""
 
 from __future__ import annotations
 
 import argparse
 import json
-import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from prose_definitions import ReferenceGroup
-    from prose_git import GitReference
-    from prose_rules import ScanReport
-
-
-def _scan_text(
-    result: ScanReport,
-    groups: tuple[ReferenceGroup, ...],
-    source: Path,
-    git_references: tuple[GitReference, ...],
-    *,
-    markdown_output: bool,
-) -> str:
-    from prose_definitions import REFERENCE_RULES
-    from prose_git import MISSING_GUIDANCE
-
-    metrics = result.metrics
-    lines = [
-        f"{metrics.paragraphs} paragraphs, {metrics.sentences} sentences, {metrics.words} words."
-        f" Mean {metrics.words_per_sentence_mean:g} words per sentence. Coverage: {result.coverage}."
-    ]
-    lines.extend(f"Coverage: {issue}" for issue in result.issues)
-    if markdown_output:
-        lines.append("")
-    for finding in result.findings:
-        if finding.rule_id in REFERENCE_RULES:
-            continue
-        location = (
-            _source_link(source, finding.line, f"line {finding.line}:{finding.column}")
-            if markdown_output
-            else f"{finding.line}:{finding.column}"
-        )
-        body = f"{finding.rule_id}: {finding.message} {finding.evidence}"
-        lines.append(
-            f"- {location} {_markdown_text(body)}" if markdown_output else f"{location} {body}"
-        )
-    for group in groups:
-        if markdown_output:
-            reference = f"**{_markdown_text(group.reference)}**"
-            locations = ", ".join(
-                _source_link(source, o.line, f"line {o.line}:{o.column}") for o in group.occurrences
-            )
-            names = ", ".join(
-                _source_link(Path(d.path), d.line, d.label) for d in group.definitions
-            )
-        else:
-            reference = group.reference
-            locations = ", ".join(f"{o.line}:{o.column}" for o in group.occurrences)
-            names = ", ".join(f"{d.label} ({d.path}:{d.line})" for d in group.definitions)
-        status = {
-            "defined": f"Source label: {names}.",
-            "conflicting": f"Check conflicting definitions: {names}.",
-            "unresolved": "Ask the author what this reference identifies or why it matters.",
-        }[group.status]
-        bullet = "- " if markdown_output else ""
-        lines.append(f"{bullet}{reference} at {locations}. {status}")
-    for ref in git_references:
-        label = f"line {ref.line}:{ref.column}"
-        outcomes = ", ".join(f"{commit.input} {commit.status}" for commit in ref.commits)
-        guidance = ""
-        if any(commit.status == "missing" for commit in ref.commits):
-            guidance = f" {MISSING_GUIDANCE}"
-        elif ref.replacement is not None:
-            guidance = " Link available in the draft preview."
-        elif ref.role is None and all(commit.status == "resolved" for commit in ref.commits):
-            guidance = " Name the role this revision serves."
-        body = f"Git reference {ref.reference}: {outcomes}.{guidance}"
-        lines.append(
-            f"- {_source_link(source, ref.line, label)} {_markdown_text(body)}"
-            if markdown_output
-            else f"{label} {body}"
-        )
-    return "\n".join(lines)
-
-
-def _markdown_text(value: str) -> str:
-    return re.sub(r"([\\`*_{}\[\]<>#])", r"\\\1", " ".join(value.split()))
-
-
-def _source_link(path: Path, line: int, label: str) -> str:
-    target = str(path).translate(
-        str.maketrans(
-            {
-                "%": "%25",
-                "#": "%23",
-                "?": "%3F",
-                "<": "%3C",
-                ">": "%3E",
-                "\n": "%0A",
-                "\r": "%0D",
-                "\\": "%5C",
-            }
-        )
-    )
-    return f"[{_markdown_text(label)}](<{target}:{line}>)"
 
 
 def _draft_arguments(parser: argparse.ArgumentParser) -> None:
@@ -163,6 +68,7 @@ def main() -> int:
     args = _parser().parse_args()
     try:
         from prose_git import GitLinks
+        from prose_render import scan_text
         from prose_report import scan_document
 
         file: Path = args.file
@@ -185,11 +91,10 @@ def main() -> int:
         print(
             json.dumps(result.data, ensure_ascii=False)
             if args.format == "json"
-            else _scan_text(
-                result.evidence,
-                result.groups,
+            else scan_text(
+                result,
                 file.resolve(),
-                result.git_references,
+                (result.evidence.coverage, result.evidence.issues),
                 markdown_output=args.format == "markdown",
             )
         )

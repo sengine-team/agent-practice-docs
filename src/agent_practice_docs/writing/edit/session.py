@@ -14,39 +14,34 @@ from typing import TYPE_CHECKING, Literal
 
 from agent_practice_docs.core.type_defs import is_integer, is_list, is_object
 from agent_practice_docs.core.version import __version__
-from agent_practice_docs.writing.brief import decoded_json, render_brief
-from agent_practice_docs.writing.check import (
-    CheckOptions,
-    contract_from_data,
-    read_json,
-    repo_config,
-    scan_document,
-)
-from agent_practice_docs.writing.inbound import heading_slugs, linked_headings
-from agent_practice_docs.writing.integrity import compare
-from agent_practice_docs.writing.links import (
+from agent_practice_docs.writing.check.contract import contract_from_data, read_json
+from agent_practice_docs.writing.check.inbound import heading_slugs, linked_headings
+from agent_practice_docs.writing.check.report import CheckOptions, repo_config, scan_document
+from agent_practice_docs.writing.edit.brief import decoded_json, render_brief
+from agent_practice_docs.writing.edit.integrity import compare
+from agent_practice_docs.writing.edit.links import (
     EditableProse,
     LinkCheck,
     check_links,
     offered_from_manifest,
     offered_links,
 )
-from agent_practice_docs.writing.scope import extract_scope
-from agent_practice_docs.writing.standard import compute_frozen_regions
-from agent_practice_docs.writing.transfer import (
+from agent_practice_docs.writing.edit.transfer import (
     TransferReadBackError,
     TransferRefusedError,
     TransferSyncError,
     transfer,
 )
+from agent_practice_docs.writing.scan.scope import extract_scope
+from agent_practice_docs.writing.standard import compute_frozen_regions
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
     from agent_practice_docs.core.config import Config
-    from agent_practice_docs.writing.inbound import InboundLinks
-    from agent_practice_docs.writing.integrity import IntegrityReport
-    from agent_practice_docs.writing.links import OfferedLink
+    from agent_practice_docs.writing.check.inbound import InboundLinks
+    from agent_practice_docs.writing.edit.integrity import IntegrityReport
+    from agent_practice_docs.writing.edit.links import OfferedLink
     from agent_practice_docs.writing.standard import FrozenRegion
 
 
