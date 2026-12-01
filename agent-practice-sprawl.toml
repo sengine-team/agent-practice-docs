@@ -48,7 +48,7 @@ reason = "Capped at the 4000-line module ceiling instead of measured 3479 nonbla
 owns = "Run retrieval experiments and write reproducible ranking and evaluation evidence."
 capabilities = ["database", "network", "llm", "subprocess"]
 consumers = []
-may_import = ["core", "semantic", "index", "retrieval"]
+may_import = ["core", "semantic", "index", "retrieval", "semantic-embedding", "semantic-daemon-client"]
 public = []
 external = ["torch", "transformers"]
 exceptions = []
@@ -64,7 +64,7 @@ reason = "Measured 765 nonblank lines plus 15 percent."
 owns = "Measure embedding runtime and supervise the benchmark child process lifetime."
 capabilities = ["network", "subprocess"]
 consumers = []
-may_import = ["semantic"]
+may_import = ["semantic", "semantic-embedding"]
 public = []
 external = []
 exceptions = []
@@ -136,7 +136,7 @@ reason = "Measured 2562 nonblank lines plus 15 percent."
 owns = "Build and keep the document graph index: indexing, chunks, vectors, hybrid ranking, database health and lifecycle state."
 capabilities = ["database", "network", "subprocess"]
 consumers = ["retrieval-trials", "retrieval", "memory", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp"]
-may_import = ["core", "semantic"]
+may_import = ["core", "semantic", "semantic-embedding"]
 exceptions = []
 
 [[module]]
@@ -158,7 +158,7 @@ reason = "Measured 2469 nonblank lines plus 15 percent."
 owns = "Read scoped agent memory: its configuration, identity, sources, state, store, retrieval and wake-up summary."
 capabilities = ["database", "network", "subprocess"]
 consumers = ["workflows-promotion", "interfaces-cli", "interfaces-mcp"]
-may_import = ["core", "semantic", "index", "retrieval"]
+may_import = ["core", "semantic", "index", "retrieval", "semantic-embedding"]
 exceptions = []
 
 [[module]]
@@ -213,7 +213,7 @@ reason = "Measured 2062 nonblank lines plus 15 percent."
 owns = "Expose every capability as the agent-practice-docs command line."
 capabilities = ["subprocess"]
 consumers = []
-may_import = ["core", "semantic", "index", "retrieval", "memory", "workflows", "workflows-retire", "workflows-promotion", "writing", "interfaces-mcp"]
+may_import = ["core", "semantic", "index", "retrieval", "memory", "workflows", "workflows-retire", "workflows-promotion", "writing", "interfaces-mcp", "semantic-embedding", "semantic-daemon-client"]
 exceptions = []
 
 [[module]]
@@ -224,7 +224,7 @@ reason = "Measured 1728 nonblank lines plus 15 percent."
 owns = "Expose every capability as MCP tools, resources and prompts."
 capabilities = ["subprocess"]
 consumers = ["interfaces-cli"]
-may_import = ["core", "semantic", "index", "retrieval", "memory", "workflows", "workflows-retire", "workflows-promotion", "writing"]
+may_import = ["core", "semantic", "index", "retrieval", "memory", "workflows", "workflows-retire", "workflows-promotion", "writing", "semantic-embedding", "semantic-daemon-client"]
 exceptions = []
 
 [[module]]
