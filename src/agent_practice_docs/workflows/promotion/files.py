@@ -26,6 +26,8 @@ from agent_practice_docs.workflows.promotion.values import string_key_mapping
 if TYPE_CHECKING:
     from collections.abc import Generator, Mapping
 
+_DIRECTORY_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+
 
 def safe_existing_file(repo: Path, relative: str, label: str) -> Path:
     candidate = safe_destination(repo, relative)
@@ -70,10 +72,7 @@ def safe_destination(repo: Path, relative: str) -> Path:
         raise MemoryPromotionError("promotion path must be a safe repository-relative path")
     root = repo.absolute()
     result = root / candidate
-    try:
-        parent_descriptor = _open_directory_chain(result.parent, "promotion path")
-    except MemoryPromotionError:
-        raise
+    parent_descriptor = _open_directory_chain(result.parent, "promotion path")
     try:
         final = os.stat(result.name, dir_fd=parent_descriptor, follow_symlinks=False)
     except FileNotFoundError:
@@ -134,7 +133,7 @@ def _open_directory_chain(path: Path, label: str) -> int:
     """Open each absolute ancestor through a no-follow directory descriptor."""
     absolute = path.absolute()
     try:
-        descriptor = os.open(absolute.anchor, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        descriptor = os.open(absolute.anchor, _DIRECTORY_FLAGS)
     except OSError as exc:
         raise MemoryPromotionError(f"{label} root cannot be opened safely") from exc
     try:
@@ -142,7 +141,7 @@ def _open_directory_chain(path: Path, label: str) -> int:
             try:
                 next_descriptor = os.open(
                     part,
-                    os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+                    _DIRECTORY_FLAGS,
                     dir_fd=descriptor,
                 )
             except OSError as exc:
@@ -179,21 +178,23 @@ def read_regular_file(path: Path, label: str) -> bytes:
             or opened.st_ino != before.st_ino
         ):
             raise MemoryPromotionError(f"{label} changed while it was opened")
-        chunks: list[bytes] = []
-        while True:
-            chunk = os.read(descriptor, 1 << 20)
-            if not chunk:
-                break
-            chunks.append(chunk)
+        content = _read_all(descriptor)
         after = os.stat(path.name, dir_fd=parent_descriptor, follow_symlinks=False)
         if after.st_dev != before.st_dev or after.st_ino != before.st_ino:
             raise MemoryPromotionError(f"{label} changed while it was read")
-        return b"".join(chunks)
+        return content
     except OSError as exc:
         raise MemoryPromotionError(f"{label} cannot be read safely") from exc
     finally:
         os.close(descriptor)
         os.close(parent_descriptor)
+
+
+def _read_all(descriptor: int) -> bytes:
+    chunks: list[bytes] = []
+    while chunk := os.read(descriptor, 1 << 20):
+        chunks.append(chunk)
+    return b"".join(chunks)
 
 
 def read_regular_text_with_hash(path: Path, label: str) -> tuple[str, str]:
@@ -224,7 +225,7 @@ def link_stage(stage: Path, destination: Path) -> None:
 def ensure_operation_directory(path: Path) -> None:
     """Create or validate one private directory through no-follow descriptors."""
     absolute = path.absolute()
-    descriptor = os.open(absolute.anchor, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    descriptor = os.open(absolute.anchor, _DIRECTORY_FLAGS)
     try:
         for position, part in enumerate(absolute.parts[1:], start=1):
             final = position == len(absolute.parts) - 1
@@ -232,7 +233,7 @@ def ensure_operation_directory(path: Path) -> None:
             try:
                 next_descriptor = os.open(
                     part,
-                    os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+                    _DIRECTORY_FLAGS,
                     dir_fd=descriptor,
                 )
             except FileNotFoundError:
@@ -241,7 +242,7 @@ def ensure_operation_directory(path: Path) -> None:
                     created = True
                     next_descriptor = os.open(
                         part,
-                        os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+                        _DIRECTORY_FLAGS,
                         dir_fd=descriptor,
                     )
                 except OSError as exc:
@@ -366,16 +367,11 @@ def read_json_object(path: Path, label: str) -> Mapping[str, object]:
         opened = os.fstat(descriptor)
         if opened.st_dev != before.st_dev or opened.st_ino != before.st_ino:
             raise MemoryPromotionRecoveryRequiredError(f"{label} changed while it was opened")
-        chunks: list[bytes] = []
-        while True:
-            chunk = os.read(descriptor, 1 << 20)
-            if not chunk:
-                break
-            chunks.append(chunk)
+        content = _read_all(descriptor)
         after = os.stat(path.name, dir_fd=parent_descriptor, follow_symlinks=False)
         if after.st_dev != before.st_dev or after.st_ino != before.st_ino:
             raise MemoryPromotionRecoveryRequiredError(f"{label} changed while it was read")
-        decoded: object = json.loads(b"".join(chunks).decode("utf-8"))
+        decoded: object = json.loads(content.decode("utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise MemoryPromotionRecoveryRequiredError(f"cannot read {label}") from exc
     finally:
@@ -430,27 +426,14 @@ def _open_worktree_agent_practice_docs_directory(repo: Path) -> int:
     repository = _open_directory_chain(repo, "promotion repository")
     try:
         try:
-            return os.open(
-                ".agent-practice-docs",
-                os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
-                dir_fd=repository,
-            )
+            return os.open(".agent-practice-docs", _DIRECTORY_FLAGS, dir_fd=repository)
         except FileNotFoundError:
-            try:
-                os.mkdir(".agent-practice-docs", 0o755, dir_fd=repository)
-                return os.open(
-                    ".agent-practice-docs",
-                    os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
-                    dir_fd=repository,
-                )
-            except OSError as exc:
-                raise MemoryPromotionRecoveryRequiredError(
-                    "promotion worktree control directory is unsafe"
-                ) from exc
-        except OSError as exc:
-            raise MemoryPromotionRecoveryRequiredError(
-                "promotion worktree control directory is unsafe"
-            ) from exc
+            os.mkdir(".agent-practice-docs", 0o755, dir_fd=repository)
+            return os.open(".agent-practice-docs", _DIRECTORY_FLAGS, dir_fd=repository)
+    except OSError as exc:
+        raise MemoryPromotionRecoveryRequiredError(
+            "promotion worktree control directory is unsafe"
+        ) from exc
     finally:
         os.close(repository)
 

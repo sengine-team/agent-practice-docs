@@ -4,12 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import json
-from typing import TYPE_CHECKING, TypeGuard
+from typing import TypeGuard
 
 from agent_practice_docs.core.type_defs import is_json_object
-
-if TYPE_CHECKING:
-    pass
 
 
 def string_key_mapping(value: object, label: str) -> dict[str, object] | None:

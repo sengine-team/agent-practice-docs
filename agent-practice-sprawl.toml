@@ -139,8 +139,8 @@ exceptions = []
 [[module]]
 name = "workflows-promotion"
 paths = ["src/agent_practice_docs/workflows/promotion/**"]
-budget_lines = 2641
-reason = "Measured 2296 nonblank lines plus 15 percent."
+budget_lines = 2293
+reason = "Measured 1994 nonblank lines plus 15 percent, after removing duplicated copy, parsing and validation code."
 owns = "Plan, validate and apply memory promotion into repository documents."
 capabilities = []
 consumers = ["interfaces-cli", "interfaces-mcp"]
@@ -152,8 +152,8 @@ name = "workflows"
 # The document workflows in workflows/documents/. The charter keeps the name `workflows` so the
 # charters that already import it keep their rules; workflows-maintenance builds on it.
 paths = ["src/agent_practice_docs/workflows/documents/**"]
-budget_lines = 1838
-reason = "Measured 1598 nonblank lines plus 15 percent."
+budget_lines = 1839
+reason = "Measured 1599 nonblank lines plus 15 percent."
 owns = "Check, scaffold, migrate and hand off governed documents, and scan their Markdown references."
 capabilities = []
 consumers = ["workflows-maintenance", "workflows-retire", "workflows-promotion", "interfaces-cli", "interfaces-mcp"]

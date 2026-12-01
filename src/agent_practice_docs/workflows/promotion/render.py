@@ -5,14 +5,10 @@ from __future__ import annotations
 import posixpath
 from datetime import date
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 from agent_practice_docs.workflows.promotion.models import PromotionRequest
 from agent_practice_docs.workflows.promotion.values import hash_text
 from agent_practice_docs.workflows.documents.scaffold_doc import render as render_scaffold
-
-if TYPE_CHECKING:
-    pass
 
 
 _CANONICAL_RELATES_PLACEHOLDER = "- **Relates to:** [<governed doc>](<relative/path.md>)"
@@ -39,46 +35,31 @@ def render_promotion_output(
 def _render_document(
     request: PromotionRequest, rendered_path: Path, scaffold: str, source_text: str
 ) -> str:
-    if all(claim.evidence_paths for claim in request.claims):
-        claim_lines = "\n".join(f"- **{claim.claim_id}:** {claim.text}" for claim in request.claims)
-        evidence_section = "\n".join(
-            f"- `{path}`" for claim in request.claims for path in claim.evidence_paths
+    claim_lines = "\n".join(
+        f"- **{claim.claim_id}:** {claim.text}"
+        + ("" if claim.evidence_paths else " _(unverified: no repository evidence was supplied)_")
+        for claim in request.claims
+    )
+    evidence_section = "\n".join(
+        "\n".join(f"- `{path}`" for path in claim.evidence_paths)
+        if claim.evidence_paths
+        else (
+            f"- **{claim.claim_id}:** No repository evidence was supplied; "
+            "this claim remains unverified."
         )
+        for claim in request.claims
+    )
+    provenance_statement = (
+        "Its source is unverified recall; treat only the cited repository evidence as support "
+        "for the claims below."
+    )
+    evidenced = [bool(claim.evidence_paths) for claim in request.claims]
+    if not all(evidenced) and any(evidenced):
+        provenance_statement += " Claims marked unverified have no cited repository evidence."
+    elif not all(evidenced):
         provenance_statement = (
-            "Its source is unverified recall; treat only the cited repository evidence as support "
-            "for the claims below."
+            "No repository evidence was supplied, so every promotion claim remains unverified."
         )
-    else:
-        claim_lines = "\n".join(
-            f"- **{claim.claim_id}:** {claim.text}"
-            + (
-                " _(unverified: no repository evidence was supplied)_"
-                if not claim.evidence_paths
-                else ""
-            )
-            for claim in request.claims
-        )
-        evidence_section = "\n".join(
-            (
-                "\n".join(f"- `{path}`" for path in claim.evidence_paths)
-                if claim.evidence_paths
-                else (
-                    f"- **{claim.claim_id}:** No repository evidence was supplied; "
-                    "this claim remains unverified."
-                )
-            )
-            for claim in request.claims
-        )
-        if any(claim.evidence_paths for claim in request.claims):
-            provenance_statement = (
-                "Its source is unverified recall; treat only the cited repository evidence as "
-                "support for the claims below. Claims marked unverified have no cited repository "
-                "evidence."
-            )
-        else:
-            provenance_statement = (
-                "No repository evidence was supplied, so every promotion claim remains unverified."
-            )
     completed_scaffold = (
         scaffold.replace("Owner: <Owner>", "Owner: memory promotion")
         .replace(

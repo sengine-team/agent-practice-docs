@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import time
 import uuid
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -70,6 +70,24 @@ if TYPE_CHECKING:
     from agent_practice_docs.index.indexer import Index
     from agent_practice_docs.memory.retrieval import MemoryEntryView
 
+_RECEIPTS_TABLE = (
+    "CREATE TABLE IF NOT EXISTS memory_promotion_receipts("
+    "plan_digest TEXT PRIMARY KEY, receipt_json TEXT NOT NULL)"
+)
+
+# Locator fields after repo and config_path pair with the journal fields of the same name.
+_LOCATOR_STRINGS = (
+    "repo",
+    "config_path",
+    "profile",
+    "plan_digest",
+    "source_hash",
+    "config_hash",
+    "anchor_hash",
+    "evidence_hash",
+    "parent_identity",
+)
+
 
 class MemoryPromotionService:
     """Plan and apply new-only governed documents from a selected memory entry."""
@@ -120,27 +138,7 @@ class MemoryPromotionService:
             approval_hash=approval_hash,
             parent_identity=directory_identity(destination.parent),
         )
-        return PromotionPlan(
-            plan_digest=hash_json(plan_digest_input(unsigned_plan)),
-            profile=unsigned_plan.profile,
-            entry_id=unsigned_plan.entry_id,
-            repo_id=unsigned_plan.repo_id,
-            scope=unsigned_plan.scope,
-            kind=unsigned_plan.kind,
-            status=unsigned_plan.status,
-            destination=unsigned_plan.destination,
-            anchor_path=unsigned_plan.anchor_path,
-            source_hash=unsigned_plan.source_hash,
-            config_hash=unsigned_plan.config_hash,
-            anchor_hash=unsigned_plan.anchor_hash,
-            output_hash=unsigned_plan.output_hash,
-            output=unsigned_plan.output,
-            claims=unsigned_plan.claims,
-            evidence=unsigned_plan.evidence,
-            approval_path=unsigned_plan.approval_path,
-            approval_hash=unsigned_plan.approval_hash,
-            parent_identity=unsigned_plan.parent_identity,
-        )
+        return replace(unsigned_plan, plan_digest=hash_json(plan_digest_input(unsigned_plan)))
 
     def apply(self, plan: PromotionPlan, *, confirmation_digest: str) -> PromotionReceipt:
         """Publish a revalidated plan with durable journal and receipt semantics."""
@@ -219,14 +217,7 @@ class MemoryPromotionService:
                     committed = self._receipt_for_digest(plan.plan_digest)
                     if committed is not None:
                         self._validate_committed_receipt(committed, plan=plan)
-                        committed_journal = journal.with_receipt(
-                            committed.check_result, committed.receipt_id
-                        )
-                        write_journal(paths.journal, committed_journal.with_phase("committed"))
-                        if paths.stage.exists():
-                            validate_stage(paths.stage, committed_journal)
-                            paths.stage.unlink()
-                            fsync_directory(paths.stage.parent)
+                        _mark_committed(paths.journal, paths.stage, journal, committed)
                         return committed
                     self._compensate(paths, journal)
                     raise
@@ -286,36 +277,25 @@ class MemoryPromotionService:
         return validate_approval(approval, output_hash, request.claims, evidence)
 
     def _revalidate_plan(self, plan: PromotionPlan) -> None:
-        current = self._selected_entry(
-            PromotionRequest(
-                plan.entry_id,
-                plan.scope,
-                None if plan.scope == "user" else plan.repo_id,
-                plan.kind,
-                plan.status,
-                slug_from_destination(plan.destination),
-                plan.anchor_path,
-                plan.claims,
-                plan.approval_path,
-            )
+        request = PromotionRequest(
+            plan.entry_id,
+            plan.scope,
+            None if plan.scope == "user" else plan.repo_id,
+            plan.kind,
+            plan.status,
+            slug_from_destination(plan.destination),
+            plan.anchor_path,
+            plan.claims,
+            plan.approval_path,
         )
+        current = self._selected_entry(request)
         if self._current_source_hash(current) != plan.source_hash:
             raise MemoryPromotionError("selected memory content changed since planning")
         destination = safe_destination(self.repo, plan.destination)
         require_governed_destination(self.repo, destination)
         expected_destination, expected_output = render_promotion_output(
             self.repo,
-            PromotionRequest(
-                plan.entry_id,
-                plan.scope,
-                None if plan.scope == "user" else plan.repo_id,
-                plan.kind,
-                plan.status,
-                slug_from_destination(plan.destination),
-                plan.anchor_path,
-                plan.claims,
-                plan.approval_path,
-            ),
+            request,
             current.original_text,
             rendered_date=date_from_destination(plan.destination),
         )
@@ -380,10 +360,7 @@ class MemoryPromotionService:
         connection = open_memory_connection(self.index.paths, writable=True)
         try:
             connection.execute("PRAGMA synchronous = FULL")
-            connection.execute(
-                "CREATE TABLE IF NOT EXISTS memory_promotion_receipts("
-                "plan_digest TEXT PRIMARY KEY, receipt_json TEXT NOT NULL)"
-            )
+            connection.execute(_RECEIPTS_TABLE)
             connection.execute("BEGIN IMMEDIATE")
             try:
                 connection.execute(
@@ -417,10 +394,7 @@ class MemoryPromotionService:
     ) -> PromotionReceipt | None:
         connection = open_memory_connection(state_paths, writable=True)
         try:
-            connection.execute(
-                "CREATE TABLE IF NOT EXISTS memory_promotion_receipts("
-                "plan_digest TEXT PRIMARY KEY, receipt_json TEXT NOT NULL)"
-            )
+            connection.execute(_RECEIPTS_TABLE)
             row = connection.execute(
                 "SELECT receipt_json FROM memory_promotion_receipts WHERE plan_digest=?", (digest,)
             ).fetchone()
@@ -481,62 +455,48 @@ class MemoryPromotionService:
             if locator.suffix != ".json":
                 continue
             data = read_json_object(locator, "promotion locator")
-            journal_value = data.get("journal_path")
-            profile_directory_value = data.get("profile_directory")
-            database_value = data.get("database")
-            lock_value = data.get("lock")
-            if (
-                not isinstance(journal_value, str)
-                or not isinstance(profile_directory_value, str)
-                or not isinstance(database_value, str)
-                or not isinstance(lock_value, str)
-            ):
+            state = {
+                field: Path(value)
+                for field in ("journal_path", "profile_directory", "database", "lock")
+                if isinstance(value := data.get(field), str)
+            }
+            if len(state) != 4:
                 raise MemoryPromotionRecoveryRequiredError("promotion locator has no journal path")
-            journal_path = Path(journal_value)
+            journal_path = state["journal_path"]
             validate_non_symlink_components(journal_path)
             journal = read_journal(journal_path)
-            locator_profile = data.get("profile")
-            locator_repo = data.get("repo")
-            locator_config_path = data.get("config_path")
-            locator_digest = data.get("plan_digest")
-            locator_source_hash = data.get("source_hash")
-            locator_config_hash = data.get("config_hash")
-            locator_anchor_hash = data.get("anchor_hash")
-            locator_evidence_hash = data.get("evidence_hash")
+            strings = {
+                field: value
+                for field in _LOCATOR_STRINGS
+                if isinstance(value := data.get(field), str)
+            }
             locator_approval_hash = data.get("approval_hash")
-            locator_parent_identity = data.get("parent_identity")
-            if not (
-                isinstance(locator_profile, str)
-                and isinstance(locator_repo, str)
-                and isinstance(locator_config_path, str)
-                and isinstance(locator_digest, str)
-                and isinstance(locator_source_hash, str)
-                and isinstance(locator_config_hash, str)
-                and isinstance(locator_anchor_hash, str)
-                and isinstance(locator_evidence_hash, str)
-                and (locator_approval_hash is None or isinstance(locator_approval_hash, str))
-                and isinstance(locator_parent_identity, str)
+            if len(strings) != len(_LOCATOR_STRINGS) or not (
+                locator_approval_hash is None or isinstance(locator_approval_hash, str)
             ):
                 raise MemoryPromotionRecoveryRequiredError("promotion locator is malformed")
             if (
-                locator_repo != str(self.repo)
+                strings["repo"] != str(self.repo)
                 or journal.physical_repo != str(self.repo)
-                or locator_profile != journal.profile
-                or locator_digest != journal.plan_digest
-                or locator_source_hash != journal.source_hash
-                or locator_config_hash != journal.config_hash
-                or locator_anchor_hash != journal.anchor_hash
-                or locator_evidence_hash != journal.evidence_hash
+                or tuple(strings[field] for field in _LOCATOR_STRINGS[2:])
+                != (
+                    journal.profile,
+                    journal.plan_digest,
+                    journal.source_hash,
+                    journal.config_hash,
+                    journal.anchor_hash,
+                    journal.evidence_hash,
+                    journal.parent_identity,
+                )
                 or locator_approval_hash != journal.approval_hash
-                or locator_parent_identity != journal.parent_identity
-                or not Path(locator_config_path).is_absolute()
+                or not Path(strings["config_path"]).is_absolute()
             ):
                 raise MemoryPromotionRecoveryRequiredError(
                     "promotion locator bindings do not match journal"
                 )
-            profile_directory = Path(profile_directory_value)
-            database = Path(database_value)
-            lock = Path(lock_value)
+            profile_directory = state["profile_directory"]
+            database = state["database"]
+            lock = state["lock"]
             validate_non_symlink_components(profile_directory)
             recovered_paths = MemoryStatePaths(
                 profile_directory,
@@ -582,14 +542,7 @@ class MemoryPromotionService:
                             "promotion receipt strict-check result differs from recovery journal"
                         )
                     self._run_lexical_strict_check()
-                    completed_journal = journal.with_receipt(
-                        existing.check_result, existing.receipt_id
-                    )
-                    write_journal(journal_path, completed_journal.with_phase("committed"))
-                    if expected_stage.exists():
-                        validate_stage(expected_stage, completed_journal)
-                        expected_stage.unlink()
-                        fsync_directory(expected_stage.parent)
+                    _mark_committed(journal_path, expected_stage, journal, existing)
                 else:
                     if journal.phase == "committed":
                         raise MemoryPromotionRecoveryRequiredError(
@@ -637,3 +590,15 @@ class MemoryPromotionService:
             if isinstance(exc, MemoryPromotionRecoveryRequiredError):
                 raise
             raise MemoryPromotionRecoveryRequiredError("promotion compensation failed") from exc
+
+
+def _mark_committed(
+    journal_path: Path, stage: Path, journal: Journal, receipt: PromotionReceipt
+) -> None:
+    """Record a committed receipt in the journal and remove the stage if it remains."""
+    completed = journal.with_receipt(receipt.check_result, receipt.receipt_id)
+    write_journal(journal_path, completed.with_phase("committed"))
+    if stage.exists():
+        validate_stage(stage, completed)
+        stage.unlink()
+        fsync_directory(stage.parent)
