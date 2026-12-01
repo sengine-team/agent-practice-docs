@@ -1634,23 +1634,26 @@ def test_file_inproc_never_touches_socket_dir(
 def test_shared_failure_degrades_without_inproc(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """No daemon and no permission to start one: lexical, a reason, and no in-process model.
-
-    Connect-only comes from AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY because the control module
-    reads only that variable until it learns the file's ``start`` setting.
-    """
+    """No daemon and no permission to start one: lexical, a reason, and no in-process model."""
     import agent_practice_docs.embed as m
+    from agent_practice_docs import embed_daemon_files
 
-    _use_settings(monkeypatch, tmp_path, '[semantic]\nmode = "shared"\nstart = "never"\n')
+    settings = _use_settings(
+        monkeypatch, tmp_path, '[semantic]\nmode = "shared"\nstart = "never"\n'
+    )
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "sockets"))
-    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", "1")
     _forbid_inproc_load(monkeypatch)
 
     assert m.is_available(load=True) is False
+    socket = embed_daemon_files.socket_path()
+    missing = (
+        f"no shared embedding daemon at {socket}; start one with "
+        "agent-practice-docs embed-daemon up from an install with the semantic extra, "
+        f'or set mode = "lexical" in {settings}'
+    )
     error = m.last_semantic_error()
-    assert error
-    # The missing-daemon text that names the socket path arrives with the control module's
-    # `start` handling; until then the recorded error is the connect-only refusal.
+    assert error is not None
+    assert missing in error
 
 
 def test_forced_daemon_still_raises(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

@@ -6,6 +6,7 @@ to it through ``embed_client``. The daemon process itself lives in ``embed_daemo
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import logging
 import os
@@ -19,6 +20,7 @@ from typing import TYPE_CHECKING, cast
 from agent_practice_docs import embed_client, embed_daemon_files, search_budget
 from agent_practice_docs.embed_client import DaemonBusyError, DaemonUnavailableError
 from agent_practice_docs.embed_daemon_files import JsonObject
+from agent_practice_docs.semantic_settings import load_semantic_settings
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -33,9 +35,35 @@ DAEMON_CONTROL_TIMEOUT_SEC = 2.0
 PROBE_TIMEOUT_SEC = 10.0
 
 
+def semantic_extra_installed() -> bool:
+    """Whether this install has the model dependencies, checked without importing them."""
+    return all(
+        importlib.util.find_spec(name) is not None for name in ("torch", "sentence_transformers")
+    )
+
+
 def _connect_only() -> bool:
-    """Client role that never spawns a daemon: connect to a shared owner or degrade honestly."""
-    return os.environ.get("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY") == "1"
+    """Client role that never spawns a daemon: connect to a shared owner or degrade honestly.
+
+    True when ``start`` is ``never``, when the endpoint is an explicit socket that another
+    container or sandbox owns, or when this install cannot load the model.
+    """
+    settings = load_semantic_settings()
+    return (
+        settings.start.value == "never"
+        or settings.endpoint.value is not None
+        or not semantic_extra_installed()
+    )
+
+
+def _missing_daemon_message(target: Path) -> str:
+    settings = load_semantic_settings()
+    settings_file = settings.file or settings.user_file
+    return (
+        f"no shared embedding daemon at {target}; start one with "
+        "agent-practice-docs embed-daemon up from an install with the semantic extra, "
+        f'or set mode = "lexical" in {settings_file}'
+    )
 
 
 def _connect_wait_sec() -> float:
@@ -68,7 +96,7 @@ def _ensure_connect_only(target: Path) -> None:
             search_budget.sleep(0.05)
         if embed_daemon_files.can_connect(target):
             return
-    raise DaemonUnavailableError("connect-only: daemon not reachable")
+    raise DaemonUnavailableError(_missing_daemon_message(target))
 
 
 def ensure_daemon(
@@ -255,7 +283,7 @@ def _poll_status_to_terminal(target: Path, timeout_sec: float) -> JsonObject:
 def ensure_ready(timeout_sec: float, *, spawn: bool | None = None) -> JsonObject:
     """Bring the daemon to a ready/error terminal state and return its final status dict.
 
-    ``spawn`` resolves from ``AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY`` when ``None`` (connect-only => no
+    ``spawn`` resolves from the settings when ``None`` (connect-only => no
     spawn). ``spawn=True`` starts the daemon if needed, then polls ``status`` to ready/error
     within ``timeout_sec`` (kicking the background loader). ``spawn=False`` waits for the socket
     per connect-only rules and polls, but never spawns. Returns the final status object (or a

@@ -25,6 +25,7 @@ from agent_practice_docs.embed_provider import (
     DaemonConfiguration,
     ModelIdentity,
 )
+from agent_practice_docs.semantic_settings import load_semantic_settings
 
 type JsonObject = dict[str, object]
 
@@ -100,11 +101,8 @@ def socket_path_for_configuration(configuration: DaemonConfiguration) -> Path:
 
 
 def device_policy() -> str:
-    """Requested device policy (auto|cuda|cpu) from env — torch-free, safe when cold."""
-    raw = os.environ.get("AGENT_PRACTICE_DOCS_EMBED_DEVICE", "auto").strip().lower()
-    if raw in {"auto", "cuda", "cpu"}:
-        return raw
-    return "auto"
+    """Requested device policy (auto|cuda|cpu) from the settings — torch-free, safe when cold."""
+    return load_semantic_settings().device.value
 
 
 def semantic_error_path(path: Path | None = None) -> Path:
@@ -131,7 +129,7 @@ def read_semantic_error(path: Path | None = None) -> str | None:
     a later lexical-only reindex never refreshes it, so it must self-heal rather than keep
     surfacing a transient error through ``status``.
     """
-    if os.environ.get("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC") == "1":
+    if load_semantic_settings().mode.value == "lexical":
         return None
     try:
         marker = semantic_error_path(path)
@@ -152,11 +150,19 @@ def read_semantic_error(path: Path | None = None) -> str | None:
 
 
 def socket_path(configuration: DaemonConfiguration | None = None) -> Path:
-    active_configuration = configuration or default_configuration()
+    """Return the socket for *configuration*.
+
+    An explicit ``endpoint`` setting names the default configuration's socket exactly. Otherwise
+    the name is one digest per machine, so every compatible install computes the same socket.
+    """
+    default = default_configuration()
+    active_configuration = configuration or default
+    endpoint = load_semantic_settings().endpoint.value
+    if endpoint is not None and active_configuration == default:
+        return endpoint
     parent = _socket_dir()
-    # A pinned SOCKET_ID subsumes both the install identity and the device policy: every
-    # container with the same token rendezvous on one daemon regardless of install path OR
-    # requested device (the daemon serves whatever device it loaded; a client whose policy
+    # A pinned SOCKET_ID subsumes the device policy: every container with the same token
+    # rendezvous on one daemon regardless of requested device (the daemon serves whatever device it loaded; a client whose policy
     # differs is warned, not split onto a separate socket). Model/revision/dim still partition,
     # since those change the vectors themselves.
     key = "|".join(
@@ -174,24 +180,27 @@ def socket_path(configuration: DaemonConfiguration | None = None) -> Path:
     return parent / f"embed-{digest}.sock"
 
 
+_SOCKET_ID_VARIABLE = "AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID"
+
+
 def _socket_id_pinned() -> bool:
-    return bool(os.environ.get("AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID", "").strip())
+    return _SOCKET_ID_VARIABLE in load_semantic_settings().endpoint_variables
 
 
 def _socket_identity() -> str:
-    """The per-install component of the socket digest.
+    """The token component of the socket digest.
 
-    Defaults to ``_install_identity()`` (source path + interpreter), which makes containers
-    with different install layouts land on different sockets. Set ``AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID``
-    to an explicit shared token to pin the rendezvous name across containers regardless of
-    install path — every sharer sets the SAME value and the same uid.
+    ``machine`` when no token is set, so every compatible install on the machine computes the
+    same socket. ``AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID`` adds its token to partition the
+    rendezvous; every sharer sets the SAME value and the same uid.
     """
-    explicit = os.environ.get("AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID", "").strip()
-    return f"id:{explicit}" if explicit else _install_identity()
+    if not _socket_id_pinned():
+        return "machine"
+    return f"id:{os.environ.get(_SOCKET_ID_VARIABLE, '').strip()}"
 
 
 def _socket_dir() -> Path:
-    configured = os.environ.get("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR")
+    configured = os.environ.get("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", "").strip()
     if configured:
         return prepare_runtime_dir(Path(configured).expanduser())
     runtime_dir = os.environ.get("XDG_RUNTIME_DIR")
@@ -223,12 +232,6 @@ def idle_ttl_sec() -> float:
     if value < 0:
         return float("inf")
     return max(0.0, value)
-
-
-def _install_identity() -> str:
-    source = daemon_module_path()
-    executable = Path(sys.executable).resolve()
-    return f"{source}:{executable}"
 
 
 def metadata_file_path(path: Path) -> Path:

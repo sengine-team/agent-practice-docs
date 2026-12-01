@@ -512,12 +512,11 @@ owner frees VRAM without exiting. Set it to `0` to keep the model resident.
 
 Use these settings to connect the containers to the same socket.
 
-- **Pin the rendezvous, or match install paths.** By default, the socket filename
-  hashes the resolved `embed_daemon.py` path and `sys.executable`
-  (`_install_identity`). Mismatched install paths therefore never rendezvous.
-  Set the same `AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID` token on every container to pin the
-  rendezvous name explicitly and bypass that requirement. This is the
-  recommended approach when images differ.
+- **One socket per machine.** By default, the socket filename hashes the user ID, device
+  component, model, revision, dimensions and protocol version, so compatible installs
+  rendezvous whatever their install paths. Set the same
+  `AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID` token on every container to partition the
+  rendezvous name explicitly (it also subsumes the device policy).
 - **Same uid, default no-userns-remap.** `SO_PEERCRED` compares the peer uid, so
   all sharers must run as the same uid and see host uids (no user-namespace
   remapping). Connections otherwise report the daemon as unavailable.

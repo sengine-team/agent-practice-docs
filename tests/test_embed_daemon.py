@@ -331,21 +331,17 @@ def test_socket_id_pins_rendezvous_across_differing_installs(
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path))
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_DEVICE", "auto")
 
-    # Without a pinned id, a different install identity yields a different socket.
-    monkeypatch.setattr(embed_daemon_files, "_install_identity", lambda: "/opt/a:/usr/bin/python")
-    install_a = embed_daemon_files.socket_path()
-    monkeypatch.setattr(
-        embed_daemon_files, "_install_identity", lambda: "/opt/b:/usr/local/bin/python"
-    )
-    assert embed_daemon_files.socket_path() != install_a
+    # Different install layouts: no pinned id still gives one socket per machine; a pinned id
+    # keeps rendezvous across them too.
+    monkeypatch.setattr(embed_daemon_files, "daemon_module_path", lambda: Path("/opt/a/d.py"))
+    machine_a = embed_daemon_files.socket_path()
+    monkeypatch.setattr(embed_daemon_files, "daemon_module_path", lambda: Path("/opt/b/d.py"))
+    assert embed_daemon_files.socket_path() == machine_a
 
-    # With a pinned id, both installs rendezvous on the same socket.
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID", "shared-owner")
-    monkeypatch.setattr(embed_daemon_files, "_install_identity", lambda: "/opt/a:/usr/bin/python")
     pinned_a = embed_daemon_files.socket_path()
-    monkeypatch.setattr(
-        embed_daemon_files, "_install_identity", lambda: "/opt/b:/usr/local/bin/python"
-    )
+    assert pinned_a != machine_a
+    monkeypatch.setattr(embed_daemon_files, "daemon_module_path", lambda: Path("/opt/a/d.py"))
     assert embed_daemon_files.socket_path() == pinned_a
     # A pinned id also subsumes the device policy: differing DEVICE still rendezvous (a client
     # whose policy differs is warned, not split onto a separate socket).
@@ -3341,7 +3337,7 @@ def test_connect_only_ensure_daemon_never_spawns(
 
     monkeypatch.setattr(embed_daemon_control.subprocess, "Popen", FailPopen)
 
-    with pytest.raises(embed_client.DaemonUnavailableError, match="connect-only"):
+    with pytest.raises(embed_client.DaemonUnavailableError, match="no shared embedding daemon"):
         embed_daemon_control.ensure_daemon(path)
 
     assert not path.exists()
@@ -3394,7 +3390,7 @@ def test_connect_only_absent_socket_raises_unavailable(
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_WAIT_SEC", "0.2")
 
     start = time.monotonic()
-    with pytest.raises(embed_client.DaemonUnavailableError, match="not reachable"):
+    with pytest.raises(embed_client.DaemonUnavailableError, match="no shared embedding daemon"):
         embed_daemon_control.ensure_daemon(path)
     assert time.monotonic() - start >= 0.15
 
@@ -4213,7 +4209,180 @@ def test_busy_retry_backoff_is_capped_so_one_sleep_cannot_outlast_the_deadline()
     assert embed_client._busy_retry_sleep_sec(20, 2.0) <= ceiling
 
 
-def test_install_identity_stays_keyed_on_embed_daemon_module() -> None:
+def test_daemon_module_path_is_the_embed_daemon_module() -> None:
     expected = Path(embed_daemon.__file__).resolve()
-    assert embed_daemon_files._install_identity().startswith(f"{expected}:")
     assert embed_daemon_files.daemon_module_path() == expected
+
+
+# --- One socket per machine, explicit endpoint and start (machine semantic settings) ---
+
+
+def _write_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, body: str) -> Path:
+    path = tmp_path / "machine-settings.toml"
+    path.write_text(body, encoding="utf-8")
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_CONFIG", str(path))
+    return path
+
+
+def _forbid_spawn(monkeypatch: pytest.MonkeyPatch) -> None:
+    class FailPopen:
+        def __init__(self, *_args: object, **_kwargs: object) -> None:
+            raise AssertionError("must not spawn a daemon")
+
+    monkeypatch.setattr(embed_daemon_control.subprocess, "Popen", FailPopen)
+
+
+def test_machine_socket_ignores_install_identity(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path))
+    monkeypatch.setattr(embed_daemon_files, "daemon_module_path", lambda: Path("/opt/a/d.py"))
+    monkeypatch.setattr(embed_daemon_files.sys, "executable", "/usr/bin/python")
+    first = embed_daemon_files.socket_path()
+    monkeypatch.setattr(embed_daemon_files, "daemon_module_path", lambda: Path("/opt/b/d.py"))
+    monkeypatch.setattr(embed_daemon_files.sys, "executable", "/usr/local/bin/python")
+    assert embed_daemon_files.socket_path() == first
+
+
+def test_machine_socket_identity_is_machine_without_a_token(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert embed_daemon_files._socket_identity() == "machine"
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID", "team")
+    assert embed_daemon_files._socket_identity() == "id:team"
+
+
+def test_socket_id_still_partitions(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path))
+    unpinned = embed_daemon_files.socket_path()
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID", "team-a")
+    team_a = embed_daemon_files.socket_path()
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID", "team-b")
+    assert len({unpinned, team_a, embed_daemon_files.socket_path()}) == 3
+
+
+def test_explicit_endpoint_is_exact_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    endpoint = tmp_path / "other" / "shared.sock"
+    _write_settings(monkeypatch, tmp_path, f'[semantic]\nendpoint = "unix://{endpoint}"\n')
+    assert embed_daemon_files.socket_path() == endpoint
+    configuration = embed_daemon_files.default_configuration()
+    assert embed_daemon_files.socket_path_for_configuration(configuration) == endpoint
+    assert embed_daemon_files.status_file_path() == endpoint.with_name("shared.sock.status.json")
+    assert embed_daemon_files.semantic_error_path() == endpoint.with_name(
+        "shared.sock.semantic-error"
+    )
+    assert not endpoint.parent.exists()
+
+
+def test_socket_variables_override_endpoint(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    endpoint = tmp_path / "other" / "shared.sock"
+    _write_settings(monkeypatch, tmp_path, f'[semantic]\nendpoint = "unix://{endpoint}"\n')
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "sockets"))
+    monkeypatch.setattr(embed_daemon_control, "semantic_extra_installed", lambda: True)
+    computed = embed_daemon_files.socket_path()
+    assert computed != endpoint
+    assert computed.parent == tmp_path / "sockets"
+    assert not embed_daemon_control._connect_only()
+
+
+def test_explicit_endpoint_never_spawns(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    endpoint_dir = tmp_path / "foreign"
+    endpoint = endpoint_dir / "shared.sock"
+    _write_settings(
+        monkeypatch, tmp_path, f'[semantic]\nstart = "auto"\nendpoint = "unix://{endpoint}"\n'
+    )
+    monkeypatch.setattr(embed_daemon_control, "semantic_extra_installed", lambda: True)
+    _forbid_spawn(monkeypatch)
+
+    with pytest.raises(embed_client.DaemonUnavailableError, match="no shared embedding daemon"):
+        embed_daemon_control.ensure_daemon()
+
+    assert not endpoint_dir.exists()
+
+
+def test_stop_and_kill_refuse_explicit_endpoint(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    endpoint = tmp_path / "foreign" / "shared.sock"
+    _write_settings(monkeypatch, tmp_path, f'[semantic]\nendpoint = "unix://{endpoint}"\n')
+
+    def fail_kill(_pid: int, _sig: int) -> None:
+        raise AssertionError("must not signal a recorded pid")
+
+    monkeypatch.setattr(embed_daemon_control.os, "kill", fail_kill)
+
+    for result in (embed_daemon_control.stop_daemon(), embed_daemon_control.kill_daemon()):
+        assert result["ok"] is False
+        assert "connect-only" in str(result["reason"])
+    assert not endpoint.parent.exists()
+
+
+def test_base_install_does_not_spawn(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    settings = _write_settings(monkeypatch, tmp_path, '[semantic]\nstart = "auto"\n')
+    monkeypatch.setattr(embed_daemon_control, "semantic_extra_installed", lambda: False)
+    _forbid_spawn(monkeypatch)
+    target = tmp_path / "embed.sock"
+
+    with pytest.raises(embed_client.DaemonUnavailableError) as raised:
+        embed_daemon_control.ensure_daemon(target)
+
+    assert str(raised.value) == (
+        f"no shared embedding daemon at {target}; start one with "
+        "agent-practice-docs embed-daemon up from an install with the semantic extra, "
+        f'or set mode = "lexical" in {settings}'
+    )
+
+
+def test_missing_daemon_message_names_user_file_when_no_file_in_effect(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("AGENT_PRACTICE_DOCS_CONFIG")
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", "1")
+    target = tmp_path / "embed.sock"
+    with pytest.raises(embed_client.DaemonUnavailableError) as raised:
+        embed_daemon_control.ensure_daemon(target)
+    user_file = tmp_path / "xdg" / "agent-practice-docs" / "config.toml"
+    assert str(raised.value).endswith(f'set mode = "lexical" in {user_file}')
+
+
+def test_start_never_is_connect_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(embed_daemon_control, "semantic_extra_installed", lambda: True)
+    assert embed_daemon_control._connect_only() is False
+    _write_settings(monkeypatch, tmp_path, '[semantic]\nstart = "never"\n')
+    assert embed_daemon_control._connect_only() is True
+    _forbid_spawn(monkeypatch)
+    with pytest.raises(embed_client.DaemonUnavailableError, match="no shared embedding daemon"):
+        embed_daemon_control.ensure_daemon(tmp_path / "embed.sock")
+
+
+def test_semantic_extra_installed_checks_specs_without_importing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import importlib.util
+
+    real = importlib.util.find_spec
+    missing = {"torch"}
+
+    def fake(name: str, package: str | None = None) -> object:
+        return None if name in missing else real(name, package)
+
+    monkeypatch.setattr(embed_daemon_control.importlib.util, "find_spec", fake)
+    assert embed_daemon_control.semantic_extra_installed() is False
+    missing.clear()
+    missing.add("sentence_transformers")
+    assert embed_daemon_control.semantic_extra_installed() is False
+
+
+def test_device_policy_and_disable_follow_settings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _write_settings(monkeypatch, tmp_path, '[semantic]\ndevice = "cpu"\nmode = "lexical"\n')
+    assert embed_daemon_files.device_policy() == "cpu"
+    marker = tmp_path / "embed.sock.semantic-error"
+    marker.write_text("boom")
+    assert embed_daemon_files.read_semantic_error(tmp_path / "embed.sock") is None
+    _write_settings(monkeypatch, tmp_path, '[semantic]\nmode = "shared"\n')
+    assert embed_daemon_files.read_semantic_error(tmp_path / "embed.sock") == "boom"
