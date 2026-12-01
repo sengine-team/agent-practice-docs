@@ -433,6 +433,16 @@
         "reason": "package split made index import core/version.py, which its may_import charter allows",
         "value": 1
       },
+      "index -> index-store : src/agent_practice_docs/index/store/backend.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made index import index/store/backend.py, which its may_import charter allows",
+        "value": 1
+      },
+      "index -> index-store : src/agent_practice_docs/index/store/hybrid.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made index import index/store/hybrid.py, which its may_import charter allows",
+        "value": 1
+      },
       "index -> semantic : src/agent_practice_docs/semantic/embed.py": {
         "accepted": "2026-12-01",
         "reason": "package split made index import semantic/embed.py, which its may_import charter allows",
@@ -441,6 +451,31 @@
       "index -> semantic-embedding : src/agent_practice_docs/semantic/embedding/embed.py": {
         "accepted": "2026-12-01",
         "reason": "package split made index import semantic/embedding/embed.py, which its may_import charter allows",
+        "value": 1
+      },
+      "index-store -> core : src/agent_practice_docs/core/model.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made index-store import core/model.py, which its may_import charter allows",
+        "value": 1
+      },
+      "index-store -> core : src/agent_practice_docs/core/search_budget.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made index-store import core/search_budget.py, which its may_import charter allows",
+        "value": 1
+      },
+      "index-store -> core : src/agent_practice_docs/core/sqlite_budget.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made index-store import core/sqlite_budget.py, which its may_import charter allows",
+        "value": 1
+      },
+      "index-store -> core : src/agent_practice_docs/core/type_defs.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made index-store import core/type_defs.py, which its may_import charter allows",
+        "value": 1
+      },
+      "index-store -> semantic-embedding : src/agent_practice_docs/semantic/embedding/embed.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made index-store import semantic/embedding/embed.py, which its may_import charter allows",
         "value": 1
       },
       "interfaces-cli -> core : src/agent_practice_docs/core/config.py": {
@@ -486,6 +521,11 @@
       "interfaces-cli -> index : src/agent_practice_docs/index/md_state.py": {
         "accepted": "2026-12-01",
         "reason": "package split made interfaces-cli import index/md_state.py, which its may_import charter allows",
+        "value": 1
+      },
+      "interfaces-cli -> index-store : src/agent_practice_docs/index/store/db_health.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made interfaces-cli import index/store/db_health.py, which its may_import charter allows",
         "value": 1
       },
       "interfaces-cli -> interfaces-mcp : src/agent_practice_docs/interfaces/mcp/__init__.py": {
@@ -738,6 +778,16 @@
         "reason": "package split made interfaces-mcp import index/md_state.py, which its may_import charter allows",
         "value": 1
       },
+      "interfaces-mcp -> index-store : src/agent_practice_docs/index/store/backend.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made interfaces-mcp import index/store/backend.py, which its may_import charter allows",
+        "value": 1
+      },
+      "interfaces-mcp -> index-store : src/agent_practice_docs/index/store/db_health.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made interfaces-mcp import index/store/db_health.py, which its may_import charter allows",
+        "value": 1
+      },
       "interfaces-mcp -> retrieval : src/agent_practice_docs/retrieval/search.py": {
         "accepted": "2026-12-01",
         "reason": "package split made interfaces-mcp import retrieval/search.py, which its may_import charter allows",
@@ -893,6 +943,51 @@
         "reason": "package split made memory import semantic/embedding/embed.py, which its may_import charter allows",
         "value": 1
       },
+      "memory-search -> core : src/agent_practice_docs/core/type_defs.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made memory-search import core/type_defs.py, which its may_import charter allows",
+        "value": 1
+      },
+      "memory-search -> index-store : src/agent_practice_docs/index/store/backend.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made memory-search import index/store/backend.py, which its may_import charter allows",
+        "value": 1
+      },
+      "memory-search -> index-store : src/agent_practice_docs/index/store/chunk.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made memory-search import index/store/chunk.py, which its may_import charter allows",
+        "value": 1
+      },
+      "memory-search -> index-store : src/agent_practice_docs/index/store/vectors.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made memory-search import index/store/vectors.py, which its may_import charter allows",
+        "value": 1
+      },
+      "memory-search -> memory : src/agent_practice_docs/memory/config.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made memory-search import memory/config.py, which its may_import charter allows",
+        "value": 1
+      },
+      "memory-search -> memory : src/agent_practice_docs/memory/identity.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made memory-search import memory/identity.py, which its may_import charter allows",
+        "value": 1
+      },
+      "memory-search -> memory : src/agent_practice_docs/memory/sources.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made memory-search import memory/sources.py, which its may_import charter allows",
+        "value": 1
+      },
+      "memory-search -> memory : src/agent_practice_docs/memory/state.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made memory-search import memory/state.py, which its may_import charter allows",
+        "value": 1
+      },
+      "memory-search -> semantic-embedding : src/agent_practice_docs/semantic/embedding/embed.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made memory-search import semantic/embedding/embed.py, which its may_import charter allows",
+        "value": 1
+      },
       "retrieval -> core : src/agent_practice_docs/core/model.py": {
         "accepted": "2026-12-01",
         "reason": "package split made retrieval import core/model.py, which its may_import charter allows",
@@ -933,6 +1028,11 @@
         "reason": "package split made retrieval import index/lifecycle.py, which its may_import charter allows",
         "value": 1
       },
+      "retrieval -> index-store : src/agent_practice_docs/index/store/backend.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made retrieval import index/store/backend.py, which its may_import charter allows",
+        "value": 1
+      },
       "retrieval-trials -> core : src/agent_practice_docs/core/config.py": {
         "accepted": "2026-12-01",
         "reason": "package split made retrieval-trials import core/config.py, which its may_import charter allows",
@@ -966,6 +1066,21 @@
       "retrieval-trials -> index : src/agent_practice_docs/index/vectors.py": {
         "accepted": "2026-12-01",
         "reason": "package split made retrieval-trials import index/vectors.py, which its may_import charter allows",
+        "value": 1
+      },
+      "retrieval-trials -> index-store : src/agent_practice_docs/index/store/backend.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made retrieval-trials import index/store/backend.py, which its may_import charter allows",
+        "value": 1
+      },
+      "retrieval-trials -> index-store : src/agent_practice_docs/index/store/chunk.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made retrieval-trials import index/store/chunk.py, which its may_import charter allows",
+        "value": 1
+      },
+      "retrieval-trials -> index-store : src/agent_practice_docs/index/store/vectors.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made retrieval-trials import index/store/vectors.py, which its may_import charter allows",
         "value": 1
       },
       "retrieval-trials -> retrieval : src/agent_practice_docs/retrieval/search.py": {
@@ -1236,6 +1351,11 @@
         "reason": "package split made workflows-maintenance import index/operation_txn.py, which its may_import charter allows",
         "value": 1
       },
+      "workflows-maintenance -> index-store : src/agent_practice_docs/index/store/db_baseline.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made workflows-maintenance import index/store/db_baseline.py, which its may_import charter allows",
+        "value": 1
+      },
       "workflows-maintenance -> workflows : src/agent_practice_docs/workflows/documents/checks.py": {
         "accepted": "2026-12-01",
         "reason": "package split made workflows-maintenance import workflows/documents/checks.py, which its may_import charter allows",
@@ -1306,6 +1426,21 @@
         "reason": "package split made workflows-promotion import memory/wakeup.py, which its may_import charter allows",
         "value": 1
       },
+      "workflows-promotion -> memory-search : src/agent_practice_docs/memory/search/retrieval.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made workflows-promotion import memory/search/retrieval.py, which its may_import charter allows",
+        "value": 1
+      },
+      "workflows-promotion -> memory-search : src/agent_practice_docs/memory/search/store.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made workflows-promotion import memory/search/store.py, which its may_import charter allows",
+        "value": 1
+      },
+      "workflows-promotion -> memory-search : src/agent_practice_docs/memory/search/wakeup.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made workflows-promotion import memory/search/wakeup.py, which its may_import charter allows",
+        "value": 1
+      },
       "workflows-promotion -> workflows : src/agent_practice_docs/workflows/checks.py": {
         "accepted": "2026-12-01",
         "reason": "package split made workflows-promotion import workflows/checks.py, which its may_import charter allows",
@@ -1369,6 +1504,11 @@
       "workflows-retire -> index : src/agent_practice_docs/index/operation_txn.py": {
         "accepted": "2026-12-01",
         "reason": "package split made workflows-retire import index/operation_txn.py, which its may_import charter allows",
+        "value": 1
+      },
+      "workflows-retire -> index-store : src/agent_practice_docs/index/store/db_baseline.py": {
+        "accepted": "2026-12-01",
+        "reason": "package split made workflows-retire import index/store/db_baseline.py, which its may_import charter allows",
         "value": 1
       },
       "workflows-retire -> workflows : src/agent_practice_docs/workflows/checks.py": {
