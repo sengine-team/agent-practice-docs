@@ -1,0 +1,363 @@
+"""Resolve semantic-search settings from environment variables, the machine file and defaults.
+
+The machine file is TOML with one ``[semantic]`` table. Clients read the first file that exists
+among ``AGENT_PRACTICE_DOCS_CONFIG``, ``${XDG_CONFIG_HOME:-~/.config}/agent-practice-docs/config.toml``
+and ``/etc/agent-practice-docs/config.toml``. Files are never merged. A variable overrides the file
+value it maps to only when it is non-empty and has a value the runtime acts on.
+
+This module imports only the standard library so every client can load it cold.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import tomllib
+from dataclasses import dataclass
+from pathlib import Path
+from typing import TYPE_CHECKING, Literal
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+SYSTEM_SETTINGS_PATH = Path("/etc/agent-practice-docs/config.toml")
+
+_PREFIX = "AGENT_PRACTICE_DOCS_"
+_CONFIG_VAR = f"{_PREFIX}CONFIG"
+_DISABLE_VAR = f"{_PREFIX}DISABLE_SEMANTIC"
+_MODE_VAR = f"{_PREFIX}SEMANTIC_MODE"
+_FALLBACK_VAR = f"{_PREFIX}SEMANTIC_FALLBACK"
+_DEVICE_VAR = f"{_PREFIX}EMBED_DEVICE"
+_SOCKET_DIR_VAR = f"{_PREFIX}EMBED_SOCKET_DIR"
+_SOCKET_ID_VAR = f"{_PREFIX}EMBED_SOCKET_ID"
+_CONNECT_ONLY_VAR = f"{_PREFIX}EMBED_CONNECT_ONLY"
+_IDLE_VAR = f"{_PREFIX}EMBED_MODEL_IDLE_SEC"
+
+_RELEVANT_VARS = (
+    _CONFIG_VAR,
+    "XDG_CONFIG_HOME",
+    "HOME",
+    _DISABLE_VAR,
+    _MODE_VAR,
+    _FALLBACK_VAR,
+    _DEVICE_VAR,
+    _SOCKET_DIR_VAR,
+    _SOCKET_ID_VAR,
+    _CONNECT_ONLY_VAR,
+    _IDLE_VAR,
+)
+
+_DEFAULT_UNLOAD_SEC = 900.0
+_DURATION = re.compile(r"(\d+(?:\.\d+)?)([smh])")
+_UNIT_SECONDS = {"s": 1.0, "m": 60.0, "h": 3600.0}
+_FILE_KEYS = frozenset({"mode", "device", "endpoint", "start", "unload_after"})
+
+type Mode = Literal["shared", "inproc", "lexical"]
+type Device = Literal["auto", "cpu", "cuda"]
+type Start = Literal["auto", "never"]
+type Source = Literal["environment", "file", "default"]
+
+
+class SettingsError(ValueError):
+    """The settings file is unreadable or holds an unknown key or an invalid value."""
+
+
+@dataclass(frozen=True)
+class Setting[T]:
+    """One resolved value, where it came from, and the variable that set it."""
+
+    value: T
+    source: Source
+    variable: str | None = None
+
+
+@dataclass(frozen=True)
+class SemanticSettings:
+    """Effective semantic settings for one process."""
+
+    mode: Setting[Mode]
+    daemon_forced: bool
+    device: Setting[Device]
+    endpoint: Setting[Path | None]
+    endpoint_variables: tuple[str, ...]
+    start: Setting[Start]
+    unload_after_sec: Setting[float]
+    inproc_fallback: bool
+    file: Path | None
+    user_file: Path
+
+    def overrides(self) -> list[tuple[str, str]]:
+        """Return ``(key, variable)`` for each setting an environment variable decided."""
+        pairs: list[tuple[str, str]] = []
+        if self.mode.variable is not None:
+            pairs.append(("mode", self.mode.variable))
+        if self.device.variable is not None:
+            pairs.append(("device", self.device.variable))
+        pairs.extend(("endpoint", name) for name in self.endpoint_variables)
+        if self.start.variable is not None:
+            pairs.append(("start", self.start.variable))
+        if self.unload_after_sec.variable is not None:
+            pairs.append(("unload_after", self.unload_after_sec.variable))
+        return pairs
+
+
+@dataclass(frozen=True)
+class _FileValues:
+    mode: Mode | None = None
+    device: Device | None = None
+    endpoint: Path | None = None
+    start: Start | None = None
+    unload_after_sec: float | None = None
+
+
+def _clean(environ: Mapping[str, str], name: str) -> str:
+    return environ.get(name, "").strip()
+
+
+def _user_file(environ: Mapping[str, str]) -> Path:
+    xdg = _clean(environ, "XDG_CONFIG_HOME")
+    if xdg and Path(xdg).is_absolute():
+        base = Path(xdg)
+    else:
+        home = _clean(environ, "HOME")
+        base = (Path(home) if home else Path.home()) / ".config"
+    return base / "agent-practice-docs" / "config.toml"
+
+
+def _locate(environ: Mapping[str, str]) -> tuple[Path | None, Path]:
+    """Return the file in effect (or ``None``) and the user lookup path."""
+    user_file = _user_file(environ)
+    explicit = _clean(environ, _CONFIG_VAR)
+    if explicit:
+        path = Path(explicit)
+        if not path.exists():
+            raise SettingsError(f"{_CONFIG_VAR} points at {path}, which does not exist")
+        return path, user_file
+    for candidate in (user_file, SYSTEM_SETTINGS_PATH):
+        if candidate.exists():
+            return candidate, user_file
+    return None, user_file
+
+
+def parse_duration(raw: str) -> float | None:
+    """Parse ``90s``, ``15m``, ``2h`` or ``never`` into seconds; ``None`` when invalid.
+
+    ``never`` yields ``0.0``, matching how the idle variable keeps the model resident.
+    """
+    text = raw.strip()
+    if text == "never":
+        return 0.0
+    found = _DURATION.fullmatch(text)
+    if found is None:
+        return None
+    seconds = float(found.group(1)) * _UNIT_SECONDS[found.group(2)]
+    return seconds if seconds > 0 else None
+
+
+def _parse_mode(raw: str) -> Mode | None:
+    match raw:
+        case "shared":
+            return "shared"
+        case "inproc":
+            return "inproc"
+        case "lexical":
+            return "lexical"
+        case _:
+            return None
+
+
+def _parse_device(raw: str) -> Device | None:
+    match raw:
+        case "auto":
+            return "auto"
+        case "cpu":
+            return "cpu"
+        case "cuda":
+            return "cuda"
+        case _:
+            return None
+
+
+def _parse_start(raw: str) -> Start | None:
+    match raw:
+        case "auto":
+            return "auto"
+        case "never":
+            return "never"
+        case _:
+            return None
+
+
+def _read_file(path: Path) -> _FileValues:
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError) as error:
+        raise SettingsError(f"{path}: cannot read settings file: {error}") from error
+    except tomllib.TOMLDecodeError as error:
+        raise SettingsError(f"{path}: invalid TOML: {error}") from error
+    unknown_tables = sorted(key for key in data if key != "semantic")
+    if unknown_tables:
+        raise SettingsError(f"{path}: unknown table [{unknown_tables[0]}]")
+    section: object = data.get("semantic", {})
+    if not isinstance(section, dict):
+        raise SettingsError(f"{path}: semantic must be a table")
+    table: dict[str, object] = data.get("semantic", {})
+    for key in table:
+        if key not in _FILE_KEYS:
+            raise SettingsError(f"{path}: unknown key semantic.{key}")
+
+    def text(key: str) -> str | None:
+        value = table.get(key)
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            raise SettingsError(f"{path}: semantic.{key} must be a string")
+        return value
+
+    def invalid(key: str, value: str, expected: str) -> SettingsError:
+        return SettingsError(
+            f"{path}: invalid value {value!r} for semantic.{key}; expected {expected}"
+        )
+
+    mode: Mode | None = None
+    if (raw := text("mode")) is not None:
+        mode = _parse_mode(raw)
+        if mode is None:
+            raise invalid("mode", raw, "shared, inproc or lexical")
+    device: Device | None = None
+    if (raw := text("device")) is not None:
+        device = _parse_device(raw)
+        if device is None:
+            raise invalid("device", raw, "auto, cpu or cuda")
+    start: Start | None = None
+    if (raw := text("start")) is not None:
+        start = _parse_start(raw)
+        if start is None:
+            raise invalid("start", raw, "auto or never")
+    unload: float | None = None
+    if (raw := text("unload_after")) is not None:
+        unload = parse_duration(raw)
+        if unload is None:
+            raise invalid("unload_after", raw, "a duration such as 90s, 15m or 2h, or never")
+    endpoint: Path | None = None
+    if (raw := text("endpoint")) is not None and raw != "auto":
+        if raw.startswith(("http://", "https://")):
+            raise SettingsError(
+                f"{path}: semantic.endpoint {raw!r}: remote endpoints are not supported yet"
+            )
+        if not raw.startswith("unix:///") or raw == "unix:///":
+            raise invalid("endpoint", raw, "auto or unix:///absolute/path.sock")
+        endpoint = Path(raw.removeprefix("unix://"))
+    return _FileValues(mode, device, endpoint, start, unload)
+
+
+def _env_mode(environ: Mapping[str, str]) -> tuple[Mode, str, bool] | None:
+    """Return ``(mode, variable, daemon_forced)`` when a variable decides the mode."""
+    if environ.get(_DISABLE_VAR) == "1":
+        return "lexical", _DISABLE_VAR, False
+    match _clean(environ, _MODE_VAR).lower():
+        case "daemon":
+            return "shared", _MODE_VAR, True
+        case "auto":
+            return "shared", _MODE_VAR, False
+        case "inproc":
+            return "inproc", _MODE_VAR, False
+        case "disabled":
+            return "lexical", _MODE_VAR, False
+        case _:
+            return None
+
+
+def _env_idle(environ: Mapping[str, str]) -> float | None:
+    raw = _clean(environ, _IDLE_VAR)
+    if not raw:
+        return None
+    try:
+        return max(0.0, float(raw))
+    except ValueError:
+        return None
+
+
+def _pick[T](env: tuple[T, str] | None, from_file: T | None, default: T) -> Setting[T]:
+    if env is not None:
+        return Setting(env[0], "environment", env[1])
+    if from_file is not None:
+        return Setting(from_file, "file")
+    return Setting(default, "default")
+
+
+def _resolve(environ: Mapping[str, str], file: Path | None, user_file: Path) -> SemanticSettings:
+    values = _read_file(file) if file is not None else _FileValues()
+    env_mode = _env_mode(environ)
+    device_raw = _parse_device(_clean(environ, _DEVICE_VAR).lower())
+    endpoint_variables = tuple(
+        name for name in (_SOCKET_DIR_VAR, _SOCKET_ID_VAR) if _clean(environ, name)
+    )
+    if endpoint_variables:
+        endpoint: Setting[Path | None] = Setting(None, "environment", endpoint_variables[0])
+    elif values.endpoint is not None:
+        endpoint = Setting(values.endpoint, "file")
+    else:
+        endpoint = Setting(None, "default")
+    idle = _env_idle(environ)
+    start_env: tuple[Start, str] | None = (
+        ("never", _CONNECT_ONLY_VAR) if environ.get(_CONNECT_ONLY_VAR) == "1" else None
+    )
+    return SemanticSettings(
+        mode=_pick(
+            None if env_mode is None else (env_mode[0], env_mode[1]),
+            values.mode,
+            "shared",
+        ),
+        daemon_forced=env_mode is not None and env_mode[2],
+        device=_pick(
+            None if device_raw is None else (device_raw, _DEVICE_VAR),
+            values.device,
+            "auto",
+        ),
+        endpoint=endpoint,
+        endpoint_variables=endpoint_variables,
+        start=_pick(start_env, values.start, "auto"),
+        unload_after_sec=_pick(
+            None if idle is None else (idle, _IDLE_VAR),
+            values.unload_after_sec,
+            _DEFAULT_UNLOAD_SEC,
+        ),
+        inproc_fallback=_clean(environ, _FALLBACK_VAR).lower() == "inproc",
+        file=file,
+        user_file=user_file,
+    )
+
+
+type _CacheKey = tuple[tuple[str, ...], Path, Path | None, int, int]
+_CACHE: dict[_CacheKey, SemanticSettings] = {}
+
+
+def load_semantic_settings(environ: Mapping[str, str] | None = None) -> SemanticSettings:
+    """Resolve settings from *environ* (default ``os.environ``), the file in effect and defaults.
+
+    Results are cached on the relevant variables plus the file's path, modification time and
+    size, so editing the file takes effect on the next call.
+    """
+    env = os.environ if environ is None else environ
+    file, user_file = _locate(env)
+    mtime_ns = size = -1
+    if file is not None:
+        try:
+            info = file.stat()
+        except OSError as error:
+            raise SettingsError(f"{file}: cannot read settings file: {error}") from error
+        mtime_ns, size = info.st_mtime_ns, info.st_size
+    key: _CacheKey = (
+        tuple(env.get(name, "") for name in _RELEVANT_VARS),
+        SYSTEM_SETTINGS_PATH,
+        file,
+        mtime_ns,
+        size,
+    )
+    cached = _CACHE.get(key)
+    if cached is not None:
+        return cached
+    resolved = _resolve(env, file, user_file)
+    _CACHE[key] = resolved
+    return resolved

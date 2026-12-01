@@ -35,7 +35,9 @@ def isolate_install_dist_dir(
 
 
 @pytest.fixture(autouse=True)
-def isolate_embed_daemon_env(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+def isolate_embed_daemon_env(
+    monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory
+) -> Iterator[None]:
     """Clear ambient ``AGENT_PRACTICE_DOCS_EMBED_*`` settings so tests observe documented defaults.
 
     Deployments that share an embed daemon export these (notably
@@ -46,6 +48,10 @@ def isolate_embed_daemon_env(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """
     for name in [key for key in os.environ if key.startswith("AGENT_PRACTICE_DOCS_EMBED_")]:
         monkeypatch.delenv(name, raising=False)
+    # An empty settings file keeps tests from reading the developer's own machine settings.
+    empty_settings = tmp_path_factory.mktemp("settings") / "config.toml"
+    empty_settings.write_text("")
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_CONFIG", str(empty_settings))
     yield
 
 
