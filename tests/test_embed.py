@@ -129,6 +129,8 @@ def test_semantic_search_configuration_defaults_to_hybrid_auto(
         "semantic_mode": "auto",
         "semantic_connect_only": False,
         "semantic_device_policy": "auto",
+        "semantic_settings_source": os.environ["AGENT_PRACTICE_DOCS_CONFIG"],
+        "semantic_overrides": [],
     }
 
 
@@ -225,20 +227,26 @@ def test_semantic_search_configuration_ignores_runtime_state(
     assert m.semantic_search_configuration()["semantic_mode"] == "daemon"
 
 
-def test_default_mode_falls_back_to_inproc_when_daemon_ipc_is_unsupported(
+def test_default_mode_degrades_when_daemon_ipc_is_unsupported(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """Shared mode never loads in-process on its own; it reports why it is unavailable."""
     import agent_practice_docs.embed as m
 
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", raising=False)
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_DAEMON", raising=False)
     monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: False, raising=False)
+    monkeypatch.setattr(m, "_inproc_fallback_active", False)
+    monkeypatch.setattr(m, "_STATE", m._EmbedState())
+    _forbid_inproc_load(monkeypatch)
 
-    assert m._semantic_mode() == "inproc"
+    assert m._semantic_mode() == "daemon"
+    assert m.is_available(load=True) is False
+    assert "platform" in (m.last_semantic_error() or "")
 
 
-def test_default_mode_falls_back_to_inproc_without_peer_credentials(
+def test_default_mode_degrades_without_peer_credentials(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import agent_practice_docs.embed as m
@@ -247,9 +255,13 @@ def test_default_mode_falls_back_to_inproc_without_peer_credentials(
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", raising=False)
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_DAEMON", raising=False)
     monkeypatch.delattr(m.socket, "SO_PEERCRED", raising=False)
+    monkeypatch.setattr(m, "_inproc_fallback_active", False)
+    monkeypatch.setattr(m, "_STATE", m._EmbedState())
+    _forbid_inproc_load(monkeypatch)
 
     assert m._daemon_ipc_supported() is False
-    assert m._semantic_mode() == "inproc"
+    assert m._semantic_mode() == "daemon"
+    assert m.is_available(load=True) is False
 
 
 def test_explicit_daemon_mode_errors_when_daemon_ipc_is_unsupported(
@@ -1522,3 +1534,261 @@ def test_daemon_error_text_survives_into_the_recorded_fallback(
     recorded = m.last_serving_fallback()
     assert recorded is not None
     assert "model download failed" in recorded
+
+
+# --- Mode and device come from the machine settings ---------------------------------
+
+_SETTINGS_VARIABLES = (
+    "AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC",
+    "AGENT_PRACTICE_DOCS_SEMANTIC_MODE",
+    "AGENT_PRACTICE_DOCS_SEMANTIC_FALLBACK",
+    "AGENT_PRACTICE_DOCS_EMBED_DAEMON",
+    "AGENT_PRACTICE_DOCS_EMBED_DEVICE",
+    "AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY",
+)
+
+
+def _use_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, body: str) -> Path:
+    """Point the settings file at *body* and clear every variable that could override it."""
+    import agent_practice_docs.embed as m
+
+    for name in _SETTINGS_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
+    path = tmp_path / "settings.toml"
+    path.write_text(body, encoding="utf-8")
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_CONFIG", str(path))
+    monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: True)
+    monkeypatch.setattr(m, "_inproc_fallback_active", False)
+    monkeypatch.setattr(m, "_load_attempted", False)
+    monkeypatch.setattr(m, "_STATE", m._EmbedState())
+    return path
+
+
+def _forbid_inproc_load(monkeypatch: pytest.MonkeyPatch) -> None:
+    import agent_practice_docs.embed as m
+
+    def refuse() -> bool:
+        raise AssertionError("the in-process loader must not run")
+
+    monkeypatch.setattr(m, "_load", refuse)
+
+
+def _daemon_unstartable(monkeypatch: pytest.MonkeyPatch) -> None:
+    from agent_practice_docs import embed_client, embed_daemon_control
+
+    def unstartable(_op: str, _payload: dict[str, object]) -> object:
+        raise embed_client.DaemonUnavailableError("daemon could not be started")
+
+    monkeypatch.setattr(embed_daemon_control, "request", unstartable)
+
+
+def test_file_lexical_never_imports_torch(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    settings = _use_settings(monkeypatch, tmp_path, '[semantic]\nmode = "lexical"\n')
+    code = textwrap.dedent(
+        """
+        import sys
+        import agent_practice_docs.embed as m
+
+        assert m.is_available(load=True) is False
+        assert m.embed_query("hello") is None
+        assert m.embed_documents(["hello"]) is None
+        assert "torch" not in sys.modules
+        print("ok")
+        """
+    )
+    env = {
+        **{k: v for k, v in os.environ.items() if k not in _SETTINGS_VARIABLES},
+        "PYTHONPATH": str(ROOT_SRC),
+        "AGENT_PRACTICE_DOCS_CONFIG": str(settings),
+    }
+    result = subprocess.run(
+        [sys.executable, "-c", code], check=True, capture_output=True, text=True, env=env
+    )
+
+    assert result.stdout.strip() == "ok"
+
+
+def test_file_inproc_never_touches_socket_dir(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import agent_practice_docs.embed as m
+
+    _use_settings(monkeypatch, tmp_path, '[semantic]\nmode = "inproc"\n')
+    socket_dir = tmp_path / "sockets"
+    socket_dir.mkdir()
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(socket_dir))
+    loads: list[bool] = []
+
+    def fake_load() -> bool:
+        loads.append(True)
+        m._set_available(True)
+        return True
+
+    monkeypatch.setattr(m, "_load", fake_load)
+
+    assert m.is_available(load=True) is True
+    assert loads == [True]
+    assert list(socket_dir.iterdir()) == []
+
+
+def test_shared_failure_degrades_without_inproc(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """No daemon and no permission to start one: lexical, a reason, and no in-process model.
+
+    Connect-only comes from AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY because the control module
+    reads only that variable until it learns the file's ``start`` setting.
+    """
+    import agent_practice_docs.embed as m
+
+    _use_settings(monkeypatch, tmp_path, '[semantic]\nmode = "shared"\nstart = "never"\n')
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "sockets"))
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", "1")
+    _forbid_inproc_load(monkeypatch)
+
+    assert m.is_available(load=True) is False
+    error = m.last_semantic_error()
+    assert error
+    # The missing-daemon text that names the socket path arrives with the control module's
+    # `start` handling; until then the recorded error is the connect-only refusal.
+
+
+def test_forced_daemon_still_raises(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    import agent_practice_docs.embed as m
+
+    _use_settings(monkeypatch, tmp_path, "")
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "daemon")
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "sockets"))
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", "1")
+    _forbid_inproc_load(monkeypatch)
+
+    assert m.daemon_mode_forced() is True
+    with pytest.raises(m.SemanticDaemonError):
+        m.is_available(load=True)
+
+
+def test_default_never_falls_back_inproc(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    import agent_practice_docs.embed as m
+
+    _use_settings(monkeypatch, tmp_path, "")
+    _daemon_unstartable(monkeypatch)
+    _forbid_inproc_load(monkeypatch)
+
+    assert m.is_available(load=True) is False
+    assert m._semantic_mode() == "daemon"
+
+
+def test_fallback_variable_still_honored(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    import agent_practice_docs.embed as m
+
+    _use_settings(monkeypatch, tmp_path, "")
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_FALLBACK", "inproc")
+    _daemon_unstartable(monkeypatch)
+
+    def fake_load() -> bool:
+        m._set_available(True)
+        return True
+
+    monkeypatch.setattr(m, "_load", fake_load)
+
+    assert m.is_available(load=True) is True
+    assert m._semantic_mode() == "inproc"
+
+
+def test_shared_without_ipc_degrades(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    import agent_practice_docs.embed as m
+
+    _use_settings(monkeypatch, tmp_path, '[semantic]\nmode = "shared"\n')
+    monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: False)
+    _forbid_inproc_load(monkeypatch)
+
+    assert m.is_available(load=True) is False
+    error = m.last_semantic_error()
+    assert error is not None
+    assert "platform" in error
+
+    # Explicit in-process mode on the same platform still loads in-process.
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "inproc")
+    loads: list[bool] = []
+
+    def fake_load() -> bool:
+        loads.append(True)
+        m._set_available(True)
+        return True
+
+    monkeypatch.setattr(m, "_load", fake_load)
+    assert m.is_available(load=True) is True
+    assert loads == [True]
+
+
+@pytest.mark.parametrize(
+    ("body", "variables", "mode", "backend", "forced"),
+    [
+        ("", {}, "auto", "hybrid", False),
+        ('[semantic]\nmode = "shared"\n', {}, "auto", "hybrid", False),
+        ('[semantic]\nmode = "inproc"\n', {}, "inproc", "hybrid", False),
+        ('[semantic]\nmode = "lexical"\n', {}, "disabled", "lexical", False),
+        ("", {"AGENT_PRACTICE_DOCS_SEMANTIC_MODE": "daemon"}, "daemon", "hybrid", True),
+        ("", {"AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC": "1"}, "disabled", "lexical", False),
+        ("", {"AGENT_PRACTICE_DOCS_EMBED_DAEMON": "1"}, "inproc", "hybrid", False),
+    ],
+)
+def test_search_configuration_compatible(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    body: str,
+    variables: dict[str, str],
+    mode: str,
+    backend: str,
+    forced: bool,
+) -> None:
+    import agent_practice_docs.embed as m
+
+    settings = _use_settings(monkeypatch, tmp_path, body)
+    for name, value in variables.items():
+        monkeypatch.setenv(name, value)
+
+    result = m.semantic_search_configuration()
+
+    assert result["semantic_mode"] == mode
+    assert result["semantic_search_backend"] == backend
+    assert result["semantic_search_configured"] is (backend == "hybrid")
+    assert result["semantic_connect_only"] is False
+    assert result["semantic_device_policy"] == "auto"
+    assert result["semantic_settings_source"] == str(settings)
+    expected = [
+        {"key": "mode", "variable": name} for name in variables if not name.endswith("EMBED_DAEMON")
+    ]
+    assert result["semantic_overrides"] == expected
+    assert m.daemon_mode_forced() is forced
+
+
+def test_search_configuration_reports_file_device_and_start(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import agent_practice_docs.embed as m
+
+    _use_settings(monkeypatch, tmp_path, '[semantic]\ndevice = "cpu"\nstart = "never"\n')
+
+    result = m.semantic_search_configuration()
+
+    assert result["semantic_device_policy"] == "cpu"
+    assert result["semantic_connect_only"] is True
+    assert m.device_policy() == "cpu"
+
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_DEVICE", "cuda")
+    assert m.semantic_search_configuration()["semantic_overrides"] == [
+        {"key": "device", "variable": "AGENT_PRACTICE_DOCS_EMBED_DEVICE"}
+    ]
+
+
+def test_invalid_settings_file_propagates(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    import agent_practice_docs.embed as m
+    from agent_practice_docs.semantic_settings import SettingsError
+
+    _use_settings(monkeypatch, tmp_path, '[semantic]\nmode = "bogus"\n')
+
+    with pytest.raises(SettingsError):
+        m.semantic_search_configuration()
+    with pytest.raises(SettingsError):
+        m._semantic_mode()

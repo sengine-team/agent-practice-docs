@@ -3,9 +3,10 @@
 Module-level singleton: the model loads ONCE on first semantic use (if available).
 All public functions return None when semantic embeddings are unavailable.
 
+Mode and device come from ``semantic_settings`` (variables, the machine file, defaults).
+
 Environment:
   HF_HUB_OFFLINE=1  → disables all HuggingFace network calls (model must be cached).
-  AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC=1 → disables semantic embeddings without importing torch/ST.
   AGENT_PRACTICE_DOCS_MODEL_CACHE=/path → explicit SentenceTransformer/HF model cache.
   AGENT_PRACTICE_DOCS_SHARED_AI_CACHE=/path → explicit shared container cache root.
 """
@@ -36,6 +37,7 @@ from agent_practice_docs.search_budget import (
 from agent_practice_docs.search_budget import (
     sleep as sleep_search_budget,
 )
+from agent_practice_docs.semantic_settings import load_semantic_settings
 
 logger = logging.getLogger(__name__)
 
@@ -52,6 +54,13 @@ class SemanticDaemonError(RuntimeError):
     """Raised when forced semantic daemon mode cannot satisfy the embed contract."""
 
 
+class SemanticOverride(TypedDict):
+    """One setting that an environment variable decided instead of the machine file."""
+
+    key: str
+    variable: str
+
+
 class SemanticSearchConfiguration(TypedDict):
     """Configured intent for the semantic component of default search."""
 
@@ -60,6 +69,8 @@ class SemanticSearchConfiguration(TypedDict):
     semantic_mode: Literal["auto", "daemon", "inproc", "disabled"]
     semantic_connect_only: bool
     semantic_device_policy: str
+    semantic_settings_source: str | None
+    semantic_overrides: list[SemanticOverride]
 
 
 @runtime_checkable
@@ -199,10 +210,17 @@ def model_device() -> str | None:
 
 
 def _semantic_mode() -> Literal["daemon", "disabled", "inproc"]:
-    if os.environ.get("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC") == "1":
+    """Route calls by the settings: ``lexical`` is disabled, ``shared`` goes through the daemon.
+
+    Shared mode never answers ``inproc`` on its own account. The one exception is the
+    process-wide latch set by the opt-in ``SEMANTIC_FALLBACK=inproc`` fallback. A platform
+    without daemon IPC still answers ``daemon``: ``_ensure_daemon_available`` records the reason
+    and reports unavailable, so the in-process loader never runs by default.
+    """
+    settings = load_semantic_settings()
+    if settings.mode.value == "lexical":
         return "disabled"
-    configured = os.environ.get("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "").strip().lower()
-    if configured == "daemon":
+    if settings.daemon_forced:
         # Forced daemon mode never honors the opt-in inproc fallback latch: it must fail loudly.
         if not _daemon_ipc_supported():
             raise SemanticDaemonError(
@@ -210,13 +228,11 @@ def _semantic_mode() -> Literal["daemon", "disabled", "inproc"]:
                 "set AGENT_PRACTICE_DOCS_SEMANTIC_MODE=inproc or AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC=1"
             )
         return "daemon"
-    if configured in {"disabled", "inproc"}:
-        return cast(Literal["disabled", "inproc"], configured)
+    if settings.mode.value == "inproc":
+        return "inproc"
     if _inproc_fallback_active:
         return "inproc"
     if os.environ.get("AGENT_PRACTICE_DOCS_EMBED_DAEMON") == "1":
-        return "inproc"
-    if not _daemon_ipc_supported():
         return "inproc"
     return "daemon"
 
@@ -231,31 +247,21 @@ def _set_last_semantic_error(value: str | None) -> None:
 
 
 def device_policy() -> str:
-    """Requested device policy from AGENT_PRACTICE_DOCS_EMBED_DEVICE ("auto"|"cuda"|"cpu", default "auto").
-
-    An unknown value degrades to "auto" with a logged warning (never raises).
-    """
-    raw = os.environ.get("AGENT_PRACTICE_DOCS_EMBED_DEVICE", "").strip().lower()
-    if raw == "":
-        return "auto"
-    if raw in {"auto", "cuda", "cpu"}:
-        return raw
-    logger.warning(
-        "embed: unknown AGENT_PRACTICE_DOCS_EMBED_DEVICE=%r — falling back to 'auto'", raw
-    )
-    return "auto"
+    """Requested device policy ("auto"|"cuda"|"cpu") from the settings; default "auto"."""
+    return load_semantic_settings().device.value
 
 
 def semantic_search_configuration() -> SemanticSearchConfiguration:
     """Return configured default-search intent without touching semantic runtime state."""
-    raw_mode = os.environ.get("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "").strip().lower()
-    if os.environ.get("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC") == "1" or raw_mode == "disabled":
-        mode: Literal["auto", "daemon", "inproc", "disabled"] = "disabled"
-    elif raw_mode == "daemon":
+    settings = load_semantic_settings()
+    mode: Literal["auto", "daemon", "inproc", "disabled"]
+    if settings.mode.value == "lexical":
+        mode = "disabled"
+    elif settings.daemon_forced:
         mode = "daemon"
-    elif raw_mode == "inproc":
-        mode = "inproc"
-    elif os.environ.get("AGENT_PRACTICE_DOCS_EMBED_DAEMON") == "1":
+    elif (
+        settings.mode.value == "inproc" or os.environ.get("AGENT_PRACTICE_DOCS_EMBED_DAEMON") == "1"
+    ):
         mode = "inproc"
     else:
         mode = "auto"
@@ -266,8 +272,12 @@ def semantic_search_configuration() -> SemanticSearchConfiguration:
         "semantic_search_configured": configured,
         "semantic_search_backend": backend,
         "semantic_mode": mode,
-        "semantic_connect_only": os.environ.get("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY") == "1",
-        "semantic_device_policy": device_policy(),
+        "semantic_connect_only": settings.start.value == "never",
+        "semantic_device_policy": settings.device.value,
+        "semantic_settings_source": None if settings.file is None else str(settings.file),
+        "semantic_overrides": [
+            {"key": key, "variable": variable} for key, variable in settings.overrides()
+        ],
     }
 
 
@@ -338,7 +348,7 @@ def _embed_load_timeout_sec() -> float:
 
 
 def _inproc_fallback_requested() -> bool:
-    return os.environ.get("AGENT_PRACTICE_DOCS_SEMANTIC_FALLBACK", "").strip().lower() == "inproc"
+    return load_semantic_settings().inproc_fallback
 
 
 def _maybe_inproc_fallback() -> bool | None:
@@ -353,7 +363,7 @@ def _maybe_inproc_fallback() -> bool | None:
         return None
     if not _inproc_fallback_requested():
         return None
-    if os.environ.get("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC") == "1":
+    if load_semantic_settings().mode.value == "lexical":
         return None
     logger.warning(
         "embed: semantic daemon unstartable; AGENT_PRACTICE_DOCS_SEMANTIC_FALLBACK=inproc — "
@@ -385,9 +395,7 @@ def _daemon_ipc_supported() -> bool:
 
 
 def daemon_mode_forced() -> bool:
-    if os.environ.get("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC") == "1":
-        return False
-    return os.environ.get("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "").strip().lower() == "daemon"
+    return load_semantic_settings().daemon_forced
 
 
 def _daemon_mode_explicitly_forced() -> bool:
@@ -423,6 +431,16 @@ def _ensure_daemon_available() -> bool:
     from agent_practice_docs import embed_client, embed_daemon_control
 
     check_search_budget()
+    if not _daemon_ipc_supported():
+        # Shared mode never loads in-process by itself; say why it is off and degrade.
+        fallback = _maybe_inproc_fallback()
+        if fallback is not None:
+            return fallback
+        _record_daemon_unavailable(
+            "semantic daemon IPC is unavailable on this platform; "
+            'set mode = "inproc" in the settings file to load the model in-process'
+        )
+        return False
     deadline = time.monotonic() + _embed_load_timeout_sec()
 
     # Arm the loader before polling. ``ensure`` returns the same snapshot as ``status`` but is a
@@ -636,8 +654,8 @@ def _select_device(policy: str, torch: _TorchModule) -> str | None:
 
 
 def _load() -> bool:
-    if os.environ.get("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC") == "1":
-        logger.debug("embed: AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC=1 — semantic disabled")
+    if load_semantic_settings().mode.value == "lexical":
+        logger.debug("embed: semantic mode is lexical — semantic disabled")
         _set_available(False)
         _set_model_revision("unknown")
         _STATE.model = None
@@ -660,7 +678,7 @@ def _load() -> bool:
         device = _select_device(policy, torch)
         if device is None:
             # cuda policy with no CUDA: refuse to fall back (loud), no silent CPU path.
-            message = "AGENT_PRACTICE_DOCS_EMBED_DEVICE=cuda but CUDA is not available"
+            message = "semantic device is cuda but CUDA is not available"
             logger.warning(
                 "embed: %s — semantic disabled (no CPU fallback under cuda policy)", message
             )
