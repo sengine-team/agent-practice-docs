@@ -21,7 +21,7 @@ from agent_practice_docs.embed_provider import (
     ModelIdentity,
     RerankingEmbeddingProvider,
 )
-from agent_practice_docs.semantic_settings import load_semantic_settings
+from agent_practice_docs.semantic_settings import DEFAULT_UNLOAD_SEC, load_semantic_settings
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -116,7 +116,8 @@ _loader_degraded_reason: str | None = None
 _model_lock = threading.Lock()
 _last_embed_monotonic: float | None = None
 # The model idle budget this process resolved at startup; status reports it, never a re-read.
-_active_model_idle_sec = 900.0
+_active_model_idle_sec = DEFAULT_UNLOAD_SEC
+_active_device_policy = "auto"
 
 # Set in ``serve()``'s teardown before the status file is unlinked, so a loader thread that
 # completes AFTER shutdown cannot resurrect the file (it would otherwise leave a stale
@@ -160,7 +161,7 @@ def _build_status_snapshot(provider: EmbeddingProvider | None = None) -> JsonObj
         # (embed.py) and existing tests still read it. Do not drop.
         "available": resident,
         "device": active_provider.model_device() if resident else None,
-        "device_policy": embed_daemon_files.device_policy(),
+        "device_policy": _active_device_policy,
         "model_revision": active_provider.model_revision() if resident else "unknown",
         "last_embed_age_sec": (time.monotonic() - last) if last is not None else None,
         "degraded_reason": _loader_degraded_reason if resident else None,
@@ -355,6 +356,13 @@ def _start_model_idle_budget() -> float:
     global _active_model_idle_sec
     _active_model_idle_sec = _model_idle_sec()
     return _active_model_idle_sec
+
+
+def _start_device_policy() -> str:
+    """Resolve the device policy once and remember it as the value this daemon runs with."""
+    global _active_device_policy
+    _active_device_policy = embed_daemon_files.device_policy()
+    return _active_device_policy
 
 
 def _maybe_unload_idle_model(
@@ -594,6 +602,7 @@ def serve(
     # Model-idle reaper: the ONLY new thread. It frees VRAM after inactivity while the process
     # (and its socket) stay alive. Off by default (idle 0). Stopped cleanly in the finally below
     # so it never makes torch calls during interpreter shutdown.
+    _start_device_policy()
     model_idle_sec = _start_model_idle_budget()
     reaper_stop = threading.Event()
     reaper: threading.Thread | None = None

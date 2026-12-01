@@ -4448,7 +4448,7 @@ def test_status_reports_startup_idle_budget_after_file_changes(
     assert snapshot["model_idle_sec"] == 90.0
 
     with caplog.at_level("WARNING"):
-        embed_daemon_control._warn_on_policy_mismatch(snapshot)
+        embed_daemon_control._warn_on_policy_mismatch({**snapshot, "state": "ready"})
     assert any("90" in m and "300" in m for m in (r.getMessage() for r in caplog.records))
 
 
@@ -4471,3 +4471,19 @@ def test_explicit_idle_ttl_ignores_a_broken_settings_file(
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_IDLE_TTL_SEC", "120")
 
     assert embed_daemon_files.idle_ttl_sec() == 120.0
+
+
+def test_status_op_survives_settings_file_breaking_after_startup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _write_settings(monkeypatch, tmp_path, '[semantic]\ndevice = "cpu"\nunload_after = "90s"\n')
+    monkeypatch.setattr(embed_daemon, "_active_model_idle_sec", 900.0)
+    monkeypatch.setattr(embed_daemon, "_active_device_policy", "auto")
+    embed_daemon._start_device_policy()
+    embed_daemon._start_model_idle_budget()
+
+    _write_settings(monkeypatch, tmp_path, "not = [valid")
+    snapshot = embed_daemon._build_status_snapshot()
+
+    assert snapshot["device_policy"] == "cpu"
+    assert snapshot["model_idle_sec"] == 90.0

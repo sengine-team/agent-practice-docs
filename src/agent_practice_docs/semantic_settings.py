@@ -47,7 +47,7 @@ _RELEVANT_VARS = (
     _IDLE_VAR,
 )
 
-_DEFAULT_UNLOAD_SEC = 900.0
+DEFAULT_UNLOAD_SEC = 900.0
 _DURATION = re.compile(r"(\d+(?:\.\d+)?)([smh])")
 _UNIT_SECONDS = {"s": 1.0, "m": 60.0, "h": 3600.0}
 _FILE_KEYS = frozenset({"mode", "device", "endpoint", "start", "unload_after"})
@@ -321,7 +321,7 @@ def _resolve(environ: Mapping[str, str], file: Path | None, user_file: Path) -> 
         unload_after_sec=_pick(
             None if idle is None else (idle, _IDLE_VAR),
             values.unload_after_sec,
-            _DEFAULT_UNLOAD_SEC,
+            DEFAULT_UNLOAD_SEC,
         ),
         inproc_fallback=_clean(environ, _FALLBACK_VAR).lower() == "inproc",
         file=file,
