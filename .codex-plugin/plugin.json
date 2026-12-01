@@ -1,6 +1,6 @@
 {
   "name": "agent-practice-docs",
-  "version": "0.14.0",
+  "version": "0.14.1",
   "description": "Agent Practice Docs searches and governs repository Markdown through a CLI, MCP server, and workflow skills.",
   "author": {
     "name": "sengine-team",

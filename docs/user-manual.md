@@ -259,12 +259,12 @@ it from an explicit Git ref or a verified wheel. Restore a checkout environment 
 `uv sync --locked --reinstall-package agent-practice-docs`.
 
 For a client that uses the shared embedding daemon, select the wheel by
-version. This example installs the v0.14.0 wheel from the specified directory
+version. This example installs the v0.14.1 wheel from the specified directory
 and leaves host plugins alone.
 
 ```bash
 ./install.sh client --host none --wheel-dir /path/to/wheels \
-  --wheel-version 0.14.0
+  --wheel-version 0.14.1
 ```
 
 Use host-specific targets when you do not want auto-detection.
