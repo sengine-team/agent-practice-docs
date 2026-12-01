@@ -361,3 +361,5 @@ passed separately with that flag unset. Model-dependent skips and the corrected
 test scopes are recorded in the audit. Historical verification entries retain
 their original dates. Final serial integration, named model comparisons and
 runtime rollout remain open.
+
+[Machine Semantic Settings](../specs/2026-12-01-machine-semantic-settings.md)
