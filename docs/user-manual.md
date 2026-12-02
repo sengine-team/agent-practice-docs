@@ -779,8 +779,9 @@ Start the owner with `agent-practice-docs embed-daemon warm`. Connect-only clien
 it, up to `AGENT_PRACTICE_DOCS_EMBED_CONNECT_WAIT_SEC`, without ever spawning their own
 model. `warm` blocks until the model is `ready` or the wait budget expires. The
 default budget is 300 seconds. When the first run has to download the model, it
-can time out and return a non-ready status with a nonzero exit code. Run it
-again after the download finishes.
+can time out. It then prints a non-ready state such as `loading` and still
+exits 0; only an `error` or `unavailable` state exits 1. Run it again after the
+download finishes.
 
 **Daemon control is owner-only across containers.** `agent-practice-docs embed-daemon
 stop`/`kill` manage the daemon via its recorded PID, which is meaningful only in the
