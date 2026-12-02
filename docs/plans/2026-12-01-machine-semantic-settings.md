@@ -245,7 +245,7 @@ lines against a 638-line budget.
   `MAX_RESPONSE_BYTES`, also lives here. Signatures are unchanged.
 
 **Steps:**
-- [ ] Record the baseline: run `uv run pytest -q tests/semantic/test_embed_daemon.py tests/semantic/test_embed_daemon_cross_container.py tests/semantic/test_embed_daemon_multiprocess.py tests/semantic/test_embed.py tests/interfaces/cli/ tests/interfaces/mcp/ tests/benchmarks/test_daemon_runtime_trial.py`
+- [ ] Record the baseline: run `uv run pytest -q tests/semantic/test_embed_daemon.py tests/semantic/test_embed_daemon_cross_container.py tests/semantic/test_embed_daemon_multiprocess.py tests/semantic/test_embed.py tests/interfaces/cli/ tests/interfaces/mcp/ tests/benchmarks/test_daemon_runtime_trial_*.py`
   (`make test-single` passes TEST as one argument, so it cannot take several files)
   and write the pass, skip and fail counts in the task's commit message.
 - [ ] Move the names above. Update every caller and every `monkeypatch.setattr` target to the

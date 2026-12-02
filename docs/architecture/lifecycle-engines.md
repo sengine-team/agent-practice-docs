@@ -260,7 +260,7 @@ rather than being silently swallowed.
 - Tests: `tests/workflows/test_scaffold_doc.py`, `test_index_health.py`,
   `test_abandonment.py`, `test_conflicts.py`, `test_cleanup.py`,
   `test_doc_retire_*.py`, `test_checks.py`, `test_migrate.py`, `test_model.py`,
-  `test_infer.py`, `test_indexer.py`, `test_config.py`,
+  `test_infer.py`, `test_indexer_*.py`, `test_config.py`,
   `test_workflow_checks.py`, `test_scaffold.py`.
 - Artifacts: `docs/{research,specs,plans,runbooks,issues,decisions}/TEMPLATE.md`
   authoring templates, each excluded from indexing by `<!-- agent-practice-docs: ignore -->`.

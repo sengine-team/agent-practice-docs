@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from agent_practice_docs.core.type_defs import is_object, records
-from agent_practice_docs.writing.check.contract import load_contract
+from agent_practice_docs.writing.check.contract import load_contract, read_json
 from agent_practice_docs.writing.check.inbound import link_source_paths
 from agent_practice_docs.writing.check.report import CheckOptions, scan_document
 from agent_practice_docs.writing.edit.integrity import compare
@@ -26,7 +28,8 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from agent_practice_docs.writing.edit.integrity import IntegrityReport
-    from agent_practice_docs.writing.edit.session import Session, Verification
+    from agent_practice_docs.writing.edit.session import FrozenLines, Session, Verification
+
 
 _PATH_FLAGS = frozenset(
     {
@@ -153,3 +156,127 @@ def contract_for(document: Path, contract: Path, **fields: object) -> Path:
 
 def findings_in(result: dict[str, object]) -> list[dict[str, object]]:
     return records(result["findings"])
+
+
+GIT_ENV = {
+    "GIT_AUTHOR_NAME": "T",
+    "GIT_AUTHOR_EMAIL": "t@e.x",
+    "GIT_COMMITTER_NAME": "T",
+    "GIT_COMMITTER_EMAIL": "t@e.x",
+    "GIT_AUTHOR_DATE": "2026-01-01T00:00:00Z",
+    "GIT_COMMITTER_DATE": "2026-01-01T00:00:00Z",
+    "GIT_CONFIG_GLOBAL": "/dev/null",
+    "GIT_CONFIG_SYSTEM": "/dev/null",
+}
+
+
+def committed_git_repo(path: Path) -> Path:
+    path.mkdir()
+    (path / "f").write_text("x\n", encoding="utf-8")
+    for args in (
+        ["init", "-q", "-b", "main"],
+        ["add", "f"],
+        ["commit", "-q", "-m", "Add restore script"],
+    ):
+        subprocess.run(["git", *args], cwd=path, env={**os.environ, **GIT_ENV}, check=True)
+    return path
+
+
+def prepare_with_options(
+    source: Path,
+    directory: Path,
+    *,
+    repo: Path | None = None,
+    protect_lines: tuple[FrozenLines, ...] = (),
+    editable_lines: tuple[int, int] | None = None,
+    git_repo: Path | None = None,
+    links: GitLinks | None = None,
+    definition_sources: tuple[Path, ...] = (),
+) -> Session:
+    args: list[str] = []
+    if repo is not None:
+        args += ["--repo", str(repo)]
+    for lines in protect_lines:
+        args += ["--protect-lines", f"{lines.line_start}:{lines.line_end}:{lines.key}"]
+    if editable_lines is not None:
+        args += ["--editable-lines", f"{editable_lines[0]}:{editable_lines[1]}"]
+    if git_repo is not None:
+        args += ["--git-repo", str(git_repo)]
+    if links is not None and links.commit is not None:
+        args += ["--commit-url-template", links.commit]
+    if links is not None and links.compare is not None:
+        args += ["--compare-url-template", links.compare]
+    for path in definition_sources:
+        args += ["--definition-source", str(path)]
+    return prepare_session(source, directory, *args)
+
+
+BRIEF_DOC = (
+    "# Plan\n\n"
+    "The offsite copy is called Atlas and holds the weekly archive, which"
+    " the whole team uses for restores. We follow D5 for the weekly check.\n\n"
+    "We keep the weekly archive in D6 each night.\n\n"
+    "The restore review base commit: `a231a5c` shows what changed, and the whole"
+    " team agreed that, after a very long discussion that covered every corner of"
+    " the backup schedule and every retention rule we could think of, the nightly"
+    " job should run twice a day without any further delay or change.\n\n"
+    "| Step | Owner |\n| --- | --- |\n| Run E2 | Ops |\n"
+)
+
+
+VERIFY_DOC = "# Guide\n\n## Install\n\nRun the installer once.\n\n## Use\n\nOpen the app.\n"
+
+
+def prepare_verify_session(
+    tmp_path: Path,
+    *,
+    repo: Path | None = None,
+    protect_lines: tuple[FrozenLines, ...] = (),
+    editable_lines: tuple[int, int] | None = None,
+) -> Session:
+    base = repo if repo is not None else tmp_path
+    doc = base / "doc.md"
+    doc.write_text(VERIFY_DOC, encoding="utf-8")
+    return prepare_with_options(
+        doc,
+        tmp_path / "session",
+        repo=repo,
+        protect_lines=protect_lines,
+        editable_lines=editable_lines,
+    )
+
+
+def edit_candidate(session: Session, old: str, new: str) -> None:
+    text = session.candidate.read_text("utf-8")
+    assert old in text
+    session.candidate.write_text(text.replace(old, new, 1), encoding="utf-8")
+
+
+def recorded_verification(session: Session) -> dict[str, object]:
+    data: dict[str, object] = read_json(session.directory / "verification.json")
+    return data
+
+
+LINK_CARD = "# Card\n\nFollow F9 before accepting.\n"
+
+
+LINK_ARCHIVE = "# Archive\n\n### F9 — Compliance bridge (§6.4)\n\nBody.\n"
+
+
+F9_LINK = "[F9, the compliance bridge (§6.4)](../evidence/archive.md#f9--compliance-bridge-64)"
+
+
+def prepare_link_session(tmp_path: Path) -> Session:
+    cards = tmp_path / "cards"
+    evidence = tmp_path / "evidence"
+    cards.mkdir()
+    evidence.mkdir()
+    (evidence / "archive.md").write_text(LINK_ARCHIVE, encoding="utf-8")
+    (evidence / "other.md").write_text("# Other\n\n## Part\n", encoding="utf-8")
+    doc = cards / "a.md"
+    doc.write_text(LINK_CARD, encoding="utf-8")
+    return prepare_with_options(
+        doc,
+        tmp_path / "session",
+        definition_sources=(evidence / "archive.md",),
+    )

@@ -40,7 +40,7 @@ Level: I1
 - **Context:** 3 plans were `legacy_unverified` (no metadata) and several shipped docs still read `active`.
 - **Decision:** Declare `implemented` on 6 plans + 2 specs, `partial` on the repo-wide-discovery spec; leave `0001-self` active, process docs active, and CT's token-efficient draft `draft`.
 - **Rationale:** Status should reflect shipped reality, not path inference; `implemented`/`partial` remove shipped docs from "current truth" while keeping them as record.
-- **Evidence:** `src/agentic_docs/hybrid.py` + `tests/index/test_hybrid.py`; `src/agentic_docs/embed_daemon.py` + `tests/semantic/test_embed_daemon.py`; `src/agentic_docs/index_health.py`, `src/agentic_docs/cleanup.py`, `src/agentic_docs/doc_retire.py` + tests; non-md referral deferred per `docs/specs/2026-06-24-repo-wide-doc-discovery-design.md` Adversarial Review.
+- **Evidence:** `src/agentic_docs/hybrid.py` + `tests/index/test_hybrid_*.py`; `src/agentic_docs/embed_daemon.py` + `tests/semantic/test_embed_daemon.py`; `src/agentic_docs/index_health.py`, `src/agentic_docs/cleanup.py`, `src/agentic_docs/doc_retire.py` + tests; non-md referral deferred per `docs/specs/2026-06-24-repo-wide-doc-discovery-design.md` Adversarial Review.
 - **Remaining work:** None for status; retirement tracked below.
 
 ### 2026-06-25 — Defer, then execute, retirement of the two implemented specs
