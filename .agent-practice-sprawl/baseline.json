@@ -1421,10 +1421,10 @@
         "value": 17
       },
       "src/agent_practice_docs/index/store/hybrid.py::_index_locked": {
-        "value": 25
+        "value": 22
       },
       "src/agent_practice_docs/index/store/hybrid.py::_search_locked": {
-        "value": 30
+        "value": 28
       },
       "src/agent_practice_docs/interfaces/cli/documents.py::check": {
         "accepted": "2026-12-01",
@@ -1774,9 +1774,6 @@
         "value": 1
       },
       "src/agent_practice_docs/index/store/hybrid.py::_index_locked": {
-        "value": 1
-      },
-      "src/agent_practice_docs/index/store/hybrid.py::_search_locked": {
         "value": 1
       },
       "src/agent_practice_docs/interfaces/cli/writing_commands.py::<module>": {
