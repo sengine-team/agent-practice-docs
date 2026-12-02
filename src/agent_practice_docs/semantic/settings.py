@@ -19,7 +19,7 @@ import logging
 import os
 import re
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
@@ -95,6 +95,8 @@ class SemanticSettings:
     inproc_fallback: bool
     file: Path | None
     user_file: Path | None
+    error: str | None = None
+    """Why the settings file was ignored; set only by ``load_search_settings``."""
 
     @property
     def daemon_owned_elsewhere(self) -> bool:
@@ -445,3 +447,53 @@ def load_semantic_settings(environ: Mapping[str, str] | None = None) -> Semantic
     resolved = _resolve(env, file, user_file)
     _CACHE[key] = resolved
     return resolved
+
+
+_WARNED_ERRORS: set[str] = set()
+
+
+def load_search_settings(environ: Mapping[str, str] | None = None) -> SemanticSettings:
+    """Resolve settings for search, falling back to lexical mode when the file is invalid.
+
+    Search, ``status`` and ``reindex`` keep working with a broken settings file: the mode
+    becomes ``lexical`` and ``error`` holds the message ``load_semantic_settings`` raised. Every
+    other value comes from the environment and the defaults. Each distinct message is logged
+    once per process. Daemon control and ``config show`` keep the strict loader.
+    """
+    env = os.environ if environ is None else environ
+    try:
+        return load_semantic_settings(env)
+    except SettingsError as error:
+        message = str(error)
+    explicit = _clean(env, _CONFIG_VAR)
+    user_file = _user_file(env)
+    file = Path(explicit).absolute() if explicit else _first_present(user_file)
+    if message not in _WARNED_ERRORS:
+        _WARNED_ERRORS.add(message)
+        logger.warning(
+            "%s; semantic search is lexical-only until %s is fixed",
+            message,
+            file or UNKNOWN_USER_FILE,
+        )
+    fallback = _resolve(env, None, user_file)
+    return replace(
+        fallback,
+        mode=Setting("lexical", "file"),
+        daemon_forced=False,
+        file=file,
+        error=message,
+    )
+
+
+def _first_present(user_file: Path | None) -> Path | None:
+    """The file lookup would pick, treating any path that cannot be checked as present."""
+    for candidate in (user_file, SYSTEM_SETTINGS_PATH):
+        if candidate is None:
+            continue
+        try:
+            os.stat(candidate)
+        except OSError as error:
+            if error.errno in _ABSENT_ERRNOS:
+                continue
+        return candidate
+    return None

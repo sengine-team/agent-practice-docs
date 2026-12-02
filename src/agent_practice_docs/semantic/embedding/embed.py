@@ -37,7 +37,7 @@ from agent_practice_docs.semantic.provider import (
     PRODUCTION_MODEL_ID,
     PRODUCTION_PINNED_REVISION,
 )
-from agent_practice_docs.semantic.settings import load_semantic_settings
+from agent_practice_docs.semantic.settings import load_search_settings
 
 logger = logging.getLogger(__name__)
 
@@ -71,6 +71,7 @@ class SemanticSearchConfiguration(TypedDict):
     semantic_device_policy: str
     semantic_settings_source: str | None
     semantic_overrides: list[SemanticOverride]
+    semantic_settings_error: str | None
 
 
 @runtime_checkable
@@ -220,7 +221,7 @@ def _semantic_mode() -> Literal["daemon", "disabled", "inproc"]:
     without daemon IPC, such as macOS without ``SO_PEERCRED``, shared mode answers ``disabled``
     so no embedding call ever reaches the daemon client; ``ensure_loaded`` records the reason.
     """
-    settings = load_semantic_settings()
+    settings = load_search_settings()
     if settings.mode.value == "lexical":
         return "disabled"
     if settings.daemon_forced:
@@ -251,7 +252,7 @@ _NO_IPC_REASON = (
 
 def _platform_disabled_reason() -> str | None:
     """Why shared mode is off on this platform, or ``None`` when another cause disabled it."""
-    if load_semantic_settings().mode.value == "lexical":
+    if load_search_settings().mode.value == "lexical":
         return None
     return _NO_IPC_REASON
 
@@ -267,14 +268,14 @@ def _set_last_semantic_error(value: str | None) -> None:
 
 def device_policy() -> str:
     """Requested device policy ("auto"|"cuda"|"cpu") from the settings; default "auto"."""
-    return load_semantic_settings().device.value
+    return load_search_settings().device.value
 
 
 def semantic_search_configuration() -> SemanticSearchConfiguration:
     """Return configured default-search intent without touching semantic runtime state."""
     from agent_practice_docs.semantic.daemon_client import control
 
-    settings = load_semantic_settings()
+    settings = load_search_settings()
     mode: Literal["auto", "daemon", "inproc", "disabled"]
     if settings.mode.value == "lexical":
         mode = "disabled"
@@ -295,12 +296,13 @@ def semantic_search_configuration() -> SemanticSearchConfiguration:
         "semantic_mode": mode,
         # The same predicate the daemon client acts on: start never, an explicit endpoint, or
         # an install without the semantic extra.
-        "semantic_connect_only": control.connect_only(),
+        "semantic_connect_only": control.connect_only(settings),
         "semantic_device_policy": settings.device.value,
         "semantic_settings_source": None if settings.file is None else str(settings.file),
         "semantic_overrides": [
             {"key": key, "variable": variable} for key, variable in settings.overrides()
         ],
+        "semantic_settings_error": settings.error,
     }
 
 
@@ -371,7 +373,7 @@ def _embed_load_timeout_sec() -> float:
 
 
 def _inproc_fallback_requested() -> bool:
-    return load_semantic_settings().inproc_fallback
+    return load_search_settings().inproc_fallback
 
 
 def _maybe_inproc_fallback() -> bool | None:
@@ -386,7 +388,7 @@ def _maybe_inproc_fallback() -> bool | None:
         return None
     if not _inproc_fallback_requested():
         return None
-    if load_semantic_settings().mode.value == "lexical":
+    if load_search_settings().mode.value == "lexical":
         return None
     logger.warning(
         "embed: semantic daemon unstartable; AGENT_PRACTICE_DOCS_SEMANTIC_FALLBACK=inproc — "
@@ -410,7 +412,7 @@ def _daemon_ipc_supported() -> bool:
 
 
 def daemon_mode_forced() -> bool:
-    return load_semantic_settings().daemon_forced
+    return load_search_settings().daemon_forced
 
 
 def _handle_daemon_failure(action: str, exc: Exception) -> None:
@@ -622,7 +624,7 @@ def _select_device(policy: str, torch: _TorchModule) -> str | None:
 
 
 def _load() -> bool:
-    if load_semantic_settings().mode.value == "lexical":
+    if load_search_settings().mode.value == "lexical":
         logger.debug("embed: semantic mode is lexical — semantic disabled")
         _set_available(False)
         _set_model_revision("unknown")

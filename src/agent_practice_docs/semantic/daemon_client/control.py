@@ -26,6 +26,7 @@ from agent_practice_docs.semantic.daemon_client.client import (
 )
 from agent_practice_docs.semantic.daemon_files import JsonObject
 from agent_practice_docs.semantic.settings import (
+    load_search_settings,
     load_semantic_settings,
     settings_file_label,
 )
@@ -34,6 +35,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from agent_practice_docs.semantic.provider import DaemonConfiguration
+    from agent_practice_docs.semantic.settings import SemanticSettings
 
 logger = logging.getLogger(__name__)
 
@@ -50,13 +52,15 @@ def semantic_extra_installed() -> bool:
     )
 
 
-def connect_only() -> bool:
+def connect_only(settings: SemanticSettings | None = None) -> bool:
     """Client role that never spawns a daemon: connect to a shared owner or degrade honestly.
 
     True when ``start`` is ``never``, when the endpoint is an explicit socket that another
-    container or sandbox owns, or when this install cannot load the model.
+    container or sandbox owns, or when this install cannot load the model. *settings* defaults
+    to the strict load; ``status`` passes the settings it already resolved.
     """
-    return load_semantic_settings().daemon_owned_elsewhere or not semantic_extra_installed()
+    resolved = load_semantic_settings() if settings is None else settings
+    return resolved.daemon_owned_elsewhere or not semantic_extra_installed()
 
 
 def _missing_daemon_message(target: Path) -> str:
@@ -685,9 +689,10 @@ def reap_recorded_daemon_if_any() -> None:
     namespace, so waiting on that number here could reap a real child this process
     spawned, taking it from asyncio's SIGCHLD watcher. A client has no daemon child to
     reap anyway: only the owner can leave one behind. ``daemon_status`` skips the same
-    pid work for the same reason.
+    pid work for the same reason. ``status`` calls this, so it reads the tolerant settings: an
+    invalid file must not fail ``status``.
     """
-    if connect_only():
+    if connect_only(load_search_settings()):
         return
     try:
         pid = daemon_files.read_metadata(daemon_files.socket_path()).pid

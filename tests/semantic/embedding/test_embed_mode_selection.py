@@ -40,6 +40,7 @@ def test_semantic_search_configuration_defaults_to_hybrid_auto(
         "semantic_device_policy": "auto",
         "semantic_settings_source": None,
         "semantic_overrides": [],
+        "semantic_settings_error": None,
     }
 
 

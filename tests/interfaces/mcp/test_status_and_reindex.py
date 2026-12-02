@@ -11,7 +11,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
-from mcp.server.fastmcp.exceptions import ToolError
 from typer.testing import CliRunner
 
 from agent_practice_docs.core.config import Config
@@ -483,7 +482,7 @@ def test_mcp_status_reports_settings_source(
     assert status["semantic_device_policy"] == "cpu"
 
 
-def test_mcp_status_with_invalid_settings_file_returns_error_naming_file_and_key(
+def test_mcp_status_with_invalid_settings_file_reports_the_error_and_lexical_mode(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import asyncio
@@ -494,9 +493,21 @@ def test_mcp_status_with_invalid_settings_file_returns_error_naming_file_and_key
     path = tmp_path / "machine-settings.toml"
     path.write_text('[semantic]\nmode = "everywhere"\n', encoding="utf-8")
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_CONFIG", str(path))
+    monkeypatch.delenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", raising=False)
+    monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
 
-    with pytest.raises(ToolError) as caught:
+    status = _mcp_object(
         asyncio.run(build_server(repo).call_tool("agent_practice_docs_status", {"repo": str(repo)}))
+    )
 
-    assert str(path) in str(caught.value)
-    assert "semantic.mode" in str(caught.value)
+    assert status["semantic_mode"] == "disabled"
+    error = status["semantic_settings_error"]
+    assert isinstance(error, str)
+    assert str(path) in error
+    assert "semantic.mode" in error
+
+    tools = build_tools(repo)
+    assert json_object(tools.reindex(semantic=False))["semantic_warning"] is None
+    found = json_object(tools.find_docs("reader state"))
+    assert json_object(found["retrieval"])["backend"] == "lexical"
+    assert found["results"], "lexical search must still answer with an invalid settings file"

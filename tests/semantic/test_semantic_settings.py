@@ -10,6 +10,7 @@ import pytest
 from agent_practice_docs.semantic import settings as semantic_settings
 from agent_practice_docs.semantic.settings import (
     SettingsError,
+    load_search_settings,
     load_semantic_settings,
     parse_duration,
 )
@@ -443,3 +444,69 @@ def test_relative_config_variable_resolves_to_absolute(
 )
 def test_format_duration(seconds: float, text: str) -> None:
     assert semantic_settings.format_duration(seconds) == text
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("[semantic\n", "invalid TOML"),
+        ('[semantic]\ncolour = "red"\n', "unknown key semantic.colour"),
+        ('[semantic]\nmode = "bogus"\n', "invalid value 'bogus' for semantic.mode"),
+    ],
+)
+def test_search_settings_fall_back_to_lexical_on_an_invalid_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, text: str, expected: str
+) -> None:
+    monkeypatch.setattr(semantic_settings, "_WARNED_ERRORS", set[str]())
+    path = write(tmp_path / "c.toml", text)
+    environ = env_for(tmp_path, **{f"{P}CONFIG": str(path)})
+
+    settings = load_search_settings(environ)
+
+    assert settings.mode == semantic_settings.Setting("lexical", "file")
+    assert settings.daemon_forced is False
+    assert settings.device.value == "auto"
+    assert settings.file == path
+    assert settings.error is not None
+    assert str(path) in settings.error
+    assert expected in settings.error
+
+
+def test_search_settings_match_strict_settings_for_a_valid_file(tmp_path: Path) -> None:
+    path = write(tmp_path / "c.toml", '[semantic]\nmode = "inproc"\ndevice = "cpu"\n')
+    environ = env_for(tmp_path, **{f"{P}CONFIG": str(path)})
+
+    settings = load_search_settings(environ)
+
+    assert settings == load_semantic_settings(environ)
+    assert settings.error is None
+
+
+def test_search_settings_report_a_missing_config_variable_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(semantic_settings, "_WARNED_ERRORS", set[str]())
+    missing = tmp_path / "nope.toml"
+
+    settings = load_search_settings(env_for(tmp_path, **{f"{P}CONFIG": str(missing)}))
+
+    assert settings.mode.value == "lexical"
+    assert settings.error is not None
+    assert "nope.toml" in settings.error
+
+
+def test_search_settings_warn_once_per_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(semantic_settings, "_WARNED_ERRORS", set[str]())
+    path = write(tmp_path / "c.toml", '[semantic]\nmode = "bogus"\n')
+    environ = env_for(tmp_path, **{f"{P}CONFIG": str(path)})
+
+    with caplog.at_level("WARNING", logger=semantic_settings.__name__):
+        for _ in range(3):
+            _ = load_search_settings(environ)
+
+    warnings = [record.getMessage() for record in caplog.records]
+    assert len(warnings) == 1
+    assert str(path) in warnings[0]
+    assert "lexical" in warnings[0]

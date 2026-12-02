@@ -194,23 +194,39 @@ def test_status_reports_settings_source(tmp_path: Path, monkeypatch: pytest.Monk
     ]
 
 
-@pytest.mark.parametrize("command", ["status", "search"])
-def test_invalid_settings_file_exits_1_with_file_and_key(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, command: str
+def test_invalid_settings_file_makes_search_lexical_and_config_show_fail(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     repo = _repo(tmp_path, {"docs/a.md": "# A\n\nbody\n"})
-    path = _settings_file(tmp_path, '[semantic]\nstart = "sometimes"\n')
+    path = _settings_file(tmp_path, '[semantic]\nmode = "bogus"\n')
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_CONFIG", str(path))
-    args = [command, "--repo", str(repo)]
-    if command == "search":
-        args.insert(1, "body")
+    monkeypatch.delenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", raising=False)
+    monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
 
-    result = runner.invoke(app, args)
+    search = runner.invoke(app, ["search", "body", "--json", "--repo", str(repo)])
+    assert search.exit_code == 0, search.output
+    payload = json_object(json.loads(search.output))
+    assert json_object(payload["retrieval"])["backend"] == "lexical"
+    rows = json_list(payload["results"])
+    assert any(json_object(row).get("path") == "docs/a.md" for row in rows), search.output
 
-    assert result.exit_code == 1, result.output
-    assert str(path) in result.stderr
-    assert "semantic.start" in result.stderr
-    assert "Traceback" not in result.output
+    reindex = runner.invoke(app, ["reindex", "--repo", str(repo)])
+    assert reindex.exit_code == 0, reindex.output
+
+    status = runner.invoke(app, ["status", "--repo", str(repo)])
+    assert status.exit_code == 0, status.output
+    data = json_object(json.loads(status.output))
+    assert data["semantic_mode"] == "disabled"
+    error = json_string(data["semantic_settings_error"])
+    assert str(path) in error
+    assert "semantic.mode" in error
+
+    shown = runner.invoke(app, ["config", "show"])
+    assert shown.exit_code == 1
+    error_lines = [line for line in shown.stderr.splitlines() if line.startswith("error:")]
+    assert len(error_lines) == 1
+    assert str(path) in error_lines[0]
+    assert "Traceback" not in shown.output
 
 
 @contextlib.contextmanager

@@ -595,7 +595,14 @@ The defaults are `shared`, `auto`, `auto`, `auto` and `15m`.
   also reports its device policy as `device_policy`.
 
 Unknown keys, unknown tables and invalid values are errors that name the file and the key.
-CLI commands print the error to stderr and exit `1`. MCP tools return a tool error.
+An invalid file does not stop search. `search`, `reindex` and `status`, in the CLI and over
+MCP, run lexical-only until you fix the file. `status` shows the error as
+`semantic_settings_error` and reports `semantic_mode` as `disabled`. The log gets one warning
+per distinct error. With a valid file, `semantic_settings_error` is `null`.
+
+`config show` and the `embed-daemon` commands, such as `status`, `up`, `stop` and `kill`,
+still stop with the error. The CLI prints one `error:` line to stderr and exits `1`. The MCP
+daemon tools, such as `agent_practice_docs_semantic_daemon_ensure`, return a tool error.
 
 **What overrides the file**
 

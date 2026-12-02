@@ -314,13 +314,19 @@ def test_search_configuration_reports_file_device_and_start(
     ]
 
 
-def test_invalid_settings_file_propagates(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_invalid_settings_file_falls_back_to_lexical(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     import agent_practice_docs.semantic.embedding.embed as m
-    from agent_practice_docs.semantic.settings import SettingsError
 
-    _use_settings(monkeypatch, tmp_path, '[semantic]\nmode = "bogus"\n')
+    path = _use_settings(monkeypatch, tmp_path, '[semantic]\nmode = "bogus"\n')
 
-    with pytest.raises(SettingsError):
-        m.semantic_search_configuration()
-    with pytest.raises(SettingsError):
-        m._semantic_mode()
+    configuration = m.semantic_search_configuration()
+
+    assert configuration["semantic_mode"] == "disabled"
+    assert configuration["semantic_search_backend"] == "lexical"
+    error = configuration["semantic_settings_error"]
+    assert error is not None
+    assert str(path) in error
+    assert "semantic.mode" in error
+    assert m._semantic_mode() == "disabled"

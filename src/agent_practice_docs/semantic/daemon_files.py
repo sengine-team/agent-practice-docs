@@ -26,7 +26,7 @@ from agent_practice_docs.semantic.provider import (
     DaemonConfiguration,
     ModelIdentity,
 )
-from agent_practice_docs.semantic.settings import load_semantic_settings
+from agent_practice_docs.semantic.settings import load_search_settings, load_semantic_settings
 
 type JsonObject = dict[str, object]
 
@@ -131,7 +131,8 @@ def read_semantic_error(path: Path | None = None) -> str | None:
     a later lexical-only reindex never refreshes it, so it must self-heal rather than keep
     surfacing a transient error through ``status``.
     """
-    if load_semantic_settings().mode.value == "lexical":
+    # The tolerant loader: ``status`` reads this marker and must survive an invalid file.
+    if load_search_settings().mode.value == "lexical":
         return None
     try:
         marker = semantic_error_path(path)
