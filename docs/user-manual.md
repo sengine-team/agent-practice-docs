@@ -6,329 +6,195 @@ last_verified: 2026-12-01
 
 # Agent Practice Docs user manual
 
-Use this manual to search a repository's Markdown, check links and lifecycle
-metadata, or connect an MCP client. Start with the [README quick start](../README.md#quick-start)
-to run the CLI from this checkout.
+Agent Practice Docs indexes the Markdown in a Git repository so you and your coding agents can
+search it, follow its links and check its health. This manual takes you from a fresh machine to
+a checked repository, then covers MCP setup, semantic search, upgrades, removal and common
+problems.
 
+- [Check the prerequisites](#before-you-install)
 - [Install the CLI and host plugins](#install)
+- [Run it in a repository for the first time](#start-a-documentation-set)
 - [Search and inspect a document](#search-and-inspect-a-document)
 - [Check a repository in CI](#check-a-repository-in-ci)
-- [Configure Markdown indexing](#configure-markdown-indexing)
 - [Connect an MCP client](#connect-an-mcp-client)
-- [Start a documentation set](#start-a-documentation-set)
-- [Upgrade an existing repository](#upgrade-an-existing-repository)
+- [Configure Markdown indexing](#configure-markdown-indexing)
+- [Enable hybrid search](#hybrid-search-optional) and
+  [run the shared embedding daemon](#run-the-shared-embedding-daemon)
+- [Upgrade an existing repository](#upgrade-an-existing-repository), including
+  [upgrading from 0.14.1](#upgrading-to-the-layered-package-layout)
 - [Use Agent Practice Docs with Superpowers](#use-agent-practice-docs-with-superpowers)
-- [Enable hybrid search](#hybrid-search-optional)
+- [Uninstall](#uninstall)
+- [Troubleshooting](#troubleshooting)
 
-## Search and inspect a document
+To see how the parts fit together, read the
+[engine architecture](architecture/agent-practice-docs-engine.md#how-the-parts-fit-together)
+and its [diagrams](diagrams/README.md).
 
-Run these steps from the Agent Practice Docs checkout. The remaining sections assume
-you have installed the CLI using one of the [installation options](#install).
+## Before you install
 
-1. Search the Agent Practice Docs repository. Look for `docs/user-manual.md` in the
-   results for `document lifecycle`.
+You need these on every platform:
 
-   ```bash
-   AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC=1 uv run --locked --no-default-groups agent-practice-docs search "document lifecycle" --repo . --limit 3
-   ```
+- **Python 3.13 or later.** uv installs it for you if it is missing.
+- **uv 0.11.16 or later**, from [docs.astral.sh/uv](https://docs.astral.sh/uv/). The installer
+  stops with `uv is required` when uv is not on `PATH`.
+- **Git**, and a clone of the
+  [Agent Practice Docs repository](https://github.com/sengine-team/agent-practice-docs). The
+  repository is private, so you need read access.
+- **Bash.** `install.sh` re-runs itself under Bash when you start it with `sh`.
+- **Claude Code or Codex**, only if you want the agent plugin. The installer looks for the
+  `claude` and `codex` commands on `PATH`.
 
-2. Inspect the result's metadata and links.
-
-   ```bash
-   uv run --locked --no-default-groups agent-practice-docs show docs/user-manual.md --repo .
-   uv run --locked --no-default-groups agent-practice-docs neighbors docs/user-manual.md --repo .
-   ```
-
-Each search result reports a path and status. A stale or retired result can
-help you research a past decision. Check the date and lifecycle metadata
-before using it as current guidance.
-
-## Check a repository in CI
-
-Run a strict check to fail CI on blocking issues. Use JSON when another program
-reads the report.
-
-```bash
-agent-practice-docs check --strict --summary --repo .
-agent-practice-docs check --strict --json --repo .
-```
-
-A strict check exits 1 when it finds a blocking issue. Warnings and advisories
-do not block it. In JSON output, `summary` gives counts and `issues` gives details.
-Each issue includes `id`, `rule`, `target`, `raw_target`,
-`blocking_in_strict`, and `blocking_in_this_run`.
-
-An existing repository can record its current findings in a baseline. Review and
-commit the baseline, then use it in CI to fail on new blockers.
-
-```bash
-agent-practice-docs check --json --update-baseline agent-practice-docs-issues-baseline.json --repo .
-agent-practice-docs check --strict --json --baseline agent-practice-docs-issues-baseline.json --repo .
-```
-
-The second report groups baseline matches as known, new, or resolved. An issue
-recorded as a warning that later becomes an error can still block the run.
-`--advisory` displays errors as `ADVISORY(error)`. Use
-`agent-practice-docs check --help` for the other output and filtering options.
-
-## Connect an MCP client
-
-Use the [host plugin installer](#install) or configure your client's stdio
-server with command `agent-practice-docs` and argument `mcp`.
-Pass the repo path if the client starts outside your Git checkout.
-
-```bash
-agent-practice-docs mcp --repo /path/to/repo
-```
-
-After initialization, discover the available tools and their input schemas in
-the client. Use `agent_practice_docs_search` to find documents and `agent_practice_docs_show` to
-inspect a result. For example, call `agent_practice_docs_search` with
-`{"query": "document lifecycle", "view": "compact", "limit": 3}`. Results
-include document paths and lifecycle status. The retrieval information names
-the search backend and explains whether it had to fall back.
-
-Tools such as `agent_practice_docs_status` and `agent_practice_docs_check` accept
-`repo="/path/to/repo"` to select a repository for a single request. See the
-[CLI and MCP architecture](architecture/mcp-cli-parity.md) for how the two
-interfaces share the index and checks.
-
-## Start a documentation set
-
-Run these commands from the root of a new Git repository:
-
-```bash
-agent-practice-docs context-init --repo .
-agent-practice-docs new runbook restore --repo .
-```
-
-The six built-in templates support `research`, `spec`, `plan`, `runbook`,
-`decision`, and `issue`. A repository `docs/<kind-directory>/TEMPLATE.md`
-overrides its built-in template. Fill the generated placeholders, link the new
-document from its governing document, then verify it:
-
-```bash
-agent-practice-docs check --strict --repo .
-```
-
-## Upgrade an existing repository
-
-Move an Agentic Docs checkout and its clients to Agent Practice Docs together.
-Switch each active client to the canonical names and paths. Finish open writing sessions and pending cleanup, retirement, and promotion
-operations with the version that created them. Stop the clients and daemon
-before moving state.
-
-1. Move `agentic-docs.toml` to `agent-practice-docs.toml`, `AGENTIC-DOCS.md` to
-   `AGENT-PRACTICE-DOCS.md`, and `.agentic-docs/` to `.agent-practice-docs/`.
-   Move only existing paths. If a target exists, compare its contents before
-   proceeding. Update the ignore rule, links, and Markdown markers. Use
-   `<!-- agent-practice-docs: ignore -->` for build-only Markdown.
-2. For default private memory paths, move the `agentic-docs/` directory under
-   each of `${XDG_CONFIG_HOME:-$HOME/.config}` and
-   `${XDG_STATE_HOME:-$HOME/.local/state}` to `agent-practice-docs/`.
-   Preserve ownership and private file modes. Update explicit memory config or
-   state paths if you move them. If a repository's origin or Git common directory
-   changes, record its previous memory `repo_id` under `[memory]` in its project
-   config to retain access to its existing repository-scoped entries.
-3. Replace existing MCP registrations with server `agent-practice-docs`,
-   command `agent-practice-docs`, and argument `mcp`. Update tool references to
-   `agent_practice_docs_*` and settings to `AGENT_PRACTICE_DOCS_*`. Move both
-   ends of a managed bridge or shared daemon together, including configured
-   wheel, launcher, and socket paths. Remove the previous registrations and
-   check the client lists a single server. For the standalone writing plugin,
-   replace the old marketplace entry with `writing-docs@agent-practice-docs-writing`.
-   Keep older Docgraph state archived.
-
-Rebuild the repository index and verify the new checkout and client.
-
-```bash
-agent-practice-docs reindex --repo .
-agent-practice-docs check --strict --repo .
-agent-practice-docs status --repo .
-```
-
-### Upgrading to the layered package layout
-
-The Python modules moved into layered subpackages. The `agent-practice-docs` command, its
-options and the MCP tools are unchanged, but three things that name modules changed:
-
-- The console script now points at `agent_practice_docs.interfaces.cli:app`. Reinstall the
-  package so the installed script is regenerated.
-- The embedding daemon now runs as `python -m agent_practice_docs.semantic.daemon serve`.
-  `embed-daemon stop` and `kill` check that module name, so this version refuses a daemon
-  started by an earlier version. Stop that daemon with the earlier version, or let it exit
-  after its idle timeout.
-- Code that imports from the package must use the new module paths. An owner container
-  entrypoint that starts the shared daemon, such as the omarchy owner container's, must
-  import `ensure_daemon` from `agent_practice_docs.semantic.control`.
-
-## Use Agent Practice Docs with Superpowers
-
-Opt in separately for each repository. Install Superpowers if your host does
-not already have it. In Claude Code, run
-`/plugin install superpowers@claude-plugins-official`. In the Codex app, open
-Plugins and add Superpowers. In the Codex CLI, run `/plugins`, search for
-Superpowers, and select **Install Plugin**.
-[Superpowers installation](https://github.com/obra/superpowers#installation)
-
-[Connect Agent Practice Docs through MCP](#connect-an-mcp-client) or put the `agent-practice-docs`
-CLI on `PATH`. Then copy the block below into the project instructions that
-your host loads. Keep the existing instructions. Set the spec and plan
-directories in the block to match your repository.
-
-- **Codex.** Add the block to the root `AGENTS.md`. If `AGENTS.override.md` is
-  active at the root, add it there. Instructions closer to the working
-  directory can override root guidance. [Codex project instructions](https://learn.chatgpt.com/docs/agent-configuration/agents-md)
-
-- **Claude Code.** Add the block to the root `CLAUDE.md` or import the shared
-  instructions with `@AGENTS.md`. If `CLAUDE.md` already links to `AGENTS.md`,
-  edit the shared file once. Claude's default automatic `AGENTS.md` discovery
-  depends on whether Claude-specific instructions are present. [Claude Code project instructions](https://code.claude.com/docs/en/memory)
-
-```markdown
-## Superpowers in this repository
-
-- At the start of Superpowers brainstorming and writing-plans, use Agent Practice Docs to
-  retrieve the task's project context before proposing a design or drafting a
-  plan. Discover deferred MCP tools through the host, then call
-  agent_practice_docs_search with the task topic, limit=3, view="compact", and the
-  repository root as repo. Read relevant current results and follow their
-  links. Use repo instructions and the working tree as the authority.
-- If MCP search is unavailable or fails, check whether the CLI is available.
-  If it is, run agent-practice-docs search --repo . --limit 3 -- "<task topic>" from the
-  repository root. If neither search is usable or returns useful
-  context, inspect the local files with the host's file search. Say which
-  fallback you used. An empty search result can miss existing docs.
-- Follow AGENT-PRACTICE-DOCS.md if present. Read docs/context/current-state.md if it
-  exists, and docs/context/intent-map.md when the task concerns project
-  direction. Continue with the available project files when these are absent.
-  During discovery, leave missing context files uncreated.
-- Save approved designs and implementation plans in docs/specs/ and
-  docs/plans/, respectively. Follow the repository's templates and metadata
-  rules where present. Keep the stock Superpowers approval and review steps.
-  If a project names an optional writing or review companion and the host
-  cannot load it, report that gap and continue with the stock review steps.
-- After writing a spec or plan in a Agent Practice Docs project, run agent_practice_docs_check
-  with strict=true and the repository root as repo, or run
-  agent-practice-docs check --strict --summary --repo . when MCP is unavailable.
-  Report a failed or unavailable check explicitly. Honor any additional
-  indexing and validation steps required by the repository.
-```
-
-Start a fresh session at the repository root. Make a normal Superpowers
-request, such as “Use Superpowers to design a quiet mode for this CLI.” Then
-check the tool trace for the search or fallback. Check the saved document
-paths. Remove the instruction block to opt out.
-
-Project instructions override Superpowers default skill instructions. The
-agent interprets the block and decides when to call tools. This integration
-supplies no guaranteed per-skill callbacks. The Agent Practice Docs host
-completion hook runs at session events and has its own setup.
-[Superpowers instruction precedence](https://github.com/obra/superpowers/blob/main/skills/using-superpowers/SKILL.md#user-instructions)
+Semantic search runs on Linux only, WSL2 included. On macOS and on Windows outside WSL the tool
+works, but search stays lexical (keyword only). The first semantic run downloads the
+`BAAI/bge-m3` model, about 5 GB on a cold cache. To skip semantic search entirely, see
+[Machine semantic settings](#machine-semantic-settings).
 
 ## Install
 
-Use the local installer from the checkout to install the semantic CLI. It also
-reinstalls plugins for the `claude` and `codex` commands it finds on `PATH`.
-See the [README installation overview](../README.md#install).
+For most people, one command from the checkout installs everything: the CLI, and the plugin
+for each agent host it finds.
 
 ```bash
+git clone https://github.com/sengine-team/agent-practice-docs
+cd agent-practice-docs
 make install
 ```
 
-Repo-pinned installs use refs that already exist on the remote. The installer
-validates the ref before installing. The default release pin is
-`813bfe5f07d8fc295b3898071bf5686fdc73c1d9`.
+`make install` runs `./install.sh local`, which does three things:
+
+1. **Installs the CLI.** It runs `uv tool install --force --reinstall --editable ".[semantic]"`
+   from the checkout. This puts `agent-practice-docs` in uv's tool directory, normally
+   `~/.local/bin`, with the `[semantic]` extra (Torch and sentence-transformers). The install
+   is editable, so keep the checkout where it is.
+2. **Installs the agent plugin for each host on `PATH`.** For Claude Code and Codex it builds a
+   local marketplace in `dist/claude-local` or `dist/codex-local`, removes any older
+   `agent-practice-docs` registration, adds the marketplace and installs
+   `agent-practice-docs@agent-practice-docs-local`. It then reads `claude plugin list` or
+   `codex plugin list` back and stops with an error if the plugin is not installed and enabled.
+   A host whose command is missing is skipped with a message.
+3. **Prints `Done.`**
+
+The plugin starts the MCP server from `<checkout>/.venv/bin/agent-practice-docs`. The
+installer builds the plugin with `uv run`, which creates that environment if it is missing.
+Start a new agent session so the host loads the plugin.
+
+Check the install:
 
 ```bash
-make install-repo AGENT_PRACTICE_DOCS_REPO_REF=813bfe5f07d8fc295b3898071bf5686fdc73c1d9
+agent-practice-docs --help
+agent-practice-docs config show
 ```
 
-Verify a changed pin without installing anything.
+If the shell cannot find `agent-practice-docs`, run `uv tool update-shell` and open a new shell.
+
+### Choose an install mode
+
+`install.sh` takes a mode and options. `./install.sh --help` lists them all.
+
+| Mode | What it installs | When to use it |
+|---|---|---|
+| `local` | The CLI from this checkout, editable, with `[semantic]` | You work from a checkout. `make install` uses this mode. |
+| `repo` | The CLI from a pinned Git ref, with `[semantic]` | You want a fixed release. This is the default when you run `./install.sh` with no mode. |
+| `client` | The base CLI, without Torch, from a published wheel | The machine uses a shared embedding daemon that another install owns. |
+| `bridge` | Only the host plugin and an `agent-practice-docs` shim in `~/.local/bin` | A host bridge container runs the tool. It needs `agent-practice-docs-host-bridge` on `PATH`. |
+
+`--host` picks which agent plugins to install: `auto` (the default) installs one for each host
+on `PATH`, and `none`, `codex`, `claude` and `both` choose explicitly. `--skip-cli` installs
+only the plugin.
 
 ```bash
-make repo-ref-check AGENT_PRACTICE_DOCS_REPO_REF=813bfe5f07d8fc295b3898071bf5686fdc73c1d9
+./install.sh local --host none        # CLI only, from this checkout
+./install.sh local --skip-cli --host codex   # Codex plugin only
 ```
 
-Both targets delegate to `./install.sh`. The shell installer defaults to
-repo-pinned mode. `make install` selects local mode.
+The Makefile has a target for each common case, such as `make install-cli-local`,
+`make install-claude-plugin-local` and `make install-codex-plugin-repo`. Run `make help` for the
+list.
 
-```bash
-./install.sh repo
-./install.sh local
-```
+### Install a pinned release
 
-Use `AGENT_PRACTICE_DOCS_REPO_REF` to pin a different published semver tag or full
-40-character commit SHA.
+Repo mode installs from a Git ref that already exists on the remote: a semver tag or a full
+40-character commit SHA. The installer checks the ref before installing. The default pin, in
+`release-pin.txt`, is `813bfe5f07d8fc295b3898071bf5686fdc73c1d9`.
 
 ```bash
 make install-repo AGENT_PRACTICE_DOCS_REPO_REF=813bfe5f07d8fc295b3898071bf5686fdc73c1d9
 ./install.sh repo --ref 813bfe5f07d8fc295b3898071bf5686fdc73c1d9
 ```
 
-Use `./install.sh repo --dry-run --skip-ref-check` only for offline command
-preview. Release checks should validate the remote ref.
+Check a changed pin without installing anything:
 
-The source checkout builds the private `agent-practice-docs` distribution. Install
-it from an explicit Git ref or a verified wheel. Restore a checkout environment with
-`uv sync --locked --reinstall-package agent-practice-docs`.
+```bash
+make repo-ref-check AGENT_PRACTICE_DOCS_REPO_REF=813bfe5f07d8fc295b3898071bf5686fdc73c1d9
+```
 
-For a client that uses the shared embedding daemon, select the wheel by
-version. This example installs the v0.14.1 wheel from the specified directory
-and leaves host plugins alone.
+Use `./install.sh repo --dry-run --skip-ref-check` only for an offline preview of the
+commands. Release checks should validate the remote ref.
+
+After a repo-mode plugin install, the installer warms the plugin's environment. It runs
+`agent-practice-docs warm` through `uvx` with `AGENT_PRACTICE_DOCS_SEMANTIC_MODE=inproc`. That
+installs the `[semantic]` dependencies and downloads the model before the first session, and
+blocks until the download finishes. If the warm-up fails, the tools still register and search
+stays lexical until the cause is fixed. Local, client and bridge modes skip this step.
+
+### Install a client that uses a shared daemon
+
+Client mode installs the base package, without Torch, from a wheel the daemon's owner
+published. Select the wheel by version. This example installs the 0.14.1 wheel and leaves host
+plugins alone:
 
 ```bash
 ./install.sh client --host none --wheel-dir /path/to/wheels \
   --wheel-version 0.14.1
 ```
 
-Use host-specific targets when you do not want auto-detection.
+The owner publishes a wheel with `./install.sh local --publish-wheel --wheel-dir DIR`. It never
+replaces a wheel that is already published under the same version.
 
-```bash
-make install-codex-plugin-local
-make install-claude-plugin-repo AGENT_PRACTICE_DOCS_REPO_REF=813bfe5f07d8fc295b3898071bf5686fdc73c1d9
-```
+### Run without installing
 
-Run the CLI once with `uvx` without installing a tool.
+Run the CLI or the MCP server once with `uvx`:
 
 ```bash
 uvx --from "agent-practice-docs[semantic] @ git+https://github.com/sengine-team/agent-practice-docs@813bfe5f07d8fc295b3898071bf5686fdc73c1d9" agent-practice-docs --help
-```
-
-Run the MCP server the same way.
-
-```bash
 uvx --from "agent-practice-docs[semantic] @ git+https://github.com/sengine-team/agent-practice-docs@813bfe5f07d8fc295b3898071bf5686fdc73c1d9" agent-practice-docs mcp
 ```
 
-Use `make install-cli-local` when you only need the local semantic CLI.
+Inside the checkout, `uv run agent-practice-docs ...` uses the checkout's `.venv`. Restore that
+environment with `uv sync --locked --reinstall-package agent-practice-docs`.
 
-The MCP server initializes lazily after the host handshake. Generated plugin
-manifests include extended startup and tool timeouts for first semantic indexing
-work. Local and client plugin MCP entries name an installed console script by
-absolute path. Local entries use `<checkout>/.venv/bin/agent-practice-docs`. Client
-entries use the uv tool bin directory. Both pass `mcp` for the current distribution.
+### How the plugins start the MCP server
 
-The local `.venv` holds an editable install of the checkout. The default
-development dependency group includes the semantic stack, which plain `uv sync`
-and `uv run` install. Starting the script directly lets you run `uv cache prune`
-while the server runs. A running uv process would hold a shared lock on the uv
-cache until the editor session ends. Repo-pinned entries specify the version pin
-in the `uvx` command.
+The MCP server initializes lazily after the host handshake. Generated plugin manifests include
+extended startup and tool timeouts for the first semantic indexing. Local and client entries
+start an installed console script by absolute path: local entries use
+`<checkout>/.venv/bin/agent-practice-docs`, and client entries use the uv tool bin directory.
+Both pass `mcp`. Repo-pinned entries put the version pin in a `uvx` command.
 
-Use this target to verify generated local MCP startup without a host reload.
+The local `.venv` holds an editable install of the checkout. The default development
+dependency group includes the semantic stack, which plain `uv sync` and `uv run` install.
+Starting the script directly lets you run `uv cache prune` while the server runs; a running uv
+process would hold a shared lock on the uv cache until the session ends.
+
+Check the generated local MCP startup without reloading a host:
 
 ```bash
 make mcp-startup-smoke
 ```
 
-That target uses a temporary fixture repo and disables semantic embeddings so
-startup checks stay deterministic. To dogfood the generated local MCP manifests
-against this checkout with semantic indexing enabled, run the following command.
+That target uses a temporary fixture repository and disables semantic embeddings, so the check
+stays deterministic. To try the generated local manifests against this checkout with semantic
+indexing on, run `make mcp-dogfood`.
 
-```bash
-make mcp-dogfood
-```
+### Install the plugin in other hosts
+
+`just install-agent-practice-docs <host>` installs from the current checkout. Keep the checkout
+available while the agent uses it.
+
+- `codex` and `claude` run `./install.sh local --skip-cli --host <host>`.
+- `grok` and `agy` register the checkout's `.venv/bin/agent-practice-docs mcp` as an MCP server
+  named `agent-practice-docs`.
+- `acp` prints the server entry to add to an Agent Client Protocol session's `mcpServers` list.
 
 ### Install writing-docs
 
@@ -378,6 +244,166 @@ If you already get writing-docs through agent-plugins, choose a single provider 
 and editor when migrating. Agent-plugins manages personal output styles, prompt reminders, and
 host-wide instructions. This standalone package registers zero prompt hooks. Check the active
 provider in your host's plugin list before retiring the old registration.
+
+## Start a documentation set
+
+This walkthrough sets up a Git repository, writes its first runbook, and ends with a passing
+strict check. Run every command from the repository root. Each step shows what a fresh
+repository printed when this manual was tested.
+
+1. **Turn semantic search off for now (optional).** Indexing works without the model, and the
+   first semantic run downloads about 5 GB. To keep this first run keyword-only, set the
+   variable in your shell. Leave it unset to use semantic search as the
+   [machine settings](#machine-semantic-settings) decide.
+
+   ```bash
+   export AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC=1
+   ```
+
+2. **Write the starting files.** `context-init` writes only files that are missing.
+
+   ```bash
+   agent-practice-docs context-init --repo .
+   ```
+
+   It creates `docs/context/`, `docs/plans/`, `docs/specs/`, `AGENTS.md`,
+   `AGENT-PRACTICE-DOCS.md`, `agent-practice-docs.toml` and a `CLAUDE.md` that links to
+   `AGENTS.md`. The index is kept in `.agent-practice-docs/`, so add that directory to
+   `.gitignore`.
+
+3. **Create a document from a template.**
+
+   ```bash
+   agent-practice-docs new runbook restore --repo .
+   ```
+
+   It prints the new path, such as `docs/runbooks/2026-12-01-restore.md`, and the commands to
+   run next. The six built-in templates are `research`, `spec`, `plan`, `runbook`, `decision`
+   and `issue`. A repository's own `docs/<kind-directory>/TEMPLATE.md` replaces the built-in
+   one.
+
+4. **Fill the placeholders and link the document.** Replace each `<...>` placeholder. The
+   **Relates to** line holds the link `<relative/path.md>`, which the check reports as a
+   dangling error until you point it at a real document. Then link the new document from a
+   document that governs it, such as `README.md`, so it is not reported as an orphan.
+
+5. **Build the index.** The command prints a JSON summary with `nodes`, `edges` and
+   `reindexed_at`.
+
+   ```bash
+   agent-practice-docs reindex --repo .
+   ```
+
+6. **Search and inspect.**
+
+   ```bash
+   agent-practice-docs search restore --repo . --limit 3
+   agent-practice-docs show docs/runbooks/2026-12-01-restore.md --repo .
+   agent-practice-docs neighbors docs/runbooks/2026-12-01-restore.md --repo .
+   agent-practice-docs status --repo .
+   ```
+
+   `search` prints one line per result with its path and status, such as
+   `docs/runbooks/2026-12-01-restore.md  (active)`. `status` reports the node, edge and issue
+   counts and the search backend, `lexical` while semantic search is off.
+
+7. **Check the repository.**
+
+   ```bash
+   agent-practice-docs check --strict --summary --repo .
+   ```
+
+   The check exits 0 when nothing blocks it. A new repository still reports advisories:
+   `orphan` for `AGENTS.md`, `CLAUDE.md` and `AGENT-PRACTICE-DOCS.md`, and `workflow_config`
+   because `frontmatter_base = "main"` does not resolve before the first commit on `main`. If
+   your default branch has another name, set `frontmatter_base` under `[workflow]` in
+   `agent-practice-docs.toml`. Run `agent-practice-docs check --repo .` to list each finding.
+
+From here, [connect your agent](#connect-an-mcp-client) so it can use the same index.
+
+## Search and inspect a document
+
+This example searches the Agent Practice Docs checkout itself, through `uv run`. In your own
+repository, drop the `uv run --locked --no-default-groups` prefix.
+
+1. Search the Agent Practice Docs repository for `document lifecycle`. Each line shows a
+   path, its status and, for a document past its freshness window, `stale_since`.
+
+   ```bash
+   AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC=1 uv run --locked --no-default-groups agent-practice-docs search "document lifecycle" --repo . --limit 3
+   ```
+
+2. Inspect a document's metadata and links. This example uses the user manual.
+
+   ```bash
+   uv run --locked --no-default-groups agent-practice-docs show docs/user-manual.md --repo .
+   uv run --locked --no-default-groups agent-practice-docs neighbors docs/user-manual.md --repo .
+   ```
+
+Each search result reports a path and status. A stale or retired result can
+help you research a past decision. Check the date and lifecycle metadata
+before using it as current guidance.
+
+## Check a repository in CI
+
+Run a strict check to fail CI on blocking issues. Use JSON when another program
+reads the report.
+
+```bash
+agent-practice-docs check --strict --summary --repo .
+agent-practice-docs check --strict --json --repo .
+```
+
+A strict check exits 1 when it finds a blocking issue. Warnings and advisories
+do not block it. In JSON output, `summary` gives counts and `issues` gives details.
+Each issue includes `id`, `rule`, `target`, `raw_target`,
+`blocking_in_strict`, and `blocking_in_this_run`.
+
+An existing repository can record its current findings in a baseline. Review and
+commit the baseline, then use it in CI to fail on new blockers.
+
+```bash
+agent-practice-docs check --json --update-baseline agent-practice-docs-issues-baseline.json --repo .
+agent-practice-docs check --strict --json --baseline agent-practice-docs-issues-baseline.json --repo .
+```
+
+The second report groups baseline matches as known, new, or resolved. An issue
+recorded as a warning that later becomes an error can still block the run.
+`--advisory` displays errors as `ADVISORY(error)`. Use
+`agent-practice-docs check --help` for the other output and filtering options.
+
+## Connect an MCP client
+
+The MCP server is the same program as the CLI: `agent-practice-docs mcp` serves every tool over
+stdio. The [installer](#install) registers it for Claude Code and Codex through their plugins.
+Without the plugin, register the server yourself:
+
+```bash
+claude mcp add --scope user agent-practice-docs -- agent-practice-docs mcp
+codex mcp add agent-practice-docs -- agent-practice-docs mcp
+```
+
+Use one route per host, not both, so the host lists a single `agent-practice-docs` server. Start
+a new session after either change.
+
+The server indexes the repository it starts in, or the one `--repo` names. Pass the path when the
+client starts outside your Git checkout:
+
+```bash
+agent-practice-docs mcp --repo /path/to/repo
+```
+
+After initialization, discover the available tools and their input schemas in
+the client. Use `agent_practice_docs_search` to find documents and `agent_practice_docs_show` to
+inspect a result. For example, call `agent_practice_docs_search` with
+`{"query": "document lifecycle", "view": "compact", "limit": 3}`. Results
+include document paths and lifecycle status. The retrieval information names
+the search backend and explains whether it had to fall back.
+
+Tools such as `agent_practice_docs_status` and `agent_practice_docs_check` accept
+`repo="/path/to/repo"` to select a repository for a single request. See the
+[CLI and MCP architecture](architecture/mcp-cli-parity.md) for how the two
+interfaces share the index and checks.
 
 ## Configure Markdown indexing
 
@@ -654,6 +680,45 @@ service that keeps the daemon running is optional. Use one when you want the mod
 loaded before the first search or kept across logins, and set `start = "never"` in the
 clients so only that owner starts it.
 
+### Run the shared embedding daemon
+
+On Linux, one embedding daemon serves every client on the machine. It holds the `BAAI/bge-m3`
+model and answers on a Unix socket under `$XDG_RUNTIME_DIR/agent-practice-docs/`. With the
+default settings you never start it by hand: the first client with the `[semantic]` extra
+starts it, and an idle daemon unloads the model after 15 minutes.
+
+Manage it with `agent-practice-docs embed-daemon`:
+
+| Command | What it does |
+|---|---|
+| `status` | Reports the socket, metadata, PID and whether the daemon is running. Starts nothing. |
+| `loader-status` | Prints the model loader's state as JSON: `idle`, `loading`, `ready`, `unloaded` or `error`. Exits 1 only for `unavailable`. |
+| `start` | Starts the daemon process and socket without loading the model. |
+| `up` | Starts the daemon if needed, waits up to `--wait` seconds (default 300) for the model to be ready, then tries one short embedding and reports it under `probe`. `--no-spawn` waits for an existing daemon but never starts one. Exits 1 when the state is `error` or `unavailable`. |
+| `warm` | The same as `up`. |
+| `stop` | Asks the daemon to shut down. `--socket PATH` targets another daemon that `config show` lists. |
+| `kill` | Signals the recorded daemon process after checking its metadata. Takes `--force` and `--socket PATH`. |
+
+A first `up` downloads the model and can outlast its wait. It then prints a state other than
+`ready`. Run it again once the download finishes.
+
+To check which settings and socket a client uses, run `agent-practice-docs config show`. It only
+reads: it starts no daemon.
+
+**If you do not want a daemon.** Choose one of these in the
+[machine settings file](#machine-semantic-settings):
+
+- `mode = "lexical"` turns semantic search off for every client. Nothing loads the model and no
+  daemon starts. This is the right choice on macOS and Windows.
+- `mode = "inproc"` loads the model inside each client process. Each MCP server then holds its
+  own copy of the model, and `config show` warns about that.
+- `start = "never"` keeps the shared mode but never starts a daemon. Clients use one that
+  another owner, such as a container or service, keeps running, and stay lexical when none
+  answers.
+
+For a single command, `AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC=1` turns semantic search off without
+changing the file.
+
 ### Shared daemon across containers
 
 Several containers on one host can share one `BAAI/bge-m3` copy in GPU RAM. The
@@ -737,7 +802,220 @@ create the runtime directory and change its permissions. Probing a non-private
 socket can set its permissions to `0o600`. If any step fails, including access
 to the runtime directory, the command reports `state=unavailable`.
 
+## Upgrade an existing repository
+
+Move an Agentic Docs checkout and its clients to Agent Practice Docs together.
+Switch each active client to the canonical names and paths. Finish open writing sessions and pending cleanup, retirement, and promotion
+operations with the version that created them. Stop the clients and daemon
+before moving state.
+
+1. Move `agentic-docs.toml` to `agent-practice-docs.toml`, `AGENTIC-DOCS.md` to
+   `AGENT-PRACTICE-DOCS.md`, and `.agentic-docs/` to `.agent-practice-docs/`.
+   Move only existing paths. If a target exists, compare its contents before
+   proceeding. Update the ignore rule, links, and Markdown markers. Use
+   `<!-- agent-practice-docs: ignore -->` for build-only Markdown.
+2. For default private memory paths, move the `agentic-docs/` directory under
+   each of `${XDG_CONFIG_HOME:-$HOME/.config}` and
+   `${XDG_STATE_HOME:-$HOME/.local/state}` to `agent-practice-docs/`.
+   Preserve ownership and private file modes. Update explicit memory config or
+   state paths if you move them. If a repository's origin or Git common directory
+   changes, record its previous memory `repo_id` under `[memory]` in its project
+   config to retain access to its existing repository-scoped entries.
+3. Replace existing MCP registrations with server `agent-practice-docs`,
+   command `agent-practice-docs`, and argument `mcp`. Update tool references to
+   `agent_practice_docs_*` and settings to `AGENT_PRACTICE_DOCS_*`. Move both
+   ends of a managed bridge or shared daemon together, including configured
+   wheel, launcher, and socket paths. Remove the previous registrations and
+   check the client lists a single server. For the standalone writing plugin,
+   replace the old marketplace entry with `writing-docs@agent-practice-docs-writing`.
+   Keep older Docgraph state archived.
+
+Rebuild the repository index and verify the new checkout and client.
+
+```bash
+agent-practice-docs reindex --repo .
+agent-practice-docs check --strict --repo .
+agent-practice-docs status --repo .
+```
+
+### Upgrading to the layered package layout
+
+Version 0.14.1 is the last release with the flat module layout. After it, the Python modules
+moved into layered subpackages and semantic search reads a
+[machine settings file](#machine-semantic-settings). The `agent-practice-docs` command, its
+options and the MCP tools are unchanged. Four things that name modules or sockets changed:
+
+| What | In 0.14.1 | Now |
+|---|---|---|
+| Console script | `agent_practice_docs.cli:app` | `agent_practice_docs.interfaces.cli:app` |
+| Daemon command | `python -m agent_practice_docs.embed_daemon serve` | `python -m agent_practice_docs.semantic.daemon serve` |
+| `ensure_daemon` import | flat modules | `agent_practice_docs.semantic.control` |
+| Default socket name | included the install path | the same for every install on the machine |
+
+Upgrade in this order:
+
+1. **Stop the old daemon with the old CLI**, before you reinstall:
+
+   ```bash
+   agent-practice-docs embed-daemon stop
+   ```
+
+   The new `stop` and `kill` check that the recorded process runs
+   `agent_practice_docs.semantic.daemon`, so they refuse a 0.14.1 daemon. If you already
+   upgraded, the new `config show` lists the old daemon under `other daemon`. It exits on its
+   own after its idle timeout, 300 seconds by default, unless it was started with
+   `AGENT_PRACTICE_DOCS_EMBED_IDLE_TTL_SEC=-1`.
+
+2. **Reinstall the CLI and plugins** with the same mode you used before, for example
+   `make install` or `./install.sh repo --ref <new ref>`. The reinstall writes a new console
+   script. An old script fails with `ModuleNotFoundError: No module named
+   'agent_practice_docs.cli'` until you reinstall. In a checkout, also run `uv sync`.
+
+3. **Update code that imports the package.** An owner container entrypoint that starts the
+   shared daemon must import `ensure_daemon` from `agent_practice_docs.semantic.control`. Other
+   modules moved too; the [package layers](architecture/agent-practice-docs-engine.md#package-layers)
+   list where each one lives now.
+
+4. **Check the result.** Start a new agent session, then run:
+
+   ```bash
+   agent-practice-docs config show
+   agent-practice-docs embed-daemon status
+   ```
+
+   The first client with the `[semantic]` extra starts a daemon on the new socket.
+
+## Use Agent Practice Docs with Superpowers
+
+Opt in separately for each repository. Install Superpowers if your host does
+not already have it. In Claude Code, run
+`/plugin install superpowers@claude-plugins-official`. In the Codex app, open
+Plugins and add Superpowers. In the Codex CLI, run `/plugins`, search for
+Superpowers, and select **Install Plugin**.
+[Superpowers installation](https://github.com/obra/superpowers#installation)
+
+[Connect Agent Practice Docs through MCP](#connect-an-mcp-client) or put the `agent-practice-docs`
+CLI on `PATH`. Then copy the block below into the project instructions that
+your host loads. Keep the existing instructions. Set the spec and plan
+directories in the block to match your repository.
+
+- **Codex.** Add the block to the root `AGENTS.md`. If `AGENTS.override.md` is
+  active at the root, add it there. Instructions closer to the working
+  directory can override root guidance. [Codex project instructions](https://learn.chatgpt.com/docs/agent-configuration/agents-md)
+
+- **Claude Code.** Add the block to the root `CLAUDE.md` or import the shared
+  instructions with `@AGENTS.md`. If `CLAUDE.md` already links to `AGENTS.md`,
+  edit the shared file once. Claude's default automatic `AGENTS.md` discovery
+  depends on whether Claude-specific instructions are present. [Claude Code project instructions](https://code.claude.com/docs/en/memory)
+
+```markdown
+## Superpowers in this repository
+
+- At the start of Superpowers brainstorming and writing-plans, use Agent Practice Docs to
+  retrieve the task's project context before proposing a design or drafting a
+  plan. Discover deferred MCP tools through the host, then call
+  agent_practice_docs_search with the task topic, limit=3, view="compact", and the
+  repository root as repo. Read relevant current results and follow their
+  links. Use repo instructions and the working tree as the authority.
+- If MCP search is unavailable or fails, check whether the CLI is available.
+  If it is, run agent-practice-docs search --repo . --limit 3 -- "<task topic>" from the
+  repository root. If neither search is usable or returns useful
+  context, inspect the local files with the host's file search. Say which
+  fallback you used. An empty search result can miss existing docs.
+- Follow AGENT-PRACTICE-DOCS.md if present. Read docs/context/current-state.md if it
+  exists, and docs/context/intent-map.md when the task concerns project
+  direction. Continue with the available project files when these are absent.
+  During discovery, leave missing context files uncreated.
+- Save approved designs and implementation plans in docs/specs/ and
+  docs/plans/, respectively. Follow the repository's templates and metadata
+  rules where present. Keep the stock Superpowers approval and review steps.
+  If a project names an optional writing or review companion and the host
+  cannot load it, report that gap and continue with the stock review steps.
+- After writing a spec or plan in a Agent Practice Docs project, run agent_practice_docs_check
+  with strict=true and the repository root as repo, or run
+  agent-practice-docs check --strict --summary --repo . when MCP is unavailable.
+  Report a failed or unavailable check explicitly. Honor any additional
+  indexing and validation steps required by the repository.
+```
+
+Start a fresh session at the repository root. Make a normal Superpowers
+request, such as “Use Superpowers to design a quiet mode for this CLI.” Then
+check the tool trace for the search or fallback. Check the saved document
+paths. Remove the instruction block to opt out.
+
+Project instructions override Superpowers default skill instructions. The
+agent interprets the block and decides when to call tools. This integration
+supplies no guaranteed per-skill callbacks. The Agent Practice Docs host
+completion hook runs at session events and has its own setup.
+[Superpowers instruction precedence](https://github.com/obra/superpowers/blob/main/skills/using-superpowers/SKILL.md#user-instructions)
+
+
+## Uninstall
+
+Remove the parts in this order: the daemon, the agent plugins, then the CLI.
+
+1. **Stop the daemon**, if one runs:
+
+   ```bash
+   agent-practice-docs embed-daemon stop
+   ```
+
+2. **Remove the agent plugins.** From the checkout, `make uninstall` removes the local and repo
+   plugins and their marketplaces from both Claude Code and Codex. It ignores a host that has
+   none. For a client or bridge install, remove those registrations too:
+
+   ```bash
+   claude plugin uninstall --scope user agent-practice-docs@agent-practice-docs-client
+   claude plugin marketplace remove agent-practice-docs-client
+   codex plugin remove agent-practice-docs@agent-practice-docs-client
+   codex plugin marketplace remove agent-practice-docs-client
+   ```
+
+   Replace `client` with `bridge` for a bridge install. If you added the server with
+   `claude mcp add` or `codex mcp add`, remove it with `claude mcp remove agent-practice-docs`
+   or `codex mcp remove agent-practice-docs`.
+
+3. **Remove the CLI:**
+
+   ```bash
+   uv tool uninstall agent-practice-docs
+   ```
+
+   Bridge mode installs no CLI. Delete its shim, `~/.local/bin/agent-practice-docs`, instead.
+
+4. **Remove writing-docs**, if you installed it. In Claude Code, run
+   `claude plugin uninstall --scope user writing-docs@agent-practice-docs-writing` and
+   `claude plugin marketplace remove agent-practice-docs-writing`. In Codex, run
+   `codex plugin remove writing-docs@agent-practice-docs-writing` and
+   `codex plugin marketplace remove agent-practice-docs-writing`, then delete the
+   `readability-editor.toml` link from `${CODEX_HOME:-~/.codex}/agents/`.
+
+5. **Remove the data you no longer want.** Each indexed repository has its index in
+   `.agent-practice-docs/`. The machine settings file is
+   `${XDG_CONFIG_HOME:-~/.config}/agent-practice-docs/config.toml`. Private memory lives in
+   `agent-practice-docs/` under `${XDG_CONFIG_HOME:-~/.config}` and
+   `${XDG_STATE_HOME:-~/.local/state}`. The model stays in the Hugging Face cache, normally
+   `~/.cache/huggingface`, where other tools may share it.
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `agent-practice-docs: command not found` | uv's tool directory is not on `PATH` | Run `uv tool update-shell` and open a new shell. `uv tool dir --bin` prints the directory. |
+| `uv is required` from `install.sh` | uv is not on `PATH` | Install uv from [docs.astral.sh/uv](https://docs.astral.sh/uv/). |
+| `ModuleNotFoundError: No module named 'agent_practice_docs.cli'` | The console script is from 0.14.1 | Reinstall. See [upgrading from 0.14.1](#upgrading-to-the-layered-package-layout). |
+| The installer stops with `registration verification failed` | The host CLI did not record the plugin | Run the command it prints, such as `./install.sh local --skip-cli --host codex`. |
+| The agent lists no `agent_practice_docs_*` tools | The session started before the install, or the plugin is disabled | Start a new session. Check `claude plugin list` or `codex plugin list`. Run `make mcp-startup-smoke` from the checkout. |
+| Search reports backend `lexical` with a reason | No daemon answered, or semantic search is off | Run `agent-practice-docs config show`. The reason names the fix; see [Machine semantic settings](#machine-semantic-settings). |
+| `AGENT_PRACTICE_DOCS_CONFIG points at <path>, which does not exist` | The variable names a missing file | Create the file, or unset the variable. |
+| `embed-daemon stop` refuses | The settings make this client connect-only, or the daemon is from 0.14.1 | Stop the daemon from its owner, or see [upgrading from 0.14.1](#upgrading-to-the-layered-package-layout). |
+| A new document fails `check --strict` with `dangling ... -> relative/path.md` | The template's **Relates to** placeholder is still there | Point the link at a real document. |
+| `workflow_config ... frontmatter_base 'main' does not resolve` | The repository has no `main` branch yet | Commit to `main`, or set `frontmatter_base` under `[workflow]` to your default branch. |
+| Semantic search never turns on, on macOS or Windows | The shared daemon needs Linux | Use WSL2, or set `mode = "lexical"`. |
+
 ## Agent Index
 
-- **Read when:** Running Agent Practice Docs as a user or configuring an MCP client.
-- **Search terms:** user manual, quick start, CLI help, MCP setup, baseline, shared daemon
+- **Read when:** Installing, running, upgrading or removing Agent Practice Docs as a user, or
+  configuring an MCP client.
+- **Search terms:** user manual, install, prerequisites, first run, quick start, CLI help, MCP
+  setup, baseline, shared daemon, embed-daemon, upgrade from 0.14.1, uninstall, troubleshooting

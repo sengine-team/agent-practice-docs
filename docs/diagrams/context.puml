@@ -1,0 +1,27 @@
+@startuml context
+' Sources: README.md, docs/user-manual.md, install.sh (host plugins for claude and codex),
+' interfaces/cli/common.py (index at <repo>/.agent-practice-docs/index.db),
+' semantic/embedding/embed.py (BAAI/bge-m3 through sentence-transformers).
+!include <C4/C4_Context>
+!include names.puml
+title System context: who uses Agent Practice Docs, and what it reads
+
+Person(user, $userLabel, "Runs the CLI at the root of a Git repository")
+System_Ext(claude, $claudeLabel, "Agent host. Starts the MCP server as a child process")
+System_Ext(codex, $codexLabel, "Agent host. Starts the MCP server as a child process")
+
+System(apd, $apdLabel, "Indexes a repository's Markdown into a SQLite index, searches it, and checks links and lifecycle metadata. Runs as a CLI, an MCP server and a shared embedding daemon", $link="container.svg")
+
+System_Ext(repo, $repoLabel, "The Markdown documents to index. The index lives in .agent-practice-docs/ inside it")
+System_Ext(hf, $hfLabel, "Serves the BAAI/bge-m3 embedding model")
+
+Rel(user, apd, "Runs search, show, check, reindex", "shell")
+Rel(user, claude, "Asks for work")
+Rel(user, codex, "Asks for work")
+Rel(claude, apd, "Calls agent_practice_docs_* tools", "MCP over stdio")
+Rel(codex, apd, "Calls agent_practice_docs_* tools", "MCP over stdio")
+Rel(apd, repo, "Reads Markdown, writes new docs and the index", "files, git")
+Rel(apd, hf, "Downloads the model once, for semantic search", "HTTPS")
+
+SHOW_LEGEND()
+@enduml
