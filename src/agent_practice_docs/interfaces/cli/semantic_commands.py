@@ -1,17 +1,12 @@
 from __future__ import annotations
 
-import json as _json
 from collections.abc import Mapping
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 import typer
 
 from agent_practice_docs.core.type_defs import is_json_object, is_list
-
-if TYPE_CHECKING:
-    pass
-
+from agent_practice_docs.interfaces.cli.common import echo_json, echo_lines
 
 config_app = typer.Typer(help="Inspect the machine's semantic settings.")
 
@@ -29,15 +24,8 @@ def warm() -> None:
     from agent_practice_docs.semantic.embedding import embed
 
     ready = embed.ensure_loaded()
-    typer.echo(
-        _json.dumps(
-            {
-                "semantic_ready": ready,
-                "model": embed.MODEL_ID,
-                "revision": embed.model_revision(),
-            },
-            indent=2,
-        )
+    echo_json(
+        {"semantic_ready": ready, "model": embed.MODEL_ID, "revision": embed.model_revision()}
     )
 
 
@@ -92,9 +80,9 @@ def config_show(
 
     report = semantic_report.settings_report()
     if json_output:
-        typer.echo(_json.dumps(report, indent=2))
+        echo_json(report)
         return
-    typer.echo("\n".join(_settings_lines(report)))
+    echo_lines(*_settings_lines(report))
 
 
 @embed_daemon_app.command("status")
@@ -102,7 +90,7 @@ def embed_daemon_status() -> None:
     """Report semantic daemon process/socket state without spawning it."""
     from agent_practice_docs.semantic.daemon_client import control
 
-    typer.echo(_json.dumps(control.daemon_status(), indent=2))
+    echo_json(control.daemon_status())
 
 
 @embed_daemon_app.command("loader-status")
@@ -111,9 +99,7 @@ def embed_daemon_loader_status() -> None:
     from agent_practice_docs.semantic.daemon_client import control
 
     payload = control.loader_status()
-    typer.echo(_json.dumps(payload, indent=2))
-    if payload.get("state") == "unavailable":
-        raise typer.Exit(code=1)
+    _echo_then_exit(payload, failed=payload.get("state") == "unavailable")
 
 
 @embed_daemon_app.command("start")
@@ -131,14 +117,15 @@ def embed_daemon_start() -> None:
     try:
         control.ensure_daemon()
     except client.DaemonUnavailableError as exc:
-        typer.echo(_json.dumps({"ok": False, "error": str(exc)}, indent=2))
+        echo_json({"ok": False, "error": str(exc)})
         raise typer.Exit(code=1) from exc
-    typer.echo(_json.dumps(control.daemon_status(), indent=2))
+    echo_json(control.daemon_status())
 
 
-def _echo_daemon_control_result(payload: dict[str, object]) -> None:
-    typer.echo(_json.dumps(payload, indent=2))
-    if payload.get("ok") is False:
+def _echo_then_exit(payload: Mapping[str, object], *, failed: bool) -> None:
+    """Print ``payload`` as JSON, then exit 1 when ``failed``."""
+    echo_json(payload)
+    if failed:
         raise typer.Exit(code=1)
 
 
@@ -155,7 +142,8 @@ def embed_daemon_stop(
     """Ask the running semantic daemon to shut down gracefully."""
     from agent_practice_docs.semantic.daemon_client import control
 
-    _echo_daemon_control_result(control.stop_daemon(socket_path))
+    payload = control.stop_daemon(socket_path)
+    _echo_then_exit(payload, failed=payload.get("ok") is False)
 
 
 @embed_daemon_app.command("kill")
@@ -166,13 +154,8 @@ def embed_daemon_kill(
     """Signal the recorded semantic daemon after validating private metadata."""
     from agent_practice_docs.semantic.daemon_client import control
 
-    _echo_daemon_control_result(control.kill_daemon(socket_path, force=force))
-
-
-def _echo_daemon_ensure_result(payload: dict[str, object]) -> None:
-    typer.echo(_json.dumps(payload, indent=2))
-    if payload.get("state") in {"error", "unavailable"}:
-        raise typer.Exit(code=1)
+    payload = control.kill_daemon(socket_path, force=force)
+    _echo_then_exit(payload, failed=payload.get("ok") is False)
 
 
 @embed_daemon_app.command("up")
@@ -200,7 +183,8 @@ def embed_daemon_up(
     probe: dict[str, object] | None = None
     if payload.get("state") == "ready":
         probe = control.probe_embedding(timeout_sec=control.PROBE_TIMEOUT_SEC)
-    _echo_daemon_ensure_result({**payload, "probe": probe})
+    failed = payload.get("state") in {"error", "unavailable"}
+    _echo_then_exit({**payload, "probe": probe}, failed=failed)
 
 
 @embed_daemon_app.command("warm")

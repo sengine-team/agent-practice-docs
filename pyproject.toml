@@ -73,6 +73,7 @@ exclude = [
 [dependency-groups]
 test = [
     "pytest>=8",
+    "pytest-timeout>=2.3",
     "pytest-xdist>=3.8.0",
 ]
 lint = [
@@ -119,3 +120,6 @@ typeCheckingMode = "strict"
 [tool.pytest.ini_options]
 addopts = ["-ra", "--strict-config", "--strict-markers"]
 testpaths = ["tests", "marketplace/tests"]
+# A hung test fails after five minutes instead of blocking the run. The slowest
+# tests, the semantic-model and daemon round trips, finish well inside this.
+timeout = 300

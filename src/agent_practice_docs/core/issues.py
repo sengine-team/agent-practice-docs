@@ -4,9 +4,12 @@ import hashlib
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal, cast
+from typing import TYPE_CHECKING, Literal, cast
 
 from agent_practice_docs.core.type_defs import JsonObject
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 IssueSeverity = Literal["error", "warning", "advisory"]
 
@@ -188,3 +191,26 @@ def classify_baseline(issues: list[Issue], baseline: dict[str, BaselineIssue]) -
     new.sort(key=lambda issue: (issue.type, issue.path, issue.line or -1, issue.detail))
 
     return BaselineDiff(known=known, new=new, resolved=resolved)
+
+
+def baseline_flags(
+    row: Mapping[str, object],
+    baseline: Mapping[str, BaselineIssue],
+    *,
+    strict: bool,
+    advisory: bool,
+) -> dict[str, bool]:
+    """Return ``known``, ``blocking_in_strict`` and ``blocking_in_this_run`` for an issue row.
+
+    A row is known when its id is in ``baseline``; pass an empty map for a run without
+    one. An error blocks a strict, non-advisory run unless the baseline recorded it as
+    an error.
+    """
+    recorded = baseline.get(str(row["id"]))
+    is_error = row["severity"] == "error"
+    known_error = recorded is not None and recorded.severity == "error"
+    return {
+        "known": recorded is not None,
+        "blocking_in_strict": is_error,
+        "blocking_in_this_run": is_error and strict and not advisory and not known_error,
+    }

@@ -9,10 +9,10 @@ from typing import cast
 
 from agent_practice_docs.core.config import load_config
 from agent_practice_docs.core.issues import (
+    baseline_flags,
     classify_baseline,
     issue_to_json,
     load_baseline,
-    make_issue_id,
     summarize_issues,
     write_baseline,
 )
@@ -394,7 +394,6 @@ class Tools:
             ]
             report_summary = summarize_issues(issues)
             baseline_payload: McpObject | None = None
-            known_ids: set[str] = set()
             baseline_data = {}
 
             if baseline is not None:
@@ -413,7 +412,6 @@ class Tools:
                         "new": len(diff.new),
                         "resolved": len(diff.resolved),
                     }
-                    known_ids = {make_issue_id(issue) for issue in diff.known}
                     baseline_payload = {
                         "updated": False,
                         "path": path.relative_to(self.repo).as_posix(),
@@ -423,14 +421,7 @@ class Tools:
                     }
 
             for issue in issue_data:
-                issue_id = str(issue["id"])
-                baseline_issue = baseline_data.get(issue_id)
-                known_blocking = baseline_issue is not None and baseline_issue.severity == "error"
-                issue["known"] = issue_id in known_ids if baseline is not None else False
-                issue["blocking_in_strict"] = issue["severity"] == "error"
-                issue["blocking_in_this_run"] = (
-                    issue["blocking_in_strict"] and strict and not advisory and not known_blocking
-                )
+                issue.update(baseline_flags(issue, baseline_data, strict=strict, advisory=advisory))
 
             display_issues = issue_data[:limit] if limit is not None else issue_data
             blocking = any(bool(issue["blocking_in_this_run"]) for issue in issue_data)

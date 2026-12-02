@@ -5,7 +5,7 @@ import json as _json
 import os
 from collections.abc import Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from typing import cast
 
 import typer
 
@@ -13,27 +13,26 @@ from agent_practice_docs.core.issues import (
     BaselineDiff,
     BaselineIssue,
     JsonObject,
+    baseline_flags,
     classify_baseline,
     issue_to_json,
     load_baseline,
-    make_issue_id,
     summarize_issues,
     write_baseline,
 )
 from agent_practice_docs.index.export import to_dot, to_json, to_mermaid
-from agent_practice_docs.index.md_state import (
-    indexing_blocked_envelope,
-)
+from agent_practice_docs.index.md_state import indexing_blocked_envelope
 from agent_practice_docs.interfaces.cli.common import (
     echo_json,
     emit_markdown_preflight_error,
-    fail,
+    issue_count_lines,
     jsonable,
     load_index,
     markdown_preflight,
     markdown_state_report,
     resolve_repo,
 )
+from agent_practice_docs.interfaces.cli.errors import fail
 from agent_practice_docs.retrieval.search import (
     build_doc_payload,
     build_search_rows,
@@ -41,9 +40,6 @@ from agent_practice_docs.retrieval.search import (
 )
 from agent_practice_docs.workflows.documents.checks import blocking_capable_types, list_issues
 from agent_practice_docs.workflows.documents.scaffold_doc import KIND_DIRS as _KIND_DIRS
-
-if TYPE_CHECKING:
-    pass
 
 
 class GraphFormat(str, enum.Enum):
@@ -218,9 +214,7 @@ def new_doc(
     except UnknownKindError:
         valid_str = "{" + ", ".join(sorted(KIND_DIRS)) + "}"
         fail(f"unknown kind {kind!r}; valid kinds for 'agent-practice-docs new': {valid_str}")
-    except InvalidStatusError as exc:
-        fail(str(exc))
-    except TemplateNotFoundError as exc:
+    except (InvalidStatusError, TemplateNotFoundError) as exc:
         fail(str(exc))
 
     out_path = repo_root / rel_path
@@ -291,13 +285,7 @@ def context_init(repo: Path = typer.Option(Path("."), "--repo")) -> None:
 
 
 def _summary_text(summary: JsonObject) -> str:
-    lines = [f"total={summary['total']}"]
-    by_type = cast(dict[str, object], summary["by_type"])
-    by_severity = cast(dict[str, object], summary["by_severity"])
-    for key, count in sorted(by_type.items()):
-        lines.append(f"{key}={count}")
-    for key, count in sorted(by_severity.items()):
-        lines.append(f"{key}={count}")
+    lines = [f"total={summary['total']}", *issue_count_lines(summary)]
     baseline = summary.get("baseline")
     if isinstance(baseline, dict):
         baseline_summary = cast(dict[str, object], baseline)
@@ -356,13 +344,7 @@ def check(
     # Compute the effective type filter and whether the reference scan is needed.
     # ``orphan`` is the sole consumer of the reference scan, so want_orphan=False
     # lets build_index skip that scan entirely (reference_edges=False).
-    effective_types: list[str] | None
-    if blocking_only:
-        effective_types = sorted(blocking_capable_types())
-    elif types:
-        effective_types = types
-    else:
-        effective_types = None
+    effective_types = sorted(blocking_capable_types()) if blocking_only else (types or None)
 
     want_orphan = effective_types is None or "orphan" in effective_types
     issues = list_issues(
@@ -376,80 +358,50 @@ def check(
         write_baseline(update_baseline, issues)
 
     baseline_diff: BaselineDiff | None = None
-    known_ids: set[str] = set()
     baseline_data: dict[str, BaselineIssue] = {}
     if baseline is not None:
         try:
             baseline_data = load_baseline(baseline)
         except (OSError, ValueError) as exc:
-            typer.echo(f"error: {exc}", err=True)
-            raise typer.Exit(code=2) from exc
+            fail(str(exc), code=2)
         baseline_diff = classify_baseline(issues, baseline_data)
         report_summary["baseline"] = {
             "known": len(baseline_diff.known),
             "new": len(baseline_diff.new),
             "resolved": len(baseline_diff.resolved),
         }
-        known_ids = {make_issue_id(i) for i in baseline_diff.known}
-
     for issue in issue_data:
-        issue_id = str(issue["id"])
-        is_known = issue_id in known_ids
-        baseline_issue = baseline_data.get(issue_id)
-        known_blocking = baseline_issue is not None and baseline_issue.severity == "error"
-        issue["known"] = is_known if baseline is not None else False
-        issue["blocking_in_strict"] = issue["severity"] == "error"
-        issue["blocking_in_this_run"] = (
-            issue["blocking_in_strict"] and strict and not advisory and not known_blocking
-        )
-
-    full_issue_lines = _issue_lines(issue_data, advisory=advisory)
+        issue.update(baseline_flags(issue, baseline_data, strict=strict, advisory=advisory))
 
     display_issues = issue_data[:limit] if limit is not None else issue_data
-    display_lines = _issue_lines(
-        display_issues,
-        advisory=advisory,
-    )
 
-    report_text = ""
-    file_report_text = ""
     if json_output:
-        report = cast(
-            JsonObject,
-            {
-                "issues": display_issues,
-                "summary": report_summary,
-            },
-        )
+        report: dict[str, object] = {"issues": display_issues, "summary": report_summary}
         if baseline_diff is not None:
-            report["baseline_issues"] = cast(
-                JsonObject,
+            resolved: list[JsonObject] = [
                 {
-                    "known": [issue_to_json(i) for i in baseline_diff.known],
-                    "new": [issue_to_json(i) for i in baseline_diff.new],
-                    "resolved": [
-                        {
-                            "id": i.id,
-                            "type": i.type,
-                            "path": i.path,
-                            "detail": i.detail,
-                            "severity": i.severity,
-                        }
-                        for i in baseline_diff.resolved
-                    ],
-                },
-            )
-        report_text = _json.dumps(report, indent=2)
-        file_report_text = report_text
+                    "id": i.id,
+                    "type": i.type,
+                    "path": i.path,
+                    "detail": i.detail,
+                    "severity": i.severity,
+                }
+                for i in baseline_diff.resolved
+            ]
+            report["baseline_issues"] = {
+                "known": [issue_to_json(i) for i in baseline_diff.known],
+                "new": [issue_to_json(i) for i in baseline_diff.new],
+                "resolved": resolved,
+            }
+        report_text = file_report_text = _json.dumps(report, indent=2)
     else:
         if summary:
-            report_text = _summary_text(report_summary)
-            file_report_text = _summary_text(report_summary)
+            report_text = file_report_text = _summary_text(report_summary)
+            full_issue_lines = _issue_lines(issue_data, advisory=advisory)
             if full_issue_lines:
                 file_report_text = "\n".join([full_issue_lines, file_report_text])
         else:
-            report_text = display_lines
-            file_report_text = report_text
+            report_text = file_report_text = _issue_lines(display_issues, advisory=advisory)
 
     if output is not None:
         output.write_text(file_report_text, encoding="utf-8")
@@ -460,7 +412,5 @@ def check(
     if report_text or summary or json_output:
         typer.echo(report_text)
 
-    if strict:
-        for issue in issue_data:
-            if issue["blocking_in_this_run"]:
-                raise typer.Exit(code=1)
+    if strict and any(issue["blocking_in_this_run"] for issue in issue_data):
+        raise typer.Exit(code=1)

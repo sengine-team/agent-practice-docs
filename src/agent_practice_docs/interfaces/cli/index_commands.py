@@ -3,29 +3,27 @@ from __future__ import annotations
 import json as _json
 from collections.abc import Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from typing import cast
 
 import typer
 
 from agent_practice_docs.core.config import load_config
-from agent_practice_docs.core.issues import (
-    JsonObject,
-)
-from agent_practice_docs.core.path_safety import PathSafetyError, ensure_agent_practice_docs_dir
+from agent_practice_docs.core.issues import JsonObject
+from agent_practice_docs.core.path_safety import PathSafetyError
 from agent_practice_docs.core.type_defs import JsonValue
 from agent_practice_docs.interfaces.cli.common import (
     build_lexical_index,
     close_backend,
-    confirm_or_fail,
     default_db,
     echo_json,
-    fail,
+    echo_lines,
     markdown_preflight,
     markdown_state_report,
     markdown_state_text,
     reindex_summary,
     resolve_repo,
 )
+from agent_practice_docs.interfaces.cli.errors import ExitOnError, confirm_or_fail, fail
 from agent_practice_docs.workflows.maintenance.cleanup import (
     CleanupApplyError,
     apply_cleanup_plan,
@@ -35,10 +33,6 @@ from agent_practice_docs.workflows.maintenance.index_health import (
     IndexHealthReport,
     build_index_health,
 )
-
-if TYPE_CHECKING:
-    pass
-
 
 doctor_app = typer.Typer(help="Read-only repository diagnostics.")
 
@@ -63,18 +57,8 @@ def status(repo: Path = Path(".")) -> None:
     """
     repo_root = resolve_repo(repo)
     markdown_preflight(repo_root, json_output=True)
-    try:
-        db = repo_root / ".agent-practice-docs" / "index.db"
-        ensure_agent_practice_docs_dir(repo_root)
-        # Use lexical for speed
-        from agent_practice_docs.core.config import load_config as _load_config
-        from agent_practice_docs.index.indexer import build_index as _build_index
-
-        cfg = _load_config(repo_root)
-        idx = _build_index(repo_root, cfg, db, semantic=False)
-    except Exception as exc:
-        typer.echo(f"error: {exc}", err=True)
-        raise typer.Exit(code=1) from exc
+    with ExitOnError():
+        idx = build_lexical_index(repo_root)  # lexical for speed
 
     # daemon_files imports no torch; read_semantic_error only reads a
     # marker file (no torch import, no daemon spawn); read_semantic_index_health only reads
@@ -88,7 +72,7 @@ def status(repo: Path = Path(".")) -> None:
     from agent_practice_docs.workflows.documents.checks import list_issues as _list_issues
 
     issue_count = len(_list_issues(idx))
-    health = _read_semantic_index_health(db)
+    health = _read_semantic_index_health(default_db(repo_root))
     info = {
         "node_count": len(idx.graph.nodes),
         "edge_count": len(idx.graph.edges),
@@ -139,7 +123,7 @@ def reindex(
     """Force a fresh index build and print a JSON summary {nodes, edges, reindexed_at}."""
     repo_root = resolve_repo(repo)
     markdown_preflight(repo_root, json_output=True)
-    try:
+    with ExitOnError():
         pre_reindex_health: IndexHealthReport | None = None
         if health:
             pre_reindex_health = build_index_health(
@@ -148,9 +132,6 @@ def reindex(
                 default_db(repo_root),
             )
         idx = build_lexical_index(repo_root, filesystem=health)
-    except Exception as exc:
-        typer.echo(f"error: {exc}", err=True)
-        raise typer.Exit(code=1) from exc
 
     info = reindex_summary(idx)
     close_backend(idx)
@@ -172,7 +153,7 @@ def index_health(
     include_clean: bool = typer.Option(False, "--include-clean"),
 ) -> None:
     """Report read-only index health using the current DB baseline before rebuilds."""
-    try:
+    with ExitOnError(PathSafetyError):
         repo_root = resolve_repo(repo)
         report = build_index_health(repo_root, load_config(repo_root), default_db(repo_root))
         payload = _filtered_index_health_payload(
@@ -180,17 +161,12 @@ def index_health(
             types=types,
             include_clean=include_clean,
         )
-    except PathSafetyError as exc:
-        fail(str(exc), code=2)
-    except Exception as exc:
-        fail(str(exc))
 
     if json_output:
         echo_json(payload)
         return
     counts = cast(dict[str, int], payload["counts"])
-    lines = [f"{key}={value}" for key, value in sorted(counts.items())]
-    typer.echo("\n".join(lines))
+    echo_lines(*(f"{key}={value}" for key, value in sorted(counts.items())))
 
 
 def cleanup(
@@ -206,21 +182,17 @@ def cleanup(
     """Plan or apply mechanical doc cleanup. Defaults to dry-run."""
     if dry_run and apply:
         fail("cannot use --dry-run and --apply together", code=2)
-    try:
+    with ExitOnError(PathSafetyError, CleanupApplyError):
         repo_root = resolve_repo(repo)
         plan = build_cleanup_plan(repo_root, only=only, types=types)
         if not apply:
             if json_output:
                 echo_json(plan)
                 return
-            typer.echo(
-                "\n".join(
-                    [
-                        f"plan_id={plan.plan_id}",
-                        f"moves={len(plan.proposed_operations)}",
-                        f"queued_doc_retirements={len(plan.queued_doc_retirements)}",
-                    ]
-                )
+            echo_lines(
+                f"plan_id={plan.plan_id}",
+                f"moves={len(plan.proposed_operations)}",
+                f"queued_doc_retirements={len(plan.queued_doc_retirements)}",
             )
             return
 
@@ -231,10 +203,6 @@ def cleanup(
             plan_id=plan_id,
             confirm=True,
         )
-    except (PathSafetyError, CleanupApplyError) as exc:
-        fail(str(exc), code=2)
-    except Exception as exc:
-        fail(str(exc))
 
     if json_output:
         echo_json(result)

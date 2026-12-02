@@ -5,24 +5,23 @@ import sys
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from typing import cast
 
 import typer
 
-from agent_practice_docs.core.issues import (
-    JsonObject,
-)
+from agent_practice_docs.core.issues import JsonObject
 from agent_practice_docs.core.path_safety import PathSafetyError
 from agent_practice_docs.core.type_defs import is_json_object
 from agent_practice_docs.interfaces.cli.common import (
-    confirm_or_fail,
     default_db,
     echo_json,
-    fail,
+    echo_lines,
+    issue_count_lines,
     jsonable,
     markdown_preflight,
     resolve_repo,
 )
+from agent_practice_docs.interfaces.cli.errors import ExitOnError, confirm_or_fail, fail
 from agent_practice_docs.workflows.documents import handoff as _ho
 from agent_practice_docs.workflows.documents.migrate import MigrationPlan, build_migration_plan
 from agent_practice_docs.workflows.retire import (
@@ -33,10 +32,6 @@ from agent_practice_docs.workflows.retire import (
     RetirementRequest,
     retirement_requests_from_json,
 )
-
-if TYPE_CHECKING:
-    pass
-
 
 migrate_app = typer.Typer(help="Agent Practice Docs migration planning workflows.")
 
@@ -106,38 +101,32 @@ def _doc_retire_plan_payload(plan: object, *, types: Sequence[str] | None) -> Js
     if types:
         filters = set(types)
         items = cast(list[JsonObject], payload.get("items", []))
-        payload["items"] = [
-            item
-            for item in items
-            if str(item.get("action")) in filters
-            or str(cast(dict[str, object], item.get("retained_knowledge", {})).get("kind"))
-            in filters
-            or str(cast(dict[str, object], item.get("retained_knowledge", {})).get("status"))
-            in filters
-        ]
+
+        def keep(item: JsonObject) -> bool:
+            knowledge = cast(dict[str, object], item.get("retained_knowledge", {}))
+            fields = (item.get("action"), knowledge.get("kind"), knowledge.get("status"))
+            return any(str(field) in filters for field in fields)
+
+        payload["items"] = [item for item in items if keep(item)]
         payload["type_filters"] = list(types)
     return payload
 
 
 def _migration_plan_text(plan: MigrationPlan) -> str:
     summary = plan.checker_summary
-    by_type = cast(dict[str, object], summary["by_type"])
-    by_severity = cast(dict[str, object], summary["by_severity"])
-    lines = [
-        f"ledger_records={len(plan.ledger_records)}",
-        f"unknown_ledger_paths={len(plan.unknown_ledger_paths)}",
-        f"indexed_docs_absent_from_ledger={len(plan.indexed_docs_absent_from_ledger)}",
-        f"statuses_to_declare={len(plan.statuses_to_declare)}",
-        f"retirement_candidates={len(plan.retirement_candidates)}",
-        f"owner_decisions={len(plan.owner_decisions)}",
-        f"newer_than_ledger={len(plan.newer_than_ledger)}",
-        f"issue_total={summary['total']}",
-    ]
-    for key, value in sorted(by_type.items()):
-        lines.append(f"{key}={value}")
-    for key, value in sorted(by_severity.items()):
-        lines.append(f"{key}={value}")
-    return "\n".join(lines)
+    return "\n".join(
+        [
+            f"ledger_records={len(plan.ledger_records)}",
+            f"unknown_ledger_paths={len(plan.unknown_ledger_paths)}",
+            f"indexed_docs_absent_from_ledger={len(plan.indexed_docs_absent_from_ledger)}",
+            f"statuses_to_declare={len(plan.statuses_to_declare)}",
+            f"retirement_candidates={len(plan.retirement_candidates)}",
+            f"owner_decisions={len(plan.owner_decisions)}",
+            f"newer_than_ledger={len(plan.newer_than_ledger)}",
+            f"issue_total={summary['total']}",
+            *issue_count_lines(summary),
+        ]
+    )
 
 
 @migrate_app.command("plan")
@@ -177,30 +166,20 @@ def doc_retire_plan(
     """Build a read-only document retirement plan."""
     repo_root = resolve_repo(repo)
     markdown_preflight(repo_root, json_output=json_output)
-    try:
+    with ExitOnError(PathSafetyError, DocRetireError):
         plan = _doc_retire_service(repo_root).plan(
             candidates=_retirement_requests_for_cli(only, candidates_file),
             include_stale=include_stale,
         )
         payload = _doc_retire_plan_payload(plan, types=types)
-    except PathSafetyError as exc:
-        fail(str(exc), code=2)
-    except DocRetireError as exc:
-        fail(str(exc), code=2)
-    except Exception as exc:
-        fail(str(exc))
 
     if json_output:
         echo_json(payload)
         return
-    typer.echo(
-        "\n".join(
-            [
-                f"plan_id={payload['plan_id']}",
-                f"items={len(cast(list[JsonObject], payload.get('items', [])))}",
-                f"report_only={len(cast(list[JsonObject], payload.get('report_only', [])))}",
-            ]
-        )
+    echo_lines(
+        f"plan_id={payload['plan_id']}",
+        f"items={len(cast(list[JsonObject], payload.get('items', [])))}",
+        f"report_only={len(cast(list[JsonObject], payload.get('report_only', [])))}",
     )
 
 
@@ -226,7 +205,7 @@ def doc_retire_apply(
     """Apply a currently matching document retirement plan."""
     repo_root = resolve_repo(repo)
     markdown_preflight(repo_root, json_output=json_output)
-    try:
+    with ExitOnError(PathSafetyError, ApplyConfirmationError, PlanChangedError, DocRetireError):
         service = _doc_retire_service(repo_root)
         plan = service.plan(
             candidates=_retirement_requests_for_cli(only, candidates_file),
@@ -236,12 +215,6 @@ def doc_retire_apply(
             fail("provided plan id does not match current plan", code=2)
         confirm_or_fail("doc-retirer apply", yes=yes)
         result = service.apply(plan, apply=True, confirm=True, reviewed_plan_id=plan_id)
-    except PathSafetyError as exc:
-        fail(str(exc), code=2)
-    except (ApplyConfirmationError, PlanChangedError, DocRetireError) as exc:
-        fail(str(exc), code=2)
-    except Exception as exc:
-        fail(str(exc))
 
     if json_output:
         echo_json(result)

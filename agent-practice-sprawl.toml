@@ -211,8 +211,8 @@ exceptions = []
 [[module]]
 name = "retrieval"
 paths = ["src/agent_practice_docs/retrieval/**"]
-budget_lines = 367
-reason = "Measured 319 nonblank lines plus 15 percent."
+budget_lines = 378
+reason = "Measured 328 nonblank lines plus 15 percent, after build_doc_payload split into one helper per body mode."
 owns = "Answer document search queries over the index."
 capabilities = []
 consumers = ["retrieval-trials", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "workflows-maintenance"]
@@ -297,8 +297,8 @@ exceptions = []
 [[module]]
 name = "interfaces-cli"
 paths = ["src/agent_practice_docs/interfaces/cli/**"]
-budget_lines = 2371
-reason = "Measured 2062 nonblank lines plus 15 percent."
+budget_lines = 2265
+reason = "Measured 1969 nonblank lines plus 15 percent, after removing repeated option, error and output handling."
 owns = "Expose every capability as the agent-practice-docs command line."
 capabilities = ["subprocess"]
 consumers = []

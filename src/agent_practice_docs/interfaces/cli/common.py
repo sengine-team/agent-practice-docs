@@ -4,17 +4,14 @@ import dataclasses
 import enum
 import json as _json
 import shlex
-import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, NoReturn, cast
+from typing import TYPE_CHECKING, cast
 
 import typer
 
 from agent_practice_docs.core.config import load_config
-from agent_practice_docs.core.issues import (
-    JsonObject,
-)
+from agent_practice_docs.core.issues import JsonObject
 from agent_practice_docs.core.path_safety import ensure_agent_practice_docs_dir
 from agent_practice_docs.core.type_defs import JsonValue
 from agent_practice_docs.index.indexer import Index, build_index
@@ -25,6 +22,7 @@ from agent_practice_docs.index.md_state import (
     indexing_blocked_message,
     inspect_markdown_state,
 )
+from agent_practice_docs.interfaces.cli.errors import fail
 
 if TYPE_CHECKING:
     from agent_practice_docs.core.config import Config
@@ -35,10 +33,9 @@ def load_index(
     repo: Path, *, semantic: bool = True, reference_edges: bool = True, cache: bool = False
 ) -> Index:
     cfg = load_config(repo)
-    db = repo / ".agent-practice-docs" / "index.db"
     ensure_agent_practice_docs_dir(repo)
     return build_index(
-        repo, cfg, db, semantic=semantic, reference_edges=reference_edges, cache=cache
+        repo, cfg, default_db(repo), semantic=semantic, reference_edges=reference_edges, cache=cache
     )
 
 
@@ -101,6 +98,19 @@ def echo_json(value: object) -> None:
     typer.echo(_json.dumps(jsonable(value), indent=2))
 
 
+def echo_lines(*lines: str) -> None:
+    typer.echo("\n".join(lines))
+
+
+def issue_count_lines(summary: Mapping[str, object]) -> list[str]:
+    """Return ``key=count`` lines for an issue summary's types, then its severities."""
+    lines: list[str] = []
+    for field in ("by_type", "by_severity"):
+        counts = cast(dict[str, object], summary[field])
+        lines.extend(f"{key}={count}" for key, count in sorted(counts.items()))
+    return lines
+
+
 def inspect_markdown_state_or_fail(repo_root: Path, cfg: Config) -> MarkdownStateReport:
     try:
         return inspect_markdown_state(repo_root, cfg)
@@ -116,6 +126,14 @@ def _render_markdown_action(action: MarkdownStateAction) -> str:
     if action.argv:
         return f"  {action.label}: {shlex.join(action.argv)}"
     return f"  {action.label}"
+
+
+def _finding_lines(finding: MarkdownStateFinding, label: str) -> list[str]:
+    return [
+        f"{label} {finding.type} {finding.path}",
+        f"  {finding.detail}",
+        *(_render_markdown_action(action) for action in finding.actions),
+    ]
 
 
 def _markdown_finding_sort_key(finding: MarkdownStateFinding) -> tuple[int, str]:
@@ -135,10 +153,7 @@ def markdown_state_text(report: MarkdownStateReport) -> str:
     ]
     for finding in sorted(report.findings, key=_markdown_finding_sort_key):
         label = "BLOCKING" if finding.blocks_indexing else finding.severity.upper()
-        lines.append(f"{label} {finding.type} {finding.path}")
-        lines.append(f"  {finding.detail}")
-        for action in finding.actions:
-            lines.append(_render_markdown_action(action))
+        lines.extend(_finding_lines(finding, label))
     return "\n".join(lines)
 
 
@@ -146,10 +161,8 @@ def emit_markdown_preflight_error(report: MarkdownStateReport) -> None:
     typer.echo("error: markdown_state_blocked", err=True)
     typer.echo(indexing_blocked_message(report), err=True)
     for finding in sorted(report.indexing_blockers(), key=_markdown_finding_sort_key):
-        typer.echo(f"BLOCKING {finding.type} {finding.path}", err=True)
-        typer.echo(f"  {finding.detail}", err=True)
-        for action in finding.actions:
-            typer.echo(_render_markdown_action(action), err=True)
+        for line in _finding_lines(finding, "BLOCKING"):
+            typer.echo(line, err=True)
 
 
 def markdown_preflight(repo_root: Path, *, json_output: bool = False) -> None:
@@ -164,17 +177,3 @@ def markdown_preflight(repo_root: Path, *, json_output: bool = False) -> None:
     else:
         emit_markdown_preflight_error(report)
     raise typer.Exit(code=1)
-
-
-def fail(message: str, *, code: int = 1) -> NoReturn:
-    typer.echo(f"error: {message}", err=True)
-    raise typer.Exit(code=code)
-
-
-def confirm_or_fail(operation: str, *, yes: bool) -> None:
-    if yes:
-        return
-    if not sys.stdin.isatty():
-        fail(f"{operation} requires --yes in non-interactive mode", code=2)
-    if not typer.confirm(f"Apply {operation}?"):
-        raise typer.Exit(code=1)
