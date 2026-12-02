@@ -1508,8 +1508,9 @@ def test_cleanup_apply_without_yes_fails_non_interactive(tmp_path: Path) -> None
         ],
     )
 
-    assert result.exit_code != 0
+    assert result.exit_code == 2
     assert "requires --yes" in result.output
+    assert result.output.count("error:") == 1
     assert (tmp_path / "docs/superpowers/plans/a.md").is_file()
     assert not (tmp_path / "docs/plans/a.md").exists()
 
@@ -1746,8 +1747,9 @@ def test_doc_retire_apply_without_yes_fails_non_interactive(tmp_path: Path) -> N
         ],
     )
 
-    assert result.exit_code != 0
+    assert result.exit_code == 2
     assert "requires --yes" in result.output
+    assert result.output.count("error:") == 1
     assert "- **Status:** superseded" in (tmp_path / "docs/architecture/old.md").read_text(
         encoding="utf-8"
     )

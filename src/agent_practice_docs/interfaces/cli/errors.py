@@ -19,7 +19,8 @@ def fail(message: str, *, code: int = 1) -> NoReturn:
 class ExitOnError:
     """Fail with exit 2 on the listed usage errors and exit 1 on any other exception.
 
-    ``typer.Exit`` is an exception too, so one raised in the block is reported and exits 1.
+    Click's own exits, such as one raised by ``fail`` inside the block, pass through
+    unchanged, so the command prints one ``error:`` line and keeps its exit code.
     """
 
     def __init__(self, *usage_errors: type[Exception]) -> None:
@@ -34,6 +35,8 @@ class ExitOnError:
         exc: BaseException | None,
         traceback: TracebackType | None,
     ) -> None:
+        if isinstance(exc, (typer.Exit, typer.Abort)):
+            return
         if isinstance(exc, Exception):
             fail(str(exc), code=2 if isinstance(exc, self._usage_errors) else 1)
 
