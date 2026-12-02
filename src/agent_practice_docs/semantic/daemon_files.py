@@ -263,15 +263,16 @@ class DaemonMetadata:
         command: list[str] | None,
         socket_path: str | None,
         source: str | None,
-        version: str | None = None,
+        release: str | None = None,
     ) -> None:
         self.nonce = nonce
         self.pid = pid
         self.command = command
         self.socket_path = socket_path
         self.source = source
-        # The release of the client that started the daemon; ``None`` from 0.15.0 or older.
-        self.version = version
+        # The release of the client that started the daemon, stored on disk as "version";
+        # ``None`` from 0.15.0 or older.
+        self.release = release
 
 
 class _MetadataState:
@@ -446,7 +447,7 @@ def read_metadata(path: Path) -> DaemonMetadata:
             command=command if command else None,
             socket_path=_nonempty_text(raw_socket),
             source=_nonempty_text(raw_source),
-            version=_nonempty_text(raw_version),
+            release=_nonempty_text(raw_version),
         )
     finally:
         os.close(fd)

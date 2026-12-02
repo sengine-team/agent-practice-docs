@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 
 from agent_practice_docs.core import version
 from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic.settings import load_semantic_settings
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -41,21 +42,30 @@ def command_serves_socket(command: Sequence[str], path: Path) -> bool:
     )
 
 
-def version_warning(daemon_version: str | None) -> str | None:
-    """Return a warning when *daemon_version* is not this client's release, else ``None``."""
+def version_warning(daemon_version: str | None, *, owner_only: bool) -> str | None:
+    """Return a warning when *daemon_version* is not this client's release, else ``None``.
+
+    With *owner_only*, this client may not stop the daemon, so the advice names its owner.
+    """
     if daemon_version == version.__version__:
         return None
+    advice = (
+        "ask the daemon's owner to restart it"
+        if owner_only
+        else "run `agent-practice-docs embed-daemon stop`"
+    )
     return (
         f"the running daemon runs agent-practice-docs {daemon_version or _UNRECORDED} but this "
-        f"client is {version.__version__}; run `agent-practice-docs embed-daemon stop` so the "
-        "next search starts the installed release"
+        f"client is {version.__version__}; {advice} so the next search starts the installed "
+        "release"
     )
 
 
 def warn_if_daemon_differs(target: Path) -> None:
     """Log :func:`version_warning` once per socket and version for the daemon on *target*.
 
-    Reads only the metadata file. A missing or unreadable file proves nothing about the daemon's
+    A client whose daemon is owned elsewhere logs at info, not warning: it cannot act on the
+    advice, and a warning would print to stderr on every CLI call. Reads only the metadata file. A missing or unreadable file proves nothing about the daemon's
     release, so it is skipped without a warning.
     """
     try:
@@ -65,9 +75,10 @@ def warn_if_daemon_differs(target: Path) -> None:
         return
     if metadata.nonce is None:
         return
-    key = (str(target), metadata.version)
-    warning = version_warning(metadata.version)
+    key = (str(target), metadata.release)
+    owner_only = load_semantic_settings().daemon_owned_elsewhere
+    warning = version_warning(metadata.release, owner_only=owner_only)
     if warning is None or key in _warned:
         return
     _warned.add(key)
-    logger.warning("embed daemon: %s", warning)
+    logger.log(logging.INFO if owner_only else logging.WARNING, "embed daemon: %s", warning)

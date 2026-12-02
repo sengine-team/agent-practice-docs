@@ -236,6 +236,21 @@ run_ignore() {
   fi
 }
 
+# One embedding daemon serves every install on the machine and may never idle out, so a
+# reinstall would leave it running the previous release while uv replaces its files. Stop it
+# with the installed CLI first. Best effort: a connect-only client, whose daemon is owner-only,
+# or a machine with no daemon fails the stop, and that must not fail the install.
+stop_running_daemon() {
+  if ! command -v agent-practice-docs >/dev/null 2>&1; then
+    return
+  fi
+  print_cmd agent-practice-docs embed-daemon stop
+  if [ "$DRY_RUN" -eq 0 ]; then
+    echo "agent-practice-docs: stopping the embedding daemon before reinstalling; a failed stop is ignored" >&2
+    agent-practice-docs embed-daemon stop >/dev/null 2>&1 || true
+  fi
+}
+
 install_cli() {
   if [ "$DRY_RUN" -eq 0 ] && ! command -v uv >/dev/null 2>&1; then
     echo "uv is required. Install it from https://docs.astral.sh/uv/." >&2
@@ -243,6 +258,7 @@ install_cli() {
   fi
 
   if [ "$MODE" = "local" ]; then
+    stop_running_daemon
     if [ "$DRY_RUN" -eq 1 ]; then
       print_cd_cmd "$ROOT" uv tool install --force --reinstall --editable ".[semantic]"
     else
@@ -266,11 +282,13 @@ install_cli() {
       echo "Client wheel not found: $wheel_path" >&2
       exit 1
     fi
+    stop_running_daemon
     run_cmd uv tool install --force --reinstall --python "$AGENT_PRACTICE_DOCS_PYTHON" \
       --find-links "$AGENT_PRACTICE_DOCS_WHEEL_DIR" "$wheel_path"
     return
   fi
 
+  stop_running_daemon
   run_cmd uv tool install --force --reinstall "$REPO_PACKAGE"
 }
 

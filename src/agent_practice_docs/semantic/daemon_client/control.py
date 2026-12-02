@@ -26,7 +26,6 @@ from agent_practice_docs.semantic.daemon_client.client import (
 )
 from agent_practice_docs.semantic.daemon_files import JsonObject
 from agent_practice_docs.semantic.settings import (
-    SemanticSettings,
     load_semantic_settings,
     settings_file_label,
 )
@@ -51,18 +50,13 @@ def semantic_extra_installed() -> bool:
     )
 
 
-def _settings_connect_only(settings: SemanticSettings) -> bool:
-    """The settings forbid owning a daemon: ``start = "never"`` or an explicit endpoint."""
-    return settings.start.value == "never" or settings.endpoint.value is not None
-
-
 def connect_only() -> bool:
     """Client role that never spawns a daemon: connect to a shared owner or degrade honestly.
 
     True when ``start`` is ``never``, when the endpoint is an explicit socket that another
     container or sandbox owns, or when this install cannot load the model.
     """
-    return _settings_connect_only(load_semantic_settings()) or not semantic_extra_installed()
+    return load_semantic_settings().daemon_owned_elsewhere or not semantic_extra_installed()
 
 
 def _missing_daemon_message(target: Path) -> str:
@@ -467,7 +461,7 @@ def stop_daemon(
     timeout_sec: float = DAEMON_CONTROL_TIMEOUT_SEC,
 ) -> JsonObject:
     target = path or daemon_files.socket_path()
-    if _settings_connect_only(load_semantic_settings()):
+    if load_semantic_settings().daemon_owned_elsewhere:
         # The settings make this client connect-only: the daemon belongs to another container or
         # sandbox, whose PID namespace this one may not share. Refuse before poking any recorded
         # pid (see kill_daemon for the os.kill hazard). A missing semantic extra is not a reason:
@@ -576,7 +570,7 @@ def kill_daemon(
     timeout_sec: float = DAEMON_CONTROL_TIMEOUT_SEC,
 ) -> JsonObject:
     target = path or daemon_files.socket_path()
-    if _settings_connect_only(load_semantic_settings()):
+    if load_semantic_settings().daemon_owned_elsewhere:
         # Never signal a recorded pid from a connect-only client: that pid belongs to the owner's
         # PID namespace and could name an unrelated local process here. Owner-only, refuse early.
         return {

@@ -21,7 +21,10 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import Final
+from typing import TYPE_CHECKING, Final
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 ROOT: Final = Path(__file__).resolve().parents[1]
 SOURCE_ROOT: Final = ROOT / "src"
@@ -122,7 +125,7 @@ def render_all() -> dict[Path, str]:
     return {plugin_path(module): render(module) for module in COPIES}
 
 
-def stale_files(expected: dict[Path, str]) -> list[Path]:
+def stale_files(expected: Mapping[Path, str]) -> list[Path]:
     """List plugin files that differ from ``expected``, and generated files no longer copied."""
     stale = [
         path
@@ -133,7 +136,7 @@ def stale_files(expected: dict[Path, str]) -> list[Path]:
     return stale
 
 
-def orphan_files(expected: dict[Path, str]) -> list[Path]:
+def orphan_files(expected: Mapping[Path, str]) -> list[Path]:
     """List plugin files this script generated whose module ``COPIES`` no longer names.
 
     Only a file that starts with ``GENERATED_MARK`` counts, so the plugin's own scripts are

@@ -893,9 +893,10 @@ Upgrade in this order:
    - Without the pin, the old daemon is on another socket. `config show` lists it under
      `other daemon`; stop it with `agent-practice-docs embed-daemon stop --socket <path>`.
 
-   An old daemon exits on its own after its idle timeout, 300 seconds by default, unless it was
-   started with `AGENT_PRACTICE_DOCS_EMBED_IDLE_TTL_SEC=-1` or under a settings file, which
-   keep it running until it is stopped.
+   A 0.14.1 daemon exits on its own after its idle timeout, 300 seconds by default, unless it
+   was started with `AGENT_PRACTICE_DOCS_EMBED_IDLE_TTL_SEC=-1`, which keeps it running until
+   it is stopped. A 0.15.x daemon started under a settings file also keeps running until it is
+   stopped.
 
 2. **Reinstall the CLI and plugins** with the same mode you used before. From a checkout on
    the new code, run `make install`. For a pinned install, run `./install.sh repo --ref` with
@@ -920,14 +921,21 @@ Upgrade in this order:
 
 #### Stop the daemon before every reinstall
 
-Run `agent-practice-docs embed-daemon stop` before `make install`, `./install.sh` or any other
-reinstall, not only for this upgrade. One daemon serves every install on the machine, and under a
-settings file it never idles out. A reinstall that keeps the same daemon protocol would leave it
-running the previous release's code while the install replaces the files under it.
+Stop the daemon before every reinstall, not only for this upgrade. One daemon serves every
+install on the machine, and under a settings file it never idles out. A reinstall that keeps the
+same daemon protocol would leave it running the previous release's code while the install
+replaces the files under it.
+
+From 0.15.1, `./install.sh` and `make install` do this for you: before each `uv tool install`,
+they run the installed `agent-practice-docs embed-daemon stop` and print one line saying so. A
+stop that fails, for example on a connect-only client or with no daemon running, does not fail
+the install. For any other reinstall, run `agent-practice-docs embed-daemon stop` yourself.
 
 From 0.15.1 the daemon records its release in its metadata and status files. When the running
 daemon is from another release, `config show` prints a warning and clients log one, then keep
 using it. A daemon from 0.15.0 or older records no release and is reported as "0.15.0 or older".
+A connect-only client cannot stop the owner's daemon, so it advises asking the daemon's owner to
+restart it, and logs the mismatch at info level instead of printing a warning on every command.
 
 ## Use Agent Practice Docs with Superpowers
 

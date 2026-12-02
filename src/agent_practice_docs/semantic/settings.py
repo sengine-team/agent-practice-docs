@@ -96,6 +96,11 @@ class SemanticSettings:
     file: Path | None
     user_file: Path | None
 
+    @property
+    def daemon_owned_elsewhere(self) -> bool:
+        """``start = "never"`` or an explicit endpoint: only the daemon's owner may stop it."""
+        return self.start.value == "never" or self.endpoint.value is not None
+
     def overrides(self) -> list[tuple[str, str]]:
         """Return ``(key, variable)`` for each setting an environment variable decided."""
         pairs: list[tuple[str, str]] = []

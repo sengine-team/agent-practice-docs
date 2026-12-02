@@ -477,7 +477,7 @@ def test_metadata_records_the_package_version(tmp_path: Path) -> None:
 
     raw = json.loads(daemon_files.metadata_file_path(path).read_text(encoding="utf-8"))
     assert raw["version"] == version.__version__
-    assert daemon_files.read_metadata(path).version == version.__version__
+    assert daemon_files.read_metadata(path).release == version.__version__
 
 
 def test_metadata_without_a_version_still_reads(tmp_path: Path) -> None:
@@ -502,4 +502,4 @@ def test_metadata_without_a_version_still_reads(tmp_path: Path) -> None:
     metadata = daemon_files.read_metadata(path)
 
     assert metadata.nonce == "secret"
-    assert metadata.version is None
+    assert metadata.release is None

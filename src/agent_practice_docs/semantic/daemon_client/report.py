@@ -92,7 +92,9 @@ def _daemon_warnings(
             f"the running daemon uses device {daemon_policy} but device resolves to "
             f"{settings.device.value}"
         )
-    version_warning = versions.version_warning(_daemon_version(status))
+    version_warning = versions.version_warning(
+        _daemon_version(status), owner_only=settings.daemon_owned_elsewhere
+    )
     if reachable and version_warning is not None:
         warnings.append(version_warning)
     return warnings

@@ -126,3 +126,42 @@ def test_config_show_is_quiet_about_this_release_or_no_daemon(
     warnings = _report_with_status(monkeypatch, status)
 
     assert not any("embed-daemon stop" in item for item in warnings), warnings
+
+
+# --- A connect-only client cannot stop the owner's daemon ------------------------------------
+
+
+def test_connect_only_ensure_daemon_logs_owner_advice_at_info(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Every CLI call would print a warning to stderr; the client cannot act on it anyway."""
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", "1")
+
+    def owner_reachable(_target: Path) -> None:
+        return None
+
+    monkeypatch.setattr(control, "_ensure_connect_only", owner_reachable)
+    path = tmp_path / "runtime" / "embed.sock"
+    path.parent.mkdir(mode=0o700)
+    _write_metadata(path, "0.14.1")
+
+    with caplog.at_level("INFO", logger=versions.__name__):
+        control.ensure_daemon(path)
+
+    records = [record for record in caplog.records if "0.14.1" in record.getMessage()]
+    assert [record.levelname for record in records] == ["INFO"]
+    assert "ask the daemon's owner to restart it" in records[0].getMessage()
+    assert "embed-daemon stop" not in records[0].getMessage()
+
+
+def test_connect_only_config_show_advises_asking_the_owner(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", "1")
+
+    warnings = _report_with_status(monkeypatch, {"state": "ready", "version": "0.14.1"})
+
+    mismatch = [item for item in warnings if "0.14.1" in item]
+    assert len(mismatch) == 1
+    assert "ask the daemon's owner to restart it" in mismatch[0]
+    assert "embed-daemon stop" not in mismatch[0]
