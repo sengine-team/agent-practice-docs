@@ -28,8 +28,8 @@ from scripts.benchmarks.frozen_baseline import (
     as_list,
     as_object,
     atomic_write_json,
-    chunks_fingerprint,
     file_sha256,
+    fingerprint,
     frozen_chunks,
     frozen_document_text,
     frozen_lifecycle_reasons,
@@ -179,7 +179,7 @@ def run_candidate_trial(
     dimensions = model.dimensions
     if dimensions is None or dimensions < 1:
         raise TrialError("candidate model must declare positive embedding dimensions")
-    if inputs.chunks_sha256 != chunks_fingerprint(chunks):
+    if inputs.chunks_sha256 != fingerprint(chunks):
         raise ProvenanceError("frozen chunk identities or content differ from trial inputs")
     _validate_candidate_vectors(chunk_vectors, expected_dimensions=dimensions)
     _validate_candidate_vectors(query_vectors, expected_dimensions=dimensions)
@@ -379,7 +379,7 @@ def execute_trial(
         dataset_sha256=inputs_unbound.dataset_sha256,
         configuration_sha256=inputs_unbound.configuration_sha256,
         baseline_report_sha256=inputs_unbound.baseline_report_sha256,
-        chunks_sha256=chunks_fingerprint(chunks),
+        chunks_sha256=fingerprint(chunks),
     )
     diagnostic = load_json_object(diagnostic_path, context="baseline diagnostic")
     vectors = load_baseline_query_vectors(baseline_query_vectors_path, expected_dimensions=1024)

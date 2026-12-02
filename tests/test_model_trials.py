@@ -239,7 +239,7 @@ def test_candidate_trial_records_fixed_pre_and_post_rerank_paths(tmp_path: Path)
         dataset_sha256="d" * 64,
         configuration_sha256="e" * 64,
         baseline_report_sha256="f" * 64,
-        chunks_sha256=frozen_baseline.chunks_fingerprint(chunks),
+        chunks_sha256=frozen_baseline.fingerprint(chunks),
     )
     result = model_trials.run_candidate_trial(
         queries=[query],

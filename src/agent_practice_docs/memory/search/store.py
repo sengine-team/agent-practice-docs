@@ -615,7 +615,7 @@ def _replace_entry_vectors(
             raise MemoryIndexError("memory chunk insert did not return an integer id")
         connection.execute(
             "INSERT INTO memory_chunks_vec(chunk_id, namespace_id, embedding) VALUES (?,?,?)",
-            (chunk_id, item.namespace_id, _pack(vector)),
+            (chunk_id, item.namespace_id, pack_vector(vector)),
         )
 
 
@@ -719,10 +719,6 @@ def _metadata_string(metadata: dict[str, JsonValue], key: str) -> str | None:
 
 def _body_hash(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
-
-
-def _pack(vector: Sequence[float]) -> bytes:
-    return pack_vector(vector)
 
 
 def _table_exists(connection: sqlite3.Connection, name: str) -> bool:

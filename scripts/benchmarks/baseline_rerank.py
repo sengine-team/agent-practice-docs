@@ -151,7 +151,7 @@ def _capture_inputs(
         configuration_sha256=bound.configuration_sha256,
         baseline_report_sha256=bound.baseline_report_sha256,
         hybrid_index_sha256=_sha256_file(baseline_index),
-        chunks_sha256=frozen_baseline.chunks_fingerprint(chunks),
+        chunks_sha256=frozen_baseline.fingerprint(chunks),
     )
 
 

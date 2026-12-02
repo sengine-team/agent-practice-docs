@@ -88,7 +88,7 @@ def _inputs(report: Path, index: Path) -> dict[str, str]:
         "configuration_sha256": "e" * 64,
         "baseline_report_sha256": hashlib.sha256(report.read_bytes()).hexdigest(),
         "hybrid_index_sha256": hashlib.sha256(index.read_bytes()).hexdigest(),
-        "chunks_sha256": frozen_baseline.chunks_fingerprint(_chunks()),
+        "chunks_sha256": frozen_baseline.fingerprint(_chunks()),
     }
 
 

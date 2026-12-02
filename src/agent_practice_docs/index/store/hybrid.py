@@ -18,7 +18,7 @@ import threading
 import time
 from contextlib import closing
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 from agent_practice_docs.core.model import Node
 from agent_practice_docs.core.search_budget import (
@@ -31,9 +31,13 @@ from agent_practice_docs.core.search_budget import (
 )
 from agent_practice_docs.core.sqlite_budget import connect as budgeted_sqlite_connect
 from agent_practice_docs.index.store.backend import (
+    FTS_DOCS_DDL,
+    FTS_INSERT_SQL,
     SQLITE_BUSY_TIMEOUT_MS,
+    ReportedSearch,
     RetrievalReport,
-    fts_query,
+    bm25_statement,
+    fts_rows,
 )
 from agent_practice_docs.index.store.chunk import chunk_doc
 from agent_practice_docs.index.store.vectors import (
@@ -83,11 +87,6 @@ def _body_hash(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 
-def _pack(v: list[float]) -> bytes:
-    """Compatibility wrapper for tests that import the former private helper."""
-    return pack_vector(v)
-
-
 def _embedding_validation_error(vecs: list[list[float]] | None, expected_count: int) -> str | None:
     return embedding_validation_error(vecs, expected_count, _embed.DIM)
 
@@ -118,7 +117,7 @@ def _group_documents_for_embedding(
     return groups
 
 
-class HybridBackend:
+class HybridBackend(ReportedSearch):
     """IndexBackend that combines FTS5 BM25 with sqlite-vec KNN retrieval."""
 
     def __init__(self, db_path: Path | str, alpha: float = _ALPHA) -> None:
@@ -144,10 +143,7 @@ class HybridBackend:
         self.con.enable_load_extension(False)
 
         # FTS5 table (same as SqliteFtsBackend)
-        self.con.execute(
-            "CREATE VIRTUAL TABLE IF NOT EXISTS docs "
-            "USING fts5(path UNINDEXED, status UNINDEXED, title, terms, body)"
-        )
+        self.con.execute(FTS_DOCS_DDL)
         # Chunk metadata + vec tables
         self.con.execute(
             "CREATE TABLE IF NOT EXISTS chunk_meta ("
@@ -249,7 +245,7 @@ class HybridBackend:
             cid = cur.lastrowid
             self.con.execute(
                 "INSERT INTO chunks_vec(chunk_id, embedding) VALUES (?,?)",
-                (cid, _pack(vec)),
+                (cid, pack_vector(vec)),
             )
 
     def _write_vec_meta(self) -> None:
@@ -338,16 +334,7 @@ class HybridBackend:
         were never usable for that search anyway.
         """
         check_search_budget()
-        fts_rows = [
-            (
-                n.path,
-                n.status.value if n.status else "",
-                n.title or "",
-                " ".join(n.search_terms),
-                bodies.get(n.path, ""),
-            )
-            for n in nodes
-        ]
+        docs_rows = fts_rows(nodes, bodies)
 
         current_paths = {n.path for n in nodes}
         vector_available = _embed.is_available()
@@ -400,9 +387,7 @@ class HybridBackend:
         with self._lock:
             check_search_budget()
             self.con.execute("DELETE FROM docs")
-            self.con.executemany(
-                "INSERT INTO docs(path, status, title, terms, body) VALUES (?,?,?,?,?)", fts_rows
-            )
+            self.con.executemany(FTS_INSERT_SQL, docs_rows)
             self.con.commit()
 
         if not vector_available:
@@ -482,31 +467,13 @@ class HybridBackend:
                 self._write_vec_meta()
                 self.con.commit()
 
-    def search(self, query: str, statuses: list[str] | None, limit: int) -> list[tuple[str, float]]:
-        rows, _report = self.search_with_report(query, statuses, limit)
-        return rows
-
-    def search_with_report(
-        self, query: str, statuses: list[str] | None, limit: int
-    ) -> tuple[list[tuple[str, float]], RetrievalReport]:
-        with self._lock:
-            return self._search_locked(query, statuses, limit)
-
+    @override
     def _search_locked(
         self, query: str, statuses: list[str] | None, limit: int
     ) -> tuple[list[tuple[str, float]], RetrievalReport]:
         _embed.record_serving_fallback(None)
         # --- BM25 (always) ---
-        sql = (
-            "SELECT path, bm25(docs, 0.0, 0.0, 10.0, 5.0, 1.0) AS rank FROM docs WHERE docs MATCH ?"
-        )
-        params: list[object] = [fts_query(query)]
-        if statuses:
-            placeholders = ",".join("?" for _ in statuses)
-            sql += f" AND status IN ({placeholders})"
-            params.extend(statuses)
-        sql += " ORDER BY rank LIMIT ?"
-        params.append(limit * 4)
+        sql, params = bm25_statement(query, statuses, limit * 4)
 
         try:
             bm25_raw: list[tuple[str, float]] = [
@@ -560,7 +527,7 @@ class HybridBackend:
         try:
             knn_rows = self.con.execute(
                 "SELECT chunk_id, distance FROM chunks_vec WHERE embedding MATCH ? AND k=?",
-                (_pack(qvec), limit * 4),
+                (pack_vector(qvec), limit * 4),
             ).fetchall()
         except Exception as exc:
             logger.warning("hybrid vector search failed (%s); returning BM25 results", exc)

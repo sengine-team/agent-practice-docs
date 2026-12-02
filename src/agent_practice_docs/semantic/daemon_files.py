@@ -53,6 +53,7 @@ DEFAULT_IDLE_TTL_SEC = 300.0
 MAX_REQUEST_BYTES = 1_048_576
 MAX_RESPONSE_BYTES = 67_108_864
 MAX_METADATA_BYTES = 16_384
+PROC_ROOT = Path("/proc")
 
 
 def production_identity() -> ModelIdentity:
@@ -166,7 +167,7 @@ def socket_path(
     endpoint = load_semantic_settings().endpoint.value
     if endpoint is not None and active_configuration == default:
         return endpoint
-    parent = _socket_dir() if create_dir else socket_dir_location()
+    parent = prepare_runtime_dir(socket_dir_location()) if create_dir else socket_dir_location()
     # A pinned SOCKET_ID subsumes the device policy: every container with the same token
     # rendezvous on one daemon regardless of requested device (the daemon serves whatever device it loaded; a client whose policy
     # differs is warned, not split onto a separate socket). Model/revision/dim still partition,
@@ -214,10 +215,6 @@ def socket_dir_location() -> Path:
     if runtime_dir:
         return Path(runtime_dir).expanduser() / "agent-practice-docs"
     return Path("/tmp") / f"agent-practice-docs-{_uid()}"
-
-
-def _socket_dir() -> Path:
-    return prepare_runtime_dir(socket_dir_location())
 
 
 def _uid() -> int:
@@ -549,11 +546,11 @@ def daemon_ipc_supported() -> bool:
 
 def proc_available() -> bool:
     """Whether ``/proc/<pid>/cmdline`` can be read on this system (Linux procfs)."""
-    return Path("/proc/self/cmdline").exists()
+    return (PROC_ROOT / "self" / "cmdline").exists()
 
 
 def process_command(pid: int) -> list[str] | None:
-    cmdline_path = Path("/proc") / str(pid) / "cmdline"
+    cmdline_path = PROC_ROOT / str(pid) / "cmdline"
     try:
         raw = cmdline_path.read_bytes()
     except OSError:

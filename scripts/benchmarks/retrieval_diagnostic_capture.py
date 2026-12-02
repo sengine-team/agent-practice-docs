@@ -310,7 +310,7 @@ def capture(
         configuration_sha256=unbound_inputs.configuration_sha256,
         baseline_report_sha256=unbound_inputs.baseline_report_sha256,
         hybrid_index_sha256=_sha256_file(hybrid_index),
-        chunks_sha256=frozen_baseline.chunks_fingerprint(chunks),
+        chunks_sha256=frozen_baseline.fingerprint(chunks),
     )
     coverage = _vector_coverage(hybrid_index, chunks=chunks)
     model_identity = _index_model_identity(coverage)

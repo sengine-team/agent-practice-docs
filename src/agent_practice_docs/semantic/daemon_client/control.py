@@ -826,7 +826,7 @@ def _pid_has_exited(pid: int) -> bool:
 
 
 def _pid_is_zombie(pid: int) -> bool:
-    stat_path = Path("/proc") / str(pid) / "stat"
+    stat_path = daemon_files.PROC_ROOT / str(pid) / "stat"
     try:
         raw = stat_path.read_text(encoding="utf-8", errors="replace")
     except OSError:
@@ -842,6 +842,6 @@ def _pid_is_zombie(pid: int) -> bool:
     # A killed multithreaded process shows its leader as a zombie while its other threads are
     # still exiting and still hold its sockets open. It has exited only once the leader is alone.
     try:
-        return len(os.listdir(Path("/proc") / str(pid) / "task")) <= 1
+        return len(os.listdir(daemon_files.PROC_ROOT / str(pid) / "task")) <= 1
     except OSError:
         return True

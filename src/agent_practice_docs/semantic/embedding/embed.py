@@ -413,20 +413,16 @@ def daemon_mode_forced() -> bool:
     return load_semantic_settings().daemon_forced
 
 
-def _daemon_mode_explicitly_forced() -> bool:
-    return daemon_mode_forced()
-
-
 def _handle_daemon_failure(action: str, exc: Exception) -> None:
     message = f"semantic daemon request failed during {action}: {exc}"
     logger.warning("embed: %s", message)
     record_serving_fallback(message)
-    if _daemon_mode_explicitly_forced():
+    if daemon_mode_forced():
         raise SemanticDaemonError(message) from exc
 
 
 def _handle_daemon_empty_result(action: str) -> None:
-    if _daemon_mode_explicitly_forced():
+    if daemon_mode_forced():
         raise SemanticDaemonError(f"semantic daemon request returned no result during {action}")
 
 
@@ -555,10 +551,6 @@ def _on_daemon_unavailable(action: str, exc: Exception) -> bool:
     return False
 
 
-def _is_callable(value: object) -> TypeGuard[Callable[..., object]]:
-    return callable(value)
-
-
 def _import_torch() -> _TorchModule | None:
     try:
         module = importlib.import_module("torch")
@@ -575,7 +567,7 @@ def _import_sentence_transformer() -> Callable[..., object] | None:
     except ImportError:
         return None
     factory = getattr(module, "SentenceTransformer", None)
-    if not _is_callable(factory):
+    if not callable(factory):
         raise TypeError("sentence_transformers.SentenceTransformer is not callable")
     return factory
 

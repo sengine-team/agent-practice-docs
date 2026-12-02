@@ -108,11 +108,6 @@ def fingerprint(value: object) -> str:
     return hashlib.sha256(_canonical_json(value)).hexdigest()
 
 
-def chunks_fingerprint(chunks: Sequence[tuple[str, str]]) -> str:
-    """Return the ordered frozen chunk identity-and-content fingerprint."""
-    return fingerprint(chunks)
-
-
 def file_sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
