@@ -322,6 +322,21 @@ def test_model_idle_sec_negative_clamps_and_garbage_is_unset(tmp_path: Path) -> 
     assert garbage.unload_after_sec.value == 900.0
 
 
+def test_unparseable_model_idle_sec_logs_a_warning(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """0.14.1 warned about a bad value; the settings resolver must too, not ignore it silently."""
+    with caplog.at_level("WARNING", logger=semantic_settings.__name__):
+        settings = load_semantic_settings(
+            env_for(tmp_path, **{f"{P}EMBED_MODEL_IDLE_SEC": "fifteen"})
+        )
+    assert settings.unload_after_sec.source == "default"
+    assert any(
+        f"{P}EMBED_MODEL_IDLE_SEC" in record.getMessage() and "'fifteen'" in record.getMessage()
+        for record in caplog.records
+    )
+
+
 def test_inproc_fallback_only_from_variable(tmp_path: Path) -> None:
     settings = load_semantic_settings(env_for(tmp_path, **{f"{P}SEMANTIC_FALLBACK": "inproc"}))
     assert settings.inproc_fallback is True

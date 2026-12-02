@@ -868,6 +868,12 @@ options and the MCP tools are unchanged. Four things that name modules or socket
 | Daemon command | `python -m agent_practice_docs.embed_daemon serve` | `python -m agent_practice_docs.semantic.daemon serve` |
 | `ensure_daemon` import | `agent_practice_docs.embed_daemon` | `agent_practice_docs.semantic.control` |
 | Default socket name | included the install path | the same for every install on the machine |
+| Socket name with `AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID` set | set by the pin | unchanged: the same name as in 0.14.1 |
+
+Two exit codes changed. Without a terminal and without `--yes`, `cleanup --apply` now exits 2
+instead of 1. `doc-retirer apply` with a `--plan-id` that does not match the plan, or with a
+declined confirmation, also exits 2 instead of 1. Each now prints one `error:` line; before, a
+second, empty `error: ` line followed it. Scripts that test for exit code 1 need updating.
 
 Upgrade in this order:
 
@@ -877,17 +883,26 @@ Upgrade in this order:
    agent-practice-docs embed-daemon stop
    ```
 
-   The new `stop` and `kill` check that the recorded process runs
-   `agent_practice_docs.semantic.daemon`, so they refuse a 0.14.1 daemon. If you already
-   upgraded, the new `config show` lists the old daemon under `other daemon`. It exits on its
-   own after its idle timeout, 300 seconds by default, unless it was started with
-   `AGENT_PRACTICE_DOCS_EMBED_IDLE_TTL_SEC=-1`.
+   If you already upgraded, stop it with the new CLI; from 0.15.1, `stop` and `kill` accept a
+   daemon that runs the 0.14.1 module, and `stop` still needs the daemon's nonce. Where the old
+   daemon is depends on the socket name:
+
+   - With `AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID` set, as in the owner-container setup, the
+     socket keeps its name. New clients reuse the old daemon on it until it stops, so run
+     `agent-practice-docs embed-daemon stop`, before or after the upgrade.
+   - Without the pin, the old daemon is on another socket. `config show` lists it under
+     `other daemon`; stop it with `agent-practice-docs embed-daemon stop --socket <path>`.
+
+   An old daemon exits on its own after its idle timeout, 300 seconds by default, unless it was
+   started with `AGENT_PRACTICE_DOCS_EMBED_IDLE_TTL_SEC=-1` or under a settings file, which
+   keep it running until it is stopped.
 
 2. **Reinstall the CLI and plugins** with the same mode you used before. From a checkout on
    the new code, run `make install`. For a pinned install, run `./install.sh repo --ref` with
    the tag or commit SHA of the release you are moving to. The reinstall writes a new console
-   script. An old script fails with `ModuleNotFoundError: No module named
-   'agent_practice_docs.cli'` until you reinstall. In a checkout, also run `uv sync`.
+   script. In 0.15.0 an old script failed with `ModuleNotFoundError: No module named
+   'agent_practice_docs.cli'`; from 0.15.1, a compatibility module keeps it working until you
+   reinstall. That module will be removed in 0.16.0. In a checkout, also run `uv sync`.
 
 3. **Update code that imports the package.** An owner container entrypoint that starts the
    shared daemon must import `ensure_daemon` from `agent_practice_docs.semantic.control`. Other
@@ -902,6 +917,17 @@ Upgrade in this order:
    ```
 
    The first client with the `[semantic]` extra starts a daemon on the new socket.
+
+#### Stop the daemon before every reinstall
+
+Run `agent-practice-docs embed-daemon stop` before `make install`, `./install.sh` or any other
+reinstall, not only for this upgrade. One daemon serves every install on the machine, and under a
+settings file it never idles out. A reinstall that keeps the same daemon protocol would leave it
+running the previous release's code while the install replaces the files under it.
+
+From 0.15.1 the daemon records its release in its metadata and status files. When the running
+daemon is from another release, `config show` prints a warning and clients log one, then keep
+using it. A daemon from 0.15.0 or older records no release and is reported as "0.15.0 or older".
 
 ## Use Agent Practice Docs with Superpowers
 

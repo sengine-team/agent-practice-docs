@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from tests.project.test_package_layers import LAYERS, PACKAGE, SOURCE_DIR
+from tests.project.test_package_layers import LAYERS, PACKAGE, ROOT_SHIMS, SOURCE_DIR
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -85,3 +85,5 @@ def test_wheel_contains_every_subpackage_init(tmp_path: Path) -> None:
     )
     assert missing == []
     assert f"{PACKAGE}/__init__.py" in names
+    # The root shims keep stale 0.14.1 console scripts working, so they must ship too.
+    assert sorted(name for name in ROOT_SHIMS if f"{PACKAGE}/{name}" not in names) == []

@@ -10,7 +10,7 @@ import os
 from typing import TYPE_CHECKING
 
 from agent_practice_docs.semantic import daemon_files
-from agent_practice_docs.semantic.daemon_client import control
+from agent_practice_docs.semantic.daemon_client import control, versions
 from agent_practice_docs.semantic.settings import format_duration, load_semantic_settings
 
 if TYPE_CHECKING:
@@ -45,6 +45,7 @@ def _other_daemons(active: Path) -> list[JsonObject]:
             {
                 "socket": str(candidate),
                 "state": status.get("state"),
+                "version": status.get("version"),
                 "device_policy": status.get("device_policy"),
                 "model_idle_sec": status.get("model_idle_sec"),
             }
@@ -91,7 +92,15 @@ def _daemon_warnings(
             f"the running daemon uses device {daemon_policy} but device resolves to "
             f"{settings.device.value}"
         )
+    version_warning = versions.version_warning(_daemon_version(status))
+    if reachable and version_warning is not None:
+        warnings.append(version_warning)
     return warnings
+
+
+def _daemon_version(status: JsonObject) -> str | None:
+    daemon_version = status.get("version")
+    return daemon_version if isinstance(daemon_version, str) else None
 
 
 def _override_warnings(settings: SemanticSettings) -> list[str]:
@@ -154,6 +163,7 @@ def settings_report() -> JsonObject:
         "socket": str(target),
         "reachable": reachable,
         "daemon_model_idle_sec": daemon_idle,
+        "daemon_version": _daemon_version(status) if reachable else None,
         "other_daemons": _other_daemons(target),
         "warnings": warnings,
     }

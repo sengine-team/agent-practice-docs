@@ -15,6 +15,7 @@ This module imports only the standard library so every client can load it cold.
 from __future__ import annotations
 
 import errno
+import logging
 import os
 import re
 import tomllib
@@ -24,6 +25,8 @@ from typing import TYPE_CHECKING, Literal
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
+
+logger = logging.getLogger(__name__)
 
 SYSTEM_SETTINGS_PATH = Path("/etc/agent-practice-docs/config.toml")
 
@@ -343,6 +346,11 @@ def _env_idle(environ: Mapping[str, str]) -> float | None:
     try:
         return max(0.0, float(raw))
     except ValueError:
+        logger.warning(
+            "unparseable %s=%r ignored; unload_after comes from the settings file or the default",
+            _IDLE_VAR,
+            raw,
+        )
         return None
 
 
