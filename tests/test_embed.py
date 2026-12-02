@@ -349,7 +349,6 @@ def test_daemon_mode_forced_respects_disable_precedence(
 
     assert hasattr(m, "daemon_mode_forced")
     assert m.daemon_mode_forced() is False
-    assert m.daemon_mode_forced() is False
     assert m._semantic_mode() == "disabled"
 
 
