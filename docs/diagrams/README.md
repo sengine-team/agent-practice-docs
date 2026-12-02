@@ -7,8 +7,9 @@ last_verified: 2026-12-01
 # Agent Practice Docs diagrams
 
 Each picture here has its editable PlantUML source beside its rendered SVG. The
-[engine architecture](../architecture/agent-practice-docs-engine.md) embeds them and explains
-what they show.
+[engine architecture](../architecture/agent-practice-docs-engine.md) embeds and explains all
+but the machine settings picture, which
+[Retrieval & semantic stack](../architecture/retrieval-semantic.md) embeds.
 
 | Picture | Zoom | Links to |
 |---|---|---|
@@ -23,14 +24,16 @@ what they show.
 
 ## Render the pictures again
 
-Run PlantUML from this folder after editing a source, so the includes resolve:
+Install [PlantUML](https://plantuml.com/download) with Graphviz; the C4 pictures use its
+bundled C4 library. Run it from this folder after editing a source, so the includes resolve:
 
 ```bash
 plantuml -tsvg context.puml container.puml package-layers.puml script-charters.puml \
   semantic-search-sequence.puml machine-semantic-settings.puml
 ```
 
-PlantUML drops a tilde (`~`) from labels. Write it as `<U+007E>`.
+Then make sure each SVG ends with a newline; the `end-of-file-fixer` pre-commit hook fails
+otherwise. PlantUML drops a tilde (`~`) from labels. Write it as `<U+007E>`.
 
 ## Agent Index
 

@@ -40,12 +40,14 @@ You need these on every platform:
 - **Git**, and a clone of the
   [Agent Practice Docs repository](https://github.com/sengine-team/agent-practice-docs). The
   repository is private, so you need read access.
-- **Bash.** `install.sh` re-runs itself under Bash when you start it with `sh`.
+- **Bash and make.** `install.sh` re-runs itself under Bash when you start it with `sh`.
+  Without make, run `./install.sh local` in place of `make install`.
 - **Claude Code or Codex**, only if you want the agent plugin. The installer looks for the
   `claude` and `codex` commands on `PATH`.
 
-Semantic search runs on Linux only, WSL2 included. On macOS and on Windows outside WSL the tool
-works, but search stays lexical (keyword only). The first semantic run downloads the
+The installer runs on Linux, macOS and WSL. Semantic search runs on Linux only; WSL2 runs a
+Linux kernel and should work, but has not been tested. On macOS, search stays lexical
+(keyword only). The first semantic run downloads the
 `BAAI/bge-m3` model, about 5 GB on a cold cache. To skip semantic search entirely, see
 [Machine semantic settings](#machine-semantic-settings).
 
@@ -114,18 +116,19 @@ list.
 ### Install a pinned release
 
 Repo mode installs from a Git ref that already exists on the remote: a semver tag or a full
-40-character commit SHA. The installer checks the ref before installing. The default pin, in
-`release-pin.txt`, is `813bfe5f07d8fc295b3898071bf5686fdc73c1d9`.
+40-character commit SHA. The installer checks the ref before installing. Without `--ref`, it
+uses the pin in `release-pin.txt`, which was `813bfe5f07d8fc295b3898071bf5686fdc73c1d9` when
+this manual was written.
 
 ```bash
-make install-repo AGENT_PRACTICE_DOCS_REPO_REF=813bfe5f07d8fc295b3898071bf5686fdc73c1d9
-./install.sh repo --ref 813bfe5f07d8fc295b3898071bf5686fdc73c1d9
+make install-repo AGENT_PRACTICE_DOCS_REPO_REF="$(cat release-pin.txt)"
+./install.sh repo --ref "$(cat release-pin.txt)"
 ```
 
 Check a changed pin without installing anything:
 
 ```bash
-make repo-ref-check AGENT_PRACTICE_DOCS_REPO_REF=813bfe5f07d8fc295b3898071bf5686fdc73c1d9
+make repo-ref-check AGENT_PRACTICE_DOCS_REPO_REF="$(cat release-pin.txt)"
 ```
 
 Use `./install.sh repo --dry-run --skip-ref-check` only for an offline preview of the
@@ -149,7 +152,8 @@ plugins alone:
 ```
 
 The owner publishes a wheel with `./install.sh local --publish-wheel --wheel-dir DIR`. It never
-replaces a wheel that is already published under the same version.
+replaces a wheel that is already published under the same version, so bump the version in
+`pyproject.toml`, or use a new `--wheel-dir`, before publishing changed code.
 
 ### Run without installing
 
@@ -248,7 +252,8 @@ provider in your host's plugin list before retiring the old registration.
 ## Start a documentation set
 
 This walkthrough sets up a Git repository, writes its first runbook, and ends with a passing
-strict check. Run every command from the repository root. Each step shows what a fresh
+strict check. It needs an existing Git repository; in a new directory, run `git init` first.
+Run every command from the repository root. Each step shows what a fresh
 repository printed when this manual was tested.
 
 1. **Turn semantic search off for now (optional).** Indexing works without the model, and the
@@ -260,6 +265,8 @@ repository printed when this manual was tested.
    export AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC=1
    ```
 
+   Run `unset AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC` when you want semantic search back.
+
 2. **Write the starting files.** `context-init` writes only files that are missing.
 
    ```bash
@@ -268,8 +275,11 @@ repository printed when this manual was tested.
 
    It creates `docs/context/`, `docs/plans/`, `docs/specs/`, `AGENTS.md`,
    `AGENT-PRACTICE-DOCS.md`, `agent-practice-docs.toml` and a `CLAUDE.md` that links to
-   `AGENTS.md`. The index is kept in `.agent-practice-docs/`, so add that directory to
-   `.gitignore`.
+   `AGENTS.md`. The index is kept in `.agent-practice-docs/`, so keep it out of Git:
+
+   ```bash
+   echo '.agent-practice-docs/' >> .gitignore
+   ```
 
 3. **Create a document from a template.**
 
@@ -277,8 +287,9 @@ repository printed when this manual was tested.
    agent-practice-docs new runbook restore --repo .
    ```
 
-   It prints the new path, such as `docs/runbooks/2026-12-01-restore.md`, and the commands to
-   run next. The six built-in templates are `research`, `spec`, `plan`, `runbook`, `decision`
+   It prints the new path, which starts with today's date, such as
+   `docs/runbooks/2026-12-01-restore.md`, and the commands to run next. The steps below use
+   that example path; use the one your command printed. The six built-in templates are `research`, `spec`, `plan`, `runbook`, `decision`
    and `issue`. A repository's own `docs/<kind-directory>/TEMPLATE.md` replaces the built-in
    one.
 
@@ -315,9 +326,9 @@ repository printed when this manual was tested.
 
    The check exits 0 when nothing blocks it. A new repository still reports advisories:
    `orphan` for `AGENTS.md`, `CLAUDE.md` and `AGENT-PRACTICE-DOCS.md`, and `workflow_config`
-   because `frontmatter_base = "main"` does not resolve before the first commit on `main`. If
-   your default branch has another name, set `frontmatter_base` under `[workflow]` in
-   `agent-practice-docs.toml`. Run `agent-practice-docs check --repo .` to list each finding.
+   because `frontmatter_base = "main"` does not resolve before the first commit on `main`. A
+   first commit on `main` clears it. If your default branch has another name, set
+   `frontmatter_base` under `[workflow]` in `agent-practice-docs.toml`. Run `agent-practice-docs check --repo .` to list each finding.
 
 From here, [connect your agent](#connect-an-mcp-client) so it can use the same index.
 
@@ -383,8 +394,12 @@ claude mcp add --scope user agent-practice-docs -- agent-practice-docs mcp
 codex mcp add agent-practice-docs -- agent-practice-docs mcp
 ```
 
-Use one route per host, not both, so the host lists a single `agent-practice-docs` server. Start
-a new session after either change.
+Use one route per host, not both, so the host lists a single `agent-practice-docs` server. A
+manual registration lacks the plugin's longer startup and tool timeouts, and the first semantic
+index can download the model. Run `agent-practice-docs warm` first, or set
+`mode = "lexical"` in the [machine settings](#machine-semantic-settings). Then start a new
+session and check that the server connected: `claude mcp list` or `codex mcp list` names it,
+and calling `agent_practice_docs_status` returns the index counts.
 
 The server indexes the repository it starts in, or the one `--repo` names. Pass the path when the
 client starts outside your Git checkout:
@@ -840,16 +855,18 @@ agent-practice-docs status --repo .
 
 ### Upgrading to the layered package layout
 
-Version 0.14.1 is the last release with the flat module layout. After it, the Python modules
-moved into layered subpackages and semantic search reads a
-[machine settings file](#machine-semantic-settings). The `agent-practice-docs` command, its
+Release 0.14.1, Git tag `v0.14.1`, is the last release with the flat module layout. After it,
+the Python modules moved into layered subpackages and semantic search reads a
+[machine settings file](#machine-semantic-settings). The checkout still reports version 0.14.1
+until the next release bumps it. To tell the two apart, run `agent-practice-docs config show`:
+only the layered layout has that command. The `agent-practice-docs` command, its
 options and the MCP tools are unchanged. Four things that name modules or sockets changed:
 
 | What | In 0.14.1 | Now |
 |---|---|---|
 | Console script | `agent_practice_docs.cli:app` | `agent_practice_docs.interfaces.cli:app` |
 | Daemon command | `python -m agent_practice_docs.embed_daemon serve` | `python -m agent_practice_docs.semantic.daemon serve` |
-| `ensure_daemon` import | flat modules | `agent_practice_docs.semantic.control` |
+| `ensure_daemon` import | `agent_practice_docs.embed_daemon` | `agent_practice_docs.semantic.control` |
 | Default socket name | included the install path | the same for every install on the machine |
 
 Upgrade in this order:
@@ -866,8 +883,9 @@ Upgrade in this order:
    own after its idle timeout, 300 seconds by default, unless it was started with
    `AGENT_PRACTICE_DOCS_EMBED_IDLE_TTL_SEC=-1`.
 
-2. **Reinstall the CLI and plugins** with the same mode you used before, for example
-   `make install` or `./install.sh repo --ref <new ref>`. The reinstall writes a new console
+2. **Reinstall the CLI and plugins** with the same mode you used before. From a checkout on
+   the new code, run `make install`. For a pinned install, run `./install.sh repo --ref` with
+   the tag or commit SHA of the release you are moving to. The reinstall writes a new console
    script. An old script fails with `ModuleNotFoundError: No module named
    'agent_practice_docs.cli'` until you reinstall. In a checkout, also run `uv sync`.
 
@@ -988,7 +1006,11 @@ Remove the parts in this order: the daemon, the agent plugins, then the CLI.
    `claude plugin marketplace remove agent-practice-docs-writing`. In Codex, run
    `codex plugin remove writing-docs@agent-practice-docs-writing` and
    `codex plugin marketplace remove agent-practice-docs-writing`, then delete the
-   `readability-editor.toml` link from `${CODEX_HOME:-~/.codex}/agents/`.
+   `readability-editor.toml` link from `${CODEX_HOME:-~/.codex}/agents/`. In Grok, run
+   `grok plugin uninstall writing-docs`. In Antigravity, run
+   `agy plugin uninstall writing-docs`. For the MCP server that
+   `just install-agent-practice-docs` registered, run
+   `grok mcp remove agent-practice-docs` or `agy mcp remove agent-practice-docs`.
 
 5. **Remove the data you no longer want.** Each indexed repository has its index in
    `.agent-practice-docs/`. The machine settings file is

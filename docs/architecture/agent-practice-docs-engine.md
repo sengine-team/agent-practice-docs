@@ -78,8 +78,9 @@ and the shared embedding daemon](../diagrams/semantic-search-sequence.svg)
 ## Package layers
 
 The source package `agent_practice_docs` is split into layered subpackages. A lower layer never
-imports a higher one; lazy imports count. `writing` sits beside the stack and imports only
-`core`. `tests/test_package_layers.py` enforces the import direction in every test run, and the
+imports a higher one; lazy imports count. The writing charters sit beside the stack and
+import only `core` and each other. `tests/test_package_layers.py` enforces the import direction
+in every test run. The
 [package modularization spec](../specs/2026-12-01-package-modularization.md) records the design.
 
 ![Package layers from core up to interfaces, with writing beside them; each charter box lists
@@ -143,11 +144,11 @@ the charter's own split layer, and the generated import-linter rules in
 | `unassigned` | `scripts/__init__.py`, `scripts/benchmarks/__init__.py`, `src/agent_practice_docs/__init__.py`, `src/agent_practice_docs/interfaces/__init__.py`, `src/agent_practice_docs/workflows/__init__.py` | — | no rule |
 | `installer` | `install.sh`, `scripts/install-writing-docs.sh`, `.github/scripts/wsl-install-test.sh` | Install the CLI and its host plugins from this checkout, a pinned repo ref or published wheels, install the writing-docs plugin on its own, and smoke-test the client install under WSL. | nothing |
 
-Each package's own `__init__.py` counts in its charter, except `workflows/__init__.py`,
-`semantic/__init__.py`, `index/__init__.py` and `memory/__init__.py`, which the charters leave
-out. The `unassigned` charter lists the root package, `interfaces/`, `workflows/` and the two
-script packages' `__init__.py` files; the others count there too because no charter lists
-them. The `installer` charter holds `install.sh` and the other install scripts.
+Each package's own `__init__.py` counts in its charter, except four. `workflows/__init__.py`
+is listed in the `unassigned` charter, beside the `__init__.py` files of the root package,
+`interfaces/`, `scripts/` and `scripts/benchmarks/`. `semantic/__init__.py`,
+`index/__init__.py` and `memory/__init__.py` are listed by no charter, so they also count in
+`unassigned`. The `installer` charter holds `install.sh` and the other install scripts.
 
 The charters outside the package import downward into it, as the next picture shows.
 `writing-fallback` and `installer` import nothing from the package.

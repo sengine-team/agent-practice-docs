@@ -15,9 +15,9 @@ Agent Practice Docs, run `agent-practice-docs --help` or `agent-practice-docs mc
 
 ## Quick start
 
-You need Git, Bash and [uv](https://docs.astral.sh/uv/) 0.11.16 or later on Linux, macOS or
-WSL. uv supplies Python 3.13. Semantic search runs on Linux only, WSL2 included; elsewhere
-search is keyword-only.
+You need Git, Bash, make and [uv](https://docs.astral.sh/uv/) 0.11.16 or later on Linux,
+macOS or WSL. uv supplies Python 3.13. Semantic search runs on Linux only; WSL2 should work but
+has not been tested. Elsewhere search is keyword-only.
 
 Install the CLI, and the plugin for each of Claude Code and Codex that is on your `PATH`:
 
@@ -27,7 +27,7 @@ cd agent-practice-docs
 make install
 ```
 
-Then set up your own repository. Run these at its root:
+Then set up your own Git repository. Run these at its root:
 
 ```sh
 agent-practice-docs context-init --repo .
@@ -40,7 +40,10 @@ agent-practice-docs check --strict --summary --repo .
 `.agent-practice-docs/`, and `search` finds the `AGENT-PRACTICE-DOCS.md` that `context-init`
 wrote. `check` exits 0 when nothing blocks it. The
 [first-run walkthrough](docs/user-manual.md#start-a-documentation-set) explains each step and
-the advisories a new repository reports. To check this checkout without installing anything:
+the advisories a new repository reports.
+
+From the `agent-practice-docs` checkout, you can check the checkout itself without installing
+anything:
 
 ```bash
 uv run --locked --no-default-groups agent-practice-docs check --strict --summary --repo .
@@ -80,8 +83,8 @@ Install from this checkout, an explicit Git ref, or a verified Agent Practice Do
 wheel. Use the explicit source or wheel path when installing the private distribution.
 
 From an authenticated checkout on macOS, Linux, or inside WSL, run the
-installer with Bash and uv available on your PATH. Semantic search is Linux only,
-WSL2 included; other platforms use lexical search. See
+installer with Bash and uv available on your PATH. Semantic search is Linux only;
+WSL2 should work but is untested. Other platforms use lexical search. See
 [platform support](docs/user-manual.md#machine-semantic-settings). For a CLI-only install:
 
 ```sh
