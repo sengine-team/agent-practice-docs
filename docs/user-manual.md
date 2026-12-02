@@ -143,12 +143,12 @@ stays lexical until the cause is fixed. Local, client and bridge modes skip this
 ### Install a client that uses a shared daemon
 
 Client mode installs the base package, without Torch, from a wheel the daemon's owner
-published. Select the wheel by version. This example installs the 0.14.1 wheel and leaves host
+published. Select the wheel by version. This example installs the 0.15.0 wheel and leaves host
 plugins alone:
 
 ```bash
 ./install.sh client --host none --wheel-dir /path/to/wheels \
-  --wheel-version 0.14.1
+  --wheel-version 0.15.0
 ```
 
 The owner publishes a wheel with `./install.sh local --publish-wheel --wheel-dir DIR`. It never
@@ -856,11 +856,10 @@ agent-practice-docs status --repo .
 
 ### Upgrading to the layered package layout
 
-Release 0.14.1, Git tag `v0.14.1`, is the last release with the flat module layout. After it,
-the Python modules moved into layered subpackages and semantic search reads a
-[machine settings file](#machine-semantic-settings). The checkout still reports version 0.14.1
-until the next release bumps it. To tell the two apart, run `agent-practice-docs config show`:
-only the layered layout has that command. The `agent-practice-docs` command, its
+Release 0.14.1, Git tag `v0.14.1`, is the last release with the flat module layout. Release
+0.15.0, Git tag `v0.15.0`, is the first with layered subpackages, and its semantic search reads a
+[machine settings file](#machine-semantic-settings). To tell the two apart, run
+`agent-practice-docs config show`: only the layered layout has that command. The `agent-practice-docs` command, its
 options and the MCP tools are unchanged. Four things that name modules or sockets changed:
 
 | What | In 0.14.1 | Now |

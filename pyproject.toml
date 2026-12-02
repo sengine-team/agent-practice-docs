@@ -1,6 +1,6 @@
 [project]
 name = "agent-practice-docs"
-version = "0.14.1"
+version = "0.15.0"
 description = "Agent Practice Docs indexes and searches repository Markdown through a CLI and MCP server."
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
