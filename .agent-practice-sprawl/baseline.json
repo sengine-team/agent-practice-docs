@@ -29,17 +29,8 @@
         "value": 1
       }
     },
-    "arch-middle-man": {
-      "src/agent_practice_docs/semantic/daemon.py::_ProductionEmbeddingProvider": {
-        "accepted": "2026-12-01",
-        "reason": "daemon rename moved _ProductionEmbeddingProvider unchanged from embed_daemon.py to semantic/daemon.py",
-        "value": 1
-      }
-    },
+    "arch-middle-man": {},
     "arch-passthrough": {
-      "scripts/benchmarks/model_trials.py::<module>": {
-        "value": 1
-      },
       "scripts/validate_plugin_artifacts.py::<module>": {
         "value": 1
       },
@@ -49,24 +40,12 @@
       "src/agent_practice_docs/core/search_budget.py::<module>": {
         "value": 2
       },
-      "src/agent_practice_docs/index/hybrid.py::<module>": {
-        "value": 1
-      },
       "src/agent_practice_docs/index/indexer.py::<module>": {
         "value": 1
       },
       "src/agent_practice_docs/interfaces/mcp/state.py::<module>": {
         "accepted": "2026-12-01",
         "reason": "MCP split moved the one forwarding helper from server.py into interfaces/mcp/state.py",
-        "value": 1
-      },
-      "src/agent_practice_docs/memory/retrieval.py::<module>": {
-        "value": 1
-      },
-      "src/agent_practice_docs/memory/store.py::<module>": {
-        "value": 1
-      },
-      "src/agent_practice_docs/semantic/embed.py::<module>": {
         "value": 1
       },
       "src/agent_practice_docs/semantic/provider.py::<module>": {
@@ -100,12 +79,7 @@
       "index->core": {
         "accepted": "2026-12-01",
         "reason": "package split charters made index->core a counted crossing that its may_import allows",
-        "value": 30
-      },
-      "index->semantic": {
-        "accepted": "2026-12-01",
-        "reason": "package split charters made index->semantic a counted crossing that its may_import allows",
-        "value": 3
+        "value": 23
       },
       "interfaces-cli->core": {
         "accepted": "2026-12-01",
@@ -115,7 +89,7 @@
       "interfaces-cli->index": {
         "accepted": "2026-12-01",
         "reason": "package split charters made interfaces-cli->index a counted crossing that its may_import allows",
-        "value": 7
+        "value": 5
       },
       "interfaces-cli->interfaces-mcp": {
         "accepted": "2026-12-01",
@@ -130,12 +104,12 @@
       "interfaces-cli->semantic": {
         "accepted": "2026-12-01",
         "reason": "package split charters made interfaces-cli->semantic a counted crossing that its may_import allows",
-        "value": 7
+        "value": 3
       },
       "interfaces-cli->workflows": {
         "accepted": "2026-12-01",
         "reason": "package split charters made interfaces-cli->workflows a counted crossing that its may_import allows",
-        "value": 8
+        "value": 6
       },
       "interfaces-cli->workflows-promotion": {
         "accepted": "2026-12-01",
@@ -150,7 +124,7 @@
       "interfaces-cli->writing": {
         "accepted": "2026-12-01",
         "reason": "package split charters made interfaces-cli->writing a counted crossing that its may_import allows",
-        "value": 6
+        "value": 1
       },
       "interfaces-mcp->core": {
         "accepted": "2026-12-01",
@@ -160,7 +134,7 @@
       "interfaces-mcp->index": {
         "accepted": "2026-12-01",
         "reason": "package split charters made interfaces-mcp->index a counted crossing that its may_import allows",
-        "value": 5
+        "value": 3
       },
       "interfaces-mcp->retrieval": {
         "accepted": "2026-12-01",
@@ -170,12 +144,12 @@
       "interfaces-mcp->semantic": {
         "accepted": "2026-12-01",
         "reason": "package split charters made interfaces-mcp->semantic a counted crossing that its may_import allows",
-        "value": 5
+        "value": 1
       },
       "interfaces-mcp->workflows": {
         "accepted": "2026-12-01",
         "reason": "package split charters made interfaces-mcp->workflows a counted crossing that its may_import allows",
-        "value": 7
+        "value": 4
       },
       "interfaces-mcp->workflows-promotion": {
         "accepted": "2026-12-01",
@@ -190,21 +164,11 @@
       "interfaces-mcp->writing": {
         "accepted": "2026-12-01",
         "reason": "package split charters made interfaces-mcp->writing a counted crossing that its may_import allows",
-        "value": 3
+        "value": 1
       },
       "memory->core": {
         "accepted": "2026-12-01",
         "reason": "package split charters made memory->core a counted crossing that its may_import allows",
-        "value": 2
-      },
-      "memory->index": {
-        "accepted": "2026-12-01",
-        "reason": "package split charters made memory->index a counted crossing that its may_import allows",
-        "value": 4
-      },
-      "memory->semantic": {
-        "accepted": "2026-12-01",
-        "reason": "package split charters made memory->semantic a counted crossing that its may_import allows",
         "value": 1
       },
       "retrieval->core": {
@@ -215,57 +179,47 @@
       "retrieval->index": {
         "accepted": "2026-12-01",
         "reason": "package split charters made retrieval->index a counted crossing that its may_import allows",
-        "value": 3
+        "value": 2
       },
       "retrieval-trials->core": {
         "accepted": "2026-12-01",
         "reason": "package split charters made retrieval-trials->core a counted crossing that its may_import allows",
-        "value": 7
+        "value": 5
       },
       "retrieval-trials->index": {
         "accepted": "2026-12-01",
         "reason": "package split charters made retrieval-trials->index a counted crossing that its may_import allows",
-        "value": 7
+        "value": 2
       },
       "retrieval-trials->retrieval": {
         "accepted": "2026-12-01",
         "reason": "package split charters made retrieval-trials->retrieval a counted crossing that its may_import allows",
         "value": 1
       },
-      "retrieval-trials->semantic": {
-        "accepted": "2026-12-01",
-        "reason": "package split charters made retrieval-trials->semantic a counted crossing that its may_import allows",
-        "value": 3
-      },
       "runtime-trials->semantic": {
         "accepted": "2026-12-01",
         "reason": "package split charters made runtime-trials->semantic a counted crossing that its may_import allows",
-        "value": 4
+        "value": 2
       },
       "scripts->core": {
         "accepted": "2026-12-01",
         "reason": "package split charters made scripts->core a counted crossing that its may_import allows",
         "value": 3
       },
-      "scripts->writing": {
-        "accepted": "2026-12-01",
-        "reason": "package split charters made scripts->writing a counted crossing that its may_import allows",
-        "value": 1
-      },
       "semantic->core": {
         "accepted": "2026-12-01",
         "reason": "package split charters made semantic->core a counted crossing that its may_import allows",
-        "value": 4
+        "value": 1
       },
       "workflows->core": {
         "accepted": "2026-12-01",
         "reason": "package split charters made workflows->core a counted crossing that its may_import allows",
-        "value": 29
+        "value": 14
       },
       "workflows->index": {
         "accepted": "2026-12-01",
         "reason": "package split charters made workflows->index a counted crossing that its may_import allows",
-        "value": 12
+        "value": 5
       },
       "workflows-promotion->core": {
         "accepted": "2026-12-01",
@@ -280,7 +234,7 @@
       "workflows-promotion->memory": {
         "accepted": "2026-12-01",
         "reason": "package split charters made workflows-promotion->memory a counted crossing that its may_import allows",
-        "value": 10
+        "value": 5
       },
       "workflows-promotion->workflows": {
         "accepted": "2026-12-01",
@@ -295,17 +249,17 @@
       "workflows-retire->index": {
         "accepted": "2026-12-01",
         "reason": "package split charters made workflows-retire->index a counted crossing that its may_import allows",
-        "value": 7
+        "value": 5
       },
       "workflows-retire->workflows": {
         "accepted": "2026-12-01",
         "reason": "package split charters made workflows-retire->workflows a counted crossing that its may_import allows",
-        "value": 5
+        "value": 2
       },
       "writing->core": {
         "accepted": "2026-12-01",
         "reason": "package split charters made writing->core a counted crossing that its may_import allows",
-        "value": 19
+        "value": 3
       }
     },
     "boundary-edges-full": {},
@@ -331,16 +285,10 @@
       "scripts/validate_plugin_artifacts.py <> scripts/validate_plugin_artifacts.py": {
         "value": 11
       },
-      "src/agent_practice_docs/index/backend.py <> src/agent_practice_docs/index/hybrid.py": {
-        "value": 21
-      },
-      "src/agent_practice_docs/index/operation_txn.py <> src/agent_practice_docs/workflows/plan_identity.py": {
-        "value": 9
-      },
       "src/agent_practice_docs/interfaces/cli/writing_commands.py <> src/agent_practice_docs/interfaces/cli/writing_commands.py": {
         "accepted": "2026-12-01",
         "reason": "CLI split carried the 13 copied lines inside cli.py into interfaces/cli/writing_commands.py",
-        "value": 13
+        "value": 9
       },
       "src/agent_practice_docs/interfaces/mcp/document_tools.py <> src/agent_practice_docs/interfaces/mcp/state.py": {
         "accepted": "2026-12-01",
@@ -362,19 +310,6 @@
         "accepted": "2026-12-01",
         "reason": "copied lines predate this split, from the semantic settings work",
         "value": 12
-      },
-      "src/agent_practice_docs/workflows/cleanup.py <> src/agent_practice_docs/workflows/refactor_refs.py": {
-        "value": 9
-      },
-      "src/agent_practice_docs/workflows/promotion/files.py <> src/agent_practice_docs/workflows/promotion/files.py": {
-        "accepted": "2026-12-01",
-        "reason": "promotion split carried 10 of the 21 copied lines inside memory_promotion.py into promotion/files.py",
-        "value": 10
-      },
-      "src/agent_practice_docs/workflows/promotion/promoter.py <> src/agent_practice_docs/workflows/promotion/promoter.py": {
-        "accepted": "2026-12-01",
-        "reason": "promotion split carried 11 of the 21 copied lines inside memory_promotion.py into promotion/promoter.py",
-        "value": 11
       }
     },
     "edges": {
@@ -418,11 +353,6 @@
         "reason": "package split made index import core/search_budget.py, which its may_import charter allows",
         "value": 1
       },
-      "index -> core : src/agent_practice_docs/core/sqlite_budget.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made index import core/sqlite_budget.py, which its may_import charter allows",
-        "value": 1
-      },
       "index -> core : src/agent_practice_docs/core/type_defs.py": {
         "accepted": "2026-12-01",
         "reason": "package split made index import core/type_defs.py, which its may_import charter allows",
@@ -441,11 +371,6 @@
       "index -> index-store : src/agent_practice_docs/index/store/hybrid.py": {
         "accepted": "2026-12-01",
         "reason": "package split made index import index/store/hybrid.py, which its may_import charter allows",
-        "value": 1
-      },
-      "index -> semantic : src/agent_practice_docs/semantic/embed.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made index import semantic/embed.py, which its may_import charter allows",
         "value": 1
       },
       "index -> semantic-embedding : src/agent_practice_docs/semantic/embedding/embed.py": {
@@ -498,11 +423,6 @@
         "reason": "package split made interfaces-cli import core/type_defs.py, which its may_import charter allows",
         "value": 1
       },
-      "interfaces-cli -> index : src/agent_practice_docs/index/db_health.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made interfaces-cli import index/db_health.py, which its may_import charter allows",
-        "value": 1
-      },
       "interfaces-cli -> index : src/agent_practice_docs/index/export.py": {
         "accepted": "2026-12-01",
         "reason": "package split made interfaces-cli import index/export.py, which its may_import charter allows",
@@ -538,24 +458,9 @@
         "reason": "package split made interfaces-cli import retrieval/search.py, which its may_import charter allows",
         "value": 1
       },
-      "interfaces-cli -> semantic : src/agent_practice_docs/semantic/client.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made interfaces-cli import semantic/client.py, which its may_import charter allows",
-        "value": 1
-      },
-      "interfaces-cli -> semantic : src/agent_practice_docs/semantic/control.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made interfaces-cli import semantic/control.py, which its may_import charter allows",
-        "value": 1
-      },
       "interfaces-cli -> semantic : src/agent_practice_docs/semantic/daemon_files.py": {
         "accepted": "2026-12-01",
         "reason": "package split made interfaces-cli import semantic/daemon_files.py, which its may_import charter allows",
-        "value": 1
-      },
-      "interfaces-cli -> semantic : src/agent_practice_docs/semantic/embed.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made interfaces-cli import semantic/embed.py, which its may_import charter allows",
         "value": 1
       },
       "interfaces-cli -> semantic : src/agent_practice_docs/semantic/settings.py": {
@@ -583,16 +488,6 @@
         "reason": "package split made interfaces-cli import semantic/embedding/embed.py, which its may_import charter allows",
         "value": 1
       },
-      "interfaces-cli -> workflows : src/agent_practice_docs/workflows/checks.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made interfaces-cli import workflows/checks.py, which its may_import charter allows",
-        "value": 1
-      },
-      "interfaces-cli -> workflows : src/agent_practice_docs/workflows/cleanup.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made interfaces-cli import workflows/cleanup.py, which its may_import charter allows",
-        "value": 1
-      },
       "interfaces-cli -> workflows : src/agent_practice_docs/workflows/documents/checks.py": {
         "accepted": "2026-12-01",
         "reason": "package split made interfaces-cli import workflows/documents/checks.py, which its may_import charter allows",
@@ -618,31 +513,6 @@
         "reason": "package split made interfaces-cli import workflows/documents/scaffold_doc.py, which its may_import charter allows",
         "value": 1
       },
-      "interfaces-cli -> workflows : src/agent_practice_docs/workflows/handoff.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made interfaces-cli import workflows/handoff.py, which its may_import charter allows",
-        "value": 1
-      },
-      "interfaces-cli -> workflows : src/agent_practice_docs/workflows/index_health.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made interfaces-cli import workflows/index_health.py, which its may_import charter allows",
-        "value": 1
-      },
-      "interfaces-cli -> workflows : src/agent_practice_docs/workflows/migrate.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made interfaces-cli import workflows/migrate.py, which its may_import charter allows",
-        "value": 1
-      },
-      "interfaces-cli -> workflows : src/agent_practice_docs/workflows/scaffold.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made interfaces-cli import workflows/scaffold.py, which its may_import charter allows",
-        "value": 1
-      },
-      "interfaces-cli -> workflows : src/agent_practice_docs/workflows/scaffold_doc.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made interfaces-cli import workflows/scaffold_doc.py, which its may_import charter allows",
-        "value": 1
-      },
       "interfaces-cli -> workflows-maintenance : src/agent_practice_docs/workflows/maintenance/cleanup.py": {
         "accepted": "2026-12-01",
         "reason": "package split made interfaces-cli import workflows/maintenance/cleanup.py, which its may_import charter allows",
@@ -661,31 +531,6 @@
       "interfaces-cli -> workflows-retire : src/agent_practice_docs/workflows/retire/__init__.py": {
         "accepted": "2026-12-01",
         "reason": "package split made interfaces-cli import workflows/retire/__init__.py, which its may_import charter allows",
-        "value": 1
-      },
-      "interfaces-cli -> writing : src/agent_practice_docs/writing/check.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made interfaces-cli import writing/check.py, which its may_import charter allows",
-        "value": 1
-      },
-      "interfaces-cli -> writing : src/agent_practice_docs/writing/git_links.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made interfaces-cli import writing/git_links.py, which its may_import charter allows",
-        "value": 1
-      },
-      "interfaces-cli -> writing : src/agent_practice_docs/writing/inbound.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made interfaces-cli import writing/inbound.py, which its may_import charter allows",
-        "value": 1
-      },
-      "interfaces-cli -> writing : src/agent_practice_docs/writing/payload.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made interfaces-cli import writing/payload.py, which its may_import charter allows",
-        "value": 1
-      },
-      "interfaces-cli -> writing : src/agent_practice_docs/writing/session.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made interfaces-cli import writing/session.py, which its may_import charter allows",
         "value": 1
       },
       "interfaces-cli -> writing : src/agent_practice_docs/writing/standard.py": {
@@ -753,16 +598,6 @@
         "reason": "package split made interfaces-mcp import core/search_budget.py, which its may_import charter allows",
         "value": 1
       },
-      "interfaces-mcp -> index : src/agent_practice_docs/index/backend.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made interfaces-mcp import index/backend.py, which its may_import charter allows",
-        "value": 1
-      },
-      "interfaces-mcp -> index : src/agent_practice_docs/index/db_health.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made interfaces-mcp import index/db_health.py, which its may_import charter allows",
-        "value": 1
-      },
       "interfaces-mcp -> index : src/agent_practice_docs/index/export.py": {
         "accepted": "2026-12-01",
         "reason": "package split made interfaces-mcp import index/export.py, which its may_import charter allows",
@@ -793,19 +628,9 @@
         "reason": "package split made interfaces-mcp import retrieval/search.py, which its may_import charter allows",
         "value": 1
       },
-      "interfaces-mcp -> semantic : src/agent_practice_docs/semantic/control.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made interfaces-mcp import semantic/control.py, which its may_import charter allows",
-        "value": 1
-      },
       "interfaces-mcp -> semantic : src/agent_practice_docs/semantic/daemon_files.py": {
         "accepted": "2026-12-01",
         "reason": "package split made interfaces-mcp import semantic/daemon_files.py, which its may_import charter allows",
-        "value": 1
-      },
-      "interfaces-mcp -> semantic : src/agent_practice_docs/semantic/embed.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made interfaces-mcp import semantic/embed.py, which its may_import charter allows",
         "value": 1
       },
       "interfaces-mcp -> semantic-daemon-client : src/agent_practice_docs/semantic/daemon_client/control.py": {
@@ -816,16 +641,6 @@
       "interfaces-mcp -> semantic-embedding : src/agent_practice_docs/semantic/embedding/embed.py": {
         "accepted": "2026-12-01",
         "reason": "package split made interfaces-mcp import semantic/embedding/embed.py, which its may_import charter allows",
-        "value": 1
-      },
-      "interfaces-mcp -> workflows : src/agent_practice_docs/workflows/checks.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made interfaces-mcp import workflows/checks.py, which its may_import charter allows",
-        "value": 1
-      },
-      "interfaces-mcp -> workflows : src/agent_practice_docs/workflows/cleanup.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made interfaces-mcp import workflows/cleanup.py, which its may_import charter allows",
         "value": 1
       },
       "interfaces-mcp -> workflows : src/agent_practice_docs/workflows/documents/checks.py": {
@@ -848,26 +663,6 @@
         "reason": "package split made interfaces-mcp import workflows/documents/scaffold.py, which its may_import charter allows",
         "value": 1
       },
-      "interfaces-mcp -> workflows : src/agent_practice_docs/workflows/handoff.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made interfaces-mcp import workflows/handoff.py, which its may_import charter allows",
-        "value": 1
-      },
-      "interfaces-mcp -> workflows : src/agent_practice_docs/workflows/index_health.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made interfaces-mcp import workflows/index_health.py, which its may_import charter allows",
-        "value": 1
-      },
-      "interfaces-mcp -> workflows : src/agent_practice_docs/workflows/migrate.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made interfaces-mcp import workflows/migrate.py, which its may_import charter allows",
-        "value": 1
-      },
-      "interfaces-mcp -> workflows : src/agent_practice_docs/workflows/scaffold.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made interfaces-mcp import workflows/scaffold.py, which its may_import charter allows",
-        "value": 1
-      },
       "interfaces-mcp -> workflows-maintenance : src/agent_practice_docs/workflows/maintenance/cleanup.py": {
         "accepted": "2026-12-01",
         "reason": "package split made interfaces-mcp import workflows/maintenance/cleanup.py, which its may_import charter allows",
@@ -888,16 +683,6 @@
         "reason": "package split made interfaces-mcp import workflows/retire/__init__.py, which its may_import charter allows",
         "value": 1
       },
-      "interfaces-mcp -> writing : src/agent_practice_docs/writing/check.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made interfaces-mcp import writing/check.py, which its may_import charter allows",
-        "value": 1
-      },
-      "interfaces-mcp -> writing : src/agent_practice_docs/writing/payload.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made interfaces-mcp import writing/payload.py, which its may_import charter allows",
-        "value": 1
-      },
       "interfaces-mcp -> writing : src/agent_practice_docs/writing/standard.py": {
         "accepted": "2026-12-01",
         "reason": "package split made interfaces-mcp import writing/standard.py, which its may_import charter allows",
@@ -916,31 +701,6 @@
       "memory -> core : src/agent_practice_docs/core/type_defs.py": {
         "accepted": "2026-12-01",
         "reason": "package split made memory import core/type_defs.py, which its may_import charter allows",
-        "value": 1
-      },
-      "memory -> index : src/agent_practice_docs/index/backend.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made memory import index/backend.py, which its may_import charter allows",
-        "value": 1
-      },
-      "memory -> index : src/agent_practice_docs/index/chunk.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made memory import index/chunk.py, which its may_import charter allows",
-        "value": 1
-      },
-      "memory -> index : src/agent_practice_docs/index/vectors.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made memory import index/vectors.py, which its may_import charter allows",
-        "value": 1
-      },
-      "memory -> semantic : src/agent_practice_docs/semantic/embed.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made memory import semantic/embed.py, which its may_import charter allows",
-        "value": 1
-      },
-      "memory -> semantic-embedding : src/agent_practice_docs/semantic/embedding/embed.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made memory import semantic/embedding/embed.py, which its may_import charter allows",
         "value": 1
       },
       "memory-search -> core : src/agent_practice_docs/core/type_defs.py": {
@@ -1013,11 +773,6 @@
         "reason": "package split made retrieval import core/type_defs.py, which its may_import charter allows",
         "value": 1
       },
-      "retrieval -> index : src/agent_practice_docs/index/backend.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made retrieval import index/backend.py, which its may_import charter allows",
-        "value": 1
-      },
       "retrieval -> index : src/agent_practice_docs/index/indexer.py": {
         "accepted": "2026-12-01",
         "reason": "package split made retrieval import index/indexer.py, which its may_import charter allows",
@@ -1083,24 +838,9 @@
         "reason": "package split made retrieval-trials import core/type_defs.py, which its may_import charter allows",
         "value": 1
       },
-      "retrieval-trials -> index : src/agent_practice_docs/index/backend.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made retrieval-trials import index/backend.py, which its may_import charter allows",
-        "value": 1
-      },
-      "retrieval-trials -> index : src/agent_practice_docs/index/chunk.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made retrieval-trials import index/chunk.py, which its may_import charter allows",
-        "value": 1
-      },
       "retrieval-trials -> index : src/agent_practice_docs/index/indexer.py": {
         "accepted": "2026-12-01",
         "reason": "package split made retrieval-trials import index/indexer.py, which its may_import charter allows",
-        "value": 1
-      },
-      "retrieval-trials -> index : src/agent_practice_docs/index/vectors.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made retrieval-trials import index/vectors.py, which its may_import charter allows",
         "value": 1
       },
       "retrieval-trials -> index-store : src/agent_practice_docs/index/store/backend.py": {
@@ -1123,16 +863,6 @@
         "reason": "package split made retrieval-trials import retrieval/search.py, which its may_import charter allows",
         "value": 1
       },
-      "retrieval-trials -> semantic : src/agent_practice_docs/semantic/control.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made retrieval-trials import semantic/control.py, which its may_import charter allows",
-        "value": 1
-      },
-      "retrieval-trials -> semantic : src/agent_practice_docs/semantic/embed.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made retrieval-trials import semantic/embed.py, which its may_import charter allows",
-        "value": 1
-      },
       "retrieval-trials -> semantic-daemon-client : src/agent_practice_docs/semantic/daemon_client/control.py": {
         "accepted": "2026-12-01",
         "reason": "package split made retrieval-trials import semantic/daemon_client/control.py, which its may_import charter allows",
@@ -1143,19 +873,9 @@
         "reason": "package split made retrieval-trials import semantic/embedding/embed.py, which its may_import charter allows",
         "value": 1
       },
-      "runtime-trials -> semantic : src/agent_practice_docs/semantic/daemon.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made runtime-trials import semantic/daemon.py, which its may_import charter allows",
-        "value": 1
-      },
       "runtime-trials -> semantic : src/agent_practice_docs/semantic/daemon_files.py": {
         "accepted": "2026-12-01",
         "reason": "package split made runtime-trials import semantic/daemon_files.py, which its may_import charter allows",
-        "value": 1
-      },
-      "runtime-trials -> semantic : src/agent_practice_docs/semantic/embed.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made runtime-trials import semantic/embed.py, which its may_import charter allows",
         "value": 1
       },
       "runtime-trials -> semantic : src/agent_practice_docs/semantic/provider.py": {
@@ -1181,9 +901,6 @@
       "scripts -> core : src/agent_practice_docs/core/type_defs.py": {
         "accepted": "2026-12-01",
         "reason": "package split made scripts import core/type_defs.py, which its may_import charter allows",
-        "value": 1
-      },
-      "scripts -> writing : src/agent_practice_docs/writing/inbound.py": {
         "value": 1
       },
       "scripts -> writing-check : src/agent_practice_docs/writing/check/inbound.py": {
@@ -1291,16 +1008,6 @@
         "reason": "package split made workflows import core/type_defs.py, which its may_import charter allows",
         "value": 1
       },
-      "workflows -> index : src/agent_practice_docs/index/conflicts.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made workflows import index/conflicts.py, which its may_import charter allows",
-        "value": 1
-      },
-      "workflows -> index : src/agent_practice_docs/index/db_baseline.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made workflows import index/db_baseline.py, which its may_import charter allows",
-        "value": 1
-      },
       "workflows -> index : src/agent_practice_docs/index/gitdiff.py": {
         "accepted": "2026-12-01",
         "reason": "package split made workflows import index/gitdiff.py, which its may_import charter allows",
@@ -1319,11 +1026,6 @@
       "workflows -> index : src/agent_practice_docs/index/lifecycle.py": {
         "accepted": "2026-12-01",
         "reason": "package split made workflows import index/lifecycle.py, which its may_import charter allows",
-        "value": 1
-      },
-      "workflows -> index : src/agent_practice_docs/index/operation_txn.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made workflows import index/operation_txn.py, which its may_import charter allows",
         "value": 1
       },
       "workflows-maintenance -> core : src/agent_practice_docs/core/config.py": {
@@ -1364,11 +1066,6 @@
       "workflows-maintenance -> index : src/agent_practice_docs/index/conflicts.py": {
         "accepted": "2026-12-01",
         "reason": "package split made workflows-maintenance import index/conflicts.py, which its may_import charter allows",
-        "value": 1
-      },
-      "workflows-maintenance -> index : src/agent_practice_docs/index/db_baseline.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made workflows-maintenance import index/db_baseline.py, which its may_import charter allows",
         "value": 1
       },
       "workflows-maintenance -> index : src/agent_practice_docs/index/indexer.py": {
@@ -1436,11 +1133,6 @@
         "reason": "package split made workflows-promotion import memory/identity.py, which its may_import charter allows",
         "value": 1
       },
-      "workflows-promotion -> memory : src/agent_practice_docs/memory/retrieval.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made workflows-promotion import memory/retrieval.py, which its may_import charter allows",
-        "value": 1
-      },
       "workflows-promotion -> memory : src/agent_practice_docs/memory/sources.py": {
         "accepted": "2026-12-01",
         "reason": "package split made workflows-promotion import memory/sources.py, which its may_import charter allows",
@@ -1449,16 +1141,6 @@
       "workflows-promotion -> memory : src/agent_practice_docs/memory/state.py": {
         "accepted": "2026-12-01",
         "reason": "package split made workflows-promotion import memory/state.py, which its may_import charter allows",
-        "value": 1
-      },
-      "workflows-promotion -> memory : src/agent_practice_docs/memory/store.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made workflows-promotion import memory/store.py, which its may_import charter allows",
-        "value": 1
-      },
-      "workflows-promotion -> memory : src/agent_practice_docs/memory/wakeup.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made workflows-promotion import memory/wakeup.py, which its may_import charter allows",
         "value": 1
       },
       "workflows-promotion -> memory-search : src/agent_practice_docs/memory/search/retrieval.py": {
@@ -1476,11 +1158,6 @@
         "reason": "package split made workflows-promotion import memory/search/wakeup.py, which its may_import charter allows",
         "value": 1
       },
-      "workflows-promotion -> workflows : src/agent_practice_docs/workflows/checks.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made workflows-promotion import workflows/checks.py, which its may_import charter allows",
-        "value": 1
-      },
       "workflows-promotion -> workflows : src/agent_practice_docs/workflows/documents/checks.py": {
         "accepted": "2026-12-01",
         "reason": "package split made workflows-promotion import workflows/documents/checks.py, which its may_import charter allows",
@@ -1489,11 +1166,6 @@
       "workflows-promotion -> workflows : src/agent_practice_docs/workflows/documents/scaffold_doc.py": {
         "accepted": "2026-12-01",
         "reason": "package split made workflows-promotion import workflows/documents/scaffold_doc.py, which its may_import charter allows",
-        "value": 1
-      },
-      "workflows-promotion -> workflows : src/agent_practice_docs/workflows/scaffold_doc.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made workflows-promotion import workflows/scaffold_doc.py, which its may_import charter allows",
         "value": 1
       },
       "workflows-retire -> core : src/agent_practice_docs/core/config.py": {
@@ -1521,11 +1193,6 @@
         "reason": "package split made workflows-retire import core/type_defs.py, which its may_import charter allows",
         "value": 1
       },
-      "workflows-retire -> index : src/agent_practice_docs/index/db_baseline.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made workflows-retire import index/db_baseline.py, which its may_import charter allows",
-        "value": 1
-      },
       "workflows-retire -> index : src/agent_practice_docs/index/indexer.py": {
         "accepted": "2026-12-01",
         "reason": "package split made workflows-retire import index/indexer.py, which its may_import charter allows",
@@ -1546,11 +1213,6 @@
         "reason": "package split made workflows-retire import index/store/db_baseline.py, which its may_import charter allows",
         "value": 1
       },
-      "workflows-retire -> workflows : src/agent_practice_docs/workflows/checks.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made workflows-retire import workflows/checks.py, which its may_import charter allows",
-        "value": 1
-      },
       "workflows-retire -> workflows : src/agent_practice_docs/workflows/documents/checks.py": {
         "accepted": "2026-12-01",
         "reason": "package split made workflows-retire import workflows/documents/checks.py, which its may_import charter allows",
@@ -1559,21 +1221,6 @@
       "workflows-retire -> workflows : src/agent_practice_docs/workflows/documents/refactor_refs.py": {
         "accepted": "2026-12-01",
         "reason": "package split made workflows-retire import workflows/documents/refactor_refs.py, which its may_import charter allows",
-        "value": 1
-      },
-      "workflows-retire -> workflows : src/agent_practice_docs/workflows/index_health.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made workflows-retire import workflows/index_health.py, which its may_import charter allows",
-        "value": 1
-      },
-      "workflows-retire -> workflows : src/agent_practice_docs/workflows/plan_identity.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made workflows-retire import workflows/plan_identity.py, which its may_import charter allows",
-        "value": 1
-      },
-      "workflows-retire -> workflows : src/agent_practice_docs/workflows/refactor_refs.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made workflows-retire import workflows/refactor_refs.py, which its may_import charter allows",
         "value": 1
       },
       "workflows-retire -> workflows-maintenance : src/agent_practice_docs/workflows/maintenance/index_health.py": {
@@ -1596,27 +1243,9 @@
         "reason": "package split made writing import core/parse.py, which its may_import charter allows",
         "value": 1
       },
-      "writing -> core : src/agent_practice_docs/core/references.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made writing import core/references.py, which its may_import charter allows",
-        "value": 1
-      },
-      "writing -> core : src/agent_practice_docs/core/repo.py": {
-        "value": 1
-      },
       "writing -> core : src/agent_practice_docs/core/slug.py": {
         "accepted": "2026-12-01",
         "reason": "package split made writing import core/slug.py, which its may_import charter allows",
-        "value": 1
-      },
-      "writing -> core : src/agent_practice_docs/core/type_defs.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made writing import core/type_defs.py, which its may_import charter allows",
-        "value": 1
-      },
-      "writing -> core : src/agent_practice_docs/core/version.py": {
-        "accepted": "2026-12-01",
-        "reason": "package split made writing import core/version.py, which its may_import charter allows",
         "value": 1
       },
       "writing-check -> core : src/agent_practice_docs/core/config.py": {
@@ -1752,17 +1381,17 @@
       "scripts/benchmarks/daemon_runtime_trial.py::_rerank_response": {
         "value": 16
       },
+      "scripts/benchmarks/frozen_baseline.py::baseline_vector_scores": {
+        "value": 18
+      },
+      "scripts/benchmarks/frozen_baseline.py::replay_baseline_hybrid": {
+        "value": 17
+      },
       "scripts/benchmarks/model_trials.py::_validate_trial_destinations": {
         "value": 17
       },
-      "scripts/benchmarks/model_trials.py::baseline_vector_scores": {
-        "value": 18
-      },
       "scripts/benchmarks/model_trials.py::main": {
         "value": 22
-      },
-      "scripts/benchmarks/model_trials.py::replay_baseline_hybrid": {
-        "value": 17
       },
       "scripts/benchmarks/model_trials.py::run_candidate_trial": {
         "value": 26
@@ -1779,12 +1408,6 @@
       "src/agent_practice_docs/core/parse.py::parse_markdown": {
         "value": 18
       },
-      "src/agent_practice_docs/index/hybrid.py::_index_locked": {
-        "value": 25
-      },
-      "src/agent_practice_docs/index/hybrid.py::_search_locked": {
-        "value": 30
-      },
       "src/agent_practice_docs/index/indexer.py::_convention_edges": {
         "value": 22
       },
@@ -1797,10 +1420,16 @@
       "src/agent_practice_docs/index/parse_cache.py::_doc_from_json": {
         "value": 17
       },
+      "src/agent_practice_docs/index/store/hybrid.py::_index_locked": {
+        "value": 25
+      },
+      "src/agent_practice_docs/index/store/hybrid.py::_search_locked": {
+        "value": 30
+      },
       "src/agent_practice_docs/interfaces/cli/documents.py::check": {
         "accepted": "2026-12-01",
         "reason": "CLI split moved check unchanged from cli.py into interfaces/cli/documents.py",
-        "value": 39
+        "value": 33
       },
       "src/agent_practice_docs/interfaces/cli/writing_commands.py::writing_verify": {
         "value": 31
@@ -1811,36 +1440,27 @@
         "value": 17
       },
       "src/agent_practice_docs/interfaces/mcp/state.py::check": {
-        "value": 23
+        "value": 17
       },
-      "src/agent_practice_docs/memory/retrieval.py::_vector_candidates": {
+      "src/agent_practice_docs/memory/search/retrieval.py::_vector_candidates": {
         "value": 22
       },
-      "src/agent_practice_docs/memory/retrieval.py::search": {
+      "src/agent_practice_docs/memory/search/retrieval.py::search": {
         "value": 16
       },
-      "src/agent_practice_docs/memory/store.py::_apply_source": {
+      "src/agent_practice_docs/memory/search/store.py::_apply_source": {
         "value": 22
-      },
-      "src/agent_practice_docs/retrieval/search.py::build_doc_payload": {
-        "value": 24
       },
       "src/agent_practice_docs/retrieval/search.py::search_docs_with_report": {
         "value": 23
       },
-      "src/agent_practice_docs/semantic/client.py::request_document_embeddings": {
+      "src/agent_practice_docs/semantic/daemon_client/client.py::request_document_embeddings": {
         "value": 17
       },
-      "src/agent_practice_docs/semantic/control.py::kill_daemon": {
+      "src/agent_practice_docs/semantic/daemon_client/control.py::kill_daemon": {
         "value": 21
       },
-      "src/agent_practice_docs/semantic/control.py::stop_daemon": {
-        "value": 23
-      },
-      "src/agent_practice_docs/semantic/daemon.py::_handle_request": {
-        "value": 27
-      },
-      "src/agent_practice_docs/semantic/daemon.py::serve": {
+      "src/agent_practice_docs/semantic/daemon_client/control.py::stop_daemon": {
         "value": 23
       },
       "src/agent_practice_docs/semantic/daemon_files.py::read_metadata": {
@@ -1848,38 +1468,28 @@
         "reason": "metadata reader complexity predates this split, from semantic settings work",
         "value": 21
       },
-      "src/agent_practice_docs/semantic/embed.py::_ensure_daemon_available": {
-        "value": 21
+      "src/agent_practice_docs/semantic/embedding/server.py::_handle_request": {
+        "value": 27
       },
-      "src/agent_practice_docs/semantic/embed.py::_load": {
-        "value": 21
+      "src/agent_practice_docs/semantic/embedding/server.py::serve": {
+        "value": 23
       },
-      "src/agent_practice_docs/workflows/checks.py::_append_agent_structure_issues": {
+      "src/agent_practice_docs/workflows/documents/checks.py::_append_agent_structure_issues": {
         "value": 19
       },
-      "src/agent_practice_docs/workflows/checks.py::list_issues": {
+      "src/agent_practice_docs/workflows/documents/checks.py::list_issues": {
         "value": 66
       },
-      "src/agent_practice_docs/workflows/index_health.py::build_index_health": {
-        "value": 32
-      },
-      "src/agent_practice_docs/workflows/migrate.py::build_migration_plan": {
+      "src/agent_practice_docs/workflows/documents/migrate.py::build_migration_plan": {
         "value": 21
+      },
+      "src/agent_practice_docs/workflows/maintenance/index_health.py::build_index_health": {
+        "value": 32
       },
       "src/agent_practice_docs/workflows/promotion/files.py::ensure_operation_directory": {
         "accepted": "2026-12-01",
         "reason": "promotion split moved _ensure_operation_directory unchanged from memory_promotion.py into promotion/files.py",
         "value": 19
-      },
-      "src/agent_practice_docs/workflows/promotion/files.py::read_json_object": {
-        "accepted": "2026-12-01",
-        "reason": "promotion split moved _read_json_object unchanged from memory_promotion.py into promotion/files.py",
-        "value": 16
-      },
-      "src/agent_practice_docs/workflows/promotion/journal.py::read_journal": {
-        "accepted": "2026-12-01",
-        "reason": "promotion split moved _read_journal unchanged from memory_promotion.py into promotion/journal.py",
-        "value": 41
       },
       "src/agent_practice_docs/workflows/promotion/models.py::promotion_plan_from_json": {
         "value": 16
@@ -1887,22 +1497,14 @@
       "src/agent_practice_docs/workflows/promotion/models.py::promotion_request_from_json": {
         "value": 17
       },
-      "src/agent_practice_docs/workflows/promotion/models.py::receipt_from_json": {
-        "accepted": "2026-12-01",
-        "reason": "promotion split moved _receipt_from_json unchanged from memory_promotion.py into promotion/models.py",
-        "value": 19
-      },
       "src/agent_practice_docs/workflows/promotion/promoter.py::_recover_pending": {
-        "value": 42
-      },
-      "src/agent_practice_docs/workflows/promotion/promoter.py::_revalidate_plan": {
-        "value": 16
+        "value": 29
       },
       "src/agent_practice_docs/workflows/promotion/promoter.py::_validate_committed_receipt": {
         "value": 18
       },
       "src/agent_practice_docs/workflows/promotion/service.py::memory_service": {
-        "value": 20
+        "value": 17
       },
       "src/agent_practice_docs/workflows/promotion/validation.py::validate_approval": {
         "accepted": "2026-12-01",
@@ -1920,13 +1522,10 @@
       "src/agent_practice_docs/workflows/retire/service.py::apply": {
         "value": 16
       },
-      "src/agent_practice_docs/writing/check.py::scan_text": {
-        "value": 23
-      },
-      "src/agent_practice_docs/writing/definitions.py::_definitions": {
+      "src/agent_practice_docs/writing/scan/definitions.py::_definitions": {
         "value": 27
       },
-      "src/agent_practice_docs/writing/rules.py::_reference_needs_context": {
+      "src/agent_practice_docs/writing/scan/rules.py::_reference_needs_context": {
         "value": 17
       },
       "src/agent_practice_docs/writing/standard.py::compute_frozen_regions": {
@@ -1938,8 +1537,14 @@
       "core::clusters": {
         "value": 1
       },
+      "index-store::clusters": {
+        "value": 1
+      },
       "index::clusters": {
         "value": 1
+      },
+      "installer::clusters": {
+        "value": 0
       },
       "interfaces-cli::clusters": {
         "value": 1
@@ -1947,8 +1552,17 @@
       "interfaces-mcp::clusters": {
         "value": 1
       },
+      "memory-search::clusters": {
+        "value": 1
+      },
       "memory::clusters": {
         "value": 1
+      },
+      "retrieval-model-trials::clusters": {
+        "value": 0
+      },
+      "retrieval-rerank-trials::clusters": {
+        "value": 0
       },
       "retrieval-trials::clusters": {
         "value": 1
@@ -1962,7 +1576,16 @@
       "scripts::clusters": {
         "value": 0
       },
+      "semantic-daemon-client::clusters": {
+        "value": 1
+      },
+      "semantic-embedding::clusters": {
+        "value": 1
+      },
       "semantic::clusters": {
+        "value": 1
+      },
+      "workflows-maintenance::clusters": {
         "value": 1
       },
       "workflows-promotion::clusters": {
@@ -1974,8 +1597,20 @@
       "workflows::clusters": {
         "value": 1
       },
-      "writing::clusters": {
+      "writing-check::clusters": {
         "value": 1
+      },
+      "writing-edit::clusters": {
+        "value": 1
+      },
+      "writing-fallback::clusters": {
+        "value": 0
+      },
+      "writing-scan::clusters": {
+        "value": 1
+      },
+      "writing::clusters": {
+        "value": 0
       }
     },
     "module-cochange": {},
@@ -1985,7 +1620,13 @@
       "interfaces-cli::cli": {
         "value": 34
       },
-      "semantic::cli": {
+      "semantic-daemon-client::export": {
+        "value": 1
+      },
+      "semantic-embedding::cli": {
+        "value": 1
+      },
+      "semantic-embedding::export": {
         "value": 1
       },
       "workflows-promotion::export": {
@@ -1994,8 +1635,11 @@
       "workflows-retire::export": {
         "value": 19
       },
-      "writing::export": {
+      "writing-check::export": {
         "value": 13
+      },
+      "writing-fallback::cli": {
+        "value": 1
       }
     },
     "reimplementation": {
@@ -2009,15 +1653,6 @@
         "value": 1
       },
       "scripts/benchmarks/daemon_runtime_trial.py::sha256_file#file-hash": {
-        "value": 1
-      },
-      "scripts/benchmarks/model_trials.py::_atomic_write_json#atomic-write": {
-        "value": 1
-      },
-      "scripts/benchmarks/model_trials.py::_file_sha256#file-hash": {
-        "value": 1
-      },
-      "scripts/benchmarks/model_trials.py::_load_json_object_with_digest#json-io": {
         "value": 1
       },
       "scripts/benchmarks/original_rerank.py::_position_limits#json-io": {
@@ -2056,19 +1691,16 @@
       "src/agent_practice_docs/index/operation_txn.py::file_sha256#file-hash": {
         "value": 1
       },
-      "src/agent_practice_docs/workflows/cleanup.py::_atomic_write_bytes#atomic-write": {
+      "src/agent_practice_docs/workflows/maintenance/cleanup.py::_atomic_write_bytes#atomic-write": {
         "value": 1
       },
-      "src/agent_practice_docs/workflows/cleanup.py::_reviewed_plan#json-io": {
+      "src/agent_practice_docs/workflows/maintenance/cleanup.py::_reviewed_plan#json-io": {
         "value": 1
       },
-      "src/agent_practice_docs/workflows/plan_identity.py::_file_sha256#file-hash": {
+      "src/agent_practice_docs/writing/check/contract.py::read_json#json-io": {
         "value": 1
       },
-      "src/agent_practice_docs/writing/check.py::read_json#json-io": {
-        "value": 1
-      },
-      "src/agent_practice_docs/writing/inbound.py::_own_files#json-io": {
+      "src/agent_practice_docs/writing/check/inbound.py::_own_files#json-io": {
         "value": 1
       }
     },
@@ -2078,16 +1710,16 @@
       "scripts/benchmarks/baseline_rerank.py::_fixed_raw_pools": {
         "value": 1
       },
+      "scripts/benchmarks/frozen_baseline.py::baseline_vector_scores": {
+        "value": 1
+      },
+      "scripts/benchmarks/frozen_baseline.py::replay_baseline_hybrid": {
+        "value": 1
+      },
       "scripts/benchmarks/model_trials.py::_validate_trial_destinations": {
         "value": 1
       },
-      "scripts/benchmarks/model_trials.py::baseline_vector_scores": {
-        "value": 1
-      },
       "scripts/benchmarks/model_trials.py::main": {
-        "value": 1
-      },
-      "scripts/benchmarks/model_trials.py::replay_baseline_hybrid": {
         "value": 1
       },
       "scripts/benchmarks/model_trials.py::run_candidate_trial": {
@@ -2120,19 +1752,7 @@
       "src/agent_practice_docs/core/parse.py::parse_markdown": {
         "value": 1
       },
-      "src/agent_practice_docs/index/chunk.py::_split_paragraphs": {
-        "value": 1
-      },
-      "src/agent_practice_docs/index/chunk.py::chunk_doc": {
-        "value": 1
-      },
       "src/agent_practice_docs/index/graph.py::neighbors": {
-        "value": 1
-      },
-      "src/agent_practice_docs/index/hybrid.py::_index_locked": {
-        "value": 1
-      },
-      "src/agent_practice_docs/index/hybrid.py::_search_locked": {
         "value": 1
       },
       "src/agent_practice_docs/index/indexer.py::_convention_edges": {
@@ -2147,13 +1767,31 @@
       "src/agent_practice_docs/index/parse_cache.py::_doc_from_json": {
         "value": 1
       },
+      "src/agent_practice_docs/index/store/chunk.py::_split_paragraphs": {
+        "value": 1
+      },
+      "src/agent_practice_docs/index/store/chunk.py::chunk_doc": {
+        "value": 1
+      },
+      "src/agent_practice_docs/index/store/hybrid.py::_index_locked": {
+        "value": 1
+      },
+      "src/agent_practice_docs/index/store/hybrid.py::_search_locked": {
+        "value": 1
+      },
       "src/agent_practice_docs/interfaces/cli/writing_commands.py::<module>": {
         "value": 2
       },
       "src/agent_practice_docs/memory/identity.py::canonicalize_origin_remote": {
         "value": 1
       },
-      "src/agent_practice_docs/memory/retrieval.py::_vector_candidates": {
+      "src/agent_practice_docs/memory/search/retrieval.py::_vector_candidates": {
+        "value": 1
+      },
+      "src/agent_practice_docs/memory/search/store.py::_apply_source": {
+        "value": 1
+      },
+      "src/agent_practice_docs/memory/search/store.py::_reindex_locked": {
         "value": 1
       },
       "src/agent_practice_docs/memory/sources.py::_iter_markdown_paths": {
@@ -2165,61 +1803,46 @@
       "src/agent_practice_docs/memory/sources.py::scan_memory_source": {
         "value": 1
       },
-      "src/agent_practice_docs/memory/store.py::_apply_source": {
-        "value": 1
-      },
-      "src/agent_practice_docs/memory/store.py::_reindex_locked": {
-        "value": 1
-      },
-      "src/agent_practice_docs/retrieval/search.py::build_doc_payload": {
-        "value": 1
-      },
       "src/agent_practice_docs/retrieval/search.py::search_docs_with_report": {
         "value": 1
       },
-      "src/agent_practice_docs/semantic/client.py::request_document_embeddings": {
+      "src/agent_practice_docs/semantic/daemon_client/client.py::request_document_embeddings": {
         "value": 1
       },
-      "src/agent_practice_docs/semantic/control.py::_poll_status_to_terminal": {
+      "src/agent_practice_docs/semantic/daemon_client/control.py::_poll_status_to_terminal": {
         "value": 1
       },
-      "src/agent_practice_docs/semantic/control.py::kill_daemon": {
+      "src/agent_practice_docs/semantic/daemon_client/control.py::kill_daemon": {
         "value": 1
       },
-      "src/agent_practice_docs/semantic/control.py::stop_daemon": {
+      "src/agent_practice_docs/semantic/daemon_client/control.py::stop_daemon": {
         "value": 1
       },
-      "src/agent_practice_docs/semantic/daemon.py::_handle_request": {
+      "src/agent_practice_docs/semantic/embedding/server.py::_handle_request": {
         "value": 1
       },
-      "src/agent_practice_docs/semantic/daemon.py::serve": {
+      "src/agent_practice_docs/semantic/embedding/server.py::serve": {
         "value": 1
       },
-      "src/agent_practice_docs/semantic/embed.py::_ensure_daemon_available": {
+      "src/agent_practice_docs/workflows/documents/checks.py::_append_agent_structure_issues": {
         "value": 1
       },
-      "src/agent_practice_docs/semantic/embed.py::_load": {
+      "src/agent_practice_docs/workflows/documents/checks.py::list_issues": {
         "value": 1
       },
-      "src/agent_practice_docs/workflows/checks.py::_append_agent_structure_issues": {
+      "src/agent_practice_docs/workflows/documents/migrate.py::build_migration_plan": {
         "value": 1
       },
-      "src/agent_practice_docs/workflows/checks.py::list_issues": {
+      "src/agent_practice_docs/workflows/documents/migrate.py::parse_ledger": {
         "value": 1
       },
-      "src/agent_practice_docs/workflows/cleanup.py::_collect_reference_edits": {
+      "src/agent_practice_docs/workflows/documents/refactor_refs.py::_fenced_code_spans": {
         "value": 1
       },
-      "src/agent_practice_docs/workflows/cleanup.py::apply_cleanup_plan": {
+      "src/agent_practice_docs/workflows/maintenance/cleanup.py::apply_cleanup_plan": {
         "value": 1
       },
-      "src/agent_practice_docs/workflows/index_health.py::build_index_health": {
-        "value": 1
-      },
-      "src/agent_practice_docs/workflows/migrate.py::build_migration_plan": {
-        "value": 1
-      },
-      "src/agent_practice_docs/workflows/migrate.py::parse_ledger": {
+      "src/agent_practice_docs/workflows/maintenance/index_health.py::build_index_health": {
         "value": 1
       },
       "src/agent_practice_docs/workflows/promotion/promoter.py::_compensate": {
@@ -2234,37 +1857,31 @@
       "src/agent_practice_docs/workflows/promotion/service.py::memory_service": {
         "value": 1
       },
-      "src/agent_practice_docs/workflows/refactor_refs.py::_fenced_code_spans": {
-        "value": 1
-      },
       "src/agent_practice_docs/workflows/retire/service.py::apply": {
         "value": 1
       },
-      "src/agent_practice_docs/writing/check.py::scan_text": {
+      "src/agent_practice_docs/writing/check/inbound.py::_markdown_sources": {
         "value": 1
       },
-      "src/agent_practice_docs/writing/definitions.py::_definitions": {
+      "src/agent_practice_docs/writing/edit/links.py::offered_links": {
         "value": 1
       },
-      "src/agent_practice_docs/writing/git_links.py::inspect_references": {
+      "src/agent_practice_docs/writing/scan/definitions.py::_definitions": {
         "value": 1
       },
-      "src/agent_practice_docs/writing/inbound.py::_markdown_sources": {
+      "src/agent_practice_docs/writing/scan/git_links.py::inspect_references": {
         "value": 1
       },
-      "src/agent_practice_docs/writing/links.py::offered_links": {
+      "src/agent_practice_docs/writing/scan/rules.py::_reference_needs_context": {
         "value": 1
       },
-      "src/agent_practice_docs/writing/rules.py::_reference_needs_context": {
+      "src/agent_practice_docs/writing/scan/rules.py::scan": {
         "value": 1
       },
-      "src/agent_practice_docs/writing/rules.py::scan": {
+      "src/agent_practice_docs/writing/scan/scope.py::_inline_ranges": {
         "value": 1
       },
-      "src/agent_practice_docs/writing/scope.py::_inline_ranges": {
-        "value": 1
-      },
-      "src/agent_practice_docs/writing/scope.py::extract_scope": {
+      "src/agent_practice_docs/writing/scan/scope.py::extract_scope": {
         "value": 1
       },
       "src/agent_practice_docs/writing/standard.py::compute_frozen_regions": {
@@ -2293,7 +1910,7 @@
       "src/agent_practice_docs/index/indexer.py::_node_from": {
         "value": 1
       },
-      "src/agent_practice_docs/memory/retrieval.py::_citation_from_row": {
+      "src/agent_practice_docs/memory/search/retrieval.py::_citation_from_row": {
         "value": 1
       },
       "src/agent_practice_docs/workflows/promotion/models.py::promotion_plan_from_json": {
@@ -2302,21 +1919,15 @@
       "src/agent_practice_docs/workflows/promotion/models.py::promotion_request_from_json": {
         "value": 1
       },
-      "src/agent_practice_docs/workflows/promotion/promoter.py::_recover_pending": {
-        "value": 2
-      },
       "src/agent_practice_docs/workflows/promotion/promoter.py::_validate_committed_receipt": {
         "value": 1
       },
-      "src/agent_practice_docs/writing/rules.py::_reference_findings": {
+      "src/agent_practice_docs/writing/scan/rules.py::_reference_findings": {
         "value": 1
       }
     },
     "smell-deep-nesting": {
       "src/agent_practice_docs/index/indexer.py::_convention_edges": {
-        "value": 1
-      },
-      "src/agent_practice_docs/semantic/embed.py::_load": {
         "value": 1
       }
     },
@@ -2358,9 +1969,6 @@
       "src/agent_practice_docs/core/parse.py::<module>": {
         "value": 1
       },
-      "src/agent_practice_docs/index/hybrid.py::<module>": {
-        "value": 1
-      },
       "src/agent_practice_docs/index/indexer.py::<module>": {
         "value": 1
       },
@@ -2370,96 +1978,33 @@
       "src/agent_practice_docs/memory/config.py::<module>": {
         "value": 1
       },
-      "src/agent_practice_docs/memory/retrieval.py::<module>": {
-        "value": 1
-      },
       "src/agent_practice_docs/memory/sources.py::<module>": {
         "value": 1
       },
       "src/agent_practice_docs/memory/state.py::<module>": {
         "value": 1
       },
-      "src/agent_practice_docs/memory/store.py::<module>": {
-        "value": 1
-      },
       "src/agent_practice_docs/retrieval/search.py::<module>": {
-        "value": 1
-      },
-      "src/agent_practice_docs/semantic/embed.py::<module>": {
-        "value": 1
-      },
-      "src/agent_practice_docs/workflows/checks.py::<module>": {
-        "value": 1
-      },
-      "src/agent_practice_docs/workflows/cleanup.py::<module>": {
-        "value": 1
-      },
-      "src/agent_practice_docs/workflows/handoff.py::<module>": {
-        "value": 1
-      },
-      "src/agent_practice_docs/workflows/index_health.py::<module>": {
-        "value": 1
-      },
-      "src/agent_practice_docs/workflows/migrate.py::<module>": {
-        "value": 1
-      },
-      "src/agent_practice_docs/workflows/refactor_refs.py::<module>": {
-        "value": 1
-      },
-      "src/agent_practice_docs/writing/brief.py::<module>": {
-        "value": 1
-      },
-      "src/agent_practice_docs/writing/check.py::<module>": {
-        "value": 1
-      },
-      "src/agent_practice_docs/writing/definitions.py::<module>": {
-        "value": 1
-      },
-      "src/agent_practice_docs/writing/git_links.py::<module>": {
-        "value": 1
-      },
-      "src/agent_practice_docs/writing/inbound.py::<module>": {
-        "value": 1
-      },
-      "src/agent_practice_docs/writing/links.py::<module>": {
-        "value": 1
-      },
-      "src/agent_practice_docs/writing/resolve.py::<module>": {
-        "value": 1
-      },
-      "src/agent_practice_docs/writing/rules.py::<module>": {
-        "value": 1
-      },
-      "src/agent_practice_docs/writing/scope.py::<module>": {
-        "value": 1
-      },
-      "src/agent_practice_docs/writing/session.py::<module>": {
         "value": 1
       }
     },
     "smell-furb": {
-      "src/agent_practice_docs/index/hybrid.py::_current_vec_meta": {
+      "src/agent_practice_docs/index/store/hybrid.py::_current_vec_meta": {
         "value": 1
       },
-      "src/agent_practice_docs/workflows/migrate.py::_split_row": {
+      "src/agent_practice_docs/workflows/documents/migrate.py::_split_row": {
         "value": 2
       },
       "src/agent_practice_docs/workflows/retire/service.py::_append_decision": {
         "value": 1
       },
-      "src/agent_practice_docs/writing/definitions.py::<module>": {
+      "src/agent_practice_docs/writing/scan/definitions.py::<module>": {
         "value": 2
       },
-      "src/agent_practice_docs/writing/git_refs.py::<module>": {
-        "value": 7
-      },
-      "src/agent_practice_docs/writing/rules.py::<module>": {
-        "value": 8
-      },
-      "src/agent_practice_docs/writing/rules.py::_phrase_pattern": {
+      "src/agent_practice_docs/writing/scan/rules.py::_phrase_pattern": {
         "value": 1
       },
-      "src/agent_practice_docs/writing/scope.py::markdown_source": {
+      "src/agent_practice_docs/writing/scan/scope.py::markdown_source": {
         "value": 1
       }
     },
@@ -2475,22 +2020,22 @@
       "scripts/benchmarks/retrieval_eval.py::_string_keyed_object": {
         "value": 1
       },
-      "src/agent_practice_docs/index/chunk.py::chunk_doc": {
-        "value": 1
-      },
       "src/agent_practice_docs/index/indexer.py::_node_from": {
         "value": 1
       },
-      "src/agent_practice_docs/workflows/checks.py::list_issues": {
+      "src/agent_practice_docs/index/store/chunk.py::chunk_doc": {
+        "value": 1
+      },
+      "src/agent_practice_docs/workflows/documents/checks.py::list_issues": {
         "value": 5
       },
-      "src/agent_practice_docs/workflows/cleanup.py::_prepare_manifest": {
+      "src/agent_practice_docs/workflows/maintenance/cleanup.py::_prepare_manifest": {
         "value": 1
       },
-      "src/agent_practice_docs/workflows/cleanup.py::_string_tuple": {
+      "src/agent_practice_docs/workflows/maintenance/cleanup.py::_string_tuple": {
         "value": 1
       },
-      "src/agent_practice_docs/workflows/index_health.py::build_index_health": {
+      "src/agent_practice_docs/workflows/maintenance/index_health.py::build_index_health": {
         "value": 4
       }
     },
@@ -2500,10 +2045,10 @@
       "src/agent_practice_docs/core/references.py::<module>": {
         "value": 3
       },
-      "src/agent_practice_docs/semantic/daemon.py::_persist_status_file": {
+      "src/agent_practice_docs/semantic/embedding/server.py::_persist_status_file": {
         "value": 1
       },
-      "src/agent_practice_docs/workflows/index_health.py::<module>": {
+      "src/agent_practice_docs/workflows/maintenance/index_health.py::<module>": {
         "value": 1
       }
     },
@@ -2514,9 +2059,6 @@
       "src/agent_practice_docs/core/discover.py::_excluded": {
         "value": 1
       },
-      "src/agent_practice_docs/index/hybrid.py::_search_locked": {
-        "value": 2
-      },
       "src/agent_practice_docs/index/indexer.py::_git_head": {
         "value": 1
       },
@@ -2526,88 +2068,76 @@
       "src/agent_practice_docs/index/parse_cache.py::load_cache": {
         "value": 1
       },
-      "src/agent_practice_docs/interfaces/cli/index_commands.py::cleanup": {
-        "value": 1
-      },
-      "src/agent_practice_docs/interfaces/cli/index_commands.py::index_health": {
-        "value": 1
-      },
-      "src/agent_practice_docs/interfaces/cli/workflow_commands.py::doc_retire_apply": {
-        "value": 1
-      },
-      "src/agent_practice_docs/interfaces/cli/workflow_commands.py::doc_retire_plan": {
-        "value": 1
+      "src/agent_practice_docs/index/store/hybrid.py::_search_locked": {
+        "value": 2
       },
       "src/agent_practice_docs/interfaces/cli/writing_commands.py::writing_verify": {
         "value": 1
       },
-      "src/agent_practice_docs/memory/retrieval.py::search": {
+      "src/agent_practice_docs/memory/search/retrieval.py::search": {
         "value": 3
       },
-      "src/agent_practice_docs/semantic/client.py::request": {
+      "src/agent_practice_docs/semantic/daemon_client/client.py::request": {
         "value": 1
       },
-      "src/agent_practice_docs/semantic/client.py::request_document_embeddings": {
+      "src/agent_practice_docs/semantic/daemon_client/client.py::request_document_embeddings": {
         "value": 2
       },
-      "src/agent_practice_docs/semantic/control.py::daemon_status": {
+      "src/agent_practice_docs/semantic/daemon_client/control.py::daemon_status": {
         "value": 1
       },
-      "src/agent_practice_docs/semantic/control.py::ensure_daemon": {
+      "src/agent_practice_docs/semantic/daemon_client/control.py::ensure_daemon": {
         "value": 1
       },
-      "src/agent_practice_docs/semantic/control.py::ensure_ready": {
+      "src/agent_practice_docs/semantic/daemon_client/control.py::ensure_ready": {
         "value": 1
       },
-      "src/agent_practice_docs/semantic/control.py::kill_daemon": {
+      "src/agent_practice_docs/semantic/daemon_client/control.py::kill_daemon": {
         "value": 3
       },
-      "src/agent_practice_docs/semantic/control.py::probe_embedding": {
+      "src/agent_practice_docs/semantic/daemon_client/control.py::probe_embedding": {
         "value": 1
       },
-      "src/agent_practice_docs/semantic/control.py::reap_recorded_daemon_if_any": {
+      "src/agent_practice_docs/semantic/daemon_client/control.py::reap_recorded_daemon_if_any": {
         "value": 1
       },
-      "src/agent_practice_docs/semantic/control.py::stop_daemon": {
+      "src/agent_practice_docs/semantic/daemon_client/control.py::stop_daemon": {
         "value": 3
       },
-      "src/agent_practice_docs/semantic/daemon.py::_build_status_snapshot": {
-        "value": 1
-      },
-      "src/agent_practice_docs/semantic/daemon.py::_maybe_unload_idle_model": {
-        "value": 1
-      },
-      "src/agent_practice_docs/semantic/daemon.py::_persist_status_file": {
-        "value": 1
-      },
-      "src/agent_practice_docs/semantic/daemon.py::_run_loader": {
-        "value": 1
-      },
-      "src/agent_practice_docs/semantic/daemon.py::_run_reaper": {
-        "value": 1
-      },
-      "src/agent_practice_docs/semantic/daemon.py::_serve_connection": {
+      "src/agent_practice_docs/semantic/embedding/embed.py::_load": {
         "value": 2
       },
-      "src/agent_practice_docs/semantic/embed.py::_ensure_daemon_available": {
+      "src/agent_practice_docs/semantic/embedding/embed.py::embed_documents": {
+        "value": 1
+      },
+      "src/agent_practice_docs/semantic/embedding/embed.py::embed_query": {
+        "value": 1
+      },
+      "src/agent_practice_docs/semantic/embedding/embed.py::unload": {
+        "value": 1
+      },
+      "src/agent_practice_docs/semantic/embedding/server.py::_build_status_snapshot": {
+        "value": 1
+      },
+      "src/agent_practice_docs/semantic/embedding/server.py::_maybe_unload_idle_model": {
+        "value": 1
+      },
+      "src/agent_practice_docs/semantic/embedding/server.py::_persist_status_file": {
+        "value": 1
+      },
+      "src/agent_practice_docs/semantic/embedding/server.py::_run_loader": {
+        "value": 1
+      },
+      "src/agent_practice_docs/semantic/embedding/server.py::_run_reaper": {
+        "value": 1
+      },
+      "src/agent_practice_docs/semantic/embedding/server.py::_serve_connection": {
         "value": 2
       },
-      "src/agent_practice_docs/semantic/embed.py::_load": {
-        "value": 2
-      },
-      "src/agent_practice_docs/semantic/embed.py::embed_documents": {
+      "src/agent_practice_docs/workflows/maintenance/cleanup.py::_rollback": {
         "value": 1
       },
-      "src/agent_practice_docs/semantic/embed.py::embed_query": {
-        "value": 1
-      },
-      "src/agent_practice_docs/semantic/embed.py::unload": {
-        "value": 1
-      },
-      "src/agent_practice_docs/workflows/cleanup.py::_rollback": {
-        "value": 1
-      },
-      "src/agent_practice_docs/workflows/cleanup.py::apply_cleanup_plan": {
+      "src/agent_practice_docs/workflows/maintenance/cleanup.py::apply_cleanup_plan": {
         "value": 1
       },
       "src/agent_practice_docs/workflows/promotion/service.py::memory_service": {
@@ -2646,22 +2176,22 @@
       "scripts/benchmarks/baseline_rerank.py::execute_baseline_rerank": {
         "value": 1
       },
+      "scripts/benchmarks/frozen_baseline.py::replay_baseline_hybrid": {
+        "value": 1
+      },
       "scripts/benchmarks/model_trials.py::execute_trial": {
-        "value": 1
-      },
-      "scripts/benchmarks/model_trials.py::load_or_encode_cached": {
-        "value": 1
-      },
-      "scripts/benchmarks/model_trials.py::redirect_request": {
-        "value": 1
-      },
-      "scripts/benchmarks/model_trials.py::replay_baseline_hybrid": {
         "value": 1
       },
       "scripts/benchmarks/model_trials.py::run_candidate_trial": {
         "value": 1
       },
       "scripts/benchmarks/original_rerank.py::run_original_rerank": {
+        "value": 1
+      },
+      "scripts/benchmarks/trial_endpoints.py::load_or_encode_cached": {
+        "value": 1
+      },
+      "scripts/benchmarks/trial_endpoints.py::redirect_request": {
         "value": 1
       },
       "scripts/build_plugin.py::_mcp_config": {
@@ -2742,10 +2272,10 @@
       "src/agent_practice_docs/interfaces/mcp/state.py::get_doc": {
         "value": 1
       },
-      "src/agent_practice_docs/memory/store.py::_apply_source": {
+      "src/agent_practice_docs/memory/search/store.py::_apply_source": {
         "value": 1
       },
-      "src/agent_practice_docs/memory/wakeup.py::build_wakeup_packet": {
+      "src/agent_practice_docs/memory/search/wakeup.py::build_wakeup_packet": {
         "value": 1
       },
       "src/agent_practice_docs/retrieval/search.py::build_doc_payload": {
@@ -2757,37 +2287,37 @@
       "src/agent_practice_docs/retrieval/search.py::search_docs_with_report": {
         "value": 1
       },
-      "src/agent_practice_docs/workflows/abandonment.py::compute_abandonment": {
+      "src/agent_practice_docs/workflows/documents/refactor_refs.py::_occurrence_from_code_target": {
         "value": 1
       },
-      "src/agent_practice_docs/workflows/cleanup.py::apply_cleanup_plan": {
+      "src/agent_practice_docs/workflows/documents/refactor_refs.py::_occurrence_from_markdown_target": {
         "value": 1
       },
-      "src/agent_practice_docs/workflows/index_health.py::_safe_discover_docs": {
+      "src/agent_practice_docs/workflows/maintenance/abandonment.py::compute_abandonment": {
         "value": 1
       },
-      "src/agent_practice_docs/workflows/plan_identity.py::compute_plan_id": {
+      "src/agent_practice_docs/workflows/maintenance/cleanup.py::apply_cleanup_plan": {
+        "value": 1
+      },
+      "src/agent_practice_docs/workflows/maintenance/index_health.py::_safe_discover_docs": {
+        "value": 1
+      },
+      "src/agent_practice_docs/workflows/maintenance/plan_identity.py::compute_plan_id": {
         "value": 1
       },
       "src/agent_practice_docs/workflows/promotion/service.py::memory_service": {
         "value": 1
       },
-      "src/agent_practice_docs/workflows/refactor_refs.py::_occurrence_from_code_target": {
+      "src/agent_practice_docs/writing/check/inbound.py::_collect": {
         "value": 1
       },
-      "src/agent_practice_docs/workflows/refactor_refs.py::_occurrence_from_markdown_target": {
+      "src/agent_practice_docs/writing/check/inbound.py::linked_headings": {
         "value": 1
       },
-      "src/agent_practice_docs/writing/inbound.py::_collect": {
+      "src/agent_practice_docs/writing/scan/rules.py::_finding": {
         "value": 1
       },
-      "src/agent_practice_docs/writing/inbound.py::linked_headings": {
-        "value": 1
-      },
-      "src/agent_practice_docs/writing/rules.py::_finding": {
-        "value": 1
-      },
-      "src/agent_practice_docs/writing/scope.py::_cell_block": {
+      "src/agent_practice_docs/writing/scan/scope.py::_cell_block": {
         "value": 1
       }
     },
@@ -2804,13 +2334,13 @@
       "src/agent_practice_docs/core/type_defs.py::_is_json_value": {
         "value": 1
       },
-      "src/agent_practice_docs/index/hybrid.py::_search_locked": {
-        "value": 1
-      },
       "src/agent_practice_docs/index/indexer.py::_resolve_doc_link": {
         "value": 1
       },
-      "src/agent_practice_docs/memory/retrieval.py::search": {
+      "src/agent_practice_docs/index/store/hybrid.py::_search_locked": {
+        "value": 1
+      },
+      "src/agent_practice_docs/memory/search/retrieval.py::search": {
         "value": 1
       },
       "src/agent_practice_docs/memory/sources.py::_check_source_path": {
@@ -2822,43 +2352,34 @@
       "src/agent_practice_docs/memory/sources.py::_split_frontmatter": {
         "value": 1
       },
-      "src/agent_practice_docs/semantic/client.py::request_document_embeddings": {
+      "src/agent_practice_docs/semantic/daemon_client/client.py::request_document_embeddings": {
         "value": 1
       },
-      "src/agent_practice_docs/semantic/control.py::kill_daemon": {
+      "src/agent_practice_docs/semantic/daemon_client/control.py::kill_daemon": {
         "value": 1
       },
-      "src/agent_practice_docs/semantic/control.py::loader_status": {
+      "src/agent_practice_docs/semantic/daemon_client/control.py::loader_status": {
         "value": 1
       },
-      "src/agent_practice_docs/semantic/control.py::stop_daemon": {
+      "src/agent_practice_docs/semantic/daemon_client/control.py::stop_daemon": {
         "value": 1
       },
-      "src/agent_practice_docs/semantic/daemon.py::_handle_request": {
+      "src/agent_practice_docs/semantic/embedding/embed.py::_semantic_mode": {
         "value": 1
       },
-      "src/agent_practice_docs/semantic/daemon.py::_maybe_unload_idle_model": {
+      "src/agent_practice_docs/semantic/embedding/server.py::_handle_request": {
         "value": 1
       },
-      "src/agent_practice_docs/semantic/embed.py::_ensure_daemon_available": {
-        "value": 1
-      },
-      "src/agent_practice_docs/semantic/embed.py::_preferred_model_cache": {
-        "value": 1
-      },
-      "src/agent_practice_docs/semantic/embed.py::_semantic_mode": {
-        "value": 1
-      },
-      "src/agent_practice_docs/workflows/promotion/service.py::_parse_operation": {
+      "src/agent_practice_docs/semantic/embedding/server.py::_maybe_unload_idle_model": {
         "value": 1
       },
       "src/agent_practice_docs/workflows/promotion/service.py::memory_service": {
         "value": 1
       },
-      "src/agent_practice_docs/writing/links.py::_accepts": {
+      "src/agent_practice_docs/writing/edit/links.py::_accepts": {
         "value": 1
       },
-      "src/agent_practice_docs/writing/rules.py::_reference_needs_context": {
+      "src/agent_practice_docs/writing/scan/rules.py::_reference_needs_context": {
         "value": 1
       }
     },
