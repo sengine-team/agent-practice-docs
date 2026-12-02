@@ -249,7 +249,7 @@ shell privilege, whereas the MCP surface is the one a less-trusted agent drives.
   input"; the MCP tools ARE the untrusted-agent surface, so the guard belongs there.
 - **Evidence:** `src/agentic_docs/path_safety.py` (`validate_repo_relative_base`, shared
   `_check_absolute_and_traversal`); `src/agentic_docs/server.py` (handoff tool guards);
-  `tests/core/test_path_safety.py` (5 base-validator tests) + `tests/interfaces/test_server.py`
+  `tests/core/test_path_safety.py` (5 base-validator tests) + `tests/interfaces/mcp/test_handoff_tools.py`
   (17 guard tests, 4 existing handoff tests repointed to repo-relative paths); full
   suite 756 passed / 2 skipped, ruff + basedpyright clean, 2026-06-30.
 - **Remaining work:** none.
@@ -479,7 +479,7 @@ shell privilege, whereas the MCP surface is the one a less-trusted agent drives.
   `src/agentic_docs/cli.py`, `src/agentic_docs/server.py`,
   `docs/architecture/discovery-indexing.md`,
   `docs/architecture/mcp-cli-parity.md`, `tests/index/test_md_state.py`,
-  `tests/core/test_discover.py`, `tests/interfaces/test_cli.py`, `tests/interfaces/test_server.py`.
+  `tests/core/test_discover.py`, `tests/interfaces/cli/`, `tests/interfaces/mcp/`.
 - **Remaining work:** None.
 
 ## 2026-07-03 Doc Retirement
@@ -514,8 +514,8 @@ Remaining work: none.
   semantically now. Mixing those questions made an unloaded or disconnected
   daemon look like semantic search was disabled.
 - **Evidence:** `src/agentic_docs/embed.py`, `src/agentic_docs/cli.py`,
-  `src/agentic_docs/server.py`, `tests/semantic/test_embed.py`, `tests/interfaces/test_cli.py`,
-  `tests/interfaces/test_server.py`, and `docs/architecture/retrieval-semantic.md`; focused
+  `src/agentic_docs/server.py`, `tests/semantic/test_embed.py`, `tests/interfaces/cli/`,
+  `tests/interfaces/mcp/`, and `docs/architecture/retrieval-semantic.md`; focused
   tests and live CLI/MCP mappings verified 2026-08-09.
 - **Remaining work:** Integrate `feat/configured-semantic-status`, release the
   package/plugin, and reinstall clients before deployed status surfaces change.

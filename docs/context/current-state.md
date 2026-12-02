@@ -401,7 +401,7 @@ The current source gate is 1,399 passed and three opt-in semantic tests skipped 
 ### Earlier risk notes
 
 - Test suite lives under `tests/` (e.g. `test_hybrid.py`, `test_embed_daemon.py`,
-  `test_doc_retire.py`, `test_search.py`, `test_cli.py`, `test_server.py`,
+  `test_doc_retire.py`, `test_search.py`, `interfaces/cli/`, `interfaces/mcp/`,
   `test_scaffold_doc.py`). **813 passed / 2 skipped** before the v0.5.8 release
   tag; 2 skips are semantic-env-gated. The Markdown preflight branch added
   `tests/index/test_md_state.py` plus CLI/server/discovery/index-health coverage and

@@ -150,9 +150,11 @@ measured improvement in agent success rate.
 - Code: `src/agent_practice_docs/interfaces/mcp/`, `interfaces/cli/`, `workflows/documents/handoff.py`, `core/path_safety.py`,
   `core/issues.py`, `index/md_state.py`, `workflows/retire/` (`retirement_request_from_json`,
   `retirement_requests_from_json`, `RetirementRequestError`).
-- Tests: `tests/interfaces/test_server.py` (handoff CLI + MCP tools; `CANONICAL_MCP_TOOLS`;
-  `test_agent_practice_docs_doc_retirer_plan_and_apply_express_full_candidate_via_mcp`),
-  `test_cli.py` (`test_doc_retire_candidates_file_*`), `test_doc_retire.py`
+- Tests: `tests/interfaces/mcp/test_handoff_tools.py` (handoff CLI + MCP tools),
+  `tests/interfaces/mcp/test_server_startup.py` (`CANONICAL_MCP_TOOLS`),
+  `tests/interfaces/mcp/test_maintenance_tools.py`
+  (`test_agent_practice_docs_doc_retirer_plan_and_apply_express_full_candidate_via_mcp`),
+  `tests/interfaces/cli/test_cleanup_and_retire.py` (`test_doc_retire_candidates_file_*`), `test_doc_retire.py`
   (`test_retirement_request*`), `test_md_state.py`, `test_handoff.py`,
   `test_path_safety.py`.
 - Verified: 2026-08-27 via the doc-retirer CLI/MCP candidate-shape tests plus

@@ -50,7 +50,7 @@ latency or vector completeness.
 Reproduce the scoped source check with:
 
 ```sh
-uv run pytest -q tests/retrieval/test_search.py tests/core/test_parse.py tests/interfaces/test_server.py tests/interfaces/test_cli.py tests/core/test_model.py tests/index/test_indexer.py tests/index/test_conflicts.py -k 'compact or agent_index or headings or body_mode or get_doc_section or get_doc_range or show_section or show_range or audience or views_share or envelope or snippet_row'
+uv run pytest -q tests/retrieval/test_search.py tests/core/test_parse.py tests/interfaces/mcp/ tests/interfaces/cli/ tests/core/test_model.py tests/index/test_indexer.py tests/index/test_conflicts.py -k 'compact or agent_index or headings or body_mode or get_doc_section or get_doc_range or show_section or show_range or audience or views_share or envelope or snippet_row'
 ```
 
 ## Evidence
@@ -59,8 +59,8 @@ uv run pytest -q tests/retrieval/test_search.py tests/core/test_parse.py tests/i
   substrate + on-demand Agent Index parse), `interfaces/mcp/`, `interfaces/cli/` (MCP/CLI parity
   on the read surface); `core/model.py`/`index/indexer.py`/`index/conflicts.py` (`Audience`
   node field, promotion, advisory conflict membership).
-- Tests: `tests/retrieval/test_search.py`, `test_parse.py`, `test_server.py`,
-  `test_cli.py`; `test_model.py`, `test_indexer.py`, `test_conflicts.py`
+- Tests: `tests/retrieval/test_search.py`, `test_parse.py`, `tests/interfaces/mcp/`,
+  `tests/interfaces/cli/`; `test_model.py`, `test_indexer.py`, `test_conflicts.py`
   (`Audience` field).
 - Verified: 2026-07-01 via `agent-practice-docs check --strict` (clean) and the full test
   suite (846 passed) on this repo.

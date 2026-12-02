@@ -66,18 +66,19 @@ Pruning with `keep <= 0` deletes nothing.
 Reproduce the scoped source check with:
 
 ```sh
-uv run pytest -q tests/workflows/test_handoff.py tests/core/test_discover.py tests/interfaces/test_server.py -k 'handoff or hard_exclude'
+uv run pytest -q tests/workflows/test_handoff.py tests/core/test_discover.py tests/interfaces/mcp/test_handoff_tools.py -k 'handoff or hard_exclude'
 ```
 
 ## Evidence
 
 - Code: `src/agent_practice_docs/workflows/documents/handoff.py`, `core/discover.py` (`HARD_EXCLUDE_GLOBS`);
   `skills/create-handoff`, `skills/pickup-handoff`.
-- Tests: `tests/workflows/test_handoff.py`, `test_server.py` (handoff CLI + MCP tools),
+- Tests: `tests/workflows/test_handoff.py`, `tests/interfaces/mcp/test_handoff_tools.py`
+  (handoff CLI + MCP tools),
   `test_discover.py` (hard-exclude built-in).
 - Verified: 2026-08-28 for the timing section — `handoff_reason` and `host` ship
   while `context_state` does not, and `src/agent_practice_docs/workflows/documents/handoff.py` imports neither
   git nor `subprocess`, which is why no `should-create` helper exists.
   2026-07-03 for the rest; scoped handoff selection/listing, actionable drift
   wording, and post-`/clear` pickup prompts are covered by `tests/workflows/test_handoff.py`
-  and `tests/interfaces/test_server.py`.
+  and `tests/interfaces/mcp/test_handoff_tools.py`.
