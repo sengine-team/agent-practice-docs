@@ -18,6 +18,11 @@
       }
     },
     "arch-dead-shim": {
+      "src/agent_practice_docs/cli.py::<module>": {
+        "accepted": "2026-12-02",
+        "reason": "console-script shim for stale 0.14.1 installs; nothing imports it by design; remove in 0.16",
+        "value": 1
+      },
       "src/agent_practice_docs/semantic/control.py::<module>": {
         "accepted": "2026-12-01",
         "reason": "kept on purpose: installed hosts and the owner container import semantic.control.ensure_daemon from outside this repo",
@@ -698,6 +703,11 @@
         "reason": "package split made interfaces-mcp import writing/check/report.py, which its may_import charter allows",
         "value": 1
       },
+      "legacy-cli -> interfaces-cli : src/agent_practice_docs/interfaces/cli/__init__.py": {
+        "accepted": "2026-12-02",
+        "reason": "cli.py re-exports app so 0.14.1 console scripts keep working for one release",
+        "value": 1
+      },
       "memory -> core : src/agent_practice_docs/core/type_defs.py": {
         "accepted": "2026-12-01",
         "reason": "package split made memory import core/type_defs.py, which its may_import charter allows",
@@ -913,9 +923,19 @@
         "reason": "package split made semantic import core/search_budget.py, which its may_import charter allows",
         "value": 1
       },
+      "semantic -> core : src/agent_practice_docs/core/version.py": {
+        "accepted": "2026-12-02",
+        "reason": "daemon metadata and clients record and compare the package version from core.version",
+        "value": 1
+      },
       "semantic-daemon-client -> core : src/agent_practice_docs/core/search_budget.py": {
         "accepted": "2026-12-01",
         "reason": "package split made semantic-daemon-client import core/search_budget.py, which its may_import charter allows",
+        "value": 1
+      },
+      "semantic-daemon-client -> core : src/agent_practice_docs/core/version.py": {
+        "accepted": "2026-12-02",
+        "reason": "the daemon client compares a running daemon's recorded release with core.version",
         "value": 1
       },
       "semantic-daemon-client -> semantic : src/agent_practice_docs/semantic/daemon_files.py": {
@@ -936,6 +956,11 @@
       "semantic-embedding -> core : src/agent_practice_docs/core/search_budget.py": {
         "accepted": "2026-12-01",
         "reason": "package split made semantic-embedding import core/search_budget.py, which its may_import charter allows",
+        "value": 1
+      },
+      "semantic-embedding -> core : src/agent_practice_docs/core/version.py": {
+        "accepted": "2026-12-02",
+        "reason": "the embedding server writes core.version into the daemon metadata and status",
         "value": 1
       },
       "semantic-embedding -> semantic : src/agent_practice_docs/semantic/daemon_files.py": {

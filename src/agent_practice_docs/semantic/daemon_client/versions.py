@@ -65,8 +65,10 @@ def warn_if_daemon_differs(target: Path) -> None:
     """Log :func:`version_warning` once per socket and version for the daemon on *target*.
 
     A client whose daemon is owned elsewhere logs at info, not warning: it cannot act on the
-    advice, and a warning would print to stderr on every CLI call. Reads only the metadata file. A missing or unreadable file proves nothing about the daemon's
-    release, so it is skipped without a warning.
+    advice, and a warning would print to stderr on every CLI call.
+
+    Reads only the metadata file. A missing or unreadable file proves nothing about the
+    daemon's release, so it is skipped without a warning.
     """
     try:
         metadata = daemon_files.read_metadata(target)

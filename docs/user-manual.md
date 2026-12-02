@@ -922,7 +922,7 @@ Upgrade in this order:
 #### Stop the daemon before every reinstall
 
 Stop the daemon before every reinstall, not only for this upgrade. One daemon serves every
-install on the machine, and under a settings file it never idles out. A reinstall that keeps the
+install on the machine, and a 0.15.x daemon under a settings file never idles out. A reinstall that keeps the
 same daemon protocol would leave it running the previous release's code while the install
 replaces the files under it.
 
