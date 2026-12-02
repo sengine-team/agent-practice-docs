@@ -1585,16 +1585,52 @@
       "semantic::clusters": {
         "value": 1
       },
-      "tests-benchmarks::clusters": {
+      "tests-core::clusters": {
         "value": 0
       },
-      "tests-core::clusters": {
+      "tests-index-indexer::clusters": {
+        "value": 0
+      },
+      "tests-index-store-hybrid::clusters": {
+        "value": 0
+      },
+      "tests-index-store::clusters": {
         "value": 0
       },
       "tests-index::clusters": {
         "value": 0
       },
+      "tests-installer::clusters": {
+        "value": 0
+      },
+      "tests-interfaces-cli-semantic::clusters": {
+        "value": 0
+      },
+      "tests-interfaces-cli-writing::clusters": {
+        "value": 0
+      },
+      "tests-interfaces-cli::clusters": {
+        "value": 0
+      },
+      "tests-interfaces-mcp-maintenance::clusters": {
+        "value": 0
+      },
+      "tests-interfaces-mcp-read::clusters": {
+        "value": 0
+      },
+      "tests-interfaces-mcp-writing::clusters": {
+        "value": 0
+      },
+      "tests-interfaces-mcp::clusters": {
+        "value": 0
+      },
       "tests-interfaces::clusters": {
+        "value": 0
+      },
+      "tests-marketplace::clusters": {
+        "value": 0
+      },
+      "tests-memory-search::clusters": {
         "value": 0
       },
       "tests-memory::clusters": {
@@ -1603,13 +1639,73 @@
       "tests-project::clusters": {
         "value": 0
       },
+      "tests-retrieval-model-trials::clusters": {
+        "value": 0
+      },
+      "tests-retrieval-rerank-trials::clusters": {
+        "value": 0
+      },
+      "tests-retrieval-trials::clusters": {
+        "value": 0
+      },
       "tests-retrieval::clusters": {
+        "value": 0
+      },
+      "tests-runtime-trials::clusters": {
+        "value": 0
+      },
+      "tests-scripts-plugins::clusters": {
+        "value": 0
+      },
+      "tests-scripts::clusters": {
+        "value": 0
+      },
+      "tests-semantic-daemon-client-control::clusters": {
+        "value": 0
+      },
+      "tests-semantic-daemon-client::clusters": {
+        "value": 0
+      },
+      "tests-semantic-embedding-server::clusters": {
+        "value": 0
+      },
+      "tests-semantic-embedding::clusters": {
         "value": 0
       },
       "tests-semantic::clusters": {
         "value": 0
       },
+      "tests-workflows-checks::clusters": {
+        "value": 0
+      },
+      "tests-workflows-maintenance::clusters": {
+        "value": 0
+      },
+      "tests-workflows-promotion::clusters": {
+        "value": 0
+      },
+      "tests-workflows-retire-apply::clusters": {
+        "value": 0
+      },
+      "tests-workflows-retire::clusters": {
+        "value": 0
+      },
       "tests-workflows::clusters": {
+        "value": 0
+      },
+      "tests-writing-check::clusters": {
+        "value": 0
+      },
+      "tests-writing-edit::clusters": {
+        "value": 0
+      },
+      "tests-writing-fallback-scan::clusters": {
+        "value": 0
+      },
+      "tests-writing-fallback::clusters": {
+        "value": 0
+      },
+      "tests-writing-scan::clusters": {
         "value": 0
       },
       "tests-writing::clusters": {
@@ -1914,10 +2010,10 @@
       "src/agent_practice_docs/writing/standard.py::compute_frozen_regions": {
         "value": 1
       },
-      "tests/index/test_incremental_equivalence.py::<module>": {
+      "tests/index/indexer/test_incremental_equivalence.py::<module>": {
         "value": 1
       },
-      "tests/workflows/test_checks.py::<module>": {
+      "tests/workflows/documents/checks/test_checks.py::<module>": {
         "value": 1
       }
     },
@@ -2170,7 +2266,7 @@
       "tests/core/test_search_budget.py::<module>": {
         "value": 1
       },
-      "tests/index/test_backend.py::<module>": {
+      "tests/index/store/test_backend.py::<module>": {
         "value": 2
       },
       "tests/retrieval/test_eval.py::<module>": {
