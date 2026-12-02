@@ -40,7 +40,7 @@ Level: I1
 - **Context:** 3 plans were `legacy_unverified` (no metadata) and several shipped docs still read `active`.
 - **Decision:** Declare `implemented` on 6 plans + 2 specs, `partial` on the repo-wide-discovery spec; leave `0001-self` active, process docs active, and CT's token-efficient draft `draft`.
 - **Rationale:** Status should reflect shipped reality, not path inference; `implemented`/`partial` remove shipped docs from "current truth" while keeping them as record.
-- **Evidence:** `src/agentic_docs/hybrid.py` + `tests/index/test_hybrid_*.py`; `src/agentic_docs/embed_daemon.py` + `tests/semantic/test_embed_daemon_*.py`; `src/agentic_docs/index_health.py`, `src/agentic_docs/cleanup.py`, `src/agentic_docs/doc_retire.py` + tests; non-md referral deferred per `docs/specs/2026-06-24-repo-wide-doc-discovery-design.md` Adversarial Review.
+- **Evidence:** `src/agentic_docs/hybrid.py` + `tests/index/store/hybrid/test_hybrid_*.py`; `src/agentic_docs/embed_daemon.py` + `tests/semantic/**/test_embed_daemon_*.py`; `src/agentic_docs/index_health.py`, `src/agentic_docs/cleanup.py`, `src/agentic_docs/doc_retire.py` + tests; non-md referral deferred per `docs/specs/2026-06-24-repo-wide-doc-discovery-design.md` Adversarial Review.
 - **Remaining work:** None for status; retirement tracked below.
 
 ### 2026-06-25 — Defer, then execute, retirement of the two implemented specs
@@ -249,7 +249,7 @@ shell privilege, whereas the MCP surface is the one a less-trusted agent drives.
   input"; the MCP tools ARE the untrusted-agent surface, so the guard belongs there.
 - **Evidence:** `src/agentic_docs/path_safety.py` (`validate_repo_relative_base`, shared
   `_check_absolute_and_traversal`); `src/agentic_docs/server.py` (handoff tool guards);
-  `tests/core/test_path_safety.py` (5 base-validator tests) + `tests/interfaces/mcp/test_handoff_tools.py`
+  `tests/core/test_path_safety.py` (5 base-validator tests) + `tests/interfaces/mcp/maintenance/test_handoff_tools.py`
   (17 guard tests, 4 existing handoff tests repointed to repo-relative paths); full
   suite 756 passed / 2 skipped, ruff + basedpyright clean, 2026-06-30.
 - **Remaining work:** none.
@@ -383,7 +383,7 @@ shell privilege, whereas the MCP surface is the one a less-trusted agent drives.
 - Retired: `docs/plans/2026-07-01-p4-conformance-migration-profile.md`
 - Action: `retire_with_decision`
 - Replacement: `docs/architecture/lifecycle-engines.md`
-- Decision: P4 conformance-migration profile shipped 2026-07-01; durable behavior promoted to docs/architecture/lifecycle-engines.md § Engines (Conformance-migration profile bullet) and locked by tests in tests/workflows/test_workflow_checks.py and tests/project/test_skills_present.py. Plan had no unique durable content beyond the promotion.
+- Decision: P4 conformance-migration profile shipped 2026-07-01; durable behavior promoted to docs/architecture/lifecycle-engines.md § Engines (Conformance-migration profile bullet) and locked by tests in tests/workflows/documents/checks/test_workflow_checks.py and tests/project/test_skills_present.py. Plan had no unique durable content beyond the promotion.
 - Residual intent: Run the conformance-migration batches over this repo's 26 advisory missing_section findings (owner-gated per batch); decide build-vs-defer for the provisional Audience field (D7).
 - Retained evidence: `docs/plans/skills/doc-migrator/SKILL.md`, `docs/plans/src/agentic_docs/checks.py`, `docs/architecture/lifecycle-engines.md`
 
@@ -514,7 +514,7 @@ Remaining work: none.
   semantically now. Mixing those questions made an unloaded or disconnected
   daemon look like semantic search was disabled.
 - **Evidence:** `src/agentic_docs/embed.py`, `src/agentic_docs/cli.py`,
-  `src/agentic_docs/server.py`, `tests/semantic/test_embed_mode_selection.py`, `tests/interfaces/cli/`,
+  `src/agentic_docs/server.py`, `tests/semantic/embedding/test_embed_mode_selection.py`, `tests/interfaces/cli/`,
   `tests/interfaces/mcp/`, and `docs/architecture/retrieval-semantic.md`; focused
   tests and live CLI/MCP mappings verified 2026-08-09.
 - **Remaining work:** Integrate `feat/configured-semantic-status`, release the
@@ -568,7 +568,7 @@ Remaining work: none.
   disappears as a consequence rather than through a new blocker.
 - **Evidence:** commit `b87b5b9`;
   `docs/issues/2026-07-01-doc-retirer-apply-defects.md`;
-  `tests/workflows/test_doc_retire_apply_defects.py::test_delete_after_retirement_never_rewrites_archived_history`.
+  `tests/workflows/retire/apply/test_doc_retire_apply_defects.py::test_delete_after_retirement_never_rewrites_archived_history`.
 
 ### 2026-08-26 A connect-only client reports what it can attest to, and nothing else
 
@@ -756,7 +756,7 @@ Remaining work: none.
 - Action: `retire_with_decision`
 - Replacement: `docs/architecture/lifecycle-engines.md`
 - Decision: P4 shipped 2026-07-01. The conformance-migration profile lives in skills/doc-migrator/SKILL.md and its durable behaviour is in lifecycle-engines.md. The migration ran the same day, closing all 26 advisory missing_section findings.
-- Retained evidence: `skills/doc-migrator/SKILL.md`, `tests/workflows/test_workflow_checks.py`, `tests/project/test_skills_present.py`, `docs/architecture/lifecycle-engines.md`
+- Retained evidence: `skills/doc-migrator/SKILL.md`, `tests/workflows/documents/checks/test_workflow_checks.py`, `tests/project/test_skills_present.py`, `docs/architecture/lifecycle-engines.md`
 
 
 ## 2026-08-27 Doc Retirement

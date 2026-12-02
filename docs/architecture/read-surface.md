@@ -50,7 +50,7 @@ latency or vector completeness.
 Reproduce the scoped source check with:
 
 ```sh
-uv run pytest -q tests/retrieval/test_search.py tests/core/test_parse.py tests/interfaces/mcp/ tests/interfaces/cli/ tests/core/test_model.py tests/index/test_indexer_*.py tests/index/test_conflicts.py -k 'compact or agent_index or headings or body_mode or get_doc_section or get_doc_range or show_section or show_range or audience or views_share or envelope or snippet_row'
+uv run pytest -q tests/retrieval/test_search.py tests/core/test_parse.py tests/interfaces/mcp/ tests/interfaces/cli/ tests/core/test_model.py tests/index/indexer/test_indexer_*.py tests/index/test_conflicts.py -k 'compact or agent_index or headings or body_mode or get_doc_section or get_doc_range or show_section or show_range or audience or views_share or envelope or snippet_row'
 ```
 
 ## Evidence

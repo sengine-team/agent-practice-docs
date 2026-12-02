@@ -4,8 +4,8 @@ dup_min_lines = 8
 source = ["**/*.py", "**/*.sh"]
 tests = ["tests/**", "**/tests/**", "**/test_*.py", "**/*_test.py", "**/*.test.*", "**/*.spec.*"]
 # Copies of package modules that scripts/sync_writing_fallback.py writes for the standalone
-# writing-docs plugin. tests/writing/test_writing_fallback_sync.py fails when a copy differs from its
-# source or when this list stops naming exactly those copies.
+# writing-docs plugin. tests/writing/fallback/test_writing_fallback_sync.py fails when a copy
+# differs from its source or when this list stops naming exactly those copies.
 generated = [
   "marketplace/plugins/writing-docs/skills/write-readably/scripts/prose_contract.py",
   "marketplace/plugins/writing-docs/skills/write-readably/scripts/prose_definitions.py",
@@ -27,7 +27,8 @@ max_unpushed_commits = 30
 
 # The writing-docs plugin runs its scripts by path, without a package, so it works when
 # installed alone. They import each other as top-level modules; sprawl reads no import
-# graph for them, and tests/writing/test_writing_fallback_sync.py checks the generated copies.
+# graph for them, and tests/writing/fallback/test_writing_fallback_sync.py checks the generated
+# copies.
 [graph]
 loose = ["marketplace/plugins/writing-docs/skills/write-readably/scripts/*.py"]
 
@@ -35,25 +36,81 @@ loose = ["marketplace/plugins/writing-docs/skills/write-readably/scripts/*.py"]
 name = "tests-core"
 paths = ["tests/core/**"]
 tests = ["tests/core/**"]
-owns = "Tests of the core package: config, parsing, paths, references and budgets."
+owns = "Tests of the core package: config, discovery, parsing, paths, references and budgets."
 budget_lines = 1707
-reason = "Owner raised the tests budget 2026-12-02 and asked for tests split by package layer: measured 1484 lines plus 15%."
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 1484 lines plus 15%."
+
+[[module]]
+name = "tests-semantic-daemon-client-control"
+paths = ["tests/semantic/daemon_client/control/**"]
+tests = ["tests/semantic/daemon_client/control/**"]
+owns = "Tests of daemon control from a client: who may start, stop and kill the daemon, the reaper, and the status and loader reports."
+budget_lines = 1589
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 1381 lines plus 15%."
+
+[[module]]
+name = "tests-semantic-daemon-client"
+paths = ["tests/semantic/daemon_client/*.py"]
+tests = ["tests/semantic/daemon_client/*.py"]
+owns = "Tests of the daemon client's requests: framing, document batches, deadlines, busy retries and connect-only readiness."
+budget_lines = 1187
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 1032 lines plus 15%."
+
+[[module]]
+name = "tests-semantic-embedding-server"
+paths = ["tests/semantic/embedding/server/**"]
+tests = ["tests/semantic/embedding/server/**"]
+owns = "Tests of the daemon server: its loader states, status file and serve loop, and one shared model across containers and processes."
+budget_lines = 1762
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 1532 lines plus 15%."
+
+[[module]]
+name = "tests-semantic-embedding"
+paths = ["tests/semantic/embedding/*.py"]
+tests = ["tests/semantic/embedding/*.py"]
+owns = "Tests of producing embeddings: mode selection, device policy, model loading, machine settings and availability through the daemon."
+budget_lines = 1675
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 1456 lines plus 15%."
 
 [[module]]
 name = "tests-semantic"
-paths = ["tests/semantic/**"]
-tests = ["tests/semantic/**"]
-owns = "Tests of the semantic package: settings, the embedding daemon and its client."
-budget_lines = 7424
-reason = "Owner raised the tests budget 2026-12-02 and asked for tests split by package layer: measured 6455 lines plus 15%."
+paths = ["tests/semantic/*.py"]
+tests = ["tests/semantic/*.py"]
+owns = "Tests of the semantic base: settings, the daemon's socket and metadata files, machine-wide daemon settings and the module split, plus the shared semantic fixtures."
+budget_lines = 1213
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 1054 lines plus 15%."
+
+[[module]]
+name = "tests-index-indexer"
+paths = ["tests/index/indexer/**"]
+tests = ["tests/index/indexer/**"]
+owns = "Tests of building the index: metadata, links, references, backend selection and incremental equivalence."
+budget_lines = 1815
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 1578 lines plus 15%."
+
+[[module]]
+name = "tests-index-store-hybrid"
+paths = ["tests/index/store/hybrid/**"]
+tests = ["tests/index/store/hybrid/**"]
+owns = "Tests of hybrid ranking in the store: semantic search, lexical fallback, grouped writes and the build lock."
+budget_lines = 1554
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 1351 lines plus 15%."
+
+[[module]]
+name = "tests-index-store"
+paths = ["tests/index/store/*.py"]
+tests = ["tests/index/store/*.py"]
+owns = "Tests of the index store: the FTS backend, chunks, the database baseline and semantic health."
+budget_lines = 574
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 499 lines plus 15%."
 
 [[module]]
 name = "tests-index"
-paths = ["tests/index/**"]
-tests = ["tests/index/**"]
-owns = "Tests of the index package: indexing, the store, hybrid search and its health checks."
-budget_lines = 4963
-reason = "Owner raised the tests budget 2026-12-02 and asked for tests split by package layer: measured 4315 lines plus 15%."
+paths = ["tests/index/*.py"]
+tests = ["tests/index/*.py"]
+owns = "Tests of the index's flat modules: conflicts, export, graph, inference, Markdown state, operation transactions and the parse cache."
+budget_lines = 1022
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 888 lines plus 15%."
 
 [[module]]
 name = "tests-retrieval"
@@ -61,61 +118,261 @@ paths = ["tests/retrieval/**"]
 tests = ["tests/retrieval/**"]
 owns = "Tests of retrieval: search, doc payloads and the retrieval eval."
 budget_lines = 601
-reason = "Owner raised the tests budget 2026-12-02 and asked for tests split by package layer: measured 522 lines plus 15%."
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 522 lines plus 15%."
 
 [[module]]
-name = "tests-benchmarks"
-paths = ["tests/benchmarks/**"]
-tests = ["tests/benchmarks/**"]
-owns = "Tests of the benchmark and trial scripts under scripts/benchmarks."
-budget_lines = 2614
-reason = "Owner raised the tests budget 2026-12-02 and asked for tests split by package layer: measured 2273 lines plus 15%."
+name = "tests-memory-search"
+paths = ["tests/memory/search/**"]
+tests = ["tests/memory/search/**"]
+owns = "Tests of memory search: syncing sources into the state database, searching them and the wake-up packet."
+budget_lines = 656
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 570 lines plus 15%."
 
 [[module]]
 name = "tests-memory"
-paths = ["tests/memory/**"]
-tests = ["tests/memory/**"]
-owns = "Tests of the memory package: config, identity, sources, retrieval and surfaces."
-budget_lines = 1784
-reason = "Owner raised the tests budget 2026-12-02 and asked for tests split by package layer: measured 1551 lines plus 15%."
+paths = ["tests/memory/*.py"]
+tests = ["tests/memory/*.py"]
+owns = "Tests of the memory base: config, repository identity and sources."
+budget_lines = 571
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 496 lines plus 15%."
+
+[[module]]
+name = "tests-workflows-checks"
+paths = ["tests/workflows/documents/checks/**"]
+tests = ["tests/workflows/documents/checks/**"]
+owns = "Tests of the document checks: issue and workflow rules, agent structure and cross-repository links."
+budget_lines = 1015
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 882 lines plus 15%."
 
 [[module]]
 name = "tests-workflows"
-paths = ["tests/workflows/**"]
-tests = ["tests/workflows/**"]
-owns = "Tests of the workflows package: documents, maintenance, retirement and promotion."
-budget_lines = 7363
-reason = "Owner raised the tests budget 2026-12-02 and asked for tests split by package layer: measured 6402 lines plus 15%."
+paths = ["tests/workflows/*.py", "tests/workflows/documents/*.py"]
+tests = ["tests/workflows/*.py", "tests/workflows/documents/*.py"]
+owns = "Tests of the document workflows: handoffs, migration, reference refactors and scaffolding."
+budget_lines = 1826
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 1587 lines plus 15%."
+
+[[module]]
+name = "tests-workflows-maintenance"
+paths = ["tests/workflows/maintenance/**"]
+tests = ["tests/workflows/maintenance/**"]
+owns = "Tests of document maintenance: cleanup, index health, abandonment and plan identity."
+budget_lines = 1185
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 1030 lines plus 15%."
+
+[[module]]
+name = "tests-workflows-retire-apply"
+paths = ["tests/workflows/retire/apply/**"]
+tests = ["tests/workflows/retire/apply/**"]
+owns = "Tests of applying a retirement: its effects, guards and defects."
+budget_lines = 1041
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 905 lines plus 15%."
+
+[[module]]
+name = "tests-workflows-retire"
+paths = ["tests/workflows/retire/*.py"]
+tests = ["tests/workflows/retire/*.py"]
+owns = "Tests of planning a retirement: requests, eligibility, decisions and plans, plus the shared retirement helpers."
+budget_lines = 1115
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 969 lines plus 15%."
+
+[[module]]
+name = "tests-workflows-promotion"
+paths = ["tests/workflows/promotion/**"]
+tests = ["tests/workflows/promotion/**"]
+owns = "Tests of memory promotion: planning, applying and recovering a promotion into repository documents."
+budget_lines = 1188
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 1033 lines plus 15%."
+
+[[module]]
+name = "tests-writing-scan"
+paths = ["tests/writing/scan/**"]
+tests = ["tests/writing/scan/**"]
+owns = "Tests of the writing scan: rules, scope, definitions, references and Git links in one document."
+budget_lines = 1171
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 1018 lines plus 15%."
+
+[[module]]
+name = "tests-writing-check"
+paths = ["tests/writing/check/**"]
+tests = ["tests/writing/check/**"]
+owns = "Tests of checking a document in its repository: inbound links, backlinks, resolved paths and revision-bound reports."
+budget_lines = 702
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 610 lines plus 15%."
+
+[[module]]
+name = "tests-writing-edit"
+paths = ["tests/writing/edit/**"]
+tests = ["tests/writing/edit/**"]
+owns = "Tests of edit sessions: prepare, verify, links and integrity of the edited copy."
+budget_lines = 1341
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 1166 lines plus 15%."
 
 [[module]]
 name = "tests-writing"
-paths = ["tests/writing/**"]
-tests = ["tests/writing/**"]
-owns = "Tests of the writing engine and the generated writing-docs plugin copies."
-budget_lines = 3775
-reason = "Owner raised the tests budget 2026-12-02 and asked for tests split by package layer: measured 3282 lines plus 15%."
+paths = ["tests/writing/*.py"]
+tests = ["tests/writing/*.py"]
+owns = "Tests of the writing standard and frozen regions, plus the shared writing engine helpers."
+budget_lines = 459
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 399 lines plus 15%."
+
+[[module]]
+name = "tests-writing-fallback-scan"
+paths = ["marketplace/tests/test_prose_*.py", "marketplace/tests/prose_test_cli.py"]
+tests = ["marketplace/tests/test_prose_*.py", "marketplace/tests/prose_test_cli.py"]
+owns = "Tests of the writing-docs plugin's fallback scan scripts through their command line."
+budget_lines = 1402
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 1219 lines plus 15%."
+
+[[module]]
+name = "tests-writing-fallback"
+paths = ["tests/writing/fallback/**", "marketplace/tests/test_engine_faults.py", "marketplace/tests/test_writing_engine.py"]
+tests = ["tests/writing/fallback/**", "marketplace/tests/test_engine_faults.py", "marketplace/tests/test_writing_engine.py"]
+owns = "Tests of the writing-docs plugin's engine wrapper, its fallback refusals and the synced copies of the scan modules."
+budget_lines = 828
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 720 lines plus 15%."
+
+[[module]]
+name = "tests-marketplace"
+paths = ["marketplace/tests/**"]
+tests = ["marketplace/tests/**"]
+owns = "Tests of the writing-docs plugin's skills, agents, manifests and review contract."
+budget_lines = 776
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 674 lines plus 15%."
+
+[[module]]
+name = "tests-interfaces-cli-semantic"
+paths = ["tests/interfaces/cli/semantic/**"]
+tests = ["tests/interfaces/cli/semantic/**"]
+owns = "Tests of the CLI's embedding daemon commands and its semantic import isolation."
+budget_lines = 868
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 754 lines plus 15%."
+
+[[module]]
+name = "tests-interfaces-cli-writing"
+paths = ["tests/interfaces/cli/writing/**"]
+tests = ["tests/interfaces/cli/writing/**"]
+owns = "Tests of the CLI's writing commands: check, session and visible paths."
+budget_lines = 1685
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 1465 lines plus 15%."
+
+[[module]]
+name = "tests-interfaces-cli"
+paths = ["tests/interfaces/cli/*.py"]
+tests = ["tests/interfaces/cli/*.py"]
+owns = "Tests of the CLI's read, check, cleanup, retire and config commands."
+budget_lines = 1790
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 1556 lines plus 15%."
+
+[[module]]
+name = "tests-interfaces-mcp-read"
+paths = ["tests/interfaces/mcp/read/**"]
+tests = ["tests/interfaces/mcp/read/**"]
+owns = "Tests of the MCP read tools: find_docs, get_doc, search deadlines and Markdown state."
+budget_lines = 1383
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 1202 lines plus 15%."
+
+[[module]]
+name = "tests-interfaces-mcp-maintenance"
+paths = ["tests/interfaces/mcp/maintenance/**"]
+tests = ["tests/interfaces/mcp/maintenance/**"]
+owns = "Tests of the MCP handoff and maintenance tools."
+budget_lines = 853
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 741 lines plus 15%."
+
+[[module]]
+name = "tests-interfaces-mcp-writing"
+paths = ["tests/interfaces/mcp/writing/**"]
+tests = ["tests/interfaces/mcp/writing/**"]
+owns = "Tests of the MCP writing tools, resources and prompt."
+budget_lines = 403
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 350 lines plus 15%."
+
+[[module]]
+name = "tests-interfaces-mcp"
+paths = ["tests/interfaces/mcp/*.py"]
+tests = ["tests/interfaces/mcp/*.py"]
+owns = "Tests of the MCP server: startup, status and reindex, concurrency, daemon tools and semantic import isolation."
+budget_lines = 1673
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 1454 lines plus 15%."
 
 [[module]]
 name = "tests-interfaces"
-paths = ["tests/interfaces/**"]
-tests = ["tests/interfaces/**"]
-owns = "Tests of the CLI and MCP interfaces and their command and tool inventory."
-budget_lines = 10494
-reason = "Owner raised the tests budget 2026-12-02 and asked for tests split by package layer: measured 9125 lines plus 15%."
+paths = ["tests/interfaces/*.py"]
+tests = ["tests/interfaces/*.py"]
+owns = "Tests across both interfaces: the CLI command and MCP tool inventory and the memory surface parity."
+budget_lines = 1907
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 1658 lines plus 15%."
+
+[[module]]
+name = "tests-scripts-plugins"
+paths = ["tests/project/scripts/plugins/**"]
+tests = ["tests/project/scripts/plugins/**"]
+owns = "Tests of the plugin build and artifact validation scripts."
+budget_lines = 1317
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 1145 lines plus 15%."
+
+[[module]]
+name = "tests-scripts"
+paths = ["tests/project/scripts/*.py"]
+tests = ["tests/project/scripts/*.py"]
+owns = "Tests of the completion gate and MCP startup smoke scripts."
+budget_lines = 1131
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 983 lines plus 15%."
+
+[[module]]
+name = "tests-installer"
+paths = ["tests/project/installer/**"]
+tests = ["tests/project/installer/**"]
+owns = "Tests of install.sh: host CLIs, plugin registration, repo refs, options and the standalone writing-docs install."
+budget_lines = 1317
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 1145 lines plus 15%."
 
 [[module]]
 name = "tests-project"
-paths = ["tests/project/**"]
-tests = ["tests/project/**"]
-owns = "Repository-level tests: package layers, packaging, install and the completion gate."
-budget_lines = 4338
-reason = "Owner raised the tests budget 2026-12-02 and asked for tests split by package layer: measured 3772 lines plus 15%."
+paths = ["tests/project/*.py"]
+tests = ["tests/project/*.py"]
+owns = "Repository-level tests: package layers, wheel contents, dev gates, shipped skills and the CLI smoke test."
+budget_lines = 1071
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 931 lines plus 15%."
+
+[[module]]
+name = "tests-retrieval-trials"
+paths = ["tests/benchmarks/retrieval_trials/**"]
+tests = ["tests/benchmarks/retrieval_trials/**"]
+owns = "Tests of the retrieval eval and diagnostic capture scripts."
+budget_lines = 696
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 605 lines plus 15%."
+
+[[module]]
+name = "tests-retrieval-model-trials"
+paths = ["tests/benchmarks/model_trials/**"]
+tests = ["tests/benchmarks/model_trials/**"]
+owns = "Tests of the candidate embedding model trial script."
+budget_lines = 313
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 272 lines plus 15%."
+
+[[module]]
+name = "tests-retrieval-rerank-trials"
+paths = ["tests/benchmarks/rerank_trials/**"]
+tests = ["tests/benchmarks/rerank_trials/**"]
+owns = "Tests of the baseline and original rerank trial scripts."
+budget_lines = 673
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 585 lines plus 15%."
+
+[[module]]
+name = "tests-runtime-trials"
+paths = ["tests/benchmarks/runtime_trials/**"]
+tests = ["tests/benchmarks/runtime_trials/**"]
+owns = "Tests of the daemon runtime trial script."
+budget_lines = 933
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 811 lines plus 15%."
 
 [[module]]
 name = "tests"
 paths = ["tests/**", "**/tests/**", "**/test_*.py", "**/*_test.py", "**/*.test.*", "**/*.spec.*"]
-budget_lines = 3324
-reason = "Owner raised the tests budget 2026-12-02 and asked for tests split by package layer: measured 2890 lines plus 15%."
+budget_lines = 421
+reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 366 lines plus 15%."
 
 [[module]]
 name = "scripts"

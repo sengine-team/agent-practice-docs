@@ -98,7 +98,7 @@ lives in [completion-gate](completion-gate.md).
   New entries use `### <date> Retired: <repo-relative-path>`, preserving H3 log
   structure and making documents with the same basename addressable by heading.
   Existing historical entries stay unchanged. Two-document tests in
-  `tests/workflows/test_doc_retire_decisions.py` verify section retrieval, retained decision/evidence
+  `tests/workflows/retire/test_doc_retire_decisions.py` verify section retrieval, retained decision/evidence
   fields and rollback after a strict-check failure.
 - **Doc-retirer** (`src/agent_practice_docs/workflows/retire/`) uses a read-only plan and
   applies it only after confirmation. It captures `retained_knowledge`. It can
@@ -257,7 +257,7 @@ rather than being silently swallowed.
   `decision` `Kind` values), `core/config.py` and `workflows/documents/scaffold.py` (default
   `issues/**`/`decisions/**` inference, advisory live required-section severity,
   and required-section defaults for authored kinds).
-- Tests: `tests/workflows/test_scaffold_doc.py`, `test_index_health.py`,
+- Tests: `tests/workflows/documents/test_scaffold_doc.py`, `test_index_health.py`,
   `test_abandonment.py`, `test_conflicts.py`, `test_cleanup.py`,
   `test_doc_retire_*.py`, `test_checks.py`, `test_migrate.py`, `test_model.py`,
   `test_infer.py`, `test_indexer_*.py`, `test_config.py`,
@@ -274,7 +274,7 @@ rather than being silently swallowed.
   repo's `agent-practice-docs.toml` is locked at
   `required_section_live_status_severity = "error"`, and the link-resolution
   behavior matches `index/indexer.py` `_norm_join` / `_resolve_doc_link`.
-- Verified P4: 2026-07-01 via `tests/workflows/test_workflow_checks.py`
+- Verified P4: 2026-07-01 via `tests/workflows/documents/checks/test_workflow_checks.py`
   (`test_conformance_migration_batch_then_error_flip_stays_clean`,
   `test_conformance_lock_in_carve_outs_keep_partial_debt_nonblocking`) and
   `tests/project/test_skills_present.py` (`test_conformance_migration_profile_present`).

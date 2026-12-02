@@ -33,7 +33,7 @@ Disposition: Splits the embedding daemon module, then implements the machine sem
 - **Evidence:** `src/agent_practice_docs/semantic/embedding/embed.py`, `src/agent_practice_docs/semantic/daemon.py`,
   `src/agent_practice_docs/semantic/daemon_client/client.py`, `src/agent_practice_docs/semantic/provider.py`,
   `src/agent_practice_docs/interfaces/cli/__init__.py`, `src/agent_practice_docs/interfaces/mcp/__init__.py`, `tests/conftest.py`,
-  `tests/semantic/test_embed_daemon_machine_settings.py`, `tests/semantic/test_embed_daemon_multiprocess.py`
+  `tests/semantic/test_embed_daemon_machine_settings.py`, `tests/semantic/embedding/server/test_embed_daemon_multiprocess.py`
 
 ## Goal
 
@@ -245,7 +245,7 @@ lines against a 638-line budget.
   `MAX_RESPONSE_BYTES`, also lives here. Signatures are unchanged.
 
 **Steps:**
-- [ ] Record the baseline: run `uv run pytest -q tests/semantic/test_embed*.py tests/interfaces/cli/ tests/interfaces/mcp/ tests/benchmarks/test_daemon_runtime_trial_*.py`
+- [ ] Record the baseline: run `uv run pytest -q tests/semantic/ tests/interfaces/cli/ tests/interfaces/mcp/ tests/benchmarks/runtime_trials/`
   (`make test-single` passes TEST as one argument, so it cannot take several files)
   and write the pass, skip and fail counts in the task's commit message.
 - [ ] Move the names above. Update every caller and every `monkeypatch.setattr` target to the
@@ -398,7 +398,7 @@ lines against a 638-line budget.
 - modified: `src/agent_practice_docs/semantic/embedding/embed.py` (`_semantic_mode`, `device_policy`,
   `semantic_search_configuration`, `daemon_mode_forced`, `_inproc_fallback_requested`,
   `_maybe_inproc_fallback`, and the other `DISABLE_SEMANTIC` reads)
-- modified: `tests/semantic/test_embed_machine_settings.py`
+- modified: `tests/semantic/embedding/test_embed_machine_settings.py`
 
 **Interfaces:**
 - in: `load_semantic_settings()`, `SemanticSettings` from Task 4.
@@ -407,7 +407,7 @@ lines against a 638-line budget.
   `_semantic_mode()` keeps its return type.
 
 **Steps:**
-- [ ] Write failing tests in `tests/semantic/test_embed_machine_settings.py`:
+- [ ] Write failing tests in `tests/semantic/embedding/test_embed_machine_settings.py`:
   - `test_file_lexical_never_imports_torch`: with `mode = "lexical"`, a search-path embed call
     returns unavailable and `sys.modules` gains no `torch`.
   - `test_file_inproc_never_touches_socket_dir`: with `mode = "inproc"` and a socket dir set to
@@ -428,7 +428,7 @@ lines against a 638-line budget.
 - [ ] Route each function through `load_semantic_settings()`. `mode = "shared"` maps to today's
   daemon path without the forced flag; without daemon IPC it records the reason and returns
   unavailable instead of choosing in-process.
-- [ ] Run the same command, then `make test-single TEST='tests/semantic/test_embed_machine_settings.py'`. Expected: pass.
+- [ ] Run the same command, then `make test-single TEST='tests/semantic/embedding/test_embed_machine_settings.py'`. Expected: pass.
 - [ ] Run `make lint-check format-check typecheck`. Expected: clean.
 - [ ] Commit: `Choose semantic mode from machine settings`.
 
@@ -467,7 +467,7 @@ lines against a 638-line budget.
 - [ ] Run `make test-single TEST='tests/semantic/test_embed_daemon_machine_settings.py'`. Expected: the new tests fail.
 - [ ] Implement. Under `endpoint = auto` with no socket variable, `_socket_identity()` returns
   `"machine"`.
-- [ ] Run the same command and `make test-single TEST='tests/semantic/test_embed_daemon_cross_container.py'`.
+- [ ] Run the same command and `make test-single TEST='tests/semantic/embedding/server/test_embed_daemon_cross_container.py'`.
   Expected: pass.
 - [ ] Run `make lint-check format-check typecheck`. Expected: clean.
 - [ ] Commit: `Share one daemon socket per machine`.
@@ -545,7 +545,7 @@ lines against a 638-line budget.
 ## Task 9 — Prove two installs share one model
 
 **Files:**
-- modified: `tests/semantic/test_embed_daemon_multiprocess.py`
+- modified: `tests/semantic/embedding/server/test_embed_daemon_multiprocess.py`
 
 **Interfaces:**
 - in: Tasks 4–6, and the fake model in that file that records each load.
@@ -555,7 +555,7 @@ lines against a 638-line budget.
   interpreter paths, for example a symlinked interpreter, and one settings file with
   `mode = "shared"` each embed a query. Assert both succeed, both report the same socket, and
   the fake model recorded exactly one load.
-- [ ] Run `make test-single TEST='tests/semantic/test_embed_daemon_multiprocess.py::test_two_installs_share_one_model'`.
+- [ ] Run `make test-single TEST='tests/semantic/embedding/server/test_embed_daemon_multiprocess.py::test_two_installs_share_one_model'`.
   Expected: pass. Run on the commit before Task 6, the same test records two loads, which is
   the bug this plan fixes.
 - [ ] Commit: `Prove two installs share one model`.

@@ -63,7 +63,7 @@ other would clear both findings and silently choose a document kind.
 To check the distinction, run the repository tests from its root:
 
 ```sh
-pytest -q tests/workflows/test_checks.py -k field_conflict
+pytest -q tests/workflows/documents/checks/test_checks.py -k field_conflict
 ```
 
 The fixture checks the two field names, distinct issue IDs, and advisory severity.

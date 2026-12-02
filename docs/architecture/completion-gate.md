@@ -119,15 +119,15 @@ fails `make plugin-check`, before it reaches a container. The validator is
 
 - Code: `scripts/completion_gate.py`, `hooks/hooks.json`, `scripts/build_plugin.py`
   (`_copy_hooks`), `scripts/validate_plugin_artifacts.py` (`_validate_mcp_env`).
-- Tests: `tests/project/test_completion_gate.py`.
+- Tests: `tests/project/scripts/test_completion_gate.py`.
 - Verified: 2026-06-30 via `agent-practice-docs check --strict` (clean) on this repo and
   installed Codex hook `--snapshot` / `--gate` smoke tests.
-- Verified: 2026-08-24 via `uv run pytest tests/project/test_completion_gate.py`
-  (46 passed with `tests/project/test_plugin_packaging.py`), `uv run basedpyright`
+- Verified: 2026-08-24 via `uv run pytest tests/project/scripts/test_completion_gate.py`
+  (46 passed with `tests/project/scripts/plugins/test_plugin_packaging.py`), `uv run basedpyright`
   (0 errors), and `make build-plugins-local` followed by
   `scripts/validate_plugin_artifacts.py` against a deliberately malformed `env`.
 - Verified: 2026-10-16 by reading `scripts/completion_gate.py`, `hooks/hooks.json`
-  and `tests/project/test_completion_gate.py` at integration checkpoint `58b3cf9`.
-  `.venv/bin/python -m pytest tests/project/test_completion_gate.py -q` passed 27 tests
+  and `tests/project/scripts/test_completion_gate.py` at integration checkpoint `58b3cf9`.
+  `.venv/bin/python -m pytest tests/project/scripts/test_completion_gate.py -q` passed 27 tests
   in 0.34 seconds. This verifies source and synthetic hook cases; it does not
   establish fresh installed-hook execution or the full integration suite.

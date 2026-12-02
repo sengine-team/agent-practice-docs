@@ -9,7 +9,7 @@ repo's ruff settings, as if the file were already in the plugin folder.
 
 ``python scripts/sync_writing_fallback.py`` rewrites the plugin files. ``--check`` writes
 nothing and exits 1 when a plugin file differs from what the source gives;
-``tests/writing/test_writing_fallback_sync.py`` runs the same comparison in the test suite.
+``tests/writing/fallback/test_writing_fallback_sync.py`` runs the same comparison in the test suite.
 """
 
 from __future__ import annotations

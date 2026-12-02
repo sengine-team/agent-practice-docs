@@ -403,8 +403,8 @@ See the [writing-docs install instructions](../user-manual.md#install-writing-do
   `src/agent_practice_docs/interfaces/cli/` (the `writing` group), `src/agent_practice_docs/interfaces/mcp/` (the
   `agent_practice_docs_writing_*` tools, resources, and prompt).
 - Tests: `tests/writing/test_writing_content.py`, `tests/writing/test_frozen_regions.py`,
-  `tests/interfaces/test_cli_writing.py`, `tests/interfaces/test_server_writing.py`,
-  `tests/test_writing_engine_*.py`, and the canonical tool-set assertion in
+  `tests/interfaces/cli/writing/test_cli_writing.py`, `tests/interfaces/mcp/writing/test_server_writing.py`,
+  `tests/writing/*/test_writing_engine_*.py`, and the canonical tool-set assertion in
   `tests/interfaces/mcp/test_server_startup.py`.
 - Verified: 2026-08-27 by reading the source rather than the design spec. The
   spec that produced this subsystem overstated three things, each corrected
@@ -416,7 +416,7 @@ See the [writing-docs install instructions](../user-manual.md#install-writing-do
 ### Writing payload verification on 2026-10-16
 
 Shared payload code lives in `src/agent_practice_docs/writing/check/payload.py`. Regression
-coverage in `tests/interfaces/test_cli_writing.py` and `tests/interfaces/test_server_writing.py`
+coverage in `tests/interfaces/cli/writing/test_cli_writing.py` and `tests/interfaces/mcp/writing/test_server_writing.py`
 compares the registered tools with the CLI. It preserves off-repo communication,
 the doc addendum and deliberate CLI external-file access while checking
 normalized in-repo file identities and explicit region-kind booleans.

@@ -377,7 +377,7 @@ Current work is memory promotion planning, apply and recovery, plus baseline-rer
   `skills/doc-migrator/SKILL.md` § Profiles (queue = `missing_section` findings,
   read-only analyzer fan-out, single-writer human-gated batches, optional
   per-repo `error`-severity lock-in with `required_section_exclude` carve-outs),
-  locked by tests in `tests/workflows/test_workflow_checks.py` and
+  locked by tests in `tests/workflows/documents/checks/test_workflow_checks.py` and
   `tests/project/test_skills_present.py`. The migration ran on 2026-07-01: all 26
   advisory findings closed in two owner-approved batches (issue-doc heading
   renames + research-doc stub sections), and this repo's

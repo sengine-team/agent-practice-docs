@@ -104,14 +104,14 @@ bootstrap can create the relative guidance link. In the second repository,
 the link sees no destination. Replacing it would restore navigation but discard
 the repository's chosen target. Preserve the directory entry and leave the
 repair decision to its owner. The CLI test checks both exit code zero and the
-exact surviving link target. [Scaffold tests](../../tests/workflows/test_scaffold.py)
+exact surviving link target. [Scaffold tests](../../tests/workflows/documents/test_scaffold.py)
 
 Use a second pair of inputs to decide what the diagnostic should say. In a
 repository with the canonical link and custom Codex instructions, the checker
 reports `custom-codex-guidance` for manual review. With custom AGENTS and CLAUDE
 files and no evidence of that convention, it reports no structure issue. This
 costs some coverage of possible mistakes but avoids flagging a deliberate
-layout on filenames alone. [Structure checks](../../tests/workflows/test_checks.py)
+layout on filenames alone. [Structure checks](../../tests/workflows/documents/checks/test_checks.py)
 
 ## Next steps
 

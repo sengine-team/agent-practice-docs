@@ -106,14 +106,33 @@ command builds its server with `agent_practice_docs.interfaces.mcp.build_server`
 
 ### Test layout
 
-`tests/` mirrors the package layers. Each folder holds the tests of one layer or one part of
-the repository: `core`, `semantic`, `index`, `retrieval`, `memory`, `workflows`, `writing`,
-`interfaces` (with `cli/` and `mcp/`), `benchmarks` for `scripts/benchmarks`, and `project` for
-repository-wide checks such as the layer, packaging and install tests. Helpers shared inside a
-folder live in its `*_support.py` module or its `conftest.py`. The root `conftest.py` keeps the
-helpers every folder uses, such as `make_git_repo`. Each folder has its own `tests-<folder>`
-Sprawl charter and budget, so test growth shows where it happens. The `tests` charter keeps the
-root files, the fixtures and the marketplace plugin tests.
+`tests/` mirrors the source charters. The tests of `src/agent_practice_docs/<pkg>/<sub>/` live
+in `tests/<pkg>/<sub>/`, for example `tests/semantic/embedding/`, `tests/index/store/`,
+`tests/memory/search/`, `tests/workflows/retire/` and `tests/writing/edit/`. Tests of a layer's
+flat modules sit at the top of its folder, such as `tests/index/` and `tests/memory/`. The
+document workflows' tests are in `tests/workflows/documents/`.
+
+A test lives with the code it mainly exercises, not with the entry point it calls. Tests that
+drive the CLI or MCP server to check interface behavior are under `tests/interfaces/`: `cli/` and
+`mcp/` for one interface, and the folder's top level for the tests that compare both, such as
+the command and tool inventory and memory surface parity. The script tests follow the script
+charters: `tests/benchmarks/` has one folder per trial charter (`retrieval_trials/`,
+`model_trials/`, `rerank_trials/`, `runtime_trials/`), and `tests/project/scripts/` covers the
+`scripts` charter. `tests/project/installer/` tests `install.sh`. The top of `tests/project/` keeps
+the repository-wide checks: package layers, wheel contents, dev gates and shipped skills. The
+writing-docs plugin's own tests stay in `marketplace/tests/`.
+
+No test charter measures more than 1,700 lines, so each budget of measured lines plus 15% stays
+under 2,000. A folder whose tests outgrow that limit splits by topic into subfolders, each with its
+own charter. Examples are `tests/interfaces/mcp/read/` and `tests/semantic/daemon_client/control/`.
+A charter named `tests-<source charter>` or `tests-<source charter>-<topic>` owns each test
+folder. A parent folder's charter claims only its own files with a `tests/<pkg>/*.py` glob, so it
+never takes its subfolders' files. The marketplace tests split by file between
+`tests-writing-fallback-scan`, `tests-writing-fallback` and `tests-marketplace`.
+
+A helper shared by several subfolders lives in their nearest common parent folder, in its
+`*_support.py` module or its `conftest.py`. The root `conftest.py` keeps the helpers every folder
+uses, such as `make_git_repo`. The `tests` charter keeps the root files and the fixtures.
 
 ### Sprawl charters
 
@@ -126,16 +145,48 @@ the charter's own split layer, and the generated import-linter rules in
 
 | Charter | Paths | Owns | May import |
 |---|---|---|---|
-| `tests-core` | `tests/core/**` | Tests of the core package: config, parsing, paths, references and budgets. | no rule |
-| `tests-semantic` | `tests/semantic/**` | Tests of the semantic package: settings, the embedding daemon and its client. | no rule |
-| `tests-index` | `tests/index/**` | Tests of the index package: indexing, the store, hybrid search and its health checks. | no rule |
+| `tests-core` | `tests/core/**` | Tests of the core package: config, discovery, parsing, paths, references and budgets. | no rule |
+| `tests-semantic-daemon-client-control` | `tests/semantic/daemon_client/control/**` | Tests of daemon control from a client: who may start, stop and kill the daemon, the reaper, and the status and loader reports. | no rule |
+| `tests-semantic-daemon-client` | `tests/semantic/daemon_client/*.py` | Tests of the daemon client's requests: framing, document batches, deadlines, busy retries and connect-only readiness. | no rule |
+| `tests-semantic-embedding-server` | `tests/semantic/embedding/server/**` | Tests of the daemon server: its loader states, status file and serve loop, and one shared model across containers and processes. | no rule |
+| `tests-semantic-embedding` | `tests/semantic/embedding/*.py` | Tests of producing embeddings: mode selection, device policy, model loading, machine settings and availability through the daemon. | no rule |
+| `tests-semantic` | `tests/semantic/*.py` | Tests of the semantic base: settings, the daemon's socket and metadata files, machine-wide daemon settings and the module split, plus the shared semantic fixtures. | no rule |
+| `tests-index-indexer` | `tests/index/indexer/**` | Tests of building the index: metadata, links, references, backend selection and incremental equivalence. | no rule |
+| `tests-index-store-hybrid` | `tests/index/store/hybrid/**` | Tests of hybrid ranking in the store: semantic search, lexical fallback, grouped writes and the build lock. | no rule |
+| `tests-index-store` | `tests/index/store/*.py` | Tests of the index store: the FTS backend, chunks, the database baseline and semantic health. | no rule |
+| `tests-index` | `tests/index/*.py` | Tests of the index's flat modules: conflicts, export, graph, inference, Markdown state, operation transactions and the parse cache. | no rule |
 | `tests-retrieval` | `tests/retrieval/**` | Tests of retrieval: search, doc payloads and the retrieval eval. | no rule |
-| `tests-benchmarks` | `tests/benchmarks/**` | Tests of the benchmark and trial scripts under scripts/benchmarks. | no rule |
-| `tests-memory` | `tests/memory/**` | Tests of the memory package: config, identity, sources, retrieval and surfaces. | no rule |
-| `tests-workflows` | `tests/workflows/**` | Tests of the workflows package: documents, maintenance, retirement and promotion. | no rule |
-| `tests-writing` | `tests/writing/**` | Tests of the writing engine and the generated writing-docs plugin copies. | no rule |
-| `tests-interfaces` | `tests/interfaces/**` | Tests of the CLI and MCP interfaces and their command and tool inventory. | no rule |
-| `tests-project` | `tests/project/**` | Repository-level tests: package layers, packaging, install and the completion gate. | no rule |
+| `tests-memory-search` | `tests/memory/search/**` | Tests of memory search: syncing sources into the state database, searching them and the wake-up packet. | no rule |
+| `tests-memory` | `tests/memory/*.py` | Tests of the memory base: config, repository identity and sources. | no rule |
+| `tests-workflows-checks` | `tests/workflows/documents/checks/**` | Tests of the document checks: issue and workflow rules, agent structure and cross-repository links. | no rule |
+| `tests-workflows` | `tests/workflows/*.py`, `tests/workflows/documents/*.py` | Tests of the document workflows: handoffs, migration, reference refactors and scaffolding. | no rule |
+| `tests-workflows-maintenance` | `tests/workflows/maintenance/**` | Tests of document maintenance: cleanup, index health, abandonment and plan identity. | no rule |
+| `tests-workflows-retire-apply` | `tests/workflows/retire/apply/**` | Tests of applying a retirement: its effects, guards and defects. | no rule |
+| `tests-workflows-retire` | `tests/workflows/retire/*.py` | Tests of planning a retirement: requests, eligibility, decisions and plans, plus the shared retirement helpers. | no rule |
+| `tests-workflows-promotion` | `tests/workflows/promotion/**` | Tests of memory promotion: planning, applying and recovering a promotion into repository documents. | no rule |
+| `tests-writing-scan` | `tests/writing/scan/**` | Tests of the writing scan: rules, scope, definitions, references and Git links in one document. | no rule |
+| `tests-writing-check` | `tests/writing/check/**` | Tests of checking a document in its repository: inbound links, backlinks, resolved paths and revision-bound reports. | no rule |
+| `tests-writing-edit` | `tests/writing/edit/**` | Tests of edit sessions: prepare, verify, links and integrity of the edited copy. | no rule |
+| `tests-writing` | `tests/writing/*.py` | Tests of the writing standard and frozen regions, plus the shared writing engine helpers. | no rule |
+| `tests-writing-fallback-scan` | `marketplace/tests/test_prose_*.py`, `marketplace/tests/prose_test_cli.py` | Tests of the writing-docs plugin's fallback scan scripts through their command line. | no rule |
+| `tests-writing-fallback` | `tests/writing/fallback/**`, `marketplace/tests/test_engine_faults.py`, `marketplace/tests/test_writing_engine.py` | Tests of the writing-docs plugin's engine wrapper, its fallback refusals and the synced copies of the scan modules. | no rule |
+| `tests-marketplace` | `marketplace/tests/**` | Tests of the writing-docs plugin's skills, agents, manifests and review contract. | no rule |
+| `tests-interfaces-cli-semantic` | `tests/interfaces/cli/semantic/**` | Tests of the CLI's embedding daemon commands and its semantic import isolation. | no rule |
+| `tests-interfaces-cli-writing` | `tests/interfaces/cli/writing/**` | Tests of the CLI's writing commands: check, session and visible paths. | no rule |
+| `tests-interfaces-cli` | `tests/interfaces/cli/*.py` | Tests of the CLI's read, check, cleanup, retire and config commands. | no rule |
+| `tests-interfaces-mcp-read` | `tests/interfaces/mcp/read/**` | Tests of the MCP read tools: find_docs, get_doc, search deadlines and Markdown state. | no rule |
+| `tests-interfaces-mcp-maintenance` | `tests/interfaces/mcp/maintenance/**` | Tests of the MCP handoff and maintenance tools. | no rule |
+| `tests-interfaces-mcp-writing` | `tests/interfaces/mcp/writing/**` | Tests of the MCP writing tools, resources and prompt. | no rule |
+| `tests-interfaces-mcp` | `tests/interfaces/mcp/*.py` | Tests of the MCP server: startup, status and reindex, concurrency, daemon tools and semantic import isolation. | no rule |
+| `tests-interfaces` | `tests/interfaces/*.py` | Tests across both interfaces: the CLI command and MCP tool inventory and the memory surface parity. | no rule |
+| `tests-scripts-plugins` | `tests/project/scripts/plugins/**` | Tests of the plugin build and artifact validation scripts. | no rule |
+| `tests-scripts` | `tests/project/scripts/*.py` | Tests of the completion gate and MCP startup smoke scripts. | no rule |
+| `tests-installer` | `tests/project/installer/**` | Tests of install.sh: host CLIs, plugin registration, repo refs, options and the standalone writing-docs install. | no rule |
+| `tests-project` | `tests/project/*.py` | Repository-level tests: package layers, wheel contents, dev gates, shipped skills and the CLI smoke test. | no rule |
+| `tests-retrieval-trials` | `tests/benchmarks/retrieval_trials/**` | Tests of the retrieval eval and diagnostic capture scripts. | no rule |
+| `tests-retrieval-model-trials` | `tests/benchmarks/model_trials/**` | Tests of the candidate embedding model trial script. | no rule |
+| `tests-retrieval-rerank-trials` | `tests/benchmarks/rerank_trials/**` | Tests of the baseline and original rerank trial scripts. | no rule |
+| `tests-runtime-trials` | `tests/benchmarks/runtime_trials/**` | Tests of the daemon runtime trial script. | no rule |
 | `tests` | `tests/**`, `**/tests/**`, `**/test_*.py`, `**/*_test.py`, `**/*.test.*`, `**/*.spec.*` | — | no rule |
 | `scripts` | `scripts/build_plugin.py`, `scripts/completion_gate.py`, `scripts/mcp_startup_smoke.py`, `scripts/validate_plugin_artifacts.py`, `scripts/writing_slug_parity.py` | Build and validate plugins and run repository completion, startup and parity checks. | `core`, `writing`, `writing-check` |
 | `retrieval-trials` | `scripts/benchmarks/frozen_baseline.py`, `scripts/benchmarks/retrieval_diagnostic_capture.py`, `scripts/benchmarks/retrieval_eval.py` | Evaluate retrieval against judged queries, capture per-query baseline diagnostics, and read and replay the frozen baseline index that every trial binds to. | `core`, `index`, `retrieval`, `semantic-embedding`, `semantic-daemon-client`, `index-store` |
@@ -200,7 +251,7 @@ the package, and falls back to a bundled scan when the package's writing engine 
 That scan's `prose_*` modules are copies of `writing/scan/`, `writing/check/contract.py`,
 `writing/check/render.py` and `core/type_defs.py`, which import nothing else from the
 package. `scripts/sync_writing_fallback.py` writes the copies; run it after editing one of
-those sources. `tests/writing/test_writing_fallback_sync.py` fails while a copy is stale, and Sprawl
+those sources. `tests/writing/fallback/test_writing_fallback_sync.py` fails while a copy is stale, and Sprawl
 lists the copies under `[growth] generated`, so they count once. `tests/project/test_package_layers.py`
 keeps `writing/scan/` portable and the writing parts importing downward: root and `scan`,
 then `check`, then `edit`.
