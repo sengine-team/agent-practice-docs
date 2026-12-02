@@ -1,6 +1,6 @@
 @startuml package-layers
 ' Source: agent-practice-sprawl.toml, the [[module]] charters under src/agent_practice_docs/,
-' read 2026-12-01. tests/test_package_layers.py enforces the layer order.
+' read 2026-12-01. tests/project/test_package_layers.py enforces the layer order.
 ' Layers stack top to bottom: a charter may import only charters below it or beside it in its
 ' own layer, as its may_import lists. Each box names those charters after "imports"; core is
 ' left out of the lists because every charter except core lists it. Arrows show the imports

@@ -377,8 +377,8 @@ Current work is memory promotion planning, apply and recovery, plus baseline-rer
   `skills/doc-migrator/SKILL.md` § Profiles (queue = `missing_section` findings,
   read-only analyzer fan-out, single-writer human-gated batches, optional
   per-repo `error`-severity lock-in with `required_section_exclude` carve-outs),
-  locked by tests in `tests/test_workflow_checks.py` and
-  `tests/test_skills_present.py`. The migration ran on 2026-07-01: all 26
+  locked by tests in `tests/workflows/test_workflow_checks.py` and
+  `tests/project/test_skills_present.py`. The migration ran on 2026-07-01: all 26
   advisory findings closed in two owner-approved batches (issue-doc heading
   renames + research-doc stub sections), and this repo's
   `required_section_live_status_severity` is now `"error"` — new live docs
@@ -404,7 +404,7 @@ The current source gate is 1,399 passed and three opt-in semantic tests skipped 
   `test_doc_retire.py`, `test_search.py`, `test_cli.py`, `test_server.py`,
   `test_scaffold_doc.py`). **813 passed / 2 skipped** before the v0.5.8 release
   tag; 2 skips are semantic-env-gated. The Markdown preflight branch added
-  `tests/test_md_state.py` plus CLI/server/discovery/index-health coverage and
+  `tests/index/test_md_state.py` plus CLI/server/discovery/index-health coverage and
   verified the full suite at 883 passed / 35 skipped before release prep.
 - **Engine gap (resolved, v0.5.0):** the status-source conflict that let a stale
   Agent Index bullet silently override frontmatter and hide implemented docs is

@@ -79,7 +79,7 @@ and the shared embedding daemon](../diagrams/semantic-search-sequence.svg)
 
 The source package `agent_practice_docs` is split into layered subpackages. A lower layer never
 imports a higher one; lazy imports count. The writing charters sit beside the stack and
-import only `core` and each other. `tests/test_package_layers.py` enforces the import direction
+import only `core` and each other. `tests/project/test_package_layers.py` enforces the import direction
 in every test run. The
 [package modularization spec](../specs/2026-12-01-package-modularization.md) records the design.
 
@@ -166,11 +166,11 @@ Every workflows module lives in a subpackage with its own charter, and only
 `workflows/__init__.py` stays at the top, counted in `unassigned`. The `workflows` charter
 covers `documents/`, so its generated import-linter contract stays off `maintenance/`,
 `retire/` and `promotion/`. Only `promotion/` may read the memory core.
-`tests/test_package_layers.py` enforces that rule and fails if a module sits directly in
+`tests/project/test_package_layers.py` enforces that rule and fails if a module sits directly in
 `workflows/` or in a subpackage that no `workflows` charter covers.
 The `semantic` charter lists its three flat files and leaves out `semantic/__init__.py`,
 which counts in `unassigned`. `embedding` may import `daemon_client`, which never imports
-`embedding`, and the shared base imports neither; `tests/test_package_layers.py` checks that
+`embedding`, and the shared base imports neither; `tests/project/test_package_layers.py` checks that
 direction too. In the same way, `index/store/` never imports the indexer side, and the
 `memory` base never imports `memory/search/`.
 
@@ -179,8 +179,8 @@ the package, and falls back to a bundled scan when the package's writing engine 
 That scan's `prose_*` modules are copies of `writing/scan/`, `writing/check/contract.py`,
 `writing/check/render.py` and `core/type_defs.py`, which import nothing else from the
 package. `scripts/sync_writing_fallback.py` writes the copies; run it after editing one of
-those sources. `tests/test_writing_fallback_sync.py` fails while a copy is stale, and Sprawl
-lists the copies under `[growth] generated`, so they count once. `tests/test_package_layers.py`
+those sources. `tests/writing/test_writing_fallback_sync.py` fails while a copy is stale, and Sprawl
+lists the copies under `[growth] generated`, so they count once. `tests/project/test_package_layers.py`
 keeps `writing/scan/` portable and the writing parts importing downward: root and `scan`,
 then `check`, then `edit`.
 
@@ -299,9 +299,9 @@ and roadmap retain unfinished acceptance and rollout work.
 - Each subsystem doc carries its own Evidence block (code + tests). Source lives
   under `src/agent_practice_docs/` in the layered packages above, scripts under `scripts/`,
   hooks under `hooks/`, and tests under `tests/`.
-- Package layers: `tests/test_package_layers.py` (import direction and stale patch targets),
-  `tests/test_interface_inventory.py` (CLI commands and MCP tools, resources and prompts) and
-  `tests/test_wheel_packages.py` (every subpackage ships in the wheel). Verified 2026-12-01.
+- Package layers: `tests/project/test_package_layers.py` (import direction and stale patch targets),
+  `tests/interfaces/test_interface_inventory.py` (CLI commands and MCP tools, resources and prompts) and
+  `tests/project/test_wheel_packages.py` (every subpackage ships in the wheel). Verified 2026-12-01.
 - Pictures: the PlantUML sources in `docs/diagrams/` name the source files each picture was
   traced from. The charter table was generated from `agent-practice-sprawl.toml` on 2026-12-01.
 - Verified: 2026-08-27, adding the writing standard as an eighth subsystem;

@@ -150,7 +150,7 @@ measured improvement in agent success rate.
 - Code: `src/agent_practice_docs/interfaces/mcp/`, `interfaces/cli/`, `workflows/documents/handoff.py`, `core/path_safety.py`,
   `core/issues.py`, `index/md_state.py`, `workflows/retire/` (`retirement_request_from_json`,
   `retirement_requests_from_json`, `RetirementRequestError`).
-- Tests: `tests/test_server.py` (handoff CLI + MCP tools; `CANONICAL_MCP_TOOLS`;
+- Tests: `tests/interfaces/test_server.py` (handoff CLI + MCP tools; `CANONICAL_MCP_TOOLS`;
   `test_agent_practice_docs_doc_retirer_plan_and_apply_express_full_candidate_via_mcp`),
   `test_cli.py` (`test_doc_retire_candidates_file_*`), `test_doc_retire.py`
   (`test_retirement_request*`), `test_md_state.py`, `test_handoff.py`,

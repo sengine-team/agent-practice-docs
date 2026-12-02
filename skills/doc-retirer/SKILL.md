@@ -205,7 +205,7 @@ Applying the reviewed plan raises `PlanChangedError` and the old file remains
 in place. Run it from the repository root:
 
 ```sh
-pytest -q tests/test_doc_retire.py -k governance_ref_is_added_after_review
+pytest -q tests/workflows/test_doc_retire.py -k governance_ref_is_added_after_review
 ```
 
 ## Worked example: another repository links to the retiring page

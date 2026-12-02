@@ -4,7 +4,7 @@ dup_min_lines = 8
 source = ["**/*.py", "**/*.sh"]
 tests = ["tests/**", "**/tests/**", "**/test_*.py", "**/*_test.py", "**/*.test.*", "**/*.spec.*"]
 # Copies of package modules that scripts/sync_writing_fallback.py writes for the standalone
-# writing-docs plugin. tests/test_writing_fallback_sync.py fails when a copy differs from its
+# writing-docs plugin. tests/writing/test_writing_fallback_sync.py fails when a copy differs from its
 # source or when this list stops naming exactly those copies.
 generated = [
   "marketplace/plugins/writing-docs/skills/write-readably/scripts/prose_contract.py",
@@ -27,7 +27,7 @@ max_unpushed_commits = 30
 
 # The writing-docs plugin runs its scripts by path, without a package, so it works when
 # installed alone. They import each other as top-level modules; sprawl reads no import
-# graph for them, and tests/test_writing_fallback_sync.py checks the generated copies.
+# graph for them, and tests/writing/test_writing_fallback_sync.py checks the generated copies.
 [graph]
 loose = ["marketplace/plugins/writing-docs/skills/write-readably/scripts/*.py"]
 

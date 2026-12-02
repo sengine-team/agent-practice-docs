@@ -78,7 +78,7 @@ embedders, a torch-free backend) are surveyed in the
   failures can degrade to lexical, with the fallback reported separately from
   on-disk vector availability. Status and inert graph reads avoid semantic
   construction. MCP status preserves an existing hybrid binding. Search can use
-  hybrid retrieval (covered by `tests/test_cli.py`, `tests/test_server.py`). The
+  hybrid retrieval (covered by `tests/interfaces/test_cli.py`, `tests/interfaces/test_server.py`). The
   daemon is reaped by recorded pid: a best-effort `os.waitpid(recorded_pid,
   WNOHANG)` (`_reap_recorded_daemon`) — never `-1`, so it cannot steal the
   children asyncio's own SIGCHLD watcher owns — runs from `ensure_daemon`
@@ -335,14 +335,14 @@ embedders, a torch-free backend) are surveyed in the
 - Code: `src/agent_practice_docs/index/store/hybrid.py`, `index/store/chunk.py`, `semantic/embedding/embed.py`,
   `semantic/embedding/server.py`, `semantic/daemon_files.py`, `semantic/daemon_client/client.py`,
   `semantic/daemon_client/control.py`, `semantic/daemon_client/report.py`, `semantic/settings.py`, `index/store/db_health.py`, `index/indexer.py`, `interfaces/cli/`, `interfaces/mcp/`.
-- Tests: `tests/test_hybrid.py`, `test_embed_daemon.py`, `test_db_health.py`,
+- Tests: `tests/index/test_hybrid.py`, `test_embed_daemon.py`, `test_db_health.py`,
   `test_chunk.py`, `test_search.py`, `test_cli.py`, `test_server.py`, including
   `test_semantic_search_configuration_*`,
   `test_cli_and_mcp_status_share_semantic_configuration`, and
   `test_registered_mcp_status_configuration_ignores_runtime_health`, plus the
   bounded framing, connect-only multi-frame, and complete hybrid-vector tests in
-  `tests/test_embed_daemon.py`, `tests/test_embed_daemon_cross_container.py`,
-  `tests/test_embed.py`, and `tests/test_hybrid.py`.
+  `tests/semantic/test_embed_daemon.py`, `tests/semantic/test_embed_daemon_cross_container.py`,
+  `tests/semantic/test_embed.py`, and `tests/index/test_hybrid.py`.
 - Verified: 2026-08-12 with Ruff, BasedPyright, focused pytest, the full serial
   suite, live CLI and registered MCP calls, and the agent-practice-docs session-baseline
   check. The full serial suite had 1,158 passes and 3 skips. The clean serial
@@ -361,7 +361,7 @@ release history.
 Relevant coverage includes
 `test_separate_processes_share_build_lock`,
 `test_cached_vectors_survive_reopen_and_only_changed_document_embeds`, and
-`test_two_builds_cannot_interleave_their_group_writes` in `tests/test_hybrid.py`.
+`test_two_builds_cannot_interleave_their_group_writes` in `tests/index/test_hybrid.py`.
 These process and cache tests use controlled embeddings.
 
 Separate live MCP searches exercised the existing CPU owner and returned hybrid

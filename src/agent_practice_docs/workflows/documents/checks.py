@@ -472,7 +472,7 @@ def blocking_capable_types() -> frozenset[str]:
 
     This is the authoritative source for ``--blocking-only`` mode.  Every type
     that can produce an ``Issue`` with ``severity="error"`` must be listed here.
-    A drift-guard test in ``tests/test_checks.py`` verifies this by scanning
+    A drift-guard test in ``tests/workflows/test_checks.py`` verifies this by scanning
     ``checks.py`` with the ``ast`` module and asserting the two sets match; a
     future new error-check that omits an update here will cause an immediate
     test failure.
