@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, cast
 
 from agent_practice_docs.core import search_budget
 from agent_practice_docs.semantic import daemon_files
-from agent_practice_docs.semantic.daemon_client import client
+from agent_practice_docs.semantic.daemon_client import client, versions
 from agent_practice_docs.semantic.daemon_client.client import (
     DaemonBusyError,
     DaemonUnavailableError,
@@ -139,12 +139,14 @@ def ensure_daemon(
     target = path or daemon_files.socket_path_for_configuration(active_configuration)
     if connect_only():
         _ensure_connect_only(target)
+        versions.warn_if_daemon_differs(target)
         return
 
     import fcntl
 
     daemon_files.prepare_runtime_dir(target.parent)
     if daemon_files.can_connect(target):
+        versions.warn_if_daemon_differs(target)
         return
 
     lock_path = target.with_suffix(".lock")
@@ -161,6 +163,7 @@ def ensure_daemon(
                     search_budget.sleep(0.02)
         try:
             if daemon_files.can_connect(target):
+                versions.warn_if_daemon_differs(target)
                 return
             # Capture the recorded pid before stale cleanup may remove the metadata file.
             _pid_to_reap: int | None = None
@@ -733,20 +736,6 @@ def _metadata_binding_error(metadata: daemon_files.DaemonMetadata, path: Path) -
     return None
 
 
-_DAEMON_MODULE = "agent_practice_docs.semantic.daemon"
-
-
-def _command_serves_socket(command: Sequence[str], path: Path) -> bool:
-    """Whether *command* runs ``agent_practice_docs.semantic.daemon serve --socket <path>``."""
-    if _DAEMON_MODULE not in command or "serve" not in command:
-        return False
-    target = str(path)
-    return any(
-        flag == "--socket" and value == target
-        for flag, value in zip(command, command[1:], strict=False)
-    )
-
-
 def _metadata_signal_binding_error(metadata: daemon_files.DaemonMetadata, path: Path) -> str | None:
     """Check that metadata was written for this socket and its pid runs the daemon for it.
 
@@ -762,7 +751,7 @@ def _metadata_signal_binding_error(metadata: daemon_files.DaemonMetadata, path: 
     if metadata.pid is None or not daemon_files.proc_available():
         return None
     command = daemon_files.process_command(metadata.pid)
-    if command is None or not _command_serves_socket(command, path):
+    if command is None or not versions.command_serves_socket(command, path):
         return f"recorded daemon pid {metadata.pid} is not an embedding daemon serving {path}"
     return None
 

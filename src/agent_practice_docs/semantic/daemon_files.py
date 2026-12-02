@@ -18,7 +18,7 @@ import time
 from pathlib import Path
 from typing import BinaryIO, cast
 
-from agent_practice_docs.core import search_budget
+from agent_practice_docs.core import search_budget, version
 from agent_practice_docs.semantic.provider import (
     PRODUCTION_DIM,
     PRODUCTION_MODEL_ID,
@@ -263,12 +263,15 @@ class DaemonMetadata:
         command: list[str] | None,
         socket_path: str | None,
         source: str | None,
+        version: str | None = None,
     ) -> None:
         self.nonce = nonce
         self.pid = pid
         self.command = command
         self.socket_path = socket_path
         self.source = source
+        # The release of the client that started the daemon; ``None`` from 0.15.0 or older.
+        self.version = version
 
 
 class _MetadataState:
@@ -385,6 +388,7 @@ def write_metadata(
             "protocol": PROTOCOL_VERSION,
             "socket": str(path),
             "source": str(daemon_module_path()),
+            "version": version.__version__,
         }
         os.write(fd, json.dumps(payload, sort_keys=True).encode("utf-8"))
         os.write(fd, b"\n")
@@ -430,6 +434,7 @@ def read_metadata(path: Path) -> DaemonMetadata:
         raw_command = metadata.get("command")
         raw_socket = metadata.get("socket")
         raw_source = metadata.get("source")
+        raw_version = metadata.get("version")
         command: list[str] | None = None
         if isinstance(raw_command, list):
             command_items = cast(list[object], raw_command)
@@ -439,11 +444,16 @@ def read_metadata(path: Path) -> DaemonMetadata:
             nonce=nonce if isinstance(nonce, str) and nonce else None,
             pid=pid if isinstance(pid, int) and pid > 0 else None,
             command=command if command else None,
-            socket_path=raw_socket if isinstance(raw_socket, str) and raw_socket else None,
-            source=raw_source if isinstance(raw_source, str) and raw_source else None,
+            socket_path=_nonempty_text(raw_socket),
+            source=_nonempty_text(raw_source),
+            version=_nonempty_text(raw_version),
         )
     finally:
         os.close(fd)
+
+
+def _nonempty_text(value: object) -> str | None:
+    return value if isinstance(value, str) and value else None
 
 
 def _private_runtime_dir(path: Path) -> bool:

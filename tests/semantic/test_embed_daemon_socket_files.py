@@ -467,3 +467,39 @@ def test_daemon_module_path_is_the_embed_daemon_module() -> None:
 
     expected = Path(daemon_entry.__file__).resolve()
     assert daemon_files.daemon_module_path() == expected
+
+
+def test_metadata_records_the_package_version(tmp_path: Path) -> None:
+    from agent_practice_docs.core import version
+
+    path = tmp_path / "embed.sock"
+    daemon_files.write_metadata(path, nonce="secret", pid=os.getpid(), command=["daemon"])
+
+    raw = json.loads(daemon_files.metadata_file_path(path).read_text(encoding="utf-8"))
+    assert raw["version"] == version.__version__
+    assert daemon_files.read_metadata(path).version == version.__version__
+
+
+def test_metadata_without_a_version_still_reads(tmp_path: Path) -> None:
+    """0.14.1 and 0.15.0 wrote protocol 4 metadata with no version field."""
+    path = tmp_path / "embed.sock"
+    metadata_path = daemon_files.metadata_file_path(path)
+    metadata_path.write_text(
+        json.dumps(
+            {
+                "command": ["daemon"],
+                "nonce": "secret",
+                "pid": os.getpid(),
+                "protocol": daemon_files.PROTOCOL_VERSION,
+                "socket": str(path),
+                "source": "test",
+            }
+        ),
+        encoding="utf-8",
+    )
+    os.chmod(metadata_path, 0o600)
+
+    metadata = daemon_files.read_metadata(path)
+
+    assert metadata.nonce == "secret"
+    assert metadata.version is None

@@ -13,6 +13,7 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, TypeIs, cast
 
+from agent_practice_docs.core import version
 from agent_practice_docs.semantic import daemon_files
 from agent_practice_docs.semantic.daemon_files import JsonObject
 from agent_practice_docs.semantic.provider import (
@@ -166,6 +167,7 @@ def _build_status_snapshot(provider: EmbeddingProvider | None = None) -> JsonObj
         "last_embed_age_sec": (time.monotonic() - last) if last is not None else None,
         "degraded_reason": _loader_degraded_reason if resident else None,
         "model_idle_sec": _active_model_idle_sec,
+        "version": version.__version__,
     }
     if resident:
         device = snapshot["device"]

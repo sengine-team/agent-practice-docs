@@ -7,7 +7,8 @@ listed in ``COPIES``. This script writes the copy: it renames each import of a c
 module to the plugin's flat module name, then sorts and formats the result with the
 repo's ruff settings, as if the file were already in the plugin folder.
 
-``python scripts/sync_writing_fallback.py`` rewrites the plugin files. ``--check`` writes
+``python scripts/sync_writing_fallback.py`` rewrites the plugin files and deletes the copies
+it generated for modules ``COPIES`` no longer lists. ``--check`` writes
 nothing and exits 1 when a plugin file differs from what the source gives;
 ``tests/writing/fallback/test_writing_fallback_sync.py`` runs the same comparison in the test suite.
 """
@@ -128,12 +129,21 @@ def stale_files(expected: dict[Path, str]) -> list[Path]:
         for path, text in expected.items()
         if not path.is_file() or path.read_text(encoding="utf-8") != text
     ]
-    stale.extend(
+    stale.extend(orphan_files(expected))
+    return stale
+
+
+def orphan_files(expected: dict[Path, str]) -> list[Path]:
+    """List plugin files this script generated whose module ``COPIES`` no longer names.
+
+    Only a file that starts with ``GENERATED_MARK`` counts, so the plugin's own scripts are
+    never listed.
+    """
+    return [
         path
         for path in sorted(PLUGIN_SCRIPTS.glob("*.py"))
         if path not in expected and path.read_text(encoding="utf-8").startswith(GENERATED_MARK)
-    )
-    return stale
+    ]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -155,6 +165,9 @@ def main(argv: list[str] | None = None) -> int:
         if not path.is_file() or path.read_text(encoding="utf-8") != text:
             path.write_text(text, encoding="utf-8")
             print(f"wrote {path.relative_to(ROOT)}")
+    for path in orphan_files(expected):
+        path.unlink()
+        print(f"removed {path.relative_to(ROOT)}")
     return 0
 
 

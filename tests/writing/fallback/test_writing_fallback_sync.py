@@ -22,6 +22,7 @@ from scripts.sync_writing_fallback import (
     PLUGIN_SCRIPTS,
     ROOT,
     SyncError,
+    main,
     render,
     render_all,
     source_path,
@@ -110,3 +111,29 @@ def test_fallback_scan_runs_without_the_package(tmp_path: Path) -> None:
     data: dict[str, object] = json.loads(done.stdout)
     assert data["coverage"] == "complete"
     assert "findings" in data
+
+
+def test_write_mode_deletes_generated_copies_no_longer_listed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`make writing-fallback` must clear what `--check` reports, and touch nothing else."""
+    current = tmp_path / "prose_types.py"
+    orphan = tmp_path / "prose_dropped.py"
+    orphan.write_text(f"{GENERATED_MARK}\n# src/old.py. Edit that file.\n", encoding="utf-8")
+    hand_written = tmp_path / "check_prose.py"
+    hand_written.write_text("# Part of the plugin, not generated.\n", encoding="utf-8")
+
+    def planted_copies() -> dict[Path, str]:
+        return {current: f"{GENERATED_MARK}\n# current\n"}
+
+    monkeypatch.setattr("scripts.sync_writing_fallback.render_all", planted_copies)
+    monkeypatch.setattr("scripts.sync_writing_fallback.PLUGIN_SCRIPTS", tmp_path)
+    monkeypatch.setattr("scripts.sync_writing_fallback.ROOT", tmp_path)
+
+    assert main([]) == 0
+
+    assert not orphan.exists()
+    assert hand_written.exists()
+    assert current.read_text(encoding="utf-8") == f"{GENERATED_MARK}\n# current\n"
+    assert "removed prose_dropped.py" in capsys.readouterr().out
+    assert main(["--check"]) == 0

@@ -440,3 +440,86 @@ def test_stop_with_socket_targets_that_daemon(tmp_path: Path) -> None:
         assert not path.exists()
     finally:
         _stop_process(process)
+
+
+# --- A daemon started by 0.14.1 runs the old flat module ------------------------------------
+
+
+def _legacy_command(path: Path) -> list[str]:
+    """The command line 0.14.1 recorded: ``python -m agent_practice_docs.embed_daemon serve``."""
+    return [
+        "/opt/old/bin/python",
+        "-m",
+        "agent_practice_docs.embed_daemon",
+        "serve",
+        "--socket",
+        str(path),
+        "--idle-ttl-sec",
+        "-1",
+        "--nonce",
+        "secret",
+    ]
+
+
+def _pretend_legacy(
+    monkeypatch: pytest.MonkeyPatch, process: subprocess.Popen[bytes], path: Path, nonce: str
+) -> None:
+    """Make the running daemon's /proc command line read as the 0.14.1 module's."""
+    legacy = _legacy_command(path)
+    real = daemon_files.process_command
+
+    def command_for(pid: int) -> list[str] | None:
+        return legacy if pid == process.pid else real(pid)
+
+    monkeypatch.setattr(daemon_files, "process_command", command_for)
+    _write_foreign_metadata(path, nonce=nonce, pid=process.pid, command=legacy)
+
+
+def test_stop_accepts_a_daemon_running_the_legacy_module(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A pinned socket keeps its name across the upgrade, so stop must reach the old daemon."""
+    path = tmp_path / "pinned.sock"
+    process = _start_real_daemon(path, "secret")
+    try:
+        _pretend_legacy(monkeypatch, process, path, "secret")
+
+        result = control.stop_daemon(path, timeout_sec=5.0)
+
+        assert result["ok"] is True, result
+        assert not path.exists()
+    finally:
+        _stop_process(process)
+
+
+def test_stop_of_a_legacy_daemon_still_needs_its_nonce(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "pinned.sock"
+    process = _start_real_daemon(path, "secret")
+    try:
+        _pretend_legacy(monkeypatch, process, path, "wrong")
+
+        result = control.stop_daemon(path, timeout_sec=0.5)
+
+        assert result["ok"] is False
+        assert "not an embedding daemon" not in str(result["reason"])
+        assert process.poll() is None
+    finally:
+        _stop_process(process)
+
+
+def test_kill_accepts_a_daemon_running_the_legacy_module(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "pinned.sock"
+    process = _start_real_daemon(path, "secret")
+    try:
+        _pretend_legacy(monkeypatch, process, path, "secret")
+
+        result = control.kill_daemon(path, force=True, timeout_sec=5.0)
+
+        assert result.get("reason") is None, result
+        assert result["killed"] is True
+    finally:
+        _stop_process(process)

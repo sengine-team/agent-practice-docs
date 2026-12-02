@@ -13,6 +13,7 @@ from typing import cast
 
 import pytest
 
+from agent_practice_docs.core import version
 from agent_practice_docs.semantic import daemon_files
 from agent_practice_docs.semantic.daemon_client import client as embed_client
 from agent_practice_docs.semantic.embedding import server as daemon
@@ -90,6 +91,8 @@ def test_status_file_tracks_loader_transitions_and_matches_status_op(
     assert _status_snapshot_fields(idle) == _status_snapshot_fields(op_result())
     # Liveness fields the observer relies on.
     assert idle["schema_version"] == 1
+    # The daemon reports its own release so a client can tell it runs older code.
+    assert idle["version"] == version.__version__
     assert idle["protocol"] == daemon_files.PROTOCOL_VERSION
     assert idle["pid"] == os.getpid()
     assert idle["socket"] == str(daemon_files.socket_path())
