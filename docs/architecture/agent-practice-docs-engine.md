@@ -104,6 +104,17 @@ The entry points follow the packages. The console script is
 importable for installed hosts and re-exports `semantic/daemon_client/control.py`. The `mcp`
 command builds its server with `agent_practice_docs.interfaces.mcp.build_server`.
 
+### Test layout
+
+`tests/` mirrors the package layers. Each folder holds the tests of one layer or one part of
+the repository: `core`, `semantic`, `index`, `retrieval`, `memory`, `workflows`, `writing`,
+`interfaces` (with `cli/` and `mcp/`), `benchmarks` for `scripts/benchmarks`, and `project` for
+repository-wide checks such as the layer, packaging and install tests. Helpers shared inside a
+folder live in its `*_support.py` module or its `conftest.py`. The root `conftest.py` keeps the
+helpers every folder uses, such as `make_git_repo`. Each folder has its own `tests-<folder>`
+Sprawl charter and budget, so test growth shows where it happens. The `tests` charter keeps the
+root files, the fixtures and the marketplace plugin tests.
+
 ### Sprawl charters
 
 `agent-practice-sprawl.toml` gives each part of the repository one charter. This table copies
@@ -115,6 +126,16 @@ the charter's own split layer, and the generated import-linter rules in
 
 | Charter | Paths | Owns | May import |
 |---|---|---|---|
+| `tests-core` | `tests/core/**` | Tests of the core package: config, parsing, paths, references and budgets. | no rule |
+| `tests-semantic` | `tests/semantic/**` | Tests of the semantic package: settings, the embedding daemon and its client. | no rule |
+| `tests-index` | `tests/index/**` | Tests of the index package: indexing, the store, hybrid search and its health checks. | no rule |
+| `tests-retrieval` | `tests/retrieval/**` | Tests of retrieval: search, doc payloads and the retrieval eval. | no rule |
+| `tests-benchmarks` | `tests/benchmarks/**` | Tests of the benchmark and trial scripts under scripts/benchmarks. | no rule |
+| `tests-memory` | `tests/memory/**` | Tests of the memory package: config, identity, sources, retrieval and surfaces. | no rule |
+| `tests-workflows` | `tests/workflows/**` | Tests of the workflows package: documents, maintenance, retirement and promotion. | no rule |
+| `tests-writing` | `tests/writing/**` | Tests of the writing engine and the generated writing-docs plugin copies. | no rule |
+| `tests-interfaces` | `tests/interfaces/**` | Tests of the CLI and MCP interfaces and their command and tool inventory. | no rule |
+| `tests-project` | `tests/project/**` | Repository-level tests: package layers, packaging, install and the completion gate. | no rule |
 | `tests` | `tests/**`, `**/tests/**`, `**/test_*.py`, `**/*_test.py`, `**/*.test.*`, `**/*.spec.*` | — | no rule |
 | `scripts` | `scripts/build_plugin.py`, `scripts/completion_gate.py`, `scripts/mcp_startup_smoke.py`, `scripts/validate_plugin_artifacts.py`, `scripts/writing_slug_parity.py` | Build and validate plugins and run repository completion, startup and parity checks. | `core`, `writing`, `writing-check` |
 | `retrieval-trials` | `scripts/benchmarks/frozen_baseline.py`, `scripts/benchmarks/retrieval_diagnostic_capture.py`, `scripts/benchmarks/retrieval_eval.py` | Evaluate retrieval against judged queries, capture per-query baseline diagnostics, and read and replay the frozen baseline index that every trial binds to. | `core`, `index`, `retrieval`, `semantic-embedding`, `semantic-daemon-client`, `index-store` |
