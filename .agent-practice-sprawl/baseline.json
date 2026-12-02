@@ -1585,6 +1585,36 @@
       "semantic::clusters": {
         "value": 1
       },
+      "tests-benchmarks::clusters": {
+        "value": 0
+      },
+      "tests-core::clusters": {
+        "value": 0
+      },
+      "tests-index::clusters": {
+        "value": 0
+      },
+      "tests-interfaces::clusters": {
+        "value": 0
+      },
+      "tests-memory::clusters": {
+        "value": 0
+      },
+      "tests-project::clusters": {
+        "value": 0
+      },
+      "tests-retrieval::clusters": {
+        "value": 0
+      },
+      "tests-semantic::clusters": {
+        "value": 0
+      },
+      "tests-workflows::clusters": {
+        "value": 0
+      },
+      "tests-writing::clusters": {
+        "value": 0
+      },
       "workflows-maintenance::clusters": {
         "value": 1
       },
@@ -1884,16 +1914,10 @@
       "src/agent_practice_docs/writing/standard.py::compute_frozen_regions": {
         "value": 1
       },
-      "tests/test_checks.py::<module>": {
+      "tests/index/test_incremental_equivalence.py::<module>": {
         "value": 1
       },
-      "tests/test_daemon_runtime_trial.py::<module>": {
-        "value": 1
-      },
-      "tests/test_hybrid.py::<module>": {
-        "value": 1
-      },
-      "tests/test_incremental_equivalence.py::<module>": {
+      "tests/workflows/test_checks.py::<module>": {
         "value": 1
       }
     },
@@ -2143,31 +2167,18 @@
       "src/agent_practice_docs/workflows/retire/service.py::apply": {
         "value": 1
       },
-      "tests/test_backend.py::<module>": {
+      "tests/core/test_search_budget.py::<module>": {
+        "value": 1
+      },
+      "tests/index/test_backend.py::<module>": {
         "value": 2
       },
-      "tests/test_embed_daemon.py::<module>": {
-        "value": 2
-      },
-      "tests/test_eval.py::<module>": {
+      "tests/retrieval/test_eval.py::<module>": {
         "value": 1
-      },
-      "tests/test_hybrid.py::<module>": {
-        "value": 1
-      },
-      "tests/test_search_budget.py::<module>": {
-        "value": 1
-      },
-      "tests/test_server.py::<module>": {
-        "value": 3
       }
     },
     "smell-swallowed-exception-full": {},
-    "smell-test-without-assertion": {
-      "tests/test_embed_daemon.py::<module>": {
-        "value": 4
-      }
-    },
+    "smell-test-without-assertion": {},
     "smell-todo-without-owner": {},
     "smell-too-many-parameters": {
       "scripts/benchmarks/baseline_rerank.py::execute_baseline_rerank": {
