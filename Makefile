@@ -268,7 +268,7 @@ semantic-smoke: ## Run hybrid smoke when semantic embeddings are available
 	@uv run python -c "import agent_practice_docs.semantic.embedding.embed as m; raise SystemExit(0 if m.is_available(load=True) else 77)"; status=$$?; \
 	if [ $$status -eq 0 ]; then \
 		AGENT_PRACTICE_DOCS_REQUIRE_SEMANTIC=1 uv run pytest -q \
-			tests/semantic/test_embed.py::test_required_semantic_available_when_requested \
+			tests/semantic/test_embed_model_loading.py::test_required_semantic_available_when_requested \
 			tests/index/test_hybrid_incremental.py::test_required_semantic_build_uses_hybrid_when_requested; \
 	elif [ $$status -eq 77 ]; then \
 		echo "Skipping semantic smoke: semantic embeddings unavailable in this environment."; \

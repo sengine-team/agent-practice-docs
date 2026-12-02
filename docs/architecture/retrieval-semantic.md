@@ -335,14 +335,14 @@ embedders, a torch-free backend) are surveyed in the
 - Code: `src/agent_practice_docs/index/store/hybrid.py`, `index/store/chunk.py`, `semantic/embedding/embed.py`,
   `semantic/embedding/server.py`, `semantic/daemon_files.py`, `semantic/daemon_client/client.py`,
   `semantic/daemon_client/control.py`, `semantic/daemon_client/report.py`, `semantic/settings.py`, `index/store/db_health.py`, `index/indexer.py`, `interfaces/cli/`, `interfaces/mcp/`.
-- Tests: `tests/index/test_hybrid_*.py`, `test_embed_daemon.py`, `test_db_health.py`,
+- Tests: `tests/index/test_hybrid_*.py`, `test_embed_daemon_*.py`, `test_db_health.py`,
   `test_chunk.py`, `test_search.py`, `tests/interfaces/cli/`, `tests/interfaces/mcp/`, including
   `test_semantic_search_configuration_*`,
   `test_cli_and_mcp_status_share_semantic_configuration`, and
   `test_registered_mcp_status_configuration_ignores_runtime_health`, plus the
   bounded framing, connect-only multi-frame, and complete hybrid-vector tests in
-  `tests/semantic/test_embed_daemon.py`, `tests/semantic/test_embed_daemon_cross_container.py`,
-  `tests/semantic/test_embed.py`, `tests/index/test_hybrid_semantic.py`, and `tests/index/test_hybrid_grouped_writes.py`.
+  `tests/semantic/test_embed_daemon_requests.py`, `tests/semantic/test_embed_daemon_cross_container.py`,
+  `tests/semantic/test_embed_mode_selection.py`, `tests/index/test_hybrid_semantic.py`, and `tests/index/test_hybrid_grouped_writes.py`.
 - Verified: 2026-08-12 with Ruff, BasedPyright, focused pytest, the full serial
   suite, live CLI and registered MCP calls, and the agent-practice-docs session-baseline
   check. The full serial suite had 1,158 passes and 3 skips. The clean serial

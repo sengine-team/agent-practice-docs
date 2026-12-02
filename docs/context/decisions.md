@@ -40,7 +40,7 @@ Level: I1
 - **Context:** 3 plans were `legacy_unverified` (no metadata) and several shipped docs still read `active`.
 - **Decision:** Declare `implemented` on 6 plans + 2 specs, `partial` on the repo-wide-discovery spec; leave `0001-self` active, process docs active, and CT's token-efficient draft `draft`.
 - **Rationale:** Status should reflect shipped reality, not path inference; `implemented`/`partial` remove shipped docs from "current truth" while keeping them as record.
-- **Evidence:** `src/agentic_docs/hybrid.py` + `tests/index/test_hybrid_*.py`; `src/agentic_docs/embed_daemon.py` + `tests/semantic/test_embed_daemon.py`; `src/agentic_docs/index_health.py`, `src/agentic_docs/cleanup.py`, `src/agentic_docs/doc_retire.py` + tests; non-md referral deferred per `docs/specs/2026-06-24-repo-wide-doc-discovery-design.md` Adversarial Review.
+- **Evidence:** `src/agentic_docs/hybrid.py` + `tests/index/test_hybrid_*.py`; `src/agentic_docs/embed_daemon.py` + `tests/semantic/test_embed_daemon_*.py`; `src/agentic_docs/index_health.py`, `src/agentic_docs/cleanup.py`, `src/agentic_docs/doc_retire.py` + tests; non-md referral deferred per `docs/specs/2026-06-24-repo-wide-doc-discovery-design.md` Adversarial Review.
 - **Remaining work:** None for status; retirement tracked below.
 
 ### 2026-06-25 — Defer, then execute, retirement of the two implemented specs
@@ -514,7 +514,7 @@ Remaining work: none.
   semantically now. Mixing those questions made an unloaded or disconnected
   daemon look like semantic search was disabled.
 - **Evidence:** `src/agentic_docs/embed.py`, `src/agentic_docs/cli.py`,
-  `src/agentic_docs/server.py`, `tests/semantic/test_embed.py`, `tests/interfaces/cli/`,
+  `src/agentic_docs/server.py`, `tests/semantic/test_embed_mode_selection.py`, `tests/interfaces/cli/`,
   `tests/interfaces/mcp/`, and `docs/architecture/retrieval-semantic.md`; focused
   tests and live CLI/MCP mappings verified 2026-08-09.
 - **Remaining work:** Integrate `feat/configured-semantic-status`, release the
