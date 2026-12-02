@@ -262,8 +262,8 @@ exceptions = []
 [[module]]
 name = "workflows-promotion"
 paths = ["src/agent_practice_docs/workflows/promotion/**"]
-budget_lines = 2293
-reason = "Measured 1994 nonblank lines plus 15 percent, after removing duplicated copy, parsing and validation code."
+budget_lines = 1999
+reason = "Measured 1994 nonblank lines plus 15 percent, after removing duplicated copy, parsing and validation code; capped at 1999 to hold the 2000-line module target."
 owns = "Plan, validate and apply memory promotion into repository documents."
 capabilities = []
 consumers = ["interfaces-cli", "interfaces-mcp"]
@@ -297,8 +297,8 @@ exceptions = []
 [[module]]
 name = "interfaces-cli"
 paths = ["src/agent_practice_docs/interfaces/cli/**"]
-budget_lines = 2265
-reason = "Measured 1969 nonblank lines plus 15 percent, after removing repeated option, error and output handling."
+budget_lines = 1999
+reason = "Measured 1969 nonblank lines plus 15 percent, after removing repeated option, error and output handling; capped at 1999 to hold the 2000-line module target."
 owns = "Expose every capability as the agent-practice-docs command line."
 capabilities = ["subprocess"]
 consumers = []
