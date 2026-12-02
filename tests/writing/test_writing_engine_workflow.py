@@ -12,7 +12,12 @@ from typer.testing import CliRunner
 from agent_practice_docs.interfaces.cli import app
 from agent_practice_docs.writing.check.payload import check_payload
 from agent_practice_docs.writing.check.report import CheckOptions, scan_document
-from tests.writing.writing_engine_support import compare_documents, contract_for, findings_in, scan_report
+from tests.writing.writing_engine_support import (
+    compare_documents,
+    contract_for,
+    findings_in,
+    scan_report,
+)
 
 if TYPE_CHECKING:
     from pathlib import Path

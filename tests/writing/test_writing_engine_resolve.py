@@ -10,7 +10,12 @@ import pytest
 from agent_practice_docs.core.type_defs import is_list, records
 from agent_practice_docs.writing.check import resolve
 from agent_practice_docs.writing.check.contract import read_json
-from tests.writing.writing_engine_support import findings_in, prepare_session, scan_report, verify_session
+from tests.writing.writing_engine_support import (
+    findings_in,
+    prepare_session,
+    scan_report,
+    verify_session,
+)
 
 if TYPE_CHECKING:
     from pathlib import Path
