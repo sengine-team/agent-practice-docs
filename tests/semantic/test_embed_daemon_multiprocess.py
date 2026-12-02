@@ -35,7 +35,7 @@ from agent_practice_docs.semantic import daemon_files
 from agent_practice_docs.semantic.daemon_client import control
 from agent_practice_docs.semantic.embedding import embed
 
-# AF_UNIX + SO_PEERCRED IPC is POSIX-only; mirror tests/test_embed_daemon.py's guard.
+# AF_UNIX + SO_PEERCRED IPC is POSIX-only.
 pytestmark = pytest.mark.skipif(
     os.name != "posix" or not hasattr(socket, "AF_UNIX"),
     reason="embedding daemon IPC requires POSIX AF_UNIX sockets",
