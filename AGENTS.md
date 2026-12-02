@@ -22,7 +22,8 @@ The [README](README.md) has the quick start. Use the
 <!-- >>> repo-setup:commands-and-gates sha256:63e11852d7f53d67147595b2da92309645efb24504af9eecf9e31a707420323e -->
 ## Project checks
 
-Run `make ci` for the full project gate. For Python changes, see
+Run `make ci` or `just ci` for the full project gate. `just --list` shows the other recipes;
+set `BUILD_SCRATCH_ROOT` in an untracked `.env.just` to send test temp files to a scratch disk. For Python changes, see
 [the Python conventions](.python-conventions.md) for the focused lint,
 format, type, and test commands.
 <!-- <<< repo-setup:commands-and-gates -->
