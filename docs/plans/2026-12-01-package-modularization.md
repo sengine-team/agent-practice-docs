@@ -30,7 +30,7 @@ Disposition: Moves agent_practice_docs into layered subpackages, splits the four
   workflows, interfaces, layer test, stale patch targets, Sprawl charters
 - **Relates to:** [package modularization spec](../specs/2026-12-01-package-modularization.md)
 - **Evidence:** `src/agent_practice_docs/`, `agent-practice-sprawl.toml`,
-  `tests/test_embed_daemon_split.py`, `pyproject.toml`, `Makefile`
+  `tests/semantic/test_embed_daemon_split.py`, `pyproject.toml`, `Makefile`
 
 ## Goal
 
@@ -160,7 +160,7 @@ not needed: the work moves existing modules and adds two ast-based tests
 
 | id | title | modules | depends_on | skeleton | check |
 |---|---|---|---|---|---|
-| U1 | Guard tests | tests | | yes | `uv run pytest -q tests/test_package_layers.py` |
+| U1 | Guard tests | tests | | yes | `uv run pytest -q tests/project/test_package_layers.py` |
 | U2 | core | unassigned | U1 | no | full suite counts |
 | U3 | semantic | unassigned | U2 | no | full suite counts |
 | U4 | index | unassigned | U3 | no | full suite counts |
@@ -175,11 +175,11 @@ not needed: the work moves existing modules and adds two ast-based tests
 ## Task 1 — Add the guard tests
 
 **Files:**
-- created: `tests/test_package_layers.py`
-- modified: `tests/test_embed_daemon_split.py` (its stale-name check is folded into the new file and removed here; keep its other tests)
+- created: `tests/project/test_package_layers.py`
+- modified: `tests/semantic/test_embed_daemon_split.py` (its stale-name check is folded into the new file and removed here; keep its other tests)
 
 **Interfaces:**
-- out: `LAYERS: dict[str, int]` in `tests/test_package_layers.py` mapping each subpackage
+- out: `LAYERS: dict[str, int]` in `tests/project/test_package_layers.py` mapping each subpackage
   name (`core`, `semantic`, `index`, `retrieval`, `memory`, `workflows`, `interfaces`) to
   its layer number. Later tasks never edit the mapping; they only make it apply by creating
   the packages.
@@ -199,7 +199,7 @@ not needed: the work moves existing modules and adds two ast-based tests
   at the package root are skipped until they move.
 - [ ] Write `test_writing_imports_only_core` and `test_package_root_imports_only_version`;
   mark the second `xfail(strict=True)` until Task 2 adds `core.version`.
-- [ ] Run `uv run pytest -q tests/test_package_layers.py`. Expected: pass (no packages
+- [ ] Run `uv run pytest -q tests/project/test_package_layers.py`. Expected: pass (no packages
   yet), the root test xfails, and the stale-reference test finds nothing.
 - [ ] Prove the guards bite: temporarily add a test patching
   `agent_practice_docs.embed.does_not_exist`, see the stale test fail, remove it. Record the
@@ -234,7 +234,7 @@ not needed: the work moves existing modules and adds two ast-based tests
 - moved and renamed: the `semantic` rows of the mapping table
 - modified: importers, patch targets, the spawn command in `semantic/daemon_files.py`, the
   daemon module string in `semantic/control.py`, `Makefile` `semantic-smoke`, docs that show
-  the daemon command, `tests/test_embed_daemon_split.py`
+  the daemon command, `tests/semantic/test_embed_daemon_split.py`
 
 **Steps:**
 - [ ] Move and rename; update every import and patch target; change the daemon module
@@ -325,13 +325,13 @@ not needed: the work moves existing modules and adds two ast-based tests
 
 **Files:**
 - created: `interfaces/__init__.py`, `interfaces/cli/__init__.py` and command-group modules,
-  `interfaces/mcp/__init__.py` and tool-family modules, `tests/test_interface_inventory.py`
+  `interfaces/mcp/__init__.py` and tool-family modules, `tests/interfaces/test_interface_inventory.py`
 - split: `cli.py` and `server.py`, each module at most 800 nonblank lines
 - modified: `pyproject.toml` console script, importers, patch targets, plugin build scripts
   if they name the module
 
 **Steps:**
-- [ ] Before moving anything, write `tests/test_interface_inventory.py` with the complete
+- [ ] Before moving anything, write `tests/interfaces/test_interface_inventory.py` with the complete
   list of CLI command paths (from the Typer app, including sub-apps) and MCP tool names
   (from the built server) as literal expected lists taken from the current code, and assert
   the current app and server match. Run it: pass.
@@ -355,7 +355,7 @@ not needed: the work moves existing modules and adds two ast-based tests
   `.agent-practice-sprawl/rules/` (generated), `docs/architecture/agent-practice-docs-engine.md`,
   `docs/architecture/retrieval-semantic.md`, `AGENTS.md` or `CLAUDE.md` source-path lines,
   `.python-conventions.md` if it names module paths, `README.md` if it names module paths
-- created: `tests/test_wheel_packages.py`
+- created: `tests/project/test_wheel_packages.py`
 
 **Steps:**
 - [ ] Write the charters from the spec's Sprawl module table: `paths`, `owns` (one sentence
@@ -367,7 +367,7 @@ not needed: the work moves existing modules and adds two ast-based tests
 - [ ] Run `agent-practice-sprawl rules generate`, then `agent-practice-sprawl update`. For
   any remaining `edges` or `exceptions` failure, fix the import if it breaks a layer; accept
   it only with a reason of at least five words that names the real cause.
-- [ ] Write `tests/test_wheel_packages.py`: build the wheel into a temp dir with `uv build
+- [ ] Write `tests/project/test_wheel_packages.py`: build the wheel into a temp dir with `uv build
   --wheel` and assert it contains `agent_practice_docs/<pkg>/__init__.py` for every
   subpackage in `LAYERS` plus `workflows/retire`, `workflows/promotion`, `interfaces/cli`,
   `interfaces/mcp`. Mark it slow if the suite has such a marker.
@@ -388,7 +388,7 @@ not needed: the work moves existing modules and adds two ast-based tests
 |---|---|---|---|---|
 | Full gate | `make ci` | repo root, clean tree | required | exit 0 |
 | Behavior preserved | `uv run pytest -q` | repo root | required, every task | counts identical plus new tests |
-| Guards | `uv run pytest -q tests/test_package_layers.py` | repo root | required, every task | pass |
+| Guards | `uv run pytest -q tests/project/test_package_layers.py` | repo root | required, every task | pass |
 | Lint, format, types | `make lint-check format-check typecheck` | repo root | every task | clean |
 | Documentation | `uv run agent-practice-docs check --strict` | repo root | required | no new findings |
 | Growth | `agent-practice-sprawl check --no-update --strict` | repo root | required at Task 9 | findings listed in Task 9 only |

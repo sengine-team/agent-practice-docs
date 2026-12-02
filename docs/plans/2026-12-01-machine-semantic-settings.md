@@ -33,7 +33,7 @@ Disposition: Splits the embedding daemon module, then implements the machine sem
 - **Evidence:** `src/agent_practice_docs/semantic/embedding/embed.py`, `src/agent_practice_docs/semantic/daemon.py`,
   `src/agent_practice_docs/semantic/daemon_client/client.py`, `src/agent_practice_docs/semantic/provider.py`,
   `src/agent_practice_docs/interfaces/cli/__init__.py`, `src/agent_practice_docs/interfaces/mcp/__init__.py`, `tests/conftest.py`,
-  `tests/test_embed_daemon.py`, `tests/test_embed_daemon_multiprocess.py`
+  `tests/semantic/test_embed_daemon.py`, `tests/semantic/test_embed_daemon_multiprocess.py`
 
 ## Goal
 
@@ -245,7 +245,7 @@ lines against a 638-line budget.
   `MAX_RESPONSE_BYTES`, also lives here. Signatures are unchanged.
 
 **Steps:**
-- [ ] Record the baseline: run `uv run pytest -q tests/test_embed_daemon.py tests/test_embed_daemon_cross_container.py tests/test_embed_daemon_multiprocess.py tests/test_embed.py tests/test_cli.py tests/test_server.py tests/test_daemon_runtime_trial.py`
+- [ ] Record the baseline: run `uv run pytest -q tests/semantic/test_embed_daemon.py tests/semantic/test_embed_daemon_cross_container.py tests/semantic/test_embed_daemon_multiprocess.py tests/semantic/test_embed.py tests/interfaces/test_cli.py tests/interfaces/test_server.py tests/benchmarks/test_daemon_runtime_trial.py`
   (`make test-single` passes TEST as one argument, so it cannot take several files)
   and write the pass, skip and fail counts in the task's commit message.
 - [ ] Move the names above. Update every caller and every `monkeypatch.setattr` target to the
@@ -287,7 +287,7 @@ lines against a 638-line budget.
 - modified: `src/agent_practice_docs/semantic/daemon.py`, `embed.py`, `cli.py`, `server.py`,
   `scripts/benchmarks/daemon_runtime_trial.py`, `scripts/benchmarks/retrieval_diagnostic_capture.py`,
   and the tests that refer to a moved name
-- created: `tests/test_embed_daemon_split.py`
+- created: `tests/semantic/test_embed_daemon_split.py`
 
 **Interfaces:**
 - in: Tasks 1 and 2.
@@ -302,7 +302,7 @@ lines against a 638-line budget.
   `embed_daemon` keeps only the server.
 
 **Steps:**
-- [ ] Write `tests/test_embed_daemon_split.py`:
+- [ ] Write `tests/semantic/test_embed_daemon_split.py`:
   - `test_server_does_not_import_client_modules`: parse `embed_daemon.py` with `ast`; it imports
     neither `embed_daemon_control` nor `embed_client`.
   - `test_no_test_patches_missing_daemon_names`: parse every file under `tests/`; each
@@ -310,9 +310,9 @@ lines against a 638-line budget.
     access names something `embed_daemon` defines.
   - `test_module_entry_point_still_serves`: `python -m agent_practice_docs.embed_daemon --help`
     exits 0 and mentions `serve`.
-- [ ] Run `make test-single TEST='tests/test_embed_daemon_split.py'`. Expected: fail.
+- [ ] Run `make test-single TEST='tests/semantic/test_embed_daemon_split.py'`. Expected: fail.
 - [ ] Move the names. Update callers and patch targets.
-- [ ] Run `tests/test_embed_daemon_split.py` and the Task 1 baseline command. Expected: the new
+- [ ] Run `tests/semantic/test_embed_daemon_split.py` and the Task 1 baseline command. Expected: the new
   tests pass, and the baseline counts are identical.
 - [ ] Make cross-module names public. Every name that one of the four daemon modules, `embed`,
   `cli`, `server` or a script imports from another of the four daemon modules drops its leading
@@ -333,7 +333,7 @@ lines against a 638-line budget.
 
 **Files:**
 - created: `src/agent_practice_docs/semantic/settings.py`
-- created: `tests/test_semantic_settings.py`
+- created: `tests/semantic/test_semantic_settings.py`
 - modified: `tests/conftest.py` (extend `isolate_embed_daemon_env`)
 
 **Interfaces:**
@@ -360,7 +360,7 @@ lines against a 638-line budget.
 - [ ] Extend `isolate_embed_daemon_env` in `tests/conftest.py`: write an empty file under
   `tmp_path_factory` and set `AGENT_PRACTICE_DOCS_CONFIG` to it, so no test reads the
   developer's own settings.
-- [ ] Write failing tests in `tests/test_semantic_settings.py`:
+- [ ] Write failing tests in `tests/semantic/test_semantic_settings.py`:
   - `test_defaults_without_file`: `mode.value == "shared"`, `device.value == "auto"`,
     `endpoint.value is None`, `start.value == "auto"`, `unload_after_sec.value == 900.0`,
     every source `"default"`, `file is None`.
@@ -384,7 +384,7 @@ lines against a 638-line budget.
     and listed in `endpoint_variables`; `CONNECT_ONLY=1 → never`; `CONNECT_ONLY=0` leaves the
     file value; `MODEL_IDLE_SEC=0 → 0.0`.
   - `test_file_edit_invalidates_cache`.
-- [ ] Run `make test-single TEST='tests/test_semantic_settings.py'`. Expected: fails on import.
+- [ ] Run `make test-single TEST='tests/semantic/test_semantic_settings.py'`. Expected: fails on import.
 - [ ] Implement the interfaces above in `semantic_settings.py`. Parse with `tomllib`.
 - [ ] Run the same command. Expected: all pass.
 - [ ] Run `make lint-check format-check typecheck`. Expected: clean.
@@ -398,7 +398,7 @@ lines against a 638-line budget.
 - modified: `src/agent_practice_docs/semantic/embedding/embed.py` (`_semantic_mode`, `device_policy`,
   `semantic_search_configuration`, `daemon_mode_forced`, `_inproc_fallback_requested`,
   `_maybe_inproc_fallback`, and the other `DISABLE_SEMANTIC` reads)
-- modified: `tests/test_embed.py`
+- modified: `tests/semantic/test_embed.py`
 
 **Interfaces:**
 - in: `load_semantic_settings()`, `SemanticSettings` from Task 4.
@@ -407,7 +407,7 @@ lines against a 638-line budget.
   `_semantic_mode()` keeps its return type.
 
 **Steps:**
-- [ ] Write failing tests in `tests/test_embed.py`:
+- [ ] Write failing tests in `tests/semantic/test_embed.py`:
   - `test_file_lexical_never_imports_torch`: with `mode = "lexical"`, a search-path embed call
     returns unavailable and `sys.modules` gains no `torch`.
   - `test_file_inproc_never_touches_socket_dir`: with `mode = "inproc"` and a socket dir set to
@@ -428,7 +428,7 @@ lines against a 638-line budget.
 - [ ] Route each function through `load_semantic_settings()`. `mode = "shared"` maps to today's
   daemon path without the forced flag; without daemon IPC it records the reason and returns
   unavailable instead of choosing in-process.
-- [ ] Run the same command, then `make test-single TEST='tests/test_embed.py'`. Expected: pass.
+- [ ] Run the same command, then `make test-single TEST='tests/semantic/test_embed.py'`. Expected: pass.
 - [ ] Run `make lint-check format-check typecheck`. Expected: clean.
 - [ ] Commit: `Choose semantic mode from machine settings`.
 
@@ -440,7 +440,7 @@ lines against a 638-line budget.
 - modified: `src/agent_practice_docs/semantic/daemon_files.py` (`_socket_dir`, `_socket_identity`,
   `_socket_id_pinned`, `device_policy`, `socket_path`)
 - modified: `src/agent_practice_docs/semantic/control.py` (`_connect_only`, `ensure_daemon`)
-- modified: `tests/test_embed_daemon.py`
+- modified: `tests/semantic/test_embed_daemon.py`
 
 **Interfaces:**
 - in: `load_semantic_settings()` from Task 4.
@@ -451,7 +451,7 @@ lines against a 638-line budget.
   `importlib.util.find_spec` for `torch` and `sentence_transformers` without importing them.
 
 **Steps:**
-- [ ] Write failing tests in `tests/test_embed_daemon.py`:
+- [ ] Write failing tests in `tests/semantic/test_embed_daemon.py`:
   - `test_machine_socket_ignores_install_identity`: two different `_install_identity()` values
     give the same `socket_path()`.
   - `test_socket_id_still_partitions`: setting `AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID` changes
@@ -464,10 +464,10 @@ lines against a 638-line budget.
   - `test_base_install_does_not_spawn`: with `semantic_extra_installed` patched to `False`,
     `ensure_daemon()` spawns nothing and the error carries the missing-daemon message.
   - `test_start_never_is_connect_only`.
-- [ ] Run `make test-single TEST='tests/test_embed_daemon.py'`. Expected: the new tests fail.
+- [ ] Run `make test-single TEST='tests/semantic/test_embed_daemon.py'`. Expected: the new tests fail.
 - [ ] Implement. Under `endpoint = auto` with no socket variable, `_socket_identity()` returns
   `"machine"`.
-- [ ] Run the same command and `make test-single TEST='tests/test_embed_daemon_cross_container.py'`.
+- [ ] Run the same command and `make test-single TEST='tests/semantic/test_embed_daemon_cross_container.py'`.
   Expected: pass.
 - [ ] Run `make lint-check format-check typecheck`. Expected: clean.
 - [ ] Commit: `Share one daemon socket per machine`.
@@ -481,7 +481,7 @@ lines against a 638-line budget.
   `_build_status_snapshot`)
 - modified: `src/agent_practice_docs/semantic/daemon_files.py` (`idle_ttl_sec`)
 - modified: `src/agent_practice_docs/semantic/control.py` (`_warn_on_policy_mismatch`)
-- modified: `tests/test_embed_daemon.py`
+- modified: `tests/semantic/test_embed_daemon.py`
 
 **Interfaces:**
 - in: `load_semantic_settings()` from Task 4.
@@ -499,7 +499,7 @@ lines against a 638-line budget.
     a warning naming both values.
 - [ ] Run them. Expected: fail.
 - [ ] Implement.
-- [ ] Run `make test-single TEST='tests/test_embed_daemon.py'`. Expected: pass.
+- [ ] Run `make test-single TEST='tests/semantic/test_embed_daemon.py'`. Expected: pass.
 - [ ] Run `make lint-check format-check typecheck`. Expected: clean.
 - [ ] Commit: `Let the daemon read unload_after from machine settings`.
 
@@ -510,7 +510,7 @@ lines against a 638-line budget.
 **Files:**
 - modified: `src/agent_practice_docs/semantic/control.py` (add `settings_report`)
 - modified: `src/agent_practice_docs/cli.py` (add `config_app` with `show`)
-- modified: `tests/test_cli.py`, `tests/test_server.py`
+- modified: `tests/interfaces/test_cli.py`, `tests/interfaces/test_server.py`
 
 **Interfaces:**
 - in: Tasks 4–7.
@@ -529,13 +529,13 @@ lines against a 638-line budget.
     metadata file is created.
   - `test_config_show_invalid_file_exits_1`: stderr names the file and key.
   - `test_config_show_inproc_warns_per_client_copy`.
-  - `test_status_reports_settings_source` in `tests/test_cli.py` and the MCP status test in
-    `tests/test_server.py`.
+  - `test_status_reports_settings_source` in `tests/interfaces/test_cli.py` and the MCP status test in
+    `tests/interfaces/test_server.py`.
 - [ ] Run them. Expected: fail.
 - [ ] Implement `settings_report` and the command. Human output is one line per key:
   `<key> = <value>  (<source>[: <variable>])`, then the socket line and warnings.
-- [ ] Run `make test-single TEST='tests/test_cli.py'` and
-  `make test-single TEST='tests/test_server.py'`. Expected: pass.
+- [ ] Run `make test-single TEST='tests/interfaces/test_cli.py'` and
+  `make test-single TEST='tests/interfaces/test_server.py'`. Expected: pass.
 - [ ] Run `make lint-check format-check typecheck`. Expected: clean.
 - [ ] Commit: `Add config show for semantic settings`.
 
@@ -544,7 +544,7 @@ lines against a 638-line budget.
 ## Task 9 — Prove two installs share one model
 
 **Files:**
-- modified: `tests/test_embed_daemon_multiprocess.py`
+- modified: `tests/semantic/test_embed_daemon_multiprocess.py`
 
 **Interfaces:**
 - in: Tasks 4–6, and the fake model in that file that records each load.
@@ -554,7 +554,7 @@ lines against a 638-line budget.
   interpreter paths, for example a symlinked interpreter, and one settings file with
   `mode = "shared"` each embed a query. Assert both succeed, both report the same socket, and
   the fake model recorded exactly one load.
-- [ ] Run `make test-single TEST='tests/test_embed_daemon_multiprocess.py::test_two_installs_share_one_model'`.
+- [ ] Run `make test-single TEST='tests/semantic/test_embed_daemon_multiprocess.py::test_two_installs_share_one_model'`.
   Expected: pass. Run on the commit before Task 6, the same test records two loads, which is
   the bug this plan fixes.
 - [ ] Commit: `Prove two installs share one model`.
