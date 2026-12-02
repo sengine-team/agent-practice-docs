@@ -273,6 +273,8 @@ class Tools:
         corpus is unchanged. ``backend`` is the runtime-bound index backend.
         ``semantic_search_configured``, ``semantic_search_backend``, ``semantic_mode``,
         ``semantic_connect_only``, and ``semantic_device_policy`` are configured intent.
+        ``semantic_settings_error`` names an invalid settings file, which makes search
+        lexical-only; it is ``None`` with a valid file.
         ``semantic_error`` is runtime health, not configured intent.
         ``last_query_backend`` is the backend that actually served the most recent
         search on this ``Tools`` instance (``None`` before any search has run in this

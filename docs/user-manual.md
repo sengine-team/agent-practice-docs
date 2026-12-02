@@ -143,12 +143,12 @@ stays lexical until the cause is fixed. Local, client and bridge modes skip this
 ### Install a client that uses a shared daemon
 
 Client mode installs the base package, without Torch, from a wheel the daemon's owner
-published. Select the wheel by version. This example installs the 0.15.0 wheel and leaves host
+published. Select the wheel by version. This example installs the 0.15.1 wheel and leaves host
 plugins alone:
 
 ```bash
 ./install.sh client --host none --wheel-dir /path/to/wheels \
-  --wheel-version 0.15.0
+  --wheel-version 0.15.1
 ```
 
 The owner publishes a wheel with `./install.sh local --publish-wheel --wheel-dir DIR`. It never
@@ -599,6 +599,10 @@ An invalid file does not stop search. `search`, `reindex` and `status`, in the C
 MCP, run lexical-only until you fix the file. `status` shows the error as
 `semantic_settings_error` and reports `semantic_mode` as `disabled`. The log gets one warning
 per distinct error. With a valid file, `semantic_settings_error` is `null`.
+While the file is invalid, a mode variable such as `AGENT_PRACTICE_DOCS_SEMANTIC_MODE` does
+not change this: search stays lexical. `semantic_connect_only` and the other values come from
+the environment and the defaults, not from the broken file. An MCP server that started with an
+invalid file keeps lexical search until its next reindex after you fix the file.
 
 `config show` and the `embed-daemon` commands, such as `status`, `up`, `stop` and `kill`,
 still stop with the error. The CLI prints one `error:` line to stderr and exits `1`. The MCP
