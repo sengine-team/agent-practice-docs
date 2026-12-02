@@ -245,7 +245,7 @@ lines against a 638-line budget.
   `MAX_RESPONSE_BYTES`, also lives here. Signatures are unchanged.
 
 **Steps:**
-- [ ] Record the baseline: run `uv run pytest -q tests/semantic/test_embed_daemon.py tests/semantic/test_embed_daemon_cross_container.py tests/semantic/test_embed_daemon_multiprocess.py tests/semantic/test_embed.py tests/interfaces/test_cli.py tests/interfaces/test_server.py tests/benchmarks/test_daemon_runtime_trial.py`
+- [ ] Record the baseline: run `uv run pytest -q tests/semantic/test_embed_daemon.py tests/semantic/test_embed_daemon_cross_container.py tests/semantic/test_embed_daemon_multiprocess.py tests/semantic/test_embed.py tests/interfaces/cli/ tests/interfaces/mcp/ tests/benchmarks/test_daemon_runtime_trial.py`
   (`make test-single` passes TEST as one argument, so it cannot take several files)
   and write the pass, skip and fail counts in the task's commit message.
 - [ ] Move the names above. Update every caller and every `monkeypatch.setattr` target to the
@@ -510,7 +510,8 @@ lines against a 638-line budget.
 **Files:**
 - modified: `src/agent_practice_docs/semantic/control.py` (add `settings_report`)
 - modified: `src/agent_practice_docs/cli.py` (add `config_app` with `show`)
-- modified: `tests/interfaces/test_cli.py`, `tests/interfaces/test_server.py`
+- modified: `tests/interfaces/cli/test_config_show.py`,
+  `tests/interfaces/mcp/test_status_and_reindex.py`
 
 **Interfaces:**
 - in: Tasks 4–7.
@@ -529,13 +530,13 @@ lines against a 638-line budget.
     metadata file is created.
   - `test_config_show_invalid_file_exits_1`: stderr names the file and key.
   - `test_config_show_inproc_warns_per_client_copy`.
-  - `test_status_reports_settings_source` in `tests/interfaces/test_cli.py` and the MCP status test in
-    `tests/interfaces/test_server.py`.
+  - `test_status_reports_settings_source` in `tests/interfaces/cli/test_config_show.py` and the
+    MCP status test in `tests/interfaces/mcp/test_status_and_reindex.py`.
 - [ ] Run them. Expected: fail.
 - [ ] Implement `settings_report` and the command. Human output is one line per key:
   `<key> = <value>  (<source>[: <variable>])`, then the socket line and warnings.
-- [ ] Run `make test-single TEST='tests/interfaces/test_cli.py'` and
-  `make test-single TEST='tests/interfaces/test_server.py'`. Expected: pass.
+- [ ] Run `make test-single TEST='tests/interfaces/cli/test_config_show.py'` and
+  `make test-single TEST='tests/interfaces/mcp/test_status_and_reindex.py'`. Expected: pass.
 - [ ] Run `make lint-check format-check typecheck`. Expected: clean.
 - [ ] Commit: `Add config show for semantic settings`.
 

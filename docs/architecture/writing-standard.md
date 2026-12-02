@@ -405,7 +405,7 @@ See the [writing-docs install instructions](../user-manual.md#install-writing-do
 - Tests: `tests/writing/test_writing_content.py`, `tests/writing/test_frozen_regions.py`,
   `tests/interfaces/test_cli_writing.py`, `tests/interfaces/test_server_writing.py`,
   `tests/test_writing_engine_*.py`, and the canonical tool-set assertion in
-  `tests/interfaces/test_server.py`.
+  `tests/interfaces/mcp/test_server_startup.py`.
 - Verified: 2026-08-27 by reading the source rather than the design spec. The
   spec that produced this subsystem overstated three things, each corrected
   above: that every exposure surfaces `standard_version`, that inbound-linked

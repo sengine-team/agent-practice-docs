@@ -78,7 +78,7 @@ embedders, a torch-free backend) are surveyed in the
   failures can degrade to lexical, with the fallback reported separately from
   on-disk vector availability. Status and inert graph reads avoid semantic
   construction. MCP status preserves an existing hybrid binding. Search can use
-  hybrid retrieval (covered by `tests/interfaces/test_cli.py`, `tests/interfaces/test_server.py`). The
+  hybrid retrieval (covered by `tests/interfaces/cli/`, `tests/interfaces/mcp/`). The
   daemon is reaped by recorded pid: a best-effort `os.waitpid(recorded_pid,
   WNOHANG)` (`_reap_recorded_daemon`) — never `-1`, so it cannot steal the
   children asyncio's own SIGCHLD watcher owns — runs from `ensure_daemon`
@@ -336,7 +336,7 @@ embedders, a torch-free backend) are surveyed in the
   `semantic/embedding/server.py`, `semantic/daemon_files.py`, `semantic/daemon_client/client.py`,
   `semantic/daemon_client/control.py`, `semantic/daemon_client/report.py`, `semantic/settings.py`, `index/store/db_health.py`, `index/indexer.py`, `interfaces/cli/`, `interfaces/mcp/`.
 - Tests: `tests/index/test_hybrid.py`, `test_embed_daemon.py`, `test_db_health.py`,
-  `test_chunk.py`, `test_search.py`, `test_cli.py`, `test_server.py`, including
+  `test_chunk.py`, `test_search.py`, `tests/interfaces/cli/`, `tests/interfaces/mcp/`, including
   `test_semantic_search_configuration_*`,
   `test_cli_and_mcp_status_share_semantic_configuration`, and
   `test_registered_mcp_status_configuration_ignores_runtime_health`, plus the
