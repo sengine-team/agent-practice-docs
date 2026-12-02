@@ -152,7 +152,7 @@ measured improvement in agent success rate.
   `retirement_requests_from_json`, `RetirementRequestError`).
 - Tests: `tests/interfaces/test_server.py` (handoff CLI + MCP tools; `CANONICAL_MCP_TOOLS`;
   `test_agent_practice_docs_doc_retirer_plan_and_apply_express_full_candidate_via_mcp`),
-  `test_cli.py` (`test_doc_retire_candidates_file_*`), `test_doc_retire.py`
+  `test_cli.py` (`test_doc_retire_candidates_file_*`), `test_doc_retire_requests.py`
   (`test_retirement_request*`), `test_md_state.py`, `test_handoff.py`,
   `test_path_safety.py`.
 - Verified: 2026-08-27 via the doc-retirer CLI/MCP candidate-shape tests plus

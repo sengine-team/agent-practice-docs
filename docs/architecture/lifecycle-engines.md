@@ -98,7 +98,7 @@ lives in [completion-gate](completion-gate.md).
   New entries use `### <date> Retired: <repo-relative-path>`, preserving H3 log
   structure and making documents with the same basename addressable by heading.
   Existing historical entries stay unchanged. Two-document tests in
-  `tests/workflows/test_doc_retire.py` verify section retrieval, retained decision/evidence
+  `tests/workflows/test_doc_retire_decisions.py` verify section retrieval, retained decision/evidence
   fields and rollback after a strict-check failure.
 - **Doc-retirer** (`src/agent_practice_docs/workflows/retire/`) uses a read-only plan and
   applies it only after confirmation. It captures `retained_knowledge`. It can
@@ -259,7 +259,7 @@ rather than being silently swallowed.
   and required-section defaults for authored kinds).
 - Tests: `tests/workflows/test_scaffold_doc.py`, `test_index_health.py`,
   `test_abandonment.py`, `test_conflicts.py`, `test_cleanup.py`,
-  `test_doc_retire.py`, `test_checks.py`, `test_migrate.py`, `test_model.py`,
+  `test_doc_retire_*.py`, `test_checks.py`, `test_migrate.py`, `test_model.py`,
   `test_infer.py`, `test_indexer.py`, `test_config.py`,
   `test_workflow_checks.py`, `test_scaffold.py`.
 - Artifacts: `docs/{research,specs,plans,runbooks,issues,decisions}/TEMPLATE.md`

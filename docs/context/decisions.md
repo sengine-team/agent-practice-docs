@@ -568,7 +568,7 @@ Remaining work: none.
   disappears as a consequence rather than through a new blocker.
 - **Evidence:** commit `b87b5b9`;
   `docs/issues/2026-07-01-doc-retirer-apply-defects.md`;
-  `tests/workflows/test_doc_retire.py::test_delete_after_retirement_never_rewrites_archived_history`.
+  `tests/workflows/test_doc_retire_apply_defects.py::test_delete_after_retirement_never_rewrites_archived_history`.
 
 ### 2026-08-26 A connect-only client reports what it can attest to, and nothing else
 
