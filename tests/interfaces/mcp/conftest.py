@@ -1,3 +1,5 @@
+"""Fixtures shared by the MCP server tests."""
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -12,6 +14,7 @@ if TYPE_CHECKING:
 
 @pytest.fixture(autouse=True)
 def reset_serving_fallback() -> Generator[None, None, None]:
+    """Clear the recorded semantic serving fallback before and after each test."""
     embed.record_serving_fallback(None)
     yield
     embed.record_serving_fallback(None)

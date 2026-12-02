@@ -391,7 +391,7 @@ def test_field_conflict_does_not_block_strict(tmp_path: Path):
 
 
 def test_field_conflict_surfaces_in_cli(tmp_path: Path):
-    # CLI parity (spec §Testing). CliRunner pattern per tests/test_dogfood.py.
+    # CLI parity (spec §Testing). CliRunner pattern per tests/project/test_dogfood.py.
     from typer.testing import CliRunner
 
     from agent_practice_docs.interfaces.cli import app

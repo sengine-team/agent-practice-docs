@@ -1,7 +1,7 @@
 """Eval harness: top-5 recall comparison — lexical-only vs hybrid.
 
 This is a REPORTING test — it always passes (no assertion on recall delta).
-Run with: uv run pytest tests/test_eval.py -v -s
+Run with: uv run pytest tests/retrieval/test_eval.py -v -s
 
 The numbers are printed and must be recorded in .superpowers/sdd/hybrid-report.md.
 """
