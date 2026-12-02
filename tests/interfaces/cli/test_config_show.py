@@ -20,6 +20,7 @@ from tests.interfaces.cli.cli_support import (
 from tests.interfaces.cli.cli_support import (
     runner,
 )
+from tests.semantic.embedding.embed_support import isolate_embed_state
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -202,6 +203,7 @@ def test_invalid_settings_file_makes_search_lexical_and_config_show_fail(
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_CONFIG", str(path))
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", raising=False)
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
+    isolate_embed_state(monkeypatch)
 
     search = runner.invoke(app, ["search", "body", "--json", "--repo", str(repo)])
     assert search.exit_code == 0, search.output

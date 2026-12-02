@@ -11,6 +11,7 @@ __all__ = [
     "ROOT_SRC",
     "_enter_daemon_mode",
     "_forbid_inproc_load",
+    "isolate_embed_state",
 ]
 
 
@@ -31,6 +32,20 @@ def _enter_daemon_mode(monkeypatch: pytest.MonkeyPatch) -> None:
     m._set_available(False)
     m._set_model_revision("unknown")
     m._set_last_semantic_error(None)
+
+
+def isolate_embed_state(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Undo, after the test, whatever an in-process search does to the embed module's state.
+
+    A lexical search unloads the model the session-wide model-loading tests rely on.
+    """
+    import agent_practice_docs.semantic.embedding.embed as m
+
+    monkeypatch.setattr(m, "_STATE", m._EmbedState())
+    monkeypatch.setattr(m, "_load_attempted", False)
+    monkeypatch.setattr(m, "_inproc_fallback_active", False)
+    monkeypatch.setattr(m, "EMBED_AVAILABLE", m.EMBED_AVAILABLE)
+    monkeypatch.setattr(m, "MODEL_REVISION", m.MODEL_REVISION)
 
 
 def _forbid_inproc_load(monkeypatch: pytest.MonkeyPatch) -> None:

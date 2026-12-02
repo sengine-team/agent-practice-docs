@@ -27,6 +27,7 @@ from tests.interfaces.mcp.server_support import (
 from tests.interfaces.mcp.server_support import (
     seed_vectors as _seed_vectors,
 )
+from tests.semantic.embedding.embed_support import isolate_embed_state
 
 if TYPE_CHECKING:
     pass
@@ -495,6 +496,7 @@ def test_mcp_status_with_invalid_settings_file_reports_the_error_and_lexical_mod
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_CONFIG", str(path))
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", raising=False)
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
+    isolate_embed_state(monkeypatch)
 
     status = _mcp_object(
         asyncio.run(build_server(repo).call_tool("agent_practice_docs_status", {"repo": str(repo)}))
