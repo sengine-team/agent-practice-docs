@@ -1,0 +1,29 @@
+"""Fixtures shared by the benchmark tests."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+import pytest
+
+from tests.benchmarks.daemon_runtime_trial_support import (
+    FakeProvider,
+    RunningDaemon,
+    make_configuration,
+    start_trial_daemon,
+)
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
+
+@pytest.fixture
+def running_candidate(tmp_path: Path) -> Iterator[tuple[RunningDaemon, FakeProvider]]:
+    configuration = make_configuration(tmp_path)
+    provider = FakeProvider(configuration.model.identity)
+    daemon = start_trial_daemon(tmp_path, provider, configuration=configuration)
+    try:
+        yield daemon, provider
+    finally:
+        daemon.close()

@@ -72,7 +72,7 @@ reference scan. Two mechanisms keep that cheap without changing results.
   (`blocking_capable_types`), `interfaces/cli/` (`--blocking-only`, `cache=True`),
   `index/parse_cache.py` (incremental parses), `index/store/db_baseline.py` (read-only health snapshot).
 - Tests: `tests/core/test_discover.py`, `tests/index/test_md_state.py`, `test_config.py`,
-  `test_references.py`, `test_indexer.py`, `test_path_safety.py`; `test_checks.py`,
+  `test_references.py`, `test_indexer_*.py`, `test_path_safety.py`; `test_checks.py`,
   `test_parse_cache.py`, `test_db_baseline.py`,
   `test_incremental_equivalence.py`, `test_hybrid_incremental.py` (equivalence +
   incremental build).
