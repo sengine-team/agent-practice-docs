@@ -1,7 +1,7 @@
 ---
 kind: process
 status: active
-last_verified: 2026-11-29
+last_verified: 2026-12-01
 ---
 
 # Agent Practice Docs
@@ -15,17 +15,39 @@ Agent Practice Docs, run `agent-practice-docs --help` or `agent-practice-docs mc
 
 ## Quick start
 
-Run this from an Agent Practice Docs checkout with Git and uv 0.11.16 or later. uv uses
-Python 3.13 or later and installs the locked dependencies into the checkout's
-virtual environment.
+You need Git, Bash, make and [uv](https://docs.astral.sh/uv/) 0.11.16 or later on Linux,
+macOS or WSL. uv supplies Python 3.13. Semantic search runs on Linux only; WSL2 should work but
+has not been tested. Elsewhere search is keyword-only.
+
+Install the CLI, and the plugin for each of Claude Code and Codex that is on your `PATH`:
+
+```sh
+git clone https://github.com/sengine-team/agent-practice-docs
+cd agent-practice-docs
+make install
+```
+
+Then set up your own Git repository. Run these at its root:
+
+```sh
+agent-practice-docs context-init --repo .
+agent-practice-docs reindex --repo .
+agent-practice-docs search retrieval --repo . --limit 3
+agent-practice-docs check --strict --summary --repo .
+```
+
+`context-init` writes the starting files, `reindex` builds the index in
+`.agent-practice-docs/`, and `search` finds the `AGENT-PRACTICE-DOCS.md` that `context-init`
+wrote. `check` exits 0 when nothing blocks it. The
+[first-run walkthrough](docs/user-manual.md#start-a-documentation-set) explains each step and
+the advisories a new repository reports.
+
+From the `agent-practice-docs` checkout, you can check the checkout itself without installing
+anything:
 
 ```bash
 uv run --locked --no-default-groups agent-practice-docs check --strict --summary --repo .
 ```
-
-The report starts with `total=<count>` and groups findings by type and
-severity. A successful strict check exits 0. It can still report warnings
-such as stale documents.
 
 With the CLI installed, run these commands at the root of the Git repository
 whose documents you want to read. For example, to trace recovery instructions:
@@ -47,6 +69,8 @@ and exits nonzero on a blocking finding.
 
 - [Start a documentation set](docs/user-manual.md#start-a-documentation-set) to initialize an existing Git repository and write its first runbook.
 - [User manual](docs/user-manual.md) for search, check baselines, configuration, and MCP setup.
+- [Uninstall](docs/user-manual.md#uninstall) and [troubleshooting](docs/user-manual.md#troubleshooting) when something goes wrong.
+- [Engine architecture](docs/architecture/agent-practice-docs-engine.md) and its [diagrams](docs/diagrams/README.md) for how the CLI, MCP server and embedding daemon fit together.
 - One settings file per machine decides how semantic search runs: see [Machine semantic settings](docs/user-manual.md#machine-semantic-settings) to choose shared, in-process or lexical search and check it with `config show`.
 - [Agent and contributor entry point](AGENTS.md) for project checks and documentation rules.
 - [Agent Practice Builds](https://github.com/sengine-team/agent-practice-builds/blob/main/docs/manual.md) explains how to include the documentation check in a project’s existing build recipes.
@@ -59,8 +83,8 @@ Install from this checkout, an explicit Git ref, or a verified Agent Practice Do
 wheel. Use the explicit source or wheel path when installing the private distribution.
 
 From an authenticated checkout on macOS, Linux, or inside WSL, run the
-installer with Bash and uv available on your PATH. Semantic search is Linux only,
-WSL2 included; other platforms use lexical search. See
+installer with Bash and uv available on your PATH. Semantic search is Linux only;
+WSL2 should work but is untested. Other platforms use lexical search. See
 [platform support](docs/user-manual.md#machine-semantic-settings). For a CLI-only install:
 
 ```sh

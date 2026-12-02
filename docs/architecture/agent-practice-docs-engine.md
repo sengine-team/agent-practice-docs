@@ -2,7 +2,7 @@
 Status: active
 Owner: agent-practice-docs
 Created: 2026-06-25
-Last verified: 2026-10-16
+Last verified: 2026-12-01
 Kind: architecture
 Level: C1
 ---
@@ -14,7 +14,7 @@ Level: C1
 - **Kind:** architecture
 - **Status:** active
 - **Level:** C1
-- **Last verified:** 2026-10-16
+- **Last verified:** 2026-12-01
 - **Read when:** you need the durable, current-truth map of how agent-practice-docs
   retrieval, the semantic daemon, repo-wide discovery, the token-efficient read
   surface, and the governance/lifecycle engines work — and a pointer to the
@@ -22,7 +22,8 @@ Level: C1
 - **Search terms:** agent-practice-docs architecture, hybrid retrieval, embedding daemon,
   repo-wide discovery, summary mode, body modes, index health, cleanup,
   doc-retirer, agent-practice-docs new, authoring scaffolds, MCP CLI parity, completion gate,
-  handoffs, lifecycle model.
+  handoffs, lifecycle model, C4 context, container diagram, package layers, sprawl
+  charters, semantic search sequence.
 
 This overview maps the Agent Practice Docs source subsystems and links to their detailed
 contracts. The October 16 source audit covers isolated integration at `4c81c89`.
@@ -47,12 +48,43 @@ The [Agent Practice Docs refactor and rename plan](../plans/2026-11-29-agent-pra
 | Writing standard & freeze contract | [writing-standard.md](writing-standard.md) |
 | Scoped memory & promotion | [memory V1 contract](../specs/2026-10-16-scoped-memory-v1.md) |
 
+## How the parts fit together
+
+Agent Practice Docs is one Python package that runs as three kinds of process. A developer runs
+the CLI. Claude Code or Codex starts the MCP server, one per session, by running
+`agent-practice-docs mcp`. One embedding daemon per Linux machine holds the `BAAI/bge-m3` model
+for all of them. Each repository keeps its own SQLite index in `.agent-practice-docs/index.db`.
+The PlantUML sources sit beside each picture in [the diagrams folder](../diagrams/README.md).
+
+![System context: a developer and the agent hosts use Agent Practice Docs, which reads a Git
+repository and downloads its model from Hugging Face Hub](../diagrams/context.svg)
+
+The container view opens the system box. The CLI and the MCP server both read the Markdown,
+build and query the index, read the machine settings file, and ask the daemon for embeddings
+over a Unix socket. Either one can start and stop the daemon.
+
+![Containers: the CLI, the MCP server and the embedding daemon, with the document index, the
+memory state and the machine semantic settings](../diagrams/container.svg)
+
+A semantic search reaches the daemon twice. Building or refreshing the index checks that the
+daemon is ready, starting it when the settings allow. The search itself runs BM25 first, asks
+the daemon to embed the query, finds the nearest chunks with sqlite-vec, and fuses the two
+scores. Any daemon failure returns the BM25 results with backend `lexical` and the reason.
+[Retrieval & semantic stack](retrieval-semantic.md) has the details.
+
+![Sequence of a semantic search from an agent host through the MCP server, the hybrid backend
+and the shared embedding daemon](../diagrams/semantic-search-sequence.svg)
+
 ## Package layers
 
 The source package `agent_practice_docs` is split into layered subpackages. A lower layer never
-imports a higher one; lazy imports count. `writing` sits beside the stack and imports only
-`core`. `tests/test_package_layers.py` enforces the import direction in every test run, and the
+imports a higher one; lazy imports count. The writing charters sit beside the stack and
+import only `core` and each other. `tests/test_package_layers.py` enforces the import direction
+in every test run. The
 [package modularization spec](../specs/2026-12-01-package-modularization.md) records the design.
+
+![Package layers from core up to interfaces, with writing beside them; each charter box lists
+the charters it may import](../diagrams/package-layers.svg)
 
 | Layer | Package | Holds |
 |---|---|---|
@@ -74,39 +106,55 @@ command builds its server with `agent_practice_docs.interfaces.mcp.build_server`
 
 ### Sprawl charters
 
-`agent-practice-sprawl.toml` gives each package one charter. `may_import` names only lower
-layers, and the generated import-linter rules in `.agent-practice-sprawl/rules/` follow it.
+`agent-practice-sprawl.toml` gives each part of the repository one charter. This table copies
+every `[[module]]` from that file in its order: the name, the `paths`, the `owns` statement and
+the `may_import` list. `may_import` names only charters in lower layers or a lower half of
+the charter's own split layer, and the generated import-linter rules in
+`.agent-practice-sprawl/rules/` follow it. "No rule" means the charter has no
+`may_import` key. A dash means it has no `owns` key.
 
-| Sprawl module | Paths under `src/agent_practice_docs/` | May import |
-|---|---|---|
-| `core` | `core/**` | nothing |
-| `semantic` | the flat `semantic/settings.py`, `provider.py` and `daemon_files.py` | `core` |
-| `semantic-daemon-client` | `semantic/daemon_client/**` and the `semantic/control.py` entry module | `core`, `semantic` |
-| `semantic-embedding` | `semantic/embedding/**` and the `semantic/daemon.py` entry module | `core`, `semantic`, `semantic-daemon-client` |
-| `index` | the flat `index/` files, the indexer side | `core`, `semantic`, `semantic-embedding`, `index-store` |
-| `index-store` | `index/store/**` | `core`, `semantic`, `semantic-embedding` |
-| `retrieval` | `retrieval/**` | `core`, `semantic`, `index`, `index-store` |
-| `memory` | the flat `memory/config.py`, `identity.py`, `sources.py` and `state.py` | `core` |
-| `memory-search` | `memory/search/**` | `core`, `semantic-embedding`, `index-store`, `memory` |
-| `workflows` | `workflows/documents/**` | `core`, `semantic`, `index`, `retrieval` |
-| `workflows-maintenance` | `workflows/maintenance/**` | `core`, `semantic`, `index`, `index-store`, `retrieval`, `workflows` |
-| `workflows-retire` | `workflows/retire/**` | `core`, `semantic`, `index`, `index-store`, `retrieval`, `workflows` |
-| `workflows-promotion` | `workflows/promotion/**` | `core`, `semantic`, `index`, `retrieval`, `memory`, `memory-search`, `workflows` |
-| `interfaces-cli` | `interfaces/cli/**` | every layer below, `writing` and `interfaces-mcp`, because the CLI hosts the `mcp` command |
-| `interfaces-mcp` | `interfaces/mcp/**` | every layer below and `writing` |
-| `writing` | `writing/__init__.py` and `writing/standard.py` | `core` |
-| `writing-scan` | `writing/scan/**` | `core`, and only `core.type_defs` |
-| `writing-check` | `writing/check/**` | `core`, `writing`, `writing-scan` |
-| `writing-edit` | `writing/edit/**` | `core`, `writing`, `writing-scan`, `writing-check` |
-| `writing-fallback` | `scripts/sync_writing_fallback.py` and the writing-docs plugin's hand-written scripts | nothing from the package |
+| Charter | Paths | Owns | May import |
+|---|---|---|---|
+| `tests` | `tests/**`, `**/tests/**`, `**/test_*.py`, `**/*_test.py`, `**/*.test.*`, `**/*.spec.*` | — | no rule |
+| `scripts` | `scripts/build_plugin.py`, `scripts/completion_gate.py`, `scripts/mcp_startup_smoke.py`, `scripts/validate_plugin_artifacts.py`, `scripts/writing_slug_parity.py` | Build and validate plugins and run repository completion, startup and parity checks. | `core`, `writing`, `writing-check` |
+| `retrieval-trials` | `scripts/benchmarks/frozen_baseline.py`, `scripts/benchmarks/retrieval_diagnostic_capture.py`, `scripts/benchmarks/retrieval_eval.py` | Evaluate retrieval against judged queries, capture per-query baseline diagnostics, and read and replay the frozen baseline index that every trial binds to. | `core`, `index`, `retrieval`, `semantic-embedding`, `semantic-daemon-client`, `index-store` |
+| `retrieval-model-trials` | `scripts/benchmarks/model_trials.py`, `scripts/benchmarks/trial_endpoints.py` | Call loopback embedding and rerank endpoints, cache candidate vectors under a provenance-bound identity, and compare a candidate embedding model with the frozen baseline. | `index`, `retrieval-trials`, `index-store` |
+| `retrieval-rerank-trials` | `scripts/benchmarks/baseline_rerank.py`, `scripts/benchmarks/original_rerank.py` | Rerank the frozen baseline's fused candidates through a loopback endpoint or the original in-process checkpoint, and report the before and after metrics. | `core`, `retrieval-trials`, `retrieval-model-trials` |
+| `runtime-trials` | `scripts/benchmarks/cpu_embeddings.py`, `scripts/benchmarks/daemon_runtime_trial.py`, `scripts/benchmarks/linux_child_supervisor.py`, `scripts/benchmarks/linux_parent_death_exec.py` | Measure embedding runtime and supervise the benchmark child process lifetime. | `semantic`, `semantic-embedding` |
+| `core` | `src/agent_practice_docs/core/**` | Read repository configuration and documents, define the shared models and values, resolve links and paths, and hold the package version. | nothing |
+| `semantic` | `src/agent_practice_docs/semantic/daemon_files.py`, `src/agent_practice_docs/semantic/provider.py`, `src/agent_practice_docs/semantic/settings.py` | Resolve semantic settings, describe the embedding provider, and define the daemon's socket, metadata and status files that the client and the daemon share. | `core` |
+| `semantic-daemon-client` | `src/agent_practice_docs/semantic/daemon_client/**`, `src/agent_practice_docs/semantic/control.py` | Reach, start, stop and report the shared embedding daemon from a client process, without loading the model. | `core`, `semantic` |
+| `semantic-embedding` | `src/agent_practice_docs/semantic/embedding/**`, `src/agent_practice_docs/semantic/daemon.py` | Produce embeddings by asking the shared daemon or loading the model in-process, and run the daemon process that serves the model. | `core`, `semantic`, `semantic-daemon-client` |
+| `index` | `src/agent_practice_docs/index/conflicts.py`, `src/agent_practice_docs/index/export.py`, `src/agent_practice_docs/index/gitdiff.py`, `src/agent_practice_docs/index/graph.py`, `src/agent_practice_docs/index/indexer.py`, `src/agent_practice_docs/index/infer.py`, `src/agent_practice_docs/index/lifecycle.py`, `src/agent_practice_docs/index/md_state.py`, `src/agent_practice_docs/index/operation_txn.py`, `src/agent_practice_docs/index/parse_cache.py` | Build the document graph from the repository: discover and parse documents, infer their attributes, cache parses, detect conflicts, and report Markdown state, lifecycle cautions, Git diffs, exports and operation transactions. | `core`, `semantic`, `semantic-embedding`, `index-store` |
+| `index-store` | `src/agent_practice_docs/index/store/**` | Keep the index's SQLite store: the FTS backend, chunks, vectors, hybrid ranking, semantic health and the read-only database baseline. | `core`, `semantic`, `semantic-embedding` |
+| `retrieval` | `src/agent_practice_docs/retrieval/**` | Answer document search queries over the index. | `core`, `semantic`, `index`, `index-store` |
+| `memory` | `src/agent_practice_docs/memory/config.py`, `src/agent_practice_docs/memory/identity.py`, `src/agent_practice_docs/memory/sources.py`, `src/agent_practice_docs/memory/state.py` | Describe scoped agent memory without any index: its configuration, repository identity, sources and their scan, and the state database's paths and connection. | `core` |
+| `memory-search` | `src/agent_practice_docs/memory/search/**` | Sync memory sources into the state database's text and vector tables, search them, and build the wake-up packet. | `core`, `semantic-embedding`, `index-store`, `memory` |
+| `workflows-retire` | `src/agent_practice_docs/workflows/retire/**` | Plan and apply document retirement and render its reports. | `core`, `semantic`, `index`, `retrieval`, `workflows`, `workflows-maintenance`, `index-store` |
+| `workflows-promotion` | `src/agent_practice_docs/workflows/promotion/**` | Plan, validate and apply memory promotion into repository documents. | `core`, `semantic`, `index`, `retrieval`, `memory`, `workflows`, `memory-search` |
+| `workflows` | `src/agent_practice_docs/workflows/documents/**` | Check, scaffold, migrate and hand off governed documents, and scan their Markdown references. | `core`, `semantic`, `index`, `retrieval` |
+| `workflows-maintenance` | `src/agent_practice_docs/workflows/maintenance/**` | Plan and apply document cleanup, report index health and abandonment, and compute plan identity. | `core`, `semantic`, `index`, `retrieval`, `workflows`, `index-store` |
+| `interfaces-cli` | `src/agent_practice_docs/interfaces/cli/**` | Expose every capability as the agent-practice-docs command line. | `core`, `semantic`, `index`, `retrieval`, `memory`, `workflows`, `workflows-retire`, `workflows-promotion`, `writing`, `interfaces-mcp`, `semantic-embedding`, `semantic-daemon-client`, `workflows-maintenance`, `writing-scan`, `writing-check`, `writing-edit`, `index-store` |
+| `interfaces-mcp` | `src/agent_practice_docs/interfaces/mcp/**` | Expose every capability as MCP tools, resources and prompts. | `core`, `semantic`, `index`, `retrieval`, `memory`, `workflows`, `workflows-retire`, `workflows-promotion`, `writing`, `semantic-embedding`, `semantic-daemon-client`, `workflows-maintenance`, `writing-check`, `index-store` |
+| `writing` | `src/agent_practice_docs/writing/__init__.py`, `src/agent_practice_docs/writing/standard.py` | Ship the writing standard as package data, load it, and derive a document's frozen regions. | `core` |
+| `writing-scan` | `src/agent_practice_docs/writing/scan/**` | Split one Markdown document into editable prose and protected regions and flag readability problems in it, with no repository. | `core` |
+| `writing-check` | `src/agent_practice_docs/writing/check/**` | Check one document in its repository: linked headings, resolved paths, the scan report and the CLI and MCP check payloads. | `core`, `writing`, `writing-scan` |
+| `writing-edit` | `src/agent_practice_docs/writing/edit/**` | Prepare an edit session for a document and verify and apply the edited copy. | `core`, `writing`, `writing-scan`, `writing-check` |
+| `writing-fallback` | `scripts/sync_writing_fallback.py`, `marketplace/plugins/writing-docs/skills/write-readably/scripts/check_prose.py`, `marketplace/plugins/writing-docs/skills/write-readably/scripts/prose_anchors.py`, `marketplace/plugins/writing-docs/skills/write-readably/scripts/prose_paths.py`, `marketplace/plugins/writing-docs/skills/write-readably/scripts/prose_report.py`, `marketplace/plugins/writing-docs/skills/write-readably/scripts/writing_engine.py` | Run the writing-docs plugin without the package: pick the engine or the fallback scan, and write the fallback's copies of the portable scan modules. | nothing |
+| `unassigned` | `scripts/__init__.py`, `scripts/benchmarks/__init__.py`, `src/agent_practice_docs/__init__.py`, `src/agent_practice_docs/interfaces/__init__.py`, `src/agent_practice_docs/workflows/__init__.py` | — | no rule |
+| `installer` | `install.sh`, `scripts/install-writing-docs.sh`, `.github/scripts/wsl-install-test.sh` | Install the CLI and its host plugins from this checkout, a pinned repo ref or published wheels, install the writing-docs plugin on its own, and smoke-test the client install under WSL. | nothing |
 
-Each package's own `__init__.py` counts in its charter, except `workflows/__init__.py`,
-`semantic/__init__.py`, `index/__init__.py` and `memory/__init__.py`, which no charter lists
-and so count in `unassigned`. The
-`unassigned` module lists the root package, `interfaces/`, `workflows/` and the two script
-packages' `__init__.py` files, and nothing else. The `installer` charter holds `install.sh`
-and the other install scripts. The `scripts` and `runtime-trials` charters name the packages
-each one imports.
+Each package's own `__init__.py` counts in its charter, except four. `workflows/__init__.py`
+is listed in the `unassigned` charter, beside the `__init__.py` files of the root package,
+`interfaces/`, `scripts/` and `scripts/benchmarks/`. `semantic/__init__.py`,
+`index/__init__.py` and `memory/__init__.py` are listed by no charter, so they also count in
+`unassigned`. The `installer` charter holds `install.sh` and the other install scripts.
+
+The charters outside the package import downward into it, as the next picture shows.
+`writing-fallback` and `installer` import nothing from the package.
+
+![Charters outside the package: the benchmark scripts, the build scripts, the writing
+fallback and the installer, with the package charters each may import](../diagrams/script-charters.svg)
 
 Three charters split the retrieval benchmarks in `scripts/benchmarks/`, and each imports only
 the ones before it. `retrieval-trials` evaluates retrieval, captures diagnostics and replays
@@ -254,6 +302,8 @@ and roadmap retain unfinished acceptance and rollout work.
 - Package layers: `tests/test_package_layers.py` (import direction and stale patch targets),
   `tests/test_interface_inventory.py` (CLI commands and MCP tools, resources and prompts) and
   `tests/test_wheel_packages.py` (every subpackage ships in the wheel). Verified 2026-12-01.
+- Pictures: the PlantUML sources in `docs/diagrams/` name the source files each picture was
+  traced from. The charter table was generated from `agent-practice-sprawl.toml` on 2026-12-01.
 - Verified: 2026-08-27, adding the writing standard as an eighth subsystem;
   it shipped in July 2026 and was missing from this map until then. Earlier:
   2026-06-26 via `agent-practice-docs check --strict` (clean) on this repo; the

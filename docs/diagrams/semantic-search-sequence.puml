@@ -1,0 +1,70 @@
+@startuml semantic-search-sequence
+' Traced on 2026-12-01 from:
+'   index/indexer.py: building the index calls embed.is_available(load=True)
+'   semantic/embedding/embed.py: ensure_loaded -> _ensure_daemon_available
+'     (_kick_daemon_loader sends "ensure", _poll_daemon_status polls "status"); embed_query
+'   semantic/daemon_client/control.py request -> client.request, which calls ensure_daemon first;
+'     ensure_daemon spawns `python -m agent_practice_docs.semantic.daemon serve --socket ...`
+'     or, for a connect-only client, raises DaemonUnavailableError
+'   interfaces/mcp/state.py find_docs -> retrieval/search.py search_docs_with_report
+'   index/store/hybrid.py HybridBackend._search_locked: BM25 first, then is_available(),
+'     embed_query, sqlite-vec KNN, fusion with _ALPHA = 0.5
+'   semantic/embedding/server.py serves "ensure", "status" and "embed_query".
+' The CLI `search` command takes the same path from retrieval/search.py down.
+title Semantic search through the shared embedding daemon
+
+skinparam shadowing false
+skinparam defaultFontName sans-serif
+autonumber
+
+actor "Agent host\n(Claude Code, Codex)" as host
+participant "MCP server\ninterfaces/mcp/" as mcp
+participant "retrieval/search.py\nindex/store/hybrid.py" as hybrid
+database "Document index\n.agent-practice-docs/index.db" as db
+participant "semantic/embedding/\nembed.py" as embed
+participant "semantic/daemon_client/\ncontrol.py, client.py" as control
+participant "Embedding daemon\nsemantic/embedding/server.py" as daemon
+
+== When the index is built or refreshed ==
+mcp -> embed : is_available(load=True), from index/indexer.py
+embed -> control : request("ensure")
+control -> control : ensure_daemon(): look for this machine's socket
+alt no daemon answers, start = "auto", and the install has the [semantic] extra
+  control -> daemon ** : spawn python -m agent_practice_docs.semantic.daemon serve --socket <socket>
+else no daemon answers, and the client only connects
+  control --> embed : DaemonUnavailableError with the reason
+  note right of embed : embeddings stay unavailable;\nsearch below stays lexical
+end
+control -> daemon : "ensure" over the Unix socket
+daemon -> daemon : start loading bge-m3 if idle or unloaded
+loop until "ready", "error" or the load timeout
+  embed -> control : request("status")
+  control -> daemon : "status"
+  daemon --> embed : loading | ready | error
+end
+
+== The search request ==
+host -> mcp : agent_practice_docs_search(query, limit)
+mcp -> hybrid : search_docs_with_report
+hybrid -> db : FTS5 BM25 match, up to 4 x limit rows
+db --> hybrid : lexical candidates
+hybrid -> embed : is_available()
+alt embeddings unavailable
+  hybrid --> mcp : BM25 results, backend "lexical", degraded, reason
+end
+hybrid -> embed : embed_query(query)
+embed -> control : request("embed_query", text)
+control -> daemon : "embed_query" (ensure_daemon runs first again)
+daemon --> embed : 1,024-dimension vector
+embed --> hybrid : query vector
+hybrid -> db : sqlite-vec nearest chunks, k = 4 x limit
+db --> hybrid : chunk distances
+hybrid -> hybrid : best chunk per document,\nnormalize and fuse with BM25 (alpha 0.5)
+hybrid --> mcp : ranked hits, backend "hybrid"
+mcp --> host : results with retrieval.backend
+
+note over hybrid, daemon
+  If the daemon fails during the query, search still returns the BM25 results,
+  with backend "lexical", degraded true and the reason.
+end note
+@enduml

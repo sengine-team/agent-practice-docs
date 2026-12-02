@@ -1,0 +1,44 @@
+@startuml container
+' Sources: interfaces/cli/__init__.py (Typer app, `mcp` command), interfaces/mcp/ (MCP server),
+' semantic/daemon.py and semantic/embedding/server.py (daemon process),
+' semantic/daemon_client/control.py (ensure_daemon spawns the daemon on a Unix socket),
+' semantic/daemon_files.py (socket under $XDG_RUNTIME_DIR/agent-practice-docs/),
+' semantic/settings.py (machine settings file lookup), memory/config.py (state under XDG_STATE_HOME),
+' interfaces/cli/common.py and interfaces/mcp/helpers.py (<repo>/.agent-practice-docs/index.db).
+!include <C4/C4_Container>
+!include names.puml
+title Containers: the processes and stores inside Agent Practice Docs
+
+Person(user, $userLabel, "Runs the CLI at the root of a Git repository")
+System_Ext(claude, $claudeLabel, "Agent host")
+System_Ext(codex, $codexLabel, "Agent host")
+System_Ext(repo, $repoLabel, "Markdown documents")
+System_Ext(hf, $hfLabel, "Serves BAAI/bge-m3")
+
+System_Boundary(apd, $apdLabel, $link="context.svg") {
+  Container(cli, $cliLabel, "Python 3.13, Typer", "UI. One process per command")
+  Container(mcp, $mcpLabel, "Python 3.13, MCP stdio", "API. Started by agent-practice-docs mcp, one per agent session")
+  Container(daemon, $daemonLabel, "Python, sentence-transformers, bge-m3", "One per machine. Holds the model and serves embeddings on a Unix socket")
+  ContainerDb(index, $indexLabel, "SQLite FTS5, sqlite-vec", "<repo>/.agent-practice-docs/index.db: documents, links, chunks, vectors")
+  ContainerDb(memory, $memoryLabel, "SQLite", "Private scoped memory, under XDG_STATE_HOME")
+  ContainerDb(settings, $settingsLabel, "TOML", "config.toml: mode, device, endpoint, start, unload_after")
+}
+
+Rel(user, cli, "Runs commands", "shell")
+Rel(claude, mcp, "Starts and calls tools", "MCP over stdio")
+Rel(codex, mcp, "Starts and calls tools", "MCP over stdio")
+Rel(cli, repo, "Reads Markdown, writes new docs", "files, git")
+Rel(mcp, repo, "Reads Markdown, writes new docs", "files, git")
+Rel(cli, index, "Builds and queries", "SQLite")
+Rel(mcp, index, "Builds and queries", "SQLite")
+Rel(cli, memory, "Syncs and searches", "SQLite")
+Rel(mcp, memory, "Syncs and searches", "SQLite")
+Rel(cli, settings, "Reads", "file")
+Rel(mcp, settings, "Reads", "file")
+Rel(cli, daemon, "Starts, stops, requests embeddings", "Unix socket")
+Rel(mcp, daemon, "Starts, stops, requests embeddings", "Unix socket")
+Rel(daemon, settings, "Reads unload_after at start", "file")
+Rel(daemon, hf, "Downloads the model on first load", "HTTPS")
+
+SHOW_LEGEND()
+@enduml
