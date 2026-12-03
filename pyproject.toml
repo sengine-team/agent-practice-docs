@@ -58,6 +58,7 @@ exclude = [
     "/scripts",
     "/tests",
     "/Makefile",
+    "/justfile",
     "/install.sh",
     "/uv.lock",
 ]

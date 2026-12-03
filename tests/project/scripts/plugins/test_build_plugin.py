@@ -102,17 +102,17 @@ def test_real_install_run_leaves_the_checkout_dist_untouched(tmp_path: Path) -> 
     ).is_file()
 
 
-def test_make_plugin_build_leaves_the_checkout_dist_untouched() -> None:
-    """The Makefile build targets stage artifacts too, and hardcoded dist/ paths.
+def test_just_plugin_build_leaves_the_checkout_dist_untouched() -> None:
+    """The justfile build recipes stage artifacts too, and hardcoded dist/ paths.
 
-    install.sh is not the only writer: `make build-plugins-local` and
-    `make build-plugins-repo` pass --target dist/<host>-<mode> literally, and a test
+    install.sh is not the only writer: `just build-plugins-local` and
+    `just build-plugins-repo` pass --target dist/<host>-<mode> literally, and a test
     runs both from the checkout. One staging location has to answer to one setting,
     or the next writer reintroduces this.
     """
     before = _checkout_dist_snapshot()
     subprocess.run(  # noqa: S603
-        ["make", "build-plugins-local"],  # noqa: S607
+        ["just", "build-plugins-local"],  # noqa: S607
         cwd=ROOT,
         check=True,
         capture_output=True,

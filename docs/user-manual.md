@@ -40,8 +40,11 @@ You need these on every platform:
 - **Git**, and a clone of the
   [Agent Practice Docs repository](https://github.com/sengine-team/agent-practice-docs). The
   repository is private, so you need read access.
-- **Bash and make.** `install.sh` re-runs itself under Bash when you start it with `sh`.
-  Without make, run `./install.sh local` in place of `make install`.
+- **Bash and just.** `install.sh` re-runs itself under Bash when you start it with `sh`.
+  The repository's commands live in its justfile. Without
+  [just](https://just.systems), run `./install.sh local` in place of `just install-local`.
+  `make <target>` still works: the Makefile forwards each target to the just recipe of the
+  same name, and `make install` runs `just install-local`.
 - **Claude Code or Codex**, only if you want the agent plugin. The installer looks for the
   `claude` and `codex` commands on `PATH`.
 
@@ -59,10 +62,10 @@ for each agent host it finds.
 ```bash
 git clone https://github.com/sengine-team/agent-practice-docs
 cd agent-practice-docs
-make install
+just install-local
 ```
 
-`make install` runs `./install.sh local`, which does three things:
+`just install-local` runs `./install.sh local`, which does three things:
 
 1. **Installs the CLI.** It runs `uv tool install --force --reinstall --editable ".[semantic]"`
    from the checkout. This puts `agent-practice-docs` in uv's tool directory, normally
@@ -95,7 +98,7 @@ If the shell cannot find `agent-practice-docs`, run `uv tool update-shell` and o
 
 | Mode | What it installs | When to use it |
 |---|---|---|
-| `local` | The CLI from this checkout, editable, with `[semantic]` | You work from a checkout. `make install` uses this mode. |
+| `local` | The CLI from this checkout, editable, with `[semantic]` | You work from a checkout. `just install-local` uses this mode. |
 | `repo` | The CLI from a pinned Git ref, with `[semantic]` | You want a fixed release. This is the default when you run `./install.sh` with no mode. |
 | `client` | The base CLI, without Torch, from a published wheel | The machine uses a shared embedding daemon that another install owns. |
 | `bridge` | Only the host plugin and an `agent-practice-docs` shim in `~/.local/bin` | A host bridge container runs the tool. It needs `agent-practice-docs-host-bridge` on `PATH`. |
@@ -109,9 +112,9 @@ only the plugin.
 ./install.sh local --skip-cli --host codex   # Codex plugin only
 ```
 
-The Makefile has a target for each common case, such as `make install-cli-local`,
-`make install-claude-plugin-local` and `make install-codex-plugin-repo`. Run `make help` for the
-list.
+The justfile has a recipe for each common case, such as `just install-cli-local`,
+`just install-claude-plugin-local` and `just install-codex-plugin-repo`. Run `just --list` for
+the list.
 
 ### Install a pinned release
 
@@ -121,14 +124,14 @@ uses the pin in `release-pin.txt`, which was `13aa7947c1f8e1e6fe271a14d9360d2b9a
 this manual was written.
 
 ```bash
-make install-repo AGENT_PRACTICE_DOCS_REPO_REF="$(cat release-pin.txt)"
+AGENT_PRACTICE_DOCS_REPO_REF="$(cat release-pin.txt)" just install-repo
 ./install.sh repo --ref "$(cat release-pin.txt)"
 ```
 
 Check a changed pin without installing anything:
 
 ```bash
-make repo-ref-check AGENT_PRACTICE_DOCS_REPO_REF="$(cat release-pin.txt)"
+AGENT_PRACTICE_DOCS_REPO_REF="$(cat release-pin.txt)" just repo-ref-check
 ```
 
 Use `./install.sh repo --dry-run --skip-ref-check` only for an offline preview of the
@@ -183,12 +186,12 @@ process would hold a shared lock on the uv cache until the session ends.
 Check the generated local MCP startup without reloading a host:
 
 ```bash
-make mcp-startup-smoke
+just mcp-startup-smoke
 ```
 
-That target uses a temporary fixture repository and disables semantic embeddings, so the check
+That recipe uses a temporary fixture repository and disables semantic embeddings, so the check
 stays deterministic. To try the generated local manifests against this checkout with semantic
-indexing on, run `make mcp-dogfood`.
+indexing on, run `just mcp-dogfood`.
 
 ### Install the plugin in other hosts
 
@@ -910,7 +913,7 @@ Upgrade in this order:
    stopped.
 
 2. **Reinstall the CLI and plugins** with the same mode you used before. From a checkout on
-   the new code, run `make install`. For a pinned install, run `./install.sh repo --ref` with
+   the new code, run `just install-local`. For a pinned install, run `./install.sh repo --ref` with
    the tag or commit SHA of the release you are moving to. The reinstall writes a new console
    script. In 0.15.0 an old script failed with `ModuleNotFoundError: No module named
    'agent_practice_docs.cli'`; from 0.15.1, a compatibility module keeps it working until you
@@ -937,7 +940,7 @@ install on the machine, and a 0.15.x daemon under a settings file never idles ou
 same daemon protocol would leave it running the previous release's code while the install
 replaces the files under it.
 
-From 0.15.1, `./install.sh` and `make install` do this for you: before each `uv tool install`,
+From 0.15.1, `./install.sh` and `just install-local` do this for you: before each `uv tool install`,
 they run the installed `agent-practice-docs embed-daemon stop` and print one line saying so. A
 stop that fails, for example on a connect-only client or with no daemon running, does not fail
 the install. For any other reinstall, run `agent-practice-docs embed-daemon stop` yourself.
@@ -1023,7 +1026,7 @@ Remove the parts in this order: the daemon, the agent plugins, then the CLI.
    agent-practice-docs embed-daemon stop
    ```
 
-2. **Remove the agent plugins.** From the checkout, `make uninstall` removes the local and repo
+2. **Remove the agent plugins.** From the checkout, `just uninstall` removes the local and repo
    plugins and their marketplaces from both Claude Code and Codex. It ignores a host that has
    none. For a client or bridge install, remove those registrations too:
 
@@ -1072,7 +1075,7 @@ Remove the parts in this order: the daemon, the agent plugins, then the CLI.
 | `uv is required` from `install.sh` | uv is not on `PATH` | Install uv from [docs.astral.sh/uv](https://docs.astral.sh/uv/). |
 | `ModuleNotFoundError: No module named 'agent_practice_docs.cli'` | The console script is from 0.14.1 | Reinstall. See [upgrading from 0.14.1](#upgrading-to-the-layered-package-layout). |
 | The installer stops with `registration verification failed` | The host CLI did not record the plugin | Run the command it prints, such as `./install.sh local --skip-cli --host codex`. |
-| The agent lists no `agent_practice_docs_*` tools | The session started before the install, or the plugin is disabled | Start a new session. Check `claude plugin list` or `codex plugin list`. Run `make mcp-startup-smoke` from the checkout. |
+| The agent lists no `agent_practice_docs_*` tools | The session started before the install, or the plugin is disabled | Start a new session. Check `claude plugin list` or `codex plugin list`. Run `just mcp-startup-smoke` from the checkout. |
 | Search reports backend `lexical` with a reason | No daemon answered, or semantic search is off | Run `agent-practice-docs config show`. The reason names the fix; see [Machine semantic settings](#machine-semantic-settings). |
 | `AGENT_PRACTICE_DOCS_CONFIG points at <path>, which does not exist` | The variable names a missing file | Create the file, or unset the variable. |
 | `embed-daemon stop` refuses | The settings make this client connect-only, or the daemon is from 0.14.1 | Stop the daemon from its owner, or see [upgrading from 0.14.1](#upgrading-to-the-layered-package-layout). |

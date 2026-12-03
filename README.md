@@ -24,7 +24,7 @@ Install the CLI, and the plugin for each of Claude Code and Codex that is on you
 ```sh
 git clone https://github.com/sengine-team/agent-practice-docs
 cd agent-practice-docs
-make install
+just install-local
 ```
 
 Then set up your own Git repository. Run these at its root:
@@ -103,8 +103,8 @@ entry to include in the session’s `mcpServers` list. These commands use the
 current checkout. Keep it available while the agent uses it.
 
 The root Codex and Claude manifests both declare the semantic MCP server. Local
-host installs should still use `make install`, host-specific `make install-*`
-targets, or `./install.sh`. These commands generate minimal `dist/claude-*` and
+host installs should still use `just install-local`, host-specific `just install-*`
+recipes, or `./install.sh`. These commands generate minimal `dist/claude-*` and
 `dist/codex-*` marketplace artifacts with local checkout MCP bindings. The
 development installs work without a published tag and do not copy the whole repo.
 

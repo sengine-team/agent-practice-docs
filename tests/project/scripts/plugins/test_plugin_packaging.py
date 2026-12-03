@@ -93,7 +93,7 @@ def test_readme_documents_codex_generated_artifact_install_path() -> None:
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
 
     assert "root Codex and Claude manifests both declare the semantic MCP server" in readme
-    assert "Local\nhost installs should still use `make install`" in readme
+    assert "Local\nhost installs should still use `just install-local`" in readme
     assert "minimal `dist/claude-*` and\n`dist/codex-*` marketplace artifacts" in readme
     assert "copy the whole repo" in readme
 

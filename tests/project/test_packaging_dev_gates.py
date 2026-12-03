@@ -55,6 +55,7 @@ def test_sdist_excludes_dev_and_build_artifacts(tmp_path: Path) -> None:
         "/scripts/",
         "/tests/",
         "/Makefile",
+        "/justfile",
         "/install.sh",
         "/uv.lock",
     )
@@ -118,6 +119,9 @@ def test_pyproject_and_precommit_define_dev_gates() -> None:
 
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     assert "uv sync --locked --group all-dev --extra semantic" in workflow
-    assert "make ci" in workflow
-    assert "make repo-ref-check" in workflow
+    assert "extractions/setup-just@v2" in workflow
+    assert "run: just format-check" in workflow
+    assert "run: just ci-core" in workflow
+    assert "run: just repo-ref-check" in workflow
+    assert "run: just docs" in workflow
     assert "startsWith(github.ref, 'refs/tags/')" in workflow

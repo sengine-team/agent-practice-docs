@@ -74,7 +74,7 @@ def _validate_source_plugins(errors: list[str]) -> None:
 def _dist_dir() -> Path:
     """Where the build targets staged their artifacts.
 
-    Reads the same AGENT_PRACTICE_DOCS_DIST_DIR that install.sh and the Makefile honour, so the
+    Reads the same AGENT_PRACTICE_DOCS_DIST_DIR that install.sh and the justfile honour, so the
     validator looks where the build actually wrote rather than assuming dist/.
     """
     override = os.environ.get("AGENT_PRACTICE_DOCS_DIST_DIR")

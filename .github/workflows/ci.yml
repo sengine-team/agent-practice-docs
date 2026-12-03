@@ -6,12 +6,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
+      - uses: extractions/setup-just@v2
       - run: uv sync --locked --group all-dev --extra semantic
-      - run: make format-check
-      - run: make ci
-      - run: make repo-ref-check
+      - run: just format-check
+      - run: just ci-core
+      - run: just repo-ref-check
         if: startsWith(github.ref, 'refs/tags/')
-      - run: uv run agent-practice-docs check --strict --repo .
+      - run: just docs
   shell-installers:
     strategy:
       matrix:

@@ -112,7 +112,7 @@ manifest and warns on stderr. It then tries the next manifest. If none provides 
 valid invocation, the bare `PATH` fallback has no manifest overlay.
 
 The artifact validator checks this environment shape at build time. A malformed block
-fails `make plugin-check`, before it reaches a container. The validator is
+fails `just plugin-check`, before it reaches a container. The validator is
 `scripts/validate_plugin_artifacts.py` and its `_validate_mcp_env` function.
 
 ## Evidence

@@ -16,11 +16,11 @@ from tests.project.install_support import PROJECT_VERSION, ROOT
 RELEASE_PIN = (ROOT / "release-pin.txt").read_text(encoding="utf-8").strip()
 
 
-def test_makefile_exposes_local_and_repo_pinned_install_targets() -> None:
-    makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
+def test_justfile_exposes_local_and_repo_pinned_install_targets() -> None:
+    makefile = (ROOT / "justfile").read_text(encoding="utf-8")
 
     for target in (
-        "install:",
+        "install agent:",
         "install-local:",
         "install-repo:",
         "install-cli-local:",
@@ -78,8 +78,25 @@ def test_makefile_exposes_local_and_repo_pinned_install_targets() -> None:
     )
     assert "AGENT_PRACTICE_DOCS_REQUIRE_SEMANTIC=1 uv run pytest" in makefile
     assert (
-        "release-check: ci repo-ref-check mcp-startup-smoke-repo release-source-check" in makefile
+        "release-check: ci-core repo-ref-check mcp-startup-smoke-repo release-source-check"
+        in makefile
     )
+    assert (
+        "ci-core: pre-commit-check test plugin-check mcp-startup-smoke semantic-smoke build"
+        in makefile
+    )
+
+
+def test_makefile_forwards_old_targets_to_just() -> None:
+    shim = (ROOT / "Makefile").read_text(encoding="utf-8")
+
+    assert "install:\n\t$(JUST) install-local\n" in shim
+    assert "ci:\n\t$(JUST) ci-core\n" in shim
+    assert '$(JUST) test "$(TEST)"' in shim
+    assert '$(JUST) test -k "$(K)"' in shim
+    assert "$(FORWARDED):\n\t$(JUST) $@\n" in shim
+    for target in ("release-check", "install-repo", "mcp-dogfood", "repo-ref-check", "clean"):
+        assert re.search(rf"\b{re.escape(target)}\b", shim.split("FORWARDED :=", 1)[1])
 
 
 def test_install_script_supports_dry_run_for_repo_and_local_modes() -> None:
