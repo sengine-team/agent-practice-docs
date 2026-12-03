@@ -17,7 +17,7 @@ RELEASE_PIN = (ROOT / "release-pin.txt").read_text(encoding="utf-8").strip()
 
 
 def test_justfile_exposes_local_and_repo_pinned_install_targets() -> None:
-    makefile = (ROOT / "justfile").read_text(encoding="utf-8")
+    justfile = (ROOT / "justfile").read_text(encoding="utf-8")
 
     for target in (
         "install agent:",
@@ -45,58 +45,46 @@ def test_justfile_exposes_local_and_repo_pinned_install_targets() -> None:
         "semantic-smoke:",
         "release-check:",
     ):
-        assert target in makefile
+        assert target in justfile
 
-    assert "./install.sh local" in makefile
-    assert "./install.sh repo" in makefile
-    assert "uv run python scripts/build_plugin.py" in makefile
-    assert "uv run python scripts/validate_plugin_artifacts.py" in makefile
-    assert "uv run python scripts/mcp_startup_smoke.py" in makefile
-    assert "--fixture-repo" in makefile
-    assert "--disable-semantic" in makefile
-    assert "--call-find-docs" in makefile
-    assert '--find-query "repo-wide doc discovery"' in makefile
-    assert "--expect-path docs/architecture/discovery-indexing.md" in makefile
-    assert "--expect-backend hybrid" in makefile
-    assert "rm -f dist/*.tar.gz dist/*.whl" in makefile
-    assert "git ls-files --error-unmatch" in makefile
-    assert "dist/codex-local/plugins/agent-practice-docs/.codex-plugin/plugin.json" in makefile
-    assert "dist/claude-local/plugins/agent-practice-docs/.claude-plugin/plugin.json" in makefile
-    assert "dist/codex-repo/plugins/agent-practice-docs/.codex-plugin/plugin.json" in makefile
-    assert "dist/claude-repo/plugins/agent-practice-docs/.claude-plugin/plugin.json" in makefile
-    assert "--host codex" in makefile
-    assert "--host claude" in makefile
-    assert "codex plugin remove agent-practice-docs@agent-practice-docs-local" in makefile
-    assert "codex plugin remove agent-practice-docs@agent-practice-docs-repo" in makefile
+    assert "./install.sh local" in justfile
+    assert "./install.sh repo" in justfile
+    assert "uv run python scripts/build_plugin.py" in justfile
+    assert "uv run python scripts/validate_plugin_artifacts.py" in justfile
+    assert "uv run python scripts/mcp_startup_smoke.py" in justfile
+    assert "--fixture-repo" in justfile
+    assert "--disable-semantic" in justfile
+    assert "--call-find-docs" in justfile
+    assert '--find-query "repo-wide doc discovery"' in justfile
+    assert "--expect-path docs/architecture/discovery-indexing.md" in justfile
+    assert "--expect-backend hybrid" in justfile
+    assert "rm -f dist/*.tar.gz dist/*.whl" in justfile
+    assert "git ls-files --error-unmatch" in justfile
+    assert "dist/codex-local/plugins/agent-practice-docs/.codex-plugin/plugin.json" in justfile
+    assert "dist/claude-local/plugins/agent-practice-docs/.claude-plugin/plugin.json" in justfile
+    assert "dist/codex-repo/plugins/agent-practice-docs/.codex-plugin/plugin.json" in justfile
+    assert "dist/claude-repo/plugins/agent-practice-docs/.claude-plugin/plugin.json" in justfile
+    assert "--host codex" in justfile
+    assert "--host claude" in justfile
+    assert "codex plugin remove agent-practice-docs@agent-practice-docs-local" in justfile
+    assert "codex plugin remove agent-practice-docs@agent-practice-docs-repo" in justfile
     assert (
         "claude plugin uninstall --scope user agent-practice-docs@agent-practice-docs-local"
-        in makefile
+        in justfile
     )
     assert (
         "claude plugin uninstall --scope user agent-practice-docs@agent-practice-docs-repo"
-        in makefile
+        in justfile
     )
-    assert "AGENT_PRACTICE_DOCS_REQUIRE_SEMANTIC=1 uv run pytest" in makefile
+    assert "AGENT_PRACTICE_DOCS_REQUIRE_SEMANTIC=1 uv run pytest" in justfile
     assert (
         "release-check: ci-core repo-ref-check mcp-startup-smoke-repo release-source-check"
-        in makefile
+        in justfile
     )
     assert (
         "ci-core: pre-commit-check test plugin-check mcp-startup-smoke semantic-smoke build"
-        in makefile
+        in justfile
     )
-
-
-def test_makefile_forwards_old_targets_to_just() -> None:
-    shim = (ROOT / "Makefile").read_text(encoding="utf-8")
-
-    assert "install:\n\t$(JUST) install-local\n" in shim
-    assert "ci:\n\t$(JUST) ci-core\n" in shim
-    assert '$(JUST) test "$(TEST)"' in shim
-    assert '$(JUST) test -k "$(K)"' in shim
-    assert "$(FORWARDED):\n\t$(JUST) $@\n" in shim
-    for target in ("release-check", "install-repo", "mcp-dogfood", "repo-ref-check", "clean"):
-        assert re.search(rf"\b{re.escape(target)}\b", shim.split("FORWARDED :=", 1)[1])
 
 
 def test_install_script_supports_dry_run_for_repo_and_local_modes() -> None:

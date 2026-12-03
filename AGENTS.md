@@ -23,8 +23,7 @@ The [README](README.md) has the quick start. Use the
 ## Project checks
 
 Run `just ci` for the full project gate; `just ci-core` is the part CI runs. `just --list` shows
-the other recipes. The justfile holds every command, and `make <target>` still forwards to the
-just recipe of the same name (`make ci` runs `just ci-core`, `make install` runs `just install-local`);
+the other recipes. The justfile holds every command;
 set `BUILD_SCRATCH_ROOT` in an untracked `.env.just` to send test temp files to a scratch disk. For Python changes, see
 [the Python conventions](.python-conventions.md) for the focused lint,
 format, type, and test commands.

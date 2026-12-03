@@ -11,4 +11,3 @@ dist/
 
 # Per-machine just settings, such as BUILD_SCRATCH_ROOT.
 /.env.just
-/.ci-ai.log

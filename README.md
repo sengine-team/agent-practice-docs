@@ -15,7 +15,7 @@ Agent Practice Docs, run `agent-practice-docs --help` or `agent-practice-docs mc
 
 ## Quick start
 
-You need Git, Bash, make and [uv](https://docs.astral.sh/uv/) 0.11.16 or later on Linux,
+You need Git, Bash, [just](https://just.systems) and [uv](https://docs.astral.sh/uv/) 0.11.16 or later on Linux,
 macOS or WSL. uv supplies Python 3.13. Semantic search runs on Linux only; WSL2 should work but
 has not been tested. Elsewhere search is keyword-only.
 

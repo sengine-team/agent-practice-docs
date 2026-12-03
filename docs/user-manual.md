@@ -43,8 +43,6 @@ You need these on every platform:
 - **Bash and just.** `install.sh` re-runs itself under Bash when you start it with `sh`.
   The repository's commands live in its justfile. Without
   [just](https://just.systems), run `./install.sh local` in place of `just install-local`.
-  `make <target>` still works: the Makefile forwards each target to the just recipe of the
-  same name, and `make install` runs `just install-local`.
 - **Claude Code or Codex**, only if you want the agent plugin. The installer looks for the
   `claude` and `codex` commands on `PATH`.
 

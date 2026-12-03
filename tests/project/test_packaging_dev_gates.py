@@ -54,7 +54,6 @@ def test_sdist_excludes_dev_and_build_artifacts(tmp_path: Path) -> None:
         "/dist/",
         "/scripts/",
         "/tests/",
-        "/Makefile",
         "/justfile",
         "/install.sh",
         "/uv.lock",

@@ -1,6 +1,5 @@
 # Run just to list the recipes. Run just ci for the full local gate.
-# This file holds every build, test, install and release command; the Makefile only forwards
-# each old target name here.
+# This file holds every build, test, install and release command.
 set shell := ["sh", "-eu", "-c"]
 set dotenv-filename := ".env.just"
 set positional-arguments
@@ -10,7 +9,7 @@ DISTRIBUTION := `sed -n 's/^name = "\(.*\)"/\1/p' pyproject.toml | head -1`
 ARCHIVE_NAME := replace(DISTRIBUTION, "-", "_") + "-" + VERSION
 RELEASE_REF := `tr -d '\r\n' < release-pin.txt`
 
-# The caller's environment wins over each default, as the Makefile's ?= did.
+# The caller's environment wins over each default.
 export AGENT_PRACTICE_DOCS_REPO_REF := env("AGENT_PRACTICE_DOCS_REPO_REF", RELEASE_REF)
 export AGENT_PRACTICE_DOCS_REPO_URL := env("AGENT_PRACTICE_DOCS_REPO_URL", "https://github.com/sengine-team/agent-practice-docs")
 export AGENT_PRACTICE_DOCS_DISTRIBUTION := env("AGENT_PRACTICE_DOCS_DISTRIBUTION", "")
@@ -58,7 +57,7 @@ install-agent-practice-docs agent:
     esac
     python3 -c 'import json, sys; print(json.dumps({"name": "agent-practice-docs", "command": sys.argv[1], "args": ["mcp"], "env": []}))' "$server"
 
-# Install editable semantic CLI and auto-reinstall detected host plugins (make install).
+# Install editable semantic CLI and auto-reinstall detected host plugins.
 install-local:
     ./install.sh local
 
@@ -330,14 +329,14 @@ semantic-smoke:
 # Run CI plus release source and repo-pinned runtime gates.
 release-check: ci-core repo-ref-check mcp-startup-smoke-repo release-source-check
 
-# Core CI gates, what make ci runs: pre-commit, tests, plugin checks, MCP and semantic smoke, build.
+# Core CI gates, what the CI workflow runs: pre-commit, tests, plugin checks, MCP and semantic smoke, build.
 ci-core: pre-commit-check test plugin-check mcp-startup-smoke semantic-smoke build
 
 # Full local gate: format check, ci-core on build scratch, then both repository checks.
 ci: format-check && docs agent-practice-sprawl
     scripts/with-build-scratch "{{ just_executable() }}" ci-core
 
-# Run pre-commit plus the core CI gates, as make ci-slow did.
+# Run pre-commit plus the core CI gates.
 ci-slow: pre-commit-check ci-core
 
 # Check indexed documentation, as the CI workflow does.
@@ -351,11 +350,10 @@ agent-practice-sprawl *ARGS:
 # Run tests and both repository checks.
 check: test docs agent-practice-sprawl
 
-# Remove build, plugin, coverage, cache artifacts and .ci-ai.log, then reclaim completed test runs on the scratch disk.
+# Remove build, plugin, coverage and cache artifacts, then reclaim completed test runs on the scratch disk.
 clean:
     rm -rf dist build htmlcov .coverage .coverage.* coverage.xml .agent-practice-docs
     find . -type d -name "__pycache__" -prune -exec rm -rf {} + 2>/dev/null || true
     find . -type d -name ".pytest_cache" -prune -exec rm -rf {} + 2>/dev/null || true
     find . -type d -name "*.egg-info" -prune -exec rm -rf {} + 2>/dev/null || true
-    rm -f .ci-ai.log
     @scripts/clean-build-scratch agent-practice-docs

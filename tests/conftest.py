@@ -23,7 +23,7 @@ def isolate_install_dist_dir(
 
     Several install tests run install.sh for real with cwd=ROOT. Without this the
     build lands in <checkout>/dist, which holds the marketplace roots a running
-    Claude or Codex session loads the plugin from, so `make test` silently replaced
+    Claude or Codex session loads the plugin from, so `just test` silently replaced
     a live plugin. Running the suite inside a container also stamped container-only
     paths into artifacts the host was reading.
 

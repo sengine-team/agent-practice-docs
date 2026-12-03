@@ -58,7 +58,7 @@ def test_real_install_run_leaves_the_checkout_dist_untouched(tmp_path: Path) -> 
     """The suite must not rewrite the marketplace artifacts a live session is reading.
 
     install.sh built into $ROOT/dist unconditionally and these real, non-dry-run
-    install tests run with cwd=ROOT, so `make test` rewrote dist/claude-bridge and
+    install tests run with cwd=ROOT, so `just test` rewrote dist/claude-bridge and
     dist/codex-bridge in place. Those are the marketplace roots a running Claude or
     Codex session loads the plugin from. Running the suite inside a container
     therefore stamped container paths into the artifacts the host was using, which
@@ -437,14 +437,14 @@ def test_build_plugin_rejects_short_commit_sha_repo_ref(tmp_path: Path) -> None:
 
 def test_repo_owned_plugin_artifact_validator_passes() -> None:
     subprocess.run(
-        ["make", "build-plugins-local"],
+        ["just", "build-plugins-local"],
         cwd=ROOT,
         check=True,
         capture_output=True,
         text=True,
     )
     subprocess.run(
-        ["make", "build-plugins-repo"],
+        ["just", "build-plugins-repo"],
         cwd=ROOT,
         check=True,
         capture_output=True,

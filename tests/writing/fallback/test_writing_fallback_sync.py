@@ -116,7 +116,7 @@ def test_fallback_scan_runs_without_the_package(tmp_path: Path) -> None:
 def test_write_mode_deletes_generated_copies_no_longer_listed(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """`make writing-fallback` must clear what `--check` reports, and touch nothing else."""
+    """`just writing-fallback` must clear what `--check` reports, and touch nothing else."""
     current = tmp_path / "prose_types.py"
     orphan = tmp_path / "prose_dropped.py"
     orphan.write_text(f"{GENERATED_MARK}\n# src/old.py. Edit that file.\n", encoding="utf-8")

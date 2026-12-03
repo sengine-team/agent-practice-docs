@@ -168,7 +168,7 @@ reference_exclude = {DEFAULT_REFERENCE_EXCLUDE}
 "issues/**" = {{ kind = "issue", status = "active" }}
 "decisions/**" = {{ kind = "decision", status = "active" }}
 
-# rules are ON; run `make`/CI with `agent-practice-docs check --advisory` until the baseline is clean, then drop --advisory.
+# rules are ON; run your project gate or CI with `agent-practice-docs check --advisory` until the baseline is clean, then drop --advisory.
 [workflow]
 enabled = true
 enforce_frontmatter_on_touched = true
