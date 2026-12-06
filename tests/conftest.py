@@ -35,6 +35,48 @@ def isolate_install_dist_dir(
     yield
 
 
+def _first_real_bash(path_value: str) -> Path | None:
+    """Return the first bash on PATH that is bash itself, not a shim that execs it."""
+    for entry in path_value.split(os.pathsep):
+        if not entry:
+            continue
+        candidate = (Path(entry) / "bash").resolve()
+        if not (candidate.is_file() and os.access(candidate, os.X_OK)):
+            continue
+        # A shim either resolves to its manager (mise) or is a script (asdf).
+        with candidate.open("rb") as handle:
+            is_script = handle.read(2) == b"#!"
+        if candidate.name.startswith("bash") and not is_script:
+            return candidate
+    return None
+
+
+@pytest.fixture(autouse=True)
+def run_install_script_with_real_bash(
+    monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory
+) -> Iterator[None]:
+    """Put the real bash first on PATH, so install.sh never starts through a shim.
+
+    install.sh starts with ``#!/usr/bin/env bash``. When a version manager such as mise
+    supplies bash, its shim puts the manager's own command directories in front of PATH
+    before running bash. Those directories can hold the real claude and codex, so the
+    install tests' fake host CLIs lost to the real ones, and ``just ci`` replaced the
+    user's installed plugins. A test still puts its fake bin directory first; this
+    directory sits right after it.
+    """
+    real_bash = _first_real_bash(os.environ.get("PATH", ""))
+    if real_bash is not None:
+        bash_dir = tmp_path_factory.mktemp("real-bash")
+        try:
+            (bash_dir / "bash").symlink_to(real_bash)
+        except OSError:
+            # Symlinks can need privileges, as on Windows without developer mode.
+            yield
+            return
+        monkeypatch.setenv("PATH", f"{bash_dir}{os.pathsep}{os.environ.get('PATH', '')}")
+    yield
+
+
 @pytest.fixture(autouse=True)
 def isolate_embed_daemon_env(
     monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory

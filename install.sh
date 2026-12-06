@@ -11,6 +11,11 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # the default dist/ would overwrite the marketplace roots a live Claude or Codex
 # session is loading its plugin from.
 DIST_DIR="${AGENT_PRACTICE_DOCS_DIST_DIR:-$ROOT/dist}"
+# Host CLIs read a relative marketplace path such as dist/claude-repo as a GitHub
+# owner/repo name, so resolve a relative setting against the current directory.
+if [[ $DIST_DIR != /* ]]; then
+  DIST_DIR="$PWD/$DIST_DIR"
+fi
 
 if [[ ${1:-} == writing-docs ]]; then
   shift

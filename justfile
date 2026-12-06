@@ -17,7 +17,7 @@ export AGENT_PRACTICE_DOCS_DISTRIBUTION := env("AGENT_PRACTICE_DOCS_DISTRIBUTION
 # Where staged marketplace artifacts are written. One setting for install.sh, these
 # build recipes and the validator, so a build never overwrites the marketplace root a
 # live Claude or Codex session is reading.
-export AGENT_PRACTICE_DOCS_DIST_DIR := env("AGENT_PRACTICE_DOCS_DIST_DIR", "dist")
+export AGENT_PRACTICE_DOCS_DIST_DIR := env("AGENT_PRACTICE_DOCS_DIST_DIR", justfile_directory() / "dist")
 
 # List available recipes.
 default:
