@@ -84,11 +84,16 @@ class FakeProvider:
     embed_query_calls: int = 0
     embed_documents_calls: int = 0
     rerank_calls: int = 0
+    # When set, a load waits until the test sets this event, so "still loading" does not
+    # depend on how fast the machine is.
+    load_gate: threading.Event | None = None
 
     def ensure_loaded(self) -> bool:
         self.loads += 1
         if self.load_delay_sec:
             time.sleep(self.load_delay_sec)
+        if self.load_gate is not None:
+            _ = self.load_gate.wait(timeout=10.0)
         return True
 
     def embed_query(self, text: str) -> list[float] | None:

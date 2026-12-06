@@ -87,7 +87,8 @@ def test_candidate_busy_response_is_bounded_by_existing_daemon_budget(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     configuration = make_configuration(tmp_path)
-    provider = FakeProvider(configuration.model.identity, load_delay_sec=0.2)
+    load_gate = threading.Event()
+    provider = FakeProvider(configuration.model.identity, load_gate=load_gate)
     monkeypatch.setattr(daemon_files, "SERVER_BUSY_WAIT_SEC", 0.02)
     daemon = start_trial_daemon(tmp_path, provider, configuration=configuration)
     try:
@@ -96,6 +97,7 @@ def test_candidate_busy_response_is_bounded_by_existing_daemon_budget(
         response = daemon.request({"op": "embed_query", "text": "query"})
         elapsed = time.monotonic() - started
     finally:
+        load_gate.set()
         daemon.close()
 
     assert response["busy"] is True
