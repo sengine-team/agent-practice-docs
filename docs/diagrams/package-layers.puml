@@ -1,9 +1,9 @@
 @startuml package-layers
 ' Source: agent-practice-sprawl.toml, the [[module]] charters under src/agent_practice_docs/,
-' read 2026-12-01. tests/project/test_package_layers.py enforces the layer order.
+' read 2026-12-06. tests/project/test_package_layers.py enforces the layer order.
 ' Layers stack top to bottom: a charter may import only charters below it or beside it in its
 ' own layer, as its may_import lists. Each box names those charters after "imports"; core is
-' left out of the lists because every charter except core lists it. Arrows show the imports
+' left out of the lists because every charter except core and legacy-cli lists it. Arrows show the imports
 ' between the halves of one split layer and point at what is imported.
 title Package layers: a charter imports only from the layers below it
 
@@ -16,6 +16,7 @@ skinparam nodesep 25
 
 package "7  interfaces" as L7 {
   component "**interfaces-cli**  interfaces/cli/\nimports: interfaces-mcp, every charter in layers 2 to 6\nexcept memory-search, and all four writing charters" as cli
+  component "**legacy-cli**  cli.py, a 0.14.1 shim removed in 0.16.0\nimports: interfaces-cli only" as legacy
   component "**interfaces-mcp**  interfaces/mcp/\nimports: every charter in layers 2 to 6 except memory-search,\nplus writing and writing-check" as mcp
 }
 
@@ -67,6 +68,7 @@ sem -[hidden]down-> core
 cli -[hidden]right-> wedit
 
 ' Imports between the halves of each split layer.
+legacy --> cli
 cli --> mcp
 promo --> wf
 retire --> maint
@@ -89,8 +91,8 @@ note bottom of LW
   import them; only the interfaces do.
 end note
 note right of core
-  Every other charter here also lists core
-  in may_import. The "imports" lists leave
+  Every other charter here except legacy-cli
+  also lists core in may_import. The "imports" lists leave
   it out. No charter imports one above it.
 end note
 @enduml

@@ -2,7 +2,7 @@
 Status: active
 Owner: agent-practice-docs
 Created: 2026-06-25
-Last verified: 2026-11-29
+Last verified: 2026-12-06
 Kind: process
 Level: I1
 ---
@@ -14,7 +14,7 @@ Level: I1
 - **Kind:** process
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-11-29
+- **Last verified:** 2026-12-06
 - **Read when:** starting any session in this repo, to learn what matters now,
   what is in flight, and where the risk is.
 - **Search terms:** current state, operational digest, in-flight work, release
@@ -22,14 +22,28 @@ Level: I1
 
 ## What matters now
 
-### Layered package layout on branch, 2026-12-01
+### 0.15.1 released; shared daemon still on 0.13.0, 2026-12-06
 
-Branch `feat/package-modularization` moves the source into layered subpackages: `core`,
-`semantic`, `index`, `retrieval`, `memory`, `workflows` and `interfaces`, with `writing`
-beside them. The [engine overview](../architecture/agent-practice-docs-engine.md#package-layers)
-lists the layers and their Sprawl charters, and the
+Agent Practice Docs 0.15.1 is released and tagged `v0.15.1`, and the host CLI and both
+plugins run it. The shared CPU embedding daemon was rolled back to the 0.13.0 image because
+the 0.15.1 daemon embeds too slowly on CPU. The
+[daemon rollout handoff](../handoff/2026-12-03-130820-daemon-0151-rollout.md) records the
+diagnosis and the resume steps; the next step needs the owner's OK.
+
+### Layered package layout released in 0.15.0, 2026-12-02
+
+The source is split into layered subpackages: `core`, `semantic`, `index`, `retrieval`,
+`memory`, `workflows` and `interfaces`, with `writing` beside them. The layout is on master
+and shipped in 0.15.0. The
+[engine overview](../architecture/agent-practice-docs-engine.md#package-layers) lists the
+layers and their Sprawl charters, and the
 [user manual](../user-manual.md#upgrading-to-the-layered-package-layout) lists what changes
-on upgrade. The branch is not merged or released.
+on upgrade. [`src/agent_practice_docs/cli.py`](../../src/agent_practice_docs/cli.py) is a shim for 0.14.1 console scripts, due for
+removal in 0.16.0.
+
+The [sprawl reduction plan](../plans/2026-12-01-sprawl-reduction.md) drove the split. Its goal
+of no Sprawl `FAIL` findings is met: `just agent-practice-sprawl` reported 0 failures and 164
+warnings on 2026-12-06. The plan is still marked draft.
 
 ### November roadmap audit awaiting review, 2026-12-01
 
