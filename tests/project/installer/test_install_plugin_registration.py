@@ -16,6 +16,7 @@ from tests.project.install_support import (
     ROOT,
     fake_bridge_wrapper,
     fake_host_cli_with_plugin_list,
+    minimal_shell_path,
 )
 
 if TYPE_CHECKING:
@@ -249,7 +250,7 @@ def test_install_script_bridge_fails_without_host_bridge_wrapper(tmp_path: Path)
     )
     env = {
         **os.environ,
-        "PATH": f"{bin_dir}:/usr/bin:/bin",
+        "PATH": minimal_shell_path(tmp_path, bin_dir),
         "AGENT_PRACTICE_DOCS_BIN_DIR": str(tmp_path / "shim-bin"),
     }
 

@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import json
-import os
 import subprocess
 from pathlib import Path
 
 import pytest
+
+from tests.project.install_support import minimal_shell_path
 
 ROOT = Path(__file__).resolve().parents[3]
 MARKETPLACE = ROOT / "marketplace"
@@ -22,7 +23,7 @@ def install(host: str, profile: Path) -> subprocess.CompletedProcess[str]:
             "HOME": str(profile),
             "TMPDIR": str(profile),
             "CODEX_HOME": str(profile / "codex home"),
-            "PATH": os.pathsep.join((str(profile), "/usr/bin", "/bin")),
+            "PATH": minimal_shell_path(profile, profile, extra_commands=("python3",)),
         },
         text=True,
         capture_output=True,

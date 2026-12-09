@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+import pwd
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -13,6 +15,7 @@ from tests.project.install_support import (
     ROOT,
     fake_bridge_wrapper,
     fake_host_cli_with_plugin_list,
+    minimal_shell_path,
 )
 
 
@@ -44,7 +47,7 @@ def test_install_script_auto_detects_host_clis_for_reinstall(tmp_path: Path) -> 
     bin_dir.mkdir()
     _fake_executable(bin_dir / "claude")
     _fake_executable(bin_dir / "codex")
-    env = {**os.environ, "PATH": f"{bin_dir}:/usr/bin:/bin"}
+    env = {**os.environ, "PATH": minimal_shell_path(tmp_path, bin_dir)}
 
     result = subprocess.run(
         [str(ROOT / "install.sh"), "local", "--skip-cli", "--dry-run"],
@@ -73,7 +76,7 @@ def test_install_script_auto_detects_host_clis_for_reinstall(tmp_path: Path) -> 
 
 
 def test_install_script_auto_skips_missing_host_clis(tmp_path: Path) -> None:
-    env = {**os.environ, "PATH": f"{tmp_path}:/usr/bin:/bin"}
+    env = {**os.environ, "PATH": minimal_shell_path(tmp_path)}
     result = subprocess.run(
         [str(ROOT / "install.sh"), "local", "--skip-cli", "--dry-run"],
         cwd=ROOT,
@@ -89,7 +92,7 @@ def test_install_script_auto_skips_missing_host_clis(tmp_path: Path) -> None:
 
 
 def test_install_script_explicit_missing_host_fails_before_build(tmp_path: Path) -> None:
-    env = {**os.environ, "PATH": f"{tmp_path}:/usr/bin:/bin"}
+    env = {**os.environ, "PATH": minimal_shell_path(tmp_path)}
     result = subprocess.run(
         [str(ROOT / "install.sh"), "local", "--skip-cli", "--host", "codex"],
         cwd=ROOT,
@@ -101,6 +104,7 @@ def test_install_script_explicit_missing_host_fails_before_build(tmp_path: Path)
     assert result.returncode == 1
     assert "codex CLI not found on PATH" in result.stderr
     assert "scripts/build_plugin.py" not in result.stdout
+    assert list(Path(os.environ["CODEX_HOME"]).iterdir()) == []
 
 
 def test_install_script_stops_when_codex_marketplace_add_fails(tmp_path: Path) -> None:
@@ -280,3 +284,33 @@ def test_install_script_bridge_really_invokes_host_clis_and_builds_wrapper_manif
         assert server["command"] == "/home/user/.local/bin/agent-practice-docs-host-bridge"
         assert json_list(server["args"]) == ["mcp"]
         assert "env" not in server
+
+
+def test_installer_tests_isolate_home_codex_and_claude_state() -> None:
+    real_home = Path(pwd.getpwuid(os.getuid()).pw_dir).resolve()
+    test_home = Path(os.environ["HOME"]).resolve()
+    codex_home = Path(os.environ["CODEX_HOME"]).resolve()
+    claude_dir = Path(os.environ["CLAUDE_CONFIG_DIR"]).resolve()
+
+    assert test_home != real_home
+    assert not codex_home.is_relative_to(real_home / ".codex")
+    assert not claude_dir.is_relative_to(real_home / ".claude")
+    assert codex_home.is_dir()
+    assert claude_dir.is_dir()
+
+
+def test_minimal_shell_path_hides_system_host_clis(tmp_path: Path) -> None:
+    isolated_path = minimal_shell_path(tmp_path)
+
+    for forbidden in (
+        "codex",
+        "claude",
+        "grok",
+        "agy",
+        "uv",
+        "agent-practice-docs",
+        "agent-practice-docs-host-bridge",
+    ):
+        assert shutil.which(forbidden, path=isolated_path) is None
+    assert shutil.which("bash", path=isolated_path) is not None
+    assert shutil.which("sh", path=isolated_path) is not None

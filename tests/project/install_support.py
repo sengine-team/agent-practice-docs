@@ -2,10 +2,56 @@
 
 from __future__ import annotations
 
+import os
+import shutil
 import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+
+_POSIX_SHELL_TOOLS = (
+    "bash",
+    "sh",
+    "env",
+    "sed",
+    "head",
+    "tr",
+    "grep",
+    "cat",
+    "mkdir",
+    "mktemp",
+    "chmod",
+    "mv",
+    "rm",
+    "cp",
+    "ln",
+    "cmp",
+    "dirname",
+    "basename",
+    "uname",
+    "tee",
+)
+
+
+def minimal_shell_path(tmp_path: Path, *prepend: Path, extra_commands: tuple[str, ...] = ()) -> str:
+    """Build a PATH with standard shell utilities only, never exposing /usr/bin directly.
+
+    Systems that package host CLIs under /usr/bin (such as /usr/bin/codex) break tests
+    that put ``/usr/bin:/bin`` on PATH expecting a host CLI to be missing, and can cause
+    install.sh to invoke the real host CLI. Symlinking only the required POSIX tools keeps
+    those tests isolated from system-installed host CLIs.
+    """
+    posix_dir = tmp_path / "_posix_bin"
+    posix_dir.mkdir(exist_ok=True)
+    for tool in (*_POSIX_SHELL_TOOLS, *extra_commands):
+        link = posix_dir / tool
+        if link.exists() or link.is_symlink():
+            continue
+        found = shutil.which(tool)
+        if found is None:
+            continue
+        link.symlink_to(Path(found).resolve())
+    return os.pathsep.join([*(str(entry) for entry in prepend), str(posix_dir)])
 
 
 PROJECT_VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"][

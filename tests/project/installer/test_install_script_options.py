@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from scripts import build_plugin
-from tests.project.install_support import PROJECT_VERSION, ROOT
+from tests.project.install_support import PROJECT_VERSION, ROOT, minimal_shell_path
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -217,7 +217,7 @@ def test_install_script_dry_run_does_not_require_explicit_host_cli(tmp_path: Pat
     env = {
         **os.environ,
         "AGENT_PRACTICE_DOCS_REPO_REF": "v9.9.9",
-        "PATH": f"{tmp_path}:/usr/bin:/bin",
+        "PATH": minimal_shell_path(tmp_path),
     }
     result = subprocess.run(
         [
