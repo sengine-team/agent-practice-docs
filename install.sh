@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Accept "sh install.sh" from dash and ash. macOS ships a compatible Bash.
 if [ -z "${BASH_VERSION:-}" ]; then
-  exec bash "$0" "$@"
+	exec bash "$0" "$@"
 fi
 set -euo pipefail
 
@@ -14,16 +14,16 @@ DIST_DIR="${AGENT_PRACTICE_DOCS_DIST_DIR:-$ROOT/dist}"
 # Host CLIs read a relative marketplace path such as dist/claude-repo as a GitHub
 # owner/repo name, so resolve a relative setting against the current directory.
 if [[ $DIST_DIR != /* ]]; then
-  DIST_DIR="$PWD/$DIST_DIR"
+	DIST_DIR="$PWD/$DIST_DIR"
 fi
 
 if [[ ${1:-} == writing-docs ]]; then
-  shift
-  exec "$ROOT/scripts/install-writing-docs.sh" "$@"
+	shift
+	exec "$ROOT/scripts/install-writing-docs.sh" "$@"
 fi
 
 usage() {
-  cat <<'EOF'
+	cat <<'EOF'
 Usage: ./install.sh [local|repo|client|bridge] [options]
        ./install.sh writing-docs --host claude|codex|grok|agy
 
@@ -88,7 +88,7 @@ EOF
 
 PROJECT_VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' "$ROOT/pyproject.toml" | head -1)"
 PROJECT_DISTRIBUTION="$(sed -n 's/^name = "\(.*\)"/\1/p' "$ROOT/pyproject.toml" | head -1)"
-DEFAULT_REPO_REF="$(tr -d '\r\n' < "$ROOT/release-pin.txt")"
+DEFAULT_REPO_REF="$(tr -d '\r\n' <"$ROOT/release-pin.txt")"
 MODE="${AGENT_PRACTICE_DOCS_INSTALL_MODE:-repo}"
 HOST="${AGENT_PRACTICE_DOCS_INSTALL_HOST:-auto}"
 SKIP_CLI=0
@@ -105,140 +105,140 @@ PUBLISH_WHEEL=0
 CLIENT_DEVICE=cpu
 
 if [ "${1:-}" = "local" ] || [ "${1:-}" = "repo" ] || [ "${1:-}" = "client" ] || [ "${1:-}" = "bridge" ]; then
-  MODE="$1"
-  shift
+	MODE="$1"
+	shift
 fi
 
 while [ "$#" -gt 0 ]; do
-  case "$1" in
-    --host)
-      HOST="${2:?missing value for --host}"
-      shift 2
-      ;;
-    --skip-cli)
-      SKIP_CLI=1
-      shift
-      ;;
-    --ref)
-      AGENT_PRACTICE_DOCS_REPO_REF="${2:?missing value for --ref}"
-      shift 2
-      ;;
-    --repo-url)
-      AGENT_PRACTICE_DOCS_REPO_URL="${2:?missing value for --repo-url}"
-      shift 2
-      ;;
-    --distribution)
-      DISTRIBUTION="${2:?missing value for --distribution}"
-      shift 2
-      ;;
-    --wheel-version)
-      WHEEL_VERSION="${2:?missing value for --wheel-version}"
-      shift 2
-      ;;
-    --wheel-dir)
-      AGENT_PRACTICE_DOCS_WHEEL_DIR="${2:?missing value for --wheel-dir}"
-      shift 2
-      ;;
-    --client-device)
-      CLIENT_DEVICE="${2:?missing value for --client-device}"
-      shift 2
-      ;;
-    --publish-wheel)
-      PUBLISH_WHEEL=1
-      shift
-      ;;
-    --dry-run)
-      DRY_RUN=1
-      shift
-      ;;
-    --skip-ref-check)
-      SKIP_REF_CHECK=1
-      shift
-      ;;
-    -h|--help)
-      usage
-      exit 0
-      ;;
-    *)
-      echo "Unknown argument: $1" >&2
-      usage >&2
-      exit 2
-      ;;
-  esac
+	case "$1" in
+	--host)
+		HOST="${2:?missing value for --host}"
+		shift 2
+		;;
+	--skip-cli)
+		SKIP_CLI=1
+		shift
+		;;
+	--ref)
+		AGENT_PRACTICE_DOCS_REPO_REF="${2:?missing value for --ref}"
+		shift 2
+		;;
+	--repo-url)
+		AGENT_PRACTICE_DOCS_REPO_URL="${2:?missing value for --repo-url}"
+		shift 2
+		;;
+	--distribution)
+		DISTRIBUTION="${2:?missing value for --distribution}"
+		shift 2
+		;;
+	--wheel-version)
+		WHEEL_VERSION="${2:?missing value for --wheel-version}"
+		shift 2
+		;;
+	--wheel-dir)
+		AGENT_PRACTICE_DOCS_WHEEL_DIR="${2:?missing value for --wheel-dir}"
+		shift 2
+		;;
+	--client-device)
+		CLIENT_DEVICE="${2:?missing value for --client-device}"
+		shift 2
+		;;
+	--publish-wheel)
+		PUBLISH_WHEEL=1
+		shift
+		;;
+	--dry-run)
+		DRY_RUN=1
+		shift
+		;;
+	--skip-ref-check)
+		SKIP_REF_CHECK=1
+		shift
+		;;
+	-h | --help)
+		usage
+		exit 0
+		;;
+	*)
+		echo "Unknown argument: $1" >&2
+		usage >&2
+		exit 2
+		;;
+	esac
 done
 
 case "$MODE" in
-  local|repo|client|bridge) ;;
-  *)
-    echo "Invalid mode: $MODE" >&2
-    exit 2
-    ;;
+local | repo | client | bridge) ;;
+*)
+	echo "Invalid mode: $MODE" >&2
+	exit 2
+	;;
 esac
 
 if [ -z "$DISTRIBUTION" ]; then
-  DISTRIBUTION="$PROJECT_DISTRIBUTION"
+	DISTRIBUTION="$PROJECT_DISTRIBUTION"
 fi
 
 case "$DISTRIBUTION" in
-  agent-practice-docs) ;;
-  *)
-    echo "Invalid distribution: $DISTRIBUTION (expected agent-practice-docs)" >&2
-    exit 2
-    ;;
+agent-practice-docs) ;;
+*)
+	echo "Invalid distribution: $DISTRIBUTION (expected agent-practice-docs)" >&2
+	exit 2
+	;;
 esac
 
 case "$CLIENT_DEVICE" in
-  cpu|gpu) ;;
-  *)
-    echo "Invalid client device: $CLIENT_DEVICE (expected cpu or gpu)" >&2
-    exit 2
-    ;;
+cpu | gpu) ;;
+*)
+	echo "Invalid client device: $CLIENT_DEVICE (expected cpu or gpu)" >&2
+	exit 2
+	;;
 esac
 
 if [ "$MODE" = "bridge" ]; then
-  # The host wrapper owns the agent-practice-docs runtime: there is no host CLI to install and no
-  # local model to prewarm. Force both off regardless of flags.
-  SKIP_CLI=1
+	# The host wrapper owns the agent-practice-docs runtime: there is no host CLI to install and no
+	# local model to prewarm. Force both off regardless of flags.
+	SKIP_CLI=1
 fi
 
 case "$HOST" in
-  auto|none|codex|claude|both) ;;
-  *)
-    echo "Invalid host: $HOST" >&2
-    exit 2
-    ;;
+auto | none | codex | claude | both) ;;
+*)
+	echo "Invalid host: $HOST" >&2
+	exit 2
+	;;
 esac
 
 print_cmd() {
-  printf '+'
-  for arg in "$@"; do
-    printf ' %q' "$arg"
-  done
-  printf '\n'
+	printf '+'
+	for arg in "$@"; do
+		printf ' %q' "$arg"
+	done
+	printf '\n'
 }
 
 print_cd_cmd() {
-  directory="$1"
-  shift
-  printf '+ cd %q &&' "$directory"
-  for arg in "$@"; do
-    printf ' %q' "$arg"
-  done
-  printf '\n'
+	directory="$1"
+	shift
+	printf '+ cd %q &&' "$directory"
+	for arg in "$@"; do
+		printf ' %q' "$arg"
+	done
+	printf '\n'
 }
 
 run_cmd() {
-  print_cmd "$@"
-  if [ "$DRY_RUN" -eq 0 ]; then
-    "$@"
-  fi
+	print_cmd "$@"
+	if [ "$DRY_RUN" -eq 0 ]; then
+		"$@"
+	fi
 }
 
 run_ignore() {
-  print_cmd "$@"
-  if [ "$DRY_RUN" -eq 0 ]; then
-    "$@" || true
-  fi
+	print_cmd "$@"
+	if [ "$DRY_RUN" -eq 0 ]; then
+		"$@" || true
+	fi
 }
 
 # One embedding daemon serves every install on the machine and may never idle out, so a
@@ -246,137 +246,137 @@ run_ignore() {
 # with the installed CLI first. Best effort: a connect-only client, whose daemon is owner-only,
 # or a machine with no daemon fails the stop, and that must not fail the install.
 stop_running_daemon() {
-  if ! command -v agent-practice-docs >/dev/null 2>&1; then
-    return
-  fi
-  print_cmd agent-practice-docs embed-daemon stop
-  if [ "$DRY_RUN" -eq 0 ]; then
-    echo "agent-practice-docs: stopping the embedding daemon before reinstalling; a failed stop is ignored" >&2
-    agent-practice-docs embed-daemon stop >/dev/null 2>&1 || true
-  fi
+	if ! command -v agent-practice-docs >/dev/null 2>&1; then
+		return
+	fi
+	print_cmd agent-practice-docs embed-daemon stop
+	if [ "$DRY_RUN" -eq 0 ]; then
+		echo "agent-practice-docs: stopping the embedding daemon before reinstalling; a failed stop is ignored" >&2
+		agent-practice-docs embed-daemon stop >/dev/null 2>&1 || true
+	fi
 }
 
 install_cli() {
-  if [ "$DRY_RUN" -eq 0 ] && ! command -v uv >/dev/null 2>&1; then
-    echo "uv is required. Install it from https://docs.astral.sh/uv/." >&2
-    exit 1
-  fi
+	if [ "$DRY_RUN" -eq 0 ] && ! command -v uv >/dev/null 2>&1; then
+		echo "uv is required. Install it from https://docs.astral.sh/uv/." >&2
+		exit 1
+	fi
 
-  if [ "$MODE" = "local" ]; then
-    stop_running_daemon
-    if [ "$DRY_RUN" -eq 1 ]; then
-      print_cd_cmd "$ROOT" uv tool install --force --reinstall --editable ".[semantic]"
-    else
-      (cd "$ROOT" && uv tool install --force --reinstall --editable ".[semantic]")
-    fi
-    return
-  fi
+	if [ "$MODE" = "local" ]; then
+		stop_running_daemon
+		if [ "$DRY_RUN" -eq 1 ]; then
+			print_cd_cmd "$ROOT" uv tool install --force --reinstall --editable ".[semantic]"
+		else
+			(cd "$ROOT" && uv tool install --force --reinstall --editable ".[semantic]")
+		fi
+		return
+	fi
 
-  if [ "$MODE" = "client" ]; then
-    # Install the specific published wheel to avoid resolving the project from a package index.
-    # Fleet bootstrap uses --skip-cli to preserve its separate hash-verified installation.
-    if ! [[ "$WHEEL_VERSION" =~ ^[0-9][0-9A-Za-z.!+_-]*$ ]]; then
-      echo "Invalid client wheel version: $WHEEL_VERSION" >&2
-      exit 2
-    fi
-    wheel_path="$AGENT_PRACTICE_DOCS_WHEEL_DIR/${DISTRIBUTION//-/_}-$WHEEL_VERSION-py3-none-any.whl"
-    if [[ "$wheel_path" != /* ]]; then
-      wheel_path="$PWD/$wheel_path"
-    fi
-    if [ "$DRY_RUN" -eq 0 ] && [ ! -f "$wheel_path" ]; then
-      echo "Client wheel not found: $wheel_path" >&2
-      exit 1
-    fi
-    stop_running_daemon
-    run_cmd uv tool install --force --reinstall --python "$AGENT_PRACTICE_DOCS_PYTHON" \
-      --find-links "$AGENT_PRACTICE_DOCS_WHEEL_DIR" "$wheel_path"
-    return
-  fi
+	if [ "$MODE" = "client" ]; then
+		# Install the specific published wheel to avoid resolving the project from a package index.
+		# Fleet bootstrap uses --skip-cli to preserve its separate hash-verified installation.
+		if ! [[ "$WHEEL_VERSION" =~ ^[0-9][0-9A-Za-z.!+_-]*$ ]]; then
+			echo "Invalid client wheel version: $WHEEL_VERSION" >&2
+			exit 2
+		fi
+		wheel_path="$AGENT_PRACTICE_DOCS_WHEEL_DIR/${DISTRIBUTION//-/_}-$WHEEL_VERSION-py3-none-any.whl"
+		if [[ "$wheel_path" != /* ]]; then
+			wheel_path="$PWD/$wheel_path"
+		fi
+		if [ "$DRY_RUN" -eq 0 ] && [ ! -f "$wheel_path" ]; then
+			echo "Client wheel not found: $wheel_path" >&2
+			exit 1
+		fi
+		stop_running_daemon
+		run_cmd uv tool install --force --reinstall --python "$AGENT_PRACTICE_DOCS_PYTHON" \
+			--find-links "$AGENT_PRACTICE_DOCS_WHEEL_DIR" "$wheel_path"
+		return
+	fi
 
-  stop_running_daemon
-  run_cmd uv tool install --force --reinstall "$REPO_PACKAGE"
+	stop_running_daemon
+	run_cmd uv tool install --force --reinstall "$REPO_PACKAGE"
 }
 
 publish_wheel() {
-  # Avoid changing the hash of a published wheel that managed clients may still pin.
-  run_cmd mkdir -p "$AGENT_PRACTICE_DOCS_WHEEL_DIR"
-  published="$AGENT_PRACTICE_DOCS_WHEEL_DIR/${PROJECT_DISTRIBUTION//-/_}-$PROJECT_VERSION-py3-none-any.whl"
-  if [ -e "$published" ]; then
-    echo "agent-practice-docs: wheel $PROJECT_VERSION already published; keeping it so the client hash pin stays valid" >&2
-    return
-  fi
-  if [ "$DRY_RUN" -eq 1 ]; then
-    print_cd_cmd "$ROOT" uv build --wheel --out-dir "$AGENT_PRACTICE_DOCS_WHEEL_DIR"
-  else
-    (cd "$ROOT" && uv build --wheel --out-dir "$AGENT_PRACTICE_DOCS_WHEEL_DIR")
-  fi
+	# Avoid changing the hash of a published wheel that managed clients may still pin.
+	run_cmd mkdir -p "$AGENT_PRACTICE_DOCS_WHEEL_DIR"
+	published="$AGENT_PRACTICE_DOCS_WHEEL_DIR/${PROJECT_DISTRIBUTION//-/_}-$PROJECT_VERSION-py3-none-any.whl"
+	if [ -e "$published" ]; then
+		echo "agent-practice-docs: wheel $PROJECT_VERSION already published; keeping it so the client hash pin stays valid" >&2
+		return
+	fi
+	if [ "$DRY_RUN" -eq 1 ]; then
+		print_cd_cmd "$ROOT" uv build --wheel --out-dir "$AGENT_PRACTICE_DOCS_WHEEL_DIR"
+	else
+		(cd "$ROOT" && uv build --wheel --out-dir "$AGENT_PRACTICE_DOCS_WHEEL_DIR")
+	fi
 }
 
 build_plugin() {
-  host="$1"
-  target="$DIST_DIR/${host}-${MODE}"
-  set -- --host "$host" \
-    --mode "$MODE" \
-    --target "$target" \
-    --repo-url "$AGENT_PRACTICE_DOCS_REPO_URL" \
-    --repo-ref "$AGENT_PRACTICE_DOCS_REPO_REF" \
-    --distribution "$DISTRIBUTION" \
-    --wheel-dir "$AGENT_PRACTICE_DOCS_WHEEL_DIR"
-  if [ "$MODE" = "client" ]; then
-    set -- "$@" --client-device "$CLIENT_DEVICE"
-  fi
-  # --tool-bin-dir / --local-bin-dir are forwarded only when explicitly overridden; the
-  # default path lets build_plugin.py auto-resolve the tool bin dir (`uv tool dir --bin`)
-  # or the checkout venv bin dir itself. (D2)
-  if [ -n "${AGENT_PRACTICE_DOCS_TOOL_BIN_DIR:-}" ]; then
-    set -- "$@" --tool-bin-dir "$AGENT_PRACTICE_DOCS_TOOL_BIN_DIR"
-  fi
-  if [ -n "${AGENT_PRACTICE_DOCS_LOCAL_BIN_DIR:-}" ]; then
-    set -- "$@" --local-bin-dir "$AGENT_PRACTICE_DOCS_LOCAL_BIN_DIR"
-  fi
-  run_cmd uv run python "$ROOT/scripts/build_plugin.py" "$@"
+	host="$1"
+	target="$DIST_DIR/${host}-${MODE}"
+	set -- --host "$host" \
+		--mode "$MODE" \
+		--target "$target" \
+		--repo-url "$AGENT_PRACTICE_DOCS_REPO_URL" \
+		--repo-ref "$AGENT_PRACTICE_DOCS_REPO_REF" \
+		--distribution "$DISTRIBUTION" \
+		--wheel-dir "$AGENT_PRACTICE_DOCS_WHEEL_DIR"
+	if [ "$MODE" = "client" ]; then
+		set -- "$@" --client-device "$CLIENT_DEVICE"
+	fi
+	# --tool-bin-dir / --local-bin-dir are forwarded only when explicitly overridden; the
+	# default path lets build_plugin.py auto-resolve the tool bin dir (`uv tool dir --bin`)
+	# or the checkout venv bin dir itself. (D2)
+	if [ -n "${AGENT_PRACTICE_DOCS_TOOL_BIN_DIR:-}" ]; then
+		set -- "$@" --tool-bin-dir "$AGENT_PRACTICE_DOCS_TOOL_BIN_DIR"
+	fi
+	if [ -n "${AGENT_PRACTICE_DOCS_LOCAL_BIN_DIR:-}" ]; then
+		set -- "$@" --local-bin-dir "$AGENT_PRACTICE_DOCS_LOCAL_BIN_DIR"
+	fi
+	run_cmd uv run python "$ROOT/scripts/build_plugin.py" "$@"
 }
 
 prewarm_plugin_env() {
-  # Build the exact uvx tool-run environment the plugin's MCP server uses, so the
-  # one-time heavy [semantic] (torch) install lands here at install time rather
-  # than inside a session's MCP tool-enumeration window — the cold-install that
-  # can leave agent-practice-docs "connected but no tools". Best-effort: never fail the
-  # install. Local mode reuses the editable install that install_cli already
-  # warmed, so there is nothing extra to pre-warm. Client mode installs no torch
-  # and loads no model (it connects to the shared daemon), so there is nothing to warm.
-  # Bridge mode installs no host runtime at all — the wrapper container does — so it
-  # likewise has nothing to warm here.
-  if [ "$MODE" = "local" ] || [ "$MODE" = "client" ] || [ "$MODE" = "bridge" ]; then
-    return
-  fi
-  # `agent-practice-docs warm` builds the uvx env (Layer 1: torch/deps -> fast tool
-  # registration) AND downloads the bge-m3 embedding model (Layer 2: instant
-  # first semantic query). inproc mode loads the model in-process and exits,
-  # so no daemon is left running after install.
-  print_cmd env AGENT_PRACTICE_DOCS_SEMANTIC_MODE=inproc uvx --from "$REPO_PACKAGE" agent-practice-docs warm
-  if [ "$DRY_RUN" -eq 1 ]; then
-    return
-  fi
-  echo "Pre-warming agent-practice-docs: installing [semantic] deps and downloading the bge-m3"
-  echo "model (~5GB on a cold cache; one time). This BLOCKS until the download finishes"
-  echo "(progress streamed below) so tool registration AND the first semantic query are"
-  echo "instant ..."
-  # Stream the download live (visible, blocking) AND capture it so we can report from
-  # the actual `semantic_ready` result rather than the exit code (which is always 0).
-  warm_log="$(mktemp "${TMPDIR:-/tmp}/agent-practice-docs-warm.XXXXXX")"
-  AGENT_PRACTICE_DOCS_SEMANTIC_MODE=inproc uvx --from "$REPO_PACKAGE" agent-practice-docs warm 2>&1 | tee "$warm_log"
-  warm_rc="${PIPESTATUS[0]}"
-  if grep -q '"semantic_ready": true' "$warm_log"; then
-    echo "Pre-warm complete: [semantic] deps + bge-m3 model cached."
-  elif [ "$warm_rc" -ne 0 ]; then
-    echo "Pre-warm skipped (uvx unavailable or offline); the first session installs on demand." >&2
-  else
-    echo "WARNING: deps installed but the semantic model did NOT warm (see output above)." >&2
-    echo "         agent-practice-docs still works lexically and its tools register; semantic stays" >&2
-    echo "         disabled until the cause is resolved (e.g. a broken torch install)." >&2
-  fi
-  rm -f "$warm_log"
+	# Build the exact uvx tool-run environment the plugin's MCP server uses, so the
+	# one-time heavy [semantic] (torch) install lands here at install time rather
+	# than inside a session's MCP tool-enumeration window — the cold-install that
+	# can leave agent-practice-docs "connected but no tools". Best-effort: never fail the
+	# install. Local mode reuses the editable install that install_cli already
+	# warmed, so there is nothing extra to pre-warm. Client mode installs no torch
+	# and loads no model (it connects to the shared daemon), so there is nothing to warm.
+	# Bridge mode installs no host runtime at all — the wrapper container does — so it
+	# likewise has nothing to warm here.
+	if [ "$MODE" = "local" ] || [ "$MODE" = "client" ] || [ "$MODE" = "bridge" ]; then
+		return
+	fi
+	# `agent-practice-docs warm` builds the uvx env (Layer 1: torch/deps -> fast tool
+	# registration) AND downloads the bge-m3 embedding model (Layer 2: instant
+	# first semantic query). inproc mode loads the model in-process and exits,
+	# so no daemon is left running after install.
+	print_cmd env AGENT_PRACTICE_DOCS_SEMANTIC_MODE=inproc uvx --from "$REPO_PACKAGE" agent-practice-docs warm
+	if [ "$DRY_RUN" -eq 1 ]; then
+		return
+	fi
+	echo "Pre-warming agent-practice-docs: installing [semantic] deps and downloading the bge-m3"
+	echo "model (~5GB on a cold cache; one time). This BLOCKS until the download finishes"
+	echo "(progress streamed below) so tool registration AND the first semantic query are"
+	echo "instant ..."
+	# Stream the download live (visible, blocking) AND capture it so we can report from
+	# the actual `semantic_ready` result rather than the exit code (which is always 0).
+	warm_log="$(mktemp "${TMPDIR:-/tmp}/agent-practice-docs-warm.XXXXXX")"
+	AGENT_PRACTICE_DOCS_SEMANTIC_MODE=inproc uvx --from "$REPO_PACKAGE" agent-practice-docs warm 2>&1 | tee "$warm_log"
+	warm_rc="${PIPESTATUS[0]}"
+	if grep -q '"semantic_ready": true' "$warm_log"; then
+		echo "Pre-warm complete: [semantic] deps + bge-m3 model cached."
+	elif [ "$warm_rc" -ne 0 ]; then
+		echo "Pre-warm skipped (uvx unavailable or offline); the first session installs on demand." >&2
+	else
+		echo "WARNING: deps installed but the semantic model did NOT warm (see output above)." >&2
+		echo "         agent-practice-docs still works lexically and its tools register; semantic stays" >&2
+		echo "         disabled until the cause is resolved (e.g. a broken torch install)." >&2
+	fi
+	rm -f "$warm_log"
 }
 
 # Bridge mode installs no host CLI, but repo docs (AGENT-PRACTICE-DOCS.md and generated
@@ -385,224 +385,224 @@ prewarm_plugin_env() {
 # A foreign `agent-practice-docs` binary (e.g. a uv tool install from local/repo/client mode)
 # is never overwritten; the shim is marked so only our own file is ever replaced.
 install_bridge_shim() {
-  bin_dir="${AGENT_PRACTICE_DOCS_BIN_DIR:-$HOME/.local/bin}"
-  shim="$bin_dir/agent-practice-docs"
-  if [ "$DRY_RUN" -eq 1 ]; then
-    print_cmd install-bridge-shim "$shim"
-    return
-  fi
-  if ! command -v agent-practice-docs-host-bridge >/dev/null 2>&1; then
-    echo "agent-practice-docs-host-bridge is not on PATH; bridge mode needs it for both the MCP" >&2
-    echo "server and the agent-practice-docs shim. Install it first (machine-configuration/" >&2
-    echo "install-agent-practice-docs-host-bridge.sh) and re-run this installer." >&2
-    exit 1
-  fi
-  if [ -e "$shim" ] && ! grep -q "agent-practice-docs bridge shim" "$shim" 2>/dev/null; then
-    echo "WARNING: $shim exists and is not the bridge shim; keeping it." >&2
-    echo "         Bare 'agent-practice-docs' runs that binary, not the host bridge. Remove it and" >&2
-    echo "         re-run this installer if the bridge should own the command." >&2
-    return
-  fi
-  mkdir -p "$bin_dir"
-  tmp_shim="$(mktemp "$bin_dir/.agent-practice-docs.XXXXXX")"
-  {
-    echo '#!/usr/bin/env bash'
-    echo '# agent-practice-docs bridge shim (managed by Agent Practice Docs install.sh bridge mode).'
-    echo '# Forwards the bare agent-practice-docs CLI to the read-only host bridge container.'
-    echo 'exec agent-practice-docs-host-bridge cli "$@"'
-  } >"$tmp_shim"
-  chmod 0755 "$tmp_shim"
-  mv -f "$tmp_shim" "$shim"
-  echo "Installed agent-practice-docs shim -> $shim (forwards to agent-practice-docs-host-bridge cli)"
+	bin_dir="${AGENT_PRACTICE_DOCS_BIN_DIR:-$HOME/.local/bin}"
+	shim="$bin_dir/agent-practice-docs"
+	if [ "$DRY_RUN" -eq 1 ]; then
+		print_cmd install-bridge-shim "$shim"
+		return
+	fi
+	if ! command -v agent-practice-docs-host-bridge >/dev/null 2>&1; then
+		echo "agent-practice-docs-host-bridge is not on PATH; bridge mode needs it for both the MCP" >&2
+		echo "server and the agent-practice-docs shim. Install it first (machine-configuration/" >&2
+		echo "install-agent-practice-docs-host-bridge.sh) and re-run this installer." >&2
+		exit 1
+	fi
+	if [ -e "$shim" ] && ! grep -q "agent-practice-docs bridge shim" "$shim" 2>/dev/null; then
+		echo "WARNING: $shim exists and is not the bridge shim; keeping it." >&2
+		echo "         Bare 'agent-practice-docs' runs that binary, not the host bridge. Remove it and" >&2
+		echo "         re-run this installer if the bridge should own the command." >&2
+		return
+	fi
+	mkdir -p "$bin_dir"
+	tmp_shim="$(mktemp "$bin_dir/.agent-practice-docs.XXXXXX")"
+	{
+		echo '#!/usr/bin/env bash'
+		echo '# agent-practice-docs bridge shim (managed by Agent Practice Docs install.sh bridge mode).'
+		echo '# Forwards the bare agent-practice-docs CLI to the read-only host bridge container.'
+		echo 'exec agent-practice-docs-host-bridge cli "$@"'
+	} >"$tmp_shim"
+	chmod 0755 "$tmp_shim"
+	mv -f "$tmp_shim" "$shim"
+	echo "Installed agent-practice-docs shim -> $shim (forwards to agent-practice-docs-host-bridge cli)"
 }
 
 # `codex plugin add` can report success while the registration never lands (or a
 # later config rewrite removes it) — a cached snapshot under ~/.codex/plugins/cache
 # is NOT an installation. Read the layers back and fail actionably when one is missing.
 verify_codex_plugin() {
-  if [ "$DRY_RUN" -eq 1 ]; then
-    return
-  fi
-  marketplace="agent-practice-docs-${MODE}"
-  plugins_out="$(codex plugin list)" || {
-    echo "ERROR: Codex registration verification failed: 'codex plugin list' exited with status $?." >&2
-    exit 1
-  }
-  missing=""
-  case "$plugins_out" in
-    *"Marketplace \`${marketplace}\`"*) ;;
-    *) missing="marketplace '${marketplace}' is not registered" ;;
-  esac
-  # A here-string, not a pipe: grep -q exits at the first match, and with
-  # pipefail the writer's SIGPIPE (141) on a large listing would read as a miss.
-  if ! grep -q "^agent-practice-docs@${marketplace}[[:space:]]\{1,\}installed, enabled" \
-    <<<"$plugins_out"; then
-    missing="${missing:+$missing; }plugin agent-practice-docs@${marketplace} is not installed and enabled"
-  fi
-  if [ -n "$missing" ]; then
-    echo "ERROR: Codex registration verification failed: ${missing}." >&2
-    echo "       'codex plugin add' completed but 'codex plugin list' does not reflect it;" >&2
-    echo "       a cached snapshot under ~/.codex/plugins/cache is not an installation." >&2
-    echo "       Re-run: ./install.sh ${MODE} --skip-cli --host codex" >&2
-    exit 1
-  fi
-  echo "Verified Codex registration: marketplace '${marketplace}' present, agent-practice-docs@${marketplace} installed and enabled."
+	if [ "$DRY_RUN" -eq 1 ]; then
+		return
+	fi
+	marketplace="agent-practice-docs-${MODE}"
+	plugins_out="$(codex plugin list)" || {
+		echo "ERROR: Codex registration verification failed: 'codex plugin list' exited with status $?." >&2
+		exit 1
+	}
+	missing=""
+	case "$plugins_out" in
+	*"Marketplace \`${marketplace}\`"*) ;;
+	*) missing="marketplace '${marketplace}' is not registered" ;;
+	esac
+	# A here-string, not a pipe: grep -q exits at the first match, and with
+	# pipefail the writer's SIGPIPE (141) on a large listing would read as a miss.
+	if ! grep -q "^agent-practice-docs@${marketplace}[[:space:]]\{1,\}installed, enabled" \
+		<<<"$plugins_out"; then
+		missing="${missing:+$missing; }plugin agent-practice-docs@${marketplace} is not installed and enabled"
+	fi
+	if [ -n "$missing" ]; then
+		echo "ERROR: Codex registration verification failed: ${missing}." >&2
+		echo "       'codex plugin add' completed but 'codex plugin list' does not reflect it;" >&2
+		echo "       a cached snapshot under ~/.codex/plugins/cache is not an installation." >&2
+		echo "       Re-run: ./install.sh ${MODE} --skip-cli --host codex" >&2
+		exit 1
+	fi
+	echo "Verified Codex registration: marketplace '${marketplace}' present, agent-practice-docs@${marketplace} installed and enabled."
 }
 
 verify_claude_plugin() {
-  if [ "$DRY_RUN" -eq 1 ]; then
-    return
-  fi
-  marketplace="agent-practice-docs-${MODE}"
-  plugins_out="$(claude plugin list 2>/dev/null || true)"
-  if ! printf '%s\n' "$plugins_out" \
-    | grep -A4 "agent-practice-docs@${marketplace}" | grep -q "✔ enabled"; then
-    echo "ERROR: Claude registration verification failed: agent-practice-docs@${marketplace} is not" >&2
-    echo "       installed and enabled according to 'claude plugin list'." >&2
-    echo "       Re-run: ./install.sh ${MODE} --skip-cli --host claude" >&2
-    exit 1
-  fi
-  echo "Verified Claude registration: agent-practice-docs@${marketplace} installed and enabled."
+	if [ "$DRY_RUN" -eq 1 ]; then
+		return
+	fi
+	marketplace="agent-practice-docs-${MODE}"
+	plugins_out="$(claude plugin list 2>/dev/null || true)"
+	if ! printf '%s\n' "$plugins_out" |
+		grep -A4 "agent-practice-docs@${marketplace}" | grep -q "✔ enabled"; then
+		echo "ERROR: Claude registration verification failed: agent-practice-docs@${marketplace} is not" >&2
+		echo "       installed and enabled according to 'claude plugin list'." >&2
+		echo "       Re-run: ./install.sh ${MODE} --skip-cli --host claude" >&2
+		exit 1
+	fi
+	echo "Verified Claude registration: agent-practice-docs@${marketplace} installed and enabled."
 }
 
 install_codex_plugin() {
-  marketplace="agent-practice-docs-${MODE}"
-  target="$DIST_DIR/codex-${MODE}"
-  build_plugin codex
-  run_ignore codex plugin remove "agent-practice-docs@agent-practice-docs-local"
-  run_ignore codex plugin remove "agent-practice-docs@agent-practice-docs-repo"
-  run_ignore codex plugin remove "agent-practice-docs@agent-practice-docs-client"
-  run_ignore codex plugin remove "agent-practice-docs@agent-practice-docs-bridge"
-  run_ignore codex plugin marketplace remove agent-practice-docs-local
-  run_ignore codex plugin marketplace remove agent-practice-docs-repo
-  run_ignore codex plugin marketplace remove agent-practice-docs-client
-  run_ignore codex plugin marketplace remove agent-practice-docs-bridge
-  run_cmd codex plugin marketplace add "$target"
-  run_cmd codex plugin add "agent-practice-docs@${marketplace}"
-  verify_codex_plugin
-  prewarm_plugin_env
+	marketplace="agent-practice-docs-${MODE}"
+	target="$DIST_DIR/codex-${MODE}"
+	build_plugin codex
+	run_ignore codex plugin remove "agent-practice-docs@agent-practice-docs-local"
+	run_ignore codex plugin remove "agent-practice-docs@agent-practice-docs-repo"
+	run_ignore codex plugin remove "agent-practice-docs@agent-practice-docs-client"
+	run_ignore codex plugin remove "agent-practice-docs@agent-practice-docs-bridge"
+	run_ignore codex plugin marketplace remove agent-practice-docs-local
+	run_ignore codex plugin marketplace remove agent-practice-docs-repo
+	run_ignore codex plugin marketplace remove agent-practice-docs-client
+	run_ignore codex plugin marketplace remove agent-practice-docs-bridge
+	run_cmd codex plugin marketplace add "$target"
+	run_cmd codex plugin add "agent-practice-docs@${marketplace}"
+	verify_codex_plugin
+	prewarm_plugin_env
 }
 
 install_claude_plugin() {
-  marketplace="agent-practice-docs-${MODE}"
-  target="$DIST_DIR/claude-${MODE}"
-  build_plugin claude
-  run_ignore claude plugin uninstall --scope user "agent-practice-docs@agent-practice-docs-local"
-  run_ignore claude plugin uninstall --scope user "agent-practice-docs@agent-practice-docs-repo"
-  run_ignore claude plugin uninstall --scope user "agent-practice-docs@agent-practice-docs-client"
-  run_ignore claude plugin uninstall --scope user "agent-practice-docs@agent-practice-docs-bridge"
-  run_ignore claude plugin uninstall --scope user agent-practice-docs
-  run_ignore claude plugin marketplace remove agent-practice-docs-local
-  run_ignore claude plugin marketplace remove agent-practice-docs-repo
-  run_ignore claude plugin marketplace remove agent-practice-docs-client
-  run_ignore claude plugin marketplace remove agent-practice-docs-bridge
-  run_cmd claude plugin marketplace add "$target" --scope user
-  run_cmd claude plugin install --scope user "agent-practice-docs@${marketplace}"
-  verify_claude_plugin
-  prewarm_plugin_env
+	marketplace="agent-practice-docs-${MODE}"
+	target="$DIST_DIR/claude-${MODE}"
+	build_plugin claude
+	run_ignore claude plugin uninstall --scope user "agent-practice-docs@agent-practice-docs-local"
+	run_ignore claude plugin uninstall --scope user "agent-practice-docs@agent-practice-docs-repo"
+	run_ignore claude plugin uninstall --scope user "agent-practice-docs@agent-practice-docs-client"
+	run_ignore claude plugin uninstall --scope user "agent-practice-docs@agent-practice-docs-bridge"
+	run_ignore claude plugin uninstall --scope user agent-practice-docs
+	run_ignore claude plugin marketplace remove agent-practice-docs-local
+	run_ignore claude plugin marketplace remove agent-practice-docs-repo
+	run_ignore claude plugin marketplace remove agent-practice-docs-client
+	run_ignore claude plugin marketplace remove agent-practice-docs-bridge
+	run_cmd claude plugin marketplace add "$target" --scope user
+	run_cmd claude plugin install --scope user "agent-practice-docs@${marketplace}"
+	verify_claude_plugin
+	prewarm_plugin_env
 }
 
 host_available() {
-  command -v "$1" >/dev/null 2>&1
+	command -v "$1" >/dev/null 2>&1
 }
 
 require_host() {
-  host="$1"
-  if ! host_available "$host"; then
-    echo "$host CLI not found on PATH; install it first or use --host auto/none." >&2
-    exit 1
-  fi
+	host="$1"
+	if ! host_available "$host"; then
+		echo "$host CLI not found on PATH; install it first or use --host auto/none." >&2
+		exit 1
+	fi
 }
 
 preflight_explicit_hosts() {
-  if [ "$DRY_RUN" -eq 1 ]; then
-    return
-  fi
-  case "$HOST" in
-    codex)
-      require_host codex
-      ;;
-    claude)
-      require_host claude
-      ;;
-    both)
-      require_host claude
-      require_host codex
-      ;;
-  esac
+	if [ "$DRY_RUN" -eq 1 ]; then
+		return
+	fi
+	case "$HOST" in
+	codex)
+		require_host codex
+		;;
+	claude)
+		require_host claude
+		;;
+	both)
+		require_host claude
+		require_host codex
+		;;
+	esac
 }
 
 reject_repo_url_userinfo() {
-  repo_url="${AGENT_PRACTICE_DOCS_REPO_URL#git+}"
-  case "$repo_url" in
-    *://*@*|*://*\?*|*://*\#*)
-      echo "Repo URL must not include credentials, query strings, or fragments; use SSH git@host:path syntax or a credential helper." >&2
-      exit 2
-      ;;
-    *@*:*)
-      user_part="${repo_url%@*}"
-      if [ "$user_part" != "git" ]; then
-        echo "Repo URL scp-style user must be 'git'; use a credential helper for private HTTPS access." >&2
-        exit 2
-      fi
-      ;;
-  esac
+	repo_url="${AGENT_PRACTICE_DOCS_REPO_URL#git+}"
+	case "$repo_url" in
+	*://*@* | *://*\?* | *://*\#*)
+		echo "Repo URL must not include credentials, query strings, or fragments; use SSH git@host:path syntax or a credential helper." >&2
+		exit 2
+		;;
+	*@*:*)
+		user_part="${repo_url%@*}"
+		if [ "$user_part" != "git" ]; then
+			echo "Repo URL scp-style user must be 'git'; use a credential helper for private HTTPS access." >&2
+			exit 2
+		fi
+		;;
+	esac
 }
 
 validate_repo_ref_shape() {
-  case "$AGENT_PRACTICE_DOCS_REPO_REF" in
-    refs/heads/*)
-      echo "Repo-pinned ref must be a semver tag or full commit SHA, not a branch: $AGENT_PRACTICE_DOCS_REPO_REF" >&2
-      exit 2
-      ;;
-  esac
-  if printf '%s' "$AGENT_PRACTICE_DOCS_REPO_REF" | grep -Eq '^v?[0-9]+\.[0-9]+\.[0-9]+([-.+][A-Za-z0-9.-]+)?$'; then
-    return
-  fi
-  if printf '%s' "$AGENT_PRACTICE_DOCS_REPO_REF" | grep -Eq '^[0-9a-fA-F]{40}$'; then
-    return
-  fi
-  echo "Repo-pinned ref must be a semver tag (for example v0.2.2) or full commit SHA: $AGENT_PRACTICE_DOCS_REPO_REF" >&2
-  exit 2
+	case "$AGENT_PRACTICE_DOCS_REPO_REF" in
+	refs/heads/*)
+		echo "Repo-pinned ref must be a semver tag or full commit SHA, not a branch: $AGENT_PRACTICE_DOCS_REPO_REF" >&2
+		exit 2
+		;;
+	esac
+	if printf '%s' "$AGENT_PRACTICE_DOCS_REPO_REF" | grep -Eq '^v?[0-9]+\.[0-9]+\.[0-9]+([-.+][A-Za-z0-9.-]+)?$'; then
+		return
+	fi
+	if printf '%s' "$AGENT_PRACTICE_DOCS_REPO_REF" | grep -Eq '^[0-9a-fA-F]{40}$'; then
+		return
+	fi
+	echo "Repo-pinned ref must be a semver tag (for example v0.2.2) or full commit SHA: $AGENT_PRACTICE_DOCS_REPO_REF" >&2
+	exit 2
 }
 
 validate_repo_ref() {
-  if [ "$MODE" != "repo" ] || [ "$SKIP_REF_CHECK" -eq 1 ]; then
-    return
-  fi
-  validate_repo_ref_shape
-  if ! command -v git >/dev/null 2>&1; then
-    echo "git is required to validate repo-pinned ref '$AGENT_PRACTICE_DOCS_REPO_REF'." >&2
-    exit 1
-  fi
-  repo_url="${AGENT_PRACTICE_DOCS_REPO_URL#git+}"
-  if git ls-remote --exit-code "$repo_url" \
-    "refs/tags/$AGENT_PRACTICE_DOCS_REPO_REF" >/dev/null 2>&1; then
-    return
-  fi
-  if printf '%s' "$AGENT_PRACTICE_DOCS_REPO_REF" | grep -Eq '^[0-9a-fA-F]{40}$'; then
-    if git ls-remote "$repo_url" | grep -Eiq "^${AGENT_PRACTICE_DOCS_REPO_REF}[0-9a-fA-F]*[[:space:]]"; then
-      return
-    fi
-    temp_git_dir="$(mktemp -d "${TMPDIR:-/tmp}/agent-practice-docs-ref.XXXXXX")" || {
-      echo "Could not create a temporary repository to validate '$AGENT_PRACTICE_DOCS_REPO_REF'." >&2
-      exit 1
-    }
-    if git init --bare --quiet "$temp_git_dir" \
-      && git -C "$temp_git_dir" fetch --quiet --depth=1 --no-tags "$repo_url" "$AGENT_PRACTICE_DOCS_REPO_REF"; then
-      fetched_ref="$(git -C "$temp_git_dir" rev-parse FETCH_HEAD)"
-      rm -rf "$temp_git_dir"
-      if [ "$(printf '%s' "$fetched_ref" | tr '[:upper:]' '[:lower:]')" = \
-        "$(printf '%s' "$AGENT_PRACTICE_DOCS_REPO_REF" | tr '[:upper:]' '[:lower:]')" ]; then
-        return
-      fi
-    else
-      rm -rf "$temp_git_dir"
-    fi
-  fi
-  echo "Repo-pinned ref '$AGENT_PRACTICE_DOCS_REPO_REF' was not found in $repo_url." >&2
-  echo "Publish that tag/ref first, or pass --ref/AGENT_PRACTICE_DOCS_REPO_REF for an existing ref." >&2
-  exit 1
+	if [ "$MODE" != "repo" ] || [ "$SKIP_REF_CHECK" -eq 1 ]; then
+		return
+	fi
+	validate_repo_ref_shape
+	if ! command -v git >/dev/null 2>&1; then
+		echo "git is required to validate repo-pinned ref '$AGENT_PRACTICE_DOCS_REPO_REF'." >&2
+		exit 1
+	fi
+	repo_url="${AGENT_PRACTICE_DOCS_REPO_URL#git+}"
+	if git ls-remote --exit-code "$repo_url" \
+		"refs/tags/$AGENT_PRACTICE_DOCS_REPO_REF" >/dev/null 2>&1; then
+		return
+	fi
+	if printf '%s' "$AGENT_PRACTICE_DOCS_REPO_REF" | grep -Eq '^[0-9a-fA-F]{40}$'; then
+		if git ls-remote "$repo_url" | grep -Eiq "^${AGENT_PRACTICE_DOCS_REPO_REF}[0-9a-fA-F]*[[:space:]]"; then
+			return
+		fi
+		temp_git_dir="$(mktemp -d "${TMPDIR:-/tmp}/agent-practice-docs-ref.XXXXXX")" || {
+			echo "Could not create a temporary repository to validate '$AGENT_PRACTICE_DOCS_REPO_REF'." >&2
+			exit 1
+		}
+		if git init --bare --quiet "$temp_git_dir" &&
+			git -C "$temp_git_dir" fetch --quiet --depth=1 --no-tags "$repo_url" "$AGENT_PRACTICE_DOCS_REPO_REF"; then
+			fetched_ref="$(git -C "$temp_git_dir" rev-parse FETCH_HEAD)"
+			rm -rf "$temp_git_dir"
+			if [ "$(printf '%s' "$fetched_ref" | tr '[:upper:]' '[:lower:]')" = \
+				"$(printf '%s' "$AGENT_PRACTICE_DOCS_REPO_REF" | tr '[:upper:]' '[:lower:]')" ]; then
+				return
+			fi
+		else
+			rm -rf "$temp_git_dir"
+		fi
+	fi
+	echo "Repo-pinned ref '$AGENT_PRACTICE_DOCS_REPO_REF' was not found in $repo_url." >&2
+	echo "Publish that tag/ref first, or pass --ref/AGENT_PRACTICE_DOCS_REPO_REF for an existing ref." >&2
+	exit 1
 }
 
 reject_repo_url_userinfo
@@ -611,48 +611,48 @@ preflight_explicit_hosts
 validate_repo_ref
 
 if [ "$PUBLISH_WHEEL" -eq 1 ]; then
-  publish_wheel
+	publish_wheel
 fi
 
 if [ "$SKIP_CLI" -eq 0 ]; then
-  install_cli
+	install_cli
 fi
 
 if [ "$MODE" = "bridge" ]; then
-  install_bridge_shim
+	install_bridge_shim
 fi
 
 case "$HOST" in
-  auto)
-    found=0
-    if host_available claude; then
-      found=1
-      install_claude_plugin
-    else
-      echo "Claude Code CLI not found on PATH; skipping Claude plugin reinstall."
-    fi
-    if host_available codex; then
-      found=1
-      install_codex_plugin
-    else
-      echo "Codex CLI not found on PATH; skipping Codex plugin reinstall."
-    fi
-    if [ "$found" -eq 0 ]; then
-      echo "No Claude/Codex host CLIs found on PATH; CLI install only."
-    fi
-    ;;
-  none)
-    ;;
-  codex)
-    install_codex_plugin
-    ;;
-  claude)
-    install_claude_plugin
-    ;;
-  both)
-    install_claude_plugin
-    install_codex_plugin
-    ;;
+auto)
+	found=0
+	if host_available claude; then
+		found=1
+		install_claude_plugin
+	else
+		echo "Claude Code CLI not found on PATH; skipping Claude plugin reinstall."
+	fi
+	if host_available codex; then
+		found=1
+		install_codex_plugin
+	else
+		echo "Codex CLI not found on PATH; skipping Codex plugin reinstall."
+	fi
+	if [ "$found" -eq 0 ]; then
+		echo "No Claude/Codex host CLIs found on PATH; CLI install only."
+	fi
+	;;
+none)
+	;;
+codex)
+	install_codex_plugin
+	;;
+claude)
+	install_claude_plugin
+	;;
+both)
+	install_claude_plugin
+	install_codex_plugin
+	;;
 esac
 
 echo "Done."
