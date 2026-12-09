@@ -73,7 +73,7 @@ and exits nonzero on a blocking finding.
 - [Engine architecture](docs/architecture/agent-practice-docs-engine.md) and its [diagrams](docs/diagrams/README.md) for how the CLI, MCP server and embedding daemon fit together.
 - One settings file per machine decides how semantic search runs: see [Machine semantic settings](docs/user-manual.md#machine-semantic-settings) to choose shared, in-process or lexical search and check it with `config show`.
 - [Agent and contributor entry point](AGENTS.md) for project checks and documentation rules.
-- [Agent Practice Builds](https://github.com/sengine-team/agent-practice-builds/blob/main/docs/manual.md) explains how to include the documentation check in a project’s existing build recipes.
+- [Agent Practice Builds](https://github.com/sengine-team/agent-practice-builds/blob/master/docs/manual.md) explains how to include the documentation check in a project’s existing build recipes.
 - [Release notes and tags](https://github.com/sengine-team/agent-practice-docs/releases) for published versions.
 - Run `uv run --locked --no-default-groups agent-practice-docs --help` to see the available commands.
 
