@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+
 # pyright: reportPrivateUsage=false
 import json
 import os
@@ -232,7 +234,7 @@ def test_kill_daemon_force_cleans_dead_metadata_from_old_source(
         ),
         encoding="utf-8",
     )
-    os.chmod(metadata_path, 0o600)
+    metadata_path.chmod(0o600)
 
     def fake_pid_is_alive(pid: int) -> bool:
         assert pid == 4242
@@ -278,10 +280,8 @@ def test_kill_daemon_reaps_child_and_cleans_metadata(tmp_path: Path) -> None:
     finally:
         if process.poll() is None:
             process.kill()
-            try:
+            with contextlib.suppress(ChildProcessError):
                 process.wait(timeout=1)
-            except ChildProcessError:
-                pass
 
 
 def test_kill_daemon_refuses_metadata_missing_nonce(
@@ -301,7 +301,7 @@ def test_kill_daemon_refuses_metadata_missing_nonce(
         ),
         encoding="utf-8",
     )
-    os.chmod(metadata_path, 0o600)
+    metadata_path.chmod(0o600)
 
     def fail_kill(_pid: int, _sig: int) -> None:
         raise AssertionError("must not signal when metadata is missing nonce")
@@ -362,7 +362,7 @@ def test_kill_daemon_accepts_metadata_from_a_different_source(
         ),
         encoding="utf-8",
     )
-    os.chmod(metadata_path, 0o600)
+    metadata_path.chmod(0o600)
     killed: list[tuple[int, int]] = []
 
     def fake_pid_is_alive(_pid: int) -> bool:

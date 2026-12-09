@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import date
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -16,6 +14,9 @@ from agent_practice_docs.workflows.documents.checks import list_issues
 from tests.conftest import make_git_repo
 
 if TYPE_CHECKING:
+    from datetime import date
+    from pathlib import Path
+
     from agent_practice_docs.core.parse import ParsedDoc
 
 

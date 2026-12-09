@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from typer.testing import CliRunner
@@ -13,6 +13,9 @@ from agent_practice_docs.interfaces.cli import writing_commands as cli_module
 from agent_practice_docs.writing.check.inbound import InboundUnavailableError
 from agent_practice_docs.writing.standard import standard_version
 from tests.conftest import git_run, json_object
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 runner = CliRunner()
 
@@ -74,7 +77,8 @@ def test_standard_doc_includes_addendum(tmp_path: Path, monkeypatch: pytest.Monk
     addendum = load_doc_addendum().strip()
     # A distinctive slice of the addendum body should appear in the output.
     marker = addendum.splitlines()[0].strip().lstrip("# ").strip()
-    assert marker and marker in result.output
+    assert marker
+    assert marker in result.output
 
 
 def test_frozen_regions_file_json(tmp_path: Path) -> None:

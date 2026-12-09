@@ -15,7 +15,6 @@ from typing import TYPE_CHECKING, TypeIs, cast
 
 from agent_practice_docs.core import version
 from agent_practice_docs.semantic import daemon_files
-from agent_practice_docs.semantic.daemon_files import JsonObject
 from agent_practice_docs.semantic.provider import (
     DaemonConfiguration,
     EmbeddingProvider,
@@ -26,6 +25,8 @@ from agent_practice_docs.semantic.settings import DEFAULT_UNLOAD_SEC, load_seman
 
 if TYPE_CHECKING:
     from collections.abc import Generator
+
+    from agent_practice_docs.semantic.daemon_files import JsonObject
 
 logger = logging.getLogger(__name__)
 
@@ -490,7 +491,7 @@ def _status_file_body(
     body["protocol"] = active_configuration.protocol_version
     body["socket"] = str(socket_target)
     body["written_at"] = now
-    body["written_at_iso"] = datetime.datetime.fromtimestamp(now, datetime.timezone.utc).isoformat()
+    body["written_at_iso"] = datetime.datetime.fromtimestamp(now, datetime.UTC).isoformat()
     return body
 
 
@@ -546,16 +547,14 @@ def _persist_status_file(
             os.fsync(fd)
         finally:
             os.close(fd)
-        os.replace(tmp_name, status_path)
+        Path(tmp_name).replace(status_path)
         tmp_name = None  # ownership transferred to the final path; nothing to clean up
-    except Exception as exc:  # noqa: BLE001 - never let a status-file write break the daemon
+    except Exception as exc:
         logger.debug("embed daemon: could not write status file %s: %s", status_path, exc)
     finally:
         if tmp_name is not None:
-            try:
-                os.unlink(tmp_name)
-            except OSError:  # pragma: no cover - defensive
-                pass
+            with contextlib.suppress(OSError):  # pragma: no cover - defensive
+                Path(tmp_name).unlink()
 
 
 def _run_heartbeat(
@@ -620,7 +619,7 @@ def serve(
             server.bind(str(path))
         finally:
             os.umask(old_umask)
-        os.chmod(path, 0o600)
+        path.chmod(0o600)
         server.listen(16)
         # The socket is now live: publish the initial ``idle`` snapshot and start the heartbeat
         # (both need the bound path, so they must come AFTER listen, not before the bind).
@@ -705,13 +704,13 @@ def main() -> int:
     args = parser.parse_args()
     if args.command == "serve":
         return serve(
-            cast(Path, args.socket),
+            cast("Path", args.socket),
             idle_ttl_sec=(
                 daemon_files.idle_ttl_sec()
                 if args.idle_ttl_sec is None
-                else cast(float, args.idle_ttl_sec)
+                else cast("float", args.idle_ttl_sec)
             ),
-            expected_nonce=cast(str | None, args.nonce),
+            expected_nonce=cast("str | None", args.nonce),
         )
     return 2
 
@@ -809,7 +808,7 @@ def _handle_request(
         if not isinstance(raw_texts, list):
             raise TypeError("embed_documents texts must be a string list")
         texts: list[str] = []
-        for item in cast(list[object], raw_texts):
+        for item in cast("list[object]", raw_texts):
             if not isinstance(item, str):
                 raise TypeError("embed_documents texts must be a string list")
             texts.append(item)

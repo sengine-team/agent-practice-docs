@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from agent_practice_docs.core.config import Config
 from agent_practice_docs.core.model import EdgeKind
 from agent_practice_docs.index.indexer import build_index
 from tests.conftest import make_git_repo
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_annotated_agent_index_coerces(tmp_path: Path):

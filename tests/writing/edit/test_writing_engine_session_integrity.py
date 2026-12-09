@@ -8,7 +8,6 @@ import os
 import stat
 from hashlib import sha256
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 import pytest
 
@@ -33,9 +32,6 @@ from tests.writing.writing_engine_support import (
     recorded_verification,
     verify_session,
 )
-
-if TYPE_CHECKING:
-    pass
 
 
 def _rewrite_json(path: Path, key: str, value: object) -> None:

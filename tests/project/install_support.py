@@ -23,7 +23,7 @@ agent-practice-docs@agent-practice-docs-{mode}   installed, enabled  0.0.0    /s
 
 CLAUDE_PLUGIN_LIST_TEMPLATE = """Installed plugins:
 
-  ❯ agent-practice-docs@agent-practice-docs-{mode}
+  \u276f agent-practice-docs@agent-practice-docs-{mode}
     Version: 0.0.0
     Scope: user
     Status: ✔ enabled

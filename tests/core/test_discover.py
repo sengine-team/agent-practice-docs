@@ -73,7 +73,8 @@ def test_build_index_sees_untracked_docs_by_default(tmp_path: Path) -> None:
     link_edges = [
         e for e in idx.graph.edges if e.src == "docs/committed.md" and e.dst == "docs/new.md"
     ]
-    assert link_edges and all(e.resolved for e in link_edges)
+    assert link_edges
+    assert all(e.resolved for e in link_edges)
     assert "docs/new.md" in set(current_mtimes(tmp_path, cfg))
 
     # Opt back out: committed-state-only indexing hides the untracked doc.
@@ -332,7 +333,7 @@ def test_build_index_and_current_mtimes_use_posix_keys(
         assert include_untracked is True  # build_index opts in via config.index_untracked (default)
         seen_excludes.append(exclude)
         # Simulate a Windows-flavoured path crossing this mocked boundary.
-        return [cast(Path, PureWindowsPath("docs/legacy.md"))]
+        return [cast("Path", PureWindowsPath("docs/legacy.md"))]
 
     monkeypatch.setattr("agent_practice_docs.index.indexer.discover_docs", fake_discover_docs)
     cfg = Config(

@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import os
 import subprocess
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from tests.project.install_support import ROOT
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_install_script_dry_run_validates_repo_ref_by_default(tmp_path: Path) -> None:

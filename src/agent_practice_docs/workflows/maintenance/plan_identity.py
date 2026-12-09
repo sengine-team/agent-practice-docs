@@ -3,10 +3,9 @@ from __future__ import annotations
 import hashlib
 import json
 import subprocess
-from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 from agent_practice_docs.core.config import Config
 from agent_practice_docs.core.path_safety import (
@@ -16,7 +15,11 @@ from agent_practice_docs.core.path_safety import (
 )
 from agent_practice_docs.core.type_defs import JsonObject, JsonValue, is_json_object
 from agent_practice_docs.index.operation_txn import file_sha256
-from agent_practice_docs.index.store.db_baseline import DbBaseline
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from agent_practice_docs.index.store.db_baseline import DbBaseline
 
 
 @dataclass(frozen=True)
@@ -87,9 +90,9 @@ def compute_plan_id(
         "config_fingerprint": compute_config_fingerprint(config),
         "db_baseline": db_payload,
         "candidate_filters": candidate_filters,
-        "operations": cast(JsonValue, [dict(operation) for operation in operations]),
+        "operations": cast("JsonValue", [dict(operation) for operation in operations]),
         "destinations": list(normalized_destinations),
-        "write_set": cast(JsonValue, [item.to_json() for item in write_set]),
+        "write_set": cast("JsonValue", [item.to_json() for item in write_set]),
     }
     return _hash_json(payload)
 

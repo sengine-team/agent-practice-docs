@@ -8,12 +8,15 @@ import socket
 import threading
 import time
 from dataclasses import dataclass, field
-from pathlib import Path
-from typing import TypeIs
+from typing import TYPE_CHECKING, TypeIs
 
 from agent_practice_docs.semantic.embedding import server as embed_daemon
-from agent_practice_docs.semantic.provider import ModelIdentity
 from scripts.benchmarks import daemon_runtime_trial
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from agent_practice_docs.semantic.provider import ModelIdentity
 
 
 def is_json_object(value: object) -> TypeIs[dict[str, object]]:

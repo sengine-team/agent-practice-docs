@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -18,6 +18,9 @@ from tests.workflows.retire.retire_support import doc_text as _doc
 from tests.workflows.retire.retire_support import repo_from_files as _repo
 from tests.workflows.retire.retire_support import retire_service_for as _service
 from tests.workflows.retire.retire_support import retirement_request as _request
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_delete_after_retirement_writes_decision_evidence_before_deleting(

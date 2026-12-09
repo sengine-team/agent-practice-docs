@@ -109,7 +109,8 @@ def test_device_policy_cuda_without_cuda_errors(monkeypatch: pytest.MonkeyPatch)
     assert m.ensure_loaded() is False
     assert m.is_available() is False
     error = m.last_semantic_error()
-    assert error is not None and "cuda" in error.lower()
+    assert error is not None
+    assert "cuda" in error.lower()
     assert m.last_degraded_reason() is None
     assert devices == []  # never attempted a load
 
@@ -138,7 +139,9 @@ def test_device_policy_auto_falls_back_to_cpu(monkeypatch: pytest.MonkeyPatch) -
     assert m.ensure_loaded() is True
     assert m.model_device() == "cpu"
     reason = m.last_degraded_reason()
-    assert reason is not None and "cuda load failed" in reason and "CPU" in reason
+    assert reason is not None
+    assert "cuda load failed" in reason
+    assert "CPU" in reason
     assert m.last_semantic_error() is None
     assert devices == ["cuda", "cpu"]  # cuda attempt then cpu retry
 

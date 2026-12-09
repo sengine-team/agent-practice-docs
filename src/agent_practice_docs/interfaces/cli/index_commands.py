@@ -1,16 +1,13 @@
 from __future__ import annotations
 
 import json as _json
-from collections.abc import Sequence
 from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 import typer
 
 from agent_practice_docs.core.config import load_config
-from agent_practice_docs.core.issues import JsonObject
 from agent_practice_docs.core.path_safety import PathSafetyError
-from agent_practice_docs.core.type_defs import JsonValue
 from agent_practice_docs.interfaces.cli.common import (
     build_lexical_index,
     close_backend,
@@ -34,10 +31,16 @@ from agent_practice_docs.workflows.maintenance.index_health import (
     build_index_health,
 )
 
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from agent_practice_docs.core.issues import JsonObject
+    from agent_practice_docs.core.type_defs import JsonValue
+
 doctor_app = typer.Typer(help="Read-only repository diagnostics.")
 
 
-def status(repo: Path = Path(".")) -> None:
+def status(repo: Path = Path()) -> None:
     """Health summary with the bound backend and configured search intent.
 
     ``backend`` is always ``"lexical"``: this command deliberately builds its own
@@ -98,26 +101,26 @@ def _filtered_index_health_payload(
 ) -> JsonObject:
     payload = report.to_json()
     type_filters = set(types or ())
-    findings = cast(list[JsonObject], payload["findings"])
+    findings = cast("list[JsonObject]", payload["findings"])
     if type_filters:
         findings = [finding for finding in findings if str(finding["type"]) in type_filters]
-    payload["findings"] = cast(JsonValue, findings)
+    payload["findings"] = cast("JsonValue", findings)
 
-    counts = cast(dict[str, int], payload["counts"])
+    counts = cast("dict[str, int]", payload["counts"])
     if type_filters:
-        filtered_counts = {kind: 0 for kind in type_filters}
+        filtered_counts = dict.fromkeys(type_filters, 0)
         for finding in findings:
             kind = str(finding["type"])
             filtered_counts[kind] = filtered_counts.get(kind, 0) + 1
         counts = filtered_counts
     if not include_clean:
         counts = {kind: value for kind, value in counts.items() if value != 0}
-    payload["counts"] = cast(JsonValue, counts)
+    payload["counts"] = cast("JsonValue", counts)
     return payload
 
 
 def reindex(
-    repo: Path = typer.Option(Path("."), "--repo"),
+    repo: Path = typer.Option(Path(), "--repo"),
     health: bool = typer.Option(False, "--health"),
 ) -> None:
     """Force a fresh index build and print a JSON summary {nodes, edges, reindexed_at}."""
@@ -147,7 +150,7 @@ def reindex(
 
 
 def index_health(
-    repo: Path = typer.Option(Path("."), "--repo"),
+    repo: Path = typer.Option(Path(), "--repo"),
     json_output: bool = typer.Option(False, "--json"),
     types: list[str] = typer.Option(None, "--types"),
     include_clean: bool = typer.Option(False, "--include-clean"),
@@ -165,12 +168,12 @@ def index_health(
     if json_output:
         echo_json(payload)
         return
-    counts = cast(dict[str, int], payload["counts"])
+    counts = cast("dict[str, int]", payload["counts"])
     echo_lines(*(f"{key}={value}" for key, value in sorted(counts.items())))
 
 
 def cleanup(
-    repo: Path = typer.Option(Path("."), "--repo"),
+    repo: Path = typer.Option(Path(), "--repo"),
     json_output: bool = typer.Option(False, "--json"),
     types: list[str] = typer.Option(None, "--types"),
     only: list[str] = typer.Option(None, "--only"),
@@ -212,7 +215,7 @@ def cleanup(
 
 @doctor_app.command("md")
 def doctor_md(
-    repo: Path = typer.Option(Path("."), "--repo"),
+    repo: Path = typer.Option(Path(), "--repo"),
     json_output: bool = typer.Option(False, "--json"),
 ) -> None:
     """Read-only Markdown state diagnostics for Git-mode indexing."""

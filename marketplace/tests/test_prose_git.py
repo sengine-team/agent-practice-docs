@@ -221,7 +221,8 @@ def test_trailing_named_role_replacement_covers_the_full_name(tmp_path: Path) ->
     assert replacement["text"] == f"[{label}](https://forge.example/repo/commit/{base})"
     data = source.read_bytes()
     start, end = replacement["start"], replacement["end"]
-    assert isinstance(start, int) and isinstance(end, int)
+    assert isinstance(start, int)
+    assert isinstance(end, int)
     assert data[start:end].decode() == label
 
 
@@ -247,7 +248,8 @@ def test_scan_replacements_respect_the_authorized_span(tmp_path: Path) -> None:
     ]
     for replacement in replacements:
         start = replacement["start"]
-        assert isinstance(start, int) and start >= len(before.encode())
+        assert isinstance(start, int)
+        assert start >= len(before.encode())
 
 
 def test_scan_rejects_a_commit_template_that_is_not_https(tmp_path: Path) -> None:

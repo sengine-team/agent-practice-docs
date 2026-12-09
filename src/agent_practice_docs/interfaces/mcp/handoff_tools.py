@@ -1,8 +1,7 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
-
-from mcp.server.fastmcp import FastMCP
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
 from agent_practice_docs.core.path_safety import (
     validate_repo_relative_base,
@@ -14,10 +13,14 @@ from agent_practice_docs.interfaces.mcp.helpers import (
     McpObject,
     run_index_tool_in_thread,
 )
-from agent_practice_docs.interfaces.mcp.state import (
-    LazyTools,
-)
 from agent_practice_docs.workflows.documents import handoff
+
+if TYPE_CHECKING:
+    from mcp.server.fastmcp import FastMCP
+
+    from agent_practice_docs.interfaces.mcp.state import (
+        LazyTools,
+    )
 
 
 def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
@@ -27,7 +30,7 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
     def agent_practice_docs_handoff_name(slug: str, repo: str | None = None) -> McpObject:
         """Compute the timestamped handoff filename for a slug."""
         resolve_repo(repo, default=lazy_tools.repo)
-        return {"filename": handoff.handoff_filename(slug, datetime.now(timezone.utc))}
+        return {"filename": handoff.handoff_filename(slug, datetime.now(UTC))}
 
     @mcp.tool()
     def agent_practice_docs_handoff_active(
@@ -117,7 +120,7 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
             resolved_repo / pred_rel,
             successor,
             resolved_repo / arch_rel,
-            datetime.now(timezone.utc),
+            datetime.now(UTC),
         )
         return {"archived": dest.relative_to(resolved_repo).as_posix()}
 

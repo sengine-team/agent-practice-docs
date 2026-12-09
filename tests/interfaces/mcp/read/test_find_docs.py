@@ -3,13 +3,11 @@
 from __future__ import annotations
 
 import unittest.mock as mock
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
 from mcp.server.fastmcp.exceptions import ToolError
 
-from agent_practice_docs.core.config import Config
 from agent_practice_docs.index.indexer import Index
 from agent_practice_docs.interfaces.mcp.state import build_tools
 from agent_practice_docs.semantic.embedding import embed
@@ -22,7 +20,9 @@ from tests.interfaces.mcp.server_support import (
 )
 
 if TYPE_CHECKING:
-    pass
+    from pathlib import Path
+
+    from agent_practice_docs.core.config import Config
 
 
 def test_read_only_mcp_tools_do_not_request_semantic_index(
@@ -197,7 +197,8 @@ def test_find_docs_compact_view_drops_snippet_and_provenance(tmp_path: Path) -> 
         obj = json_object(row)
         assert "snippet" not in obj
         assert "provenance" not in obj  # spec 4.1 compact schema
-        assert "agent_index" not in obj and "headings" not in obj
+        assert "agent_index" not in obj
+        assert "headings" not in obj
         assert set(obj) == _COMPACT_ROW_KEYS
 
 
@@ -218,7 +219,8 @@ def test_find_docs_agent_index_view_carries_index_and_headings(tmp_path: Path) -
     rows = json_list(tools.find_docs("reader state body", view="agent_index")["results"])
     rich = json_object(next(r for r in rows if json_object(r)["path"] == "docs/rich.md"))
     assert "snippet" not in rich
-    assert "agent_index" in rich and "headings" in rich
+    assert "agent_index" in rich
+    assert "headings" in rich
     agent_index = json_object(rich["agent_index"])
     assert json_string(agent_index["kind"]) == "spec"
     headings = json_list(rich["headings"])

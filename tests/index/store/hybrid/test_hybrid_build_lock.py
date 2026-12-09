@@ -7,13 +7,16 @@ import subprocess
 import sys
 import threading
 import time
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from agent_practice_docs.core.model import Node, Status
 from agent_practice_docs.index.store.hybrid import HybridBackend
 from tests.index.store.hybrid.hybrid_support import fake_vector
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 pytestmark = pytest.mark.usefixtures("reset_serving_fallback")
 

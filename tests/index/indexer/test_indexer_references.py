@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from agent_practice_docs.core.config import Config
 from agent_practice_docs.core.model import EdgeKind
 from agent_practice_docs.index.indexer import build_index
 from tests.conftest import make_git_repo
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_evidence_relative_token_resolves_source_relative(tmp_path: Path) -> None:

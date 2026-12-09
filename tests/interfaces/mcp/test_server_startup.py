@@ -6,7 +6,6 @@ import threading
 import time
 import unittest.mock as mock
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 import pytest
 from mcp.server.fastmcp.exceptions import ToolError
@@ -21,8 +20,6 @@ from tests.interfaces.mcp.server_support import (
     mcp_repo as _repo,
 )
 
-if TYPE_CHECKING:
-    pass
 CANONICAL_MCP_TOOLS = {
     "agent_practice_docs_memory_status",
     "agent_practice_docs_memory_reindex",
@@ -84,7 +81,7 @@ def test_mcp_tools_accept_explicit_repo_when_server_cwd_is_not_git(
 
     monkeypatch.chdir(host)
 
-    mcp = _srv.build_server(Path("."))
+    mcp = _srv.build_server(Path())
     status_result = asyncio.run(mcp.call_tool("agent_practice_docs_status", {"repo": str(repo)}))
     issues_result = asyncio.run(mcp.call_tool("agent_practice_docs_check", {"repo": str(repo)}))
 
@@ -117,7 +114,7 @@ def test_mcp_tools_use_env_repo_when_no_explicit_repo_is_provided(
     monkeypatch.chdir(host)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_REPO", str(repo))
 
-    mcp = _srv.build_server(Path("."))
+    mcp = _srv.build_server(Path())
     status_result = asyncio.run(mcp.call_tool("agent_practice_docs_status", {}))
 
     status = _mcp_object(status_result)
@@ -167,7 +164,7 @@ def test_mcp_tools_fail_when_no_repo_can_be_resolved(
     monkeypatch.chdir(host)
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_REPO", raising=False)
 
-    mcp = _srv.build_server(Path("."))
+    mcp = _srv.build_server(Path())
 
     with pytest.raises(ToolError, match="could not resolve git repository root"):
         asyncio.run(mcp.call_tool("agent_practice_docs_status", {}))

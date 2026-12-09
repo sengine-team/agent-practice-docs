@@ -334,7 +334,7 @@ def test_forced_daemon_mode_still_raises_when_the_daemon_stays_busy(
 
     monkeypatch.setattr(control, "request_document_embeddings", busy_batch)
 
-    with pytest.raises(m.SemanticDaemonError, match="600.0s elapsed"):
+    with pytest.raises(m.SemanticDaemonError, match=r"600\.0s elapsed"):
         m.embed_documents(["one", "two"])
 
 

@@ -157,7 +157,7 @@ def _exists(path: Path) -> bool:
     ``SettingsError`` that names the path.
     """
     try:
-        os.stat(path)
+        path.stat()
     except OSError as error:
         if error.errno in _ABSENT_ERRNOS:
             return False
@@ -491,7 +491,7 @@ def _first_present(user_file: Path | None) -> Path | None:
         if candidate is None:
             continue
         try:
-            os.stat(candidate)
+            candidate.stat()
         except OSError as error:
             if error.errno in _ABSENT_ERRNOS:
                 continue

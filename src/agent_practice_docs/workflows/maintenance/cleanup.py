@@ -5,9 +5,8 @@ import os
 import subprocess
 import tempfile
 import uuid
-from collections.abc import Mapping, Sequence
 from pathlib import Path, PurePosixPath
-from typing import Literal, cast
+from typing import TYPE_CHECKING, Literal, cast
 
 from pydantic import BaseModel, Field
 
@@ -21,7 +20,6 @@ from agent_practice_docs.core.path_safety import (
     validate_repo_relative_path,
     validate_source_path,
 )
-from agent_practice_docs.core.type_defs import JsonObject
 from agent_practice_docs.index.indexer import build_index
 from agent_practice_docs.index.operation_txn import (
     InverseOperation,
@@ -39,6 +37,11 @@ from agent_practice_docs.workflows.maintenance.cleanup_references import (
     edits_by_path,
 )
 from agent_practice_docs.workflows.maintenance.plan_identity import compute_plan_id
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
+
+    from agent_practice_docs.core.type_defs import JsonObject
 
 _SUPERPOWERS_PREFIX = "docs/superpowers/"
 _LIFECYCLE_STATUSES = frozenset({"implemented", "retired", "superseded", "abandoned"})
@@ -67,7 +70,7 @@ class CleanupMoveOperation(BaseModel):
             "from": self.from_path,
             "to": self.to_path,
             "reference_updates": [
-                cast(JsonObject, update.model_dump(mode="json"))
+                cast("JsonObject", update.model_dump(mode="json"))
                 for update in self.reference_updates
             ],
         }
@@ -179,7 +182,7 @@ def build_cleanup_plan(
         repo_root=repo_root,
         config=cfg,
         db_baseline=db_baseline,
-        candidate_filters=cast(JsonObject, candidate_filters),
+        candidate_filters=cast("JsonObject", candidate_filters),
         operations=_identity_operations(operations, queued_retirements),
         destinations=[operation.to_path for operation in operations],
         write_set_paths=write_set_paths,
@@ -281,10 +284,7 @@ def apply_cleanup_plan(
                 ),
             )
 
-        if isinstance(exc, CleanupApplyError):
-            failure = exc
-        else:
-            failure = CleanupApplyError(str(exc))
+        failure = exc if isinstance(exc, CleanupApplyError) else CleanupApplyError(str(exc))
         if rollback_error is not None:
             raise CleanupApplyError(f"{failure}; rollback failed: {rollback_error}") from exc
         raise failure from exc
@@ -515,12 +515,8 @@ def _filters_from_plan(plan: CleanupPlan) -> tuple[tuple[str, ...], tuple[str, .
 def _string_tuple(value: object) -> tuple[str, ...]:
     if not isinstance(value, list):
         return ()
-    items = cast(list[object], value)
-    out: list[str] = []
-    for item in items:
-        if isinstance(item, str):
-            out.append(item)
-    return tuple(out)
+    items = cast("list[object]", value)
+    return tuple(item for item in items if isinstance(item, str))
 
 
 def _prepare_manifest(
@@ -553,20 +549,20 @@ def _prepare_manifest(
             )
         )
 
-    for operation in plan.proposed_operations:
-        operations.append(
-            capture_manifest_operation(
-                repo_root=repo_root,
+    operations.extend(
+        capture_manifest_operation(
+            repo_root=repo_root,
+            action="move",
+            source=operation.from_path,
+            destination=operation.to_path,
+            inverse=InverseOperation(
                 action="move",
-                source=operation.from_path,
-                destination=operation.to_path,
-                inverse=InverseOperation(
-                    action="move",
-                    source=operation.to_path,
-                    destination=operation.from_path,
-                ),
-            )
+                source=operation.to_path,
+                destination=operation.from_path,
+            ),
         )
+        for operation in plan.proposed_operations
+    )
 
     return OperationTransactionManifest(
         transaction_id=f"cleanup-{_safe_identifier(plan.plan_id)}",
@@ -609,7 +605,7 @@ def _execute_mutations(
         destination = validate_destination_path(repo_root, operation.to_path)
         if destination.exists() or destination.is_symlink():
             raise CleanupApplyError(f"destination exists: {operation.to_path}")
-        os.replace(source, destination)
+        source.replace(destination)
         applied_operations.append(manifest_operation)
 
     return references_updated, applied_operations
@@ -671,7 +667,7 @@ def _rollback_move(repo_root: Path, operation: ManifestOperation) -> None:
         raise CleanupApplyError(f"rollback destination exists: {inverse.destination}")
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination = validate_destination_path(repo_root, inverse.destination)
-    os.replace(source, destination)
+    source.replace(destination)
 
 
 def _rollback_rewrite(repo_root: Path, operation: ManifestOperation) -> None:
@@ -714,7 +710,7 @@ def _atomic_write_bytes(repo_root: Path, destination: str, payload: bytes) -> No
             handle.flush()
             os.fsync(handle.fileno())
         validate_destination_path(repo_root, destination)
-        os.replace(temp_path, destination_path)
+        temp_path.replace(destination_path)
     finally:
         if temp_path.exists() or temp_path.is_symlink():
             temp_path.unlink()

@@ -10,7 +10,6 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-import os
 import sqlite3
 import tempfile
 from dataclasses import dataclass
@@ -121,7 +120,7 @@ def atomic_write_json(path: Path, value: object) -> None:
         temporary.write(json.dumps(value, indent=2, sort_keys=True))
         temporary.write("\n")
         temporary_path = Path(temporary.name)
-    os.replace(temporary_path, path)
+    temporary_path.replace(path)
 
 
 def _readonly_connection(path: Path) -> sqlite3.Connection:

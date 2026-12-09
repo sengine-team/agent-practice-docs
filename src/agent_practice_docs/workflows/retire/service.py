@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 import subprocess
-from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from agent_practice_docs.core.config import Config, load_config
 from agent_practice_docs.core.discover import discover_docs
@@ -72,6 +72,9 @@ from agent_practice_docs.workflows.retire.rewrite import (
 from agent_practice_docs.workflows.retire.transaction import (
     FileTransaction,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping, Sequence
 
 _BROAD_REFERENCE_INCLUDE = ["*.md", "**/*.md"]
 

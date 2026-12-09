@@ -14,7 +14,6 @@ import dataclasses
 import json
 import sqlite3
 from datetime import date
-from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple, cast
 
 from agent_practice_docs.core import version
@@ -24,6 +23,7 @@ from agent_practice_docs.index.store.backend import SQLITE_BUSY_TIMEOUT_MS
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+    from pathlib import Path
 
 # Bump when ParsedDoc's shape changes (fields added, removed, or renamed).
 # The whole-cache version key = {agent-practice-docs version}:{schema version} ONLY —
@@ -267,7 +267,7 @@ def _doc_from_json(text: str) -> ParsedDoc:
     raw: object = json.loads(text)
     if not isinstance(raw, dict):
         raise ValueError("parse_cache: expected JSON object for ParsedDoc")
-    d = cast(dict[str, object], raw)
+    d = cast("dict[str, object]", raw)
 
     title_v = d.get("title")
     title = title_v if isinstance(title_v, str) else None
@@ -276,24 +276,24 @@ def _doc_from_json(text: str) -> ParsedDoc:
     if not isinstance(links_v, list):
         raise ValueError("parse_cache: 'links' must be a list")
     links: list[ParsedLink] = []
-    for item in cast(list[object], links_v):
+    for item in cast("list[object]", links_v):
         if not isinstance(item, dict):
             raise ValueError("parse_cache: each link must be a JSON object")
-        links.append(_link_from_dict(cast(dict[str, object], item)))
+        links.append(_link_from_dict(cast("dict[str, object]", item)))
 
     slugs_v = d.get("heading_slugs", [])
     if not isinstance(slugs_v, list):
         raise ValueError("parse_cache: 'heading_slugs' must be a list")
-    heading_slugs = [str(s) for s in cast(list[object], slugs_v)]
+    heading_slugs = [str(s) for s in cast("list[object]", slugs_v)]
 
     headings_v = d.get("headings", [])
     if not isinstance(headings_v, list):
         raise ValueError("parse_cache: 'headings' must be a list")
     headings: list[ParsedHeading] = []
-    for item in cast(list[object], headings_v):
+    for item in cast("list[object]", headings_v):
         if not isinstance(item, dict):
             raise ValueError("parse_cache: each heading must be a JSON object")
-        headings.append(_heading_from_dict(cast(dict[str, object], item)))
+        headings.append(_heading_from_dict(cast("dict[str, object]", item)))
 
     agent_index = _coerce_str_dict(d.get("agent_index"))
     metadata = _coerce_str_dict(d.get("metadata"))
@@ -307,7 +307,7 @@ def _doc_from_json(text: str) -> ParsedDoc:
     warn_v = d.get("warnings", [])
     if not isinstance(warn_v, list):
         raise ValueError("parse_cache: 'warnings' must be a list")
-    warnings = [str(w) for w in cast(list[object], warn_v)]
+    warnings = [str(w) for w in cast("list[object]", warn_v)]
 
     return ParsedDoc(
         title=title,
@@ -360,10 +360,10 @@ def _mentions_from_json(text: str) -> list[ReferenceMention]:
     if not isinstance(raw, list):
         raise ValueError("parse_cache: expected JSON array for ReferenceMention list")
     result: list[ReferenceMention] = []
-    for item in cast(list[object], raw):
+    for item in cast("list[object]", raw):
         if not isinstance(item, dict):
             raise ValueError("parse_cache: each mention must be a JSON object")
-        result.append(_mention_from_dict(cast(dict[str, object], item)))
+        result.append(_mention_from_dict(cast("dict[str, object]", item)))
     return result
 
 
@@ -386,5 +386,5 @@ def _coerce_str_dict(v: object) -> dict[str, str] | None:
     """Coerce a JSON object to ``dict[str, str]``, or return ``None``."""
     if not isinstance(v, dict):
         return None
-    raw = cast(dict[object, object], v)
+    raw = cast("dict[object, object]", v)
     return {str(k): str(val) for k, val in raw.items()}

@@ -67,7 +67,7 @@ class FakeMemoryEmbeddingTransport:
         return [0.0, 1.0]
 
 
-@pytest.fixture()
+@pytest.fixture
 def memory_surface(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> Generator[MemorySurfaceFixture]:

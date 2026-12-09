@@ -8,6 +8,7 @@ let ``stop`` and ``kill`` recognise a daemon that 0.14.1 started under its old m
 
 from __future__ import annotations
 
+import itertools
 import logging
 from typing import TYPE_CHECKING
 
@@ -37,8 +38,7 @@ def command_serves_socket(command: Sequence[str], path: Path) -> bool:
         return False
     target = str(path)
     return any(
-        flag == "--socket" and value == target
-        for flag, value in zip(command, command[1:], strict=False)
+        flag == "--socket" and value == target for flag, value in itertools.pairwise(command)
     )
 
 

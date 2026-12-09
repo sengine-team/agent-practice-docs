@@ -10,29 +10,33 @@ from __future__ import annotations
 
 import asyncio
 import json
-from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 import pytest
-from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
 from mcp.types import TextContent
 from typer.testing import CliRunner
 
 import agent_practice_docs.writing.check.payload as payload_module
-from agent_practice_docs.core.type_defs import JsonObject
 from agent_practice_docs.interfaces.cli import app
 from agent_practice_docs.interfaces.mcp import build_server
 from agent_practice_docs.writing.check.inbound import InboundUnavailableError
 from agent_practice_docs.writing.standard import standard_version
 from tests.conftest import json_object, json_string, make_git_repo
 
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from mcp.server.fastmcp import FastMCP
+
+    from agent_practice_docs.core.type_defs import JsonObject
+
 runner = CliRunner()
 
 
 def _tool_object(raw: object) -> JsonObject:
     # ``FastMCP.call_tool`` returns ``(content, {"result": ...})``.
-    structured = cast(tuple[object, dict[str, object]], raw)
+    structured = cast("tuple[object, dict[str, object]]", raw)
     payload = json_object(structured[1])
     return json_object(payload["result"])
 
@@ -216,7 +220,7 @@ def test_frozen_regions_tool_reads_fixture_doc(tmp_path: Path) -> None:
     regions = result["regions"]
     assert isinstance(regions, list)
     kinds: set[str] = set()
-    for region in cast(list[object], regions):
+    for region in cast("list[object]", regions):
         kind = json_object(region)["kind"]
         assert isinstance(kind, str)
         kinds.add(kind)
@@ -286,7 +290,7 @@ def test_frozen_regions_tool_rejects_symlink_escape(tmp_path: Path) -> None:
     repo = make_git_repo(repo_dir, {"docs/keep.md": "# ok\n"})
     (repo / "docs" / "link.md").symlink_to(secret)
     mcp = build_server(repo)
-    with pytest.raises(Exception):
+    with pytest.raises(Exception, match="symlink"):
         asyncio.run(
             mcp.call_tool(
                 "agent_practice_docs_writing_frozen_regions",

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 from agent_practice_docs.core.type_defs import is_object, records
@@ -26,6 +25,8 @@ from tests.writing.writing_engine_support import (
 )
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from agent_practice_docs.writing.edit.session import Session
 
 

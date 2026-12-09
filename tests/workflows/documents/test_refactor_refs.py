@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -9,6 +9,9 @@ from agent_practice_docs.workflows.documents.refactor_refs import (
     ReferenceOccurrence,
     scan_references,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def _by_raw(occurrences: list[ReferenceOccurrence]) -> dict[str, ReferenceOccurrence]:

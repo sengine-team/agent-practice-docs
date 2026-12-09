@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import subprocess
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from agent_practice_docs.core.config import CheckConfig, Config, WorkflowConfig
 from agent_practice_docs.core.issues import make_issue_id
 from agent_practice_docs.index.indexer import build_index
 from agent_practice_docs.workflows.documents.checks import has_blocking, list_issues
 from tests.conftest import make_git_repo  # a HELPER fn (root, files), NOT a pytest fixture
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_legacy_unverified_flagged(tmp_path: Path):
@@ -58,7 +61,7 @@ def test_required_section_missing(tmp_path: Path):
     idx = build_index(repo, cfg, repo / "i.db", semantic=False)
     issues = list_issues(idx, types=["missing_section"])
     assert any(
-        i.type == "missing_section" and "docs/specs/a.md" == i.path and i.severity == "error"
+        i.type == "missing_section" and i.path == "docs/specs/a.md" and i.severity == "error"
         for i in issues
     )
 

@@ -53,7 +53,7 @@ def _make_eval_repo(tmp_path: Path) -> Path:
 def _as_eval_query(value: object) -> EvalQuery:
     if not isinstance(value, Mapping):
         raise TypeError("eval query row must be a JSON object")
-    row = cast(Mapping[str, object], value)
+    row = cast("Mapping[str, object]", value)
     qid = row.get("id")
     query = row.get("query")
     expected = row.get("expected")
@@ -64,12 +64,12 @@ def _as_eval_query(value: object) -> EvalQuery:
         raise TypeError("eval query query must be a string")
     if not isinstance(expected, list):
         raise TypeError("eval query expected must be a list of strings")
-    expected_items = cast(list[object], expected)
+    expected_items = cast("list[object]", expected)
     if not all(isinstance(item, str) for item in expected_items):
         raise TypeError("eval query expected must be a list of strings")
     if not isinstance(qtype, str):
         raise TypeError("eval query type must be a string")
-    return {"id": qid, "query": query, "expected": cast(list[str], expected_items), "type": qtype}
+    return {"id": qid, "query": query, "expected": cast("list[str]", expected_items), "type": qtype}
 
 
 def _load_queries() -> list[EvalQuery]:

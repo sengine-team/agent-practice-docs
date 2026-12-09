@@ -38,7 +38,7 @@ def _write_metadata(path: Path, daemon_version: str | None) -> None:
         body["version"] = daemon_version
     metadata_path = daemon_files.metadata_file_path(path)
     metadata_path.write_text(json.dumps(body), encoding="utf-8")
-    os.chmod(metadata_path, 0o600)
+    metadata_path.chmod(0o600)
 
 
 def _reuse_running_daemon(monkeypatch: pytest.MonkeyPatch, path: Path) -> None:

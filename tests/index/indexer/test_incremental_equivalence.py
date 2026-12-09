@@ -7,9 +7,9 @@ Protocol (per shape):
   4. Warm build  → db_cache  (cache=True; the path under test).
   5. Full build  → db_full   (cache=False; ground truth).
   6. Assert warm == full on three projections:
-       (a) list_issues(index)      – ordered list equality
-       (b) index.graph.edges       – same global order
-       (c) FTS search results      – identical (path, score) ordering
+       (a) list_issues(index)      - ordered list equality
+       (b) index.graph.edges       - same global order
+       (c) FTS search results      - identical (path, score) ordering
 
 Status in Task 1: cache=True routes to the same full build as cache=False,
 so every assertion is GREEN.  The test gains teeth in Tasks 3-5 when the warm
@@ -41,7 +41,6 @@ from __future__ import annotations
 import os
 import random
 from datetime import date, timedelta
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -52,6 +51,8 @@ from agent_practice_docs.workflows.documents.checks import list_issues
 from tests.conftest import git_run, make_git_repo
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from agent_practice_docs.index.indexer import Index
 
 
@@ -190,25 +191,11 @@ def test_warm_equals_full(
         )
         cfg_cold = cfg_warm = Config(roots=["docs"])
 
-    elif shape == "edit_doc":
+    elif shape == "edit_doc" or shape == "add_doc":
         repo = make_git_repo(tmp_path, {"docs/a.md": "# Alpha\n\nalpha content\n"})
         cfg_cold = cfg_warm = Config(roots=["docs"])
 
-    elif shape == "add_doc":
-        repo = make_git_repo(tmp_path, {"docs/a.md": "# Alpha\n\nalpha content\n"})
-        cfg_cold = cfg_warm = Config(roots=["docs"])
-
-    elif shape == "delete_doc":
-        repo = make_git_repo(
-            tmp_path,
-            {
-                "docs/a.md": "# Alpha\n\nalpha content\n",
-                "docs/b.md": "# Beta\n\nSee [Alpha](a.md).\n",
-            },
-        )
-        cfg_cold = cfg_warm = Config(roots=["docs"])
-
-    elif shape == "rename_doc":
+    elif shape == "delete_doc" or shape == "rename_doc":
         repo = make_git_repo(
             tmp_path,
             {

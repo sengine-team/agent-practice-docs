@@ -4,9 +4,12 @@ import hashlib
 import json
 import sqlite3
 from dataclasses import dataclass
-from pathlib import Path
+from typing import TYPE_CHECKING
 
-from agent_practice_docs.core.type_defs import JsonObject
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from agent_practice_docs.core.type_defs import JsonObject
 
 
 @dataclass(frozen=True)

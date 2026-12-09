@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
-from agent_practice_docs.core.config import Config
-from agent_practice_docs.core.model import Node
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from agent_practice_docs.core.config import Config
+    from agent_practice_docs.core.model import Node
 
 LEGACY_UNVERIFIED_DETAIL = "inferred-live status: verify and declare status"
 DEAD_STATUSES = frozenset({"retired", "superseded", "abandoned"})

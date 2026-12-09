@@ -90,7 +90,11 @@ def test_feature_map_flags_missing_readme_unlisted_doc_and_missing_h2(tmp_path: 
     idx2 = build_index(tmp_path, Config(mode="filesystem"), tmp_path / "idx2.db")
     issues2 = list_issues(idx2, types=["feature_map"])
     targets2 = {(i.path, i.target, i.severity) for i in issues2}
-    assert ("docs/features/README.md", "unlisted:docs/features/export-report.md", "error") in targets2
+    assert (
+        "docs/features/README.md",
+        "unlisted:docs/features/export-report.md",
+        "error",
+    ) in targets2
 
 
 def test_feature_map_draft_is_advisory_and_size_is_independently_gated(tmp_path: Path) -> None:
@@ -125,7 +129,9 @@ def test_feature_map_no_double_report_with_required_sections(tmp_path: Path) -> 
         "---\nkind: process\nstatus: active\nlast_verified: 2026-12-09\n---\n\n"
         "# Features\n\n- [Export](export-report.md)\n",
     )
-    bad_doc = _VALID_FEATURE.replace("## Sub-features\n\n- `feat.export-json` (`llm` / `cli`): Export structured JSON.\n", "")
+    bad_doc = _VALID_FEATURE.replace(
+        "## Sub-features\n\n- `feat.export-json` (`llm` / `cli`): Export structured JSON.\n", ""
+    )
     _write(tmp_path / "docs/features/export-report.md", bad_doc)
 
     idx = build_index(tmp_path, load_config(tmp_path), tmp_path / "idx.db")

@@ -4,7 +4,7 @@ import json
 import shutil
 import uuid
 from dataclasses import dataclass
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from agent_practice_docs.core.path_safety import (
     ensure_agent_practice_docs_dir,
@@ -23,6 +23,9 @@ from agent_practice_docs.workflows.retire.models import (
     ApplyConfirmationError,
     DocRetireError,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @dataclass(frozen=True)

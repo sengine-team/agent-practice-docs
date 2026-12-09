@@ -8,10 +8,8 @@ import sqlite3
 import subprocess
 import sys
 import textwrap
-from pathlib import Path
+from typing import TYPE_CHECKING
 
-from agent_practice_docs.core.config import Config
-from agent_practice_docs.index.indexer import Index
 from agent_practice_docs.interfaces.cli import app
 from tests.interfaces.cli.cli_support import (
     ROOT_SRC,
@@ -20,6 +18,12 @@ from tests.interfaces.cli.cli_support import (
 from tests.interfaces.cli.cli_support import (
     cli_repo as _repo,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from agent_practice_docs.core.config import Config
+    from agent_practice_docs.index.indexer import Index
 
 
 def _seed_vectors(db_path: Path, model_id: str, count: int) -> None:

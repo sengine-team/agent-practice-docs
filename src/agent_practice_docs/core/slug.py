@@ -15,8 +15,7 @@ def github_slug(text: str) -> str:
     """Reproduce GitHub's heading-anchor algorithm (without dedup)."""
     s = text.strip().lower()
     s = _PUNCT.sub("", s)  # drop punctuation except word chars, hyphen, space
-    s = _SPACES.sub("-", s)  # spaces -> hyphens
-    return s
+    return _SPACES.sub("-", s)  # spaces -> hyphens
 
 
 class SlugCounter:

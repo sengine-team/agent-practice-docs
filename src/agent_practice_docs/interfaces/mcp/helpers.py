@@ -70,7 +70,9 @@ def budget_lock(lock: TimedLock) -> Generator[None]:
         lock.release()
 
 
-def run_index_tool_in_thread(function: Callable[P, T]) -> Callable[P, Coroutine[None, None, T]]:
+def run_index_tool_in_thread[**P, T](
+    function: Callable[P, T],
+) -> Callable[P, Coroutine[None, None, T]]:
     """Keep synchronous index operations off FastMCP's event loop."""
 
     @functools.wraps(function)
@@ -140,10 +142,10 @@ def jsonify(value: object) -> object:
     if isinstance(value, Path):
         return str(value)
     if isinstance(value, Mapping):
-        mapping = cast(Mapping[object, object], value)
+        mapping = cast("Mapping[object, object]", value)
         return {str(key): jsonify(item) for key, item in mapping.items()}
     if isinstance(value, Sequence) and not isinstance(value, str | bytes | bytearray):
-        sequence = cast(Sequence[object], value)
+        sequence = cast("Sequence[object]", value)
         return [jsonify(item) for item in sequence]
     return value
 
@@ -152,7 +154,7 @@ def as_mcp_object(value: object) -> McpObject:
     data = jsonify(value)
     if not isinstance(data, dict):
         raise TypeError("expected structured object result")
-    return cast(McpObject, data)
+    return cast("McpObject", data)
 
 
 def markdown_state_blocked_payload(report: MarkdownStateReport) -> McpObject:

@@ -39,7 +39,7 @@ _PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
 @pytest.mark.parametrize(
     ("kind", "folder"),
-    (("research", "research"), ("spec", "specs")),
+    [("research", "research"), ("spec", "specs")],
 )
 def test_promotion_applies_real_templates_with_a_relative_anchor_link(
     promotion_fixture: PromotionFixture, kind: str, folder: str
@@ -108,7 +108,7 @@ def test_plan_apply_is_new_only_revalidated_and_idempotent(
 
 @pytest.mark.parametrize(
     ("kind", "folder"),
-    (("research", "research"), ("spec", "specs")),
+    [("research", "research"), ("spec", "specs")],
 )
 def test_draft_memory_only_promotion_is_explicitly_unverified_and_applies(
     promotion_fixture: PromotionFixture, kind: str, folder: str

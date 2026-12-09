@@ -142,7 +142,7 @@ its status.
 - Keep `docs/architecture/` slim (system overview, boundaries, data flow, and
   invariants — never function-by-function code walkthroughs or dated test logs).
 - Put external human- and LLM-driven capabilities in `docs/features/`
-  (`README.md` index plus one 30–60 line `docs/features/<slug>.md` per feature
+  (`README.md` index plus one 30-60 line `docs/features/<slug>.md` per feature
   with H2s `Sub-features`, `How to get to it`, `Driving it`, and `Gotchas`).
 """
 

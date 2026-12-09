@@ -9,8 +9,7 @@ import socket
 import stat
 import threading
 import time
-from collections.abc import Callable
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -18,6 +17,10 @@ from agent_practice_docs.semantic import daemon_files
 from agent_practice_docs.semantic.daemon_client import client as embed_client
 from agent_practice_docs.semantic.embedding import server as daemon
 from tests.semantic.daemon_support import _noop_loader_start
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
 
 
 def _record_loader_start(started: list[bool]) -> Callable[..., None]:

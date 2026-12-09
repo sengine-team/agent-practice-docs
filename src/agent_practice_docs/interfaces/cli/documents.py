@@ -3,16 +3,14 @@ from __future__ import annotations
 import enum
 import json as _json
 import os
-from collections.abc import Sequence
 from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 import typer
 
 from agent_practice_docs.core.issues import (
     BaselineDiff,
     BaselineIssue,
-    JsonObject,
     baseline_flags,
     classify_baseline,
     issue_to_json,
@@ -41,8 +39,13 @@ from agent_practice_docs.retrieval.search import (
 from agent_practice_docs.workflows.documents.checks import blocking_capable_types, list_issues
 from agent_practice_docs.workflows.documents.scaffold_doc import KIND_DIRS as _KIND_DIRS
 
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
-class GraphFormat(str, enum.Enum):
+    from agent_practice_docs.core.type_defs import JsonObject
+
+
+class GraphFormat(enum.StrEnum):
     json = "json"
     dot = "dot"
     mermaid = "mermaid"
@@ -50,7 +53,7 @@ class GraphFormat(str, enum.Enum):
 
 def search(
     query: str,
-    repo: Path = Path("."),
+    repo: Path = Path(),
     limit: int = 10,
     kind: list[str] = typer.Option(None),
     level: list[str] = typer.Option(None),
@@ -89,7 +92,7 @@ def search(
         typer.echo(f"{hit.path}  ({hit.status}){flag}{caution}")
 
 
-def neighbors(path: str, repo: Path = Path("."), depth: int = 1) -> None:
+def neighbors(path: str, repo: Path = Path(), depth: int = 1) -> None:
     repo_root = resolve_repo(repo)
     markdown_preflight(repo_root)
     idx = load_index(repo_root, semantic=False)
@@ -109,7 +112,7 @@ def _parse_range(spec: str) -> tuple[int, int]:
 
 def show(
     path: str,
-    repo: Path = Path("."),
+    repo: Path = Path(),
     body_mode: str = typer.Option("none", "--body-mode"),
     section: str | None = typer.Option(None, "--section"),
     range_spec: str | None = typer.Option(None, "--range"),
@@ -167,7 +170,7 @@ def show(
     typer.echo("not found" if node is None else _json.dumps(jsonable(node), indent=2))
 
 
-def graph(repo: Path = Path("."), format: GraphFormat = GraphFormat.json) -> None:
+def graph(repo: Path = Path(), format: GraphFormat = GraphFormat.json) -> None:
     repo_root = resolve_repo(repo)
     markdown_preflight(repo_root, json_output=format == GraphFormat.json)
     g = load_index(repo_root, semantic=False).graph
@@ -185,7 +188,7 @@ _NEW_DOC_KINDS = ", ".join(sorted(_KIND_DIRS))
 def new_doc(
     kind: str = typer.Argument(..., help=f"Doc kind: {_NEW_DOC_KINDS}"),
     slug: str = typer.Argument(..., help="Filename slug, e.g. my-feature-analysis"),
-    repo: Path = typer.Option(Path("."), "--repo"),
+    repo: Path = typer.Option(Path(), "--repo"),
     dry_run: bool = typer.Option(False, "--dry-run"),
     link: Path | None = typer.Option(None, "--link"),
     status: str | None = typer.Option(None, "--status"),
@@ -257,7 +260,7 @@ def new_doc(
     )
 
 
-def context_init(repo: Path = typer.Option(Path("."), "--repo")) -> None:
+def context_init(repo: Path = typer.Option(Path(), "--repo")) -> None:
     """Write bootstrap context files and the CLAUDE.md pointer if absent."""
     from agent_practice_docs.workflows.documents import scaffold
 
@@ -289,7 +292,7 @@ def _summary_text(summary: JsonObject) -> str:
     lines = [f"total={summary['total']}", *issue_count_lines(summary)]
     baseline = summary.get("baseline")
     if isinstance(baseline, dict):
-        baseline_summary = cast(dict[str, object], baseline)
+        baseline_summary = cast("dict[str, object]", baseline)
         lines.append(f"known={baseline_summary['known']}")
         lines.append(f"new={baseline_summary['new']}")
         lines.append(f"resolved={baseline_summary['resolved']}")
@@ -310,7 +313,7 @@ def _issue_lines(issues: Sequence[JsonObject], *, advisory: bool) -> str:
 
 
 def check(
-    repo: Path = Path("."),
+    repo: Path = Path(),
     strict: bool = typer.Option(False, "--strict"),
     advisory: bool = typer.Option(False, "--advisory"),
     json_output: bool = typer.Option(False, "--json"),

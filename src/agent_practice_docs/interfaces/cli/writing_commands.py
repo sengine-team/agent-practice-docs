@@ -5,14 +5,12 @@ import enum
 import os
 import re
 import subprocess
-from collections.abc import Sequence
 from pathlib import Path
-from typing import Annotated, NoReturn
+from typing import TYPE_CHECKING, Annotated, NoReturn
 
 import typer
 
 from agent_practice_docs.core.config import load_config
-from agent_practice_docs.core.issues import JsonObject
 from agent_practice_docs.index.gitdiff import base_resolves, touched_md
 from agent_practice_docs.interfaces.cli.common import (
     echo_json,
@@ -60,6 +58,11 @@ from agent_practice_docs.writing.standard import (
     compute_frozen_regions,
 )
 
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from agent_practice_docs.core.issues import JsonObject
+
 writing_app = typer.Typer(help="Writing standard, freeze contract, and verification.")
 
 LinkSources = Annotated[
@@ -71,17 +74,17 @@ LinkSources = Annotated[
 ]
 
 
-class WritingScope(str, enum.Enum):
+class WritingScope(enum.StrEnum):
     communication = "communication"
     doc = "doc"
 
 
-class WritingFormat(str, enum.Enum):
+class WritingFormat(enum.StrEnum):
     text = "text"
     json = "json"
 
 
-class CheckFormat(str, enum.Enum):
+class CheckFormat(enum.StrEnum):
     text = "text"
     json = "json"
     markdown = "markdown"
@@ -426,7 +429,7 @@ def _frozen_source_path(file: str, path: Path, repo: Path) -> Path:
 @writing_app.command("frozen-regions")
 def writing_frozen_regions(
     file: str | None = typer.Argument(None),
-    repo: Path = typer.Option(Path("."), "--repo"),
+    repo: Path = typer.Option(Path(), "--repo"),
     json_output: bool = typer.Option(False, "--json"),
     link_source: LinkSources = None,
 ) -> None:
@@ -535,7 +538,7 @@ def _linked_heading_warnings(
 @writing_app.command("verify")
 def writing_verify(
     base: str | None = typer.Option(None, "--base"),
-    repo: Path = typer.Option(Path("."), "--repo"),
+    repo: Path = typer.Option(Path(), "--repo"),
     json_output: bool = typer.Option(False, "--json"),
 ) -> None:
     """Verify that no frozen region changed in docs touched since a base ref.

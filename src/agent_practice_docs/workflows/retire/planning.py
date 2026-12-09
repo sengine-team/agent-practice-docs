@@ -1,15 +1,12 @@
 from __future__ import annotations
 
 import unicodedata
-from collections.abc import Mapping, Sequence
-from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 from agent_practice_docs.core.path_safety import (
     validate_destination_path,
     validate_repo_relative_path,
 )
-from agent_practice_docs.core.type_defs import JsonObject, JsonValue
 from agent_practice_docs.workflows.retire.documents import (
     retained_knowledge,
 )
@@ -22,6 +19,12 @@ from agent_practice_docs.workflows.retire.models import (
     RetirementRequestError,
     WorktreeState,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
+    from pathlib import Path
+
+    from agent_practice_docs.core.type_defs import JsonObject, JsonValue
 
 _DEAD_STATUSES = {"retired", "superseded", "abandoned", "obsolete-or-exploratory"}
 _RETIREMENT_SIGNALS = _DEAD_STATUSES | {"implemented"}
@@ -108,11 +111,11 @@ def candidate_filters_payload(
     return {
         "include_stale": include_stale,
         "requested_candidates": cast(
-            JsonValue,
+            "JsonValue",
             [_request_payload(request) for request in requested_candidates],
         ),
         "candidate_paths": cast(
-            JsonValue,
+            "JsonValue",
             [request.path for request in expanded_candidates],
         ),
     }
@@ -148,7 +151,7 @@ def _request_payload(request: RetirementRequest) -> JsonObject:
 def _request_from_payload(payload: JsonValue) -> RetirementRequest:
     if not isinstance(payload, dict):
         raise ValueError("candidate request must be an object")
-    raw = cast(dict[str, JsonValue], payload)
+    raw = cast("dict[str, JsonValue]", payload)
     path = raw.get("path")
     delete = raw.get("delete")
     if not isinstance(path, str):

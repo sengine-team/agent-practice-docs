@@ -3,9 +3,12 @@ from __future__ import annotations
 import subprocess
 from dataclasses import dataclass
 from datetime import date
-from pathlib import Path
+from typing import TYPE_CHECKING
 
-from agent_practice_docs.core.config import AbandonmentConfig
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from agent_practice_docs.core.config import AbandonmentConfig
 
 _EPSILON = 1e-9
 

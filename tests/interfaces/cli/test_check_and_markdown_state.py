@@ -4,9 +4,7 @@ from __future__ import annotations
 
 import json
 import subprocess
-from pathlib import Path
-
-import pytest
+from typing import TYPE_CHECKING
 
 from agent_practice_docs.interfaces.cli import app
 from tests.conftest import json_object
@@ -16,6 +14,11 @@ from tests.interfaces.cli.cli_support import (
 from tests.interfaces.cli.cli_support import (
     runner,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    import pytest
 
 
 def test_check_advisory_passes(tmp_path: Path):

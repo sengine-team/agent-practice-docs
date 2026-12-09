@@ -81,9 +81,7 @@ class MarkdownStateReport:
         object.__setattr__(self, "findings", tuple(self.findings))
 
     def to_json(self) -> JsonObject:
-        counts: dict[str, JsonValue] = {
-            finding_type: count for finding_type, count in self.counts.items()
-        }
+        counts: dict[str, JsonValue] = dict(self.counts.items())
         findings: list[JsonValue] = [finding.to_json() for finding in self.findings]
         payload: JsonObject = {
             "ok": self.ok,
@@ -327,7 +325,7 @@ def _move_to_canonical_action(
 
 
 def _json_string_list(values: Sequence[str]) -> list[JsonValue]:
-    return [value for value in values]
+    return list(values)
 
 
 def _misplaced_superpowers_proposal(path: str) -> str | None:

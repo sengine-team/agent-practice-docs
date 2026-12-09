@@ -33,7 +33,7 @@ runner = CliRunner()
 # ─── Fixture ──────────────────────────────────────────────────────────────────
 
 
-@pytest.fixture()
+@pytest.fixture
 def template_repo(tmp_path: Path) -> Path:
     """Minimal directory containing P1 TEMPLATE.md files at expected paths."""
     for folder in KIND_DIRS.values():
@@ -148,7 +148,7 @@ def test_valid_status_override_replaces_default(template_repo: Path, status: Sta
 
 
 def test_invalid_status_is_rejected_before_template_lookup(tmp_path: Path) -> None:
-    with pytest.raises(InvalidStatusError, match="unsupported status 'accepted'.*active"):
+    with pytest.raises(InvalidStatusError, match=r"unsupported status 'accepted'.*active"):
         render("spec", "my-spec", FIXED_TODAY, "accepted", repo=tmp_path)
 
 

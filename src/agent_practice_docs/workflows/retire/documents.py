@@ -1,11 +1,8 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
-from pathlib import Path
+from typing import TYPE_CHECKING
 
-from agent_practice_docs.core.config import Config
-from agent_practice_docs.core.parse import ParsedDoc
 from agent_practice_docs.core.path_safety import (
     validate_destination_path,
     validate_repo_relative_path,
@@ -17,6 +14,13 @@ from agent_practice_docs.workflows.retire.models import (
     RetainedKnowledge,
     RetirementRequest,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+    from pathlib import Path
+
+    from agent_practice_docs.core.config import Config
+    from agent_practice_docs.core.parse import ParsedDoc
 
 _HEADING_RE = re.compile(r"^(?P<marks>#{1,6})[ \t]+(?P<title>.+?)[ \t]*#*[ \t]*$")
 _LINK_TARGET_RE = re.compile(r"\[[^\]]+\]\((?P<target>[^)\s]+)(?:\s+['\"][^)]*['\"])?\)")

@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import logging
-from collections.abc import Callable
-from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 import pytest
@@ -15,7 +13,8 @@ from agent_practice_docs.index.store.hybrid import HybridBackend
 from tests.index.store.hybrid.hybrid_support import fake_vector, vector_row_counts
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Callable, Mapping, Sequence
+    from pathlib import Path
 
 pytestmark = pytest.mark.usefixtures("reset_serving_fallback")
 
@@ -31,7 +30,7 @@ def _succeed_with(vec: list[float]) -> Callable[[list[str]], list[list[float]]]:
 
 def _fail_documents(_texts: list[str]) -> None:
     """A fake ``embed_documents`` that always reports total embed failure."""
-    return None
+    return
 
 
 def _large_test_bodies(prefix: str, count: int, repetitions: int) -> dict[str, str]:
@@ -213,7 +212,7 @@ def test_rebuild_all_commits_earlier_groups_when_a_later_group_fails(
 
     def _count(path: str) -> int:
         row = be.con.execute("SELECT COUNT(*) FROM chunk_meta WHERE doc_path=?", (path,)).fetchone()
-        return cast(int, row[0])
+        return cast("int", row[0])
 
     assert _count("a.md") > 0, "group one must have committed"
     assert _count("b.md") > 0, "group two must have committed"
@@ -430,7 +429,7 @@ def test_incremental_midway_group_failure_keeps_other_docs_prior_vectors(
             "SELECT body_hash FROM chunk_meta WHERE doc_path=?", (path,)
         ).fetchone()
         assert row is not None
-        return cast(str, row[0])
+        return cast("str", row[0])
 
     new_hashes = {
         path: hashlib.sha256(body.encode()).hexdigest()[:16] for path, body in new_bodies.items()

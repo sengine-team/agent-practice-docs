@@ -4,13 +4,15 @@ from __future__ import annotations
 
 # pyright: reportPrivateUsage=false
 import socket
-from collections.abc import Callable
 from pathlib import Path
-from typing import NoReturn
+from typing import TYPE_CHECKING, NoReturn
 
 from agent_practice_docs.semantic import daemon_files
 from agent_practice_docs.semantic.daemon_client import client as embed_client
 from agent_practice_docs.semantic.embedding import server as daemon
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 __all__ = [
     "_always_can_connect",

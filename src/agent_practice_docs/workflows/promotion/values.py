@@ -13,7 +13,7 @@ def string_key_mapping(value: object, label: str) -> dict[str, object] | None:
     """Convert an untyped decoder boundary only after validating string keys."""
     if not is_json_object(value):
         return None
-    return {key: item for key, item in value.items()}
+    return dict(value.items())
 
 
 def is_object_list(value: object) -> TypeGuard[list[object]]:

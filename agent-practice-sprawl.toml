@@ -396,7 +396,8 @@ exceptions = []
 [[module]]
 name = "retrieval-trials"
 paths = [
-  "scripts/benchmarks/frozen_baseline.py", "scripts/benchmarks/retrieval_diagnostic_capture.py",
+  "scripts/benchmarks/frozen_baseline.py",
+  "scripts/benchmarks/retrieval_diagnostic_capture.py",
   "scripts/benchmarks/retrieval_eval.py",
 ]
 budget_lines = 1675
@@ -438,8 +439,10 @@ exceptions = []
 [[module]]
 name = "runtime-trials"
 paths = [
-  "scripts/benchmarks/cpu_embeddings.py", "scripts/benchmarks/daemon_runtime_trial.py",
-  "scripts/benchmarks/linux_child_supervisor.py", "scripts/benchmarks/linux_parent_death_exec.py",
+  "scripts/benchmarks/cpu_embeddings.py",
+  "scripts/benchmarks/daemon_runtime_trial.py",
+  "scripts/benchmarks/linux_child_supervisor.py",
+  "scripts/benchmarks/linux_parent_death_exec.py",
 ]
 budget_lines = 880
 reason = "Measured 765 nonblank lines plus 15 percent."

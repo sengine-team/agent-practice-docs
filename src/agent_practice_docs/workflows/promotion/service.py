@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import asdict
-from pathlib import Path
 from typing import TYPE_CHECKING, Literal, Required, TypedDict
 
 from agent_practice_docs.memory.config import load_memory_config, select_memory_profile
@@ -25,6 +24,8 @@ from agent_practice_docs.workflows.promotion.models import (
 from agent_practice_docs.workflows.promotion.promoter import MemoryPromotionService
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from agent_practice_docs.memory.identity import MemoryRepoIdentity
 
 MemoryOperation = Literal[

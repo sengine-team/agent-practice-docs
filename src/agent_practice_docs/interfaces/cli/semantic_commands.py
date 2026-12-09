@@ -1,12 +1,15 @@
 from __future__ import annotations
 
-from collections.abc import Mapping
-from pathlib import Path
+from pathlib import Path  # noqa: TC003  # Typer evaluates Path annotations at runtime
+from typing import TYPE_CHECKING
 
 import typer
 
 from agent_practice_docs.core.type_defs import is_json_object, is_list
 from agent_practice_docs.interfaces.cli.common import echo_json, echo_lines
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 config_app = typer.Typer(help="Inspect the machine's semantic settings.")
 

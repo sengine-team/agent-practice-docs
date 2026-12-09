@@ -2,12 +2,15 @@ from __future__ import annotations
 
 import dataclasses
 import re
-from datetime import datetime
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from markdown_it import MarkdownIt
 
 from agent_practice_docs.core.slug import github_slug
+
+if TYPE_CHECKING:
+    from datetime import datetime
+    from pathlib import Path
 
 
 class HandoffError(Exception): ...

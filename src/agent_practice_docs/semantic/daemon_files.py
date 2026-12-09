@@ -315,7 +315,7 @@ def prepare_runtime_dir(path: Path) -> Path:
         )
     mode = stat.S_IMODE(st_result.st_mode)
     if mode & 0o077:
-        os.chmod(path, 0o700)
+        path.chmod(0o700)
     return path
 
 
@@ -337,7 +337,7 @@ def open_private_lock(path: Path) -> BinaryIO:
             raise PermissionError(f"embedding daemon lock is not owned by this user: {path}")
         if stat.S_IMODE(st_result.st_mode) != 0o600:
             os.fchmod(fd, 0o600)
-        return cast(BinaryIO, os.fdopen(fd, "r+b"))
+        return cast("BinaryIO", os.fdopen(fd, "r+b"))
     except Exception:
         os.close(fd)
         raise
@@ -439,9 +439,9 @@ def read_metadata(path: Path) -> DaemonMetadata:
         raw_version = metadata.get("version")
         command: list[str] | None = None
         if isinstance(raw_command, list):
-            command_items = cast(list[object], raw_command)
+            command_items = cast("list[object]", raw_command)
             if all(isinstance(item, str) for item in command_items):
-                command = cast(list[str], command_items)
+                command = cast("list[str]", command_items)
         return DaemonMetadata(
             nonce=nonce if isinstance(nonce, str) and nonce else None,
             pid=pid if isinstance(pid, int) and pid > 0 else None,
@@ -626,7 +626,7 @@ def can_connect(path: Path, *, timeout_sec: float = 0.05, tighten_mode: bool = T
         return False
     if tighten_mode and stat.S_IMODE(st_result.st_mode) & 0o077:
         try:
-            os.chmod(path, 0o600)
+            path.chmod(0o600)
         except OSError:
             return False
     if not hasattr(socket, "AF_UNIX"):
@@ -646,7 +646,7 @@ def can_connect(path: Path, *, timeout_sec: float = 0.05, tighten_mode: bool = T
 def json_object(value: object) -> JsonObject:
     if not isinstance(value, dict):
         raise TypeError("embedding daemon message must be a JSON object")
-    return cast(JsonObject, value)
+    return cast("JsonObject", value)
 
 
 def daemon_module_path() -> Path:

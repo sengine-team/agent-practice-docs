@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 import sqlite3
-from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 from agent_practice_docs.semantic.embedding import embed
 from tests.conftest import json_object, make_git_repo
 
 if TYPE_CHECKING:
-    pass
+    from pathlib import Path
 
 
 def mcp_repo(tmp_path: Path) -> Path:
@@ -18,13 +17,13 @@ def mcp_repo(tmp_path: Path) -> Path:
 
 
 def mcp_result(raw: object) -> object:
-    structured = cast(tuple[object, dict[str, object]], raw)
+    structured = cast("tuple[object, dict[str, object]]", raw)
     payload = json_object(structured[1])
     return payload["result"]
 
 
 def mcp_object(raw: object) -> dict[str, object]:
-    return cast(dict[str, object], json_object(mcp_result(raw)))
+    return cast("dict[str, object]", json_object(mcp_result(raw)))
 
 
 def seed_vectors(db_path: Path, count: int) -> None:

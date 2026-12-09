@@ -127,7 +127,7 @@ def test_tracked_symlink_markdown_source_reports_unsafe_finding(
     repo = _repo(tmp_path, {"docs/target.md": "# Target\n"})
     outside = tmp_path.parent / f"{tmp_path.name}-outside.md"
     outside.write_text("# Outside\n", encoding="utf-8")
-    os.symlink(outside, repo / "docs" / "link.md")
+    (repo / "docs" / "link.md").symlink_to(outside)
     subprocess.run(["git", "add", "docs/link.md"], cwd=repo, check=True, capture_output=True)
     db_path = tmp_path / "index.db"
     _docs_db(db_path, ["docs/target.md"])
@@ -196,7 +196,7 @@ def test_index_health_still_reports_unsafe_markdown_source_for_path_escaping_sym
     repo = _repo(tmp_path, {"docs/target.md": "# Target\n"})
     outside = tmp_path.parent / f"{tmp_path.name}-unsafe-outside.md"
     outside.write_text("# Outside\n", encoding="utf-8")
-    os.symlink(outside, repo / "docs" / "unsafe.md")
+    (repo / "docs" / "unsafe.md").symlink_to(outside)
     subprocess.run(["git", "add", "docs/unsafe.md"], cwd=repo, check=True, capture_output=True)
     db_path = tmp_path / "index.db"
     _docs_db(db_path, ["docs/target.md"])

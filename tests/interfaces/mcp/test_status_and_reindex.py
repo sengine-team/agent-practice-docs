@@ -7,14 +7,11 @@ import sqlite3
 import subprocess
 import sys
 import unittest.mock as mock
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
 from typer.testing import CliRunner
 
-from agent_practice_docs.core.config import Config
-from agent_practice_docs.index.indexer import Index
 from agent_practice_docs.interfaces.mcp.state import build_tools
 from agent_practice_docs.semantic.embedding import embed
 from tests.conftest import json_object, make_git_repo
@@ -30,7 +27,10 @@ from tests.interfaces.mcp.server_support import (
 from tests.semantic.embedding.embed_support import isolate_embed_state
 
 if TYPE_CHECKING:
-    pass
+    from pathlib import Path
+
+    from agent_practice_docs.core.config import Config
+    from agent_practice_docs.index.indexer import Index
 
 
 def _docs_db(path: Path, rows: list[str]) -> None:

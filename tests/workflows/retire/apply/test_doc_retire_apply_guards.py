@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 from dataclasses import replace
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -23,6 +23,9 @@ from tests.workflows.retire.retire_support import doc_text as _doc
 from tests.workflows.retire.retire_support import repo_from_files as _repo
 from tests.workflows.retire.retire_support import retire_service_for as _service
 from tests.workflows.retire.retire_support import retirement_request as _request
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @pytest.mark.parametrize(
@@ -327,7 +330,7 @@ def test_apply_rejects_tampered_request_content_under_old_plan_id(tmp_path: Path
     tampered_item = replace(plan.items[0], request=tampered_request)
     tampered = replace(plan, items=(tampered_item,))
 
-    with pytest.raises(PlanChangedError, match="plan_payload|plan_id"):
+    with pytest.raises(PlanChangedError, match=r"plan_payload|plan_id"):
         service.apply(
             tampered,
             apply=True,

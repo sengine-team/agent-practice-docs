@@ -79,10 +79,14 @@ def test_search_budget_context_reaches_worker_and_restores_after_exception() -> 
     assert current_budget() is None
     with use_search_budget(outer):
         assert asyncio.run(read_from_worker()) is outer
-        with pytest.raises(ValueError, match="test"):
+
+        def _fail_with_inner() -> None:
             with use_search_budget(inner):
                 assert current_budget() is inner
                 raise ValueError("test")
+
+        with pytest.raises(ValueError, match="test"):
+            _fail_with_inner()
         assert current_budget() is outer
     assert current_budget() is None
 

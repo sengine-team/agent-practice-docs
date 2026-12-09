@@ -82,7 +82,7 @@ def test_real_install_run_leaves_the_checkout_dist_untouched(tmp_path: Path) -> 
     }
 
     before = _checkout_dist_snapshot()
-    result = subprocess.run(  # noqa: S603
+    result = subprocess.run(
         [str(ROOT / "install.sh"), "bridge", "--host", "both"],
         cwd=ROOT,
         env=env,
@@ -111,8 +111,8 @@ def test_just_plugin_build_leaves_the_checkout_dist_untouched() -> None:
     or the next writer reintroduces this.
     """
     before = _checkout_dist_snapshot()
-    subprocess.run(  # noqa: S603
-        ["just", "build-plugins-local"],  # noqa: S607
+    subprocess.run(
+        ["just", "build-plugins-local"],
         cwd=ROOT,
         check=True,
         capture_output=True,

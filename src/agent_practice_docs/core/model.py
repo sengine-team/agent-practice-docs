@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 from datetime import date
-from enum import Enum
+from enum import StrEnum
 
 from pydantic import BaseModel, Field
 
 
-class Kind(str, Enum):
+class Kind(StrEnum):
     architecture = "architecture"
     feature = "feature"
     spec = "spec"
@@ -19,7 +19,7 @@ class Kind(str, Enum):
     archive = "archive"
 
 
-class Level(str, Enum):
+class Level(StrEnum):
     I0 = "I0"
     I1 = "I1"
     I2 = "I2"
@@ -27,7 +27,7 @@ class Level(str, Enum):
     C2 = "C2"
 
 
-class Status(str, Enum):
+class Status(StrEnum):
     active = "active"
     draft = "draft"
     partial = "partial"
@@ -39,7 +39,7 @@ class Status(str, Enum):
     abandoned = "abandoned"
 
 
-class EdgeKind(str, Enum):
+class EdgeKind(StrEnum):
     refers_to = "refers_to"
     referred_by = "referred_by"
     supersedes = "supersedes"
@@ -52,7 +52,7 @@ class EdgeKind(str, Enum):
     evidence = "evidence"
 
 
-class Provenance(str, Enum):
+class Provenance(StrEnum):
     declared = "declared"
     inferred = "inferred"
 

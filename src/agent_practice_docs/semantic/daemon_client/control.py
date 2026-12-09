@@ -6,6 +6,7 @@ to it through ``client``. The daemon process itself lives in ``daemon``.
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
 import json
 import logging
@@ -14,7 +15,6 @@ import secrets
 import signal
 import subprocess
 import time
-from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 from agent_practice_docs.core import search_budget
@@ -24,7 +24,6 @@ from agent_practice_docs.semantic.daemon_client.client import (
     DaemonBusyError,
     DaemonUnavailableError,
 )
-from agent_practice_docs.semantic.daemon_files import JsonObject
 from agent_practice_docs.semantic.settings import (
     load_search_settings,
     load_semantic_settings,
@@ -33,7 +32,9 @@ from agent_practice_docs.semantic.settings import (
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+    from pathlib import Path
 
+    from agent_practice_docs.semantic.daemon_files import JsonObject
     from agent_practice_docs.semantic.provider import DaemonConfiguration
     from agent_practice_docs.semantic.settings import SemanticSettings
 
@@ -165,10 +166,8 @@ def ensure_daemon(
                 return
             # Capture the recorded pid before stale cleanup may remove the metadata file.
             _pid_to_reap: int | None = None
-            try:
+            with contextlib.suppress(Exception):
                 _pid_to_reap = daemon_files.read_metadata(target).pid
-            except Exception:
-                pass
             if daemon_files.lstat(target) is None:
                 _remove_stale_metadata_or_raise(target)
             daemon_files.remove_stale_socket_or_raise(target)
@@ -302,7 +301,7 @@ def _poll_status_to_terminal(target: Path, timeout_sec: float) -> JsonObject:
             return _unavailable_status(f"semantic daemon busy: {exc}")
         kicked = True
         if isinstance(result, dict):
-            status = cast(JsonObject, result)
+            status = cast("JsonObject", result)
             if status.get("state") in {"ready", "error"}:
                 return status
             last = status
@@ -456,7 +455,7 @@ def loader_status(path: Path | None = None, *, tighten_mode: bool = True) -> Jso
         return _unavailable_status(reason)
     if not isinstance(outcome.result, dict):
         return _unavailable_status("embedding daemon returned invalid status")
-    return cast(JsonObject, outcome.result)
+    return cast("JsonObject", outcome.result)
 
 
 def stop_daemon(
@@ -712,10 +711,8 @@ def _reap_recorded_daemon(pid: int | None) -> None:
     """
     if pid is None or pid <= 0 or not hasattr(os, "waitpid") or not hasattr(os, "WNOHANG"):
         return
-    try:
+    with contextlib.suppress(ChildProcessError, OSError):
         os.waitpid(pid, os.WNOHANG)
-    except (ChildProcessError, OSError):
-        pass
 
 
 def _metadata_binding_error(metadata: daemon_files.DaemonMetadata, path: Path) -> str | None:
@@ -830,6 +827,6 @@ def _pid_is_zombie(pid: int) -> bool:
     # A killed multithreaded process shows its leader as a zombie while its other threads are
     # still exiting and still hold its sockets open. It has exited only once the leader is alone.
     try:
-        return len(os.listdir(daemon_files.PROC_ROOT / str(pid) / "task")) <= 1
+        return sum(1 for _ in (daemon_files.PROC_ROOT / str(pid) / "task").iterdir()) <= 1
     except OSError:
         return True

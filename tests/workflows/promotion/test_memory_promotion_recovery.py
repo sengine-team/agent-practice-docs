@@ -225,12 +225,12 @@ def test_recovery_rejects_a_swapped_private_journal_symlink(
 
 @pytest.mark.parametrize(
     ("phase", "missing_field", "message"),
-    (
+    [
         ("checked", "check_result", "no strict-check result"),
         ("receipt_committed", "receipt_id", "incomplete receipt bindings"),
         ("committed", "receipt_id", "incomplete receipt bindings"),
         ("recovery_required", "recovery_error", "no recovery error"),
-    ),
+    ],
 )
 def test_journal_phase_without_its_durable_binding_blocks_recovery(
     promotion_fixture: PromotionFixture,

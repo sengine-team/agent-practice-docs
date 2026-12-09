@@ -51,7 +51,7 @@ def test_find_hit_assertion_uses_configured_expected_path() -> None:
     }
 
     mcp_startup_smoke.assert_find_hits(result, ["docs/self.md"])
-    with pytest.raises(RuntimeError, match="docs/missing.md"):
+    with pytest.raises(RuntimeError, match=r"docs/missing\.md"):
         mcp_startup_smoke.assert_find_hits(result, ["docs/missing.md"])
 
 
@@ -72,7 +72,7 @@ def test_find_hit_assertion_rejects_ambiguous_retrieval_metadata(
         "structuredContent": {"result": {"retrieval": retrieval, "results": []}}
     }
 
-    with pytest.raises((RuntimeError, TypeError), match="backend|degraded|healthy"):
+    with pytest.raises((RuntimeError, TypeError), match=r"backend|degraded|healthy"):
         mcp_startup_smoke.assert_find_hits(result, [])
 
 

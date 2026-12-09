@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -11,6 +11,9 @@ from agent_practice_docs.core.model import EdgeKind
 from agent_practice_docs.index.indexer import build_index
 from agent_practice_docs.workflows.documents.checks import list_issues
 from tests.conftest import make_git_repo
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_unresolved_link_marked_dangling(tmp_path: Path):

@@ -7,10 +7,7 @@ import json
 import socket
 import stat
 import threading
-from pathlib import Path
 from typing import TYPE_CHECKING
-
-import pytest
 
 from agent_practice_docs.interfaces.cli import app
 from tests.conftest import json_list, json_object, json_string
@@ -24,6 +21,9 @@ from tests.semantic.embedding.embed_support import isolate_embed_state
 
 if TYPE_CHECKING:
     from collections.abc import Generator
+    from pathlib import Path
+
+    import pytest
 
 
 def _settings_file(tmp_path: Path, text: str) -> Path:

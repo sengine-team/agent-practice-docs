@@ -4,11 +4,10 @@ from __future__ import annotations
 
 # pyright: reportPrivateUsage=false
 import json
-import os
 import socket
 import stat
 import threading
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -23,6 +22,9 @@ from tests.semantic.daemon_support import (
     _loader_metadata,
     _ok,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def _guard_daemon_side_effects(monkeypatch: pytest.MonkeyPatch, *names: str) -> None:
@@ -243,7 +245,7 @@ def test_loader_status_metadata_source_mismatch_is_not_a_binding_error(
         ),
         encoding="utf-8",
     )
-    os.chmod(metadata_path, 0o600)
+    metadata_path.chmod(0o600)
     response = {
         "state": "ready",
         "resident": True,
@@ -370,7 +372,7 @@ def test_loader_status_leaves_stale_socket_and_metadata_untouched(
     path = tmp_path / "loader-stale.sock"
     metadata_path = daemon_files.metadata_file_path(path)
     _bound_stale_socket(path)
-    os.chmod(path, 0o600)
+    path.chmod(0o600)
     daemon_files.write_metadata(path, nonce="secret", pid=None, command=None)
     socket_before = path.lstat()
     metadata_before = metadata_path.read_bytes()
@@ -466,7 +468,7 @@ def test_loader_status_over_real_socket_surfaces_daemons_own_error_for_not_ok_re
     def server() -> None:
         sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         sock.bind(str(path))
-        os.chmod(path, 0o600)
+        path.chmod(0o600)
         sock.listen(2)
         # Bound wait: if loader_status bails out early (e.g. the can_connect probe times
         # out under load) the second accept() never arrives. Without this the thread blocks

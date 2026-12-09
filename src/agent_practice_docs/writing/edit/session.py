@@ -235,11 +235,14 @@ def _frozen_lines(
     return (*region_lines(kept), *options.protect_lines)
 
 
+_DEFAULT_CHECK_OPTIONS = CheckOptions()
+
+
 @dataclass(frozen=True)
 class PrepareOptions:
     """The optional inputs of one prepared session."""
 
-    check: CheckOptions = CheckOptions()
+    check: CheckOptions = _DEFAULT_CHECK_OPTIONS
     protect_lines: tuple[FrozenLines, ...] = ()
     editable_lines: tuple[int, int] | None = None
 

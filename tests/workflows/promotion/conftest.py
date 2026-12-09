@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from collections.abc import Generator
 
 
-@pytest.fixture()
+@pytest.fixture
 def promotion_fixture(tmp_path: Path) -> Generator[PromotionFixture]:
     """Create canonical templates, a prepared anchor, and one declared memory source."""
     repo = tmp_path / "repo"

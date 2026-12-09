@@ -6,7 +6,7 @@ import os
 import re
 import stat
 import subprocess
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -17,6 +17,9 @@ from tests.project.install_support import (
     fake_bridge_wrapper,
     fake_host_cli_with_plugin_list,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @pytest.mark.parametrize(

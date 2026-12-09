@@ -13,9 +13,8 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Iterator
 from dataclasses import dataclass
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from agent_practice_docs.core.discover import (
     _excluded,  # type: ignore[reportPrivateUsage]
@@ -25,6 +24,10 @@ from agent_practice_docs.core.discover import (
     normalize_patterns,
 )
 from agent_practice_docs.core.parse import INLINE_LINK_TARGET_RE
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+    from pathlib import Path
 
 logger = logging.getLogger(__name__)
 

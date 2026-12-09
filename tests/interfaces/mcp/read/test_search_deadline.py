@@ -5,13 +5,10 @@ from __future__ import annotations
 import threading
 import time
 import unittest.mock as mock
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
 
-from agent_practice_docs.core.config import Config
-from agent_practice_docs.index.indexer import Index
 from agent_practice_docs.interfaces.mcp.state import build_tools
 from agent_practice_docs.semantic.embedding import embed
 from tests.conftest import json_list, json_object
@@ -23,7 +20,10 @@ from tests.interfaces.mcp.server_support import (
 )
 
 if TYPE_CHECKING:
-    pass
+    from pathlib import Path
+
+    from agent_practice_docs.core.config import Config
+    from agent_practice_docs.index.indexer import Index
 
 
 def test_agent_practice_docs_search_deadline_returns_current_lexical_filtered_results(

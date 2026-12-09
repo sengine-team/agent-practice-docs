@@ -11,7 +11,7 @@ if TYPE_CHECKING:
 
 
 @pytest.fixture
-def reset_serving_fallback() -> Generator[None, None, None]:
+def reset_serving_fallback() -> Generator[None]:
     """Clear the recorded semantic serving fallback before and after each test."""
     from agent_practice_docs.semantic.embedding import embed
 

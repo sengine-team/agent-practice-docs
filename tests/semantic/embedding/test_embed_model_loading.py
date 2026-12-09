@@ -10,11 +10,14 @@ import os
 import subprocess
 import sys
 import textwrap
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from tests.semantic.embedding.embed_support import ROOT_SRC
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 pytestmark = pytest.mark.usefixtures("legacy_embed_tests_use_inproc")
 
@@ -73,7 +76,8 @@ def test_semantic_load_unload_reload_cycle() -> None:
 
     assert m.ensure_loaded() is True
     first = m.embed_query("reload cycle")
-    assert first is not None and len(first) == m.DIM
+    assert first is not None
+    assert len(first) == m.DIM
     device_before = m.model_device()
     assert device_before is not None
 
@@ -86,7 +90,8 @@ def test_semantic_load_unload_reload_cycle() -> None:
     # the same input yields the same embedding across a real unload/reload.
     assert m.ensure_loaded() is True
     second = m.embed_query("reload cycle")
-    assert second is not None and len(second) == m.DIM
+    assert second is not None
+    assert len(second) == m.DIM
     assert m.model_device() == device_before
     assert second == pytest.approx(first, abs=1e-2)
 

@@ -537,9 +537,8 @@ class TorchPairScorer:
         if device == "cpu":
             self._torch.set_num_threads(4)
         _set_tf32_disabled(self._torch)
-        if device == "cuda":
-            if self._torch.cuda.is_available() is not True:
-                raise OriginalRerankError("--device cuda requested but CUDA is unavailable")
+        if device == "cuda" and self._torch.cuda.is_available() is not True:
+            raise OriginalRerankError("--device cuda requested but CUDA is unavailable")
         tokenizer_candidate = tokenizer_factory.from_pretrained(
             str(model_path), local_files_only=True, use_fast=True
         )

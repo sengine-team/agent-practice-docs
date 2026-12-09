@@ -1,14 +1,14 @@
 from __future__ import annotations
 
 import math
-from typing import TypeAlias, TypeGuard, cast
+from typing import TypeGuard, cast
 
-JsonPrimitive: TypeAlias = str | int | float | bool | None
-JsonValue: TypeAlias = JsonPrimitive | list["JsonValue"] | dict[str, "JsonValue"]
-JsonObject: TypeAlias = dict[str, JsonValue]
+type JsonPrimitive = str | int | float | bool | None
+type JsonValue = JsonPrimitive | list["JsonValue"] | dict[str, "JsonValue"]
+type JsonObject = dict[str, JsonValue]
 
-AgentAttrs: TypeAlias = dict[str, str]
-InferMap: TypeAlias = dict[str, AgentAttrs]
+type AgentAttrs = dict[str, str]
+type InferMap = dict[str, AgentAttrs]
 
 
 def is_json_value(value: object) -> TypeGuard[JsonValue]:
@@ -21,7 +21,7 @@ def _is_json_value(value: object, seen: set[int]) -> TypeGuard[JsonValue]:
     if isinstance(value, float):
         return math.isfinite(value)
     if isinstance(value, list):
-        items = cast(list[object], value)
+        items = cast("list[object]", value)
         obj_id = id(items)
         if obj_id in seen:
             return False
@@ -31,7 +31,7 @@ def _is_json_value(value: object, seen: set[int]) -> TypeGuard[JsonValue]:
         finally:
             seen.remove(obj_id)
     if isinstance(value, dict):
-        mapping = cast(dict[object, object], value)
+        mapping = cast("dict[object, object]", value)
         obj_id = id(mapping)
         if obj_id in seen:
             return False
@@ -48,7 +48,7 @@ def _is_json_value(value: object, seen: set[int]) -> TypeGuard[JsonValue]:
 def is_json_object(value: object) -> TypeGuard[JsonObject]:
     if not isinstance(value, dict):
         return False
-    mapping = cast(dict[object, object], value)
+    mapping = cast("dict[object, object]", value)
     return all(
         isinstance(key, str) and _is_json_value(item, {id(mapping)})
         for key, item in mapping.items()
@@ -58,7 +58,7 @@ def is_json_object(value: object) -> TypeGuard[JsonObject]:
 def is_object(value: object) -> TypeGuard[dict[str, object]]:
     if not isinstance(value, dict):
         return False
-    mapping = cast(dict[object, object], value)
+    mapping = cast("dict[object, object]", value)
     return all(isinstance(key, str) for key in mapping)
 
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -15,6 +15,9 @@ from tests.interfaces.cli.cli_support import (
 from tests.interfaces.cli.cli_support import (
     runner,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_cleanup_json_dry_run_and_apply_success(tmp_path: Path) -> None:

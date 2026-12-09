@@ -4,8 +4,8 @@ import json
 import os
 import subprocess
 import sys
-from collections.abc import Mapping
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -20,6 +20,9 @@ from scripts.completion_gate import (
     run_gate,
     run_snapshot,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -48,7 +51,8 @@ def test_changed_md_detects_committed_and_working(tmp_path: Path) -> None:
     _git(repo, "commit", "-qm", "doc")  # committed since start
     (repo / "b.md").write_text("# b")  # working-tree, untracked
     found = set(changed_md(repo, start))
-    assert "a.md" in found and "b.md" in found
+    assert "a.md" in found
+    assert "b.md" in found
 
 
 def test_changed_md_empty_for_code_only(tmp_path: Path) -> None:
@@ -79,7 +83,8 @@ def test_gate_blocks_on_new_dangling(tmp_path: Path) -> None:
         return (1, _check_json(["dangling"]))  # exit 1 on new error
 
     res = run_gate(repo, bl, start, False, runner)
-    assert isinstance(res, GateResult) and res.block is True
+    assert isinstance(res, GateResult)
+    assert res.block is True
     # --blocking-only must be present in the check call
     check_calls = [a for a in captured if "check" in a]
     assert check_calls, "expected at least one 'check' invocation"
@@ -178,7 +183,8 @@ def test_gate_noop_when_no_md(tmp_path: Path) -> None:
         return (0, "{}")
 
     res = run_gate(repo, tmp_path / "bl.json", start, False, runner)
-    assert res.block is False and called == []  # agent-practice-docs never invoked
+    assert res.block is False
+    assert called == []
 
 
 def test_gate_degrades_on_stop_hook_active(tmp_path: Path) -> None:
@@ -334,7 +340,7 @@ def test_agent_practice_docs_command_uses_legacy_uv_run_project_shape(tmp_path: 
 def test_agent_practice_docs_command_uses_client_entry_point_shape(
     tmp_path: Path, executable: str, arguments: list[str]
 ) -> None:
-    """The gate must use the client manifest’s installed CLI even when PATH differs."""
+    """The gate must use the client manifest's installed CLI even when PATH differs."""
     plugin_root = tmp_path / "plugin"
     manifest_dir = plugin_root / ".claude-plugin"
     manifest_dir.mkdir(parents=True)

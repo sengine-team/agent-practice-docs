@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sqlite3
 import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
@@ -22,6 +21,7 @@ from agent_practice_docs.memory.search.store import (
 from agent_practice_docs.memory.state import MemoryStateError, open_memory_connection, state_exists
 
 if TYPE_CHECKING:
+    import sqlite3
     from collections.abc import Sequence
 
 
@@ -88,6 +88,9 @@ class MemoryWakeupEntry:
     expires_at: str | None
 
 
+_DEFAULT_SCOPE_REQUEST = MemoryScopeRequest()
+
+
 class MemoryRetrieval:
     """Read-only profile retrieval; content is selected only after namespaces resolve."""
 
@@ -106,7 +109,7 @@ class MemoryRetrieval:
         self,
         query: str,
         *,
-        request: MemoryScopeRequest = MemoryScopeRequest(),
+        request: MemoryScopeRequest = _DEFAULT_SCOPE_REQUEST,
         current_repo_id: str | None,
         limit: int,
     ) -> MemorySearchResult:
@@ -188,7 +191,7 @@ class MemoryRetrieval:
                     limit,
                     RetrievalReport("lexical", True, "semantic coverage is incomplete"),
                 )
-            elif not vector:
+            if not vector:
                 report = RetrievalReport("lexical", True, "vector search matched no chunks")
             else:
                 report = RetrievalReport("hybrid", False)
@@ -207,7 +210,7 @@ class MemoryRetrieval:
         self,
         entry_id: str,
         *,
-        request: MemoryScopeRequest = MemoryScopeRequest(),
+        request: MemoryScopeRequest = _DEFAULT_SCOPE_REQUEST,
         current_repo_id: str | None,
     ) -> MemoryEntryView | None:
         """Return one original body only when it belongs to the selected active namespace."""
@@ -243,7 +246,7 @@ class MemoryRetrieval:
     def wakeup_entries(
         self,
         *,
-        request: MemoryScopeRequest = MemoryScopeRequest(),
+        request: MemoryScopeRequest = _DEFAULT_SCOPE_REQUEST,
         current_repo_id: str | None,
     ) -> tuple[MemoryWakeupEntry, ...]:
         """Return all active entries in selected namespaces for bounded wakeup assembly."""

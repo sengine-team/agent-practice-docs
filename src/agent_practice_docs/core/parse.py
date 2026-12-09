@@ -10,10 +10,11 @@ from markdown_it import MarkdownIt
 from mdit_py_plugins.front_matter import front_matter_plugin
 
 from agent_practice_docs.core.slug import SlugCounter
-from agent_practice_docs.core.type_defs import AgentAttrs
 
 if TYPE_CHECKING:
     from markdown_it.token import Token
+
+    from agent_practice_docs.core.type_defs import AgentAttrs
 
 # Scan link-shaped text in Agent Index values and non-Markdown source lines.
 INLINE_LINK_TARGET_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")

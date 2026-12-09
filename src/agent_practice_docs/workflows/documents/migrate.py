@@ -2,9 +2,8 @@ from __future__ import annotations
 
 import posixpath
 import re
-from datetime import date, datetime, timezone
-from pathlib import Path
-from typing import cast
+from datetime import UTC, date, datetime
+from typing import TYPE_CHECKING, cast
 
 from pydantic import BaseModel, Field
 
@@ -14,6 +13,9 @@ from agent_practice_docs.core.model import EdgeKind
 from agent_practice_docs.core.path_safety import ensure_agent_practice_docs_dir
 from agent_practice_docs.index.indexer import Index, build_index
 from agent_practice_docs.workflows.documents.checks import list_issues
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 _ACCEPTED_STATUSES: frozenset[str] = frozenset(
     {
@@ -89,8 +91,7 @@ def _split_row(row: str) -> list[str]:
         line = line[1:]
     if line.endswith("|"):
         line = line[:-1]
-    parts = [part.strip() for part in line.split("|")]
-    return parts
+    return [part.strip() for part in line.split("|")]
 
 
 def _normalize_column_name(name: str) -> str:
@@ -236,10 +237,7 @@ def parse_ledger(text: str) -> list[LedgerRecord]:
 
 
 def _has_evidence(index: Index, path: str) -> bool:
-    for edge in index.graph.edges:
-        if edge.kind == EdgeKind.evidence and edge.src == path:
-            return True
-    return False
+    return any(edge.kind == EdgeKind.evidence and edge.src == path for edge in index.graph.edges)
 
 
 def _has_doc(path: Path) -> bool:
@@ -262,7 +260,7 @@ def _repo_relative_path(repo: Path, path: Path) -> str | None:
 
 def _to_utc_date(path: Path) -> date:
     mtime = path.stat().st_mtime
-    return datetime.fromtimestamp(mtime, tz=timezone.utc).date()
+    return datetime.fromtimestamp(mtime, tz=UTC).date()
 
 
 def build_migration_plan(
@@ -352,7 +350,7 @@ def build_migration_plan(
         retirement_candidates=retirement_candidates,
         owner_decisions=owner_decisions,
         newer_than_ledger=newer_than_ledger,
-        checker_summary=cast(dict[str, object], checker_summary),
+        checker_summary=cast("dict[str, object]", checker_summary),
         unknown_ledger_paths=unknown_ledger_paths,
         indexed_docs_absent_from_ledger=indexed_docs_absent_from_ledger,
     )

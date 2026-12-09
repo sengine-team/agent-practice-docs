@@ -8,13 +8,16 @@ import subprocess
 import sys
 import tomllib
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 import scripts.validate_plugin_artifacts as validate_plugin_artifacts
-from agent_practice_docs.core.type_defs import JsonObject
 from scripts import build_plugin
 from tests.conftest import json_list, json_object, json_string, load_json_object
+
+if TYPE_CHECKING:
+    from agent_practice_docs.core.type_defs import JsonObject
 
 ROOT = Path(__file__).resolve().parents[4]
 PLUGIN_VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"][
@@ -751,7 +754,7 @@ def test_build_plugin_runs_without_the_agent_practice_docs_package_installed(
             f"runpy.run_path({str(script)!r}, run_name='__main__')",
         ]
     )
-    result = subprocess.run(  # noqa: S603
+    result = subprocess.run(
         [sys.executable, "-c", program],
         capture_output=True,
         text=True,

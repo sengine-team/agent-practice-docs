@@ -6,9 +6,12 @@ import subprocess
 import tarfile
 import tomllib
 import zipfile
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from tests.project.install_support import PROJECT_VERSION, ROOT
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_sdist_excludes_dev_and_build_artifacts(tmp_path: Path) -> None:

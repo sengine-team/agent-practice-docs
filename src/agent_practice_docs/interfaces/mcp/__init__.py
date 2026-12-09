@@ -39,7 +39,7 @@ def main() -> None:
     parser.add_argument(
         "--repo",
         type=Path,
-        default=Path("."),
+        default=Path(),
         help="Repository root or git-descendant used for MCP resolution.",
     )
     args = parser.parse_args()

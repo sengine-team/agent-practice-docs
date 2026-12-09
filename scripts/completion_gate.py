@@ -7,10 +7,10 @@ import json
 import os
 import subprocess
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, NamedTuple, cast
+from typing import NamedTuple, cast
 
 Runner = Callable[[list[str]], "tuple[int, str]"]
 CommandRunner = Callable[[list[str], Mapping[str, str]], "tuple[int, str]"]

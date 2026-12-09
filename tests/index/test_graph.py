@@ -22,7 +22,8 @@ def test_depth_walk():
     g = _g()
     out = g.neighbors("a.md", edge_kinds=[EdgeKind.refers_to], direction="out", depth=2)
     dsts = {e.dst for e in out}
-    assert "b.md" in dsts and "c.md" in dsts
+    assert "b.md" in dsts
+    assert "c.md" in dsts
 
 
 def test_dangling_and_orphans():

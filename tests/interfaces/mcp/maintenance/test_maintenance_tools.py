@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from typing import cast
 
 import pytest
 from mcp.server.fastmcp.exceptions import ToolError
@@ -15,9 +15,6 @@ from tests.interfaces.mcp.server_support import (
 from tests.interfaces.mcp.server_support import (
     mcp_repo as _repo,
 )
-
-if TYPE_CHECKING:
-    pass
 
 
 def test_agent_practice_docs_graph_json_returns_structured_payload(tmp_path: Path) -> None:
@@ -41,7 +38,7 @@ def test_agent_practice_docs_graph_json_returns_structured_payload(tmp_path: Pat
 
     assert isinstance(graph["nodes"], list)
     assert isinstance(graph["edges"], list)
-    nodes = json_list(cast(object, graph["nodes"]))
+    nodes = json_list(cast("object", graph["nodes"]))
     assert any(json_object(node)["path"] == "docs/a.md" for node in nodes)
 
 

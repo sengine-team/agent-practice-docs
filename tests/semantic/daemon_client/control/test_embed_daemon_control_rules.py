@@ -230,7 +230,7 @@ def _write_foreign_metadata(
         ),
         encoding="utf-8",
     )
-    os.chmod(metadata_path, 0o600)
+    metadata_path.chmod(0o600)
 
 
 def _stop_process(process: subprocess.Popen[bytes]) -> None:

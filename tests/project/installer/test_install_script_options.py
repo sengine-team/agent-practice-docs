@@ -6,12 +6,15 @@ import os
 import re
 import stat
 import subprocess
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from scripts import build_plugin
 from tests.project.install_support import PROJECT_VERSION, ROOT
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 RELEASE_PIN = (ROOT / "release-pin.txt").read_text(encoding="utf-8").strip()
 

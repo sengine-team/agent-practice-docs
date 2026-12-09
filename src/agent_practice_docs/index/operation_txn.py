@@ -3,14 +3,16 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from agent_practice_docs.core.path_safety import (
     PathSafetyError,
     validate_destination_path,
     validate_repo_relative_path,
 )
-from agent_practice_docs.core.type_defs import JsonObject
+
+if TYPE_CHECKING:
+    from agent_practice_docs.core.type_defs import JsonObject
 
 
 @dataclass(frozen=True)

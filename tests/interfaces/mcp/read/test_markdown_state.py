@@ -4,12 +4,10 @@ from __future__ import annotations
 
 import json
 import unittest.mock as mock
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
 
-from agent_practice_docs.core.config import Config
 from agent_practice_docs.index.md_state import MarkdownStateInspectionError
 from agent_practice_docs.interfaces.mcp.state import build_tools
 from tests.conftest import json_list, json_object, make_git_repo
@@ -22,7 +20,9 @@ from tests.interfaces.mcp.server_support import (
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
+    from pathlib import Path
 
+    from agent_practice_docs.core.config import Config
     from agent_practice_docs.index.md_state import MarkdownStateReport
     from agent_practice_docs.interfaces.mcp.state import Tools
 

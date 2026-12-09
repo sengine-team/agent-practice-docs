@@ -1,19 +1,23 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from agent_practice_docs.core.config import Config
 from agent_practice_docs.core.path_safety import PathSafetyError
-from agent_practice_docs.core.type_defs import JsonObject
 from agent_practice_docs.index.store.db_baseline import DbBaseline
 from agent_practice_docs.workflows.maintenance.plan_identity import (
     compute_config_fingerprint,
     compute_plan_id,
     fingerprint_write_set,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from agent_practice_docs.core.type_defs import JsonObject
 
 
 @dataclass(frozen=True)

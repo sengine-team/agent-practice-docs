@@ -4,10 +4,8 @@ from __future__ import annotations
 
 import stat
 from dataclasses import asdict, dataclass, replace
-from pathlib import Path
 from typing import TYPE_CHECKING
 
-from agent_practice_docs.memory.state import MemoryStatePaths
 from agent_practice_docs.workflows.promotion.files import (
     atomic_json,
     ensure_operation_directory,
@@ -22,6 +20,9 @@ from agent_practice_docs.workflows.promotion.values import hash_json
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
+    from pathlib import Path
+
+    from agent_practice_docs.memory.state import MemoryStatePaths
 
 
 @dataclass(frozen=True)

@@ -1,14 +1,18 @@
 from __future__ import annotations
 
-from mcp.server.fastmcp import FastMCP
+from typing import TYPE_CHECKING
 
 from agent_practice_docs.interfaces.mcp.helpers import (
     McpObject,
     ensure_daemon_ready_with_probe,
 )
-from agent_practice_docs.interfaces.mcp.state import (
-    LazyTools,
-)
+
+if TYPE_CHECKING:
+    from mcp.server.fastmcp import FastMCP
+
+    from agent_practice_docs.interfaces.mcp.state import (
+        LazyTools,
+    )
 
 
 def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:

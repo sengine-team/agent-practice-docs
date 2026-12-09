@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -12,6 +12,9 @@ from agent_practice_docs.index.operation_txn import (
     file_sha256,
 )
 from tests.conftest import json_list, json_object, json_string
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_capture_manifest_operation_records_inverse_preimage_and_backup(

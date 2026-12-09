@@ -115,9 +115,7 @@ def chunk_doc(
             sections.append((heading_text, section_body))
         else:
             sub_chunks = _split_paragraphs(section_body, max_tokens, overlap_tokens)
-            for chunk in sub_chunks:
-                if chunk.strip():
-                    sections.append((heading_text, chunk))
+            sections.extend((heading_text, chunk) for chunk in sub_chunks if chunk.strip())
 
     if sections:
         return sections

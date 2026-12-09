@@ -3,12 +3,15 @@ from __future__ import annotations
 import json
 import math
 import subprocess
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from agent_practice_docs.index.store.backend import RetrievalReport
 from scripts.benchmarks import retrieval_eval
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def _initialize_repo(tmp_path: Path) -> Path:
@@ -217,12 +220,12 @@ def test_dataset_and_configuration_change_detection_rejects_mismatched_provenanc
 
 @pytest.mark.parametrize(
     "output_name",
-    (
+    [
         "queries.jsonl",
         "docs/guide.md",
         "agent-practice-docs.toml",
         ".agent-practice-docs/index.sqlite",
-    ),
+    ],
 )
 def test_output_destination_cannot_overwrite_benchmark_inputs(
     tmp_path: Path, output_name: str
@@ -239,7 +242,7 @@ def test_output_destination_cannot_overwrite_benchmark_inputs(
         )
 
 
-@pytest.mark.parametrize("sidecar", ("index.sqlite", "index.sqlite-wal"))
+@pytest.mark.parametrize("sidecar", ["index.sqlite", "index.sqlite-wal"])
 def test_symlinked_benchmark_database_cannot_reach_live_index(tmp_path: Path, sidecar: str) -> None:
     repo = _initialize_repo(tmp_path / "repo")
     queries = tmp_path / "queries.jsonl"

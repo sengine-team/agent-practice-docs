@@ -4,8 +4,7 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Mapping as MappingABC
-from datetime import date, datetime, timezone
-from pathlib import Path
+from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING, TypeGuard
 
 import yaml
@@ -28,6 +27,7 @@ from agent_practice_docs.workflows.promotion.values import is_object_list, strin
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
+    from pathlib import Path
 
 _PROOF_FIELDS = frozenset({"path", "sha256", "method", "result"})
 
@@ -90,7 +90,7 @@ def validate_approval(
     if not isinstance(approver, str) or not approver.strip() or not isinstance(expires_at, str):
         raise MemoryPromotionError("promotion approval lacks approver identity or expiry")
     expiry = _parse_expiry(expires_at)
-    if expiry is None or expiry <= datetime.now(timezone.utc):
+    if expiry is None or expiry <= datetime.now(UTC):
         raise MemoryPromotionError("promotion approval is expired or has an unknown expiry")
     approval_claims = record.get("claims")
     if not is_object_list(approval_claims):
@@ -251,11 +251,11 @@ def _parse_expiry(value: str) -> datetime | None:
             parsed_date = date.fromisoformat(value)
         except ValueError:
             return None
-        return datetime.combine(parsed_date, datetime.min.time(), timezone.utc)
+        return datetime.combine(parsed_date, datetime.min.time(), UTC)
     try:
         parsed = datetime.fromisoformat(value)
     except ValueError:
         return None
     if parsed.tzinfo is None:
         return None
-    return parsed.astimezone(timezone.utc)
+    return parsed.astimezone(UTC)

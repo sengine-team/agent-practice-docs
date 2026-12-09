@@ -12,7 +12,6 @@ from typing import TYPE_CHECKING
 from agent_practice_docs.core.config import load_config
 from agent_practice_docs.index.indexer import build_index
 from agent_practice_docs.memory.search.retrieval import MemoryRetrieval, MemoryScopeRequest
-from agent_practice_docs.memory.search.store import MemoryIndex
 from agent_practice_docs.memory.sources import scan_memory_source
 from agent_practice_docs.memory.state import (
     MemoryStatePaths,
@@ -69,6 +68,7 @@ from agent_practice_docs.workflows.promotion.values import hash_json, hash_text
 if TYPE_CHECKING:
     from agent_practice_docs.index.indexer import Index
     from agent_practice_docs.memory.search.retrieval import MemoryEntryView
+    from agent_practice_docs.memory.search.store import MemoryIndex
 
 _RECEIPTS_TABLE = (
     "CREATE TABLE IF NOT EXISTS memory_promotion_receipts("
@@ -425,10 +425,8 @@ class MemoryPromotionService:
             receipt.plan_digest != journal.plan_digest
             or receipt.destination != journal.destination
             or receipt.output_hash != journal.output_hash
-            or journal.receipt_id is not None
-            and receipt.receipt_id != journal.receipt_id
-            or journal.check_result is not None
-            and receipt.check_result != journal.check_result
+            or (journal.receipt_id is not None and receipt.receipt_id != journal.receipt_id)
+            or (journal.check_result is not None and receipt.check_result != journal.check_result)
         ):
             raise MemoryPromotionRecoveryRequiredError(
                 "promotion receipt does not bind the recovery journal"

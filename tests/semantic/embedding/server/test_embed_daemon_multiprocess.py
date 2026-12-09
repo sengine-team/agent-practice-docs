@@ -16,6 +16,8 @@ socket and bump the count, failing both assertions.
 
 from __future__ import annotations
 
+import contextlib
+
 # pyright: reportPrivateUsage=false
 import os
 import shutil
@@ -207,7 +209,7 @@ def test_single_shared_model_across_real_processes(
         # ensure_daemon() inside request() sees the already-running socket and never spawns.
         result = control.request("embed_query", {"text": "a"})
         assert isinstance(result, list)
-        vector = cast(list[object], result)
+        vector = cast("list[object]", result)
         assert len(vector) == embed.DIM
 
         # Client 2 = a SEPARATE process with NO torch stub on its path, proving a client needs no
@@ -253,10 +255,8 @@ def test_single_shared_model_across_real_processes(
         # privileges the test environment cannot assume, so only the accept path is covered.
     finally:
         proc.kill()
-        try:
+        with contextlib.suppress(subprocess.TimeoutExpired):
             proc.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            pass
         log_handle.close()
 
 

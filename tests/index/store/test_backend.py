@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import threading
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -17,10 +16,11 @@ from agent_practice_docs.index.store.hybrid import HybridBackend
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator
+    from pathlib import Path
 
 
 @pytest.fixture(autouse=True)
-def reset_serving_fallback() -> Generator[None, None, None]:
+def reset_serving_fallback() -> Generator[None]:
     from agent_practice_docs.semantic.embedding import embed
 
     embed.record_serving_fallback(None)
@@ -113,10 +113,12 @@ def test_search_ranks_and_filters_status(tmp_path: Path):
     be.index(nodes, bodies)
 
     all_hits = [p for p, _ in be.search("reader state", statuses=None, limit=10)]
-    assert "a.md" in all_hits and "b.md" in all_hits
+    assert "a.md" in all_hits
+    assert "b.md" in all_hits
 
     active_only = [p for p, _ in be.search("reader state", statuses=["active"], limit=10)]
-    assert "a.md" in active_only and "b.md" not in active_only
+    assert "a.md" in active_only
+    assert "b.md" not in active_only
 
 
 def test_search_and_index_are_thread_safe(tmp_path: Path) -> None:
@@ -319,4 +321,5 @@ def test_two_hybrid_backends_report_their_own_reason_not_the_process_global(
     # before backend2 ever searched, is untouched by it.
     assert embed.last_serving_fallback() == "daemon unreachable"
     assert report1.degraded_reason != embed.last_serving_fallback()
-    assert rows1 and rows2
+    assert rows1
+    assert rows2

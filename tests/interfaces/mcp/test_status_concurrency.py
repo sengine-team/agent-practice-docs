@@ -4,13 +4,8 @@ from __future__ import annotations
 
 import threading
 import time
-from pathlib import Path
 from typing import TYPE_CHECKING
 
-import pytest
-
-from agent_practice_docs.core.config import Config
-from agent_practice_docs.index.indexer import Index
 from tests.conftest import make_git_repo
 from tests.interfaces.mcp.server_support import (
     mcp_object as _mcp_object,
@@ -23,7 +18,16 @@ from tests.interfaces.mcp.server_support import (
 )
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
+    import pytest
+
+    from agent_practice_docs.core.config import Config
+    from agent_practice_docs.index.indexer import Index
+    from agent_practice_docs.index.store.backend import RetrievalReport
+    from agent_practice_docs.interfaces.mcp.helpers import McpObject
     from agent_practice_docs.interfaces.mcp.state import Tools
+    from agent_practice_docs.retrieval.search import SearchHit
 
 
 def test_agent_practice_docs_search_does_not_block_the_mcp_event_loop(
@@ -34,7 +38,6 @@ def test_agent_practice_docs_search_does_not_block_the_mcp_event_loop(
     import time
 
     from agent_practice_docs.interfaces.mcp import build_server
-    from agent_practice_docs.interfaces.mcp.helpers import McpObject
     from agent_practice_docs.interfaces.mcp.state import Tools
 
     repo = _repo(tmp_path)
@@ -101,8 +104,6 @@ def test_agent_practice_docs_status_returns_snapshot_while_search_holds_reposito
 
     import agent_practice_docs.interfaces.mcp as server
     import agent_practice_docs.interfaces.mcp.state as server_state
-    from agent_practice_docs.index.store.backend import RetrievalReport
-    from agent_practice_docs.retrieval.search import SearchHit
 
     repo = _repo(tmp_path)
     mcp = server.build_server(repo)

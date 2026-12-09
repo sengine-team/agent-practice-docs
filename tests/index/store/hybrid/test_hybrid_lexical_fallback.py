@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from agent_practice_docs.core.model import Node, Status
 from agent_practice_docs.index.store.hybrid import HybridBackend
 from tests.index.store.hybrid.hybrid_support import fake_vector, vector_row_counts
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 pytestmark = pytest.mark.usefixtures("reset_serving_fallback")
 
@@ -354,6 +357,9 @@ def test_search_fallback_records_serving_reason_when_embed_query_returns_none(
     monkeypatch.setattr(embed, "embed_query", returns_none)
     be.search("anything", statuses=None, limit=3)
     reason = embed.last_serving_fallback()
-    assert reason is not None and len(reason) > 0, (
+    assert reason is not None, (
+        "embed_query returning None must record a non-empty serving fallback reason"
+    )
+    assert len(reason) > 0, (
         "embed_query returning None must record a non-empty serving fallback reason"
     )

@@ -9,13 +9,13 @@ import stat
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 from agent_practice_docs.memory.config import MemoryConfigError, memory_profile_state_dir
 
 if TYPE_CHECKING:
     from collections.abc import Generator
+    from pathlib import Path
 
     from agent_practice_docs.memory.config import MemoryConfig, MemoryProfileConfig
 
@@ -111,7 +111,7 @@ def open_memory_connection(paths: MemoryStatePaths, *, writable: bool) -> sqlite
         _ensure_private_file(paths.database, create=False)
     if writable:
         connection = sqlite3.connect(str(paths.database), isolation_level=None)
-        os.chmod(paths.database, 0o600)
+        paths.database.chmod(0o600)
         _ensure_private_file(paths.database, create=False)
         connection.execute("PRAGMA journal_mode = WAL")
     else:
@@ -135,7 +135,7 @@ def _ensure_private_directory(path: Path) -> None:
     _validate_existing_private_ancestors(current)
     for directory in reversed(missing):
         directory.mkdir(mode=0o700)
-        os.chmod(directory, 0o700)
+        directory.chmod(0o700)
         _validate_private_directory(directory)
 
 
@@ -178,7 +178,7 @@ def _ensure_private_file(path: Path, *, create: bool) -> None:
     if create:
         descriptor = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
         try:
-            os.chmod(path, 0o600)
+            path.chmod(0o600)
             _verify_open_private_file(descriptor, path)
         finally:
             os.close(descriptor)

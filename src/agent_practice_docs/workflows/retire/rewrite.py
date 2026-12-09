@@ -2,11 +2,14 @@ from __future__ import annotations
 
 import re
 from datetime import date
+from typing import TYPE_CHECKING
 
 from agent_practice_docs.core.parse import metadata_span
-from agent_practice_docs.workflows.retire.models import (
-    PlanItem,
-)
+
+if TYPE_CHECKING:
+    from agent_practice_docs.workflows.retire.models import (
+        PlanItem,
+    )
 
 _STATUS_ROW_RE = re.compile(
     r"^(?P<prefix>[ \t]*[-*][ \t]+\*\*Status:\*\*[ \t]*)(?P<status>.+?)(?P<suffix>[ \t]*)$",

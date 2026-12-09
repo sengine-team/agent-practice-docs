@@ -19,12 +19,13 @@ from typing import TYPE_CHECKING, TypedDict
 from agent_practice_docs.core.config import Config, load_config
 from agent_practice_docs.core.discover import classify_doc_candidate, discover_docs
 from agent_practice_docs.index.indexer import Index, build_index
-from agent_practice_docs.index.store.backend import RetrievalReport
 from agent_practice_docs.retrieval.search import search_docs_with_report
 from agent_practice_docs.semantic.embedding.embed import semantic_search_configuration
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
+
+    from agent_practice_docs.index.store.backend import RetrievalReport
 
 
 MAX_GRADE = 3
@@ -143,10 +144,7 @@ def _require_nonempty_string(value: object, *, field: str, location: str) -> str
 def _string_keyed_object(value: object, *, location: str, field: str) -> dict[str, object]:
     if not isinstance(value, _JsonObject):
         raise DatasetValidationError(f"{location}: {field} must be a JSON object")
-    normalized: dict[str, object] = {}
-    for key, item in value.pairs:
-        normalized[key] = item
-    return normalized
+    return dict(value.pairs)
 
 
 def _validated_relevance(value: object, *, location: str) -> dict[str, int]:

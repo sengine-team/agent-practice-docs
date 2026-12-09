@@ -2,10 +2,13 @@ from __future__ import annotations
 
 import sqlite3
 from dataclasses import dataclass
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from agent_practice_docs.core.sqlite_budget import connect as budgeted_sqlite_connect
 from agent_practice_docs.semantic.embedding import embed
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @dataclass(frozen=True)

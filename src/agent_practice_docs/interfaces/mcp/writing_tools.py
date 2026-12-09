@@ -1,9 +1,7 @@
 from __future__ import annotations
 
 import subprocess
-from pathlib import Path
-
-from mcp.server.fastmcp import FastMCP
+from typing import TYPE_CHECKING
 
 from agent_practice_docs.core.config import Config, load_config
 from agent_practice_docs.core.path_safety import (
@@ -17,9 +15,6 @@ from agent_practice_docs.interfaces.mcp.helpers import (
     McpObject,
     WritingScope,
     as_mcp_object,
-)
-from agent_practice_docs.interfaces.mcp.state import (
-    LazyTools,
 )
 from agent_practice_docs.writing.check.payload import (
     active_region_kinds,
@@ -35,6 +30,15 @@ from agent_practice_docs.writing.standard import (
     load_avoided_words,
     load_communication_standard,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from mcp.server.fastmcp import FastMCP
+
+    from agent_practice_docs.interfaces.mcp.state import (
+        LazyTools,
+    )
 
 
 def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:

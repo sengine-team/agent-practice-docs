@@ -1,8 +1,11 @@
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from agent_practice_docs.core.config import SCHEMA_VERSION, load_config
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_workflow_abandonment_config_parses(tmp_path: Path):

@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
-from agent_practice_docs.index.store.db_baseline import DbBaseline
 from agent_practice_docs.workflows.maintenance import index_health
 from agent_practice_docs.workflows.retire import (
     RetentionAction,
@@ -21,6 +21,9 @@ from tests.workflows.retire.retire_support import indexed_paths as _indexed_path
 from tests.workflows.retire.retire_support import repo_from_files as _repo
 from tests.workflows.retire.retire_support import retire_service_for as _service
 from tests.workflows.retire.retire_support import retirement_request as _request
+
+if TYPE_CHECKING:
+    from agent_practice_docs.index.store.db_baseline import DbBaseline
 
 
 def test_delete_after_retirement_applies_under_default_git_mode(tmp_path: Path) -> None:

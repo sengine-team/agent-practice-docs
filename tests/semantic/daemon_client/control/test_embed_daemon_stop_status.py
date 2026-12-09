@@ -7,9 +7,7 @@ import json
 import os
 import threading
 import time
-from collections.abc import Callable
-from pathlib import Path
-from typing import NoReturn
+from typing import TYPE_CHECKING, NoReturn
 
 import pytest
 
@@ -18,6 +16,10 @@ from agent_practice_docs.semantic.daemon_client import client as embed_client
 from agent_practice_docs.semantic.daemon_client import control
 from agent_practice_docs.semantic.embedding import server as daemon
 from tests.semantic.daemon_support import _always_can_connect, _bound_stale_socket, _ok
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
 
 
 def test_daemon_status_does_not_spawn_when_socket_is_missing(tmp_path: Path) -> None:
@@ -106,7 +108,7 @@ def test_stop_daemon_accepts_metadata_from_a_different_source(tmp_path: Path) ->
         ),
         encoding="utf-8",
     )
-    os.chmod(metadata_path, 0o600)
+    metadata_path.chmod(0o600)
     thread = threading.Thread(
         target=lambda: daemon.serve(path, idle_ttl_sec=30.0, expected_nonce="secret"),
     )
@@ -207,7 +209,7 @@ def test_daemon_status_source_mismatch_reports_no_binding_error(tmp_path: Path) 
         ),
         encoding="utf-8",
     )
-    os.chmod(metadata_path, 0o600)
+    metadata_path.chmod(0o600)
 
     status = control.daemon_status(path)
 

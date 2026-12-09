@@ -8,15 +8,17 @@ import os
 import stat
 import threading
 import time
-from pathlib import Path
-from typing import cast
-
-import pytest
+from typing import TYPE_CHECKING, cast
 
 from agent_practice_docs.core import version
 from agent_practice_docs.semantic import daemon_files
 from agent_practice_docs.semantic.daemon_client import client as embed_client
 from agent_practice_docs.semantic.embedding import server as daemon
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    import pytest
 
 # The liveness fields the status file adds on top of the shared status snapshot; excluded when
 # comparing the file body against the ``status`` op response. ``last_embed_age_sec`` is also

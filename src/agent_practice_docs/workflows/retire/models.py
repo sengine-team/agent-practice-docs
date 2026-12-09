@@ -1,18 +1,21 @@
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from enum import Enum
+from enum import StrEnum
+from typing import TYPE_CHECKING
 
-from agent_practice_docs.core.parse import ParsedDoc
-from agent_practice_docs.core.type_defs import JsonObject
-from agent_practice_docs.index.operation_txn import (
-    OperationTransactionManifest,
-)
-from agent_practice_docs.index.store.db_baseline import DbBaseline
-from agent_practice_docs.workflows.maintenance.plan_identity import (
-    WriteSetFingerprint,
-)
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
+
+    from agent_practice_docs.core.parse import ParsedDoc
+    from agent_practice_docs.core.type_defs import JsonObject
+    from agent_practice_docs.index.operation_txn import (
+        OperationTransactionManifest,
+    )
+    from agent_practice_docs.index.store.db_baseline import DbBaseline
+    from agent_practice_docs.workflows.maintenance.plan_identity import (
+        WriteSetFingerprint,
+    )
 
 
 class DocRetireError(RuntimeError):
@@ -33,7 +36,7 @@ class PlanChangedError(DocRetireError):
         super().__init__(f"plan identity inputs changed: {', '.join(self.reasons)}")
 
 
-class RetentionAction(str, Enum):
+class RetentionAction(StrEnum):
     KEEP_CURRENT = "keep_current"
     MOVE_ONLY = "move_only"
     RETIRE_KEEP_FILE = "retire_keep_file"

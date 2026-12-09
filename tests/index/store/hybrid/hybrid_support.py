@@ -9,8 +9,8 @@ if TYPE_CHECKING:
 
 
 def vector_row_counts(be: HybridBackend) -> tuple[int, int]:
-    chunk_meta_count = cast(int, be.con.execute("SELECT COUNT(*) FROM chunk_meta").fetchone()[0])
-    chunks_vec_count = cast(int, be.con.execute("SELECT COUNT(*) FROM chunks_vec").fetchone()[0])
+    chunk_meta_count = cast("int", be.con.execute("SELECT COUNT(*) FROM chunk_meta").fetchone()[0])
+    chunks_vec_count = cast("int", be.con.execute("SELECT COUNT(*) FROM chunks_vec").fetchone()[0])
     return chunk_meta_count, chunks_vec_count
 
 

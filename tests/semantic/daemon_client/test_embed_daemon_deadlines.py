@@ -7,8 +7,7 @@ import socket
 import subprocess
 import threading
 import time
-from pathlib import Path
-from typing import NoReturn
+from typing import TYPE_CHECKING, NoReturn
 
 import pytest
 
@@ -28,6 +27,9 @@ from tests.semantic.daemon_support import (
     _ok,
     _secret_metadata_reader,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_interactive_budget_caps_a_silent_socket_read() -> None:

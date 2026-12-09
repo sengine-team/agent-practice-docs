@@ -6,7 +6,6 @@ import json
 import stat
 from hashlib import sha256
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 import pytest
 
@@ -31,9 +30,6 @@ from tests.writing.writing_engine_support import (
     scan_report,
     verify_session,
 )
-
-if TYPE_CHECKING:
-    pass
 
 SCAN_DOC = (
     "# Restore plan\n\n"

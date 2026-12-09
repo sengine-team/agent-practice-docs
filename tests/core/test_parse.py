@@ -122,10 +122,14 @@ def test_headings_have_line_levels_and_section_spans():
     d = parse_markdown("# A\n\n## B\n\n### C\n\n## D\n")
     headings = {h.text: h for h in d.headings}
     assert [h.text for h in d.headings] == ["A", "B", "C", "D"]
-    assert headings["A"].level == 1 and headings["A"].line == 1
-    assert headings["B"].level == 2 and headings["B"].line == 3
-    assert headings["C"].level == 3 and headings["C"].line == 5
-    assert headings["D"].level == 2 and headings["D"].line == 7
+    assert headings["A"].level == 1
+    assert headings["A"].line == 1
+    assert headings["B"].level == 2
+    assert headings["B"].line == 3
+    assert headings["C"].level == 3
+    assert headings["C"].line == 5
+    assert headings["D"].level == 2
+    assert headings["D"].line == 7
     # B's section includes nested C and ends where the next <= level heading (D) starts.
     assert headings["B"].end_line == headings["D"].line
     assert headings["C"].end_line == headings["D"].line

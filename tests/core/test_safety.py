@@ -21,7 +21,6 @@ def test_rejects_escape(tmp_path: Path):
 # M5: symlink inside root that points outside the roots should be rejected
 def test_symlink_escape_rejected(tmp_path: Path):
     """A symlink inside a root that resolves outside the roots must raise ValueError."""
-    import os
 
     outside = tmp_path / "outside"
     outside.mkdir()
@@ -31,7 +30,7 @@ def test_symlink_escape_rejected(tmp_path: Path):
     docs.mkdir()
 
     try:
-        os.symlink(outside / "secret.md", docs / "link.md")
+        (docs / "link.md").symlink_to(outside / "secret.md")
     except (NotImplementedError, OSError) as e:
         pytest.skip(f"symlinks not supported: {e}")
 

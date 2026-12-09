@@ -3,9 +3,12 @@ from __future__ import annotations
 import subprocess
 from datetime import date
 from fnmatch import fnmatch
-from pathlib import Path
+from typing import TYPE_CHECKING
 
-from agent_practice_docs.core.type_defs import AgentAttrs, InferMap
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from agent_practice_docs.core.type_defs import AgentAttrs, InferMap
 
 
 def infer_attrs(rel_path: str, infer_map: InferMap) -> AgentAttrs:
@@ -13,7 +16,7 @@ def infer_attrs(rel_path: str, infer_map: InferMap) -> AgentAttrs:
     for pattern, attrs in infer_map.items():
         # Match against the path with and without a leading docs root segment.
         if fnmatch(rel_path, pattern) or fnmatch(rel_path, f"*/{pattern}"):
-            out.update({k: v for k, v in attrs.items()})
+            out.update(dict(attrs.items()))
             break
     return out
 

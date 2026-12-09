@@ -4,13 +4,11 @@ from __future__ import annotations
 
 import json
 import subprocess
-from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 import pytest
 from typer.testing import CliRunner
 
-from agent_practice_docs.core.config import Config
 from agent_practice_docs.index.indexer import Index
 from agent_practice_docs.interfaces.cli import app, common
 from tests.conftest import json_list, json_object, json_string
@@ -20,6 +18,11 @@ from tests.interfaces.cli.cli_support import (
 from tests.interfaces.cli.cli_support import (
     runner,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from agent_practice_docs.core.config import Config
 
 _PARITY_FILES = {
     "docs/a.md": (
@@ -46,11 +49,11 @@ def _strip_stamp(rows: object) -> object:
     also compares, which only ever needed a shallow strip.
     """
     if isinstance(rows, list):
-        return [_strip_stamp(r) for r in cast(list[object], rows)]
+        return [_strip_stamp(r) for r in cast("list[object]", rows)]
     if isinstance(rows, dict):
         return {
             k: _strip_stamp(v)
-            for k, v in cast(dict[str, object], rows).items()
+            for k, v in cast("dict[str, object]", rows).items()
             if k != "reindexed_at"
         }
     return rows
@@ -231,7 +234,8 @@ def test_show_range_with_max_chars_json(tmp_path: Path):
     payload = json.loads(result.output)
     assert payload["truncated"] is True
     assert payload["returned_chars"] == 5
-    assert payload["start_line"] == 3 and payload["end_line"] == 4
+    assert payload["start_line"] == 3
+    assert payload["end_line"] == 4
     assert len(payload["body"]) == 5
 
 

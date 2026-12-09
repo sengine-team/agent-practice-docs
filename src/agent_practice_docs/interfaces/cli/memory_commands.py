@@ -2,13 +2,8 @@ from __future__ import annotations
 
 import json as _json
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 import typer
-
-if TYPE_CHECKING:
-    pass
-
 
 memory_app = typer.Typer(help="Private, scoped read-only memory retrieval.")
 
@@ -57,7 +52,7 @@ def _memory_output(
 
 @memory_app.command("status")
 def memory_status(
-    repo: Path = Path("."),
+    repo: Path = Path(),
     profile: str | None = typer.Option(None, "--memory-profile", "--profile"),
     config: Path | None = typer.Option(None, "--memory-config", "--config"),
 ) -> None:
@@ -66,7 +61,7 @@ def memory_status(
 
 @memory_app.command("reindex")
 def memory_reindex(
-    repo: Path = Path("."),
+    repo: Path = Path(),
     profile: str | None = typer.Option(None, "--memory-profile", "--profile"),
     config: Path | None = typer.Option(None, "--memory-config", "--config"),
 ) -> None:
@@ -76,7 +71,7 @@ def memory_reindex(
 @memory_app.command("search")
 def memory_search(
     query: str,
-    repo: Path = Path("."),
+    repo: Path = Path(),
     profile: str | None = typer.Option(None, "--memory-profile", "--profile"),
     config: Path | None = typer.Option(None, "--memory-config", "--config"),
     scope: str = "repo",
@@ -89,7 +84,7 @@ def memory_search(
 @memory_app.command("show")
 def memory_show(
     entry_id: str,
-    repo: Path = Path("."),
+    repo: Path = Path(),
     profile: str | None = typer.Option(None, "--memory-profile", "--profile"),
     config: Path | None = typer.Option(None, "--memory-config", "--config"),
     scope: str = "repo",
@@ -100,7 +95,7 @@ def memory_show(
 
 @memory_app.command("wakeup")
 def memory_wakeup(
-    repo: Path = Path("."),
+    repo: Path = Path(),
     profile: str | None = typer.Option(None, "--memory-profile", "--profile"),
     config: Path | None = typer.Option(None, "--memory-config", "--config"),
     scope: str = "repo",
@@ -123,7 +118,7 @@ def memory_wakeup(
 @memory_promotion_app.command("plan")
 def memory_promote_plan(
     request_json: str = typer.Option(..., "--request-json"),
-    repo: Path = Path("."),
+    repo: Path = Path(),
     profile: str | None = typer.Option(None, "--memory-profile", "--profile"),
     config: Path | None = typer.Option(None, "--memory-config", "--config"),
 ) -> None:
@@ -135,7 +130,7 @@ def memory_promote_plan(
 def memory_promote_apply(
     plan_json: str = typer.Option(..., "--plan-json"),
     confirmation_digest: str = typer.Option(..., "--confirmation-digest"),
-    repo: Path = Path("."),
+    repo: Path = Path(),
     profile: str | None = typer.Option(None, "--memory-profile", "--profile"),
     config: Path | None = typer.Option(None, "--memory-config", "--config"),
 ) -> None:

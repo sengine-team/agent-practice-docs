@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import sys
 import unittest.mock as mock
-from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 import pytest
@@ -19,7 +18,7 @@ from tests.interfaces.mcp.server_support import (
 )
 
 if TYPE_CHECKING:
-    pass
+    from pathlib import Path
 
 
 def test_mcp_daemon_lifecycle_tools_delegate_without_repo_index(
@@ -89,9 +88,9 @@ def test_mcp_daemon_lifecycle_registered_tools_do_not_build_repo_index(
         mcp.call_tool("agent_practice_docs_semantic_daemon_kill", {"force": True})
     )
 
-    status_payload = json_object(cast(tuple[object, dict[str, object]], status_result)[1])
-    stop_payload = json_object(cast(tuple[object, dict[str, object]], stop_result)[1])
-    kill_payload = json_object(cast(tuple[object, dict[str, object]], kill_result)[1])
+    status_payload = json_object(cast("tuple[object, dict[str, object]]", status_result)[1])
+    stop_payload = json_object(cast("tuple[object, dict[str, object]]", stop_result)[1])
+    kill_payload = json_object(cast("tuple[object, dict[str, object]]", kill_result)[1])
     assert json_object(status_payload["result"])["running"] is False
     assert json_object(stop_payload["result"])["stopped"] is True
     assert json_object(kill_payload["result"])["signal"] == "SIGKILL"
@@ -149,7 +148,7 @@ def test_mcp_daemon_ensure_registered_tool_returns_status(
     ensure_result = asyncio.run(
         mcp.call_tool("agent_practice_docs_semantic_daemon_ensure", {"timeout_sec": 12.5})
     )
-    ensure_payload = json_object(cast(tuple[object, dict[str, object]], ensure_result)[1])
+    ensure_payload = json_object(cast("tuple[object, dict[str, object]]", ensure_result)[1])
     assert json_object(ensure_payload["result"])["state"] == "unavailable"
     assert calls == [12.5]
 

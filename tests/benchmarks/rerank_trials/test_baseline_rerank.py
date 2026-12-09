@@ -3,7 +3,6 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -13,8 +12,7 @@ from scripts.benchmarks import baseline_rerank, frozen_baseline, retrieval_eval,
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
-
-    from pytest import MonkeyPatch
+    from pathlib import Path
 
 
 class _Transport:
@@ -164,7 +162,7 @@ def _write_receipts(
     return queries, report, diagnostic, index, vectors
 
 
-def _install_replay_fixtures(monkeypatch: MonkeyPatch, report: Path) -> list[bool]:
+def _install_replay_fixtures(monkeypatch: pytest.MonkeyPatch, report: Path) -> list[bool]:
     replayed: list[bool] = []
 
     def verify(
@@ -225,7 +223,9 @@ def _install_replay_fixtures(monkeypatch: MonkeyPatch, report: Path) -> list[boo
     return replayed
 
 
-def test_replays_bge_then_reranks_fixed_raw_pool(monkeypatch: MonkeyPatch, tmp_path: Path) -> None:
+def test_replays_bge_then_reranks_fixed_raw_pool(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     queries, report, diagnostic, index, vectors = _write_receipts(tmp_path)
     replayed = _install_replay_fixtures(monkeypatch, report)
     transport = _Transport(replayed)
@@ -255,7 +255,7 @@ def test_replays_bge_then_reranks_fixed_raw_pool(monkeypatch: MonkeyPatch, tmp_p
 
 
 def test_rejects_wrong_vector_identity_before_replay_or_http(
-    monkeypatch: MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     queries, report, diagnostic, index, vectors = _write_receipts(tmp_path)
     raw = json.loads(vectors.read_text(encoding="utf-8"))
@@ -287,7 +287,7 @@ def test_rejects_wrong_vector_identity_before_replay_or_http(
 
 
 def test_rejects_diagnostic_input_drift_before_replay_or_http(
-    monkeypatch: MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     queries, report, diagnostic, index, vectors = _write_receipts(tmp_path)
     raw = json.loads(diagnostic.read_text(encoding="utf-8"))
@@ -319,7 +319,7 @@ def test_rejects_diagnostic_input_drift_before_replay_or_http(
 
 
 def test_rejects_incomplete_fixed_pool_before_http(
-    monkeypatch: MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     queries, report, diagnostic, index, vectors = _write_receipts(tmp_path, candidate_count=29)
     replayed = _install_replay_fixtures(monkeypatch, report)
@@ -348,7 +348,7 @@ def test_rejects_incomplete_fixed_pool_before_http(
 
 
 def test_rerank_http_failure_propagates_after_replay(
-    monkeypatch: MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     queries, report, diagnostic, index, vectors = _write_receipts(tmp_path)
     replayed = _install_replay_fixtures(monkeypatch, report)
@@ -377,7 +377,7 @@ def test_rerank_http_failure_propagates_after_replay(
 
 
 def test_cli_preserves_existing_output_before_artifact_or_http(
-    monkeypatch: MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     repo = tmp_path / "repo"
     repo.mkdir()

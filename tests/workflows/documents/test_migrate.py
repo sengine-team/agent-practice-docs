@@ -3,14 +3,17 @@ from __future__ import annotations
 import json
 import os
 import textwrap
-from datetime import datetime, timezone
-from pathlib import Path
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
 from typer.testing import CliRunner
 
 from agent_practice_docs.interfaces.cli import app
 from agent_practice_docs.workflows.documents.migrate import build_migration_plan, parse_ledger
 from tests.conftest import make_git_repo
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 runner = CliRunner()
 
@@ -372,7 +375,7 @@ def test_build_plan_deduplicates_ledger_rows_by_doc(tmp_path: Path) -> None:
 def test_build_plan_flags_newer_than_ledger(tmp_path: Path) -> None:
     repo = _repo(tmp_path, {"docs/specs/recent.md": "# Recent\n"})
     target = repo / "docs/specs/recent.md"
-    old = datetime(2026, 6, 24, 10, 0, tzinfo=timezone.utc).timestamp()
+    old = datetime(2026, 6, 24, 10, 0, tzinfo=UTC).timestamp()
     os.utime(target, (old, old))
 
     ledger_path = repo / "docs/ledger.md"
@@ -386,7 +389,8 @@ def test_build_plan_flags_newer_than_ledger(tmp_path: Path) -> None:
     )
 
     plan = build_migration_plan(repo=repo, ledger=ledger_path, issue_types=None)
-    assert plan.newer_than_ledger and plan.newer_than_ledger[0].doc == "docs/specs/recent.md"
+    assert plan.newer_than_ledger
+    assert plan.newer_than_ledger[0].doc == "docs/specs/recent.md"
 
 
 def test_build_plan_checker_summary_respects_issue_types(tmp_path: Path) -> None:

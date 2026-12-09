@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -20,7 +19,7 @@ from tests.interfaces.mcp.server_support import (
 )
 
 if TYPE_CHECKING:
-    pass
+    from pathlib import Path
 
 
 def test_agent_practice_docs_handoff_active_returns_structured_fields(tmp_path: Path) -> None:

@@ -3,11 +3,15 @@ from __future__ import annotations
 import asyncio
 import threading
 import time
-
-from mcp.server.fastmcp import FastMCP
+from typing import TYPE_CHECKING
 
 from agent_practice_docs.core.config import load_config
-from agent_practice_docs.core.model import EdgeKind, Kind, Level, Status
+from agent_practice_docs.core.model import (  # noqa: TC001  # FastMCP evaluates enum annotations at runtime
+    EdgeKind,
+    Kind,
+    Level,
+    Status,
+)
 from agent_practice_docs.core.repo import resolve_repo
 from agent_practice_docs.core.search_budget import (
     SearchBudget,
@@ -28,12 +32,16 @@ from agent_practice_docs.interfaces.mcp.helpers import (
     repo_parts,
     run_index_tool_in_thread,
 )
-from agent_practice_docs.interfaces.mcp.state import (
-    LazyTools,
-    Tools,
-)
 from agent_practice_docs.workflows.documents import scaffold
 from agent_practice_docs.workflows.maintenance.index_health import build_index_health
+
+if TYPE_CHECKING:
+    from mcp.server.fastmcp import FastMCP
+
+    from agent_practice_docs.interfaces.mcp.state import (
+        LazyTools,
+        Tools,
+    )
 
 
 def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:

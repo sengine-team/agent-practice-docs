@@ -3,7 +3,7 @@ from __future__ import annotations
 import ast
 import inspect
 import json
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from agent_practice_docs.core.config import CheckConfig, Config, WorkflowConfig
 from agent_practice_docs.core.issues import make_issue_id
@@ -15,6 +15,9 @@ from agent_practice_docs.workflows.documents.checks import (
     list_issues,
 )
 from tests.conftest import make_git_repo
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 # Positional index of the severity argument in Issue() call sites — used by the
 # AST drift-guard test below.
@@ -73,7 +76,8 @@ def test_deterministic_order(tmp_path: Path):
     idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
     a = [(i.type, i.path) for i in list_issues(idx)]
     b = [(i.type, i.path) for i in list_issues(idx)]
-    assert a == sorted(a) and a == b
+    assert a == sorted(a)
+    assert a == b
 
 
 def test_contradiction_detected(tmp_path: Path):

@@ -13,11 +13,12 @@ from typing import TYPE_CHECKING, Protocol, TypeIs
 
 from agent_practice_docs.core import search_budget
 from agent_practice_docs.semantic import daemon_files
-from agent_practice_docs.semantic.daemon_files import JsonObject
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
     from pathlib import Path
+
+    from agent_practice_docs.semantic.daemon_files import JsonObject
 
 logger = logging.getLogger(__name__)
 

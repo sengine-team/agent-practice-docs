@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import importlib
-import sqlite3
 import struct
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    import sqlite3
     from collections.abc import Mapping, Sequence
 
 

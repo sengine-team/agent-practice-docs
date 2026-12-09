@@ -13,9 +13,7 @@ from __future__ import annotations
 # pyright: reportPrivateUsage=false
 import threading
 import time
-from collections.abc import Iterator
-from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 import pytest
 
@@ -24,6 +22,10 @@ from agent_practice_docs.semantic.daemon_client import client as embed_client
 from agent_practice_docs.semantic.daemon_client import control
 from agent_practice_docs.semantic.embedding import embed
 from agent_practice_docs.semantic.embedding import server as daemon
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+    from pathlib import Path
 
 NONCE = "secret"
 

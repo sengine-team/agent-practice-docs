@@ -2,14 +2,12 @@ from __future__ import annotations
 
 import json as _json
 import sys
-from collections.abc import Mapping, Sequence
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 import typer
 
-from agent_practice_docs.core.issues import JsonObject
 from agent_practice_docs.core.path_safety import PathSafetyError
 from agent_practice_docs.core.type_defs import is_json_object
 from agent_practice_docs.interfaces.cli.common import (
@@ -32,6 +30,11 @@ from agent_practice_docs.workflows.retire import (
     RetirementRequest,
     retirement_requests_from_json,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
+
+    from agent_practice_docs.core.issues import JsonObject
 
 migrate_app = typer.Typer(help="Agent Practice Docs migration planning workflows.")
 
@@ -56,7 +59,7 @@ def _parse_candidates_json(text: str, *, source: str) -> list[Mapping[str, objec
     # json.loads only tells us `data` is a list; narrowing its element type
     # to `object` (rather than leaving it as an untyped list) keeps the Any
     # from spreading past this JSON parsing boundary.
-    items = cast(list[object], data)
+    items = cast("list[object]", data)
     candidates: list[Mapping[str, object]] = []
     for index, item in enumerate(items):
         if not is_json_object(item):
@@ -97,13 +100,13 @@ def _doc_retire_service(repo_root: Path) -> DocRetireService:
 
 
 def _doc_retire_plan_payload(plan: object, *, types: Sequence[str] | None) -> JsonObject:
-    payload = cast(JsonObject, jsonable(plan))
+    payload = cast("JsonObject", jsonable(plan))
     if types:
         filters = set(types)
-        items = cast(list[JsonObject], payload.get("items", []))
+        items = cast("list[JsonObject]", payload.get("items", []))
 
         def keep(item: JsonObject) -> bool:
-            knowledge = cast(dict[str, object], item.get("retained_knowledge", {}))
+            knowledge = cast("dict[str, object]", item.get("retained_knowledge", {}))
             fields = (item.get("action"), knowledge.get("kind"), knowledge.get("status"))
             return any(str(field) in filters for field in fields)
 
@@ -131,7 +134,7 @@ def _migration_plan_text(plan: MigrationPlan) -> str:
 
 @migrate_app.command("plan")
 def migrate_plan(
-    repo: Path = typer.Option(Path("."), "--repo"),
+    repo: Path = typer.Option(Path(), "--repo"),
     ledger: Path = typer.Option(..., "--ledger"),
     json_output: bool = typer.Option(False, "--json"),
     types: list[str] = typer.Option(None, "--types"),
@@ -147,7 +150,7 @@ def migrate_plan(
 
 @doc_retirer_app.command("plan")
 def doc_retire_plan(
-    repo: Path = typer.Option(Path("."), "--repo"),
+    repo: Path = typer.Option(Path(), "--repo"),
     json_output: bool = typer.Option(False, "--json"),
     types: list[str] = typer.Option(None, "--types"),
     only: list[str] = typer.Option(None, "--only"),
@@ -178,14 +181,14 @@ def doc_retire_plan(
         return
     echo_lines(
         f"plan_id={payload['plan_id']}",
-        f"items={len(cast(list[JsonObject], payload.get('items', [])))}",
-        f"report_only={len(cast(list[JsonObject], payload.get('report_only', [])))}",
+        f"items={len(cast('list[JsonObject]', payload.get('items', [])))}",
+        f"report_only={len(cast('list[JsonObject]', payload.get('report_only', [])))}",
     )
 
 
 @doc_retirer_app.command("apply")
 def doc_retire_apply(
-    repo: Path = typer.Option(Path("."), "--repo"),
+    repo: Path = typer.Option(Path(), "--repo"),
     json_output: bool = typer.Option(False, "--json"),
     plan_id: str = typer.Option(..., "--plan-id"),
     yes: bool = typer.Option(False, "--yes"),
@@ -224,7 +227,7 @@ def doc_retire_apply(
 
 @handoff_app.command("name")
 def handoff_name(slug: str) -> None:
-    print(_ho.handoff_filename(slug, datetime.now(timezone.utc)))
+    print(_ho.handoff_filename(slug, datetime.now(UTC)))
 
 
 @handoff_app.command("active")
@@ -309,9 +312,7 @@ def handoff_scan(file: str) -> None:
 def handoff_retire(
     predecessor: str, successor: str, archive_dir: str = "docs/_archive/handoff"
 ) -> None:
-    out = _ho.retire_handoff(
-        Path(predecessor), successor, Path(archive_dir), datetime.now(timezone.utc)
-    )
+    out = _ho.retire_handoff(Path(predecessor), successor, Path(archive_dir), datetime.now(UTC))
     print(out.as_posix())
 
 

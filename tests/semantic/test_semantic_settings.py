@@ -96,7 +96,7 @@ def test_relative_xdg_config_home_ignored(tmp_path: Path) -> None:
 
 def test_config_variable_missing_file_errors(tmp_path: Path) -> None:
     missing = tmp_path / "nope.toml"
-    with pytest.raises(SettingsError, match="nope.toml"):
+    with pytest.raises(SettingsError, match=r"nope\.toml"):
         load_semantic_settings(env_for(tmp_path, **{f"{P}CONFIG": str(missing)}))
 
 
@@ -108,14 +108,14 @@ def test_empty_config_variable_is_unset(tmp_path: Path) -> None:
 def test_unreadable_file_errors(tmp_path: Path) -> None:
     directory = tmp_path / "dir.toml"
     directory.mkdir()
-    with pytest.raises(SettingsError, match="dir.toml"):
+    with pytest.raises(SettingsError, match=r"dir\.toml"):
         load_semantic_settings(env_for(tmp_path, **{f"{P}CONFIG": str(directory)}))
     locked = write(tmp_path / "locked.toml", "")
     locked.chmod(0)
     try:
         if os.access(locked, os.R_OK):
             pytest.skip("running with privileges that ignore file modes")
-        with pytest.raises(SettingsError, match="locked.toml"):
+        with pytest.raises(SettingsError, match=r"locked\.toml"):
             load_semantic_settings(env_for(tmp_path, **{f"{P}CONFIG": str(locked)}))
     finally:
         locked.chmod(0o600)

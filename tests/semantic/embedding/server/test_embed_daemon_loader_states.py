@@ -6,15 +6,17 @@ from __future__ import annotations
 import json
 import threading
 import time
-from collections.abc import Mapping, Sequence
-from pathlib import Path
-from typing import cast
-
-import pytest
+from typing import TYPE_CHECKING, cast
 
 from agent_practice_docs.semantic import daemon_files
 from agent_practice_docs.semantic.embedding import server as daemon
 from tests.semantic.daemon_support import _noop_loader_start
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
+    from pathlib import Path
+
+    import pytest
 
 
 def _install_fake_loader(

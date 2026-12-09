@@ -79,9 +79,9 @@ class Graph:
             color[node] = 1
             for nb in adj.get(node, []):
                 if color.get(nb) == 1:
-                    found.append(stack + [nb])
+                    found.append([*stack, nb])
                 elif color.get(nb, 0) == 0:
-                    visit(nb, stack + [nb])
+                    visit(nb, [*stack, nb])
             color[node] = 2
 
         for n in list(adj):

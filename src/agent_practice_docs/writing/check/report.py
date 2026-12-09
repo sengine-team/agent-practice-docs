@@ -97,13 +97,17 @@ def inspect_git(
     return inspect_references(scope, GitResolver(git_repo), links)
 
 
+_DEFAULT_GIT_LINKS = GitLinks()
+_EMPTY_INBOUND_LINKS = InboundLinks((), ())
+
+
 @dataclass(frozen=True)
 class CheckOptions:
     """The optional inputs of one scan."""
 
     repo: Path | None = None
     git_repo: Path | None = None
-    links: GitLinks = GitLinks()
+    links: GitLinks = _DEFAULT_GIT_LINKS
     profile: Path | None = None
     definition_sources: tuple[Path, ...] = ()
     # Declared Markdown link sources, as absolute paths that link_source_paths checked.
@@ -119,7 +123,7 @@ class ScanResult:
     git_references: tuple[GitReference, ...]
     contract: ScopeContract
     data: dict[str, object]
-    inbound: InboundLinks = InboundLinks((), ())
+    inbound: InboundLinks = _EMPTY_INBOUND_LINKS
     # Set when the repo's links could not be read, so coverage is partial.
     inbound_error: str | None = None
 

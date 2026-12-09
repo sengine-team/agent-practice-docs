@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import asdict, dataclass
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -55,7 +55,7 @@ def build_wakeup_packet(
 ) -> MemoryWakeupPacket:
     """Select and serialize complete items without reading outside the requested namespaces."""
     _validate_limits(limit, max_characters)
-    observed_now = now or datetime.now(timezone.utc)
+    observed_now = now or datetime.now(UTC)
     active: list[MemoryWakeupEntry] = []
     expired_count = 0
     for entry in retrieval.wakeup_entries(request=request, current_repo_id=current_repo_id):
@@ -121,10 +121,10 @@ def _parse_timestamp(value: str) -> datetime | None:
             parsed_date = date.fromisoformat(value)
         except ValueError:
             return None
-        return datetime.combine(parsed_date, datetime.min.time(), tzinfo=timezone.utc)
+        return datetime.combine(parsed_date, datetime.min.time(), tzinfo=UTC)
     if parsed.tzinfo is None:
-        return parsed.replace(tzinfo=timezone.utc)
-    return parsed.astimezone(timezone.utc)
+        return parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC)
 
 
 def _verification_label(last_verified: str | None) -> str:

@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import re
 from datetime import date, datetime
+from typing import TYPE_CHECKING
 
 from agent_practice_docs.core.model import FieldConflict
-from agent_practice_docs.core.type_defs import AgentAttrs
+
+if TYPE_CHECKING:
+    from agent_practice_docs.core.type_defs import AgentAttrs
 
 CONFLICT_FIELDS: tuple[str, ...] = ("status", "kind", "level", "last_verified", "audience")
 _DEAD_STATUS_VALUES = {"retired", "superseded", "abandoned"}

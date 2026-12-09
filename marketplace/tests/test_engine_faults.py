@@ -8,7 +8,6 @@ import os
 import subprocess
 import sys
 from dataclasses import dataclass
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -16,6 +15,7 @@ from writing_plugin_support import AUTHORING_SKILL_DIR
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from pathlib import Path
 
 SCRIPTS = AUTHORING_SKILL_DIR / "scripts"
 WRAPPER = SCRIPTS / "writing_engine.py"

@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import sqlite3
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from agent_practice_docs.index.store.db_health import SemanticHealth, read_semantic_index_health
 from agent_practice_docs.semantic.embedding import embed
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def _make_db(path: Path, *, model_id: str | None, chunk_rows: int) -> None:

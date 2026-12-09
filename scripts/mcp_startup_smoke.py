@@ -41,10 +41,10 @@ def main() -> int:
     fixture_repo = bool(args.fixture_repo)
     call_find_docs = bool(args.call_find_docs)
     disable_semantic = bool(args.disable_semantic)
-    repo = cast(Path | None, args.repo)
-    find_query = cast(str | None, args.find_query)
-    expected_paths = cast(list[str], args.expect_path or [])
-    expected_backend = cast(str | None, args.expect_backend)
+    repo = cast("Path | None", args.repo)
+    find_query = cast("str | None", args.find_query)
+    expected_paths = cast("list[str]", args.expect_path or [])
+    expected_backend = cast("str | None", args.expect_backend)
     allow_lexical_fallback = bool(args.allow_lexical_fallback)
 
     if fixture_repo:
@@ -129,7 +129,7 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--cwd",
         type=Path,
-        default=Path("."),
+        default=Path(),
         help="Working directory to launch the MCP server from.",
     )
     parser.add_argument(
@@ -201,7 +201,7 @@ def load_mcp_command(manifest_path: Path) -> McpCommand:
     raw_args = server.get("args")
     if not isinstance(raw_args, list):
         raise TypeError(f"{manifest_path} agent-practice-docs args must be a string list")
-    raw_arg_items = cast(list[object], raw_args)
+    raw_arg_items = cast("list[object]", raw_args)
     if not all(isinstance(item, str) for item in raw_arg_items):
         raise TypeError(f"{manifest_path} agent-practice-docs args must be a string list")
     startup_timeout = server.get("startup_timeout_sec")
@@ -213,7 +213,7 @@ def load_mcp_command(manifest_path: Path) -> McpCommand:
     env = _load_env(server.get("env", {}), manifest_path)
     return McpCommand(
         command=command,
-        args=cast(list[str], raw_arg_items),
+        args=cast("list[str]", raw_arg_items),
         startup_timeout_sec=float(startup_timeout),
         tool_timeout_sec=float(tool_timeout),
         env=env,
@@ -226,7 +226,7 @@ def _load_env(raw_env: object, manifest_path: Path) -> dict[str, str]:
         return {}
     if not isinstance(raw_env, dict):
         raise TypeError(f"{manifest_path} agent-practice-docs env must be a JSON object")
-    raw_items = cast(dict[object, object], raw_env)
+    raw_items = cast("dict[object, object]", raw_env)
     env: dict[str, str] = {}
     for key, value in raw_items.items():
         if not isinstance(key, str) or not isinstance(value, str):
@@ -353,7 +353,7 @@ def assert_find_hits(result: dict[str, object], expected_paths: list[str]) -> No
         raise TypeError("find_docs envelope must carry a 'results' list")
     if not expected_paths:
         return
-    hit_items = cast(list[object], hits)
+    hit_items = cast("list[object]", hits)
     paths = {
         item.get("path") for item in (_json_object(item, "find_docs hit") for item in hit_items)
     }
@@ -396,7 +396,7 @@ def assert_status(result: dict[str, object], expected_backend: str) -> None:
 def _json_object(value: object, label: str) -> dict[str, object]:
     if not isinstance(value, dict):
         raise TypeError(f"{label} must be a JSON object")
-    return cast(dict[str, object], value)
+    return cast("dict[str, object]", value)
 
 
 def _format_exception(exc: BaseException) -> str:
@@ -408,7 +408,7 @@ def _format_exception(exc: BaseException) -> str:
             label = current.__class__.__name__
             messages.append(text if current is exc else f"{label}: {text}")
         if isinstance(current, BaseExceptionGroup):
-            for child in cast(tuple[BaseException, ...], current.exceptions):
+            for child in cast("tuple[BaseException, ...]", current.exceptions):
                 collect(child)
 
     collect(exc)

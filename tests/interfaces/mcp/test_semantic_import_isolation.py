@@ -7,14 +7,10 @@ import subprocess
 import sys
 import textwrap
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 from tests.interfaces.mcp.server_support import (
     mcp_repo as _repo,
 )
-
-if TYPE_CHECKING:
-    pass
 
 ROOT_SRC = Path(__file__).resolve().parents[3] / "src"
 

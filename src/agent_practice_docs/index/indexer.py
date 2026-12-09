@@ -11,14 +11,12 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from urllib.parse import unquote
 
-from agent_practice_docs.core.config import Config
 from agent_practice_docs.core.discover import classify_doc_candidate, discover_docs
 from agent_practice_docs.core.model import Edge, EdgeKind, Kind, Level, Node, Provenance, Status
 from agent_practice_docs.core.parse import INLINE_LINK_TARGET_RE, ParsedDoc, parse_markdown
 from agent_practice_docs.core.safety import resolve_within
 from agent_practice_docs.core.search_budget import SearchDeadlineExceeded
 from agent_practice_docs.core.search_budget import check as check_search_budget
-from agent_practice_docs.core.type_defs import AgentAttrs
 from agent_practice_docs.index.conflicts import detect_field_conflicts
 from agent_practice_docs.index.graph import Graph
 from agent_practice_docs.index.infer import git_mtime, infer_attrs
@@ -27,6 +25,8 @@ from agent_practice_docs.index.store.backend import IndexBackend, SqliteFtsBacke
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from agent_practice_docs.core.config import Config
+    from agent_practice_docs.core.type_defs import AgentAttrs
     from agent_practice_docs.index.parse_cache import CacheView, GitMtimeRow, ParseRow
 
 logger = logging.getLogger(__name__)
@@ -70,7 +70,7 @@ def _coerce_levels(raw: str | None, warnings: list[str]) -> tuple[Level | None, 
             found.append(Level(token.upper()))
         except ValueError:
             continue
-    is_range = ("-" in str(raw)) or ("–" in str(raw))  # hyphen or en-dash
+    is_range = ("-" in str(raw)) or ("\u2013" in str(raw))  # hyphen or en-dash
     if len(found) == 2 and is_range:
         lo, hi = _LEVEL_ORDER.index(found[0]), _LEVEL_ORDER.index(found[1])
         if lo <= hi:
@@ -148,11 +148,11 @@ def _node_from(
     search_terms = _split_search_terms(_first_key("search_terms", block, metadata, inferred))
 
     field_conflicts = detect_field_conflicts(block, metadata)
-    for conflict in field_conflicts:
-        warnings.append(
-            f"conflict:{conflict.field} "
-            f"agent_index={conflict.agent_index} frontmatter={conflict.frontmatter}"
-        )
+    warnings.extend(
+        f"conflict:{conflict.field} "
+        f"agent_index={conflict.agent_index} frontmatter={conflict.frontmatter}"
+        for conflict in field_conflicts
+    )
 
     return Node(
         path=rel,
@@ -706,7 +706,7 @@ def _norm_join(src_rel: str, target: str) -> str:
     outside the repo.
     """
     if target.startswith("/"):
-        base = Path(".")
+        base = Path()
         target = target.lstrip("/")
     else:
         base = Path(src_rel).parent

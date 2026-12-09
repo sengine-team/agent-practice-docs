@@ -55,7 +55,7 @@ def test_retirement_request_from_json_defaults_optional_fields() -> None:
 
 
 def test_retirement_request_from_json_rejects_unknown_field_naming_it() -> None:
-    with pytest.raises(RetirementRequestError, match="unknown field.*taget_status"):
+    with pytest.raises(RetirementRequestError, match=r"unknown field.*taget_status"):
         retirement_request_from_json({"path": "docs/a.md", "taget_status": "retired"})
 
 
@@ -70,12 +70,12 @@ def test_retirement_request_from_json_requires_path() -> None:
 
 
 def test_retirement_request_from_json_rejects_non_string_field() -> None:
-    with pytest.raises(RetirementRequestError, match="'target_status'.*string"):
+    with pytest.raises(RetirementRequestError, match=r"'target_status'.*string"):
         retirement_request_from_json({"path": "docs/a.md", "target_status": 1})
 
 
 def test_retirement_request_from_json_rejects_non_bool_delete() -> None:
-    with pytest.raises(RetirementRequestError, match="'delete'.*boolean"):
+    with pytest.raises(RetirementRequestError, match=r"'delete'.*boolean"):
         retirement_request_from_json({"path": "docs/a.md", "delete": "yes"})
 
 

@@ -3,13 +3,13 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass
-from pathlib import Path
 from typing import TYPE_CHECKING, Literal, cast
-
-from agent_practice_docs.core.type_defs import JsonObject
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
+    from pathlib import Path
+
+    from agent_practice_docs.core.type_defs import JsonObject as JsonObject
 
 IssueSeverity = Literal["error", "warning", "advisory"]
 
@@ -81,7 +81,7 @@ def summarize_issues(issues: list[Issue]) -> JsonObject:
         by_severity[i.severity] = by_severity.get(i.severity, 0) + 1
 
     return cast(
-        JsonObject,
+        "JsonObject",
         {
             "total": len(issues),
             "by_type": by_type,
@@ -98,7 +98,7 @@ def _coerce_baseline_issue(raw: object) -> BaselineIssue:
     if not isinstance(raw, dict):
         raise ValueError("baseline issue must be object")
 
-    data = cast(dict[str, object], raw)
+    data = cast("dict[str, object]", raw)
     issue_id = data.get("id")
     issue_type = data.get("type")
     path = data.get("path")
@@ -132,7 +132,7 @@ def load_baseline(path: Path) -> dict[str, BaselineIssue]:
     raw_data: object = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(raw_data, dict):
         raise ValueError("baseline file must be an object")
-    raw = cast(dict[str, object], raw_data)
+    raw = cast("dict[str, object]", raw_data)
 
     schema_version = raw.get("schema_version")
     if schema_version != _BASELINE_SCHEMA_VERSION:
@@ -143,7 +143,7 @@ def load_baseline(path: Path) -> dict[str, BaselineIssue]:
         raise ValueError("baseline issues must be an array")
 
     parsed: dict[str, BaselineIssue] = {}
-    for issue in cast(list[object], issues_data):
+    for issue in cast("list[object]", issues_data):
         record = _coerce_baseline_issue(issue)
         parsed[record.id] = record
     return parsed

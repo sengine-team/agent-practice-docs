@@ -20,7 +20,6 @@ from contextlib import closing
 from pathlib import Path
 from typing import TYPE_CHECKING, override
 
-from agent_practice_docs.core.model import Node
 from agent_practice_docs.core.search_budget import (
     SearchDeadlineExceeded,
     current_budget,
@@ -51,9 +50,11 @@ from agent_practice_docs.semantic.embedding import embed as _embed
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
+    from agent_practice_docs.core.model import Node
+
 logger = logging.getLogger(__name__)
 
-_ALPHA = 0.5  # BM25 weight in fusion (1-α = vec weight)
+_ALPHA = 0.5  # BM25 weight in fusion (1 - alpha = vec weight)
 
 # Reasons for the two search-time paths that fall back to BM25 without raising or logging a
 # warning of their own (embed.record_serving_fallback is not called on either). Named here so
@@ -237,7 +238,7 @@ class HybridBackend(ReportedSearch):
             for cid in ids:
                 self.con.execute("DELETE FROM chunks_vec WHERE chunk_id=?", (cid,))
             self.con.execute("DELETE FROM chunk_meta WHERE doc_path=?", (path,))
-        for (doc_path, heading, bh), vec in zip(group_chunk_metas, vecs):
+        for (doc_path, heading, bh), vec in zip(group_chunk_metas, vecs, strict=True):
             cur = self.con.execute(
                 "INSERT INTO chunk_meta(doc_path, heading, body_hash) VALUES (?,?,?)",
                 (doc_path, heading, bh),

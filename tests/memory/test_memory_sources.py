@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 from dataclasses import asdict
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -18,6 +17,7 @@ from agent_practice_docs.memory.sources import (
 )
 
 if TYPE_CHECKING:
+    import os
     from collections.abc import Callable, Iterator
 
 
@@ -79,12 +79,12 @@ def test_scan_memory_source_reports_invalid_files_without_importing_them(
 
 @pytest.mark.parametrize(
     "content",
-    (
+    [
         b'---\ntoken: "SYNTHETIC_PRIVATE_MARKER\n---\nbody\n',
         b"---\nvalue: !SYNTHETIC_PRIVATE_MARKER value\n---\nbody\n",
         b'---\nvalue: "\x00SYNTHETIC_PRIVATE_MARKER"\n---\nbody\n',
         b"---\nvalue: SYNTHETIC_PRIVATE_MARKER\n---\nbody\n\xff",
-    ),
+    ],
 )
 def test_scan_memory_source_diagnostics_do_not_disclose_invalid_source_content(
     tmp_path: Path, content: bytes

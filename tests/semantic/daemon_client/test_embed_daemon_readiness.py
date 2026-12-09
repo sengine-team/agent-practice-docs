@@ -171,7 +171,7 @@ def test_connect_wait_picks_up_socket_appearing_mid_wait(
     def bring_up_socket() -> None:
         time.sleep(0.3)
         server.bind(str(path))
-        os.chmod(path, 0o600)
+        path.chmod(0o600)
         server.listen(1)
         started.set()
 

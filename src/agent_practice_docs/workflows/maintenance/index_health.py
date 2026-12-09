@@ -4,25 +4,20 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
-from pathlib import Path
-from typing import Literal, cast
+from typing import TYPE_CHECKING, Literal, cast
 
-from agent_practice_docs.core.config import Config
-from agent_practice_docs.core.discover import (  # type: ignore[reportPrivateUsage]
+from agent_practice_docs.core.discover import (
     IGNORE_MARKER,
     _git_listed,
     classify_doc_candidate,
     normalize_patterns,
 )
-from agent_practice_docs.core.issues import IssueSeverity
-from agent_practice_docs.core.model import FieldConflict
 from agent_practice_docs.core.parse import ParsedDoc, parse_markdown
 from agent_practice_docs.core.path_safety import (
     PathSafetyError,
     validate_repo_relative_path,
     validate_source_path,
 )
-from agent_practice_docs.core.type_defs import AgentAttrs, JsonObject
 from agent_practice_docs.index.conflicts import detect_field_conflicts
 from agent_practice_docs.index.infer import git_mtime, infer_attrs
 from agent_practice_docs.index.store.db_baseline import DbBaseline, read_db_baseline
@@ -34,6 +29,14 @@ from agent_practice_docs.workflows.maintenance.abandonment import (
     subject_commits_since,
     subject_pathspec,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from agent_practice_docs.core.config import Config
+    from agent_practice_docs.core.issues import IssueSeverity
+    from agent_practice_docs.core.model import FieldConflict
+    from agent_practice_docs.core.type_defs import AgentAttrs, JsonObject
 
 MissingDetection = Literal["available", "unavailable"]
 
@@ -68,7 +71,7 @@ class IndexHealthBaseline:
 
     def to_json(self) -> JsonObject:
         return cast(
-            JsonObject,
+            "JsonObject",
             {
                 "available": self.available,
                 "db_path": self.db_path,
@@ -132,7 +135,7 @@ class IndexHealthReport:
 
     def to_json(self) -> JsonObject:
         return cast(
-            JsonObject,
+            "JsonObject",
             {
                 "ok": self.ok,
                 "repo": self.repo,
@@ -186,33 +189,33 @@ def build_index_health(repo: Path, config: Config, db_path: Path) -> IndexHealth
         missing_paths = {path for path in db_only_paths if not _repo_entry_exists(repo_root, path)}
         hidden_paths = db_only_paths - missing_paths
         action_targets.update(missing_paths)
-        for path in sorted(missing_paths):
-            findings.append(
-                IndexHealthFinding(
-                    type="missing_from_files",
-                    path=path,
-                    detail="indexed in DB baseline but absent from discovered files",
-                    severity="warning",
-                )
+        findings.extend(
+            IndexHealthFinding(
+                type="missing_from_files",
+                path=path,
+                detail="indexed in DB baseline but absent from discovered files",
+                severity="warning",
             )
-        for path in sorted(hidden_paths):
-            findings.append(
-                IndexHealthFinding(
-                    type="config_hidden_indexed",
-                    path=path,
-                    detail="indexed in DB baseline but hidden by current discovery configuration",
-                    severity="advisory",
-                )
+            for path in sorted(missing_paths)
+        )
+        findings.extend(
+            IndexHealthFinding(
+                type="config_hidden_indexed",
+                path=path,
+                detail="indexed in DB baseline but hidden by current discovery configuration",
+                severity="advisory",
             )
-        for path in sorted(discovered_set - db_paths):
-            findings.append(
-                IndexHealthFinding(
-                    type="new_unindexed",
-                    path=path,
-                    detail="discovered on disk but absent from DB baseline",
-                    severity="advisory",
-                )
+            for path in sorted(hidden_paths)
+        )
+        findings.extend(
+            IndexHealthFinding(
+                type="new_unindexed",
+                path=path,
+                detail="discovered on disk but absent from DB baseline",
+                severity="advisory",
             )
+            for path in sorted(discovered_set - db_paths)
+        )
         counts["missing_from_files"] = len(missing_paths)
         counts["config_hidden_indexed"] = len(hidden_paths)
         counts["new_unindexed"] = len(discovered_set - db_paths)
@@ -290,19 +293,19 @@ def build_index_health(repo: Path, config: Config, db_path: Path) -> IndexHealth
                     status=doc.status,
                 )
             )
-        for conflict in doc.field_conflicts:
-            findings.append(
-                IndexHealthFinding(
-                    type="field_conflict",
-                    path=path,
-                    detail=(
-                        f"{conflict.field}: agent_index={conflict.agent_index!r} "
-                        f"vs frontmatter={conflict.frontmatter!r}"
-                    ),
-                    severity="advisory",
-                    recommended_skill="status-reconciler",
-                )
+        findings.extend(
+            IndexHealthFinding(
+                type="field_conflict",
+                path=path,
+                detail=(
+                    f"{conflict.field}: agent_index={conflict.agent_index!r} "
+                    f"vs frontmatter={conflict.frontmatter!r}"
+                ),
+                severity="advisory",
+                recommended_skill="status-reconciler",
             )
+            for conflict in doc.field_conflicts
+        )
         if (
             ab_enabled
             and (doc.kind or "").lower() in ("spec", "plan")

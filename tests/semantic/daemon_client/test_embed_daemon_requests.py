@@ -7,8 +7,7 @@ import json
 import socket
 import threading
 import time
-from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 import pytest
 
@@ -25,6 +24,9 @@ from tests.semantic.daemon_support import (
     _ok,
     _secret_metadata_reader,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def _message_texts(message: dict[str, object]) -> list[str]:

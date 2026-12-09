@@ -18,8 +18,16 @@ import os
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Literal, Protocol, TypedDict, TypeGuard, cast, overload, runtime_checkable
+from typing import (
+    TYPE_CHECKING,
+    Literal,
+    Protocol,
+    TypedDict,
+    TypeGuard,
+    cast,
+    overload,
+    runtime_checkable,
+)
 
 from agent_practice_docs.core.search_budget import (
     SearchDeadlineExceeded,
@@ -38,6 +46,9 @@ from agent_practice_docs.semantic.provider import (
     PRODUCTION_PINNED_REVISION,
 )
 from agent_practice_docs.semantic.settings import load_search_settings
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
@@ -509,7 +520,7 @@ def _poll_daemon_status(deadline: float) -> bool | None:
         _handle_daemon_empty_result("availability check")
         _record_daemon_unavailable("semantic daemon returned no status")
         return False
-    return _apply_daemon_status(cast(dict[str, object], result), deadline)
+    return _apply_daemon_status(cast("dict[str, object]", result), deadline)
 
 
 def _apply_daemon_status(status: dict[str, object], deadline: float) -> bool | None:
@@ -774,7 +785,7 @@ def _coerce_vector(value: object) -> list[float]:
     if not isinstance(raw, Iterable) or isinstance(raw, str | bytes):
         raise TypeError("embedding vector must be an iterable of numbers")
     vector: list[float] = []
-    for item in cast(Iterable[object], raw):
+    for item in cast("Iterable[object]", raw):
         if isinstance(item, bool) or not isinstance(item, int | float):
             raise TypeError("embedding vector items must be numeric")
         vector.append(float(item))
@@ -784,7 +795,7 @@ def _coerce_vector(value: object) -> list[float]:
 def _coerce_vectors(value: object) -> list[list[float]]:
     if not isinstance(value, Iterable) or isinstance(value, str | bytes):
         raise TypeError("embedding result must be an iterable of vectors")
-    return [_coerce_vector(row) for row in cast(Iterable[object], value)]
+    return [_coerce_vector(row) for row in cast("Iterable[object]", value)]
 
 
 def _validate_vector_dimension(vector: list[float], action: str) -> None:

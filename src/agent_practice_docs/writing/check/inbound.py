@@ -237,7 +237,7 @@ def _own_files(directory: Path) -> frozenset[str]:
     if not is_object(manifest) or manifest.get("schema") != _SESSION_SCHEMA:
         return frozenset()
     source = manifest.get("source")
-    if not _MANIFEST_KEYS <= manifest.keys() or not isinstance(source, str):
+    if not manifest.keys() >= _MANIFEST_KEYS or not isinstance(source, str):
         return frozenset()
     suffix = Path(source).suffix
     if not all((directory / name).is_file() for name in (*_SESSION_FILES, f"candidate{suffix}")):

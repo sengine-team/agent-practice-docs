@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import sqlite3
 from datetime import date
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -25,6 +25,9 @@ from agent_practice_docs.index.parse_cache import (
     write_cache,
 )
 from agent_practice_docs.index.store.backend import SqliteFtsBackend
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 # ---------------------------------------------------------------------------
 # Shared rich fixtures

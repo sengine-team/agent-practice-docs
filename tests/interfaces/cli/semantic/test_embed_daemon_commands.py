@@ -7,7 +7,7 @@ import os
 import subprocess
 import sys
 import textwrap
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -16,6 +16,9 @@ from tests.interfaces.cli.cli_support import (
     ROOT_SRC,
     runner,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_embed_daemon_status_command_reports_json(monkeypatch: pytest.MonkeyPatch) -> None:

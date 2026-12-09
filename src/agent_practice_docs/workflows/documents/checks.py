@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from agent_practice_docs.core.discover import (
     matches_any,
@@ -13,7 +13,6 @@ from agent_practice_docs.core.parse import ParsedDoc, parse_markdown
 from agent_practice_docs.core.slug import github_slug
 from agent_practice_docs.core.type_defs import is_json_object
 from agent_practice_docs.index.gitdiff import base_resolves, touched_md
-from agent_practice_docs.index.indexer import Index
 from agent_practice_docs.index.infer import infer_attrs
 from agent_practice_docs.index.lifecycle import (
     DEAD_STATUSES,
@@ -21,6 +20,11 @@ from agent_practice_docs.index.lifecycle import (
     is_legacy_unverified,
 )
 from agent_practice_docs.workflows.documents import scaffold
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from agent_practice_docs.index.indexer import Index
 
 _LATTICE = {Level.I0: 0, Level.I1: 1, Level.I2: 2, Level.C1: 3, Level.C2: 4}
 _ADVISORY = {"orphan"}
@@ -260,19 +264,19 @@ def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
         _append_agent_structure_issues(index, out)
 
     if want("dangling"):
-        for e in g.dangling():
-            out.append(
-                Issue(
-                    "dangling",
-                    e.src,
-                    f"-> {e.raw_target}",
-                    e.source_line,
-                    "error",
-                    target=e.dst,
-                    raw_target=e.raw_target,
-                    rule="links.dangling",
-                )
+        out.extend(
+            Issue(
+                "dangling",
+                e.src,
+                f"-> {e.raw_target}",
+                e.source_line,
+                "error",
+                target=e.dst,
+                raw_target=e.raw_target,
+                rule="links.dangling",
             )
+            for e in g.dangling()
+        )
 
     if want("stale"):
         for path, node in g.nodes.items():
@@ -288,35 +292,35 @@ def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
 
     if want("field_conflict"):
         for path, node in g.nodes.items():
-            for conflict in node.field_conflicts:
-                out.append(
-                    Issue(
-                        "field_conflict",
-                        path,
-                        (
-                            f"{conflict.field}: agent_index={conflict.agent_index!r} "
-                            f"vs frontmatter={conflict.frontmatter!r}"
-                        ),
-                        None,
-                        "advisory",
-                        target=conflict.field,
-                        rule="convention.field_conflict",
-                    )
+            out.extend(
+                Issue(
+                    "field_conflict",
+                    path,
+                    (
+                        f"{conflict.field}: agent_index={conflict.agent_index!r} "
+                        f"vs frontmatter={conflict.frontmatter!r}"
+                    ),
+                    None,
+                    "advisory",
+                    target=conflict.field,
+                    rule="convention.field_conflict",
                 )
+                for conflict in node.field_conflicts
+            )
 
     if want("cycle"):
-        for cyc in g.cycles([EdgeKind.supersedes, EdgeKind.feeds]):
-            out.append(
-                Issue(
-                    "cycle",
-                    cyc[0],
-                    " -> ".join(cyc),
-                    None,
-                    "error",
-                    target=" -> ".join(cyc),
-                    rule="convention.cycle",
-                )
+        out.extend(
+            Issue(
+                "cycle",
+                cyc[0],
+                " -> ".join(cyc),
+                None,
+                "error",
+                target=" -> ".join(cyc),
+                rule="convention.cycle",
             )
+            for cyc in g.cycles([EdgeKind.supersedes, EdgeKind.feeds])
+        )
 
     if want("level_violation"):
         for e in g.edges:
@@ -420,19 +424,19 @@ def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
             severity = dead_section_severity if is_dead else live_section_severity
             if severity == "ignore":
                 continue
-            for title in required:
-                if _is_missing_required_section(node, title, have):
-                    out.append(
-                        Issue(
-                            "missing_section",
-                            path,
-                            f"missing required section '{title}'",
-                            None,
-                            severity,
-                            target=title,
-                            rule="workflow.missing_section",
-                        )
-                    )
+            out.extend(
+                Issue(
+                    "missing_section",
+                    path,
+                    f"missing required section '{title}'",
+                    None,
+                    severity,
+                    target=title,
+                    rule="workflow.missing_section",
+                )
+                for title in required
+                if _is_missing_required_section(node, title, have)
+            )
 
     _append_feature_issues(index, want("feature_map"), want("feature_size"), out)
 
@@ -455,7 +459,7 @@ def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
                 )
         else:
             touched = touched_md(index.repo_root, base)
-            for path, _node in g.nodes.items():
+            for path in g.nodes:
                 if path not in touched:
                     continue
                 text = index.bodies.get(path, "")
@@ -641,10 +645,14 @@ def has_blocking(issues: list[Issue]) -> bool:
 
 
 def _has_frontmatter(parsed: ParsedDoc) -> bool:
-    if parsed.agent_index is not None:
-        if parsed.agent_index.get("status") and parsed.agent_index.get("last_verified"):
-            return True
-    if parsed.metadata is not None:
-        if parsed.metadata.get("status") and parsed.metadata.get("last_verified"):
-            return True
-    return False
+    if (
+        parsed.agent_index is not None
+        and parsed.agent_index.get("status")
+        and parsed.agent_index.get("last_verified")
+    ):
+        return True
+    return bool(
+        parsed.metadata is not None
+        and parsed.metadata.get("status")
+        and parsed.metadata.get("last_verified")
+    )

@@ -11,13 +11,16 @@ import os
 import socket
 import threading
 from dataclasses import is_dataclass, replace
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from agent_practice_docs.core.model import Node, Status
 from agent_practice_docs.index.store.hybrid import HybridBackend
 from tests.index.store.hybrid.hybrid_support import vector_row_counts
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 pytestmark = pytest.mark.usefixtures("reset_serving_fallback")
 
@@ -115,7 +118,7 @@ def test_hybrid_index_keeps_all_vectors_across_batched_daemon_requests(
         "# One\n" + chunks[0] + "\n# Two\n" + chunks[1] + "\n# Three\n" + chunks[2],
         encoding="utf-8",
     )
-    previous_state: object = getattr(embed, "_STATE")
+    previous_state: object = embed._STATE  # pyright: ignore[reportPrivateUsage]
     if not is_dataclass(previous_state) or isinstance(previous_state, type):
         raise AssertionError("embedding state must be a dataclass instance")
     previous_available = embed.EMBED_AVAILABLE
@@ -144,10 +147,10 @@ def test_hybrid_index_keeps_all_vectors_across_batched_daemon_requests(
             listener.close()
             thread.join(timeout=2.0)
 
-    restored_state: object = getattr(embed, "_STATE")
+    restored_state: object = embed._STATE  # pyright: ignore[reportPrivateUsage]
     assert restored_state is previous_state
     assert embed.EMBED_AVAILABLE is previous_available
-    assert embed.MODEL_REVISION == previous_revision
+    assert previous_revision == embed.MODEL_REVISION
     assert isinstance(index.backend, HybridBackend)
     assert len(document_frames) == len(chunks)
     assert vector_row_counts(index.backend) == (len(chunks), len(chunks))
@@ -273,7 +276,7 @@ def test_hybrid_fusion_does_not_penalize_semantic_only_docs(tmp_path: Path) -> N
 
     results = be.search("reader state", statuses=None, limit=10)
     paths = [p for p, _ in results]
-    scores = {p: s for p, s in results}
+    scores = dict(results)
 
     # bm25_doc.md should be found (BM25 hit)
     assert "bm25_doc.md" in paths
@@ -378,7 +381,7 @@ def test_hybrid_fusion_four_doc_ranking(tmp_path: Path) -> None:
     results = be.search("staleness freshness expired last_verified", statuses=None, limit=10)
     assert results, "Expected non-empty results"
 
-    scores = {p: s for p, s in results}
+    scores = dict(results)
     ordered_paths = [p for p, _ in results]
 
     # 1. All scores must be non-negative (normalization correctness)

@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import posixpath
 import re
-from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
+from typing import TYPE_CHECKING
 
 from agent_practice_docs.core.path_safety import (
     PathSafetyError,
@@ -12,6 +12,9 @@ from agent_practice_docs.core.path_safety import (
     validate_repo_relative_path,
     validate_source_path,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 _MARKDOWN_REF_RE = re.compile(
     r"(?P<bang>!)?\[[^\]\n]*\]\("
@@ -344,7 +347,7 @@ def _indented_code_spans(text: str) -> list[tuple[int, int]]:
     offset = 0
     for line in text.splitlines(keepends=True):
         marker_line = _strip_blockquote_prefix(line)
-        if marker_line.startswith("    ") or marker_line.startswith("\t"):
+        if marker_line.startswith(("    ", "\t")):
             spans.append((offset, offset + len(line)))
         offset += len(line)
     return spans

@@ -1,12 +1,15 @@
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from agent_practice_docs.core.config import Config
 from agent_practice_docs.core.model import FieldConflict, Node
 from agent_practice_docs.index.conflicts import CONFLICT_FIELDS, detect_field_conflicts
 from agent_practice_docs.index.indexer import build_index
 from tests.conftest import make_git_repo
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def c_status() -> FieldConflict:
@@ -111,7 +114,8 @@ def test_owner_and_search_terms_are_not_detected():
         {"owner": "bob", "search_terms": "x, y"},
     )
     assert out == []
-    assert "owner" not in CONFLICT_FIELDS and "search_terms" not in CONFLICT_FIELDS
+    assert "owner" not in CONFLICT_FIELDS
+    assert "search_terms" not in CONFLICT_FIELDS
 
 
 def test_audience_is_a_conflict_field():

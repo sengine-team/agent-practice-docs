@@ -4,16 +4,13 @@ import dataclasses
 import enum
 import json as _json
 import shlex
-from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 import typer
 
 from agent_practice_docs.core.config import load_config
-from agent_practice_docs.core.issues import JsonObject
 from agent_practice_docs.core.path_safety import ensure_agent_practice_docs_dir
-from agent_practice_docs.core.type_defs import JsonValue
 from agent_practice_docs.index.indexer import Index, build_index
 from agent_practice_docs.index.md_state import (
     MarkdownStateInspectionError,
@@ -25,7 +22,11 @@ from agent_practice_docs.index.md_state import (
 from agent_practice_docs.interfaces.cli.errors import fail
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
+
     from agent_practice_docs.core.config import Config
+    from agent_practice_docs.core.issues import JsonObject
+    from agent_practice_docs.core.type_defs import JsonValue
     from agent_practice_docs.index.md_state import MarkdownStateAction, MarkdownStateFinding
 
 
@@ -86,10 +87,10 @@ def jsonable(value: object) -> JsonValue:
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
         return jsonable(dataclasses.asdict(value))
     if isinstance(value, dict):
-        mapping = cast(dict[object, object], value)
+        mapping = cast("dict[object, object]", value)
         return {str(key): jsonable(item) for key, item in mapping.items()}
     if isinstance(value, tuple | list):
-        items = cast(Sequence[object], value)
+        items = cast("Sequence[object]", value)
         return [jsonable(item) for item in items]
     return str(value)
 
@@ -106,7 +107,7 @@ def issue_count_lines(summary: Mapping[str, object]) -> list[str]:
     """Return ``key=count`` lines for an issue summary's types, then its severities."""
     lines: list[str] = []
     for field in ("by_type", "by_severity"):
-        counts = cast(dict[str, object], summary[field])
+        counts = cast("dict[str, object]", summary[field])
         lines.extend(f"{key}={count}" for key, count in sorted(counts.items()))
     return lines
 

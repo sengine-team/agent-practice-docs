@@ -14,8 +14,6 @@ from scripts.benchmarks import frozen_baseline, retrieval_diagnostic_capture, re
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from pytest import MonkeyPatch
-
 
 def _query() -> retrieval_eval.EvalQuery:
     return retrieval_eval.EvalQuery(
@@ -73,7 +71,7 @@ def _write_vec_coverage_index(index: Path, *, vector_ids: list[int]) -> None:
 
 
 def _install_capture_fixtures(
-    monkeypatch: MonkeyPatch, *, public_paths: list[str], patch_coverage: bool = True
+    monkeypatch: pytest.MonkeyPatch, *, public_paths: list[str], patch_coverage: bool = True
 ) -> None:
     def load_queries(
         *, repo: Path, queries_path: Path, baseline_report: Path
@@ -138,7 +136,7 @@ def _install_capture_fixtures(
 
 
 def test_capture_records_raw_and_public_controls_with_daemon_vector(
-    monkeypatch: MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     _install_capture_fixtures(monkeypatch, public_paths=["docs/a.md", "docs/b.md"])
     calls: list[str] = []
@@ -171,7 +169,7 @@ def test_capture_records_raw_and_public_controls_with_daemon_vector(
 
 
 def test_capture_fails_when_public_baseline_replay_differs(
-    monkeypatch: MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     _install_capture_fixtures(monkeypatch, public_paths=["docs/b.md", "docs/a.md"])
 
@@ -186,7 +184,7 @@ def test_capture_fails_when_public_baseline_replay_differs(
 
 
 def test_capture_fails_closed_for_invalid_query_vector(
-    monkeypatch: MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     _install_capture_fixtures(monkeypatch, public_paths=["docs/a.md", "docs/b.md"])
 
@@ -201,7 +199,7 @@ def test_capture_fails_closed_for_invalid_query_vector(
 
 
 def test_capture_rejects_orphaned_vector_chunk_ids(
-    monkeypatch: MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     _install_capture_fixtures(
         monkeypatch, public_paths=["docs/a.md", "docs/b.md"], patch_coverage=False
@@ -221,7 +219,9 @@ def test_capture_rejects_orphaned_vector_chunk_ids(
         )
 
 
-def test_capture_accepts_real_vec0_coverage(monkeypatch: MonkeyPatch, tmp_path: Path) -> None:
+def test_capture_accepts_real_vec0_coverage(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     _install_capture_fixtures(
         monkeypatch, public_paths=["docs/a.md", "docs/b.md"], patch_coverage=False
     )
@@ -240,7 +240,7 @@ def test_capture_accepts_real_vec0_coverage(monkeypatch: MonkeyPatch, tmp_path: 
 
 
 def test_cli_refuses_to_replace_baseline_report_before_any_daemon_contact(
-    monkeypatch: MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     baseline = tmp_path / "baseline.json"
     baseline.write_text('{"immutable": true}\n', encoding="utf-8")
@@ -281,7 +281,7 @@ def test_cli_refuses_to_replace_baseline_report_before_any_daemon_contact(
 
 
 def test_publish_receipts_removes_partial_diagnostic_if_vector_publish_fails(
-    monkeypatch: MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     diagnostic = tmp_path / "diagnostic.json"
     vectors = tmp_path / "vectors.json"

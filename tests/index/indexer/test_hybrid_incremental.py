@@ -5,11 +5,14 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from agent_practice_docs.core.config import Config
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def _git(root: Path, *a: str) -> None:

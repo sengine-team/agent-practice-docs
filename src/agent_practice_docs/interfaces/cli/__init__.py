@@ -84,7 +84,7 @@ app = typer.Typer(
 
 
 @app.command()
-def mcp(repo: Path = typer.Option(Path("."), help="Repository root or Git descendant.")) -> None:
+def mcp(repo: Path = typer.Option(Path(), help="Repository root or Git descendant.")) -> None:
     """Serve Agent Practice Docs over the MCP stdio transport."""
     from agent_practice_docs.interfaces.mcp import build_server
 

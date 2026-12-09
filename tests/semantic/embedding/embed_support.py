@@ -4,8 +4,10 @@ from __future__ import annotations
 
 # pyright: reportPrivateUsage=false
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-import pytest
+if TYPE_CHECKING:
+    import pytest
 
 __all__ = [
     "ROOT_SRC",

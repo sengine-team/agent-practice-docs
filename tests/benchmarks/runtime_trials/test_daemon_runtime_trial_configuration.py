@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import math
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from agent_practice_docs.semantic import daemon_files
 from scripts.benchmarks import daemon_runtime_trial
 from tests.benchmarks.runtime_trials.daemon_runtime_trial_support import make_configuration
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_candidate_configuration_partitions_identity_socket_and_entrypoint(

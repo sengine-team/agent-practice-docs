@@ -43,7 +43,7 @@ def resolve_repo(
     4. first git ancestor of cwd
     """
 
-    working_dir = cwd or Path(".")
+    working_dir = cwd or Path()
 
     candidates: list[Path] = []
     if explicit is not None:

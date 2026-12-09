@@ -109,7 +109,7 @@ def test_socket_dir_repairs_overly_permissive_directory(
 ) -> None:
     runtime_dir = tmp_path / "runtime"
     runtime_dir.mkdir(mode=0o777)
-    os.chmod(runtime_dir, 0o777)
+    runtime_dir.chmod(0o777)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(runtime_dir))
 
     daemon_files.socket_path()
@@ -269,7 +269,7 @@ def test_remove_stale_socket_recovers_from_oversized_metadata(tmp_path: Path) ->
     metadata_path = daemon_files.metadata_file_path(path)
     _bound_stale_socket(path)
     metadata_path.write_text("x" * (daemon_files.MAX_METADATA_BYTES + 1), encoding="utf-8")
-    os.chmod(metadata_path, 0o600)
+    metadata_path.chmod(0o600)
 
     daemon_files.remove_stale_socket_or_raise(path)
 
@@ -282,7 +282,7 @@ def test_remove_stale_socket_recovers_from_invalid_json_metadata(tmp_path: Path)
     metadata_path = daemon_files.metadata_file_path(path)
     _bound_stale_socket(path)
     metadata_path.write_text("{", encoding="utf-8")
-    os.chmod(metadata_path, 0o600)
+    metadata_path.chmod(0o600)
 
     daemon_files.remove_stale_socket_or_raise(path)
 
@@ -320,7 +320,7 @@ def test_missing_nonce_metadata_does_not_validate_live_pid(tmp_path: Path) -> No
         ),
         encoding="utf-8",
     )
-    os.chmod(metadata_path, 0o600)
+    metadata_path.chmod(0o600)
 
     daemon_files.remove_stale_socket_or_raise(path)
 
@@ -335,7 +335,7 @@ def test_non_private_metadata_is_recoverable_corrupt(tmp_path: Path) -> None:
     assert command is not None
     _bound_stale_socket(path)
     daemon_files.write_metadata(path, nonce="secret", pid=os.getpid(), command=command)
-    os.chmod(metadata_path, 0o644)
+    metadata_path.chmod(0o644)
 
     daemon_files.remove_stale_socket_or_raise(path)
 
@@ -398,7 +398,7 @@ def test_read_metadata_rejects_symlink_without_following_target(tmp_path: Path) 
 def test_stale_cleanup_unlinks_metadata_symlink_without_touching_target(
     tmp_path: Path,
 ) -> None:
-    os.chmod(tmp_path, 0o700)
+    tmp_path.chmod(0o700)
     path = tmp_path / "embed.sock"
     metadata_path = daemon_files.metadata_file_path(path)
     target = tmp_path / "target.json"
@@ -497,7 +497,7 @@ def test_metadata_without_a_version_still_reads(tmp_path: Path) -> None:
         ),
         encoding="utf-8",
     )
-    os.chmod(metadata_path, 0o600)
+    metadata_path.chmod(0o600)
 
     metadata = daemon_files.read_metadata(path)
 

@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
 
 @pytest.fixture(autouse=True)
-def reset_serving_fallback() -> Generator[None, None, None]:
+def reset_serving_fallback() -> Generator[None]:
     """Clear the recorded semantic serving fallback before and after each test."""
     embed.record_serving_fallback(None)
     yield

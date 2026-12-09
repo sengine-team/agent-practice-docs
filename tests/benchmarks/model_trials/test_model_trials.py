@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import hashlib
 import sqlite3
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -11,6 +10,7 @@ from scripts.benchmarks import frozen_baseline, model_trials, retrieval_eval, tr
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
+    from pathlib import Path
 
 
 class _Transport:
@@ -59,7 +59,7 @@ def _write_index(path: Path) -> None:
             "INSERT INTO docs(path, status, title, terms, body) VALUES (?, ?, ?, ?, ?)",
             ("docs/guide.md", "active", "Guide", "embedding retrieval", body),
         )
-        digest = hashlib.sha256("Embedding retrieval guide.".encode("utf-8")).hexdigest()[:16]
+        digest = hashlib.sha256(b"Embedding retrieval guide.").hexdigest()[:16]
         connection.execute(
             "INSERT INTO chunk_meta(chunk_id, doc_path, heading, body_hash) VALUES (?, ?, ?, ?)",
             (1, "docs/guide.md", "Guide", digest),

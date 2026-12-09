@@ -1,11 +1,11 @@
 from __future__ import annotations
 
+import contextlib
 import json
 import threading
 from dataclasses import dataclass, field
 from datetime import datetime
-from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 from agent_practice_docs.core.config import load_config
 from agent_practice_docs.core.issues import (
@@ -40,6 +40,9 @@ from agent_practice_docs.retrieval.search import (
     search_docs_with_report,
 )
 from agent_practice_docs.workflows.documents.checks import list_issues
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @dataclass(frozen=True)
@@ -224,10 +227,8 @@ class Tools:
             if edge_kinds is not None:
                 coerced: list[EdgeKind] = []
                 for k in edge_kinds:
-                    try:
+                    with contextlib.suppress(ValueError):
                         coerced.append(EdgeKind(k))
-                    except ValueError:
-                        pass
                 ek = coerced or None
             edges = self.index.graph.neighbors(
                 path, edge_kinds=ek, direction=direction, depth=depth
@@ -353,7 +354,7 @@ class Tools:
         self._ensure_fresh()
         with self._lock:
             if format == "json":
-                return cast(McpObject, json.loads(to_json(self.index.graph)))
+                return cast("McpObject", json.loads(to_json(self.index.graph)))
             if format == "dot":
                 return {"format": "dot", "text": to_dot(self.index.graph)}
             if format == "mermaid":
@@ -392,7 +393,7 @@ class Tools:
         with self._lock:
             issues = list_issues(self.index, types=types)
             issue_data: list[McpObject] = [
-                cast(McpObject, issue_to_json(issue)) for issue in issues
+                cast("McpObject", issue_to_json(issue)) for issue in issues
             ]
             report_summary = summarize_issues(issues)
             baseline_payload: McpObject | None = None

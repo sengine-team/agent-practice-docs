@@ -3,14 +3,15 @@ from __future__ import annotations
 import sqlite3
 import threading
 from dataclasses import dataclass
-from pathlib import Path
 from typing import TYPE_CHECKING, Literal, Protocol, override
 
-from agent_practice_docs.core.model import Node
 from agent_practice_docs.core.sqlite_budget import connect as budgeted_sqlite_connect
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
+    from pathlib import Path
+
+    from agent_practice_docs.core.model import Node
 
 SQLITE_BUSY_TIMEOUT_MS = 30_000
 

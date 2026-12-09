@@ -6,7 +6,6 @@ import uuid
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 import pytest
 
@@ -25,9 +24,6 @@ from agent_practice_docs.memory.state import (
     prepare_memory_state,
     profile_write_lock,
 )
-
-if TYPE_CHECKING:
-    from pytest import MonkeyPatch
 
 
 class _FakeEmbedding:
@@ -131,7 +127,7 @@ def test_private_state_accepts_a_normal_home_descendant_without_ancestor_monkeyp
 
 
 def test_readonly_state_uri_escapes_special_path_characters(
-    tmp_path: Path, monkeypatch: MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from agent_practice_docs.memory import state as memory_state
 
@@ -154,7 +150,7 @@ def test_readonly_state_uri_escapes_special_path_characters(
 
 
 @pytest.fixture
-def index(tmp_path: Path, monkeypatch: MonkeyPatch) -> MemoryIndex:
+def index(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> MemoryIndex:
     from agent_practice_docs.memory import config as memory_config
     from agent_practice_docs.memory import state as memory_state
 
@@ -203,7 +199,7 @@ def test_show_hides_known_cross_namespace_entry(index: MemoryIndex) -> None:
 
 
 def test_absent_index_still_rejects_default_repo_without_identity(
-    tmp_path: Path, monkeypatch: MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from agent_practice_docs.memory import config as memory_config
     from agent_practice_docs.memory import state as memory_state
@@ -220,7 +216,7 @@ def test_absent_index_still_rejects_default_repo_without_identity(
 
 
 def test_absent_index_returns_a_degraded_empty_search(
-    tmp_path: Path, monkeypatch: MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from agent_practice_docs.memory import config as memory_config
     from agent_practice_docs.memory import state as memory_state
@@ -259,7 +255,7 @@ def test_schema_incomplete_index_returns_a_degraded_empty_search(index: MemoryIn
 
 
 def test_partial_scan_does_not_delete_prior_entries(
-    index: MemoryIndex, monkeypatch: MonkeyPatch
+    index: MemoryIndex, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from agent_practice_docs.memory.search import store as memory_store
 
@@ -531,7 +527,7 @@ def test_rebound_source_id_does_not_expose_old_namespace_entries(index: MemoryIn
 
 
 def test_rebound_source_keeps_prior_binding_until_a_complete_replacement_scan(
-    index: MemoryIndex, monkeypatch: MonkeyPatch
+    index: MemoryIndex, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from agent_practice_docs.memory.search import store as memory_store
 
@@ -625,7 +621,7 @@ def test_rebound_source_keeps_prior_binding_until_a_complete_replacement_scan(
 
 
 def test_busy_writer_returns_before_scanning_sources(
-    index: MemoryIndex, monkeypatch: MonkeyPatch
+    index: MemoryIndex, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from agent_practice_docs.memory.search import store as memory_store
 
@@ -639,9 +635,8 @@ def test_busy_writer_returns_before_scanning_sources(
 
     monkeypatch.setattr(memory_store, "profile_write_lock", immediate_lock)
     monkeypatch.setattr(memory_store, "scan_memory_sources", unexpected_scan)
-    with profile_write_lock(index.paths):
-        with pytest.raises(MemoryStateBusyError):
-            index.reindex(_FakeEmbedding())
+    with profile_write_lock(index.paths), pytest.raises(MemoryStateBusyError):
+        index.reindex(_FakeEmbedding())
 
 
 def test_reader_snapshot_remains_committed_while_reindex_publishes_new_content(

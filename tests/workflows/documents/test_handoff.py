@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from pathlib import Path
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
 import pytest
 from typer.testing import CliRunner
@@ -20,6 +20,9 @@ from agent_practice_docs.workflows.documents.handoff import (
     select_active,
 )
 
+if TYPE_CHECKING:
+    from pathlib import Path
+
 runner = CliRunner()
 
 
@@ -29,14 +32,16 @@ runner = CliRunner()
 
 
 def test_handoff_filename_is_utc_sortable():
-    now = datetime(2026, 6, 29, 14, 30, 5, tzinfo=timezone.utc)
+    now = datetime(2026, 6, 29, 14, 30, 5, tzinfo=UTC)
     assert handoff_filename("Cleanup Next Wave!", now) == "2026-06-29-143005-cleanup-next-wave.md"
 
 
 def test_read_frontmatter_strips_quotes():
     text = '---\nkind: handoff\nstatus: "active"\nsupersedes: ""\n---\n\n# H\n'
     fm = read_frontmatter(text)
-    assert fm["kind"] == "handoff" and fm["status"] == "active" and fm["supersedes"] == ""
+    assert fm["kind"] == "handoff"
+    assert fm["status"] == "active"
+    assert fm["supersedes"] == ""
 
 
 def test_read_frontmatter_loud_on_malformed():
@@ -73,12 +78,15 @@ def test_select_active_picks_newest_by_filename(tmp_path: Path):
 def test_select_active_reports_malformed(tmp_path: Path):
     (tmp_path / "2026-06-29-120000-bad.md").write_text("no frontmatter\n")
     res = select_active(tmp_path)
-    assert res.selected is None and res.malformed[0].name == "2026-06-29-120000-bad.md"
+    assert res.selected is None
+    assert res.malformed[0].name == "2026-06-29-120000-bad.md"
 
 
 def test_select_active_empty_dir(tmp_path: Path):
     res = select_active(tmp_path)
-    assert res.selected is None and res.others == [] and res.malformed == []
+    assert res.selected is None
+    assert res.others == []
+    assert res.malformed == []
 
 
 def test_select_active_filters_by_scope(tmp_path: Path) -> None:
@@ -235,15 +243,18 @@ def test_retire_rewrites_to_archive_kind(tmp_path: Path):
         src,
         "2026-06-29-110000-b.md",
         arch,
-        datetime(2026, 6, 29, 11, 0, 0, tzinfo=timezone.utc),
+        datetime(2026, 6, 29, 11, 0, 0, tzinfo=UTC),
     )
-    assert out.parent == arch and not src.exists()
+    assert out.parent == arch
+    assert not src.exists()
     fm = read_frontmatter(out.read_text())
-    assert fm["kind"] == "archive" and fm["status"] == "retired"
-    assert (
-        fm["owner"] == "DOCS" and fm["level"] == "I2" and fm["created"] == "2026-06-28"
-    )  # preserved
-    assert "superseded by" in out.read_text() and "2026-06-29-110000-b.md" in out.read_text()
+    assert fm["kind"] == "archive"
+    assert fm["status"] == "retired"
+    assert fm["owner"] == "DOCS"
+    assert fm["level"] == "I2"
+    assert fm["created"] == "2026-06-28"
+    assert "superseded by" in out.read_text()
+    assert "2026-06-29-110000-b.md" in out.read_text()
 
 
 def test_retire_keeps_h1_first_and_bounds_banner_spacing(tmp_path: Path):
@@ -263,7 +274,7 @@ def test_retire_keeps_h1_first_and_bounds_banner_spacing(tmp_path: Path):
         src,
         "2026-06-29-110000-b.md",
         arch,
-        datetime(2026, 6, 29, 11, 0, 0, tzinfo=timezone.utc),
+        datetime(2026, 6, 29, 11, 0, 0, tzinfo=UTC),
     )
 
     assert out.read_text() == (
@@ -338,7 +349,7 @@ def test_retire_preserves_fields_outside_the_fixed_allowlist(tmp_path: Path):
         src,
         "2026-06-29-110000-b.md",
         arch,
-        datetime(2026, 6, 29, 11, 0, 0, tzinfo=timezone.utc),
+        datetime(2026, 6, 29, 11, 0, 0, tzinfo=UTC),
     )
     fm = read_frontmatter(out.read_text())
     assert fm["scope"] == "main-docs"
@@ -354,10 +365,7 @@ def test_retire_idempotent_if_already_archived(tmp_path: Path):
     already = arch / "2026-06-29-100000-a.md"
     already.write_text("x")
     missing = tmp_path / "2026-06-29-100000-a.md"  # not in live dir
-    assert (
-        retire_handoff(missing, "succ.md", arch, datetime(2026, 6, 29, tzinfo=timezone.utc))
-        == already
-    )
+    assert retire_handoff(missing, "succ.md", arch, datetime(2026, 6, 29, tzinfo=UTC)) == already
 
 
 def test_retire_malformed_predecessor_raises(tmp_path: Path):
@@ -365,8 +373,8 @@ def test_retire_malformed_predecessor_raises(tmp_path: Path):
     src = tmp_path / "2026-06-29-100000-bad.md"
     src.write_text("no frontmatter here\n")
     arch = tmp_path / "_archive"
-    with pytest.raises(HandoffError, match="2026-06-29-100000-bad.md"):
-        retire_handoff(src, "successor.md", arch, datetime(2026, 6, 29, tzinfo=timezone.utc))
+    with pytest.raises(HandoffError, match=r"2026-06-29-100000-bad\.md"):
+        retire_handoff(src, "successor.md", arch, datetime(2026, 6, 29, tzinfo=UTC))
 
 
 def test_prune_keeps_newest_n(tmp_path: Path):
@@ -403,7 +411,8 @@ def test_cli_handoff_active_json(tmp_path: Path):
         '---\nkind: handoff\nstatus: "active"\n---\n# H\n'
     )
     r = runner.invoke(app, ["handoff", "active", "--dir", str(tmp_path), "--json"])
-    assert r.exit_code == 0 and "2026-06-29-100000-a.md" in r.stdout
+    assert r.exit_code == 0
+    assert "2026-06-29-100000-a.md" in r.stdout
 
 
 def test_cli_handoff_active_filters_scope_json(tmp_path: Path) -> None:
@@ -442,7 +451,8 @@ def test_cli_handoff_scan_nonzero_on_secret(tmp_path: Path):
     f = tmp_path / "h.md"
     f.write_text("Authorization: Bearer sk-ant-api03-XXXXXXXX\n")
     r = runner.invoke(app, ["handoff", "scan", str(f)])
-    assert r.exit_code == 1 and "bearer-token" in r.stdout
+    assert r.exit_code == 1
+    assert "bearer-token" in r.stdout
 
 
 def test_cli_active_exit2_when_multiple_active(tmp_path: Path):

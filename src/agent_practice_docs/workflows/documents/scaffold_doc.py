@@ -8,9 +8,9 @@ calls — so every code-path under test is deterministic.
 
 from __future__ import annotations
 
+import re
 from importlib.resources import files as package_files
 from pathlib import Path
-import re
 from shlex import quote
 
 from agent_practice_docs.core.model import Status
@@ -140,7 +140,7 @@ def render(
     today: str,
     status: str | None,
     *,
-    repo: Path = Path("."),
+    repo: Path = Path(),
 ) -> tuple[Path, str]:
     """Render a P1 template into a dated governed doc.
 
@@ -179,12 +179,13 @@ def render(
     if kind not in KIND_DIRS:
         raise UnknownKindError(kind)
 
-    if kind in _UNDATED_KINDS:
-        if not _SAFE_SLUG_RE.fullmatch(slug) or slug.lower() in _RESERVED_UNDATED_SLUGS:
-            raise InvalidSlugError(
-                f"invalid slug {slug!r} for kind {kind!r}; use lowercase letters, digits, "
-                "and hyphens only (not 'readme' or 'template')"
-            )
+    if kind in _UNDATED_KINDS and (
+        not _SAFE_SLUG_RE.fullmatch(slug) or slug.lower() in _RESERVED_UNDATED_SLUGS
+    ):
+        raise InvalidSlugError(
+            f"invalid slug {slug!r} for kind {kind!r}; use lowercase letters, digits, "
+            "and hyphens only (not 'readme' or 'template')"
+        )
 
     resolved_status = _resolve_status(status, kind=kind)
     folder = KIND_DIRS[kind]

@@ -7,11 +7,14 @@ import os
 import subprocess
 import sys
 import textwrap
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from tests.semantic.embedding.embed_support import ROOT_SRC, _forbid_inproc_load
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 pytestmark = pytest.mark.usefixtures("legacy_embed_tests_use_inproc")
 

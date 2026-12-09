@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import subprocess
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -15,7 +14,7 @@ from tests.interfaces.mcp.server_support import (
 )
 
 if TYPE_CHECKING:
-    pass
+    from pathlib import Path
 
 
 def test_find_and_get_doc(tmp_path: Path) -> None:
@@ -28,21 +27,15 @@ def test_find_and_get_doc(tmp_path: Path) -> None:
 
 def test_get_doc_rejects_escape(tmp_path: Path) -> None:
     tools = build_tools(_repo(tmp_path))
-    try:
+    with pytest.raises(ValueError):
         tools.get_doc("../../etc/passwd", include_body=True)
-        assert False, "expected ValueError"
-    except ValueError:
-        pass
 
 
 def test_get_doc_rejects_escape_without_include_body(tmp_path: Path) -> None:
     """Safety check must fire even when include_body=False (cleanup C2)."""
     tools = build_tools(_repo(tmp_path))
-    try:
+    with pytest.raises(ValueError):
         tools.get_doc("../../etc/passwd", include_body=False)
-        assert False, "expected ValueError even with include_body=False"
-    except ValueError:
-        pass
 
 
 def test_get_doc_excludes_body_for_safe_non_indexed_file(tmp_path: Path) -> None:
@@ -106,7 +99,8 @@ def test_get_doc_section_returns_only_that_section(tmp_path: Path) -> None:
     # Case-insensitive slug match: "OPEN questions" -> open-questions.
     result = tools.get_doc("docs/doc.md", body_mode="section", heading="OPEN questions")
     body = json_string(result["body"])
-    assert "Q1 content" in body and "Q2 content" in body
+    assert "Q1 content" in body
+    assert "Q2 content" in body
     assert "do things" not in body  # next section excluded
     assert "**Kind:**" not in body  # earlier section excluded
     assert result["heading"] == "open-questions"
@@ -177,9 +171,11 @@ def test_get_doc_max_chars_truncates_and_reports(tmp_path: Path) -> None:
     assert result["returned_chars"] == 10
     assert len(json_string(result["body"])) == 10
     total = result["total_chars"]
-    assert isinstance(total, int) and total > 10
+    assert isinstance(total, int)
+    assert total > 10
     # The slice line span is still reported so a narrower range can follow.
-    assert result["start_line"] == 8 and result["end_line"] == 13
+    assert result["start_line"] == 8
+    assert result["end_line"] == 13
 
 
 def test_get_doc_negative_max_chars_raises(tmp_path: Path) -> None:
@@ -203,7 +199,8 @@ def test_get_doc_body_modes_read_in_memory_body_not_disk(tmp_path: Path) -> None
     tools.index.bodies[rel] = "# A\n\nINJECTED two\nINJECTED three\nINJECTED four\n"
     result = tools.get_doc(rel, body_mode="range", start_line=3, end_line=4)
     body = json_string(result["body"])
-    assert "INJECTED two" in body and "INJECTED three" in body
+    assert "INJECTED two" in body
+    assert "INJECTED three" in body
     assert "line two" not in body  # proves no stray disk read
 
 

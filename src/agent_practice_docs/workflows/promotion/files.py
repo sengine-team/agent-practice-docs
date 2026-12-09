@@ -327,7 +327,7 @@ def write_stage(path: Path, output: str) -> None:
         if path.exists() or path.is_symlink():
             path.unlink()
         raise
-    os.chmod(path, 0o600)
+    path.chmod(0o600)
     fsync_directory(path.parent)
 
 
@@ -339,8 +339,8 @@ def atomic_json(path: Path, value: object) -> None:
             json.dump(value, handle, sort_keys=True)
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(temporary, path)
-        os.chmod(path, 0o600)
+        temporary.replace(path)
+        path.chmod(0o600)
         fsync_directory(path.parent)
     finally:
         if temporary.exists():
