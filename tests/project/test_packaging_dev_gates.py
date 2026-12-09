@@ -35,6 +35,7 @@ def test_sdist_excludes_dev_and_build_artifacts(tmp_path: Path) -> None:
         "runbook": "docs/runbooks/TEMPLATE.md",
         "decision": "docs/decisions/TEMPLATE.md",
         "issue": "docs/issues/TEMPLATE.md",
+        "feature": "docs/features/TEMPLATE.md",
     }
     with tarfile.open(archives[0]) as archive:
         names = archive.getnames()

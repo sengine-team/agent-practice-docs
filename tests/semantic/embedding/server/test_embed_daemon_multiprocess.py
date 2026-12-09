@@ -153,7 +153,8 @@ def _load_count(count_file: Path) -> int:
 def test_single_shared_model_across_real_processes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    socket_dir = tmp_path / "run"
+    # AF_UNIX paths are limited to ~108 bytes; pytest's tmp_path is too deep for the socket name.
+    socket_dir = Path(tempfile.mkdtemp(prefix="apd-"))
     stub_dir = tmp_path / "stub"
     count_file = tmp_path / "loads.count"
     daemon_log = tmp_path / "daemon.log"
@@ -258,6 +259,7 @@ def test_single_shared_model_across_real_processes(
         with contextlib.suppress(subprocess.TimeoutExpired):
             proc.wait(timeout=5)
         log_handle.close()
+        shutil.rmtree(socket_dir, ignore_errors=True)
 
 
 # Client body for the two-installs proof: report the socket this install computes, then embed.

@@ -223,6 +223,7 @@ EXPECTED_MCP_READ_TOOLS: list[tuple[str, str, dict[str, Any]]] = [
                 "Kind": {
                     "enum": [
                         "architecture",
+                        "feature",
                         "spec",
                         "plan",
                         "process",

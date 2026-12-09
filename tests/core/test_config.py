@@ -44,11 +44,13 @@ def test_workflow_config_parsed(tmp_path: Path):
     assert cfg.checks.required_section_exclude == [
         "docs/_archive/**",
         "docs/feature-requests/**",
+        "docs/features/README.md",
     ]
     assert cfg.checks.required_section_dead_status_severity == "advisory"
     assert cfg.checks.orphan_exclude == [
         "README.md",
         "docs/context/**",
+        "docs/features/README.md",
         "docs/runbooks/**",
         "docs/process/**",
     ]
@@ -74,6 +76,7 @@ def test_defaults_when_absent(tmp_path: Path):
     assert cfg.checks.required_section_exclude == [
         "docs/_archive/**",
         "docs/feature-requests/**",
+        "docs/features/README.md",
     ]
     assert cfg.checks.required_section_dead_status_severity == "advisory"
     assert "retired" in cfg.deprioritize
