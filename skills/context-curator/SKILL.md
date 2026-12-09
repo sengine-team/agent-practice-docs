@@ -56,6 +56,9 @@ For each session change that represents durable truth:
   entry must have a date and rationale.
 - **Memory-index nodes:** set `status` on any agent-practice-docs node that the session's
   work made stale, superseded, or implemented.
+- **Keep `docs/architecture/` slim and separate from `docs/features/`:**
+  - `docs/architecture/` (and `docs/architecture.md`) holds durable system overviews (C4, package layers, data flow) and short subsystem/invariant notes — never function-by-function code walkthroughs or dated test receipts (rely on `investigate` for live code walkthroughs).
+  - External human- and LLM-driven capabilities belong in `docs/features/` (`README.md` index plus 30–60 line `docs/features/<slug>.md` files with H2s `Sub-features`, `How to get to it`, `Driving it`, and `Gotchas`). Do not copy feature walkthroughs into `docs/architecture/`.
 
 Only update what actually changed. Do not touch files this session did not affect.
 

@@ -70,16 +70,21 @@ For fully implemented specs:
 
 1. Read the target spec, associated plan if referenced, relevant code/tests, and
    the architecture doc that will become current truth.
-2. Promote built behavior into `docs/architecture/<topic>.md` or an existing
-   architecture doc. Describe present-tense behavior only.
-3. Add an evidence block near the promoted content:
+2. Promote built architectural boundaries, data flow, and invariants into
+   `docs/architecture/<topic>.md` or an existing architecture doc (present-tense
+   boundaries and invariants only — do not paste function-by-function code
+   walkthroughs or dated test logs into `docs/architecture/`). Put external
+   human- or LLM-driven operator behavior in `docs/features/<slug>.md` instead
+   and link to it from `docs/features/README.md`.
+3. Add a compact evidence block near the promoted content (keep it durable —
+   link to tests/features rather than pasting dated test-run receipts):
 
    ```markdown
    ## Evidence
-   - Code: <path(s) to implementation>
-   - Tests: <path(s) to test file(s), with test names>
-   - Artifacts: <build artifacts, if any>
-   - Verified: <date + tool used to verify>
+   - Code: <path(s) to owning module/boundary>
+   - Tests: <path(s) to test file(s)>
+   - Features: <link(s) to docs/features/<slug>.md, if external behavior>
+   - Verified: <date + verification command>
    ```
 
 4. Extract residual intent into `docs/context/intent-map.md` as deferred or

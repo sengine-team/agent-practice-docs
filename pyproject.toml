@@ -37,6 +37,7 @@ packages = ["src/agent_practice_docs"]
 "docs/runbooks/TEMPLATE.md" = "agent_practice_docs/templates/runbook.md"
 "docs/decisions/TEMPLATE.md" = "agent_practice_docs/templates/decision.md"
 "docs/issues/TEMPLATE.md" = "agent_practice_docs/templates/issue.md"
+"docs/features/TEMPLATE.md" = "agent_practice_docs/templates/feature.md"
 
 [tool.hatch.build.targets.sdist]
 include = [
@@ -69,6 +70,7 @@ exclude = [
 "docs/runbooks/TEMPLATE.md" = "docs/runbooks/TEMPLATE.md"
 "docs/decisions/TEMPLATE.md" = "docs/decisions/TEMPLATE.md"
 "docs/issues/TEMPLATE.md" = "docs/issues/TEMPLATE.md"
+"docs/features/TEMPLATE.md" = "docs/features/TEMPLATE.md"
 
 [dependency-groups]
 test = [

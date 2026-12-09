@@ -59,6 +59,7 @@ _DEFAULT_INFER: InferMap = {
     "specs/**": {"kind": "spec", "status": "active"},
     "plans/**": {"kind": "plan", "status": "active"},
     "architecture/**": {"kind": "architecture", "status": "built"},
+    "docs/features/**": {"kind": "feature", "status": "active"},
     "process/**": {"kind": "process", "status": "active"},
     "research/**": {"kind": "research", "status": "active"},
     "runbooks/**": {"kind": "runbook", "status": "active"},
@@ -83,7 +84,11 @@ class AbandonmentConfig(BaseModel):
 
 class CheckConfig(BaseModel):
     required_section_exclude: list[str] = Field(
-        default_factory=lambda: ["docs/_archive/**", "docs/feature-requests/**"]
+        default_factory=lambda: [
+            "docs/_archive/**",
+            "docs/feature-requests/**",
+            "docs/features/README.md",
+        ]
     )
     required_section_dead_status_severity: CheckSeverity = "advisory"
     required_section_live_status_severity: CheckSeverity = "error"
@@ -91,6 +96,7 @@ class CheckConfig(BaseModel):
         default_factory=lambda: [
             "README.md",
             "docs/context/**",
+            "docs/features/README.md",
             "docs/runbooks/**",
             "docs/process/**",
         ]

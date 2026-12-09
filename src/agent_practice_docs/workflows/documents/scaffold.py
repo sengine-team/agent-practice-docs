@@ -139,6 +139,11 @@ its status.
 - Never promote raw agent memory to instruction without evidence.
 - Every write must pass `agent-practice-docs check --strict` and reindex before it is
   retrievable truth.
+- Keep `docs/architecture/` slim (system overview, boundaries, data flow, and
+  invariants — never function-by-function code walkthroughs or dated test logs).
+- Put external human- and LLM-driven capabilities in `docs/features/`
+  (`README.md` index plus one 30–60 line `docs/features/<slug>.md` per feature
+  with H2s `Sub-features`, `How to get to it`, `Driving it`, and `Gotchas`).
 """
 
 AGENT_PRACTICE_DOCS_TOML = f"""\
@@ -162,6 +167,7 @@ reference_exclude = {DEFAULT_REFERENCE_EXCLUDE}
 "specs/**" = {{ kind = "spec", status = "active" }}
 "plans/**" = {{ kind = "plan", status = "active" }}
 "architecture/**" = {{ kind = "architecture", status = "built" }}
+"docs/features/**" = {{ kind = "feature", status = "active" }}
 "process/**" = {{ kind = "process", status = "active" }}
 "research/**" = {{ kind = "research", status = "active" }}
 "runbooks/**" = {{ kind = "runbook", status = "active" }}

@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 
 class Kind(str, Enum):
     architecture = "architecture"
+    feature = "feature"
     spec = "spec"
     plan = "plan"
     process = "process"

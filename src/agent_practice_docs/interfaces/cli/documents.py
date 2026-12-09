@@ -200,6 +200,7 @@ def new_doc(
 
     from agent_practice_docs.workflows.documents.scaffold_doc import (
         KIND_DIRS,
+        InvalidSlugError,
         InvalidStatusError,
         TemplateNotFoundError,
         UnknownKindError,
@@ -214,7 +215,7 @@ def new_doc(
     except UnknownKindError:
         valid_str = "{" + ", ".join(sorted(KIND_DIRS)) + "}"
         fail(f"unknown kind {kind!r}; valid kinds for 'agent-practice-docs new': {valid_str}")
-    except (InvalidStatusError, TemplateNotFoundError) as exc:
+    except (InvalidSlugError, InvalidStatusError, TemplateNotFoundError) as exc:
         fail(str(exc))
 
     out_path = repo_root / rel_path

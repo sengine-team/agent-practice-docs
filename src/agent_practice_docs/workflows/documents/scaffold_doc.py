@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from importlib.resources import files as package_files
 from pathlib import Path
+import re
 from shlex import quote
 
 from agent_practice_docs.core.model import Status
@@ -25,6 +26,7 @@ KIND_DIRS: dict[str, str] = {
     "runbook": "docs/runbooks",
     "decision": "docs/decisions",
     "issue": "docs/issues",
+    "feature": "docs/features",
 }
 
 #: Maps P1 kind → Status value inserted when --status is not given.
@@ -35,7 +37,12 @@ KIND_STATUS_DEFAULT: dict[str, str] = {
     "runbook": "active",
     "decision": "active",
     "issue": "active",
+    "feature": "active",
 }
+
+_UNDATED_KINDS: frozenset[str] = frozenset({"feature"})
+_RESERVED_UNDATED_SLUGS: frozenset[str] = frozenset({"readme", "template"})
+_SAFE_SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 
 
 # ─── Exceptions ───────────────────────────────────────────────────────────────
@@ -51,6 +58,10 @@ class TemplateNotFoundError(FileNotFoundError):
 
 class InvalidStatusError(ValueError):
     """Raised when a scaffold status is outside the canonical lifecycle enum."""
+
+
+class InvalidSlugError(ValueError):
+    """Raised when a scaffold slug is unsafe or reserved."""
 
 
 # ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -168,6 +179,13 @@ def render(
     if kind not in KIND_DIRS:
         raise UnknownKindError(kind)
 
+    if kind in _UNDATED_KINDS:
+        if not _SAFE_SLUG_RE.fullmatch(slug) or slug.lower() in _RESERVED_UNDATED_SLUGS:
+            raise InvalidSlugError(
+                f"invalid slug {slug!r} for kind {kind!r}; use lowercase letters, digits, "
+                "and hyphens only (not 'readme' or 'template')"
+            )
+
     resolved_status = _resolve_status(status, kind=kind)
     folder = KIND_DIRS[kind]
     template_path = repo / folder / "TEMPLATE.md"
@@ -194,5 +212,6 @@ def render(
         .replace("{{TITLE}}", title)
     )
 
-    output_path = Path(folder) / f"{today}-{slug}.md"
+    filename = f"{slug}.md" if kind in _UNDATED_KINDS else f"{today}-{slug}.md"
+    output_path = Path(folder) / filename
     return output_path, rendered

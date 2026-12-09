@@ -29,6 +29,7 @@ git history and must not decide whether a document remains authoritative.
   the doc stays authoritative. `agent-practice-docs cleanup` rewrites inbound references as
   part of the move.
 - Move cleanup-only findings into a manifest for a migration owner.
+- Note (do not delete) bloated `docs/architecture/` code walkthroughs or misplaced feature docs; route semantic trimming to `doc-retirer` or `migrate-features`.
 
 ## Do not route here
 
