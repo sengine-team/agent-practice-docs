@@ -108,7 +108,7 @@ class CheckConfig(BaseModel):
 class WorkflowConfig(BaseModel):
     enabled: bool = False
     enforce_frontmatter_on_touched: bool = False
-    frontmatter_base: str = "main"
+    frontmatter_base: str = "master"
     required_sections: dict[str, list[str]] = Field(default_factory=dict)
     legacy_unverified: bool = False
     abandonment: AbandonmentConfig = Field(default_factory=AbandonmentConfig)

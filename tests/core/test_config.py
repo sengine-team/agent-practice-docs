@@ -26,6 +26,7 @@ def test_workflow_config_defaults_off(tmp_path: Path):
 
     cfg = load_config(tmp_path)
     assert cfg.workflow.enabled is False
+    assert cfg.workflow.frontmatter_base == "master"
     assert cfg.workflow.required_sections == {}
 
 

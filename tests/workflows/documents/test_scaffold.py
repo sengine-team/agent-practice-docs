@@ -172,7 +172,7 @@ def test_scaffold_toml_roundtrips_through_load_config(tmp_path: Path):
     # [workflow] section
     assert cfg.workflow.enabled is True
     assert cfg.workflow.enforce_frontmatter_on_touched is True
-    assert cfg.workflow.frontmatter_base == "main"
+    assert cfg.workflow.frontmatter_base == "master"
     assert cfg.workflow.legacy_unverified is True
     assert cfg.checks.required_section_live_status_severity == "advisory"
     assert cfg.workflow.required_sections == {

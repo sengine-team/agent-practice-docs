@@ -178,7 +178,7 @@ reference_exclude = {DEFAULT_REFERENCE_EXCLUDE}
 [workflow]
 enabled = true
 enforce_frontmatter_on_touched = true
-frontmatter_base = "main"
+frontmatter_base = "master"
 legacy_unverified = true
 
 [checks]
