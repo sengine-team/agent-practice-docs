@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from tests.project.install_support import ROOT
+from tests.project.install_support import ROOT, minimal_shell_path
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -39,7 +39,7 @@ def _install(
     result = subprocess.run(
         [str(ROOT / "install.sh"), *args, "--host", "none"],
         cwd=ROOT,
-        env={**os.environ, "PATH": f"{bin_dir}:/usr/bin:/bin"},
+        env={**os.environ, "PATH": minimal_shell_path(tmp_path, bin_dir)},
         check=False,
         capture_output=True,
         text=True,

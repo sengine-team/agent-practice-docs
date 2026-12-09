@@ -37,6 +37,21 @@ def isolate_install_dist_dir(
     return
 
 
+@pytest.fixture(autouse=True)
+def isolate_host_cli_homes(
+    monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    """Point Codex and Claude CLI state at temp dirs instead of ~/.codex and ~/.claude.
+
+    Subprocesses inherit os.environ, so isolating these variables globally ensures no test
+    can read or mutate the user's real ~/.codex/config.toml or ~/.claude/ files even if a
+    host CLI binary runs.
+    """
+    monkeypatch.setenv("CODEX_HOME", str(tmp_path_factory.mktemp("codex-home")))
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path_factory.mktemp("claude-home")))
+    return
+
+
 def _first_real_bash(path_value: str) -> Path | None:
     """Return the first bash on PATH that is bash itself, not a shim that execs it."""
     for entry in path_value.split(os.pathsep):
