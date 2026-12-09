@@ -9,6 +9,7 @@ last_verified: 2026-11-30
 Historical receipts preserve the identifiers and commands they recorded. The surrounding prose uses current project names. For original transcripts, benchmark inputs and recorded checksums, see the [pre-migration repository snapshot](https://github.com/sengine-team/agent-practice-docs/tree/5115f3655f1967ff794d5ec4bcf763517746a8ed).
 
 ## Agent Index
+
 - **Kind:** process
 - **Status:** active
 - **Last verified:** 2026-11-30
@@ -154,7 +155,7 @@ For each governed doc kind there is a canonical folder, a template to copy (or a
 prescribed `##` sections. Start from the template — do not invent structure.
 
 | Kind | Folder | Template | Prescribed sections | `agent-practice-docs new` |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `research` | `docs/research/` | `docs/research/TEMPLATE.md` | Goal · Method · Evidence · Conclusions · Next steps · What this does NOT establish | `agent-practice-docs new research <slug>` |
 | `spec` | `docs/specs/` | `docs/specs/TEMPLATE.md` | Problem · Goals · Non-goals · Design · Error handling · Testing · Adversarial Review · Resolution | `agent-practice-docs new spec <slug>` |
 | `plan` | `docs/plans/` | `docs/plans/TEMPLATE.md` | Goal · Architecture · Tech Stack · Global Constraints + per-task: Files / Interfaces / Steps | `agent-practice-docs new plan <slug>` |

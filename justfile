@@ -23,11 +23,14 @@ export AGENT_PRACTICE_DOCS_DIST_DIR := env("AGENT_PRACTICE_DOCS_DIST_DIR", justf
 default:
     @just --list --unsorted
 
-# Sync dev + semantic deps and install pre-commit hooks when supported.
+# Sync dev + semantic deps, install mise tools when available, and install pre-commit hooks when supported.
 setup:
     #!/bin/sh
     set -eu
     uv sync --group all-dev --extra semantic
+    if command -v mise >/dev/null 2>&1; then
+        mise install
+    fi
     if [ -f .git ]; then
         echo "Skipping pre-commit hook install in linked worktree."
     elif [ -n "$(git config --get core.hooksPath 2>/dev/null)" ]; then
@@ -155,24 +158,156 @@ upgrade-deps:
     uv lock --upgrade
     uv sync --group all-dev --extra semantic
 
-# Run ruff lint checks.
-lint-check:
-    uv run ruff check .
+# Run ruff lint checks without writing.
+lint-py:
+    uv run --locked ruff check --no-fix .
+
+# Apply ruff lint fixes.
+lint-fix-py:
+    uv run --locked ruff check --fix .
+
+# Check Python formatting without writing.
+format-check-py:
+    uv run --locked ruff format --check .
+
+# Format Python files in place.
+format-py:
+    uv run --locked ruff format .
+
+# Run basedpyright in strict mode.
+typecheck-py:
+    uv run --locked basedpyright --threads
+
+# Lint tracked shell scripts, found by extension or shebang.
+lint-sh:
+    #!/bin/sh
+    set -euf
+    for t in shfmt shellcheck; do
+        command -v "$t" >/dev/null || { echo "install $t" >&2; exit 1; }
+    done
+    IFS='
+    '
+    set -- $(git ls-files -z | xargs -0 -r shfmt -f)
+    [ "$#" -gt 0 ] || { echo "lint-sh: no tracked shell scripts" >&2; exit 1; }
+    shellcheck "$@"
+
+# Check formatting of tracked shell scripts without writing.
+format-check-sh:
+    #!/bin/sh
+    set -euf
+    command -v shfmt >/dev/null || { echo "install shfmt" >&2; exit 1; }
+    IFS='
+    '
+    set -- $(git ls-files -z | xargs -0 -r shfmt -f)
+    [ "$#" -gt 0 ] || { echo "format-check-sh: no tracked shell scripts" >&2; exit 1; }
+    shfmt -d "$@"
+
+# Rewrite tracked shell scripts in place.
+format-sh:
+    #!/bin/sh
+    set -euf
+    IFS='
+    '
+    set -- $(git ls-files -z | xargs -0 -r shfmt -f)
+    [ "$#" -gt 0 ] || { echo "format-sh: no tracked shell scripts" >&2; exit 1; }
+    shfmt -w "$@"
+
+# Check justfile and TOML formatting.
+format-check-config: format-check-just-config format-check-toml-config
+
+# Lint workflows, Markdown, YAML, TOML and the exclusion ratchet.
+lint-config: lint-actions-config lint-md-config lint-yaml-config lint-toml-config check-exclusions-config
+
+format-check-just-config:
+    #!/bin/sh
+    set -euf
+    IFS='
+    '
+    set -- $(git -c core.quotepath=off ls-files -- '*justfile' '*Justfile' '*.just')
+    [ "$#" -gt 0 ] || { echo "no justfiles; skipping"; exit 0; }
+    for f in "$@"; do just --unstable --fmt --check --justfile "$f"; done
+
+format-check-toml-config:
+    #!/bin/sh
+    set -euf
+    IFS='
+    '
+    set -- $(git -c core.quotepath=off ls-files -- '*.toml')
+    [ "$#" -gt 0 ] || { echo "no TOML files; skipping"; exit 0; }
+    command -v taplo >/dev/null || { echo "install taplo" >&2; exit 1; }
+    taplo fmt --check "$@"
+
+lint-toml-config:
+    #!/bin/sh
+    set -euf
+    IFS='
+    '
+    set -- $(git -c core.quotepath=off ls-files -- '*.toml')
+    [ "$#" -gt 0 ] || { echo "no TOML files; skipping"; exit 0; }
+    command -v taplo >/dev/null || { echo "install taplo" >&2; exit 1; }
+    taplo lint "$@"
+
+lint-actions-config:
+    #!/bin/sh
+    set -euf
+    IFS='
+    '
+    set -- $(git -c core.quotepath=off ls-files -- '.github/workflows/*.yml' '.github/workflows/*.yaml')
+    [ "$#" -gt 0 ] || { echo "no workflows; skipping"; exit 0; }
+    for t in actionlint zizmor; do
+        command -v "$t" >/dev/null || { echo "install $t" >&2; exit 1; }
+    done
+    actionlint "$@"
+    zizmor --offline "$@"
+
+lint-md-config:
+    #!/bin/sh
+    set -euf
+    IFS='
+    '
+    if [ -s strict-exclusions.txt ]; then
+        set -- $(git -c core.quotepath=off ls-files -- '*.md' | grep -Fvx -f strict-exclusions.txt || true)
+    else
+        set -- $(git -c core.quotepath=off ls-files -- '*.md')
+    fi
+    [ "$#" -gt 0 ] || { echo "no Markdown files; skipping"; exit 0; }
+    command -v markdownlint-cli2 >/dev/null || { echo "install markdownlint-cli2" >&2; exit 1; }
+    markdownlint-cli2 "$@"
+
+lint-yaml-config:
+    #!/bin/sh
+    set -euf
+    IFS='
+    '
+    set -- $(git -c core.quotepath=off ls-files -- '*.yml' '*.yaml')
+    [ "$#" -gt 0 ] || { echo "no YAML files; skipping"; exit 0; }
+    command -v yamllint >/dev/null || { echo "install yamllint" >&2; exit 1; }
+    yamllint --strict "$@"
+
+check-exclusions-config:
+    #!/bin/sh
+    set -eu
+    max=62
+    n=$(grep -c . strict-exclusions.txt || true)
+    [ "$n" -le "$max" ] || { echo "strict-exclusions.txt grew to $n (max $max)" >&2; exit 1; }
+
+# Run all lint checks (Python, shell, config).
+lint: lint-py lint-sh lint-config
+
+# Alias for Python lint checks.
+lint-check: lint-py
 
 # Apply ruff lint fixes and formatting.
 format:
-    uv run ruff check --select I --fix .
-    uv run ruff check --fix .
-    uv run ruff format .
+    uv run --locked ruff check --select I --fix .
+    uv run --locked ruff check --fix .
+    uv run --locked ruff format .
 
-# Check import sorting and ruff formatting.
-format-check:
-    uv run ruff check --select I .
-    uv run ruff format --check .
+# Check formatting for Python, shell and config files.
+format-check: format-check-py format-check-sh format-check-config
 
 # Run basedpyright.
-typecheck:
-    uv run basedpyright --threads
+typecheck: typecheck-py
 
 # Run pytest. Pass pytest arguments, such as a node id or -k 'a or b'.
 # agent-practice-builds: pytest
@@ -332,8 +467,8 @@ release-check: ci-core repo-ref-check mcp-startup-smoke-repo release-source-chec
 # Core CI gates, what the CI workflow runs: pre-commit, tests, plugin checks, MCP and semantic smoke, build.
 ci-core: pre-commit-check test plugin-check mcp-startup-smoke semantic-smoke build
 
-# Full local gate: format check, ci-core on build scratch, then both repository checks.
-ci: format-check && docs agent-practice-sprawl
+# Full local gate: format and lint checks, ci-core on build scratch, then both repository checks.
+ci: format-check lint && docs agent-practice-sprawl
     scripts/with-build-scratch "{{ just_executable() }}" ci-core
 
 # Run pre-commit plus the core CI gates.
@@ -347,8 +482,8 @@ docs:
 agent-practice-sprawl *ARGS:
     @agent-practice-sprawl check --no-update "$@"
 
-# Run tests and both repository checks.
-check: test docs agent-practice-sprawl
+# Run format, lint, typecheck, tests and both repository checks.
+check: format-check lint typecheck test docs agent-practice-sprawl
 
 # Remove build, plugin, coverage and cache artifacts, then reclaim completed test runs on the scratch disk.
 clean:

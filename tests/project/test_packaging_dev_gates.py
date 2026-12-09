@@ -118,7 +118,7 @@ def test_pyproject_and_precommit_define_dev_gates() -> None:
 
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     assert "uv sync --locked --group all-dev --extra semantic" in workflow
-    assert "extractions/setup-just@v2" in workflow
+    assert "extractions/setup-just@dd310ad5a97d8e7b41793f8ef055398d51ad4de6" in workflow
     assert "run: just format-check" in workflow
     assert "run: just ci-core" in workflow
     assert "run: just repo-ref-check" in workflow

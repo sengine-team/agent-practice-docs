@@ -1,3 +1,4 @@
+---
 interface:
   display_name: "Doc Migrator"
   short_description: "Migrate and retire agent-practice-docs-managed docs."

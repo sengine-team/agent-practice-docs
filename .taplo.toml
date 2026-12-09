@@ -1,0 +1,5 @@
+# Preserve both one-line arrays written by tools and multi-line arrays in pyproject.toml.
+[formatting]
+array_auto_expand = false
+array_auto_collapse = false
+column_width = 200
