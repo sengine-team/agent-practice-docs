@@ -17,7 +17,7 @@ scoped-`git add` landing. The steps below are the operational algorithm.
 
 **Precondition:** run from the repo root — all `docs/handoff/...` paths are repo-root-relative.
 Each handoff has a stable `scope` label. Use one scope per resumable workstream;
-multiple handoffs on `main` are expected when their scopes differ. Record the
+multiple handoffs on `master` are expected when their scopes differ. Record the
 current worktree path as metadata/filtering context, not as the identity.
 
 **Timing:** a commit finishing is not, by itself, a reason to create a handoff.

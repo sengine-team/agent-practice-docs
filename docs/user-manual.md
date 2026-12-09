@@ -327,8 +327,8 @@ repository printed when this manual was tested.
 
    The check exits 0 when nothing blocks it. A new repository still reports advisories:
    `orphan` for `AGENTS.md`, `CLAUDE.md` and `AGENT-PRACTICE-DOCS.md`, and `workflow_config`
-   because `frontmatter_base = "main"` does not resolve before the first commit on `main`. A
-   first commit on `main` clears it. If your default branch has another name, set
+   because `frontmatter_base = "master"` does not resolve before the first commit on `master`. A
+   first commit on `master` clears it. If your default branch has another name, set
    `frontmatter_base` under `[workflow]` in `agent-practice-docs.toml`. Run `agent-practice-docs check --repo .` to list each finding.
 
 From here, [connect your agent](#connect-an-mcp-client) so it can use the same index.
@@ -1078,7 +1078,7 @@ Remove the parts in this order: the daemon, the agent plugins, then the CLI.
 | `AGENT_PRACTICE_DOCS_CONFIG points at <path>, which does not exist` | The variable names a missing file | Create the file, or unset the variable. |
 | `embed-daemon stop` refuses | The settings make this client connect-only, or the daemon is from 0.14.1 | Stop the daemon from its owner, or see [upgrading from 0.14.1](#upgrading-to-the-layered-package-layout). |
 | A new document fails `check --strict` with `dangling ... -> relative/path.md` | The template's **Relates to** placeholder is still there | Point the link at a real document. |
-| `workflow_config ... frontmatter_base 'main' does not resolve` | The repository has no `main` branch yet | Commit to `main`, or set `frontmatter_base` under `[workflow]` to your default branch. |
+| `workflow_config ... frontmatter_base 'master' does not resolve` | The repository has no `master` branch yet | Commit to `master`, or set `frontmatter_base` under `[workflow]` to your default branch. |
 | Semantic search never turns on, on macOS or Windows | The shared daemon needs Linux | Use WSL2, or set `mode = "lexical"`. |
 
 ## Agent Index
