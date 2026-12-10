@@ -63,7 +63,9 @@ if TYPE_CHECKING:
 
     from agent_practice_docs.core.issues import JsonObject
 
-writing_app = typer.Typer(help="Writing standard, freeze contract, and verification.")
+writing_app = typer.Typer(
+    name="writing", help="Writing standard, freeze contract, and verification."
+)
 
 LinkSources = Annotated[
     list[Path] | None,
