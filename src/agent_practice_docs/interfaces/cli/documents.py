@@ -21,6 +21,7 @@ from agent_practice_docs.core.issues import (
 from agent_practice_docs.index.export import to_dot, to_json, to_mermaid
 from agent_practice_docs.index.md_state import indexing_blocked_envelope
 from agent_practice_docs.interfaces.cli.common import (
+    close_backend,
     echo_json,
     emit_markdown_preflight_error,
     issue_count_lines,
@@ -63,10 +64,14 @@ def search(
     max_snippet_chars: int = typer.Option(160, "--max-snippet-chars"),
     json_output: bool = typer.Option(False, "--json"),
 ) -> None:
-    """Lifecycle-aware search. --json emits the same envelope as the agent_practice_docs_search tool."""
+    """Search documents with keywords and any compatible saved vectors.
+
+    Build vectors with the agent_practice_docs_reindex MCP tool (semantic=true).
+    --json emits the same envelope as the agent_practice_docs_search tool.
+    """
     repo_root = resolve_repo(repo)
     markdown_preflight(repo_root, json_output=json_output)
-    idx = load_index(repo_root)
+    idx = load_index(repo_root, build_vectors=False, reference_edges=False, cache=True)
     try:
         hits, report = search_docs_with_report(
             idx,
@@ -81,6 +86,8 @@ def search(
         )
     except ValueError as exc:
         fail(str(exc), code=2)
+    finally:
+        close_backend(idx)
 
     if json_output:
         # Route through the SAME shared row builder the MCP tool uses (F3 parity).

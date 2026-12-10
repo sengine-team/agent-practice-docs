@@ -423,12 +423,46 @@ def _git_head(repo_root: Path) -> str:
     return ""
 
 
+def _index_backend(
+    db_path: Path,
+    nodes: list[Node],
+    bodies: dict[str, str],
+    *,
+    semantic: bool,
+    build_vectors: bool,
+) -> IndexBackend:
+    if semantic:
+        from agent_practice_docs.semantic.embedding import embed
+
+        try:
+            from agent_practice_docs.index.store.hybrid import HybridBackend
+
+            if not build_vectors:
+                saved = HybridBackend.for_search(db_path, nodes, bodies)
+                if saved is not None:
+                    return saved
+            elif embed.is_available(load=True):
+                check_search_budget()
+                hybrid = HybridBackend(db_path)
+                hybrid.index(nodes, bodies)
+                return hybrid
+        except (embed.SemanticDaemonError, SearchDeadlineExceeded):
+            raise
+        except Exception as exc:
+            logger.warning("hybrid backend unavailable (%s); falling back to lexical FTS", exc)
+
+    lexical = SqliteFtsBackend(db_path)
+    lexical.index(nodes, bodies)
+    return lexical
+
+
 def build_index(
     repo_root: Path,
     config: Config,
     db_path: Path,
     *,
     semantic: bool = True,
+    build_vectors: bool = True,
     reference_edges: bool = True,
     cache: bool = False,
 ) -> Index:
@@ -579,29 +613,7 @@ def build_index(
                     )
                 )
 
-    # Select backend: HybridBackend when semantic is requested AND available, else FTS only
-    if semantic:
-        from agent_practice_docs.semantic.embedding import embed as _embed
-
-        if _embed.is_available(load=True):
-            check_search_budget()
-            try:
-                from agent_practice_docs.index.store.hybrid import HybridBackend
-
-                backend: IndexBackend = HybridBackend(db_path)
-                backend.index(nodes, bodies)
-            except (_embed.SemanticDaemonError, SearchDeadlineExceeded):
-                raise
-            except Exception as exc:
-                logger.warning("hybrid backend unavailable (%s); falling back to lexical FTS", exc)
-                backend = SqliteFtsBackend(db_path)
-                backend.index(nodes, bodies)
-        else:
-            backend = SqliteFtsBackend(db_path)
-            backend.index(nodes, bodies)
-    else:
-        backend = SqliteFtsBackend(db_path)
-        backend.index(nodes, bodies)
+    backend = _index_backend(db_path, nodes, bodies, semantic=semantic, build_vectors=build_vectors)
 
     # Write parse and git-mtime cache AFTER the FTS commit so there is no
     # lock contention (the backend's index() call commits before returning).

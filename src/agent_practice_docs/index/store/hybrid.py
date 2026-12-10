@@ -18,7 +18,7 @@ import threading
 import time
 from contextlib import closing
 from pathlib import Path
-from typing import TYPE_CHECKING, override
+from typing import TYPE_CHECKING, Self, override
 
 from agent_practice_docs.core.search_budget import (
     SearchDeadlineExceeded,
@@ -39,6 +39,7 @@ from agent_practice_docs.index.store.backend import (
     fts_rows,
 )
 from agent_practice_docs.index.store.chunk import chunk_doc
+from agent_practice_docs.index.store.db_health import read_semantic_index_health
 from agent_practice_docs.index.store.vectors import (
     embedding_validation_error,
     load_sqlite_vec,
@@ -76,6 +77,7 @@ def _exception_reason(exc: Exception) -> str:
 # instead of embedding an entire multi-hundred-node corpus in one uninterrupted
 # call.
 VECTOR_GROUP_TARGET_BYTES = 262144
+_CPU_VECTOR_GROUP_TARGET_BYTES = 16 * 1024
 
 # Upper bound on the whole vector build (every group combined), independent of
 # any per-request embed timeout underneath it. Once exceeded, the loop stops
@@ -90,6 +92,17 @@ def _body_hash(text: str) -> str:
 
 def _embedding_validation_error(vecs: list[list[float]] | None, expected_count: int) -> str | None:
     return embedding_validation_error(vecs, expected_count, _embed.DIM)
+
+
+def _vector_group_target_bytes() -> int:
+    target = VECTOR_GROUP_TARGET_BYTES
+    if (_embed.model_device() or _embed.device_policy()) == "cpu":
+        target = min(target, _CPU_VECTOR_GROUP_TARGET_BYTES)
+    batch_limit = _embed.document_batch_limit()
+    if batch_limit is not None:
+        # A typical Markdown chunk is about 1 KiB. Keep each group close to one request.
+        target = min(target, batch_limit * 1024)
+    return target
 
 
 def _group_documents_for_embedding(
@@ -315,6 +328,32 @@ class HybridBackend(ReportedSearch):
         finally:
             self._build_lock.release()
 
+    @classmethod
+    def for_search(cls, db_path: Path, nodes: list[Node], bodies: dict[str, str]) -> Self | None:
+        """Reuse compatible saved vectors while refreshing searchable text."""
+        if not read_semantic_index_health(db_path).embeddings_available:
+            return None
+        if not _embed.is_available(load=True):
+            return None
+
+        backend = cls(db_path)
+        try:
+            if not backend._needs_rebuild_vec():
+                backend._refresh_lexical(nodes, bodies)
+                return backend
+        except BaseException:
+            backend.con.close()
+            raise
+        backend.con.close()
+        return None
+
+    def _refresh_lexical(self, nodes: list[Node], bodies: dict[str, str]) -> None:
+        with self._lock:
+            check_search_budget()
+            self.con.execute("DELETE FROM docs")
+            self.con.executemany(FTS_INSERT_SQL, fts_rows(nodes, bodies))
+            self.con.commit()
+
     def _index_locked(self, nodes: list[Node], bodies: dict[str, str]) -> None:
         """Write the FTS and vector indexes.
 
@@ -335,7 +374,6 @@ class HybridBackend(ReportedSearch):
         were never usable for that search anyway.
         """
         check_search_budget()
-        docs_rows = fts_rows(nodes, bodies)
 
         current_paths = {n.path for n in nodes}
         vector_available = _embed.is_available()
@@ -384,12 +422,7 @@ class HybridBackend(ReportedSearch):
                     doc_chunks[path] = all_doc_sections[path]
                     doc_order.append(path)
 
-        # 1. FTS5 (always) — one locked, committed step.
-        with self._lock:
-            check_search_budget()
-            self.con.execute("DELETE FROM docs")
-            self.con.executemany(FTS_INSERT_SQL, docs_rows)
-            self.con.commit()
+        self._refresh_lexical(nodes, bodies)
 
         if not vector_available:
             return
@@ -404,7 +437,7 @@ class HybridBackend(ReportedSearch):
             with self._lock:
                 self._purge_orphan_vectors(current_paths)
 
-        groups = _group_documents_for_embedding(doc_order, doc_chunks, VECTOR_GROUP_TARGET_BYTES)
+        groups = _group_documents_for_embedding(doc_order, doc_chunks, _vector_group_target_bytes())
 
         vec_meta_written = False
         deadline = time.monotonic() + BUILD_DEADLINE_SEC
