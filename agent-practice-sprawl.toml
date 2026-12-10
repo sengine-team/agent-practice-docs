@@ -321,10 +321,18 @@ budget_lines = 1131
 reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 983 lines plus 15%."
 
 [[module]]
+name = "tests-installer-registration"
+paths = ["tests/project/installer/test_install_plugin_registration.py"]
+tests = ["tests/project/installer/test_install_plugin_registration.py"]
+owns = "Tests of install.sh plugin registration."
+budget_lines = 382
+reason = "Measured 332 nonblank lines plus 15 percent."
+
+[[module]]
 name = "tests-installer"
 paths = ["tests/project/installer/**"]
 tests = ["tests/project/installer/**"]
-owns = "Tests of install.sh: host CLIs, plugin registration, repo refs, options and the standalone writing-docs install."
+owns = "Tests of install.sh: host CLIs, repo refs, options and the standalone writing-docs install."
 budget_lines = 1317
 reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 1145 lines plus 15%."
 
@@ -367,6 +375,14 @@ tests = ["tests/benchmarks/runtime_trials/**"]
 owns = "Tests of the daemon runtime trial script."
 budget_lines = 933
 reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 811 lines plus 15%."
+
+[[module]]
+name = "tests-eval-fixtures"
+paths = ["tests/fixtures/eval_corpus/**"]
+tests = ["tests/fixtures/eval_corpus/**"]
+owns = "Markdown corpus fixtures for the retrieval evaluation."
+budget_lines = 84
+reason = "Measured 73 nonblank lines plus 15 percent."
 
 [[module]]
 name = "tests"
