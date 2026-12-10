@@ -222,11 +222,21 @@ reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 9
 
 [[module]]
 name = "tests-workflows-promotion"
-paths = ["tests/workflows/promotion/**"]
-tests = ["tests/workflows/promotion/**"]
-owns = "Tests of memory promotion: planning, applying and recovering a promotion into repository documents."
-budget_lines = 1188
-reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 1033 lines plus 15%."
+paths = [
+  "tests/workflows/promotion/__init__.py",
+  "tests/workflows/promotion/conftest.py",
+  "tests/workflows/promotion/promotion_support.py",
+  "tests/workflows/promotion/test_memory_promotion_plan_apply.py",
+]
+tests = [
+  "tests/workflows/promotion/__init__.py",
+  "tests/workflows/promotion/conftest.py",
+  "tests/workflows/promotion/promotion_support.py",
+  "tests/workflows/promotion/test_memory_promotion_plan_apply.py",
+]
+owns = "Tests of promotion planning and application, plus shared promotion test fixtures."
+budget_lines = 727
+reason = "Measured 632 nonblank lines plus 15 percent after assigning recovery tests to the transaction module."
 
 [[module]]
 name = "tests-writing-scan"
@@ -529,7 +539,7 @@ budget_lines = 1587
 reason = "Measured 1380 nonblank lines plus 15 percent."
 owns = "Read repository configuration and documents, define the shared models and values, resolve links and paths, and hold the package version."
 capabilities = ["database", "network", "subprocess"]
-consumers = ["unassigned", "scripts", "retrieval-trials", "semantic", "index", "retrieval", "memory", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "writing", "semantic-daemon-client", "semantic-embedding", "workflows-maintenance", "writing-scan", "writing-check", "writing-edit", "index-store", "memory-search", "retrieval-rerank-trials"]
+consumers = ["unassigned", "scripts", "retrieval-trials", "semantic", "index", "retrieval", "memory", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "writing", "semantic-daemon-client", "semantic-embedding", "workflows-maintenance", "writing-scan", "writing-check", "writing-edit", "index-store", "memory-search", "retrieval-rerank-trials", "workflows-promotion-transaction", "workflows-promotion-values"]
 may_import = []
 external = ["markdown_it", "mdit_py_plugins", "pydantic"]
 exceptions = []
@@ -641,7 +651,7 @@ budget_lines = 1292
 reason = "Measured 1123 nonblank lines plus 15 percent."
 owns = "Describe scoped agent memory without any index: its configuration, repository identity, sources and their scan, and the state database's paths and connection."
 capabilities = ["database", "network", "subprocess"]
-consumers = ["memory-search", "workflows-promotion", "interfaces-cli", "interfaces-mcp"]
+consumers = ["memory-search", "workflows-promotion", "interfaces-cli", "interfaces-mcp", "workflows-promotion-transaction"]
 may_import = ["core"]
 exceptions = []
 
@@ -668,14 +678,37 @@ may_import = ["core", "semantic", "index", "retrieval", "workflows", "workflows-
 exceptions = []
 
 [[module]]
+name = "workflows-promotion-values"
+paths = ["src/agent_practice_docs/workflows/promotion/values.py"]
+budget_lines = 21
+reason = "Measured 18 nonblank lines plus 15 percent."
+owns = "Narrow decoded promotion values and compute digests shared by promotion planning and transactions."
+capabilities = []
+consumers = ["workflows-promotion", "workflows-promotion-transaction"]
+may_import = ["core"]
+exceptions = []
+
+[[module]]
+name = "workflows-promotion-transaction"
+paths = ["src/agent_practice_docs/workflows/promotion/transaction/**"]
+tests = ["tests/workflows/promotion/test_memory_promotion_recovery.py"]
+budget_lines = 1400
+reason = "Measured 816 nonblank source lines and 401 recovery test lines plus 15 percent."
+owns = "Read and validate promotion files, publish output, and maintain the journal used for crash recovery."
+capabilities = []
+consumers = ["workflows-promotion"]
+may_import = ["core", "memory", "workflows-promotion", "workflows-promotion-values"]
+exceptions = []
+
+[[module]]
 name = "workflows-promotion"
 paths = ["src/agent_practice_docs/workflows/promotion/**"]
-budget_lines = 1999
-reason = "Measured 1994 nonblank lines plus 15 percent, after removing duplicated copy, parsing and validation code; capped at 1999 to hold the 2000-line module target."
-owns = "Plan, validate and apply memory promotion into repository documents."
+budget_lines = 1336
+reason = "Measured 1161 nonblank lines plus 15 percent after assigning transactions and shared value helpers to their own modules."
+owns = "Plan and orchestrate memory promotion into repository documents and define its shared data types."
 capabilities = []
-consumers = ["interfaces-cli", "interfaces-mcp"]
-may_import = ["core", "semantic", "index", "retrieval", "memory", "workflows", "memory-search"]
+consumers = ["interfaces-cli", "interfaces-mcp", "workflows-promotion-transaction"]
+may_import = ["core", "semantic", "index", "retrieval", "memory", "workflows", "memory-search", "workflows-promotion-transaction", "workflows-promotion-values"]
 exceptions = []
 
 [[module]]
