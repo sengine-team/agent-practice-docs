@@ -548,6 +548,11 @@
         "reason": "package split made interfaces-cli import workflows/documents/scaffold_doc.py, which its may_import charter allows",
         "value": 1
       },
+      "interfaces-cli -> workflows-cleanup : src/agent_practice_docs/workflows/maintenance/cleanup.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 93: existing interfaces-cli dependency on src/agent_practice_docs/workflows/maintenance/cleanup.py crosses the permitted workflows-cleanup boundary.",
+        "value": 1
+      },
       "interfaces-cli -> workflows-maintenance : src/agent_practice_docs/workflows/maintenance/cleanup.py": {
         "accepted": "2026-12-01",
         "reason": "package split made interfaces-cli import workflows/maintenance/cleanup.py, which its may_import charter allows",
@@ -716,6 +721,11 @@
       "interfaces-mcp -> workflows : src/agent_practice_docs/workflows/documents/scaffold.py": {
         "accepted": "2026-12-01",
         "reason": "package split made interfaces-mcp import workflows/documents/scaffold.py, which its may_import charter allows",
+        "value": 1
+      },
+      "interfaces-mcp -> workflows-cleanup : src/agent_practice_docs/workflows/maintenance/cleanup.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 93: existing interfaces-mcp dependency on src/agent_practice_docs/workflows/maintenance/cleanup.py crosses the permitted workflows-cleanup boundary.",
         "value": 1
       },
       "interfaces-mcp -> workflows-maintenance : src/agent_practice_docs/workflows/maintenance/cleanup.py": {
@@ -1196,6 +1206,56 @@
       "workflows -> workflows-scaffold : src/agent_practice_docs/workflows/documents/scaffold.py": {
         "accepted": "2026-12-10",
         "reason": "Unit 66: existing workflows dependency on src/agent_practice_docs/workflows/documents/scaffold.py crosses the permitted workflows-scaffold boundary.",
+        "value": 1
+      },
+      "workflows-cleanup -> core : src/agent_practice_docs/core/config.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 93: existing workflows-cleanup dependency on src/agent_practice_docs/core/config.py crosses the permitted workflows-cleanup boundary.",
+        "value": 1
+      },
+      "workflows-cleanup -> core : src/agent_practice_docs/core/discover.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 93: existing workflows-cleanup dependency on src/agent_practice_docs/core/discover.py crosses the permitted workflows-cleanup boundary.",
+        "value": 1
+      },
+      "workflows-cleanup -> core : src/agent_practice_docs/core/path_safety.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 93: existing workflows-cleanup dependency on src/agent_practice_docs/core/path_safety.py crosses the permitted workflows-cleanup boundary.",
+        "value": 1
+      },
+      "workflows-cleanup -> core : src/agent_practice_docs/core/type_defs.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 93: existing workflows-cleanup dependency on src/agent_practice_docs/core/type_defs.py crosses the permitted workflows-cleanup boundary.",
+        "value": 1
+      },
+      "workflows-cleanup -> index : src/agent_practice_docs/index/indexer.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 93: existing workflows-cleanup dependency on src/agent_practice_docs/index/indexer.py crosses the permitted workflows-cleanup boundary.",
+        "value": 1
+      },
+      "workflows-cleanup -> index : src/agent_practice_docs/index/operation_txn.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 93: existing workflows-cleanup dependency on src/agent_practice_docs/index/operation_txn.py crosses the permitted workflows-cleanup boundary.",
+        "value": 1
+      },
+      "workflows-cleanup -> index-db-baseline : src/agent_practice_docs/index/store/db_baseline.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 93: existing workflows-cleanup dependency on src/agent_practice_docs/index/store/db_baseline.py crosses the permitted workflows-cleanup boundary.",
+        "value": 1
+      },
+      "workflows-cleanup -> workflows : src/agent_practice_docs/workflows/documents/checks.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 93: existing workflows-cleanup dependency on src/agent_practice_docs/workflows/documents/checks.py crosses the permitted workflows-cleanup boundary.",
+        "value": 1
+      },
+      "workflows-cleanup -> workflows : src/agent_practice_docs/workflows/documents/refactor_refs.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 93: existing workflows-cleanup dependency on src/agent_practice_docs/workflows/documents/refactor_refs.py crosses the permitted workflows-cleanup boundary.",
+        "value": 1
+      },
+      "workflows-cleanup -> workflows-maintenance : src/agent_practice_docs/workflows/maintenance/plan_identity.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 93: existing workflows-cleanup dependency on src/agent_practice_docs/workflows/maintenance/plan_identity.py crosses the permitted workflows-cleanup boundary.",
         "value": 1
       },
       "workflows-maintenance -> core : src/agent_practice_docs/core/config.py": {
