@@ -33,6 +33,18 @@ max_unpushed_commits = 30
 loose = ["marketplace/plugins/writing-docs/skills/write-readably/scripts/*.py"]
 
 [[module]]
+name = "semantic-daemon-files"
+paths = ["src/agent_practice_docs/semantic/daemon_files.py"]
+tests = ["tests/semantic/test_embed_daemon_socket_files.py"]
+owns = "Manage daemon socket, metadata and process identity files."
+budget_lines = 1163
+reason = "Measured 1011 nonblank source and test lines plus 15 percent."
+capabilities = ["network", "subprocess"]
+consumers = ["runtime-trials", "semantic-daemon-client", "semantic-embedding", "interfaces-cli", "interfaces-mcp"]
+may_import = ["core", "semantic"]
+exceptions = []
+
+[[module]]
 name = "tests-core"
 paths = ["tests/core/**"]
 tests = ["tests/core/**"]
@@ -93,14 +105,6 @@ tests = ["tests/semantic/embedding/*.py"]
 owns = "Tests of producing embeddings: mode selection, device policy, model loading, machine settings and availability through the daemon."
 budget_lines = 1675
 reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 1456 lines plus 15%."
-
-[[module]]
-name = "tests-daemon-socket-files"
-paths = ["tests/semantic/test_embed_daemon_socket_files.py"]
-tests = ["tests/semantic/test_embed_daemon_socket_files.py"]
-owns = "Tests of the daemon socket and its metadata files."
-budget_lines = 443
-reason = "Measured 385 nonblank lines plus 15 percent."
 
 [[module]]
 name = "tests-semantic"
@@ -527,7 +531,7 @@ reason = "Measured 765 nonblank lines plus 15 percent."
 owns = "Measure embedding runtime and supervise the benchmark child process lifetime."
 capabilities = ["network", "subprocess"]
 consumers = []
-may_import = ["semantic", "semantic-embedding"]
+may_import = ["semantic", "semantic-embedding", "semantic-daemon-files"]
 public = []
 external = []
 exceptions = []
@@ -539,7 +543,7 @@ budget_lines = 1587
 reason = "Measured 1380 nonblank lines plus 15 percent."
 owns = "Read repository configuration and documents, define the shared models and values, resolve links and paths, and hold the package version."
 capabilities = ["database", "network", "subprocess"]
-consumers = ["unassigned", "scripts", "retrieval-trials", "semantic", "index", "retrieval", "memory", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "writing", "semantic-daemon-client", "semantic-embedding", "workflows-maintenance", "writing-scan", "writing-check", "writing-edit", "index-store", "memory-search", "retrieval-rerank-trials", "workflows-promotion-transaction", "workflows-promotion-values"]
+consumers = ["unassigned", "scripts", "retrieval-trials", "semantic", "index", "retrieval", "memory", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "writing", "semantic-daemon-client", "semantic-embedding", "workflows-maintenance", "writing-scan", "writing-check", "writing-edit", "index-store", "memory-search", "retrieval-rerank-trials", "workflows-promotion-transaction", "workflows-promotion-values", "semantic-daemon-files"]
 may_import = []
 external = ["markdown_it", "mdit_py_plugins", "pydantic"]
 exceptions = []
@@ -549,15 +553,14 @@ name = "semantic"
 # The base both sides share. Listing the flat files without __init__.py keeps this contract
 # off the daemon_client/ and embedding/ subpackages, as for workflows/.
 paths = [
-  "src/agent_practice_docs/semantic/daemon_files.py",
   "src/agent_practice_docs/semantic/provider.py",
   "src/agent_practice_docs/semantic/settings.py",
 ]
-budget_lines = 1194
-reason = "Measured 1038 nonblank lines plus 15 percent."
-owns = "Resolve semantic settings, describe the embedding provider, and define the daemon's socket, metadata and status files that the client and the daemon share."
+budget_lines = 555
+reason = "Measured 483 nonblank lines plus 15 percent."
+owns = "Resolve semantic settings and describe embedding providers."
 capabilities = ["network"]
-consumers = ["runtime-trials", "semantic-daemon-client", "semantic-embedding", "index", "retrieval", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "workflows-maintenance", "index-store"]
+consumers = ["runtime-trials", "semantic-daemon-client", "semantic-embedding", "index", "retrieval", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "workflows-maintenance", "index-store", "semantic-daemon-files"]
 may_import = ["core"]
 exceptions = []
 
@@ -573,7 +576,7 @@ reason = "Measured 1359 nonblank lines plus 15 percent."
 owns = "Reach, start, stop and report the shared embedding daemon from a client process, without loading the model."
 capabilities = ["network", "subprocess"]
 consumers = ["retrieval-trials", "semantic-embedding", "interfaces-cli", "interfaces-mcp"]
-may_import = ["core", "semantic"]
+may_import = ["core", "semantic", "semantic-daemon-files"]
 exceptions = []
 
 [[module]]
@@ -588,7 +591,7 @@ reason = "Measured 1601 nonblank lines plus 15 percent."
 owns = "Produce embeddings by asking the shared daemon or loading the model in-process, and run the daemon process that serves the model."
 capabilities = ["network"]
 consumers = ["retrieval-trials", "runtime-trials", "index", "interfaces-cli", "interfaces-mcp", "index-store", "memory-search"]
-may_import = ["core", "semantic", "semantic-daemon-client"]
+may_import = ["core", "semantic", "semantic-daemon-client", "semantic-daemon-files"]
 exceptions = []
 
 [[module]]
@@ -743,7 +746,7 @@ reason = "Measured 1969 nonblank lines plus 15 percent, after removing repeated 
 owns = "Expose every capability as the agent-practice-docs command line."
 capabilities = ["subprocess"]
 consumers = ["legacy-cli"]
-may_import = ["core", "semantic", "index", "retrieval", "memory", "workflows", "workflows-retire", "workflows-promotion", "writing", "interfaces-mcp", "semantic-embedding", "semantic-daemon-client", "workflows-maintenance", "writing-scan", "writing-check", "writing-edit", "index-store"]
+may_import = ["core", "semantic", "index", "retrieval", "memory", "workflows", "workflows-retire", "workflows-promotion", "writing", "interfaces-mcp", "semantic-embedding", "semantic-daemon-client", "workflows-maintenance", "writing-scan", "writing-check", "writing-edit", "index-store", "semantic-daemon-files"]
 exceptions = []
 
 [[module]]
@@ -765,7 +768,7 @@ reason = "Measured 1728 nonblank lines plus 15 percent."
 owns = "Expose every capability as MCP tools, resources and prompts."
 capabilities = ["subprocess"]
 consumers = ["interfaces-cli"]
-may_import = ["core", "semantic", "index", "retrieval", "memory", "workflows", "workflows-retire", "workflows-promotion", "writing", "semantic-embedding", "semantic-daemon-client", "workflows-maintenance", "writing-check", "index-store"]
+may_import = ["core", "semantic", "index", "retrieval", "memory", "workflows", "workflows-retire", "workflows-promotion", "writing", "semantic-embedding", "semantic-daemon-client", "workflows-maintenance", "writing-check", "index-store", "semantic-daemon-files"]
 exceptions = []
 
 [[module]]

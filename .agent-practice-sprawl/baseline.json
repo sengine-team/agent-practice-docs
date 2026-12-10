@@ -488,6 +488,11 @@
         "reason": "package split made interfaces-cli import semantic/daemon_client/report.py, which its may_import charter allows",
         "value": 1
       },
+      "interfaces-cli -> semantic-daemon-files : src/agent_practice_docs/semantic/daemon_files.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 59: existing interfaces-cli dependency on src/agent_practice_docs/semantic/daemon_files.py crosses the permitted semantic-daemon-files boundary.",
+        "value": 1
+      },
       "interfaces-cli -> semantic-embedding : src/agent_practice_docs/semantic/embedding/embed.py": {
         "accepted": "2026-12-01",
         "reason": "package split made interfaces-cli import semantic/embedding/embed.py, which its may_import charter allows",
@@ -641,6 +646,11 @@
       "interfaces-mcp -> semantic-daemon-client : src/agent_practice_docs/semantic/daemon_client/control.py": {
         "accepted": "2026-12-01",
         "reason": "package split made interfaces-mcp import semantic/daemon_client/control.py, which its may_import charter allows",
+        "value": 1
+      },
+      "interfaces-mcp -> semantic-daemon-files : src/agent_practice_docs/semantic/daemon_files.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 59: existing interfaces-mcp dependency on src/agent_practice_docs/semantic/daemon_files.py crosses the permitted semantic-daemon-files boundary.",
         "value": 1
       },
       "interfaces-mcp -> semantic-embedding : src/agent_practice_docs/semantic/embedding/embed.py": {
@@ -893,6 +903,11 @@
         "reason": "package split made runtime-trials import semantic/provider.py, which its may_import charter allows",
         "value": 1
       },
+      "runtime-trials -> semantic-daemon-files : src/agent_practice_docs/semantic/daemon_files.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 59: existing runtime-trials dependency on src/agent_practice_docs/semantic/daemon_files.py crosses the permitted semantic-daemon-files boundary.",
+        "value": 1
+      },
       "runtime-trials -> semantic-embedding : src/agent_practice_docs/semantic/embedding/embed.py": {
         "accepted": "2026-12-01",
         "reason": "package split made runtime-trials import semantic/embedding/embed.py, which its may_import charter allows",
@@ -953,6 +968,31 @@
         "reason": "package split made semantic-daemon-client import semantic/settings.py, which its may_import charter allows",
         "value": 1
       },
+      "semantic-daemon-client -> semantic-daemon-files : src/agent_practice_docs/semantic/daemon_files.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 59: existing semantic-daemon-client dependency on src/agent_practice_docs/semantic/daemon_files.py crosses the permitted semantic-daemon-files boundary.",
+        "value": 1
+      },
+      "semantic-daemon-files -> core : src/agent_practice_docs/core/search_budget.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 59: existing semantic-daemon-files dependency on src/agent_practice_docs/core/search_budget.py crosses the permitted semantic-daemon-files boundary.",
+        "value": 1
+      },
+      "semantic-daemon-files -> core : src/agent_practice_docs/core/version.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 59: existing semantic-daemon-files dependency on src/agent_practice_docs/core/version.py crosses the permitted semantic-daemon-files boundary.",
+        "value": 1
+      },
+      "semantic-daemon-files -> semantic : src/agent_practice_docs/semantic/provider.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 59: Existing daemon filesystem access to provider types is permitted by the new charter.",
+        "value": 1
+      },
+      "semantic-daemon-files -> semantic : src/agent_practice_docs/semantic/settings.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 59: Existing daemon filesystem access to semantic settings is permitted by the new charter.",
+        "value": 1
+      },
       "semantic-embedding -> core : src/agent_practice_docs/core/search_budget.py": {
         "accepted": "2026-12-01",
         "reason": "package split made semantic-embedding import core/search_budget.py, which its may_import charter allows",
@@ -986,6 +1026,11 @@
       "semantic-embedding -> semantic-daemon-client : src/agent_practice_docs/semantic/daemon_client/control.py": {
         "accepted": "2026-12-01",
         "reason": "package split made semantic-embedding import semantic/daemon_client/control.py, which its may_import charter allows",
+        "value": 1
+      },
+      "semantic-embedding -> semantic-daemon-files : src/agent_practice_docs/semantic/daemon_files.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 59: existing semantic-embedding dependency on src/agent_practice_docs/semantic/daemon_files.py crosses the permitted semantic-daemon-files boundary.",
         "value": 1
       },
       "unassigned -> core : src/agent_practice_docs/core/version.py": {
