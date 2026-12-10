@@ -452,6 +452,14 @@ def load_semantic_settings(environ: Mapping[str, str] | None = None) -> Semantic
 _WARNED_ERRORS: set[str] = set()
 
 
+def document_batch_limit() -> int | None:
+    raw_limit = os.environ.get("AGENT_PRACTICE_DOCS_EMBED_DOCUMENT_BATCH_SIZE")
+    document_limit = int(raw_limit) if raw_limit is not None else None
+    if document_limit is not None and document_limit <= 0:
+        raise ValueError("AGENT_PRACTICE_DOCS_EMBED_DOCUMENT_BATCH_SIZE must be a positive integer")
+    return document_limit
+
+
 def load_search_settings(environ: Mapping[str, str] | None = None) -> SemanticSettings:
     """Resolve settings for search, falling back to lexical mode when the file is invalid.
 

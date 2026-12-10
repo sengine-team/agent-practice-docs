@@ -135,6 +135,7 @@ def test_check_uses_lexical_backend_not_embedder(tmp_path: Path):
         db_path: Path,
         *,
         semantic: bool = True,
+        build_vectors: bool = True,
         reference_edges: bool = True,
         cache: bool = False,
     ) -> Index:
@@ -143,6 +144,7 @@ def test_check_uses_lexical_backend_not_embedder(tmp_path: Path):
             config,
             db_path,
             semantic=semantic,
+            build_vectors=build_vectors,
             reference_edges=reference_edges,
             cache=cache,
         )

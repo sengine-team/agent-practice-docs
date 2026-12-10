@@ -249,6 +249,8 @@ def test_rebuild_all_production_groups_commit_before_third_failure_and_retry(
     from agent_practice_docs.semantic.embedding import embed
 
     assert hybrid.VECTOR_GROUP_TARGET_BYTES == 262144
+    monkeypatch.setattr(embed, "model_device", lambda: "cuda")
+    monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_DOCUMENT_BATCH_SIZE", raising=False)
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
     monkeypatch.setattr(embed, "daemon_mode_forced", lambda: False)
 
@@ -456,6 +458,8 @@ def test_incremental_production_groups_over_one_mib_keep_uncommitted_prior_vecto
     from agent_practice_docs.semantic.embedding import embed
 
     assert hybrid.VECTOR_GROUP_TARGET_BYTES == 262144
+    monkeypatch.setattr(embed, "model_device", lambda: "cuda")
+    monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_DOCUMENT_BATCH_SIZE", raising=False)
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
     monkeypatch.setattr(embed, "daemon_mode_forced", lambda: False)
 
@@ -651,4 +655,41 @@ def test_editing_multichunk_document_preserves_other_document(
         ).fetchall()
         == preserved
     )
+    backend.con.close()
+
+
+@pytest.mark.parametrize(("device", "batch_size"), [("cpu", None), ("cuda", "4")])
+def test_small_clients_commit_before_embedding_next_group(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, device: str, batch_size: str | None
+) -> None:
+    pytest.importorskip("sqlite_vec")
+
+    from agent_practice_docs.semantic.embedding import embed
+
+    monkeypatch.setattr(embed, "is_available", lambda load=False: True)
+    monkeypatch.setattr(embed, "model_device", lambda: device)
+    if batch_size is None:
+        monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_DOCUMENT_BATCH_SIZE", raising=False)
+    else:
+        monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_DOCUMENT_BATCH_SIZE", batch_size)
+
+    bodies = _large_test_bodies("small", count=3, repetitions=1500)
+    nodes = [Node(path=path, title=path, status=Status.active) for path in bodies]
+    db_path = tmp_path / "idx.db"
+    backend = HybridBackend(db_path)
+    reader = HybridBackend(db_path)
+    committed_counts: list[int] = []
+    vector = fake_vector(embed.DIM)
+
+    def embed_documents(texts: list[str]) -> list[list[float]]:
+        committed_counts.append(vector_row_counts(reader)[0])
+        return [vector for _ in texts]
+
+    monkeypatch.setattr(embed, "embed_documents", embed_documents)
+    backend.index(nodes, bodies)
+
+    chunks_per_doc = len(_chunk_texts(next(iter(bodies.values()))))
+    assert committed_counts == [0, chunks_per_doc, 2 * chunks_per_doc]
+    assert vector_row_counts(reader) == (3 * chunks_per_doc, 3 * chunks_per_doc)
+    reader.con.close()
     backend.con.close()

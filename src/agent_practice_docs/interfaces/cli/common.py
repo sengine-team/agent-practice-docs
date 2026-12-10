@@ -31,12 +31,23 @@ if TYPE_CHECKING:
 
 
 def load_index(
-    repo: Path, *, semantic: bool = True, reference_edges: bool = True, cache: bool = False
+    repo: Path,
+    *,
+    semantic: bool = True,
+    build_vectors: bool = True,
+    reference_edges: bool = True,
+    cache: bool = False,
 ) -> Index:
     cfg = load_config(repo)
     ensure_agent_practice_docs_dir(repo)
     return build_index(
-        repo, cfg, default_db(repo), semantic=semantic, reference_edges=reference_edges, cache=cache
+        repo,
+        cfg,
+        default_db(repo),
+        semantic=semantic,
+        build_vectors=build_vectors,
+        reference_edges=reference_edges,
+        cache=cache,
     )
 
 

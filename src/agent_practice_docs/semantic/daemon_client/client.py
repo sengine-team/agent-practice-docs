@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Protocol, TypeIs
 
 from agent_practice_docs.core import search_budget
 from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic.settings import document_batch_limit
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -414,10 +415,7 @@ def _encode_request(message: JsonObject, *, nonce: str | None) -> bytes:
 def document_request_batches(
     texts: Sequence[str], *, nonce: str | None, start_index: int = 0
 ) -> list[list[str]]:
-    raw_limit = os.environ.get("AGENT_PRACTICE_DOCS_EMBED_DOCUMENT_BATCH_SIZE")
-    document_limit = int(raw_limit) if raw_limit is not None else None
-    if document_limit is not None and document_limit <= 0:
-        raise ValueError("AGENT_PRACTICE_DOCS_EMBED_DOCUMENT_BATCH_SIZE must be a positive integer")
+    document_limit = document_batch_limit()
     empty_message: JsonObject = {"op": "embed_documents", "texts": []}
     empty_frame_size = len(_encode_request(empty_message, nonce=nonce))
     list_separator_size = len(b", ")

@@ -33,7 +33,7 @@ def read_semantic_index_health(db_path: Path) -> SemanticHealth:
         return _UNAVAILABLE
     con: sqlite3.Connection | None = None
     try:
-        con = budgeted_sqlite_connect(f"file:{db_path}?mode=ro", uri=True)
+        con = budgeted_sqlite_connect(f"{db_path.absolute().as_uri()}?mode=ro", uri=True)
         meta = con.execute("SELECT model_id, revision FROM vec_meta LIMIT 1").fetchone()
         count_row = con.execute("SELECT COUNT(*) FROM chunk_meta").fetchone()
         vector_count = int(count_row[0]) if count_row else 0

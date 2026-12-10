@@ -7,9 +7,7 @@ import subprocess
 from typing import TYPE_CHECKING, cast
 
 import pytest
-from typer.testing import CliRunner
 
-from agent_practice_docs.index.indexer import Index
 from agent_practice_docs.interfaces.cli import app, common
 from tests.conftest import json_list, json_object, json_string
 from tests.interfaces.cli.cli_support import (
@@ -23,6 +21,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from agent_practice_docs.core.config import Config
+    from agent_practice_docs.index.indexer import Index
 
 _PARITY_FILES = {
     "docs/a.md": (
@@ -59,9 +58,11 @@ def _strip_stamp(rows: object) -> object:
     return rows
 
 
-def test_search_json_parity_with_mcp_tool(tmp_path: Path):
+def test_search_json_parity_with_mcp_tool(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from agent_practice_docs.interfaces.mcp.state import build_tools
+    from agent_practice_docs.semantic.embedding import embed
 
+    monkeypatch.setattr(embed, "is_available", lambda load=False: False)
     repo = _repo(tmp_path, _PARITY_FILES)
     result = runner.invoke(
         app, ["search", "reader state", "--json", "--view", "compact", "--repo", str(repo)]
@@ -160,9 +161,13 @@ def test_search_audience_flag_filters(tmp_path: Path):
     assert paths == {"docs/a.md"}
 
 
-def test_search_json_parity_default_snippet_view(tmp_path: Path):
+def test_search_json_parity_default_snippet_view(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     from agent_practice_docs.interfaces.mcp.state import build_tools
+    from agent_practice_docs.semantic.embedding import embed
 
+    monkeypatch.setattr(embed, "is_available", lambda load=False: False)
     repo = _repo(tmp_path, _PARITY_FILES)
     result = runner.invoke(app, ["search", "reader state", "--json", "--repo", str(repo)])
     assert result.exit_code == 0, result.output
@@ -274,6 +279,7 @@ def test_read_only_graph_commands_do_not_request_semantic_index(
         db_path: Path,
         *,
         semantic: bool = True,
+        build_vectors: bool = True,
         reference_edges: bool = True,
         cache: bool = False,
     ) -> Index:
@@ -283,6 +289,7 @@ def test_read_only_graph_commands_do_not_request_semantic_index(
             config,
             db_path,
             semantic=semantic,
+            build_vectors=build_vectors,
             reference_edges=reference_edges,
             cache=cache,
         )
@@ -300,43 +307,51 @@ def test_read_only_graph_commands_do_not_request_semantic_index(
     assert calls == [False, False, False]
 
 
-def test_search_is_semantic_capable_by_default(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("index_state", ["missing", "current", "old-model"])
+def test_search_uses_saved_vectors_without_building(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, index_state: str
 ) -> None:
-    from agent_practice_docs.index.graph import Graph
-    from agent_practice_docs.index.store.backend import SqliteFtsBackend
+    pytest.importorskip("sqlite_vec")
 
-    calls: list[bool] = []
+    from agent_practice_docs.interfaces.mcp.state import build_tools
+    from agent_practice_docs.semantic.embedding import embed
 
-    def fake_build_index(
-        repo_root: Path,
-        config: Config,
-        db_path: Path,
-        *,
-        semantic: bool = True,
-        reference_edges: bool = True,
-        cache: bool = False,
-    ) -> Index:
-        del cache  # accepted for interface compatibility; not used in this stub
-        calls.append(semantic)
-        return Index(
-            graph=Graph([], []),
-            backend=SqliteFtsBackend(db_path),
-            config=config,
-            repo_root=repo_root,
-            bodies={},
-            mtimes={},
-            reindexed_at="test",
-            reference_edges=reference_edges,
-        )
+    vector = [1.0] + [0.0] * (embed.DIM - 1)
+    monkeypatch.setattr(embed, "is_available", lambda load=False: True)
 
-    monkeypatch.setattr(common, "build_index", fake_build_index)
+    def embed_documents(texts: list[str]) -> list[list[float]]:
+        return [vector for _ in texts]
 
-    repo = _repo(tmp_path, {"docs/a.md": "# A\n\nreader\n"})
-    result = CliRunner().invoke(app, ["search", "reader", "--repo", str(repo)])
+    monkeypatch.setattr(embed, "embed_documents", embed_documents)
+
+    repo = tmp_path / "repo#100%"
+    repo.mkdir()
+    _repo(repo, {"docs/a.md": "# Alpha\n\nold searchable text\n"})
+    if index_state != "missing":
+        assert build_tools(repo).reindex(semantic=True)["semantic_backend"] == "hybrid"
+    if index_state == "old-model":
+        monkeypatch.setattr(embed, "MODEL_REVISION", "new-revision")
+    (repo / "docs/a.md").write_text("# Alpha\n\nreader state\n", encoding="utf-8")
+
+    def unexpected_embedding(_texts: list[str]) -> list[list[float]]:
+        pytest.fail("CLI search requested corpus embeddings")
+
+    query_calls: list[str] = []
+
+    def embed_query(query: str) -> list[float]:
+        query_calls.append(query)
+        return vector
+
+    monkeypatch.setattr(embed, "embed_documents", unexpected_embedding)
+    monkeypatch.setattr(embed, "embed_query", embed_query)
+    result = runner.invoke(app, ["search", "reader", "--json", "--repo", str(repo)])
 
     assert result.exit_code == 0, result.output
-    assert calls == [True]
+    payload = json_object(json.loads(result.output))
+    hybrid = index_state == "current"
+    assert json_object(payload["retrieval"])["backend"] == ("hybrid" if hybrid else "lexical")
+    assert [json_object(row)["path"] for row in json_list(payload["results"])] == ["docs/a.md"]
+    assert query_calls == (["reader"] if hybrid else [])
 
 
 def test_status_exits_zero_and_has_counts(tmp_path: Path):
