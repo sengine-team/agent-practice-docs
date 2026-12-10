@@ -22,6 +22,13 @@ Level: I1
 
 ## What matters now
 
+### Overnight gardening, 2026-12-10
+
+The [rescoped gardening plan](../plans/2026-12-09-overnight-gardening-rescoped.md)
+replaced the original after its first unit hit a scope error. The run ledger for
+`r-20261209-2302-1f4e` records a failed `just ci` check on the budget unit. Documentation
+hygiene and Git cleanup still depend on that unit.
+
 ### 0.15.1 released; shared daemon still on 0.13.0, 2026-12-06
 
 Agent Practice Docs 0.15.1 is released and tagged `v0.15.1`, and the host CLI and both
