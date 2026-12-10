@@ -5,6 +5,8 @@ from __future__ import annotations
 # pyright: reportPrivateUsage=false
 import pytest
 
+from agent_practice_docs.semantic.embedding import model_loading
+
 pytestmark = pytest.mark.usefixtures("legacy_embed_tests_use_inproc")
 
 
@@ -48,7 +50,7 @@ def test_construct_model_uses_device_appropriate_precision(device: str, dtype: s
         received.update(kwargs)
         return _FakeModel(device)
 
-    model = m._construct_model(factory, device, None)
+    model = model_loading._construct_model(factory, device, None, m.MODEL_ID, m.PINNED_REVISION)
 
     assert model.device == device
     assert received["model_kwargs"] == {"torch_dtype": dtype}
@@ -70,8 +72,8 @@ def _setup_inproc_load(
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
     monkeypatch.setattr(m, "_STATE", m._EmbedState())
     monkeypatch.setattr(m, "_load_attempted", False)
-    monkeypatch.setattr(m.model_cache, "configure", lambda: None)
-    monkeypatch.setattr(m, "_import_torch", lambda: _FakeTorch(cuda_available))
+    monkeypatch.setattr(model_loading.model_cache, "configure", lambda: None)
+    monkeypatch.setattr(model_loading, "import_torch", lambda: _FakeTorch(cuda_available))
 
     constructed: list[str] = []
 
@@ -83,7 +85,7 @@ def _setup_inproc_load(
             raise RuntimeError("simulated cuda OOM")
         return _FakeModel(device_str)
 
-    monkeypatch.setattr(m, "_import_sentence_transformer", lambda: factory)
+    monkeypatch.setattr(model_loading, "_import_sentence_transformer", lambda: factory)
     return constructed
 
 
@@ -218,7 +220,7 @@ def test_unload_calls_empty_cache_and_is_noop_when_unloaded(
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_DEVICE", "cpu")
     _setup_inproc_load(monkeypatch, cuda_available=True)
     torch = _FakeTorch(True)
-    monkeypatch.setattr(m, "_import_torch", lambda: torch)
+    monkeypatch.setattr(model_loading, "import_torch", lambda: torch)
 
     assert m.ensure_loaded() is True
     m.unload()

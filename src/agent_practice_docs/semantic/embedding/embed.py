@@ -12,18 +12,14 @@ Environment:
 
 from __future__ import annotations
 
-import importlib
 import logging
 import os
 import time
-from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from collections.abc import Iterable
 from typing import (
-    TYPE_CHECKING,
     Literal,
     Protocol,
     TypedDict,
-    TypeGuard,
     cast,
     overload,
     runtime_checkable,
@@ -39,7 +35,9 @@ from agent_practice_docs.core.search_budget import (
     sleep as sleep_search_budget,
 )
 from agent_practice_docs.semantic import daemon_files
-from agent_practice_docs.semantic.embedding import model_cache
+from agent_practice_docs.semantic.embedding import model_loading
+from agent_practice_docs.semantic.embedding.model_loading import EmbedState as _EmbedState
+from agent_practice_docs.semantic.embedding.model_loading import SentenceModel
 from agent_practice_docs.semantic.provider import (
     PRODUCTION_DIM,
     PRODUCTION_MODEL_ID,
@@ -47,9 +45,6 @@ from agent_practice_docs.semantic.provider import (
 )
 from agent_practice_docs.semantic.settings import document_batch_limit as document_batch_limit
 from agent_practice_docs.semantic.settings import load_search_settings
-
-if TYPE_CHECKING:
-    from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
@@ -87,50 +82,8 @@ class SemanticSearchConfiguration(TypedDict):
 
 
 @runtime_checkable
-class _CudaModule(Protocol):
-    def is_available(self) -> bool: ...
-    def empty_cache(self) -> None: ...
-
-
-@runtime_checkable
-class _TorchModule(Protocol):
-    cuda: _CudaModule
-
-
-@runtime_checkable
-class _Tokenizer(Protocol):
-    name_or_path: str
-
-
-@runtime_checkable
-class _SentenceModel(Protocol):
-    tokenizer: _Tokenizer
-    device: object
-
-    def encode(
-        self,
-        texts: list[str],
-        *,
-        normalize_embeddings: bool,
-        batch_size: int,
-        show_progress_bar: bool,
-        device: str | None = None,
-    ) -> object: ...
-
-
-@runtime_checkable
 class _ToList(Protocol):
     def tolist(self) -> object: ...
-
-
-@dataclass
-class _EmbedState:
-    available: bool = False
-    model_revision: str = "unknown"
-    model: _SentenceModel | None = None
-    daemon_device: str | None = None
-    last_error: str | None = None
-    degraded_reason: str | None = None
 
 
 _STATE = _EmbedState()
@@ -214,7 +167,7 @@ def model_revision() -> str:
     return value if isinstance(value, str) else _STATE.model_revision
 
 
-def current_model() -> _SentenceModel | None:
+def current_model() -> SentenceModel | None:
     return _STATE.model
 
 
@@ -340,7 +293,7 @@ def unload() -> None:
     _set_model_revision("unknown")
     _load_attempted = False
     _STATE.degraded_reason = None
-    torch = _import_torch()
+    torch = model_loading.import_torch()
     if torch is not None:
         try:
             torch.cuda.empty_cache()
@@ -565,27 +518,6 @@ def _on_daemon_unavailable(action: str, exc: Exception) -> bool:
     return False
 
 
-def _import_torch() -> _TorchModule | None:
-    try:
-        module = importlib.import_module("torch")
-    except ImportError:
-        return None
-    if not isinstance(module, _TorchModule):
-        raise TypeError("torch module does not expose the expected cuda API")
-    return module
-
-
-def _import_sentence_transformer() -> Callable[..., object] | None:
-    try:
-        module = importlib.import_module("sentence_transformers")
-    except ImportError:
-        return None
-    factory = getattr(module, "SentenceTransformer", None)
-    if not callable(factory):
-        raise TypeError("sentence_transformers.SentenceTransformer is not callable")
-    return factory
-
-
 def _set_available(value: bool) -> None:
     _STATE.available = value
     globals()["EMBED_AVAILABLE"] = value
@@ -596,131 +528,15 @@ def _set_model_revision(value: str) -> None:
     globals()["MODEL_REVISION"] = value
 
 
-def _is_sentence_model(value: object) -> TypeGuard[_SentenceModel]:
-    return isinstance(value, _SentenceModel) and callable(value.encode)
-
-
-def _construct_model(
-    sentence_transformer: Callable[..., object],
-    device: str,
-    cache_folder: Path | None,
-) -> _SentenceModel:
-    """Build (and type-guard) a SentenceTransformer instance on the given device."""
-    model_kwargs: dict[str, object] = {"torch_dtype": "float32" if device == "cpu" else "float16"}
-    load_kwargs: dict[str, object] = {"device": device, "model_kwargs": model_kwargs}
-    if cache_folder is not None:
-        load_kwargs["cache_folder"] = str(cache_folder)
-    if _PINNED_REVISION is not None:
-        load_kwargs["revision"] = _PINNED_REVISION
-
-    model_candidate = sentence_transformer(MODEL_ID, **load_kwargs)
-    if not _is_sentence_model(model_candidate):
-        raise TypeError("SentenceTransformer instance does not expose the expected API")
-    return model_candidate
-
-
-def _select_device(policy: str, torch: _TorchModule) -> str | None:
-    """Resolve the initial load device from the requested policy.
-
-    Returns None when a hard requirement cannot be met (``cuda`` policy without CUDA); the
-    caller then records the error and skips the load. ``auto`` and ``cpu`` always resolve.
-    """
-    if policy == "cpu":
-        return "cpu"
-    if policy == "cuda":
-        if not torch.cuda.is_available():
-            return None
-        return "cuda"
-    # auto: prefer CUDA when visible, else CPU; CPU fallback on load failure is handled below.
-    return "cuda" if torch.cuda.is_available() else "cpu"
-
-
 def _load() -> bool:
-    if load_search_settings().mode.value == "lexical":
-        logger.debug("embed: semantic mode is lexical — semantic disabled")
-        _set_available(False)
-        _set_model_revision("unknown")
-        _STATE.model = None
-        _STATE.degraded_reason = None
-        _set_last_semantic_error(None)
-        return False
-    try:
-        torch = _import_torch()
-        sentence_transformer = _import_sentence_transformer()
-        if torch is None or sentence_transformer is None:
-            logger.debug("embed: torch/sentence_transformers not installed — semantic disabled")
-            _set_available(False)
-            _STATE.model = None
-            _STATE.degraded_reason = None
-            _set_last_semantic_error("semantic stack not installed (torch/sentence_transformers)")
-            return False
-
-        cache_folder = model_cache.configure()
-        policy = device_policy()
-        device = _select_device(policy, torch)
-        if device is None:
-            # cuda policy with no CUDA: refuse to fall back (loud), no silent CPU path.
-            message = "semantic device is cuda but CUDA is not available"
-            logger.warning(
-                "embed: %s — semantic disabled (no CPU fallback under cuda policy)", message
-            )
-            _set_available(False)
-            _set_model_revision("unknown")
-            _STATE.model = None
-            _STATE.degraded_reason = None
-            _set_last_semantic_error(message)
-            return False
-
-        logger.info(
-            "embed: loading %s on %s (policy=%s, dtype=%s, cache=%s)",
-            MODEL_ID,
-            device,
-            policy,
-            "float32" if device == "cpu" else "float16",
-            cache_folder,
-        )
-
-        degraded_reason: str | None = None
-        try:
-            model_candidate = _construct_model(sentence_transformer, device, cache_folder)
-        except Exception as exc:
-            # Only 'auto' degrades to CPU; 'cuda' propagates to the error path (no silent CPU).
-            if policy != "auto" or device == "cpu":
-                raise
-            logger.warning("embed: cuda load failed (%s) — retrying on CPU", exc)
-            degraded_reason = f"cuda load failed: {exc}; running on CPU"
-            device = "cpu"
-            model_candidate = _construct_model(sentence_transformer, device, cache_folder)
-
-        _STATE.model = model_candidate
-        _STATE.degraded_reason = degraded_reason
-
-        # Resolve and record the actual revision: the pinned one we loaded with, else the
-        # revision the cache holds (see ``model_cache.revision_from_cache``).
-        try:
-            if _PINNED_REVISION is not None:
-                _set_model_revision(_PINNED_REVISION)
-            else:
-                name_or_path = model_candidate.tokenizer.name_or_path
-                _set_model_revision(model_cache.revision_from_cache(name_or_path))
-        except Exception:
-            _set_model_revision(_PINNED_REVISION or "latest")
-
-        _set_available(True)
-        _set_last_semantic_error(None)
-        logger.info("embed: model ready, revision=%s, device=%s", _STATE.model_revision, device)
-    except Exception as exc:
-        logger.warning("embed: model load failed (%s) — semantic disabled", exc)
-        _set_available(False)
-        _set_model_revision("unknown")
-        _STATE.model = None
-        _STATE.degraded_reason = None
-        _set_last_semantic_error(f"model load failed: {exc}")
-    return _STATE.available
+    loaded = model_loading.load(_STATE, MODEL_ID, _PINNED_REVISION, device_policy)
+    _set_available(_STATE.available)
+    _set_model_revision(_STATE.model_revision)
+    return loaded
 
 
 @overload
-def __getattr__(name: Literal["_MODEL"]) -> _SentenceModel | None: ...
+def __getattr__(name: Literal["_MODEL"]) -> SentenceModel | None: ...
 @overload
 def __getattr__(name: str) -> object: ...
 def __getattr__(name: str) -> object:
@@ -857,7 +673,7 @@ def _encode_batch_gpu(texts: list[str]) -> list[list[float]]:
         if "out of memory" not in str(exc).lower():
             raise
 
-        torch = _import_torch()
+        torch = model_loading.import_torch()
         if torch is not None:
             torch.cuda.empty_cache()
         if len(texts) == 1:
