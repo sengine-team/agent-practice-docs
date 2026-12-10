@@ -455,17 +455,26 @@ budget_lines = 421
 reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 366 lines plus 15%."
 
 [[module]]
+name = "plugin-packaging"
+paths = ["scripts/build_plugin.py", "scripts/validate_plugin_artifacts.py"]
+owns = "Build and validate plugin artifacts."
+budget_lines = 1065
+reason = "Measured 926 nonblank lines plus 15 percent."
+capabilities = ["subprocess"]
+consumers = []
+may_import = ["core"]
+exceptions = []
+
+[[module]]
 name = "scripts"
 paths = [
-  "scripts/build_plugin.py",
   "scripts/completion_gate.py",
   "scripts/mcp_startup_smoke.py",
-  "scripts/validate_plugin_artifacts.py",
   "scripts/writing_slug_parity.py",
 ]
-budget_lines = 1805
-reason = "Measured 1569 nonblank lines plus 15 percent."
-owns = "Build and validate plugins and run repository completion, startup and parity checks."
+budget_lines = 815
+reason = "Measured 709 nonblank lines plus 15 percent."
+owns = "Run repository completion, startup and writing parity checks."
 capabilities = ["subprocess"]
 consumers = []
 may_import = ["core", "writing", "writing-check"]
@@ -541,7 +550,7 @@ budget_lines = 1587
 reason = "Measured 1380 nonblank lines plus 15 percent."
 owns = "Read repository configuration and documents, define the shared models and values, resolve links and paths, and hold the package version."
 capabilities = ["database", "network", "subprocess"]
-consumers = ["unassigned", "scripts", "retrieval-trials", "semantic", "index", "retrieval", "memory", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "writing", "semantic-daemon-client", "semantic-embedding", "workflows-maintenance", "writing-scan", "writing-check", "writing-edit", "index-store", "memory-search", "retrieval-rerank-trials", "workflows-promotion-transaction", "workflows-promotion-values", "semantic-daemon-files"]
+consumers = ["unassigned", "scripts", "retrieval-trials", "semantic", "index", "retrieval", "memory", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "writing", "semantic-daemon-client", "semantic-embedding", "workflows-maintenance", "writing-scan", "writing-check", "writing-edit", "index-store", "memory-search", "retrieval-rerank-trials", "workflows-promotion-transaction", "workflows-promotion-values", "semantic-daemon-files", "plugin-packaging"]
 may_import = []
 external = ["markdown_it", "mdit_py_plugins", "pydantic"]
 exceptions = []

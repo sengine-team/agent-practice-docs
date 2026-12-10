@@ -768,6 +768,11 @@
         "reason": "package split made memory-search import semantic/embedding/embed.py, which its may_import charter allows",
         "value": 1
       },
+      "plugin-packaging -> core : src/agent_practice_docs/core/type_defs.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 65: existing plugin-packaging dependency on src/agent_practice_docs/core/type_defs.py crosses the permitted plugin-packaging boundary.",
+        "value": 1
+      },
       "retrieval -> core : src/agent_practice_docs/core/model.py": {
         "accepted": "2026-12-01",
         "reason": "package split made retrieval import core/model.py, which its may_import charter allows",
