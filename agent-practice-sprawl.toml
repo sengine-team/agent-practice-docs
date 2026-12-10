@@ -529,7 +529,7 @@ budget_lines = 1587
 reason = "Measured 1380 nonblank lines plus 15 percent."
 owns = "Read repository configuration and documents, define the shared models and values, resolve links and paths, and hold the package version."
 capabilities = ["database", "network", "subprocess"]
-consumers = ["unassigned", "scripts", "retrieval-trials", "semantic", "index", "retrieval", "memory", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "writing", "semantic-daemon-client", "semantic-embedding", "workflows-maintenance", "writing-scan", "writing-check", "writing-edit", "index-store", "memory-search", "retrieval-rerank-trials", "interfaces-cli-writing"]
+consumers = ["unassigned", "scripts", "retrieval-trials", "semantic", "index", "retrieval", "memory", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "writing", "semantic-daemon-client", "semantic-embedding", "workflows-maintenance", "writing-scan", "writing-check", "writing-edit", "index-store", "memory-search", "retrieval-rerank-trials"]
 may_import = []
 external = ["markdown_it", "mdit_py_plugins", "pydantic"]
 exceptions = []
@@ -601,7 +601,7 @@ budget_lines = 1865
 reason = "Measured 1621 nonblank lines plus 15 percent."
 owns = "Build the document graph from the repository: discover and parse documents, infer their attributes, cache parses, detect conflicts, and report Markdown state, lifecycle cautions, Git diffs, exports and operation transactions."
 capabilities = ["database", "network", "subprocess"]
-consumers = ["retrieval-trials", "retrieval", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "workflows-maintenance", "retrieval-model-trials", "interfaces-cli-writing"]
+consumers = ["retrieval-trials", "retrieval", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "workflows-maintenance", "retrieval-model-trials"]
 may_import = ["core", "semantic", "semantic-embedding", "index-store"]
 exceptions = []
 
@@ -703,26 +703,14 @@ may_import = ["core", "semantic", "index", "retrieval", "workflows", "index-stor
 exceptions = []
 
 [[module]]
-name = "interfaces-cli-writing"
-paths = ["src/agent_practice_docs/interfaces/cli/writing_commands.py"]
-budget_lines = 681
-reason = "Measured 592 nonblank lines plus 15 percent."
-owns = "Register the writing CLI group and adapt its options, output and error handling to the writing workflows."
-capabilities = ["subprocess"]
-consumers = ["interfaces-cli"]
-may_import = ["core", "index", "interfaces-cli", "writing", "writing-scan", "writing-check", "writing-edit"]
-exceptions = []
-
-[[module]]
 name = "interfaces-cli"
 paths = ["src/agent_practice_docs/interfaces/cli/**"]
-budget_lines = 1592
-reason = "Measured 1384 nonblank lines after splitting out the writing commands, plus 15 percent."
-owns = "Compose the agent-practice-docs CLI and own its shared helpers and non-writing command groups."
+budget_lines = 1999
+reason = "Measured 1969 nonblank lines plus 15 percent, after removing repeated option, error and output handling; capped at 1999 to hold the 2000-line module target."
+owns = "Expose every capability as the agent-practice-docs command line."
 capabilities = ["subprocess"]
-consumers = ["legacy-cli", "interfaces-cli-writing"]
-# The native import rule for this package also covers the nested writing commands.
-may_import = ["core", "semantic", "index", "retrieval", "memory", "workflows", "workflows-retire", "workflows-promotion", "writing", "interfaces-mcp", "semantic-embedding", "semantic-daemon-client", "workflows-maintenance", "writing-scan", "writing-check", "writing-edit", "index-store", "interfaces-cli-writing"]
+consumers = ["legacy-cli"]
+may_import = ["core", "semantic", "index", "retrieval", "memory", "workflows", "workflows-retire", "workflows-promotion", "writing", "interfaces-mcp", "semantic-embedding", "semantic-daemon-client", "workflows-maintenance", "writing-scan", "writing-check", "writing-edit", "index-store"]
 exceptions = []
 
 [[module]]
@@ -757,7 +745,7 @@ budget_lines = 227
 reason = "Measured 197 nonblank lines plus 15 percent."
 owns = "Ship the writing standard as package data, load it, and derive a document's frozen regions."
 capabilities = []
-consumers = ["writing-check", "writing-edit", "interfaces-cli", "interfaces-mcp", "scripts", "interfaces-cli-writing"]
+consumers = ["writing-check", "writing-edit", "interfaces-cli", "interfaces-mcp", "scripts"]
 may_import = ["core"]
 exceptions = []
 
@@ -768,7 +756,7 @@ budget_lines = 1999
 reason = "Capped below the 2000-line charter ceiling instead of measured 1793 nonblank lines plus 15 percent."
 owns = "Split one Markdown document into editable prose and protected regions and flag readability problems in it, with no repository."
 capabilities = ["network", "subprocess"]
-consumers = ["writing-check", "writing-edit", "interfaces-cli", "interfaces-cli-writing"]
+consumers = ["writing-check", "writing-edit", "interfaces-cli"]
 may_import = ["core"]
 exceptions = []
 
@@ -779,7 +767,7 @@ budget_lines = 1466
 reason = "Measured 1274 nonblank lines plus 15 percent."
 owns = "Check one document in its repository: linked headings, resolved paths, the scan report and the CLI and MCP check payloads."
 capabilities = ["network", "subprocess"]
-consumers = ["writing-edit", "scripts", "interfaces-cli", "interfaces-mcp", "interfaces-cli-writing"]
+consumers = ["writing-edit", "scripts", "interfaces-cli", "interfaces-mcp"]
 may_import = ["core", "writing", "writing-scan"]
 exceptions = []
 
@@ -790,7 +778,7 @@ budget_lines = 1336
 reason = "Measured 1161 nonblank lines plus 15 percent."
 owns = "Prepare an edit session for a document and verify and apply the edited copy."
 capabilities = ["network", "subprocess"]
-consumers = ["interfaces-cli", "interfaces-cli-writing"]
+consumers = ["interfaces-cli"]
 may_import = ["core", "writing", "writing-scan", "writing-check"]
 exceptions = []
 
