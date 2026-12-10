@@ -388,6 +388,11 @@
         "reason": "package split made index import semantic/embedding/embed.py, which its may_import charter allows",
         "value": 1
       },
+      "index-db-baseline -> core : src/agent_practice_docs/core/type_defs.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 92: existing index-db-baseline dependency on src/agent_practice_docs/core/type_defs.py crosses the permitted index-db-baseline boundary.",
+        "value": 1
+      },
       "index-store -> core : src/agent_practice_docs/core/model.py": {
         "accepted": "2026-12-01",
         "reason": "package split made index-store import core/model.py, which its may_import charter allows",
@@ -1248,6 +1253,11 @@
         "reason": "package split made workflows-maintenance import index/operation_txn.py, which its may_import charter allows",
         "value": 1
       },
+      "workflows-maintenance -> index-db-baseline : src/agent_practice_docs/index/store/db_baseline.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 92: existing workflows-maintenance dependency on src/agent_practice_docs/index/store/db_baseline.py crosses the permitted index-db-baseline boundary.",
+        "value": 1
+      },
       "workflows-maintenance -> index-store : src/agent_practice_docs/index/store/db_baseline.py": {
         "accepted": "2026-12-01",
         "reason": "package split made workflows-maintenance import index/store/db_baseline.py, which its may_import charter allows",
@@ -1431,6 +1441,11 @@
       "workflows-retire -> index : src/agent_practice_docs/index/operation_txn.py": {
         "accepted": "2026-12-01",
         "reason": "package split made workflows-retire import index/operation_txn.py, which its may_import charter allows",
+        "value": 1
+      },
+      "workflows-retire -> index-db-baseline : src/agent_practice_docs/index/store/db_baseline.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 92: existing workflows-retire dependency on src/agent_practice_docs/index/store/db_baseline.py crosses the permitted index-db-baseline boundary.",
         "value": 1
       },
       "workflows-retire -> index-store : src/agent_practice_docs/index/store/db_baseline.py": {
