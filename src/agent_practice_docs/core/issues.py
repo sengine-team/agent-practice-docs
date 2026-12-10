@@ -197,14 +197,12 @@ def baseline_flags(
     row: Mapping[str, object],
     baseline: Mapping[str, BaselineIssue],
     *,
-    strict: bool,
     advisory: bool,
 ) -> dict[str, bool]:
     """Return ``known``, ``blocking_in_strict`` and ``blocking_in_this_run`` for an issue row.
 
     A row is known when its id is in ``baseline``; pass an empty map for a run without
-    one. An error blocks a strict, non-advisory run unless the baseline recorded it as
-    an error.
+    one. An error blocks any non-advisory run unless the baseline recorded it as an error.
     """
     recorded = baseline.get(str(row["id"]))
     is_error = row["severity"] == "error"
@@ -212,5 +210,5 @@ def baseline_flags(
     return {
         "known": recorded is not None,
         "blocking_in_strict": is_error,
-        "blocking_in_this_run": is_error and strict and not advisory and not known_error,
+        "blocking_in_this_run": is_error and not advisory and not known_error,
     }

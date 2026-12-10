@@ -424,7 +424,7 @@ class Tools:
                     }
 
             for issue in issue_data:
-                issue.update(baseline_flags(issue, baseline_data, strict=strict, advisory=advisory))
+                issue.update(baseline_flags(issue, baseline_data, advisory=advisory))
 
             display_issues = issue_data[:limit] if limit is not None else issue_data
             blocking = any(bool(issue["blocking_in_this_run"]) for issue in issue_data)
