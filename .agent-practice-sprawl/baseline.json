@@ -463,6 +463,11 @@
         "reason": "package split made interfaces-cli import index/md_state.py, which its may_import charter allows",
         "value": 1
       },
+      "interfaces-cli -> index-git-comparison : src/agent_practice_docs/index/gitdiff.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 91: existing interfaces-cli dependency on src/agent_practice_docs/index/gitdiff.py crosses the permitted index-git-comparison boundary.",
+        "value": 1
+      },
       "interfaces-cli -> index-store : src/agent_practice_docs/index/store/db_health.py": {
         "accepted": "2026-12-01",
         "reason": "package split made interfaces-cli import index/store/db_health.py, which its may_import charter allows",
@@ -1176,6 +1181,11 @@
       "workflows -> index : src/agent_practice_docs/index/lifecycle.py": {
         "accepted": "2026-12-01",
         "reason": "package split made workflows import index/lifecycle.py, which its may_import charter allows",
+        "value": 1
+      },
+      "workflows -> index-git-comparison : src/agent_practice_docs/index/gitdiff.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 91: existing workflows dependency on src/agent_practice_docs/index/gitdiff.py crosses the permitted index-git-comparison boundary.",
         "value": 1
       },
       "workflows -> workflows-scaffold : src/agent_practice_docs/workflows/documents/scaffold.py": {

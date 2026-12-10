@@ -623,13 +623,23 @@ may_import = ["core", "semantic", "semantic-daemon-client", "semantic-daemon-fil
 exceptions = []
 
 [[module]]
+name = "index-git-comparison"
+paths = ["src/agent_practice_docs/index/gitdiff.py"]
+owns = "Resolve Git bases and find changed Markdown documents."
+budget_lines = 29
+reason = "Measured 25 nonblank lines plus 15 percent."
+capabilities = ["subprocess"]
+consumers = ["workflows", "interfaces-cli"]
+may_import = []
+exceptions = []
+
+[[module]]
 name = "index"
 # The indexer side. Listing the flat files without __init__.py keeps this contract off the
 # store/ subpackage, as for semantic/. index-store never imports these files.
 paths = [
   "src/agent_practice_docs/index/conflicts.py",
   "src/agent_practice_docs/index/export.py",
-  "src/agent_practice_docs/index/gitdiff.py",
   "src/agent_practice_docs/index/graph.py",
   "src/agent_practice_docs/index/indexer.py",
   "src/agent_practice_docs/index/infer.py",
@@ -638,9 +648,9 @@ paths = [
   "src/agent_practice_docs/index/operation_txn.py",
   "src/agent_practice_docs/index/parse_cache.py",
 ]
-budget_lines = 1865
-reason = "Measured 1621 nonblank lines plus 15 percent."
-owns = "Build the document graph from the repository: discover and parse documents, infer their attributes, cache parses, detect conflicts, and report Markdown state, lifecycle cautions, Git diffs, exports and operation transactions."
+budget_lines = 1856
+reason = "Measured 1614 nonblank lines plus 15 percent."
+owns = "Build the document graph from the repository: discover and parse documents, infer their attributes, cache parses, detect conflicts, and report Markdown state, lifecycle cautions, exports and operation transactions."
 capabilities = ["database", "network", "subprocess"]
 consumers = ["retrieval-trials", "retrieval", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "workflows-maintenance", "retrieval-model-trials"]
 may_import = ["core", "semantic", "semantic-embedding", "index-store", "query-budget"]
@@ -752,7 +762,7 @@ reason = "Measured 1406 nonblank lines plus 15 percent."
 owns = "Check, migrate and hand off governed documents, and scan their Markdown references."
 capabilities = []
 consumers = ["workflows-maintenance", "workflows-retire", "workflows-promotion", "interfaces-cli", "interfaces-mcp"]
-may_import = ["core", "semantic", "index", "retrieval", "workflows-scaffold"]
+may_import = ["core", "semantic", "index", "retrieval", "workflows-scaffold", "index-git-comparison"]
 exceptions = []
 
 [[module]]
@@ -774,7 +784,7 @@ reason = "Measured 1969 nonblank lines plus 15 percent, after removing repeated 
 owns = "Expose every capability as the agent-practice-docs command line."
 capabilities = ["subprocess"]
 consumers = ["legacy-cli"]
-may_import = ["core", "semantic", "index", "retrieval", "memory", "workflows", "workflows-retire", "workflows-promotion", "writing", "interfaces-mcp", "semantic-embedding", "semantic-daemon-client", "workflows-maintenance", "writing-scan", "writing-check", "writing-edit", "index-store", "semantic-daemon-files", "workflows-scaffold"]
+may_import = ["core", "semantic", "index", "retrieval", "memory", "workflows", "workflows-retire", "workflows-promotion", "writing", "interfaces-mcp", "semantic-embedding", "semantic-daemon-client", "workflows-maintenance", "writing-scan", "writing-check", "writing-edit", "index-store", "semantic-daemon-files", "workflows-scaffold", "index-git-comparison"]
 exceptions = []
 
 [[module]]
