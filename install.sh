@@ -449,6 +449,32 @@ verify_codex_plugin() {
 	echo "Verified Codex registration: marketplace '${marketplace}' present, agent-practice-docs@${marketplace} installed and enabled."
 }
 
+# Every reinstall changes the plugin's Codex content hash, so new Codex sessions stop at
+# "Hooks need review" until its hooks are trusted again. agent-ops re-trusts them. An
+# agent-ops that is missing or predates --plugin only warns; a failed re-trust fails.
+trust_codex_hooks() {
+	selector="agent-practice-docs@agent-practice-docs-${MODE}"
+	if [ "$DRY_RUN" -eq 1 ]; then
+		print_cmd agent-ops trust-codex-hooks --plugin "$selector"
+		return
+	fi
+	if ! command -v agent-ops >/dev/null 2>&1; then
+		echo "WARNING: agent-ops is not on PATH; Codex will ask to review ${selector} hooks. Run: agent-ops trust-codex-hooks --plugin ${selector}" >&2
+		return
+	fi
+	help_out="$(agent-ops trust-codex-hooks --help 2>&1)" || help_out=""
+	# A here-string, not a pipe: see verify_codex_plugin.
+	if ! grep -q -- "--plugin" <<<"$help_out"; then
+		echo "WARNING: installed agent-ops trust-codex-hooks has no --plugin; Codex will ask to review ${selector} hooks until agent-ops is updated." >&2
+		return
+	fi
+	if ! run_cmd agent-ops trust-codex-hooks --plugin "$selector"; then
+		echo "ERROR: 'agent-ops trust-codex-hooks --plugin ${selector}' failed; Codex will ask to review its hooks." >&2
+		echo "       Fix agent-ops, then re-run: ./install.sh ${MODE} --skip-cli --host codex" >&2
+		exit 1
+	fi
+}
+
 verify_claude_plugin() {
 	if [ "$DRY_RUN" -eq 1 ]; then
 		return
@@ -480,6 +506,7 @@ install_codex_plugin() {
 	run_cmd codex plugin marketplace add "$target"
 	run_cmd codex plugin add "agent-practice-docs@${marketplace}"
 	verify_codex_plugin
+	trust_codex_hooks
 	prewarm_plugin_env
 }
 

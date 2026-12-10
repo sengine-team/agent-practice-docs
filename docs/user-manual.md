@@ -74,6 +74,8 @@ just install-local
    `agent-practice-docs` registration, adds the marketplace and installs
    `agent-practice-docs@agent-practice-docs-local`. It then reads `claude plugin list` or
    `codex plugin list` back and stops with an error if the plugin is not installed and enabled.
+   For Codex it then runs `agent-ops trust-codex-hooks --plugin <plugin>@<marketplace>` so new
+   sessions do not stop at "Hooks need review", and only warns if `agent-ops` is missing or too old.
    A host whose command is missing is skipped with a message.
 3. **Prints `Done.`**
 
