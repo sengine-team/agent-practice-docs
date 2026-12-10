@@ -95,6 +95,28 @@ def run_install_script_with_real_bash(
 
 
 @pytest.fixture(autouse=True)
+def fake_agent_ops_on_path(
+    monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    """Put a no-op ``agent-ops`` ahead of the real one on PATH.
+
+    A Codex install ends with ``agent-ops trust-codex-hooks --plugin ...``. Without this,
+    install tests that run with the inherited PATH would reach the user's installed
+    agent-ops, and its result would depend on that version. A test that checks the call
+    puts its own fake in its bin directory, which comes first.
+    """
+    bin_dir = tmp_path_factory.mktemp("fake-agent-ops")
+    fake = bin_dir / "agent-ops"
+    fake.write_text(
+        '#!/usr/bin/env sh\nif [ "$2" = --help ]; then echo "usage: [--plugin NAME]"; fi\nexit 0\n',
+        encoding="utf-8",
+    )
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}")
+    return
+
+
+@pytest.fixture(autouse=True)
 def isolate_embed_daemon_env(
     monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory
 ) -> None:

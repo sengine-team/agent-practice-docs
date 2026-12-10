@@ -108,6 +108,65 @@ printf 'verification completed\\n'
         ) == (not plugin)
 
 
+@pytest.mark.parametrize(
+    ("agent_ops", "status", "trusted", "message"),
+    [
+        pytest.param("current", 0, True, "", id="trusts"),
+        pytest.param("current", 5, True, "ERROR: 'agent-ops trust-codex-hooks", id="trust-fails"),
+        pytest.param("old", 0, False, "WARNING: installed agent-ops", id="lacks-plugin-flag"),
+        pytest.param(None, 0, False, "WARNING: agent-ops is not on PATH", id="missing"),
+    ],
+)
+def test_trust_codex_hooks_guards(
+    tmp_path: Path, agent_ops: str | None, status: int, trusted: bool, message: str
+) -> None:
+    # Load only the helper and what it calls. agent-ops is a shell function or absent,
+    # and PATH holds only shell tools, so the real agent-ops can never run.
+    installer = (ROOT / "install.sh").read_text(encoding="utf-8")
+    functions = [
+        re.search(rf"^{name}\(\) \{{\n.*?^\}}$", installer, re.MULTILINE | re.DOTALL)
+        for name in ("print_cmd", "run_cmd", "trust_codex_hooks")
+    ]
+    assert all(functions)
+    help_flags = {"current": "[--dry-run] [--plugin NAME]", "old": "[--dry-run]"}
+    mock = (
+        ""
+        if agent_ops is None
+        else f"""
+agent-ops() {{
+  if [[ $2 == --help ]]; then echo 'usage: agent-ops trust-codex-hooks {help_flags[agent_ops]}'; return 0; fi
+  printf '%s\\n' "$*" > trust-args.txt
+  return {status}
+}}
+"""
+    )
+    script = "\n".join(
+        ["set -euo pipefail", *(f[0] for f in functions if f), mock, "DRY_RUN=0", "MODE=local"]
+    )
+    script += "\ntrust_codex_hooks\nprintf 'install continued\\n'\n"
+    result = subprocess.run(
+        ["bash", "-p", "-c", script],
+        cwd=tmp_path,
+        env={"PATH": minimal_shell_path(tmp_path)},
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+
+    selector = "agent-practice-docs@agent-practice-docs-local"
+    args = tmp_path / "trust-args.txt"
+    assert args.exists() == trusted
+    if trusted:
+        assert args.read_text(encoding="utf-8") == f"trust-codex-hooks --plugin {selector}\n"
+    assert (result.returncode == 1) == (status != 0)
+    assert result.stdout.endswith("install continued\n") == (status == 0)
+    if message:
+        assert message in result.stderr
+        assert len([line for line in result.stderr.splitlines() if "WARNING" in line]) <= 1
+    else:
+        assert result.stderr == ""
+
+
 def test_install_script_fails_when_codex_registration_missing_after_add(tmp_path: Path) -> None:
     # `codex plugin add` exits 0 but the registration never lands in config.toml
     # (the state this repo hit when an external config rewrite wiped it). The
@@ -143,6 +202,15 @@ def test_install_script_verifies_codex_registration_after_add(tmp_path: Path) ->
     )
     env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"}
 
+    agent_ops = bin_dir / "agent-ops"
+    agent_ops.write_text(
+        "#!/usr/bin/env sh\n"
+        'if [ "$2" = --help ]; then echo "usage: [--plugin NAME]"; exit 0; fi\n'
+        f"printf '%s\\n' \"$*\" >> {str(log_path)!r}\n",
+        encoding="utf-8",
+    )
+    agent_ops.chmod(0o755)
+
     result = subprocess.run(
         [str(ROOT / "install.sh"), "local", "--skip-cli", "--host", "codex"],
         cwd=ROOT,
@@ -153,6 +221,12 @@ def test_install_script_verifies_codex_registration_after_add(tmp_path: Path) ->
 
     assert result.returncode == 0, result.stderr
     assert "Verified Codex registration" in result.stdout
+    # Both fakes share one log, so it records the order: re-trust follows the install.
+    calls = log_path.read_text(encoding="utf-8").splitlines()
+    trust = "trust-codex-hooks --plugin agent-practice-docs@agent-practice-docs-local"
+    assert calls.index(trust) > calls.index(
+        "plugin add agent-practice-docs@agent-practice-docs-local"
+    )
 
 
 def test_install_script_fails_when_claude_registration_missing_after_install(

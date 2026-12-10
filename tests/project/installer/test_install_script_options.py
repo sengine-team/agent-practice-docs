@@ -116,6 +116,10 @@ def test_install_script_supports_dry_run_for_repo_and_local_modes() -> None:
     assert "codex plugin marketplace remove agent-practice-docs-repo" in result.stdout
     assert "codex plugin marketplace remove agent-practice-docs-local" in result.stdout
     assert "codex plugin add agent-practice-docs@agent-practice-docs-repo" in result.stdout
+    assert (
+        "agent-ops trust-codex-hooks --plugin agent-practice-docs@agent-practice-docs-repo"
+        in result.stdout
+    )
 
     local = subprocess.run(
         [str(script), "local", "--host", "none", "--dry-run"],
