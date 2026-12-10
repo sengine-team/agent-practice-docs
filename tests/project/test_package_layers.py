@@ -591,7 +591,7 @@ def test_stale_scan_flags_planted_references(tmp_path: Path) -> None:
 
 
 def test_workflows_modules_live_in_chartered_subpackages() -> None:
-    """Only ``workflows/__init__.py`` stays flat, so no charter contract spans two subpackages."""
+    """Require charters for workflow code and allow explicitly listed package markers."""
     config = tomllib.loads((ROOT / "agent-practice-sprawl.toml").read_text(encoding="utf-8"))
     patterns = [
         pattern
@@ -599,6 +599,9 @@ def test_workflows_modules_live_in_chartered_subpackages() -> None:
         if module["name"].startswith("workflows")
         for pattern in module["paths"]
     ]
+    unassigned_paths = next(
+        module["paths"] for module in config["module"] if module["name"] == "unassigned"
+    )
     workflows_dir = SOURCE_DIR / "workflows"
     flat = [path.name for path in workflows_dir.glob("*.py") if path.name != "__init__.py"]
     assert flat == []
@@ -607,9 +610,14 @@ def test_workflows_modules_live_in_chartered_subpackages() -> None:
         for path in sorted(workflows_dir.rglob("*.py"))
         if path.parent != workflows_dir
     ]
-    uncovered = [rel.as_posix() for rel in nested if not any(rel.full_match(p) for p in patterns)]
     assert nested
-    assert uncovered == []
+    for rel in nested:
+        if any(rel.full_match(pattern) for pattern in patterns):
+            continue
+        assert rel.name == "__init__.py", rel
+        assert rel.as_posix() in unassigned_paths, rel
+        tree = ast.parse((ROOT / rel).read_text(encoding="utf-8"))
+        assert not tree.body or (len(tree.body) == 1 and ast.get_docstring(tree) is not None), rel
 
 
 # Flat modules allowed at the package root beside ``__init__.py``. Each is a compatibility shim

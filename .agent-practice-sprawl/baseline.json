@@ -543,6 +543,16 @@
         "reason": "package split made interfaces-cli import workflows/retire/__init__.py, which its may_import charter allows",
         "value": 1
       },
+      "interfaces-cli -> workflows-scaffold : src/agent_practice_docs/workflows/documents/scaffold.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 66: existing interfaces-cli dependency on src/agent_practice_docs/workflows/documents/scaffold.py crosses the permitted workflows-scaffold boundary.",
+        "value": 1
+      },
+      "interfaces-cli -> workflows-scaffold : src/agent_practice_docs/workflows/documents/scaffold_doc.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 66: existing interfaces-cli dependency on src/agent_practice_docs/workflows/documents/scaffold_doc.py crosses the permitted workflows-scaffold boundary.",
+        "value": 1
+      },
       "interfaces-cli -> writing : src/agent_practice_docs/writing/standard.py": {
         "accepted": "2026-12-01",
         "reason": "package split made interfaces-cli import writing/standard.py, which its may_import charter allows",
@@ -696,6 +706,11 @@
       "interfaces-mcp -> workflows-retire : src/agent_practice_docs/workflows/retire/__init__.py": {
         "accepted": "2026-12-01",
         "reason": "package split made interfaces-mcp import workflows/retire/__init__.py, which its may_import charter allows",
+        "value": 1
+      },
+      "interfaces-mcp -> workflows-scaffold : src/agent_practice_docs/workflows/documents/scaffold.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 66: existing interfaces-mcp dependency on src/agent_practice_docs/workflows/documents/scaffold.py crosses the permitted workflows-scaffold boundary.",
         "value": 1
       },
       "interfaces-mcp -> writing : src/agent_practice_docs/writing/standard.py": {
@@ -1128,6 +1143,11 @@
         "reason": "package split made workflows import index/lifecycle.py, which its may_import charter allows",
         "value": 1
       },
+      "workflows -> workflows-scaffold : src/agent_practice_docs/workflows/documents/scaffold.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 66: existing workflows dependency on src/agent_practice_docs/workflows/documents/scaffold.py crosses the permitted workflows-scaffold boundary.",
+        "value": 1
+      },
       "workflows-maintenance -> core : src/agent_practice_docs/core/config.py": {
         "accepted": "2026-12-01",
         "reason": "package split made workflows-maintenance import core/config.py, which its may_import charter allows",
@@ -1288,6 +1308,11 @@
         "reason": "Unit 48 split: existing promoter import of promotion values permitted by charter",
         "value": 1
       },
+      "workflows-promotion -> workflows-scaffold : src/agent_practice_docs/workflows/documents/scaffold_doc.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 66: existing workflows-promotion dependency on src/agent_practice_docs/workflows/documents/scaffold_doc.py crosses the permitted workflows-scaffold boundary.",
+        "value": 1
+      },
       "workflows-promotion-transaction -> core : src/agent_practice_docs/core/config.py": {
         "accepted": "2026-12-10",
         "reason": "Unit 48 split: existing transaction import of core config permitted by charter",
@@ -1386,6 +1411,16 @@
       "workflows-retire -> workflows-maintenance : src/agent_practice_docs/workflows/maintenance/plan_identity.py": {
         "accepted": "2026-12-01",
         "reason": "package split made workflows-retire import workflows/maintenance/plan_identity.py, which its may_import charter allows",
+        "value": 1
+      },
+      "workflows-scaffold -> core : src/agent_practice_docs/core/config.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 66: existing workflows-scaffold dependency on src/agent_practice_docs/core/config.py crosses the permitted workflows-scaffold boundary.",
+        "value": 1
+      },
+      "workflows-scaffold -> core : src/agent_practice_docs/core/model.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 66: existing workflows-scaffold dependency on src/agent_practice_docs/core/model.py crosses the permitted workflows-scaffold boundary.",
         "value": 1
       },
       "writing -> core : src/agent_practice_docs/core/config.py": {

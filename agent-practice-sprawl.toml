@@ -57,6 +57,18 @@ may_import = ["semantic-daemon-files", "semantic-daemon-client", "semantic"]
 exceptions = []
 
 [[module]]
+name = "workflows-scaffold"
+paths = ["src/agent_practice_docs/workflows/documents/scaffold.py", "src/agent_practice_docs/workflows/documents/scaffold_doc.py"]
+tests = ["tests/workflows/documents/test_scaffold.py", "tests/workflows/documents/test_scaffold_doc.py"]
+owns = "Validate and render new governed documents."
+budget_lines = 1006
+reason = "Measured 875 nonblank source and test lines plus 15 percent."
+capabilities = []
+consumers = ["workflows", "workflows-promotion", "interfaces-cli", "interfaces-mcp"]
+may_import = ["core"]
+exceptions = []
+
+[[module]]
 name = "tests-core"
 paths = ["tests/core/**"]
 tests = ["tests/core/**"]
@@ -194,9 +206,9 @@ reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 8
 name = "tests-workflows"
 paths = ["tests/workflows/*.py", "tests/workflows/documents/*.py"]
 tests = ["tests/workflows/*.py", "tests/workflows/documents/*.py"]
-owns = "Tests of the document workflows: handoffs, migration, reference refactors and scaffolding."
-budget_lines = 1826
-reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 1587 lines plus 15%."
+owns = "Tests of document handoffs, migration and reference refactors."
+budget_lines = 1234
+reason = "Measured 1073 nonblank lines plus 15 percent."
 
 [[module]]
 name = "tests-workflows-maintenance"
@@ -550,7 +562,7 @@ budget_lines = 1587
 reason = "Measured 1380 nonblank lines plus 15 percent."
 owns = "Read repository configuration and documents, define the shared models and values, resolve links and paths, and hold the package version."
 capabilities = ["database", "network", "subprocess"]
-consumers = ["unassigned", "scripts", "retrieval-trials", "semantic", "index", "retrieval", "memory", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "writing", "semantic-daemon-client", "semantic-embedding", "workflows-maintenance", "writing-scan", "writing-check", "writing-edit", "index-store", "memory-search", "retrieval-rerank-trials", "workflows-promotion-transaction", "workflows-promotion-values", "semantic-daemon-files", "plugin-packaging"]
+consumers = ["unassigned", "scripts", "retrieval-trials", "semantic", "index", "retrieval", "memory", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "writing", "semantic-daemon-client", "semantic-embedding", "workflows-maintenance", "writing-scan", "writing-check", "writing-edit", "index-store", "memory-search", "retrieval-rerank-trials", "workflows-promotion-transaction", "workflows-promotion-values", "semantic-daemon-files", "plugin-packaging", "workflows-scaffold"]
 may_import = []
 external = ["markdown_it", "mdit_py_plugins", "pydantic"]
 exceptions = []
@@ -715,20 +727,20 @@ reason = "Measured 1161 nonblank lines plus 15 percent after assigning transacti
 owns = "Plan and orchestrate memory promotion into repository documents and define its shared data types."
 capabilities = []
 consumers = ["interfaces-cli", "interfaces-mcp", "workflows-promotion-transaction"]
-may_import = ["core", "semantic", "index", "retrieval", "memory", "workflows", "memory-search", "workflows-promotion-transaction", "workflows-promotion-values"]
+may_import = ["core", "semantic", "index", "retrieval", "memory", "workflows", "memory-search", "workflows-promotion-transaction", "workflows-promotion-values", "workflows-scaffold"]
 exceptions = []
 
 [[module]]
 name = "workflows"
 # The document workflows in workflows/documents/. The charter keeps the name `workflows` so the
 # charters that already import it keep their rules; workflows-maintenance builds on it.
-paths = ["src/agent_practice_docs/workflows/documents/**"]
-budget_lines = 1839
-reason = "Measured 1599 nonblank lines plus 15 percent."
-owns = "Check, scaffold, migrate and hand off governed documents, and scan their Markdown references."
+paths = ["src/agent_practice_docs/workflows/documents/checks.py", "src/agent_practice_docs/workflows/documents/handoff.py", "src/agent_practice_docs/workflows/documents/migrate.py", "src/agent_practice_docs/workflows/documents/refactor_refs.py"]
+budget_lines = 1617
+reason = "Measured 1406 nonblank lines plus 15 percent."
+owns = "Check, migrate and hand off governed documents, and scan their Markdown references."
 capabilities = []
 consumers = ["workflows-maintenance", "workflows-retire", "workflows-promotion", "interfaces-cli", "interfaces-mcp"]
-may_import = ["core", "semantic", "index", "retrieval"]
+may_import = ["core", "semantic", "index", "retrieval", "workflows-scaffold"]
 exceptions = []
 
 [[module]]
@@ -750,7 +762,7 @@ reason = "Measured 1969 nonblank lines plus 15 percent, after removing repeated 
 owns = "Expose every capability as the agent-practice-docs command line."
 capabilities = ["subprocess"]
 consumers = ["legacy-cli"]
-may_import = ["core", "semantic", "index", "retrieval", "memory", "workflows", "workflows-retire", "workflows-promotion", "writing", "interfaces-mcp", "semantic-embedding", "semantic-daemon-client", "workflows-maintenance", "writing-scan", "writing-check", "writing-edit", "index-store", "semantic-daemon-files"]
+may_import = ["core", "semantic", "index", "retrieval", "memory", "workflows", "workflows-retire", "workflows-promotion", "writing", "interfaces-mcp", "semantic-embedding", "semantic-daemon-client", "workflows-maintenance", "writing-scan", "writing-check", "writing-edit", "index-store", "semantic-daemon-files", "workflows-scaffold"]
 exceptions = []
 
 [[module]]
@@ -772,7 +784,7 @@ reason = "Measured 1728 nonblank lines plus 15 percent."
 owns = "Expose every capability as MCP tools, resources and prompts."
 capabilities = ["subprocess"]
 consumers = ["interfaces-cli"]
-may_import = ["core", "semantic", "index", "retrieval", "memory", "workflows", "workflows-retire", "workflows-promotion", "writing", "semantic-embedding", "semantic-daemon-client", "workflows-maintenance", "writing-check", "index-store", "semantic-daemon-files"]
+may_import = ["core", "semantic", "index", "retrieval", "memory", "workflows", "workflows-retire", "workflows-promotion", "writing", "semantic-embedding", "semantic-daemon-client", "workflows-maintenance", "writing-check", "index-store", "semantic-daemon-files", "workflows-scaffold"]
 exceptions = []
 
 [[module]]
@@ -843,9 +855,9 @@ exceptions = []
 [[module]]
 name = "unassigned"
 # Keep package markers here when they would make an import rule cover unrelated charters.
-paths = ["scripts/__init__.py", "scripts/benchmarks/__init__.py", "src/agent_practice_docs/__init__.py", "src/agent_practice_docs/interfaces/__init__.py", "src/agent_practice_docs/semantic/daemon_client/__init__.py", "src/agent_practice_docs/workflows/__init__.py"]
-budget_lines = 10
-reason = "Measured 9 nonblank lines of package __init__ files plus 15 percent."
+paths = ["scripts/__init__.py", "scripts/benchmarks/__init__.py", "src/agent_practice_docs/__init__.py", "src/agent_practice_docs/interfaces/__init__.py", "src/agent_practice_docs/semantic/daemon_client/__init__.py", "src/agent_practice_docs/workflows/__init__.py", "src/agent_practice_docs/workflows/documents/__init__.py"]
+budget_lines = 12
+reason = "Measured 10 nonblank lines of package __init__ files plus 15 percent."
 
 [[module]]
 name = "installer-writing-docs"
