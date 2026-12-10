@@ -2,19 +2,22 @@ from __future__ import annotations
 
 import argparse
 import contextlib
-import datetime
 import json
 import logging
 import os
 import socket
-import tempfile
 import threading
 import time
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, TypeIs, cast
 
 from agent_practice_docs.core import version
 from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic.embedding import server_status
+from agent_practice_docs.semantic.embedding.server_status import (
+    persist_semantic_error as _persist_semantic_error,
+)
 from agent_practice_docs.semantic.provider import (
     DaemonConfiguration,
     EmbeddingProvider,
@@ -430,149 +433,20 @@ def _run_reaper(
             continue
 
 
-def _persist_semantic_error(
-    error: str | None,
-    *,
-    path: Path | None = None,
-    configuration: DaemonConfiguration | None = None,
-) -> None:
-    """Persist (or clear) the daemon's last semantic error for lightweight, no-torch reads."""
-    try:
-        target = path or (
-            daemon_files.socket_path()
-            if configuration is None
-            else daemon_files.socket_path_for_configuration(configuration)
-        )
-        marker = daemon_files.semantic_error_path(target)
-    except OSError:
-        return
-    if error is None:
-        try:
-            marker.unlink()
-        except FileNotFoundError:
-            pass
-        except OSError:
-            pass
-        return
-    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
-    if hasattr(os, "O_CLOEXEC"):
-        flags |= os.O_CLOEXEC
-    if hasattr(os, "O_NOFOLLOW"):
-        flags |= os.O_NOFOLLOW
-    try:
-        fd = os.open(marker, flags, 0o600)
-    except OSError:
-        return
-    try:
-        os.write(fd, error.encode("utf-8", errors="replace")[: daemon_files.MAX_METADATA_BYTES])
-    finally:
-        os.close(fd)
-
-
-def _status_file_body(
-    socket_target: Path,
-    configuration: DaemonConfiguration | None = None,
-    provider: EmbeddingProvider | None = None,
-) -> JsonObject:
-    """The status-file payload: the ONE shared snapshot (C3) plus observer liveness fields.
-
-    Serializes ``_build_status_snapshot()`` — the same builder the ``status``/``ensure`` ops use,
-    so the wire and the file can never disagree — and stamps the liveness fields a host-side
-    observer needs to detect a dead/stale daemon (``written_at`` is wall-clock ``time.time()``).
-    """
-    active_configuration = configuration or daemon_files.default_configuration()
-    active_provider = provider or _ProductionEmbeddingProvider()
-    now = time.time()
-    body = _build_status_snapshot(
-        active_provider
-    )  # self-locks _loader_lock; never call under that lock
-    body["schema_version"] = 1
-    body["pid"] = os.getpid()
-    body["protocol"] = active_configuration.protocol_version
-    body["socket"] = str(socket_target)
-    body["written_at"] = now
-    body["written_at_iso"] = datetime.datetime.fromtimestamp(now, datetime.UTC).isoformat()
-    return body
-
-
 def _persist_status_file(
     path: Path | None = None,
     *,
     configuration: DaemonConfiguration | None = None,
     provider: EmbeddingProvider | None = None,
 ) -> None:
-    """Atomically (re)write the daemon status file for lock-free host-side observers.
-
-    Atomic + concurrent-safe (C4): a UNIQUE temp file in the SAME directory -> ``fsync`` ->
-    ``os.replace`` onto the final path, so a reader never sees a partial file and two concurrent
-    writers cannot corrupt each other. The file is ``0o600``; ``mkstemp`` already opens O_EXCL +
-    O_NOFOLLOW with a non-inheritable (close-on-exec) fd, matching ``_persist_semantic_error``'s
-    defensiveness without its non-atomic in-place ``O_TRUNC`` write.
-
-    Lock discipline (load-bearing): ``_build_status_snapshot`` self-locks the non-reentrant
-    ``_loader_lock``, so this MUST be called only AFTER that lock is released (mirror the
-    post-``with`` placement of the existing ``_persist_semantic_error`` calls).
-
-    Failures swallow-AND-log-at-debug: a status-file hiccup must never crash the daemon or fail
-    an in-flight op.
-
-    No-ops once ``serve()`` has begun teardown (``_status_shutdown`` set): a late loader-thread
-    write must not resurrect a file the shutdown path already unlinked.
-    """
     active_configuration = configuration or daemon_files.default_configuration()
     active_provider = provider or _ProductionEmbeddingProvider()
-    if _status_shutdown.is_set():
-        return
-    try:
-        socket_target = path or daemon_files.socket_path_for_configuration(active_configuration)
-    except OSError as exc:  # pragma: no cover - defensive; socket_path rarely raises
-        logger.debug("embed daemon: could not resolve status file path: %s", exc)
-        return
-    status_path = daemon_files.status_file_path(socket_target, configuration=active_configuration)
-    tmp_name: str | None = None
-    try:
-        data = (
-            json.dumps(
-                _status_file_body(socket_target, active_configuration, active_provider),
-                sort_keys=True,
-            ).encode("utf-8")
-            + b"\n"
+    if not _status_shutdown.is_set():
+        server_status.persist_status_file(
+            path,
+            configuration=active_configuration,
+            snapshot=partial(_build_status_snapshot, active_provider),
         )
-        fd, tmp_name = tempfile.mkstemp(
-            dir=str(status_path.parent), prefix=f"{status_path.name}.", suffix=".tmp"
-        )
-        try:
-            os.fchmod(fd, 0o600)
-            os.write(fd, data)
-            os.fsync(fd)
-        finally:
-            os.close(fd)
-        Path(tmp_name).replace(status_path)
-        tmp_name = None  # ownership transferred to the final path; nothing to clean up
-    except Exception as exc:
-        logger.debug("embed daemon: could not write status file %s: %s", status_path, exc)
-    finally:
-        if tmp_name is not None:
-            with contextlib.suppress(OSError):  # pragma: no cover - defensive
-                Path(tmp_name).unlink()
-
-
-def _run_heartbeat(
-    path: Path,
-    stop_event: threading.Event,
-    configuration: DaemonConfiguration | None = None,
-    provider: EmbeddingProvider | None = None,
-) -> None:
-    """Refresh the status file every HEARTBEAT_INTERVAL_SEC so observers can detect staleness.
-
-    Runs on its OWN thread in EVERY mode (never riding the reaper): it must NOT acquire
-    ``_model_lock``, so a multi-second encode holding that lock cannot stall the heartbeat into
-    false staleness (``_build_status_snapshot`` only ever takes the brief ``_loader_lock``). It
-    rewrites the file even when the loader state is unchanged, advancing ``written_at``. Stops
-    promptly when ``stop_event`` is set (serve shutdown / idle-TTL exit).
-    """
-    while not stop_event.wait(HEARTBEAT_INTERVAL_SEC):
-        _persist_status_file(path, configuration=configuration, provider=provider)
 
 
 def serve(
@@ -625,8 +499,17 @@ def serve(
         # (both need the bound path, so they must come AFTER listen, not before the bind).
         _persist_status_file(path, configuration=active_configuration, provider=active_provider)
         heartbeat = threading.Thread(
-            target=_run_heartbeat,
-            args=(path, heartbeat_stop, active_configuration, active_provider),
+            target=server_status.run_heartbeat,
+            args=(
+                heartbeat_stop,
+                HEARTBEAT_INTERVAL_SEC,
+                partial(
+                    _persist_status_file,
+                    path,
+                    configuration=active_configuration,
+                    provider=active_provider,
+                ),
+            ),
             name="agent-practice-docs-embed-heartbeat",
             daemon=True,
         )
