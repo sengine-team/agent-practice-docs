@@ -973,6 +973,11 @@
         "reason": "Unit 59: existing semantic-daemon-client dependency on src/agent_practice_docs/semantic/daemon_files.py crosses the permitted semantic-daemon-files boundary.",
         "value": 1
       },
+      "semantic-daemon-client -> semantic-daemon-shutdown : src/agent_practice_docs/semantic/daemon_client/shutdown.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 60: existing semantic-daemon-client dependency on src/agent_practice_docs/semantic/daemon_client/shutdown.py crosses the permitted semantic-daemon-shutdown boundary.",
+        "value": 1
+      },
       "semantic-daemon-files -> core : src/agent_practice_docs/core/search_budget.py": {
         "accepted": "2026-12-10",
         "reason": "Unit 59: existing semantic-daemon-files dependency on src/agent_practice_docs/core/search_budget.py crosses the permitted semantic-daemon-files boundary.",
@@ -991,6 +996,26 @@
       "semantic-daemon-files -> semantic : src/agent_practice_docs/semantic/settings.py": {
         "accepted": "2026-12-10",
         "reason": "Unit 59: Existing daemon filesystem access to semantic settings is permitted by the new charter.",
+        "value": 1
+      },
+      "semantic-daemon-shutdown -> semantic : src/agent_practice_docs/semantic/settings.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 60: existing semantic-daemon-shutdown dependency on src/agent_practice_docs/semantic/settings.py crosses the permitted semantic-daemon-shutdown boundary.",
+        "value": 1
+      },
+      "semantic-daemon-shutdown -> semantic-daemon-client : src/agent_practice_docs/semantic/daemon_client/client.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 60: existing semantic-daemon-shutdown dependency on src/agent_practice_docs/semantic/daemon_client/client.py crosses the permitted semantic-daemon-shutdown boundary.",
+        "value": 1
+      },
+      "semantic-daemon-shutdown -> semantic-daemon-client : src/agent_practice_docs/semantic/daemon_client/versions.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 60: existing semantic-daemon-shutdown dependency on src/agent_practice_docs/semantic/daemon_client/versions.py crosses the permitted semantic-daemon-shutdown boundary.",
+        "value": 1
+      },
+      "semantic-daemon-shutdown -> semantic-daemon-files : src/agent_practice_docs/semantic/daemon_files.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 60: existing semantic-daemon-shutdown dependency on src/agent_practice_docs/semantic/daemon_files.py crosses the permitted semantic-daemon-shutdown boundary.",
         "value": 1
       },
       "semantic-embedding -> core : src/agent_practice_docs/core/search_budget.py": {

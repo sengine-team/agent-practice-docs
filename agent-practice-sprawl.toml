@@ -40,8 +40,20 @@ owns = "Manage daemon socket, metadata and process identity files."
 budget_lines = 1163
 reason = "Measured 1011 nonblank source and test lines plus 15 percent."
 capabilities = ["network", "subprocess"]
-consumers = ["runtime-trials", "semantic-daemon-client", "semantic-embedding", "interfaces-cli", "interfaces-mcp"]
+consumers = ["runtime-trials", "semantic-daemon-client", "semantic-embedding", "interfaces-cli", "interfaces-mcp", "semantic-daemon-shutdown"]
 may_import = ["core", "semantic"]
+exceptions = []
+
+[[module]]
+name = "semantic-daemon-shutdown"
+paths = ["src/agent_practice_docs/semantic/daemon_client/shutdown.py"]
+tests = ["tests/semantic/daemon_client/control/test_embed_daemon_kill.py", "tests/semantic/daemon_client/control/test_embed_daemon_stop_status.py"]
+owns = "Stop, kill and reap the local embedding daemon."
+budget_lines = 1120
+reason = "Measured 974 nonblank source and test lines plus 15 percent."
+capabilities = ["subprocess"]
+consumers = ["semantic-daemon-client"]
+may_import = ["semantic-daemon-files", "semantic-daemon-client", "semantic"]
 exceptions = []
 
 [[module]]
@@ -51,20 +63,6 @@ tests = ["tests/core/**"]
 owns = "Tests of the core package: config, discovery, parsing, paths, references and budgets."
 budget_lines = 1707
 reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 1484 lines plus 15%."
-
-[[module]]
-name = "tests-daemon-shutdown"
-paths = [
-  "tests/semantic/daemon_client/control/test_embed_daemon_kill.py",
-  "tests/semantic/daemon_client/control/test_embed_daemon_stop_status.py",
-]
-tests = [
-  "tests/semantic/daemon_client/control/test_embed_daemon_kill.py",
-  "tests/semantic/daemon_client/control/test_embed_daemon_stop_status.py",
-]
-owns = "Tests of daemon kill, stop, process reaping and status requests."
-budget_lines = 724
-reason = "Measured 629 nonblank lines plus 15 percent."
 
 [[module]]
 name = "tests-semantic-daemon-client-control"
@@ -560,23 +558,20 @@ budget_lines = 555
 reason = "Measured 483 nonblank lines plus 15 percent."
 owns = "Resolve semantic settings and describe embedding providers."
 capabilities = ["network"]
-consumers = ["runtime-trials", "semantic-daemon-client", "semantic-embedding", "index", "retrieval", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "workflows-maintenance", "index-store", "semantic-daemon-files"]
+consumers = ["runtime-trials", "semantic-daemon-client", "semantic-embedding", "index", "retrieval", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "workflows-maintenance", "index-store", "semantic-daemon-files", "semantic-daemon-shutdown"]
 may_import = ["core"]
 exceptions = []
 
 [[module]]
 name = "semantic-daemon-client"
 # semantic/control.py is the public entry module for ensure_daemon (installed hosts call it).
-paths = [
-  "src/agent_practice_docs/semantic/daemon_client/**",
-  "src/agent_practice_docs/semantic/control.py",
-]
-budget_lines = 1563
-reason = "Measured 1359 nonblank lines plus 15 percent."
-owns = "Reach, start, stop and report the shared embedding daemon from a client process, without loading the model."
+paths = ["src/agent_practice_docs/semantic/daemon_client/client.py", "src/agent_practice_docs/semantic/daemon_client/control.py", "src/agent_practice_docs/semantic/daemon_client/report.py", "src/agent_practice_docs/semantic/daemon_client/versions.py", "src/agent_practice_docs/semantic/control.py"]
+budget_lines = 1289
+reason = "Measured 1121 nonblank lines plus 15 percent."
+owns = "Reach, start and report the shared embedding daemon from a client process without loading the model."
 capabilities = ["network", "subprocess"]
-consumers = ["retrieval-trials", "semantic-embedding", "interfaces-cli", "interfaces-mcp"]
-may_import = ["core", "semantic", "semantic-daemon-files"]
+consumers = ["retrieval-trials", "semantic-embedding", "interfaces-cli", "interfaces-mcp", "semantic-daemon-shutdown"]
+may_import = ["core", "semantic", "semantic-daemon-files", "semantic-daemon-shutdown"]
 exceptions = []
 
 [[module]]
@@ -838,21 +833,10 @@ exceptions = []
 
 [[module]]
 name = "unassigned"
-# Let import-linter scope each charter to its own modules within these packages. Each layer
-# counts its own __init__.py, except workflows/: listing its flat files without __init__.py
-# keeps the workflows contract off the retire/ and promotion/ subpackages. The root package,
-# interfaces/ and the script packages stay here too. semantic/__init__.py is empty and no
-# charter lists it, so it also counts here. Every other source file has a charter: the
-# installer scripts in `installer`, the writing-docs plugin scripts in `writing-fallback`.
-paths = [
-  "scripts/__init__.py",
-  "scripts/benchmarks/__init__.py",
-  "src/agent_practice_docs/__init__.py",
-  "src/agent_practice_docs/interfaces/__init__.py",
-  "src/agent_practice_docs/workflows/__init__.py",
-]
-budget_lines = 6
-reason = "Measured 5 nonblank lines of package __init__ files plus 15 percent."
+# Keep package markers here when they would make an import rule cover unrelated charters.
+paths = ["scripts/__init__.py", "scripts/benchmarks/__init__.py", "src/agent_practice_docs/__init__.py", "src/agent_practice_docs/interfaces/__init__.py", "src/agent_practice_docs/semantic/daemon_client/__init__.py", "src/agent_practice_docs/workflows/__init__.py"]
+budget_lines = 10
+reason = "Measured 9 nonblank lines of package __init__ files plus 15 percent."
 
 [[module]]
 name = "installer"
