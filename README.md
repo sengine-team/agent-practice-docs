@@ -38,7 +38,8 @@ agent-practice-docs check --strict --summary --repo .
 
 `context-init` writes the starting files, `reindex` builds the index in
 `.agent-practice-docs/`, and `search` finds the `AGENT-PRACTICE-DOCS.md` that `context-init`
-wrote. `check` exits 0 when nothing blocks it. The
+wrote. `check` exits 1 on unbaselined errors even without `--strict` (`--strict` is kept for
+compatibility) and exits 0 when only warnings or advisories are reported. The
 [first-run walkthrough](docs/user-manual.md#start-a-documentation-set) explains each step and
 the advisories a new repository reports.
 

@@ -324,14 +324,16 @@ repository printed when this manual was tested.
 7. **Check the repository.**
 
    ```bash
-   agent-practice-docs check --strict --summary --repo .
+   agent-practice-docs check --summary --repo .
    ```
 
-   The check exits 0 when nothing blocks it. A new repository still reports advisories:
-   `orphan` for `AGENTS.md`, `CLAUDE.md` and `AGENT-PRACTICE-DOCS.md`, and `workflow_config`
-   because `frontmatter_base = "master"` does not resolve before the first commit on `master`. A
-   first commit on `master` clears it. If your default branch has another name, set
-   `frontmatter_base` under `[workflow]` in `agent-practice-docs.toml`. Run `agent-practice-docs check --repo .` to list each finding.
+   `check` exits 1 when it finds an unbaselined error, even without `--strict` (`--strict` has the
+   same behavior and is kept for compatibility). Warnings and advisories alone exit 0. A new
+   repository still reports advisories: `orphan` for `AGENTS.md`, `CLAUDE.md` and
+   `AGENT-PRACTICE-DOCS.md`, and `workflow_config` because `frontmatter_base = "master"` does not
+   resolve before the first commit on `master`. A first commit on `master` clears it. If your
+   default branch has another name, set `frontmatter_base` under `[workflow]` in
+   `agent-practice-docs.toml`. Run `agent-practice-docs check --repo .` to list each finding.
 
 From here, [connect your agent](#connect-an-mcp-client) so it can use the same index.
 
@@ -360,31 +362,32 @@ before using it as current guidance.
 
 ## Check a repository in CI
 
-Run a strict check to fail CI on blocking issues. Use JSON when another program
+Run `check` in CI to fail on blocking issues. Use JSON when another program
 reads the report.
 
 ```bash
-agent-practice-docs check --strict --summary --repo .
-agent-practice-docs check --strict --json --repo .
+agent-practice-docs check --summary --repo .
+agent-practice-docs check --json --repo .
 ```
 
-A strict check exits 1 when it finds a blocking issue. Warnings and advisories
-do not block it. In JSON output, `summary` gives counts and `issues` gives details.
-Each issue includes `id`, `rule`, `target`, `raw_target`,
+`check` exits 1 whenever it reports an unbaselined error, even without `--strict`.
+`--strict` keeps the same behavior for compatibility with existing scripts and CI gates.
+Warnings and advisories alone exit 0. In JSON output, `summary` gives counts and `issues`
+gives details. Each issue includes `id`, `rule`, `target`, `raw_target`,
 `blocking_in_strict`, and `blocking_in_this_run`.
 
 An existing repository can record its current findings in a baseline. Review and
 commit the baseline, then use it in CI to fail on new blockers.
 
 ```bash
-agent-practice-docs check --json --update-baseline agent-practice-docs-issues-baseline.json --repo .
-agent-practice-docs check --strict --json --baseline agent-practice-docs-issues-baseline.json --repo .
+agent-practice-docs check --advisory --json --update-baseline agent-practice-docs-issues-baseline.json --repo .
+agent-practice-docs check --json --baseline agent-practice-docs-issues-baseline.json --repo .
 ```
 
 The second report groups baseline matches as known, new, or resolved. An issue
 recorded as a warning that later becomes an error can still block the run.
-`--advisory` displays errors as `ADVISORY(error)`. Use
-`agent-practice-docs check --help` for the other output and filtering options.
+`--advisory` displays errors as `ADVISORY(error)` and exits 0 even when errors exist.
+Use `agent-practice-docs check --help` for the other output and filtering options.
 
 ## Connect an MCP client
 

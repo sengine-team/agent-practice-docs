@@ -47,7 +47,7 @@ for the subsystem map.
 cache), so in a large repo the dominant costs are per-doc parse and the repo-wide
 reference scan. Two mechanisms keep that cheap without changing results.
 
-- **Reference-scan gating.** The repo-wide non-`.md` reference scan exists only to resolve `orphan` (no-inbound-link) findings. `build_index` therefore takes a `reference_edges` flag (`src/agent_practice_docs/index/indexer.py`) that skips the scan entirely when no consumer needs it. The CLI derives `want_orphan` from the requested check types and passes `reference_edges=want_orphan`. A type filter that omits `orphan`, including `--blocking-only`, skips the scan. `--strict` alone changes failure policy. It does not change the type filter, so it does not disable the scan.
+- **Reference-scan gating.** The repo-wide non-`.md` reference scan exists only to resolve `orphan` (no-inbound-link) findings. `build_index` therefore takes a `reference_edges` flag (`src/agent_practice_docs/index/indexer.py`) that skips the scan entirely when no consumer needs it. The CLI derives `want_orphan` from the requested check types and passes `reference_edges=want_orphan`. A type filter that omits `orphan`, including `--blocking-only`, skips the scan. `--strict` is kept for compatibility (unbaselined errors already exit 1 by default) and does not change the type filter, so it does not disable the scan.
 - **`--blocking-only` check mode.** `agent-practice-docs check --blocking-only` restricts the
   run to the blocking-capable types (`workflows/documents/checks.py` `blocking_capable_types()` is the
   authoritative set), which both shrinks the work and lets the reference scan be

@@ -314,17 +314,27 @@ def _issue_lines(issues: Sequence[JsonObject], *, advisory: bool) -> str:
 
 def check(
     repo: Path = Path(),
-    strict: bool = typer.Option(False, "--strict"),
-    advisory: bool = typer.Option(False, "--advisory"),
+    strict: bool = typer.Option(
+        False, "--strict", help="Exit 1 on errors (now the default; kept for compatibility)."
+    ),
+    advisory: bool = typer.Option(
+        False, "--advisory", help="Report errors as ADVISORY(error) and exit 0."
+    ),
     json_output: bool = typer.Option(False, "--json"),
     summary: bool = typer.Option(False, "--summary"),
     types: list[str] = typer.Option(None, "--types"),
     output: Path | None = typer.Option(None, "--output"),
     limit: int | None = typer.Option(None, "--limit"),
-    baseline: Path | None = typer.Option(None, "--baseline"),
+    baseline: Path | None = typer.Option(
+        None, "--baseline", help="Suppress errors already recorded in this baseline."
+    ),
     update_baseline: Path | None = typer.Option(None, "--update-baseline"),
-    blocking_only: bool = typer.Option(False, "--blocking-only"),
+    blocking_only: bool = typer.Option(
+        False, "--blocking-only", help="Run only error-capable checks and skip the reference scan."
+    ),
 ) -> None:
+    """Check repository docs. Exits 1 on unbaselined errors; warnings and advisories exit 0."""
+    _ = strict
     if baseline is not None and update_baseline is not None:
         raise typer.BadParameter("cannot use --baseline and --update-baseline together")
     if blocking_only and types:
@@ -375,7 +385,7 @@ def check(
             "resolved": len(baseline_diff.resolved),
         }
     for issue in issue_data:
-        issue.update(baseline_flags(issue, baseline_data, strict=strict, advisory=advisory))
+        issue.update(baseline_flags(issue, baseline_data, advisory=advisory))
 
     display_issues = issue_data[:limit] if limit is not None else issue_data
 
@@ -416,5 +426,5 @@ def check(
     if report_text or summary or json_output:
         typer.echo(report_text)
 
-    if strict and any(issue["blocking_in_this_run"] for issue in issue_data):
+    if any(issue["blocking_in_this_run"] for issue in issue_data):
         raise typer.Exit(code=1)
