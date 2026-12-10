@@ -839,15 +839,25 @@ budget_lines = 10
 reason = "Measured 9 nonblank lines of package __init__ files plus 15 percent."
 
 [[module]]
+name = "installer-writing-docs"
+paths = ["scripts/install-writing-docs.sh"]
+owns = "Install the standalone writing-docs plugin."
+budget_lines = 90
+reason = "Measured 78 nonblank lines plus 15 percent."
+capabilities = ["network", "subprocess"]
+consumers = []
+may_import = []
+exceptions = []
+
+[[module]]
 name = "installer"
 paths = [
   "install.sh",
-  "scripts/install-writing-docs.sh",
   ".github/scripts/wsl-install-test.sh",
 ]
-budget_lines = 782
-reason = "Measured 680 nonblank lines plus 15 percent."
-owns = "Install the CLI and its host plugins from this checkout, a pinned repo ref or published wheels, install the writing-docs plugin on its own, and smoke-test the client install under WSL."
+budget_lines = 747
+reason = "Measured 650 nonblank lines plus 15 percent."
+owns = "Install the CLI and its host plugins from this checkout, a pinned repo ref or published wheels, and smoke-test the client install under WSL."
 capabilities = ["network", "subprocess"]
 consumers = []
 may_import = []
