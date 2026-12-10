@@ -29,6 +29,7 @@ NESTED_SUBPACKAGES = (
     "workflows/maintenance",
     "workflows/retire",
     "workflows/promotion",
+    "workflows/promotion/transaction",
     "interfaces/cli",
     "interfaces/mcp",
     "writing/scan",

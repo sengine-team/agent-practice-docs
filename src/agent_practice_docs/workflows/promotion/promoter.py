@@ -19,7 +19,18 @@ from agent_practice_docs.memory.state import (
     profile_write_lock,
 )
 from agent_practice_docs.workflows.documents.checks import list_issues
-from agent_practice_docs.workflows.promotion.files import (
+from agent_practice_docs.workflows.promotion.models import (
+    MemoryPromotionError,
+    MemoryPromotionRecoveryRequiredError,
+    PromotionEvidence,
+    PromotionPlan,
+    PromotionReceipt,
+    PromotionRequest,
+    plan_digest_input,
+    receipt_from_json,
+)
+from agent_practice_docs.workflows.promotion.render import render_promotion_output
+from agent_practice_docs.workflows.promotion.transaction.files import (
     anchor_mentions_destination,
     date_from_destination,
     directory_identity,
@@ -38,7 +49,7 @@ from agent_practice_docs.workflows.promotion.files import (
     worktree_lock,
     write_stage,
 )
-from agent_practice_docs.workflows.promotion.journal import (
+from agent_practice_docs.workflows.promotion.transaction.journal import (
     Journal,
     OperationPaths,
     operation_paths,
@@ -47,18 +58,7 @@ from agent_practice_docs.workflows.promotion.journal import (
     write_journal,
     write_locator,
 )
-from agent_practice_docs.workflows.promotion.models import (
-    MemoryPromotionError,
-    MemoryPromotionRecoveryRequiredError,
-    PromotionEvidence,
-    PromotionPlan,
-    PromotionReceipt,
-    PromotionRequest,
-    plan_digest_input,
-    receipt_from_json,
-)
-from agent_practice_docs.workflows.promotion.render import render_promotion_output
-from agent_practice_docs.workflows.promotion.validation import (
+from agent_practice_docs.workflows.promotion.transaction.validation import (
     collect_evidence,
     validate_approval,
     validate_request,

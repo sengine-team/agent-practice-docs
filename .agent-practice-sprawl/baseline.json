@@ -1193,6 +1193,61 @@
         "reason": "package split made workflows-promotion import workflows/documents/scaffold_doc.py, which its may_import charter allows",
         "value": 1
       },
+      "workflows-promotion -> workflows-promotion-transaction : src/agent_practice_docs/workflows/promotion/transaction/files.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 48 split: existing promoter import of transaction files permitted by charter",
+        "value": 1
+      },
+      "workflows-promotion -> workflows-promotion-transaction : src/agent_practice_docs/workflows/promotion/transaction/journal.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 48 split: existing promoter import of transaction journal permitted by charter",
+        "value": 1
+      },
+      "workflows-promotion -> workflows-promotion-transaction : src/agent_practice_docs/workflows/promotion/transaction/validation.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 48 split: existing promoter import of transaction validation permitted by charter",
+        "value": 1
+      },
+      "workflows-promotion -> workflows-promotion-values : src/agent_practice_docs/workflows/promotion/values.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 48 split: existing promoter import of promotion values permitted by charter",
+        "value": 1
+      },
+      "workflows-promotion-transaction -> core : src/agent_practice_docs/core/config.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 48 split: existing transaction import of core config permitted by charter",
+        "value": 1
+      },
+      "workflows-promotion-transaction -> core : src/agent_practice_docs/core/discover.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 48 split: existing transaction import of core discover permitted by charter",
+        "value": 1
+      },
+      "workflows-promotion-transaction -> core : src/agent_practice_docs/core/parse.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 48 split: existing transaction import of core parse permitted by charter",
+        "value": 1
+      },
+      "workflows-promotion-transaction -> memory : src/agent_practice_docs/memory/state.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 48 split: existing transaction import of memory state permitted by charter",
+        "value": 1
+      },
+      "workflows-promotion-transaction -> workflows-promotion : src/agent_practice_docs/workflows/promotion/models.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 48 split: existing transaction import of promotion models permitted by charter",
+        "value": 1
+      },
+      "workflows-promotion-transaction -> workflows-promotion-values : src/agent_practice_docs/workflows/promotion/values.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 48 split: existing transaction import of promotion values permitted by charter",
+        "value": 1
+      },
+      "workflows-promotion-values -> core : src/agent_practice_docs/core/type_defs.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 48 split: existing promotion values import of core type_defs permitted by charter",
+        "value": 1
+      },
       "workflows-retire -> core : src/agent_practice_docs/core/config.py": {
         "accepted": "2026-12-01",
         "reason": "package split made workflows-retire import core/config.py, which its may_import charter allows",
