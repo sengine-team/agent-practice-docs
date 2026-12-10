@@ -1593,6 +1593,11 @@
         "reason": "package split made writing-check import writing/standard.py, which its may_import charter allows",
         "value": 1
       },
+      "writing-check -> writing-link-targets : src/agent_practice_docs/writing/scan/link_targets.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 94: existing writing-check dependency on src/agent_practice_docs/writing/scan/link_targets.py crosses the permitted writing-link-targets boundary.",
+        "value": 1
+      },
       "writing-check -> writing-scan : src/agent_practice_docs/writing/scan/definitions.py": {
         "accepted": "2026-12-01",
         "reason": "package split made writing-check import writing/scan/definitions.py, which its may_import charter allows",

@@ -848,10 +848,21 @@ may_import = ["core"]
 exceptions = []
 
 [[module]]
+name = "writing-link-targets"
+paths = ["src/agent_practice_docs/writing/scan/link_targets.py"]
+owns = "Extract Markdown link destinations and parse fragment targets."
+budget_lines = 49
+reason = "Measured 43 nonblank lines plus 15 percent."
+capabilities = []
+consumers = ["writing-check"]
+may_import = []
+exceptions = []
+
+[[module]]
 name = "writing-scan"
-paths = ["src/agent_practice_docs/writing/scan/**"]
+paths = ["src/agent_practice_docs/writing/scan/definitions.py", "src/agent_practice_docs/writing/scan/git_links.py", "src/agent_practice_docs/writing/scan/git_refs.py", "src/agent_practice_docs/writing/scan/known_names.py", "src/agent_practice_docs/writing/scan/rules.py", "src/agent_practice_docs/writing/scan/scope.py"]
 budget_lines = 1999
-reason = "Capped below the 2000-line charter ceiling instead of measured 1793 nonblank lines plus 15 percent."
+reason = "Measured 1743 nonblank lines, with the budget capped at 1999."
 owns = "Split one Markdown document into editable prose and protected regions and flag readability problems in it, with no repository."
 capabilities = ["network", "subprocess"]
 consumers = ["writing-check", "writing-edit", "interfaces-cli"]
@@ -866,7 +877,7 @@ reason = "Measured 1274 nonblank lines plus 15 percent."
 owns = "Check one document in its repository: linked headings, resolved paths, the scan report and the CLI and MCP check payloads."
 capabilities = ["network", "subprocess"]
 consumers = ["writing-edit", "scripts", "interfaces-cli", "interfaces-mcp"]
-may_import = ["core", "writing", "writing-scan"]
+may_import = ["core", "writing", "writing-scan", "writing-link-targets"]
 exceptions = []
 
 [[module]]
@@ -901,9 +912,9 @@ exceptions = []
 [[module]]
 name = "unassigned"
 # Keep package markers here when they would make an import rule cover unrelated charters.
-paths = ["scripts/__init__.py", "scripts/benchmarks/__init__.py", "src/agent_practice_docs/__init__.py", "src/agent_practice_docs/core/__init__.py", "src/agent_practice_docs/index/store/__init__.py", "src/agent_practice_docs/interfaces/__init__.py", "src/agent_practice_docs/semantic/daemon_client/__init__.py", "src/agent_practice_docs/workflows/__init__.py", "src/agent_practice_docs/workflows/documents/__init__.py", "src/agent_practice_docs/workflows/maintenance/__init__.py"]
-budget_lines = 15
-reason = "Measured 13 nonblank lines of package __init__ files plus 15 percent."
+paths = ["scripts/__init__.py", "scripts/benchmarks/__init__.py", "src/agent_practice_docs/__init__.py", "src/agent_practice_docs/core/__init__.py", "src/agent_practice_docs/index/store/__init__.py", "src/agent_practice_docs/interfaces/__init__.py", "src/agent_practice_docs/semantic/daemon_client/__init__.py", "src/agent_practice_docs/workflows/__init__.py", "src/agent_practice_docs/workflows/documents/__init__.py", "src/agent_practice_docs/workflows/maintenance/__init__.py", "src/agent_practice_docs/writing/scan/__init__.py"]
+budget_lines = 23
+reason = "Measured 20 nonblank lines of package __init__ files plus 15 percent."
 
 [[module]]
 name = "installer-writing-docs"
