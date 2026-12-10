@@ -378,9 +378,19 @@
         "reason": "package split made index import index/store/hybrid.py, which its may_import charter allows",
         "value": 1
       },
+      "index -> query-budget : src/agent_practice_docs/core/search_budget.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 90: existing index dependency on src/agent_practice_docs/core/search_budget.py crosses the permitted query-budget boundary.",
+        "value": 1
+      },
       "index -> semantic-embedding : src/agent_practice_docs/semantic/embedding/embed.py": {
         "accepted": "2026-12-01",
         "reason": "package split made index import semantic/embedding/embed.py, which its may_import charter allows",
+        "value": 1
+      },
+      "index-db-baseline -> core : src/agent_practice_docs/core/type_defs.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 92: existing index-db-baseline dependency on src/agent_practice_docs/core/type_defs.py crosses the permitted index-db-baseline boundary.",
         "value": 1
       },
       "index-store -> core : src/agent_practice_docs/core/model.py": {
@@ -401,6 +411,16 @@
       "index-store -> core : src/agent_practice_docs/core/type_defs.py": {
         "accepted": "2026-12-01",
         "reason": "package split made index-store import core/type_defs.py, which its may_import charter allows",
+        "value": 1
+      },
+      "index-store -> query-budget : src/agent_practice_docs/core/search_budget.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 90: existing index-store dependency on src/agent_practice_docs/core/search_budget.py crosses the permitted query-budget boundary.",
+        "value": 1
+      },
+      "index-store -> query-budget : src/agent_practice_docs/core/sqlite_budget.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 90: existing index-store dependency on src/agent_practice_docs/core/sqlite_budget.py crosses the permitted query-budget boundary.",
         "value": 1
       },
       "index-store -> semantic-embedding : src/agent_practice_docs/semantic/embedding/embed.py": {
@@ -448,6 +468,11 @@
         "reason": "package split made interfaces-cli import index/md_state.py, which its may_import charter allows",
         "value": 1
       },
+      "interfaces-cli -> index-git-comparison : src/agent_practice_docs/index/gitdiff.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 91: existing interfaces-cli dependency on src/agent_practice_docs/index/gitdiff.py crosses the permitted index-git-comparison boundary.",
+        "value": 1
+      },
       "interfaces-cli -> index-store : src/agent_practice_docs/index/store/db_health.py": {
         "accepted": "2026-12-01",
         "reason": "package split made interfaces-cli import index/store/db_health.py, which its may_import charter allows",
@@ -488,6 +513,11 @@
         "reason": "package split made interfaces-cli import semantic/daemon_client/report.py, which its may_import charter allows",
         "value": 1
       },
+      "interfaces-cli -> semantic-daemon-files : src/agent_practice_docs/semantic/daemon_files.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 59: existing interfaces-cli dependency on src/agent_practice_docs/semantic/daemon_files.py crosses the permitted semantic-daemon-files boundary.",
+        "value": 1
+      },
       "interfaces-cli -> semantic-embedding : src/agent_practice_docs/semantic/embedding/embed.py": {
         "accepted": "2026-12-01",
         "reason": "package split made interfaces-cli import semantic/embedding/embed.py, which its may_import charter allows",
@@ -518,6 +548,11 @@
         "reason": "package split made interfaces-cli import workflows/documents/scaffold_doc.py, which its may_import charter allows",
         "value": 1
       },
+      "interfaces-cli -> workflows-cleanup : src/agent_practice_docs/workflows/maintenance/cleanup.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 93: existing interfaces-cli dependency on src/agent_practice_docs/workflows/maintenance/cleanup.py crosses the permitted workflows-cleanup boundary.",
+        "value": 1
+      },
       "interfaces-cli -> workflows-maintenance : src/agent_practice_docs/workflows/maintenance/cleanup.py": {
         "accepted": "2026-12-01",
         "reason": "package split made interfaces-cli import workflows/maintenance/cleanup.py, which its may_import charter allows",
@@ -536,6 +571,16 @@
       "interfaces-cli -> workflows-retire : src/agent_practice_docs/workflows/retire/__init__.py": {
         "accepted": "2026-12-01",
         "reason": "package split made interfaces-cli import workflows/retire/__init__.py, which its may_import charter allows",
+        "value": 1
+      },
+      "interfaces-cli -> workflows-scaffold : src/agent_practice_docs/workflows/documents/scaffold.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 66: existing interfaces-cli dependency on src/agent_practice_docs/workflows/documents/scaffold.py crosses the permitted workflows-scaffold boundary.",
+        "value": 1
+      },
+      "interfaces-cli -> workflows-scaffold : src/agent_practice_docs/workflows/documents/scaffold_doc.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 66: existing interfaces-cli dependency on src/agent_practice_docs/workflows/documents/scaffold_doc.py crosses the permitted workflows-scaffold boundary.",
         "value": 1
       },
       "interfaces-cli -> writing : src/agent_practice_docs/writing/standard.py": {
@@ -628,6 +673,11 @@
         "reason": "package split made interfaces-mcp import index/store/db_health.py, which its may_import charter allows",
         "value": 1
       },
+      "interfaces-mcp -> query-budget : src/agent_practice_docs/core/search_budget.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 90: existing interfaces-mcp dependency on src/agent_practice_docs/core/search_budget.py crosses the permitted query-budget boundary.",
+        "value": 1
+      },
       "interfaces-mcp -> retrieval : src/agent_practice_docs/retrieval/search.py": {
         "accepted": "2026-12-01",
         "reason": "package split made interfaces-mcp import retrieval/search.py, which its may_import charter allows",
@@ -641,6 +691,11 @@
       "interfaces-mcp -> semantic-daemon-client : src/agent_practice_docs/semantic/daemon_client/control.py": {
         "accepted": "2026-12-01",
         "reason": "package split made interfaces-mcp import semantic/daemon_client/control.py, which its may_import charter allows",
+        "value": 1
+      },
+      "interfaces-mcp -> semantic-daemon-files : src/agent_practice_docs/semantic/daemon_files.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 59: existing interfaces-mcp dependency on src/agent_practice_docs/semantic/daemon_files.py crosses the permitted semantic-daemon-files boundary.",
         "value": 1
       },
       "interfaces-mcp -> semantic-embedding : src/agent_practice_docs/semantic/embedding/embed.py": {
@@ -668,6 +723,11 @@
         "reason": "package split made interfaces-mcp import workflows/documents/scaffold.py, which its may_import charter allows",
         "value": 1
       },
+      "interfaces-mcp -> workflows-cleanup : src/agent_practice_docs/workflows/maintenance/cleanup.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 93: existing interfaces-mcp dependency on src/agent_practice_docs/workflows/maintenance/cleanup.py crosses the permitted workflows-cleanup boundary.",
+        "value": 1
+      },
       "interfaces-mcp -> workflows-maintenance : src/agent_practice_docs/workflows/maintenance/cleanup.py": {
         "accepted": "2026-12-01",
         "reason": "package split made interfaces-mcp import workflows/maintenance/cleanup.py, which its may_import charter allows",
@@ -686,6 +746,11 @@
       "interfaces-mcp -> workflows-retire : src/agent_practice_docs/workflows/retire/__init__.py": {
         "accepted": "2026-12-01",
         "reason": "package split made interfaces-mcp import workflows/retire/__init__.py, which its may_import charter allows",
+        "value": 1
+      },
+      "interfaces-mcp -> workflows-scaffold : src/agent_practice_docs/workflows/documents/scaffold.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 66: existing interfaces-mcp dependency on src/agent_practice_docs/workflows/documents/scaffold.py crosses the permitted workflows-scaffold boundary.",
         "value": 1
       },
       "interfaces-mcp -> writing : src/agent_practice_docs/writing/standard.py": {
@@ -756,6 +821,11 @@
       "memory-search -> semantic-embedding : src/agent_practice_docs/semantic/embedding/embed.py": {
         "accepted": "2026-12-01",
         "reason": "package split made memory-search import semantic/embedding/embed.py, which its may_import charter allows",
+        "value": 1
+      },
+      "plugin-packaging -> core : src/agent_practice_docs/core/type_defs.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 65: existing plugin-packaging dependency on src/agent_practice_docs/core/type_defs.py crosses the permitted plugin-packaging boundary.",
         "value": 1
       },
       "retrieval -> core : src/agent_practice_docs/core/model.py": {
@@ -893,6 +963,11 @@
         "reason": "package split made runtime-trials import semantic/provider.py, which its may_import charter allows",
         "value": 1
       },
+      "runtime-trials -> semantic-daemon-files : src/agent_practice_docs/semantic/daemon_files.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 59: existing runtime-trials dependency on src/agent_practice_docs/semantic/daemon_files.py crosses the permitted semantic-daemon-files boundary.",
+        "value": 1
+      },
       "runtime-trials -> semantic-embedding : src/agent_practice_docs/semantic/embedding/embed.py": {
         "accepted": "2026-12-01",
         "reason": "package split made runtime-trials import semantic/embedding/embed.py, which its may_import charter allows",
@@ -938,6 +1013,11 @@
         "reason": "the daemon client compares a running daemon's recorded release with core.version",
         "value": 1
       },
+      "semantic-daemon-client -> query-budget : src/agent_practice_docs/core/search_budget.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 90: existing semantic-daemon-client dependency on src/agent_practice_docs/core/search_budget.py crosses the permitted query-budget boundary.",
+        "value": 1
+      },
       "semantic-daemon-client -> semantic : src/agent_practice_docs/semantic/daemon_files.py": {
         "accepted": "2026-12-01",
         "reason": "package split made semantic-daemon-client import semantic/daemon_files.py, which its may_import charter allows",
@@ -953,6 +1033,61 @@
         "reason": "package split made semantic-daemon-client import semantic/settings.py, which its may_import charter allows",
         "value": 1
       },
+      "semantic-daemon-client -> semantic-daemon-files : src/agent_practice_docs/semantic/daemon_files.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 59: existing semantic-daemon-client dependency on src/agent_practice_docs/semantic/daemon_files.py crosses the permitted semantic-daemon-files boundary.",
+        "value": 1
+      },
+      "semantic-daemon-client -> semantic-daemon-shutdown : src/agent_practice_docs/semantic/daemon_client/shutdown.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 60: existing semantic-daemon-client dependency on src/agent_practice_docs/semantic/daemon_client/shutdown.py crosses the permitted semantic-daemon-shutdown boundary.",
+        "value": 1
+      },
+      "semantic-daemon-files -> core : src/agent_practice_docs/core/search_budget.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 59: existing semantic-daemon-files dependency on src/agent_practice_docs/core/search_budget.py crosses the permitted semantic-daemon-files boundary.",
+        "value": 1
+      },
+      "semantic-daemon-files -> core : src/agent_practice_docs/core/version.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 59: existing semantic-daemon-files dependency on src/agent_practice_docs/core/version.py crosses the permitted semantic-daemon-files boundary.",
+        "value": 1
+      },
+      "semantic-daemon-files -> query-budget : src/agent_practice_docs/core/search_budget.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 90: existing semantic-daemon-files dependency on src/agent_practice_docs/core/search_budget.py crosses the permitted query-budget boundary.",
+        "value": 1
+      },
+      "semantic-daemon-files -> semantic : src/agent_practice_docs/semantic/provider.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 59: Existing daemon filesystem access to provider types is permitted by the new charter.",
+        "value": 1
+      },
+      "semantic-daemon-files -> semantic : src/agent_practice_docs/semantic/settings.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 59: Existing daemon filesystem access to semantic settings is permitted by the new charter.",
+        "value": 1
+      },
+      "semantic-daemon-shutdown -> semantic : src/agent_practice_docs/semantic/settings.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 60: existing semantic-daemon-shutdown dependency on src/agent_practice_docs/semantic/settings.py crosses the permitted semantic-daemon-shutdown boundary.",
+        "value": 1
+      },
+      "semantic-daemon-shutdown -> semantic-daemon-client : src/agent_practice_docs/semantic/daemon_client/client.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 60: existing semantic-daemon-shutdown dependency on src/agent_practice_docs/semantic/daemon_client/client.py crosses the permitted semantic-daemon-shutdown boundary.",
+        "value": 1
+      },
+      "semantic-daemon-shutdown -> semantic-daemon-client : src/agent_practice_docs/semantic/daemon_client/versions.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 60: existing semantic-daemon-shutdown dependency on src/agent_practice_docs/semantic/daemon_client/versions.py crosses the permitted semantic-daemon-shutdown boundary.",
+        "value": 1
+      },
+      "semantic-daemon-shutdown -> semantic-daemon-files : src/agent_practice_docs/semantic/daemon_files.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 60: existing semantic-daemon-shutdown dependency on src/agent_practice_docs/semantic/daemon_files.py crosses the permitted semantic-daemon-shutdown boundary.",
+        "value": 1
+      },
       "semantic-embedding -> core : src/agent_practice_docs/core/search_budget.py": {
         "accepted": "2026-12-01",
         "reason": "package split made semantic-embedding import core/search_budget.py, which its may_import charter allows",
@@ -961,6 +1096,11 @@
       "semantic-embedding -> core : src/agent_practice_docs/core/version.py": {
         "accepted": "2026-12-02",
         "reason": "the embedding server writes core.version into the daemon metadata and status",
+        "value": 1
+      },
+      "semantic-embedding -> query-budget : src/agent_practice_docs/core/search_budget.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 90: existing semantic-embedding dependency on src/agent_practice_docs/core/search_budget.py crosses the permitted query-budget boundary.",
         "value": 1
       },
       "semantic-embedding -> semantic : src/agent_practice_docs/semantic/daemon_files.py": {
@@ -986,6 +1126,11 @@
       "semantic-embedding -> semantic-daemon-client : src/agent_practice_docs/semantic/daemon_client/control.py": {
         "accepted": "2026-12-01",
         "reason": "package split made semantic-embedding import semantic/daemon_client/control.py, which its may_import charter allows",
+        "value": 1
+      },
+      "semantic-embedding -> semantic-daemon-files : src/agent_practice_docs/semantic/daemon_files.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 59: existing semantic-embedding dependency on src/agent_practice_docs/semantic/daemon_files.py crosses the permitted semantic-daemon-files boundary.",
         "value": 1
       },
       "unassigned -> core : src/agent_practice_docs/core/version.py": {
@@ -1053,6 +1198,66 @@
         "reason": "package split made workflows import index/lifecycle.py, which its may_import charter allows",
         "value": 1
       },
+      "workflows -> index-git-comparison : src/agent_practice_docs/index/gitdiff.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 91: existing workflows dependency on src/agent_practice_docs/index/gitdiff.py crosses the permitted index-git-comparison boundary.",
+        "value": 1
+      },
+      "workflows -> workflows-scaffold : src/agent_practice_docs/workflows/documents/scaffold.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 66: existing workflows dependency on src/agent_practice_docs/workflows/documents/scaffold.py crosses the permitted workflows-scaffold boundary.",
+        "value": 1
+      },
+      "workflows-cleanup -> core : src/agent_practice_docs/core/config.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 93: existing workflows-cleanup dependency on src/agent_practice_docs/core/config.py crosses the permitted workflows-cleanup boundary.",
+        "value": 1
+      },
+      "workflows-cleanup -> core : src/agent_practice_docs/core/discover.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 93: existing workflows-cleanup dependency on src/agent_practice_docs/core/discover.py crosses the permitted workflows-cleanup boundary.",
+        "value": 1
+      },
+      "workflows-cleanup -> core : src/agent_practice_docs/core/path_safety.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 93: existing workflows-cleanup dependency on src/agent_practice_docs/core/path_safety.py crosses the permitted workflows-cleanup boundary.",
+        "value": 1
+      },
+      "workflows-cleanup -> core : src/agent_practice_docs/core/type_defs.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 93: existing workflows-cleanup dependency on src/agent_practice_docs/core/type_defs.py crosses the permitted workflows-cleanup boundary.",
+        "value": 1
+      },
+      "workflows-cleanup -> index : src/agent_practice_docs/index/indexer.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 93: existing workflows-cleanup dependency on src/agent_practice_docs/index/indexer.py crosses the permitted workflows-cleanup boundary.",
+        "value": 1
+      },
+      "workflows-cleanup -> index : src/agent_practice_docs/index/operation_txn.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 93: existing workflows-cleanup dependency on src/agent_practice_docs/index/operation_txn.py crosses the permitted workflows-cleanup boundary.",
+        "value": 1
+      },
+      "workflows-cleanup -> index-db-baseline : src/agent_practice_docs/index/store/db_baseline.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 93: existing workflows-cleanup dependency on src/agent_practice_docs/index/store/db_baseline.py crosses the permitted workflows-cleanup boundary.",
+        "value": 1
+      },
+      "workflows-cleanup -> workflows : src/agent_practice_docs/workflows/documents/checks.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 93: existing workflows-cleanup dependency on src/agent_practice_docs/workflows/documents/checks.py crosses the permitted workflows-cleanup boundary.",
+        "value": 1
+      },
+      "workflows-cleanup -> workflows : src/agent_practice_docs/workflows/documents/refactor_refs.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 93: existing workflows-cleanup dependency on src/agent_practice_docs/workflows/documents/refactor_refs.py crosses the permitted workflows-cleanup boundary.",
+        "value": 1
+      },
+      "workflows-cleanup -> workflows-maintenance : src/agent_practice_docs/workflows/maintenance/plan_identity.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 93: existing workflows-cleanup dependency on src/agent_practice_docs/workflows/maintenance/plan_identity.py crosses the permitted workflows-cleanup boundary.",
+        "value": 1
+      },
       "workflows-maintenance -> core : src/agent_practice_docs/core/config.py": {
         "accepted": "2026-12-01",
         "reason": "package split made workflows-maintenance import core/config.py, which its may_import charter allows",
@@ -1106,6 +1311,11 @@
       "workflows-maintenance -> index : src/agent_practice_docs/index/operation_txn.py": {
         "accepted": "2026-12-01",
         "reason": "package split made workflows-maintenance import index/operation_txn.py, which its may_import charter allows",
+        "value": 1
+      },
+      "workflows-maintenance -> index-db-baseline : src/agent_practice_docs/index/store/db_baseline.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 92: existing workflows-maintenance dependency on src/agent_practice_docs/index/store/db_baseline.py crosses the permitted index-db-baseline boundary.",
         "value": 1
       },
       "workflows-maintenance -> index-store : src/agent_practice_docs/index/store/db_baseline.py": {
@@ -1213,6 +1423,11 @@
         "reason": "Unit 48 split: existing promoter import of promotion values permitted by charter",
         "value": 1
       },
+      "workflows-promotion -> workflows-scaffold : src/agent_practice_docs/workflows/documents/scaffold_doc.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 66: existing workflows-promotion dependency on src/agent_practice_docs/workflows/documents/scaffold_doc.py crosses the permitted workflows-scaffold boundary.",
+        "value": 1
+      },
       "workflows-promotion-transaction -> core : src/agent_practice_docs/core/config.py": {
         "accepted": "2026-12-10",
         "reason": "Unit 48 split: existing transaction import of core config permitted by charter",
@@ -1288,6 +1503,11 @@
         "reason": "package split made workflows-retire import index/operation_txn.py, which its may_import charter allows",
         "value": 1
       },
+      "workflows-retire -> index-db-baseline : src/agent_practice_docs/index/store/db_baseline.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 92: existing workflows-retire dependency on src/agent_practice_docs/index/store/db_baseline.py crosses the permitted index-db-baseline boundary.",
+        "value": 1
+      },
       "workflows-retire -> index-store : src/agent_practice_docs/index/store/db_baseline.py": {
         "accepted": "2026-12-01",
         "reason": "package split made workflows-retire import index/store/db_baseline.py, which its may_import charter allows",
@@ -1311,6 +1531,16 @@
       "workflows-retire -> workflows-maintenance : src/agent_practice_docs/workflows/maintenance/plan_identity.py": {
         "accepted": "2026-12-01",
         "reason": "package split made workflows-retire import workflows/maintenance/plan_identity.py, which its may_import charter allows",
+        "value": 1
+      },
+      "workflows-scaffold -> core : src/agent_practice_docs/core/config.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 66: existing workflows-scaffold dependency on src/agent_practice_docs/core/config.py crosses the permitted workflows-scaffold boundary.",
+        "value": 1
+      },
+      "workflows-scaffold -> core : src/agent_practice_docs/core/model.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 66: existing workflows-scaffold dependency on src/agent_practice_docs/core/model.py crosses the permitted workflows-scaffold boundary.",
         "value": 1
       },
       "writing -> core : src/agent_practice_docs/core/config.py": {
@@ -1361,6 +1591,11 @@
       "writing-check -> writing : src/agent_practice_docs/writing/standard.py": {
         "accepted": "2026-12-01",
         "reason": "package split made writing-check import writing/standard.py, which its may_import charter allows",
+        "value": 1
+      },
+      "writing-check -> writing-link-targets : src/agent_practice_docs/writing/scan/link_targets.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 94: existing writing-check dependency on src/agent_practice_docs/writing/scan/link_targets.py crosses the permitted writing-link-targets boundary.",
         "value": 1
       },
       "writing-check -> writing-scan : src/agent_practice_docs/writing/scan/definitions.py": {

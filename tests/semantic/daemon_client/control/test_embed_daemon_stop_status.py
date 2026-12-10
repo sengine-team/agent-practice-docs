@@ -13,7 +13,7 @@ import pytest
 
 from agent_practice_docs.semantic import daemon_files
 from agent_practice_docs.semantic.daemon_client import client as embed_client
-from agent_practice_docs.semantic.daemon_client import control
+from agent_practice_docs.semantic.daemon_client import control, shutdown
 from agent_practice_docs.semantic.embedding import server as daemon
 from tests.semantic.daemon_support import _always_can_connect, _bound_stale_socket, _ok
 
@@ -159,7 +159,7 @@ def test_stop_daemon_requires_shutdown_ack(tmp_path: Path, monkeypatch: pytest.M
 
     monkeypatch.setattr(daemon_files, "can_connect", fake_can_connect)
     monkeypatch.setattr(embed_client, "request_once", no_ack_request)
-    monkeypatch.setattr(control, "_wait_for_path_absent", fake_wait_for_path_absent)
+    monkeypatch.setattr(shutdown, "_wait_for_path_absent", fake_wait_for_path_absent)
 
     result = control.stop_daemon(path, timeout_sec=0.1)
 
@@ -249,7 +249,7 @@ def test_daemon_status_connect_only_never_reaps_or_probes_recorded_pid(
 
         return _raise
 
-    monkeypatch.setattr(control, "_reap_recorded_daemon", _fail("_reap_recorded_daemon"))
+    monkeypatch.setattr(shutdown, "reap_recorded_daemon", _fail("_reap_recorded_daemon"))
     monkeypatch.setattr(daemon_files, "pid_is_alive", _fail("pid_is_alive"))
     monkeypatch.setattr(daemon_files, "process_command", _fail("process_command"))
 
@@ -282,7 +282,7 @@ def test_daemon_status_connect_only_running_not_inferred_from_foreign_pid(
 
         return _raise
 
-    monkeypatch.setattr(control, "_reap_recorded_daemon", _fail("_reap_recorded_daemon"))
+    monkeypatch.setattr(shutdown, "reap_recorded_daemon", _fail("_reap_recorded_daemon"))
     monkeypatch.setattr(daemon_files, "pid_is_alive", _fail("pid_is_alive"))
     monkeypatch.setattr(daemon_files, "process_command", _fail("process_command"))
 

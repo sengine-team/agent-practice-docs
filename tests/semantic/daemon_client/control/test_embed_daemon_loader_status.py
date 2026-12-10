@@ -13,7 +13,7 @@ import pytest
 
 from agent_practice_docs.semantic import daemon_files
 from agent_practice_docs.semantic.daemon_client import client as embed_client
-from agent_practice_docs.semantic.daemon_client import control
+from agent_practice_docs.semantic.daemon_client import control, shutdown
 from agent_practice_docs.semantic.embedding import server as daemon
 from tests.semantic.daemon_support import (
     _always_can_connect,
@@ -31,7 +31,11 @@ def _guard_daemon_side_effects(monkeypatch: pytest.MonkeyPatch, *names: str) -> 
     """Patch each named ``daemon`` attribute so calling it fails the test."""
     for name in names:
         owner = next(
-            (module for module in (daemon_files, embed_client, control) if hasattr(module, name)),
+            (
+                module
+                for module in (daemon_files, embed_client, control, shutdown)
+                if hasattr(module, name)
+            ),
             daemon,
         )
         monkeypatch.setattr(owner, name, _forbidden_call(name))
@@ -40,7 +44,7 @@ def _guard_daemon_side_effects(monkeypatch: pytest.MonkeyPatch, *names: str) -> 
 _LOADER_SIDE_EFFECT_GUARDS = (
     "ensure_daemon",
     "remove_stale_socket_or_raise",
-    "_remove_stale_metadata_or_raise",
+    "remove_stale_metadata_or_raise",
     "unlink_removable_metadata",
     "stop_daemon",
     "kill_daemon",

@@ -248,11 +248,9 @@ def new_doc(
                 err=True,
             )
 
-    # Atomic write: never partially write.
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(text, encoding="utf-8")
 
-    # Append inbound link to the governed target doc.
     if link_target is not None:
         rel_link = os.path.relpath(out_path, link_target.parent)
         title = slug.replace("-", " ").title()

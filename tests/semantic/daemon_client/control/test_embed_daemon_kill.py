@@ -17,7 +17,7 @@ from typing import NoReturn
 import pytest
 
 from agent_practice_docs.semantic import daemon_files
-from agent_practice_docs.semantic.daemon_client import control
+from agent_practice_docs.semantic.daemon_client import control, shutdown
 from agent_practice_docs.semantic.embedding import server as daemon
 
 
@@ -394,7 +394,7 @@ def test_reaper_reaps_recorded_exited_daemon() -> None:
     pid = proc.pid
     # The child exits nearly instantly; 100 ms is conservative enough to guarantee a zombie.
     time.sleep(0.1)
-    control._reap_recorded_daemon(pid)
+    shutdown.reap_recorded_daemon(pid)
     with pytest.raises(ChildProcessError):
         os.waitpid(pid, os.WNOHANG)
     # The reaper already collected the child out from under Popen; record the exit so Popen's
@@ -408,7 +408,7 @@ def test_reaper_is_noop_for_living_pid() -> None:
     proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(5)"])
     pid = proc.pid
     try:
-        control._reap_recorded_daemon(pid)  # living child → WNOHANG returns (0, 0)
+        shutdown.reap_recorded_daemon(pid)  # living child → WNOHANG returns (0, 0)
     finally:
         proc.kill()
         proc.wait()  # reap for cleanup
@@ -455,7 +455,7 @@ def test_reap_recorded_daemon_if_any_is_a_noop_for_a_connect_only_client(
     def _fail_reap(_pid: int | None) -> NoReturn:
         raise AssertionError("connect-only clients must not reap the recorded pid")
 
-    monkeypatch.setattr(control, "_reap_recorded_daemon", _fail_reap)
+    monkeypatch.setattr(shutdown, "reap_recorded_daemon", _fail_reap)
 
     control.reap_recorded_daemon_if_any()
 
@@ -469,7 +469,7 @@ def test_reap_recorded_daemon_if_any_still_reaps_for_the_owner(
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", raising=False)
     monkeypatch.setattr(daemon_files, "socket_path", lambda: path)
     reaped: list[int | None] = []
-    monkeypatch.setattr(control, "_reap_recorded_daemon", reaped.append)
+    monkeypatch.setattr(shutdown, "reap_recorded_daemon", reaped.append)
 
     control.reap_recorded_daemon_if_any()
 
