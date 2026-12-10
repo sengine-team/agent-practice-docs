@@ -378,6 +378,11 @@
         "reason": "package split made index import index/store/hybrid.py, which its may_import charter allows",
         "value": 1
       },
+      "index -> query-budget : src/agent_practice_docs/core/search_budget.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 90: existing index dependency on src/agent_practice_docs/core/search_budget.py crosses the permitted query-budget boundary.",
+        "value": 1
+      },
       "index -> semantic-embedding : src/agent_practice_docs/semantic/embedding/embed.py": {
         "accepted": "2026-12-01",
         "reason": "package split made index import semantic/embedding/embed.py, which its may_import charter allows",
@@ -401,6 +406,16 @@
       "index-store -> core : src/agent_practice_docs/core/type_defs.py": {
         "accepted": "2026-12-01",
         "reason": "package split made index-store import core/type_defs.py, which its may_import charter allows",
+        "value": 1
+      },
+      "index-store -> query-budget : src/agent_practice_docs/core/search_budget.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 90: existing index-store dependency on src/agent_practice_docs/core/search_budget.py crosses the permitted query-budget boundary.",
+        "value": 1
+      },
+      "index-store -> query-budget : src/agent_practice_docs/core/sqlite_budget.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 90: existing index-store dependency on src/agent_practice_docs/core/sqlite_budget.py crosses the permitted query-budget boundary.",
         "value": 1
       },
       "index-store -> semantic-embedding : src/agent_practice_docs/semantic/embedding/embed.py": {
@@ -641,6 +656,11 @@
       "interfaces-mcp -> index-store : src/agent_practice_docs/index/store/db_health.py": {
         "accepted": "2026-12-01",
         "reason": "package split made interfaces-mcp import index/store/db_health.py, which its may_import charter allows",
+        "value": 1
+      },
+      "interfaces-mcp -> query-budget : src/agent_practice_docs/core/search_budget.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 90: existing interfaces-mcp dependency on src/agent_practice_docs/core/search_budget.py crosses the permitted query-budget boundary.",
         "value": 1
       },
       "interfaces-mcp -> retrieval : src/agent_practice_docs/retrieval/search.py": {
@@ -973,6 +993,11 @@
         "reason": "the daemon client compares a running daemon's recorded release with core.version",
         "value": 1
       },
+      "semantic-daemon-client -> query-budget : src/agent_practice_docs/core/search_budget.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 90: existing semantic-daemon-client dependency on src/agent_practice_docs/core/search_budget.py crosses the permitted query-budget boundary.",
+        "value": 1
+      },
       "semantic-daemon-client -> semantic : src/agent_practice_docs/semantic/daemon_files.py": {
         "accepted": "2026-12-01",
         "reason": "package split made semantic-daemon-client import semantic/daemon_files.py, which its may_import charter allows",
@@ -1006,6 +1031,11 @@
       "semantic-daemon-files -> core : src/agent_practice_docs/core/version.py": {
         "accepted": "2026-12-10",
         "reason": "Unit 59: existing semantic-daemon-files dependency on src/agent_practice_docs/core/version.py crosses the permitted semantic-daemon-files boundary.",
+        "value": 1
+      },
+      "semantic-daemon-files -> query-budget : src/agent_practice_docs/core/search_budget.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 90: existing semantic-daemon-files dependency on src/agent_practice_docs/core/search_budget.py crosses the permitted query-budget boundary.",
         "value": 1
       },
       "semantic-daemon-files -> semantic : src/agent_practice_docs/semantic/provider.py": {
@@ -1046,6 +1076,11 @@
       "semantic-embedding -> core : src/agent_practice_docs/core/version.py": {
         "accepted": "2026-12-02",
         "reason": "the embedding server writes core.version into the daemon metadata and status",
+        "value": 1
+      },
+      "semantic-embedding -> query-budget : src/agent_practice_docs/core/search_budget.py": {
+        "accepted": "2026-12-10",
+        "reason": "Unit 90: existing semantic-embedding dependency on src/agent_practice_docs/core/search_budget.py crosses the permitted query-budget boundary.",
         "value": 1
       },
       "semantic-embedding -> semantic : src/agent_practice_docs/semantic/daemon_files.py": {

@@ -41,7 +41,7 @@ budget_lines = 1163
 reason = "Measured 1011 nonblank source and test lines plus 15 percent."
 capabilities = ["network", "subprocess"]
 consumers = ["runtime-trials", "semantic-daemon-client", "semantic-embedding", "interfaces-cli", "interfaces-mcp", "semantic-daemon-shutdown"]
-may_import = ["core", "semantic"]
+may_import = ["core", "semantic", "query-budget"]
 exceptions = []
 
 [[module]]
@@ -69,12 +69,24 @@ may_import = ["core"]
 exceptions = []
 
 [[module]]
+name = "query-budget"
+paths = ["src/agent_practice_docs/core/sqlite_budget.py", "src/agent_practice_docs/core/search_budget.py"]
+tests = ["tests/core/test_search_budget.py", "tests/core/test_sqlite_budget.py"]
+owns = "Enforce search deadlines and SQLite query budgets."
+budget_lines = 424
+reason = "Measured 369 nonblank source and test lines plus 15 percent."
+capabilities = ["database"]
+consumers = ["semantic-daemon-files", "semantic-daemon-client", "semantic-embedding", "index", "index-store", "interfaces-mcp"]
+may_import = []
+exceptions = []
+
+[[module]]
 name = "tests-core"
 paths = ["tests/core/**"]
 tests = ["tests/core/**"]
-owns = "Tests of the core package: config, discovery, parsing, paths, references and budgets."
-budget_lines = 1707
-reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 1484 lines plus 15%."
+owns = "Tests of repository configuration, discovery, parsing, paths and references."
+budget_lines = 1451
+reason = "Measured 1262 nonblank lines plus 15 percent."
 
 [[module]]
 name = "tests-semantic-daemon-client-control"
@@ -557,9 +569,9 @@ exceptions = []
 
 [[module]]
 name = "core"
-paths = ["src/agent_practice_docs/core/**"]
-budget_lines = 1587
-reason = "Measured 1380 nonblank lines plus 15 percent."
+paths = ["src/agent_practice_docs/core/config.py", "src/agent_practice_docs/core/discover.py", "src/agent_practice_docs/core/issues.py", "src/agent_practice_docs/core/model.py", "src/agent_practice_docs/core/parse.py", "src/agent_practice_docs/core/path_safety.py", "src/agent_practice_docs/core/references.py", "src/agent_practice_docs/core/repo.py", "src/agent_practice_docs/core/safety.py", "src/agent_practice_docs/core/slug.py", "src/agent_practice_docs/core/type_defs.py", "src/agent_practice_docs/core/version.py"]
+budget_lines = 1466
+reason = "Measured 1275 nonblank lines plus 15 percent."
 owns = "Read repository configuration and documents, define the shared models and values, resolve links and paths, and hold the package version."
 capabilities = ["database", "network", "subprocess"]
 consumers = ["unassigned", "scripts", "retrieval-trials", "semantic", "index", "retrieval", "memory", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "writing", "semantic-daemon-client", "semantic-embedding", "workflows-maintenance", "writing-scan", "writing-check", "writing-edit", "index-store", "memory-search", "retrieval-rerank-trials", "workflows-promotion-transaction", "workflows-promotion-values", "semantic-daemon-files", "plugin-packaging", "workflows-scaffold"]
@@ -592,7 +604,7 @@ reason = "Measured 1121 nonblank lines plus 15 percent."
 owns = "Reach, start and report the shared embedding daemon from a client process without loading the model."
 capabilities = ["network", "subprocess"]
 consumers = ["retrieval-trials", "semantic-embedding", "interfaces-cli", "interfaces-mcp", "semantic-daemon-shutdown"]
-may_import = ["core", "semantic", "semantic-daemon-files", "semantic-daemon-shutdown"]
+may_import = ["core", "semantic", "semantic-daemon-files", "semantic-daemon-shutdown", "query-budget"]
 exceptions = []
 
 [[module]]
@@ -607,7 +619,7 @@ reason = "Measured 1601 nonblank lines plus 15 percent."
 owns = "Produce embeddings by asking the shared daemon or loading the model in-process, and run the daemon process that serves the model."
 capabilities = ["network"]
 consumers = ["retrieval-trials", "runtime-trials", "index", "interfaces-cli", "interfaces-mcp", "index-store", "memory-search"]
-may_import = ["core", "semantic", "semantic-daemon-client", "semantic-daemon-files"]
+may_import = ["core", "semantic", "semantic-daemon-client", "semantic-daemon-files", "query-budget"]
 exceptions = []
 
 [[module]]
@@ -631,7 +643,7 @@ reason = "Measured 1621 nonblank lines plus 15 percent."
 owns = "Build the document graph from the repository: discover and parse documents, infer their attributes, cache parses, detect conflicts, and report Markdown state, lifecycle cautions, Git diffs, exports and operation transactions."
 capabilities = ["database", "network", "subprocess"]
 consumers = ["retrieval-trials", "retrieval", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "workflows-maintenance", "retrieval-model-trials"]
-may_import = ["core", "semantic", "semantic-embedding", "index-store"]
+may_import = ["core", "semantic", "semantic-embedding", "index-store", "query-budget"]
 exceptions = []
 
 [[module]]
@@ -642,7 +654,7 @@ reason = "Measured 942 nonblank lines plus 15 percent."
 owns = "Keep the index's SQLite store: the FTS backend, chunks, vectors, hybrid ranking, semantic health and the read-only database baseline."
 capabilities = ["database", "network"]
 consumers = ["retrieval-trials", "index", "retrieval", "memory-search", "workflows-retire", "workflows-maintenance", "interfaces-mcp", "interfaces-cli", "retrieval-model-trials"]
-may_import = ["core", "semantic", "semantic-embedding"]
+may_import = ["core", "semantic", "semantic-embedding", "query-budget"]
 exceptions = []
 
 [[module]]
@@ -784,7 +796,7 @@ reason = "Measured 1728 nonblank lines plus 15 percent."
 owns = "Expose every capability as MCP tools, resources and prompts."
 capabilities = ["subprocess"]
 consumers = ["interfaces-cli"]
-may_import = ["core", "semantic", "index", "retrieval", "memory", "workflows", "workflows-retire", "workflows-promotion", "writing", "semantic-embedding", "semantic-daemon-client", "workflows-maintenance", "writing-check", "index-store", "semantic-daemon-files", "workflows-scaffold"]
+may_import = ["core", "semantic", "index", "retrieval", "memory", "workflows", "workflows-retire", "workflows-promotion", "writing", "semantic-embedding", "semantic-daemon-client", "workflows-maintenance", "writing-check", "index-store", "semantic-daemon-files", "workflows-scaffold", "query-budget"]
 exceptions = []
 
 [[module]]
@@ -855,9 +867,9 @@ exceptions = []
 [[module]]
 name = "unassigned"
 # Keep package markers here when they would make an import rule cover unrelated charters.
-paths = ["scripts/__init__.py", "scripts/benchmarks/__init__.py", "src/agent_practice_docs/__init__.py", "src/agent_practice_docs/interfaces/__init__.py", "src/agent_practice_docs/semantic/daemon_client/__init__.py", "src/agent_practice_docs/workflows/__init__.py", "src/agent_practice_docs/workflows/documents/__init__.py"]
-budget_lines = 12
-reason = "Measured 10 nonblank lines of package __init__ files plus 15 percent."
+paths = ["scripts/__init__.py", "scripts/benchmarks/__init__.py", "src/agent_practice_docs/__init__.py", "src/agent_practice_docs/core/__init__.py", "src/agent_practice_docs/interfaces/__init__.py", "src/agent_practice_docs/semantic/daemon_client/__init__.py", "src/agent_practice_docs/workflows/__init__.py", "src/agent_practice_docs/workflows/documents/__init__.py"]
+budget_lines = 13
+reason = "Measured 11 nonblank lines of package __init__ files plus 15 percent."
 
 [[module]]
 name = "installer-writing-docs"
