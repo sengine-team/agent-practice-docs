@@ -121,7 +121,10 @@ plans, but never the adversarial-review prerequisite.
 
 ## Retirement Procedure
 
-Full procedure: `skills/doc-retirer/SKILL.md` with the kind=spec profile.
+Use the kind=spec profile and the Retirement disposition and authority section
+in `skills/doc-retirer/SKILL.md`. Use documented remit for verified in-place
+retirement and inbound link updates. Honor explicit holds and obtain the
+required approval for destructive or out-of-scope writes.
 
 Promotion-to-architecture-then-retire applies to implemented **plans** as well
 as specs. A fully-implemented, evidence-backed plan is a first-class retirement
@@ -157,8 +160,8 @@ Summary:
    records so supersession remains explicit.
 4. Link-impact check: `agent-practice-docs neighbors <spec>`.
 5. `agent-practice-docs reindex`; confirm zero dangling refs.
-6. Set `status: retired`; delete spec (archive only if durable rationale present);
-   write the tombstone where the retirement workflow records decisions.
+6. Set `status: retired` and write the tombstone where the retirement workflow
+   records decisions. Apply any separately authorized move or deletion.
 7. Emit retirement manifest.
 
 The current retirement engine appends its automatic decision receipts to
@@ -192,5 +195,6 @@ They are:
 ## Archive Policy
 
 `docs/_archive/` holds retired specs or plans ONLY when they contain durable
-rationale not captured in the architecture doc or `decisions.md`. Default on
-retirement is deletion. Archive is a last resort, not a default.
+rationale that the architecture doc or `decisions.md` cannot capture.
+Keep the retired document in place by default. Archive when that disposition
+is authorized and preserves material readers still need.

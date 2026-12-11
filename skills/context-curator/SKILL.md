@@ -64,8 +64,9 @@ Only update what actually changed. Do not touch files this session did not affec
 
 ### Step 5 — First-sweep: classify legacy-unverified docs
 For pre-migration docs that agent-practice-docs flagged as `legacy_unverified` (Step 2):
-- Classify each as: `still-active`, `superseded`, `needs-owner-review`, or
-  `can-retire`.
+- Classify each as `still-active`, `superseded`, `needs-evidence`,
+  `needs-owner-review`, or `can-retire`. Use `needs-owner-review` when resolving
+  the classification requires a choice reserved to the owner.
 - Add classifications as comments in `docs/context/intent-map.md` under a
   `## Legacy-unverified sweep` heading (do not modify the legacy docs themselves
   in this step — propose moves, do not auto-apply).
@@ -80,7 +81,7 @@ CURATION MANIFEST
   Status transitions:  <list of node path + old → new status>
   Intent updates:      <list>
   Decisions added:     <count>
-  Legacy classified:   <count (still-active / superseded / needs-review / can-retire)>
+  Legacy classified:   <counts by classification>
   Unresolved decisions: <list or "none">
   Broad taxonomy moves proposed: <list or "none — apply manually">
 ```
@@ -88,13 +89,10 @@ CURATION MANIFEST
 Propose — do not auto-apply — broad taxonomy moves (renaming directories,
 reorganizing doc trees). These require human review.
 
-### Step 7 — Offer retirement
-If this pass found retirement candidates (implemented specs or plans still
-marked `draft` or `active`, superseded docs, or legacy docs classified
-`can-retire` or `superseded` in Step 5), run the retirement offer after cleanup
-in `doc-retirer`. It asks the user a multiple-choice question and runs
-`doc-retirer` only on their answer. This step makes the one offer for the pass
-when `doc-cleanup` ran before it. On skip, the Step 5 notes stay as they are.
+### Step 7 — Route retirement candidates
+
+Route candidates through Retirement disposition and authority in `doc-retirer`.
+When cleanup and curation run together, route them after curation.
 
 ## Process reference
 See `docs/process/context-curation.md` for the full curation policy, the

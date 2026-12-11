@@ -96,12 +96,10 @@ CLEANUP MANIFEST
   Verification:    <commands + pass/fail>
 ```
 
-### Step 5 - Offer retirement
+### Step 5 - Route retirement candidates
 
-If the pass found retirement candidates, run the retirement offer after cleanup
-in `doc-retirer`: ask the user with a multiple-choice question, and run
-`doc-retirer` only on their answer. When `context-curator` runs next in the
-same pass, let it make the single offer instead.
+Route candidates through Retirement disposition and authority in `doc-retirer`.
+When cleanup and curation run together, route them after curation.
 
 ## Process reference
 

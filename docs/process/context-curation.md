@@ -111,19 +111,21 @@ Summary:
 
 During the first-sweep (Step 5 of the curator), each flagged doc is classified:
 
-| Classification       | Meaning                                                  | Action               |
-|----------------------|----------------------------------------------------------|----------------------|
-| `still-active`       | Content is current; needs a metadata block added.        | Propose metadata.    |
-| `superseded`         | A newer doc covers this; retire it.                      | Propose retirement.  |
-| `needs-owner-review` | Cannot classify without owner input.                     | Flag for owner.      |
-| `can-retire`         | Evidence proves closure; durable facts are preserved.   | Propose retirement.  |
+| Classification | Meaning | Action |
+|---|---|---|
+| `still-active` | Content is current and needs metadata. | Propose metadata. |
+| `superseded` | A newer document covers this. | Route to `doc-retirer`. |
+| `needs-evidence` | The evidence is incomplete. | Record what is missing. |
+| `needs-owner-review` | Classification depends on a choice reserved to the owner. | Flag for owner. |
+| `can-retire` | Evidence proves closure and the durable facts are preserved. | Route to `doc-retirer`. |
 
 Classifications are added to `intent-map.md § Legacy-unverified sweep`.
 Do not modify the legacy doc itself during classification — propose moves,
 do not auto-apply.
 
 Age or absence of inbound links alone does not prove retirement is safe. Route
-the proposal through `doc-retirer` for evidence, promotion and link-impact checks.
+candidates through `doc-retirer` for evidence, promotion, link impact and
+authority checks.
 
 ## Dirty-State Rule
 

@@ -122,13 +122,11 @@ its status.
   "what do we keep" decisions. For implemented specs, use its kind=spec profile.
 - Use `doc-cleanup` only for mechanical cleanup: formatting, metadata
   normalization, generated detritus, empty folders, or exact duplicates.
-- After `doc-cleanup` (and after `context-curator` when both run), ask the
-  user a multiple-choice question about any retirement candidates the pass
-  found: retire all listed, choose which, or skip for now. Run `doc-retirer`
-  only on their answer. See its "Retirement offer after cleanup" section.
-- After any Superpowers verification step: run doc-retirer if a spec was
-  implemented and the user agrees, then context-curator, then
-  `agent-practice-docs check --strict`, then emit a postflight manifest.
+- After cleanup or curation, route retirement candidates through
+  "Retirement disposition and authority" in `doc-retirer`.
+- After Superpowers verification, route any implemented spec through that
+  same authority check. Then run `context-curator` and
+  `agent-practice-docs check --strict`, and emit a postflight manifest.
 
 ## Write-safety rules
 
