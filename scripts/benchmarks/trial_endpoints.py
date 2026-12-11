@@ -110,6 +110,7 @@ class _NoRedirectHandler(HTTPRedirectHandler):
         headers: object,
         newurl: str,
     ) -> Request | None:
+        del req, fp, code, msg, headers, newurl
         return None
 
 

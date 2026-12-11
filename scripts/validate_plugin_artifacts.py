@@ -118,15 +118,21 @@ def _validate_staged_marketplace(*, host: str, mode: str, errors: list[str]) -> 
     _validate_hook_payload(plugin_root, errors)
 
 
+def _first_marketplace_plugin(
+    marketplace: JsonObject | None, target: Path, errors: list[str]
+) -> JsonObject | None:
+    if marketplace is None:
+        return None
+    plugins = _json_list(marketplace.get("plugins"), f"{target} plugins", errors)
+    if not plugins:
+        return None
+    return _json_object(plugins[0], f"{target} first plugin", errors)
+
+
 def _validate_codex_marketplace(
     marketplace: JsonObject | None, target: Path, errors: list[str]
 ) -> None:
-    if marketplace is None:
-        return
-    plugins = _json_list(marketplace.get("plugins"), f"{target} plugins", errors)
-    if not plugins:
-        return
-    plugin = _json_object(plugins[0], f"{target} first plugin", errors)
+    plugin = _first_marketplace_plugin(marketplace, target, errors)
     if plugin is None:
         return
     source = _json_object(plugin.get("source"), f"{target} source", errors)
@@ -143,12 +149,7 @@ def _validate_codex_marketplace(
 def _validate_claude_marketplace(
     marketplace: JsonObject | None, target: Path, errors: list[str]
 ) -> None:
-    if marketplace is None:
-        return
-    plugins = _json_list(marketplace.get("plugins"), f"{target} plugins", errors)
-    if not plugins:
-        return
-    plugin = _json_object(plugins[0], f"{target} first plugin", errors)
+    plugin = _first_marketplace_plugin(marketplace, target, errors)
     if plugin is None:
         return
     _expect(
@@ -172,7 +173,7 @@ def _validate_manifest(
     _expect(manifest.get("name") == PLUGIN_NAME, f"{path} name must be {PLUGIN_NAME}", errors)
     _expect(isinstance(manifest.get("version"), str), f"{path} version must be a string", errors)
     _expect(isinstance(manifest.get("description"), str), f"{path} description missing", errors)
-    _validate_skill_payload(plugin_root, errors)
+    validate_skill_payload(plugin_root, errors)
     if expect_skills:
         _expect(manifest.get("skills") == "./skills/", f"{path} must reference ./skills/", errors)
         _expect(
@@ -190,7 +191,7 @@ def _validate_manifest(
     _validate_mcp_server(server, path, mode, errors)
 
 
-def _validate_skill_payload(plugin_root: Path, errors: list[str]) -> None:
+def validate_skill_payload(plugin_root: Path, errors: list[str]) -> None:
     required_process_docs = extract_skill_process_docs(plugin_root, errors)
     for relative_path in REQUIRED_SKILL_FILES:
         _expect(
@@ -210,10 +211,6 @@ def _validate_skill_payload(plugin_root: Path, errors: list[str]) -> None:
             f"{plugin_root} missing required skill process doc {relative_path}",
             errors,
         )
-
-
-def validate_skill_payload(plugin_root: Path, errors: list[str]) -> None:
-    _validate_skill_payload(plugin_root, errors)
 
 
 def _validate_hook_payload(plugin_root: Path, errors: list[str]) -> None:

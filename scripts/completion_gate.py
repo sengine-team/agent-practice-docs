@@ -112,6 +112,35 @@ def _agent_practice_docs_cli_command(command: str, args: list[str]) -> list[str]
     return None
 
 
+def _invocation_from_manifest(
+    plugin_root: Path, manifest_relpath: Path, server_key: str
+) -> AgentPracticeDocsInvocation | None:
+    manifest = _json_object(plugin_root / manifest_relpath)
+    if manifest is None:
+        return None
+    mcp_servers = _string_keyed_dict(manifest.get("mcpServers"))
+    if mcp_servers is None:
+        return None
+    server = _string_keyed_dict(mcp_servers.get(server_key))
+    if server is None:
+        return None
+    command = server.get("command")
+    args = _string_list(server.get("args"))
+    if not isinstance(command, str) or args is None:
+        return None
+    raw_env = server.get("env")
+    env = {} if raw_env is None else _string_env(raw_env)
+    if env is None:
+        print(
+            f"agent-practice-docs gate: ignoring {manifest_relpath}: its {server_key} env block "
+            "is not a string-to-string mapping; the shared-daemon settings cannot be applied",
+            file=sys.stderr,
+        )
+        return None
+    cli_command = _agent_practice_docs_cli_command(command, args)
+    return AgentPracticeDocsInvocation(cli_command, env) if cli_command is not None else None
+
+
 def agent_practice_docs_command_from_plugin(
     plugin_root: Path,
 ) -> AgentPracticeDocsInvocation | None:
@@ -124,56 +153,15 @@ def agent_practice_docs_command_from_plugin(
     to a bare ``agent-practice-docs`` on PATH with no env, which is the private-daemon spawn this
     whole path exists to avoid.
     """
-    for manifest_relpath in _PLUGIN_MANIFESTS:
-        manifest = _json_object(plugin_root / manifest_relpath)
-        if manifest is None:
-            continue
-        mcp_servers = _string_keyed_dict(manifest.get("mcpServers"))
-        if mcp_servers is None:
-            continue
-        server = _string_keyed_dict(mcp_servers.get("agent-practice-docs"))
-        if server is None:
-            continue
-        command = server.get("command")
-        args = _string_list(server.get("args"))
-        if not isinstance(command, str) or args is None:
-            continue
-        raw_env = server.get("env")
-        env = {} if raw_env is None else _string_env(raw_env)
-        if env is None:
-            print(
-                f"agent-practice-docs gate: ignoring {manifest_relpath}: its agent-practice-docs env block is not a "
-                "string-to-string mapping; the shared-daemon settings cannot be applied",
-                file=sys.stderr,
-            )
-            continue
-        cli_command = _agent_practice_docs_cli_command(command, args)
-        if cli_command is not None:
-            return AgentPracticeDocsInvocation(cli_command, env)
-    antigravity_config = _json_object(plugin_root / _ANTIGRAVITY_MCP_CONFIG)
-    if antigravity_config is None:
-        return None
-    mcp_servers = _string_keyed_dict(antigravity_config.get("mcpServers"))
-    if mcp_servers is None:
-        return None
-    server = _string_keyed_dict(mcp_servers.get("apd"))
-    if server is None:
-        return None
-    command = server.get("command")
-    args = _string_list(server.get("args"))
-    if not isinstance(command, str) or args is None:
-        return None
-    raw_env = server.get("env")
-    env = {} if raw_env is None else _string_env(raw_env)
-    if env is None:
-        print(
-            "agent-practice-docs gate: ignoring mcp_config.json: its apd env block is not a "
-            "string-to-string mapping; the shared-daemon settings cannot be applied",
-            file=sys.stderr,
-        )
-        return None
-    cli_command = _agent_practice_docs_cli_command(command, args)
-    return AgentPracticeDocsInvocation(cli_command, env) if cli_command is not None else None
+    candidates = (
+        *((relpath, _CLI_COMMAND) for relpath in _PLUGIN_MANIFESTS),
+        (_ANTIGRAVITY_MCP_CONFIG, "apd"),
+    )
+    for manifest_relpath, server_key in candidates:
+        invocation = _invocation_from_manifest(plugin_root, manifest_relpath, server_key)
+        if invocation is not None:
+            return invocation
+    return None
 
 
 _BLOCKING_TYPES = {"dangling"}

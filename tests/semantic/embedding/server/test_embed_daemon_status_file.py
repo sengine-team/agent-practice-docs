@@ -10,6 +10,8 @@ import threading
 import time
 from typing import TYPE_CHECKING, cast
 
+import pytest
+
 from agent_practice_docs.core import version
 from agent_practice_docs.semantic import daemon_files
 from agent_practice_docs.semantic.daemon_client import client as embed_client
@@ -17,8 +19,6 @@ from agent_practice_docs.semantic.embedding import server as daemon
 
 if TYPE_CHECKING:
     from pathlib import Path
-
-    import pytest
 
 # The liveness fields the status file adds on top of the shared status snapshot; excluded when
 # comparing the file body against the ``status`` op response. ``last_embed_age_sec`` is also
@@ -173,8 +173,8 @@ def test_status_file_is_atomic_and_private(
 
 def _drive_heartbeat_advance(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, model_idle_sec: str | None
-) -> None:
-    """Assert the dedicated heartbeat thread advances ``written_at`` with state unchanged."""
+) -> tuple[float, float, object, bool]:
+    """Run a live daemon until its heartbeat advances ``written_at`` and return the readings."""
     monkeypatch.setattr(daemon, "HEARTBEAT_INTERVAL_SEC", 0.05)
     if model_idle_sec is None:
         monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_MODEL_IDLE_SEC", raising=False)
@@ -205,28 +205,36 @@ def _drive_heartbeat_advance(
             written = cur["written_at"]
             assert isinstance(written, float)
             if written > w0:
-                assert cur["state"] == "idle"  # heartbeat refreshes without a state change
+                updated_state = cur["state"]
                 break
             assert time.monotonic() < deadline, "heartbeat did not advance written_at"
             time.sleep(0.02)
     finally:
         embed_client.request_once(path, {"op": "shutdown"}, nonce="secret", timeout_sec=1.0)
         thread.join(timeout=2.0)
-    assert not thread.is_alive()
+    return w0, written, updated_state, thread.is_alive()
 
 
-def test_heartbeat_advances_written_at_with_idle_unload_on(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, loader_reset: None
+@pytest.mark.parametrize(
+    "model_idle_sec",
+    [
+        pytest.param(None, id="idle_unload_on"),
+        pytest.param("0", id="idle_unload_off"),
+    ],
+)
+def test_heartbeat_advances_written_at(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    loader_reset: None,
+    model_idle_sec: str | None,
 ) -> None:
-    """Heartbeat refreshes ``written_at`` in the default idle-unload-on mode (reaper running)."""
-    _drive_heartbeat_advance(tmp_path, monkeypatch, model_idle_sec=None)
-
-
-def test_heartbeat_advances_written_at_with_idle_unload_off(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, loader_reset: None
-) -> None:
-    """Heartbeat refreshes ``written_at`` even with MODEL_IDLE_SEC=0, where NO reaper runs."""
-    _drive_heartbeat_advance(tmp_path, monkeypatch, model_idle_sec="0")
+    """Heartbeat refreshes ``written_at`` with state unchanged whether or not the reaper runs."""
+    first_written, updated_written, updated_state, still_alive = _drive_heartbeat_advance(
+        tmp_path, monkeypatch, model_idle_sec=model_idle_sec
+    )
+    assert updated_written > first_written
+    assert updated_state == "idle"
+    assert not still_alive
 
 
 def test_heartbeat_is_not_stalled_by_model_lock(

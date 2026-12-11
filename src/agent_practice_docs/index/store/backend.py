@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import sqlite3
 import threading
+from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, Protocol, override
 
@@ -116,15 +117,15 @@ class IndexBackend(Protocol):
     ) -> tuple[list[tuple[str, float]], RetrievalReport]: ...
 
 
-class ReportedSearch:
+class ReportedSearch(ABC):
     """Shared search entry points: take the backend lock, then run ``_search_locked``."""
 
     _lock: threading.RLock
 
+    @abstractmethod
     def _search_locked(
         self, query: str, statuses: list[str] | None, limit: int
-    ) -> tuple[list[tuple[str, float]], RetrievalReport]:
-        raise NotImplementedError
+    ) -> tuple[list[tuple[str, float]], RetrievalReport]: ...
 
     def search(self, query: str, statuses: list[str] | None, limit: int) -> list[tuple[str, float]]:
         rows, _report = self.search_with_report(query, statuses, limit)

@@ -1,5 +1,5 @@
 [growth]
-mode = "observe"
+mode = "enforce"
 dup_min_lines = 8
 source = ["**/*.py", "**/*.sh"]
 tests = ["tests/**", "**/tests/**", "**/test_*.py", "**/*_test.py", "**/*.test.*", "**/*.spec.*"]
@@ -514,6 +514,19 @@ may_import = ["core"]
 exceptions = []
 
 [[module]]
+name = "plugin-registration"
+paths = ["scripts/plugin_registration.py"]
+owns = "Register and remove staged plugins and MCP entries across Claude, Codex, Grok and Antigravity."
+budget_lines = 296
+reason = "Measured 257 nonblank lines plus 15 percent (decision brief b-20261211-2004-e5f7)."
+capabilities = ["subprocess"]
+consumers = []
+may_import = []
+public = []
+external = []
+exceptions = []
+
+[[module]]
 name = "scripts"
 paths = [
   "scripts/completion_gate.py",
@@ -918,7 +931,7 @@ reason = "Measured 20 nonblank lines of package __init__ files plus 15 percent."
 
 [[module]]
 name = "installer-writing-docs"
-paths = ["scripts/install-writing-docs.sh"]
+paths = ["scripts/install-writing-docs.sh", "scripts/writing-docs-host.sh"]
 owns = "Install the standalone writing-docs plugin."
 budget_lines = 90
 reason = "Measured 78 nonblank lines plus 15 percent."

@@ -12,7 +12,6 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import NoReturn
 
 import pytest
 
@@ -409,6 +408,7 @@ def test_reaper_is_noop_for_living_pid() -> None:
     pid = proc.pid
     try:
         shutdown.reap_recorded_daemon(pid)  # living child → WNOHANG returns (0, 0)
+        assert proc.poll() is None
     finally:
         proc.kill()
         proc.wait()  # reap for cleanup
@@ -452,12 +452,12 @@ def test_reap_recorded_daemon_if_any_is_a_noop_for_a_connect_only_client(
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", "1")
     monkeypatch.setattr(daemon_files, "socket_path", lambda: path)
 
-    def _fail_reap(_pid: int | None) -> NoReturn:
-        raise AssertionError("connect-only clients must not reap the recorded pid")
-
-    monkeypatch.setattr(shutdown, "reap_recorded_daemon", _fail_reap)
+    reaped: list[int | None] = []
+    monkeypatch.setattr(shutdown, "reap_recorded_daemon", reaped.append)
 
     control.reap_recorded_daemon_if_any()
+
+    assert reaped == []
 
 
 def test_reap_recorded_daemon_if_any_still_reaps_for_the_owner(

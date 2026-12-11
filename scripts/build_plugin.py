@@ -13,6 +13,7 @@ import sys
 import tempfile
 import time
 import tomllib
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
@@ -45,6 +46,22 @@ MCP_TOOL_TIMEOUT_SEC = 600
 # launches through uvx (see _mcp_config); its `uv tool install` runs ahead of time, outside
 # this script, pinned to the same interpreter version.
 UVX_PYTHON = "3.13"
+
+
+@dataclass(frozen=True)
+class _PluginBuildSpec:
+    host: str
+    mode: str
+    local_source: Path
+    repo_url: str
+    repo_ref: str
+    distribution: str | None = None
+    wheel_dir: str = DEFAULT_WHEEL_DIR
+    tool_bin_dir: str | None = None
+    local_bin_dir: str | None = None
+    bridge_command: str | None = None
+    client_device: str = DEFAULT_CLIENT_DEVICE
+    cachebuster: str | None = None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -109,34 +126,12 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     target = args.target or ROOT / "dist" / f"{args.host}-{args.mode}"
-    repo_ref = args.repo_ref or _release_pin()
-    if args.snapshot_parent is None:
-        build_plugin(
-            host=args.host,
-            mode=args.mode,
-            target=target,
-            local_source=args.local_source,
-            repo_url=args.repo_url,
-            repo_ref=repo_ref,
-            distribution=args.distribution,
-            wheel_dir=args.wheel_dir,
-            tool_bin_dir=args.tool_bin_dir,
-            local_bin_dir=args.local_bin_dir,
-            bridge_command=args.bridge_command,
-            client_device=args.client_device,
-            cachebuster=args.cachebuster,
-        )
-        print(target)
-        return 0
-
-    snapshot_target = _build_snapshot(
-        snapshot_parent=args.snapshot_parent,
-        target_name=target.name,
+    spec = _PluginBuildSpec(
         host=args.host,
         mode=args.mode,
         local_source=args.local_source,
         repo_url=args.repo_url,
-        repo_ref=repo_ref,
+        repo_ref=args.repo_ref or _release_pin(),
         distribution=args.distribution,
         wheel_dir=args.wheel_dir,
         tool_bin_dir=args.tool_bin_dir,
@@ -145,54 +140,26 @@ def main(argv: list[str] | None = None) -> int:
         client_device=args.client_device,
         cachebuster=args.cachebuster,
     )
+    if args.snapshot_parent is None:
+        _build_from_spec(spec, target=target)
+        print(target)
+        return 0
+
+    snapshot_target = _build_snapshot(
+        spec, snapshot_parent=args.snapshot_parent, target_name=target.name
+    )
     print(snapshot_target)
     return 0
 
 
-def _build_snapshot(
-    *,
-    snapshot_parent: Path,
-    target_name: str,
-    host: str,
-    mode: str,
-    local_source: Path,
-    repo_url: str,
-    repo_ref: str,
-    distribution: str | None,
-    wheel_dir: str,
-    tool_bin_dir: str | None,
-    local_bin_dir: str | None,
-    bridge_command: str | None,
-    client_device: str,
-    cachebuster: str | None,
-) -> Path:
+def _build_snapshot(spec: _PluginBuildSpec, *, snapshot_parent: Path, target_name: str) -> Path:
     snapshot_parent.mkdir(parents=True, exist_ok=True)
     temporary_parent = Path(tempfile.mkdtemp(prefix=f".{target_name}.", dir=snapshot_parent))
     temporary_target = temporary_parent / "artifact"
     try:
-        build_plugin(
-            host=host,
-            mode=mode,
-            target=temporary_target,
-            local_source=local_source,
-            repo_url=repo_url,
-            repo_ref=repo_ref,
-            distribution=distribution,
-            wheel_dir=wheel_dir,
-            tool_bin_dir=tool_bin_dir,
-            local_bin_dir=local_bin_dir,
-            bridge_command=bridge_command,
-            client_device=client_device,
-            cachebuster="snapshot",
-        )
+        _build_from_spec(replace(spec, cachebuster="snapshot"), target=temporary_target)
         version_digest = _tree_digest(temporary_target)
-        _rewrite_snapshot_version(
-            target=temporary_target,
-            host=host,
-            mode=mode,
-            repo_ref=repo_ref,
-            content_digest=version_digest,
-        )
+        _rewrite_snapshot_version(spec, target=temporary_target, content_digest=version_digest)
         digest = _tree_digest(temporary_target)
         published_target = snapshot_parent / f"{target_name}-{digest}"
         try:
@@ -225,10 +192,8 @@ def build_plugin(
     client_device: str = DEFAULT_CLIENT_DEVICE,
     cachebuster: str | None,
 ) -> None:
-    _validate_client_device(client_device)
-    distribution = _resolve_distribution(mode, repo_ref, distribution)
-    version = _plugin_version(mode=mode, repo_ref=repo_ref, cachebuster=cachebuster)
-    mcp_config = _mcp_config(
+    spec = _PluginBuildSpec(
+        host=host,
         mode=mode,
         local_source=local_source,
         repo_url=repo_url,
@@ -239,55 +204,46 @@ def build_plugin(
         local_bin_dir=local_bin_dir,
         bridge_command=bridge_command,
         client_device=client_device,
+        cachebuster=cachebuster,
     )
+    _build_from_spec(spec, target=target)
+
+
+def _build_from_spec(spec: _PluginBuildSpec, *, target: Path) -> None:
+    _validate_client_device(spec.client_device)
+    distribution = _resolve_distribution(spec.distribution)
+    version = _plugin_version(mode=spec.mode, repo_ref=spec.repo_ref, cachebuster=spec.cachebuster)
+    mcp_config = _mcp_config(spec, distribution=distribution)
 
     _prepare_target(target)
-    plugin_root = target if host == "agy" else target / "plugins" / PLUGIN_NAME
+    plugin_root = target if spec.host == "agy" else target / "plugins" / PLUGIN_NAME
     plugin_root.mkdir(parents=True)
     for name in ("LICENSE", "NOTICE"):
         shutil.copy2(ROOT / name, plugin_root / name)
     _copy_skills(plugin_root)
     _copy_process_docs(plugin_root)
-    if host == "agy":
-        _copy_agy_hooks(plugin_root)
-    else:
-        _copy_hooks(plugin_root, host=host)
-
-    if host == "codex":
-        _stage_codex(
-            mode=mode,
-            target=target,
-            plugin_root=plugin_root,
-            version=version,
-            mcp_config=mcp_config,
-        )
-        _write_build_marker(target)
-        return
-    if host == "claude":
-        _stage_claude(
-            mode=mode,
-            target=target,
-            plugin_root=plugin_root,
-            version=version,
-            mcp_config=mcp_config,
-        )
-        _write_build_marker(target)
-        return
-    if host == "grok":
-        _stage_claude(
-            mode=mode,
-            target=target,
-            plugin_root=plugin_root,
-            version=version,
-            mcp_config=mcp_config,
-        )
-        _write_build_marker(target)
-        return
-    if host == "agy":
+    _copy_hooks(plugin_root, host=spec.host)
+    if spec.host == "agy":
         _stage_agy(plugin_root=plugin_root, version=version, mcp_config=mcp_config)
-        _write_build_marker(target)
-        return
-    raise ValueError(f"unsupported host: {host}")
+    elif spec.host == "codex":
+        _stage_codex(
+            mode=spec.mode,
+            target=target,
+            plugin_root=plugin_root,
+            version=version,
+            mcp_config=mcp_config,
+        )
+    elif spec.host in {"claude", "grok"}:
+        _stage_claude(
+            mode=spec.mode,
+            target=target,
+            plugin_root=plugin_root,
+            version=version,
+            mcp_config=mcp_config,
+        )
+    else:
+        raise ValueError(f"unsupported host: {spec.host}")
+    _write_build_marker(target)
 
 
 def _stage_codex(
@@ -374,19 +330,21 @@ def _stage_agy(*, plugin_root: Path, version: str, mcp_config: JsonObject) -> No
     _write_json(plugin_root / "mcp_config.json", _agy_mcp_config(mcp_config))
 
 
-def _rewrite_snapshot_version(
-    *, target: Path, host: str, mode: str, repo_ref: str, content_digest: str
-) -> None:
-    if mode == "repo":
+def _rewrite_snapshot_version(spec: _PluginBuildSpec, *, target: Path, content_digest: str) -> None:
+    if spec.mode == "repo":
         return
-    plugin_root = target if host == "agy" else target / "plugins" / PLUGIN_NAME
-    manifest_dir = ".antigravity-plugin" if host == "agy" else ".codex-plugin"
-    if host in {"claude", "grok"}:
-        manifest_dir = ".claude-plugin"
+    plugin_root = target if spec.host == "agy" else target / "plugins" / PLUGIN_NAME
+    manifest_dir = (
+        ".antigravity-plugin"
+        if spec.host == "agy"
+        else ".claude-plugin"
+        if spec.host in {"claude", "grok"}
+        else ".codex-plugin"
+    )
     manifest_path = plugin_root / manifest_dir / "plugin.json"
     manifest = _read_json(manifest_path)
     manifest["version"] = _plugin_version(
-        mode=mode, repo_ref=repo_ref, cachebuster=content_digest[:16]
+        mode=spec.mode, repo_ref=spec.repo_ref, cachebuster=content_digest[:16]
     )
     _write_json(manifest_path, manifest)
 
@@ -410,62 +368,50 @@ def _agy_mcp_config(mcp_config: JsonObject) -> JsonObject:
     return {"mcpServers": {"apd": agy_server}}
 
 
-def _mcp_config(
-    *,
-    mode: str,
-    local_source: Path,
-    repo_url: str,
-    repo_ref: str,
-    distribution: str,
-    wheel_dir: str = DEFAULT_WHEEL_DIR,
-    tool_bin_dir: str | None = None,
-    local_bin_dir: str | None = None,
-    bridge_command: str | None = None,
-    client_device: str = DEFAULT_CLIENT_DEVICE,
-) -> JsonObject:
+def _mcp_config(spec: _PluginBuildSpec, *, distribution: str) -> JsonObject:
     env: dict[str, str] = {}
     # Every installation mode uses the canonical CLI and its MCP subcommand.
     launcher = ["agent-practice-docs", "mcp"]
-    if mode == "local":
+    if spec.mode == "local":
         # Names the checkout's own installed entry point (.venv/bin/agent-practice-docs by
         # default) instead of `uv run --project <checkout> --extra semantic`, so launching
         # the local server no longer starts a uv process that holds the shared uv cache
         # lock for the life of the MCP server. The `semantic` dependency group is part of
         # uv's default `dev` group (pyproject.toml), so any `uv sync` or `uv run` already
         # populates the entry point; no launch-time extra is needed.
-        resolved_local_source = local_source.resolve()
-        bin_dir = _resolve_local_bin_dir(local_bin_dir, resolved_local_source)
+        resolved_local_source = spec.local_source.resolve()
+        bin_dir = _resolve_local_bin_dir(spec.local_bin_dir, resolved_local_source)
         entry_point = _verify_entry_point(
             bin_dir, launcher[0], install_command=f"uv sync --project {resolved_local_source}"
         )
         command = str(entry_point)
         args = launcher[1:]
-    elif mode == "client":
+    elif spec.mode == "client":
         # The client installs a torch-free wheel ahead of time. The manifest names its entry point
         # directly instead of launching through uvx, so no uv process stays alive for the
         # life of the MCP server. The daemon connection settings must be included here because a
         # plugin-spawned MCP subprocess may not inherit the environment from the installer.
-        bin_dir = _resolve_tool_bin_dir(tool_bin_dir)
+        bin_dir = _resolve_tool_bin_dir(spec.tool_bin_dir)
         entry_point = _verify_entry_point(
             bin_dir,
             launcher[0],
             install_command=(
                 f"./install.sh client --host none --distribution {distribution}"
-                f" --wheel-dir {shlex.quote(wheel_dir)}"
+                f" --wheel-dir {shlex.quote(spec.wheel_dir)}"
             ),
         )
         command = str(entry_point)
         args = launcher[1:]
-        env = _client_daemon_env(client_device)
-    elif mode == "bridge":
-        command = _validate_bridge_command(bridge_command)
+        env = _client_daemon_env(spec.client_device)
+    elif spec.mode == "bridge":
+        command = _validate_bridge_command(spec.bridge_command)
         args = ["mcp"]
     else:
         command = "uvx"
-        _validate_repo_ref_shape(repo_ref)
-        _reject_repo_url_userinfo(repo_url)
-        git_url = repo_url if repo_url.startswith("git+") else f"git+{repo_url}"
-        from_spec = f"{distribution}[semantic] @ {git_url}@{repo_ref}"
+        _validate_repo_ref_shape(spec.repo_ref)
+        _reject_repo_url_userinfo(spec.repo_url)
+        git_url = spec.repo_url if spec.repo_url.startswith("git+") else f"git+{spec.repo_url}"
+        from_spec = f"{distribution}[semantic] @ {git_url}@{spec.repo_ref}"
         args = ["--python", UVX_PYTHON, "--from", from_spec, *launcher]
     server: dict[str, object] = {
         "command": command,
@@ -478,7 +424,7 @@ def _mcp_config(
     return cast("JsonObject", {"mcpServers": {PLUGIN_NAME: server}})
 
 
-def _resolve_distribution(mode: str, repo_ref: str, override: str | None) -> str:
+def _resolve_distribution(override: str | None) -> str:
     if override is not None:
         if override not in DISTRIBUTIONS:
             raise ValueError(f"distribution must be one of {', '.join(DISTRIBUTIONS)}: {override}")
@@ -645,26 +591,22 @@ def _copy_process_docs(plugin_root: Path) -> None:
 def _copy_hooks(plugin_root: Path, *, host: str) -> None:
     hooks_dir = plugin_root / "hooks"
     hooks_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(ROOT / "scripts" / "completion_gate.py", hooks_dir / "completion_gate.py")
+    if host == "agy":
+        command = "AGENT_PRACTICE_DOCS_HOOK_HOST=agy python3 -I ./hooks/completion_gate.py"
+        _write_json(
+            plugin_root / "hooks.json",
+            {
+                PLUGIN_NAME: {
+                    "SessionStart": [
+                        {"type": "command", "command": f"{command} --snapshot", "timeout": 10}
+                    ],
+                    "Stop": [{"type": "command", "command": f"{command} --gate", "timeout": 10}],
+                }
+            },
+        )
+        return
     _write_json(hooks_dir / "hooks.json", _hook_config(host))
-    shutil.copy2(ROOT / "scripts" / "completion_gate.py", hooks_dir / "completion_gate.py")
-
-
-def _copy_agy_hooks(plugin_root: Path) -> None:
-    hooks_dir = plugin_root / "hooks"
-    hooks_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(ROOT / "scripts" / "completion_gate.py", hooks_dir / "completion_gate.py")
-    command = "AGENT_PRACTICE_DOCS_HOOK_HOST=agy python3 -I ./hooks/completion_gate.py"
-    _write_json(
-        plugin_root / "hooks.json",
-        {
-            PLUGIN_NAME: {
-                "SessionStart": [
-                    {"type": "command", "command": f"{command} --snapshot", "timeout": 10}
-                ],
-                "Stop": [{"type": "command", "command": f"{command} --gate", "timeout": 10}],
-            }
-        },
-    )
 
 
 def _hook_config(host: str) -> JsonObject:

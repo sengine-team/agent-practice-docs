@@ -31,9 +31,9 @@ class ExitOnError:
 
     def __exit__(
         self,
-        exc_type: type[BaseException] | None,
+        _exc_type: type[BaseException] | None,
         exc: BaseException | None,
-        traceback: TracebackType | None,
+        _traceback: TracebackType | None,
     ) -> None:
         if isinstance(exc, (typer.Exit, typer.Abort)):
             return
