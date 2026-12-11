@@ -21,38 +21,27 @@ ROOT = Path(__file__).resolve().parents[1]
 PLUGIN_NAME = "agent-practice-docs"
 PACKAGE_NAME = "agent-practice-docs"
 DISTRIBUTIONS = (PACKAGE_NAME,)
-DEFAULT_REPO_URL = "https://github.com/sengine-team/agent-practice-docs"
+DEFAULT_REPO_URL = "https://github.com/ntwest/agent-practice-docs"
 RELEASE_PIN_PATH = ROOT / "release-pin.txt"
-# Where an owner container publishes the base (torch-free) wheel that client
-# containers install from. Client containers cannot reach the private repo, so
-# they install the wheel from this shared directory and its base deps from
-# the shared uv cache / PyPI. Override with --wheel-dir or AGENT_PRACTICE_DOCS_WHEEL_DIR.
-DEFAULT_WHEEL_DIR = "/cache/shared-ai/agent-practice-docs-dist"
-# The shared embedding daemon a client-mode server connects to (the owner publishes
-# it on the same volume). These mirror shell/agent-practice-docs/install-agent-practice-docs.sh so the plugin
-# and the raw-stdio installer agree on one socket. They are baked into the client MCP
-# env below because a plugin-spawned MCP subprocess does not reliably inherit the
-# container's AGENT_PRACTICE_DOCS_EMBED_* vars (containerEnv reaches the daemon launcher, not the
-# Claude/Codex MCP child); without the env the server falls back to a private daemon in
-# the default socket dir and never finds the shared one.
-DAEMON_SOCKET_DIR = "/cache/shared-ai/embed-daemon"
+# Client wheels use an ordinary per-user cache by default. A shared deployment can
+# select another location with --wheel-dir or AGENT_PRACTICE_DOCS_WHEEL_DIR.
+DEFAULT_WHEEL_DIR = str(
+    Path(os.environ.get("XDG_CACHE_HOME") or "~/.cache").expanduser()
+    / "agent-practice-docs"
+    / "wheels"
+)
 DEFAULT_CLIENT_DEVICE = "cpu"
 CLIENT_DEVICE_CHOICES = ("cpu", "gpu")
 BUILD_MARKER = ".agent-practice-docs-plugin-build"
+PROCESS_DOCS = ("context-curation.md", "spec-lifecycle.md")
 MCP_STARTUP_TIMEOUT_SEC = 600
 MCP_TOOL_TIMEOUT_SEC = 600
 # Agent Practice Docs requires Python >=3.13. Pin the uvx interpreter so an ephemeral tool env
 # never lands on a stray uv-managed <3.13, which makes the wheel unsatisfiable and the
 # MCP server fail to start. Applies to repo mode's uvx launch. Client mode no longer
 # launches through uvx (see _mcp_config); its `uv tool install` runs ahead of time, outside
-# this script, pinned the same way. Mirrors AGENT_PRACTICE_DOCS_PYTHON in
-# shell/agent-practice-docs/agent-practice-docs-pins.sh:9, not install-agent-practice-docs.sh.
+# this script, pinned to the same interpreter version.
 UVX_PYTHON = "3.13"
-# Host bridge mode launches this wrapper instead of uv/uvx. The wrapper (installed by
-# machine-configuration) starts a short-lived read-only client container that connects
-# to the owner container's shared embedding daemon, so it owns the whole uv/uvx,
-# [semantic], and daemon-env runtime setup that the other modes bake into the manifest.
-DEFAULT_BRIDGE_COMMAND = "/home/user/.local/bin/agent-practice-docs-host-bridge"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -92,8 +81,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--bridge-command",
-        default=DEFAULT_BRIDGE_COMMAND,
-        help="Host wrapper the bridge-mode MCP manifest launches (bridge mode).",
+        default=os.environ.get("AGENT_PRACTICE_DOCS_BRIDGE_COMMAND"),
+        help=(
+            "Absolute host wrapper the bridge-mode MCP manifest launches. Defaults to "
+            "AGENT_PRACTICE_DOCS_BRIDGE_COMMAND."
+        ),
     )
     parser.add_argument(
         "--client-device",
@@ -137,7 +129,7 @@ def build_plugin(
     wheel_dir: str = DEFAULT_WHEEL_DIR,
     tool_bin_dir: str | None = None,
     local_bin_dir: str | None = None,
-    bridge_command: str = DEFAULT_BRIDGE_COMMAND,
+    bridge_command: str | None = None,
     client_device: str = DEFAULT_CLIENT_DEVICE,
     cachebuster: str | None,
 ) -> None:
@@ -238,7 +230,7 @@ def _stage_claude(
 ) -> None:
     manifest = _read_json(ROOT / ".claude-plugin" / "plugin.json")
     manifest["version"] = version
-    manifest["author"] = {"name": "sengine-team", "url": "https://github.com/sengine-team"}
+    manifest["author"] = {"name": "ntwest", "url": "https://github.com/ntwest"}
     manifest["mcpServers"] = mcp_config["mcpServers"]
 
     _write_json(plugin_root / ".claude-plugin" / "plugin.json", manifest)
@@ -249,7 +241,7 @@ def _stage_claude(
             "name": _marketplace_name(mode),
             "description": "Local agent-practice-docs plugin marketplace.",
             "owner": {
-                "name": "sengine-team",
+                "name": "ntwest",
             },
             "plugins": [
                 {
@@ -257,7 +249,7 @@ def _stage_claude(
                     "source": f"./plugins/{PLUGIN_NAME}",
                     "description": "agent-practice-docs semantic MCP server plus document workflow skills",
                     "author": {
-                        "name": "sengine-team",
+                        "name": "ntwest",
                     },
                 }
             ],
@@ -275,7 +267,7 @@ def _mcp_config(
     wheel_dir: str = DEFAULT_WHEEL_DIR,
     tool_bin_dir: str | None = None,
     local_bin_dir: str | None = None,
-    bridge_command: str = DEFAULT_BRIDGE_COMMAND,
+    bridge_command: str | None = None,
     client_device: str = DEFAULT_CLIENT_DEVICE,
 ) -> JsonObject:
     env: dict[str, str] = {}
@@ -298,12 +290,8 @@ def _mcp_config(
     elif mode == "client":
         # The client installs a torch-free wheel ahead of time. The manifest names its entry point
         # directly instead of launching through uvx, so no uv process stays alive for the
-        # life of the MCP server and the shared uv cache stays prunable. No repo access,
-        # no local GPU: the server connects to the selected shared embedding daemon over the
-        # Unix socket named below and degrades to lexical when the daemon is down. The daemon-connect
-        # env is set HERE, not left to the container's AGENT_PRACTICE_DOCS_EMBED_* vars, because a
-        # plugin-spawned MCP subprocess does not reliably inherit them; it mirrors
-        # shell/agent-practice-docs/install-agent-practice-docs.sh.
+        # life of the MCP server. The daemon connection settings must be included here because a
+        # plugin-spawned MCP subprocess may not inherit the environment from the installer.
         bin_dir = _resolve_tool_bin_dir(tool_bin_dir)
         entry_point = _verify_entry_point(
             bin_dir,
@@ -315,21 +303,9 @@ def _mcp_config(
         )
         command = str(entry_point)
         args = launcher[1:]
-        socket_id, device = _client_daemon_connection(client_device)
-        env = {
-            "AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR": DAEMON_SOCKET_DIR,
-            "AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID": socket_id,
-            "AGENT_PRACTICE_DOCS_EMBED_DEVICE": device,
-            "AGENT_PRACTICE_DOCS_SEMANTIC_MODE": "daemon",
-            "AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY": "1",
-            "AGENT_PRACTICE_DOCS_EMBED_CONNECT_WAIT_SEC": "30",
-        }
+        env = _client_daemon_env(client_device)
     elif mode == "bridge":
-        # Host bridge: launch the wrapper, which starts a short-lived read-only client
-        # container connected to the owner's shared embedding daemon. The wrapper owns
-        # the uv/uvx, [semantic], and daemon-connect setup, so the manifest carries no
-        # runtime command or env of its own.
-        command = bridge_command
+        command = _validate_bridge_command(bridge_command)
         args = ["mcp"]
     else:
         command = "uvx"
@@ -368,6 +344,33 @@ def _client_daemon_connection(client_device: str) -> tuple[str, str]:
     if client_device == "cpu":
         return ("shared-cpu", "cpu")
     return ("shared-gpu", "cuda")
+
+
+def _client_daemon_env(client_device: str) -> dict[str, str]:
+    socket_id, device = _client_daemon_connection(client_device)
+    configured_id = os.environ.get("AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID", "").strip()
+    configured_dir = os.environ.get("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", "").strip()
+    env = {
+        "AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID": configured_id or socket_id,
+        "AGENT_PRACTICE_DOCS_EMBED_DEVICE": device,
+        "AGENT_PRACTICE_DOCS_SEMANTIC_MODE": "daemon",
+        "AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY": "1",
+        "AGENT_PRACTICE_DOCS_EMBED_CONNECT_WAIT_SEC": "30",
+    }
+    if configured_dir:
+        env["AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR"] = str(Path(configured_dir).expanduser())
+    return env
+
+
+def _validate_bridge_command(command: str | None) -> str:
+    if not command:
+        raise ValueError(
+            "bridge mode requires --bridge-command or AGENT_PRACTICE_DOCS_BRIDGE_COMMAND"
+        )
+    path = Path(command).expanduser()
+    if not path.is_absolute():
+        raise ValueError(f"bridge command must be an absolute path: {command}")
+    return str(path)
 
 
 def _resolve_tool_bin_dir(explicit: str | None) -> Path:
@@ -480,11 +483,10 @@ def _copy_process_docs(plugin_root: Path) -> None:
     source = ROOT / "docs" / "process"
     if not source.is_dir():
         return
-    shutil.copytree(
-        source,
-        plugin_root / "docs" / "process",
-        dirs_exist_ok=True,
-    )
+    destination = plugin_root / "docs" / "process"
+    destination.mkdir(parents=True, exist_ok=True)
+    for name in PROCESS_DOCS:
+        shutil.copy2(source / name, destination / name)
 
 
 def _copy_hooks(plugin_root: Path, *, host: str) -> None:

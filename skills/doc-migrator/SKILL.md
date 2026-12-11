@@ -16,24 +16,21 @@ write-back details to `context-curator`.
 
 ## Execution model: analyzer fans out, writes stay serial
 
-Run as a controller over workers. The controller does only the cross-doc work —
-build the work-list, curate each worker's inputs, merge returned records, run the
-serialized gates. Per-doc classification is fanned out; per-doc writes are not.
+The controller builds the work-list, gives each analyzer the evidence for its
+documents, merges the returned records, and runs the checks after each write batch.
+When available, use `superpowers:subagent-driven-development` to coordinate workers.
+Otherwise use fresh generic read-only workers with the same inputs and record format.
+If the host has no worker support, classify each batch in the controller and collect
+the same records before making any edits.
 
-**REQUIRED PATTERN:** Use superpowers:subagent-driven-development for the
-controller/worker mechanics — fresh subagent per unit, inputs curated precisely,
-records handed back as files, model chosen per role.
-
-**Tool access:** the controller runs in the main loop and prefers the `agent_practice_docs_*`
-MCP tools (see using-agent-practice-docs § Tool access). The fanned-out analyzer subagents are
-Bash-only and lack MCP tools, so any agent-practice-docs call inside a subagent prompt uses the
-`agent-practice-docs` CLI — the controller still attaches each path's `agent_practice_docs_check` issues to
+**Tool access:** the controller prefers the `agent_practice_docs_*` MCP tools
+(see using-agent-practice-docs § Tool access). Workers without MCP can use the
+`agent-practice-docs` CLI. The controller attaches each path's check issues to
 the work-list itself, so analyzers normally need no agent-practice-docs call at all.
 
-**Analyzer fan-out (Steps 1–2, read-only, parallel).** Once Step 1 has assembled
-the in-scope doc set with each path's `agent-practice-docs check` issues attached, dispatch
-one read-only analyzer subagent per doc (or small batch), concurrently. Each
-returns exactly this record and nothing else:
+**Read-only analysis (Steps 1–2).** After Step 1 attaches each path's check issues,
+give each available worker one document or a small batch. With or without workers,
+record one result per document:
 
 ```text
 { path, kind, current_status, recommended_status, evidence, retire_candidate, rationale }
@@ -54,13 +51,6 @@ reads see consistent edges:
 2. Retirement via `doc-retirer` (whose internal reindex also writes the index).
 3. `context-curator` write-back to `intent-map.md` / `decisions.md`.
 4. The final reindex + `agent-practice-docs check --strict`.
-
-### Red flag: STOP if you are classifying serially
-
-Classifying every doc yourself, one after another, in the controller's own
-context is the failure this model exists to prevent: on the 2026-06-25 dogfood run
-that took ~244s for 13 docs and gated the whole migration. If Step 2 has become a
-serial loop over docs, stop and fan out the analyzer.
 
 ## Preconditions
 
@@ -272,10 +262,9 @@ missing_section --json`) and group findings by `path`. Each finding's
 rows. The queue is re-derived from findings at the start of every batch —
 never carried over, never hand-listed, never edited by hand.
 
-**Analyzer fan-out (read-only).** Dispatch one read-only analyzer subagent
-per queued doc, concurrently, with the doc body and its finding targets
-attached. Each analyzer proposes the minimal conforming edit: for every
-missing section, a section stub — the required heading plus 1–3 sentences of
+**Read-only analysis.** Use the execution model above. Give each worker the doc body
+and its finding targets, or use those inputs in the controller. For each missing section, propose the
+minimal conforming edit. Each section stub contains the required heading and 1–3 sentences of
 truthful content derived from the doc itself (its purpose, evidence already
 present, or an honest "not yet established" statement). Do not invent facts,
 results, or decisions to satisfy a heading. If a section cannot be truthfully

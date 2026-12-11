@@ -38,8 +38,7 @@ You need these on every platform:
 - **uv 0.11.16 or later**, from [docs.astral.sh/uv](https://docs.astral.sh/uv/). The installer
   stops with `uv is required` when uv is not on `PATH`.
 - **Git**, and a clone of the
-  [Agent Practice Docs repository](https://github.com/sengine-team/agent-practice-docs). The
-  repository is private, so you need read access.
+  [Agent Practice Docs repository](https://github.com/ntwest/agent-practice-docs).
 - **Bash and just.** `install.sh` re-runs itself under Bash when you start it with `sh`.
   The repository's commands live in its justfile. Without
   [just](https://just.systems), run `./install.sh local` in place of `just install-local`.
@@ -58,7 +57,7 @@ For most people, one command from the checkout installs everything: the CLI, and
 for each agent host it finds.
 
 ```bash
-git clone https://github.com/sengine-team/agent-practice-docs
+git clone https://github.com/ntwest/agent-practice-docs
 cd agent-practice-docs
 just install-local
 ```
@@ -101,7 +100,14 @@ If the shell cannot find `agent-practice-docs`, run `uv tool update-shell` and o
 | `local` | The CLI from this checkout, editable, with `[semantic]` | You work from a checkout. `just install-local` uses this mode. |
 | `repo` | The CLI from a pinned Git ref, with `[semantic]` | You want a fixed release. This is the default when you run `./install.sh` with no mode. |
 | `client` | The base CLI, without Torch, from a published wheel | The machine uses a shared embedding daemon that another install owns. |
-| `bridge` | Only the host plugin and an `agent-practice-docs` shim in `~/.local/bin` | A host bridge container runs the tool. It needs `agent-practice-docs-host-bridge` on `PATH`. |
+| `bridge` | Only the host plugin and an `agent-practice-docs` shim in `~/.local/bin` | Your executable handles `mcp` for the plugin and `cli ARGS` for the shim. |
+
+Set `AGENT_PRACTICE_DOCS_BRIDGE_COMMAND` to the absolute path of your bridge executable.
+By default, the installer looks for `agent-practice-docs-host-bridge` on `PATH`, then in `~/.local/bin`.
+Client installs use `--wheel-dir` or the wheels in `${XDG_CACHE_HOME:-$HOME/.cache}/agent-practice-docs/wheels`.
+For a custom daemon, set `AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR` and
+`AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID` to the directory and token used by its owner.
+The client plugin defaults to `shared-cpu` or `shared-gpu` according to `--client-device`.
 
 `--host` picks which agent plugins to install: `auto` (the default) installs one for each host
 on `PATH`, and `none`, `codex`, `claude` and `both` choose explicitly. `--skip-cli` installs
@@ -163,8 +169,8 @@ replaces a wheel that is already published under the same version, so bump the v
 Run the CLI or the MCP server once with `uvx`:
 
 ```bash
-uvx --from "agent-practice-docs[semantic] @ git+https://github.com/sengine-team/agent-practice-docs@13aa7947c1f8e1e6fe271a14d9360d2b9adcd440" agent-practice-docs --help
-uvx --from "agent-practice-docs[semantic] @ git+https://github.com/sengine-team/agent-practice-docs@13aa7947c1f8e1e6fe271a14d9360d2b9adcd440" agent-practice-docs mcp
+uvx --from "agent-practice-docs[semantic] @ git+https://github.com/ntwest/agent-practice-docs@13aa7947c1f8e1e6fe271a14d9360d2b9adcd440" agent-practice-docs --help
+uvx --from "agent-practice-docs[semantic] @ git+https://github.com/ntwest/agent-practice-docs@13aa7947c1f8e1e6fe271a14d9360d2b9adcd440" agent-practice-docs mcp
 ```
 
 Inside the checkout, `uv run agent-practice-docs ...` uses the checkout's `.venv`. Restore that
@@ -509,7 +515,7 @@ Install the `[semantic]` extra to run keyword and vector search together.
 ```bash
 uv sync --extra semantic
 # or for end users:
-uvx --from "agent-practice-docs[semantic] @ git+https://github.com/sengine-team/agent-practice-docs@13aa7947c1f8e1e6fe271a14d9360d2b9adcd440" agent-practice-docs search "graph indexer"
+uvx --from "agent-practice-docs[semantic] @ git+https://github.com/ntwest/agent-practice-docs@13aa7947c1f8e1e6fe271a14d9360d2b9adcd440" agent-practice-docs search "graph indexer"
 ```
 
 A semantic encoder adds vector matches to the Agent Practice Docs project’s keyword search.

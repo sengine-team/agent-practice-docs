@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from scripts import build_plugin
 from tests.conftest import json_list, json_object, json_string, load_json_object
 from tests.project.install_support import (
     CLAUDE_PLUGIN_LIST_TEMPLATE,
@@ -216,7 +217,7 @@ def test_build_plugin_generates_claude_repo_pinned_marketplace(tmp_path: Path) -
     plugin_root = target / "plugins" / "agent-practice-docs"
     manifest = load_json_object(plugin_root / ".claude-plugin" / "plugin.json")
     author = json_object(manifest["author"])
-    assert author["name"] == "sengine-team"
+    assert author["name"] == "ntwest"
     assert (plugin_root / "skills" / "using-agent-practice-docs" / "SKILL.md").exists()
     assert (plugin_root / "skills" / "doc-cleanup" / "SKILL.md").exists()
     assert (plugin_root / "skills" / "doc-retirer" / "SKILL.md").exists()
@@ -232,7 +233,7 @@ def test_build_plugin_generates_claude_repo_pinned_marketplace(tmp_path: Path) -
         "--python",
         "3.13",
         "--from",
-        "agent-practice-docs[semantic] @ git+https://github.com/sengine-team/agent-practice-docs@v9.9.9",
+        "agent-practice-docs[semantic] @ git+https://github.com/ntwest/agent-practice-docs@v9.9.9",
         "agent-practice-docs",
         "mcp",
     ]
@@ -290,6 +291,103 @@ def test_build_plugin_generates_host_bridge_marketplace(tmp_path: Path, host: st
     assert (plugin_root / "hooks" / "hooks.json").exists()
     assert (plugin_root / "hooks" / "completion_gate.py").exists()
     assert (plugin_root / "docs" / "process" / "context-curation.md").exists()
+    assert (plugin_root / "docs" / "process" / "spec-lifecycle.md").exists()
+    assert {
+        path.name for path in (plugin_root / "docs" / "process").iterdir() if path.is_file()
+    } == {"context-curation.md", "spec-lifecycle.md"}
+
+
+def test_build_plugin_reads_bridge_command_from_environment(tmp_path: Path) -> None:
+    target = tmp_path / "codex-bridge"
+    wrapper = tmp_path / "agent-practice-docs-host-bridge"
+    result = subprocess.run(
+        [
+            "uv",
+            "run",
+            "python",
+            "scripts/build_plugin.py",
+            "--host",
+            "codex",
+            "--mode",
+            "bridge",
+            "--target",
+            str(target),
+            "--cachebuster",
+            "test",
+        ],
+        cwd=ROOT,
+        env={**os.environ, "AGENT_PRACTICE_DOCS_BRIDGE_COMMAND": str(wrapper)},
+        check=True,
+    )
+    assert result.returncode == 0
+
+    manifest = load_json_object(
+        target / "plugins" / "agent-practice-docs" / ".codex-plugin" / "plugin.json"
+    )
+    server = json_object(json_object(manifest["mcpServers"])["agent-practice-docs"])
+    assert server["command"] == str(wrapper)
+
+
+@pytest.mark.parametrize(
+    ("bridge_command", "message"),
+    [(None, "bridge mode requires --bridge-command"), ("relative-wrapper", "absolute path")],
+)
+def test_build_plugin_rejects_unconfigured_or_relative_bridge_command(
+    tmp_path: Path, bridge_command: str | None, message: str
+) -> None:
+    target = tmp_path / "codex-bridge"
+    arguments = [
+        "uv",
+        "run",
+        "python",
+        "scripts/build_plugin.py",
+        "--host",
+        "codex",
+        "--mode",
+        "bridge",
+        "--target",
+        str(target),
+    ]
+    if bridge_command is not None:
+        arguments.extend(["--bridge-command", bridge_command])
+    result = subprocess.run(arguments, cwd=ROOT, capture_output=True, text=True, check=False)
+
+    assert result.returncode != 0
+    assert message in result.stderr
+    assert not target.exists()
+
+
+def test_build_plugin_uses_configured_socket_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tool_bin_dir = tmp_path / "tool-bin"
+    tool_bin_dir.mkdir()
+    entry_point = tool_bin_dir / "agent-practice-docs"
+    entry_point.write_text("#!/usr/bin/env sh\n", encoding="utf-8")
+    entry_point.chmod(0o755)
+    socket_dir = tmp_path / "sockets"
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(socket_dir))
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID", "custom-owner")
+
+    target = tmp_path / "codex-client"
+    build_plugin.build_plugin(
+        host="codex",
+        mode="client",
+        target=target,
+        local_source=ROOT,
+        repo_url="https://github.com/ntwest/agent-practice-docs",
+        repo_ref="v0.14.0",
+        tool_bin_dir=str(tool_bin_dir),
+        cachebuster=None,
+    )
+
+    manifest = load_json_object(
+        target / "plugins" / "agent-practice-docs" / ".codex-plugin" / "plugin.json"
+    )
+    server = json_object(json_object(manifest["mcpServers"])["agent-practice-docs"])
+    env = json_object(server["env"])
+    assert env["AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR"] == str(socket_dir)
+    assert env["AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID"] == "custom-owner"
 
 
 def test_build_plugin_rejects_repo_url_userinfo(tmp_path: Path) -> None:

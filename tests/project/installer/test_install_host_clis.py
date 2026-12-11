@@ -281,7 +281,7 @@ def test_install_script_bridge_really_invokes_host_clis_and_builds_wrapper_manif
             / "plugin.json"
         )
         server = json_object(json_object(manifest["mcpServers"])["agent-practice-docs"])
-        assert server["command"] == "/home/user/.local/bin/agent-practice-docs-host-bridge"
+        assert server["command"] == str(bin_dir / "agent-practice-docs-host-bridge")
         assert json_list(server["args"]) == ["mcp"]
         assert "env" not in server
 

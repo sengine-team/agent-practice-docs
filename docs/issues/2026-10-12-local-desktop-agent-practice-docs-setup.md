@@ -24,7 +24,9 @@ Level: I1
 
 ## Summary
 
-the Agent Practice Docs project’s installed CLI and shared CPU embedding owner work with a synthetic fixture. Fresh Codex and Claude sessions discovered context-curator and used plugin-provided hybrid retrieval. Claude's duplicate standalone registration was removed after the verified plugin-only test. Household's reported dangling link points to an existing sibling document. Installed agent-practice-docs clamps its target to the household repository. Household ranked-search latency remains unexplained.
+This issue records one machine’s October 2026 deployment. For current installation instructions, see the [user manual](../user-manual.md).
+
+The Agent Practice Docs project’s installed CLI and shared CPU embedding owner work with a synthetic fixture. Fresh Codex and Claude sessions discovered context-curator and used plugin-provided hybrid retrieval. Claude's duplicate standalone registration was removed after the verified plugin-only test. Household's reported dangling link points to an existing sibling document. Installed agent-practice-docs clamps its target to the household repository. Household ranked-search latency remains unexplained.
 
 The owner subsequently approved plugin installation and the CPU socket cutover. The CPU owner and host wrapper now use `shared-cpu`. Existing source edits remain intact. Household documents, records, vault notes and other services were untouched. The October 16 roadmap authorizes bounded governance-document inspection; household records remain untouched.
 

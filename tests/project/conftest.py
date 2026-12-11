@@ -18,6 +18,7 @@ def isolate_project_home(
     ``uv build`` subprocesses keep using existing local caches instead of redownloading.
     """
     real_home = Path.home()
+    monkeypatch.delenv("AGENT_PRACTICE_DOCS_BRIDGE_COMMAND", raising=False)
     if "UV_CACHE_DIR" not in os.environ:
         cache_home = Path(os.environ.get("XDG_CACHE_HOME") or (real_home / ".cache"))
         monkeypatch.setenv("UV_CACHE_DIR", str(cache_home / "uv"))

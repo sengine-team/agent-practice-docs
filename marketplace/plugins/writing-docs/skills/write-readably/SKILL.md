@@ -59,9 +59,9 @@ or the text already answers clearly, continue in prose.
 
 ## Discover structural authorities before drafting
 
-Discover every active authority before drafting. Superpowers owns its required headings,
-plan headers, blockquotes, checkbox syntax, task structure, workflow instructions, and technical
-decisions. In an agent-practice-docs repo, obtain the live standard before drafting:
+Follow the project’s template and writing instructions. When the project uses Superpowers,
+preserve its headings, plan headers, blockquotes, checkboxes, task structure,
+workflow instructions, and technical decisions. In an agent-practice-docs repo, obtain the live standard before drafting:
 
 ```
 agent-practice-docs writing standard --scope doc --format json
@@ -130,7 +130,7 @@ historical entries.
    everything else instead of copying the whole policy. Use a second reviewer only for
    cross-component work or a broad durable design. Never use more than two reviewers unless the
    user explicitly asks.
-   When the named profile is unavailable in a standalone writing-docs install, use the fallback
+   The external adversarial-review plugin is optional. When the named profile is unavailable, use the fallback
    only if the host supports a fresh isolated generic agent. Dispatch one fresh generic agent per
    reviewer and preserve the same reviewer count. The named profile pins the mid tier (`model:
    sonnet` on Claude, `model = "gpt-5.6-terra"` on Codex); a generic fallback agent carries no such
@@ -161,7 +161,9 @@ historical entries.
    This captures line shifts and any authority-preserving structure introduced during revision.
    **Refresh the pre-editor prose scan** and require the report to match the current source SHA-256
    before handoff. Snapshot the exact pre-editor input and completed contract in controller-owned scratch.
-8. Only then dispatch `readability-editor`, on a session made from the live file. First run
+8. Only then dispatch `readability-editor` on a session made from the live file. If the host
+   cannot load that profile, give a fresh generic editor the instructions in
+   `../../agents/readability-editor.md` and the same candidate-only editing scope. First run
    `writing_engine.py prepare` on the live file, with the session folder in the repository's
    `writing-sessions` folder as the
    [checker workflow](references/checker-workflow.md#clean-up-an-existing-document) describes.

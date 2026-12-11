@@ -1,7 +1,7 @@
 {
   "name": "agent-practice-docs-writing",
   "description": "Standalone writing and readability tools from Agent Practice Docs.",
-  "owner": { "name": "sengine-team" },
+  "owner": { "name": "ntwest" },
   "plugins": [
     { "name": "writing-docs", "source": "./plugins/writing-docs", "description": "Draft, review and edit durable prose." }
   ]

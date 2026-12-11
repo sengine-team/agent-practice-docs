@@ -8,8 +8,8 @@ last_verified: 2026-12-01
 
 Agent Practice Docs indexes a Git repository's Markdown so you can search documents, follow links, and check document health from the CLI or an MCP client.
 
-If you have a source archive and repository access, clone the
-[Agent Practice Docs repository](https://github.com/sengine-team/agent-practice-docs) for the
+Clone the
+[Agent Practice Docs repository](https://github.com/ntwest/agent-practice-docs) for the
 manual, contributor guidance, and checkout commands. If you already installed
 Agent Practice Docs, run `agent-practice-docs --help` or `agent-practice-docs mcp --help`.
 
@@ -22,7 +22,7 @@ has not been tested. Elsewhere search is keyword-only.
 Install the CLI, and the plugin for each of Claude Code and Codex that is on your `PATH`:
 
 ```sh
-git clone https://github.com/sengine-team/agent-practice-docs
+git clone https://github.com/ntwest/agent-practice-docs
 cd agent-practice-docs
 just install-local
 ```
@@ -75,15 +75,15 @@ and exits nonzero on a blocking finding.
 - One settings file per machine decides how semantic search runs: see [Machine semantic settings](docs/user-manual.md#machine-semantic-settings) to choose shared, in-process or lexical search and check it with `config show`.
 - [Agent and contributor entry point](AGENTS.md) for project checks and documentation rules.
 - [Agent Practice Builds](https://github.com/sengine-team/agent-practice-builds/blob/master/docs/manual.md) explains how to include the documentation check in a project’s existing build recipes.
-- [Release notes and tags](https://github.com/sengine-team/agent-practice-docs/releases) for published versions.
+- [Release notes and tags](https://github.com/ntwest/agent-practice-docs/releases) for published versions.
 - Run `uv run --locked --no-default-groups agent-practice-docs --help` to see the available commands.
 
 ## Install
 
 Install from this checkout, an explicit Git ref, or a verified Agent Practice Docs
-wheel. Use the explicit source or wheel path when installing the private distribution.
+wheel.
 
-From an authenticated checkout on macOS, Linux, or inside WSL, run the
+From a checkout on macOS, Linux, or inside WSL, run the
 installer with Bash and uv available on your PATH. Semantic search is Linux only;
 WSL2 should work but is untested. Other platforms use lexical search. See
 [platform support](docs/user-manual.md#machine-semantic-settings). For a CLI-only install:
@@ -118,7 +118,7 @@ See [writing-docs installation](docs/user-manual.md#install-writing-docs).
 
 | Entry point | Use |
 | --- | --- |
-| `agent-practice-docs` | CLI and private Python distribution |
+| `agent-practice-docs` | CLI and Python distribution |
 | `agent-practice-docs mcp` | Run the MCP server over stdio. |
 
 The [refactor and rename plan](docs/plans/2026-11-29-agent-practice-docs-refactor.md)

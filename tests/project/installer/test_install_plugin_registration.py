@@ -284,11 +284,13 @@ def test_install_script_bridge_installs_forwarding_agent_practice_docs_shim(tmp_
     fake_host_cli_with_plugin_list(
         bin_dir / "claude", claude_log, CLAUDE_PLUGIN_LIST_TEMPLATE.format(mode="bridge")
     )
-    fake_bridge_wrapper(bin_dir / "agent-practice-docs-host-bridge", wrapper_log)
+    bridge = tmp_path / "custom bridge"
+    fake_bridge_wrapper(bridge, wrapper_log)
     env = {
         **os.environ,
         "PATH": f"{bin_dir}:{os.environ['PATH']}",
         "AGENT_PRACTICE_DOCS_BIN_DIR": str(shim_dir),
+        "AGENT_PRACTICE_DOCS_BRIDGE_COMMAND": str(bridge),
     }
 
     result = subprocess.run(

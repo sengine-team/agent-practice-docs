@@ -36,18 +36,14 @@ Modes:
                         wheel in --wheel-dir; the MCP server connects to the shared
                         embedding daemon. Needs no repo access and no GPU.
   bridge                Install the host-bridge plugin for Claude/Codex. Its MCP server
-                        launches the machine-configuration wrapper, which runs a
-                        short-lived read-only client container against the shared
-                        embedding daemon. Skips CLI install and model prewarm.
+                        runs your bridge executable with the mcp subcommand.
+                        Skips CLI install and model prewarm.
 
 Options:
   --host auto|none|codex|claude|both
                         Host plugin to install after CLI install (default: auto).
                         auto reinstalls into whichever host CLIs are on PATH.
-  --skip-cli            Only build/install host plugins. Required in a fleet container: the
-                        manifest now launches the installed Agent Practice Docs entry point
-                        directly. Skipping CLI install preserves shared-devtools'
-                        hash-verified wheel installation.
+  --skip-cli            Build and install host plugins using the existing CLI installation.
   --ref REF             Repo semver tag or full commit SHA (default: release-pin.txt).
   --repo-url URL        Repo URL for repo-pinned installs.
   --distribution NAME   Package for repo or client mode. Must be agent-practice-docs.
@@ -70,7 +66,8 @@ Environment:
                         Package name override for repo and client installs.
   AGENT_PRACTICE_DOCS_WHEEL_VERSION
                         Version in the client wheel filename.
-  AGENT_PRACTICE_DOCS_WHEEL_DIR    Shared dir for the published base wheel (client mode / --publish-wheel).
+  AGENT_PRACTICE_DOCS_WHEEL_DIR    Wheel directory (default: agent-practice-docs/wheels under
+                        $XDG_CACHE_HOME, or ~/.cache when unset).
   AGENT_PRACTICE_DOCS_TOOL_BIN_DIR Override the client-mode bin dir holding the installed Agent Practice Docs
                         entry point (default: resolved via `uv tool dir --bin`).
   AGENT_PRACTICE_DOCS_LOCAL_BIN_DIR
@@ -78,6 +75,13 @@ Environment:
                         agent-practice-docs entry point (default: <checkout>/.venv/bin).
   AGENT_PRACTICE_DOCS_PYTHON       Interpreter pin for the client-mode `uv tool install` (default:
                         3.13; must match scripts/build_plugin.py's UVX_PYTHON).
+  AGENT_PRACTICE_DOCS_BRIDGE_COMMAND
+                        Absolute path to a bridge executable supporting mcp and cli ARGS.
+                        Defaults to agent-practice-docs-host-bridge on PATH or in ~/.local/bin.
+  AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR
+                        Client socket directory. Set it to the daemon owner's socket directory.
+  AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID
+                        Client socket token (default: shared-cpu or shared-gpu).
   AGENT_PRACTICE_DOCS_BIN_DIR      Where bridge mode places the forwarding agent-practice-docs shim
                         (default: ~/.local/bin).
   AGENT_PRACTICE_DOCS_DIST_DIR     Where staged marketplace artifacts are built (default:
@@ -94,11 +98,11 @@ HOST="${AGENT_PRACTICE_DOCS_INSTALL_HOST:-auto}"
 SKIP_CLI=0
 DRY_RUN=0
 SKIP_REF_CHECK=0
-AGENT_PRACTICE_DOCS_REPO_URL="${AGENT_PRACTICE_DOCS_REPO_URL:-https://github.com/sengine-team/agent-practice-docs}"
+AGENT_PRACTICE_DOCS_REPO_URL="${AGENT_PRACTICE_DOCS_REPO_URL:-https://github.com/ntwest/agent-practice-docs}"
 AGENT_PRACTICE_DOCS_REPO_REF="${AGENT_PRACTICE_DOCS_REPO_REF:-$DEFAULT_REPO_REF}"
 DISTRIBUTION="${AGENT_PRACTICE_DOCS_DISTRIBUTION:-}"
 WHEEL_VERSION="${AGENT_PRACTICE_DOCS_WHEEL_VERSION:-$PROJECT_VERSION}"
-AGENT_PRACTICE_DOCS_WHEEL_DIR="${AGENT_PRACTICE_DOCS_WHEEL_DIR:-/cache/shared-ai/agent-practice-docs-dist}"
+AGENT_PRACTICE_DOCS_WHEEL_DIR="${AGENT_PRACTICE_DOCS_WHEEL_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/agent-practice-docs/wheels}"
 # Mirrors scripts/build_plugin.py's UVX_PYTHON; a test asserts the two stay equal.
 AGENT_PRACTICE_DOCS_PYTHON="${AGENT_PRACTICE_DOCS_PYTHON:-3.13}"
 PUBLISH_WHEEL=0
@@ -274,7 +278,6 @@ install_cli() {
 
 	if [ "$MODE" = "client" ]; then
 		# Install the specific published wheel to avoid resolving the project from a package index.
-		# Fleet bootstrap uses --skip-cli to preserve its separate hash-verified installation.
 		if ! [[ "$WHEEL_VERSION" =~ ^[0-9][0-9A-Za-z.!+_-]*$ ]]; then
 			echo "Invalid client wheel version: $WHEEL_VERSION" >&2
 			exit 2
@@ -322,6 +325,9 @@ build_plugin() {
 		--repo-ref "$AGENT_PRACTICE_DOCS_REPO_REF" \
 		--distribution "$DISTRIBUTION" \
 		--wheel-dir "$AGENT_PRACTICE_DOCS_WHEEL_DIR"
+	if [ "$MODE" = "bridge" ]; then
+		set -- "$@" --bridge-command "$bridge_command"
+	fi
 	if [ "$MODE" = "client" ]; then
 		set -- "$@" --client-device "$CLIENT_DEVICE"
 	fi
@@ -381,20 +387,24 @@ prewarm_plugin_env() {
 
 # Bridge mode installs no host CLI, but repo docs (AGENT-PRACTICE-DOCS.md and generated
 # guidance) use bare `agent-practice-docs ...` commands. Install a forwarding shim so the
-# bare command keeps working: `agent-practice-docs <args>` -> `agent-practice-docs-host-bridge cli <args>`.
+# bare command keeps working through the configured bridge executable.
 # A foreign `agent-practice-docs` binary (e.g. a uv tool install from local/repo/client mode)
 # is never overwritten; the shim is marked so only our own file is ever replaced.
 install_bridge_shim() {
 	bin_dir="${AGENT_PRACTICE_DOCS_BIN_DIR:-$HOME/.local/bin}"
 	shim="$bin_dir/agent-practice-docs"
+	bridge_command="${AGENT_PRACTICE_DOCS_BRIDGE_COMMAND:-$(type -P agent-practice-docs-host-bridge || true)}"
+	bridge_command="${bridge_command:-$HOME/.local/bin/agent-practice-docs-host-bridge}"
+	if [[ $bridge_command != /* ]]; then
+		echo "AGENT_PRACTICE_DOCS_BRIDGE_COMMAND must be an absolute path." >&2
+		exit 1
+	fi
 	if [ "$DRY_RUN" -eq 1 ]; then
-		print_cmd install-bridge-shim "$shim"
+		print_cmd install-bridge-shim "$shim" "$bridge_command"
 		return
 	fi
-	if ! command -v agent-practice-docs-host-bridge >/dev/null 2>&1; then
-		echo "agent-practice-docs-host-bridge is not on PATH; bridge mode needs it for both the MCP" >&2
-		echo "server and the agent-practice-docs shim. Install it first (machine-configuration/" >&2
-		echo "install-agent-practice-docs-host-bridge.sh) and re-run this installer." >&2
+	if [[ ! -f $bridge_command || ! -x $bridge_command || $bridge_command -ef $shim || $bridge_command == "$shim" ]]; then
+		echo "Set AGENT_PRACTICE_DOCS_BRIDGE_COMMAND to an executable distinct from the shim: $bridge_command" >&2
 		exit 1
 	fi
 	if [ -e "$shim" ] && ! grep -q "agent-practice-docs bridge shim" "$shim" 2>/dev/null; then
@@ -408,12 +418,11 @@ install_bridge_shim() {
 	{
 		echo '#!/usr/bin/env bash'
 		echo '# agent-practice-docs bridge shim (managed by Agent Practice Docs install.sh bridge mode).'
-		echo '# Forwards the bare agent-practice-docs CLI to the read-only host bridge container.'
-		echo 'exec agent-practice-docs-host-bridge cli "$@"'
+		printf 'exec %q cli "$@"\n' "$bridge_command"
 	} >"$tmp_shim"
 	chmod 0755 "$tmp_shim"
 	mv -f "$tmp_shim" "$shim"
-	echo "Installed agent-practice-docs shim -> $shim (forwards to agent-practice-docs-host-bridge cli)"
+	echo "Installed agent-practice-docs shim -> $shim (forwards to $bridge_command cli)"
 }
 
 # `codex plugin add` can report success while the registration never lands (or a

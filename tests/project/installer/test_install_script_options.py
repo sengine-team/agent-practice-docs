@@ -141,7 +141,7 @@ def test_install_script_defaults_to_the_release_pin() -> None:
         text=True,
     )
 
-    assert f"git+https://github.com/sengine-team/agent-practice-docs@{RELEASE_PIN}" in result.stdout
+    assert f"git+https://github.com/ntwest/agent-practice-docs@{RELEASE_PIN}" in result.stdout
 
 
 @pytest.mark.parametrize(
