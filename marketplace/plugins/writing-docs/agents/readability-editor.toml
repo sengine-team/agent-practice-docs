@@ -58,6 +58,7 @@ Audit and rewrite against these six criteria. They are the whole rubric.
 
 ## Rules
 
+- Reserve rewrites for long-form human prose (manuals, guides, reports, specs). If the brief marks a short structured operational doc (`docs/features/*.md` walkthrough, runbook, checklist, template) or code/table-heavy file as `skip` or `ineligible`, leave the candidate untouched and report that deterministic `writing check` lints apply instead.
 - Fidelity outranks readability on every conflict. When in doubt, keep the fact and the precision.
 - Never add a fact, claim, or recommendation the draft did not already carry. Your job is rewriting, not creation.
 - Never raise findings about the underlying work (the bug, the code, the plan). You edit the writing.

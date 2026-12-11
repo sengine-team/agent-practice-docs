@@ -258,3 +258,16 @@ def test_optional_diagram_answers_a_reader_question_during_drafting() -> None:
         "continue in prose",
     ):
         assert guidance in passage
+
+
+def test_authoring_skill_skips_llm_editor_for_short_structured_operational_docs() -> None:
+    text = _flat(_skill_text())
+    for phrase in (
+        "docs/features/*.md",
+        "runbooks, checklists",
+        "high code/table ratio",
+        "readability_editor.status",
+        'status: "ineligible"',
+        "long-form human prose",
+    ):
+        assert phrase in text, phrase

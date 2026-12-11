@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass
 from hashlib import sha256
 from statistics import mean
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Final, Protocol
 
 from agent_practice_docs.writing.scan.git_refs import (
     commit_reference,
@@ -17,6 +17,8 @@ from agent_practice_docs.writing.scan.git_refs import (
 from agent_practice_docs.writing.scan.known_names import KNOWN_MODULES
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from agent_practice_docs.writing.scan.scope import Block, InlineReference, ProseScope, Span
 
 
@@ -617,4 +619,222 @@ def scan(
         scope.issues,
         metrics,
         findings,
+    )
+
+
+OPERATIONAL_DOC_KINDS: Final = frozenset({"feature", "runbook", "checklist"})
+EDITOR_MAX_CODE_TABLE_RATIO: Final = 0.50
+EDITOR_MAX_INLINE_CODE_TABLE_RATIO: Final = 0.60
+EDITOR_MIN_CHECKLIST_ITEMS: Final = 3
+EDITOR_MIN_CHECKLIST_RATIO: Final = 0.35
+EDITOR_SHORT_STRUCTURED_MAX_WORDS: Final = 250
+EDITOR_SHORT_STRUCTURED_MIN_ITEMS: Final = 3
+EDITOR_SHORT_STRUCTURED_MIN_RATIO: Final = 0.50
+
+_FM_KIND = re.compile(r"^\s*kind\s*:\s*(.+?)\s*$", re.I)
+_AI_HEADING = re.compile(r"^\s*##\s+agent\s+index\s*$", re.I)
+_AI_KIND = re.compile(r"^\s*-\s*\*\*kind:\*\*\s*(.+?)\s*$", re.I)
+_HEADING_LINE = re.compile(r"^\s*#{1,6}(?:\s|$)")
+_CHECKBOX_LINE = re.compile(r"^\s*(?:[-+*]|\d+[.)])\s+\[[ xX]\]\s+")
+_LIST_LINE = re.compile(r"^\s*(?:[-+*]|\d+[.)])\s+")
+
+
+@dataclass(frozen=True)
+class EditorEligibility:
+    """Whether a document should enter the LLM readability-editor rewrite loop."""
+
+    eligible: bool
+    status: str
+    reasons: tuple[str, ...]
+    doc_kind: str | None
+    code_table_ratio: float
+    checklist_ratio: float
+
+
+def _clean_kind(raw: str) -> str | None:
+    cleaned = raw.strip().strip("'\"").strip().casefold()
+    if not cleaned or ("{{" in cleaned and "}}" in cleaned):
+        return None
+    return cleaned
+
+
+def _spans_of(scope: ProseScope, prefixes: tuple[str, ...]) -> list[Span]:
+    return [(r.start, r.end) for r in scope.protected if r.key.startswith(prefixes)]
+
+
+def _in_spans(spans: list[Span], pos: int) -> bool:
+    return any(left <= pos < right for left, right in spans)
+
+
+def _extract_doc_kind(scope: ProseScope) -> str | None:
+    fm_spans = _spans_of(scope, ("markdown:frontmatter:",))
+    code_spans = _spans_of(scope, ("markdown:fence:", "markdown:code_block:"))
+    fm_kind: str | None = None
+    in_index = False
+    offset = 0
+    for raw_line in scope.source.splitlines(keepends=True):
+        start = offset
+        offset += len(raw_line)
+        line = raw_line.decode("utf-8", errors="replace").lstrip("\ufeff")
+        if _in_spans(fm_spans, start):
+            if fm_kind is None and (match := _FM_KIND.match(line)):
+                fm_kind = _clean_kind(match.group(1))
+            continue
+        if _in_spans(code_spans, start):
+            continue
+        if _AI_HEADING.match(line):
+            in_index = True
+            continue
+        if in_index and _HEADING_LINE.match(line):
+            in_index = False
+        elif in_index and (match := _AI_KIND.match(line)):
+            return _clean_kind(match.group(1)) or fm_kind
+    return fm_kind
+
+
+def _protected_ratios(scope: ProseScope) -> tuple[float, float]:
+    front_bytes = sum(
+        r.end - r.start
+        for r in scope.protected
+        if r.key.startswith(("markdown:frontmatter:", "markdown:bom:"))
+    )
+    body_bytes = max(0, len(scope.source) - front_bytes)
+    if not body_bytes:
+        return 0.0, 0.0
+    block_ct = sum(
+        r.end - r.start
+        for r in scope.protected
+        if r.key.startswith(("markdown:fence:", "markdown:code_block:", "markdown:table_open:"))
+    )
+    inline_code = sum(
+        r.end - r.start for r in scope.protected if r.key.startswith("markdown:backticks:")
+    )
+    return round(block_ct / body_bytes, 4), round((block_ct + inline_code) / body_bytes, 4)
+
+
+def _classify_body_line(line: str, *, in_code_or_table: bool) -> str | None:
+    if not line:
+        return None
+    if in_code_or_table:
+        return "structured"
+    if _HEADING_LINE.match(line) or line.startswith("<!--"):
+        return None
+    if _CHECKBOX_LINE.match(line):
+        return "checklist"
+    return "structured" if _LIST_LINE.match(line) else "prose"
+
+
+def _line_structure(scope: ProseScope) -> tuple[int, int, int, float]:
+    fm_spans = _spans_of(scope, ("markdown:frontmatter:",))
+    ct_spans = _spans_of(scope, ("markdown:fence:", "markdown:code_block:", "markdown:table_open:"))
+    checklist = structured = body = structured_bytes = body_bytes = offset = 0
+    for raw_line in scope.source.splitlines(keepends=True):
+        start = offset
+        offset += len(raw_line)
+        if _in_spans(fm_spans, start):
+            continue
+        line = raw_line.decode("utf-8", errors="replace").strip()
+        kind = _classify_body_line(line, in_code_or_table=_in_spans(ct_spans, start))
+        if kind is None:
+            continue
+        body += 1
+        body_bytes += len(raw_line)
+        if kind in ("checklist", "structured"):
+            structured += 1
+            structured_bytes += len(raw_line)
+            checklist += int(kind == "checklist")
+    return (
+        checklist,
+        structured,
+        body,
+        (round(structured_bytes / body_bytes, 4) if body_bytes else 0.0),
+    )
+
+
+def _relative_parts(path: Path, repo: Path | None) -> tuple[tuple[str, ...], str]:
+    rel = path
+    if repo is not None:
+        resolved_path, resolved_repo = path.resolve(), repo.resolve()
+        if resolved_path.is_relative_to(resolved_repo):
+            rel = resolved_path.relative_to(resolved_repo)
+    parts = tuple(part.casefold() for part in rel.parts)
+    return parts[:-1], rel.stem.casefold()
+
+
+def _operational_reasons(doc_kind: str | None, path: Path | None, repo: Path | None) -> list[str]:
+    reasons: list[str] = []
+    if doc_kind in OPERATIONAL_DOC_KINDS:
+        reasons.append(
+            f"operational document kind '{doc_kind}' skips the LLM readability-editor pass by default"
+        )
+    if path is None:
+        return reasons
+    parents, stem = _relative_parts(path, repo)
+    in_features = ("docs", "features") in [parents[i : i + 2] for i in range(len(parents) - 1)]
+    checks = (
+        (
+            doc_kind != "feature" and in_features,
+            "feature walkthrough under docs/features/ skips the LLM readability-editor pass by default",
+        ),
+        (
+            doc_kind != "runbook" and ("runbooks" in parents or "runbook" in stem),
+            "runbook path skips the LLM readability-editor pass by default",
+        ),
+        (
+            doc_kind != "checklist" and ("checklists" in parents or "checklist" in stem),
+            "checklist path skips the LLM readability-editor pass by default",
+        ),
+        (stem == "template", "document template skips the LLM readability-editor pass by default"),
+    )
+    reasons.extend(message for matched, message in checks if matched)
+    return reasons
+
+
+def assess_editor_eligibility(
+    scope: ProseScope,
+    metrics: Metrics,
+    *,
+    path: Path | None = None,
+    repo: Path | None = None,
+) -> EditorEligibility:
+    """Classify whether a document should run the LLM readability-editor loop."""
+    doc_kind = _extract_doc_kind(scope)
+    code_table_ratio, all_code_table_ratio = _protected_ratios(scope)
+    checklist_lines, structured_lines, body_lines, structured_ratio = _line_structure(scope)
+    checklist_ratio = round(checklist_lines / body_lines, 4) if body_lines else 0.0
+    reasons = _operational_reasons(doc_kind, path, repo)
+    if (
+        checklist_lines >= EDITOR_MIN_CHECKLIST_ITEMS
+        and checklist_ratio >= EDITOR_MIN_CHECKLIST_RATIO
+    ):
+        reasons.append(
+            f"checklist structure ({checklist_lines} checkbox items, {checklist_ratio:.0%} of body lines)"
+            " skips the LLM readability-editor pass by default"
+        )
+    if code_table_ratio >= EDITOR_MAX_CODE_TABLE_RATIO:
+        reasons.append(
+            f"high code/table ratio ({code_table_ratio:.0%} of body bytes in code blocks and tables)"
+            " skips the LLM readability-editor pass by default"
+        )
+    elif all_code_table_ratio >= EDITOR_MAX_INLINE_CODE_TABLE_RATIO:
+        reasons.append(
+            f"high inline code/table ratio ({all_code_table_ratio:.0%} of body bytes in code and tables)"
+            " skips the LLM readability-editor pass by default"
+        )
+    if (
+        metrics.words < EDITOR_SHORT_STRUCTURED_MAX_WORDS
+        and structured_lines >= EDITOR_SHORT_STRUCTURED_MIN_ITEMS
+        and structured_ratio >= EDITOR_SHORT_STRUCTURED_MIN_RATIO
+    ):
+        reasons.append(
+            f"short structured document ({metrics.words} prose words, {structured_ratio:.0%} structured"
+            " list/code/table lines) skips the LLM readability-editor pass by default"
+        )
+    return EditorEligibility(
+        eligible=not reasons,
+        status="eligible" if not reasons else "skip",
+        reasons=tuple(reasons),
+        doc_kind=doc_kind,
+        code_table_ratio=code_table_ratio,
+        checklist_ratio=checklist_ratio,
     )

@@ -232,9 +232,12 @@ the shipped profile there, accepts an identical copy and stops if yours differs.
 Grok replaces existing registrations named `writing-docs` when you reinstall.
 Start a fresh agent session after installing.
 
-Use `write-readably` to draft a document, get a substantive review, revise and hand the draft to
-`readability-editor`. Use `edit-for-readability` to edit existing prose. Both skills preserve the
-project's required headings and any Superpowers plan structure.
+Use `write-readably` to draft a document, get a substantive review, revise and hand long-form
+human prose to `readability-editor`. Use `edit-for-readability` to edit existing prose. Both
+skills preserve the project's required headings and any Superpowers plan structure. Short
+structured operational docs (`docs/features/*.md` walkthroughs, runbooks, checklists, templates)
+and code/table-heavy files skip the LLM `readability-editor` rewrite loop by default while keeping
+fast deterministic `writing check` lints active.
 
 With Agent Practice Docs 0.12.0 or later on `PATH`, the engine can verify and apply a reviewed
 candidate. For a standalone install, run these commands from the checkout. The first command

@@ -37,6 +37,12 @@ session's flagship model.
   markup, and citation identifiers (`A1`, `[F5]`, and the like) unchanged.
   When the editor adds a link the brief offered, the citation ID stays literally inside the label,
   as in `[F9, the compliance bridge](...)`.
+- **Reserve the LLM rewrite for long-form prose.** Run `writing_engine.py check <file> --format json`
+  first. Short structured operational docs (`docs/features/*.md` walkthroughs, runbooks, checklists,
+  templates, and files with a high code/table ratio) report `readability_editor.status: "skip"`
+  and skip the LLM `readability-editor` rewrite loop by default while keeping fast deterministic
+  `writing check` lints active. Reserve the LLM `readability-editor` pass for long-form human prose
+  (manuals, guides, reports, architecture docs, specs, and substantial explanations).
 - **The editor holds the standard.** Do not restate the rule's criteria here. Point the editor at
   the rule file and let it apply the current standard, so this skill never drifts from the rule.
 
@@ -118,6 +124,12 @@ authorization to proceed still applies.
 
 ## Step 3: Prepare the evidence
 
+First run `writing_engine.py check <file> --format json` to inspect `readability_editor` and the
+deterministic lints. When `readability_editor.status` is `"skip"`, skip the LLM
+`readability-editor` rewrite loop by default: leave the live file untouched, report the skip
+reasons and deterministic `writing check` findings, and stop unless the user explicitly asks to
+rewrite that file anyway.
+
 Build one checker session with `writing_engine.py prepare`. Follow
 [the checker workflow](../write-readably/references/checker-workflow.md#clean-up-an-existing-document)
 for the interpreter and the options. For a file in a Git repository the session folder goes
@@ -174,6 +186,11 @@ Read `applied` in the result. With `applied: false`, the live file is untouched.
 the live file was changed but not confirmed. Check it against the candidate, and tell the user
 that the session's `source.snapshot` holds the original bytes to restore it.
 
+If `verify` returns `status: "ineligible"` (exit 0, `applied: false`), the verifier determined
+that the document is a short structured operational or code/table-heavy doc and skipped applying
+the rewrite deterministically instead of returning `indeterminate`. Leave the live file untouched,
+report the skip reasons and deterministic advisories, and do not run the editor again.
+
 If `verify` exits 2, agent-practice-docs found the session damaged, from an older format, or not matching its
 `session_sha256`. The live file is untouched. Present the existing candidate as unverified and say
 why `verify` could not check it. Do not run the editor again.
@@ -193,7 +210,10 @@ Return the outcome, drawn from what the editor and `verify` report:
   fact-preservation ledger, and the regions it left untouched.
 - For a **pasted-text or conversation-draft target**, present the candidate prose inline, note the
   session path, and include the same verdict, status and ledger.
-- For an **unverified result**, meaning any status other than `pass`, or any run where `verify`
+- For an **ineligible target** (`readability_editor.status: "skip"` or `verify` `status: "ineligible"`),
+  confirm the live file was not changed, report the skip reasons and deterministic `writing check`
+  advisories, and note that the LLM `readability-editor` rewrite loop was skipped by default.
+- For an **unverified result**, meaning any status other than `pass` or `ineligible`, or any run where `verify`
   exits 2, say what happened to the live file. With `applied: false` or exit 2, it was not
   changed. With `applied: true`, it was changed but not confirmed, and the session's
   `source.snapshot` restores it. Give the candidate path, the status or the error, and each issue

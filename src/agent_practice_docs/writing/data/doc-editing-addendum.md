@@ -29,3 +29,13 @@ Every fact in the source survives the edit. Before presenting an edited document
 claim, quantity, named entity, and stated condition or qualifier in the original and confirm it
 still appears with its precision intact. This ledger is the doc-scope form of "Fidelity wins": the
 edit changes how the content reads, never which facts it states.
+
+## Eligibility for the LLM readability-editor loop
+
+Reserve the LLM readability-editor rewrite loop for long-form human prose such as manuals, guides,
+architecture docs, specs, and reports. Short structured operational documents (`docs/features/*.md`
+walkthroughs, runbooks, checklists, templates) and files with a high code/table ratio skip the LLM
+readability-editor pass by default while keeping fast deterministic `writing check` lints active.
+When `writing verify-edit` runs on an ineligible document whose protected regions are intact, it
+returns `status: "ineligible"` with `applied: false` and exits `0` instead of returning
+`indeterminate`.

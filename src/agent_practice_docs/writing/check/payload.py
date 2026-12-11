@@ -31,6 +31,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
     from agent_practice_docs.core.config import Config
+    from agent_practice_docs.writing.scan.rules import EditorEligibility
 
 __all__ = [
     "RULE_NAMES",
@@ -218,6 +219,26 @@ def _group_json(group: dict[str, object]) -> dict[str, object]:
     }
 
 
+def _eligibility_json(eligibility: EditorEligibility | None) -> dict[str, object]:
+    if eligibility is None:
+        return {
+            "eligible": True,
+            "status": "eligible",
+            "reasons": [],
+            "doc_kind": None,
+            "code_table_ratio": 0.0,
+            "checklist_ratio": 0.0,
+        }
+    return {
+        "eligible": eligibility.eligible,
+        "status": eligibility.status,
+        "reasons": list(eligibility.reasons),
+        "doc_kind": eligibility.doc_kind,
+        "code_table_ratio": eligibility.code_table_ratio,
+        "checklist_ratio": eligibility.checklist_ratio,
+    }
+
+
 def _first_place(reference: dict[str, object]) -> tuple[int, int]:
     places = records(reference["occurrences"])
     if not places:
@@ -274,6 +295,7 @@ def check_payload(
             "words": metrics.words,
             "words_per_sentence_mean": metrics.words_per_sentence_mean,
         },
+        "readability_editor": _eligibility_json(result.eligibility),
         "findings": [_finding_json(f) for f in records(data["findings"])],
         "references": references,
         "protected": {

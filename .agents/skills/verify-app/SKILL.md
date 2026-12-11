@@ -109,7 +109,7 @@ Paths beginning with `interfaces/`, `index/`, `memory/`, `retrieval/`, `semantic
 | [Scaffold and index](../../../docs/features/scaffold-and-index.md) | `interfaces/cli/documents.py`, `workflows/documents/scaffold_doc.py`, `interfaces/cli/index_commands.py`, `index/indexer.py` |
 | [Retrieve documents](../../../docs/features/retrieve-documents.md) | `interfaces/cli/documents.py`, `retrieval/search.py`, `index/graph.py` |
 | [Repeat MCP search](../../../docs/features/repeat-mcp-search.md) | `interfaces/mcp/document_tools.py`, `interfaces/mcp/state.py`, `retrieval/search.py` |
-| [Writing readability](../../../docs/features/writing-readability.md) | `interfaces/cli/writing_commands.py`, `interfaces/mcp/writing_tools.py`, `writing/standard.py`, `writing/check/`, `writing/edit/` |
+| [Writing readability](../../../docs/features/writing-readability.md) | `interfaces/cli/writing_commands.py`, `interfaces/mcp/writing_tools.py`, `writing/standard.py`, `writing/scan/rules.py`, `writing/check/`, `writing/edit/` |
 | [Session handoffs](../../../docs/features/session-handoffs.md) | `interfaces/cli/workflow_commands.py`, `interfaces/mcp/handoff_tools.py`, `workflows/documents/handoff.py`, `skills/create-handoff/SKILL.md`, `skills/pickup-handoff/SKILL.md` |
 | [Scoped memory](../../../docs/features/scoped-memory.md) | `interfaces/cli/memory_commands.py`, `interfaces/mcp/memory_tools.py`, `memory/`, `workflows/promotion/` |
 | [Semantic daemon and config](../../../docs/features/semantic-daemon-and-config.md) | `interfaces/cli/semantic_commands.py`, `interfaces/mcp/daemon_tools.py`, `semantic/settings.py`, `semantic/daemon_client/` |

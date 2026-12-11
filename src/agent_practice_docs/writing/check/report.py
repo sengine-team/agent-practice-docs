@@ -20,7 +20,12 @@ from agent_practice_docs.writing.check.resolve import (
 from agent_practice_docs.writing.scan.definitions import group_references
 from agent_practice_docs.writing.scan.git_links import GitLinks, GitResolver, inspect_references
 from agent_practice_docs.writing.scan.known_names import dependency_names
-from agent_practice_docs.writing.scan.rules import scan
+from agent_practice_docs.writing.scan.rules import (
+    EditorEligibility,
+    RuleProfile,
+    assess_editor_eligibility,
+    scan,
+)
 from agent_practice_docs.writing.scan.scope import extract_scope
 
 if TYPE_CHECKING:
@@ -76,6 +81,15 @@ def _draft(
     return _Draft(extract_scope(source, contract), contract, inbound, inbound_error)
 
 
+def scope_eligibility(
+    scope: ProseScope, *, path: Path | None = None, repo: Path | None = None
+) -> EditorEligibility:
+    """Assess whether ``scope`` should enter the LLM readability-editor loop."""
+    return assess_editor_eligibility(
+        scope, scan(scope, RuleProfile()).metrics, path=path, repo=repo
+    )
+
+
 def draft_scope(
     file: Path,
     source: bytes,
@@ -126,6 +140,7 @@ class ScanResult:
     inbound: InboundLinks = _EMPTY_INBOUND_LINKS
     # Set when the repo's links could not be read, so coverage is partial.
     inbound_error: str | None = None
+    eligibility: EditorEligibility | None = None
 
 
 def scan_document(
@@ -177,8 +192,16 @@ def scan_document(
             else {}
         ),
     }
+    eligibility = assess_editor_eligibility(scope, evidence.metrics, path=file, repo=repo)
     return ScanResult(
-        evidence, groups, git_references, loaded, data, draft.inbound, draft.inbound_error
+        evidence,
+        groups,
+        git_references,
+        loaded,
+        data,
+        draft.inbound,
+        draft.inbound_error,
+        eligibility,
     )
 
 

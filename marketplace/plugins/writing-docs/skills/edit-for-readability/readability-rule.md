@@ -44,6 +44,12 @@ understand something: a finding, a summary, a plan, a document. Output whose pri
 or a structured spec consumed mainly by downstream tools, is not reader-facing and does not apply
 this rule.
 
+Reserve the LLM readability-editor rewrite loop for long-form human prose such as manuals, guides,
+architecture docs, specs, and reports. Short structured operational documents — feature
+walkthroughs (`docs/features/*.md`), runbooks, checklists, templates, and files with a high code
+or table ratio — skip the LLM readability-editor rewrite loop by default while keeping fast
+deterministic `writing check` lints active.
+
 ## The audience frame
 
 While drafting, write for a capable reader who did not do this work and lacks the author's context.

@@ -49,10 +49,29 @@ The fallback scan understands `--format`, `--repo`, `--profile`, `--definition-s
 
 Exit codes: 0 when the scan finished, with or without flags. 2 when the file cannot be read or
 the options are wrong. In engine mode, the JSON report carries `schema`, `coverage`, `metrics`,
-`findings` (each with `rule`, `line`, `column`, `evidence` and `message`), `references` (each with
-a `status` of `file`, `heading`, `defined`, `conflicting` or `unresolved`, and an `offer_link`)
-and `protected` regions. Report `partial` coverage and explain significant gaps. A report is
-current only while its `source_sha256` matches the bytes you are handing on.
+`readability_editor` (`eligible`, `status`: `eligible` or `skip`, `reasons`, `doc_kind`,
+`code_table_ratio` and `checklist_ratio`), `findings` (each with `rule`, `line`, `column`,
+`evidence` and `message`), `references` (each with a `status` of `file`, `heading`, `defined`,
+`conflicting` or `unresolved`, and an `offer_link`) and `protected` regions. Fallback mode emits
+the same `readability_editor` object. Report `partial` coverage and explain significant gaps. A
+report is current only while its `source_sha256` matches the bytes you are handing on.
+
+### Eligibility for the LLM readability-editor loop
+
+Fast deterministic `writing check` lints always run, including on skipped docs. The LLM
+`readability-editor` rewrite loop is reserved for long-form human prose (manuals, guides,
+architecture docs, specs and reports). A document reports `readability_editor.status: "skip"` by
+default when any of these deterministic rules match:
+
+- Declared `kind` (Agent Index or frontmatter) is `feature`, `runbook` or `checklist`.
+- Path is under `docs/features/`, `runbooks/` or `checklists/`, filename contains `runbook` or
+  `checklist`, or filename is `TEMPLATE.md`.
+- Checklist structure: at least 3 Markdown checkbox items (`- [ ]` / `- [x]`) making up at least
+  35% of non-empty non-heading body lines.
+- High code/table ratio: at least 50% of non-frontmatter body bytes in fenced/indented code blocks
+  and Markdown tables, or at least 60% including inline code spans.
+- Short structured document: fewer than 250 prose words with at least 3 structured lines (list
+  items, code blocks or tables) making up at least 50% of non-frontmatter body bytes.
 
 Give the reviewer or editor current flags with source locations, coverage, and any reason to keep
 flagged wording. Include the source facts and frozen contract as required by the skill. A bare ID
@@ -188,6 +207,7 @@ appears later.
 | Exit | Status | What to do |
 |---|---|---|
 | 0 | `pass` | Deliver the result. With `--apply`, the live file now holds the candidate. |
+| 0 | `ineligible` | Short structured operational or code/table-heavy doc; skip the LLM readability-editor rewrite loop (`applied: false`, live file untouched) and keep deterministic `writing check` lints active. |
 | 1 | `mismatch` | A protected region changed. Keep the candidate, report the cleanup incomplete. With `applied: true`, the live file was changed but not confirmed. Check it against the candidate and report it. The session's `source.snapshot` holds the original bytes to restore it. |
 | 1 | `indeterminate` | Verify the affected regions with independent authority, else report incomplete. |
 | 1 | `source-changed` | The live file changed since `prepare`, or the copy could not be written. The live file is untouched. Keep the candidate and report it. |

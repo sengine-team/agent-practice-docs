@@ -2,7 +2,7 @@
 Status: active
 Owner: agent-practice-docs
 Created: 2026-08-27
-Last verified: 2026-11-24
+Last verified: 2026-12-11
 Kind: architecture
 Level: C1
 ---
@@ -14,7 +14,7 @@ Level: C1
 - **Kind:** architecture
 - **Status:** active
 - **Level:** C1
-- **Last verified:** 2026-11-24
+- **Last verified:** 2026-12-11
 - **Read when:** you need how agent-practice-docs ships the writing standard as package
   data, what makes a region of a document frozen, how the writing checker
   engine (`check`, `prepare`, `verify-edit`, `link-commits`) works, or what a
@@ -231,10 +231,35 @@ already exists for the Git-base gate.
 
 Exit codes: `check` and `link-commits` exit 0, or 2 when the file cannot be read
 or options are wrong. `prepare` exits 0 or 2, and writes nothing on 2.
-`verify-edit` exits 0 on `pass`, 1 on `mismatch`, `indeterminate` or
-`source-changed`, and 2 when the session is missing, damaged, from an older
-format, or its repo files cannot be read. Only `verify-edit` refuses, and only
-for faults in protected text.
+`verify-edit` exits 0 on `pass` or `ineligible` (with `applied: false` on
+`ineligible`), 1 on `mismatch`, `indeterminate` or `source-changed`, and 2 when
+the session is missing, damaged, from an older format, or its repo files cannot
+be read. Only `verify-edit` refuses, and only for faults in protected text.
+
+### Readability-editor eligibility
+
+Fast deterministic `writing check` lints always run on every Markdown file.
+The LLM `readability-editor` rewrite loop is reserved for long-form human prose
+(manuals, guides, architecture docs, specs and reports). `writing check` reports
+`readability_editor` with `eligible: false` and `status: "skip"` when any
+deterministic rule triggers:
+
+- Declared `kind` (Agent Index winning over frontmatter, skipping code fences) is
+  `feature`, `runbook` or `checklist`.
+- File path sits under `docs/features/`, `runbooks/` or `checklists/`, filename
+  contains `runbook` or `checklist`, or filename is `TEMPLATE.md`.
+- Checklist structure: at least 3 Markdown checkbox lines (`- [ ]` / `- [x]`)
+  making up at least 35% of non-empty non-heading body lines.
+- High code/table ratio: at least 50% of non-frontmatter body bytes in fenced or
+  indented code blocks and Markdown tables, or at least 60% including inline code.
+- Short structured document: fewer than 250 prose words with at least 3
+  structured lines (list items, code blocks or tables) making up at least 50% of
+  non-frontmatter body bytes.
+
+When `verify-edit` runs on an ineligible document whose source has not drifted
+and whose protected regions have no `mismatch`, it returns `status: "ineligible"`
+with `applied: false` and exits `0` instead of returning `indeterminate`. Real
+protected-region mutations still report `mismatch` (exit 1).
 
 Owner-facing text names each flag in plain words, for example "long sentence" or
 "unexplained reference". JSON keeps the rule key in `rule` and adds `rule_name`.
@@ -244,8 +269,10 @@ Owner-facing text names each flag in plain words, for example "long sentence" or
 - `agent_practice_docs.writing.check/1` is the `check --format json` object. The MCP tool
   `agent_practice_docs_writing_check` returns the same object. It holds `file`, `repo`,
   `source_sha256`, `standard_version`, `coverage` (`complete` or `partial`),
-  `coverage_issues`, `metrics`, `findings`, `references` and `protected`
-  (`regions` plus `issues`), and `git_references` when a Git repo was given.
+  `coverage_issues`, `metrics`, `readability_editor` (`eligible`, `status`,
+  `reasons`, `doc_kind`, `code_table_ratio` and `checklist_ratio`), `findings`,
+  `references` and `protected` (`regions` plus `issues`), and `git_references`
+  when a Git repo was given.
 - `agent_practice_docs.writing.session/1` is the `prepare --json` object. It holds
   `session`, `source`, `source_sha256`, `mode`, `candidate`, `brief` and
   `session_sha256`.

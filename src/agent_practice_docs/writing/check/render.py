@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
     from agent_practice_docs.writing.scan.definitions import ReferenceGroup
     from agent_practice_docs.writing.scan.git_links import GitReference
-    from agent_practice_docs.writing.scan.rules import ScanReport
+    from agent_practice_docs.writing.scan.rules import EditorEligibility, ScanReport
 
 
 class ScanOutput(Protocol):
@@ -32,6 +32,9 @@ class ScanOutput(Protocol):
 
     @property
     def data(self) -> dict[str, object]: ...
+
+    @property
+    def eligibility(self) -> EditorEligibility | None: ...
 
 
 # The plain name of each rule, for output people read. Code matches on the key.
@@ -169,6 +172,12 @@ def scan_text(
         f" Mean {metrics.words_per_sentence_mean:g} words per sentence. Coverage: {coverage[0]}."
     ]
     lines.extend(f"Coverage: {issue}" for issue in coverage[1])
+    if result.eligibility is not None:
+        if result.eligibility.eligible:
+            lines.append("Readability editor: eligible.")
+        else:
+            joined = "; ".join(result.eligibility.reasons)
+            lines.append(f"Readability editor: skip ({joined}).")
     if markdown_output:
         lines.append("")
     lines.extend(_finding_lines(result, source, markdown_output=markdown_output))

@@ -234,3 +234,18 @@ def test_edit_skill_splits_exit_2_from_fallback() -> None:
     fallback = next(p for p in paragraphs if p.startswith("In fallback mode"))
     assert "`unverified`" in fallback
     assert "exits 1" in fallback
+
+
+def test_edit_skill_and_workflow_skip_short_structured_docs_and_document_ineligible() -> None:
+    edit = " ".join((SKILL_DIR / "SKILL.md").read_text().split())
+    for phrase in (
+        "docs/features/*.md",
+        "runbooks, checklists",
+        'readability_editor.status: "skip"',
+        'status: "ineligible"',
+        "applied: false",
+    ):
+        assert phrase in edit, phrase
+    workflow = (AUTHORING_SKILL_DIR / "references" / "checker-workflow.md").read_text()
+    assert "| 0 | `ineligible` |" in workflow
+    assert "### Eligibility for the LLM readability-editor loop" in workflow

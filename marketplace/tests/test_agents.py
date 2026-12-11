@@ -68,3 +68,13 @@ def test_both_forms_preserve_the_combined_authority_contract() -> None:
             "leave the affected content unchanged",
         ):
             assert phrase in text, f"agent form missing {phrase}"
+
+
+def test_both_forms_reserve_rewrites_for_long_form_prose() -> None:
+    texts = [
+        (AGENTS_DIR / f"{AGENT}.md").read_text(),
+        str(load_toml(AGENTS_DIR / f"{AGENT}.toml")["developer_instructions"]),
+    ]
+    for text in texts:
+        assert "long-form human prose" in text
+        assert "ineligible" in text

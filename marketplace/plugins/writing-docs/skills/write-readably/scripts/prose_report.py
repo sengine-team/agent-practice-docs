@@ -12,7 +12,7 @@ if TYPE_CHECKING:
 
     from prose_definitions import ReferenceGroup
     from prose_git import GitLinks, GitReference
-    from prose_rules import ScanReport
+    from prose_rules import EditorEligibility, ScanReport
     from prose_scope import ProseScope, ScopeContract
 
 
@@ -66,6 +66,7 @@ class ScanResult:
     git_references: tuple[GitReference, ...]
     contract: ScopeContract
     data: dict[str, object]
+    eligibility: EditorEligibility | None = None
 
 
 def scan_document(
@@ -84,7 +85,7 @@ def scan_document(
     from prose_definitions import group_references
     from prose_known import dependency_names
     from prose_paths import tracked_paths
-    from prose_rules import scan
+    from prose_rules import assess_editor_eligibility, scan
 
     scope, loaded = draft_scope(file, source, contract, repo, reference_sources)
     git_references = inspect_git(scope, git_repo, links)
@@ -98,9 +99,18 @@ def scan_document(
             plan_id_exceptions=rules.plan_id_exceptions | dependency_names(repo),
         )
     evidence = scan(scope, rules, paths=paths)
+    eligibility = assess_editor_eligibility(scope, evidence.metrics, path=file, repo=repo)
     groups = group_references(file, source, evidence.findings, definition_sources)
     data: dict[str, object] = {
         **asdict(evidence),
+        "readability_editor": {
+            "eligible": eligibility.eligible,
+            "status": eligibility.status,
+            "reasons": list(eligibility.reasons),
+            "doc_kind": eligibility.doc_kind,
+            "code_table_ratio": eligibility.code_table_ratio,
+            "checklist_ratio": eligibility.checklist_ratio,
+        },
         "anchor_lines": sorted(loaded.anchor_lines),
         "anchor_issues": loaded.anchor_issues,
         "reference_groups": [asdict(group) for group in groups],
@@ -110,4 +120,4 @@ def scan_document(
             else {}
         ),
     }
-    return ScanResult(evidence, groups, git_references, loaded, data)
+    return ScanResult(evidence, groups, git_references, loaded, data, eligibility)

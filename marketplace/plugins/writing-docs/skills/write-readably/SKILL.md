@@ -35,6 +35,15 @@ durable when it is intended to outlive the conversation. Substantial assistant p
 saved remains subject to the standard, but requires substantive review only when the user or an
 active authority makes it a durable deliverable.
 
+Short structured operational docs (`docs/features/*.md` walkthroughs, runbooks, checklists,
+templates, and files with a high code/table ratio) skip the LLM `readability-editor` rewrite loop
+by default while keeping fast deterministic `writing_engine.py check` lints active. Reserve the
+LLM `readability-editor` pass (step 8) for long-form human prose (manuals, guides, reports,
+architecture docs, specs, and substantial explanations). Check `readability_editor.status` in
+`writing_engine.py check --format json`: when it reports `"skip"`, keep the deterministic lints
+and stop without dispatching `readability-editor` unless the user explicitly asks for an LLM prose
+rewrite.
+
 ## Classify the document and reader
 
 Choose one lens key from `review-policy.json`, or combine the applicable lens sets:
@@ -161,8 +170,12 @@ historical entries.
    This captures line shifts and any authority-preserving structure introduced during revision.
    **Refresh the pre-editor prose scan** and require the report to match the current source SHA-256
    before handoff. Snapshot the exact pre-editor input and completed contract in controller-owned scratch.
-8. Only then dispatch `readability-editor` on a session made from the live file. If the host
-   cannot load that profile, give a fresh generic editor the instructions in
+8. Only then dispatch `readability-editor` on a session made from the live file when
+   `writing_engine.py check` reports `readability_editor.status: "eligible"` (or the user
+   explicitly asks to run the editor on a skipped doc). When `readability_editor.status` is
+   `"skip"`, skip the LLM `readability-editor` pass, keep the deterministic `writing check`
+   advisories active, leave the file as drafted, and deliver the result with the skip reasons.
+   If the host cannot load that profile, give a fresh generic editor the instructions in
    `../../agents/readability-editor.md` and the same candidate-only editing scope. First run
    `writing_engine.py prepare` on the live file, with the session folder in the repository's
    `writing-sessions` folder as the
@@ -193,6 +206,10 @@ historical entries.
    the live file alone, and report the result unverified. If `verify` reports `applied: true`
    without a `pass`, the live file changed but is not confirmed. Report that, and name the
    session's `source.snapshot` as the copy that restores it.
+   If `verify` returns `status: "ineligible"` (exit 0, `applied: false`), the document is a short
+   structured operational or code/table-heavy doc: leave the live file untouched, report the
+   deterministic `writing check` advisories and skip reasons, and do not retry or mark the
+   workflow `incomplete`.
    If the ledger is missing or invalid, protected scope remains unresolved, or there is a missing
    or added protected identity or protected byte change, mark the durable workflow `incomplete`.
    Do not mutate the document again, and do not recursively dispatch substantive review.
@@ -208,8 +225,11 @@ unaffected and still uses the inline readability standard without subagent revie
 ## Deliver the result
 
 For a durable document, report the concise review disposition, unresolved findings, readability
-verdict, fact-preservation facts, and untouched regions. Unless the final `verify` reported
-`pass`, label the result unverified or incomplete and say whether the live file changed. In
+verdict, fact-preservation facts, and untouched regions. When `readability_editor` was skipped or
+`verify` reported `ineligible`, report the skip reasons and deterministic `writing check`
+advisories and state that the LLM readability-editor pass did not run. Unless the final `verify`
+reported `pass` or `ineligible`, label the result unverified or incomplete and say whether the
+live file changed. In
 fallback mode the live file is unchanged, and the candidate is unverified. Do not recursively
 review these workflow artifacts or manufacture transport metadata. If no durable review was
 required, return the prose without manufacturing review metadata.

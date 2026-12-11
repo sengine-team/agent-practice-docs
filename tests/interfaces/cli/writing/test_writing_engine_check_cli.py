@@ -31,6 +31,7 @@ _TOP_LEVEL_KEYS = {
     "coverage",
     "coverage_issues",
     "metrics",
+    "readability_editor",
     "findings",
     "references",
     "protected",
@@ -88,6 +89,14 @@ def test_check_json_matches_schema(tmp_path: Path) -> None:
         "sentences",
         "words",
         "words_per_sentence_mean",
+    }
+    assert json_object(data["readability_editor"]) == {
+        "eligible": True,
+        "status": "eligible",
+        "reasons": [],
+        "doc_kind": None,
+        "code_table_ratio": 0.0,
+        "checklist_ratio": 0.0,
     }
     findings = records(data["findings"])
     assert {f["rule"] for f in findings} >= {"long-sentence", "generic-heading", "house-phrase"}
@@ -328,3 +337,24 @@ def test_mcp_error_names_the_exception_type(tmp_path: Path) -> None:
         _mcp_check(repo, {"file": "docs/guide.md"})
     assert "could not check docs/guide.md (UnicodeDecodeError)" in str(caught.value)
     assert str(tmp_path) not in str(caught.value)
+
+
+def test_check_skips_llm_editor_on_feature_walkthrough_while_keeping_lints(tmp_path: Path) -> None:
+    walkthrough = (
+        "---\nKind: feature\nStatus: active\n---\n\n# Feature\n\n"
+        "## Driving it\n\n"
+        "1. Run `tool` for a deep dive.\n2. Confirm exit 0.\n3. Restore state.\n"
+    )
+    repo = _repo_with(tmp_path, {"docs/features/demo.md": walkthrough})
+    cli = _check_json(str(repo / "docs/features/demo.md"), "--repo", str(repo))
+    mcp = _mcp_check(repo, {"file": "docs/features/demo.md"})
+    assert mcp == cli
+    editor = json_object(cli["readability_editor"])
+    assert editor["eligible"] is False
+    assert editor["status"] == "skip"
+    assert editor["doc_kind"] == "feature"
+    assert editor["reasons"]
+    assert any(f["rule"] == "house-phrase" for f in records(cli["findings"]))
+    rendered = _check(str(repo / "docs/features/demo.md"), "--repo", str(repo))
+    assert "Readability editor: skip (" in rendered
+    assert "House phrase" in rendered

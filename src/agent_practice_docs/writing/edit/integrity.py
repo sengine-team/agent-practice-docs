@@ -8,7 +8,11 @@ from dataclasses import dataclass
 from hashlib import sha256
 from typing import TYPE_CHECKING
 
+from agent_practice_docs.writing.check.report import scope_eligibility
+
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from agent_practice_docs.writing.scan.scope import ProseScope
 
 _LITERAL = re.compile(
@@ -135,7 +139,44 @@ def _check_section_regions(
     return [], ()
 
 
-def compare(before: ProseScope, after: ProseScope) -> IntegrityReport:
+def _ambiguous_blocks(before: ProseScope, after: ProseScope) -> tuple[str, ...]:
+    if before.source == after.source:
+        return ()
+    ambiguous = {
+        kind
+        for scope in (before, after)
+        for kind, spans in _anonymous_positions(scope).items()
+        if kind not in {"markdown:heading-prefix", "markdown:container-prefix"}
+        and len(spans) != len(set(spans))
+    }
+    return tuple(f"Protected identity is ambiguous: {kind}." for kind in sorted(ambiguous))
+
+
+def _resolve_status(
+    has_mismatch: bool,
+    issues: tuple[str, ...],
+    before: ProseScope,
+    *,
+    path: Path | None,
+    repo: Path | None,
+) -> tuple[str, tuple[str, ...]]:
+    if has_mismatch:
+        return "mismatch", issues
+    if not issues:
+        return "pass", issues
+    eligibility = scope_eligibility(before, path=path, repo=repo)
+    if not eligibility.eligible:
+        return "ineligible", eligibility.reasons
+    return "indeterminate", issues
+
+
+def compare(
+    before: ProseScope,
+    after: ProseScope,
+    *,
+    path: Path | None = None,
+    repo: Path | None = None,
+) -> IntegrityReport:
     old = {r.key: before.source[r.start : r.end] for r in before.protected}
     new = {r.key: after.source[r.start : r.end] for r in after.protected}
     changed = sorted(key for key in old.keys() & new.keys() if old[key] != new[key])
@@ -143,23 +184,13 @@ def compare(before: ProseScope, after: ProseScope) -> IntegrityReport:
     added = sorted(new.keys() - old.keys())
     inline_changes, inline_issues = _check_section_regions(before, after)
     changed = sorted(set(changed + inline_changes))
-    issues = tuple(dict.fromkeys((*before.issues, *after.issues, *inline_issues)))
-    # Repeated byte-identical blocks outside the section order check still
-    # need independent evidence.
-    if before.source != after.source:
-        ambiguous = {
-            kind
-            for scope in (before, after)
-            for kind, spans in _anonymous_positions(scope).items()
-            if kind
-            not in {
-                "markdown:heading-prefix",
-                "markdown:container-prefix",
-            }
-            and len(spans) != len(set(spans))
-        }
-        issues += tuple(f"Protected identity is ambiguous: {kind}." for kind in sorted(ambiguous))
-    status = "mismatch" if changed or removed or added else "indeterminate" if issues else "pass"
+    raw_issues = (
+        *dict.fromkeys((*before.issues, *after.issues, *inline_issues)),
+        *_ambiguous_blocks(before, after),
+    )
+    status, issues = _resolve_status(
+        bool(changed or removed or added), raw_issues, before, path=path, repo=repo
+    )
     previous, current = _literals(before), _literals(after)
     return IntegrityReport(
         1,

@@ -360,3 +360,19 @@ def test_unmappable_table_cell_leaves_issues_and_coverage_alone(
     result = report("scan", str(path))
     assert result["coverage"] == "complete"
     assert result["issues"] == []
+
+
+def test_fallback_scan_emits_readability_editor_skip_while_keeping_lints(tmp_path: Path) -> None:
+    checklist = _write(
+        tmp_path,
+        "# Release checklist\n\n"
+        "- [ ] Run a deep dive check\n"
+        "- [ ] Tag the commit\n"
+        "- [x] Archive logs\n",
+    )
+    result = report("scan", str(checklist))
+    editor = result["readability_editor"]
+    assert isinstance(editor, dict)
+    assert editor["eligible"] is False
+    assert editor["status"] == "skip"
+    assert any(f["rule_id"] == "house-phrase" for f in findings_in(result))

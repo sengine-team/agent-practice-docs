@@ -140,3 +140,37 @@ def test_compare_inline_order_and_section_identity(
     new_contract = contract_for(after, tmp_path / "after.json")
     result = compare_documents(before, after, old_contract, new_contract)
     assert result.status == status
+
+
+def test_compare_returns_ineligible_instead_of_indeterminate_for_structured_docs(
+    tmp_path: Path,
+) -> None:
+    before = tmp_path / "before.md"
+    after = tmp_path / "after.md"
+    doc = (
+        "---\nKind: feature\n---\n\n# Walkthrough\n\n"
+        "1. Run `tool` on <target>.\n2. Check `tool` output.\n3. Verify exit 0.\n"
+    )
+    before.write_text(doc, encoding="utf-8")
+    after.write_text(
+        doc.replace("Check `tool` output.", "Inspect `tool` output."), encoding="utf-8"
+    )
+    old_contract = contract_for(before, tmp_path / "before.json")
+    new_contract = contract_for(after, tmp_path / "after.json")
+    result = compare_documents(before, after, old_contract, new_contract)
+    assert result.status == "ineligible"
+    assert any("feature" in issue for issue in result.issues)
+
+
+def test_compare_still_reports_mismatch_when_protected_fence_changes_in_structured_doc(
+    tmp_path: Path,
+) -> None:
+    before = tmp_path / "before.md"
+    after = tmp_path / "after.md"
+    doc = "# Reference\n\n```sh\nrun one\n```\n\n| Key | Value |\n| --- | --- |\n| a | b |\n"
+    before.write_text(doc, encoding="utf-8")
+    after.write_text(doc.replace("run one", "run two"), encoding="utf-8")
+    old_contract = contract_for(before, tmp_path / "before.json")
+    new_contract = contract_for(after, tmp_path / "after.json")
+    result = compare_documents(before, after, old_contract, new_contract)
+    assert result.status == "mismatch"

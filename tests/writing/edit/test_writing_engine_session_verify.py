@@ -26,6 +26,7 @@ from tests.writing.writing_engine_support import (
     committed_git_repo,
     edit_candidate,
     prepare_verify_session,
+    prepare_with_options,
     recorded_verification,
     verify_session,
 )
@@ -297,3 +298,47 @@ def test_mapping_accepts_protected_bytes_only_at_line_start() -> None:
 
     _, missing = map_candidate_contract(before, contract, b"Intro ## Goal\n")
     assert missing == ("protected region goal not found",)
+
+
+def test_verify_returns_ineligible_for_feature_walkthrough_and_keeps_live_file(
+    tmp_path: Path,
+) -> None:
+    repo = committed_git_repo(tmp_path / "repo")
+    feature = repo / "docs" / "features" / "walkthrough.md"
+    feature.parent.mkdir(parents=True)
+    body = (
+        "---\nKind: feature\nStatus: active\n---\n\n# Walkthrough\n\n"
+        "## Driving it\n\n"
+        "1. Run `tool` on <target>.\n"
+        "2. Check `tool` output for a deep dive.\n"
+        "3. Verify exit 0.\n"
+    )
+    feature.write_text(body, encoding="utf-8")
+    session = prepare_with_options(feature, tmp_path / "session", repo=repo)
+    assert "Readability editor skipped:" in session.brief.read_text("utf-8")
+    edit_candidate(session, "Check `tool` output", "Inspect `tool` output")
+    result = verify_session(session.directory, session.session_sha256, apply=True)
+    assert result.status == "ineligible"
+    assert result.applied is False
+    assert result.advisories is not None
+    assert result.advisories >= 1
+    assert any("feature" in issue for issue in result.issues)
+    assert feature.read_text("utf-8") == body
+
+
+def test_verify_returns_ineligible_for_code_table_heavy_doc(tmp_path: Path) -> None:
+    doc = tmp_path / "reference.md"
+    body = (
+        "# Reference\n\n"
+        "| Option | Meaning |\n| --- | --- |\n"
+        "| `--json` | Emit machine-readable JSON output |\n"
+        "| `--strict` | Exit 1 on unbaselined errors |\n"
+        "| `--summary` | Print totals by issue type |\n"
+    )
+    doc.write_text(body, encoding="utf-8")
+    session = prepare_with_options(doc, tmp_path / "session")
+    result = verify_session(session.directory, session.session_sha256, apply=True)
+    assert result.status == "ineligible"
+    assert result.applied is False
+    assert any("code/table ratio" in issue for issue in result.issues)
+    assert doc.read_text("utf-8") == body

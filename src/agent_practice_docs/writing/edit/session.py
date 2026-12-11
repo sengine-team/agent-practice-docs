@@ -16,7 +16,12 @@ from agent_practice_docs.core.type_defs import is_integer, is_list, is_object
 from agent_practice_docs.core.version import __version__
 from agent_practice_docs.writing.check.contract import contract_from_data, read_json
 from agent_practice_docs.writing.check.inbound import heading_slugs, linked_headings
-from agent_practice_docs.writing.check.report import CheckOptions, repo_config, scan_document
+from agent_practice_docs.writing.check.report import (
+    CheckOptions,
+    repo_config,
+    scan_document,
+    scope_eligibility,
+)
 from agent_practice_docs.writing.edit.brief import decoded_json, render_brief
 from agent_practice_docs.writing.edit.integrity import compare
 from agent_practice_docs.writing.edit.links import (
@@ -270,7 +275,7 @@ def prepare(source: Path, directory: Path, options: PrepareOptions) -> Session:
             staged,
             replace(check, strict=True),
         )
-    brief = render_brief(result.data, contract, source)
+    brief = render_brief(result.data, contract, source, eligibility=result.eligibility)
     offered = offered_links(decoded_json(result.data), repo)
     candidate = directory / f"candidate{source.suffix}"
     mode: Literal["whole", "limited"] = "limited" if editable_lines is not None else "whole"
@@ -309,7 +314,7 @@ def prepare(source: Path, directory: Path, options: PrepareOptions) -> Session:
 
 type Interval = tuple[int, int]
 type RegionSpan = tuple[str, int, int]
-type VerifyStatus = Literal["pass", "mismatch", "indeterminate", "source-changed"]
+type VerifyStatus = Literal["pass", "ineligible", "mismatch", "indeterminate", "source-changed"]
 
 
 @dataclass(frozen=True)
@@ -559,7 +564,13 @@ def _integrity(
         if not mapping.mismatches:
             raise
         return None, [f"candidate contract could not be applied: {exc}"]
-    return compare(before, after), []
+    return compare(before, after, path=loaded.source, repo=loaded.repo), []
+
+
+def _source_eligibility(loaded: _Loaded) -> tuple[bool, tuple[str, ...]]:
+    before = extract_scope(loaded.snapshot, contract_from_data(loaded.contract, loaded.snapshot))
+    eligibility = scope_eligibility(before, path=loaded.source, repo=loaded.repo)
+    return eligibility.eligible, eligibility.reasons
 
 
 def _status(
@@ -567,11 +578,15 @@ def _status(
     mapping: _Mapping,
     report: IntegrityReport | None,
     link_issues: tuple[str, ...] = (),
+    *,
+    eligible: bool = True,
 ) -> VerifyStatus:
     if source_issues:
         return "source-changed"
     if link_issues or mapping.mismatches or report is None or report.status == "mismatch":
         return "mismatch"
+    if not eligible or report.status == "ineligible":
+        return "ineligible"
     if mapping.uncertain or report.status == "indeterminate":
         return "indeterminate"
     return "pass"
@@ -678,6 +693,7 @@ def verify(
         loaded = _load_session(directory, session_sha256)
     path = directory / f"candidate{loaded.source.suffix}"
     candidate = path.read_bytes()
+    eligible, ineligible_reasons = _source_eligibility(loaded)
     source_issues = _source_issues(loaded)
     links = _links(loaded, candidate)
     # Accepted links are compared as their label text; the real candidate is copied.
@@ -689,17 +705,17 @@ def verify(
     contract = directory / "candidate-contract.json"
     _write_json(contract, mapping.contract)
     report, compare_issues = _integrity(loaded, checked, mapping)
-    status = _status(source_issues, mapping, report, links.issues)
+    status = _status(source_issues, mapping, report, links.issues, eligible=eligible)
     advisories, scan_issues = _final_scan(directory, loaded, checked, contract)
     applied = False
     apply_issues: list[str] = []
     if apply and status == "pass":
         status, applied, apply_issues = _apply(loaded, candidate)
     integrity: dict[str, object] | None = asdict(report) if report is not None else None
-    verification = Verification(
-        status,
-        integrity,
-        (
+    issues = (
+        (*ineligible_reasons, *scan_issues)
+        if status == "ineligible"
+        else (
             *source_issues,
             *mapping.mismatches,
             *mapping.uncertain,
@@ -707,11 +723,16 @@ def verify(
             *compare_issues,
             *apply_issues,
             *scan_issues,
-        ),
+        )
+    )
+    verification = Verification(
+        status,
+        integrity,
+        issues,
         sha256(candidate).hexdigest(),
         advisories,
         applied,
-        links.accepted,
+        () if status == "ineligible" else links.accepted,
     )
     _write_json(directory / "verification.json", asdict(verification))
     return verification

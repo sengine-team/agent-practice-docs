@@ -2,7 +2,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from agent_practice_docs.writing.scan.rules import RuleProfile, scan
+import pytest
+
+from agent_practice_docs.writing.scan.rules import (
+    RuleProfile,
+    assess_editor_eligibility,
+    scan,
+)
 from agent_practice_docs.writing.scan.scope import ScopeContract, extract_scope
 from tests.writing.writing_engine_support import (
     compare_documents,
@@ -346,3 +352,79 @@ def test_unmappable_table_cell_leaves_issues_coverage_and_compare_alone(
     assert result["issues"] == []
     contract = contract_for(path, tmp_path / "contract.json")
     assert compare_documents(path, path, contract, contract).status == "pass"
+
+
+@pytest.mark.parametrize(
+    ("rel_path", "body", "expected_fragment"),
+    [
+        (
+            "docs/features/walkthrough.md",
+            "---\nKind: feature\nStatus: active\n---\n\n# Feature\n\nRun a deep dive.\n",
+            "operational document kind 'feature'",
+        ),
+        (
+            "docs/features/README.md",
+            "# Features\n\n| Name | Summary |\n| --- | --- |\n| Alpha | Runs checks |\n",
+            "docs/features/",
+        ),
+        (
+            "docs/runbooks/deploy.md",
+            "---\nkind: runbook\n---\n\n# Deploy\n\nFollow the rollout sequence.\n",
+            "operational document kind 'runbook'",
+        ),
+        (
+            "notes/release.md",
+            "# Release\n\n- [ ] Run checks\n- [ ] Tag commit\n- [x] Archive logs\n",
+            "checklist structure",
+        ),
+        (
+            "docs/reference.md",
+            "# Flags\n\n| Flag | Effect |\n| --- | --- |\n"
+            "| `--json` | Emit JSON output |\n| `--strict` | Fail on errors |\n",
+            "high code/table ratio",
+        ),
+        (
+            "docs/commands.md",
+            "# Quick steps\n\n1. Run `build`.\n2. Run `test`.\n3. Run `verify`.\n",
+            "short structured document",
+        ),
+        (
+            "docs/specs/TEMPLATE.md",
+            "# {{TITLE}}\n\nFill in the sections below.\n",
+            "document template",
+        ),
+    ],
+)
+def test_editor_eligibility_skips_operational_and_structured_docs(
+    tmp_path: Path, rel_path: str, body: str, expected_fragment: str
+) -> None:
+    target = tmp_path / rel_path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(body, encoding="utf-8")
+    scope = extract_scope(target.read_bytes(), ScopeContract())
+    report = scan(scope, RuleProfile())
+    eligibility = assess_editor_eligibility(scope, report.metrics, path=target, repo=tmp_path)
+    assert eligibility.eligible is False
+    assert eligibility.status == "skip"
+    assert any(expected_fragment in reason for reason in eligibility.reasons), eligibility.reasons
+
+
+def test_editor_eligibility_keeps_long_form_prose_and_ignores_fenced_agent_index(
+    tmp_path: Path,
+) -> None:
+    manual = tmp_path / "docs" / "user-manual.md"
+    manual.parent.mkdir(parents=True, exist_ok=True)
+    body = (
+        "---\nkind: process\n---\n\n# User manual\n\n"
+        "This manual explains how to configure the tool and interpret every check.\n\n"
+        "```markdown\n## Agent Index\n\n- **Kind:** runbook\n```\n\n"
+        "Follow the steps in each chapter to keep documentation accurate.\n"
+    )
+    manual.write_text(body, encoding="utf-8")
+    scope = extract_scope(manual.read_bytes(), ScopeContract())
+    report = scan(scope, RuleProfile())
+    eligibility = assess_editor_eligibility(scope, report.metrics, path=manual, repo=tmp_path)
+    assert eligibility.eligible is True
+    assert eligibility.status == "eligible"
+    assert eligibility.doc_kind == "process"
+    assert eligibility.reasons == ()

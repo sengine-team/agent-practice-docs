@@ -364,9 +364,9 @@ def writing_verify_edit(
 ) -> None:
     """Check an edited session candidate against its source, and copy it on a pass.
 
-    Exits 0 on pass and 1 on mismatch, indeterminate or source-changed. It
-    exits 2 when the session is missing, damaged, from an older format, or
-    its repo files cannot be read.
+    Exits 0 on pass or ineligible (with applied: false on ineligible), and 1 on
+    mismatch, indeterminate or source-changed. It exits 2 when the session is
+    missing, damaged, from an older format, or its repo files cannot be read.
     """
     session = _writing_path(session, "session folder")
     try:
@@ -384,7 +384,7 @@ def writing_verify_edit(
         echo_json(_verification_json(result))
     else:
         typer.echo(_verification_text(result))
-    if result.status != "pass":
+    if result.status not in ("pass", "ineligible"):
         raise typer.Exit(code=1)
 
 

@@ -12,6 +12,8 @@ from agent_practice_docs.writing.scan.git_links import MISSING_GUIDANCE
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from agent_practice_docs.writing.check.report import EditorEligibility
+
 
 def decoded_json(value: dict[str, object]) -> dict[str, object]:
     decoded: object = json.loads(json.dumps(value))
@@ -139,8 +141,14 @@ def _questions(
     return [*lines, "- None."] if len(lines) == 2 else lines
 
 
-def _unchanged(groups: list[dict[str, object]], scan: dict[str, object]) -> list[str]:
+def _unchanged(
+    groups: list[dict[str, object]],
+    scan: dict[str, object],
+    eligibility: EditorEligibility | None = None,
+) -> list[str]:
     lines = ["## Leave unchanged", ""]
+    if eligibility is not None and not eligibility.eligible:
+        lines.extend(f"- Readability editor skipped: {reason}." for reason in eligibility.reasons)
     lines.extend(
         f"- {_text(group, 'reference')} at {_places(group)}: "
         f"definitions disagree ({_definitions(group)}). Do not pick one."
@@ -153,7 +161,13 @@ def _unchanged(groups: list[dict[str, object]], scan: dict[str, object]) -> list
     return [*lines, "- None."] if len(lines) == 2 else lines
 
 
-def render_brief(scan: dict[str, object], contract: dict[str, object], source: Path) -> str:
+def render_brief(
+    scan: dict[str, object],
+    contract: dict[str, object],
+    source: Path,
+    *,
+    eligibility: EditorEligibility | None = None,
+) -> str:
     """Render the editor's evidence brief from the scan and contract JSON."""
     # The in-memory scan holds tuples; a JSON round trip gives plain lists.
     scan = decoded_json(scan)
@@ -168,7 +182,7 @@ def render_brief(scan: dict[str, object], contract: dict[str, object], source: P
         _verified(groups, git),
         _offers(resolved),
         _questions(findings, groups, git),
-        _unchanged(groups, scan),
+        _unchanged(groups, scan, eligibility),
     )
     head = f"Source SHA-256: {scan.get('source_sha256')} ({source.resolve()})"
     return "\n".join([head, "", *(line for s in sections for line in (*s, ""))])

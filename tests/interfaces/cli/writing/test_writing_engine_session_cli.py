@@ -677,3 +677,27 @@ def test_link_source_needs_a_repo(tmp_path: Path) -> None:
     (tmp_path / "other.md").write_text("[x](doc.md#overview)\n", encoding="utf-8")
     result = _run("check", str(doc), "--link-source", "other.md", expected=2)
     assert "--link-source needs a repo" in result.stderr
+
+
+def test_cli_verify_edit_returns_ineligible_with_exit_0_on_feature_doc(tmp_path: Path) -> None:
+    feature_doc = (
+        "---\nKind: feature\nStatus: active\n---\n\n# Walkthrough\n\n"
+        "1. Run `tool` with <arg>.\n2. Confirm output.\n3. Clean up.\n"
+    )
+    repo = make_git_repo(tmp_path / "repo", {"docs/features/demo.md": feature_doc})
+    doc = repo / "docs" / "features" / "demo.md"
+    payload = _prepare(doc, tmp_path / "s")
+    data = _verify(payload, "--apply", expected=0)
+    assert data["status"] == "ineligible"
+    assert data["applied"] is False
+    assert strings(data["issues"])
+    assert doc.read_text(encoding="utf-8") == feature_doc
+    text = _run(
+        "verify-edit",
+        str(payload["session"]),
+        "--session-sha256",
+        str(payload["session_sha256"]),
+        expected=0,
+    )
+    assert "status: ineligible" in text.output
+    assert "applied: no" in text.output
