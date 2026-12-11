@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import shutil
 from datetime import date
@@ -14,7 +15,7 @@ import pytest
 from agent_practice_docs.memory.config import load_memory_config, select_memory_profile
 from agent_practice_docs.memory.identity import memory_entry_id, resolve_memory_repo_identity
 from agent_practice_docs.memory.search.store import MemoryIndex
-from tests.conftest import make_git_repo
+from tests.conftest import make_git_repo, node_in_directory
 from tests.workflows.promotion.promotion_support import (
     PromotionFixture,
     StubEmbedding,
@@ -87,3 +88,13 @@ def promotion_fixture(tmp_path: Path) -> Generator[PromotionFixture]:
         )
     finally:
         shutil.rmtree(private_root)
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """Promotion tests take fcntl locks that Windows does not provide."""
+    if importlib.util.find_spec("fcntl") is not None:
+        return
+    skip = pytest.mark.skip(reason="promotion locks files with fcntl")
+    for item in items:
+        if node_in_directory(item.nodeid, "tests/workflows/promotion"):
+            item.add_marker(skip)

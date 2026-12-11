@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-import pwd
 import shutil
 import subprocess
 from pathlib import Path
@@ -283,6 +282,8 @@ def test_install_script_bridge_really_invokes_host_clis_and_builds_wrapper_manif
 
 
 def test_installer_tests_isolate_home_codex_and_claude_state() -> None:
+    import pwd
+
     real_home = Path(pwd.getpwuid(os.getuid()).pw_dir).resolve()
     test_home = Path(os.environ["HOME"]).resolve()
     codex_home = Path(os.environ["CODEX_HOME"]).resolve()

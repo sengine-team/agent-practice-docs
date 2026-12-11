@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import fcntl
 import hashlib
 import json
 import os
@@ -385,6 +384,8 @@ def read_json_object(path: Path, label: str) -> Mapping[str, object]:
 
 @contextmanager
 def worktree_lock(repo: Path) -> Generator[None]:
+    import fcntl
+
     directory = _open_worktree_agent_practice_docs_directory(repo)
     try:
         descriptor = os.open(

@@ -140,6 +140,51 @@ def isolate_embed_daemon_env(
     return
 
 
+# Daemon IPC needs Linux SO_PEERCRED and procfs. Host checks run install.sh against host CLIs.
+_LINUX_ONLY_PREFIXES = (
+    "tests/benchmarks/runtime_trials/",
+    "tests/project/installer/",
+    "tests/semantic/daemon_client/",
+    "tests/semantic/embedding/server/",
+)
+_LINUX_ONLY_FILES = frozenset(
+    {
+        "tests/semantic/test_embed_daemon_machine_settings.py",
+        "tests/semantic/test_embed_daemon_socket_files.py",
+    }
+)
+_LINUX_ONLY_NODE_IDS = frozenset(
+    {
+        "tests/project/scripts/plugins/test_build_plugin.py::"
+        "test_real_install_run_leaves_the_checkout_dist_untouched",
+    }
+)
+
+
+def node_in_directory(nodeid: str, directory: str) -> bool:
+    """Return whether *nodeid* is under a root-relative *directory*."""
+    path = nodeid.split("::", 1)[0].replace("\\", "/")
+    prefix = directory if directory.endswith("/") else f"{directory}/"
+    return path.startswith(prefix)
+
+
+def linux_only_node(nodeid: str) -> bool:
+    """Return whether *nodeid* is a Linux-only daemon or host-installer check."""
+    path = nodeid.split("::", 1)[0]
+    if path in _LINUX_ONLY_FILES:
+        return True
+    if any(path.startswith(prefix) for prefix in _LINUX_ONLY_PREFIXES):
+        return True
+    return any(nodeid == exact or nodeid.startswith(f"{exact}[") for exact in _LINUX_ONLY_NODE_IDS)
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """Mark daemon IPC and host-installer checks so cross-platform CI can skip them."""
+    for item in items:
+        if linux_only_node(item.nodeid):
+            item.add_marker(pytest.mark.linux_only)
+
+
 def git_run(root: Path, *args: str) -> None:
     """Run a git command in *root*, raising on failure."""
     subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)

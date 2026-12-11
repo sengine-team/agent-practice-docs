@@ -5,7 +5,18 @@ permissions: {}
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    name: test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            suite: full
+          - os: macos-latest
+            suite: cross
+          - os: windows-latest
+            suite: cross
+    runs-on: ${{ matrix.os }}
     permissions:
       contents: read
     steps:
@@ -15,13 +26,33 @@ jobs:
       - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86  # v5
       - uses: extractions/setup-just@dd310ad5a97d8e7b41793f8ef055398d51ad4de6  # v2
       - uses: jdx/mise-action@5228313ee0372e111a38da051671ca30fc5a96db  # v3
+        if: matrix.suite == 'full'
       - run: uv sync --locked --group all-dev --extra semantic
-      - run: just format-check
-      - run: just lint
-      - run: just ci-core
-      - run: just repo-ref-check
-        if: startsWith(github.ref, 'refs/tags/')
-      - run: just docs
+      - name: Check formatting
+        if: matrix.suite == 'full'
+        run: just format-check
+      - name: Lint
+        if: matrix.suite == 'full'
+        run: just lint
+      # ci-core runs pre-commit (ruff and basedpyright), pytest, plugin checks and the build.
+      - name: Pytest, basedpyright, plugin checks and build
+        if: matrix.suite == 'full'
+        run: just ci-core
+      - name: Check the release repo ref
+        if: matrix.suite == 'full' && startsWith(github.ref, 'refs/tags/')
+        run: just repo-ref-check
+      - name: Strict documentation check
+        if: matrix.suite == 'full'
+        run: just docs
+      # linux_only is daemon IPC (SO_PEERCRED, procfs) and install.sh host checks.
+      - name: Cross-platform pytest
+        if: matrix.suite == 'cross'
+        shell: bash
+        run: uv run pytest -q -m "not linux_only"
+      - name: CLI smoke
+        if: matrix.suite == 'cross'
+        shell: bash
+        run: uv run agent-practice-docs --help
   shell-installers:
     strategy:
       matrix:

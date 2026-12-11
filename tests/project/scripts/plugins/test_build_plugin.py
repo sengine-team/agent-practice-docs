@@ -103,6 +103,7 @@ def test_real_install_run_leaves_the_checkout_dist_untouched(tmp_path: Path) -> 
     ).is_file()
 
 
+@pytest.mark.skipif(os.name == "nt", reason="justfile recipes need a POSIX shell")
 def test_just_plugin_build_leaves_the_checkout_dist_untouched() -> None:
     """The justfile build recipes stage artifacts too, and hardcoded dist/ paths.
 
@@ -603,6 +604,7 @@ def test_build_plugin_rejects_short_commit_sha_repo_ref(tmp_path: Path) -> None:
     assert not target.exists()
 
 
+@pytest.mark.skipif(os.name == "nt", reason="justfile recipes need a POSIX shell")
 def test_repo_owned_plugin_artifact_validator_passes() -> None:
     subprocess.run(
         ["just", "build-plugins-local"],

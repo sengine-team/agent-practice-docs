@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import importlib.util
 import json
 import os
 import shutil
@@ -24,6 +25,11 @@ from agent_practice_docs.memory.search.store import MemoryIndex, MemoryModelIden
 from agent_practice_docs.memory.state import open_memory_connection
 from agent_practice_docs.workflows.promotion.service import memory_service
 from tests.conftest import make_git_repo
+
+pytestmark = pytest.mark.skipif(
+    importlib.util.find_spec("fcntl") is None,
+    reason="memory surfaces lock files with fcntl",
+)
 
 if TYPE_CHECKING:
     from collections.abc import Generator

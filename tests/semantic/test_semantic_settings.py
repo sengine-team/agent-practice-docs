@@ -398,7 +398,10 @@ def test_unknown_home_skips_the_user_file(tmp_path: Path, monkeypatch: pytest.Mo
     )
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root can traverse any directory")
+@pytest.mark.skipif(
+    not hasattr(os, "geteuid") or os.geteuid() == 0,
+    reason="needs a non-root user whose directory permissions are enforced",
+)
 def test_unreadable_user_directory_is_an_error_not_absent(tmp_path: Path) -> None:
     xdg = tmp_path / "xdg"
     write(xdg / "agent-practice-docs" / "config.toml", '[semantic]\nmode = "lexical"\n')
@@ -411,7 +414,10 @@ def test_unreadable_user_directory_is_an_error_not_absent(tmp_path: Path) -> Non
         locked.chmod(0o700)
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root can traverse any directory")
+@pytest.mark.skipif(
+    not hasattr(os, "geteuid") or os.geteuid() == 0,
+    reason="needs a non-root user whose directory permissions are enforced",
+)
 def test_unreadable_config_variable_directory_is_not_called_missing(tmp_path: Path) -> None:
     locked = tmp_path / "locked"
     path = write(locked / "config.toml", "")

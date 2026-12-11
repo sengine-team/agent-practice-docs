@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import fcntl
 import os
 import sqlite3
 import stat
@@ -78,6 +77,8 @@ def profile_write_lock(
     paths: MemoryStatePaths, *, timeout_seconds: float = WRITE_LOCK_TIMEOUT_SECONDS
 ) -> Generator[None]:
     """Hold the profile's cross-process writer lock for a bounded interval."""
+    import fcntl
+
     if timeout_seconds < 0:
         raise ValueError("memory write-lock timeout must not be negative")
     prepare_memory_state(paths)

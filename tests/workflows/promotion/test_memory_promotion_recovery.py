@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import fcntl
 import json
 import os
 import time
@@ -372,6 +371,8 @@ def test_apply_reports_a_bounded_worktree_lock_conflict(
     plan = service.plan(promotion_request_from_json(_request_json(promotion_fixture)))
     lock_path = promotion_fixture.repo / ".agent-practice-docs" / "memory-promotion.lock"
     lock_path.parent.mkdir(parents=True, exist_ok=True)
+    import fcntl
+
     descriptor = os.open(lock_path, os.O_RDWR | os.O_CREAT, 0o600)
     try:
         fcntl.flock(descriptor, fcntl.LOCK_EX)
@@ -404,6 +405,8 @@ def test_apply_reports_a_bounded_profile_lock_conflict(
 ) -> None:
     service = _service(promotion_fixture)
     plan = service.plan(promotion_request_from_json(_request_json(promotion_fixture)))
+    import fcntl
+
     descriptor = os.open(service.index.paths.lock, os.O_RDWR)
     try:
         fcntl.flock(descriptor, fcntl.LOCK_EX)
