@@ -180,38 +180,26 @@ def test_context_budget_discipline_guidance_present():
     assert "widen" in ad or "broad" in ad
 
 
-def test_cleanup_offers_retirement_behind_user_question():
-    """Cleanup and curation offer found retirement candidates as a multiple-choice
-    question; doc-retirer runs only on the user's answer (2026-11-27)."""
+def test_retirement_routes_to_the_authorized_disposition() -> None:
     root = Path(__file__).resolve().parents[2]
     skills = root / "skills"
 
     def text(path: Path) -> str:
         return " ".join(path.read_text().lower().split())
 
-    dr = text(skills / "doc-retirer" / "SKILL.md")
-    assert "## retirement offer after cleanup" in dr
-    assert "multiple-choice question" in dr
-    assert "askuserquestion" in dr
-    assert "numbered list" in dr
-    assert "retire all listed" in dr
-    assert "choose which" in dr
-    assert "skip for now" in dr
-    assert "never retire without the user's answer" in dr
-    assert "can-retire" in dr
-    assert "superseded" in dr
+    retirer = text(skills / "doc-retirer" / "SKILL.md")
+    assert "## retirement disposition and authority" in retirer
+    assert "documented remit" in retirer
+    assert "owner hold" in retirer
+    assert "destructive or irreversible" in retirer
+    assert "evidence is incomplete" in retirer
+    assert "never retire without the user's answer" not in retirer
 
     for name in ("doc-cleanup", "context-curator", "superpowers-adapter"):
         body = text(skills / name / "SKILL.md")
-        assert "retirement offer after cleanup" in body, name
+        assert "retirement disposition and authority" in body, name
+        assert "only on their answer" not in body, name
+        assert "ask the user before retiring it" not in body, name
 
-    # The adapter asks before retiring the session's own implemented spec.
-    ad = text(skills / "superpowers-adapter" / "SKILL.md")
-    assert "ask the user before retiring it" in ad
-    assert "never retire it without the user's answer" in ad
-
-    # doc-cleanup still never retires on its own.
     assert "do not retire" in text(skills / "doc-cleanup" / "SKILL.md")
-
-    root_agent_practice_docs = text(root / "AGENT-PRACTICE-DOCS.md")
-    assert "multiple-choice question" in root_agent_practice_docs
+    assert "retirement disposition and authority" in text(root / "AGENT-PRACTICE-DOCS.md")

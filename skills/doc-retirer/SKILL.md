@@ -99,9 +99,9 @@ For fully implemented specs:
 6. Call the `agent_practice_docs_reindex` then `agent_practice_docs_check` (`strict=true`) MCP tools
    (CLI fallback: `agent-practice-docs reindex` and `agent-practice-docs check --strict`); fix dangling
    references before proceeding.
-7. Set spec status to `retired`, set associated plan status only when evidence
-   proves the outcome, delete the spec by default, and write a tombstone entry
-   where step 4 records decisions.
+7. Set spec status to `retired` and write a tombstone where step 4 records
+   decisions. Set associated plan status only when evidence proves its outcome.
+   Keep the retired file in place unless the approved disposition changes its path.
 
 Archive is a last resort. Preserve a retired doc outside the live path only when
 durable rationale cannot be fully captured in architecture, decisions, or
@@ -145,8 +145,9 @@ outcome, behind the standard isolated-worktree + clean-tree preconditions:
 - **implemented / superseded** — route to the existing promote-then-retire profile.
 - **abandoned** — set status `abandoned` and write a tombstone (existing dead-doc
   closure).
-- **uncertain** — record a needs-owner-decision entry in `docs/context/intent-map.md`
-  via `context-curator`; leave the doc untouched.
+- **uncertain** — defer and record the missing evidence in `docs/context/intent-map.md`
+  via `context-curator`. Record `needs-owner-decision` if resolving it requires a
+  choice reserved to the owner.
 
 Deletion and tombstones remain this skill's existing machinery; only the triage
 decision is new.
@@ -157,42 +158,40 @@ decision is new.
   truth is written and inbound references are updated.
 - For unknown-kind docs, classify from explicit metadata or owner/runbook
   evidence before changing status.
-- If no evidence proves the outcome, record a needs-owner-decision item instead
-  of retiring the document.
+- If no evidence proves the outcome, defer and record what is missing.
 
-## Retirement offer after cleanup
+## Retirement disposition and authority
 
-`doc-cleanup` and `context-curator` never retire, but they often find docs that
-should be retired. At the end of a cleanup pass they hand those candidates here
-through this offer, so the user can act on them in the same session. When both
-skills run in one pass, make one offer after `context-curator`, not two.
+Apply this check to each proposed disposition before any retirement write.
+Use existing division charters, scoped assignments, owner decisions, and repo
+rules to establish who can approve the action and its effects. A document's
+`Owner` field identifies its maintainer. A CLI plan ID or confirmation confirms
+the planned write. Cite the record that grants authority separately.
 
-1. Collect the candidates the pass found. Use agent-practice-docs findings and the pass's
-   own manifests, not a hand-built list:
-   - implemented specs and plans whose status still says `draft` or `active`;
-   - superseded docs;
-   - `legacy_unverified` docs that `context-curator` classified `can-retire` or
-     `superseded`.
-   Leave out docs with a `status` `field_conflict`; they go to
-   `status-reconciler` first. If no candidates remain, make no offer.
-2. Ask the user one multiple-choice question that lists each candidate with its
-   path and one-line reason. Offer these choices: **Retire all listed**,
-   **Choose which to retire**, and **Skip for now**. Use the host's question
-   tool: `AskUserQuestion` on Claude Code, or the equivalent on Codex or Grok.
-   If the host has no such tool, print the choices as a numbered list and wait
-   for the reply. For "Choose which to retire", ask a second question with one
-   option per candidate, or a numbered list.
-3. On a retire answer, run this skill on each chosen doc with every
-   precondition above: an isolated worktree for writes, the kind=spec profile
-   for implemented specs, the kind=plan profile for plans, and the evidence and
-   link-impact checks. A doc that fails a check is kept and reported, not
-   forced through.
-4. On **Skip for now**, change nothing. The candidates stay recorded where the
-   pass already put them: the cleanup manifest's rerouted items and the
-   `## Legacy-unverified sweep` notes in `docs/context/intent-map.md`.
+- **Honor an owner hold.** Keep the document and its links as they are until
+  the owner lifts the hold or authorizes the exact action it covers.
+- **Defer when evidence is incomplete.** Record the missing proof or unresolved
+  link impact. Reconcile status conflicts before classifying a candidate.
+- **Proceed within documented remit.** The division lead or a worker with a
+  documented assignment covering the writes may retire a verified completed or
+  superseded document in place. Preserve durable content and update verified
+  inbound links within that remit. Apply the prerequisites and kind profile
+  above. The CLI and MCP keep-file action leaves inbound links as they are.
+  Make any verified link updates in the same worktree and run the strict
+  check on the final changes.
+- **Get approval for other effects.** For destructive or irreversible work,
+  including deletion of a tracked document, require explicit owner approval
+  covering the action, or an existing owner record that explicitly delegates
+  it. For other work outside the actor's remit, route the exact disposition
+  and consequences to the authority that can approve them. Leave the files
+  and links alone while approval is pending, including in unattended runs.
 
-Never retire without the user's answer. In an unattended run with no one to
-answer, treat the offer as **Skip for now** and say so in the manifest.
+After cleanup or curation, use the findings and the pass manifest to collect
+implemented specs or plans, superseded docs, and `legacy_unverified` docs
+classified `can-retire` or `superseded`. When both skills run together, route
+the candidates once, after `context-curator`. Apply the authority check to
+each candidate. Record the disposition and authority in the manifest.
+Retiring a document does not approve any separate work recorded in it.
 
 ## Worked example: a new link after review
 
@@ -298,7 +297,8 @@ RETIREMENT MANIFEST
   Git range:             <base..HEAD or N/A>
   Document:              <path>
   Kind profile:          <kind=spec|kind=plan|kind=architecture|kind=process|kind=context|kind=unknown>
-  Decision:              <retired|deleted|superseded|abandoned|kept|needs-owner-decision>
+  Decision:              <retired|deleted|superseded|abandoned|kept|deferred>
+  Authority:             <actor and cited remit or approval, or pending decision and approver>
   Superseding doc:       <path or N/A>
   Evidence inspected:    <list>
   Link-impact result:    <agent_practice_docs_neighbors/agent-practice-docs neighbors summary>

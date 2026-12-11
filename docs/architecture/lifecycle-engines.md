@@ -227,7 +227,11 @@ emits this finding. Configuration lives under `[workflow.abandonment]`
 Triage is folded into the `doc-retirer` skill. For each candidate, read
 read-only evidence, then choose still-active by refreshing `last_verified` in
 both sources; implemented or superseded by promoting then retiring; abandoned
-by tombstoning; or uncertain by marking it needs-owner-decision.
+by tombstoning; or uncertain by recording the missing evidence. Use
+`needs-owner-decision` for a choice reserved to the owner. The `doc-retirer`
+authority check applies to each retirement disposition before an agent calls
+apply. The CLI and MCP verify the plan and its confirmation. The workflow
+consults the governing records for remit, holds, and approval.
 
 ## Lifecycle model
 

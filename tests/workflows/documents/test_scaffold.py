@@ -38,7 +38,10 @@ def test_context_init_delegates_canonical_agent_file_to_agent_practice_docs_rule
     assert "doc-retirer" in agent_practice_docs_text
     assert "doc-cleanup" in agent_practice_docs_text
     assert "spec-retirer" not in agent_practice_docs_text
-    assert "multiple-choice question" in " ".join(agent_practice_docs_text.split())
+    routing = " ".join(agent_practice_docs_text.split())
+    assert "Retirement disposition and authority" in routing
+    assert "only on their answer" not in routing
+    assert "the user agrees" not in routing
 
     text = (tmp_path / "AGENTS.md").read_text()
     assert "Read `AGENT-PRACTICE-DOCS.md` before agent-practice-docs work" in text

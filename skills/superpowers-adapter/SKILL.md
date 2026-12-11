@@ -96,13 +96,11 @@ The postflight writes back the updated context. Run these steps in order:
 If no `field_conflict` findings are reported by `agent-practice-docs check`, skip this step.
 
 ### Postflight Step 2 — doc-retirer (if a spec was implemented)
-If the task implemented a spec (i.e., Superpowers verification passed for a
-spec-backed feature), ask the user before retiring it, using the retirement
-offer after cleanup in `doc-retirer` with that spec as a candidate. On a retire
-answer, invoke the `doc-retirer` skill with the kind=spec profile on that spec.
-Follow all doc-retirer prerequisites (adversarial review record must exist; run
-in isolated worktree). On skip, leave the spec as it is and list it in the
-postflight manifest. Never retire it without the user's answer.
+If Superpowers verification passed for a spec-backed feature, apply
+`doc-retirer`'s Retirement disposition and authority check to that spec.
+Follow the kind=spec profile, including the adversarial review record and
+isolated worktree. Record the disposition and its authority in the postflight
+manifest, including any pending approval.
 
 If no spec was implemented, skip this step.
 
@@ -110,9 +108,8 @@ If no spec was implemented, skip this step.
 Invoke the `context-curator` skill. The curator will detect what changed via
 the `agent_practice_docs_check` / `agent_practice_docs_list_issues` MCP tools and update the authored context docs
 (`current-state.md`, `intent-map.md`, `decisions.md`) where durable truth
-changed. The curator ends with the retirement offer after cleanup in
-`doc-retirer`: any other retirement candidates it found are put to the user as
-a multiple-choice question and retired only on their answer.
+changed. The curator routes any further candidates through the same
+`doc-retirer` authority check.
 
 ### Postflight Step 4 — agent_practice_docs_check strict (+ reindex)
 Call the `agent_practice_docs_check` MCP tool with `strict=true` (CLI fallback:

@@ -54,7 +54,7 @@ Nodes carry `status` (`draft -> active -> implemented -> retired`) and `provenan
 ## Workflow skill routing
 
 - `doc-retirer`: retirement, deletion, tombstones, and supersession (including `kind=spec`). Run in an isolated worktree for write retirements.
-- `doc-cleanup`: mechanical cleanup only (never retires). After `doc-cleanup` or `context-curator`, ask the user a multiple-choice question on any retirement candidates before running `doc-retirer`.
+- `doc-cleanup`: mechanical cleanup only. After cleanup or curation, route retirement candidates through Retirement disposition and authority in `doc-retirer`.
 - `status-reconciler`: resolves `field_conflict` findings (frontmatter vs Agent Index).
 - Completion gate: reindex and run `agent-practice-docs check --strict` after `.md` edits; run `agent-practice-docs doctor md --repo .` before manually debugging Markdown/Git discovery state.
 
