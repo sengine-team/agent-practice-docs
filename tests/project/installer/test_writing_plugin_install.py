@@ -36,7 +36,10 @@ def test_standalone_install_calls_only_selected_host(tmp_path: Path, host: str) 
     cli = tmp_path / host
     cli.write_text(
         '#!/bin/sh\nprintf "%s\\n" "$@" >> "$HOME/calls"\n'
-        'if [ "$1 $2" = "plugin list" ]; then cat "$HOME/inventory"; fi\n'
+        'if [ "$1 $2 $3 $4" = "plugin marketplace list --json" ]; then printf "%s" "[]"; fi\n'
+        'if [ "$1 $2 $3" = "plugin list --json" ]; then cat "$HOME/inventory"; fi\n'
+        'if [ "$1 $2 $3" = "plugin uninstall writing-docs" ]; then printf "%s" "[]" > "$HOME/inventory"; fi\n'
+        'if [ "$1 $2 $3" = "mcp list --json" ]; then printf "%s" "[]"; fi\n'
     )
     cli.chmod(0o755)
     inventory = tmp_path / "inventory"
@@ -49,8 +52,24 @@ def test_standalone_install_calls_only_selected_host(tmp_path: Path, host: str) 
     calls = (tmp_path / "calls").read_text().splitlines()
     selector = "writing-docs@agent-practice-docs-writing"
     expected = {
-        "codex": ["plugin", "marketplace", "add", str(MARKETPLACE), "plugin", "add", selector],
+        "codex": [
+            "plugin",
+            "marketplace",
+            "list",
+            "--json",
+            "plugin",
+            "marketplace",
+            "add",
+            str(MARKETPLACE),
+            "plugin",
+            "add",
+            selector,
+        ],
         "claude": [
+            "plugin",
+            "marketplace",
+            "list",
+            "--json",
             "plugin",
             "marketplace",
             "add",
@@ -58,14 +77,19 @@ def test_standalone_install_calls_only_selected_host(tmp_path: Path, host: str) 
             "--scope",
             "user",
             "plugin",
+            "list",
+            "plugin",
             "install",
             selector,
             "--scope",
             "user",
         ],
-        "grok": ["plugin", "list", "--json", "plugin", "install", str(PLUGIN), "--trust"],
     }
-    assert calls == expected[host]
+    if host == "grok":
+        assert calls[:3] == ["plugin", "list", "--json"]
+        assert calls[-4:] == ["plugin", "install", str(PLUGIN), "--trust"]
+    else:
+        assert calls == expected[host]
     profile = tmp_path / "codex home" / EDITOR
     if host == "codex":
         assert profile.read_bytes() == (PLUGIN / EDITOR).read_bytes()
@@ -78,19 +102,16 @@ def test_standalone_install_calls_only_selected_host(tmp_path: Path, host: str) 
         entry = {"name": "writing-docs", "source": str(PLUGIN)}
         inventory.write_text(json.dumps([entry]))
         assert install(host, tmp_path).returncode == 0
-        assert log.read_text().splitlines() == [
-            "plugin",
-            "list",
-            "--json",
-            "plugin",
-            "update",
-            "writing-docs",
-        ]
+        commands = log.read_text().splitlines()
+        assert commands[-4:] == ["plugin", "install", str(PLUGIN), "--trust"]
+        assert "plugin uninstall writing-docs --keep-data" in " ".join(commands)
         log.write_text("")
         entry["source"] = str(tmp_path / "other provider")
         inventory.write_text(json.dumps([entry]))
-        assert install(host, tmp_path).returncode != 0
-        assert log.read_text().splitlines() == ["plugin", "list", "--json"]
+        assert install(host, tmp_path).returncode == 0
+        commands = log.read_text().splitlines()
+        assert commands[-4:] == ["plugin", "install", str(PLUGIN), "--trust"]
+        assert "plugin uninstall writing-docs --keep-data" in " ".join(commands)
     assert instructions.read_bytes() == b"my personal instructions\n"
 
 
@@ -98,6 +119,9 @@ def test_custom_editor_stops_before_host_registration(tmp_path: Path) -> None:
     profile = tmp_path / "codex home" / EDITOR
     profile.parent.mkdir(parents=True)
     profile.write_bytes(b"my customized editor\n")
+    cli = tmp_path / "codex"
+    cli.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    cli.chmod(0o755)
     result = install("codex", tmp_path)
     assert result.returncode != 0
     assert "Resolve the existing Codex editor profile" in result.stderr
@@ -110,7 +134,7 @@ def test_agy_installs_only_validated_payload(tmp_path: Path, validation_status: 
     cli.write_text(
         "#!/bin/sh\n"
         'printf "%s\\n" "$@" >> "$HOME/calls"\n'
-        'if [ "$2" = validate ]; then\n'
+        'if [ "$1 $2" = "plugin validate" ]; then\n'
         '    cp -R "$3" "$HOME/payload"\n'
         f"    exit {validation_status}\n"
         "fi\n"

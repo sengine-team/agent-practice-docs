@@ -23,7 +23,7 @@ def test_justfile_exposes_local_and_repo_pinned_install_targets() -> None:
     justfile = (ROOT / "justfile").read_text(encoding="utf-8")
 
     for target in (
-        "install agent:",
+        "install *args:",
         "install-local:",
         "install-repo:",
         "install-cli-local:",
@@ -52,6 +52,7 @@ def test_justfile_exposes_local_and_repo_pinned_install_targets() -> None:
 
     assert "./install.sh local" in justfile
     assert "./install.sh repo" in justfile
+    assert '@./install.sh "$@"' in justfile
     assert "uv run python scripts/build_plugin.py" in justfile
     assert "uv run python scripts/validate_plugin_artifacts.py" in justfile
     assert "uv run python scripts/mcp_startup_smoke.py" in justfile

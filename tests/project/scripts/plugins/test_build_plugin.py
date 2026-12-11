@@ -187,6 +187,76 @@ def test_build_plugin_generates_codex_local_marketplace(tmp_path: Path) -> None:
     assert server["tool_timeout_sec"] == MCP_TOOL_TIMEOUT_SEC
 
 
+def test_build_plugin_generates_grok_plugin_at_the_staged_plugin_root(tmp_path: Path) -> None:
+    target = tmp_path / "grok-local"
+
+    assert (
+        build_plugin.main(
+            ["--host", "grok", "--mode", "local", "--target", str(target), "--cachebuster", "test"]
+        )
+        == 0
+    )
+
+    plugin_root = target / "plugins" / "agent-practice-docs"
+    manifest = load_json_object(plugin_root / ".claude-plugin" / "plugin.json")
+    assert manifest["version"] == f"{PROJECT_VERSION}+local.test"
+    assert (plugin_root / "skills" / "using-agent-practice-docs" / "SKILL.md").is_file()
+    assert (plugin_root / "hooks" / "hooks.json").is_file()
+
+
+def test_build_plugin_generates_clean_antigravity_bundle(tmp_path: Path) -> None:
+    target = tmp_path / "agy-local"
+
+    assert (
+        build_plugin.main(
+            ["--host", "agy", "--mode", "local", "--target", str(target), "--cachebuster", "test"]
+        )
+        == 0
+    )
+
+    manifest = load_json_object(target / ".antigravity-plugin" / "plugin.json")
+    assert manifest["version"] == f"{PROJECT_VERSION}+local.test"
+    assert not (target / "hooks" / "hooks.json").exists()
+    assert (target / "hooks.json").is_file()
+    assert (target / "skills" / "using-agent-practice-docs" / "SKILL.md").is_file()
+
+    mcp_config = load_json_object(target / "mcp_config.json")
+    servers = json_object(mcp_config["mcpServers"])
+    server = json_object(servers["apd"])
+    assert "startup_timeout_sec" not in server
+    assert "tool_timeout_sec" not in server
+
+
+def test_build_plugin_publishes_an_immutable_content_addressed_snapshot(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    snapshot_parent = tmp_path / "snapshots"
+    target = tmp_path / "logical-gy"
+    arguments = [
+        "--host",
+        "agy",
+        "--mode",
+        "repo",
+        "--target",
+        str(target),
+        "--snapshot-parent",
+        str(snapshot_parent),
+        "--repo-ref",
+        "v9.9.9",
+    ]
+
+    assert build_plugin.main(arguments) == 0
+    first = Path(capsys.readouterr().out.strip())
+    assert first.parent == snapshot_parent
+    assert first.name.startswith("logical-gy-")
+    assert (first / build_plugin.BUILD_MARKER).is_file()
+
+    assert build_plugin.main(arguments) == 0
+    second = Path(capsys.readouterr().out.strip())
+    assert second == first
+    assert not list(snapshot_parent.glob(".logical-gy.*"))
+
+
 def test_build_plugin_generates_claude_repo_pinned_marketplace(tmp_path: Path) -> None:
     target = tmp_path / "claude-repo"
     subprocess.run(

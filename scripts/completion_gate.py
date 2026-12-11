@@ -19,6 +19,7 @@ _PLUGIN_MANIFESTS = (
     Path(".codex-plugin") / "plugin.json",
     Path(".claude-plugin") / "plugin.json",
 )
+_ANTIGRAVITY_MCP_CONFIG = Path("mcp_config.json")
 
 
 class AgentPracticeDocsInvocation(NamedTuple):
@@ -149,7 +150,30 @@ def agent_practice_docs_command_from_plugin(
         cli_command = _agent_practice_docs_cli_command(command, args)
         if cli_command is not None:
             return AgentPracticeDocsInvocation(cli_command, env)
-    return None
+    antigravity_config = _json_object(plugin_root / _ANTIGRAVITY_MCP_CONFIG)
+    if antigravity_config is None:
+        return None
+    mcp_servers = _string_keyed_dict(antigravity_config.get("mcpServers"))
+    if mcp_servers is None:
+        return None
+    server = _string_keyed_dict(mcp_servers.get("apd"))
+    if server is None:
+        return None
+    command = server.get("command")
+    args = _string_list(server.get("args"))
+    if not isinstance(command, str) or args is None:
+        return None
+    raw_env = server.get("env")
+    env = {} if raw_env is None else _string_env(raw_env)
+    if env is None:
+        print(
+            "agent-practice-docs gate: ignoring mcp_config.json: its apd env block is not a "
+            "string-to-string mapping; the shared-daemon settings cannot be applied",
+            file=sys.stderr,
+        )
+        return None
+    cli_command = _agent_practice_docs_cli_command(command, args)
+    return AgentPracticeDocsInvocation(cli_command, env) if cli_command is not None else None
 
 
 _BLOCKING_TYPES = {"dangling"}
@@ -299,8 +323,33 @@ def _write_snapshot_scratch(repo: Path, baseline_path: Path, sha_path: Path) -> 
     return True
 
 
+def _hook_input() -> dict[str, object]:
+    raw_input = sys.stdin.read() if not sys.stdin.isatty() else "{}"
+    try:
+        raw_hook_input: object = json.loads(raw_input or "{}")
+    except json.JSONDecodeError:
+        return {}
+    return _string_keyed_dict(raw_hook_input) or {}
+
+
+def hook_repository(hook_input: Mapping[str, object]) -> Path | None:
+    if os.environ.get("AGENT_PRACTICE_DOCS_HOOK_HOST") != "agy":
+        return Path.cwd()
+    cwd = hook_input.get("cwd")
+    if not isinstance(cwd, str):
+        return None
+    repo = Path(cwd)
+    if not repo.is_dir() or repo.resolve() == _plugin_root():
+        return None
+    return repo
+
+
 def main(argv: list[str]) -> int:
-    repo = Path.cwd()
+    needs_input = "--gate" in argv or os.environ.get("AGENT_PRACTICE_DOCS_HOOK_HOST") == "agy"
+    hook_input = _hook_input() if needs_input else {}
+    repo = hook_repository(hook_input)
+    if repo is None:
+        return 0
     baseline_path, sha_path = _scratch(repo)
     run = _uvx_agent_practice_docs()
     if "--snapshot" in argv:
@@ -309,13 +358,6 @@ def main(argv: list[str]) -> int:
         run_snapshot(repo, baseline_path, run)
         return 0
     if "--gate" in argv:
-        stdin = sys.stdin.read() if not sys.stdin.isatty() else "{}"
-        try:
-            raw_hook_input: object = json.loads(stdin or "{}")
-        except json.JSONDecodeError:
-            hook_input = {}
-        else:
-            hook_input = _string_keyed_dict(raw_hook_input) or {}
         start_sha = _read_start_sha(sha_path)
         res = run_gate(
             repo, baseline_path, start_sha, bool(hook_input.get("stop_hook_active")), run

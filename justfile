@@ -14,10 +14,8 @@ export AGENT_PRACTICE_DOCS_REPO_REF := env("AGENT_PRACTICE_DOCS_REPO_REF", RELEA
 export AGENT_PRACTICE_DOCS_REPO_URL := env("AGENT_PRACTICE_DOCS_REPO_URL", "https://github.com/ntwest/agent-practice-docs")
 export AGENT_PRACTICE_DOCS_DISTRIBUTION := env("AGENT_PRACTICE_DOCS_DISTRIBUTION", "")
 
-# Where staged marketplace artifacts are written. One setting for install.sh, these
-# build recipes and the validator, so a build never overwrites the marketplace root a
-# live Claude or Codex session is reading.
-export AGENT_PRACTICE_DOCS_DIST_DIR := env("AGENT_PRACTICE_DOCS_DIST_DIR", justfile_directory() / "dist")
+# Build recipes default to checkout artifacts. The installer defaults to XDG data.
+export APD_BUILD_ARTIFACT_DIR := env("AGENT_PRACTICE_DOCS_DIST_DIR", justfile_directory() / "dist")
 
 # List available recipes.
 default:
@@ -39,25 +37,16 @@ setup:
         uv run pre-commit install --hook-type pre-commit --hook-type commit-msg
     fi
 
-# Install the standalone writing-docs plugin for claude, codex, grok, or agy.
-install agent:
-    @./install.sh writing-docs --host "$1"
+# Install Agent Practice Docs with the same arguments as ./install.sh.
+install *args:
+    @./install.sh "$@"
 
-# Install the Agent Practice Docs plugin for codex/claude, register MCP for grok/agy, or print its ACP session entry.
+# Register the local plugin or print the ACP session entry.
 install-agent-practice-docs agent:
     #!/bin/sh
     set -eu
-    case "$1" in
-        codex|claude) exec ./install.sh local --skip-cli --host "$1" ;;
-        grok|agy) command -v "$1" >/dev/null || { echo "Install the $1 CLI first." >&2; exit 1; } ;;
-        acp) ;;
-        *) echo 'Usage: just install-agent-practice-docs {codex|claude|grok|agy|acp}' >&2; exit 2 ;;
-    esac
+    if [ "$1" != acp ]; then exec ./install.sh local --skip-cli --host "$1"; fi
     server=$(uv run --locked python -c 'from pathlib import Path; import sys; print(Path(sys.executable).with_name("agent-practice-docs"))')
-    case "$1" in
-        grok) exec grok mcp add --scope user agent-practice-docs -- "$server" mcp ;;
-        agy) exec agy mcp add agent-practice-docs "$server" mcp ;;
-    esac
     python3 -c 'import json, sys; print(json.dumps({"name": "agent-practice-docs", "command": sys.argv[1], "args": ["mcp"], "env": []}))' "$server"
 
 # Install editable semantic CLI and auto-reinstall detected host plugins.
@@ -114,19 +103,19 @@ build-plugins-repo: build-claude-plugin-repo build-codex-plugin-repo
 
 # Stage dist/claude-local marketplace from this checkout.
 build-claude-plugin-local:
-    uv run python scripts/build_plugin.py --host claude --mode local --target "$AGENT_PRACTICE_DOCS_DIST_DIR/claude-local"
+    uv run python scripts/build_plugin.py --host claude --mode local --target "$APD_BUILD_ARTIFACT_DIR/claude-local"
 
 # Stage dist/claude-repo marketplace pinned to AGENT_PRACTICE_DOCS_REPO_REF.
 build-claude-plugin-repo:
-    uv run python scripts/build_plugin.py --host claude --mode repo --target "$AGENT_PRACTICE_DOCS_DIST_DIR/claude-repo" --repo-url "$AGENT_PRACTICE_DOCS_REPO_URL" --repo-ref "$AGENT_PRACTICE_DOCS_REPO_REF"
+    uv run python scripts/build_plugin.py --host claude --mode repo --target "$APD_BUILD_ARTIFACT_DIR/claude-repo" --repo-url "$AGENT_PRACTICE_DOCS_REPO_URL" --repo-ref "$AGENT_PRACTICE_DOCS_REPO_REF"
 
 # Stage dist/codex-local marketplace from this checkout.
 build-codex-plugin-local:
-    uv run python scripts/build_plugin.py --host codex --mode local --target "$AGENT_PRACTICE_DOCS_DIST_DIR/codex-local"
+    uv run python scripts/build_plugin.py --host codex --mode local --target "$APD_BUILD_ARTIFACT_DIR/codex-local"
 
 # Stage dist/codex-repo marketplace pinned to AGENT_PRACTICE_DOCS_REPO_REF.
 build-codex-plugin-repo:
-    uv run python scripts/build_plugin.py --host codex --mode repo --target "$AGENT_PRACTICE_DOCS_DIST_DIR/codex-repo" --repo-url "$AGENT_PRACTICE_DOCS_REPO_URL" --repo-ref "$AGENT_PRACTICE_DOCS_REPO_REF"
+    uv run python scripts/build_plugin.py --host codex --mode repo --target "$APD_BUILD_ARTIFACT_DIR/codex-repo" --repo-url "$AGENT_PRACTICE_DOCS_REPO_URL" --repo-ref "$AGENT_PRACTICE_DOCS_REPO_REF"
 
 # Remove installed local/repo agent-practice-docs plugins from both hosts.
 uninstall: uninstall-claude-plugin uninstall-codex-plugin

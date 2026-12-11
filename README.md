@@ -19,7 +19,7 @@ You need Git, Bash, [just](https://just.systems) and [uv](https://docs.astral.sh
 macOS or WSL. uv supplies Python 3.13. Semantic search runs on Linux only; WSL2 should work but
 has not been tested. Elsewhere search is keyword-only.
 
-Install the CLI, and the plugin for each of Claude Code and Codex that is on your `PATH`:
+Install the CLI and the plugin for each available host (Claude Code, Codex, Grok and Antigravity):
 
 ```sh
 git clone https://github.com/ntwest/agent-practice-docs
@@ -97,18 +97,18 @@ For the standalone writing plugin, run `sh ./install.sh writing-docs --host code
 Replace `codex` with `claude`, `grok`, or `agy` to select another installed host.
 In WSL, run the command inside the distribution that contains the host CLI.
 
-Run `just install-agent-practice-docs codex` or `just install-agent-practice-docs claude` for the
-Agent Practice Docs plugin. Use `just install-agent-practice-docs agy` to register the MCP tools in
-Antigravity or `just install-agent-practice-docs grok` to register them in Grok.
-For an Agent Client Protocol client, `just install-agent-practice-docs acp` prints the server
-entry to include in the session’s `mcpServers` list. These commands use the
-current checkout. Keep it available while the agent uses it.
+To install the checkout's skills and MCP tools for Grok and Antigravity, run
+`just install local --skip-cli --host grok,agy`. Use `--host auto` to select every
+installed host, including Claude and Codex. Add `--dry-run` to preview the commands.
+For an Agent Client Protocol client, `just install-agent-practice-docs acp` prints
+the server entry for the session’s `mcpServers` list. Keep the checkout available
+while using a local install.
 
-The root Codex and Claude manifests both declare the semantic MCP server. Local
-host installs should still use `just install-local`, host-specific `just install-*`
-recipes, or `./install.sh`. These commands generate minimal `dist/claude-*` and
-`dist/codex-*` marketplace artifacts with local checkout MCP bindings. The
-development installs work without a published tag and do not copy the whole repo.
+The root Codex and Claude manifests both declare the semantic MCP server.
+For development, `just install-local` builds a small plugin for each installed host
+and binds the server to this checkout. The installer stages those files under
+`${XDG_DATA_HOME:-~/.local/share}/agent-practices/agent-practice-docs/`.
+A local install works before you publish a tag.
 
 See [installation options](docs/user-manual.md#install) for CLI-only,
 repo-pinned, and host-specific installs. For the separate writing-docs plugin, run

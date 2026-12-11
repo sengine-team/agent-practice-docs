@@ -6,28 +6,17 @@ fi
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# Where staged marketplace artifacts are written. Overridable because the real
-# (non-dry-run) install tests run this script from the checkout, and building into
-# the default dist/ would overwrite the marketplace roots a live Claude or Codex
-# session is loading its plugin from.
-DIST_DIR="${AGENT_PRACTICE_DOCS_DIST_DIR:-$ROOT/dist}"
-# Host CLIs read a relative marketplace path such as dist/claude-repo as a GitHub
-# owner/repo name, so resolve a relative setting against the current directory.
+DIST_DIR="${AGENT_PRACTICE_DOCS_DIST_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/agent-practices/agent-practice-docs}"
 if [[ $DIST_DIR != /* ]]; then
 	DIST_DIR="$PWD/$DIST_DIR"
-fi
-
-if [[ ${1:-} == writing-docs ]]; then
-	shift
-	exec "$ROOT/scripts/install-writing-docs.sh" "$@"
 fi
 
 usage() {
 	cat <<'EOF'
 Usage: ./install.sh [local|repo|client|bridge] [options]
-       ./install.sh writing-docs --host claude|codex|grok|agy
+       ./install.sh writing-docs [options]
 
-Install Agent Practice Docs and, optionally, its local Codex or Claude plugin.
+Install Agent Practice Docs and, optionally, its host plugins.
 
 Modes:
   local                 Install from this checkout.
@@ -35,14 +24,18 @@ Modes:
   client                Install the base (torch-free) package from the owner-published
                         wheel in --wheel-dir; the MCP server connects to the shared
                         embedding daemon. Needs no repo access and no GPU.
-  bridge                Install the host-bridge plugin for Claude/Codex. Its MCP server
+  bridge                Install the host-bridge plugin. Its MCP server
                         runs your bridge executable with the mcp subcommand.
                         Skips CLI install and model prewarm.
 
 Options:
-  --host auto|none|codex|claude|both
+  --host auto|all|claude|codex|grok|agy|none|<csv>
                         Host plugin to install after CLI install (default: auto).
-                        auto reinstalls into whichever host CLIs are on PATH.
+                        Repeat --host or use a comma-separated list. auto detects installed hosts.
+                        both selects Claude and Codex.
+  --cli-only            Alias for --host none.
+  --uninstall           Remove selected registrations and the managed CLI (unless --skip-cli).
+  --with-writing-docs   Include the standalone writing-docs plugin.
   --skip-cli            Build and install host plugins using the existing CLI installation.
   --ref REF             Repo semver tag or full commit SHA (default: release-pin.txt).
   --repo-url URL        Repo URL for repo-pinned installs.
@@ -59,7 +52,7 @@ Options:
 
 Environment:
   AGENT_PRACTICE_DOCS_INSTALL_MODE local|repo|client|bridge
-  AGENT_PRACTICE_DOCS_INSTALL_HOST auto|none|codex|claude|both
+  AGENT_PRACTICE_DOCS_INSTALL_HOST   Default value for --host.
   AGENT_PRACTICE_DOCS_REPO_REF     Git semver tag or full commit SHA for repo-pinned installs.
   AGENT_PRACTICE_DOCS_REPO_URL     GitHub HTTPS URL or git+ URL.
   AGENT_PRACTICE_DOCS_DISTRIBUTION
@@ -84,8 +77,7 @@ Environment:
                         Client socket token (default: shared-cpu or shared-gpu).
   AGENT_PRACTICE_DOCS_BIN_DIR      Where bridge mode places the forwarding agent-practice-docs shim
                         (default: ~/.local/bin).
-  AGENT_PRACTICE_DOCS_DIST_DIR     Where staged marketplace artifacts are built (default:
-                        <checkout>/dist). Point this elsewhere to build without
+  AGENT_PRACTICE_DOCS_DIST_DIR     Override the staging root under XDG_DATA_HOME/agent-practices. Point this elsewhere to build without
                         overwriting the marketplace roots a live session is reading.
 EOF
 }
@@ -97,6 +89,22 @@ MODE="${AGENT_PRACTICE_DOCS_INSTALL_MODE:-repo}"
 HOST="${AGENT_PRACTICE_DOCS_INSTALL_HOST:-auto}"
 SKIP_CLI=0
 DRY_RUN=0
+UNINSTALL=0
+WRITING_ONLY=0
+WITH_WRITING=0
+HOST_ARGS=()
+case "${1:-}" in
+writing-docs)
+	WRITING_ONLY=1
+	shift
+	;;
+claude | codex | grok | agy)
+	# Preserve the historical "just install HOST" writing-docs shortcut.
+	WRITING_ONLY=1
+	HOST_ARGS+=("$1")
+	shift
+	;;
+esac
 SKIP_REF_CHECK=0
 AGENT_PRACTICE_DOCS_REPO_URL="${AGENT_PRACTICE_DOCS_REPO_URL:-https://github.com/ntwest/agent-practice-docs}"
 AGENT_PRACTICE_DOCS_REPO_REF="${AGENT_PRACTICE_DOCS_REPO_REF:-$DEFAULT_REPO_REF}"
@@ -115,9 +123,33 @@ fi
 
 while [ "$#" -gt 0 ]; do
 	case "$1" in
+	--ref | --repo-url | --distribution | --wheel-version | --wheel-dir | --client-device)
+		if [[ -z ${2:-} || $2 == --* ]]; then
+			echo "Missing value for $1" >&2
+			exit 2
+		fi
+		;;
+	esac
+	case "$1" in
 	--host)
-		HOST="${2:?missing value for --host}"
+		if [[ -z ${2:-} ]]; then
+			echo 'Invalid host: --host requires a nonempty value' >&2
+			exit 2
+		fi
+		HOST_ARGS+=("$2")
 		shift 2
+		;;
+	--cli-only)
+		HOST_ARGS+=(none)
+		shift
+		;;
+	--with-writing-docs)
+		WITH_WRITING=1
+		shift
+		;;
+	--uninstall)
+		UNINSTALL=1
+		shift
 		;;
 	--skip-cli)
 		SKIP_CLI=1
@@ -199,19 +231,60 @@ cpu | gpu) ;;
 	;;
 esac
 
-if [ "$MODE" = "bridge" ]; then
+if [[ $MODE == bridge ]] && ((! UNINSTALL)); then
 	# The host wrapper owns the agent-practice-docs runtime: there is no host CLI to install and no
 	# local model to prewarm. Force both off regardless of flags.
 	SKIP_CLI=1
 fi
 
+if ((${#HOST_ARGS[@]})); then
+	HOST=$(
+		IFS=,
+		echo "${HOST_ARGS[*]}"
+	)
+fi
+selected_hosts=()
 case "$HOST" in
-auto | none | codex | claude | both) ;;
+auto)
+	for host in claude codex grok agy; do
+		if command -v "$host" >/dev/null 2>&1; then
+			selected_hosts+=("$host")
+		else
+			echo "$host CLI not found on PATH; skipping."
+		fi
+	done
+	if ((${#selected_hosts[@]} == 0)); then
+		if ((WRITING_ONLY)); then
+			echo 'Install a host CLI or select --host none.' >&2
+			exit 1
+		fi
+		echo 'No host CLIs found on PATH; CLI install only.'
+	fi
+	;;
+all) selected_hosts=(claude codex grok agy) ;;
+both) selected_hosts=(claude codex) ;;
+none) ;;
 *)
-	echo "Invalid host: $HOST" >&2
-	exit 2
+	if [[ ! $HOST =~ ^(claude|codex|grok|agy)(,(claude|codex|grok|agy))*$ ]]; then
+		echo "Invalid host: $HOST" >&2
+		exit 2
+	fi
+	IFS=, read -ra requested <<<"$HOST"
+	for host in "${requested[@]}"; do
+		if [[ " ${selected_hosts[*]-} " != *" $host "* ]]; then
+			selected_hosts+=("$host")
+		fi
+	done
 	;;
 esac
+if ((! DRY_RUN)); then
+	for host in ${selected_hosts[@]+"${selected_hosts[@]}"}; do
+		if ! command -v "$host" >/dev/null 2>&1; then
+			echo "$host CLI not found on PATH; install it first or use --host auto/none." >&2
+			exit 1
+		fi
+	done
+fi
 
 print_cmd() {
 	printf '+'
@@ -235,13 +308,6 @@ run_cmd() {
 	print_cmd "$@"
 	if [ "$DRY_RUN" -eq 0 ]; then
 		"$@"
-	fi
-}
-
-run_ignore() {
-	print_cmd "$@"
-	if [ "$DRY_RUN" -eq 0 ]; then
-		"$@" || true
 	fi
 }
 
@@ -316,8 +382,8 @@ publish_wheel() {
 }
 
 build_plugin() {
-	host="$1"
-	target="$DIST_DIR/${host}-${MODE}"
+	local host="$1"
+	local target="$DIST_DIR/${host}-${MODE}"
 	set -- --host "$host" \
 		--mode "$MODE" \
 		--target "$target" \
@@ -340,7 +406,14 @@ build_plugin() {
 	if [ -n "${AGENT_PRACTICE_DOCS_LOCAL_BIN_DIR:-}" ]; then
 		set -- "$@" --local-bin-dir "$AGENT_PRACTICE_DOCS_LOCAL_BIN_DIR"
 	fi
-	run_cmd uv run python "$ROOT/scripts/build_plugin.py" "$@"
+	if [[ -z ${AGENT_PRACTICE_DOCS_DIST_DIR:-} ]]; then
+		set -- "$@" --snapshot-parent "$DIST_DIR"
+	fi
+	if ((DRY_RUN)); then
+		print_cmd uv run python "$ROOT/scripts/build_plugin.py" "$@"
+	else
+		(cd "$ROOT" && uv run python "$ROOT/scripts/build_plugin.py" "$@")
+	fi
 }
 
 prewarm_plugin_env() {
@@ -490,8 +563,7 @@ verify_claude_plugin() {
 	fi
 	marketplace="agent-practice-docs-${MODE}"
 	plugins_out="$(claude plugin list 2>/dev/null || true)"
-	if ! printf '%s\n' "$plugins_out" |
-		grep -A4 "agent-practice-docs@${marketplace}" | grep -q "✔ enabled"; then
+	if ! grep -F -A4 "agent-practice-docs@${marketplace}" <<<"$plugins_out" | grep -F "✔ enabled" >/dev/null; then
 		echo "ERROR: Claude registration verification failed: agent-practice-docs@${marketplace} is not" >&2
 		echo "       installed and enabled according to 'claude plugin list'." >&2
 		echo "       Re-run: ./install.sh ${MODE} --skip-cli --host claude" >&2
@@ -500,72 +572,81 @@ verify_claude_plugin() {
 	echo "Verified Claude registration: agent-practice-docs@${marketplace} installed and enabled."
 }
 
-install_codex_plugin() {
-	marketplace="agent-practice-docs-${MODE}"
-	target="$DIST_DIR/codex-${MODE}"
-	build_plugin codex
-	run_ignore codex plugin remove "agent-practice-docs@agent-practice-docs-local"
-	run_ignore codex plugin remove "agent-practice-docs@agent-practice-docs-repo"
-	run_ignore codex plugin remove "agent-practice-docs@agent-practice-docs-client"
-	run_ignore codex plugin remove "agent-practice-docs@agent-practice-docs-bridge"
-	run_ignore codex plugin marketplace remove agent-practice-docs-local
-	run_ignore codex plugin marketplace remove agent-practice-docs-repo
-	run_ignore codex plugin marketplace remove agent-practice-docs-client
-	run_ignore codex plugin marketplace remove agent-practice-docs-bridge
-	run_cmd codex plugin marketplace add "$target"
-	run_cmd codex plugin add "agent-practice-docs@${marketplace}"
-	verify_codex_plugin
-	trust_codex_hooks
-	prewarm_plugin_env
-}
-
-install_claude_plugin() {
-	marketplace="agent-practice-docs-${MODE}"
-	target="$DIST_DIR/claude-${MODE}"
-	build_plugin claude
-	run_ignore claude plugin uninstall --scope user "agent-practice-docs@agent-practice-docs-local"
-	run_ignore claude plugin uninstall --scope user "agent-practice-docs@agent-practice-docs-repo"
-	run_ignore claude plugin uninstall --scope user "agent-practice-docs@agent-practice-docs-client"
-	run_ignore claude plugin uninstall --scope user "agent-practice-docs@agent-practice-docs-bridge"
-	run_ignore claude plugin uninstall --scope user agent-practice-docs
-	run_ignore claude plugin marketplace remove agent-practice-docs-local
-	run_ignore claude plugin marketplace remove agent-practice-docs-repo
-	run_ignore claude plugin marketplace remove agent-practice-docs-client
-	run_ignore claude plugin marketplace remove agent-practice-docs-bridge
-	run_cmd claude plugin marketplace add "$target" --scope user
-	run_cmd claude plugin install --scope user "agent-practice-docs@${marketplace}"
-	verify_claude_plugin
-	prewarm_plugin_env
-}
-
-host_available() {
-	command -v "$1" >/dev/null 2>&1
-}
-
-require_host() {
-	host="$1"
-	if ! host_available "$host"; then
-		echo "$host CLI not found on PATH; install it first or use --host auto/none." >&2
-		exit 1
-	fi
-}
-
-preflight_explicit_hosts() {
-	if [ "$DRY_RUN" -eq 1 ]; then
+register_plugin() {
+	local host=$1 name=$2 target=$3 market=$4 action=install other
+	shift 4
+	if ((UNINSTALL)); then action=uninstall; fi
+	if ((! DRY_RUN)); then
+		python3 "$ROOT/scripts/plugin_registration.py" "$host" "$name" "$action" "$target" "$market" "$@"
 		return
 	fi
-	case "$HOST" in
-	codex)
-		require_host codex
+	case "$host" in
+	claude | codex)
+		print_cmd "$host" plugin marketplace list --json
+		echo 'If present and being removed or replaced:'
+		for other in "$market" "$@"; do
+			if [[ $host == codex ]]; then
+				print_cmd codex plugin remove "$name@$other"
+			else
+				print_cmd claude plugin uninstall --scope user "$name@$other" --keep-data
+			fi
+			print_cmd "$host" plugin marketplace remove "$other"
+		done
+		if ((! UNINSTALL)); then
+			if [[ $host == codex ]]; then
+				print_cmd codex plugin marketplace add "$target"
+				print_cmd codex plugin add "$name@$market"
+			else
+				print_cmd claude plugin marketplace add "$target" --scope user
+				print_cmd claude plugin install --scope user "$name@$market"
+			fi
+		fi
 		;;
-	claude)
-		require_host claude
+	grok)
+		print_cmd grok plugin list --json
+		print_cmd grok plugin uninstall "<matching registration for $name>" --keep-data
+		if ((! UNINSTALL)); then print_cmd grok plugin install "$target" --trust; fi
+		if [[ $name == agent-practice-docs ]]; then
+			if ((UNINSTALL)); then
+				print_cmd grok mcp remove --scope user "$name"
+			else print_cmd grok mcp add --scope user "$name" -- "<staged MCP command and arguments>"; fi
+		fi
 		;;
-	both)
-		require_host claude
-		require_host codex
+	agy)
+		if ((UNINSTALL)); then
+			print_cmd agy plugin uninstall "$name"
+		else
+			print_cmd agy plugin validate "$target" --strict
+			print_cmd agy plugin install "$target"
+		fi
 		;;
 	esac
+}
+
+core_host() {
+	local host=$1 target="$DIST_DIR/$1-$MODE" mode
+	local others=()
+	for mode in local repo client bridge; do
+		if [[ $mode != "$MODE" ]]; then others+=("agent-practice-docs-$mode"); fi
+	done
+	if ((! UNINSTALL)); then
+		if ((DRY_RUN)); then
+			build_plugin "$host"
+		else
+			target=$(build_plugin "$host")
+		fi
+	fi
+	if [[ $host == grok ]]; then target+="/plugins/agent-practice-docs"; fi
+	register_plugin "$host" agent-practice-docs "$target" "agent-practice-docs-$MODE" "${others[@]}"
+	if ((! UNINSTALL)); then
+		case "$host" in
+		claude) verify_claude_plugin ;;
+		codex)
+			verify_codex_plugin
+			trust_codex_hooks
+			;;
+		esac
+	fi
 }
 
 reject_repo_url_userinfo() {
@@ -641,54 +722,39 @@ validate_repo_ref() {
 	exit 1
 }
 
-reject_repo_url_userinfo
-REPO_PACKAGE="${DISTRIBUTION}[semantic] @ git+${AGENT_PRACTICE_DOCS_REPO_URL#git+}@$AGENT_PRACTICE_DOCS_REPO_REF"
-preflight_explicit_hosts
-validate_repo_ref
-
-if [ "$PUBLISH_WHEEL" -eq 1 ]; then
-	publish_wheel
-fi
-
-if [ "$SKIP_CLI" -eq 0 ]; then
-	install_cli
-fi
-
-if [ "$MODE" = "bridge" ]; then
-	install_bridge_shim
-fi
-
-case "$HOST" in
-auto)
-	found=0
-	if host_available claude; then
-		found=1
-		install_claude_plugin
+# shellcheck source=scripts/writing-docs-host.sh
+source "$ROOT/scripts/writing-docs-host.sh"
+if ((! WRITING_ONLY)); then
+	if ((UNINSTALL)); then
+		if ((! SKIP_CLI)); then
+			shim="${AGENT_PRACTICE_DOCS_BIN_DIR:-$HOME/.local/bin}/agent-practice-docs"
+			if [[ ! -L $shim && -f $shim ]] && grep -Fxq '# agent-practice-docs bridge shim (managed by Agent Practice Docs install.sh bridge mode).' "$shim"; then
+				run_cmd rm -- "$shim"
+			fi
+		fi
 	else
-		echo "Claude Code CLI not found on PATH; skipping Claude plugin reinstall."
+		reject_repo_url_userinfo
+		REPO_PACKAGE="${DISTRIBUTION}[semantic] @ git+${AGENT_PRACTICE_DOCS_REPO_URL#git+}@$AGENT_PRACTICE_DOCS_REPO_REF"
+		validate_repo_ref
+		if ((PUBLISH_WHEEL)); then publish_wheel; fi
+		if ((! SKIP_CLI)); then install_cli; fi
+		if [[ $MODE == bridge ]]; then install_bridge_shim; fi
 	fi
-	if host_available codex; then
-		found=1
-		install_codex_plugin
-	else
-		echo "Codex CLI not found on PATH; skipping Codex plugin reinstall."
-	fi
-	if [ "$found" -eq 0 ]; then
-		echo "No Claude/Codex host CLIs found on PATH; CLI install only."
-	fi
-	;;
-none)
-	;;
-codex)
-	install_codex_plugin
-	;;
-claude)
-	install_claude_plugin
-	;;
-both)
-	install_claude_plugin
-	install_codex_plugin
-	;;
-esac
+fi
 
+for host in ${selected_hosts[@]+"${selected_hosts[@]}"}; do
+	if ((! WRITING_ONLY)); then core_host "$host"; fi
+	if ((WRITING_ONLY || WITH_WRITING)); then writing_docs_host "$host"; fi
+done
+if ((! WRITING_ONLY && ! UNINSTALL && ${#selected_hosts[@]})); then prewarm_plugin_env; fi
+if ((! WRITING_ONLY && UNINSTALL && ! SKIP_CLI)) && [[ $MODE != bridge ]]; then
+	if ((DRY_RUN)); then
+		print_cmd uv tool uninstall agent-practice-docs
+	elif command -v uv >/dev/null; then
+		installed_tools=$(uv tool list)
+		if grep -q '^agent-practice-docs ' <<<"$installed_tools"; then
+			run_cmd uv tool uninstall agent-practice-docs
+		fi
+	fi
+fi
 echo "Done."

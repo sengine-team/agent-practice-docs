@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import argparse
+import errno
+import hashlib
 import json
 import os
 import re
@@ -8,6 +10,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import tomllib
 from datetime import UTC, datetime
@@ -46,9 +49,18 @@ UVX_PYTHON = "3.13"
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Stage agent-practice-docs host plugin artifacts.")
-    parser.add_argument("--host", choices=("codex", "claude"), required=True)
+    parser.add_argument("--host", choices=("codex", "claude", "grok", "agy"), required=True)
     parser.add_argument("--mode", choices=("local", "repo", "client", "bridge"), required=True)
     parser.add_argument("--target", type=Path, default=None)
+    parser.add_argument(
+        "--snapshot-parent",
+        type=Path,
+        default=None,
+        help=(
+            "Publish an immutable, content-addressed build beneath this directory. "
+            "The target name remains the host-mode label."
+        ),
+    )
     parser.add_argument("--local-source", type=Path, default=ROOT)
     parser.add_argument("--repo-url", default=DEFAULT_REPO_URL)
     parser.add_argument("--repo-ref", default=None)
@@ -98,10 +110,30 @@ def main(argv: list[str] | None = None) -> int:
 
     target = args.target or ROOT / "dist" / f"{args.host}-{args.mode}"
     repo_ref = args.repo_ref or _release_pin()
-    build_plugin(
+    if args.snapshot_parent is None:
+        build_plugin(
+            host=args.host,
+            mode=args.mode,
+            target=target,
+            local_source=args.local_source,
+            repo_url=args.repo_url,
+            repo_ref=repo_ref,
+            distribution=args.distribution,
+            wheel_dir=args.wheel_dir,
+            tool_bin_dir=args.tool_bin_dir,
+            local_bin_dir=args.local_bin_dir,
+            bridge_command=args.bridge_command,
+            client_device=args.client_device,
+            cachebuster=args.cachebuster,
+        )
+        print(target)
+        return 0
+
+    snapshot_target = _build_snapshot(
+        snapshot_parent=args.snapshot_parent,
+        target_name=target.name,
         host=args.host,
         mode=args.mode,
-        target=target,
         local_source=args.local_source,
         repo_url=args.repo_url,
         repo_ref=repo_ref,
@@ -113,8 +145,68 @@ def main(argv: list[str] | None = None) -> int:
         client_device=args.client_device,
         cachebuster=args.cachebuster,
     )
-    print(target)
+    print(snapshot_target)
     return 0
+
+
+def _build_snapshot(
+    *,
+    snapshot_parent: Path,
+    target_name: str,
+    host: str,
+    mode: str,
+    local_source: Path,
+    repo_url: str,
+    repo_ref: str,
+    distribution: str | None,
+    wheel_dir: str,
+    tool_bin_dir: str | None,
+    local_bin_dir: str | None,
+    bridge_command: str | None,
+    client_device: str,
+    cachebuster: str | None,
+) -> Path:
+    snapshot_parent.mkdir(parents=True, exist_ok=True)
+    temporary_parent = Path(tempfile.mkdtemp(prefix=f".{target_name}.", dir=snapshot_parent))
+    temporary_target = temporary_parent / "artifact"
+    try:
+        build_plugin(
+            host=host,
+            mode=mode,
+            target=temporary_target,
+            local_source=local_source,
+            repo_url=repo_url,
+            repo_ref=repo_ref,
+            distribution=distribution,
+            wheel_dir=wheel_dir,
+            tool_bin_dir=tool_bin_dir,
+            local_bin_dir=local_bin_dir,
+            bridge_command=bridge_command,
+            client_device=client_device,
+            cachebuster="snapshot",
+        )
+        version_digest = _tree_digest(temporary_target)
+        _rewrite_snapshot_version(
+            target=temporary_target,
+            host=host,
+            mode=mode,
+            repo_ref=repo_ref,
+            content_digest=version_digest,
+        )
+        digest = _tree_digest(temporary_target)
+        published_target = snapshot_parent / f"{target_name}-{digest}"
+        try:
+            temporary_target.replace(published_target)
+        except OSError as exc:
+            if exc.errno not in {errno.EEXIST, errno.ENOTEMPTY} or not published_target.is_dir():
+                raise
+            shutil.rmtree(temporary_target)
+        temporary_parent.rmdir()
+        return published_target
+    except BaseException:
+        if temporary_parent.exists():
+            shutil.rmtree(temporary_parent)
+        raise
 
 
 def build_plugin(
@@ -150,13 +242,16 @@ def build_plugin(
     )
 
     _prepare_target(target)
-    plugin_root = target / "plugins" / PLUGIN_NAME
+    plugin_root = target if host == "agy" else target / "plugins" / PLUGIN_NAME
     plugin_root.mkdir(parents=True)
     for name in ("LICENSE", "NOTICE"):
         shutil.copy2(ROOT / name, plugin_root / name)
     _copy_skills(plugin_root)
     _copy_process_docs(plugin_root)
-    _copy_hooks(plugin_root, host=host)
+    if host == "agy":
+        _copy_agy_hooks(plugin_root)
+    else:
+        _copy_hooks(plugin_root, host=host)
 
     if host == "codex":
         _stage_codex(
@@ -176,6 +271,20 @@ def build_plugin(
             version=version,
             mcp_config=mcp_config,
         )
+        _write_build_marker(target)
+        return
+    if host == "grok":
+        _stage_claude(
+            mode=mode,
+            target=target,
+            plugin_root=plugin_root,
+            version=version,
+            mcp_config=mcp_config,
+        )
+        _write_build_marker(target)
+        return
+    if host == "agy":
+        _stage_agy(plugin_root=plugin_root, version=version, mcp_config=mcp_config)
         _write_build_marker(target)
         return
     raise ValueError(f"unsupported host: {host}")
@@ -255,6 +364,50 @@ def _stage_claude(
             ],
         },
     )
+
+
+def _stage_agy(*, plugin_root: Path, version: str, mcp_config: JsonObject) -> None:
+    manifest = _read_json(ROOT / ".claude-plugin" / "plugin.json")
+    manifest["version"] = version
+    manifest.pop("mcpServers", None)
+    _write_json(plugin_root / ".antigravity-plugin" / "plugin.json", manifest)
+    _write_json(plugin_root / "mcp_config.json", _agy_mcp_config(mcp_config))
+
+
+def _rewrite_snapshot_version(
+    *, target: Path, host: str, mode: str, repo_ref: str, content_digest: str
+) -> None:
+    if mode == "repo":
+        return
+    plugin_root = target if host == "agy" else target / "plugins" / PLUGIN_NAME
+    manifest_dir = ".antigravity-plugin" if host == "agy" else ".codex-plugin"
+    if host in {"claude", "grok"}:
+        manifest_dir = ".claude-plugin"
+    manifest_path = plugin_root / manifest_dir / "plugin.json"
+    manifest = _read_json(manifest_path)
+    manifest["version"] = _plugin_version(
+        mode=mode, repo_ref=repo_ref, cachebuster=content_digest[:16]
+    )
+    _write_json(manifest_path, manifest)
+
+
+def _agy_mcp_config(mcp_config: JsonObject) -> JsonObject:
+    """Adapt the shared MCP configuration to Antigravity's stricter schema."""
+    mcp_servers = mcp_config["mcpServers"]
+    if not isinstance(mcp_servers, dict):
+        raise ValueError("MCP configuration has no mcpServers object")
+    server = mcp_servers.get(PLUGIN_NAME)
+    if not isinstance(server, dict):
+        raise ValueError(f"MCP configuration has no {PLUGIN_NAME} server")
+    # Antigravity prefixes every exported tool with its plugin and server names. A short
+    # server name keeps the resulting tools under its 64-character limit. It also ignores
+    # the two host timeout fields, which would make --strict validation fail.
+    agy_server = {
+        key: value
+        for key, value in server.items()
+        if key not in {"startup_timeout_sec", "tool_timeout_sec"}
+    }
+    return {"mcpServers": {"apd": agy_server}}
 
 
 def _mcp_config(
@@ -496,6 +649,24 @@ def _copy_hooks(plugin_root: Path, *, host: str) -> None:
     shutil.copy2(ROOT / "scripts" / "completion_gate.py", hooks_dir / "completion_gate.py")
 
 
+def _copy_agy_hooks(plugin_root: Path) -> None:
+    hooks_dir = plugin_root / "hooks"
+    hooks_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(ROOT / "scripts" / "completion_gate.py", hooks_dir / "completion_gate.py")
+    command = "AGENT_PRACTICE_DOCS_HOOK_HOST=agy python3 -I ./hooks/completion_gate.py"
+    _write_json(
+        plugin_root / "hooks.json",
+        {
+            PLUGIN_NAME: {
+                "SessionStart": [
+                    {"type": "command", "command": f"{command} --snapshot", "timeout": 10}
+                ],
+                "Stop": [{"type": "command", "command": f"{command} --gate", "timeout": 10}],
+            }
+        },
+    )
+
+
 def _hook_config(host: str) -> JsonObject:
     if host == "codex":
         # Resolved when the hook runs, not when it is built. One checkout is mounted
@@ -515,7 +686,7 @@ def _hook_config(host: str) -> JsonObject:
             "type": "command",
             "command": f"python3 {hook_script} --gate",
         }
-    elif host == "claude":
+    elif host in {"claude", "grok"}:
         snapshot_hook = {
             "type": "command",
             "command": "python3",
@@ -554,6 +725,26 @@ def _write_build_marker(target: Path) -> None:
     (target / BUILD_MARKER).write_text(
         "agent-practice-docs plugin build artifact\n", encoding="utf-8"
     )
+
+
+def _tree_digest(root: Path) -> str:
+    digest = hashlib.sha256()
+    for path in sorted(root.rglob("*"), key=lambda item: item.relative_to(root).as_posix()):
+        relative = path.relative_to(root).as_posix().encode("utf-8")
+        if path.is_dir():
+            digest.update(b"directory\\0")
+            digest.update(relative)
+            digest.update(b"\\0")
+            continue
+        if not path.is_file():
+            raise ValueError(f"snapshot contains an unsupported path: {path}")
+        digest.update(b"file\\0")
+        digest.update(relative)
+        digest.update(b"\\0")
+        with path.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+    return digest.hexdigest()
 
 
 def _is_dangerous_target(path: Path) -> bool:

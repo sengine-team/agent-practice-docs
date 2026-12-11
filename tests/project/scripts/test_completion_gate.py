@@ -16,6 +16,7 @@ from scripts.completion_gate import (
     agent_practice_docs_commands,
     agent_practice_docs_runner_from_commands,
     changed_md,
+    hook_repository,
     run_agent_practice_docs_command,
     run_gate,
     run_snapshot,
@@ -61,6 +62,17 @@ def test_changed_md_empty_for_code_only(tmp_path: Path) -> None:
     _git(repo, "add", "-A")
     _git(repo, "commit", "-qm", "code")
     assert changed_md(repo, start) == []
+
+
+def test_antigravity_hook_requires_event_cwd(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_HOOK_HOST", "agy")
+    repo = tmp_path / "project"
+    repo.mkdir()
+
+    assert hook_repository({}) is None
+    assert hook_repository({"cwd": str(repo)}) == repo
 
 
 def _check_json(new_types: list[str]) -> str:
@@ -372,6 +384,27 @@ def test_agent_practice_docs_command_uses_local_entry_point_shape(tmp_path: Path
             {
                 "mcpServers": {
                     "agent-practice-docs": {
+                        "command": "/workspaces/agent-practice-docs/.venv/bin/agent-practice-docs",
+                        "args": ["mcp"],
+                    }
+                }
+            }
+        )
+    )
+
+    assert agent_practice_docs_command_from_plugin(plugin_root) == AgentPracticeDocsInvocation(
+        ["/workspaces/agent-practice-docs/.venv/bin/agent-practice-docs"], {}
+    )
+
+
+def test_agent_practice_docs_command_uses_antigravity_mcp_config(tmp_path: Path) -> None:
+    plugin_root = tmp_path / "plugin"
+    plugin_root.mkdir()
+    plugin_root.joinpath("mcp_config.json").write_text(
+        json.dumps(
+            {
+                "mcpServers": {
+                    "apd": {
                         "command": "/workspaces/agent-practice-docs/.venv/bin/agent-practice-docs",
                         "args": ["mcp"],
                     }

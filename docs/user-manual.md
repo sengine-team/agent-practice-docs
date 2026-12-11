@@ -42,8 +42,8 @@ You need these on every platform:
 - **Bash and just.** `install.sh` re-runs itself under Bash when you start it with `sh`.
   The repository's commands live in its justfile. Without
   [just](https://just.systems), run `./install.sh local` in place of `just install-local`.
-- **Claude Code or Codex**, only if you want the agent plugin. The installer looks for the
-  `claude` and `codex` commands on `PATH`.
+- **A host CLI**, if you want the plugin. The installer looks for `claude`, `codex`,
+  `grok` and `agy` on `PATH`.
 
 The installer runs on Linux, macOS and WSL. Semantic search runs on Linux only; WSL2 runs a
 Linux kernel and should work, but has not been tested. On macOS, search stays lexical
@@ -68,11 +68,10 @@ just install-local
    from the checkout. This puts `agent-practice-docs` in uv's tool directory, normally
    `~/.local/bin`, with the `[semantic]` extra (Torch and sentence-transformers). The install
    is editable, so keep the checkout where it is.
-2. **Installs the agent plugin for each host on `PATH`.** For Claude Code and Codex it builds a
-   local marketplace in `dist/claude-local` or `dist/codex-local`, removes any older
-   `agent-practice-docs` registration, adds the marketplace and installs
-   `agent-practice-docs@agent-practice-docs-local`. It then reads `claude plugin list` or
-   `codex plugin list` back and stops with an error if the plugin is not installed and enabled.
+2. **Installs the agent plugin for each host on `PATH`.** It stages the host files under
+   `${XDG_DATA_HOME:-~/.local/share}/agent-practices/agent-practice-docs/`.
+   On Claude Code and Codex, it registers the local marketplace and checks that
+   `agent-practice-docs@agent-practice-docs-local` is installed and enabled.
    For Codex it then runs `agent-ops trust-codex-hooks --plugin <plugin>@<marketplace>` so new
    sessions do not stop at "Hooks need review", and only warns if `agent-ops` is missing or too old.
    A host whose command is missing is skipped with a message.
@@ -109,18 +108,19 @@ For a custom daemon, set `AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR` and
 `AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID` to the directory and token used by its owner.
 The client plugin defaults to `shared-cpu` or `shared-gpu` according to `--client-device`.
 
-`--host` picks which agent plugins to install: `auto` (the default) installs one for each host
-on `PATH`, and `none`, `codex`, `claude` and `both` choose explicitly. `--skip-cli` installs
-only the plugin.
+By default, the installer registers the plugin with each host it finds on `PATH`.
+Use `--host all` to require Claude, Codex, Grok and Antigravity. To select a subset,
+pass a comma-separated list or repeat `--host`. The older `both` value selects Claude and Codex.
 
 ```bash
-./install.sh local --host none        # CLI only, from this checkout
-./install.sh local --skip-cli --host codex   # Codex plugin only
+./install.sh local --cli-only                        # Same as --host none
+./install.sh local --skip-cli --host grok,agy        # Install host plugins only
+just install local --host codex --with-writing-docs  # Include the writing plugin
+./install.sh local --host all --dry-run              # Preview the commands
 ```
 
-The justfile has a recipe for each common case, such as `just install-cli-local`,
-`just install-claude-plugin-local` and `just install-codex-plugin-repo`. Run `just --list` for
-the list.
+`just install` accepts the same options as `./install.sh`. Run `just --list` for
+shortcuts such as `just install-cli-local` and `just install-codex-plugin-repo`.
 
 ### Install a pinned release
 
@@ -204,9 +204,8 @@ indexing on, run `just mcp-dogfood`.
 `just install-agent-practice-docs <host>` installs from the current checkout. Keep the checkout
 available while the agent uses it.
 
-- `codex` and `claude` run `./install.sh local --skip-cli --host <host>`.
-- `grok` and `agy` register the checkout's `.venv/bin/agent-practice-docs mcp` as an MCP server
-  named `agent-practice-docs`.
+- `codex`, `claude`, `grok` and `agy` run `./install.sh local --skip-cli --host <host>`.
+  Each plugin includes the documentation skills and MCP tools.
 - `acp` prints the server entry to add to an Agent Client Protocol session's `mcpServers` list.
 
 ### Install writing-docs
@@ -230,8 +229,7 @@ directly.
 
 Codex also needs the `readability-editor` profile in its agents directory. The installer links
 the shipped profile there, accepts an identical copy and stops if yours differs.
-The Grok installer uses `python3` to read the plugin list. Running it again updates the registration
-from this checkout. If another source already provides writing-docs, the installer stops.
+Grok replaces existing registrations named `writing-docs` when you reinstall.
 Start a fresh agent session after installing.
 
 Use `write-readably` to draft a document, get a substantive review, revise and hand the draft to
@@ -1035,41 +1033,13 @@ Remove the parts in this order: the daemon, the agent plugins, then the CLI.
    agent-practice-docs embed-daemon stop
    ```
 
-2. **Remove the agent plugins.** From the checkout, `just uninstall` removes the local and repo
-   plugins and their marketplaces from both Claude Code and Codex. It ignores a host that has
-   none. For a client or bridge install, remove those registrations too:
+2. **Remove the registrations and CLI.** Run `./install.sh --uninstall --host auto`.
+   Add `--with-writing-docs` if you installed the companion plugin. To keep the
+   CLI and remove only selected host plugins, use a command such as
+   `./install.sh --uninstall --skip-cli --host claude,codex`. For a standalone
+   writing-docs installation, run `./install.sh writing-docs --uninstall --host auto`.
 
-   ```bash
-   claude plugin uninstall --scope user agent-practice-docs@agent-practice-docs-client
-   claude plugin marketplace remove agent-practice-docs-client
-   codex plugin remove agent-practice-docs@agent-practice-docs-client
-   codex plugin marketplace remove agent-practice-docs-client
-   ```
-
-   Replace `client` with `bridge` for a bridge install. If you added the server with
-   `claude mcp add` or `codex mcp add`, remove it with `claude mcp remove agent-practice-docs`
-   or `codex mcp remove agent-practice-docs`.
-
-3. **Remove the CLI:**
-
-   ```bash
-   uv tool uninstall agent-practice-docs
-   ```
-
-   Bridge mode installs no CLI. Delete its shim, `~/.local/bin/agent-practice-docs`, instead.
-
-4. **Remove writing-docs**, if you installed it. In Claude Code, run
-   `claude plugin uninstall --scope user writing-docs@agent-practice-docs-writing` and
-   `claude plugin marketplace remove agent-practice-docs-writing`. In Codex, run
-   `codex plugin remove writing-docs@agent-practice-docs-writing` and
-   `codex plugin marketplace remove agent-practice-docs-writing`, then delete the
-   `readability-editor.toml` link from `${CODEX_HOME:-~/.codex}/agents/`. In Grok, run
-   `grok plugin uninstall writing-docs`. In Antigravity, run
-   `agy plugin uninstall writing-docs`. For the MCP server that
-   `just install-agent-practice-docs` registered, run
-   `grok mcp remove agent-practice-docs` or `agy mcp remove agent-practice-docs`.
-
-5. **Remove the data you no longer want.** Each indexed repository has its index in
+3. **Remove the data you no longer want.** Each indexed repository has its index in
    `.agent-practice-docs/`. The machine settings file is
    `${XDG_CONFIG_HOME:-~/.config}/agent-practice-docs/config.toml`. Private memory lives in
    `agent-practice-docs/` under `${XDG_CONFIG_HOME:-~/.config}` and

@@ -84,6 +84,10 @@ def fake_host_cli_with_plugin_list(path: Path, log_path: Path, plugin_list: str)
             [
                 "#!/usr/bin/env sh",
                 f"printf '%s\\n' \"$*\" >> {str(log_path)!r}",
+                'if [ "$1 $2 $3 $4" = "plugin marketplace list --json" ]; then',
+                "  printf '%s' '[]'",
+                "  exit 0",
+                "fi",
                 'if [ "$1 $2" = "plugin list" ]; then',
                 f"  cat {str(list_file)!r}",
                 "fi",

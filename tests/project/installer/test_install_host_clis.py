@@ -30,6 +30,10 @@ def _fake_host_cli(path: Path, log_path: Path, fail_command: str) -> None:
             [
                 "#!/usr/bin/env sh",
                 f"printf '%s\\n' \"$*\" >> {str(log_path)!r}",
+                'if [ "$1 $2 $3 $4" = "plugin marketplace list --json" ]; then',
+                "  printf '%s' '[]'",
+                "  exit 0",
+                "fi",
                 f'if [ "$1 $2 $3" = "{fail_command}" ]; then',
                 "  exit 17",
                 "fi",
@@ -86,9 +90,9 @@ def test_install_script_auto_skips_missing_host_clis(tmp_path: Path) -> None:
         text=True,
     )
 
-    assert "Claude Code CLI not found on PATH; skipping Claude plugin reinstall." in result.stdout
-    assert "Codex CLI not found on PATH; skipping Codex plugin reinstall." in result.stdout
-    assert "No Claude/Codex host CLIs found on PATH; CLI install only." in result.stdout
+    for host in ("claude", "codex", "grok", "agy"):
+        assert f"{host} CLI not found on PATH; skipping." in result.stdout
+    assert "No host CLIs found on PATH; CLI install only." in result.stdout
 
 
 def test_install_script_explicit_missing_host_fails_before_build(tmp_path: Path) -> None:
@@ -259,16 +263,8 @@ def test_install_script_bridge_really_invokes_host_clis_and_builds_wrapper_manif
     assert result.returncode == 0, result.stderr
     codex = codex_log.read_text(encoding="utf-8")
     claude = claude_log.read_text(encoding="utf-8")
-    for variant in ("local", "repo", "client", "bridge"):
-        assert f"plugin remove agent-practice-docs@agent-practice-docs-{variant}" in codex
-        assert f"plugin marketplace remove agent-practice-docs-{variant}" in codex
-        assert (
-            f"plugin uninstall --scope user agent-practice-docs@agent-practice-docs-{variant}"
-            in claude
-        )
-        assert f"plugin marketplace remove agent-practice-docs-{variant}" in claude
     assert "plugin add agent-practice-docs@agent-practice-docs-bridge" in codex
-    assert "plugin install --scope user agent-practice-docs@agent-practice-docs-bridge" in claude
+    assert "plugin update agent-practice-docs@agent-practice-docs-bridge --scope user" in claude
 
     # The real build produced bridge manifests that launch the host wrapper.
     for host, manifest_dir in (("codex", ".codex-plugin"), ("claude", ".claude-plugin")):
