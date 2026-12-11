@@ -68,6 +68,7 @@ and exits nonzero on a blocking finding.
 
 ## Where to go next
 
+- [Feature walkthroughs](docs/features/README.md) for hands-on CLI, MCP and lifecycle checks.
 - [Start a documentation set](docs/user-manual.md#start-a-documentation-set) to initialize an existing Git repository and write its first runbook.
 - [User manual](docs/user-manual.md) for search, check baselines, configuration, and MCP setup.
 - [Uninstall](docs/user-manual.md#uninstall) and [troubleshooting](docs/user-manual.md#troubleshooting) when something goes wrong.
