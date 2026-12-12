@@ -44,6 +44,7 @@ T = TypeVar("T")
 # This bounds only an interactive MCP search.  CLI and library callers retain
 # their existing unbounded semantic-indexing behavior.
 MCP_SEARCH_DEADLINE_SEC = 10.0
+MCP_SEARCH_LEXICAL_RESERVE_SEC = 1.0
 
 SEMANTIC_DEADLINE_REASON = "semantic search deadline exceeded; served fresh lexical results"
 

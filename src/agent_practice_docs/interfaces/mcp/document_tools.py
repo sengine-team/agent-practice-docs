@@ -79,10 +79,14 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         cancelled = threading.Event()
         deadline = time.monotonic() + helpers.MCP_SEARCH_DEADLINE_SEC
         budget = SearchBudget(deadline, cancelled)
-        # Keep at most one second, and at least half the deadline, for the lexical
-        # fallback. A 0.2 reserve left a slow runner to hit the outer timeout during
-        # that fallback and report "still in progress" with no lexical rows.
-        lexical_reserve = min(1.0, helpers.MCP_SEARCH_DEADLINE_SEC * 0.5)
+        # Reserve MCP_SEARCH_LEXICAL_RESERVE_SEC (or half the deadline when the
+        # deadline is not larger) for the lexical fallback so a slow runner can
+        # still return fresh lexical rows before the outer timeout fires.
+        lexical_reserve = (
+            helpers.MCP_SEARCH_LEXICAL_RESERVE_SEC
+            if helpers.MCP_SEARCH_LEXICAL_RESERVE_SEC < helpers.MCP_SEARCH_DEADLINE_SEC
+            else helpers.MCP_SEARCH_DEADLINE_SEC * 0.5
+        )
         semantic_budget = SearchBudget(deadline - lexical_reserve, cancelled)
         repo_key = str(resolve_repo(repo, default=lazy_tools.repo))
         admission = search_admissions.setdefault(repo_key, asyncio.Lock())

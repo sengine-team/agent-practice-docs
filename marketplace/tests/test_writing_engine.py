@@ -48,7 +48,7 @@ def fake_agent_practice_docs(tmp_path: Path, standard: str, *, body: str = "") -
         py_script.write_text(source, encoding="utf-8")
         wrapper = tmp_path / "fake-agent-practice-docs.cmd"
         wrapper.write_text(
-            f'@echo off\r\n"{sys.executable}" "{py_script}" %* & exit /b\r\n',
+            f'@echo off\r\n(goto) 2>nul & "{sys.executable}" "{py_script}" %*\r\n',
             encoding="utf-8",
             newline="",
         )

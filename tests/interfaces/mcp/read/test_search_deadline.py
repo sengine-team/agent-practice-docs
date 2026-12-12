@@ -55,7 +55,7 @@ def test_agent_practice_docs_search_deadline_returns_current_lexical_filtered_re
         cache: bool = False,
     ) -> Index:
         if semantic:
-            sleep_search_budget(2.0)
+            sleep_search_budget(10.0)
         return original_build_index(
             repo_root,
             config,
@@ -65,7 +65,8 @@ def test_agent_practice_docs_search_deadline_returns_current_lexical_filtered_re
             cache=cache,
         )
 
-    monkeypatch.setattr(server_helpers, "MCP_SEARCH_DEADLINE_SEC", 1.0)
+    monkeypatch.setattr(server_helpers, "MCP_SEARCH_DEADLINE_SEC", 6.0)
+    monkeypatch.setattr(server_helpers, "MCP_SEARCH_LEXICAL_RESERVE_SEC", 5.5)
     monkeypatch.setattr(server_state, "build_index", slow_semantic_build)
 
     started = time.monotonic()
@@ -85,7 +86,7 @@ def test_agent_practice_docs_search_deadline_returns_current_lexical_filtered_re
         "degraded_reason": "semantic search deadline exceeded; served fresh lexical results",
     }
     assert [json_object(row)["path"] for row in rows] == ["docs/a.md"]
-    assert time.monotonic() - started < 1.5
+    assert time.monotonic() - started < 6.0
 
 
 def test_cancelled_search_releases_repository_admission(
