@@ -3,6 +3,7 @@ from __future__ import annotations
 import enum
 import json as _json
 import os
+from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
@@ -43,11 +44,23 @@ from agent_practice_docs.retrieval.search import (
     search_docs_with_report,
 )
 from agent_practice_docs.workflows.documents.checks import blocking_capable_types, list_issues
-from agent_practice_docs.workflows.documents.scaffold_doc import KIND_DIRS as _KIND_DIRS
+from agent_practice_docs.workflows.documents.scaffold_doc import (
+    KIND_DIRS as _KIND_DIRS,
+)
+from agent_practice_docs.workflows.documents.scaffold_doc import (
+    InvalidSlugError,
+    InvalidStatusError,
+    TemplateNotFoundError,
+    UnknownKindError,
+)
+from agent_practice_docs.workflows.documents.scaffold_doc import (
+    render as render_scaffold_doc,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from agent_practice_docs.core.issues import Issue
     from agent_practice_docs.core.type_defs import JsonObject
 
 
@@ -214,25 +227,12 @@ def new_doc(
     link: Path | None = typer.Option(None, "--link"),
     status: str | None = typer.Option(None, "--status"),
 ) -> None:
-    """Scaffold a new governed doc from a P1 template.
-
-    Writes docs/<folder>/<today>-<slug>.md with tokens substituted, then prints
-    the relative path and the git add + reindex + check follow-up line.
-    Use --dry-run to preview the rendered content without writing.
-    """
-    from datetime import date
-
-    from agent_practice_docs.workflows.documents.scaffold_doc import (
-        InvalidSlugError,
-        InvalidStatusError,
-        TemplateNotFoundError,
-        UnknownKindError,
-        render,
-    )
-
+    """Scaffold a new governed doc from a P1 template."""
     repo_root = resolve_repo(repo)
     try:
-        rel_path, text = render(kind, slug, date.today().isoformat(), status, repo=repo_root)
+        rel_path, text = render_scaffold_doc(
+            kind, slug, date.today().isoformat(), status, repo=repo_root
+        )
     except UnknownKindError:
         fail(
             f"unknown kind {kind!r}; valid kinds for 'agent-practice-docs new': {{{_NEW_DOC_KINDS}}}"
@@ -243,7 +243,6 @@ def new_doc(
     out_path = repo_root / rel_path
     if not dry_run and out_path.exists():
         fail(f"target already exists: {out_path}; refusing to overwrite")
-
     if dry_run:
         typer.echo(text)
         return
@@ -312,6 +311,102 @@ def _issue_lines(issues: Sequence[JsonObject], *, advisory: bool) -> str:
     )
 
 
+def _check_preflight(repo_root: Path, *, json_output: bool, output: Path | None) -> None:
+    markdown_state = markdown_state_report(repo_root)
+    if markdown_state.indexing_ok:
+        return
+    envelope = indexing_blocked_envelope(markdown_state)
+    if json_output:
+        report_text = _json.dumps(jsonable(envelope), indent=2)
+        if output is not None:
+            output.write_text(report_text, encoding="utf-8")
+        typer.echo(report_text)
+    else:
+        emit_markdown_preflight_error(markdown_state)
+    raise typer.Exit(code=1)
+
+
+def _apply_check_baseline(
+    issues: list[Issue],
+    issue_data: list[JsonObject],
+    report_summary: JsonObject,
+    baseline: Path | None,
+    *,
+    advisory: bool,
+) -> BaselineDiff | None:
+    baseline_diff: BaselineDiff | None = None
+    baseline_data: dict[str, BaselineIssue] = {}
+    if baseline is not None:
+        try:
+            baseline_data = load_baseline(baseline)
+        except (OSError, ValueError) as exc:
+            fail(str(exc), code=2)
+        baseline_diff = classify_baseline(issues, baseline_data)
+        report_summary["baseline"] = {
+            "known": len(baseline_diff.known),
+            "new": len(baseline_diff.new),
+            "resolved": len(baseline_diff.resolved),
+        }
+    for issue in issue_data:
+        issue.update(baseline_flags(issue, baseline_data, advisory=advisory))
+    return baseline_diff
+
+
+def _render_check_report(
+    issue_data: Sequence[JsonObject],
+    display_issues: Sequence[JsonObject],
+    report_summary: JsonObject,
+    baseline_diff: BaselineDiff | None,
+    *,
+    json_output: bool,
+    summary: bool,
+    advisory: bool,
+) -> tuple[str, str]:
+    if json_output:
+        report: dict[str, object] = {"issues": display_issues, "summary": report_summary}
+        if baseline_diff is not None:
+            resolved: list[JsonObject] = [
+                {
+                    "id": i.id,
+                    "type": i.type,
+                    "path": i.path,
+                    "detail": i.detail,
+                    "severity": i.severity,
+                }
+                for i in baseline_diff.resolved
+            ]
+            report["baseline_issues"] = {
+                "known": [issue_to_json(i) for i in baseline_diff.known],
+                "new": [issue_to_json(i) for i in baseline_diff.new],
+                "resolved": resolved,
+            }
+        text = _json.dumps(report, indent=2)
+        return text, text
+    if summary:
+        report_text = _summary_text(report_summary)
+        full_lines = _issue_lines(issue_data, advisory=advisory)
+        return report_text, f"{full_lines}\n{report_text}" if full_lines else report_text
+    text = _issue_lines(display_issues, advisory=advisory)
+    return text, text
+
+
+def _validate_check_flags(
+    baseline: Path | None,
+    update_baseline: Path | None,
+    *,
+    blocking_only: bool,
+    types: list[str] | None,
+    advisory: bool,
+) -> list[str] | None:
+    if baseline is not None and update_baseline is not None:
+        raise typer.BadParameter("cannot use --baseline and --update-baseline together")
+    if blocking_only and types:
+        raise typer.BadParameter("cannot use --blocking-only with explicit --types")
+    if blocking_only and advisory:
+        raise typer.BadParameter("cannot use --blocking-only with --advisory")
+    return sorted(blocking_capable_types()) if blocking_only else (types or None)
+
+
 def check(
     repo: Path = Path(),
     strict: bool = typer.Option(
@@ -335,30 +430,11 @@ def check(
 ) -> None:
     """Check repository docs. Exits 1 on unbaselined errors; warnings and advisories exit 0."""
     _ = strict
-    if baseline is not None and update_baseline is not None:
-        raise typer.BadParameter("cannot use --baseline and --update-baseline together")
-    if blocking_only and types:
-        raise typer.BadParameter("cannot use --blocking-only with explicit --types")
-    if blocking_only and advisory:
-        raise typer.BadParameter("cannot use --blocking-only with --advisory")
-
+    effective_types = _validate_check_flags(
+        baseline, update_baseline, blocking_only=blocking_only, types=types, advisory=advisory
+    )
     repo_root = resolve_repo(repo)
-    markdown_state = markdown_state_report(repo_root)
-    if not markdown_state.indexing_ok:
-        envelope = indexing_blocked_envelope(markdown_state)
-        if json_output:
-            report_text = _json.dumps(jsonable(envelope), indent=2)
-            if output is not None:
-                output.write_text(report_text, encoding="utf-8")
-            typer.echo(report_text)
-        else:
-            emit_markdown_preflight_error(markdown_state)
-        raise typer.Exit(code=1)
-
-    # Compute the effective type filter and whether the reference scan is needed.
-    # ``orphan`` is the sole consumer of the reference scan, so want_orphan=False
-    # lets build_index skip that scan entirely (reference_edges=False).
-    effective_types = sorted(blocking_capable_types()) if blocking_only else (types or None)
+    _check_preflight(repo_root, json_output=json_output, output=output)
 
     want_orphan = effective_types is None or "orphan" in effective_types
     issues = list_issues(
@@ -367,59 +443,25 @@ def check(
     )
     issue_data = [issue_to_json(i) for i in issues]
     report_summary = summarize_issues(issues)
-
     if update_baseline is not None:
         write_baseline(update_baseline, issues)
 
-    baseline_diff: BaselineDiff | None = None
-    baseline_data: dict[str, BaselineIssue] = {}
-    if baseline is not None:
-        try:
-            baseline_data = load_baseline(baseline)
-        except (OSError, ValueError) as exc:
-            fail(str(exc), code=2)
-        baseline_diff = classify_baseline(issues, baseline_data)
-        report_summary["baseline"] = {
-            "known": len(baseline_diff.known),
-            "new": len(baseline_diff.new),
-            "resolved": len(baseline_diff.resolved),
-        }
-    for issue in issue_data:
-        issue.update(baseline_flags(issue, baseline_data, advisory=advisory))
-
+    baseline_diff = _apply_check_baseline(
+        issues, issue_data, report_summary, baseline, advisory=advisory
+    )
     display_issues = issue_data[:limit] if limit is not None else issue_data
-
-    if json_output:
-        report: dict[str, object] = {"issues": display_issues, "summary": report_summary}
-        if baseline_diff is not None:
-            resolved: list[JsonObject] = [
-                {
-                    "id": i.id,
-                    "type": i.type,
-                    "path": i.path,
-                    "detail": i.detail,
-                    "severity": i.severity,
-                }
-                for i in baseline_diff.resolved
-            ]
-            report["baseline_issues"] = {
-                "known": [issue_to_json(i) for i in baseline_diff.known],
-                "new": [issue_to_json(i) for i in baseline_diff.new],
-                "resolved": resolved,
-            }
-        report_text = file_report_text = _json.dumps(report, indent=2)
-    elif summary:
-        report_text = file_report_text = _summary_text(report_summary)
-        full_issue_lines = _issue_lines(issue_data, advisory=advisory)
-        if full_issue_lines:
-            file_report_text = f"{full_issue_lines}\n{file_report_text}"
-    else:
-        report_text = file_report_text = _issue_lines(display_issues, advisory=advisory)
-
+    report_text, file_report_text = _render_check_report(
+        issue_data,
+        display_issues,
+        report_summary,
+        baseline_diff,
+        json_output=json_output,
+        summary=summary,
+        advisory=advisory,
+    )
     if output is not None:
         output.write_text(file_report_text, encoding="utf-8")
     if report_text or summary or json_output:
         typer.echo(report_text)
-
     if any(issue["blocking_in_this_run"] for issue in issue_data):
         raise typer.Exit(code=1)

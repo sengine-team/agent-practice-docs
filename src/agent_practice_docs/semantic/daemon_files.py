@@ -357,6 +357,40 @@ def _open_metadata_fd(path: Path) -> int:
         raise PermissionError(f"could not open embedding daemon metadata safely: {path}") from exc
 
 
+def _validate_metadata_fd(fd: int, metadata_path: Path) -> os.stat_result:
+    st_result = os.fstat(fd)
+    if not stat.S_ISREG(st_result.st_mode):
+        raise PermissionError(f"embedding daemon metadata is not a regular file: {metadata_path}")
+    if not _is_owned_by_current_user(st_result):
+        raise PermissionError(
+            f"embedding daemon metadata is not owned by this user: {metadata_path}"
+        )
+    return st_result
+
+
+def _parse_metadata_payload(raw_bytes: bytes, metadata_path: Path) -> DaemonMetadata:
+    raw = json.loads(raw_bytes.decode("utf-8"))
+    metadata = json_object(raw)
+    if metadata.get("protocol") != PROTOCOL_VERSION:
+        raise ValueError(f"embedding daemon metadata protocol mismatch: {metadata_path}")
+    nonce = metadata.get("nonce")
+    pid = metadata.get("pid")
+    raw_command = metadata.get("command")
+    command: list[str] | None = None
+    if isinstance(raw_command, list):
+        command_items = cast("list[object]", raw_command)
+        if all(isinstance(item, str) for item in command_items):
+            command = cast("list[str]", command_items)
+    return DaemonMetadata(
+        nonce=nonce if isinstance(nonce, str) and nonce else None,
+        pid=pid if isinstance(pid, int) and pid > 0 else None,
+        command=command if command else None,
+        socket_path=_nonempty_text(metadata.get("socket")),
+        source=_nonempty_text(metadata.get("source")),
+        release=_nonempty_text(metadata.get("version")),
+    )
+
+
 def write_metadata(
     path: Path,
     *,
@@ -372,15 +406,7 @@ def write_metadata(
         flags |= os.O_NOFOLLOW
     fd = os.open(metadata_path, flags, 0o600)
     try:
-        st_result = os.fstat(fd)
-        if not stat.S_ISREG(st_result.st_mode):
-            raise PermissionError(
-                f"embedding daemon metadata is not a regular file: {metadata_path}"
-            )
-        if not _is_owned_by_current_user(st_result):
-            raise PermissionError(
-                f"embedding daemon metadata is not owned by this user: {metadata_path}"
-            )
+        st_result = _validate_metadata_fd(fd, metadata_path)
         if stat.S_IMODE(st_result.st_mode) != 0o600:
             os.fchmod(fd, 0o600)
         payload = {
@@ -411,15 +437,7 @@ def read_metadata(path: Path) -> DaemonMetadata:
             source=None,
         )
     try:
-        st_result = os.fstat(fd)
-        if not stat.S_ISREG(st_result.st_mode):
-            raise PermissionError(
-                f"embedding daemon metadata is not a regular file: {metadata_path}"
-            )
-        if not _is_owned_by_current_user(st_result):
-            raise PermissionError(
-                f"embedding daemon metadata is not owned by this user: {metadata_path}"
-            )
+        st_result = _validate_metadata_fd(fd, metadata_path)
         if stat.S_IMODE(st_result.st_mode) & 0o077:
             raise PermissionError(f"embedding daemon metadata is not private: {metadata_path}")
         if st_result.st_size > MAX_METADATA_BYTES:
@@ -427,29 +445,7 @@ def read_metadata(path: Path) -> DaemonMetadata:
         raw_bytes = os.read(fd, MAX_METADATA_BYTES + 1)
         if len(raw_bytes) > MAX_METADATA_BYTES:
             raise ValueError(f"embedding daemon metadata is too large: {metadata_path}")
-        raw = json.loads(raw_bytes.decode("utf-8"))
-        metadata = json_object(raw)
-        if metadata.get("protocol") != PROTOCOL_VERSION:
-            raise ValueError(f"embedding daemon metadata protocol mismatch: {metadata_path}")
-        nonce = metadata.get("nonce")
-        pid = metadata.get("pid")
-        raw_command = metadata.get("command")
-        raw_socket = metadata.get("socket")
-        raw_source = metadata.get("source")
-        raw_version = metadata.get("version")
-        command: list[str] | None = None
-        if isinstance(raw_command, list):
-            command_items = cast("list[object]", raw_command)
-            if all(isinstance(item, str) for item in command_items):
-                command = cast("list[str]", command_items)
-        return DaemonMetadata(
-            nonce=nonce if isinstance(nonce, str) and nonce else None,
-            pid=pid if isinstance(pid, int) and pid > 0 else None,
-            command=command if command else None,
-            socket_path=_nonempty_text(raw_socket),
-            source=_nonempty_text(raw_source),
-            release=_nonempty_text(raw_version),
-        )
+        return _parse_metadata_payload(raw_bytes, metadata_path)
     finally:
         os.close(fd)
 

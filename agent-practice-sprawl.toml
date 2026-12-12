@@ -25,6 +25,9 @@ require_files = ["AGENTS.md"]
 pytest_timeout = true
 max_unpushed_commits = 30
 
+[guardrails]
+max_expiry_days = 90
+
 # The writing-docs plugin runs its scripts by path, without a package, so it works when
 # installed alone. They import each other as top-level modules; sprawl reads no import
 # graph for them, and tests/writing/fallback/test_writing_fallback_sync.py checks the generated

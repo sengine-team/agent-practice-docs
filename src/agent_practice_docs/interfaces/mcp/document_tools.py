@@ -35,17 +35,58 @@ from agent_practice_docs.interfaces.mcp.helpers import (
 from agent_practice_docs.interfaces.mcp.state import (
     DEFAULT_GRAPH_LIMIT,
     DEFAULT_NEIGHBORS_LIMIT,
+    BaselineUpdate,
+    CheckRequest,
+    SearchQuery,
 )
 from agent_practice_docs.workflows.documents import scaffold
 from agent_practice_docs.workflows.maintenance.index_health import build_index_health
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from mcp.server.fastmcp import FastMCP
 
     from agent_practice_docs.interfaces.mcp.state import (
         LazyTools,
         Tools,
     )
+
+
+def _context_init_directories(resolved_repo: Path, *, apply: bool) -> list[McpObject]:
+    directories: list[McpObject] = []
+    for name in scaffold.directories():
+        path = resolved_repo / name
+        existed = path.exists() or path.is_symlink()
+        if apply:
+            path.mkdir(parents=True, exist_ok=True)
+        directories.append({"path": name, "exists": existed, "created": apply and not existed})
+    return directories
+
+
+def _context_init_files(resolved_repo: Path, *, apply: bool) -> list[McpObject]:
+    files: list[McpObject] = []
+    for name, content in scaffold.files().items():
+        path = resolved_repo / name
+        existed = path.exists() or path.is_symlink()
+        if apply and not existed:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content, encoding="utf-8")
+        files.append({"path": name, "exists": existed, "created": apply and not existed})
+    for name, target in scaffold.links().items():
+        path = resolved_repo / name
+        existed = path.exists() or path.is_symlink()
+        if apply and not existed:
+            path.symlink_to(target)
+        files.append(
+            {
+                "path": name,
+                "exists": existed,
+                "created": apply and not existed,
+                "symlink_target": target,
+            }
+        )
+    return files
 
 
 def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
@@ -136,14 +177,16 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
                 try:
                     with use_search_budget(budget):
                         return tools.find_docs_lexical(
-                            query,
-                            limit,
-                            kinds=kind_values,
-                            levels=level_values,
-                            statuses=status_values,
-                            audiences=audiences,
-                            view=view,
-                            max_snippet_chars=max_snippet_chars,
+                            SearchQuery(
+                                query=query,
+                                limit=limit,
+                                kinds=kind_values,
+                                levels=level_values,
+                                statuses=status_values,
+                                audiences=audiences,
+                                view=view,
+                                max_snippet_chars=max_snippet_chars,
+                            )
                         )
                 except SearchDeadlineExceeded:
                     return {
@@ -315,40 +358,12 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
         if apply and not confirm:
             raise ValueError("context-init apply requires confirm=True")
-        directories: list[McpObject] = []
-        files: list[McpObject] = []
-        for name in scaffold.directories():
-            path = resolved_repo / name
-            existed = path.exists() or path.is_symlink()
-            if apply:
-                path.mkdir(parents=True, exist_ok=True)
-            directories.append({"path": name, "exists": existed, "created": apply and not existed})
-        for name, content in scaffold.files().items():
-            path = resolved_repo / name
-            existed = path.exists() or path.is_symlink()
-            if apply and not existed:
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(content, encoding="utf-8")
-            files.append({"path": name, "exists": existed, "created": apply and not existed})
-        for name, target in scaffold.links().items():
-            path = resolved_repo / name
-            existed = path.exists() or path.is_symlink()
-            if apply and not existed:
-                path.symlink_to(target)
-            files.append(
-                {
-                    "path": name,
-                    "exists": existed,
-                    "created": apply and not existed,
-                    "symlink_target": target,
-                }
-            )
         return {
             "ok": True,
             "applied": apply,
             "repo": str(resolved_repo),
-            "directories": directories,
-            "files": files,
+            "directories": _context_init_directories(resolved_repo, apply=apply),
+            "files": _context_init_files(resolved_repo, apply=apply),
         }
 
     @mcp.tool()
@@ -395,14 +410,14 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
             return blocked
         try:
             return lazy_tools.get(resolved_repo).check(
-                strict=strict,
-                advisory=advisory,
-                summary=summary,
-                types=types,
-                limit=limit,
-                baseline=baseline,
-                apply=apply,
-                confirm=confirm,
+                CheckRequest(
+                    types=types,
+                    limit=limit,
+                    strict=strict,
+                    advisory=advisory,
+                    summary=summary,
+                    baseline=BaselineUpdate(path=baseline, apply=apply, confirm=confirm),
+                )
             )
         except MarkdownStateMcpError as exc:
             return exc.payload

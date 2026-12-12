@@ -22,6 +22,7 @@ from agent_practice_docs.index.lifecycle import (
 from agent_practice_docs.workflows.documents import scaffold
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
 
     from agent_practice_docs.index.indexer import Index
@@ -252,229 +253,261 @@ def _append_agent_structure_issues(index: Index, out: list[Issue]) -> None:
         )
 
 
-def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
+def _append_dangling_issues(index: Index, out: list[Issue]) -> None:
+    out.extend(
+        Issue(
+            "dangling",
+            e.src,
+            f"-> {e.raw_target}",
+            e.source_line,
+            "error",
+            target=e.dst,
+            raw_target=e.raw_target,
+            rule="links.dangling",
+        )
+        for e in index.graph.dangling()
+    )
+
+
+def _append_stale_issues(index: Index, out: list[Issue]) -> None:
+    for path, node in index.graph.nodes.items():
+        if node.stale_since:
+            out.append(Issue("stale", path, f"stale_since={node.stale_since}", None, "warning"))
+
+
+def _append_orphan_issues(index: Index, out: list[Issue]) -> None:
+    orphan_exclude = normalize_patterns(index.config.checks.orphan_exclude, "orphan_exclude")
+    for path in index.graph.orphans(exempt=set()):
+        if matches_any(path, orphan_exclude):
+            continue
+        out.append(Issue("orphan", path, "no inbound links", None, "advisory"))
+
+
+def _append_field_conflict_issues(index: Index, out: list[Issue]) -> None:
+    for path, node in index.graph.nodes.items():
+        out.extend(
+            Issue(
+                "field_conflict",
+                path,
+                (
+                    f"{conflict.field}: agent_index={conflict.agent_index!r} "
+                    f"vs frontmatter={conflict.frontmatter!r}"
+                ),
+                None,
+                "advisory",
+                target=conflict.field,
+                rule="convention.field_conflict",
+            )
+            for conflict in node.field_conflicts
+        )
+
+
+def _append_cycle_issues(index: Index, out: list[Issue]) -> None:
+    out.extend(
+        Issue(
+            "cycle",
+            cyc[0],
+            " -> ".join(cyc),
+            None,
+            "error",
+            target=" -> ".join(cyc),
+            rule="convention.cycle",
+        )
+        for cyc in index.graph.cycles([EdgeKind.supersedes, EdgeKind.feeds])
+    )
+
+
+def _append_level_violation_issues(index: Index, out: list[Issue]) -> None:
     g = index.graph
+    for e in g.edges:
+        if e.kind != EdgeKind.promotes_to:
+            continue
+        s, d = g.nodes.get(e.src), g.nodes.get(e.dst)
+        if s and d and s.level and d.level and _LATTICE[s.level] > _LATTICE[d.level]:
+            out.append(
+                Issue(
+                    "level_violation",
+                    e.src,
+                    f"{s.level.value}->{d.level.value}",
+                    e.source_line,
+                    "error",
+                    target=e.dst,
+                    raw_target=e.raw_target,
+                    rule="convention.level_violation",
+                )
+            )
+
+
+def _append_kind_level_mismatch_issues(index: Index, out: list[Issue]) -> None:
+    matrix = index.config.kind_level_matrix
+    if not matrix:
+        return
+    for path, node in index.graph.nodes.items():
+        if node.kind and node.level:
+            allowed = matrix.get(node.kind.value)
+            if allowed is not None and node.level.value not in allowed:
+                out.append(
+                    Issue(
+                        "kind_level_mismatch",
+                        path,
+                        f"{node.kind.value}/{node.level.value}",
+                        None,
+                        "error",
+                    )
+                )
+
+
+def _append_over_budget_issues(index: Index, out: list[Issue]) -> None:
+    budgets = index.config.budgets
+    for path, node in index.graph.nodes.items():
+        cap = budgets.get(node.kind.value) if node.kind else None
+        if cap is not None and node.line_count > cap:
+            out.append(
+                Issue("over_budget", path, f"{node.line_count}>{cap} lines", None, "warning")
+            )
+
+
+def _append_contradiction_issues(index: Index, out: list[Issue]) -> None:
+    # Run path-inference ALONGSIDE the declared status so the two can be compared
+    # (the indexer only infers when no block exists; here we always infer to compare).
+    infer_map = index.config.infer_map
+    for path, node in index.graph.nodes.items():
+        if not node.status or node.status.value not in _LIVE:
+            continue
+        implied = infer_attrs(path, infer_map).get("status")
+        if implied in DEAD_STATUSES:
+            out.append(
+                Issue(
+                    "contradiction",
+                    path,
+                    f"declared {node.status.value}, path implies {implied}",
+                    None,
+                    "warning",
+                )
+            )
+
+
+def _append_schema_skew_issues(index: Index, out: list[Issue]) -> None:
+    if index.config.schema_skew():
+        out.append(
+            Issue(
+                "schema_skew",
+                "agent-practice-docs.toml",
+                f"schema_version={index.config.schema_version}",
+                None,
+                "error",
+            )
+        )
+
+
+def _append_legacy_unverified_issues(index: Index, out: list[Issue]) -> None:
     cfg = index.config
+    if not (cfg.workflow.enabled and cfg.workflow.legacy_unverified):
+        return
+    for path, node in index.graph.nodes.items():
+        if is_legacy_unverified(node, cfg):
+            out.append(Issue("legacy_unverified", path, LEGACY_UNVERIFIED_DETAIL, None, "advisory"))
+
+
+def _append_missing_section_issues(index: Index, out: list[Issue]) -> None:
+    cfg = index.config
+    if not (cfg.workflow.enabled and cfg.workflow.required_sections):
+        return
+    required_section_exclude = normalize_patterns(
+        cfg.checks.required_section_exclude, "required_section_exclude"
+    )
+    dead_section_severity = cfg.checks.required_section_dead_status_severity
+    live_section_severity = cfg.checks.required_section_live_status_severity
+
+    for path, node in index.graph.nodes.items():
+        if not node.kind or matches_any(path, required_section_exclude):
+            continue
+        required = cfg.workflow.required_sections.get(node.kind.value, [])
+        have = set(node.headings)
+        is_dead = node.status is not None and node.status.value in DEAD_STATUSES
+        severity = dead_section_severity if is_dead else live_section_severity
+        if severity == "ignore":
+            continue
+        out.extend(
+            Issue(
+                "missing_section",
+                path,
+                f"missing required section '{title}'",
+                None,
+                severity,
+                target=title,
+                rule="workflow.missing_section",
+            )
+            for title in required
+            if _is_missing_required_section(node, title, have)
+        )
+
+
+def _append_missing_frontmatter_issues(
+    index: Index, include_workflow_config: bool, out: list[Issue]
+) -> None:
+    cfg = index.config
+    if not (cfg.workflow.enabled and cfg.workflow.enforce_frontmatter_on_touched):
+        return
+    base = cfg.workflow.frontmatter_base
+    if not base_resolves(index.repo_root, base):
+        if include_workflow_config:
+            out.append(
+                Issue(
+                    "workflow_config",
+                    "agent-practice-docs.toml",
+                    f"frontmatter_base '{base}' does not resolve; enforce_frontmatter_on_touched is not comparing against a base",
+                    None,
+                    "advisory",
+                )
+            )
+        return
+    touched = touched_md(index.repo_root, base)
+    for path in index.graph.nodes:
+        if path not in touched:
+            continue
+        parsed = parse_markdown(index.bodies.get(path, ""))
+        if not _has_frontmatter(parsed):
+            out.append(
+                Issue(
+                    "missing_frontmatter",
+                    path,
+                    "missing metadata block on touched doc",
+                    None,
+                    "error",
+                )
+            )
+
+
+_ISSUE_CHECKS: tuple[tuple[str, Callable[[Index, list[Issue]], None]], ...] = (
+    ("agent_structure", _append_agent_structure_issues),
+    ("dangling", _append_dangling_issues),
+    ("stale", _append_stale_issues),
+    ("orphan", _append_orphan_issues),
+    ("field_conflict", _append_field_conflict_issues),
+    ("cycle", _append_cycle_issues),
+    ("level_violation", _append_level_violation_issues),
+    ("kind_level_mismatch", _append_kind_level_mismatch_issues),
+    ("over_budget", _append_over_budget_issues),
+    ("contradiction", _append_contradiction_issues),
+    ("schema_skew", _append_schema_skew_issues),
+    ("legacy_unverified", _append_legacy_unverified_issues),
+    ("missing_section", _append_missing_section_issues),
+)
+
+
+def list_issues(index: Index, types: list[str] | None = None) -> list[Issue]:
     out: list[Issue] = []
 
     def want(t: str) -> bool:
         return types is None or t in types
 
-    if want("agent_structure"):
-        _append_agent_structure_issues(index, out)
-
-    if want("dangling"):
-        out.extend(
-            Issue(
-                "dangling",
-                e.src,
-                f"-> {e.raw_target}",
-                e.source_line,
-                "error",
-                target=e.dst,
-                raw_target=e.raw_target,
-                rule="links.dangling",
-            )
-            for e in g.dangling()
-        )
-
-    if want("stale"):
-        for path, node in g.nodes.items():
-            if node.stale_since:
-                out.append(Issue("stale", path, f"stale_since={node.stale_since}", None, "warning"))
-
-    if want("orphan"):
-        orphan_exclude = normalize_patterns(cfg.checks.orphan_exclude, "orphan_exclude")
-        for path in g.orphans(exempt=set()):
-            if matches_any(path, orphan_exclude):
-                continue
-            out.append(Issue("orphan", path, "no inbound links", None, "advisory"))
-
-    if want("field_conflict"):
-        for path, node in g.nodes.items():
-            out.extend(
-                Issue(
-                    "field_conflict",
-                    path,
-                    (
-                        f"{conflict.field}: agent_index={conflict.agent_index!r} "
-                        f"vs frontmatter={conflict.frontmatter!r}"
-                    ),
-                    None,
-                    "advisory",
-                    target=conflict.field,
-                    rule="convention.field_conflict",
-                )
-                for conflict in node.field_conflicts
-            )
-
-    if want("cycle"):
-        out.extend(
-            Issue(
-                "cycle",
-                cyc[0],
-                " -> ".join(cyc),
-                None,
-                "error",
-                target=" -> ".join(cyc),
-                rule="convention.cycle",
-            )
-            for cyc in g.cycles([EdgeKind.supersedes, EdgeKind.feeds])
-        )
-
-    if want("level_violation"):
-        for e in g.edges:
-            if e.kind != EdgeKind.promotes_to:
-                continue
-            s, d = g.nodes.get(e.src), g.nodes.get(e.dst)
-            if s and d and s.level and d.level and _LATTICE[s.level] > _LATTICE[d.level]:
-                out.append(
-                    Issue(
-                        "level_violation",
-                        e.src,
-                        f"{s.level.value}->{d.level.value}",
-                        e.source_line,
-                        "error",
-                        target=e.dst,
-                        raw_target=e.raw_target,
-                        rule="convention.level_violation",
-                    )
-                )
-
-    if want("kind_level_mismatch") and cfg.kind_level_matrix:
-        for path, node in g.nodes.items():
-            if node.kind and node.level:
-                allowed = cfg.kind_level_matrix.get(node.kind.value)
-                if allowed is not None and node.level.value not in allowed:
-                    out.append(
-                        Issue(
-                            "kind_level_mismatch",
-                            path,
-                            f"{node.kind.value}/{node.level.value}",
-                            None,
-                            "error",
-                        )
-                    )
-
-    if want("over_budget"):
-        for path, node in g.nodes.items():
-            cap = cfg.budgets.get(node.kind.value) if node.kind else None
-            if cap is not None and node.line_count > cap:
-                out.append(
-                    Issue("over_budget", path, f"{node.line_count}>{cap} lines", None, "warning")
-                )
-
-    if want("contradiction"):
-        # Run path-inference ALONGSIDE the declared status so the two can be compared
-        # (the indexer only infers when no block exists; here we always infer to compare).
-        for path, node in g.nodes.items():
-            if not node.status or node.status.value not in _LIVE:
-                continue
-            implied = infer_attrs(path, cfg.infer_map).get("status")
-            if implied in DEAD_STATUSES:
-                out.append(
-                    Issue(
-                        "contradiction",
-                        path,
-                        f"declared {node.status.value}, path implies {implied}",
-                        None,
-                        "warning",
-                    )
-                )
-
-    if want("schema_skew") and cfg.schema_skew():
-        out.append(
-            Issue(
-                "schema_skew",
-                "agent-practice-docs.toml",
-                f"schema_version={cfg.schema_version}",
-                None,
-                "error",
-            )
-        )
-
-    if want("legacy_unverified") and cfg.workflow.enabled and cfg.workflow.legacy_unverified:
-        for path, node in g.nodes.items():
-            if is_legacy_unverified(node, cfg):
-                out.append(
-                    Issue(
-                        "legacy_unverified",
-                        path,
-                        LEGACY_UNVERIFIED_DETAIL,
-                        None,
-                        "advisory",
-                    )
-                )
-
-    if want("missing_section") and cfg.workflow.enabled and cfg.workflow.required_sections:
-        required_section_exclude = normalize_patterns(
-            cfg.checks.required_section_exclude, "required_section_exclude"
-        )
-        dead_section_severity = cfg.checks.required_section_dead_status_severity
-        live_section_severity = cfg.checks.required_section_live_status_severity
-
-        for path, node in g.nodes.items():
-            if not node.kind:
-                continue
-            if matches_any(path, required_section_exclude):
-                continue
-            required = cfg.workflow.required_sections.get(node.kind.value, [])
-            have = set(node.headings)
-            is_dead = node.status is not None and node.status.value in DEAD_STATUSES
-            severity = dead_section_severity if is_dead else live_section_severity
-            if severity == "ignore":
-                continue
-            out.extend(
-                Issue(
-                    "missing_section",
-                    path,
-                    f"missing required section '{title}'",
-                    None,
-                    severity,
-                    target=title,
-                    rule="workflow.missing_section",
-                )
-                for title in required
-                if _is_missing_required_section(node, title, have)
-            )
-
+    for check_type, append_fn in _ISSUE_CHECKS:
+        if want(check_type):
+            append_fn(index, out)
     _append_feature_issues(index, want("feature_map"), want("feature_size"), out)
-
-    if (
-        want("missing_frontmatter")
-        and cfg.workflow.enabled
-        and cfg.workflow.enforce_frontmatter_on_touched
-    ):
-        base = cfg.workflow.frontmatter_base
-        if not base_resolves(index.repo_root, base):
-            if want("workflow_config"):
-                out.append(
-                    Issue(
-                        "workflow_config",
-                        "agent-practice-docs.toml",
-                        f"frontmatter_base '{base}' does not resolve; enforce_frontmatter_on_touched is not comparing against a base",
-                        None,
-                        "advisory",
-                    )
-                )
-        else:
-            touched = touched_md(index.repo_root, base)
-            for path in g.nodes:
-                if path not in touched:
-                    continue
-                text = index.bodies.get(path, "")
-                parsed = parse_markdown(text)
-                if not _has_frontmatter(parsed):
-                    out.append(
-                        Issue(
-                            "missing_frontmatter",
-                            path,
-                            "missing metadata block on touched doc",
-                            None,
-                            "error",
-                        )
-                    )
-
+    if want("missing_frontmatter"):
+        _append_missing_frontmatter_issues(index, want("workflow_config"), out)
     out.sort(key=lambda i: (i.type, i.path))
     return out
 

@@ -32,6 +32,18 @@ if TYPE_CHECKING:
 _PROOF_FIELDS = frozenset({"path", "sha256", "method", "result"})
 
 
+def _validate_request_claims(request: PromotionRequest) -> None:
+    if not request.claims:
+        raise MemoryPromotionError("promotion requires at least one claim")
+    claim_ids = [claim.claim_id for claim in request.claims]
+    if len(claim_ids) != len(set(claim_ids)) or any(not claim_id for claim_id in claim_ids):
+        raise MemoryPromotionError("promotion claim ids must be nonempty and unique")
+    if any(not claim.text.strip() for claim in request.claims):
+        raise MemoryPromotionError("every promotion claim requires text")
+    if request.status == "active" and any(not claim.evidence_paths for claim in request.claims):
+        raise MemoryPromotionError("every active promotion claim requires evidence")
+
+
 def validate_request(request: PromotionRequest) -> None:
     if request.scope not in {"repo", "user", "all"}:
         raise MemoryPromotionError("promotion scope must be repo, user, or all")
@@ -45,15 +57,7 @@ def validate_request(request: PromotionRequest) -> None:
         character not in "abcdefghijklmnopqrstuvwxyz0123456789-" for character in request.slug
     ):
         raise MemoryPromotionError("promotion slug must use lowercase letters, digits, and hyphens")
-    if not request.claims:
-        raise MemoryPromotionError("promotion requires at least one claim")
-    claim_ids = [claim.claim_id for claim in request.claims]
-    if len(claim_ids) != len(set(claim_ids)) or any(not claim_id for claim_id in claim_ids):
-        raise MemoryPromotionError("promotion claim ids must be nonempty and unique")
-    if any(not claim.text.strip() for claim in request.claims):
-        raise MemoryPromotionError("every promotion claim requires text")
-    if request.status == "active" and any(not claim.evidence_paths for claim in request.claims):
-        raise MemoryPromotionError("every active promotion claim requires evidence")
+    _validate_request_claims(request)
 
 
 def collect_evidence(repo: Path, claims: Sequence[PromotionClaim]) -> tuple[PromotionEvidence, ...]:
@@ -64,6 +68,58 @@ def collect_evidence(repo: Path, claims: Sequence[PromotionClaim]) -> tuple[Prom
         PromotionEvidence(path, hash_file(safe_existing_file(repo, path, "promotion evidence")))
         for path in paths
     )
+
+
+def _validate_proof_binding(proof: object, evidence_hashes: Mapping[str, str]) -> str:
+    proof_binding = string_key_mapping(proof, "promotion approval evidence")
+    if proof_binding is None or frozenset(proof_binding) != _PROOF_FIELDS:
+        raise MemoryPromotionError("promotion approval evidence is malformed")
+    evidence_path = proof_binding.get("path")
+    method = proof_binding.get("method")
+    result = proof_binding.get("result")
+    if (
+        not isinstance(evidence_path, str)
+        or proof_binding.get("sha256") != evidence_hashes.get(evidence_path)
+        or not isinstance(method, str)
+        or not isinstance(result, str)
+        or not method.strip()
+        or not result.strip()
+    ):
+        raise MemoryPromotionError("promotion approval evidence binding is invalid")
+    return evidence_path
+
+
+def _validate_approval_claim(
+    item: object,
+    observed: dict[str, set[str]],
+    evidence_hashes: Mapping[str, str],
+) -> None:
+    proof_claim = string_key_mapping(item, "promotion approval claim")
+    if proof_claim is None or set(proof_claim) != {"id", "evidence"}:
+        raise MemoryPromotionError("promotion approval claim is malformed")
+    claim_id = proof_claim.get("id")
+    claim_evidence = proof_claim.get("evidence")
+    if not isinstance(claim_id, str) or claim_id in observed or not is_object_list(claim_evidence):
+        raise MemoryPromotionError("promotion approval claims must be unique and structured")
+    observed[claim_id] = {
+        _validate_proof_binding(proof, evidence_hashes) for proof in claim_evidence
+    }
+
+
+def _validate_approval_claims(
+    approval_claims: object,
+    claims: Sequence[PromotionClaim],
+    evidence: Sequence[PromotionEvidence],
+) -> None:
+    if not is_object_list(approval_claims):
+        raise MemoryPromotionError("promotion approval claims must be a list")
+    expected = {claim.claim_id: set(claim.evidence_paths) for claim in claims}
+    observed: dict[str, set[str]] = {}
+    evidence_hashes = {item.path: item.sha256 for item in evidence}
+    for item in approval_claims:
+        _validate_approval_claim(item, observed, evidence_hashes)
+    if observed != expected:
+        raise MemoryPromotionError("promotion approval does not bind every claim and evidence path")
 
 
 def validate_approval(
@@ -92,45 +148,7 @@ def validate_approval(
     expiry = _parse_expiry(expires_at)
     if expiry is None or expiry <= datetime.now(UTC):
         raise MemoryPromotionError("promotion approval is expired or has an unknown expiry")
-    approval_claims = record.get("claims")
-    if not is_object_list(approval_claims):
-        raise MemoryPromotionError("promotion approval claims must be a list")
-    expected = {claim.claim_id: set(claim.evidence_paths) for claim in claims}
-    observed: dict[str, set[str]] = {}
-    evidence_hashes = {item.path: item.sha256 for item in evidence}
-    for item in approval_claims:
-        proof_claim = string_key_mapping(item, "promotion approval claim")
-        if proof_claim is None or set(proof_claim) != {"id", "evidence"}:
-            raise MemoryPromotionError("promotion approval claim is malformed")
-        claim_id = proof_claim.get("id")
-        claim_evidence = proof_claim.get("evidence")
-        if (
-            not isinstance(claim_id, str)
-            or claim_id in observed
-            or not is_object_list(claim_evidence)
-        ):
-            raise MemoryPromotionError("promotion approval claims must be unique and structured")
-        seen: set[str] = set()
-        for proof in claim_evidence:
-            proof_binding = string_key_mapping(proof, "promotion approval evidence")
-            if proof_binding is None or frozenset(proof_binding) != _PROOF_FIELDS:
-                raise MemoryPromotionError("promotion approval evidence is malformed")
-            evidence_path = proof_binding.get("path")
-            method = proof_binding.get("method")
-            result = proof_binding.get("result")
-            if (
-                not isinstance(evidence_path, str)
-                or proof_binding.get("sha256") != evidence_hashes.get(evidence_path)
-                or not isinstance(method, str)
-                or not isinstance(result, str)
-                or not method.strip()
-                or not result.strip()
-            ):
-                raise MemoryPromotionError("promotion approval evidence binding is invalid")
-            seen.add(evidence_path)
-        observed[claim_id] = seen
-    if observed != expected:
-        raise MemoryPromotionError("promotion approval does not bind every claim and evidence path")
+    _validate_approval_claims(record.get("claims"), claims, evidence)
     return hashlib.sha256(approval_bytes).hexdigest()
 
 

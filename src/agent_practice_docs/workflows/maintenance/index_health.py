@@ -164,81 +164,86 @@ class _DiscoveryResult:
     findings: tuple[IndexHealthFinding, ...] = ()
 
 
-def build_index_health(repo: Path, config: Config, db_path: Path) -> IndexHealthReport:
-    repo_root = repo.resolve()
-    baseline = read_db_baseline(db_path)
-    db_baseline = IndexHealthBaseline.from_db_baseline(baseline)
-    discovery = _safe_discover_docs(
-        repo_root,
-        roots=config.roots,
-        mode=config.mode,
-        include=config.include,
-        exclude=config.exclude,
-        include_untracked=config.index_untracked,
-    )
-    discovered = discovery.paths
-    discovered_set = set(discovered)
+@dataclass(frozen=True)
+class _AbandonmentContext:
+    enabled: bool
+    velocity: float
+    pathspec: list[str]
 
-    findings: list[IndexHealthFinding] = list(discovery.findings)
-    counts = _empty_counts()
-    action_targets: set[str] = set()
 
-    if baseline.available:
-        db_paths = set(baseline.doc_paths)
-        db_only_paths = db_paths - discovered_set
-        missing_paths = {path for path in db_only_paths if not _repo_entry_exists(repo_root, path)}
-        hidden_paths = db_only_paths - missing_paths
-        action_targets.update(missing_paths)
-        findings.extend(
-            IndexHealthFinding(
-                type="missing_from_files",
-                path=path,
-                detail="indexed in DB baseline but absent from discovered files",
-                severity="warning",
-            )
-            for path in sorted(missing_paths)
-        )
-        findings.extend(
-            IndexHealthFinding(
-                type="config_hidden_indexed",
-                path=path,
-                detail="indexed in DB baseline but hidden by current discovery configuration",
-                severity="advisory",
-            )
-            for path in sorted(hidden_paths)
-        )
-        findings.extend(
-            IndexHealthFinding(
-                type="new_unindexed",
-                path=path,
-                detail="discovered on disk but absent from DB baseline",
-                severity="advisory",
-            )
-            for path in sorted(discovered_set - db_paths)
-        )
-        counts["missing_from_files"] = len(missing_paths)
-        counts["config_hidden_indexed"] = len(hidden_paths)
-        counts["new_unindexed"] = len(discovered_set - db_paths)
-
-    docs, load_findings = _load_docs(repo_root, discovered, config)
-    findings.extend(load_findings)
-
+def _abandonment_context(repo_root: Path, config: Config) -> _AbandonmentContext:
     ab_cfg = config.workflow.abandonment
     ab_enabled = config.workflow.enabled and ab_cfg.enabled and not is_shallow(repo_root)
-    ab_velocity = 0.0
     ab_pathspec = list(ab_cfg.subject_paths) or subject_pathspec(config.roots)
-    if ab_enabled:
-        today = date.today()
-        window_start = today - timedelta(days=ab_cfg.velocity_window_days)
-        age = repo_age_days(repo_root, today)
-        window_commits = subject_commits_since(repo_root, window_start, ab_pathspec)
-        divisor = (
-            min(ab_cfg.velocity_window_days, age)
-            if age and age > 0
-            else ab_cfg.velocity_window_days
-        )
-        ab_velocity = window_commits / max(divisor, 1)
+    if not ab_enabled:
+        return _AbandonmentContext(enabled=False, velocity=0.0, pathspec=ab_pathspec)
+    today = date.today()
+    window_start = today - timedelta(days=ab_cfg.velocity_window_days)
+    age = repo_age_days(repo_root, today)
+    window_commits = subject_commits_since(repo_root, window_start, ab_pathspec)
+    divisor = (
+        min(ab_cfg.velocity_window_days, age) if age and age > 0 else ab_cfg.velocity_window_days
+    )
+    return _AbandonmentContext(
+        enabled=True,
+        velocity=window_commits / max(divisor, 1),
+        pathspec=ab_pathspec,
+    )
 
+
+def _append_baseline_findings(
+    repo_root: Path,
+    baseline: DbBaseline,
+    discovered_set: set[str],
+    findings: list[IndexHealthFinding],
+    action_targets: set[str],
+) -> dict[str, int]:
+    if not baseline.available:
+        return {}
+    db_paths = set(baseline.doc_paths)
+    db_only_paths = db_paths - discovered_set
+    missing_paths = {path for path in db_only_paths if not _repo_entry_exists(repo_root, path)}
+    hidden_paths = db_only_paths - missing_paths
+    action_targets.update(missing_paths)
+    findings.extend(
+        IndexHealthFinding(
+            type="missing_from_files",
+            path=path,
+            detail="indexed in DB baseline but absent from discovered files",
+            severity="warning",
+        )
+        for path in sorted(missing_paths)
+    )
+    findings.extend(
+        IndexHealthFinding(
+            type="config_hidden_indexed",
+            path=path,
+            detail="indexed in DB baseline but hidden by current discovery configuration",
+            severity="advisory",
+        )
+        for path in sorted(hidden_paths)
+    )
+    findings.extend(
+        IndexHealthFinding(
+            type="new_unindexed",
+            path=path,
+            detail="discovered on disk but absent from DB baseline",
+            severity="advisory",
+        )
+        for path in sorted(discovered_set - db_paths)
+    )
+    return {
+        "missing_from_files": len(missing_paths),
+        "config_hidden_indexed": len(hidden_paths),
+        "new_unindexed": len(discovered_set - db_paths),
+    }
+
+
+def _append_misplaced_findings(
+    discovered: tuple[str, ...],
+    findings: list[IndexHealthFinding],
+    action_targets: set[str],
+) -> None:
     for path in discovered:
         proposed_path = _misplaced_superpowers_proposal(path)
         if proposed_path is None:
@@ -255,6 +260,57 @@ def build_index_health(repo: Path, config: Config, db_path: Path) -> IndexHealth
             )
         )
 
+
+def _abandonment_finding(
+    repo_root: Path,
+    path: str,
+    doc: _DocHealth,
+    config: Config,
+    ab: _AbandonmentContext,
+) -> IndexHealthFinding | None:
+    if (
+        not ab.enabled
+        or (doc.kind or "").lower() not in ("spec", "plan")
+        or doc.status is None
+        or doc.status in _LIFECYCLE_CANDIDATE_STATUSES
+    ):
+        return None
+    anchor = doc.last_verified if doc.last_verified is not None else git_mtime(repo_root, path)
+    if anchor is None:
+        return None
+    ab_cfg = config.workflow.abandonment
+    churn = subject_commits_since(repo_root, anchor, ab.pathspec)
+    metric = compute_abandonment(
+        doc_anchor=anchor,
+        age_days=(date.today() - anchor).days,
+        subject_churn=churn,
+        subject_velocity=ab.velocity,
+        cfg=ab_cfg,
+        freshness_days=config.freshness_days,
+    )
+    if not metric.candidate:
+        return None
+    return IndexHealthFinding(
+        type="abandonment_candidate",
+        path=path,
+        detail=(
+            f"subject_churn={metric.subject_churn} (floor {ab_cfg.commit_floor}); "
+            f"age={metric.age_days}d > X={metric.x_days}d at {metric.velocity:.2f}/day"
+        ),
+        severity="advisory",
+        recommended_skill="doc-retirer",
+        status=doc.status,
+    )
+
+
+def _append_doc_health_findings(
+    repo_root: Path,
+    docs: dict[str, _DocHealth],
+    config: Config,
+    ab: _AbandonmentContext,
+    findings: list[IndexHealthFinding],
+    action_targets: set[str],
+) -> None:
     for path, doc in docs.items():
         candidate_status = _lifecycle_candidate_status(doc, config)
         if candidate_status is not None:
@@ -306,39 +362,36 @@ def build_index_health(repo: Path, config: Config, db_path: Path) -> IndexHealth
             )
             for conflict in doc.field_conflicts
         )
-        if (
-            ab_enabled
-            and (doc.kind or "").lower() in ("spec", "plan")
-            and doc.status is not None
-            and doc.status not in _LIFECYCLE_CANDIDATE_STATUSES
-        ):
-            anchor = doc.last_verified
-            if anchor is None:
-                anchor = git_mtime(repo_root, path)
-            if anchor is not None:
-                churn = subject_commits_since(repo_root, anchor, ab_pathspec)
-                metric = compute_abandonment(
-                    doc_anchor=anchor,
-                    age_days=(date.today() - anchor).days,
-                    subject_churn=churn,
-                    subject_velocity=ab_velocity,
-                    cfg=ab_cfg,
-                    freshness_days=config.freshness_days,
-                )
-                if metric.candidate:
-                    findings.append(
-                        IndexHealthFinding(
-                            type="abandonment_candidate",
-                            path=path,
-                            detail=(
-                                f"subject_churn={metric.subject_churn} (floor {ab_cfg.commit_floor}); "
-                                f"age={metric.age_days}d > X={metric.x_days}d at {metric.velocity:.2f}/day"
-                            ),
-                            severity="advisory",
-                            recommended_skill="doc-retirer",
-                            status=doc.status,
-                        )
-                    )
+        ab_finding = _abandonment_finding(repo_root, path, doc, config, ab)
+        if ab_finding is not None:
+            findings.append(ab_finding)
+
+
+def build_index_health(repo: Path, config: Config, db_path: Path) -> IndexHealthReport:
+    repo_root = repo.resolve()
+    baseline = read_db_baseline(db_path)
+    db_baseline = IndexHealthBaseline.from_db_baseline(baseline)
+    discovery = _safe_discover_docs(
+        repo_root,
+        roots=config.roots,
+        mode=config.mode,
+        include=config.include,
+        exclude=config.exclude,
+        include_untracked=config.index_untracked,
+    )
+    discovered = discovery.paths
+    findings: list[IndexHealthFinding] = list(discovery.findings)
+    counts = _empty_counts()
+    action_targets: set[str] = set()
+
+    counts.update(
+        _append_baseline_findings(repo_root, baseline, set(discovered), findings, action_targets)
+    )
+    docs, load_findings = _load_docs(repo_root, discovered, config)
+    findings.extend(load_findings)
+    ab = _abandonment_context(repo_root, config)
+    _append_misplaced_findings(discovered, findings, action_targets)
+    _append_doc_health_findings(repo_root, docs, config, ab, findings, action_targets)
 
     reference_discovery = _safe_discover_docs(
         repo_root,
@@ -349,10 +402,9 @@ def build_index_health(repo: Path, config: Config, db_path: Path) -> IndexHealth
         exclude=[],
     )
     findings.extend(reference_discovery.findings)
-    inbound_findings = _inbound_reference_findings(
-        repo_root, reference_discovery.paths, action_targets
+    findings.extend(
+        _inbound_reference_findings(repo_root, reference_discovery.paths, action_targets)
     )
-    findings.extend(inbound_findings)
     findings = _dedupe_findings(findings)
 
     counts["misplaced"] = _count_type(findings, "misplaced_superpowers_doc")

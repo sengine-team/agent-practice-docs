@@ -208,24 +208,3 @@ def baseline_path(repo: Path, baseline: str | Path) -> Path:
             "baseline updates must use a repo-relative path under .agent-practice-docs/"
         )
     return validate_destination_path(repo, rel)
-
-
-def ensure_daemon_ready_with_probe(timeout_sec: float) -> McpObject:
-    """Bring the daemon to a terminal state, then probe it once if it reports ``ready``.
-
-    ``ensure_ready``'s terminal ``state`` answers "is a model resident", not "would an
-    embed request actually finish" — the reported incident was a daemon at
-    ``state: "ready"``, ``resident: true``, ``available: true`` on ``cuda:0`` whose very
-    next search then timed out mid-embed. When the daemon reaches ``ready`` this fires
-    one bounded, non-retrying ``probe_embedding`` and reports its outcome under
-    ``probe``. A failed probe never rewrites ``state``: the daemon really is ready in
-    the sense that field means, it just could not answer this one request. ``probe`` is
-    ``None`` for any non-ready terminal state (``loading``, ``error``, ``unavailable``).
-    """
-    from agent_practice_docs.semantic.daemon_client import control
-
-    status = control.ensure_ready(timeout_sec)
-    probe: McpObject | None = None
-    if status.get("state") == "ready":
-        probe = control.probe_embedding(timeout_sec=control.PROBE_TIMEOUT_SEC)
-    return {**status, "probe": probe}

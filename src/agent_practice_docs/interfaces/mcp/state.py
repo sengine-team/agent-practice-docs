@@ -34,7 +34,6 @@ from agent_practice_docs.interfaces.mcp.helpers import (
     budget_lock,
     default_db_path,
     doctor_markdown_state,
-    ensure_daemon_ready_with_probe,
     markdown_state_preflight_payload,
     raise_if_markdown_state_blocks_indexing,
 )
@@ -47,6 +46,37 @@ from agent_practice_docs.workflows.documents.checks import list_issues
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+    from agent_practice_docs.core.issues import BaselineIssue, Issue, JsonObject
+
+
+@dataclass(frozen=True)
+class SearchQuery:
+    query: str
+    limit: int = 10
+    kinds: list[str] | None = None
+    levels: list[str] | None = None
+    statuses: list[str] | None = None
+    audiences: list[str] | None = None
+    view: str = "snippet"
+    max_snippet_chars: int = 160
+
+
+@dataclass(frozen=True)
+class BaselineUpdate:
+    path: str | None = None
+    apply: bool = False
+    confirm: bool = False
+
+
+@dataclass(frozen=True)
+class CheckRequest:
+    types: list[str] | None = None
+    limit: int | None = None
+    strict: bool = False
+    advisory: bool = False
+    summary: bool = False
+    baseline: BaselineUpdate = field(default_factory=BaselineUpdate)
 
 
 @dataclass(frozen=True)
@@ -172,17 +202,7 @@ class Tools:
             self._last_search_report = report
             return build_search_rows(hits, view, stamp, report)
 
-    def find_docs_lexical(
-        self,
-        query: str,
-        limit: int = 10,
-        kinds: list[str] | None = None,
-        levels: list[str] | None = None,
-        statuses: list[str] | None = None,
-        audiences: list[str] | None = None,
-        view: str = "snippet",
-        max_snippet_chars: int = 160,
-    ) -> McpObject:
+    def find_docs_lexical(self, search: SearchQuery) -> McpObject:
         """Return a current lexical response after the interactive semantic budget expires."""
         self._ensure_fresh(semantic=False)
         with budget_lock(self._lock):
@@ -200,14 +220,14 @@ class Tools:
             try:
                 hits, _report = search_docs_with_report(
                     lexical_index,
-                    query,
-                    kinds=kinds,
-                    levels=levels,
-                    statuses=statuses,
-                    audiences=audiences,
-                    limit=limit,
-                    view=view,
-                    max_snippet_chars=max_snippet_chars,
+                    search.query,
+                    kinds=search.kinds,
+                    levels=search.levels,
+                    statuses=search.statuses,
+                    audiences=search.audiences,
+                    limit=search.limit,
+                    view=search.view,
+                    max_snippet_chars=search.max_snippet_chars,
                 )
             finally:
                 lexical_backend.con.close()
@@ -215,7 +235,7 @@ class Tools:
                 "lexical", degraded=True, degraded_reason=SEMANTIC_DEADLINE_REASON
             )
             self._last_search_report = report
-            return build_search_rows(hits, view, lexical_index.reindexed_at, report)
+            return build_search_rows(hits, search.view, lexical_index.reindexed_at, report)
 
     def doc_neighbors(
         self,
@@ -376,21 +396,46 @@ class Tools:
         with self._lock:
             return [vars(i) for i in list_issues(self.index, types=types)]
 
+    def _check_baseline_state(
+        self,
+        issues: list[Issue],
+        baseline: BaselineUpdate,
+        report_summary: JsonObject,
+    ) -> tuple[McpObject | None, dict[str, BaselineIssue]]:
+        if baseline.path is None:
+            return None, {}
+        path = baseline_path(self.repo, baseline.path)
+        if baseline.apply:
+            write_baseline(path, issues)
+            return {"updated": True, "path": path.relative_to(self.repo).as_posix()}, {}
+        baseline_data = load_baseline(path)
+        diff = classify_baseline(issues, baseline_data)
+        report_summary["baseline"] = {
+            "known": len(diff.known),
+            "new": len(diff.new),
+            "resolved": len(diff.resolved),
+        }
+        payload: McpObject = {
+            "updated": False,
+            "path": path.relative_to(self.repo).as_posix(),
+            "known": [issue_to_json(issue) for issue in diff.known],
+            "new": [issue_to_json(issue) for issue in diff.new],
+            "resolved": [as_mcp_object(issue) for issue in diff.resolved],
+        }
+        return payload, baseline_data
+
     def check(
         self,
+        request: CheckRequest | None = None,
         *,
-        strict: bool = False,
-        advisory: bool = False,
-        summary: bool = False,
         types: list[str] | None = None,
-        limit: int | None = None,
-        baseline: str | None = None,
-        apply: bool = False,
-        confirm: bool = False,
     ) -> McpObject:
-        if apply and not confirm:
+        if request is not None and types is not None:
+            raise ValueError("pass either request or types, not both")
+        req = request if request is not None else CheckRequest(types=types)
+        if req.baseline.apply and not req.baseline.confirm:
             raise ValueError("baseline update requires confirm=True")
-        if confirm and not apply:
+        if req.baseline.confirm and not req.baseline.apply:
             raise ValueError("baseline update requires apply=True")
 
         preflight = markdown_state_preflight_payload(self.repo, self.index.config)
@@ -401,48 +446,24 @@ class Tools:
         except MarkdownStateMcpError as exc:
             return exc.payload
         with self._lock:
-            issues = list_issues(self.index, types=types)
+            issues = list_issues(self.index, types=req.types)
             issue_data: list[McpObject] = [
                 cast("McpObject", issue_to_json(issue)) for issue in issues
             ]
             report_summary = summarize_issues(issues)
-            baseline_payload: McpObject | None = None
-            baseline_data = {}
-
-            if baseline is not None:
-                path = baseline_path(self.repo, baseline)
-                if apply:
-                    write_baseline(path, issues)
-                    baseline_payload = {
-                        "updated": True,
-                        "path": path.relative_to(self.repo).as_posix(),
-                    }
-                else:
-                    baseline_data = load_baseline(path)
-                    diff = classify_baseline(issues, baseline_data)
-                    report_summary["baseline"] = {
-                        "known": len(diff.known),
-                        "new": len(diff.new),
-                        "resolved": len(diff.resolved),
-                    }
-                    baseline_payload = {
-                        "updated": False,
-                        "path": path.relative_to(self.repo).as_posix(),
-                        "known": [issue_to_json(issue) for issue in diff.known],
-                        "new": [issue_to_json(issue) for issue in diff.new],
-                        "resolved": [as_mcp_object(issue) for issue in diff.resolved],
-                    }
-
+            baseline_payload, baseline_data = self._check_baseline_state(
+                issues, req.baseline, report_summary
+            )
             for issue in issue_data:
-                issue.update(baseline_flags(issue, baseline_data, advisory=advisory))
+                issue.update(baseline_flags(issue, baseline_data, advisory=req.advisory))
 
-            display_issues = issue_data[:limit] if limit is not None else issue_data
+            display_issues = issue_data[: req.limit] if req.limit is not None else issue_data
             blocking = any(bool(issue["blocking_in_this_run"]) for issue in issue_data)
             result: McpObject = {
                 "ok": not blocking,
-                "strict": strict,
-                "advisory": advisory,
-                "summary_only": summary,
+                "strict": req.strict,
+                "advisory": req.advisory,
+                "summary_only": req.summary,
                 "issues": display_issues,
                 "summary": report_summary,
             }
@@ -486,15 +507,21 @@ class Tools:
 
         return control.daemon_status()
 
-    def agent_practice_docs_semantic_daemon_ensure(
-        self, *, timeout_sec: float = 300.0
-    ) -> McpObject:
-        """Bring the daemon ready and attach a bounded ``probe`` when it is.
+    @staticmethod
+    def agent_practice_docs_semantic_daemon_ensure(*, timeout_sec: float = 300.0) -> McpObject:
+        """Bring the daemon to a terminal state, then probe it once if it reports ``ready``.
 
-        See ``ensure_daemon_ready_with_probe``: readiness alone does not predict
-        that an embedding request will finish, so a ready daemon is also probed.
+        Readiness alone does not predict that an embedding request will finish, so a
+        ``ready`` daemon is also probed once with a bounded non-retrying embed request
+        and its outcome reported under ``probe`` without downgrading ``state``.
         """
-        return ensure_daemon_ready_with_probe(timeout_sec)
+        from agent_practice_docs.semantic.daemon_client import control
+
+        status = control.ensure_ready(timeout_sec)
+        probe: McpObject | None = None
+        if status.get("state") == "ready":
+            probe = control.probe_embedding(timeout_sec=control.PROBE_TIMEOUT_SEC)
+        return {**status, "probe": probe}
 
     def agent_practice_docs_semantic_daemon_stop(self) -> McpObject:
         from agent_practice_docs.semantic.daemon_client import control

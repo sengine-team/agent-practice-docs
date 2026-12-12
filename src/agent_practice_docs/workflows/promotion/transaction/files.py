@@ -233,6 +233,54 @@ def link_stage(stage: Path, destination: Path) -> None:
         os.close(destination_parent)
 
 
+def _open_or_create_dir_component(parent_fd: int, part: str) -> tuple[int, bool]:
+    try:
+        return os.open(part, _directory_flags(nofollow=True), dir_fd=parent_fd), False
+    except FileNotFoundError:
+        try:
+            os.mkdir(part, 0o700, dir_fd=parent_fd)
+            return os.open(part, _directory_flags(nofollow=True), dir_fd=parent_fd), True
+        except OSError as exc:
+            raise MemoryPromotionRecoveryRequiredError(
+                "promotion state component cannot be created safely"
+            ) from exc
+    except OSError as exc:
+        raise MemoryPromotionRecoveryRequiredError("promotion state component is unsafe") from exc
+
+
+def _ensure_nobackup_marker(directory_fd: int) -> None:
+    try:
+        marker = os.open(
+            ".nobackup",
+            os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+            0o600,
+            dir_fd=directory_fd,
+        )
+    except FileExistsError:
+        try:
+            marker = os.open(".nobackup", os.O_RDONLY | os.O_NOFOLLOW, dir_fd=directory_fd)
+        except OSError as exc:
+            raise MemoryPromotionRecoveryRequiredError("promotion backup marker is unsafe") from exc
+        created_marker = False
+    except OSError as exc:
+        raise MemoryPromotionRecoveryRequiredError("promotion backup marker is unsafe") from exc
+    else:
+        created_marker = True
+    try:
+        marker_stat = os.fstat(marker)
+        if (
+            not stat.S_ISREG(marker_stat.st_mode)
+            or marker_stat.st_uid != os.geteuid()
+            or marker_stat.st_nlink != 1
+            or stat.S_IMODE(marker_stat.st_mode) != 0o600
+        ):
+            raise MemoryPromotionRecoveryRequiredError("promotion backup marker is unsafe")
+        if created_marker:
+            os.fchmod(marker, 0o600)
+    finally:
+        os.close(marker)
+
+
 def ensure_operation_directory(path: Path) -> None:
     """Create or validate one private directory through no-follow descriptors."""
     absolute = path.absolute()
@@ -240,30 +288,7 @@ def ensure_operation_directory(path: Path) -> None:
     try:
         for position, part in enumerate(absolute.parts[1:], start=1):
             final = position == len(absolute.parts) - 1
-            created = False
-            try:
-                next_descriptor = os.open(
-                    part,
-                    _directory_flags(nofollow=True),
-                    dir_fd=descriptor,
-                )
-            except FileNotFoundError:
-                try:
-                    os.mkdir(part, 0o700, dir_fd=descriptor)
-                    created = True
-                    next_descriptor = os.open(
-                        part,
-                        _directory_flags(nofollow=True),
-                        dir_fd=descriptor,
-                    )
-                except OSError as exc:
-                    raise MemoryPromotionRecoveryRequiredError(
-                        "promotion state component cannot be created safely"
-                    ) from exc
-            except OSError as exc:
-                raise MemoryPromotionRecoveryRequiredError(
-                    "promotion state component is unsafe"
-                ) from exc
+            next_descriptor, created = _open_or_create_dir_component(descriptor, part)
             os.close(descriptor)
             descriptor = next_descriptor
             if final:
@@ -278,33 +303,7 @@ def ensure_operation_directory(path: Path) -> None:
                     )
                 if created:
                     os.fchmod(descriptor, 0o700)
-        try:
-            marker = os.open(
-                ".nobackup",
-                os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
-                0o600,
-                dir_fd=descriptor,
-            )
-        except FileExistsError:
-            marker = os.open(".nobackup", os.O_RDONLY | os.O_NOFOLLOW, dir_fd=descriptor)
-            created_marker = False
-        except OSError as exc:
-            raise MemoryPromotionRecoveryRequiredError("promotion backup marker is unsafe") from exc
-        else:
-            created_marker = True
-        try:
-            marker_stat = os.fstat(marker)
-            if (
-                not stat.S_ISREG(marker_stat.st_mode)
-                or marker_stat.st_uid != os.geteuid()
-                or marker_stat.st_nlink != 1
-                or stat.S_IMODE(marker_stat.st_mode) != 0o600
-            ):
-                raise MemoryPromotionRecoveryRequiredError("promotion backup marker is unsafe")
-            if created_marker:
-                os.fchmod(marker, 0o600)
-        finally:
-            os.close(marker)
+        _ensure_nobackup_marker(descriptor)
     finally:
         os.close(descriptor)
 

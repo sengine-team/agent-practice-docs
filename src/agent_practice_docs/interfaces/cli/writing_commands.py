@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import dataclasses
 import enum
 import os
 import re
@@ -61,6 +60,7 @@ from agent_practice_docs.writing.standard import (
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from agent_practice_docs.core.config import Config
     from agent_practice_docs.core.issues import JsonObject
 
 writing_app = typer.Typer(help="Writing standard, freeze contract, and verification.")
@@ -72,6 +72,11 @@ LinkSources = Annotated[
         help="A Markdown file in the repo whose links count, even if Git ignores it.",
     ),
 ]
+ProfileOpt = Annotated[Path | None, typer.Option("--profile")]
+DefinitionSources = Annotated[list[Path] | None, typer.Option("--definition-source")]
+GitRepoOpt = Annotated[Path | None, typer.Option("--git-repo")]
+CommitUrlTemplate = Annotated[str | None, typer.Option("--commit-url-template")]
+CompareUrlTemplate = Annotated[str | None, typer.Option("--compare-url-template")]
 
 
 class WritingScope(enum.StrEnum):
@@ -91,27 +96,17 @@ class CheckFormat(enum.StrEnum):
 
 
 def _region_text(text: str, region: FrozenRegion) -> str:
-    """Return the raw text slice a frozen region covers (1-based inclusive).
-
-    Split on ``\\n`` (not ``str.splitlines()``) so slicing matches the parser's
-    ``\\n``-based line numbering. ``str.splitlines()`` also breaks on U+2028,
-    form-feed, etc., which would desync the slice from the region's line number
-    and false-fail a verify on a byte-identical region.
-    """
-    lines = text.split("\n")
-    return "\n".join(lines[region.line_start - 1 : region.line_end])
+    """Return the raw 1-based inclusive slice using ``\\n`` splits to match parser lines."""
+    return "\n".join(text.split("\n")[region.line_start - 1 : region.line_end])
 
 
 def _git_show(repo_root: Path, ref: str, relpath: str) -> str | None:
     """Return the text of ``relpath`` at ``ref``, or ``None`` when absent there."""
     result = subprocess.run(
-        ["git", "-C", str(repo_root), "show", f"{ref}:{relpath}"],
-        capture_output=True,
+        ["git", "-C", str(repo_root), "show", f"{ref}:{relpath}"], capture_output=True
     )
     if result.returncode != 0:
         return None
-    # Decode losslessly so a stray non-UTF-8 byte never crashes the gate; frozen
-    # regions are structured ASCII, and surrogateescape round-trips byte-for-byte.
     return result.stdout.decode("utf-8", errors="surrogateescape")
 
 
@@ -120,13 +115,7 @@ def writing_standard(
     scope: WritingScope = typer.Option(WritingScope.communication, "--scope"),
     format: WritingFormat = typer.Option(WritingFormat.text, "--format"),
 ) -> None:
-    """Emit the writing standard.
-
-    ``--scope communication`` (default) is the zero-config path: it reads only the
-    vendored package data and never resolves a repo, loads config, or touches the
-    index/git. ``--scope doc`` appends the doc-editing addendum and, when a repo
-    resolves, a short freeze-contract summary of the active region kinds.
-    """
+    """Emit the writing standard (communication zero-config, or doc with freeze contract)."""
     if scope is WritingScope.communication:
         payload = communication_standard_payload()
         if format is WritingFormat.json:
@@ -137,17 +126,13 @@ def writing_standard(
 
     repo_root = resolve_writing_repo()
     payload = doc_standard_payload(
-        repo=repo_root,
-        cfg=load_config(repo_root) if repo_root is not None else None,
+        repo=repo_root, cfg=load_config(repo_root) if repo_root is not None else None
     )
-
     if format is WritingFormat.json:
         echo_json(payload)
         return
 
-    body = str(payload["body"])
-    addendum = str(payload["addendum"])
-    lines = [f"{body}\n\n{addendum}"]
+    lines = [f"{payload['body']}\n\n{payload['addendum']}"]
     if repo_root is not None:
         kinds = active_region_kinds(load_config(repo_root))
         lines.append("\nFreeze contract (active region kinds):")
@@ -193,21 +178,26 @@ def _writing_link_sources(repo: Path | None, values: Sequence[Path]) -> tuple[Pa
     return link_source_paths(repo, values)
 
 
-def _writing_check_options(file: Path, options: CheckOptions) -> CheckOptions:
-    git_repo = _writing_optional_path(options.git_repo, "--git-repo")
-    profile = _writing_optional_path(options.profile, "--profile")
-    definitions = tuple(
-        _writing_path(path, "--definition-source") for path in options.definition_sources
-    )
+def _writing_check_options(
+    file: Path,
+    repo: Path | None,
+    git_repo: Path | None,
+    links: GitLinks,
+    profile: Path | None,
+    definition_source: Sequence[Path] | None,
+    link_source: Sequence[Path] | None,
+) -> CheckOptions:
     # The CLI defaults to the file's repo, independently of the working directory.
-    repo = repo_of(file, options.repo)
-    return dataclasses.replace(
-        options,
-        repo=repo,
-        git_repo=git_repo,
-        profile=profile,
-        definition_sources=definitions,
-        link_sources=_writing_link_sources(repo, options.link_sources),
+    resolved_repo = repo_of(file, repo)
+    return CheckOptions(
+        repo=resolved_repo,
+        git_repo=_writing_optional_path(git_repo, "--git-repo"),
+        links=links,
+        profile=_writing_optional_path(profile, "--profile"),
+        definition_sources=tuple(
+            _writing_path(p, "--definition-source") for p in (definition_source or ())
+        ),
+        link_sources=_writing_link_sources(resolved_repo, link_source or ()),
     )
 
 
@@ -216,33 +206,23 @@ def writing_check(
     file: Path = typer.Argument(..., help="The Markdown file to check."),
     repo: Path | None = typer.Option(None, "--repo"),
     format: CheckFormat = typer.Option(CheckFormat.text, "--format"),
-    profile: Path | None = typer.Option(None, "--profile"),
-    definition_source: list[Path] | None = typer.Option(None, "--definition-source"),
+    profile: ProfileOpt = None,
+    definition_source: DefinitionSources = None,
     link_source: LinkSources = None,
-    git_repo: Path | None = typer.Option(None, "--git-repo"),
-    commit_url_template: str | None = typer.Option(None, "--commit-url-template"),
-    compare_url_template: str | None = typer.Option(None, "--compare-url-template"),
+    git_repo: GitRepoOpt = None,
+    commit_url_template: CommitUrlTemplate = None,
+    compare_url_template: CompareUrlTemplate = None,
 ) -> None:
-    """Check a Markdown file for readability flags, references and protected headings.
-
-    The flags are advice and never fail the command. It exits 2 when it cannot
-    read the file or the options are wrong. Without ``--repo`` it uses the
-    Git repository that holds FILE, and reads the file alone outside any repo.
-    """
+    """Check a Markdown file for readability flags, references and protected headings."""
     file = _writing_path(file, "source file")
     repo = _writing_optional_path(repo, "--repo")
     if not file.is_file():
         fail(f"file not found: {file}", code=2)
     try:
-        options = CheckOptions(
-            repo=repo,
-            git_repo=git_repo,
-            links=GitLinks(commit_url_template, compare_url_template),
-            profile=profile,
-            definition_sources=tuple(definition_source or ()),
-            link_sources=tuple(link_source or ()),
+        links = GitLinks(commit_url_template, compare_url_template)
+        options = _writing_check_options(
+            file, repo, git_repo, links, profile, definition_source, link_source
         )
-        options = _writing_check_options(file, options)
         scans: list[tuple[ScanResult, Coverage]] = []
 
         def keep(result: ScanResult, coverage: Coverage) -> None:
@@ -289,34 +269,26 @@ def writing_prepare(
     protect_lines: list[str] | None = typer.Option(
         None, "--protect-lines", metavar="START:END:KEY"
     ),
-    profile: Path | None = typer.Option(None, "--profile"),
-    definition_source: list[Path] | None = typer.Option(None, "--definition-source"),
+    profile: ProfileOpt = None,
+    definition_source: DefinitionSources = None,
     link_source: LinkSources = None,
-    git_repo: Path | None = typer.Option(None, "--git-repo"),
-    commit_url_template: str | None = typer.Option(None, "--commit-url-template"),
-    compare_url_template: str | None = typer.Option(None, "--compare-url-template"),
+    git_repo: GitRepoOpt = None,
+    commit_url_template: CommitUrlTemplate = None,
+    compare_url_template: CompareUrlTemplate = None,
 ) -> None:
-    """Write an editing session for FILE: a candidate copy, a brief and a freeze contract.
-
-    Exits 2 and writes nothing when the options are wrong, the file or the
-    repo's files cannot be read, or the source changes during the run.
-    """
+    """Write an editing session for FILE: a candidate copy, a brief and a freeze contract."""
     file = _writing_path(file, "source file")
     session = _writing_path(session, "session folder")
     repo = _writing_optional_path(repo, "--repo")
     if not file.is_file():
         fail(f"file not found: {file}", code=2)
     try:
-        check = CheckOptions(
-            repo=repo,
-            git_repo=git_repo,
-            links=GitLinks(commit_url_template, compare_url_template),
-            profile=profile,
-            definition_sources=tuple(definition_source or ()),
-            link_sources=tuple(link_source or ()),
+        links = GitLinks(commit_url_template, compare_url_template)
+        check = _writing_check_options(
+            file, repo, git_repo, links, profile, definition_source, link_source
         )
         options = PrepareOptions(
-            check=_writing_check_options(file, check),
+            check=check,
             protect_lines=tuple(parse_protect_lines(value) for value in protect_lines or ()),
             editable_lines=parse_editable_lines(editable_lines)
             if editable_lines is not None
@@ -362,12 +334,7 @@ def writing_verify_edit(
     apply: bool = typer.Option(False, "--apply", help="Copy a passing candidate over the source."),
     json_output: bool = typer.Option(False, "--json"),
 ) -> None:
-    """Check an edited session candidate against its source, and copy it on a pass.
-
-    Exits 0 on pass or ineligible (with applied: false on ineligible), and 1 on
-    mismatch, indeterminate or source-changed. It exits 2 when the session is
-    missing, damaged, from an older format, or its repo files cannot be read.
-    """
+    """Check an edited session candidate against its source, and copy it on a pass."""
     session = _writing_path(session, "session folder")
     try:
         result = verify(
@@ -433,19 +400,7 @@ def writing_frozen_regions(
     json_output: bool = typer.Option(False, "--json"),
     link_source: LinkSources = None,
 ) -> None:
-    """Print the frozen regions of a doc, or the active contract shape.
-
-    With FILE, computes ``compute_frozen_regions`` on the current text under this
-    repo's config and prints the region list. The CLI accepts an existing
-    filesystem path at the caller's privilege; MCP deliberately restricts its
-    corresponding ``file`` argument to a repo-relative safe path. With no FILE,
-    prints the contract SHAPE — the region kinds active under this repo's config,
-    without spans.
-
-    Linked headings (headings that links elsewhere in the repo's working tree
-    name by fragment) are included as ``linked_heading`` regions, each with the
-    files that link to it in ``linked_from``.
-    """
+    """Print the frozen regions of a doc, or the active contract shape."""
     path = _writing_path(Path(file), "source file") if file is not None else None
     repo_root = resolve_repo(_writing_path(repo, "--repo"))
     cfg = load_config(repo_root)
@@ -455,20 +410,18 @@ def writing_frozen_regions(
         if json_output:
             echo_json({"repo": str(repo_root), "active_region_kinds": kinds})
         else:
-            typer.echo("active region kinds:")
-            for kind, active in kinds.items():
-                if active:
-                    typer.echo(f"  - {kind}")
+            echo_lines(
+                "active region kinds:", *(f"  - {k}" for k, active in kinds.items() if active)
+            )
         return
 
-    # The CLI deliberately accepts an existing filesystem path outside ``--repo``.
-    # Its documented caller-level access policy differs from the MCP surface,
-    # which accepts only a repo-relative path and rejects symlink escapes.
     path = _frozen_source_path(file, path, repo_root)
-    file_payload = file
     resolved_path = path.resolve()
-    if resolved_path.is_relative_to(repo_root):
-        file_payload = resolved_path.relative_to(repo_root).as_posix()
+    file_payload = (
+        resolved_path.relative_to(repo_root).as_posix()
+        if resolved_path.is_relative_to(repo_root)
+        else file
+    )
     try:
         sources = _writing_link_sources(repo_root, link_source or ())
         regions = file_frozen_regions(repo_root, cfg, path, sources)
@@ -488,20 +441,16 @@ def writing_frozen_regions(
         typer.echo("no frozen regions")
         return
     for region in regions:
-        slug = region.slug or "-"
-        typer.echo(f"{region.kind}\t{region.line_start}-{region.line_end}\t{slug}\t{region.reason}")
+        typer.echo(
+            f"{region.kind}\t{region.line_start}-{region.line_end}\t{region.slug or '-'}\t{region.reason}"
+        )
 
 
 def _heading_line(text: str, line: int) -> str:
-    """Return the 1-based ``line`` under the line model ``heading_slugs`` numbers by.
-
-    That model treats CRLF and a lone CR as one line break, like LF.
-    """
     return re.sub(r"\r\n|\r", "\n", text).split("\n")[line - 1]
 
 
 def _repo_key(repo_root: Path, rel: str) -> str:
-    """Return ``rel`` as ``inbound_fragment_map`` keys it: resolved, repo-relative."""
     path = (repo_root / rel).resolve()
     root = repo_root.resolve()
     return path.relative_to(root).as_posix() if path.is_relative_to(root) else rel
@@ -510,17 +459,9 @@ def _repo_key(repo_root: Path, rel: str) -> str:
 def _linked_heading_warnings(
     linked: frozenset[str], rel: str, base_text: str, head_text: str
 ) -> list[JsonObject]:
-    """Report headings that links in the working tree name, but that head renamed or removed.
-
-    ``linked`` holds the fragments that links in the current working tree name
-    in this document, including the head version of its own links; the base
-    text is never scanned for links. A linked slug that was a heading at the
-    base and is missing or changed in head is reported. Raises ValueError when
-    the document cannot be read.
-    """
-    head_bytes = head_text.encode("utf-8", errors="surrogateescape")
+    """Report headings linked in the working tree that head renamed or removed."""
     base_lines = heading_slugs(base_text.encode("utf-8", errors="surrogateescape"))
-    head_lines = heading_slugs(head_bytes)
+    head_lines = heading_slugs(head_text.encode("utf-8", errors="surrogateescape"))
     found: list[JsonObject] = []
     for slug in sorted(linked & base_lines.keys()):
         if slug not in head_lines:
@@ -535,100 +476,57 @@ def _linked_heading_warnings(
     return found
 
 
-@writing_app.command("verify")
-def writing_verify(
-    base: str | None = typer.Option(None, "--base"),
-    repo: Path = typer.Option(Path(), "--repo"),
-    json_output: bool = typer.Option(False, "--json"),
+def _emit_missing_base(effective_base: str, *, explicit: bool, json_output: bool) -> None:
+    message = f"base ref '{effective_base}' does not resolve"
+    if explicit:
+        fail(message, code=1)
+    if json_output:
+        echo_json(
+            {
+                "ok": True,
+                "skipped": True,
+                "reason": "workflow_config",
+                "base": effective_base,
+                "warnings": [],
+                "message": f"{message}; verification skipped",
+            }
+        )
+    else:
+        typer.echo(f"advisory: {message}; verification skipped")
+
+
+def _diff_frozen_regions(
+    rel: str,
+    base_text: str,
+    head_text: str,
+    cfg: Config,
+    failures: list[JsonObject],
+    added: list[JsonObject],
 ) -> None:
-    """Verify that no frozen region changed in docs touched since a base ref.
-
-    Regions are matched across the base and head versions by (kind, slug) — never
-    by line range, since prose edits shift line numbers — and each matched region's
-    text slice is byte-compared. Modified and removed frozen regions fail the gate;
-    added regions are reported but do NOT fail — authoring a new frozen region (e.g.
-    a newly-added required section) is not a violation of preserving existing ones,
-    and failing it would conflict with the missing_section check.
-
-    An explicit ``--base`` that does not resolve is a hard failure (an on-demand
-    gate must not silently pass). A base inherited from
-    ``workflow.frontmatter_base`` that does not resolve is advisory: verification is
-    skipped and the command exits 0, mirroring ``enforce_frontmatter_on_touched``.
-    """
-    repo_root = resolve_repo(repo)
-    cfg = load_config(repo_root)
-    explicit = base is not None
-    effective_base = base if base is not None else cfg.workflow.frontmatter_base
-
-    if not base_resolves(repo_root, effective_base):
-        message = f"base ref '{effective_base}' does not resolve"
-        if explicit:
-            fail(message, code=1)
-        if json_output:
-            echo_json(
-                {
-                    "ok": True,
-                    "skipped": True,
-                    "reason": "workflow_config",
-                    "base": effective_base,
-                    "warnings": [],
-                    "message": f"{message}; verification skipped",
-                }
-            )
+    base_map = {(r.kind, r.slug): r for r in compute_frozen_regions(base_text, cfg)}
+    head_map = {(r.kind, r.slug): r for r in compute_frozen_regions(head_text, cfg)}
+    for key in sorted(base_map.keys() | head_map.keys(), key=lambda k: (k[0], k[1] or "")):
+        kind, slug = key
+        base_region, head_region = base_map.get(key), head_map.get(key)
+        if base_region is not None and head_region is not None:
+            if _region_text(base_text, base_region) != _region_text(head_text, head_region):
+                failures.append({"path": rel, "kind": kind, "slug": slug, "status": "modified"})
+        elif base_region is not None:
+            failures.append({"path": rel, "kind": kind, "slug": slug, "status": "removed"})
         else:
-            typer.echo(f"advisory: {message}; verification skipped")
-        return
+            added.append({"path": rel, "kind": kind, "slug": slug, "status": "added"})
 
-    checked: list[str] = []
-    failures: list[JsonObject] = []
-    added: list[JsonObject] = []
-    warnings: list[JsonObject] = []
-    warnings_note: str | None = None
-    repo_unlistable = False
-    # Every link source is read once, on the first document that needs it.
-    fragment_map: dict[str, frozenset[str]] | None = None
-    for rel in sorted(touched_md(repo_root, effective_base)):
-        base_text = _git_show(repo_root, effective_base, rel)
-        if base_text is None:
-            continue  # new file: no frozen contract existed at the base
-        head_path = repo_root / rel
-        if not head_path.exists():
-            continue  # deleted file: nothing to compare against head
-        head_text = head_path.read_text(encoding="utf-8", errors="surrogateescape")
-        base_map = {(r.kind, r.slug): r for r in compute_frozen_regions(base_text, cfg)}
-        head_map = {(r.kind, r.slug): r for r in compute_frozen_regions(head_text, cfg)}
-        checked.append(rel)
-        for key in sorted(base_map.keys() | head_map.keys(), key=lambda k: (k[0], k[1] or "")):
-            kind, slug = key
-            base_region = base_map.get(key)
-            head_region = head_map.get(key)
-            if base_region is not None and head_region is not None:
-                if _region_text(base_text, base_region) != _region_text(head_text, head_region):
-                    failures.append({"path": rel, "kind": kind, "slug": slug, "status": "modified"})
-            elif base_region is not None:
-                failures.append({"path": rel, "kind": kind, "slug": slug, "status": "removed"})
-            else:
-                added.append({"path": rel, "kind": kind, "slug": slug, "status": "added"})
-        if not repo_unlistable:
-            try:
-                if fragment_map is None:
-                    fragment_map = inbound_fragment_map(repo_root, cfg)
-                linked = fragment_map.get(_repo_key(repo_root, rel), frozenset())
-                warnings.extend(_linked_heading_warnings(linked, rel, base_text, head_text))
-            except InboundUnavailableError:
-                warnings = []
-                repo_unlistable = True
-                warnings_note = (
-                    "linked headings could not be checked: the repository could not be listed"
-                )
-            except Exception as exc:
-                # Advisory only: whatever goes wrong in one document (invalid
-                # UTF-8, an unexpected input) skips its warnings and never
-                # changes ok, failures or the exit code. The type name is kept.
-                warnings_note = (
-                    f"linked headings could not be checked in every document ({type(exc).__name__})"
-                )
 
+def _emit_verify_report(
+    effective_base: str,
+    checked: Sequence[str],
+    failures: Sequence[JsonObject],
+    added: Sequence[JsonObject],
+    warnings: Sequence[JsonObject],
+    warnings_note: str | None,
+    *,
+    json_output: bool,
+) -> None:
     ok = not failures
     if json_output:
         report: JsonObject = {
@@ -642,26 +540,75 @@ def writing_verify(
         if warnings_note is not None:
             report["warnings_note"] = warnings_note
         echo_json(report)
-    elif ok:
+        return
+    if ok:
         typer.echo(f"ok: {len(checked)} doc(s) checked, no frozen-region changes")
         for entry in added:
-            slug_text = entry["slug"] or "-"
             typer.echo(
-                f"added {entry['kind']} {entry['path']} {slug_text} (new region, not a violation)"
+                f"added {entry['kind']} {entry['path']} {entry['slug'] or '-'} (new region, not a violation)"
             )
     else:
         for failure in failures:
-            slug_text = failure["slug"] or "-"
             typer.echo(
-                f"FROZEN {failure['status']} {failure['kind']} {failure['path']} {slug_text}"
+                f"FROZEN {failure['status']} {failure['kind']} {failure['path']} {failure['slug'] or '-'}"
             )
-    if not json_output:
-        for warning in warnings:
-            typer.echo(
-                f"warning: linked heading {warning['slug']} in {warning['path']} "
-                f"was {warning['status']}"
-            )
-        if warnings_note is not None:
-            typer.echo(f"warning: {warnings_note}")
-    if not ok:
+    for warning in warnings:
+        typer.echo(
+            f"warning: linked heading {warning['slug']} in {warning['path']} was {warning['status']}"
+        )
+    if warnings_note is not None:
+        typer.echo(f"warning: {warnings_note}")
+
+
+@writing_app.command("verify")
+def writing_verify(
+    base: str | None = typer.Option(None, "--base"),
+    repo: Path = typer.Option(Path(), "--repo"),
+    json_output: bool = typer.Option(False, "--json"),
+) -> None:
+    """Verify that no frozen region changed in docs touched since a base ref."""
+    repo_root = resolve_repo(repo)
+    cfg = load_config(repo_root)
+    explicit = base is not None
+    effective_base = base if base is not None else cfg.workflow.frontmatter_base
+    if not base_resolves(repo_root, effective_base):
+        _emit_missing_base(effective_base, explicit=explicit, json_output=json_output)
+        return
+
+    checked: list[str] = []
+    failures: list[JsonObject] = []
+    added: list[JsonObject] = []
+    warnings: list[JsonObject] = []
+    warnings_note: str | None = None
+    repo_unlistable = False
+    fragment_map: dict[str, frozenset[str]] | None = None
+    for rel in sorted(touched_md(repo_root, effective_base)):
+        base_text = _git_show(repo_root, effective_base, rel)
+        head_path = repo_root / rel
+        if base_text is None or not head_path.exists():
+            continue
+        head_text = head_path.read_text(encoding="utf-8", errors="surrogateescape")
+        checked.append(rel)
+        _diff_frozen_regions(rel, base_text, head_text, cfg, failures, added)
+        if not repo_unlistable:
+            try:
+                if fragment_map is None:
+                    fragment_map = inbound_fragment_map(repo_root, cfg)
+                linked = fragment_map.get(_repo_key(repo_root, rel), frozenset())
+                warnings.extend(_linked_heading_warnings(linked, rel, base_text, head_text))
+            except InboundUnavailableError:
+                warnings = []
+                repo_unlistable = True
+                warnings_note = (
+                    "linked headings could not be checked: the repository could not be listed"
+                )
+            except Exception as exc:
+                warnings_note = (
+                    f"linked headings could not be checked in every document ({type(exc).__name__})"
+                )
+
+    _emit_verify_report(
+        effective_base, checked, failures, added, warnings, warnings_note, json_output=json_output
+    )
+    if failures:
         raise typer.Exit(code=1)
