@@ -43,6 +43,11 @@ class Index:
     reindexed_at: str
     reference_edges: bool = True
 
+    def close(self) -> None:
+        close_fn = getattr(self.backend, "close", None)
+        if callable(close_fn):
+            close_fn()
+
 
 _LEVEL_ORDER = list(Level)
 
@@ -682,9 +687,16 @@ def resolve_evidence_target(repo_root: Path, source_rel: str, path_part: str) ->
     return dst, (repo_root / dst).exists()
 
 
+def _is_windows_drive_path(target: str) -> bool:
+    return (
+        len(target) >= 3 and target[0].isalpha() and target[1] == ":" and target[2] in ("/", "\\")
+    )
+
+
 def _markdown_destination(repo_root: Path, source_rel: str, target: str) -> str | None:
     """Map a decoded local Markdown destination to a path in the checkout."""
-    if not target.startswith("/"):
+    is_windows_drive = _is_windows_drive_path(target)
+    if not target.startswith("/") and not is_windows_drive:
         return (_norm_join(source_rel, target) or ".") if target else source_rel
     if target.startswith("//"):
         return None
@@ -697,6 +709,8 @@ def _markdown_destination(repo_root: Path, source_rel: str, target: str) -> str 
         except (OSError, ValueError):
             return None
         return resolved.relative_to(root).as_posix()
+    if is_windows_drive:
+        return None
 
     # Keep leading-slash repo-relative links under an existing top-level entry.
     # Other absolute paths are external and are never probed on the host.

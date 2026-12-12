@@ -235,8 +235,13 @@ def test_codex_completion_gate_hook_command_runs_from_session_cwd(
         assert "${CLAUDE_PLUGIN_ROOT}" in hook["command"]
 
     stop_hook = hooks["hooks"]["Stop"][0]["hooks"][0]
+    command = (
+        stop_hook["command"].replace("${CLAUDE_PLUGIN_ROOT}", str(plugin_root))
+        if os.name == "nt"
+        else stop_hook["command"]
+    )
     result = subprocess.run(
-        stop_hook["command"],
+        command,
         input='{"stop_hook_active":true}',
         text=True,
         cwd=session_repo,
@@ -269,20 +274,24 @@ def test_codex_hook_still_runs_after_the_plugin_tree_moves(tmp_path: Path) -> No
     session_repo = tmp_path / "session-repo"
     session_repo.mkdir()
 
-    stop_hook = json.loads(
-        (moved / "plugins" / "agent-practice-docs" / "hooks" / "hooks.json").read_text(
-            encoding="utf-8"
-        )
-    )["hooks"]["Stop"][0]["hooks"][0]
+    moved_plugin = moved / "plugins" / "agent-practice-docs"
+    stop_hook = json.loads((moved_plugin / "hooks" / "hooks.json").read_text(encoding="utf-8"))[
+        "hooks"
+    ]["Stop"][0]["hooks"][0]
+    command = (
+        stop_hook["command"].replace("${CLAUDE_PLUGIN_ROOT}", str(moved_plugin))
+        if os.name == "nt"
+        else stop_hook["command"]
+    )
     result = subprocess.run(
-        stop_hook["command"],
+        command,
         input='{"stop_hook_active":true}',
         text=True,
         cwd=session_repo,
         capture_output=True,
         shell=True,
         check=False,
-        env={**os.environ, "CLAUDE_PLUGIN_ROOT": str(moved / "plugins" / "agent-practice-docs")},
+        env={**os.environ, "CLAUDE_PLUGIN_ROOT": str(moved_plugin)},
     )
     assert result.returncode == 0, result.stderr
 

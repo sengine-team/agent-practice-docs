@@ -14,10 +14,15 @@ def _check_absolute_and_traversal(raw: str) -> str:
     Performs no filesystem calls.
     """
     windows_path = PureWindowsPath(raw)
-    if Path(raw).is_absolute() or windows_path.is_absolute() or windows_path.drive:
-        raise PathSafetyError(f"repo-relative path must not be absolute: {raw!r}")
     normalized = raw.replace("\\", "/")
     posix_path = PurePosixPath(normalized)
+    if (
+        Path(raw).is_absolute()
+        or windows_path.is_absolute()
+        or windows_path.drive
+        or posix_path.is_absolute()
+    ):
+        raise PathSafetyError(f"repo-relative path must not be absolute: {raw!r}")
     if any(part == ".." for part in posix_path.parts):
         raise PathSafetyError(f"repo-relative path must not contain '..': {raw!r}")
     return posix_path.as_posix()

@@ -66,6 +66,10 @@ def _mcp_check(repo: Path, arguments: dict[str, str]) -> JsonObject:
     return json_object(json_object(structured)["result"])
 
 
+def _link(path: Path) -> str:
+    return str(path).replace("\\", "%5C")
+
+
 def _repo_with(tmp_path: Path, files: dict[str, str]) -> Path:
     repo = tmp_path / "repo"
     repo.mkdir()
@@ -256,9 +260,9 @@ def test_group_rendering_links_definition_and_uses(tmp_path: Path) -> None:
     )
     rendered = _check(str(plan), "--format", "markdown")
     assert rendered.count("**A5**") == 1
-    assert f"[Verify backups](<{plan}:1>)" in rendered
-    assert f"(<{plan}:3>)" in rendered
-    assert f"(<{plan}:5>)" in rendered
+    assert f"[Verify backups](<{_link(plan)}:1>)" in rendered
+    assert f"(<{_link(plan)}:3>)" in rendered
+    assert f"(<{_link(plan)}:5>)" in rendered
 
 
 def test_conflicting_names_render_both_definitions(tmp_path: Path) -> None:
@@ -268,8 +272,8 @@ def test_conflicting_names_render_both_definitions(tmp_path: Path) -> None:
     source.write_text("## A5: Replace the database\n", encoding="utf-8")
     rendered = _check(str(plan), "--definition-source", str(source), "--format", "markdown")
     assert "conflicting definitions" in rendered
-    assert f"[Verify backups](<{plan}:1>)" in rendered
-    assert f"[Replace the database](<{source}:1>)" in rendered
+    assert f"[Verify backups](<{_link(plan)}:1>)" in rendered
+    assert f"[Replace the database](<{_link(source)}:1>)" in rendered
 
 
 def test_both_revision_roles_render_on_one_source_line(tmp_path: Path) -> None:
@@ -281,8 +285,8 @@ def test_both_revision_roles_render_on_one_source_line(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     rendered = _check(str(plan), "--definition-source", str(evidence), "--format", "markdown")
-    assert f"[Review base commit](<{evidence}:1>)" in rendered
-    assert f"[Review completion commit](<{evidence}:1>)" in rendered
+    assert f"[Review base commit](<{_link(evidence)}:1>)" in rendered
+    assert f"[Review completion commit](<{_link(evidence)}:1>)" in rendered
 
 
 def test_missing_commit_says_it_may_be_in_another_repository(tmp_path: Path) -> None:

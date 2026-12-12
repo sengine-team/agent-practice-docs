@@ -9,7 +9,7 @@ import subprocess
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import NamedTuple, cast
 
 Runner = Callable[[list[str]], "tuple[int, str]"]
@@ -107,7 +107,9 @@ def _agent_practice_docs_cli_command(command: str, args: list[str]) -> list[str]
             return [command, *args[:-1]]
         return None
     command_path = Path(command)
-    if command_path.is_absolute() and command_path.name == _CLI_COMMAND and args == ["mcp"]:
+    is_abs = command_path.is_absolute() or PurePosixPath(command).is_absolute()
+    name = command_path.name.lower()
+    if is_abs and name in {_CLI_COMMAND, f"{_CLI_COMMAND}.exe"} and args == ["mcp"]:
         return [command]
     return None
 

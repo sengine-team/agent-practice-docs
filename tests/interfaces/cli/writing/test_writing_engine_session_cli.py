@@ -458,7 +458,7 @@ def _fault_workspace(base: Path, *, in_repo: bool) -> Path:
     if not in_repo:
         base.mkdir()
         doc = base / "doc.md"
-        doc.write_text(DOC, encoding="utf-8")
+        doc.write_text(DOC, encoding="utf-8", newline="\n")
         return doc
     return (
         make_git_repo(

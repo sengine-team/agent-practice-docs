@@ -223,7 +223,7 @@ def make_git_repo(root: Path, files: dict[str, str]) -> Path:
     for rel, content in files.items():
         p = root / rel
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(content)
+        p.write_text(content, encoding="utf-8", newline="\n")
     git_run(root, "add", "-A")
     git_run(root, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-m", "x")
     return root

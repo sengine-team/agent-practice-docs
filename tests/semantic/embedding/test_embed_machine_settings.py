@@ -243,10 +243,11 @@ def test_semantic_connect_only_matches_the_control_predicate(
     from agent_practice_docs.semantic.daemon_client import control
 
     endpoint = tmp_path / "owner" / "shared.sock"
+    endpoint_posix = "/" + endpoint.as_posix().lstrip("/")
     cases = [
         ("", True, False),
         ('[semantic]\nstart = "never"\n', True, True),
-        (f'[semantic]\nendpoint = "unix://{endpoint}"\n', True, True),
+        (f'[semantic]\nendpoint = "unix://{endpoint_posix}"\n', True, True),
         ("", False, True),
     ]
     for body, extra, expected in cases:

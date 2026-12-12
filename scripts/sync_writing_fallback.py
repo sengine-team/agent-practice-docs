@@ -98,6 +98,7 @@ def _ruff(args: list[str], text: str, target: Path) -> str:
         input=text,
         capture_output=True,
         text=True,
+        encoding="utf-8",
         check=False,
         cwd=ROOT,
     )

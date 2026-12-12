@@ -475,6 +475,8 @@ def request_once(
             f"embedding daemon request needs {len(outbound)} bytes; "
             f"maximum request is {daemon_files.MAX_REQUEST_BYTES} bytes"
         )
+    if not hasattr(socket, "AF_UNIX"):
+        return _RequestOutcome(ok=False, error="embedding daemon IPC requires Unix domain sockets")
     client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     try:
         client.settimeout(search_budget.remaining_timeout(timeout_sec))

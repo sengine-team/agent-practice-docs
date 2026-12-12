@@ -67,7 +67,7 @@ def test_status_does_not_load_embedder_for_lexical_backend(tmp_path: Path) -> No
         from pathlib import Path
         from agent_practice_docs.interfaces.mcp.state import build_tools
 
-        repo = Path("REPO")
+        repo = Path(sys.argv[1])
         tools = build_tools(repo)
         status = tools.status()
         print(status["backend"])
@@ -83,15 +83,14 @@ def test_status_does_not_load_embedder_for_lexical_backend(tmp_path: Path) -> No
         print("torch" in __import__("sys").modules)
         """
     )
-    code = code.replace("REPO", str(repo))
     env = {
         **os.environ,
         "AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC": "1",
-        "PYTHONPATH": f"{fake_modules}:{ROOT_SRC}",
+        "PYTHONPATH": f"{fake_modules}{os.pathsep}{ROOT_SRC}",
         "AGENT_PRACTICE_DOCS_EMBEDDING_IMPORT_MARKER": marker,
     }
     result = subprocess.run(
-        [sys.executable, "-c", code],
+        [sys.executable, "-c", code, str(repo)],
         env=env,
         check=True,
         capture_output=True,
@@ -166,7 +165,7 @@ def test_agent_practice_docs_status_stays_lexical_without_importing_semantic_dep
     )
     env = {
         **os.environ,
-        "PYTHONPATH": f"{fake_modules}:{ROOT_SRC}",
+        "PYTHONPATH": f"{fake_modules}{os.pathsep}{ROOT_SRC}",
         "AGENT_PRACTICE_DOCS_EMBEDDING_IMPORT_MARKER": str(import_marker),
         "AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR": str(tmp_path / "runtime"),
     }
@@ -208,7 +207,7 @@ def test_semantic_reindex_pinned_disabled_does_not_import_torch(tmp_path: Path) 
     )
     env = {
         **os.environ,
-        "PYTHONPATH": f"{fake_modules}:{ROOT_SRC}",
+        "PYTHONPATH": f"{fake_modules}{os.pathsep}{ROOT_SRC}",
         "AGENT_PRACTICE_DOCS_EMBEDDING_IMPORT_MARKER": str(import_marker),
         "AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC": "1",
         "AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR": str(tmp_path / "runtime"),

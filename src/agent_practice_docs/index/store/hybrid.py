@@ -623,3 +623,7 @@ class HybridBackend(ReportedSearch):
 
         fused = normalized_weighted_fusion(bm25_dict, doc_best_sim, alpha=self.alpha)
         return fused[:limit], RetrievalReport("hybrid", degraded=False)
+
+    def close(self) -> None:
+        with self._lock:
+            self.con.close()

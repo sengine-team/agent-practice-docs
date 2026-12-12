@@ -165,16 +165,17 @@ GIT_ENV = {
     "GIT_COMMITTER_EMAIL": "t@e.x",
     "GIT_AUTHOR_DATE": "2026-01-01T00:00:00Z",
     "GIT_COMMITTER_DATE": "2026-01-01T00:00:00Z",
-    "GIT_CONFIG_GLOBAL": "/dev/null",
-    "GIT_CONFIG_SYSTEM": "/dev/null",
+    "GIT_CONFIG_GLOBAL": os.devnull,
+    "GIT_CONFIG_SYSTEM": os.devnull,
 }
 
 
 def committed_git_repo(path: Path) -> Path:
     path.mkdir()
-    (path / "f").write_text("x\n", encoding="utf-8")
+    (path / "f").write_bytes(b"x\n")
     for args in (
         ["init", "-q", "-b", "main"],
+        ["config", "core.autocrlf", "false"],
         ["add", "f"],
         ["commit", "-q", "-m", "Add restore script"],
     ):
@@ -236,7 +237,7 @@ def prepare_verify_session(
 ) -> Session:
     base = repo if repo is not None else tmp_path
     doc = base / "doc.md"
-    doc.write_text(VERIFY_DOC, encoding="utf-8")
+    doc.write_text(VERIFY_DOC, encoding="utf-8", newline="\n")
     return prepare_with_options(
         doc,
         tmp_path / "session",
@@ -247,9 +248,9 @@ def prepare_verify_session(
 
 
 def edit_candidate(session: Session, old: str, new: str) -> None:
-    text = session.candidate.read_text("utf-8")
+    text = session.candidate.read_bytes().decode("utf-8")
     assert old in text
-    session.candidate.write_text(text.replace(old, new, 1), encoding="utf-8")
+    session.candidate.write_bytes(text.replace(old, new, 1).encode("utf-8"))
 
 
 def recorded_verification(session: Session) -> dict[str, object]:
@@ -271,10 +272,10 @@ def prepare_link_session(tmp_path: Path) -> Session:
     evidence = tmp_path / "evidence"
     cards.mkdir()
     evidence.mkdir()
-    (evidence / "archive.md").write_text(LINK_ARCHIVE, encoding="utf-8")
-    (evidence / "other.md").write_text("# Other\n\n## Part\n", encoding="utf-8")
+    (evidence / "archive.md").write_text(LINK_ARCHIVE, encoding="utf-8", newline="\n")
+    (evidence / "other.md").write_text("# Other\n\n## Part\n", encoding="utf-8", newline="\n")
     doc = cards / "a.md"
-    doc.write_text(LINK_CARD, encoding="utf-8")
+    doc.write_text(LINK_CARD, encoding="utf-8", newline="\n")
     return prepare_with_options(
         doc,
         tmp_path / "session",

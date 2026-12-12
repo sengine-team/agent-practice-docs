@@ -15,7 +15,7 @@ AGENTS_DIR = PLUGIN_DIR / "agents"
 
 def load_json(path: Path) -> dict[str, object]:
     """Load a JSON object file and return it as a mapping."""
-    data: dict[str, object] = json.loads(path.read_text())
+    data: dict[str, object] = json.loads(path.read_text(encoding="utf-8"))
     return data
 
 
@@ -32,7 +32,7 @@ def frontmatter(md_path: Path) -> dict[str, str]:
     Multi-line and folded (``>``) values collapse to whatever sits on the key
     line, which is enough for the fields these tests check (name, tools, model).
     """
-    lines = md_path.read_text().splitlines()
+    lines = md_path.read_text(encoding="utf-8").splitlines()
     assert lines, f"{md_path.name} is empty"
     assert lines[0] == "---", f"{md_path.name} must open with ---"
     close = next((i for i, ln in enumerate(lines[1:], 1) if ln.strip() == "---"), None)

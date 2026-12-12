@@ -385,11 +385,14 @@ def _cleanup_destination(path: str) -> str | None:
 def _lifecycle_statuses(repo_root: Path, cfg: Config) -> dict[str, str]:
     with tempfile.TemporaryDirectory(prefix="agent-practice-docs-cleanup-plan-") as tmp:
         index = build_index(repo_root, cfg, Path(tmp) / "index.db", semantic=False)
-    out: dict[str, str] = {}
-    for path, node in index.graph.nodes.items():
-        if node.status is not None and node.status.value in _LIFECYCLE_STATUSES:
-            out[path] = node.status.value
-    return out
+        try:
+            out: dict[str, str] = {}
+            for path, node in index.graph.nodes.items():
+                if node.status is not None and node.status.value in _LIFECYCLE_STATUSES:
+                    out[path] = node.status.value
+            return out
+        finally:
+            index.close()
 
 
 def _queued_doc_retirements(

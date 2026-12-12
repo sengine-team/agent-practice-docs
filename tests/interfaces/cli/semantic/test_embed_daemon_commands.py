@@ -156,7 +156,7 @@ def test_embed_daemon_status_command_does_not_spawn_or_load_model(tmp_path: Path
     )
     env = {
         **os.environ,
-        "PYTHONPATH": f"{fake_modules}:{ROOT_SRC}",
+        "PYTHONPATH": f"{fake_modules}{os.pathsep}{ROOT_SRC}",
         "AGENT_PRACTICE_DOCS_EMBEDDING_IMPORT_MARKER": str(import_marker),
         "AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR": str(socket_dir),
     }
@@ -266,7 +266,7 @@ def test_embed_daemon_loader_status_command_does_not_spawn_or_load_model(
     )
     env = {
         **os.environ,
-        "PYTHONPATH": f"{fake_modules}:{ROOT_SRC}",
+        "PYTHONPATH": f"{fake_modules}{os.pathsep}{ROOT_SRC}",
         "AGENT_PRACTICE_DOCS_EMBEDDING_IMPORT_MARKER": str(import_marker),
         "AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR": str(socket_dir),
     }

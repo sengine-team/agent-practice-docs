@@ -40,6 +40,8 @@ def _expected_local_entry_point() -> Path:
             venv_dir = ROOT / venv_dir
     else:
         venv_dir = ROOT / ".venv"
+    if os.name == "nt":
+        return venv_dir / "Scripts" / "agent-practice-docs.exe"
     return venv_dir / "bin" / "agent-practice-docs"
 
 

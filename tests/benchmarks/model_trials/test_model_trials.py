@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import sqlite3
+from contextlib import closing
 from typing import TYPE_CHECKING
 
 import pytest
@@ -45,7 +47,7 @@ def _inputs() -> frozen_baseline.TrialInputs:
 
 
 def _write_index(path: Path) -> None:
-    with sqlite3.connect(path) as connection:
+    with closing(sqlite3.connect(path)) as connection, connection:
         connection.execute(
             "CREATE VIRTUAL TABLE docs USING fts5(path UNINDEXED, status UNINDEXED, "
             "title, terms, body)"
@@ -171,7 +173,8 @@ def test_cache_rejects_model_or_input_identity_mismatch(tmp_path: Path) -> None:
 
 
 def test_frozen_sqlite_control_is_read_only_and_chunk_identity_checked(tmp_path: Path) -> None:
-    index = tmp_path / "index?#%.sqlite"
+    special = "#%" if os.name == "nt" else "?#%"
+    index = tmp_path / f"index{special}.sqlite"
     _write_index(index)
 
     scores = frozen_baseline.lexical_scores(

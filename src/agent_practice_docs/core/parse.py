@@ -19,6 +19,7 @@ if TYPE_CHECKING:
 # Scan link-shaped text in Agent Index values and non-Markdown source lines.
 INLINE_LINK_TARGET_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 _EXTERNAL = re.compile(r"^(?:[a-z][a-z0-9+.\-]*:|//)", re.IGNORECASE)
+_WINDOWS_DRIVE = re.compile(r"^[a-z]:[\\/]", re.IGNORECASE)
 _INDEX_ROW = re.compile(r"^[-*]\s*\*\*(?P<key>[^:*]+):\*\*\s*(?P<val>.+?)\s*$")
 _AGENT_INDEX_HEADING = re.compile(r"^\s{0,3}##\s+Agent Index\s*#*\s*$", re.IGNORECASE)
 _BLOCK_TERMINATOR = re.compile(r"^\s{0,3}#{2,6}\s+")
@@ -85,9 +86,8 @@ class ParsedDoc:
 
 def _parsed_link(href: str, line: int | None, *, is_image: bool = False) -> ParsedLink:
     path, _, anchor = href.partition("#")
-    return ParsedLink(
-        path, unquote(anchor) if anchor else None, line, is_image, bool(_EXTERNAL.match(path))
-    )
+    is_external = bool(_EXTERNAL.match(path)) and not bool(_WINDOWS_DRIVE.match(path))
+    return ParsedLink(path, unquote(anchor) if anchor else None, line, is_image, is_external)
 
 
 def _inline_links(token: Token, line: int | None) -> list[ParsedLink]:

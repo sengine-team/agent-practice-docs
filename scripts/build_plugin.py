@@ -15,7 +15,7 @@ import time
 import tomllib
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, cast
 
 if TYPE_CHECKING:
@@ -165,7 +165,10 @@ def _build_snapshot(spec: _PluginBuildSpec, *, snapshot_parent: Path, target_nam
         try:
             temporary_target.replace(published_target)
         except OSError as exc:
-            if exc.errno not in {errno.EEXIST, errno.ENOTEMPTY} or not published_target.is_dir():
+            if (
+                exc.errno not in {errno.EEXIST, errno.ENOTEMPTY, errno.EACCES}
+                or not published_target.is_dir()
+            ):
                 raise
             shutil.rmtree(temporary_target)
         temporary_parent.rmdir()
@@ -466,6 +469,8 @@ def _validate_bridge_command(command: str | None) -> str:
         raise ValueError(
             "bridge mode requires --bridge-command or AGENT_PRACTICE_DOCS_BRIDGE_COMMAND"
         )
+    if PurePosixPath(command).is_absolute():
+        return command
     path = Path(command).expanduser()
     if not path.is_absolute():
         raise ValueError(f"bridge command must be an absolute path: {command}")
@@ -504,7 +509,7 @@ def _resolve_local_bin_dir(explicit: str | None, local_source: Path) -> Path:
             venv_dir = local_source / venv_dir
     else:
         venv_dir = local_source / ".venv"
-    return venv_dir / "bin"
+    return venv_dir / ("Scripts" if os.name == "nt" else "bin")
 
 
 def _verify_entry_point(bin_dir: Path, executable: str, *, install_command: str) -> Path:
@@ -513,12 +518,16 @@ def _verify_entry_point(bin_dir: Path, executable: str, *, install_command: str)
     `Path.is_file()` follows the symlink that `uv tool install` places in the tool bin dir.
     """
     entry_point = bin_dir / executable
-    if not entry_point.is_file():
-        raise ValueError(
-            f"missing installed MCP entry point: {entry_point} does not exist; run "
-            f"`{install_command}` first"
-        )
-    return entry_point
+    if entry_point.is_file():
+        return entry_point
+    if os.name == "nt" and not executable.lower().endswith(".exe"):
+        exe_entry_point = bin_dir / f"{executable}.exe"
+        if exe_entry_point.is_file():
+            return exe_entry_point
+    raise ValueError(
+        f"missing installed MCP entry point: {entry_point} does not exist; run "
+        f"`{install_command}` first"
+    )
 
 
 def _plugin_version(*, mode: str, repo_ref: str, cachebuster: str | None) -> str:

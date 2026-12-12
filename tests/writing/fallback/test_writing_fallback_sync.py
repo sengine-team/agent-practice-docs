@@ -34,6 +34,7 @@ if TYPE_CHECKING:
 
 # Runs the fallback checker with every agent_practice_docs import refused.
 _ISOLATED_RUN = """
+import os
 import runpy
 import sys
 
@@ -47,7 +48,7 @@ class RefusePackage:
 
 sys.meta_path.insert(0, RefusePackage())
 script, document = sys.argv[1], sys.argv[2]
-sys.path.insert(0, script.rsplit("/", 1)[0])
+sys.path.insert(0, os.path.dirname(script))
 sys.argv = [script, "scan", document, "--format", "json"]
 runpy.run_path(script, run_name="__main__")
 """

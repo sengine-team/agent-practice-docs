@@ -52,7 +52,7 @@ def test_both_forms_describe_the_same_agent() -> None:
 
 def test_both_forms_preserve_the_combined_authority_contract() -> None:
     texts = [
-        (AGENTS_DIR / f"{AGENT}.md").read_text(),
+        (AGENTS_DIR / f"{AGENT}.md").read_text(encoding="utf-8"),
         str(load_toml(AGENTS_DIR / f"{AGENT}.toml")["developer_instructions"]),
     ]
     for text in texts:
@@ -72,7 +72,7 @@ def test_both_forms_preserve_the_combined_authority_contract() -> None:
 
 def test_both_forms_reserve_rewrites_for_long_form_prose() -> None:
     texts = [
-        (AGENTS_DIR / f"{AGENT}.md").read_text(),
+        (AGENTS_DIR / f"{AGENT}.md").read_text(encoding="utf-8"),
         str(load_toml(AGENTS_DIR / f"{AGENT}.toml")["developer_instructions"]),
     ]
     for text in texts:

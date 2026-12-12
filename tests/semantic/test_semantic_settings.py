@@ -169,7 +169,8 @@ def test_unix_endpoint_must_be_absolute(tmp_path: Path, value: str) -> None:
 
 def test_unix_endpoint_from_file(tmp_path: Path) -> None:
     settings = load_text(tmp_path, '[semantic]\nendpoint = "unix:///run/x/y.sock"\n')
-    assert str(settings.endpoint.value) == "/run/x/y.sock"
+    assert settings.endpoint.value is not None
+    assert settings.endpoint.value.as_posix() == "/run/x/y.sock"
     assert settings.endpoint.source == "file"
 
 

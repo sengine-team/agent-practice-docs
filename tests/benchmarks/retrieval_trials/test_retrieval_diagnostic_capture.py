@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import hashlib
+import os
+from contextlib import closing
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -45,7 +47,7 @@ def _frozen_index_path(tmp_path: Path) -> Path:
 def _write_vec_coverage_index(index: Path, *, vector_ids: list[int]) -> None:
     first_digest = hashlib.sha256(b"a").hexdigest()[:16]
     second_digest = hashlib.sha256(b"b").hexdigest()[:16]
-    with connect_sqlite(index) as connection:
+    with closing(connect_sqlite(index)) as connection, connection:
         connection.execute(
             "CREATE TABLE chunk_meta (chunk_id INTEGER PRIMARY KEY, doc_path TEXT, heading TEXT, "
             "body_hash TEXT)"
@@ -204,7 +206,8 @@ def test_capture_rejects_orphaned_vector_chunk_ids(
     _install_capture_fixtures(
         monkeypatch, public_paths=["docs/a.md", "docs/b.md"], patch_coverage=False
     )
-    index = tmp_path / "orphaned?#%.sqlite"
+    special = "#%" if os.name == "nt" else "?#%"
+    index = tmp_path / f"orphaned{special}.sqlite"
     _write_vec_coverage_index(index, vector_ids=[1, 3])
 
     with pytest.raises(
@@ -225,7 +228,8 @@ def test_capture_accepts_real_vec0_coverage(
     _install_capture_fixtures(
         monkeypatch, public_paths=["docs/a.md", "docs/b.md"], patch_coverage=False
     )
-    index = tmp_path / "complete?#%.sqlite"
+    special = "#%" if os.name == "nt" else "?#%"
+    index = tmp_path / f"complete{special}.sqlite"
     _write_vec_coverage_index(index, vector_ids=[1, 2])
 
     diagnostic, _vectors = retrieval_diagnostic_capture.capture(

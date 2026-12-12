@@ -281,7 +281,7 @@ def context_init(repo: Path = typer.Option(Path(), "--repo")) -> None:
             typer.echo(f"skip {name} (exists)")
             continue
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(content)
+        p.write_text(content, encoding="utf-8")
         typer.echo(f"created {name}")
 
     for name, target in scaffold.links().items():

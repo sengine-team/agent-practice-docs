@@ -38,7 +38,7 @@ def test_git_mode_excludes_worktrees_and_untracked(tmp_path: Path) -> None:
     _git(tmp_path, "add", "docs/a.md")
 
     found = discover_docs(tmp_path, roots=["docs"], mode="git")
-    rels = {str(p) for p in found}
+    rels = {p.as_posix() for p in found}
     assert "docs/a.md" in rels
     assert "docs/untracked.md" not in rels  # untracked excluded by default
     assert not any(".worktrees" in r for r in rels)
@@ -46,7 +46,8 @@ def test_git_mode_excludes_worktrees_and_untracked(tmp_path: Path) -> None:
     # Opting in surfaces the untracked doc but never the gitignored worktree noise
     # (--exclude-standard still applies).
     opted = {
-        str(p) for p in discover_docs(tmp_path, roots=["docs"], mode="git", include_untracked=True)
+        p.as_posix()
+        for p in discover_docs(tmp_path, roots=["docs"], mode="git", include_untracked=True)
     }
     assert "docs/untracked.md" in opted
     assert not any(".worktrees" in r for r in opted)
@@ -116,7 +117,7 @@ def test_discover_respects_root_include_and_exclude_globs(tmp_path: Path) -> Non
         include=["*.md", "docs/**/*.md"],
         exclude=["docs/_archive/**", "skills/**"],
     )
-    rels = {str(p) for p in found}
+    rels = {p.as_posix() for p in found}
     assert rels == {
         "README.md",
         "docs/guide.md",
@@ -157,7 +158,7 @@ def test_discover_respects_agent_practice_docs_ignore_marker(tmp_path: Path) -> 
         include=["*.md", "docs/**/*.md"],
         exclude=["docs/_archive/**"],
     )
-    rels = {str(p) for p in found}
+    rels = {p.as_posix() for p in found}
     assert "docs/ignored.md" not in rels
     assert "docs/kept.md" in rels
     assert "docs/late_ignore.md" in rels
@@ -236,7 +237,7 @@ def test_discover_excludes_directory_patterns_without_glob(tmp_path: Path) -> No
         include=["*.md", "docs/**/*.md", "*.md", "other/*.md"],
         exclude=["docs/_archive", "agent", "skills/**"],
     )
-    rels = {str(p) for p in found}
+    rels = {p.as_posix() for p in found}
     assert rels == {
         "README.md",
         "docs/guide.md",
@@ -279,7 +280,7 @@ def test_discover_normalizes_include_and_exclude_once(tmp_path: Path) -> None:
         exclude=exclude,
     )
 
-    assert {str(path) for path in found} == {"docs/a.md"}
+    assert {path.as_posix() for path in found} == {"docs/a.md"}
     assert include.iterations == 1
     assert exclude.iterations == 1
 
@@ -305,7 +306,7 @@ def test_discover_globs_do_not_require_python_313_glob_translate(
         exclude=["skills/**"],
     )
 
-    assert {str(p) for p in found} == {
+    assert {p.as_posix() for p in found} == {
         "README.md",
         "docs/guide.md",
         "docs/nested/notes.md",
@@ -452,7 +453,7 @@ def test_hard_exclude_live_handoff_no_user_config(tmp_path: Path) -> None:
     (tmp_path / "docs" / "spec.md").write_text("# Spec\n")
 
     found = discover_docs(tmp_path, roots=["."], mode="filesystem")
-    rels = {str(p) for p in found}
+    rels = {p.as_posix() for p in found}
     assert "docs/handoff/2026-01-01-000000-x.md" not in rels
     assert "docs/spec.md" in rels  # non-vacuous: discovery still works
 
@@ -470,7 +471,7 @@ def test_hard_exclude_live_handoff_survives_custom_user_exclude(tmp_path: Path) 
     (tmp_path / "docs" / "spec.md").write_text("# Spec\n")
 
     found = discover_docs(tmp_path, roots=["."], mode="filesystem", exclude=["tmp/**"])
-    rels = {str(p) for p in found}
+    rels = {p.as_posix() for p in found}
     assert "docs/handoff/2026-01-01-000000-x.md" not in rels  # hard built-in still applied
     assert "tmp/noise.md" not in rels  # user exclude also applied
     assert "docs/spec.md" in rels  # normal docs unaffected
@@ -483,7 +484,7 @@ def test_hard_exclude_live_handoff_nested(tmp_path: Path) -> None:
     (tmp_path / "docs" / "spec.md").write_text("# Spec\n")
 
     found = discover_docs(tmp_path, roots=["."], mode="filesystem")
-    rels = {str(p) for p in found}
+    rels = {p.as_posix() for p in found}
     assert "docs/handoff/sub/x.md" not in rels
     assert "docs/spec.md" in rels
 
@@ -496,7 +497,7 @@ def test_hard_exclude_archive_handoff_is_discoverable(tmp_path: Path) -> None:
     )
 
     found = discover_docs(tmp_path, roots=["."], mode="filesystem")
-    rels = {str(p) for p in found}
+    rels = {p.as_posix() for p in found}
     assert "docs/_archive/handoff/2026-01-01-000000-x.md" in rels
 
 
@@ -506,7 +507,7 @@ def test_hard_exclude_does_not_overmatch_normal_docs(tmp_path: Path) -> None:
     (tmp_path / "docs" / "specs" / "x.md").write_text("# Spec\n")
 
     found = discover_docs(tmp_path, roots=["."], mode="filesystem")
-    rels = {str(p) for p in found}
+    rels = {p.as_posix() for p in found}
     assert "docs/specs/x.md" in rels
 
 

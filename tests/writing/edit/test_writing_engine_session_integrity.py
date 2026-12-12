@@ -138,13 +138,14 @@ def test_transfer_os_error_before_replace_is_refused(
     assert session.source.read_text("utf-8") == VERIFY_DOC
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Windows cannot open or fsync directories")
 def test_transfer_flushes_the_real_folder_after_the_replace(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     folder = tmp_path / "docs"
     folder.mkdir()
     real = folder / "real.md"
-    real.write_text("old\n", encoding="utf-8")
+    real.write_bytes(b"old\n")
     link = tmp_path / "link.md"
     link.symlink_to(real)
     original = os.fsync
@@ -170,14 +171,7 @@ def test_failed_folder_flush_reports_applied_mismatch(
 ) -> None:
     session = prepare_verify_session(tmp_path)
     edit_candidate(session, "Run the installer once.", "Run the installer one time.")
-    original = os.fsync
-
-    def fail_on_folder(descriptor: int) -> None:
-        if stat.S_ISDIR(os.fstat(descriptor).st_mode):
-            raise OSError(5, "Input/output error")
-        original(descriptor)
-
-    monkeypatch.setattr(os, "fsync", fail_on_folder)
+    _ = _fail_folder_fsync(monkeypatch, errno.EIO)
     result = verify_session(session.directory, session.session_sha256, apply=True)
     assert result.status == "mismatch"
     assert result.applied is True
@@ -210,8 +204,20 @@ def test_brief_says_why_a_missing_commit_is_asked_about(tmp_path: Path) -> None:
 
 
 def _fail_folder_fsync(monkeypatch: pytest.MonkeyPatch, code: int) -> list[int]:
-    original = os.fsync
     failed: list[int] = []
+    if os.name == "nt":
+        original_open = os.open
+
+        def open_path(path: os.PathLike[str] | str, flags: int, mode: int = 0o777) -> int:
+            if Path(path).is_dir():
+                failed.append(code)
+                raise OSError(code, os.strerror(code))
+            return original_open(path, flags, mode)
+
+        monkeypatch.setattr(os, "open", open_path)
+        return failed
+
+    original = os.fsync
 
     def fsync(descriptor: int) -> None:
         if stat.S_ISDIR(os.fstat(descriptor).st_mode):
@@ -231,7 +237,7 @@ def test_transfer_skips_a_folder_flush_the_platform_cannot_do(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: int
 ) -> None:
     real = tmp_path / "real.md"
-    real.write_text("old\n", encoding="utf-8")
+    real.write_bytes(b"old\n")
     failed = _fail_folder_fsync(monkeypatch, code)
     transfer(real, sha256(b"old\n").hexdigest(), b"new\n")
     assert failed == [code]
@@ -242,7 +248,7 @@ def test_transfer_raises_on_a_folder_flush_io_error(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     real = tmp_path / "real.md"
-    real.write_text("old\n", encoding="utf-8")
+    real.write_bytes(b"old\n")
     _ = _fail_folder_fsync(monkeypatch, errno.EIO)
     with pytest.raises(TransferSyncError, match="Could not flush"):
         transfer(real, sha256(b"old\n").hexdigest(), b"new\n")
@@ -253,12 +259,12 @@ def test_transfer_reads_back_before_the_folder_flush(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     real = tmp_path / "real.md"
-    real.write_text("old\n", encoding="utf-8")
+    real.write_bytes(b"old\n")
     original = Path.replace
 
     def replace_then_damage(path: Path, target: Path) -> Path:
         replaced = original(path, target)
-        replaced.write_text("damaged\n", encoding="utf-8")
+        replaced.write_bytes(b"damaged\n")
         return replaced
 
     monkeypatch.setattr(Path, "replace", replace_then_damage)

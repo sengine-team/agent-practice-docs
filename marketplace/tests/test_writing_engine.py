@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import importlib
 import json
+import os
 import subprocess
 import sys
 from typing import TYPE_CHECKING
@@ -33,17 +34,26 @@ UNVERIFIED = "agent-practice-docs's writing engine was not available, so the edi
 
 def fake_agent_practice_docs(tmp_path: Path, standard: str, *, body: str = "") -> Path:
     """Write a fake agent-practice-docs whose `writing standard` prints ``standard``."""
-    script = tmp_path / "fake-agent-practice-docs"
-    script.write_text(
+    source = (
         f"#!{sys.executable}\n"
         "import json, sys\n"
         "argv = sys.argv[1:]\n"
         "if argv[:2] == ['writing', 'standard']:\n"
         f"    {standard}\n"
         "else:\n"
-        f"    {body or 'print(json.dumps(argv)); sys.stderr.write("err\\n"); sys.exit(1)'}\n",
-        encoding="utf-8",
+        f"    {body or 'print(json.dumps(argv)); sys.stderr.write("err\\n"); sys.exit(1)'}\n"
     )
+    if os.name == "nt":
+        py_script = tmp_path / "fake-agent-practice-docs.py"
+        py_script.write_text(source, encoding="utf-8")
+        wrapper = tmp_path / "fake-agent-practice-docs.cmd"
+        wrapper.write_text(
+            f'@echo off\r\n"{sys.executable}" "{py_script}" %*\r\n',
+            encoding="utf-8",
+        )
+        return wrapper
+    script = tmp_path / "fake-agent-practice-docs"
+    script.write_text(source, encoding="utf-8")
     script.chmod(0o755)
     return script
 
@@ -56,7 +66,21 @@ def run(
     agent_practice_docs: Path | str,
     *args: str,
 ) -> subprocess.CompletedProcess[str]:
-    env = {"WRITING_DOCS_AGENT_PRACTICE_DOCS": str(agent_practice_docs), "PATH": "/usr/bin:/bin"}
+    if os.name == "nt":
+        system_root = os.environ.get("SYSTEMROOT", r"C:\Windows")
+        env = {
+            "WRITING_DOCS_AGENT_PRACTICE_DOCS": str(agent_practice_docs),
+            "PATH": f"{system_root}\\System32;{system_root}",
+            "SYSTEMROOT": system_root,
+        }
+        for key in ("COMSPEC", "PATHEXT", "TEMP", "TMP"):
+            if key in os.environ:
+                env[key] = os.environ[key]
+    else:
+        env = {
+            "WRITING_DOCS_AGENT_PRACTICE_DOCS": str(agent_practice_docs),
+            "PATH": "/usr/bin:/bin",
+        }
     return subprocess.run(
         [sys.executable, "-B", str(WRAPPER), *args],
         check=False,
@@ -436,7 +460,8 @@ def test_agent_practice_docs_vanishing_after_detection_exits_2_with_one_line(
     doc = write_doc(tmp_path)
     fake = fake_agent_practice_docs(
         tmp_path,
-        f"print(json.dumps({REAL_STANDARD!r})); import os; os.remove(sys.argv[0])",
+        f"print(json.dumps({REAL_STANDARD!r})); import os; "
+        "os.remove(os.environ.get('WRITING_DOCS_AGENT_PRACTICE_DOCS', sys.argv[0]))",
     )
     result = run(fake, "check", str(doc))
     assert result.returncode == 2
@@ -444,6 +469,7 @@ def test_agent_practice_docs_vanishing_after_detection_exits_2_with_one_line(
     assert "Traceback" not in result.stderr
 
 
+@pytest.mark.skipif(os.name == "nt", reason="chmod(0) does not deny read access on Windows")
 def test_fallback_prepare_unreadable_source_exits_2(tmp_path: Path) -> None:
     doc = write_doc(tmp_path)
     doc.chmod(0)

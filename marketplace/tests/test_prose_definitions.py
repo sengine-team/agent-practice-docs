@@ -13,6 +13,10 @@ if TYPE_CHECKING:
 pytestmark = requires_parser
 
 
+def _link(path: Path) -> str:
+    return str(path).replace("\\", "%5C")
+
+
 def test_groups_repeated_ids_and_links_the_definition_and_uses(tmp_path: Path) -> None:
     plan = tmp_path / "plan notes.md"
     plan.write_text(
@@ -44,9 +48,9 @@ def test_groups_repeated_ids_and_links_the_definition_and_uses(tmp_path: Path) -
     rendered = invoke("scan", str(plan), "--format", "markdown")
     assert rendered.returncode == 0, rendered.stderr
     assert rendered.stdout.count("**A5**") == 1
-    assert f"[Verify backups](<{plan}:1>)" in rendered.stdout
-    assert f"(<{plan}:3>)" in rendered.stdout
-    assert f"(<{plan}:5>)" in rendered.stdout
+    assert f"[Verify backups](<{_link(plan)}:1>)" in rendered.stdout
+    assert f"(<{_link(plan)}:3>)" in rendered.stdout
+    assert f"(<{_link(plan)}:5>)" in rendered.stdout
 
 
 def test_reads_explicit_table_and_hash_definitions_only(tmp_path: Path) -> None:
@@ -114,8 +118,8 @@ def test_conflicting_names_are_linked_without_selecting_one(tmp_path: Path) -> N
     result = invoke("scan", str(plan), "--definition-source", str(source), "--format", "markdown")
     assert result.returncode == 0, result.stderr
     assert "conflicting definitions" in result.stdout
-    assert f"[Verify backups](<{plan}:1>)" in result.stdout
-    assert f"[Replace the database](<{source}:1>)" in result.stdout
+    assert f"[Verify backups](<{_link(plan)}:1>)" in result.stdout
+    assert f"[Replace the database](<{_link(source)}:1>)" in result.stdout
 
 
 def test_another_bare_id_does_not_supply_a_name(tmp_path: Path) -> None:
@@ -153,8 +157,8 @@ def test_finds_both_revision_roles_on_one_source_line(tmp_path: Path) -> None:
         "scan", str(plan), "--definition-source", str(evidence), "--format", "markdown"
     )
     assert rendered.returncode == 0, rendered.stderr
-    assert f"[Review base commit](<{evidence}:1>)" in rendered.stdout
-    assert f"[Review completion commit](<{evidence}:1>)" in rendered.stdout
+    assert f"[Review base commit](<{_link(evidence)}:1>)" in rendered.stdout
+    assert f"[Review completion commit](<{_link(evidence)}:1>)" in rendered.stdout
 
 
 def test_definition_separator_must_be_in_prose_not_inside_code(tmp_path: Path) -> None:

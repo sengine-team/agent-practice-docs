@@ -210,8 +210,17 @@ def start_trial_daemon(
         daemon=True,
     )
     thread.start()
-    deadline = time.monotonic() + 1.0
-    while not socket_path.exists():
-        assert time.monotonic() < deadline, "trial daemon did not bind its socket"
+    daemon = RunningDaemon(socket_path, nonce, thread)
+    deadline = time.monotonic() + 5.0
+    while True:
+        assert thread.is_alive(), "trial daemon exited before listening"
+        try:
+            response = daemon.request({"op": "status"})
+        except OSError:
+            assert time.monotonic() < deadline, "trial daemon did not accept connections"
+            time.sleep(0.01)
+            continue
+        if response.get("ok") is True:
+            return daemon
+        assert time.monotonic() < deadline, f"trial daemon returned unexpected status: {response!r}"
         time.sleep(0.01)
-    return RunningDaemon(socket_path, nonce, thread)

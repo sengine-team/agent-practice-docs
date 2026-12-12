@@ -117,7 +117,7 @@ def test_disable_semantic_env_disables_embeddings_before_optional_imports(tmp_pa
     env = {
         **os.environ,
         "AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC": "1",
-        "PYTHONPATH": f"{tmp_path}:{ROOT_SRC}",
+        "PYTHONPATH": f"{tmp_path}{os.pathsep}{ROOT_SRC}",
     }
 
     result = subprocess.run(
@@ -134,7 +134,10 @@ def test_disable_semantic_env_disables_embeddings_before_optional_imports(tmp_pa
 def test_broken_optional_semantic_stack_disables_embeddings(tmp_path: Path) -> None:
     (tmp_path / "torch.py").write_text("# fake torch without cuda\n", encoding="utf-8")
     code = "import agent_practice_docs.semantic.embedding.embed as m; print(m.is_available(), m.embed_query('x'))"
-    env = {"PYTHONPATH": f"{tmp_path}:{ROOT_SRC}", "AGENT_PRACTICE_DOCS_SEMANTIC_MODE": "inproc"}
+    env = {
+        "PYTHONPATH": f"{tmp_path}{os.pathsep}{ROOT_SRC}",
+        "AGENT_PRACTICE_DOCS_SEMANTIC_MODE": "inproc",
+    }
 
     result = subprocess.run(
         [sys.executable, "-c", code],
@@ -183,7 +186,10 @@ def test_bad_sentence_transformer_model_disables_embeddings(tmp_path: Path) -> N
         encoding="utf-8",
     )
     code = "import agent_practice_docs.semantic.embedding.embed as m; print(m.is_available(), m.embed_query('x'))"
-    env = {"PYTHONPATH": f"{tmp_path}:{ROOT_SRC}", "AGENT_PRACTICE_DOCS_SEMANTIC_MODE": "inproc"}
+    env = {
+        "PYTHONPATH": f"{tmp_path}{os.pathsep}{ROOT_SRC}",
+        "AGENT_PRACTICE_DOCS_SEMANTIC_MODE": "inproc",
+    }
 
     result = subprocess.run(
         [sys.executable, "-c", code],
@@ -241,7 +247,7 @@ def _fake_semantic_modules(tmp_path: Path) -> None:
 
 def _cache_test_env(tmp_path: Path) -> dict[str, str]:
     env = {key: value for key, value in os.environ.items() if key not in HF_CACHE_ENV}
-    env["PYTHONPATH"] = f"{tmp_path}:{ROOT_SRC}"
+    env["PYTHONPATH"] = f"{tmp_path}{os.pathsep}{ROOT_SRC}"
     return env
 
 

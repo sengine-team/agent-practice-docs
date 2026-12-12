@@ -103,7 +103,7 @@ def test_governance_read_paths_do_not_import_semantic_dependencies(tmp_path: Pat
     )
     env = {
         **os.environ,
-        "PYTHONPATH": f"{fake_modules}:{ROOT_SRC}",
+        "PYTHONPATH": f"{fake_modules}{os.pathsep}{ROOT_SRC}",
         "AGENT_PRACTICE_DOCS_EMBEDDING_IMPORT_MARKER": str(import_marker),
     }
 
@@ -206,7 +206,7 @@ def test_check_lexical_mode_does_not_load_embedder(tmp_path: Path) -> None:
     )
     env = {
         **os.environ,
-        "PYTHONPATH": f"{fake_modules}:{ROOT_SRC}",
+        "PYTHONPATH": f"{fake_modules}{os.pathsep}{ROOT_SRC}",
         "AGENT_PRACTICE_DOCS_EMBEDDING_IMPORT_MARKER": marker,
     }
     result = subprocess.run(
@@ -283,7 +283,7 @@ def test_status_command_stays_lexical_without_importing_semantic_dependencies(
     )
     env = {
         **os.environ,
-        "PYTHONPATH": f"{fake_modules}:{ROOT_SRC}",
+        "PYTHONPATH": f"{fake_modules}{os.pathsep}{ROOT_SRC}",
         "AGENT_PRACTICE_DOCS_EMBEDDING_IMPORT_MARKER": str(import_marker),
         "AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR": str(tmp_path / "runtime"),
     }
@@ -366,7 +366,7 @@ def test_status_with_vectors_stays_lexical_without_importing_semantic_dependenci
     )
     env = {
         **os.environ,
-        "PYTHONPATH": f"{fake_modules}:{ROOT_SRC}",
+        "PYTHONPATH": f"{fake_modules}{os.pathsep}{ROOT_SRC}",
         "AGENT_PRACTICE_DOCS_EMBEDDING_IMPORT_MARKER": str(import_marker),
         "AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR": str(tmp_path / "runtime"),
     }
@@ -413,7 +413,7 @@ def test_reindex_command_pinned_disabled_does_not_import_torch(tmp_path: Path) -
     )
     env = {
         **os.environ,
-        "PYTHONPATH": f"{fake_modules}:{ROOT_SRC}",
+        "PYTHONPATH": f"{fake_modules}{os.pathsep}{ROOT_SRC}",
         "AGENT_PRACTICE_DOCS_EMBEDDING_IMPORT_MARKER": str(import_marker),
         "AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC": "1",
         "AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR": str(tmp_path / "runtime"),

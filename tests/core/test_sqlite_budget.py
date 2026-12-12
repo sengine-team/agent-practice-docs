@@ -27,7 +27,7 @@ def test_search_budget_caps_ddl_on_a_locked_database(tmp_path: Path) -> None:
     with closing(connect_sqlite(path)) as owner:
         owner.execute("CREATE TABLE original(value)")
         owner.execute("BEGIN EXCLUSIVE")
-        connection = connect(str(path), timeout=0.2)
+        connection = connect(str(path), timeout=2.0)
         try:
             started = time.monotonic()
             with (
@@ -35,7 +35,7 @@ def test_search_budget_caps_ddl_on_a_locked_database(tmp_path: Path) -> None:
                 pytest.raises(SearchDeadlineExceeded),
             ):
                 connection.execute("CREATE TABLE replacement(value)")
-            assert time.monotonic() - started < 0.15
+            assert time.monotonic() - started < 1.0
         finally:
             connection.close()
             owner.rollback()

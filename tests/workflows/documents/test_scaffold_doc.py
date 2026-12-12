@@ -77,32 +77,32 @@ def test_unknown_kind_no_file_written(template_repo: Path) -> None:
 
 def test_runbook_maps_to_plural_runbooks_folder(template_repo: Path) -> None:
     path, _ = render("runbook", "x", FIXED_TODAY, None, repo=template_repo)
-    assert str(path) == f"docs/runbooks/{FIXED_TODAY}-x.md"
+    assert path.as_posix() == f"docs/runbooks/{FIXED_TODAY}-x.md"
 
 
 def test_spec_maps_to_plural_specs_folder(template_repo: Path) -> None:
     path, _ = render("spec", "x", FIXED_TODAY, None, repo=template_repo)
-    assert str(path) == f"docs/specs/{FIXED_TODAY}-x.md"
+    assert path.as_posix() == f"docs/specs/{FIXED_TODAY}-x.md"
 
 
 def test_plan_maps_to_plural_plans_folder(template_repo: Path) -> None:
     path, _ = render("plan", "x", FIXED_TODAY, None, repo=template_repo)
-    assert str(path) == f"docs/plans/{FIXED_TODAY}-x.md"
+    assert path.as_posix() == f"docs/plans/{FIXED_TODAY}-x.md"
 
 
 def test_research_maps_to_research_folder(template_repo: Path) -> None:
     path, _ = render("research", "x", FIXED_TODAY, None, repo=template_repo)
-    assert str(path) == f"docs/research/{FIXED_TODAY}-x.md"
+    assert path.as_posix() == f"docs/research/{FIXED_TODAY}-x.md"
 
 
 def test_decision_maps_to_plural_decisions_folder(template_repo: Path) -> None:
     path, _ = render("decision", "x", FIXED_TODAY, None, repo=template_repo)
-    assert str(path) == f"docs/decisions/{FIXED_TODAY}-x.md"
+    assert path.as_posix() == f"docs/decisions/{FIXED_TODAY}-x.md"
 
 
 def test_issue_maps_to_issues_folder(template_repo: Path) -> None:
     path, _ = render("issue", "x", FIXED_TODAY, None, repo=template_repo)
-    assert str(path) == f"docs/issues/{FIXED_TODAY}-x.md"
+    assert path.as_posix() == f"docs/issues/{FIXED_TODAY}-x.md"
 
 
 # ─── Status defaults per kind ─────────────────────────────────────────────────

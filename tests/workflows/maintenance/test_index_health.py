@@ -272,7 +272,7 @@ def test_health_import_and_build_path_does_not_import_semantic_stack(tmp_path: P
     )
     env = {
         **os.environ,
-        "PYTHONPATH": f"{fake_modules}:{ROOT_SRC}",
+        "PYTHONPATH": f"{fake_modules}{os.pathsep}{ROOT_SRC}",
         "AGENT_PRACTICE_DOCS_EMBEDDING_IMPORT_MARKER": str(import_marker),
     }
 

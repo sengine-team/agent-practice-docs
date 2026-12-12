@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+from contextlib import closing
 from typing import TYPE_CHECKING
 
 import pytest
@@ -43,9 +45,10 @@ def _query() -> retrieval_eval.EvalQuery:
 
 
 def test_real_vec0_baseline_read_supports_special_character_index_path(tmp_path: Path) -> None:
-    index = tmp_path / "baseline?#%.sqlite"
+    special = "#%" if os.name == "nt" else "?#%"
+    index = tmp_path / f"baseline{special}.sqlite"
     vector = [1.0, *([0.0] * 1023)]
-    with connect_sqlite(index) as connection:
+    with closing(connect_sqlite(index)) as connection, connection:
         load_sqlite_vec(connection)
         connection.execute(
             "CREATE VIRTUAL TABLE chunks_vec USING vec0("
@@ -94,7 +97,8 @@ def _write_receipts(
     tmp_path: Path, *, candidate_count: int = 30
 ) -> tuple[Path, Path, Path, Path, Path]:
     report = tmp_path / "baseline.json"
-    index = tmp_path / "index?#%.sqlite"
+    special = "#%" if os.name == "nt" else "?#%"
+    index = tmp_path / f"index{special}.sqlite"
     index.write_bytes(b"frozen index")
     queries = tmp_path / "queries.jsonl"
     queries.write_text("{}\n", encoding="utf-8")

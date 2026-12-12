@@ -8,6 +8,8 @@ calls — so every code-path under test is deterministic.
 
 from __future__ import annotations
 
+import errno
+import os
 import re
 from importlib.resources import files as package_files
 from pathlib import Path
@@ -191,6 +193,8 @@ def render(
     folder = KIND_DIRS[kind]
     template_path = repo / folder / "TEMPLATE.md"
     if template_path.exists():
+        if template_path.is_dir():
+            raise IsADirectoryError(errno.EISDIR, os.strerror(errno.EISDIR), str(template_path))
         raw = template_path.read_text(encoding="utf-8")
     else:
         raw = _default_template(kind)

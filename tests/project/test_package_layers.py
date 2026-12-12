@@ -124,7 +124,7 @@ def _layer_violations(source_dir: Path) -> list[str]:
         own_parts = _module_parts(source_dir, path)
         own_module = ".".join(own_parts)
         for imp in _imports(source_dir, path):
-            where = f"{path.relative_to(source_dir)}:{imp.lineno} imports {imp.target}"
+            where = f"{path.relative_to(source_dir).as_posix()}:{imp.lineno} imports {imp.target}"
             target_pkg = _classify(source_dir, imp.target)
             if target_pkg in LAYERS and LAYERS[target_pkg] > LAYERS[owner]:
                 found.append(f"{where} (layer {LAYERS[owner]} imports layer {LAYERS[target_pkg]})")
@@ -191,7 +191,9 @@ def _writing_violations(source_dir: Path) -> list[str]:
         for imp in _imports(source_dir, path):
             target_pkg = _classify(source_dir, imp.target)
             if target_pkg in LAYERS and target_pkg != "core":
-                found.append(f"{path.relative_to(source_dir)}:{imp.lineno} imports {imp.target}")
+                found.append(
+                    f"{path.relative_to(source_dir).as_posix()}:{imp.lineno} imports {imp.target}"
+                )
     return found
 
 
@@ -218,7 +220,7 @@ def _writing_seam_violations(source_dir: Path) -> list[str]:
         if own is None:
             continue
         for imp in _imports(source_dir, path):
-            where = f"{path.relative_to(source_dir)}:{imp.lineno} imports {imp.target}"
+            where = f"{path.relative_to(source_dir).as_posix()}:{imp.lineno} imports {imp.target}"
             target = _writing_part(imp.target)
             if target is not None and WRITING_RANKS[target] > WRITING_RANKS[own]:
                 found.append(f"{where} (writing.{own} imports writing.{target})")

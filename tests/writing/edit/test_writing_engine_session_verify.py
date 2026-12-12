@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import stat
 from hashlib import sha256
 from pathlib import Path
@@ -48,7 +49,8 @@ def test_prose_only_edit_passes(tmp_path: Path) -> None:
     assert result.candidate_sha256 == sha256(session.candidate.read_bytes()).hexdigest()
     for name in ("candidate-contract.json", "final-scan.json", "verification.json"):
         path = session.directory / name
-        assert stat.S_IMODE(path.stat().st_mode) == 0o644
+        if os.name != "nt":
+            assert stat.S_IMODE(path.stat().st_mode) == 0o644
     recorded = recorded_verification(session)
     assert recorded["status"] == "pass"
     assert recorded["applied"] is False
@@ -168,7 +170,7 @@ def test_refused_transfer_records_not_applied(
 
 def test_transfer_writes_through_symlink(tmp_path: Path) -> None:
     real = tmp_path / "real.md"
-    real.write_text("old\n", encoding="utf-8")
+    real.write_bytes(b"old\n")
     link = tmp_path / "link.md"
     link.symlink_to(real)
     transfer(link, sha256(b"old\n").hexdigest(), b"new\n")
@@ -214,12 +216,15 @@ def test_limited_edit_inside_range_passes(tmp_path: Path) -> None:
 def test_apply_writes_candidate_and_keeps_mode(tmp_path: Path) -> None:
     session = prepare_verify_session(tmp_path)
     session.source.chmod(0o640)
+    expected_mode = stat.S_IMODE(session.source.stat().st_mode)
+    if os.name != "nt":
+        assert expected_mode == 0o640
     edit_candidate(session, "Run the installer once.", "Run the installer one time.")
     result = verify_session(session.directory, session.session_sha256, apply=True)
     assert result.status == "pass"
     assert result.applied is True
     assert session.source.read_bytes() == session.candidate.read_bytes()
-    assert stat.S_IMODE(session.source.stat().st_mode) == 0o640
+    assert stat.S_IMODE(session.source.stat().st_mode) == expected_mode
     assert recorded_verification(session)["applied"] is True
 
 
@@ -227,7 +232,7 @@ def test_transfer_refuses_when_live_changed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     target = tmp_path / "doc.md"
-    target.write_text("old\n", encoding="utf-8")
+    target.write_bytes(b"old\n")
     with pytest.raises(TransferRefusedError):
         transfer(target, sha256(b"other\n").hexdigest(), b"new\n")
     assert target.read_bytes() == b"old\n"
@@ -235,7 +240,7 @@ def test_transfer_refuses_when_live_changed(
     original = Path.chmod
 
     def chmod_then_edit(path: Path, mode: int) -> None:
-        target.write_text("edited\n", encoding="utf-8")
+        target.write_bytes(b"edited\n")
         original(path, mode)
 
     monkeypatch.setattr(Path, "chmod", chmod_then_edit)

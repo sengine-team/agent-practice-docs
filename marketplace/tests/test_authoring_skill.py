@@ -6,7 +6,7 @@ from writing_plugin_support import AGENTS_DIR, AUTHORING_SKILL_DIR, frontmatter
 
 
 def _skill_text() -> str:
-    return (AUTHORING_SKILL_DIR / "SKILL.md").read_text()
+    return (AUTHORING_SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
 
 
 def test_authoring_skill_exists_and_is_discoverable() -> None:
@@ -184,7 +184,7 @@ def test_authoring_skill_calls_the_wrapper_and_names_the_mode() -> None:
 
 def test_checker_reference_covers_limited_edits_and_standalone_fallback() -> None:
     guidance = AUTHORING_SKILL_DIR / "references" / "checker-workflow.md"
-    text = guidance.read_text()
+    text = guidance.read_text(encoding="utf-8")
     for phrase in (
         "writing_engine.py",
         "mode --json",

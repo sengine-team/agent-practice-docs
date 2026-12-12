@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import stat
 from hashlib import sha256
 from pathlib import Path
@@ -137,12 +138,14 @@ FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "writing"
 def test_scan_output_unchanged_by_refactor(tmp_path: Path) -> None:
     """The scan data that scan.json holds matches the checker's golden, plus resolved_references."""
     doc = tmp_path / "doc.md"
-    doc.write_bytes((FIXTURES / "scan-doc.md").read_bytes())
+    doc.write_bytes((FIXTURES / "scan-doc.md").read_bytes().replace(b"\r\n", b"\n"))
     repo = committed_git_repo(tmp_path / "repo")
     data = scan_report(
         doc, "--git-repo", str(repo), "--commit-url-template", "https://example.test/c/{commit}"
     )
-    rendered = json.dumps(data, ensure_ascii=False, indent=2).replace(str(doc.resolve()), "{DOC}")
+    rendered = json.dumps(data, ensure_ascii=False, indent=2).replace(
+        json.dumps(str(doc.resolve()))[1:-1], "{DOC}"
+    )
     assert rendered + "\n" == (FIXTURES / "scan-golden.json").read_text(encoding="utf-8")
 
 
@@ -159,8 +162,10 @@ def test_prepare_writes_bound_session(tmp_path: Path) -> None:
         session.directory / "manifest.json",
     ):
         assert path.is_file()
-        assert stat.S_IMODE(path.stat().st_mode) == 0o644
-    assert stat.S_IMODE(session.directory.stat().st_mode) == 0o755
+        if os.name != "nt":
+            assert stat.S_IMODE(path.stat().st_mode) == 0o644
+    if os.name != "nt":
+        assert stat.S_IMODE(session.directory.stat().st_mode) == 0o755
     assert session.snapshot.read_bytes() == doc.read_bytes()
     assert session.candidate.read_bytes() == doc.read_bytes()
     assert session.candidate.suffix == ".md"
@@ -190,7 +195,7 @@ def test_prepare_records_repo_and_limited_mode(tmp_path: Path) -> None:
 
 def test_prepare_applies_computed_agent_practice_docs_regions(tmp_path: Path) -> None:
     doc = tmp_path / "doc.md"
-    doc.write_text("---\ntitle: x\n---\n\nBody text here.\n", encoding="utf-8")
+    doc.write_text("---\ntitle: x\n---\n\nBody text here.\n", encoding="utf-8", newline="\n")
     session = prepare_with_options(doc, tmp_path / "s")
     contract = read_json(session.contract)
     assert contract["regions"] == [{"key": "frontmatter:1", "start": 0, "end": 17}]
@@ -201,8 +206,8 @@ def test_prepare_applies_computed_agent_practice_docs_regions(tmp_path: Path) ->
 def test_prepare_freezes_linked_heading_as_a_region(tmp_path: Path) -> None:
     repo = committed_git_repo(tmp_path / "repo")
     doc = repo / "doc.md"
-    doc.write_text("# A\n\n## Steps\n\nBody.\n", encoding="utf-8")
-    (repo / "other.md").write_text("[s](doc.md#steps)\n", encoding="utf-8")
+    doc.write_text("# A\n\n## Steps\n\nBody.\n", encoding="utf-8", newline="\n")
+    (repo / "other.md").write_text("[s](doc.md#steps)\n", encoding="utf-8", newline="\n")
     contract = read_json(prepare_with_options(doc, tmp_path / "s", repo=repo).contract)
     assert contract["regions"] == [{"key": "linked_heading:steps", "start": 5, "end": 14}]
     assert contract["linked_headings"] == [
@@ -238,8 +243,8 @@ def test_required_and_linked_heading_in_editable_range_is_refused(tmp_path: Path
         encoding="utf-8",
     )
     doc = repo / "doc.md"
-    doc.write_text("---\nkind: spec\n---\n\n## Steps\n\nBody.\n", encoding="utf-8")
-    (repo / "other.md").write_text("[s](doc.md#steps)\n", encoding="utf-8")
+    doc.write_text("---\nkind: spec\n---\n\n## Steps\n\nBody.\n", encoding="utf-8", newline="\n")
+    (repo / "other.md").write_text("[s](doc.md#steps)\n", encoding="utf-8", newline="\n")
     contract = read_json(prepare_with_options(doc, tmp_path / "whole", repo=repo).contract)
     assert contract["regions"] == [
         {"key": "frontmatter:1", "start": 0, "end": 19},

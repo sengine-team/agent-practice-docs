@@ -155,6 +155,10 @@ class SqliteFtsBackend(ReportedSearch):
             self.con.close()
             raise
 
+    def close(self) -> None:
+        with self._lock:
+            self.con.close()
+
     def index(self, nodes: list[Node], bodies: dict[str, str]) -> None:
         with self._lock:
             self.con.execute("DELETE FROM docs")
