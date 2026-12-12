@@ -6,6 +6,19 @@ import importlib
 import struct
 from typing import TYPE_CHECKING
 
+from agent_practice_docs.core.sqlite_budget import (
+    LOADABLE_DATABASE_ERROR as LOADABLE_DATABASE_ERROR,
+)
+from agent_practice_docs.core.sqlite_budget import (
+    LOADABLE_OPERATIONAL_ERROR as LOADABLE_OPERATIONAL_ERROR,
+)
+from agent_practice_docs.core.sqlite_budget import (
+    connect_sqlite as connect_sqlite,
+)
+from agent_practice_docs.core.sqlite_budget import (
+    is_sqlite_connection as is_sqlite_connection,
+)
+
 if TYPE_CHECKING:
     import sqlite3
     from collections.abc import Mapping, Sequence

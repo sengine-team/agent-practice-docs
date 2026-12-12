@@ -10,7 +10,7 @@ import threading
 from typing import TYPE_CHECKING
 
 from agent_practice_docs.interfaces.cli import app
-from tests.conftest import json_list, json_object, json_string
+from tests.conftest import json_list, json_object, json_string, short_af_unix_directory
 from tests.interfaces.cli.cli_support import (
     cli_repo as _repo,
 )
@@ -267,11 +267,12 @@ def _fake_daemon(path: Path, result: dict[str, object], *, mode: int = 0o600) ->
         server.close()
 
 
-def _socket_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    directory = tmp_path / "s"
-    directory.mkdir(mode=0o700)
-    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(directory))
-    return directory
+@contextlib.contextmanager
+def _socket_dir(monkeypatch: pytest.MonkeyPatch) -> Generator[Path]:
+    with short_af_unix_directory() as directory:
+        directory.chmod(0o700)
+        monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(directory))
+        yield directory
 
 
 def _active_socket() -> Path:
@@ -281,13 +282,13 @@ def _active_socket() -> Path:
 
 
 def test_config_show_does_not_chmod_a_world_writable_socket(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _socket_dir(tmp_path, monkeypatch)
-    active = _active_socket()
-    with _fake_daemon(active, {"state": "ready", "model_idle_sec": 900.0}, mode=0o666):
-        result = runner.invoke(app, ["config", "show", "--json"])
-        mode = stat.S_IMODE(active.stat().st_mode)
+    with _socket_dir(monkeypatch):
+        active = _active_socket()
+        with _fake_daemon(active, {"state": "ready", "model_idle_sec": 900.0}, mode=0o666):
+            result = runner.invoke(app, ["config", "show", "--json"])
+            mode = stat.S_IMODE(active.stat().st_mode)
 
     assert result.exit_code == 0, result.output
     assert json_object(json.loads(result.output))["reachable"] is True
@@ -300,14 +301,14 @@ def test_config_show_lists_other_daemons_and_warns_on_mismatch(
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_DEVICE", "cuda")
     path = _settings_file(tmp_path, '[semantic]\nunload_after = "5m"\n')
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_CONFIG", str(path))
-    directory = _socket_dir(tmp_path, monkeypatch)
-    active = _active_socket()
-    other = directory / "embed-other.sock"
-    (directory / "embed-note.txt").write_text("not a socket", encoding="utf-8")
     daemon: dict[str, object] = {"state": "ready", "model_idle_sec": 60.0, "device_policy": "cpu"}
-    with _fake_daemon(active, daemon), _fake_daemon(other, daemon, mode=0o666):
-        result = runner.invoke(app, ["config", "show", "--json"])
-        other_mode = stat.S_IMODE(other.stat().st_mode)
+    with _socket_dir(monkeypatch) as directory:
+        active = _active_socket()
+        other = directory / "embed-other.sock"
+        (directory / "embed-note.txt").write_text("not a socket", encoding="utf-8")
+        with _fake_daemon(active, daemon), _fake_daemon(other, daemon, mode=0o666):
+            result = runner.invoke(app, ["config", "show", "--json"])
+            other_mode = stat.S_IMODE(other.stat().st_mode)
 
     assert result.exit_code == 0, result.output
     report = json_object(json.loads(result.output))

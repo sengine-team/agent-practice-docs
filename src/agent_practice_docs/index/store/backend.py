@@ -6,7 +6,12 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, Protocol, override
 
-from agent_practice_docs.core.sqlite_budget import connect as budgeted_sqlite_connect
+from agent_practice_docs.core.sqlite_budget import (
+    LOADABLE_OPERATIONAL_ERROR,
+)
+from agent_practice_docs.core.sqlite_budget import (
+    connect as budgeted_sqlite_connect,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -166,6 +171,6 @@ class SqliteFtsBackend(ReportedSearch):
         sql, params = bm25_statement(query, statuses, limit)
         try:
             rows = [(row[0], -row[1]) for row in self.con.execute(sql, params)]
-        except sqlite3.OperationalError:
+        except LOADABLE_OPERATIONAL_ERROR:
             rows = []
         return rows, RetrievalReport("lexical", degraded=False)

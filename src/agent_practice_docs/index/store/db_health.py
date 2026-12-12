@@ -1,13 +1,18 @@
 from __future__ import annotations
 
-import sqlite3
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from agent_practice_docs.core.sqlite_budget import connect as budgeted_sqlite_connect
+from agent_practice_docs.core.sqlite_budget import (
+    LOADABLE_SQLITE_ERROR,
+)
+from agent_practice_docs.core.sqlite_budget import (
+    connect as budgeted_sqlite_connect,
+)
 from agent_practice_docs.semantic.embedding import embed
 
 if TYPE_CHECKING:
+    import sqlite3
     from pathlib import Path
 
 
@@ -42,7 +47,7 @@ def read_semantic_index_health(db_path: Path) -> SemanticHealth:
         model_id, revision = meta[0], meta[1]
         available = model_id == embed.MODEL_ID
         return SemanticHealth(available, vector_count, model_id, revision)
-    except sqlite3.Error:
+    except LOADABLE_SQLITE_ERROR:
         return _UNAVAILABLE
     finally:
         if con is not None:

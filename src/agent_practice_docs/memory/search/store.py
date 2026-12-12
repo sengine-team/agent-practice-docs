@@ -10,7 +10,11 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
 from agent_practice_docs.index.store.chunk import chunk_doc
-from agent_practice_docs.index.store.vectors import load_sqlite_vec, pack_vector
+from agent_practice_docs.index.store.vectors import (
+    LOADABLE_OPERATIONAL_ERROR,
+    load_sqlite_vec,
+    pack_vector,
+)
 from agent_practice_docs.memory.identity import memory_entry_id
 from agent_practice_docs.memory.sources import MemorySourceScan, scan_memory_sources
 from agent_practice_docs.memory.state import (
@@ -748,8 +752,9 @@ def _base_schema_is_available(connection: sqlite3.Connection) -> bool:
     try:
         for probe in probes:
             connection.execute(probe)
-    except sqlite3.OperationalError as exc:
-        if exc.sqlite_errorcode == sqlite3.SQLITE_ERROR:
+    except LOADABLE_OPERATIONAL_ERROR as exc:
+        code = getattr(exc, "sqlite_errorcode", None)
+        if code == sqlite3.SQLITE_ERROR:
             return False
         raise
     return True

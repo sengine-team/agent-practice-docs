@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 import hashlib
-import sqlite3
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
 
+from agent_practice_docs.core.sqlite_budget import connect_sqlite
 from agent_practice_docs.index.store.vectors import load_sqlite_vec, pack_vector
 from agent_practice_docs.semantic.embedding import embed
 from scripts.benchmarks import frozen_baseline, retrieval_diagnostic_capture, retrieval_eval
@@ -45,7 +45,7 @@ def _frozen_index_path(tmp_path: Path) -> Path:
 def _write_vec_coverage_index(index: Path, *, vector_ids: list[int]) -> None:
     first_digest = hashlib.sha256(b"a").hexdigest()[:16]
     second_digest = hashlib.sha256(b"b").hexdigest()[:16]
-    with sqlite3.connect(index) as connection:
+    with connect_sqlite(index) as connection:
         connection.execute(
             "CREATE TABLE chunk_meta (chunk_id INTEGER PRIMARY KEY, doc_path TEXT, heading TEXT, "
             "body_hash TEXT)"

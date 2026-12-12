@@ -13,7 +13,6 @@ import hashlib
 import json
 import math
 import os
-import sqlite3
 import tempfile
 import time
 from dataclasses import asdict, dataclass
@@ -21,7 +20,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING, TypedDict
 
 from agent_practice_docs.core.type_defs import JsonObject, JsonValue, is_json_object
-from agent_practice_docs.index.store.vectors import load_sqlite_vec, normalized_weighted_fusion
+from agent_practice_docs.index.store.vectors import (
+    connect_sqlite,
+    load_sqlite_vec,
+    normalized_weighted_fusion,
+)
 from agent_practice_docs.semantic.daemon_client import control
 from agent_practice_docs.semantic.embedding import embed
 from scripts.benchmarks import frozen_baseline, retrieval_eval
@@ -215,7 +218,7 @@ def _vector_coverage(
     resolved = index_path.resolve()
     if not resolved.is_file():
         raise CaptureError(f"hybrid index must be a regular SQLite file: {index_path}")
-    with sqlite3.connect(f"{resolved.as_uri()}?mode=ro", uri=True) as connection:
+    with connect_sqlite(f"{resolved.as_uri()}?mode=ro", uri=True) as connection:
         load_sqlite_vec(connection)
         metadata = connection.execute(
             "SELECT chunk_id, doc_path, heading, body_hash FROM chunk_meta"

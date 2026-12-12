@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import hashlib
 import logging
-import sqlite3
 import threading
 import time
 from contextlib import closing
@@ -28,7 +27,12 @@ from agent_practice_docs.core.search_budget import (
 from agent_practice_docs.core.search_budget import (
     check as check_search_budget,
 )
-from agent_practice_docs.core.sqlite_budget import connect as budgeted_sqlite_connect
+from agent_practice_docs.core.sqlite_budget import (
+    LOADABLE_OPERATIONAL_ERROR,
+)
+from agent_practice_docs.core.sqlite_budget import (
+    connect as budgeted_sqlite_connect,
+)
 from agent_practice_docs.index.store.backend import (
     FTS_DOCS_DDL,
     FTS_INSERT_SQL,
@@ -317,7 +321,7 @@ class HybridBackend(ReportedSearch):
             ) as build_lock:
                 try:
                     build_lock.execute("BEGIN IMMEDIATE")
-                except sqlite3.OperationalError:
+                except LOADABLE_OPERATIONAL_ERROR:
                     if current_budget() is not None:
                         check_search_budget()
                     raise
@@ -513,7 +517,7 @@ class HybridBackend(ReportedSearch):
             bm25_raw: list[tuple[str, float]] = [
                 (row[0], row[1]) for row in self.con.execute(sql, params)
             ]
-        except sqlite3.OperationalError:
+        except LOADABLE_OPERATIONAL_ERROR:
             # FTS query error (e.g. empty query token) → no results
             bm25_raw = []
 

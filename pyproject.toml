@@ -5,7 +5,15 @@ description = "Agent Practice Docs indexes and searches repository Markdown thro
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.13"
-dependencies = ["mcp>=1.27.2,<2", "markdown-it-py>=4.2,<5", "mdit-py-plugins>=0.6.1,<1", "PyYAML>=6.0.3,<7", "sqlite-vec>=0.1.9", "typer>=0.26,<1"]
+dependencies = [
+  "mcp>=1.27.2,<2",
+  "markdown-it-py>=4.2,<5",
+  "mdit-py-plugins>=0.6.1,<1",
+  "PyYAML>=6.0.3,<7",
+  "sqlite-vec>=0.1.9",
+  "typer>=0.26,<1",
+  "pysqlite3>=0.6.2",
+]
 
 [project.optional-dependencies]
 semantic = ["sentence-transformers>=5.6.0", "torch>=2.0"]

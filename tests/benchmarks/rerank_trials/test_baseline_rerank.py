@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import hashlib
 import json
-import sqlite3
 from typing import TYPE_CHECKING
 
 import pytest
 
+from agent_practice_docs.core.sqlite_budget import connect_sqlite
 from agent_practice_docs.index.store.vectors import load_sqlite_vec, pack_vector
 from scripts.benchmarks import baseline_rerank, frozen_baseline, retrieval_eval, trial_endpoints
 
@@ -45,7 +45,7 @@ def _query() -> retrieval_eval.EvalQuery:
 def test_real_vec0_baseline_read_supports_special_character_index_path(tmp_path: Path) -> None:
     index = tmp_path / "baseline?#%.sqlite"
     vector = [1.0, *([0.0] * 1023)]
-    with sqlite3.connect(index) as connection:
+    with connect_sqlite(index) as connection:
         load_sqlite_vec(connection)
         connection.execute(
             "CREATE VIRTUAL TABLE chunks_vec USING vec0("

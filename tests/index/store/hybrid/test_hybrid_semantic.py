@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 import socket
 import threading
 from dataclasses import is_dataclass, replace
@@ -17,6 +18,7 @@ import pytest
 
 from agent_practice_docs.core.model import Node, Status
 from agent_practice_docs.index.store.hybrid import HybridBackend
+from tests.conftest import make_short_af_unix_directory
 from tests.index.store.hybrid.hybrid_support import vector_row_counts
 
 if TYPE_CHECKING:
@@ -35,7 +37,7 @@ def _skip_if_no_semantic() -> None:
 
 
 def test_hybrid_index_keeps_all_vectors_across_batched_daemon_requests(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
 ) -> None:
     """A bounded daemon transport still selects HybridBackend and stores every chunk vector."""
     pytest.importorskip("sqlite_vec")
@@ -45,7 +47,9 @@ def test_hybrid_index_keeps_all_vectors_across_batched_daemon_requests(
     from agent_practice_docs.semantic import daemon_files
     from agent_practice_docs.semantic.embedding import embed
 
-    socket_path = tmp_path / "embed.sock"
+    socket_dir = make_short_af_unix_directory()
+    request.addfinalizer(lambda: shutil.rmtree(socket_dir, ignore_errors=True))
+    socket_path = socket_dir / "embed.sock"
     nonce = "hybrid-batched-nonce"
     listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     listener.bind(str(socket_path))

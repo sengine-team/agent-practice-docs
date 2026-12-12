@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import importlib
 import os
 import sqlite3
 import stat
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from agent_practice_docs.memory.config import MemoryConfigError, memory_profile_state_dir
 
@@ -102,6 +103,20 @@ def profile_write_lock(
         os.close(descriptor)
 
 
+def _connect_private(database: str, *, uri: bool) -> sqlite3.Connection:
+    """Open memory state, using bundled SQLite when stdlib cannot load extensions."""
+    if hasattr(sqlite3.Connection, "load_extension"):
+        return sqlite3.connect(database, isolation_level=None, uri=uri)
+    module = importlib.import_module("pysqlite3.dbapi2")
+    connect = getattr(module, "connect", None)
+    if not callable(connect):
+        raise RuntimeError("pysqlite3.dbapi2 does not provide connect()")
+    opened: object = connect(database, isolation_level=None, uri=uri)
+    if isinstance(opened, sqlite3.Connection):
+        return opened
+    return cast("sqlite3.Connection", opened)
+
+
 def open_memory_connection(paths: MemoryStatePaths, *, writable: bool) -> sqlite3.Connection:
     """Open a validated private connection, creating the database only for writers."""
     if writable:
@@ -111,13 +126,13 @@ def open_memory_connection(paths: MemoryStatePaths, *, writable: bool) -> sqlite
     if paths.database.exists() or paths.database.is_symlink():
         _ensure_private_file(paths.database, create=False)
     if writable:
-        connection = sqlite3.connect(str(paths.database), isolation_level=None)
+        connection = _connect_private(str(paths.database), uri=False)
         paths.database.chmod(0o600)
         _ensure_private_file(paths.database, create=False)
         connection.execute("PRAGMA journal_mode = WAL")
     else:
         uri = f"{paths.database.absolute().as_uri()}?mode=ro"
-        connection = sqlite3.connect(uri, uri=True, isolation_level=None)
+        connection = _connect_private(uri, uri=True)
         connection.execute("PRAGMA query_only = ON")
     connection.execute("PRAGMA foreign_keys = ON")
     connection.execute("PRAGMA busy_timeout = 5000")

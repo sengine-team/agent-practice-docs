@@ -124,8 +124,14 @@ _TOKEN_BUDGET: int = 4096
 
 def ensure_loaded() -> bool:
     """Load the semantic stack once and report whether embeddings are currently available."""
+    global _load_attempted
     mode = _semantic_mode()
     if mode == "disabled":
+        # A disabled probe used to drop the resident model and leave _load_attempted
+        # set. The next in-process call then returned that cleared state forever.
+        if _STATE.model is not None:
+            unload()
+        _load_attempted = False
         _set_available(False)
         _set_model_revision("unknown")
         _STATE.model = None
@@ -138,7 +144,6 @@ def ensure_loaded() -> bool:
     if mode == "daemon":
         return _ensure_daemon_available()
 
-    global _load_attempted
     if _load_attempted:
         return _STATE.available
     _load_attempted = True

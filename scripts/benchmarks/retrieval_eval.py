@@ -9,7 +9,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import sqlite3
 import subprocess
 import time
 from dataclasses import dataclass
@@ -19,6 +18,7 @@ from typing import TYPE_CHECKING, TypedDict
 from agent_practice_docs.core.config import Config, load_config
 from agent_practice_docs.core.discover import classify_doc_candidate, discover_docs
 from agent_practice_docs.index.indexer import Index, build_index
+from agent_practice_docs.index.store.vectors import is_sqlite_connection
 from agent_practice_docs.retrieval.search import search_docs_with_report
 from agent_practice_docs.semantic.embedding.embed import semantic_search_configuration
 
@@ -441,7 +441,7 @@ def _prepare_mode_directory(*, repo: Path, work_dir: Path, mode: str) -> Path:
 
 def _close_index(index: Index) -> None:
     connection = getattr(index.backend, "con", None)
-    if isinstance(connection, sqlite3.Connection):
+    if is_sqlite_connection(connection):
         connection.close()
 
 

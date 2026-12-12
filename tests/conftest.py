@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
+import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
@@ -14,7 +17,7 @@ from agent_practice_docs.core.type_defs import JsonObject, JsonValue, is_json_ob
 from agent_practice_docs.semantic import settings
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator
+    from collections.abc import Callable, Generator, Iterator
 
 
 @pytest.fixture(autouse=True)
@@ -159,6 +162,30 @@ _LINUX_ONLY_NODE_IDS = frozenset(
         "test_real_install_run_leaves_the_checkout_dist_untouched",
     }
 )
+
+
+_AF_UNIX_PATH_LIMIT = 103
+
+
+def make_short_af_unix_directory() -> Path:
+    """Return a short directory so an embed socket fits in sun_path."""
+    root = "/tmp" if os.name == "posix" else tempfile.gettempdir()
+    directory = Path(tempfile.mkdtemp(prefix="s", dir=root))
+    probe = directory / f"embed-{'a' * 24}.sock"
+    if len(os.fsencode(probe)) > _AF_UNIX_PATH_LIMIT:
+        shutil.rmtree(directory, ignore_errors=True)
+        raise RuntimeError(f"AF_UNIX directory {directory} is too long for an embed socket")
+    return directory
+
+
+@contextmanager
+def short_af_unix_directory() -> Generator[Path]:
+    """Yield a short AF_UNIX directory and delete it afterwards."""
+    directory = make_short_af_unix_directory()
+    try:
+        yield directory
+    finally:
+        shutil.rmtree(directory, ignore_errors=True)
 
 
 def node_in_directory(nodeid: str, directory: str) -> bool:

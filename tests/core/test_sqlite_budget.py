@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import sqlite3
 import threading
 import time
 from contextlib import closing
@@ -13,7 +12,11 @@ from agent_practice_docs.core.search_budget import (
     SearchDeadlineExceeded,
     use_search_budget,
 )
-from agent_practice_docs.core.sqlite_budget import connect
+from agent_practice_docs.core.sqlite_budget import (
+    LOADABLE_OPERATIONAL_ERROR,
+    connect,
+    connect_sqlite,
+)
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -21,7 +24,7 @@ if TYPE_CHECKING:
 
 def test_search_budget_caps_ddl_on_a_locked_database(tmp_path: Path) -> None:
     path = tmp_path / "index.db"
-    with closing(sqlite3.connect(path)) as owner:
+    with closing(connect_sqlite(path)) as owner:
         owner.execute("CREATE TABLE original(value)")
         owner.execute("BEGIN EXCLUSIVE")
         connection = connect(str(path), timeout=0.2)
@@ -44,7 +47,7 @@ def test_search_budget_caps_executemany_on_an_existing_connection(tmp_path: Path
     connection.execute("CREATE TABLE entries(value)")
     connection.commit()
     try:
-        with closing(sqlite3.connect(path)) as owner:
+        with closing(connect_sqlite(path)) as owner:
             owner.execute("BEGIN IMMEDIATE")
             try:
                 with (
@@ -90,7 +93,7 @@ def test_search_budget_restores_the_existing_unbudgeted_wait(
     try:
         with use_search_budget(SearchBudget(time.monotonic() + 0.03, threading.Event())):
             assert list(connection.execute("SELECT * FROM entries")) == []
-        with closing(sqlite3.connect(path, check_same_thread=False)) as owner:
+        with closing(connect_sqlite(path, check_same_thread=False)) as owner:
             owner.execute("BEGIN EXCLUSIVE")
             timer = threading.Timer(0.08, owner.rollback)
             timer.start()
@@ -110,7 +113,7 @@ def test_search_budget_caps_commit_and_retains_the_previous_rows(tmp_path: Path)
     connection.execute("CREATE TABLE entries(value)")
     connection.commit()
     try:
-        with closing(sqlite3.connect(path)) as owner:
+        with closing(connect_sqlite(path)) as owner:
             owner.execute("BEGIN")
             assert list(owner.execute("SELECT * FROM entries")) == []
             connection.execute("INSERT INTO entries VALUES (1)")
@@ -133,7 +136,7 @@ def test_search_budget_preserves_non_contention_sql_errors(tmp_path: Path) -> No
     try:
         with (
             use_search_budget(SearchBudget(time.monotonic() + 1.0, threading.Event())),
-            pytest.raises(sqlite3.OperationalError, match="no such table"),
+            pytest.raises(LOADABLE_OPERATIONAL_ERROR, match="no such table"),
         ):
             connection.execute("SELECT * FROM absent_table")
     finally:
@@ -147,7 +150,7 @@ def test_search_budget_caps_fts_constructor_ddl(
 
     path = tmp_path / "index.db"
     monkeypatch.setattr(backend, "SQLITE_BUSY_TIMEOUT_MS", 150)
-    with closing(sqlite3.connect(path)) as owner:
+    with closing(connect_sqlite(path)) as owner:
         owner.execute("CREATE TABLE entries(value)")
         owner.execute("BEGIN EXCLUSIVE")
         try:
@@ -164,7 +167,7 @@ def test_search_budget_does_not_hide_a_timed_out_health_read_as_empty(tmp_path: 
     from agent_practice_docs.index.store.db_health import read_semantic_index_health
 
     path = tmp_path / "index.db"
-    with closing(sqlite3.connect(path)) as owner:
+    with closing(connect_sqlite(path)) as owner:
         owner.execute("CREATE TABLE entries(value)")
         owner.execute("BEGIN EXCLUSIVE")
         try:

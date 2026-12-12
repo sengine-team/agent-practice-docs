@@ -129,8 +129,18 @@ def _process_has_exited(pid: int) -> bool:
     return len(fields) > 2 and fields[2] == "Z"
 
 
+def _parent_death_signals() -> list[signal.Signals]:
+    """Signals used to stop a parent. Windows has no SIGKILL, so skip that value."""
+    signals: list[signal.Signals] = []
+    for name in ("SIGTERM", "SIGKILL"):
+        value = getattr(signal, name, None)
+        if isinstance(value, signal.Signals):
+            signals.append(value)
+    return signals
+
+
 @pytest.mark.skipif(sys.platform != "linux", reason="parent-death cleanup is Linux-specific")
-@pytest.mark.parametrize("parent_signal", [signal.SIGTERM, signal.SIGKILL])
+@pytest.mark.parametrize("parent_signal", _parent_death_signals())
 def test_default_child_launcher_stops_invented_child_when_owner_dies(
     tmp_path: Path, parent_signal: signal.Signals
 ) -> None:

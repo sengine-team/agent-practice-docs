@@ -25,7 +25,19 @@ from agent_practice_docs.workflows.promotion.values import string_key_mapping
 if TYPE_CHECKING:
     from collections.abc import Generator, Mapping
 
-_DIRECTORY_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+
+def _directory_flags(*, nofollow: bool) -> int:
+    """Return directory-open flags without reading missing Windows constants at import."""
+    directory = getattr(os, "O_DIRECTORY", None)
+    if not isinstance(directory, int):
+        raise OSError("promotion directory opens require O_DIRECTORY")
+    flags = os.O_RDONLY | directory
+    if not nofollow:
+        return flags
+    follow = getattr(os, "O_NOFOLLOW", None)
+    if not isinstance(follow, int):
+        raise OSError("promotion directory opens require O_NOFOLLOW")
+    return flags | follow
 
 
 def safe_existing_file(repo: Path, relative: str, label: str) -> Path:
@@ -132,7 +144,7 @@ def _open_directory_chain(path: Path, label: str) -> int:
     """Open each absolute ancestor through a no-follow directory descriptor."""
     absolute = path.absolute()
     try:
-        descriptor = os.open(absolute.anchor, _DIRECTORY_FLAGS)
+        descriptor = os.open(absolute.anchor, _directory_flags(nofollow=True))
     except OSError as exc:
         raise MemoryPromotionError(f"{label} root cannot be opened safely") from exc
     try:
@@ -140,7 +152,7 @@ def _open_directory_chain(path: Path, label: str) -> int:
             try:
                 next_descriptor = os.open(
                     part,
-                    _DIRECTORY_FLAGS,
+                    _directory_flags(nofollow=True),
                     dir_fd=descriptor,
                 )
             except OSError as exc:
@@ -224,7 +236,7 @@ def link_stage(stage: Path, destination: Path) -> None:
 def ensure_operation_directory(path: Path) -> None:
     """Create or validate one private directory through no-follow descriptors."""
     absolute = path.absolute()
-    descriptor = os.open(absolute.anchor, _DIRECTORY_FLAGS)
+    descriptor = os.open(absolute.anchor, _directory_flags(nofollow=True))
     try:
         for position, part in enumerate(absolute.parts[1:], start=1):
             final = position == len(absolute.parts) - 1
@@ -232,7 +244,7 @@ def ensure_operation_directory(path: Path) -> None:
             try:
                 next_descriptor = os.open(
                     part,
-                    _DIRECTORY_FLAGS,
+                    _directory_flags(nofollow=True),
                     dir_fd=descriptor,
                 )
             except FileNotFoundError:
@@ -241,7 +253,7 @@ def ensure_operation_directory(path: Path) -> None:
                     created = True
                     next_descriptor = os.open(
                         part,
-                        _DIRECTORY_FLAGS,
+                        _directory_flags(nofollow=True),
                         dir_fd=descriptor,
                     )
                 except OSError as exc:
@@ -427,10 +439,14 @@ def _open_worktree_agent_practice_docs_directory(repo: Path) -> int:
     repository = _open_directory_chain(repo, "promotion repository")
     try:
         try:
-            return os.open(".agent-practice-docs", _DIRECTORY_FLAGS, dir_fd=repository)
+            return os.open(
+                ".agent-practice-docs", _directory_flags(nofollow=True), dir_fd=repository
+            )
         except FileNotFoundError:
             os.mkdir(".agent-practice-docs", 0o755, dir_fd=repository)
-            return os.open(".agent-practice-docs", _DIRECTORY_FLAGS, dir_fd=repository)
+            return os.open(
+                ".agent-practice-docs", _directory_flags(nofollow=True), dir_fd=repository
+            )
     except OSError as exc:
         raise MemoryPromotionRecoveryRequiredError(
             "promotion worktree control directory is unsafe"
@@ -440,7 +456,7 @@ def _open_worktree_agent_practice_docs_directory(repo: Path) -> int:
 
 
 def fsync_directory(path: Path) -> None:
-    descriptor = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    descriptor = os.open(path, _directory_flags(nofollow=False))
     try:
         os.fsync(descriptor)
     finally:

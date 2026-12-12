@@ -1,9 +1,10 @@
 from __future__ import annotations
 
+import os
 from importlib.metadata import distribution
 
 import agent_practice_docs
-from tests.conftest import linux_only_node
+from tests.conftest import linux_only_node, short_af_unix_directory
 
 
 def test_package_imports() -> None:
@@ -35,3 +36,13 @@ def test_linux_only_node_covers_daemon_and_host_checks() -> None:
     assert not linux_only_node(
         "tests/semantic/test_embed_daemon_split.py::test_server_does_not_import_client_modules"
     )
+    assert not linux_only_node(
+        "tests/semantic/test_peer_credentials.py::"
+        "test_verify_peer_uid_accepts_the_local_user_without_so_peercred"
+    )
+
+
+def test_short_af_unix_directory_fits_an_embed_socket() -> None:
+    with short_af_unix_directory() as directory:
+        path = directory / f"embed-{'a' * 24}.sock"
+        assert len(os.fsencode(path)) <= 103

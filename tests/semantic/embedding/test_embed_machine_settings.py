@@ -333,3 +333,31 @@ def test_invalid_settings_file_falls_back_to_lexical(
     assert str(path) in error
     assert "semantic.mode" in error
     assert m._semantic_mode() == "disabled"
+
+
+def test_disabled_probe_releases_a_latched_inproc_model(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Shared mode without daemon IPC must not leave an in-process load latched off."""
+    import agent_practice_docs.semantic.embedding.embed as m
+
+    _use_settings(monkeypatch, tmp_path, '[semantic]\nmode = "shared"\n')
+    monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: False)
+    monkeypatch.setattr(m, "_load_attempted", True)
+    m._set_available(True)
+
+    assert m.ensure_loaded() is False
+    assert m._load_attempted is False
+    assert m._STATE.model is None
+
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "inproc")
+    loads: list[bool] = []
+
+    def fake_load() -> bool:
+        loads.append(True)
+        m._set_available(True)
+        return True
+
+    monkeypatch.setattr(m, "_load", fake_load)
+    assert m.ensure_loaded() is True
+    assert loads == [True]

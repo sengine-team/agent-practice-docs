@@ -10,7 +10,6 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-import sqlite3
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -22,6 +21,9 @@ from agent_practice_docs.index.indexer import build_index
 from agent_practice_docs.index.store.backend import fts_query
 from agent_practice_docs.index.store.chunk import chunk_doc
 from agent_practice_docs.index.store.vectors import (
+    LOADABLE_DATABASE_ERROR,
+    connect_sqlite,
+    is_sqlite_connection,
     load_sqlite_vec,
     normalized_weighted_fusion,
     pack_vector,
@@ -29,6 +31,7 @@ from agent_practice_docs.index.store.vectors import (
 from scripts.benchmarks import retrieval_eval
 
 if TYPE_CHECKING:
+    import sqlite3
     from collections.abc import Mapping, Sequence
 
 
@@ -127,7 +130,7 @@ def _readonly_connection(path: Path) -> sqlite3.Connection:
     resolved = path.resolve()
     if not resolved.is_file():
         raise ValueError(f"baseline index must be a regular SQLite file: {path}")
-    return sqlite3.connect(f"{resolved.as_uri()}?mode=ro", uri=True)
+    return connect_sqlite(f"{resolved.as_uri()}?mode=ro", uri=True)
 
 
 def lexical_scores(*, index_path: Path, query: str, candidate_limit: int) -> dict[str, float]:
@@ -141,7 +144,7 @@ def lexical_scores(*, index_path: Path, query: str, candidate_limit: int) -> dic
                 "FROM docs WHERE docs MATCH ? ORDER BY 2 LIMIT ?",
                 (fts_query(query), candidate_limit * BACKEND_OVERSAMPLE),
             ).fetchall()
-        except sqlite3.DatabaseError as exc:
+        except LOADABLE_DATABASE_ERROR as exc:
             raise ProvenanceError(f"cannot query frozen lexical index: {exc}") from exc
     result: dict[str, float] = {}
     for path, raw_score in rows:
@@ -277,7 +280,7 @@ def frozen_lifecycle_reasons(repo: Path) -> dict[str, str | None]:
         return reasons
     finally:
         connection = getattr(index.backend, "con", None)
-        if isinstance(connection, sqlite3.Connection):
+        if is_sqlite_connection(connection):
             connection.close()
 
 

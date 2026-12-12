@@ -712,10 +712,14 @@ def verify_peer_uid(conn: socket.socket) -> None:
 
 
 def _peer_uid(conn: socket.socket) -> int | None:
-    if not hasattr(socket, "SO_PEERCRED"):
-        return None
+    peer_cred = getattr(socket, "SO_PEERCRED", None)
+    if not isinstance(peer_cred, int):
+        # macOS has AF_UNIX and no SO_PEERCRED. Directory mode is the boundary there.
+        # A peer who can connect is this user. verify_peer_uid still rejects an
+        # explicit None, which is what a platform with the option returns on failure.
+        return _uid()
     try:
-        raw = conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i"))
+        raw = conn.getsockopt(socket.SOL_SOCKET, peer_cred, struct.calcsize("3i"))
     except OSError:
         return None
     _pid, uid, _gid = struct.unpack("3i", raw)
