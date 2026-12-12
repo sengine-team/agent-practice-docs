@@ -3,17 +3,17 @@
 from __future__ import annotations
 
 import socket
-from typing import TYPE_CHECKING
+
+import pytest
 
 from agent_practice_docs.semantic import daemon_files
-
-if TYPE_CHECKING:
-    import pytest
 
 
 def test_verify_peer_uid_accepts_the_local_user_without_so_peercred(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    if not hasattr(socket, "AF_UNIX"):
+        pytest.skip("AF_UNIX sockets are unavailable")
     monkeypatch.delattr(socket, "SO_PEERCRED", raising=False)
     server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     try:

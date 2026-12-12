@@ -42,6 +42,7 @@ def _sqlite_error(name: str) -> type[Exception]:
 LOADABLE_SQLITE_ERROR = _sqlite_error("Error")
 LOADABLE_DATABASE_ERROR = _sqlite_error("DatabaseError")
 LOADABLE_OPERATIONAL_ERROR = _sqlite_error("OperationalError")
+LOADABLE_INTEGRITY_ERROR = _sqlite_error("IntegrityError")
 
 
 def is_sqlite_connection(connection: object) -> TypeGuard[sqlite3.Connection]:

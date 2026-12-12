@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import shutil
-import sqlite3
 import uuid
 from contextlib import contextmanager
 from dataclasses import replace
@@ -9,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from agent_practice_docs.core.sqlite_budget import LOADABLE_INTEGRITY_ERROR
 from agent_practice_docs.memory.config import MemoryConfig, MemoryProfileConfig, parse_memory_config
 from agent_practice_docs.memory.search.retrieval import (
     MemoryRetrieval,
@@ -301,7 +301,7 @@ def test_model_rebuild_rolls_back_old_vectors_when_a_later_source_write_fails(
     finally:
         connection.close()
 
-    with pytest.raises(sqlite3.IntegrityError, match="synthetic later source failure"):
+    with pytest.raises(LOADABLE_INTEGRITY_ERROR, match="synthetic later source failure"):
         index.reindex(_FakeEmbedding(revision="replacement"))
 
     assert index.status().model == prior.model_identity()

@@ -9,6 +9,8 @@ import stat
 import threading
 from typing import TYPE_CHECKING
 
+import pytest
+
 from agent_practice_docs.interfaces.cli import app
 from tests.conftest import json_list, json_object, json_string, short_af_unix_directory
 from tests.interfaces.cli.cli_support import (
@@ -22,8 +24,6 @@ from tests.semantic.embedding.embed_support import isolate_embed_state
 if TYPE_CHECKING:
     from collections.abc import Generator
     from pathlib import Path
-
-    import pytest
 
 
 def _settings_file(tmp_path: Path, text: str) -> Path:
@@ -284,6 +284,8 @@ def _active_socket() -> Path:
 def test_config_show_does_not_chmod_a_world_writable_socket(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    if not hasattr(socket, "AF_UNIX"):
+        pytest.skip("AF_UNIX sockets are unavailable")
     with _socket_dir(monkeypatch):
         active = _active_socket()
         with _fake_daemon(active, {"state": "ready", "model_idle_sec": 900.0}, mode=0o666):
@@ -301,6 +303,8 @@ def test_config_show_lists_other_daemons_and_warns_on_mismatch(
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_DEVICE", "cuda")
     path = _settings_file(tmp_path, '[semantic]\nunload_after = "5m"\n')
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_CONFIG", str(path))
+    if not hasattr(socket, "AF_UNIX"):
+        pytest.skip("AF_UNIX sockets are unavailable")
     daemon: dict[str, object] = {"state": "ready", "model_idle_sec": 60.0, "device_policy": "cpu"}
     with _socket_dir(monkeypatch) as directory:
         active = _active_socket()

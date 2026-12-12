@@ -41,6 +41,8 @@ def test_hybrid_index_keeps_all_vectors_across_batched_daemon_requests(
 ) -> None:
     """A bounded daemon transport still selects HybridBackend and stores every chunk vector."""
     pytest.importorskip("sqlite_vec")
+    if not hasattr(socket, "AF_UNIX"):
+        pytest.skip("AF_UNIX sockets are unavailable")
 
     from agent_practice_docs.core.config import Config
     from agent_practice_docs.index.indexer import build_index
