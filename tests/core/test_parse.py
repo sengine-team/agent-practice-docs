@@ -318,3 +318,16 @@ def test_html_links_and_encoded_fragments() -> None:
         ("menu.md", "café", 10),
         ("menu.md", "%2D", 10),
     ]
+
+
+def test_windows_drive_links_are_not_classified_as_external() -> None:
+    parsed = parse_markdown(
+        "[backslash](<C:\\Users\\runner\\repo\\docs\\x.md#section>)\n"
+        "[slash](<C:/Users/runner/repo/docs/x.md#section>)\n"
+        "[uri](<file:///C:/Users/runner/repo/docs/x.md>)\n"
+    )
+    assert [(link.is_external, link.anchor) for link in parsed.links] == [
+        (False, "section"),
+        (False, "section"),
+        (True, None),
+    ]

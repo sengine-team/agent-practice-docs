@@ -11,7 +11,7 @@ RELEASE_REF := `tr -d '\r\n' < release-pin.txt`
 
 # The caller's environment wins over each default.
 export AGENT_PRACTICE_DOCS_REPO_REF := env("AGENT_PRACTICE_DOCS_REPO_REF", RELEASE_REF)
-export AGENT_PRACTICE_DOCS_REPO_URL := env("AGENT_PRACTICE_DOCS_REPO_URL", "https://github.com/ntwest/agent-practice-docs")
+export AGENT_PRACTICE_DOCS_REPO_URL := env("AGENT_PRACTICE_DOCS_REPO_URL", "https://github.com/sengine-team/agent-practice-docs")
 export AGENT_PRACTICE_DOCS_DISTRIBUTION := env("AGENT_PRACTICE_DOCS_DISTRIBUTION", "")
 
 # Build recipes default to checkout artifacts. The installer defaults to XDG data.

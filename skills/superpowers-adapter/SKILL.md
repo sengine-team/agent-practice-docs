@@ -46,18 +46,31 @@ Read the top results. Honor lifecycle: skip `retired`, `superseded`,
 `abandoned`, and `legacy-unverified` nodes unless explicitly investigating
 them.
 
-### Preflight Step 2 — Always read current-state.md
-Read `docs/context/current-state.md`. This is non-optional — it contains the
-operational context (in-flight work, risks, flaky tests) that the task may
-depend on. Do not substitute retrieval results for this file.
+### Preflight Step 2 — Query operational state from current-state.md (section-filtered)
+Check `docs/context/current-state.md` for operational context (in-flight work,
+risks, flaky tests) without loading the entire file into context:
+1. Run `agent_practice_docs_show(path="docs/context/current-state.md", body_mode="agent_index+headings")`
+   to inspect its section map.
+2. Fetch only the sections relevant to the task with
+   `agent_practice_docs_show(path="docs/context/current-state.md", body_mode="section", heading=..., max_chars=4000)`,
+   or narrow by topic with `agent_practice_docs_search(query=..., limit=3, view="compact")`.
 
-### Preflight Step 3 — Read intent-map.md when direction or priority is involved
-If the task touches direction, priority, deferred work, or rejected approaches,
-read `docs/context/intent-map.md`. This is where "do not build yet" and
-"rejected — do not revisit" bets live. Check the relevant sections before
-proceeding.
+Do not bulk-read the full `docs/context/current-state.md` file when targeted
+section retrieval answers what the task depends on.
 
-No bulk history reading. The preflight is scoped to the task.
+### Preflight Step 3 — Query intent-map.md and decisions.md when direction, priority, or prior decisions apply
+If the task touches direction, priority, deferred work, rejected approaches, or
+durable decisions, query `docs/context/intent-map.md` and
+`docs/context/decisions.md` using targeted retrieval rather than reading whole
+files:
+1. Start with `agent_practice_docs_search(query=<topic>, limit=3, view="compact")`
+   or `agent_practice_docs_show(path=..., body_mode="agent_index+headings")`.
+2. Load only matching sections via
+   `agent_practice_docs_show(path=..., body_mode="section", heading=..., max_chars=4000)`
+   (or `rg -n` on the specific file when MCP is absent).
+
+No bulk history reading. Never dump full `docs/context/{current-state,intent-map,decisions}.md`
+files into context; keep preflight retrieval scoped to the task.
 
 ## Context budget discipline
 
@@ -80,10 +93,14 @@ After editing agent-practice-docs-indexed docs, reindex once same-turn before ha
 avoid repeated reindexes inside one turn unless a later edit invalidated an
 earlier one.
 
-This budget never overrides mandatory governance reads: still read
-`docs/context/current-state.md` for every task and `docs/context/intent-map.md`
-when direction or priority is involved, and never ignore explicit warnings,
-active blockers, rejected directions, or relevant needs-owner-decision entries.
+This budget applies to governance context docs too: check
+`docs/context/current-state.md` on every task and check
+`docs/context/intent-map.md` and `docs/context/decisions.md` when direction,
+priority, or prior decisions apply, using `agent_practice_docs_search` or
+section-filtered `agent_practice_docs_show` (`body_mode="agent_index+headings"`
+then `body_mode="section"` with `max_chars=4000`) instead of full-file reads.
+Never ignore explicit warnings, active blockers, rejected directions, or
+relevant needs-owner-decision entries.
 
 ## Postflight (run AFTER Superpowers verification steps complete)
 

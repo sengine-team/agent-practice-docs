@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import contextlib
-import json
 import threading
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -18,7 +17,12 @@ from agent_practice_docs.core.issues import (
 )
 from agent_practice_docs.core.model import EdgeKind
 from agent_practice_docs.core.repo import resolve_repo
-from agent_practice_docs.index.export import to_dot, to_json, to_mermaid
+from agent_practice_docs.index.export import (
+    DEFAULT_GRAPH_LIMIT,
+    DEFAULT_NEIGHBORS_LIMIT,
+    graph_payload,
+    graph_text_payload,
+)
 from agent_practice_docs.index.indexer import Index, build_index, current_mtimes
 from agent_practice_docs.index.store.backend import RetrievalReport, SqliteFtsBackend
 from agent_practice_docs.interfaces.mcp.helpers import (
@@ -219,7 +223,10 @@ class Tools:
         depth: int = 1,
         edge_kinds: list[str] | None = None,
         direction: str = "both",
+        limit: int = DEFAULT_NEIGHBORS_LIMIT,
     ) -> McpObject:
+        if limit < 0:
+            raise ValueError("limit must be >= 0")
         self._ensure_fresh()
         with self._lock:
             # Coerce string edge_kinds to EdgeKind values; silently ignore unknowns
@@ -230,13 +237,18 @@ class Tools:
                     with contextlib.suppress(ValueError):
                         coerced.append(EdgeKind(k))
                 ek = coerced or None
-            edges = self.index.graph.neighbors(
+            all_edges = self.index.graph.neighbors(
                 path, edge_kinds=ek, direction=direction, depth=depth
             )
+            edges = all_edges[:limit] if limit > 0 else all_edges
+            truncated_edges = len(all_edges) - len(edges)
             node = self.index.graph.nodes.get(path)
             return {
                 "node": node.model_dump(mode="json") if node else None,
                 "edges": [e.model_dump(mode="json") for e in edges],
+                "total_edges": len(all_edges),
+                "truncated": truncated_edges > 0,
+                "truncated_edges": truncated_edges,
                 "reindexed_at": self.index.reindexed_at,
             }
 
@@ -350,16 +362,14 @@ class Tools:
         finally:
             self._lock.release()
 
-    def graph(self, *, format: str = "json") -> McpObject:
+    def graph(self, *, format: str = "json", limit: int = DEFAULT_GRAPH_LIMIT) -> McpObject:
+        if limit < 0:
+            raise ValueError("limit must be >= 0")
         self._ensure_fresh()
         with self._lock:
             if format == "json":
-                return cast("McpObject", json.loads(to_json(self.index.graph)))
-            if format == "dot":
-                return {"format": "dot", "text": to_dot(self.index.graph)}
-            if format == "mermaid":
-                return {"format": "mermaid", "text": to_mermaid(self.index.graph)}
-            raise ValueError("format must be one of: json, dot, mermaid")
+                return graph_payload(self.index.graph, limit=limit)
+            return graph_text_payload(self.index.graph, format, limit=limit)
 
     def list_issues_tool(self, types: list[str] | None = None) -> list[McpObject]:
         self._ensure_fresh()

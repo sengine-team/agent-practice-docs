@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PLUGIN_NAME = "agent-practice-docs"
 PACKAGE_NAME = "agent-practice-docs"
 DISTRIBUTIONS = (PACKAGE_NAME,)
-DEFAULT_REPO_URL = "https://github.com/ntwest/agent-practice-docs"
+DEFAULT_REPO_URL = "https://github.com/sengine-team/agent-practice-docs"
 RELEASE_PIN_PATH = ROOT / "release-pin.txt"
 # Client wheels use an ordinary per-user cache by default. A shared deployment can
 # select another location with --wheel-dir or AGENT_PRACTICE_DOCS_WHEEL_DIR.

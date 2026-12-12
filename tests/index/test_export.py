@@ -54,3 +54,39 @@ def test_unresolved_edges_excluded():
     assert '"docs/a.md"' in mermaid
     assert '"docs/b.md"' in mermaid
     assert '"docs/c.md"' not in mermaid
+
+
+def test_export_respects_limit_and_reports_truncation() -> None:
+    import pytest
+
+    g = Graph(
+        [Node(path="a.md"), Node(path="b.md"), Node(path="c.md"), Node(path="d.md")],
+        [
+            Edge(src="a.md", dst="b.md", kind=EdgeKind.refers_to),
+            Edge(src="a.md", dst="c.md", kind=EdgeKind.refers_to),
+            Edge(src="b.md", dst="d.md", kind=EdgeKind.refers_to),
+        ],
+    )
+    bounded = json.loads(to_json(g, limit=2))
+    assert bounded["nodes"] == [{"path": "a.md"}, {"path": "b.md"}]
+    assert bounded["edges"] == [{"dst": "b.md", "src": "a.md"}, {"dst": "c.md", "src": "a.md"}]
+    assert bounded["total_nodes"] == 4
+    assert bounded["total_edges"] == 3
+    assert bounded["truncated"] is True
+    assert bounded["truncated_nodes"] == 2
+    assert bounded["truncated_edges"] == 1
+
+    full = json.loads(to_json(g, limit=0))
+    assert len(full["nodes"]) == 4
+    assert len(full["edges"]) == 3
+    assert full["truncated"] is False
+    assert full["truncated_nodes"] == 0
+    assert full["truncated_edges"] == 0
+
+    assert "truncated 1 of 3 edges" in to_dot(g, limit=2)
+    assert "truncated 1 of 3 edges" in to_mermaid(g, limit=2)
+    assert "truncated" not in to_dot(g, limit=0)
+    assert "truncated" not in to_mermaid(g, limit=0)
+
+    with pytest.raises(ValueError, match="limit must be >= 0"):
+        to_json(g, limit=-1)

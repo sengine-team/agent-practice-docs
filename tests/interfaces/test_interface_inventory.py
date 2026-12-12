@@ -39,7 +39,7 @@ EXPECTED_CLI_COMMANDS: list[tuple[str, list[str]]] = [
             "json_output",
         ],
     ),
-    ("neighbors", ["path", "repo", "depth"]),
+    ("neighbors", ["path", "repo", "depth", "limit", "show_all"]),
     (
         "show",
         [
@@ -53,7 +53,7 @@ EXPECTED_CLI_COMMANDS: list[tuple[str, list[str]]] = [
             "json_output",
         ],
     ),
-    ("graph", ["repo", "format"]),
+    ("graph", ["repo", "format", "limit", "show_all"]),
     ("status", ["repo"]),
     ("warm", []),
     ("new", ["kind", "slug", "repo", "dry_run", "link", "status"]),

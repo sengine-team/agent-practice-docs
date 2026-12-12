@@ -212,9 +212,9 @@ def _evidence_session(
     evidence = base / "evidence"
     cards.mkdir()
     evidence.mkdir()
-    (evidence / "archive.md").write_text(LINK_ARCHIVE, encoding="utf-8")
+    (evidence / "archive.md").write_text(LINK_ARCHIVE, encoding="utf-8", newline="\n")
     doc = cards / "a.md"
-    doc.write_text(text, encoding="utf-8")
+    doc.write_text(text, encoding="utf-8", newline="\n")
     return prepare_with_options(
         doc,
         tmp_path / "session",

@@ -86,7 +86,8 @@ class ParsedDoc:
 
 def _parsed_link(href: str, line: int | None, *, is_image: bool = False) -> ParsedLink:
     path, _, anchor = href.partition("#")
-    is_external = bool(_EXTERNAL.match(path)) and not bool(_WINDOWS_DRIVE.match(path))
+    decoded_path = unquote(path)
+    is_external = bool(_EXTERNAL.match(path)) and not bool(_WINDOWS_DRIVE.match(decoded_path))
     return ParsedLink(path, unquote(anchor) if anchor else None, line, is_image, is_external)
 
 

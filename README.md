@@ -9,7 +9,7 @@ last_verified: 2026-12-01
 Agent Practice Docs indexes a Git repository's Markdown so you can search documents, follow links, and check document health from the CLI or an MCP client.
 
 Clone the
-[Agent Practice Docs repository](https://github.com/ntwest/agent-practice-docs) for the
+[Agent Practice Docs repository](https://github.com/sengine-team/agent-practice-docs) for the
 manual, contributor guidance, and checkout commands. If you already installed
 Agent Practice Docs, run `agent-practice-docs --help` or `agent-practice-docs mcp --help`.
 
@@ -22,7 +22,7 @@ has not been tested. Elsewhere search is keyword-only.
 Install the CLI and the plugin for each available host (Claude Code, Codex, Grok and Antigravity):
 
 ```sh
-git clone https://github.com/ntwest/agent-practice-docs
+git clone https://github.com/sengine-team/agent-practice-docs
 cd agent-practice-docs
 just install-local
 ```
@@ -76,7 +76,7 @@ and exits nonzero on a blocking finding.
 - One settings file per machine decides how semantic search runs: see [Machine semantic settings](docs/user-manual.md#machine-semantic-settings) to choose shared, in-process or lexical search and check it with `config show`.
 - [Agent and contributor entry point](AGENTS.md) for project checks and documentation rules.
 - [Agent Practice Builds](https://github.com/sengine-team/agent-practice-builds/blob/master/docs/manual.md) explains how to include the documentation check in a project’s existing build recipes.
-- [Release notes and tags](https://github.com/ntwest/agent-practice-docs/releases) for published versions.
+- [Release notes and tags](https://github.com/sengine-team/agent-practice-docs/releases) for published versions.
 - Run `uv run --locked --no-default-groups agent-practice-docs --help` to see the available commands.
 
 ## Install

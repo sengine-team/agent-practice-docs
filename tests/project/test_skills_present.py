@@ -174,8 +174,10 @@ def test_context_budget_discipline_guidance_present():
         assert 'body_mode="section"' in text
         assert "max_chars" in text
 
-    # The adapter must keep mandatory governance reads intact alongside the budget.
+    # The adapter must keep governance context checks intact while steering away from full-file reads.
     assert "current-state.md" in ad
+    assert "always read current-state.md" not in ad
+    assert "do not bulk-read the full" in ad
     # A skill MAY widen the limit for inherently broad sweeps (D4).
     assert "widen" in ad or "broad" in ad
 

@@ -32,6 +32,10 @@ from agent_practice_docs.interfaces.mcp.helpers import (
     repo_parts,
     run_index_tool_in_thread,
 )
+from agent_practice_docs.interfaces.mcp.state import (
+    DEFAULT_GRAPH_LIMIT,
+    DEFAULT_NEIGHBORS_LIMIT,
+)
 from agent_practice_docs.workflows.documents import scaffold
 from agent_practice_docs.workflows.maintenance.index_health import build_index_health
 
@@ -192,15 +196,20 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         depth: int = 1,
         edge_kinds: list[EdgeKind] | None = None,
         direction: NeighborDirection = "both",
+        limit: int = DEFAULT_NEIGHBORS_LIMIT,
         repo: str | None = None,
     ) -> McpObject:
-        """Graph neighbors (links + backlinks + convention edges) of a doc."""
+        """Graph neighbors (links + backlinks + convention edges) of a doc.
+
+        Returns at most ``limit`` edges by default (0 = unlimited; negative is rejected).
+        """
         try:
             return lazy_tools.get(repo).doc_neighbors(
                 path,
                 depth,
                 edge_kinds=[k.value for k in edge_kinds] if edge_kinds is not None else None,
                 direction=direction,
+                limit=limit,
             )
         except MarkdownStateMcpError as exc:
             return exc.payload
@@ -241,11 +250,16 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
     @mcp.tool()
     @run_index_tool_in_thread
     def agent_practice_docs_graph(
-        format: GraphFormat = "json", repo: str | None = None
+        format: GraphFormat = "json",
+        limit: int = DEFAULT_GRAPH_LIMIT,
+        repo: str | None = None,
     ) -> McpObject:
-        """Return the doc graph; JSON format returns structured nodes/edges."""
+        """Return the doc graph; JSON format returns structured nodes/edges.
+
+        Bounds nodes and edges to ``limit`` by default (0 = unlimited; negative is rejected).
+        """
         try:
-            return lazy_tools.get(repo).graph(format=format)
+            return lazy_tools.get(repo).graph(format=format, limit=limit)
         except MarkdownStateMcpError as exc:
             return exc.payload
 

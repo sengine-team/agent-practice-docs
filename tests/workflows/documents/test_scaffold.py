@@ -22,7 +22,7 @@ def test_context_init_creates_stubs(tmp_path: Path):
     assert not (tmp_path / "CODEX.md").exists()
     assert (tmp_path / "AGENT-PRACTICE-DOCS.md").exists()
     assert (tmp_path / "agent-practice-docs.toml").exists()
-    toml_text = (tmp_path / "agent-practice-docs.toml").read_text()
+    toml_text = (tmp_path / "agent-practice-docs.toml").read_text(encoding="utf-8")
     assert "[workflow]" in toml_text
     assert "enabled = true" in toml_text
 
@@ -31,7 +31,7 @@ def test_context_init_delegates_canonical_agent_file_to_agent_practice_docs_rule
     res = runner.invoke(app, ["context-init", "--repo", str(tmp_path)])
     assert res.exit_code == 0, res.output
 
-    agent_practice_docs_text = (tmp_path / "AGENT-PRACTICE-DOCS.md").read_text()
+    agent_practice_docs_text = (tmp_path / "AGENT-PRACTICE-DOCS.md").read_text(encoding="utf-8")
     assert "## Retrieval — fallback ladder" in agent_practice_docs_text
     assert "## Lifecycle semantics" in agent_practice_docs_text
     assert "## Write-safety rules" in agent_practice_docs_text
@@ -43,11 +43,11 @@ def test_context_init_delegates_canonical_agent_file_to_agent_practice_docs_rule
     assert "only on their answer" not in routing
     assert "the user agrees" not in routing
 
-    text = (tmp_path / "AGENTS.md").read_text()
+    text = (tmp_path / "AGENTS.md").read_text(encoding="utf-8")
     assert "Read `AGENT-PRACTICE-DOCS.md` before agent-practice-docs work" in text
     assert "## Retrieval — fallback ladder" not in text
     assert "## Write-safety rules" not in text
-    assert (tmp_path / "CLAUDE.md").read_text() == text
+    assert (tmp_path / "CLAUDE.md").read_text(encoding="utf-8") == text
 
 
 def test_context_init_creates_minimal_doc_and_agent_memory_folders(tmp_path: Path):
@@ -76,19 +76,23 @@ def test_context_init_then_new_runbook_uses_shipped_template(tmp_path: Path) -> 
 
 
 def test_context_init_never_overwrites(tmp_path: Path):
-    (tmp_path / "AGENTS.md").write_text("MINE")
-    (tmp_path / "CLAUDE.md").write_text("CLAUDE MINE")
-    (tmp_path / "CODEX.md").write_text("CODEX MINE")
-    (tmp_path / "AGENT-PRACTICE-DOCS.md").write_text("AGENT_PRACTICE_DOCS MINE")
-    (tmp_path / "agent-practice-docs.toml").write_text("schema_version = 1\nroots = ['docs']\n")
+    (tmp_path / "AGENTS.md").write_text("MINE", encoding="utf-8")
+    (tmp_path / "CLAUDE.md").write_text("CLAUDE MINE", encoding="utf-8")
+    (tmp_path / "CODEX.md").write_text("CODEX MINE", encoding="utf-8")
+    (tmp_path / "AGENT-PRACTICE-DOCS.md").write_text("AGENT_PRACTICE_DOCS MINE", encoding="utf-8")
+    (tmp_path / "agent-practice-docs.toml").write_text(
+        "schema_version = 1\nroots = ['docs']\n", encoding="utf-8"
+    )
     runner.invoke(app, ["context-init", "--repo", str(tmp_path)])
-    assert (tmp_path / "AGENTS.md").read_text() == "MINE"
-    assert (tmp_path / "CLAUDE.md").read_text() == "CLAUDE MINE"
-    assert (tmp_path / "CODEX.md").read_text() == "CODEX MINE"
-    assert (tmp_path / "AGENT-PRACTICE-DOCS.md").read_text() == "AGENT_PRACTICE_DOCS MINE"
-    assert (
-        tmp_path / "agent-practice-docs.toml"
-    ).read_text() == "schema_version = 1\nroots = ['docs']\n"
+    assert (tmp_path / "AGENTS.md").read_text(encoding="utf-8") == "MINE"
+    assert (tmp_path / "CLAUDE.md").read_text(encoding="utf-8") == "CLAUDE MINE"
+    assert (tmp_path / "CODEX.md").read_text(encoding="utf-8") == "CODEX MINE"
+    assert (tmp_path / "AGENT-PRACTICE-DOCS.md").read_text(
+        encoding="utf-8"
+    ) == "AGENT_PRACTICE_DOCS MINE"
+    assert (tmp_path / "agent-practice-docs.toml").read_text(
+        encoding="utf-8"
+    ) == "schema_version = 1\nroots = ['docs']\n"
 
 
 def test_context_init_preserves_broken_symlinks(tmp_path: Path) -> None:
@@ -105,8 +109,8 @@ def test_context_init_omits_archive_conventions(tmp_path: Path) -> None:
     res = runner.invoke(app, ["context-init", "--repo", str(tmp_path)])
     assert res.exit_code == 0, res.output
 
-    agent_practice_docs_text = (tmp_path / "AGENT-PRACTICE-DOCS.md").read_text()
-    toml_text = (tmp_path / "agent-practice-docs.toml").read_text()
+    agent_practice_docs_text = (tmp_path / "AGENT-PRACTICE-DOCS.md").read_text(encoding="utf-8")
+    toml_text = (tmp_path / "agent-practice-docs.toml").read_text(encoding="utf-8")
 
     assert "docs/_archive" not in agent_practice_docs_text
     assert "docs/_archive" not in toml_text

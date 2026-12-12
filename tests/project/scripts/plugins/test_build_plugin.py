@@ -306,7 +306,7 @@ def test_build_plugin_generates_claude_repo_pinned_marketplace(tmp_path: Path) -
         "--python",
         "3.13",
         "--from",
-        "agent-practice-docs[semantic] @ git+https://github.com/ntwest/agent-practice-docs@v9.9.9",
+        "agent-practice-docs[semantic] @ git+https://github.com/sengine-team/agent-practice-docs@v9.9.9",
         "agent-practice-docs",
         "mcp",
     ]
@@ -448,7 +448,7 @@ def test_build_plugin_uses_configured_socket_directory(
         mode="client",
         target=target,
         local_source=ROOT,
-        repo_url="https://github.com/ntwest/agent-practice-docs",
+        repo_url="https://github.com/sengine-team/agent-practice-docs",
         repo_ref="v0.14.0",
         tool_bin_dir=str(tool_bin_dir),
         cachebuster=None,

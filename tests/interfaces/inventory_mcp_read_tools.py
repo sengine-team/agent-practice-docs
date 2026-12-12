@@ -313,7 +313,7 @@ EXPECTED_MCP_READ_TOOLS: list[tuple[str, str, dict[str, Any]]] = [
     ),
     (
         "agent_practice_docs_neighbors",
-        "Graph neighbors (links + backlinks + convention edges) of a doc.",
+        "Graph neighbors (links + backlinks + convention edges) of a doc.\n\nReturns at most ``limit`` edges by default (0 = unlimited; negative is rejected).\n",
         {
             "$defs": {
                 "EdgeKind": {
@@ -349,6 +349,7 @@ EXPECTED_MCP_READ_TOOLS: list[tuple[str, str, dict[str, Any]]] = [
                     "default": None,
                     "title": "Edge Kinds",
                 },
+                "limit": {"default": 50, "title": "Limit", "type": "integer"},
                 "path": {"title": "Path", "type": "string"},
                 "repo": {
                     "anyOf": [{"type": "string"}, {"type": "null"}],
@@ -411,7 +412,7 @@ EXPECTED_MCP_READ_TOOLS: list[tuple[str, str, dict[str, Any]]] = [
     ),
     (
         "agent_practice_docs_graph",
-        "Return the doc graph; JSON format returns structured nodes/edges.",
+        "Return the doc graph; JSON format returns structured nodes/edges.\n\nBounds nodes and edges to ``limit`` by default (0 = unlimited; negative is rejected).\n",
         {
             "properties": {
                 "format": {
@@ -420,6 +421,7 @@ EXPECTED_MCP_READ_TOOLS: list[tuple[str, str, dict[str, Any]]] = [
                     "title": "Format",
                     "type": "string",
                 },
+                "limit": {"default": 100, "title": "Limit", "type": "integer"},
                 "repo": {
                     "anyOf": [{"type": "string"}, {"type": "null"}],
                     "default": None,

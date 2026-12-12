@@ -38,8 +38,86 @@ def test_agent_practice_docs_graph_json_returns_structured_payload(tmp_path: Pat
 
     assert isinstance(graph["nodes"], list)
     assert isinstance(graph["edges"], list)
+    assert graph["truncated"] is False
+    assert graph["truncated_nodes"] == 0
+    assert graph["truncated_edges"] == 0
     nodes = json_list(cast("object", graph["nodes"]))
     assert any(json_object(node)["path"] == "docs/a.md" for node in nodes)
+
+
+def test_agent_practice_docs_graph_and_neighbors_respect_limit(tmp_path: Path) -> None:
+    import asyncio
+
+    from agent_practice_docs.interfaces.mcp import build_server
+
+    files = {"docs/hub.md": "# Hub\n\n" + "\n".join(f"[d{i}](d{i:02d}.md)" for i in range(4))}
+    for i in range(4):
+        files[f"docs/d{i:02d}.md"] = f"# Doc {i}\n"
+    repo = make_git_repo(tmp_path, files)
+    mcp = build_server(repo)
+
+    bounded_graph = _mcp_object(
+        asyncio.run(mcp.call_tool("agent_practice_docs_graph", {"repo": str(repo), "limit": 2}))
+    )
+    assert len(json_list(bounded_graph["nodes"])) == 2
+    assert len(json_list(bounded_graph["edges"])) == 2
+    assert bounded_graph["total_nodes"] == 5
+    assert bounded_graph["total_edges"] == 4
+    assert bounded_graph["truncated"] is True
+    assert bounded_graph["truncated_nodes"] == 3
+    assert bounded_graph["truncated_edges"] == 2
+
+    full_graph = _mcp_object(
+        asyncio.run(mcp.call_tool("agent_practice_docs_graph", {"repo": str(repo), "limit": 0}))
+    )
+    assert len(json_list(full_graph["nodes"])) == 5
+    assert len(json_list(full_graph["edges"])) == 4
+    assert full_graph["truncated"] is False
+
+    dot_bounded = _mcp_object(
+        asyncio.run(
+            mcp.call_tool(
+                "agent_practice_docs_graph", {"repo": str(repo), "format": "dot", "limit": 2}
+            )
+        )
+    )
+    assert dot_bounded["truncated"] is True
+    assert dot_bounded["truncated_edges"] == 2
+    assert "truncated 2 of 4 edges" in json_string(dot_bounded["text"])
+
+    bounded_nb = _mcp_object(
+        asyncio.run(
+            mcp.call_tool(
+                "agent_practice_docs_neighbors",
+                {"path": "docs/hub.md", "repo": str(repo), "limit": 2},
+            )
+        )
+    )
+    assert len(json_list(bounded_nb["edges"])) == 2
+    assert bounded_nb["total_edges"] == 4
+    assert bounded_nb["truncated"] is True
+    assert bounded_nb["truncated_edges"] == 2
+
+    full_nb = _mcp_object(
+        asyncio.run(
+            mcp.call_tool(
+                "agent_practice_docs_neighbors",
+                {"path": "docs/hub.md", "repo": str(repo), "limit": 0},
+            )
+        )
+    )
+    assert len(json_list(full_nb["edges"])) == 4
+    assert full_nb["truncated"] is False
+
+    with pytest.raises(ToolError, match="limit must be >= 0"):
+        asyncio.run(mcp.call_tool("agent_practice_docs_graph", {"repo": str(repo), "limit": -1}))
+    with pytest.raises(ToolError, match="limit must be >= 0"):
+        asyncio.run(
+            mcp.call_tool(
+                "agent_practice_docs_neighbors",
+                {"path": "docs/hub.md", "repo": str(repo), "limit": -1},
+            )
+        )
 
 
 def test_agent_practice_docs_context_init_is_dry_run_until_confirmed(tmp_path: Path) -> None:

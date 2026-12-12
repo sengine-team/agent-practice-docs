@@ -22,7 +22,7 @@ PLUGIN_VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf
 ]
 PUBLISHED_PLUGIN_VERSION = PLUGIN_VERSION
 RELEASE_PIN = (ROOT / "release-pin.txt").read_text(encoding="utf-8").strip()
-SEMANTIC_UVX_FROM = f"agent-practice-docs[semantic] @ git+https://github.com/ntwest/agent-practice-docs@{RELEASE_PIN}"
+SEMANTIC_UVX_FROM = f"agent-practice-docs[semantic] @ git+https://github.com/sengine-team/agent-practice-docs@{RELEASE_PIN}"
 SEMANTIC_MCP_ARGS = ["--python", "3.13", "--from", SEMANTIC_UVX_FROM, "agent-practice-docs", "mcp"]
 MCP_STARTUP_TIMEOUT_SEC = 600
 MCP_TOOL_TIMEOUT_SEC = 600
@@ -52,7 +52,7 @@ def test_codex_plugin_manifest_references_semantic_mcp_and_skills() -> None:
 
     author = json_object(manifest["author"])
     assert author["name"] == "ntwest"
-    assert manifest["repository"] == "https://github.com/ntwest/agent-practice-docs"
+    assert manifest["repository"] == "https://github.com/sengine-team/agent-practice-docs"
 
     interface = json_object(manifest["interface"])
     assert interface["displayName"] == "Agent Practice Docs"

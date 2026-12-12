@@ -6,7 +6,7 @@
     "name": "ntwest",
     "url": "https://github.com/ntwest"
   },
-  "repository": "https://github.com/ntwest/agent-practice-docs",
+  "repository": "https://github.com/sengine-team/agent-practice-docs",
   "license": "Apache-2.0",
   "keywords": [
     "docs",
@@ -22,7 +22,7 @@
         "--python",
         "3.13",
         "--from",
-        "agent-practice-docs[semantic] @ git+https://github.com/ntwest/agent-practice-docs@13aa7947c1f8e1e6fe271a14d9360d2b9adcd440",
+        "agent-practice-docs[semantic] @ git+https://github.com/sengine-team/agent-practice-docs@13aa7947c1f8e1e6fe271a14d9360d2b9adcd440",
         "agent-practice-docs",
         "mcp"
       ],

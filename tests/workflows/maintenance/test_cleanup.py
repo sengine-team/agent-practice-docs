@@ -263,7 +263,7 @@ def test_cleanup_rejects_symlink_source_files(tmp_path: Path, target_kind: str) 
     source_parent = repo / "docs/superpowers/plans"
     source_parent.mkdir(parents=True)
     if target_kind == "inside":
-        (source_parent / "a.md").symlink_to("../../real.md")
+        (source_parent / "a.md").symlink_to(Path("..", "..", "real.md"))
     else:
         outside = tmp_path.parent / f"{tmp_path.name}-outside.md"
         outside.write_text("# Outside\n", encoding="utf-8")

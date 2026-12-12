@@ -18,7 +18,12 @@ from agent_practice_docs.core.issues import (
     summarize_issues,
     write_baseline,
 )
-from agent_practice_docs.index.export import to_dot, to_json, to_mermaid
+from agent_practice_docs.index.export import (
+    DEFAULT_GRAPH_LIMIT,
+    DEFAULT_NEIGHBORS_LIMIT,
+    export_graph,
+    format_neighbors,
+)
 from agent_practice_docs.index.md_state import indexing_blocked_envelope
 from agent_practice_docs.interfaces.cli.common import (
     close_backend,
@@ -99,12 +104,26 @@ def search(
         typer.echo(f"{hit.path}  ({hit.status}){flag}{caution}")
 
 
-def neighbors(path: str, repo: Path = Path(), depth: int = 1) -> None:
+def _effective_limit(limit: int, show_all: bool) -> int:
+    if limit < 0:
+        fail("--limit must be >= 0", code=2)
+    return 0 if show_all else limit
+
+
+def neighbors(
+    path: str,
+    repo: Path = Path(),
+    depth: int = 1,
+    limit: int = typer.Option(DEFAULT_NEIGHBORS_LIMIT, "--limit"),
+    show_all: bool = typer.Option(False, "--all"),
+) -> None:
+    effective_limit = _effective_limit(limit, show_all)
     repo_root = resolve_repo(repo)
     markdown_preflight(repo_root)
     idx = load_index(repo_root, semantic=False)
-    for e in idx.graph.neighbors(path, depth=depth):
-        typer.echo(f"{e.kind.value}: {e.src} -> {e.dst}")
+    out = format_neighbors(idx.graph.neighbors(path, depth=depth), limit=effective_limit)
+    if out:
+        typer.echo(out)
 
 
 def _parse_range(spec: str) -> tuple[int, int]:
@@ -127,20 +146,12 @@ def show(
     include_body: bool = typer.Option(False, "--include-body"),
     json_output: bool = typer.Option(False, "--json"),
 ) -> None:
-    """Fetch a doc's metadata and optionally a body view.
-
-    --section NAME maps to body_mode=section; --range A:B maps to body_mode=range.
-    --json emits the same envelope as the agent_practice_docs_show tool (shared builder, F3).
-    """
+    """Fetch a doc's metadata and optionally a body view."""
     if sum([section is not None, range_spec is not None, body_mode != "none"]) > 1:
         fail("use at most one of --section, --range, --body-mode", code=2)
-
-    heading: str | None = None
-    start_line: int | None = None
-    end_line: int | None = None
+    heading, start_line, end_line = None, None, None
     if section is not None:
-        body_mode = "section"
-        heading = section
+        body_mode, heading = "section", section
     elif range_spec is not None:
         body_mode = "range"
         start_line, end_line = _parse_range(range_spec)
@@ -177,14 +188,17 @@ def show(
     typer.echo("not found" if node is None else _json.dumps(jsonable(node), indent=2))
 
 
-def graph(repo: Path = Path(), format: GraphFormat = GraphFormat.json) -> None:
+def graph(
+    repo: Path = Path(),
+    format: GraphFormat = GraphFormat.json,
+    limit: int = typer.Option(DEFAULT_GRAPH_LIMIT, "--limit"),
+    show_all: bool = typer.Option(False, "--all"),
+) -> None:
+    effective_limit = _effective_limit(limit, show_all)
     repo_root = resolve_repo(repo)
     markdown_preflight(repo_root, json_output=format == GraphFormat.json)
     g = load_index(repo_root, semantic=False).graph
-    emit = {GraphFormat.json: to_json, GraphFormat.dot: to_dot, GraphFormat.mermaid: to_mermaid}[
-        format
-    ]
-    typer.echo(emit(g))
+    typer.echo(export_graph(g, format.value, limit=effective_limit))
 
 
 # Derived, not spelled out: this help text has gone stale twice already, once when
@@ -209,7 +223,6 @@ def new_doc(
     from datetime import date
 
     from agent_practice_docs.workflows.documents.scaffold_doc import (
-        KIND_DIRS,
         InvalidSlugError,
         InvalidStatusError,
         TemplateNotFoundError,
@@ -218,13 +231,12 @@ def new_doc(
     )
 
     repo_root = resolve_repo(repo)
-    today = date.today().isoformat()
-
     try:
-        rel_path, text = render(kind, slug, today, status, repo=repo_root)
+        rel_path, text = render(kind, slug, date.today().isoformat(), status, repo=repo_root)
     except UnknownKindError:
-        valid_str = "{" + ", ".join(sorted(KIND_DIRS)) + "}"
-        fail(f"unknown kind {kind!r}; valid kinds for 'agent-practice-docs new': {valid_str}")
+        fail(
+            f"unknown kind {kind!r}; valid kinds for 'agent-practice-docs new': {{{_NEW_DOC_KINDS}}}"
+        )
     except (InvalidSlugError, InvalidStatusError, TemplateNotFoundError) as exc:
         fail(str(exc))
 
@@ -235,8 +247,6 @@ def new_doc(
     if dry_run:
         typer.echo(text)
         return
-
-    # Validate --link target before writing (warn but do not abort).
     link_target: Path | None = None
     if link is not None:
         candidate = repo_root / link
@@ -244,21 +254,15 @@ def new_doc(
             link_target = candidate
         else:
             typer.echo(
-                f"WARNING: --link target does not exist: {link}; writing doc anyway",
-                err=True,
+                f"WARNING: --link target does not exist: {link}; writing doc anyway", err=True
             )
-
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(text, encoding="utf-8")
-
     if link_target is not None:
         rel_link = os.path.relpath(out_path, link_target.parent)
         title = slug.replace("-", " ").title()
-        link_target.write_text(
-            link_target.read_text(encoding="utf-8").rstrip() + f"\n\n[{title}]({rel_link})\n",
-            encoding="utf-8",
-        )
-
+        body = link_target.read_text(encoding="utf-8").rstrip()
+        link_target.write_text(f"{body}\n\n[{title}]({rel_link})\n", encoding="utf-8")
     typer.echo(str(rel_path))
     typer.echo(
         f"git add {rel_path} && agent-practice-docs reindex && agent-practice-docs check --strict"
@@ -274,47 +278,38 @@ def context_init(repo: Path = typer.Option(Path(), "--repo")) -> None:
         existed = p.exists()
         p.mkdir(parents=True, exist_ok=True)
         typer.echo(f"exists {name}" if existed else f"created {name}")
-
     for name, content in scaffold.files().items():
         p = repo / name
         if p.exists() or p.is_symlink():
             typer.echo(f"skip {name} (exists)")
-            continue
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(content, encoding="utf-8")
-        typer.echo(f"created {name}")
-
+        else:
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(content, encoding="utf-8")
+            typer.echo(f"created {name}")
     for name, target in scaffold.links().items():
         p = repo / name
         if p.exists() or p.is_symlink():
             typer.echo(f"skip {name} (exists)")
-            continue
-        p.symlink_to(target)
-        typer.echo(f"created {name}")
+        else:
+            p.symlink_to(target)
+            typer.echo(f"created {name}")
 
 
 def _summary_text(summary: JsonObject) -> str:
     lines = [f"total={summary['total']}", *issue_count_lines(summary)]
     baseline = summary.get("baseline")
     if isinstance(baseline, dict):
-        baseline_summary = cast("dict[str, object]", baseline)
-        lines.append(f"known={baseline_summary['known']}")
-        lines.append(f"new={baseline_summary['new']}")
-        lines.append(f"resolved={baseline_summary['resolved']}")
+        bs = cast("dict[str, object]", baseline)
+        lines.extend(f"{k}={bs[k]}" for k in ("known", "new", "resolved"))
     return "\n".join(lines)
 
 
 def _issue_lines(issues: Sequence[JsonObject], *, advisory: bool) -> str:
-    if not issues:
-        return ""
-    out: list[str] = []
-    for issue in issues:
-        strict_blocking = issue.get("blocking_in_strict") is True
-        label = (
-            "ADVISORY(error)" if advisory and strict_blocking else str(issue["severity"]).upper()
-        )
-        out.append(f"{label} {issue['type']} {issue['path']} {issue['detail']}")
-    return "\n".join(out)
+    return "\n".join(
+        f"{'ADVISORY(error)' if advisory and issue.get('blocking_in_strict') is True else str(issue['severity']).upper()} "
+        f"{issue['type']} {issue['path']} {issue['detail']}"
+        for issue in issues
+    )
 
 
 def check(
@@ -413,21 +408,16 @@ def check(
                 "resolved": resolved,
             }
         report_text = file_report_text = _json.dumps(report, indent=2)
+    elif summary:
+        report_text = file_report_text = _summary_text(report_summary)
+        full_issue_lines = _issue_lines(issue_data, advisory=advisory)
+        if full_issue_lines:
+            file_report_text = f"{full_issue_lines}\n{file_report_text}"
     else:
-        if summary:
-            report_text = file_report_text = _summary_text(report_summary)
-            full_issue_lines = _issue_lines(issue_data, advisory=advisory)
-            if full_issue_lines:
-                file_report_text = "\n".join([full_issue_lines, file_report_text])
-        else:
-            report_text = file_report_text = _issue_lines(display_issues, advisory=advisory)
+        report_text = file_report_text = _issue_lines(display_issues, advisory=advisory)
 
     if output is not None:
         output.write_text(file_report_text, encoding="utf-8")
-
-    # In non-json summary mode we intentionally print only counts, while still writing
-    # the full issue report to file so callers can archive detailed output.
-
     if report_text or summary or json_output:
         typer.echo(report_text)
 

@@ -469,3 +469,50 @@ def test_index_health_json_reports_filtered_findings(tmp_path: Path) -> None:
             "blocking_reasons": [],
         }
     ]
+
+
+def test_cli_graph_and_neighbors_respect_limit_and_all_flags(tmp_path: Path) -> None:
+    files = {"docs/hub.md": "# Hub\n\n" + "\n".join(f"[d{i}](d{i:02d}.md)" for i in range(4))}
+    for i in range(4):
+        files[f"docs/d{i:02d}.md"] = f"# Doc {i}\n"
+    _repo(tmp_path, files)
+
+    graph_bounded = runner.invoke(app, ["graph", "--repo", str(tmp_path), "--limit", "2"])
+    assert graph_bounded.exit_code == 0, graph_bounded.output
+    data = json.loads(graph_bounded.output)
+    assert len(data["nodes"]) == 2
+    assert len(data["edges"]) == 2
+    assert data["total_nodes"] == 5
+    assert data["total_edges"] == 4
+    assert data["truncated"] is True
+    assert data["truncated_nodes"] == 3
+    assert data["truncated_edges"] == 2
+
+    graph_all = runner.invoke(app, ["graph", "--repo", str(tmp_path), "--limit", "2", "--all"])
+    assert graph_all.exit_code == 0, graph_all.output
+    full = json.loads(graph_all.output)
+    assert len(full["nodes"]) == 5
+    assert len(full["edges"]) == 4
+    assert full["truncated"] is False
+
+    nb_bounded = runner.invoke(
+        app, ["neighbors", "docs/hub.md", "--repo", str(tmp_path), "--limit", "2"]
+    )
+    assert nb_bounded.exit_code == 0, nb_bounded.output
+    lines = nb_bounded.output.strip().splitlines()
+    assert len(lines) == 3
+    assert "truncated 2 of 4 edges" in lines[-1]
+
+    nb_all = runner.invoke(
+        app, ["neighbors", "docs/hub.md", "--repo", str(tmp_path), "--limit", "2", "--all"]
+    )
+    assert nb_all.exit_code == 0, nb_all.output
+    assert len(nb_all.output.strip().splitlines()) == 4
+    assert "truncated" not in nb_all.output
+
+    bad_graph = runner.invoke(app, ["graph", "--repo", str(tmp_path), "--limit", "-1"])
+    assert bad_graph.exit_code == 2
+    bad_nb = runner.invoke(
+        app, ["neighbors", "docs/hub.md", "--repo", str(tmp_path), "--limit", "-1"]
+    )
+    assert bad_nb.exit_code == 2
