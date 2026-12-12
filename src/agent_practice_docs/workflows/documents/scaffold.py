@@ -10,13 +10,21 @@ Template strings are kept intentionally concise:
 
 from __future__ import annotations
 
+import re
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
 from agent_practice_docs.core.config import (
     DEFAULT_EXCLUDE,
     DEFAULT_INCLUDE,
     DEFAULT_REFERENCE_EXCLUDE,
     DEFAULT_REFERENCE_INCLUDE,
     DEFAULT_ROOTS,
+    RepoResolutionError,
 )
+
+_APP_ROOT_LINE_RE = re.compile(r"^(\s*app_root\s*=).*$", re.MULTILINE)
 
 SCAFFOLD_EXCLUDE = [item for item in DEFAULT_EXCLUDE if item != "docs/_archive/**"]
 AGENT_PRACTICE_DOCS_DELEGATE_LINE = (
@@ -215,4 +223,129 @@ def directories() -> tuple[str, ...]:
         "docs/context",
         "docs/plans",
         "docs/specs",
+    )
+
+
+@dataclass(frozen=True)
+class BootstrapItem:
+    path: str
+    exists: bool
+    created: bool
+    symlink_target: str | None = None
+
+    def to_json(self) -> dict[str, object]:
+        payload: dict[str, object] = {
+            "path": self.path,
+            "exists": self.exists,
+            "created": self.created,
+        }
+        if self.symlink_target is not None:
+            payload["symlink_target"] = self.symlink_target
+        return payload
+
+
+@dataclass(frozen=True)
+class SidecarInitResult:
+    upstream_root: Path
+    sidecar_root: Path
+    pointer_path: Path
+    sidecar_toml_path: Path
+    directories: tuple[BootstrapItem, ...]
+    files: tuple[BootstrapItem, ...]
+
+
+def bootstrap_context(
+    target_dir: Path, *, apply: bool = True
+) -> tuple[list[BootstrapItem], list[BootstrapItem]]:
+    """Preview or write context-init directories, files and CLAUDE.md pointer."""
+    dir_items: list[BootstrapItem] = []
+    for name in directories():
+        p = target_dir / name
+        existed = p.exists() or p.is_symlink()
+        if apply:
+            p.mkdir(parents=True, exist_ok=True)
+        dir_items.append(BootstrapItem(name, existed, apply and not existed))
+    file_items: list[BootstrapItem] = []
+    for name, content in files().items():
+        p = target_dir / name
+        existed = p.exists() or p.is_symlink()
+        if apply and not existed:
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(content, encoding="utf-8")
+        file_items.append(BootstrapItem(name, existed, apply and not existed))
+    for name, target in links().items():
+        p = target_dir / name
+        existed = p.exists() or p.is_symlink()
+        if apply and not existed:
+            p.symlink_to(target)
+        file_items.append(BootstrapItem(name, existed, apply and not existed, target))
+    return dir_items, file_items
+
+
+def format_bootstrap_lines(
+    dir_items: list[BootstrapItem] | tuple[BootstrapItem, ...],
+    file_items: list[BootstrapItem] | tuple[BootstrapItem, ...],
+) -> list[str]:
+    return [
+        *(f"exists {i.path}" if i.exists else f"created {i.path}" for i in dir_items),
+        *(f"skip {i.path} (exists)" if i.exists else f"created {i.path}" for i in file_items),
+    ]
+
+
+def _write_sidecar_toml(sidecar_dir: Path, upstream_root: Path) -> Path:
+    toml_path = sidecar_dir / "sidecar.toml"
+    quoted = str(upstream_root).replace("\\", "\\\\").replace('"', '\\"')
+    app_line = f'app_root = "{quoted}"'
+    if toml_path.is_file():
+        existing = toml_path.read_text(encoding="utf-8")
+        if _APP_ROOT_LINE_RE.search(existing):
+            updated = _APP_ROOT_LINE_RE.sub(lambda _m: app_line, existing, count=1)
+        else:
+            updated = f"{app_line}\n{existing}" if existing else f"{app_line}\n"
+        toml_path.write_text(updated, encoding="utf-8")
+    else:
+        toml_path.write_text(f"{app_line}\n", encoding="utf-8")
+    return toml_path
+
+
+def _abs_path(value: str | Path, work: Path) -> Path:
+    path = Path(value).expanduser()
+    return path.resolve(strict=False) if path.is_absolute() else (work / path).resolve(strict=False)
+
+
+def _upstream_git_info(up_norm: Path) -> tuple[Path, Path]:
+    git_root = next((p for p in (up_norm, *up_norm.parents) if (p / ".git").exists()), None)
+    if git_root is None:
+        raise RepoResolutionError(f"upstream path is not a git repository: {up_norm}")
+    cmd = ["git", "-C", str(git_root), "rev-parse", "--git-common-dir"]
+    res = subprocess.run(cmd, check=False, capture_output=True, text=True)
+    raw = res.stdout.strip() if res.returncode == 0 else ""
+    if not raw:
+        raise RepoResolutionError(f"could not resolve git common dir for: {git_root}")
+    common = Path(raw)
+    return git_root, (common if common.is_absolute() else git_root / common).resolve(strict=False)
+
+
+def init_sidecar(
+    upstream: str | Path, sidecar: str | Path, *, cwd: Path | None = None
+) -> SidecarInitResult:
+    """Link *upstream* to *sidecar* and bootstrap sidecar docs without touching *upstream*."""
+    work = (cwd or Path.cwd()).resolve(strict=False)
+    up_norm = _abs_path(upstream, work)
+    if not up_norm.is_dir():
+        raise RepoResolutionError(f"upstream repository does not exist: {up_norm}")
+    upstream_root, common = _upstream_git_info(up_norm)
+    sidecar_dir = _abs_path(sidecar, work)
+    if sidecar_dir.exists() and not sidecar_dir.is_dir():
+        raise RepoResolutionError(f"sidecar path exists and is not a directory: {sidecar_dir}")
+    if sidecar_dir == upstream_root or upstream_root in sidecar_dir.parents:
+        raise RepoResolutionError(f"sidecar must be outside upstream repo: {sidecar_dir}")
+    sidecar_dir.mkdir(parents=True, exist_ok=True)
+    pointer = common / "info" / "agent-practice-sidecar"
+    pointer.parent.mkdir(parents=True, exist_ok=True)
+    pointer.write_text(f"{sidecar_dir}\n", encoding="utf-8")
+    toml_path = _write_sidecar_toml(sidecar_dir, upstream_root)
+    dir_items, file_items = bootstrap_context(sidecar_dir, apply=True)
+    return SidecarInitResult(
+        upstream_root, sidecar_dir, pointer, toml_path, tuple(dir_items), tuple(file_items)
     )

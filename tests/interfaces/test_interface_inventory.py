@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 
 # (command path, parameter names in declaration order), in help-listing order.
 EXPECTED_CLI_COMMANDS: list[tuple[str, list[str]]] = [
-    ("mcp", ["repo"]),
+    ("mcp", ["repo", "sidecar"]),
     (
         "search",
         [
@@ -37,9 +37,10 @@ EXPECTED_CLI_COMMANDS: list[tuple[str, list[str]]] = [
             "view",
             "max_snippet_chars",
             "json_output",
+            "sidecar",
         ],
     ),
-    ("neighbors", ["path", "repo", "depth", "limit", "show_all"]),
+    ("neighbors", ["path", "repo", "depth", "limit", "show_all", "sidecar"]),
     (
         "show",
         [
@@ -51,16 +52,20 @@ EXPECTED_CLI_COMMANDS: list[tuple[str, list[str]]] = [
             "max_chars",
             "include_body",
             "json_output",
+            "sidecar",
         ],
     ),
-    ("graph", ["repo", "format", "limit", "show_all"]),
-    ("status", ["repo"]),
+    ("graph", ["repo", "format", "limit", "show_all", "sidecar"]),
+    ("status", ["repo", "sidecar"]),
     ("warm", []),
-    ("new", ["kind", "slug", "repo", "dry_run", "link", "status"]),
-    ("context-init", ["repo"]),
-    ("reindex", ["repo", "health"]),
-    ("index-health", ["repo", "json_output", "types", "include_clean"]),
-    ("cleanup", ["repo", "json_output", "types", "only", "dry_run", "apply", "plan_id", "yes"]),
+    ("new", ["kind", "slug", "repo", "dry_run", "link", "status", "sidecar"]),
+    ("context-init", ["repo", "sidecar"]),
+    ("reindex", ["repo", "health", "sidecar"]),
+    ("index-health", ["repo", "json_output", "types", "include_clean", "sidecar"]),
+    (
+        "cleanup",
+        ["repo", "json_output", "types", "only", "dry_run", "apply", "plan_id", "yes", "sidecar"],
+    ),
     (
         "check",
         [
@@ -75,9 +80,10 @@ EXPECTED_CLI_COMMANDS: list[tuple[str, list[str]]] = [
             "baseline",
             "update_baseline",
             "blocking_only",
+            "sidecar",
         ],
     ),
-    ("migrate-docs plan", ["repo", "ledger", "json_output", "types"]),
+    ("migrate-docs plan", ["repo", "ledger", "json_output", "types", "sidecar"]),
     ("embed-daemon status", []),
     ("embed-daemon loader-status", []),
     ("embed-daemon start", []),
@@ -88,7 +94,7 @@ EXPECTED_CLI_COMMANDS: list[tuple[str, list[str]]] = [
     ("config show", ["json_output"]),
     (
         "doc-retirer plan",
-        ["repo", "json_output", "types", "only", "candidates_file", "include_stale"],
+        ["repo", "json_output", "types", "only", "candidates_file", "include_stale", "sidecar"],
     ),
     (
         "doc-retirer apply",
@@ -101,6 +107,7 @@ EXPECTED_CLI_COMMANDS: list[tuple[str, list[str]]] = [
             "only",
             "candidates_file",
             "include_stale",
+            "sidecar",
         ],
     ),
     ("handoff name", ["slug"]),
@@ -110,7 +117,7 @@ EXPECTED_CLI_COMMANDS: list[tuple[str, list[str]]] = [
     ("handoff scan", ["file"]),
     ("handoff retire", ["predecessor", "successor", "archive_dir"]),
     ("handoff prune", ["archive_dir", "keep"]),
-    ("doctor md", ["repo", "json_output"]),
+    ("doctor md", ["repo", "json_output", "sidecar"]),
     ("writing standard", ["scope", "format"]),
     (
         "writing check",
@@ -157,6 +164,7 @@ EXPECTED_CLI_COMMANDS: list[tuple[str, list[str]]] = [
     ("memory wakeup", ["repo", "profile", "config", "scope", "repo_id", "limit", "max_characters"]),
     ("memory promote plan", ["request_json", "repo", "profile", "config"]),
     ("memory promote apply", ["plan_json", "confirmation_digest", "repo", "profile", "config"]),
+    ("sidecar init", ["upstream", "sidecar", "json_output"]),
 ]
 
 # name -> (description, input schema), in tool-listing order. The entries live in two data

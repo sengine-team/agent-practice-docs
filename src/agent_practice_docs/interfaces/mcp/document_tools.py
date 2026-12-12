@@ -12,7 +12,6 @@ from agent_practice_docs.core.model import (  # noqa: TC001  # FastMCP evaluates
     Level,
     Status,
 )
-from agent_practice_docs.core.repo import resolve_repo
 from agent_practice_docs.core.search_budget import (
     SearchBudget,
     SearchDeadlineExceeded,
@@ -43,50 +42,12 @@ from agent_practice_docs.workflows.documents import scaffold
 from agent_practice_docs.workflows.maintenance.index_health import build_index_health
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from mcp.server.fastmcp import FastMCP
 
     from agent_practice_docs.interfaces.mcp.state import (
         LazyTools,
         Tools,
     )
-
-
-def _context_init_directories(resolved_repo: Path, *, apply: bool) -> list[McpObject]:
-    directories: list[McpObject] = []
-    for name in scaffold.directories():
-        path = resolved_repo / name
-        existed = path.exists() or path.is_symlink()
-        if apply:
-            path.mkdir(parents=True, exist_ok=True)
-        directories.append({"path": name, "exists": existed, "created": apply and not existed})
-    return directories
-
-
-def _context_init_files(resolved_repo: Path, *, apply: bool) -> list[McpObject]:
-    files: list[McpObject] = []
-    for name, content in scaffold.files().items():
-        path = resolved_repo / name
-        existed = path.exists() or path.is_symlink()
-        if apply and not existed:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(content, encoding="utf-8")
-        files.append({"path": name, "exists": existed, "created": apply and not existed})
-    for name, target in scaffold.links().items():
-        path = resolved_repo / name
-        existed = path.exists() or path.is_symlink()
-        if apply and not existed:
-            path.symlink_to(target)
-        files.append(
-            {
-                "path": name,
-                "exists": existed,
-                "created": apply and not existed,
-                "symlink_target": target,
-            }
-        )
-    return files
 
 
 def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
@@ -129,7 +90,8 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
             else helpers.MCP_SEARCH_DEADLINE_SEC * 0.5
         )
         semantic_budget = SearchBudget(deadline - lexical_reserve, cancelled)
-        repo_key = str(resolve_repo(repo, default=lazy_tools.repo))
+        ws = lazy_tools.resolve(repo)
+        repo_key = f"{ws.docs_root}\0{ws.app_root}"
         admission = search_admissions.setdefault(repo_key, asyncio.Lock())
 
         def release_after_worker(task: asyncio.Task[McpObject]) -> None:
@@ -322,18 +284,18 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         served the most recent search on this process's ``Tools`` instance for this
         repo (``None`` before any search has run).
         """
-        resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
-        cfg = load_config(resolved_repo)
-        blocked = markdown_state_preflight_payload(resolved_repo, cfg)
+        ws = lazy_tools.resolve(repo)
+        cfg = load_config(ws.docs_root)
+        blocked = markdown_state_preflight_payload(ws.docs_root, cfg, is_sidecar=ws.is_sidecar)
         if blocked is not None:
             return blocked
         try:
-            ready_tools, initializing = lazy_tools.get_or_initializing(resolved_repo)
+            ready_tools, initializing = lazy_tools.get_or_initializing(repo)
             if initializing:
                 return {
                     "initializing": True,
                     "operation_in_progress": True,
-                    "repo": str(resolved_repo),
+                    "repo": str(ws.docs_root),
                 }
             if ready_tools is None:
                 raise RuntimeError("cold status initialization did not publish tools")
@@ -344,9 +306,9 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
     @mcp.tool()
     def agent_practice_docs_doctor_md(repo: str | None = None) -> McpObject:
         """Read-only Markdown state diagnostics for Git-mode indexing."""
-        resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
-        cfg = load_config(resolved_repo)
-        return doctor_markdown_state(resolved_repo, cfg)
+        ws = lazy_tools.resolve(repo)
+        cfg = load_config(ws.docs_root)
+        return doctor_markdown_state(ws.docs_root, cfg, is_sidecar=ws.is_sidecar)
 
     @mcp.tool()
     def agent_practice_docs_context_init(
@@ -355,15 +317,16 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         confirm: bool = False,
     ) -> McpObject:
         """Dry-run or create agent-practice-docs bootstrap files."""
-        resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
+        ws = lazy_tools.resolve(repo)
         if apply and not confirm:
             raise ValueError("context-init apply requires confirm=True")
+        dirs, files = scaffold.bootstrap_context(ws.docs_root, apply=apply)
         return {
             "ok": True,
             "applied": apply,
-            "repo": str(resolved_repo),
-            "directories": _context_init_directories(resolved_repo, apply=apply),
-            "files": _context_init_files(resolved_repo, apply=apply),
+            "repo": str(ws.docs_root),
+            "directories": [item.to_json() for item in dirs],
+            "files": [item.to_json() for item in files],
         }
 
     @mcp.tool()
@@ -374,13 +337,16 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         health: bool = False,
     ) -> McpObject:
         """Rebuild the index from disk; lexical unless semantic=True."""
-        resolved_repo, cfg, db = repo_parts(repo, default=lazy_tools.repo, create_db_parent=False)
-        blocked = markdown_state_preflight_payload(resolved_repo, cfg)
+        ws = lazy_tools.resolve(repo)
+        resolved_repo, cfg, db = repo_parts(
+            repo, default=lazy_tools.repo, sidecar=lazy_tools.sidecar, create_db_parent=False
+        )
+        blocked = markdown_state_preflight_payload(resolved_repo, cfg, is_sidecar=ws.is_sidecar)
         if blocked is not None:
             return blocked
         health_report = build_index_health(resolved_repo, cfg, db).to_json() if health else None
         try:
-            result = lazy_tools.get(resolved_repo).reindex(semantic=semantic)
+            result = lazy_tools.get(repo).reindex(semantic=semantic)
         except MarkdownStateMcpError as exc:
             return exc.payload
         if result.get("ok") is False:
@@ -403,13 +369,13 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         repo: str | None = None,
     ) -> McpObject:
         """Lifecycle/link issues with optional .agent-practice-docs baseline handling."""
-        resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
-        cfg = load_config(resolved_repo)
-        blocked = markdown_state_preflight_payload(resolved_repo, cfg)
+        ws = lazy_tools.resolve(repo)
+        cfg = load_config(ws.docs_root)
+        blocked = markdown_state_preflight_payload(ws.docs_root, cfg, is_sidecar=ws.is_sidecar)
         if blocked is not None:
             return blocked
         try:
-            return lazy_tools.get(resolved_repo).check(
+            return lazy_tools.get(repo).check(
                 CheckRequest(
                     types=types,
                     limit=limit,

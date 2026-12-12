@@ -11,13 +11,14 @@ import typer
 from agent_practice_docs.core.path_safety import PathSafetyError
 from agent_practice_docs.core.type_defs import is_json_object
 from agent_practice_docs.interfaces.cli.common import (
+    SidecarOpt,
     default_db,
     echo_json,
     echo_lines,
+    effective_sidecar,
     issue_count_lines,
     jsonable,
-    markdown_preflight,
-    resolve_repo,
+    preflight_workspace,
 )
 from agent_practice_docs.interfaces.cli.errors import ExitOnError, confirm_or_fail, fail
 from agent_practice_docs.workflows.documents import handoff as _ho
@@ -45,54 +46,34 @@ doc_retirer_app = typer.Typer(help="Plan and apply document retirement workflows
 handoff_app = typer.Typer(help="Session-continuity handoff docs (docs/handoff/).")
 
 
-def _retirement_requests(only: Sequence[str] | None) -> list[RetirementRequest]:
-    return [RetirementRequest(path=path) for path in (only or ())]
-
-
-def _parse_candidates_json(text: str, *, source: str) -> list[Mapping[str, object]]:
+def _read_candidates_file(path: Path) -> list[Mapping[str, object]]:
+    source = "stdin" if str(path) == "-" else str(path)
+    try:
+        text = sys.stdin.read() if source == "stdin" else path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise DocRetireError(f"failed to read candidates file {path}: {exc}") from exc
     try:
         data: object = _json.loads(text)
     except _json.JSONDecodeError as exc:
         raise DocRetireError(f"candidates file {source} is not valid JSON: {exc}") from exc
     if not isinstance(data, list):
         raise DocRetireError(f"candidates file {source} must contain a JSON list of objects")
-    # json.loads only tells us `data` is a list; narrowing its element type
-    # to `object` (rather than leaving it as an untyped list) keeps the Any
-    # from spreading past this JSON parsing boundary.
-    items = cast("list[object]", data)
-    candidates: list[Mapping[str, object]] = []
-    for index, item in enumerate(items):
+    out: list[Mapping[str, object]] = []
+    for idx, item in enumerate(cast("list[object]", data)):
         if not is_json_object(item):
-            raise DocRetireError(f"candidates file {source} item {index} must be a JSON object")
-        candidates.append(item)
-    return candidates
-
-
-def _read_candidates_file(path: Path) -> list[Mapping[str, object]]:
-    if str(path) == "-":
-        return _parse_candidates_json(sys.stdin.read(), source="stdin")
-    try:
-        text = path.read_text(encoding="utf-8")
-    except OSError as exc:
-        raise DocRetireError(f"failed to read candidates file {path}: {exc}") from exc
-    return _parse_candidates_json(text, source=str(path))
+            raise DocRetireError(f"candidates file {source} item {idx} must be a JSON object")
+        out.append(item)
+    return out
 
 
 def _retirement_requests_for_cli(
     only: Sequence[str] | None, candidates_file: Path | None
 ) -> list[RetirementRequest]:
-    """Build the candidate list for one doc-retirer command invocation.
-
-    ``--candidates-file`` (or ``-`` for stdin) accepts the same JSON list of
-    objects the MCP tools' ``candidates`` argument does, parsed and validated
-    by the same `retirement_requests_from_json` both surfaces share.
-    ``--only`` remains the path-only shortcut for the common keep-file case.
-    """
     if only and candidates_file is not None:
         raise DocRetireError("--only and --candidates-file are mutually exclusive")
     if candidates_file is not None:
         return retirement_requests_from_json(_read_candidates_file(candidates_file))
-    return _retirement_requests(only)
+    return [RetirementRequest(path=path) for path in (only or ())]
 
 
 def _doc_retire_service(repo_root: Path) -> DocRetireService:
@@ -138,10 +119,10 @@ def migrate_plan(
     ledger: Path = typer.Option(..., "--ledger"),
     json_output: bool = typer.Option(False, "--json"),
     types: list[str] = typer.Option(None, "--types"),
+    sidecar: SidecarOpt = None,
 ) -> None:
-    repo_root = resolve_repo(repo)
-    markdown_preflight(repo_root, json_output=json_output)
-    plan = build_migration_plan(repo=repo_root, ledger=ledger, issue_types=types)
+    ws = preflight_workspace(repo, sidecar, json_output=json_output)
+    plan = build_migration_plan(repo=ws.docs_root, ledger=ledger, issue_types=types)
     if json_output:
         typer.echo(_json.dumps(plan.model_dump(mode="json"), indent=2))
         return
@@ -157,20 +138,15 @@ def doc_retire_plan(
     candidates_file: Path | None = typer.Option(
         None,
         "--candidates-file",
-        help=(
-            "JSON file (or - for stdin) holding a list of retirement candidate "
-            "objects, same shape as the MCP agent_practice_docs_doc_retirer_plan "
-            "`candidates` argument: path, target_status, replacement, delete, "
-            "move_to, decision, residual_intent. Mutually exclusive with --only."
-        ),
+        help="JSON file (or -) of retirement candidates; exclusive with --only.",
     ),
     include_stale: bool = typer.Option(False, "--include-stale"),
+    sidecar: SidecarOpt = None,
 ) -> None:
     """Build a read-only document retirement plan."""
-    repo_root = resolve_repo(repo)
-    markdown_preflight(repo_root, json_output=json_output)
+    ws = preflight_workspace(repo, sidecar, json_output=json_output)
     with ExitOnError(PathSafetyError, DocRetireError):
-        plan = _doc_retire_service(repo_root).plan(
+        plan = _doc_retire_service(ws.docs_root).plan(
             candidates=_retirement_requests_for_cli(only, candidates_file),
             include_stale=include_stale,
         )
@@ -197,19 +173,15 @@ def doc_retire_apply(
     candidates_file: Path | None = typer.Option(
         None,
         "--candidates-file",
-        help=(
-            "JSON file (or - for stdin) holding the same candidate list passed "
-            "to `doc-retirer plan`; must match exactly for the recomputed plan "
-            "id to match --plan-id. Mutually exclusive with --only."
-        ),
+        help="Same JSON candidate list passed to plan; exclusive with --only.",
     ),
     include_stale: bool = typer.Option(False, "--include-stale"),
+    sidecar: SidecarOpt = None,
 ) -> None:
     """Apply a currently matching document retirement plan."""
-    repo_root = resolve_repo(repo)
-    markdown_preflight(repo_root, json_output=json_output)
+    ws = preflight_workspace(repo, sidecar, json_output=json_output)
     with ExitOnError(PathSafetyError, ApplyConfirmationError, PlanChangedError, DocRetireError):
-        service = _doc_retire_service(repo_root)
+        service = _doc_retire_service(ws.docs_root)
         plan = service.plan(
             candidates=_retirement_requests_for_cli(only, candidates_file),
             include_stale=include_stale,
@@ -237,23 +209,21 @@ def handoff_active(
     scope: str | None = None,
     worktree: str | None = None,
 ) -> None:
-    res = _ho.select_active(Path(dir), scope=scope, worktree=worktree)
+    target, base = _ho.resolve_handoff_path(dir, sidecar=effective_sidecar())
+    res = _ho.select_active(target, scope=scope, worktree=worktree)
     if json:
-        print(
-            _json.dumps(
-                {
-                    "selected": res.selected.as_posix() if res.selected else None,
-                    "others": [p.as_posix() for p in res.others],
-                    "malformed": [p.as_posix() for p in res.malformed],
-                }
-            )
-        )
+        row = {
+            "selected": _ho.display_handoff_path(res.selected, base) if res.selected else None,
+            "others": [_ho.display_handoff_path(p, base) for p in res.others],
+            "malformed": [_ho.display_handoff_path(p, base) for p in res.malformed],
+        }
+        print(_json.dumps(row))
     elif res.selected:
-        print(res.selected.as_posix())
+        print(_ho.display_handoff_path(res.selected, base))
     if res.malformed:
         raise typer.Exit(3)
     if len(res.others) >= 1:
-        raise typer.Exit(2)  # >1 active: skill must --force
+        raise typer.Exit(2)
 
 
 @handoff_app.command("list")
@@ -263,21 +233,19 @@ def handoff_list(
     scope: str | None = None,
     worktree: str | None = None,
 ) -> None:
-    records = _ho.list_active(Path(dir), scope=scope, worktree=worktree)
+    target, base = _ho.resolve_handoff_path(dir, sidecar=effective_sidecar())
+    records = _ho.list_active(target, scope=scope, worktree=worktree)
     if json:
-        print(
-            _json.dumps(
-                [
-                    {
-                        "path": r.path.as_posix(),
-                        "scope": r.scope,
-                        "worktree": r.worktree,
-                        "branch": r.branch,
-                    }
-                    for r in records
-                ]
-            )
-        )
+        rows = [
+            {
+                "path": _ho.display_handoff_path(r.path, base),
+                "scope": r.scope,
+                "worktree": r.worktree,
+                "branch": r.branch,
+            }
+            for r in records
+        ]
+        print(_json.dumps(rows))
         return
     grouped: dict[str, list[_ho.HandoffRecord]] = {}
     for record in records:
@@ -285,14 +253,14 @@ def handoff_list(
     for group, items in grouped.items():
         print(group or "(no worktree)")
         for record in items:
-            scope_label = record.scope or "(no scope)"
-            branch_label = record.branch or "(no branch)"
-            print(f"  {record.path.as_posix()}  scope={scope_label}  branch={branch_label}")
+            s = record.scope or "(no scope)"
+            b = record.branch or "(no branch)"
+            print(f"  {_ho.display_handoff_path(record.path, base)}  scope={s}  branch={b}")
 
 
 @handoff_app.command("check-pointers")
 def handoff_check_pointers(file: str, root: str = ".") -> None:
-    missing = _ho.missing_pointers(_ho.extract_pointers(Path(file).read_text()), Path(root))
+    missing = _ho.missing_workspace_pointers(file, root, sidecar=effective_sidecar())
     for m in missing:
         print(f"MISSING {m}")
     if missing:
@@ -301,7 +269,8 @@ def handoff_check_pointers(file: str, root: str = ".") -> None:
 
 @handoff_app.command("scan")
 def handoff_scan(file: str) -> None:
-    hits = _ho.scan_secrets(Path(file).read_text())
+    fpath, _ = _ho.resolve_handoff_path(file, sidecar=effective_sidecar())
+    hits = _ho.scan_secrets(fpath.read_text())
     for h in hits:
         print(f"{h.line_no}: {h.label}: {h.snippet}")
     if hits:
@@ -312,11 +281,15 @@ def handoff_scan(file: str) -> None:
 def handoff_retire(
     predecessor: str, successor: str, archive_dir: str = "docs/_archive/handoff"
 ) -> None:
-    out = _ho.retire_handoff(Path(predecessor), successor, Path(archive_dir), datetime.now(UTC))
-    print(out.as_posix())
+    pred, base = _ho.resolve_handoff_path(predecessor, sidecar=effective_sidecar())
+    arch, _ = _ho.resolve_handoff_path(archive_dir, sidecar=effective_sidecar())
+    print(
+        _ho.display_handoff_path(_ho.retire_handoff(pred, successor, arch, datetime.now(UTC)), base)
+    )
 
 
 @handoff_app.command("prune")
 def handoff_prune(archive_dir: str = "docs/_archive/handoff", keep: int = 20) -> None:
-    for p in _ho.prune_archive(Path(archive_dir), keep):
-        print(f"PRUNED {p.as_posix()}")
+    arch, base = _ho.resolve_handoff_path(archive_dir, sidecar=effective_sidecar())
+    for p in _ho.prune_archive(arch, keep):
+        print(f"PRUNED {_ho.display_handoff_path(p, base)}")

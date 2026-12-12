@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import subprocess
+import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
@@ -57,7 +58,8 @@ def resolve_memory_repo_identity(
             project_marker=config.project_marker,
             canonical_origin=None,
         )
-    origin = _git_optional_stdout(repo_root, "config", "--get", "remote.origin.url")
+    git_root = _sidecar_git_root(repo_root)
+    origin = _git_optional_stdout(git_root, "config", "--get", "remote.origin.url")
     if origin is not None:
         canonical_origin = canonicalize_origin_remote(origin)
         return MemoryRepoIdentity(
@@ -67,8 +69,8 @@ def resolve_memory_repo_identity(
             project_marker=config.project_marker,
             canonical_origin=canonical_origin,
         )
-    common_dir = _git_required_stdout(repo_root, "rev-parse", "--git-common-dir")
-    resolved_common_dir = _resolve_git_path(repo_root, common_dir)
+    common_dir = _git_required_stdout(git_root, "rev-parse", "--git-common-dir")
+    resolved_common_dir = _resolve_git_path(git_root, common_dir)
     return MemoryRepoIdentity(
         repo_id=_repo_hash("git-common-dir", str(resolved_common_dir), config.project_marker),
         method="git-common-dir",
@@ -134,6 +136,23 @@ def _repo_hash(kind: str, value: str, marker: str | None) -> str:
 
 def _sha256_id(payload: str) -> str:
     return f"sha256:{hashlib.sha256(payload.encode('utf-8')).hexdigest()}"
+
+
+def _sidecar_git_root(repo_root: Path) -> Path:
+    if (repo_root / ".git").exists():
+        return repo_root
+    toml_path = repo_root / "sidecar.toml"
+    if not toml_path.is_file():
+        return repo_root
+    try:
+        raw = tomllib.loads(toml_path.read_text(encoding="utf-8")).get("app_root")
+    except (OSError, tomllib.TOMLDecodeError):
+        return repo_root
+    if not isinstance(raw, str) or not raw.strip():
+        return repo_root
+    target = Path(raw.strip()).expanduser()
+    resolved = target if target.is_absolute() else (repo_root / target)
+    return resolved.resolve(strict=False) if resolved.is_dir() else repo_root
 
 
 def _git_optional_stdout(repo_root: Path, *args: str) -> str | None:

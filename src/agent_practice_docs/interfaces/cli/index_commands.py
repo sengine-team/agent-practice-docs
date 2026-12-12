@@ -9,16 +9,17 @@ import typer
 from agent_practice_docs.core.config import load_config
 from agent_practice_docs.core.path_safety import PathSafetyError
 from agent_practice_docs.interfaces.cli.common import (
+    SidecarOpt,
     build_lexical_index,
     close_backend,
     default_db,
     echo_json,
     echo_lines,
-    markdown_preflight,
     markdown_state_report,
     markdown_state_text,
+    preflight_workspace,
     reindex_summary,
-    resolve_repo,
+    resolve_cli_workspace,
 )
 from agent_practice_docs.interfaces.cli.errors import ExitOnError, confirm_or_fail, fail
 from agent_practice_docs.workflows.maintenance.cleanup import (
@@ -40,33 +41,12 @@ if TYPE_CHECKING:
 doctor_app = typer.Typer(help="Read-only repository diagnostics.")
 
 
-def status(repo: Path = Path()) -> None:
-    """Health summary with the bound backend and configured search intent.
-
-    ``backend`` is always ``"lexical"``: this command deliberately builds its own
-    index with ``semantic=False`` for speed, so the field reports the backend this
-    status process bound, never how searches are actually served. Configured
-    intent is reported separately by ``semantic_search_backend``.
-    ``embeddings_available``, ``vector_count``, ``model_id``, and ``revision`` are
-    read from the on-disk semantic index (plain sqlite tables, no sqlite_vec, no
-    torch), so they report real vector state even though ``backend`` stays lexical.
-    ``semantic_search_configured``, ``semantic_search_backend``, ``semantic_mode``,
-    ``semantic_connect_only``, and ``semantic_device_policy`` report default-search
-    configuration. ``semantic_error`` reports runtime health, not configured intent.
-
-    Unlike the MCP ``agent_practice_docs_status`` tool, this omits ``last_query_backend``: each
-    invocation is a fresh process with no prior search, so the field would always be
-    ``None`` here — parity in shape, nonsense in substance.
-    """
-    repo_root = resolve_repo(repo)
-    markdown_preflight(repo_root, json_output=True)
+def status(repo: Path = Path(), sidecar: SidecarOpt = None) -> None:
+    """Health summary with the bound backend and configured search intent."""
+    ws = preflight_workspace(repo, sidecar, json_output=True)
     with ExitOnError():
-        idx = build_lexical_index(repo_root)  # lexical for speed
+        idx = build_lexical_index(ws.docs_root, app_root=ws.app_root)  # lexical for speed
 
-    # daemon_files imports no torch; read_semantic_error only reads a
-    # marker file (no torch import, no daemon spawn); read_semantic_index_health only reads
-    # plain sqlite3 tables (no sqlite_vec, no torch). This preserves the lexical invariant:
-    # `agent-practice-docs status` must not import torch or build a semantic index.
     from agent_practice_docs.index.store.db_health import (
         read_semantic_index_health as _read_semantic_index_health,
     )
@@ -75,7 +55,7 @@ def status(repo: Path = Path()) -> None:
     from agent_practice_docs.workflows.documents.checks import list_issues as _list_issues
 
     issue_count = len(_list_issues(idx))
-    health = _read_semantic_index_health(default_db(repo_root))
+    health = _read_semantic_index_health(default_db(ws.docs_root))
     info = {
         "node_count": len(idx.graph.nodes),
         "edge_count": len(idx.graph.edges),
@@ -122,19 +102,17 @@ def _filtered_index_health_payload(
 def reindex(
     repo: Path = typer.Option(Path(), "--repo"),
     health: bool = typer.Option(False, "--health"),
+    sidecar: SidecarOpt = None,
 ) -> None:
     """Force a fresh index build and print a JSON summary {nodes, edges, reindexed_at}."""
-    repo_root = resolve_repo(repo)
-    markdown_preflight(repo_root, json_output=True)
+    ws = preflight_workspace(repo, sidecar, json_output=True)
     with ExitOnError():
         pre_reindex_health: IndexHealthReport | None = None
         if health:
             pre_reindex_health = build_index_health(
-                repo_root,
-                load_config(repo_root),
-                default_db(repo_root),
+                ws.docs_root, load_config(ws.docs_root), default_db(ws.docs_root)
             )
-        idx = build_lexical_index(repo_root, filesystem=health)
+        idx = build_lexical_index(ws.docs_root, filesystem=health, app_root=ws.app_root)
 
     info = reindex_summary(idx)
     close_backend(idx)
@@ -154,10 +132,11 @@ def index_health(
     json_output: bool = typer.Option(False, "--json"),
     types: list[str] = typer.Option(None, "--types"),
     include_clean: bool = typer.Option(False, "--include-clean"),
+    sidecar: SidecarOpt = None,
 ) -> None:
     """Report read-only index health using the current DB baseline before rebuilds."""
     with ExitOnError(PathSafetyError):
-        repo_root = resolve_repo(repo)
+        repo_root = resolve_cli_workspace(repo, sidecar).docs_root
         report = build_index_health(repo_root, load_config(repo_root), default_db(repo_root))
         payload = _filtered_index_health_payload(
             report,
@@ -181,12 +160,13 @@ def cleanup(
     apply: bool = typer.Option(False, "--apply"),
     plan_id: str | None = typer.Option(None, "--plan-id"),
     yes: bool = typer.Option(False, "--yes"),
+    sidecar: SidecarOpt = None,
 ) -> None:
     """Plan or apply mechanical doc cleanup. Defaults to dry-run."""
     if dry_run and apply:
         fail("cannot use --dry-run and --apply together", code=2)
     with ExitOnError(PathSafetyError, CleanupApplyError):
-        repo_root = resolve_repo(repo)
+        repo_root = resolve_cli_workspace(repo, sidecar).docs_root
         plan = build_cleanup_plan(repo_root, only=only, types=types)
         if not apply:
             if json_output:
@@ -217,10 +197,11 @@ def cleanup(
 def doctor_md(
     repo: Path = typer.Option(Path(), "--repo"),
     json_output: bool = typer.Option(False, "--json"),
+    sidecar: SidecarOpt = None,
 ) -> None:
     """Read-only Markdown state diagnostics for Git-mode indexing."""
-    repo_root = resolve_repo(repo)
-    report = markdown_state_report(repo_root)
+    ws = resolve_cli_workspace(repo, sidecar)
+    report = markdown_state_report(ws.docs_root, is_sidecar=ws.is_sidecar)
     if json_output:
         echo_json(report.to_json())
     else:

@@ -12,6 +12,8 @@ from typing import TYPE_CHECKING, Any, override
 import typer
 from typer.core import TyperGroup
 
+from agent_practice_docs.core.config import RepoResolutionError
+from agent_practice_docs.interfaces.cli.common import SidecarOpt, effective_sidecar, set_cli_sidecar
 from agent_practice_docs.interfaces.cli.documents import (
     check,
     context_init,
@@ -20,6 +22,7 @@ from agent_practice_docs.interfaces.cli.documents import (
     new_doc,
     search,
     show,
+    sidecar_app,
 )
 from agent_practice_docs.interfaces.cli.index_commands import (
     cleanup,
@@ -73,7 +76,7 @@ class _SettingsErrorGroup(TyperGroup):
                 windows_expand_args=windows_expand_args,
                 **extra,
             )
-        except SettingsError as exc:
+        except (SettingsError, RepoResolutionError) as exc:
             typer.echo(f"error: {exc}", err=True)
             raise SystemExit(1) from exc
 
@@ -83,12 +86,20 @@ app = typer.Typer(
 )
 
 
+@app.callback()
+def root_options(sidecar: SidecarOpt = None) -> None:
+    set_cli_sidecar(sidecar)
+
+
 @app.command()
-def mcp(repo: Path = typer.Option(Path(), help="Repository root or Git descendant.")) -> None:
+def mcp(
+    repo: Path = typer.Option(Path(), help="Repository root or Git descendant."),
+    sidecar: SidecarOpt = None,
+) -> None:
     """Serve Agent Practice Docs over the MCP stdio transport."""
     from agent_practice_docs.interfaces.mcp import build_server
 
-    build_server(repo).run()
+    build_server(repo, sidecar=effective_sidecar(sidecar)).run()
 
 
 app.command()(search)
@@ -111,4 +122,5 @@ app.add_typer(handoff_app, name="handoff")
 app.add_typer(doctor_app, name="doctor")
 app.add_typer(writing_app, name="writing")
 app.add_typer(memory_app, name="memory")
+app.add_typer(sidecar_app, name="sidecar")
 memory_app.add_typer(memory_promotion_app, name="promote")

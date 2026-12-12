@@ -2,18 +2,44 @@ from __future__ import annotations
 
 import dataclasses
 import re
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from markdown_it import MarkdownIt
 
+from agent_practice_docs.core.config import resolve_workspace
 from agent_practice_docs.core.slug import github_slug
 
 if TYPE_CHECKING:
     from datetime import datetime
-    from pathlib import Path
 
 
 class HandoffError(Exception): ...
+
+
+def resolve_handoff_path(raw: str, *, sidecar: Path | None = None) -> tuple[Path, Path | None]:
+    p = Path(raw)
+    if p.is_absolute():
+        return p, None
+    ws = resolve_workspace(Path(), sidecar=sidecar, require_git=False)
+    return (ws.docs_root / p, ws.docs_root) if ws.is_sidecar else (p, None)
+
+
+def display_handoff_path(path: Path, base: Path | None) -> str:
+    return path.relative_to(base).as_posix() if base is not None else path.as_posix()
+
+
+def missing_workspace_pointers(
+    file: str, root: str = ".", *, sidecar: Path | None = None
+) -> list[str]:
+    fpath, _ = resolve_handoff_path(file, sidecar=sidecar)
+    pointers = extract_pointers(fpath.read_text(encoding="utf-8"))
+    ws = resolve_workspace(Path(), sidecar=sidecar, require_git=False)
+    if ws.is_sidecar and root == ".":
+        return [
+            m for m in missing_pointers(pointers, ws.docs_root) if not (ws.app_root / m).exists()
+        ]
+    return missing_pointers(pointers, Path(root))
 
 
 def handoff_filename(slug: str, now: datetime) -> str:

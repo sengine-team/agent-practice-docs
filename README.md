@@ -1,7 +1,7 @@
 ---
 kind: process
 status: active
-last_verified: 2026-12-01
+last_verified: 2026-12-12
 ---
 
 # Agent Practice Docs
@@ -69,6 +69,7 @@ and exits nonzero on a blocking finding.
 ## Where to go next
 
 - [Feature walkthroughs](docs/features/README.md) for hands-on CLI, MCP and lifecycle checks.
+- [Sidecar documentation parity](docs/features/sidecar-docs.md) to link an upstream Git repository (`agent-practice-docs sidecar init <upstream> <sidecar>`) and run CLI and MCP commands from either checkout without dirtying the upstream tree.
 - [Start a documentation set](docs/user-manual.md#start-a-documentation-set) to initialize an existing Git repository and write its first runbook.
 - [User manual](docs/user-manual.md) for search, check baselines, configuration, and MCP setup.
 - [Uninstall](docs/user-manual.md#uninstall) and [troubleshooting](docs/user-manual.md#troubleshooting) when something goes wrong.

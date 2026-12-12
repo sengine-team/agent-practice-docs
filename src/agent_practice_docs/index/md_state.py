@@ -137,20 +137,27 @@ def indexing_blocked_envelope(report: MarkdownStateReport) -> JsonObject:
     }
 
 
-def inspect_markdown_state(repo_root: Path, config: Config) -> MarkdownStateReport:
+def inspect_markdown_state(
+    repo_root: Path, config: Config, *, is_sidecar: bool = False
+) -> MarkdownStateReport:
+    resolved = repo_root.resolve(strict=False)
+    in_git = any((p / ".git").exists() for p in (resolved, *resolved.parents))
+    effective_mode = (
+        "filesystem" if (is_sidecar and config.mode == "git" and not in_git) else config.mode
+    )
     findings: list[MarkdownStateFinding] = []
-    if config.mode == "git":
+    if effective_mode == "git":
         findings.extend(_tracked_missing_findings(repo_root, config))
         if not config.index_untracked:
             findings.extend(_untracked_markdown_findings(repo_root, config))
-    findings.extend(_misplaced_superpowers_findings(repo_root, config))
+    findings.extend(_misplaced_superpowers_findings(repo_root, config, effective_mode))
 
     counts = Counter(finding.type for finding in findings)
     return MarkdownStateReport(
         ok=not any(finding.severity == "error" for finding in findings),
         indexing_ok=not any(finding.blocks_indexing for finding in findings),
         repo=str(repo_root),
-        mode=config.mode,
+        mode=effective_mode,
         counts=dict(counts),
         findings=findings,
     )
@@ -217,14 +224,16 @@ def _untracked_markdown_findings(repo_root: Path, config: Config) -> list[Markdo
     return findings
 
 
-def _misplaced_superpowers_findings(repo_root: Path, config: Config) -> list[MarkdownStateFinding]:
+def _misplaced_superpowers_findings(
+    repo_root: Path, config: Config, mode: str
+) -> list[MarkdownStateFinding]:
     base = repo_root / "docs" / "superpowers"
     if not base.exists():
         return []
 
     findings: list[MarkdownStateFinding] = []
     tracked_paths: set[Path] = set()
-    if config.mode == "git":
+    if mode == "git":
         tracked_paths = set(
             _git_lines(repo_root, ["ls-files", "--cached", "--", "docs/superpowers"])
         )

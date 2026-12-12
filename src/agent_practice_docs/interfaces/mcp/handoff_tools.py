@@ -7,7 +7,6 @@ from agent_practice_docs.core.path_safety import (
     validate_repo_relative_base,
     validate_repo_relative_path,
 )
-from agent_practice_docs.core.repo import resolve_repo
 from agent_practice_docs.interfaces.mcp.helpers import (
     MarkdownStateMcpError,
     McpObject,
@@ -29,7 +28,7 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
     @mcp.tool()
     def agent_practice_docs_handoff_name(slug: str, repo: str | None = None) -> McpObject:
         """Compute the timestamped handoff filename for a slug."""
-        resolve_repo(repo, default=lazy_tools.repo)
+        lazy_tools.resolve(repo)
         return {"filename": handoff.handoff_filename(slug, datetime.now(UTC))}
 
     @mcp.tool()
@@ -40,7 +39,7 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         repo: str | None = None,
     ) -> McpObject:
         """Select the active handoff; returns selected/others/malformed as fields."""
-        resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
+        resolved_repo = lazy_tools.resolve(repo).docs_root
         dir_rel = validate_repo_relative_base(handoff_dir)
         res = handoff.select_active(resolved_repo / dir_rel, scope=scope, worktree=worktree)
         return {
@@ -59,7 +58,7 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         repo: str | None = None,
     ) -> list[McpObject]:
         """List active handoffs with scope/worktree/branch metadata."""
-        resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
+        resolved_repo = lazy_tools.resolve(repo).docs_root
         dir_rel = validate_repo_relative_base(handoff_dir)
         return [
             {
@@ -78,11 +77,14 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         file: str, root: str = ".", repo: str | None = None
     ) -> McpObject:
         """Report ## Pointers targets that no longer exist under root."""
-        resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
+        ws = lazy_tools.resolve(repo)
+        resolved_repo = ws.docs_root
         file_rel = validate_repo_relative_path(file)
         root_rel = validate_repo_relative_base(root)
         text = (resolved_repo / file_rel).read_text()
         missing = handoff.missing_pointers(handoff.extract_pointers(text), resolved_repo / root_rel)
+        if ws.is_sidecar:
+            missing = [m for m in missing if not (ws.app_root / root_rel / m).exists()]
         return {"missing": missing}
 
     @mcp.tool()
@@ -91,7 +93,7 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
 
         At most one hit is reported per line (the first / most specific match).
         """
-        resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
+        resolved_repo = lazy_tools.resolve(repo).docs_root
         file_rel = validate_repo_relative_path(file)
         text = (resolved_repo / file_rel).read_text()
         seen: set[int] = set()
@@ -111,7 +113,7 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         repo: str | None = None,
     ) -> McpObject:
         """Archive the predecessor handoff under archive_dir; requires confirm=True."""
-        resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
+        resolved_repo = lazy_tools.resolve(repo).docs_root
         pred_rel = validate_repo_relative_path(predecessor)
         arch_rel = validate_repo_relative_base(archive_dir)
         if not confirm:
@@ -132,7 +134,7 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         repo: str | None = None,
     ) -> McpObject:
         """Delete all but the newest `keep` archived handoffs; requires confirm=True."""
-        resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
+        resolved_repo = lazy_tools.resolve(repo).docs_root
         arch_rel = validate_repo_relative_base(archive_dir)
         if not confirm:
             raise ValueError("handoff prune requires confirm=True")

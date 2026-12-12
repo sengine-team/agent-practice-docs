@@ -16,7 +16,7 @@ from agent_practice_docs.core.issues import (
     write_baseline,
 )
 from agent_practice_docs.core.model import EdgeKind
-from agent_practice_docs.core.repo import resolve_repo
+from agent_practice_docs.core.repo import WorkspaceRoots, resolve_workspace
 from agent_practice_docs.index.export import (
     DEFAULT_GRAPH_LIMIT,
     DEFAULT_NEIGHBORS_LIMIT,
@@ -47,6 +47,7 @@ from agent_practice_docs.workflows.documents.checks import list_issues
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from agent_practice_docs.core.config import Config
     from agent_practice_docs.core.issues import BaselineIssue, Issue, JsonObject
 
 
@@ -112,6 +113,8 @@ class Tools:
     repo: Path
     db: Path
     semantic: bool = False
+    app_root: Path | None = None
+    is_sidecar: bool = False
     _published_status: _PublishedIndexSnapshot = field(init=False, compare=False, repr=False)
     _lock: threading.RLock = field(default_factory=threading.RLock, compare=False, repr=False)
     _refreshing: threading.Event = field(default_factory=threading.Event, compare=False, repr=False)
@@ -133,43 +136,42 @@ class Tools:
         self.semantic = semantic
         self._published_status = snapshot
 
-    def _ensure_fresh(self, *, semantic: bool = False) -> None:
-        """On-read freshness: rebuild if any discovered file changed (never serve stale).
+    def _mtimes(self) -> dict[str, float]:
+        if self.is_sidecar and self.app_root is not None:
+            return current_mtimes(self.repo, self.index.config, app_root=self.app_root)
+        return current_mtimes(self.repo, self.index.config)
 
-        Double-checked locking: fast path avoids acquiring the lock when fresh;
-        slow path re-checks inside the lock so concurrent callers trigger ≤1 rebuild.
-        """
-        raise_if_markdown_state_blocks_indexing(self.repo, self.index.config)
-        needs_semantic = semantic and not self.semantic
-        if not needs_semantic and current_mtimes(self.repo, self.index.config) == self.index.mtimes:
+    def _build_index(self, *, semantic: bool, config: Config | None = None) -> Index:
+        cfg = config if config is not None else self.index.config
+        if self.is_sidecar and self.app_root is not None:
+            return build_index(self.repo, cfg, self.db, semantic=semantic, app_root=self.app_root)
+        return build_index(self.repo, cfg, self.db, semantic=semantic)
+
+    def _refresh_if_stale(self, *, semantic: bool, upgrade_semantic: bool) -> None:
+        raise_if_markdown_state_blocks_indexing(
+            self.repo, self.index.config, is_sidecar=self.is_sidecar
+        )
+        needs_sem = upgrade_semantic and semantic and not self.semantic
+        if not needs_sem and self._mtimes() == self.index.mtimes:
             return
         with budget_lock(self._lock):
-            # Re-check after acquiring; another thread may have rebuilt already
-            raise_if_markdown_state_blocks_indexing(self.repo, self.index.config)
-            needs_semantic = semantic and not self.semantic
-            if needs_semantic or current_mtimes(self.repo, self.index.config) != self.index.mtimes:
-                raise_if_markdown_state_blocks_indexing(self.repo, self.index.config)
+            raise_if_markdown_state_blocks_indexing(
+                self.repo, self.index.config, is_sidecar=self.is_sidecar
+            )
+            needs_sem = upgrade_semantic and semantic and not self.semantic
+            if needs_sem or self._mtimes() != self.index.mtimes:
                 self._refreshing.set()
                 try:
-                    rebuilt = build_index(self.repo, self.index.config, self.db, semantic=semantic)
+                    rebuilt = self._build_index(semantic=semantic)
                     self._publish_index(rebuilt, semantic=semantic)
                 finally:
                     self._refreshing.clear()
 
+    def _ensure_fresh(self, *, semantic: bool = False) -> None:
+        self._refresh_if_stale(semantic=semantic, upgrade_semantic=True)
+
     def _ensure_graph_fresh(self) -> None:
-        raise_if_markdown_state_blocks_indexing(self.repo, self.index.config)
-        if current_mtimes(self.repo, self.index.config) == self.index.mtimes:
-            return
-        with budget_lock(self._lock):
-            raise_if_markdown_state_blocks_indexing(self.repo, self.index.config)
-            if current_mtimes(self.repo, self.index.config) != self.index.mtimes:
-                raise_if_markdown_state_blocks_indexing(self.repo, self.index.config)
-                self._refreshing.set()
-                try:
-                    rebuilt = build_index(self.repo, self.index.config, self.db, semantic=False)
-                    self._publish_index(rebuilt, semantic=False)
-                finally:
-                    self._refreshing.clear()
+        self._refresh_if_stale(semantic=False, upgrade_semantic=False)
 
     def ensure_fresh(self) -> None:
         self._ensure_fresh(semantic=False)
@@ -216,6 +218,7 @@ class Tools:
                 mtimes=self.index.mtimes,
                 reindexed_at=self.index.reindexed_at,
                 reference_edges=self.index.reference_edges,
+                app_root=self.index.app_root,
             )
             try:
                 hits, _report = search_docs_with_report(
@@ -322,7 +325,9 @@ class Tools:
         marker_error = daemon_files.read_semantic_error()
         control.reap_recorded_daemon_if_any()
         semantic_error = serving_error or marker_error
-        preflight = markdown_state_preflight_payload(self.repo, self.index.config)
+        preflight = markdown_state_preflight_payload(
+            self.repo, self.index.config, is_sidecar=self.is_sidecar
+        )
         if preflight is not None:
             return preflight
         refresh_in_progress = self._refreshing.is_set()
@@ -438,7 +443,9 @@ class Tools:
         if req.baseline.confirm and not req.baseline.apply:
             raise ValueError("baseline update requires apply=True")
 
-        preflight = markdown_state_preflight_payload(self.repo, self.index.config)
+        preflight = markdown_state_preflight_payload(
+            self.repo, self.index.config, is_sidecar=self.is_sidecar
+        )
         if preflight is not None:
             return preflight
         try:
@@ -478,12 +485,14 @@ class Tools:
             start = datetime.now()
             embed.record_serving_fallback(None)
             config = load_config(self.repo)
-            preflight = markdown_state_preflight_payload(self.repo, config)
+            preflight = markdown_state_preflight_payload(
+                self.repo, config, is_sidecar=self.is_sidecar
+            )
             if preflight is not None:
                 return preflight
             self._refreshing.set()
             try:
-                rebuilt = build_index(self.repo, config, self.db, semantic=semantic)
+                rebuilt = self._build_index(semantic=semantic, config=config)
                 self._publish_index(rebuilt, semantic=semantic)
             finally:
                 self._refreshing.clear()
@@ -500,7 +509,7 @@ class Tools:
             }
 
     def doctor_md(self) -> McpObject:
-        return doctor_markdown_state(self.repo, self.index.config)
+        return doctor_markdown_state(self.repo, self.index.config, is_sidecar=self.is_sidecar)
 
     def agent_practice_docs_semantic_daemon_status(self) -> McpObject:
         from agent_practice_docs.semantic.daemon_client import control
@@ -534,54 +543,79 @@ class Tools:
         return control.kill_daemon(force=force)
 
 
-def build_tools(repo: Path, *, semantic: bool = False) -> Tools:
+def build_tools(
+    repo: Path,
+    *,
+    semantic: bool = False,
+    app_root: Path | None = None,
+    is_sidecar: bool = False,
+) -> Tools:
     cfg = load_config(repo)
-    raise_if_markdown_state_blocks_indexing(repo, cfg)
+    raise_if_markdown_state_blocks_indexing(repo, cfg, is_sidecar=is_sidecar)
     db = default_db_path(repo)
-    index = build_index(repo, cfg, db, semantic=semantic)
+    index = (
+        build_index(repo, cfg, db, semantic=semantic, app_root=app_root)
+        if is_sidecar and app_root is not None
+        else build_index(repo, cfg, db, semantic=semantic)
+    )
     return Tools(
         index=index,
         repo=repo,
         db=db,
         semantic=semantic,
+        app_root=app_root,
+        is_sidecar=is_sidecar,
     )
 
 
 @dataclass
 class LazyTools:
     repo: Path
-    _tools: dict[Path, Tools] = field(default_factory=dict)
-    _locks: dict[Path, threading.RLock] = field(default_factory=dict, compare=False, repr=False)
+    sidecar: Path | None = None
+    _tools: dict[tuple[Path, Path], Tools] = field(default_factory=dict)
+    _locks: dict[tuple[Path, Path], threading.RLock] = field(
+        default_factory=dict, compare=False, repr=False
+    )
     _locks_lock: threading.Lock = field(default_factory=threading.Lock, compare=False, repr=False)
 
-    def _lock_for(self, repo: Path) -> threading.RLock:
+    def resolve(self, repo: str | Path | None = None) -> WorkspaceRoots:
+        return resolve_workspace(repo, sidecar=self.sidecar, default=self.repo, require_git=True)
+
+    def _build_for(self, ws: WorkspaceRoots) -> Tools:
+        if ws.is_sidecar:
+            return build_tools(ws.docs_root, app_root=ws.app_root, is_sidecar=True)
+        return build_tools(ws.docs_root)
+
+    def _lock_for(self, key: tuple[Path, Path]) -> threading.RLock:
         with self._locks_lock:
-            lock = self._locks.get(repo)
+            lock = self._locks.get(key)
             if lock is None:
                 lock = threading.RLock()
-                self._locks[repo] = lock
+                self._locks[key] = lock
             return lock
 
     def get(self, repo: str | Path | None = None) -> Tools:
-        resolved_repo = resolve_repo(repo, default=self.repo)
-        with budget_lock(self._lock_for(resolved_repo)):
-            tools = self._tools.get(resolved_repo)
+        ws = self.resolve(repo)
+        key = (ws.docs_root, ws.app_root)
+        with budget_lock(self._lock_for(key)):
+            tools = self._tools.get(key)
             if tools is None:
-                tools = build_tools(resolved_repo)
-                self._tools[resolved_repo] = tools
+                tools = self._build_for(ws)
+                self._tools[key] = tools
             return tools
 
     def get_or_initializing(self, repo: str | Path | None = None) -> tuple[Tools | None, bool]:
         """Atomically claim cold initialization or report another request is doing it."""
-        resolved_repo = resolve_repo(repo, default=self.repo)
-        lock = self._lock_for(resolved_repo)
+        ws = self.resolve(repo)
+        key = (ws.docs_root, ws.app_root)
+        lock = self._lock_for(key)
         if not lock.acquire(blocking=False):
             return None, True
         try:
-            tools = self._tools.get(resolved_repo)
+            tools = self._tools.get(key)
             if tools is None:
-                tools = build_tools(resolved_repo)
-                self._tools[resolved_repo] = tools
+                tools = self._build_for(ws)
+                self._tools[key] = tools
             return tools, False
         finally:
             lock.release()

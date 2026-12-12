@@ -6,6 +6,15 @@ from typing import TYPE_CHECKING, Literal
 from pydantic import BaseModel, Field
 
 from agent_practice_docs.core.issues import IssueSeverity
+from agent_practice_docs.core.repo import (
+    RepoResolutionError as RepoResolutionError,
+)
+from agent_practice_docs.core.repo import (
+    WorkspaceRoots as WorkspaceRoots,
+)
+from agent_practice_docs.core.repo import (
+    resolve_workspace as resolve_workspace,
+)
 from agent_practice_docs.core.type_defs import InferMap
 
 if TYPE_CHECKING:
@@ -118,12 +127,7 @@ class Config(BaseModel):
     schema_version: int = SCHEMA_VERSION
     roots: list[str] = Field(default_factory=lambda: list(DEFAULT_ROOTS))
     mode: str = "git"
-    # In git mode, index working-tree docs that are not yet committed (untracked
-    # but not gitignored) as first-class nodes, so a freshly authored doc is
-    # visible to search/graph and valid as a link target without a `git add`
-    # first. `.gitignore`d paths (build artifacts, `.agent-practice-docs`, `.venv`) stay
-    # excluded via `--exclude-standard`. Set false for committed-state-only
-    # indexing. No effect in filesystem mode (which already walks the tree).
+    # In git mode, also index untracked non-gitignored working-tree docs; set false for committed-only.
     index_untracked: bool = True
     include: list[str] = Field(default_factory=lambda: list(DEFAULT_INCLUDE))
     exclude: list[str] = Field(default_factory=lambda: list(DEFAULT_EXCLUDE))

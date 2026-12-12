@@ -20,7 +20,7 @@ from agent_practice_docs.core.path_safety import (
     validate_destination_path,
     validate_repo_relative_path,
 )
-from agent_practice_docs.core.repo import RepoResolutionError, resolve_repo
+from agent_practice_docs.core.repo import RepoResolutionError, resolve_repo, resolve_workspace
 from agent_practice_docs.core.search_budget import (
     SearchDeadlineExceeded,
     current_budget,
@@ -112,21 +112,32 @@ def default_db_path(repo: Path) -> Path:
 
 
 def repo_parts(
-    repo: str | Path | None, *, default: Path | None, create_db_parent: bool = True
+    repo: str | Path | None,
+    *,
+    default: Path | None,
+    sidecar: Path | None = None,
+    create_db_parent: bool = True,
 ) -> tuple[Path, Config, Path]:
-    resolved_repo = resolve_repo(repo, default=default)
+    resolved_repo = resolve_workspace(
+        repo, sidecar=sidecar, default=default, require_git=True
+    ).docs_root
     cfg = load_config(resolved_repo)
     db = default_db_path(resolved_repo) if create_db_parent else index_db_path(resolved_repo)
     return resolved_repo, cfg, db
 
 
-def memory_repo_path(repo: str | None, *, default: Path) -> Path:
+def memory_repo_path(repo: str | None, *, default: Path, sidecar: Path | None = None) -> Path:
     """Resolve a Git root when present while allowing user-only memory off-repository."""
     if repo is None:
-        return default.resolve(strict=False)
+        try:
+            return resolve_workspace(
+                None, sidecar=sidecar, default=default, require_git=True
+            ).docs_root
+        except RepoResolutionError:
+            return default.resolve(strict=False)
     candidate = Path(repo).resolve(strict=False)
     try:
-        return resolve_repo(candidate, cwd=Path("/"))
+        return resolve_repo(candidate, sidecar=sidecar, cwd=Path("/"))
     except RepoResolutionError:
         return candidate
 
@@ -178,9 +189,15 @@ class MarkdownStateMcpError(RuntimeError):
         super().__init__(json.dumps(payload))
 
 
-def markdown_state_preflight_payload(repo: Path, cfg: Config) -> McpObject | None:
+def markdown_state_preflight_payload(
+    repo: Path, cfg: Config, *, is_sidecar: bool = False
+) -> McpObject | None:
     try:
-        report = inspect_markdown_state(repo, cfg)
+        report = (
+            inspect_markdown_state(repo, cfg, is_sidecar=True)
+            if is_sidecar
+            else inspect_markdown_state(repo, cfg)
+        )
     except MarkdownStateInspectionError as exc:
         return markdown_state_inspection_failed_payload(exc)
     if report.indexing_ok:
@@ -188,15 +205,26 @@ def markdown_state_preflight_payload(repo: Path, cfg: Config) -> McpObject | Non
     return markdown_state_blocked_payload(report)
 
 
-def raise_if_markdown_state_blocks_indexing(repo: Path, cfg: Config) -> None:
-    payload = markdown_state_preflight_payload(repo, cfg)
+def raise_if_markdown_state_blocks_indexing(
+    repo: Path, cfg: Config, *, is_sidecar: bool = False
+) -> None:
+    payload = (
+        markdown_state_preflight_payload(repo, cfg, is_sidecar=True)
+        if is_sidecar
+        else markdown_state_preflight_payload(repo, cfg)
+    )
     if payload is not None:
         raise MarkdownStateMcpError(payload)
 
 
-def doctor_markdown_state(repo: Path, cfg: Config) -> McpObject:
+def doctor_markdown_state(repo: Path, cfg: Config, *, is_sidecar: bool = False) -> McpObject:
     try:
-        return as_mcp_object(inspect_markdown_state(repo, cfg).to_json())
+        report = (
+            inspect_markdown_state(repo, cfg, is_sidecar=True)
+            if is_sidecar
+            else inspect_markdown_state(repo, cfg)
+        )
+        return as_mcp_object(report.to_json())
     except MarkdownStateInspectionError as exc:
         return markdown_state_inspection_failed_payload(exc)
 

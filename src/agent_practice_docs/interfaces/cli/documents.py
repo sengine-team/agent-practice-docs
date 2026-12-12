@@ -27,15 +27,18 @@ from agent_practice_docs.index.export import (
 )
 from agent_practice_docs.index.md_state import indexing_blocked_envelope
 from agent_practice_docs.interfaces.cli.common import (
+    SidecarOpt,
     close_backend,
     echo_json,
+    echo_lines,
+    effective_sidecar,
     emit_markdown_preflight_error,
     issue_count_lines,
     jsonable,
     load_index,
-    markdown_preflight,
     markdown_state_report,
-    resolve_repo,
+    preflight_workspace,
+    resolve_cli_workspace,
 )
 from agent_practice_docs.interfaces.cli.errors import fail
 from agent_practice_docs.retrieval.search import (
@@ -43,25 +46,36 @@ from agent_practice_docs.retrieval.search import (
     build_search_rows,
     search_docs_with_report,
 )
+from agent_practice_docs.workflows.documents import scaffold_doc as _sdoc
 from agent_practice_docs.workflows.documents.checks import blocking_capable_types, list_issues
-from agent_practice_docs.workflows.documents.scaffold_doc import (
-    KIND_DIRS as _KIND_DIRS,
-)
-from agent_practice_docs.workflows.documents.scaffold_doc import (
-    InvalidSlugError,
-    InvalidStatusError,
-    TemplateNotFoundError,
-    UnknownKindError,
-)
-from agent_practice_docs.workflows.documents.scaffold_doc import (
-    render as render_scaffold_doc,
-)
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from agent_practice_docs.core.issues import Issue
     from agent_practice_docs.core.type_defs import JsonObject
+
+
+sidecar_app = typer.Typer(help="Link and bootstrap a sidecar documentation directory.")
+
+
+@sidecar_app.command("init")
+def sidecar_init(
+    upstream: Path = typer.Argument(..., help="Upstream git repository path."),
+    sidecar: Path = typer.Argument(..., help="Sidecar documentation directory path."),
+    json_output: bool = typer.Option(False, "--json"),
+) -> None:
+    """Link an upstream repository to a sidecar docs directory and bootstrap it."""
+    from agent_practice_docs.workflows.documents import scaffold
+
+    res = scaffold.init_sidecar(upstream, sidecar)
+    if json_output:
+        echo_json(res)
+        return
+    echo_lines(
+        f"linked {res.upstream_root} -> {res.sidecar_root}",
+        *scaffold.format_bootstrap_lines(res.directories, res.files),
+    )
 
 
 class GraphFormat(enum.StrEnum):
@@ -81,15 +95,13 @@ def search(
     view: str = typer.Option("snippet", "--view"),
     max_snippet_chars: int = typer.Option(160, "--max-snippet-chars"),
     json_output: bool = typer.Option(False, "--json"),
+    sidecar: SidecarOpt = None,
 ) -> None:
-    """Search documents with keywords and any compatible saved vectors.
-
-    Build vectors with the agent_practice_docs_reindex MCP tool (semantic=true).
-    --json emits the same envelope as the agent_practice_docs_search tool.
-    """
-    repo_root = resolve_repo(repo)
-    markdown_preflight(repo_root, json_output=json_output)
-    idx = load_index(repo_root, build_vectors=False, reference_edges=False, cache=True)
+    """Search documents with keywords and any compatible saved vectors."""
+    ws = preflight_workspace(repo, sidecar, json_output=json_output)
+    idx = load_index(
+        ws.docs_root, build_vectors=False, reference_edges=False, cache=True, app_root=ws.app_root
+    )
     try:
         hits, report = search_docs_with_report(
             idx,
@@ -129,11 +141,11 @@ def neighbors(
     depth: int = 1,
     limit: int = typer.Option(DEFAULT_NEIGHBORS_LIMIT, "--limit"),
     show_all: bool = typer.Option(False, "--all"),
+    sidecar: SidecarOpt = None,
 ) -> None:
     effective_limit = _effective_limit(limit, show_all)
-    repo_root = resolve_repo(repo)
-    markdown_preflight(repo_root)
-    idx = load_index(repo_root, semantic=False)
+    ws = preflight_workspace(repo, sidecar)
+    idx = load_index(ws.docs_root, semantic=False, app_root=ws.app_root)
     out = format_neighbors(idx.graph.neighbors(path, depth=depth), limit=effective_limit)
     if out:
         typer.echo(out)
@@ -158,6 +170,7 @@ def show(
     max_chars: int = typer.Option(0, "--max-chars"),
     include_body: bool = typer.Option(False, "--include-body"),
     json_output: bool = typer.Option(False, "--json"),
+    sidecar: SidecarOpt = None,
 ) -> None:
     """Fetch a doc's metadata and optionally a body view."""
     if sum([section is not None, range_spec is not None, body_mode != "none"]) > 1:
@@ -166,12 +179,10 @@ def show(
     if section is not None:
         body_mode, heading = "section", section
     elif range_spec is not None:
-        body_mode = "range"
-        start_line, end_line = _parse_range(range_spec)
+        body_mode, (start_line, end_line) = "range", _parse_range(range_spec)
 
-    repo_root = resolve_repo(repo)
-    markdown_preflight(repo_root, json_output=json_output)
-    idx = load_index(repo_root, semantic=False)
+    ws = preflight_workspace(repo, sidecar, json_output=json_output)
+    idx = load_index(ws.docs_root, semantic=False, app_root=ws.app_root)
     try:
         payload = build_doc_payload(
             idx,
@@ -186,16 +197,13 @@ def show(
     except ValueError as exc:
         fail(str(exc), code=2)
 
-    if json_output:
+    if json_output or "agent_index" in payload or "headings" in payload:
         echo_json(payload)
         return
     if payload.get("error") == "heading_not_found":
         fail(f"heading not found: {payload.get('requested_heading')!r}", code=1)
     if "body" in payload:
         typer.echo(str(payload["body"]))
-        return
-    if "agent_index" in payload or "headings" in payload:
-        echo_json(payload)
         return
     node = payload.get("node")
     typer.echo("not found" if node is None else _json.dumps(jsonable(node), indent=2))
@@ -206,17 +214,15 @@ def graph(
     format: GraphFormat = GraphFormat.json,
     limit: int = typer.Option(DEFAULT_GRAPH_LIMIT, "--limit"),
     show_all: bool = typer.Option(False, "--all"),
+    sidecar: SidecarOpt = None,
 ) -> None:
     effective_limit = _effective_limit(limit, show_all)
-    repo_root = resolve_repo(repo)
-    markdown_preflight(repo_root, json_output=format == GraphFormat.json)
-    g = load_index(repo_root, semantic=False).graph
+    ws = preflight_workspace(repo, sidecar, json_output=format == GraphFormat.json)
+    g = load_index(ws.docs_root, semantic=False, app_root=ws.app_root).graph
     typer.echo(export_graph(g, format.value, limit=effective_limit))
 
 
-# Derived, not spelled out: this help text has gone stale twice already, once when
-# `decision` was wired and once when `issue` was. KIND_DIRS is the single source.
-_NEW_DOC_KINDS = ", ".join(sorted(_KIND_DIRS))
+_NEW_DOC_KINDS = ", ".join(sorted(_sdoc.KIND_DIRS))
 
 
 def new_doc(
@@ -226,18 +232,17 @@ def new_doc(
     dry_run: bool = typer.Option(False, "--dry-run"),
     link: Path | None = typer.Option(None, "--link"),
     status: str | None = typer.Option(None, "--status"),
+    sidecar: SidecarOpt = None,
 ) -> None:
     """Scaffold a new governed doc from a P1 template."""
-    repo_root = resolve_repo(repo)
+    repo_root = resolve_cli_workspace(repo, sidecar).docs_root
     try:
-        rel_path, text = render_scaffold_doc(
-            kind, slug, date.today().isoformat(), status, repo=repo_root
-        )
-    except UnknownKindError:
+        rel_path, text = _sdoc.render(kind, slug, date.today().isoformat(), status, repo=repo_root)
+    except _sdoc.UnknownKindError:
         fail(
             f"unknown kind {kind!r}; valid kinds for 'agent-practice-docs new': {{{_NEW_DOC_KINDS}}}"
         )
-    except (InvalidSlugError, InvalidStatusError, TemplateNotFoundError) as exc:
+    except (_sdoc.InvalidSlugError, _sdoc.InvalidStatusError, _sdoc.TemplateNotFoundError) as exc:
         fail(str(exc))
 
     out_path = repo_root / rel_path
@@ -259,45 +264,33 @@ def new_doc(
     out_path.write_text(text, encoding="utf-8")
     if link_target is not None:
         rel_link = os.path.relpath(out_path, link_target.parent)
-        title = slug.replace("-", " ").title()
         body = link_target.read_text(encoding="utf-8").rstrip()
-        link_target.write_text(f"{body}\n\n[{title}]({rel_link})\n", encoding="utf-8")
-    typer.echo(str(rel_path))
-    typer.echo(
-        f"git add {rel_path} && agent-practice-docs reindex && agent-practice-docs check --strict"
+        link_target.write_text(
+            f"{body}\n\n[{slug.replace('-', ' ').title()}]({rel_link})\n", encoding="utf-8"
+        )
+    echo_lines(
+        str(rel_path),
+        f"git add {rel_path} && agent-practice-docs reindex && agent-practice-docs check --strict",
     )
 
 
-def context_init(repo: Path = typer.Option(Path(), "--repo")) -> None:
+def context_init(repo: Path = typer.Option(Path(), "--repo"), sidecar: SidecarOpt = None) -> None:
     """Write bootstrap context files and the CLAUDE.md pointer if absent."""
     from agent_practice_docs.workflows.documents import scaffold
 
-    for name in scaffold.directories():
-        p = repo / name
-        existed = p.exists()
-        p.mkdir(parents=True, exist_ok=True)
-        typer.echo(f"exists {name}" if existed else f"created {name}")
-    for name, content in scaffold.files().items():
-        p = repo / name
-        if p.exists() or p.is_symlink():
-            typer.echo(f"skip {name} (exists)")
-        else:
-            p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(content, encoding="utf-8")
-            typer.echo(f"created {name}")
-    for name, target in scaffold.links().items():
-        p = repo / name
-        if p.exists() or p.is_symlink():
-            typer.echo(f"skip {name} (exists)")
-        else:
-            p.symlink_to(target)
-            typer.echo(f"created {name}")
+    sc = effective_sidecar(sidecar)
+    if sc is not None:
+        res = scaffold.init_sidecar(repo, sc)
+        echo_lines(*scaffold.format_bootstrap_lines(res.directories, res.files))
+        return
+    ws = resolve_cli_workspace(repo)
+    dirs, files = scaffold.bootstrap_context(ws.docs_root, apply=True)
+    echo_lines(*scaffold.format_bootstrap_lines(dirs, files))
 
 
 def _summary_text(summary: JsonObject) -> str:
     lines = [f"total={summary['total']}", *issue_count_lines(summary)]
-    baseline = summary.get("baseline")
-    if isinstance(baseline, dict):
+    if isinstance(baseline := summary.get("baseline"), dict):
         bs = cast("dict[str, object]", baseline)
         lines.extend(f"{k}={bs[k]}" for k in ("known", "new", "resolved"))
     return "\n".join(lines)
@@ -311,8 +304,10 @@ def _issue_lines(issues: Sequence[JsonObject], *, advisory: bool) -> str:
     )
 
 
-def _check_preflight(repo_root: Path, *, json_output: bool, output: Path | None) -> None:
-    markdown_state = markdown_state_report(repo_root)
+def _check_preflight(
+    repo_root: Path, *, json_output: bool, output: Path | None, is_sidecar: bool = False
+) -> None:
+    markdown_state = markdown_state_report(repo_root, is_sidecar=is_sidecar)
     if markdown_state.indexing_ok:
         return
     envelope = indexing_blocked_envelope(markdown_state)
@@ -365,7 +360,7 @@ def _render_check_report(
     if json_output:
         report: dict[str, object] = {"issues": display_issues, "summary": report_summary}
         if baseline_diff is not None:
-            resolved: list[JsonObject] = [
+            resolved = [
                 {
                     "id": i.id,
                     "type": i.type,
@@ -427,18 +422,25 @@ def check(
     blocking_only: bool = typer.Option(
         False, "--blocking-only", help="Run only error-capable checks and skip the reference scan."
     ),
+    sidecar: SidecarOpt = None,
 ) -> None:
     """Check repository docs. Exits 1 on unbaselined errors; warnings and advisories exit 0."""
     _ = strict
     effective_types = _validate_check_flags(
         baseline, update_baseline, blocking_only=blocking_only, types=types, advisory=advisory
     )
-    repo_root = resolve_repo(repo)
-    _check_preflight(repo_root, json_output=json_output, output=output)
+    ws = resolve_cli_workspace(repo, sidecar)
+    _check_preflight(ws.docs_root, json_output=json_output, output=output, is_sidecar=ws.is_sidecar)
 
     want_orphan = effective_types is None or "orphan" in effective_types
     issues = list_issues(
-        load_index(repo_root, semantic=False, reference_edges=want_orphan, cache=True),
+        load_index(
+            ws.docs_root,
+            semantic=False,
+            reference_edges=want_orphan,
+            cache=True,
+            app_root=ws.app_root,
+        ),
         types=effective_types,
     )
     issue_data = [issue_to_json(i) for i in issues]

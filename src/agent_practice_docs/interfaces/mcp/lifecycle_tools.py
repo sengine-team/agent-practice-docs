@@ -4,7 +4,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 from agent_practice_docs.core.config import load_config
-from agent_practice_docs.core.repo import resolve_repo
 from agent_practice_docs.interfaces.mcp.helpers import (
     McpObject,
     as_mcp_object,
@@ -34,19 +33,21 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         repo: str | None = None,
     ) -> McpObject:
         """Build a structured migration plan from a lifecycle ledger."""
-        resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
-        cfg = load_config(resolved_repo)
-        blocked = markdown_state_preflight_payload(resolved_repo, cfg)
+        ws = lazy_tools.resolve(repo)
+        cfg = load_config(ws.docs_root)
+        blocked = markdown_state_preflight_payload(ws.docs_root, cfg, is_sidecar=ws.is_sidecar)
         if blocked is not None:
             return blocked
         return as_mcp_object(
-            build_migration_plan(repo=resolved_repo, ledger=Path(ledger), issue_types=types)
+            build_migration_plan(repo=ws.docs_root, ledger=Path(ledger), issue_types=types)
         )
 
     @mcp.tool()
     def agent_practice_docs_index_health(repo: str | None = None) -> McpObject:
         """Compare DB baseline to current discovery without rebuilding first."""
-        resolved_repo, cfg, db = repo_parts(repo, default=lazy_tools.repo, create_db_parent=False)
+        resolved_repo, cfg, db = repo_parts(
+            repo, default=lazy_tools.repo, sidecar=lazy_tools.sidecar, create_db_parent=False
+        )
         return cast("McpObject", build_index_health(resolved_repo, cfg, db).to_json())
 
     @mcp.tool()
@@ -59,12 +60,12 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         types: list[str] | None = None,
     ) -> McpObject:
         """Dry-run cleanup plan or apply a confirmed current plan."""
-        resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
-        cfg = load_config(resolved_repo)
-        blocked = markdown_state_preflight_payload(resolved_repo, cfg)
+        ws = lazy_tools.resolve(repo)
+        cfg = load_config(ws.docs_root)
+        blocked = markdown_state_preflight_payload(ws.docs_root, cfg, is_sidecar=ws.is_sidecar)
         if blocked is not None:
             return blocked
-        plan = build_cleanup_plan(resolved_repo, only=only, types=types)
+        plan = build_cleanup_plan(ws.docs_root, only=only, types=types)
         if not apply:
             return as_mcp_object(plan)
         if not confirm:
@@ -72,7 +73,7 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         if plan_id is None:
             raise ValueError("cleanup apply requires a plan id")
         result = apply_cleanup_plan(
-            resolved_repo,
+            ws.docs_root,
             plan=plan,
             plan_id=plan_id,
             confirm=True,
@@ -86,12 +87,12 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         include_stale: bool = False,
     ) -> McpObject:
         """Build a read-only document retirement plan."""
-        resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
-        cfg = load_config(resolved_repo)
-        blocked = markdown_state_preflight_payload(resolved_repo, cfg)
+        ws = lazy_tools.resolve(repo)
+        cfg = load_config(ws.docs_root)
+        blocked = markdown_state_preflight_payload(ws.docs_root, cfg, is_sidecar=ws.is_sidecar)
         if blocked is not None:
             return blocked
-        service = DocRetireService(repo_root=resolved_repo)
+        service = DocRetireService(repo_root=ws.docs_root)
         return as_mcp_object(
             service.plan(
                 candidates=retirement_requests_from_json(candidates),
@@ -111,12 +112,12 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         """Apply a recomputed current document retirement plan after confirmation."""
         if plan_id is None:
             raise ValueError("doc-retirer apply requires plan_id")
-        resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
-        cfg = load_config(resolved_repo)
-        blocked = markdown_state_preflight_payload(resolved_repo, cfg)
+        ws = lazy_tools.resolve(repo)
+        cfg = load_config(ws.docs_root)
+        blocked = markdown_state_preflight_payload(ws.docs_root, cfg, is_sidecar=ws.is_sidecar)
         if blocked is not None:
             return blocked
-        service = DocRetireService(repo_root=resolved_repo)
+        service = DocRetireService(repo_root=ws.docs_root)
         plan = service.plan(
             candidates=retirement_requests_from_json(candidates),
             include_stale=include_stale,

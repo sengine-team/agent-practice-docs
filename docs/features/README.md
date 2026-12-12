@@ -1,7 +1,7 @@
 ---
 kind: process
 status: active
-last_verified: 2026-12-11
+last_verified: 2026-12-12
 ---
 
 # Feature walkthroughs
@@ -19,6 +19,7 @@ Use these walkthroughs in order to verify Agent Practice Docs across its CLI, MC
 | [Semantic daemon and config](semantic-daemon-and-config.md) | Inspect machine semantic settings and daemon status without spawning a model. | human, llm | cli, mcp |
 | [Install host plugins](install-host-plugins.md) | Preview and verify the unified four-host installer and standalone writing-docs options. | human, llm | cli |
 | [Lifecycle checks](lifecycle-checks.md) | Preview cleanup and observe a new dangling link in strict check and the completion hook. | human, llm | cli, skill, hook |
+| [Sidecar documentation parity](sidecar-docs.md) | Link an upstream repo to a sidecar docs directory and verify identical CLI/MCP results with a clean upstream tree. | human, llm | cli, mcp |
 
 ## Coverage
 

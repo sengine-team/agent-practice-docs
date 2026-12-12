@@ -22,9 +22,9 @@ from agent_practice_docs.interfaces.mcp import (
 from agent_practice_docs.interfaces.mcp.state import LazyTools
 
 
-def build_server(repo: Path) -> FastMCP:
+def build_server(repo: Path, *, sidecar: Path | None = None) -> FastMCP:
     mcp = FastMCP("agent-practice-docs")
-    lazy_tools = LazyTools(repo)
+    lazy_tools = LazyTools(repo, sidecar=sidecar)
     memory_tools.register(mcp, lazy_tools)
     document_tools.register(mcp, lazy_tools)
     lifecycle_tools.register(mcp, lazy_tools)
@@ -42,5 +42,11 @@ def main() -> None:
         default=Path(),
         help="Repository root or git-descendant used for MCP resolution.",
     )
+    parser.add_argument(
+        "--sidecar",
+        type=Path,
+        default=None,
+        help="Optional sidecar documentation directory.",
+    )
     args = parser.parse_args()
-    build_server(args.repo).run()
+    build_server(args.repo, sidecar=args.sidecar).run()

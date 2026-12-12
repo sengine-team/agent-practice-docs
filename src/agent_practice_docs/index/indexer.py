@@ -23,7 +23,7 @@ from agent_practice_docs.index.infer import git_mtime, infer_attrs
 from agent_practice_docs.index.store.backend import IndexBackend, SqliteFtsBackend
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Sequence
 
     from agent_practice_docs.core.config import Config
     from agent_practice_docs.core.type_defs import AgentAttrs
@@ -42,6 +42,7 @@ class Index:
     mtimes: dict[str, float]
     reindexed_at: str
     reference_edges: bool = True
+    app_root: Path | None = None
 
     def close(self) -> None:
         close_fn = getattr(self.backend, "close", None)
@@ -237,17 +238,27 @@ def _body_edges(
     heading_index: dict[str, set[str]],
     repo_root: Path,
     config: Config,
+    extra_roots: Sequence[Path] = (),
 ) -> list[Edge]:
     edges: list[Edge] = []
     for rel, parsed in parsed_map.items():
         for link in parsed.links:
             if link.is_external or link.is_image or (not link.target and not link.anchor):
                 continue
-            dst = _markdown_destination(repo_root, rel, unquote(link.target))
+            dst = _markdown_destination(
+                repo_root, rel, unquote(link.target), extra_roots=extra_roots
+            )
             if dst is None:
                 continue
             resolved = _resolve_doc_link(
-                dst, link.anchor, known, heading_index, repo_root, config, allow_directory=True
+                dst,
+                link.anchor,
+                known,
+                heading_index,
+                repo_root,
+                config,
+                allow_directory=True,
+                extra_roots=extra_roots,
             )
             edges.append(
                 Edge(
@@ -284,33 +295,24 @@ def _resolve_doc_link(
     config: Config,
     *,
     allow_directory: bool = False,
+    extra_roots: Sequence[Path] = (),
 ) -> bool:
-    """Resolve a refers_to/field/convention doc-link target.
-
-    If *dst* is an indexed markdown doc, it resolves iff *anchor* is ``None``
-    or is a known heading slug in that doc (unchanged behavior). Otherwise an
-    anchor-less target can resolve to a directory for ordinary Markdown
-    links, or to an existing file that the config would never index: any
-    non-``.md`` file (mirroring the shape-based existence check
-    ``resolve_evidence_target`` uses for evidence edges), or a ``.md`` file
-    that is out of indexing scope (outside ``roots``, not matching
-    ``include``, matching ``exclude``, or opted out via the ignore marker).
-    A ``.md`` target that is in indexing scope but missing from the index
-    (e.g. gitignored in git mode) stays dangling, as do anchors on any
-    unindexed target.
-    """
+    """Resolve a refers_to/field/convention doc-link target."""
     if dst in known:
         return anchor is None or anchor in heading_index.get(dst, set())
     if anchor is not None:
         return False
     try:
-        target = resolve_within(repo_root, ["."], dst)
+        target = resolve_within(repo_root, ["."], dst, extra_roots=extra_roots)
     except (OSError, ValueError):
         return False
     if allow_directory and target.is_dir():
         return True
     if not target.is_file():
         return False
+    docs_root = repo_root.resolve()
+    if target != docs_root and docs_root not in target.parents:
+        return True
     if not dst.endswith(".md"):
         return True
     return not classify_doc_candidate(
@@ -330,6 +332,7 @@ def _convention_edges(
     heading_index: dict[str, set[str]],
     repo_root: Path,
     config: Config,
+    extra_roots: Sequence[Path] = (),
 ) -> list[Edge]:
     """Build typed convention edges from a doc's agent_index block."""
     result: list[Edge] = []
@@ -371,11 +374,15 @@ def _convention_edges(
                 if markdown_targets:
                     path_part = unquote(path_part)
                     if path_part.startswith("/"):
-                        local = _markdown_destination(repo_root, rel, path_part)
+                        local = _markdown_destination(
+                            repo_root, rel, path_part, extra_roots=extra_roots
+                        )
                         if local is None:
                             continue
                         path_part = "/" + local
-                dst, resolved = resolve_evidence_target(repo_root, rel, path_part)
+                dst, resolved = resolve_evidence_target(
+                    repo_root, rel, path_part, extra_roots=extra_roots
+                )
                 result.append(
                     Edge(
                         src=rel,
@@ -390,13 +397,17 @@ def _convention_edges(
                 )
             else:
                 dst = (
-                    _markdown_destination(repo_root, rel, unquote(path_part))
+                    _markdown_destination(
+                        repo_root, rel, unquote(path_part), extra_roots=extra_roots
+                    )
                     if markdown_targets
                     else _norm_join(rel, path_part)
                 )
                 if dst is None:
                     continue
-                resolved = _resolve_doc_link(dst, anchor, known, heading_index, repo_root, config)
+                resolved = _resolve_doc_link(
+                    dst, anchor, known, heading_index, repo_root, config, extra_roots=extra_roots
+                )
                 result.append(
                     Edge(
                         src=rel,
@@ -461,6 +472,63 @@ def _index_backend(
     return lexical
 
 
+def _has_git_dir(root: Path) -> bool:
+    cur = root.resolve(strict=False)
+    return any((p / ".git").exists() for p in (cur, *cur.parents))
+
+
+def _effective_mode(root: Path, mode: str, *, allow_non_git: bool) -> str:
+    return "filesystem" if (mode == "git" and allow_non_git and not _has_git_dir(root)) else mode
+
+
+def _scan_reference_edges(
+    scan_roots: Sequence[Path],
+    config: Config,
+    known: set[str],
+    heading_index: dict[str, set[str]],
+    *,
+    allow_non_git: bool,
+) -> list[Edge]:
+    from agent_practice_docs.core import references as _references
+
+    edges: list[Edge] = []
+    seen_sources: set[str] = set()
+    for scan_root in scan_roots:
+        scan_mode = _effective_mode(scan_root, config.mode, allow_non_git=allow_non_git)
+        for ref_path in _references.discover_reference_sources(
+            scan_root,
+            scan_mode,
+            config.reference_include,
+            config.reference_exclude,
+            include_untracked=config.index_untracked,
+        ):
+            check_search_budget()
+            ref_rel = ref_path.as_posix()
+            if ref_rel in known or ref_rel in seen_sources:
+                continue
+            seen_sources.add(ref_rel)
+            for mention in _references.scan_reference_source(scan_root, ref_rel):
+                dst = mention.dst
+                if dst not in known:
+                    continue
+                anchor = unquote(mention.anchor) if mention.anchor is not None else None
+                if anchor is not None and anchor not in heading_index[dst]:
+                    continue
+                edges.append(
+                    Edge(
+                        src=ref_rel,
+                        dst=dst,
+                        kind=EdgeKind.refers_to,
+                        source_line=mention.source_line,
+                        raw_target=mention.raw_target,
+                        anchor=anchor,
+                        resolved=True,
+                        external=True,
+                    )
+                )
+    return edges
+
+
 def build_index(
     repo_root: Path,
     config: Config,
@@ -470,14 +538,20 @@ def build_index(
     build_vectors: bool = True,
     reference_edges: bool = True,
     cache: bool = False,
+    app_root: Path | None = None,
 ) -> Index:
     check_search_budget()
+    resolved_docs = repo_root.resolve()
+    resolved_app = app_root.resolve() if app_root is not None else resolved_docs
+    has_sidecar = resolved_app != resolved_docs
+    extra_roots: tuple[Path, ...] = (resolved_app,) if has_sidecar else ()
+    docs_mode = _effective_mode(resolved_docs, config.mode, allow_non_git=has_sidecar)
     rels = [
         _as_posix_path(p)
         for p in discover_docs(
             repo_root,
             config.roots,
-            config.mode,
+            docs_mode,
             include=config.include,
             include_untracked=config.index_untracked,
             exclude=config.exclude,
@@ -567,7 +641,7 @@ def build_index(
     node_map = {n.path: n for n in nodes}
     heading_index = {rel: set(parsed_map[rel].heading_slugs) for rel in rels}
 
-    edges = _body_edges(parsed_map, known, heading_index, repo_root, config)
+    edges = _body_edges(parsed_map, known, heading_index, repo_root, config, extra_roots)
 
     # Build convention edges from agent_index blocks
     if config.convention == "agent-index":
@@ -576,47 +650,18 @@ def build_index(
             if block:
                 node = node_map[rel]
                 edges.extend(
-                    _convention_edges(rel, block, node, known, heading_index, repo_root, config)
-                )
-
-    # Build refers_to edges from non-md reference sources (repo-wide discovery).
-    # A non-md source becomes an edge endpoint, never a graph node. We only emit a
-    # resolved edge (dst is an indexed doc and any anchor resolves to a heading);
-    # non-md mentions therefore never produce unresolved/dangling edges.
-    # Skipped when reference_edges=False (blocking-only mode).
-    if reference_edges:
-        from agent_practice_docs.core import references as _references
-
-        for ref_path in _references.discover_reference_sources(
-            repo_root,
-            config.mode,
-            config.reference_include,
-            config.reference_exclude,
-            include_untracked=config.index_untracked,
-        ):
-            check_search_budget()
-            ref_rel = ref_path.as_posix()
-            if ref_rel in known:
-                continue  # markdown docs are indexed as nodes, not scanned as sources
-            for mention in _references.scan_reference_source(repo_root, ref_rel):
-                dst = mention.dst
-                if dst not in known:
-                    continue
-                anchor = unquote(mention.anchor) if mention.anchor is not None else None
-                if anchor is not None and anchor not in heading_index[dst]:
-                    continue
-                edges.append(
-                    Edge(
-                        src=ref_rel,
-                        dst=dst,
-                        kind=EdgeKind.refers_to,
-                        source_line=mention.source_line,
-                        raw_target=mention.raw_target,
-                        anchor=anchor,
-                        resolved=True,
-                        external=True,
+                    _convention_edges(
+                        rel, block, node, known, heading_index, repo_root, config, extra_roots
                     )
                 )
+
+    if reference_edges:
+        scan_roots = (resolved_app, repo_root) if has_sidecar else (repo_root,)
+        edges.extend(
+            _scan_reference_edges(
+                scan_roots, config, known, heading_index, allow_non_git=has_sidecar
+            )
+        )
 
     backend = _index_backend(db_path, nodes, bodies, semantic=semantic, build_vectors=build_vectors)
 
@@ -639,16 +684,21 @@ def build_index(
         mtimes=mtimes,
         reindexed_at=datetime.now().isoformat(timespec="seconds"),
         reference_edges=reference_edges,
+        app_root=resolved_app if has_sidecar else None,
     )
 
 
-def current_mtimes(repo_root: Path, config: Config) -> dict[str, float]:
+def current_mtimes(
+    repo_root: Path, config: Config, *, app_root: Path | None = None
+) -> dict[str, float]:
     """Cheap change-signal for on-read freshness checks (no parsing)."""
+    has_sidecar = app_root is not None and app_root.resolve() != repo_root.resolve()
+    docs_mode = _effective_mode(repo_root, config.mode, allow_non_git=has_sidecar)
     out: dict[str, float] = {}
     for p in discover_docs(
         repo_root,
         config.roots,
-        config.mode,
+        docs_mode,
         include=config.include,
         include_untracked=config.index_untracked,
         exclude=config.exclude,
@@ -659,32 +709,27 @@ def current_mtimes(repo_root: Path, config: Config) -> dict[str, float]:
     return out
 
 
-def resolve_evidence_target(repo_root: Path, source_rel: str, path_part: str) -> tuple[str, bool]:
-    """Shape-based resolution for an ``evidence`` field-edge path token.
+def _target_exists_within(repo_root: Path, dst: str, extra_roots: Sequence[Path]) -> bool:
+    try:
+        return resolve_within(repo_root, ["."], dst, extra_roots=extra_roots).exists()
+    except (OSError, ValueError):
+        return False
 
-    - A leading-``/`` token is REPO-ROOT-relative: strip the ``/`` and
-      normalize under *repo_root* (clamping internal ``..`` at root) so a
-      ``/../../etc/passwd`` token cannot escape the repo, and a raw join
-      (which would yield a malformed ``//x.md``) never leaks through.
-    - A ``./`` or ``../`` token is SOURCE-relative -- it cannot be repo-root,
-      since ``repo_root/../`` would escape the repo.
-    - A BARE token resolves repo-root-first (evidence may target non-doc
-      source like ``src/x.py``), then falls back to source-relative.
 
-    Returns ``(dst, resolved)``: *dst* is the repo-relative destination path
-    and *resolved* reports whether that destination exists on disk (existence
-    is checked either way).
-    """
+def resolve_evidence_target(
+    repo_root: Path, source_rel: str, path_part: str, *, extra_roots: Sequence[Path] = ()
+) -> tuple[str, bool]:
+    """Shape-based resolution for an ``evidence`` field-edge path token."""
     if path_part.startswith("/"):
         dst = _norm_join(".", path_part.lstrip("/"))
-        return dst, (repo_root / dst).exists()
+        return dst, _target_exists_within(repo_root, dst, extra_roots)
     if path_part.startswith(("./", "../")):
         dst = _norm_join(source_rel, path_part)
-        return dst, (repo_root / dst).exists()
-    if (repo_root / path_part).exists():
+        return dst, _target_exists_within(repo_root, dst, extra_roots)
+    if _target_exists_within(repo_root, path_part, extra_roots):
         return path_part, True
     dst = _norm_join(source_rel, path_part)
-    return dst, (repo_root / dst).exists()
+    return dst, _target_exists_within(repo_root, dst, extra_roots)
 
 
 def _is_windows_drive_path(target: str) -> bool:
@@ -693,7 +738,29 @@ def _is_windows_drive_path(target: str) -> bool:
     )
 
 
-def _markdown_destination(repo_root: Path, source_rel: str, target: str) -> str | None:
+def _absolute_markdown_destination(roots: Sequence[Path], candidate: Path) -> str | None:
+    for root in roots:
+        if candidate.is_relative_to(root):
+            try:
+                resolved = resolve_within(root, ["."], candidate.relative_to(root).as_posix())
+            except (OSError, ValueError):
+                return None
+            return resolved.relative_to(root).as_posix()
+    return None
+
+
+def _leading_slash_exists(roots: Sequence[Path], candidate: Path) -> bool:
+    if len(candidate.parts) <= 1:
+        return True
+    first = candidate.parts[1]
+    if first == "..":
+        return False
+    return any((root / first).is_symlink() or (root / first).exists() for root in roots)
+
+
+def _markdown_destination(
+    repo_root: Path, source_rel: str, target: str, *, extra_roots: Sequence[Path] = ()
+) -> str | None:
     """Map a decoded local Markdown destination to a path in the checkout."""
     is_windows_drive = _is_windows_drive_path(target)
     if not target.startswith("/") and not is_windows_drive:
@@ -701,23 +768,14 @@ def _markdown_destination(repo_root: Path, source_rel: str, target: str) -> str 
     if target.startswith("//"):
         return None
 
-    root = repo_root.resolve()
+    roots = [repo_root.resolve(), *(r.resolve() for r in extra_roots)]
     candidate = Path(target)
-    if candidate.is_relative_to(root):
-        try:
-            resolved = resolve_within(root, ["."], candidate.relative_to(root).as_posix())
-        except (OSError, ValueError):
-            return None
-        return resolved.relative_to(root).as_posix()
-    if is_windows_drive:
+    if (mapped := _absolute_markdown_destination(roots, candidate)) is not None:
+        return mapped
+    if is_windows_drive or any(candidate.is_relative_to(root) for root in roots):
         return None
-
-    # Keep leading-slash repo-relative links under an existing top-level entry.
-    # Other absolute paths are external and are never probed on the host.
-    if len(candidate.parts) > 1:
-        first = candidate.parts[1]
-        if first == ".." or not ((root / first).is_symlink() or (root / first).exists()):
-            return None
+    if not _leading_slash_exists(roots, candidate):
+        return None
     return _norm_join(source_rel, target) or "."
 
 
