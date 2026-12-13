@@ -274,16 +274,21 @@ def new_doc(
     )
 
 
-def context_init(repo: Path = typer.Option(Path(), "--repo"), sidecar: SidecarOpt = None) -> None:
+def context_init(
+    repo: Path = typer.Option(Path(), "--repo"),
+    sidecar: SidecarOpt = None,
+    allow_non_git: bool = typer.Option(False, "--allow-non-git", help="Allow a non-git target."),
+) -> None:
     """Write bootstrap context files and the CLAUDE.md pointer if absent."""
     from agent_practice_docs.workflows.documents import scaffold
 
+    repo = Path(os.environ.get("AGENT_PRACTICE_DOCS_HOST_CWD", "")) / repo.expanduser()
     sc = effective_sidecar(sidecar)
     if sc is not None:
         res = scaffold.init_sidecar(repo, sc)
         echo_lines(*scaffold.format_bootstrap_lines(res.directories, res.files))
         return
-    ws = resolve_cli_workspace(repo)
+    ws = scaffold.resolve_target(repo, allow_non_git=allow_non_git)
     dirs, files = scaffold.bootstrap_context(ws.docs_root, apply=True)
     echo_lines(*scaffold.format_bootstrap_lines(dirs, files))
 

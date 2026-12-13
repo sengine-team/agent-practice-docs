@@ -443,13 +443,8 @@ def test_decision_scaffolded_doc_passes_check_strict_missing_section(tmp_path: P
 
     template_text = (REAL_REPO / "docs" / "decisions" / "TEMPLATE.md").read_text(encoding="utf-8")
     toml_text = (REAL_REPO / "agent-practice-docs.toml").read_text(encoding="utf-8")
-    make_git_repo(
-        tmp_path,
-        {
-            "docs/decisions/TEMPLATE.md": template_text,
-            "agent-practice-docs.toml": toml_text,
-        },
-    )
+    files = {"docs/decisions/TEMPLATE.md": template_text, "agent-practice-docs.toml": toml_text}
+    make_git_repo(tmp_path, files)
 
     result = runner.invoke(app, ["new", "decision", "adopt-widget", "--repo", str(tmp_path)])
     assert result.exit_code == 0, result.output
@@ -477,13 +472,8 @@ def test_issue_scaffolded_doc_passes_check_strict_missing_section(tmp_path: Path
 
     template_text = (REAL_REPO / "docs" / "issues" / "TEMPLATE.md").read_text(encoding="utf-8")
     toml_text = (REAL_REPO / "agent-practice-docs.toml").read_text(encoding="utf-8")
-    make_git_repo(
-        tmp_path,
-        {
-            "docs/issues/TEMPLATE.md": template_text,
-            "agent-practice-docs.toml": toml_text,
-        },
-    )
+    files = {"docs/issues/TEMPLATE.md": template_text, "agent-practice-docs.toml": toml_text}
+    make_git_repo(tmp_path, files)
 
     result = runner.invoke(app, ["new", "issue", "widget-crashes", "--repo", str(tmp_path)])
     assert result.exit_code == 0, result.output

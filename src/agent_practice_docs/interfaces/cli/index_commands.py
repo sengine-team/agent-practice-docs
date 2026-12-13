@@ -117,12 +117,7 @@ def reindex(
     info = reindex_summary(idx)
     close_backend(idx)
     if health and pre_reindex_health is not None:
-        echo_json(
-            {
-                "pre_reindex_health": pre_reindex_health.to_json(),
-                "reindex": info,
-            }
-        )
+        echo_json({"pre_reindex_health": pre_reindex_health.to_json(), "reindex": info})
         return
     echo_json(info)
 

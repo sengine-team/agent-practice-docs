@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import threading
 import time
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from agent_practice_docs.core.config import load_config
@@ -317,7 +318,12 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         confirm: bool = False,
     ) -> McpObject:
         """Dry-run or create agent-practice-docs bootstrap files."""
-        ws = lazy_tools.resolve(repo)
+        # An explicit repo must be a git root itself; never fall back to the server's repo.
+        ws = (
+            lazy_tools.resolve(None)
+            if repo is None
+            else scaffold.resolve_target(Path(repo), sidecar=lazy_tools.sidecar)
+        )
         if apply and not confirm:
             raise ValueError("context-init apply requires confirm=True")
         dirs, files = scaffold.bootstrap_context(ws.docs_root, apply=apply)

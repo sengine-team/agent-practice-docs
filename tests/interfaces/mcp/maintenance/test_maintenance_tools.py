@@ -167,6 +167,32 @@ def test_agent_practice_docs_context_init_is_dry_run_until_confirmed(tmp_path: P
     assert not (repo / "CODEX.md").exists()
 
 
+@pytest.mark.parametrize("target", ["plain", "subdir"])
+def test_agent_practice_docs_context_init_rejects_non_root_repo_without_fallback(
+    tmp_path: Path, target: str
+) -> None:
+    import asyncio
+
+    from agent_practice_docs.interfaces.mcp import build_server
+
+    (tmp_path / "server").mkdir()
+    server_repo = make_git_repo(tmp_path / "server", {"docs/a.md": "# Alpha\n"})
+    path = tmp_path / "plain" if target == "plain" else server_repo / "docs" / "sub"
+    path.mkdir(parents=True)
+    mcp = build_server(server_repo)
+
+    with pytest.raises(ToolError, match=r"not a git work tree|inside the git repository"):
+        asyncio.run(
+            mcp.call_tool(
+                "agent_practice_docs_context_init",
+                {"repo": str(path), "apply": True, "confirm": True},
+            )
+        )
+    assert not (path / "AGENTS.md").exists()
+    assert not (server_repo / "AGENTS.md").exists()
+    assert not (server_repo / "AGENT-PRACTICE-DOCS.md").exists()
+
+
 def test_agent_practice_docs_context_init_preserves_broken_claude_link(tmp_path: Path) -> None:
     import asyncio
 

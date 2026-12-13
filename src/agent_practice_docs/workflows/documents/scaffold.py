@@ -22,6 +22,8 @@ from agent_practice_docs.core.config import (
     DEFAULT_REFERENCE_INCLUDE,
     DEFAULT_ROOTS,
     RepoResolutionError,
+    WorkspaceRoots,
+    resolve_workspace,
 )
 
 _APP_ROOT_LINE_RE = re.compile(r"^(\s*app_root\s*=).*$", re.MULTILINE)
@@ -219,11 +221,7 @@ def links() -> dict[str, str]:
 
 def directories() -> tuple[str, ...]:
     """Return directories created by context-init."""
-    return (
-        "docs/context",
-        "docs/plans",
-        "docs/specs",
-    )
+    return ("docs/context", "docs/plans", "docs/specs")
 
 
 @dataclass(frozen=True)
@@ -324,6 +322,20 @@ def _upstream_git_info(up_norm: Path) -> tuple[Path, Path]:
         raise RepoResolutionError(f"could not resolve git common dir for: {git_root}")
     common = Path(raw)
     return git_root, (common if common.is_absolute() else git_root / common).resolve(strict=False)
+
+
+def resolve_target(
+    target: Path, *, sidecar: str | Path | None = None, allow_non_git: bool = False
+) -> WorkspaceRoots:
+    """Resolve a bootstrap target: a git root or sidecar root, never a fallback elsewhere."""
+    path = target.expanduser().resolve(strict=False)
+    ws = resolve_workspace(path, sidecar=sidecar, cwd=path, require_git=False)
+    git_root = next((p for p in (path, *path.parents) if (p / ".git").exists()), None)
+    if path in (ws.sidecar_root, git_root) or (git_root is None and allow_non_git):
+        return ws
+    if git_root is None:
+        raise RepoResolutionError(f"{path} is not a git work tree (CLI: --allow-non-git)")
+    raise RepoResolutionError(f"{path} is inside the git repository {git_root}; use its root")
 
 
 def init_sidecar(
