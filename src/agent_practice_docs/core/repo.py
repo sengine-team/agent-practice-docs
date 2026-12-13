@@ -234,34 +234,3 @@ def resolve_repo(
     """Resolve a repository docs root (honoring any linked sidecar)."""
     ws = resolve_workspace(explicit, sidecar=sidecar, cwd=cwd, default=default, require_git=True)
     return ws.docs_root
-
-
-class NotGitRepoError(RepoResolutionError):
-    """Raised when a write target is not inside any git work tree."""
-
-
-def resolve_init_target(
-    target: Path, *, sidecar: str | Path | None = None, allow_non_git: bool = False
-) -> WorkspaceRoots:
-    """Resolve where bootstrap files may be written for an explicit *target* directory.
-
-    The target must be a git work-tree root or a sidecar directory itself. A subdirectory
-    of a repository is refused so files never land below the root, and no fallback to
-    another repository or the process working directory is attempted.
-    """
-    path = target.expanduser().resolve(strict=False)
-    if not path.is_dir():
-        raise RepoResolutionError(f"target is not a directory: {path}")
-    ws = resolve_workspace(path, sidecar=sidecar, cwd=path, require_git=False)
-    if ws.sidecar_root == path:
-        return ws
-    git_root = _git_ancestor(path)
-    if git_root is None:
-        if allow_non_git:
-            return WorkspaceRoots(path, path)
-        raise NotGitRepoError(f"{path} is not a git work tree; refusing to write there")
-    if git_root != path:
-        raise RepoResolutionError(
-            f"{path} is inside the git repository {git_root}; use the repository root instead"
-        )
-    return ws

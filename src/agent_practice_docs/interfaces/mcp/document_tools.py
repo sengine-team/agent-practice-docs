@@ -13,7 +13,6 @@ from agent_practice_docs.core.model import (  # noqa: TC001  # FastMCP evaluates
     Level,
     Status,
 )
-from agent_practice_docs.core.repo import resolve_init_target
 from agent_practice_docs.core.search_budget import (
     SearchBudget,
     SearchDeadlineExceeded,
@@ -323,7 +322,7 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         ws = (
             lazy_tools.resolve(None)
             if repo is None
-            else resolve_init_target(Path(repo), sidecar=lazy_tools.sidecar)
+            else scaffold.resolve_target(Path(repo), sidecar=lazy_tools.sidecar)
         )
         if apply and not confirm:
             raise ValueError("context-init apply requires confirm=True")

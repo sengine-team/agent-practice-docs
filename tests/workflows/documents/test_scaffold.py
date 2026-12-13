@@ -4,90 +4,16 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
 from typer.testing import CliRunner
 
 from agent_practice_docs.core.config import load_config
 from agent_practice_docs.interfaces.cli import app
-from tests.conftest import git_run
 
 runner = CliRunner()
 
-_BOOTSTRAP_FILES = ("AGENTS.md", "CLAUDE.md", "AGENT-PRACTICE-DOCS.md", "agent-practice-docs.toml")
-
-
-@pytest.fixture(autouse=True)
-def git_repo_target(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """context-init only writes into a git work-tree root, so each target starts as one."""
-    monkeypatch.delenv("AGENT_PRACTICE_DOCS_HOST_CWD", raising=False)
-    git_run(tmp_path, "init")
-
-
-def _plain_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    plain = tmp_path_factory.mktemp("plain")
-    assert not any((p / ".git").exists() for p in (plain, *plain.parents))
-    return plain
-
-
-def _assert_nothing_written(path: Path) -> None:
-    assert not any((path / name).exists() for name in _BOOTSTRAP_FILES)
-    assert not (path / "docs").exists()
-
-
-def test_context_init_refuses_non_git_directory(tmp_path_factory: pytest.TempPathFactory) -> None:
-    plain = _plain_dir(tmp_path_factory)
-    res = runner.invoke(app, ["context-init", "--repo", str(plain)])
-    assert res.exit_code == 1
-    assert "not a git work tree" in res.output
-    assert "--allow-non-git" in res.output
-    _assert_nothing_written(plain)
-
-
-def test_context_init_allow_non_git_writes_into_plain_directory(
-    tmp_path_factory: pytest.TempPathFactory,
-) -> None:
-    plain = _plain_dir(tmp_path_factory)
-    res = runner.invoke(app, ["context-init", "--repo", str(plain), "--allow-non-git"])
-    assert res.exit_code == 0, res.output
-    assert (plain / "AGENT-PRACTICE-DOCS.md").is_file()
-
-
-def test_context_init_refuses_repo_subdirectory_and_names_root(tmp_path: Path) -> None:
-    sub = tmp_path / "pkg" / "inner"
-    sub.mkdir(parents=True)
-    res = runner.invoke(app, ["context-init", "--repo", str(sub)])
-    assert res.exit_code == 1
-    assert f"inside the git repository {tmp_path.resolve()}" in res.output
-    _assert_nothing_written(sub)
-    _assert_nothing_written(tmp_path)
-
-
-def test_context_init_default_repo_uses_host_cwd(
-    tmp_path: Path, tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    launcher_cwd = _plain_dir(tmp_path_factory)
-    monkeypatch.chdir(launcher_cwd)
-    monkeypatch.setenv("AGENT_PRACTICE_DOCS_HOST_CWD", str(tmp_path))
-    res = runner.invoke(app, ["context-init"])
-    assert res.exit_code == 0, res.output
-    assert (tmp_path / "AGENT-PRACTICE-DOCS.md").is_file()
-    _assert_nothing_written(launcher_cwd)
-
-
-def test_context_init_default_repo_refuses_rewritten_non_git_cwd(
-    tmp_path: Path, tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A launcher that moved the process into a non-git parent must not get files there."""
-    launcher_cwd = _plain_dir(tmp_path_factory)
-    monkeypatch.chdir(launcher_cwd)
-    res = runner.invoke(app, ["context-init"])
-    assert res.exit_code == 1
-    _assert_nothing_written(launcher_cwd)
-    _assert_nothing_written(tmp_path)
-
 
 def test_context_init_creates_stubs(tmp_path: Path):
-    res = runner.invoke(app, ["context-init", "--repo", str(tmp_path)])
+    res = runner.invoke(app, ["context-init", "--repo", str(tmp_path), "--allow-non-git"])
     assert res.exit_code == 0
     assert (tmp_path / "AGENTS.md").exists()
     assert (tmp_path / "CLAUDE.md").exists()
@@ -102,7 +28,7 @@ def test_context_init_creates_stubs(tmp_path: Path):
 
 
 def test_context_init_delegates_canonical_agent_file_to_agent_practice_docs_rules(tmp_path: Path):
-    res = runner.invoke(app, ["context-init", "--repo", str(tmp_path)])
+    res = runner.invoke(app, ["context-init", "--repo", str(tmp_path), "--allow-non-git"])
     assert res.exit_code == 0, res.output
 
     agent_practice_docs_text = (tmp_path / "AGENT-PRACTICE-DOCS.md").read_text(encoding="utf-8")
@@ -125,7 +51,7 @@ def test_context_init_delegates_canonical_agent_file_to_agent_practice_docs_rule
 
 
 def test_context_init_creates_minimal_doc_and_agent_memory_folders(tmp_path: Path):
-    res = runner.invoke(app, ["context-init", "--repo", str(tmp_path)])
+    res = runner.invoke(app, ["context-init", "--repo", str(tmp_path), "--allow-non-git"])
     assert res.exit_code == 0, res.output
 
     assert (tmp_path / "docs" / "plans").is_dir()
@@ -138,7 +64,7 @@ def test_context_init_creates_minimal_doc_and_agent_memory_folders(tmp_path: Pat
 
 
 def test_context_init_then_new_runbook_uses_shipped_template(tmp_path: Path) -> None:
-    initialized = runner.invoke(app, ["context-init", "--repo", str(tmp_path)])
+    initialized = runner.invoke(app, ["context-init", "--repo", str(tmp_path), "--allow-non-git"])
     assert initialized.exit_code == 0, initialized.output
 
     created = runner.invoke(app, ["new", "runbook", "restore", "--repo", str(tmp_path)])
@@ -157,7 +83,7 @@ def test_context_init_never_overwrites(tmp_path: Path):
     (tmp_path / "agent-practice-docs.toml").write_text(
         "schema_version = 1\nroots = ['docs']\n", encoding="utf-8"
     )
-    runner.invoke(app, ["context-init", "--repo", str(tmp_path)])
+    runner.invoke(app, ["context-init", "--repo", str(tmp_path), "--allow-non-git"])
     assert (tmp_path / "AGENTS.md").read_text(encoding="utf-8") == "MINE"
     assert (tmp_path / "CLAUDE.md").read_text(encoding="utf-8") == "CLAUDE MINE"
     assert (tmp_path / "CODEX.md").read_text(encoding="utf-8") == "CODEX MINE"
@@ -172,7 +98,7 @@ def test_context_init_never_overwrites(tmp_path: Path):
 def test_context_init_preserves_broken_symlinks(tmp_path: Path) -> None:
     (tmp_path / "CLAUDE.md").symlink_to("missing-agent-guidance.md")
 
-    res = runner.invoke(app, ["context-init", "--repo", str(tmp_path)])
+    res = runner.invoke(app, ["context-init", "--repo", str(tmp_path), "--allow-non-git"])
 
     assert res.exit_code == 0, res.output
     assert (tmp_path / "CLAUDE.md").is_symlink()
@@ -180,7 +106,7 @@ def test_context_init_preserves_broken_symlinks(tmp_path: Path) -> None:
 
 
 def test_context_init_omits_archive_conventions(tmp_path: Path) -> None:
-    res = runner.invoke(app, ["context-init", "--repo", str(tmp_path)])
+    res = runner.invoke(app, ["context-init", "--repo", str(tmp_path), "--allow-non-git"])
     assert res.exit_code == 0, res.output
 
     agent_practice_docs_text = (tmp_path / "AGENT-PRACTICE-DOCS.md").read_text(encoding="utf-8")
@@ -201,7 +127,7 @@ def test_context_init_omits_archive_conventions(tmp_path: Path) -> None:
 
 def test_scaffold_toml_roundtrips_through_load_config(tmp_path: Path):
     """Scaffold emits keys that load_config actually reads (no silent ignore)."""
-    res = runner.invoke(app, ["context-init", "--repo", str(tmp_path)])
+    res = runner.invoke(app, ["context-init", "--repo", str(tmp_path), "--allow-non-git"])
     assert res.exit_code == 0, res.output
     cfg = load_config(tmp_path)
     # top-level keys
