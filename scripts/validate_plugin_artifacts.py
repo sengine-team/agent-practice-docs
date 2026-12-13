@@ -263,12 +263,8 @@ def _validate_mcp_server(
         errors,
     )
     if command == "uv":
-        _expect(
-            arg_strings[-2:] == ["agent-practice-docs", "mcp"],
-            f"{path} MCP args must run agent-practice-docs mcp",
-            errors,
-        )
-        _validate_local_uv_args(arg_strings, path, errors)
+        # `uv run --project <checkout>` runs the working tree and holds the uv cache lock.
+        errors.append(f"{path} MCP command must not be uv; launch an installed entry point")
     elif command == "uvx":
         _validate_repo_uvx_args(arg_strings, path, errors)
     else:
@@ -303,9 +299,7 @@ def _validate_entry_point_command(
     errors: list[str],
 ) -> None:
     if not isinstance(command, str):
-        errors.append(
-            f"{path} MCP command must be uv, uvx, or an installed agent-practice-docs path"
-        )
+        errors.append(f"{path} MCP command must be uvx or an installed agent-practice-docs path")
         return
     command_path = Path(command)
     _expect(command_path.is_absolute(), f"{path} MCP command must be an absolute path", errors)
@@ -318,27 +312,12 @@ def _validate_entry_point_command(
         arg_strings == ["mcp"], f"{path} installed entry point must run the mcp subcommand", errors
     )
     if mode == "local":
+        # A command under the checkout would run the working tree, changing under servers.
         _expect(
-            command_path.is_relative_to(ROOT),
-            f"{path} local MCP command must be under {ROOT}",
+            not command_path.resolve().is_relative_to(ROOT.resolve()),
+            f"{path} local MCP command must not be under the checkout {ROOT}",
             errors,
         )
-
-
-def _validate_local_uv_args(arg_strings: list[str], path: Path, errors: list[str]) -> None:
-    _expect(arg_strings[:1] == ["run"], f"{path} local MCP args must start with uv run", errors)
-    _expect("--project" in arg_strings, f"{path} local MCP args must include --project", errors)
-    _expect("--extra" in arg_strings, f"{path} local MCP args must include --extra", errors)
-    if "--extra" in arg_strings:
-        extra_index = arg_strings.index("--extra")
-        if extra_index + 1 >= len(arg_strings):
-            errors.append(f"{path} local MCP --extra must have a value")
-        else:
-            _expect(
-                arg_strings[extra_index + 1] == "semantic",
-                f"{path} local MCP extra must be semantic",
-                errors,
-            )
 
 
 def _validate_repo_uvx_args(arg_strings: list[str], path: Path, errors: list[str]) -> None:

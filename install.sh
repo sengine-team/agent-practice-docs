@@ -64,8 +64,12 @@ Environment:
   AGENT_PRACTICE_DOCS_TOOL_BIN_DIR Override the client-mode bin dir holding the installed Agent Practice Docs
                         entry point (default: resolved via `uv tool dir --bin`).
   AGENT_PRACTICE_DOCS_LOCAL_BIN_DIR
-                        Override the local-mode bin dir holding the checkout's installed
-                        agent-practice-docs entry point (default: <checkout>/.venv/bin).
+                        Local mode: use the agent-practice-docs entry point already installed
+                        in this bin dir, which must be outside the checkout, instead of
+                        building a runtime venv.
+  AGENT_PRACTICE_DOCS_RUNTIME_ROOT
+                        Local mode: where the checkout's wheel is installed into a venv named
+                        by its content hash (default: $XDG_DATA_HOME/agent-practices/agent-practice-docs).
   AGENT_PRACTICE_DOCS_PYTHON       Interpreter pin for the client-mode `uv tool install` (default:
                         3.13; must match scripts/build_plugin.py's UVX_PYTHON).
   AGENT_PRACTICE_DOCS_BRIDGE_COMMAND
@@ -421,8 +425,8 @@ prewarm_plugin_env() {
 	# one-time heavy [semantic] (torch) install lands here at install time rather
 	# than inside a session's MCP tool-enumeration window — the cold-install that
 	# can leave agent-practice-docs "connected but no tools". Best-effort: never fail the
-	# install. Local mode reuses the editable install that install_cli already
-	# warmed, so there is nothing extra to pre-warm. Client mode installs no torch
+	# install. Local mode installed its runtime venv while building the plugin, and
+	# the model cache is shared, so there is nothing extra to pre-warm. Client mode installs no torch
 	# and loads no model (it connects to the shared daemon), so there is nothing to warm.
 	# Bridge mode installs no host runtime at all — the wrapper container does — so it
 	# likewise has nothing to warm here.

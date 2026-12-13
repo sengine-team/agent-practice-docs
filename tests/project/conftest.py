@@ -35,3 +35,20 @@ def isolate_project_home(
     monkeypatch.setenv("CODEX_HOME", str(codex_home))
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(claude_home))
     return
+
+
+@pytest.fixture(autouse=True)
+def isolate_local_runtime(
+    monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    """Point local-mode plugin builds at a stub runtime outside the checkout.
+
+    A real local build installs the checkout and torch into a venv; these tests only read
+    the staged files. test_local_runtime.py clears the stub to build a real runtime.
+    """
+    bin_dir = tmp_path_factory.mktemp("local-runtime-bin")
+    for name in ("agent-practice-docs", "agent-practice-docs.exe"):
+        (bin_dir / name).write_text("#!/usr/bin/env sh\n", encoding="utf-8")
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_LOCAL_BIN_DIR", str(bin_dir))
+    runtime_root = tmp_path_factory.mktemp("local-runtime-root")
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_RUNTIME_ROOT", str(runtime_root))

@@ -34,6 +34,13 @@ DEFAULT_WHEEL_DIR = str(
     / "agent-practice-docs"
     / "wheels"
 )
+# Local-mode runtime venvs share the root install.sh stages plugin snapshots in.
+_DATA_HOME = Path(os.environ.get("XDG_DATA_HOME") or "~/.local/share").expanduser()
+DEFAULT_RUNTIME_ROOT = str(_DATA_HOME / "agent-practices" / PLUGIN_NAME)
+RUNTIME_PREFIX = "runtime-"
+RUNTIME_MARKER = ".agent-practice-docs-runtime"
+_VENV_BIN = "Scripts" if os.name == "nt" else "bin"
+_EXPORT = "export --locked --no-dev --extra semantic --no-emit-project --no-hashes --no-header"
 DEFAULT_CLIENT_DEVICE = "cpu"
 CLIENT_DEVICE_CHOICES = ("cpu", "gpu")
 BUILD_MARKER = ".agent-practice-docs-plugin-build"
@@ -59,6 +66,7 @@ class _PluginBuildSpec:
     wheel_dir: str = DEFAULT_WHEEL_DIR
     tool_bin_dir: str | None = None
     local_bin_dir: str | None = None
+    runtime_root: str = DEFAULT_RUNTIME_ROOT
     bridge_command: str | None = None
     client_device: str = DEFAULT_CLIENT_DEVICE
     cachebuster: str | None = None
@@ -103,10 +111,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--local-bin-dir",
         default=os.environ.get("AGENT_PRACTICE_DOCS_LOCAL_BIN_DIR"),
-        help=(
-            "Directory holding the checkout's installed Agent Practice Docs entry point (local "
-            "mode). Defaults to the project venv's bin dir."
-        ),
+        help="Installed entry point dir outside the checkout (local mode; skips the build).",
     )
     parser.add_argument(
         "--bridge-command",
@@ -136,6 +141,7 @@ def main(argv: list[str] | None = None) -> int:
         wheel_dir=args.wheel_dir,
         tool_bin_dir=args.tool_bin_dir,
         local_bin_dir=args.local_bin_dir,
+        runtime_root=os.environ.get("AGENT_PRACTICE_DOCS_RUNTIME_ROOT") or DEFAULT_RUNTIME_ROOT,
         bridge_command=args.bridge_command,
         client_device=args.client_device,
         cachebuster=args.cachebuster,
@@ -191,10 +197,14 @@ def build_plugin(
     wheel_dir: str = DEFAULT_WHEEL_DIR,
     tool_bin_dir: str | None = None,
     local_bin_dir: str | None = None,
+    runtime_root: str | None = None,
     bridge_command: str | None = None,
     client_device: str = DEFAULT_CLIENT_DEVICE,
     cachebuster: str | None,
 ) -> None:
+    # The same environment fallbacks as main().
+    local_bin_dir = local_bin_dir or os.environ.get("AGENT_PRACTICE_DOCS_LOCAL_BIN_DIR")
+    runtime_root = runtime_root or os.environ.get("AGENT_PRACTICE_DOCS_RUNTIME_ROOT")
     spec = _PluginBuildSpec(
         host=host,
         mode=mode,
@@ -205,6 +215,7 @@ def build_plugin(
         wheel_dir=wheel_dir,
         tool_bin_dir=tool_bin_dir,
         local_bin_dir=local_bin_dir,
+        runtime_root=runtime_root or DEFAULT_RUNTIME_ROOT,
         bridge_command=bridge_command,
         client_device=client_device,
         cachebuster=cachebuster,
@@ -376,17 +387,17 @@ def _mcp_config(spec: _PluginBuildSpec, *, distribution: str) -> JsonObject:
     # Every installation mode uses the canonical CLI and its MCP subcommand.
     launcher = ["agent-practice-docs", "mcp"]
     if spec.mode == "local":
-        # Names the checkout's own installed entry point (.venv/bin/agent-practice-docs by
-        # default) instead of `uv run --project <checkout> --extra semantic`, so launching
-        # the local server no longer starts a uv process that holds the shared uv cache
-        # lock for the life of the MCP server. The `semantic` dependency group is part of
-        # uv's default `dev` group (pyproject.toml), so any `uv sync` or `uv run` already
-        # populates the entry point; no launch-time extra is needed.
-        resolved_local_source = spec.local_source.resolve()
-        bin_dir = _resolve_local_bin_dir(spec.local_bin_dir, resolved_local_source)
-        entry_point = _verify_entry_point(
-            bin_dir, launcher[0], install_command=f"uv sync --project {resolved_local_source}"
+        # Never a path in the checkout: a server launched from its .venv imported the
+        # working tree and changed under every edit. No uv process holds the cache lock.
+        source = spec.local_source.resolve()
+        bin_dir = (
+            _outside_checkout(Path(spec.local_bin_dir), source)
+            if spec.local_bin_dir
+            else _install_local_runtime(source, Path(spec.runtime_root))
         )
+        fix = "unset AGENT_PRACTICE_DOCS_LOCAL_BIN_DIR; ./install.sh local"
+        entry_point = _verify_entry_point(bin_dir, launcher[0], install_command=fix)
+        _outside_checkout(entry_point, source)  # A symlink must not lead back into it.
         command = str(entry_point)
         args = launcher[1:]
     elif spec.mode == "client":
@@ -496,20 +507,48 @@ def _resolve_tool_bin_dir(explicit: str | None) -> Path:
     return Path(result.stdout.strip())
 
 
-def _resolve_local_bin_dir(explicit: str | None, local_source: Path) -> Path:
-    """Resolve the directory holding the checkout's installed Agent Practice Docs entry point."""
-    if explicit:
-        return Path(explicit)
-    env_value = os.environ.get("UV_PROJECT_ENVIRONMENT")
-    if env_value:
-        venv_dir = Path(env_value)
-        if not venv_dir.is_absolute():
-            # uv resolves a relative UV_PROJECT_ENVIRONMENT against the workspace root, and
-            # this project declares no [tool.uv.workspace], so workspace root is local_source.
-            venv_dir = local_source / venv_dir
-    else:
-        venv_dir = local_source / ".venv"
-    return venv_dir / ("Scripts" if os.name == "nt" else "bin")
+def _outside_checkout(path: Path, local_source: Path) -> Path:
+    resolved = path.expanduser().resolve(strict=False)
+    if _is_under(resolved, local_source):
+        raise ValueError(f"local-mode path {path} is inside the checkout {local_source}")
+    return resolved
+
+
+def _install_local_runtime(local_source: Path, runtime_root: Path) -> Path:
+    """Install the checkout's wheel and locked deps into a hash-named venv; return its bin."""
+    runtime_root = _outside_checkout(runtime_root, local_source)
+    runtime_root.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".runtime-build.", dir=runtime_root) as scratch:
+        work = Path(scratch)
+        _run_uv("build --wheel --out-dir", str(work / "wheel"), str(local_source))
+        wheel = next((work / "wheel").glob("*.whl"))  # The only file in a fresh dir.
+        lock = work / "requirements.txt"
+        _run_uv(_EXPORT, "--project", str(local_source), "-o", str(lock))
+        parts = (UVX_PYTHON.encode(), wheel.read_bytes(), lock.read_bytes())
+        digest = hashlib.sha256(b"".join(hashlib.sha256(part).digest() for part in parts))
+        venv = runtime_root / f"{RUNTIME_PREFIX}{digest.hexdigest()[:16]}"
+        if (venv / RUNTIME_MARKER).is_file():
+            return venv / _VENV_BIN
+        staging = work / "venv"
+        _run_uv(f"venv --quiet --relocatable --python {UVX_PYTHON}", str(staging))
+        python = staging / _VENV_BIN / ("python.exe" if os.name == "nt" else "python")
+        _run_uv("pip install --quiet --python", str(python), "-r", str(lock), f"{wheel}[semantic]")
+        (staging / RUNTIME_MARKER).write_text(f"built from {wheel.name}\n", encoding="utf-8")
+        try:  # One rename publishes a whole venv; uv's relocatable venvs survive it.
+            staging.replace(venv)
+        except OSError:  # Keep a venv another build published first with the same content.
+            if not (venv / RUNTIME_MARKER).is_file():
+                raise
+    return venv / _VENV_BIN
+
+
+def _run_uv(words: str, *paths: str) -> None:
+    """Run uv with fixed option words, then each path as its own argument."""
+    command = ["uv", *words.split(), *paths]
+    try:
+        subprocess.run(command, check=True, capture_output=True, text=True)
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise ValueError(f"`{shlex.join(command)}`: {getattr(exc, 'stderr', '') or exc}") from exc
 
 
 def _verify_entry_point(bin_dir: Path, executable: str, *, install_command: str) -> Path:
