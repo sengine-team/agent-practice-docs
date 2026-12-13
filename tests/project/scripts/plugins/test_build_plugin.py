@@ -27,22 +27,11 @@ MCP_TOOL_TIMEOUT_SEC = 600
 
 
 def _expected_local_entry_point() -> Path:
-    """Mirror build_plugin.py's `_resolve_local_bin_dir` default resolution.
-
-    Deriving the path, rather than hardcoding `.venv/bin`, matters because uv honours
-    `UV_PROJECT_ENVIRONMENT` when it is set — this container sets it to
-    `.venv-container` — and the subprocess under test inherits the same environment.
-    """
-    override = os.environ.get("UV_PROJECT_ENVIRONMENT")
-    if override:
-        venv_dir = Path(override)
-        if not venv_dir.is_absolute():
-            venv_dir = ROOT / venv_dir
-    else:
-        venv_dir = ROOT / ".venv"
+    """The stub runtime entry point tests/conftest.py names for every local-mode build."""
+    bin_dir = Path(os.environ["AGENT_PRACTICE_DOCS_LOCAL_BIN_DIR"]).resolve()
     if os.name == "nt":
-        return venv_dir / "Scripts" / "agent-practice-docs.exe"
-    return venv_dir / "bin" / "agent-practice-docs"
+        return bin_dir / "agent-practice-docs.exe"
+    return bin_dir / "agent-practice-docs"
 
 
 def _checkout_dist_snapshot() -> dict[str, tuple[int, int]]:
@@ -177,13 +166,10 @@ def test_build_plugin_generates_codex_local_marketplace(tmp_path: Path) -> None:
 
     mcp_servers = json_object(manifest["mcpServers"])
     server = json_object(mcp_servers["agent-practice-docs"])
-    # Local mode names the checkout's own installed entry point directly instead of
-    # launching through `uv run`, so no uv process outlives the MCP server (and holds the
-    # shared uv cache lock). The `semantic` dev dependency group already populates it.
-    # The expected path is derived, not literal `.venv/bin`: build_plugin.py's
-    # _resolve_local_bin_dir honours UV_PROJECT_ENVIRONMENT when it is set (this
-    # container sets it to `.venv-container`), and the subprocess above inherits that
-    # same environment, so a hardcoded `.venv` would fail wherever that variable is set.
+    # Local mode names an installed runtime's entry point directly instead of launching
+    # through `uv run`, so no uv process outlives the MCP server (and holds the shared uv
+    # cache lock). tests/conftest.py points every local build at a stub runtime outside
+    # the checkout; tests/project/scripts/plugins/test_local_runtime.py builds a real one.
     assert server["command"] == str(_expected_local_entry_point())
     assert json_list(server["args"]) == ["mcp"]
     assert server["startup_timeout_sec"] == MCP_STARTUP_TIMEOUT_SEC

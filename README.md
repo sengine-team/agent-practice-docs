@@ -102,12 +102,14 @@ To install the checkout's skills and MCP tools for Grok and Antigravity, run
 `just install local --skip-cli --host grok,agy`. Use `--host auto` to select every
 installed host, including Claude and Codex. Add `--dry-run` to preview the commands.
 For an Agent Client Protocol client, `just install-agent-practice-docs acp` prints
-the server entry for the session’s `mcpServers` list. Keep the checkout available
-while using a local install.
+the server entry for the session’s `mcpServers` list. That entry runs the checkout's
+own `.venv`, so keep the checkout available while using it.
 
 The root Codex and Claude manifests both declare the semantic MCP server.
 For development, `just install-local` builds a small plugin for each installed host
-and binds the server to this checkout. The installer stages those files under
+and starts the server from a copy of this checkout. It builds a wheel and installs it
+into a venv named by its content hash, so later edits do not change running servers.
+The installer stages the plugins and those venvs under
 `${XDG_DATA_HOME:-~/.local/share}/agent-practices/agent-practice-docs/`.
 A local install works before you publish a tag.
 

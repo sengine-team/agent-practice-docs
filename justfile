@@ -101,8 +101,12 @@ build-plugins-local: build-claude-plugin-local build-codex-plugin-local
 # Build repo-pinned host plugin artifacts.
 build-plugins-repo: build-claude-plugin-repo build-codex-plugin-repo
 
+# Local plugin builds in recipes install the checkout's runtime venv under the run's temp
+# dir, so `just ci` never adds one to the installer's XDG data root.
+LOCAL_RUNTIME_ROOT := env("AGENT_PRACTICE_DOCS_RUNTIME_ROOT", env("TMPDIR", env("TEMP", "/tmp")) / "agent-practice-docs-runtimes")
+
 # Stage dist/claude-local marketplace from this checkout.
-build-claude-plugin-local:
+build-claude-plugin-local $AGENT_PRACTICE_DOCS_RUNTIME_ROOT=LOCAL_RUNTIME_ROOT:
     uv run python scripts/build_plugin.py --host claude --mode local --target "$APD_BUILD_ARTIFACT_DIR/claude-local"
 
 # Stage dist/claude-repo marketplace pinned to AGENT_PRACTICE_DOCS_REPO_REF.
@@ -110,7 +114,7 @@ build-claude-plugin-repo:
     uv run python scripts/build_plugin.py --host claude --mode repo --target "$APD_BUILD_ARTIFACT_DIR/claude-repo" --repo-url "$AGENT_PRACTICE_DOCS_REPO_URL" --repo-ref "$AGENT_PRACTICE_DOCS_REPO_REF"
 
 # Stage dist/codex-local marketplace from this checkout.
-build-codex-plugin-local:
+build-codex-plugin-local $AGENT_PRACTICE_DOCS_RUNTIME_ROOT=LOCAL_RUNTIME_ROOT:
     uv run python scripts/build_plugin.py --host codex --mode local --target "$APD_BUILD_ARTIFACT_DIR/codex-local"
 
 # Stage dist/codex-repo marketplace pinned to AGENT_PRACTICE_DOCS_REPO_REF.

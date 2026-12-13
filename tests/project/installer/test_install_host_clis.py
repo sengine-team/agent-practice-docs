@@ -180,7 +180,7 @@ def test_install_script_surfaces_missing_entry_point_failure_comprehensibly(
     assert result.returncode != 0
     assert "missing installed MCP entry point" in result.stderr
     assert str(empty_bin_dir / "agent-practice-docs") in result.stderr
-    assert "uv sync --project" in result.stderr
+    assert "./install.sh local" in result.stderr
 
 
 def test_install_script_bridge_dry_run_replaces_all_variants_for_both_hosts() -> None:

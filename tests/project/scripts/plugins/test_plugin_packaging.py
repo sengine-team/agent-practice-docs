@@ -358,7 +358,7 @@ def test_local_mode_missing_entry_point_names_the_path_and_install_command(
             local_bin_dir=str(empty_bin_dir),
             cachebuster=None,
         )
-    assert "uv sync --project" in str(excinfo.value)
+    assert "./install.sh local" in str(excinfo.value)
 
 
 @pytest.mark.parametrize("mode", ["local", "client"])

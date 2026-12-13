@@ -77,9 +77,12 @@ just install-local
    A host whose command is missing is skipped with a message.
 3. **Prints `Done.`**
 
-The plugin starts the MCP server from `<checkout>/.venv/bin/agent-practice-docs`. The
-installer builds the plugin with `uv run`, which creates that environment if it is missing.
-Start a new agent session so the host loads the plugin.
+The plugin starts the MCP server from a copy of the checkout, not the checkout itself. The
+build makes a wheel and installs it, with the locked dependencies, into
+`${XDG_DATA_HOME:-~/.local/share}/agent-practices/agent-practice-docs/runtime-<hash>/`.
+The hash covers the wheel and the lock, so editing the checkout or switching branches never
+changes a running server. Run `just install-local` again to pick up changes, then start a new
+agent session so the host loads the plugin.
 
 Check the install:
 
@@ -181,11 +184,14 @@ environment with `uv sync --locked --reinstall-package agent-practice-docs`.
 The MCP server initializes lazily after the host handshake. Generated plugin manifests include
 extended startup and tool timeouts for the first semantic indexing. Local and client entries
 start an installed console script by absolute path: local entries use
-`<checkout>/.venv/bin/agent-practice-docs`, and client entries use the uv tool bin directory.
-Both pass `mcp`. Repo-pinned entries put the version pin in a `uvx` command.
+`runtime-<hash>/bin/agent-practice-docs` under the staging root, and client entries use the uv
+tool bin directory. Both pass `mcp`. Repo-pinned entries put the version pin in a `uvx` command.
 
-The local `.venv` holds an editable install of the checkout. The default development
-dependency group includes the semantic stack, which plain `uv sync` and `uv run` install.
+A local runtime venv holds a wheel built from the checkout plus the semantic stack at the
+versions in `uv.lock`. It is never changed after it is built; a rebuild with different content
+makes a new one. Old runtimes stay until you delete them, because a running server may still use
+one. A local entry never names a path inside the checkout, and the build refuses
+`AGENT_PRACTICE_DOCS_LOCAL_BIN_DIR` or `AGENT_PRACTICE_DOCS_RUNTIME_ROOT` values inside it.
 Starting the script directly lets you run `uv cache prune` while the server runs; a running uv
 process would hold a shared lock on the uv cache until the session ends.
 
