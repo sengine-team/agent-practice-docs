@@ -19,6 +19,7 @@ from agent_practice_docs.core.issues import (
     summarize_issues,
     write_baseline,
 )
+from agent_practice_docs.core.repo import NotGitRepoError, RepoResolutionError, resolve_init_target
 from agent_practice_docs.index.export import (
     DEFAULT_GRAPH_LIMIT,
     DEFAULT_NEIGHBORS_LIMIT,
@@ -274,16 +275,35 @@ def new_doc(
     )
 
 
-def context_init(repo: Path = typer.Option(Path(), "--repo"), sidecar: SidecarOpt = None) -> None:
+def _host_relative(path: Path) -> Path:
+    path = path.expanduser()
+    # A launcher that cannot run in the caller's directory passes it here instead.
+    host_cwd = os.environ.get("AGENT_PRACTICE_DOCS_HOST_CWD")
+    return Path(host_cwd) / path if host_cwd and not path.is_absolute() else path
+
+
+def context_init(
+    repo: Path = typer.Option(Path(), "--repo"),
+    sidecar: SidecarOpt = None,
+    allow_non_git: bool = typer.Option(
+        False, "--allow-non-git", help="Write into a directory that is not a git repository."
+    ),
+) -> None:
     """Write bootstrap context files and the CLAUDE.md pointer if absent."""
     from agent_practice_docs.workflows.documents import scaffold
 
+    repo = _host_relative(repo)
     sc = effective_sidecar(sidecar)
     if sc is not None:
         res = scaffold.init_sidecar(repo, sc)
         echo_lines(*scaffold.format_bootstrap_lines(res.directories, res.files))
         return
-    ws = resolve_cli_workspace(repo)
+    try:
+        ws = resolve_init_target(repo, allow_non_git=allow_non_git)
+    except NotGitRepoError as exc:
+        fail(f"{exc}. Pass --repo <git root>, or --allow-non-git to write here anyway.", code=1)
+    except RepoResolutionError as exc:
+        fail(str(exc), code=1)
     dirs, files = scaffold.bootstrap_context(ws.docs_root, apply=True)
     echo_lines(*scaffold.format_bootstrap_lines(dirs, files))
 

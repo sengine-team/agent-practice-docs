@@ -59,7 +59,7 @@ EXPECTED_CLI_COMMANDS: list[tuple[str, list[str]]] = [
     ("status", ["repo", "sidecar"]),
     ("warm", []),
     ("new", ["kind", "slug", "repo", "dry_run", "link", "status", "sidecar"]),
-    ("context-init", ["repo", "sidecar"]),
+    ("context-init", ["repo", "sidecar", "allow_non_git"]),
     ("reindex", ["repo", "health", "sidecar"]),
     ("index-health", ["repo", "json_output", "types", "include_clean", "sidecar"]),
     (

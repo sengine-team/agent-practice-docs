@@ -283,6 +283,12 @@ repository printed when this manual was tested.
    agent-practice-docs context-init --repo .
    ```
 
+   Run it on the root of a git repository. It refuses a directory that is not in a git
+   repository, and it refuses a subdirectory of one and names the root to use instead.
+   Pass `--allow-non-git` to write into a directory that is not a git repository. When a
+   launcher sets `AGENT_PRACTICE_DOCS_HOST_CWD` to the caller's directory, a relative
+   `--repo`, including the default `.`, is read from there.
+
    It creates `docs/context/`, `docs/plans/`, `docs/specs/`, `AGENTS.md`,
    `AGENT-PRACTICE-DOCS.md`, `agent-practice-docs.toml` and a `CLAUDE.md` that links to
    `AGENTS.md`. The index is kept in `.agent-practice-docs/`, so keep it out of Git:
