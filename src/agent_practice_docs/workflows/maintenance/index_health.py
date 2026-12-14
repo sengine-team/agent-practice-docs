@@ -399,7 +399,7 @@ def build_index_health(repo: Path, config: Config, db_path: Path) -> IndexHealth
         mode=config.mode,
         include=_BROAD_REFERENCE_INCLUDE,
         include_untracked=True,
-        exclude=[],
+        exclude=config.exclude,
     )
     findings.extend(reference_discovery.findings)
     findings.extend(

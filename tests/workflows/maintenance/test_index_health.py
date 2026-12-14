@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from agent_practice_docs.core.config import AbandonmentConfig, Config, WorkflowConfig
+from agent_practice_docs.core.config import AbandonmentConfig, Config, WorkflowConfig, load_config
 from agent_practice_docs.core.parse import parse_markdown
 from agent_practice_docs.workflows.maintenance import index_health
 from agent_practice_docs.workflows.maintenance.index_health import (
@@ -139,6 +139,30 @@ def test_tracked_symlink_markdown_source_reports_unsafe_finding(
     assert len(unsafe) == 1
     assert unsafe[0].path == "docs/link.md"
     assert "symlink" in unsafe[0].detail
+
+
+def test_reference_discovery_respects_configured_symlink_exclusions(tmp_path: Path) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "AGENTS.md": "# Agents\n",
+            "agent-practice-docs.toml": 'roots = ["docs"]\nexclude = ["CLAUDE.md"]\n',
+            "docs/target.md": "# Target\n",
+        },
+    )
+    (repo / "CLAUDE.md").symlink_to("AGENTS.md")
+    (repo / "GEMINI.md").symlink_to("AGENTS.md")
+    subprocess.run(
+        ["git", "add", "CLAUDE.md", "GEMINI.md"], cwd=repo, check=True, capture_output=True
+    )
+    db_path = tmp_path / "index.db"
+    _docs_db(db_path, ["docs/target.md"])
+
+    report = build_index_health(repo, load_config(repo), db_path)
+
+    assert _finding_paths("unsafe_markdown_source", report.findings) == {"GEMINI.md"}
+    assert report.counts["unsafe_markdown_sources"] == 1
+    assert report.counts["blocked"] == 1
 
 
 def test_index_health_uses_discovery_classifier_for_misplaced_superpowers_doc(
