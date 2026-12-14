@@ -338,10 +338,11 @@ install_cli() {
 
 	if [ "$MODE" = "local" ]; then
 		stop_running_daemon
-		if [ "$DRY_RUN" -eq 1 ]; then
-			print_cd_cmd "$ROOT" uv tool install --force --reinstall --editable ".[semantic]"
+		if ((DRY_RUN)); then
+			print_cd_cmd "$ROOT" uv run --no-project --python 3.13 python -m scripts.local_entry install
 		else
-			(cd "$ROOT" && uv tool install --force --reinstall --editable ".[semantic]")
+			local_entry="$(cd "$ROOT" && uv run --no-project --python 3.13 python -m scripts.local_entry install)"
+			echo "Installed agent-practice-docs CLI -> $local_entry"
 		fi
 		return
 	fi
@@ -401,14 +402,14 @@ build_plugin() {
 	if [ "$MODE" = "client" ]; then
 		set -- "$@" --client-device "$CLIENT_DEVICE"
 	fi
-	# --tool-bin-dir / --local-bin-dir are forwarded only when explicitly overridden; the
-	# default path lets build_plugin.py auto-resolve the tool bin dir (`uv tool dir --bin`)
-	# or the checkout venv bin dir itself. (D2)
+	# Reuse the CLI runtime when this invocation has already built it.
 	if [ -n "${AGENT_PRACTICE_DOCS_TOOL_BIN_DIR:-}" ]; then
 		set -- "$@" --tool-bin-dir "$AGENT_PRACTICE_DOCS_TOOL_BIN_DIR"
 	fi
 	if [ -n "${AGENT_PRACTICE_DOCS_LOCAL_BIN_DIR:-}" ]; then
 		set -- "$@" --local-bin-dir "$AGENT_PRACTICE_DOCS_LOCAL_BIN_DIR"
+	elif [[ $MODE == local && -n ${local_entry:-} ]]; then
+		set -- "$@" --local-bin-dir "${local_entry%/*}"
 	fi
 	if [[ -z ${AGENT_PRACTICE_DOCS_DIST_DIR:-} ]]; then
 		set -- "$@" --snapshot-parent "$DIST_DIR"
@@ -753,8 +754,14 @@ done
 if ((! WRITING_ONLY && ! UNINSTALL && ${#selected_hosts[@]})); then prewarm_plugin_env; fi
 if ((! WRITING_ONLY && UNINSTALL && ! SKIP_CLI)) && [[ $MODE != bridge ]]; then
 	if ((DRY_RUN)); then
+		if [[ $MODE == local ]]; then
+			print_cd_cmd "$ROOT" uv run --no-project --python 3.13 python -m scripts.local_entry uninstall
+		fi
 		print_cmd uv tool uninstall agent-practice-docs
 	elif command -v uv >/dev/null; then
+		if [[ $MODE == local ]]; then
+			(cd "$ROOT" && uv run --no-project --python 3.13 python -m scripts.local_entry uninstall)
+		fi
 		installed_tools=$(uv tool list)
 		if grep -q '^agent-practice-docs ' <<<"$installed_tools"; then
 			run_cmd uv tool uninstall agent-practice-docs

@@ -31,10 +31,10 @@ Run `./install.sh` or `just install` from the repository checkout root. Use `--d
 
 1. Run `sh ./install.sh local --host all --dry-run`. Expect exit 0 and planned build and registration lines for `claude`, `codex`, `grok` and `agy` without creating files in the staging directory.
 2. Run `sh ./install.sh local --skip-cli --host claude,grok --with-writing-docs --dry-run`. Expect exit 0 and planned steps for both `agent-practice-docs` and `writing-docs` on `claude` and `grok` only.
-3. Run `sh ./install.sh local --host all --uninstall --dry-run`. Expect exit 0, uninstall commands for all four hosts and `uv tool uninstall agent-practice-docs`.
+3. Run `sh ./install.sh local --host all --uninstall --dry-run`. Expect exit 0, uninstall commands for all four hosts, a step to remove the local CLI link and a legacy `uv tool uninstall agent-practice-docs` step.
 4. Run `sh ./install.sh writing-docs --host agy --dry-run`. Expect exit 0 and `agy plugin validate` followed by `agy plugin install`.
 5. Run `sh ./install.sh local --host invalid --dry-run`. Expect exit 2 and `Invalid host:` on stderr.
-6. Run `just install-agent-practice-docs acp`. Expect exit 0 and a JSON object naming `agent-practice-docs` with `"args": ["mcp"]`.
+6. Run `just install-agent-practice-docs acp`. Expect exit 0 and a JSON object naming `agent-practice-docs`, with a command under `runtime-<hash>/bin/` and `"args": ["mcp"]`.
 
 ## Gotchas
 
