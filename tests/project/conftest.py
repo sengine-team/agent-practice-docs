@@ -48,7 +48,9 @@ def isolate_local_runtime(
     """
     bin_dir = tmp_path_factory.mktemp("local-runtime-bin")
     for name in ("agent-practice-docs", "agent-practice-docs.exe"):
-        (bin_dir / name).write_text("#!/usr/bin/env sh\n", encoding="utf-8")
+        entry = bin_dir / name
+        entry.write_text("#!/usr/bin/env sh\n", encoding="utf-8")
+        entry.chmod(0o755)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_LOCAL_BIN_DIR", str(bin_dir))
     runtime_root = tmp_path_factory.mktemp("local-runtime-root")
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_RUNTIME_ROOT", str(runtime_root))

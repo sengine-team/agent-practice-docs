@@ -46,10 +46,9 @@ install-agent-practice-docs agent:
     #!/bin/sh
     set -eu
     if [ "$1" != acp ]; then exec ./install.sh local --skip-cli --host "$1"; fi
-    server=$(uv run --locked python -c 'from pathlib import Path; import sys; print(Path(sys.executable).with_name("agent-practice-docs"))')
-    python3 -c 'import json, sys; print(json.dumps({"name": "agent-practice-docs", "command": sys.argv[1], "args": ["mcp"], "env": []}))' "$server"
+    exec uv run --no-project --python 3.13 python -m scripts.local_entry acp
 
-# Install editable semantic CLI and auto-reinstall detected host plugins.
+# Install the local semantic runtime and auto-reinstall detected host plugins.
 install-local:
     ./install.sh local
 
@@ -57,7 +56,7 @@ install-local:
 install-repo:
     ./install.sh repo
 
-# Install editable semantic CLI from this checkout.
+# Install the CLI from a built copy of this checkout.
 install-cli-local:
     ./install.sh local --host none
 

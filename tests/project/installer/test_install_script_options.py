@@ -2,19 +2,18 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import stat
 import subprocess
-from typing import TYPE_CHECKING
+from pathlib import Path
 
 import pytest
 
 from scripts import build_plugin
+from tests.conftest import json_object, json_string
 from tests.project.install_support import PROJECT_VERSION, ROOT, minimal_shell_path
-
-if TYPE_CHECKING:
-    from pathlib import Path
 
 RELEASE_PIN = (ROOT / "release-pin.txt").read_text(encoding="utf-8").strip()
 
@@ -130,7 +129,64 @@ def test_install_script_supports_dry_run_for_repo_and_local_modes() -> None:
         text=True,
     )
     assert "cd " in local.stdout
-    assert "uv tool install --force --reinstall --editable" in local.stdout
+    assert "scripts.local_entry install" in local.stdout
+    assert "--editable" not in local.stdout
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        ("./install.sh", "local", "--host", "none"),
+        ("just", "install-agent-practice-docs", "acp"),
+    ],
+    ids=("cli", "acp"),
+)
+def test_local_entry_refuses_a_symlink_into_checkout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, command: tuple[str, ...]
+) -> None:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "agent-practice-docs").symlink_to(ROOT / "install.sh")
+    tool_bin = tmp_path / "tool-bin"
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_LOCAL_BIN_DIR", str(bin_dir))
+    monkeypatch.setenv("UV_TOOL_BIN_DIR", str(tool_bin))
+    monkeypatch.setenv(
+        "PATH", minimal_shell_path(tmp_path, extra_commands=("uv", "python3", "just"))
+    )
+    result = subprocess.run(command, cwd=ROOT, check=False, capture_output=True, text=True)
+
+    assert result.returncode == 1
+    assert "inside the checkout" in result.stderr
+    assert not tool_bin.exists()
+
+
+def test_local_cli_and_acp_use_the_same_installed_entry(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tool_bin = tmp_path / "tool-bin"
+    tool_bin.mkdir()
+    link = tool_bin / "agent-practice-docs"
+    link.symlink_to(ROOT / "install.sh")
+    monkeypatch.setenv("UV_TOOL_BIN_DIR", str(tool_bin))
+    monkeypatch.setenv("UV_TOOL_DIR", str(tmp_path / "tools"))
+    monkeypatch.setenv(
+        "PATH", minimal_shell_path(tmp_path, extra_commands=("uv", "python3", "just"))
+    )
+    cli = ["./install.sh", "local", "--host", "none"]
+    subprocess.run(cli, cwd=ROOT, check=True, capture_output=True, text=True)
+    acp = subprocess.run(
+        ["just", "install-agent-practice-docs", "acp"],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    entry = json_object(json.loads(acp.stdout))
+    assert link.is_symlink()
+    assert link.resolve() == Path(json_string(entry["command"]))
+    assert entry["args"] == ["mcp"]
+    subprocess.run([*cli, "--uninstall"], cwd=ROOT, check=True, capture_output=True, text=True)
+    assert not link.is_symlink()
 
 
 def test_install_script_defaults_to_the_release_pin() -> None:

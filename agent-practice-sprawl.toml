@@ -507,10 +507,10 @@ reason = "Owner asked 2026-12-02 for every charter under 2,000 lines: measured 3
 
 [[module]]
 name = "plugin-packaging"
-paths = ["scripts/build_plugin.py", "scripts/validate_plugin_artifacts.py"]
-owns = "Build and validate plugin artifacts."
-budget_lines = 1065
-reason = "Measured 926 nonblank lines plus 15 percent."
+paths = ["scripts/build_plugin.py", "scripts/local_entry.py", "scripts/validate_plugin_artifacts.py"]
+owns = "Build and validate plugin artifacts, install and remove the local CLI link, and print the ACP session entry."
+budget_lines = 1286
+reason = "Measured 1118 nonblank lines plus 15 percent."
 capabilities = ["subprocess"]
 consumers = []
 may_import = ["core"]

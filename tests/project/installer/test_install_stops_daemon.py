@@ -16,10 +16,13 @@ if TYPE_CHECKING:
 _STOP_NOTICE = "stopping the embedding daemon before reinstalling"
 
 
-def _fake_command(path: Path, log: Path, exit_code: int) -> None:
+def _fake_command(path: Path, log: Path, exit_code: int, *, output: str = "") -> None:
+    run = (
+        'if [ "${1:-}" = run ]; then shift 5; exec python3 "$@"; fi\n' if path.name == "uv" else ""
+    )
     path.write_text(
-        f"#!/usr/bin/env sh\nprintf '%s %s\\n' {path.name!r} \"$*\" >> {str(log)!r}\n"
-        f"exit {exit_code}\n",
+        f"#!/usr/bin/env sh\n{run}printf '%s %s\\n' {path.name!r} \"$*\" >> {str(log)!r}\n"
+        f"printf '%s\\n' {output!r}\nexit {exit_code}\n",
         encoding="utf-8",
     )
     path.chmod(0o755)
@@ -33,13 +36,16 @@ def _install(
     bin_dir.mkdir()
     log = tmp_path / "calls.log"
     log.touch()
-    _fake_command(bin_dir / "uv", log, 0)
+    _fake_command(bin_dir / "uv", log, 0, output=str(tmp_path / "installed-bin"))
     if cli_exit is not None:
         _fake_command(bin_dir / "agent-practice-docs", log, cli_exit)
     result = subprocess.run(
         [str(ROOT / "install.sh"), *args, "--host", "none"],
         cwd=ROOT,
-        env={**os.environ, "PATH": minimal_shell_path(tmp_path, bin_dir)},
+        env={
+            **os.environ,
+            "PATH": minimal_shell_path(tmp_path, bin_dir, extra_commands=("python3",)),
+        },
         check=False,
         capture_output=True,
         text=True,
@@ -56,7 +62,8 @@ def test_install_stops_the_daemon_first_and_ignores_a_failed_stop(
 
     assert result.returncode == 0, result.stderr
     assert calls[0] == "agent-practice-docs embed-daemon stop"
-    assert calls[1].startswith("uv tool install --force --reinstall")
+    assert calls[1] == "uv tool dir --bin"
+    assert (tmp_path / "installed-bin" / "agent-practice-docs").is_symlink()
     assert result.stderr.count(_STOP_NOTICE) == 1
 
 
@@ -75,7 +82,8 @@ def test_dry_run_prints_the_stop_before_the_install(tmp_path: Path, mode: tuple[
     assert result.returncode == 0, result.stderr
     assert calls == []
     stop = result.stdout.index("+ agent-practice-docs embed-daemon stop")
-    assert stop < result.stdout.index("uv tool install --force --reinstall")
+    install = "scripts.local_entry install" if mode[0] == "local" else "uv tool install"
+    assert stop < result.stdout.index(install)
 
 
 def test_client_dry_run_prints_the_stop_before_the_install(tmp_path: Path) -> None:

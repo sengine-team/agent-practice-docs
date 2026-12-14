@@ -64,10 +64,9 @@ just install-local
 
 `just install-local` runs `./install.sh local`, which does three things:
 
-1. **Installs the CLI.** It runs `uv tool install --force --reinstall --editable ".[semantic]"`
-   from the checkout. This puts `agent-practice-docs` in uv's tool directory, normally
-   `~/.local/bin`, with the `[semantic]` extra (Torch and sentence-transformers). The install
-   is editable, so keep the checkout where it is.
+1. **Installs the CLI.** It links `agent-practice-docs` in uv's tool bin directory, normally
+   `~/.local/bin`, to the local runtime. The runtime includes the `[semantic]` extra with
+   Torch and sentence-transformers.
 2. **Installs the agent plugin for each host on `PATH`.** It stages the host files under
    `${XDG_DATA_HOME:-~/.local/share}/agent-practices/agent-practice-docs/`.
    On Claude Code and Codex, it registers the local marketplace and checks that
@@ -77,12 +76,12 @@ just install-local
    A host whose command is missing is skipped with a message.
 3. **Prints `Done.`**
 
-The plugin starts the MCP server from a copy of the checkout, not the checkout itself. The
-build makes a wheel and installs it, with the locked dependencies, into
+The CLI and the plugin's MCP server use the same installed runtime. The build makes a wheel and
+installs it with the locked dependencies into
 `${XDG_DATA_HOME:-~/.local/share}/agent-practices/agent-practice-docs/runtime-<hash>/`.
 The hash covers the wheel and the lock, so editing the checkout or switching branches never
-changes a running server. Run `just install-local` again to pick up changes, then start a new
-agent session so the host loads the plugin.
+changes an installed CLI or a running server. Run `just install-local` again to pick up changes,
+then start a new agent session so the host loads the plugin.
 
 Check the install:
 
@@ -99,7 +98,7 @@ If the shell cannot find `agent-practice-docs`, run `uv tool update-shell` and o
 
 | Mode | What it installs | When to use it |
 |---|---|---|
-| `local` | The CLI from this checkout, editable, with `[semantic]` | You work from a checkout. `just install-local` uses this mode. |
+| `local` | A CLI link to a built runtime with `[semantic]` | You work from a checkout. `just install-local` uses this mode. |
 | `repo` | The CLI from a pinned Git ref, with `[semantic]` | You want a fixed release. This is the default when you run `./install.sh` with no mode. |
 | `client` | The base CLI, without Torch, from a published wheel | The machine uses a shared embedding daemon that another install owns. |
 | `bridge` | Only the host plugin and an `agent-practice-docs` shim in `~/.local/bin` | Your executable handles `mcp` for the plugin and `cli ARGS` for the shim. |
@@ -207,12 +206,12 @@ indexing on, run `just mcp-dogfood`.
 
 ### Install the plugin in other hosts
 
-`just install-agent-practice-docs <host>` installs from the current checkout. Keep the checkout
-available while the agent uses it.
+`just install-agent-practice-docs <host>` uses a runtime built from the current checkout.
 
 - `codex`, `claude`, `grok` and `agy` run `./install.sh local --skip-cli --host <host>`.
   Each plugin includes the documentation skills and MCP tools.
-- `acp` prints the server entry to add to an Agent Client Protocol session's `mcpServers` list.
+- `acp` builds or reuses the local runtime and prints the server entry for an Agent Client
+  Protocol session's `mcpServers` list.
 
 ### Install writing-docs
 
@@ -962,8 +961,8 @@ install on the machine, and a 0.15.x daemon under a settings file never idles ou
 same daemon protocol would leave it running the previous release's code while the install
 replaces the files under it.
 
-From 0.15.1, `./install.sh` and `just install-local` do this for you: before each `uv tool install`,
-they run the installed `agent-practice-docs embed-daemon stop` and print one line saying so. A
+From 0.15.1, `./install.sh` and `just install-local` print a notice and run the installed
+`agent-practice-docs embed-daemon stop` before replacing the CLI. A
 stop that fails, for example on a connect-only client or with no daemon running, does not fail
 the install. For any other reinstall, run `agent-practice-docs embed-daemon stop` yourself.
 

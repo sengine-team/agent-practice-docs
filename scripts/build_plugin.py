@@ -148,13 +148,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     if args.snapshot_parent is None:
         _build_from_spec(spec, target=target)
-        print(target)
-        return 0
-
-    snapshot_target = _build_snapshot(
-        spec, snapshot_parent=args.snapshot_parent, target_name=target.name
-    )
-    print(snapshot_target)
+    else:
+        target = _build_snapshot(
+            spec, snapshot_parent=args.snapshot_parent, target_name=target.name
+        )
+    print(target)
     return 0
 
 
@@ -389,23 +387,14 @@ def _mcp_config(spec: _PluginBuildSpec, *, distribution: str) -> JsonObject:
     if spec.mode == "local":
         # Never a path in the checkout: a server launched from its .venv imported the
         # working tree and changed under every edit. No uv process holds the cache lock.
-        source = spec.local_source.resolve()
-        bin_dir = (
-            _outside_checkout(Path(spec.local_bin_dir), source)
-            if spec.local_bin_dir
-            else _install_local_runtime(source, Path(spec.runtime_root))
-        )
-        fix = "unset AGENT_PRACTICE_DOCS_LOCAL_BIN_DIR; ./install.sh local"
-        entry_point = _verify_entry_point(bin_dir, launcher[0], install_command=fix)
-        _outside_checkout(entry_point, source)  # A symlink must not lead back into it.
-        command = str(entry_point)
+        command = str(local_entry_point(spec.local_source, spec.local_bin_dir, spec.runtime_root))
         args = launcher[1:]
     elif spec.mode == "client":
         # The client installs a torch-free wheel ahead of time. The manifest names its entry point
         # directly instead of launching through uvx, so no uv process stays alive for the
         # life of the MCP server. The daemon connection settings must be included here because a
         # plugin-spawned MCP subprocess may not inherit the environment from the installer.
-        bin_dir = _resolve_tool_bin_dir(spec.tool_bin_dir)
+        bin_dir = resolve_tool_bin_dir(spec.tool_bin_dir)
         entry_point = _verify_entry_point(
             bin_dir,
             launcher[0],
@@ -452,15 +441,9 @@ def _validate_client_device(client_device: str) -> None:
         raise ValueError(f"client device must be one of {choices}: {client_device}")
 
 
-def _client_daemon_connection(client_device: str) -> tuple[str, str]:
-    _validate_client_device(client_device)
-    if client_device == "cpu":
-        return ("shared-cpu", "cpu")
-    return ("shared-gpu", "cuda")
-
-
 def _client_daemon_env(client_device: str) -> dict[str, str]:
-    socket_id, device = _client_daemon_connection(client_device)
+    _validate_client_device(client_device)
+    socket_id, device = ("shared-cpu", "cpu") if client_device == "cpu" else ("shared-gpu", "cuda")
     configured_id = os.environ.get("AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID", "").strip()
     configured_dir = os.environ.get("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", "").strip()
     env = {
@@ -488,8 +471,8 @@ def _validate_bridge_command(command: str | None) -> str:
     return str(path)
 
 
-def _resolve_tool_bin_dir(explicit: str | None) -> Path:
-    """Resolve the directory holding the client's installed Agent Practice Docs entry point.
+def resolve_tool_bin_dir(explicit: str | None) -> Path:
+    """Resolve the directory holding the installed Agent Practice Docs entry point.
 
     The manifest is always built in the container that will run it, so `uv tool dir --bin`
     answers this locally when no explicit override is given.
@@ -501,22 +484,34 @@ def _resolve_tool_bin_dir(explicit: str | None) -> Path:
         result = subprocess.run(command, check=True, capture_output=True, text=True)
     except (OSError, subprocess.CalledProcessError) as exc:
         raise ValueError(
-            f"could not resolve the client tool bin dir: `{' '.join(command)}` failed or uv "
+            f"could not resolve the tool bin dir: `{' '.join(command)}` failed or uv "
             "is not installed; pass --tool-bin-dir explicitly"
         ) from exc
     return Path(result.stdout.strip())
 
 
-def _outside_checkout(path: Path, local_source: Path) -> Path:
+def outside_checkout(path: Path, local_source: Path) -> Path:
     resolved = path.expanduser().resolve(strict=False)
-    if _is_under(resolved, local_source):
+    if resolved.is_relative_to(local_source):
         raise ValueError(f"local-mode path {path} is inside the checkout {local_source}")
     return resolved
 
 
+def local_entry_point(local_source: Path, local_bin_dir: str | None, runtime_root: str) -> Path:
+    source = local_source.resolve()
+    bin_dir = (
+        outside_checkout(Path(local_bin_dir), source)
+        if local_bin_dir
+        else _install_local_runtime(source, Path(runtime_root))
+    )
+    fix = "unset AGENT_PRACTICE_DOCS_LOCAL_BIN_DIR; ./install.sh local"
+    entry = _verify_entry_point(bin_dir, PLUGIN_NAME, install_command=fix)
+    return outside_checkout(entry, source)
+
+
 def _install_local_runtime(local_source: Path, runtime_root: Path) -> Path:
     """Install the checkout's wheel and locked deps into a hash-named venv; return its bin."""
-    runtime_root = _outside_checkout(runtime_root, local_source)
+    runtime_root = outside_checkout(runtime_root, local_source)
     runtime_root.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".runtime-build.", dir=runtime_root) as scratch:
         work = Path(scratch)
@@ -706,7 +701,7 @@ def _prepare_target(target: Path) -> None:
         raise ValueError(f"refusing to build plugin into unsafe target: {target}")
     if target.exists():
         marker = target / BUILD_MARKER
-        if not _is_under(resolved, (ROOT / "dist").resolve()) and not marker.is_file():
+        if not resolved.is_relative_to((ROOT / "dist").resolve()) and not marker.is_file():
             raise ValueError(f"refusing to remove existing unmarked target outside dist/: {target}")
         shutil.rmtree(target)
 
@@ -741,14 +736,6 @@ def _is_dangerous_target(path: Path) -> bool:
     home = Path.home().resolve()
     dist = (ROOT / "dist").resolve()
     return path in {Path(path.anchor), home, ROOT.resolve(), dist}
-
-
-def _is_under(child: Path, parent: Path) -> bool:
-    try:
-        child.relative_to(parent)
-    except ValueError:
-        return False
-    return True
 
 
 def _marketplace_name(mode: str) -> str:
