@@ -119,6 +119,7 @@ failOnWarnings = true
 [tool.pytest.ini_options]
 addopts = ["-ra", "--strict-config", "--strict-markers"]
 testpaths = ["tests", "marketplace/tests"]
+tmp_path_retention_policy = "none"
 markers = ["linux_only: daemon IPC and host-installer checks that require Linux"]
 # A hung test fails after five minutes instead of blocking the run. The slowest
 # tests, the semantic-model and daemon round trips, finish well inside this.
