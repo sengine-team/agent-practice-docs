@@ -1,19 +1,13 @@
 """Resolve semantic-search settings from environment variables, the machine file and defaults.
 
-The machine file is TOML with one ``[semantic]`` table. Clients read the first file that exists
-among ``AGENT_PRACTICE_DOCS_CONFIG``, ``${XDG_CONFIG_HOME:-~/.config}/agent-practice-docs/config.toml``
-and ``/etc/agent-practice-docs/config.toml``. Files are never merged. A variable overrides the file
-value it maps to only when it is non-empty and has a value the runtime acts on.
-
-A relative ``AGENT_PRACTICE_DOCS_CONFIG`` is resolved against the working directory at lookup, so
-the path reported and cached is always absolute. When no home directory can be found, the user file
-is skipped rather than failing every command.
-
-This module imports only the standard library so every client can load it cold.
+Reads the first existing file among ``AGENT_PRACTICE_DOCS_CONFIG``,
+``${XDG_CONFIG_HOME:-~/.config}/agent-practice-docs/config.toml`` and
+``/etc/agent-practice-docs/config.toml`` (no merging). Stdlib-only so clients load it cold.
 """
 
 from __future__ import annotations
 
+import contextlib
 import errno
 import logging
 import os
@@ -22,6 +16,7 @@ import tomllib
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
+from urllib.parse import urlsplit
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -38,6 +33,9 @@ _FALLBACK_VAR = f"{_PREFIX}SEMANTIC_FALLBACK"
 _DEVICE_VAR = f"{_PREFIX}EMBED_DEVICE"
 _SOCKET_DIR_VAR = f"{_PREFIX}EMBED_SOCKET_DIR"
 _SOCKET_ID_VAR = f"{_PREFIX}EMBED_SOCKET_ID"
+_ENDPOINT_VAR = f"{_PREFIX}EMBED_ENDPOINT"
+_TOKEN_FILE_VAR = f"{_PREFIX}EMBED_TOKEN_FILE"
+_TOKEN_VAR = f"{_PREFIX}EMBED_TOKEN"
 _CONNECT_ONLY_VAR = f"{_PREFIX}EMBED_CONNECT_ONLY"
 _IDLE_VAR = f"{_PREFIX}EMBED_MODEL_IDLE_SEC"
 
@@ -51,21 +49,46 @@ _RELEVANT_VARS = (
     _DEVICE_VAR,
     _SOCKET_DIR_VAR,
     _SOCKET_ID_VAR,
+    _ENDPOINT_VAR,
+    _TOKEN_FILE_VAR,
+    _TOKEN_VAR,
     _CONNECT_ONLY_VAR,
     _IDLE_VAR,
 )
 
 DEFAULT_UNLOAD_SEC = 900.0
 _DURATION = re.compile(r"(\d+(?:\.\d+)?)([smh])")
+_ASCII_VISIBLE = re.compile(r"^[\x21-\x7E]+$")
+_CONTROL_CHARS = re.compile(r"[\x00-\x1F\x7F]")
 _UNIT_SECONDS = {"s": 1.0, "m": 60.0, "h": 3600.0}
-_FILE_KEYS = frozenset({"mode", "device", "endpoint", "start", "unload_after"})
+_FILE_KEYS = frozenset(
+    {"mode", "device", "endpoint", "start", "unload_after", "fallback", "token_file"}
+)
 _ABSENT_ERRNOS = frozenset({errno.ENOENT, errno.ENOTDIR})
 UNKNOWN_USER_FILE = "the user settings file (home directory unknown)"
 
 type Mode = Literal["shared", "inproc", "lexical"]
 type Device = Literal["auto", "cpu", "cuda"]
 type Start = Literal["auto", "never"]
+type Fallback = Literal["local", "lexical"]
+type RemoteScheme = Literal["tcp", "http"]
 type Source = Literal["environment", "file", "default"]
+
+
+@dataclass(frozen=True, slots=True)
+class RemoteEndpoint:
+    """Parsed ``tcp://host:port`` or ``http://host:port[/path]`` remote daemon endpoint."""
+
+    scheme: RemoteScheme
+    host: str
+    port: int
+    path: str = "/"
+
+    @property
+    def url(self) -> str:
+        host = f"[{self.host}]" if ":" in self.host else self.host
+        suffix = self.path if self.scheme == "http" and self.path != "/" else ""
+        return f"{self.scheme}://{host}:{self.port}{suffix}"
 
 
 class SettingsError(ValueError):
@@ -97,6 +120,10 @@ class SemanticSettings:
     user_file: Path | None
     error: str | None = None
     """Why the settings file was ignored; set only by ``load_search_settings``."""
+    remote_endpoint: Setting[RemoteEndpoint | None] = Setting(None, "default")
+    fallback: Setting[Fallback] = Setting("local", "default")
+    token_file: Setting[Path | None] = Setting(None, "default")
+    token: Setting[str | None] = Setting(None, "default")
 
     @property
     def daemon_owned_elsewhere(self) -> bool:
@@ -105,16 +132,18 @@ class SemanticSettings:
 
     def overrides(self) -> list[tuple[str, str]]:
         """Return ``(key, variable)`` for each setting an environment variable decided."""
-        pairs: list[tuple[str, str]] = []
-        if self.mode.variable is not None:
-            pairs.append(("mode", self.mode.variable))
-        if self.device.variable is not None:
-            pairs.append(("device", self.device.variable))
+        entries = (
+            ("mode", self.mode.variable),
+            ("device", self.device.variable),
+            ("start", self.start.variable),
+            ("unload_after", self.unload_after_sec.variable),
+            ("fallback", self.fallback.variable),
+            ("token_file", self.token_file.variable),
+            ("token", self.token.variable),
+            ("endpoint", self.remote_endpoint.variable),
+        )
+        pairs = [(key, var) for key, var in entries if var is not None]
         pairs.extend(("endpoint", name) for name in self.endpoint_variables)
-        if self.start.variable is not None:
-            pairs.append(("start", self.start.variable))
-        if self.unload_after_sec.variable is not None:
-            pairs.append(("unload_after", self.unload_after_sec.variable))
         return pairs
 
 
@@ -125,28 +154,30 @@ class _FileValues:
     endpoint: Path | None = None
     start: Start | None = None
     unload_after_sec: float | None = None
+    remote_endpoint: RemoteEndpoint | None = None
+    fallback: Fallback | None = None
+    token_file: Path | None = None
 
 
 def _clean(environ: Mapping[str, str], name: str) -> str:
     return environ.get(name, "").strip()
 
 
+def _home_dir(environ: Mapping[str, str]) -> Path | None:
+    if home := _clean(environ, "HOME"):
+        return Path(home)
+    with contextlib.suppress(RuntimeError, KeyError):
+        return Path.home()
+    return None
+
+
 def _user_file(environ: Mapping[str, str]) -> Path | None:
-    """Return the user settings path, or ``None`` when no home directory can be found."""
     xdg = _clean(environ, "XDG_CONFIG_HOME")
-    if xdg and Path(xdg).is_absolute():
-        base = Path(xdg)
-    else:
-        home = _clean(environ, "HOME")
-        if home:
-            base = Path(home) / ".config"
-        else:
-            try:
-                base = Path.home() / ".config"
-            except (RuntimeError, KeyError):
-                # No HOME and no passwd entry for this uid: there is no user file to read.
-                return None
-    return base / "agent-practice-docs" / "config.toml"
+    base = Path(xdg) if xdg and Path(xdg).is_absolute() else None
+    if base is None:
+        home = _home_dir(environ)
+        base = None if home is None else home / ".config"
+    return None if base is None else base / "agent-practice-docs" / "config.toml"
 
 
 def _exists(path: Path) -> bool:
@@ -215,38 +246,42 @@ def format_duration(seconds: float) -> str:
     return f"{seconds:g}s"
 
 
-def _parse_mode(raw: str) -> Mode | None:
-    match raw:
-        case "shared":
-            return "shared"
-        case "inproc":
-            return "inproc"
-        case "lexical":
-            return "lexical"
-        case _:
-            return None
+_MODES: dict[str, Mode] = {"shared": "shared", "inproc": "inproc", "lexical": "lexical"}
+_DEVICES: dict[str, Device] = {"auto": "auto", "cpu": "cpu", "cuda": "cuda"}
+_STARTS: dict[str, Start] = {"auto": "auto", "never": "never"}
+_FALLBACKS: dict[str, Fallback] = {"local": "local", "lexical": "lexical"}
+_ENDPOINT_EXPECTED = "auto, unix:///absolute/path.sock, tcp://host:port or http://host:port"
 
 
-def _parse_device(raw: str) -> Device | None:
-    match raw:
-        case "auto":
-            return "auto"
-        case "cpu":
-            return "cpu"
-        case "cuda":
-            return "cuda"
-        case _:
-            return None
+def _parse_token_file(raw: str, environ: Mapping[str, str] | None = None) -> Path | None:
+    cleaned = raw.strip()
+    if cleaned == "~" or cleaned.startswith("~/"):
+        home = _home_dir(os.environ if environ is None else environ)
+        expanded = None if home is None else (home if cleaned == "~" else home / cleaned[2:])
+    else:
+        expanded = Path(cleaned) if cleaned else None
+    return expanded if expanded is not None and expanded.is_absolute() else None
 
 
-def _parse_start(raw: str) -> Start | None:
-    match raw:
-        case "auto":
-            return "auto"
-        case "never":
-            return "never"
-        case _:
-            return None
+def parse_remote_endpoint(raw: str) -> RemoteEndpoint | None:
+    if not _ASCII_VISIBLE.fullmatch(raw):
+        return None
+    parsed = urlsplit(raw)
+    if parsed.scheme not in {"tcp", "http"} or any(
+        (parsed.username, parsed.password, parsed.query, parsed.fragment)
+    ):
+        return None
+    try:
+        port = parsed.port
+    except ValueError:
+        return None
+    host = parsed.hostname
+    if not host or port is None or not (1 <= port <= 65535):
+        return None
+    if parsed.scheme == "tcp" and parsed.path not in {"", "/"}:
+        return None
+    scheme: RemoteScheme = "tcp" if parsed.scheme == "tcp" else "http"
+    return RemoteEndpoint(scheme, host, port, parsed.path or "/")
 
 
 def _semantic_table(path: Path) -> dict[str, object]:
@@ -300,50 +335,63 @@ def _parsed[T](
     return value
 
 
-def _file_endpoint(path: Path, raw: str | None) -> Path | None:
+def _file_endpoint(path: Path, raw: str | None) -> tuple[Path | None, RemoteEndpoint | None]:
     if raw is None or raw == "auto":
-        return None
-    if raw.startswith(("http://", "https://")):
+        return None, None
+    if raw.startswith("https://"):
         raise SettingsError(
-            f"{path}: semantic.endpoint {raw!r}: remote endpoints are not supported yet"
+            f"{path}: semantic.endpoint {raw!r}: TLS remote endpoints are not supported yet"
         )
-    if not raw.startswith("unix:///") or raw == "unix:///":
-        raise _invalid(path, "endpoint", raw, "auto or unix:///absolute/path.sock")
-    return Path(raw.removeprefix("unix://"))
+    if raw.startswith(("tcp://", "http://")):
+        if (remote := parse_remote_endpoint(raw)) is not None:
+            return None, remote
+        raise _invalid(path, "endpoint", raw, _ENDPOINT_EXPECTED)
+    if raw.startswith("unix:///") and raw != "unix:///":
+        return Path(raw.removeprefix("unix://")), None
+    raise _invalid(path, "endpoint", raw, _ENDPOINT_EXPECTED)
 
 
-def _read_file(path: Path) -> _FileValues:
+def _choice[T](
+    path: Path, table: Mapping[str, object], key: str, mapping: Mapping[str, T], expected: str
+) -> T | None:
+    raw = _text(path, table, key)
+    if raw is None:
+        return None
+    if raw in mapping:
+        return mapping[raw]
+    raise _invalid(path, key, raw, expected)
+
+
+def _read_file(path: Path, environ: Mapping[str, str] | None = None) -> _FileValues:
     table = _semantic_table(path)
-    # Checked in this order so the first bad key reported stays the same.
-    mode = _parsed(path, table, "mode", _parse_mode, "shared, inproc or lexical")
-    device = _parsed(path, table, "device", _parse_device, "auto, cpu or cuda")
-    start = _parsed(path, table, "start", _parse_start, "auto or never")
+    mode = _choice(path, table, "mode", _MODES, "shared, inproc or lexical")
+    device = _choice(path, table, "device", _DEVICES, "auto, cpu or cuda")
+    start = _choice(path, table, "start", _STARTS, "auto or never")
     unload = _parsed(
-        path,
-        table,
-        "unload_after",
-        parse_duration,
-        "a duration such as 90s, 15m or 2h, or never",
+        path, table, "unload_after", parse_duration, "a duration such as 90s, 15m or 2h, or never"
     )
-    endpoint = _file_endpoint(path, _text(path, table, "endpoint"))
-    return _FileValues(mode, device, endpoint, start, unload)
+    endpoint, remote_endpoint = _file_endpoint(path, _text(path, table, "endpoint"))
+    fallback = _choice(path, table, "fallback", _FALLBACKS, "local or lexical")
+    token_file = _parsed(
+        path, table, "token_file", lambda r: _parse_token_file(r, environ), "an absolute file path"
+    )
+    return _FileValues(mode, device, endpoint, start, unload, remote_endpoint, fallback, token_file)
+
+
+_ENV_MODES: dict[str, tuple[Mode, bool]] = {
+    "daemon": ("shared", True),
+    "auto": ("shared", False),
+    "inproc": ("inproc", False),
+    "disabled": ("lexical", False),
+}
 
 
 def _env_mode(environ: Mapping[str, str]) -> tuple[Mode, str, bool] | None:
     """Return ``(mode, variable, daemon_forced)`` when a variable decides the mode."""
     if environ.get(_DISABLE_VAR) == "1":
         return "lexical", _DISABLE_VAR, False
-    match _clean(environ, _MODE_VAR).lower():
-        case "daemon":
-            return "shared", _MODE_VAR, True
-        case "auto":
-            return "shared", _MODE_VAR, False
-        case "inproc":
-            return "inproc", _MODE_VAR, False
-        case "disabled":
-            return "lexical", _MODE_VAR, False
-        case _:
-            return None
+    found = _ENV_MODES.get(_clean(environ, _MODE_VAR).lower())
+    return None if found is None else (found[0], _MODE_VAR, found[1])
 
 
 def _env_idle(environ: Mapping[str, str]) -> float | None:
@@ -361,56 +409,89 @@ def _env_idle(environ: Mapping[str, str]) -> float | None:
         return None
 
 
-def _pick[T](env: tuple[T, str] | None, from_file: T | None, default: T) -> Setting[T]:
-    if env is not None:
-        return Setting(env[0], "environment", env[1])
+def _pick[T](value: T | None, var: str, from_file: T | None, default: T) -> Setting[T]:
+    if value is not None:
+        return Setting(value, "environment", var)
     if from_file is not None:
         return Setting(from_file, "file")
     return Setting(default, "default")
 
 
+def _resolve_endpoints(
+    environ: Mapping[str, str], values: _FileValues
+) -> tuple[Setting[Path | None], Setting[RemoteEndpoint | None], tuple[str, ...]]:
+    unset_path: Setting[Path | None] = Setting(None, "default")
+    unset_remote: Setting[RemoteEndpoint | None] = Setting(None, "default")
+    socket_vars = tuple(name for name in (_SOCKET_DIR_VAR, _SOCKET_ID_VAR) if _clean(environ, name))
+    raw_env = _clean(environ, _ENDPOINT_VAR)
+    if raw_env == "auto" or (raw_env.startswith("unix:///") and raw_env != "unix:///"):
+        unix = None if raw_env == "auto" else Path(raw_env.removeprefix("unix://"))
+        return (
+            Setting(unix, "environment", _ENDPOINT_VAR),
+            unset_remote,
+            (_ENDPOINT_VAR, *socket_vars),
+        )
+    if raw_env:
+        if (remote := parse_remote_endpoint(raw_env)) is not None:
+            return unset_path, Setting(remote, "environment", _ENDPOINT_VAR), socket_vars
+        logger.warning(
+            "unparseable %s=%r ignored; endpoint comes from file or default", _ENDPOINT_VAR, raw_env
+        )
+    if socket_vars:
+        return Setting(None, "environment", socket_vars[0]), unset_remote, socket_vars
+    if values.remote_endpoint is not None:
+        return unset_path, Setting(values.remote_endpoint, "file"), ()
+    if values.endpoint is not None:
+        return Setting(values.endpoint, "file"), unset_remote, ()
+    return unset_path, unset_remote, ()
+
+
 def _resolve(
     environ: Mapping[str, str], file: Path | None, user_file: Path | None
 ) -> SemanticSettings:
-    values = _read_file(file) if file is not None else _FileValues()
+    values = _read_file(file, environ) if file is not None else _FileValues()
     env_mode = _env_mode(environ)
-    device_raw = _parse_device(_clean(environ, _DEVICE_VAR).lower())
-    endpoint_variables = tuple(
-        name for name in (_SOCKET_DIR_VAR, _SOCKET_ID_VAR) if _clean(environ, name)
-    )
-    if endpoint_variables:
-        endpoint: Setting[Path | None] = Setting(None, "environment", endpoint_variables[0])
-    elif values.endpoint is not None:
-        endpoint = Setting(values.endpoint, "file")
-    else:
-        endpoint = Setting(None, "default")
-    idle = _env_idle(environ)
-    start_env: tuple[Start, str] | None = (
-        ("never", _CONNECT_ONLY_VAR) if environ.get(_CONNECT_ONLY_VAR) == "1" else None
-    )
+    endpoint, remote_endpoint, endpoint_variables = _resolve_endpoints(environ, values)
+    start_val: Start | None = "never" if environ.get(_CONNECT_ONLY_VAR) == "1" else None
+    token_raw = _clean(environ, _TOKEN_VAR)
+    if _CONTROL_CHARS.search(token_raw):
+        token_raw = ""
     return SemanticSettings(
         mode=_pick(
-            None if env_mode is None else (env_mode[0], env_mode[1]),
+            env_mode[0] if env_mode else None,
+            env_mode[1] if env_mode else "",
             values.mode,
             "shared",
         ),
         daemon_forced=env_mode is not None and env_mode[2],
         device=_pick(
-            None if device_raw is None else (device_raw, _DEVICE_VAR),
-            values.device,
-            "auto",
+            _DEVICES.get(_clean(environ, _DEVICE_VAR).lower()), _DEVICE_VAR, values.device, "auto"
         ),
         endpoint=endpoint,
         endpoint_variables=endpoint_variables,
-        start=_pick(start_env, values.start, "auto"),
+        start=_pick(start_val, _CONNECT_ONLY_VAR, values.start, "auto"),
         unload_after_sec=_pick(
-            None if idle is None else (idle, _IDLE_VAR),
-            values.unload_after_sec,
-            DEFAULT_UNLOAD_SEC,
+            _env_idle(environ), _IDLE_VAR, values.unload_after_sec, DEFAULT_UNLOAD_SEC
         ),
         inproc_fallback=_clean(environ, _FALLBACK_VAR).lower() == "inproc",
         file=file,
         user_file=user_file,
+        remote_endpoint=remote_endpoint,
+        fallback=_pick(
+            _FALLBACKS.get(_clean(environ, _FALLBACK_VAR).lower()),
+            _FALLBACK_VAR,
+            values.fallback,
+            "local",
+        ),
+        token_file=_pick(
+            _parse_token_file(_clean(environ, _TOKEN_FILE_VAR), environ),
+            _TOKEN_FILE_VAR,
+            values.token_file,
+            None,
+        ),
+        token=Setting(token_raw, "environment", _TOKEN_VAR)
+        if token_raw
+        else Setting(None, "default"),
     )
 
 

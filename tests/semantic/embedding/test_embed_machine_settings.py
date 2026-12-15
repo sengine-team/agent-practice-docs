@@ -362,3 +362,97 @@ def test_disabled_probe_releases_a_latched_inproc_model(
     monkeypatch.setattr(m, "_load", fake_load)
     assert m.ensure_loaded() is True
     assert loads == [True]
+
+
+def test_embed_remote_unreachable_falls_back_to_real_local_unix_daemon(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import socket
+    import threading
+    import time
+
+    import agent_practice_docs.semantic.embedding.embed as m
+    from agent_practice_docs.semantic import daemon_files
+    from agent_practice_docs.semantic.daemon_client import control
+    from agent_practice_docs.semantic.embedding import server as daemon
+    from tests.conftest import short_af_unix_directory
+
+    class _LocalProvider:
+        @property
+        def identity(self) -> object:
+            return daemon_files.production_identity()
+
+        def ensure_loaded(self) -> bool:
+            return True
+
+        def embed_query(self, text: str) -> list[float]:
+            return [0.25] * m.DIM
+
+        def embed_documents(self, texts: list[str]) -> list[list[float]]:
+            return [[0.5] * m.DIM for _ in texts]
+
+        def unload(self) -> None:
+            return None
+
+        def model_device(self) -> str:
+            return "cuda:0"
+
+        def model_revision(self) -> str:
+            return "rev-local-fallback"
+
+        def last_error(self) -> str | None:
+            return None
+
+        def degraded_reason(self) -> str | None:
+            return None
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.bind(("127.0.0.1", 0))
+        dead_port = int(probe.getsockname()[1])
+
+    _use_settings(
+        monkeypatch,
+        tmp_path,
+        f'[semantic]\nmode = "shared"\nendpoint = "tcp://127.0.0.1:{dead_port}"\nfallback = "local"\n',
+    )
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_REMOTE_CONNECT_TIMEOUT_SEC", "0.2")
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_REMOTE_COOLDOWN_SEC", "0")
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_MODEL_IDLE_SEC", "0")
+    control.clear_remote_cooldown()
+
+    with short_af_unix_directory() as sock_dir:
+        local_sock = sock_dir / "fallback.sock"
+
+        def _local_socket(*_args: object, **_kwargs: object) -> Path:
+            return local_sock
+
+        monkeypatch.setattr(daemon_files, "socket_path", _local_socket)
+        daemon_files.write_metadata(local_sock, nonce="local-nonce", pid=None, command=None)
+        thread = threading.Thread(
+            target=daemon.serve,
+            args=(local_sock,),
+            kwargs={
+                "idle_ttl_sec": 2.0,
+                "expected_nonce": "local-nonce",
+                "provider": _LocalProvider(),
+            },
+            daemon=True,
+        )
+        thread.start()
+        try:
+            deadline = time.monotonic() + 5.0
+            while not daemon_files.can_connect(local_sock) and time.monotonic() < deadline:
+                time.sleep(0.02)
+            assert m.ensure_loaded() is True
+            assert m.model_revision() == "rev-local-fallback"
+            vec = m.embed_query("query during legion outage")
+            assert vec is not None
+            assert len(vec) == m.DIM
+            assert vec[0] == 0.25
+            docs = m.embed_documents(["doc a", "doc b"])
+            assert docs is not None
+            assert len(docs) == 2
+            assert docs[0][0] == 0.5
+        finally:
+            control.stop_daemon(local_sock)
+            thread.join(timeout=3.0)

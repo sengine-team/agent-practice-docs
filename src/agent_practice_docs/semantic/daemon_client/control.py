@@ -1,8 +1,4 @@
-"""Client-side lifecycle control for the embedding daemon.
-
-Starts, probes, stops and reaps the shared daemon from a client process, and sends requests
-to it through ``client``. The daemon process itself lives in ``daemon``.
-"""
+"""Client-side lifecycle control for the embedding daemon."""
 
 from __future__ import annotations
 
@@ -14,6 +10,7 @@ import os
 import secrets
 import subprocess
 import time
+from functools import partial
 from typing import TYPE_CHECKING, cast
 
 from agent_practice_docs.core import search_budget
@@ -30,12 +27,12 @@ from agent_practice_docs.semantic.settings import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Callable, Sequence
     from pathlib import Path
 
     from agent_practice_docs.semantic.daemon_files import JsonObject
     from agent_practice_docs.semantic.provider import DaemonConfiguration
-    from agent_practice_docs.semantic.settings import SemanticSettings
+    from agent_practice_docs.semantic.settings import RemoteEndpoint, SemanticSettings
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +40,72 @@ STARTUP_TIMEOUT_SEC = 30.0
 DAEMON_CONTROL_TIMEOUT_SEC = 2.0
 # Timeout for probe_embedding()'s single no-retry embed_query round trip.
 PROBE_TIMEOUT_SEC = 10.0
+
+_REMOTE_COOLDOWN_UNTIL: dict[str, float] = {}
+
+
+def clear_remote_cooldown() -> None:
+    _REMOTE_COOLDOWN_UNTIL.clear()
+
+
+def _fallback_to_local_allowed(settings: SemanticSettings) -> bool:
+    return settings.fallback.value == "local" and daemon_files.daemon_ipc_supported()
+
+
+def _active_remote(settings: SemanticSettings) -> RemoteEndpoint | None:
+    remote = settings.remote_endpoint.value
+    if remote is None or (
+        time.monotonic() < _REMOTE_COOLDOWN_UNTIL.get(remote.url, 0.0)
+        and _fallback_to_local_allowed(settings)
+    ):
+        return None
+    return remote
+
+
+def _mark_remote_unreachable(endpoint: RemoteEndpoint) -> None:
+    cooldown = client.remote_cooldown_sec()
+    if cooldown > 0:
+        _REMOTE_COOLDOWN_UNTIL[endpoint.url] = time.monotonic() + cooldown
+
+
+def _handle_remote_error(
+    settings: SemanticSettings, remote: RemoteEndpoint, exc: Exception
+) -> None:
+    search_budget.check()
+    if not isinstance(exc, client.RemoteConnectError) and client.can_connect_remote(remote):
+        raise DaemonBusyError(
+            f"remote embedding daemon at {remote.url} is not responding: {exc}"
+        ) from exc
+    _mark_remote_unreachable(remote)
+    if _fallback_to_local_allowed(settings):
+        logger.warning(
+            "embed daemon: remote %s unreachable (%s); falling back to local daemon",
+            remote.url,
+            exc,
+        )
+        return
+    raise DaemonUnavailableError(
+        f"remote embedding daemon at {remote.url} is unreachable: {exc}"
+    ) from exc
+
+
+def _ensure_remote_daemon() -> bool:
+    """Return True when a reachable remote daemon satisfies ``ensure_daemon``."""
+    settings = load_semantic_settings()
+    remote = settings.remote_endpoint.value
+    if remote is None:
+        return False
+    if client.can_connect_remote(remote):
+        _REMOTE_COOLDOWN_UNTIL.pop(remote.url, None)
+        return True
+    _mark_remote_unreachable(remote)
+    if not _fallback_to_local_allowed(settings):
+        raise DaemonUnavailableError(
+            f"no remote embedding daemon at {remote.url}; start it or set "
+            f'fallback = "local" in {settings_file_label(settings)}'
+        )
+    logger.warning("embed daemon: remote %s unreachable; falling back to local daemon", remote.url)
+    return False
 
 
 def semantic_extra_installed() -> bool:
@@ -53,78 +116,41 @@ def semantic_extra_installed() -> bool:
 
 
 def connect_only(settings: SemanticSettings | None = None) -> bool:
-    """Client role that never spawns a daemon: connect to a shared owner or degrade honestly.
-
-    True when ``start`` is ``never``, when the endpoint is an explicit socket that another
-    container or sandbox owns, or when this install cannot load the model. *settings* defaults
-    to the strict load; ``status`` passes the settings it already resolved.
-    """
+    """True when this client must never spawn a local daemon."""
     resolved = load_semantic_settings() if settings is None else settings
     return resolved.daemon_owned_elsewhere or not semantic_extra_installed()
 
 
 def _missing_daemon_message(target: Path) -> str:
-    """Say why this client cannot start the missing daemon, and the fix that applies."""
     settings = load_semantic_settings()
-    settings_file = settings_file_label(settings)
+    sf = settings_file_label(settings)
     prefix = f"no shared embedding daemon at {target}; "
     if settings.endpoint.value is not None:
-        return (
-            f"{prefix}this endpoint is set in {settings_file}, so only its owner can start it. "
-            f'Start that daemon, or set mode = "lexical" in {settings_file}'
-        )
+        return f'{prefix}this endpoint is set in {sf}, so only its owner can start it. Start that daemon, or set mode = "lexical" in {sf}'
     if settings.start.value == "never":
-        variable = settings.start.variable
-        if variable is not None:
-            return (
-                f"{prefix}this client only connects ({variable}=1). Start the daemon's owner, "
-                f'or unset {variable}, or set mode = "lexical" in {settings_file}'
-            )
-        return (
-            f'{prefix}this client only connects (start = "never"). Start the daemon\'s owner, '
-            f'or set start = "auto" or mode = "lexical" in {settings_file}'
-        )
-    return (
-        f"{prefix}start one with agent-practice-docs embed-daemon up from an install with the "
-        f'semantic extra, or set mode = "lexical" in {settings_file}'
-    )
+        if (var := settings.start.variable) is not None:
+            return f'{prefix}this client only connects ({var}=1). Start the daemon\'s owner, or unset {var}, or set mode = "lexical" in {sf}'
+        return f'{prefix}this client only connects (start = "never"). Start the daemon\'s owner, or set start = "auto" or mode = "lexical" in {sf}'
+    return f'{prefix}start one with agent-practice-docs embed-daemon up from an install with the semantic extra, or set mode = "lexical" in {sf}'
 
 
 def _connect_wait_sec() -> float:
-    """How long a connect-only client polls for a mid-boot owner socket; 0 = check once."""
-    raw = os.environ.get("AGENT_PRACTICE_DOCS_EMBED_CONNECT_WAIT_SEC")
-    if raw is None:
-        return 0.0
-    try:
-        return max(0.0, float(raw))
-    except ValueError:
-        return 0.0
+    return client.float_env("AGENT_PRACTICE_DOCS_EMBED_CONNECT_WAIT_SEC", 0.0)
 
 
 def _ensure_connect_only(target: Path) -> None:
-    """Connect-only rendezvous: wait for the shared socket, but NEVER spawn or mutate state.
-
-    Touches nothing pid-namespace-local (no ``/proc``, no reap, no metadata write, no spawn):
-    a connect-only client does not share the owner's PID namespace, so that machinery is
-    meaningless and unsafe here. Raises ``DaemonUnavailableError`` when the socket never appears.
-    """
+    """Wait for the shared socket without spawning or mutating owner state."""
     search_budget.check()
-    # An explicit endpoint is another owner's socket: probe it without changing its mode.
     tighten = load_semantic_settings().endpoint.value is None
-
-    def reachable() -> bool:
-        return daemon_files.can_connect(target, tighten_mode=tighten)
-
-    if reachable():
+    if daemon_files.can_connect(target, tighten_mode=tighten):
         return
-    wait = _connect_wait_sec()
-    if wait > 0:
+    if (wait := _connect_wait_sec()) > 0:
         deadline = time.monotonic() + wait
         while time.monotonic() < deadline:
-            if reachable():
+            if daemon_files.can_connect(target, tighten_mode=tighten):
                 return
             search_budget.sleep(0.05)
-        if reachable():
+        if daemon_files.can_connect(target, tighten_mode=tighten):
             return
     raise DaemonUnavailableError(_missing_daemon_message(target))
 
@@ -133,6 +159,8 @@ def ensure_daemon(
     path: Path | None = None, *, configuration: DaemonConfiguration | None = None
 ) -> None:
     search_budget.check()
+    if path is None and configuration is None and _ensure_remote_daemon():
+        return
     active_configuration = configuration or daemon_files.default_configuration()
     target = path or daemon_files.socket_path_for_configuration(active_configuration)
     if connect_only():
@@ -196,10 +224,12 @@ def ensure_daemon(
             fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
 
 
-def _request_transport() -> client.RequestTransport:
+def _request_transport(
+    *, target: Path | None = None, spawn: bool = True
+) -> client.RequestTransport:
     return client.RequestTransport(
-        socket_path=daemon_files.socket_path,
-        ensure_daemon=ensure_daemon,
+        socket_path=daemon_files.socket_path if target is None else (lambda: target),
+        ensure_daemon=ensure_daemon if spawn else _ensure_connect_only,
         read_nonce=lambda path: daemon_files.read_metadata(path).nonce,
         can_connect=daemon_files.can_connect,
         timeout_sec=client.client_timeout_sec,
@@ -209,60 +239,178 @@ def _request_transport() -> client.RequestTransport:
     )
 
 
+def _send_remote(
+    remote: RemoteEndpoint,
+    token: str | None,
+    op: str,
+    payload: JsonObject,
+    *,
+    started: float,
+    deadline_sec: float,
+) -> object | None:
+    message: JsonObject = {"op": op, **payload}
+    return client.send_remote_frame(
+        remote,
+        message,
+        token=token,
+        timeout_sec=client.client_timeout_sec(op, message, nonce=token),
+        deadline_sec=deadline_sec,
+        started=started,
+    )
+
+
+def _read_remote_token_or_unavailable(settings: SemanticSettings) -> str | None:
+    try:
+        return client.read_remote_token(settings)
+    except (OSError, ValueError) as exc:
+        raise DaemonUnavailableError(f"remote embedding daemon token unavailable: {exc}") from exc
+
+
+_REMOTE_PASSTHROUGH_ERRORS = (
+    search_budget.SearchDeadlineExceeded,
+    DaemonBusyError,
+    client.DaemonRequestTooLargeError,
+)
+_FALLBACK_SENTINEL = object()
+
+
+def _call_remote(
+    settings: SemanticSettings,
+    remote: RemoteEndpoint,
+    op: str,
+    payload: JsonObject,
+    *,
+    allow_fallback: bool,
+) -> object:
+    token = _read_remote_token_or_unavailable(settings)
+    try:
+        result = _send_remote(
+            remote,
+            token,
+            op,
+            payload,
+            started=time.monotonic(),
+            deadline_sec=client.client_deadline_sec(op),
+        )
+        _REMOTE_COOLDOWN_UNTIL.pop(remote.url, None)
+        return result
+    except _REMOTE_PASSTHROUGH_ERRORS:
+        raise
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        if not allow_fallback:
+            raise DaemonUnavailableError(
+                f"remote embedding daemon at {remote.url} is unreachable: {exc}"
+            ) from exc
+        _handle_remote_error(settings, remote, exc)
+        return _FALLBACK_SENTINEL
+
+
 def request(op: str, payload: JsonObject) -> object | None:
+    settings = load_semantic_settings()
+    remote = _active_remote(settings)
+    if remote is not None:
+        result = _call_remote(settings, remote, op, payload, allow_fallback=True)
+        if result is not _FALLBACK_SENTINEL:
+            return result
     return client.request(_request_transport(), op, payload)
 
 
 def request_document_embeddings(texts: Sequence[str]) -> list[object] | None:
-    """Request ordered document vectors without ever returning a partial result."""
-    return client.request_document_embeddings(_request_transport(), texts)
+    pending = list(texts)
+    if not pending:
+        return []
+    settings = load_semantic_settings()
+    remote = _active_remote(settings)
+    if remote is not None:
+        token = _read_remote_token_or_unavailable(settings)
+        batches = client.document_request_batches(pending, nonce=token)
+        completed: list[object] = []
+        consumed = 0
+        try:
+            deadline_sec, started = client.client_deadline_sec("embed_documents"), time.monotonic()
+            for batch in batches:
+                search_budget.check()
+                result = _send_remote(
+                    remote,
+                    token,
+                    "embed_documents",
+                    {"texts": batch},
+                    started=started,
+                    deadline_sec=deadline_sec,
+                )
+                if not isinstance(result, list) or len(cast("list[object]", result)) != len(batch):
+                    return None
+                completed.extend(cast("list[object]", result))
+                consumed += len(batch)
+            _REMOTE_COOLDOWN_UNTIL.pop(remote.url, None)
+            return completed
+        except _REMOTE_PASSTHROUGH_ERRORS:
+            raise
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            _handle_remote_error(settings, remote, exc)
+            rest = client.request_document_embeddings(_request_transport(), pending[consumed:])
+            return None if rest is None else [*completed, *rest]
+    return client.request_document_embeddings(_request_transport(), pending)
 
 
 _PROBE_TEXT = "agent-practice-docs embed daemon probe"
 
 
+def _probe_result(started: float, *, ok: bool, error: str | None) -> JsonObject:
+    return {"ok": ok, "duration_ms": (time.monotonic() - started) * 1000.0, "error": error}
+
+
+def _probe_outcome_result(outcome: client.RequestOutcome, started: float) -> JsonObject:
+    if outcome.ok:
+        return _probe_result(started, ok=True, error=None)
+    err = (
+        (outcome.state or "embedding daemon is busy")
+        if outcome.busy
+        else (outcome.error or "embedding daemon returned an error")
+    )
+    return _probe_result(started, ok=False, error=err)
+
+
 def probe_embedding(timeout_sec: float = PROBE_TIMEOUT_SEC) -> JsonObject:
-    """Probe the shared daemon with a single, short ``embed_query`` round trip.
-
-    A pure client-side socket call: it never calls ``ensure_daemon`` (so it never spawns a
-    daemon) and never retries a busy reply, so a caller gets a fast, honest read of whether
-    the daemon can answer right now. It imports no torch and never touches the model-loading
-    path itself — any actual loading happens inside the daemon process this merely asks.
-
-    Returns ``{"ok": ..., "duration_ms": ..., "error": ...}``. A busy daemon yields ``ok``
-    false with the loader's busy ``state`` surfaced as ``error`` rather than raising.
-    """
     started = time.monotonic()
-
-    def _result(*, ok: bool, error: str | None) -> JsonObject:
-        return {
-            "ok": ok,
-            "duration_ms": (time.monotonic() - started) * 1000.0,
-            "error": error,
-        }
-
+    message: JsonObject = {"op": "embed_query", "text": _PROBE_TEXT}
+    settings = load_semantic_settings()
+    remote = _active_remote(settings)
+    if remote is not None:
+        try:
+            token = client.read_remote_token(settings)
+        except (OSError, ValueError) as exc:
+            return _probe_result(started, ok=False, error=str(exc))
+        try:
+            return _probe_outcome_result(
+                client.request_once_remote(remote, message, token=token, timeout_sec=timeout_sec),
+                started,
+            )
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            live_busy = not isinstance(
+                exc, client.RemoteConnectError
+            ) and client.can_connect_remote(remote)
+            if live_busy or not _fallback_to_local_allowed(settings):
+                return _probe_result(started, ok=False, error=str(exc))
     path = daemon_files.socket_path()
     try:
         nonce = daemon_files.read_metadata(path).nonce
     except Exception as exc:
-        return _result(ok=False, error=f"embedding daemon metadata is unavailable: {exc}")
-    message: JsonObject = {"op": "embed_query", "text": _PROBE_TEXT}
+        return _probe_result(
+            started, ok=False, error=f"embedding daemon metadata is unavailable: {exc}"
+        )
     try:
-        outcome = client.request_once(path, message, nonce=nonce, timeout_sec=timeout_sec)
+        return _probe_outcome_result(
+            client.request_once(path, message, nonce=nonce, timeout_sec=timeout_sec), started
+        )
     except (OSError, ValueError, json.JSONDecodeError) as exc:
-        return _result(ok=False, error=str(exc))
-    if outcome.ok:
-        return _result(ok=True, error=None)
-    if outcome.busy:
-        return _result(ok=False, error=outcome.state or "embedding daemon is busy")
-    return _result(ok=False, error=outcome.error or "embedding daemon returned an error")
+        return _probe_result(started, ok=False, error=str(exc))
 
 
 _STATUS_POLL_INTERVAL_SEC = 0.05
 
 
 def _unavailable_status(reason: str) -> JsonObject:
-    """Synthesize a status dict for a daemon that could not be reached or started."""
     return {
         "state": "unavailable",
         "available": False,
@@ -274,23 +422,19 @@ def _unavailable_status(reason: str) -> JsonObject:
     }
 
 
-def _poll_status_to_terminal(target: Path, timeout_sec: float) -> JsonObject:
-    """Kick the loader once via ``ensure``, then poll the pure ``status`` op to a terminal state.
-
-    ``status`` is now a pure read (it never loads the model), so a cold/idle-unloaded daemon must
-    be kicked once via ``ensure`` to re-arm the background loader. The first op sent is therefore
-    ``ensure``; once it lands, subsequent polls use the cheap ``status`` read. A still-
-    ``loading``/``unloaded`` daemon is waited on, and a busy daemon is treated as transient.
-    Returns the last observed status when the budget elapses, so a caller sees ``loading``/
-    degraded within a tight timeout rather than a hard failure.
-    """
+def _poll_status_to_terminal(
+    target: Path,
+    timeout_sec: float,
+    *,
+    requester: Callable[[str, JsonObject], object | None] | None = None,
+) -> JsonObject:
+    call = requester or request
     deadline = time.monotonic() + timeout_sec
     last: JsonObject = _unavailable_status("semantic daemon returned no status")
     kicked = False
     while True:
-        op = "status" if kicked else "ensure"
         try:
-            result = request(op, {})
+            result = call("status" if kicked else "ensure", {})
         except DaemonUnavailableError as exc:
             return _unavailable_status(str(exc))
         except DaemonBusyError as exc:
@@ -310,41 +454,37 @@ def _poll_status_to_terminal(target: Path, timeout_sec: float) -> JsonObject:
 
 
 def ensure_ready(timeout_sec: float, *, spawn: bool | None = None) -> JsonObject:
-    """Bring the daemon to a ready/error terminal state and return its final status dict.
-
-    ``spawn`` resolves from the settings when ``None`` (connect-only => no
-    spawn). ``spawn=True`` starts the daemon if needed, then polls ``status`` to ready/error
-    within ``timeout_sec`` (kicking the background loader). ``spawn=False`` waits for the socket
-    per connect-only rules and polls, but never spawns. Returns the final status object (or a
-    synthesized ``{"state": "unavailable", ...}`` when the daemon cannot be reached).
-    """
-    if spawn is None:
-        spawn = not connect_only()
+    settings = load_semantic_settings()
+    remote = settings.remote_endpoint.value
+    if remote is not None:
+        if client.can_connect_remote(remote):
+            _REMOTE_COOLDOWN_UNTIL.pop(remote.url, None)
+            status = _poll_status_to_terminal(
+                daemon_files.socket_path(create_dir=False),
+                timeout_sec,
+                requester=partial(_call_remote, settings, remote, allow_fallback=False),
+            )
+            _warn_on_policy_mismatch(status)
+            return status
+        _mark_remote_unreachable(remote)
+        if not _fallback_to_local_allowed(settings):
+            return _unavailable_status(f"remote embedding daemon at {remote.url} is unreachable")
+    allow_spawn = not connect_only(settings) if spawn is None else spawn
     target = daemon_files.socket_path()
-    if spawn:
-        try:
-            ensure_daemon(target)
-        except DaemonUnavailableError as exc:
-            return _unavailable_status(str(exc))
-        except Exception as exc:
-            return _unavailable_status(f"embedding daemon could not be started: {exc}")
-    else:
-        try:
-            _ensure_connect_only(target)
-        except DaemonUnavailableError as exc:
-            return _unavailable_status(str(exc))
-    status = _poll_status_to_terminal(target, timeout_sec)
+    try:
+        ensure_daemon(target) if allow_spawn else _ensure_connect_only(target)
+    except DaemonUnavailableError as exc:
+        return _unavailable_status(str(exc))
+    except Exception as exc:
+        return _unavailable_status(f"embedding daemon could not be started: {exc}")
+    transport = _request_transport(target=target, spawn=allow_spawn)
+    requester = None if remote is None else partial(client.request, transport)
+    status = _poll_status_to_terminal(target, timeout_sec, requester=requester)
     _warn_on_policy_mismatch(status)
     return status
 
 
 def _warn_on_policy_mismatch(status: JsonObject) -> None:
-    """Warn (but proceed) when the daemon's device policy differs from this caller's request.
-
-    Only reachable when a shared rendezvous is pinned via ``AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID`` (otherwise
-    a differing policy lands on a different socket and never connects). The daemon serves correct
-    vectors regardless, so this surfaces a config smell without breaking a working share.
-    """
     if status.get("state") not in {"ready", "loading"}:
         return
     _warn_on_unload_mismatch(status)
@@ -375,8 +515,20 @@ def _warn_on_unload_mismatch(status: JsonObject) -> None:
         )
 
 
+def _apply_remote_daemon_status(status: JsonObject) -> None:
+    settings = load_semantic_settings()
+    if (remote := settings.remote_endpoint.value) is None:
+        return
+    remote_ok = client.can_connect_remote(remote)
+    status.update(
+        {"endpoint": remote.url, "remote_reachable": remote_ok, "fallback": settings.fallback.value}
+    )
+    if remote_ok:
+        status["connectable"] = status["running"] = True
+
+
 def daemon_status(path: Path | None = None) -> JsonObject:
-    target = path or daemon_files.socket_path()
+    target = path or daemon_files.socket_path(create_dir=False)
     metadata_path = daemon_files.metadata_file_path(target)
     socket_stat = daemon_files.lstat(target)
     metadata_stat = daemon_files.lstat(metadata_path)
@@ -393,6 +545,8 @@ def daemon_status(path: Path | None = None) -> JsonObject:
         "has_nonce": False,
         "running": connectable,
     }
+    if path is None:
+        _apply_remote_daemon_status(status)
     try:
         metadata = daemon_files.read_metadata(target)
     except Exception as exc:
@@ -406,12 +560,7 @@ def daemon_status(path: Path | None = None) -> JsonObject:
     if binding_error is not None:
         status["metadata_binding_error"] = binding_error
     if connect_only():
-        # The recorded pid names a process in the OWNER's PID namespace, not this one: it
-        # can coincidentally name an unrelated local process here. Never reap, signal, or
-        # read /proc for it, and never let a liveness/command claim we cannot honestly make
-        # feed `running` — connectability over the socket is the only fact this namespace
-        # can attest to. `None` (not `False`) marks pid_alive/command_matches as
-        # undetermined here, distinct from an owner-side check that came back negative.
+        # Connect-only clients may not share the owner's PID namespace: never probe /proc or reap.
         status["pid_alive"] = None
         return status
     shutdown.reap_recorded_daemon(metadata.pid)
@@ -424,20 +573,34 @@ def daemon_status(path: Path | None = None) -> JsonObject:
         command_matches = actual_command == metadata.command
         status["command_matches"] = command_matches
         if binding_error is None:
-            status["running"] = connectable or (pid_alive and command_matches)
+            status["running"] = bool(status["connectable"]) or (pid_alive and command_matches)
     return status
 
 
-def loader_status(path: Path | None = None, *, tighten_mode: bool = True) -> JsonObject:
-    """Read the existing daemon's loader state.
+def _remote_loader_status() -> JsonObject | None:
+    settings = load_semantic_settings()
+    remote = settings.remote_endpoint.value
+    if remote is None:
+        return None
+    try:
+        outcome = client.request_once_remote(
+            remote, {"op": "status"}, token=client.read_remote_token(settings)
+        )
+    except (OSError, TypeError, UnicodeError, ValueError) as exc:
+        if _fallback_to_local_allowed(settings):
+            return None
+        return _unavailable_status(f"remote embedding daemon status is unavailable: {exc}")
+    if outcome.ok and isinstance(outcome.result, dict):
+        return cast("JsonObject", outcome.result)
+    return _unavailable_status(outcome.error or "remote embedding daemon returned invalid status")
 
-    Never spawns the daemon, never loads the model, never removes stale sockets or
-    metadata, and never kills anything. It is not a zero-filesystem-write read: resolving
-    the default socket path can create/chmod the runtime directory, and probing the
-    connection can chmod a non-private socket to ``0o600`` unless ``tighten_mode`` is false. Any failure along the way
-    (including a runtime directory the caller cannot use) degrades to an ``unavailable``
-    status instead of raising.
-    """
+
+def loader_status(path: Path | None = None, *, tighten_mode: bool = True) -> JsonObject:
+    """Read the existing daemon's loader state without spawning or loading the model."""
+    if path is None:
+        remote_status = _remote_loader_status()
+        if remote_status is not None:
+            return remote_status
     try:
         target = path or daemon_files.socket_path()
         if not daemon_files.can_connect(target, tighten_mode=tighten_mode):
@@ -460,9 +623,7 @@ def loader_status(path: Path | None = None, *, tighten_mode: bool = True) -> Jso
 
 
 def stop_daemon(
-    path: Path | None = None,
-    *,
-    timeout_sec: float = DAEMON_CONTROL_TIMEOUT_SEC,
+    path: Path | None = None, *, timeout_sec: float = DAEMON_CONTROL_TIMEOUT_SEC
 ) -> JsonObject:
     return shutdown.stop_daemon(path, timeout_sec=timeout_sec, daemon_status=daemon_status)
 
@@ -479,19 +640,7 @@ def kill_daemon(
 
 
 def reap_recorded_daemon_if_any() -> None:
-    """Read the recorded daemon pid from metadata and reap it if it is a zombie.
-
-    Torch-free, never spawns the daemon. Intended for periodic health callers (e.g.
-    ``agent_practice_docs_status``) so an idle-TTL exit does not leave a zombie until the next
-    ``ensure_daemon`` or ``daemon_status`` call.
-
-    No-op for a connect-only client. The recorded pid belongs to the owner's PID
-    namespace, so waiting on that number here could reap a real child this process
-    spawned, taking it from asyncio's SIGCHLD watcher. A client has no daemon child to
-    reap anyway: only the owner can leave one behind. ``daemon_status`` skips the same
-    pid work for the same reason. ``status`` calls this, so it reads the tolerant settings: an
-    invalid file must not fail ``status``.
-    """
+    """Best-effort reap of an idle-exited local daemon zombie; no-op for connect-only clients."""
     if connect_only(load_search_settings()):
         return
     try:

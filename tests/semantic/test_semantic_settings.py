@@ -517,3 +517,55 @@ def test_search_settings_warn_once_per_error(
     assert len(warnings) == 1
     assert str(path) in warnings[0]
     assert "lexical" in warnings[0]
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        (
+            "tcp://100.102.165.83:8742",
+            semantic_settings.RemoteEndpoint("tcp", "100.102.165.83", 8742),
+        ),
+        ("tcp://[::1]:8742", semantic_settings.RemoteEndpoint("tcp", "::1", 8742)),
+        (
+            "http://100.102.165.83:8742/rpc",
+            semantic_settings.RemoteEndpoint("http", "100.102.165.83", 8742, "/rpc"),
+        ),
+    ],
+)
+def test_remote_endpoint_fallback_and_token_file(
+    tmp_path: Path, raw: str, expected: semantic_settings.RemoteEndpoint
+) -> None:
+    tok = tmp_path / "remote.token"
+    settings = load_text(
+        tmp_path, f'[semantic]\nendpoint = "{raw}"\nfallback = "lexical"\ntoken_file = "{tok}"\n'
+    )
+    assert settings.endpoint.value is None
+    assert settings.remote_endpoint.value == expected
+    assert settings.fallback.value == "lexical"
+    assert settings.token_file.value == tok
+
+
+def test_remote_endpoint_env_overrides_and_socket_dir_isolation(tmp_path: Path) -> None:
+    path = write(tmp_path / "c.toml", '[semantic]\nendpoint = "tcp://100.102.165.83:8742"\n')
+    assert (
+        load_semantic_settings(
+            env_for(tmp_path, **{f"{P}CONFIG": str(path), f"{P}EMBED_SOCKET_DIR": str(tmp_path)})
+        ).remote_endpoint.value
+        is None
+    )
+    env = env_for(
+        tmp_path,
+        **{
+            f"{P}EMBED_ENDPOINT": "http://127.0.0.1:9999",
+            f"{P}EMBED_TOKEN": "tok-123",
+            f"{P}SEMANTIC_FALLBACK": "lexical",
+        },
+    )
+    overridden = load_semantic_settings(env)
+    assert overridden.remote_endpoint.value is not None
+    assert overridden.remote_endpoint.value.url == "http://127.0.0.1:9999"
+    assert overridden.token.value == "tok-123"
+    assert overridden.fallback.value == "lexical"
+    with pytest.raises(SettingsError, match=r"semantic\.endpoint"):
+        load_text(tmp_path, '[semantic]\nendpoint = "tcp://127.0.0.1:8742/badpath"\n')

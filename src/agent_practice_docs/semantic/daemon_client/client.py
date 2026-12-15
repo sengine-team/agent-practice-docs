@@ -20,28 +20,20 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from agent_practice_docs.semantic.daemon_files import JsonObject
+    from agent_practice_docs.semantic.settings import RemoteEndpoint, SemanticSettings
 
 logger = logging.getLogger(__name__)
 
 CLIENT_REQUEST_TIMEOUT_SEC = 30.0
-# Size-scaled client socket-read budget for one embed_query/embed_documents frame:
-# clamp(BASE + bytes/BYTES_PER_SEC, MIN, MAX). A flat CLIENT_REQUEST_TIMEOUT_SEC starved a
-# large document batch into a false "busy" classification; control ops (status/ensure/shutdown)
-# keep the flat timeout since their frames never scale with a document batch.
 EMBED_REQUEST_BASE_SEC = 15.0
 EMBED_REQUEST_BYTES_PER_SEC = 8192.0
 EMBED_REQUEST_MIN_SEC = 30.0
 EMBED_REQUEST_MAX_SEC = 300.0
-# Overall wall-clock budget for a client's busy-retry loop (sleep-and-retry on a busy daemon
-# reply, with exponential backoff and jitter) before giving up and raising DaemonBusyError.
-# Documents get the long budget: an index build is background work and would rather wait than
-# lose a group. A QUERY does not, because embed_query sits on the interactive search path and a
-# ten-minute hang there is worse than a lexical answer — the caller degrades to BM25 instead.
 EMBED_REQUEST_DEADLINE_SEC = 600.0
 EMBED_QUERY_DEADLINE_SEC = 60.0
-# Ceiling on one busy-retry backoff sleep. Without it the doubling reaches ~17 minutes by the
-# tenth attempt, so a single sleep would overshoot the deadline it is meant to respect.
 BUSY_RETRY_MAX_SLEEP_SEC = 30.0
+REMOTE_CONNECT_TIMEOUT_SEC = 1.0
+REMOTE_RETRY_COOLDOWN_SEC = 30.0
 
 
 class DaemonUnavailableError(RuntimeError):
@@ -50,6 +42,10 @@ class DaemonUnavailableError(RuntimeError):
 
 class DaemonBusyError(RuntimeError):
     """The embedding daemon socket is alive but did not answer the request (busy)."""
+
+
+class RemoteConnectError(OSError):
+    """Failed to open a TCP connection to the configured remote embedding daemon."""
 
 
 class _RequestTimeout(Protocol):
@@ -246,16 +242,8 @@ class DaemonRequestTooLargeError(ValueError):
 
 
 @dataclass(frozen=True, slots=True)
-class _RequestOutcome:
-    """The parsed result of one ``request_once`` round trip, replacing the old contract where
-    every non-ok reply (busy, error, or an empty line) collapsed to bare ``None`` — discarding
-    the daemon's own error text and making a busy signal unreachable by any caller.
-
-    Exactly one of the following describes a given instance: ``ok`` true carries ``result``;
-    ``busy`` true carries ``retry_after_sec`` and ``state`` (a live daemon that cannot answer
-    yet, not a failure); otherwise ``error`` carries the daemon's own error text, or a
-    client-side reason when the socket produced no parseable envelope at all.
-    """
+class RequestOutcome:
+    """Parsed result of one daemon round trip: ok+result, busy+hint, or error."""
 
     ok: bool
     result: object | None = None
@@ -265,58 +253,54 @@ class _RequestOutcome:
     error: str | None = None
 
 
-def _embed_request_max_sec() -> float:
-    """Upper clamp for the size-scaled embed-request client budget; env-overridable."""
-    raw = os.environ.get("AGENT_PRACTICE_DOCS_EMBED_REQUEST_MAX_SEC")
+_RequestOutcome = RequestOutcome
+
+
+def float_env(name: str, default: float, *, minimum: float = 0.0, warn: bool = False) -> float:
+    raw = os.environ.get(name)
     if raw is None:
-        return EMBED_REQUEST_MAX_SEC
+        return default
     try:
-        return max(EMBED_REQUEST_MIN_SEC, float(raw))
+        return max(minimum, float(raw))
     except ValueError:
-        logger.warning(
-            "embed daemon: unparseable AGENT_PRACTICE_DOCS_EMBED_REQUEST_MAX_SEC=%r — using default %.0fs",
-            raw,
-            EMBED_REQUEST_MAX_SEC,
-        )
-        return EMBED_REQUEST_MAX_SEC
+        if warn:
+            logger.warning(
+                "embed daemon: unparseable %s=%r — using default %.0fs", name, raw, default
+            )
+        return default
+
+
+def _embed_request_max_sec() -> float:
+    return float_env(
+        "AGENT_PRACTICE_DOCS_EMBED_REQUEST_MAX_SEC",
+        EMBED_REQUEST_MAX_SEC,
+        minimum=EMBED_REQUEST_MIN_SEC,
+        warn=True,
+    )
 
 
 def _embed_request_deadline_sec() -> float:
-    """Overall wall-clock budget for a document client's busy-retry loop; env-overridable."""
-    raw = os.environ.get("AGENT_PRACTICE_DOCS_EMBED_REQUEST_DEADLINE_SEC")
-    if raw is None:
-        return EMBED_REQUEST_DEADLINE_SEC
-    try:
-        return max(0.0, float(raw))
-    except ValueError:
-        logger.warning(
-            "embed daemon: unparseable AGENT_PRACTICE_DOCS_EMBED_REQUEST_DEADLINE_SEC=%r — using "
-            "default %.0fs",
-            raw,
-            EMBED_REQUEST_DEADLINE_SEC,
-        )
-        return EMBED_REQUEST_DEADLINE_SEC
+    return float_env(
+        "AGENT_PRACTICE_DOCS_EMBED_REQUEST_DEADLINE_SEC", EMBED_REQUEST_DEADLINE_SEC, warn=True
+    )
 
 
 def _embed_query_deadline_sec() -> float:
-    """Overall busy-retry budget for a single query embedding; env-overridable.
+    return float_env(
+        "AGENT_PRACTICE_DOCS_EMBED_QUERY_DEADLINE_SEC", EMBED_QUERY_DEADLINE_SEC, warn=True
+    )
 
-    Deliberately far shorter than the document budget. ``embed_query`` runs on the interactive
-    search path, where waiting ten minutes for a busy daemon is worse than returning the BM25
-    result the caller already has.
-    """
-    raw = os.environ.get("AGENT_PRACTICE_DOCS_EMBED_QUERY_DEADLINE_SEC")
-    if raw is None:
-        return EMBED_QUERY_DEADLINE_SEC
-    try:
-        return max(0.0, float(raw))
-    except ValueError:
-        logger.warning(
-            "embed daemon: unparseable AGENT_PRACTICE_DOCS_EMBED_QUERY_DEADLINE_SEC=%r — using default %.0fs",
-            raw,
-            EMBED_QUERY_DEADLINE_SEC,
-        )
-        return EMBED_QUERY_DEADLINE_SEC
+
+def remote_connect_timeout_sec() -> float:
+    return float_env(
+        "AGENT_PRACTICE_DOCS_EMBED_REMOTE_CONNECT_TIMEOUT_SEC",
+        REMOTE_CONNECT_TIMEOUT_SEC,
+        minimum=0.05,
+    )
+
+
+def remote_cooldown_sec() -> float:
+    return float_env("AGENT_PRACTICE_DOCS_EMBED_REMOTE_COOLDOWN_SEC", REMOTE_RETRY_COOLDOWN_SEC)
 
 
 def client_deadline_sec(op: str) -> float:
@@ -325,33 +309,50 @@ def client_deadline_sec(op: str) -> float:
 
 
 def _embed_request_timeout_sec(frame_bytes: int) -> float:
-    """Size-scaled client socket-read budget for one already-encoded embed frame."""
     scaled = EMBED_REQUEST_BASE_SEC + frame_bytes / EMBED_REQUEST_BYTES_PER_SEC
     return min(max(scaled, EMBED_REQUEST_MIN_SEC), _embed_request_max_sec())
 
 
 def client_timeout_sec(op: str, message: JsonObject, *, nonce: str | None) -> float:
-    """Per-request client timeout: size-scaled for embed ops, flat for control ops.
-
-    Control ops (``status``/``ensure``/``shutdown``) never carry a document batch, so they
-    keep the flat ``CLIENT_REQUEST_TIMEOUT_SEC`` that bounded every request before this change.
-    """
+    """Per-request client timeout: size-scaled for embed ops, flat for control ops."""
     if op not in {"embed_query", "embed_documents"}:
         return CLIENT_REQUEST_TIMEOUT_SEC
     return _embed_request_timeout_sec(len(_encode_request(message, nonce=nonce)))
 
 
 def _busy_retry_sleep_sec(attempt: int, retry_after_sec: float | None) -> float:
-    """Backoff delay before retrying a busy embed request.
-
-    ``retry_after_sec`` (the daemon's own busy hint, normally ``SERVER_BUSY_WAIT_SEC``) seeds
-    the first retry; each further attempt doubles it. Jitter is required, not cosmetic:
-    ``_model_lock`` is a plain ``threading.Lock`` with no fairness guarantee, so lockstep
-    retries from many containers would starve a long document batch behind short queries.
-    """
     base = retry_after_sec if retry_after_sec is not None else daemon_files.SERVER_BUSY_WAIT_SEC
     backoff = min(base * (2 ** (attempt - 1)), BUSY_RETRY_MAX_SLEEP_SEC)
     return backoff + backoff * random.uniform(0.0, 0.5)
+
+
+def _retry_busy(
+    call: Callable[[float], _RequestOutcome],
+    *,
+    timeout_sec: float,
+    deadline_sec: float,
+    started: float,
+) -> object | None:
+    busy_responses = 0
+    while True:
+        search_budget.check()
+        elapsed = time.monotonic() - started
+        if elapsed >= deadline_sec:
+            raise DaemonBusyError(
+                f"embedding daemon is busy: {elapsed:.1f}s elapsed across {busy_responses} busy responses"
+            )
+        outcome = call(search_budget.remaining_timeout(min(timeout_sec, deadline_sec - elapsed)))
+        search_budget.check()
+        if outcome.ok:
+            return outcome.result
+        if not outcome.busy:
+            return None
+        busy_responses += 1
+        remaining = deadline_sec - (time.monotonic() - started)
+        if remaining > 0:
+            search_budget.sleep(
+                min(_busy_retry_sleep_sec(busy_responses, outcome.retry_after_sec), remaining)
+            )
 
 
 def send_embed_frame(
@@ -363,46 +364,29 @@ def send_embed_frame(
     deadline_sec: float,
     started: float,
 ) -> object | None:
-    """Send one embed frame, retrying a busy daemon with backoff and jitter until
-    ``deadline_sec`` (wall-clock seconds since ``started``) elapses.
+    return _retry_busy(
+        lambda t: request_once(path, message, nonce=nonce, timeout_sec=t),
+        timeout_sec=timeout_sec,
+        deadline_sec=deadline_sec,
+        started=started,
+    )
 
-    A busy reply is not a failure: the daemon is alive and asked for patience. A transport
-    error (dead or unreachable socket) is NOT handled here — it propagates to the caller's
-    existing dead-socket respawn-and-retry path unchanged.
-    """
-    busy_responses = 0
-    while True:
-        search_budget.check()
-        elapsed = time.monotonic() - started
-        if elapsed >= deadline_sec:
-            raise DaemonBusyError(
-                f"embedding daemon is busy: {elapsed:.1f}s elapsed across {busy_responses} "
-                "busy responses"
-            )
-        remaining = deadline_sec - elapsed
-        outcome = request_once(
-            path,
-            message,
-            nonce=nonce,
-            timeout_sec=search_budget.remaining_timeout(min(timeout_sec, remaining)),
-        )
-        search_budget.check()
-        if outcome.ok:
-            return outcome.result
-        if not outcome.busy:
-            return None
-        busy_responses += 1
-        elapsed = time.monotonic() - started
-        if elapsed >= deadline_sec:
-            raise DaemonBusyError(
-                f"embedding daemon is busy: {elapsed:.1f}s elapsed across {busy_responses} "
-                "busy responses"
-            )
-        # Never sleep past the deadline this loop exists to respect.
-        remaining = deadline_sec - elapsed
-        search_budget.sleep(
-            min(_busy_retry_sleep_sec(busy_responses, outcome.retry_after_sec), remaining)
-        )
+
+def send_remote_frame(
+    endpoint: RemoteEndpoint,
+    message: JsonObject,
+    *,
+    token: str | None,
+    timeout_sec: float,
+    deadline_sec: float,
+    started: float,
+) -> object | None:
+    return _retry_busy(
+        lambda t: request_once_remote(endpoint, message, token=token, timeout_sec=t),
+        timeout_sec=timeout_sec,
+        deadline_sec=deadline_sec,
+        started=started,
+    )
 
 
 def _encode_request(message: JsonObject, *, nonce: str | None) -> bytes:
@@ -461,6 +445,106 @@ def document_request_batches(
     return batches
 
 
+def _parse_outcome(line: bytes) -> _RequestOutcome:
+    if not line:
+        return _RequestOutcome(
+            ok=False, error="embedding daemon closed the connection without a response"
+        )
+    response = daemon_files.json_object(json.loads(line.decode("utf-8")))
+    if response.get("ok") is True:
+        return _RequestOutcome(ok=True, result=response.get("result"))
+    if response.get("busy") is True:
+        raw_retry_after, raw_state = response.get("retry_after_sec"), response.get("state")
+        retry_after_sec = (
+            float(raw_retry_after)
+            if isinstance(raw_retry_after, int | float)
+            else daemon_files.SERVER_BUSY_WAIT_SEC
+        )
+        return _RequestOutcome(
+            ok=False,
+            busy=True,
+            retry_after_sec=retry_after_sec,
+            state=raw_state if isinstance(raw_state, str) else None,
+        )
+    raw_error = response.get("error")
+    return _RequestOutcome(
+        ok=False,
+        error=raw_error if isinstance(raw_error, str) else "embedding daemon returned an error",
+    )
+
+
+def read_remote_token(settings: SemanticSettings) -> str | None:
+    if settings.token.value is not None:
+        return settings.token.value
+    return (
+        daemon_files.read_token_file(settings.token_file.value)
+        if settings.token_file.value is not None
+        else None
+    )
+
+
+def can_connect_remote(endpoint: RemoteEndpoint, *, timeout_sec: float | None = None) -> bool:
+    timeout = remote_connect_timeout_sec() if timeout_sec is None else timeout_sec
+    return daemon_files.can_connect_remote(endpoint.host, endpoint.port, timeout_sec=timeout)
+
+
+def _encode_checked(message: JsonObject, *, nonce: str | None) -> bytes:
+    outbound = _encode_request(message, nonce=nonce)
+    if len(outbound) > daemon_files.MAX_REQUEST_BYTES:
+        raise DaemonRequestTooLargeError(
+            f"embedding daemon request needs {len(outbound)} bytes; "
+            f"maximum request is {daemon_files.MAX_REQUEST_BYTES} bytes"
+        )
+    return outbound
+
+
+def request_once_remote(
+    endpoint: RemoteEndpoint,
+    message: JsonObject,
+    *,
+    token: str | None = None,
+    timeout_sec: float = CLIENT_REQUEST_TIMEOUT_SEC,
+    connect_timeout_sec: float | None = None,
+) -> _RequestOutcome:
+    """Send one Protocol 4 request to a remote ``tcp://`` or ``http://`` embedding daemon."""
+    search_budget.check()
+    outbound = _encode_checked(message, nonce=token)
+    connect_timeout = (
+        remote_connect_timeout_sec() if connect_timeout_sec is None else connect_timeout_sec
+    )
+    try:
+        conn = socket.create_connection(
+            (endpoint.host, endpoint.port), timeout=search_budget.remaining_timeout(connect_timeout)
+        )
+    except OSError as exc:
+        search_budget.check()
+        raise RemoteConnectError(f"cannot connect to {endpoint.url}: {exc}") from exc
+    try:
+        req_timeout = search_budget.remaining_timeout(timeout_sec)
+        conn.settimeout(req_timeout)
+        if endpoint.scheme == "http":
+            raw = daemon_files.exchange_http_json(
+                conn,
+                host=endpoint.host,
+                port=endpoint.port,
+                path=endpoint.path,
+                body=outbound,
+                token=token,
+                deadline=time.monotonic() + req_timeout,
+            )
+        else:
+            conn.sendall(outbound)
+            raw = daemon_files.read_line_limited(
+                conn, max_bytes=daemon_files.MAX_RESPONSE_BYTES, timeout_sec=req_timeout
+            )
+    except TimeoutError:
+        search_budget.check()
+        raise
+    finally:
+        conn.close()
+    return _parse_outcome(raw)
+
+
 def request_once(
     path: Path,
     message: JsonObject,
@@ -469,12 +553,7 @@ def request_once(
     timeout_sec: float = CLIENT_REQUEST_TIMEOUT_SEC,
 ) -> _RequestOutcome:
     search_budget.check()
-    outbound = _encode_request(message, nonce=nonce)
-    if len(outbound) > daemon_files.MAX_REQUEST_BYTES:
-        raise DaemonRequestTooLargeError(
-            f"embedding daemon request needs {len(outbound)} bytes; "
-            f"maximum request is {daemon_files.MAX_REQUEST_BYTES} bytes"
-        )
+    outbound = _encode_checked(message, nonce=nonce)
     if not hasattr(socket, "AF_UNIX"):
         return _RequestOutcome(ok=False, error="embedding daemon IPC requires Unix domain sockets")
     client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -494,30 +573,4 @@ def request_once(
         raise
     finally:
         client.close()
-    if not line:
-        return _RequestOutcome(
-            ok=False, error="embedding daemon closed the connection without a response"
-        )
-    raw_response: object = json.loads(line.decode("utf-8"))
-    response = daemon_files.json_object(raw_response)
-    if response.get("ok") is True:
-        return _RequestOutcome(ok=True, result=response.get("result"))
-    if response.get("busy") is True:
-        raw_retry_after = response.get("retry_after_sec")
-        raw_state = response.get("state")
-        retry_after_sec = (
-            float(raw_retry_after)
-            if isinstance(raw_retry_after, int | float)
-            else daemon_files.SERVER_BUSY_WAIT_SEC
-        )
-        return _RequestOutcome(
-            ok=False,
-            busy=True,
-            retry_after_sec=retry_after_sec,
-            state=raw_state if isinstance(raw_state, str) else None,
-        )
-    raw_error = response.get("error")
-    return _RequestOutcome(
-        ok=False,
-        error=raw_error if isinstance(raw_error, str) else "embedding daemon returned an error",
-    )
+    return _parse_outcome(line)

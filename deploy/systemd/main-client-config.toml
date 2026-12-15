@@ -1,0 +1,12 @@
+# Client settings template for omarchy-main (~/.config/agent-practice-docs/config.toml).
+# Sends embeddings to omarchy-legion over Tailscale by default and automatically
+# falls back to a local Unix-socket daemon when Legion is unreachable.
+
+[semantic]
+mode = "shared"
+device = "auto"
+endpoint = "tcp://100.102.165.83:8742"
+token_file = "~/.config/agent-practice-docs/embed-remote.token"
+fallback = "local"
+start = "auto"
+unload_after = "15m"
