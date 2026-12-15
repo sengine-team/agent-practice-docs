@@ -196,7 +196,7 @@ def _semantic_mode() -> Literal["daemon", "disabled", "inproc"]:
         return "disabled"
     if settings.daemon_forced:
         # Forced daemon mode never honors the opt-in inproc fallback latch: it must fail loudly.
-        if not _daemon_ipc_supported():
+        if settings.remote_endpoint.value is None and not _daemon_ipc_supported():
             raise SemanticDaemonError(
                 "agent-practice-docs semantic daemon IPC is unavailable on this platform; "
                 "set AGENT_PRACTICE_DOCS_SEMANTIC_MODE=inproc or AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC=1"
@@ -208,7 +208,7 @@ def _semantic_mode() -> Literal["daemon", "disabled", "inproc"]:
         return "inproc"
     if os.environ.get("AGENT_PRACTICE_DOCS_EMBED_DAEMON") == "1":
         return "inproc"
-    if not _daemon_ipc_supported():
+    if settings.remote_endpoint.value is None and not _daemon_ipc_supported():
         return "inproc" if settings.inproc_fallback else "disabled"
     return "daemon"
 
@@ -412,7 +412,7 @@ def _ensure_daemon_available() -> bool:
     collapsed to "no result".
     """
     check_search_budget()
-    if not _daemon_ipc_supported():
+    if load_search_settings().remote_endpoint.value is None and not _daemon_ipc_supported():
         # Shared mode never loads in-process by itself; say why it is off and degrade.
         fallback = _maybe_inproc_fallback()
         if fallback is not None:

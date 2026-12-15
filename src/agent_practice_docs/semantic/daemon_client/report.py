@@ -17,11 +17,17 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from agent_practice_docs.semantic.daemon_files import JsonObject
-    from agent_practice_docs.semantic.settings import SemanticSettings
+    from agent_practice_docs.semantic.settings import SemanticSettings, Setting
 
 
 def _setting_entry(value: object, source: str, variable: str | None) -> JsonObject:
     return {"value": value, "source": source, "variable": variable}
+
+
+def _from_setting[T](setting: Setting[T], value: object | None = None) -> JsonObject:
+    return _setting_entry(
+        setting.value if value is None else value, setting.source, setting.variable
+    )
 
 
 def _other_daemons(active: Path) -> list[JsonObject]:
@@ -62,7 +68,11 @@ def _daemon_idle_sec(status: JsonObject, *, reachable: bool) -> float | None:
 
 def _mode_warnings(settings: SemanticSettings) -> list[str]:
     warnings: list[str] = []
-    if settings.mode.value == "shared" and not daemon_files.daemon_ipc_supported():
+    if (
+        settings.mode.value == "shared"
+        and settings.remote_endpoint.value is None
+        and not daemon_files.daemon_ipc_supported()
+    ):
         warnings.append(
             "shared mode cannot work on this platform: it has no Unix socket peer credentials "
             '(SO_PEERCRED), so semantic search stays lexical; set mode = "inproc" to load the '
@@ -115,43 +125,38 @@ def _override_warnings(settings: SemanticSettings) -> list[str]:
 
 
 def _settings_entries(settings: SemanticSettings) -> JsonObject:
-    endpoint = settings.endpoint
-    return {
-        "mode": _setting_entry(settings.mode.value, settings.mode.source, settings.mode.variable),
-        "device": _setting_entry(
-            settings.device.value, settings.device.source, settings.device.variable
-        ),
-        "endpoint": _setting_entry(
+    remote, endpoint = settings.remote_endpoint, settings.endpoint
+    ep_entry = (
+        _from_setting(remote, remote.value.url)
+        if remote.value is not None
+        else _setting_entry(
             None if endpoint.value is None else str(endpoint.value),
             endpoint.source,
             endpoint.variable,
-        ),
-        "start": _setting_entry(
-            settings.start.value, settings.start.source, settings.start.variable
-        ),
-        "unload_after": _setting_entry(
-            settings.unload_after_sec.value,
-            settings.unload_after_sec.source,
-            settings.unload_after_sec.variable,
-        ),
+        )
+    )
+    entries: JsonObject = {
+        "mode": _from_setting(settings.mode),
+        "device": _from_setting(settings.device),
+        "endpoint": ep_entry,
+        "start": _from_setting(settings.start),
+        "unload_after": _from_setting(settings.unload_after_sec),
     }
+    if remote.value is not None or settings.fallback.source != "default":
+        entries["fallback"] = _from_setting(settings.fallback)
+    if settings.token_file.value is not None:
+        entries["token_file"] = _from_setting(settings.token_file, str(settings.token_file.value))
+    return entries
 
 
 def settings_report() -> JsonObject:
-    """Describe the effective semantic settings and the daemon they meet, read-only.
-
-    Never spawns a daemon, writes metadata, creates the socket directory or removes anything.
-    The one daemon call is the pure ``status`` op through ``loader_status`` without tightening
-    socket modes: a non-private socket is probed by connecting and its mode is left alone.
-    """
+    """Describe the effective semantic settings and the daemon they meet, read-only."""
     settings = load_semantic_settings()
-    endpoint = settings.endpoint
-    # An endpoint from these settings names the socket exactly; otherwise the digest path uses
-    # the same settings (the loader caches by file identity, so both reads agree).
+    endpoint, remote = settings.endpoint, settings.remote_endpoint.value
     target = (
         endpoint.value if endpoint.value is not None else daemon_files.socket_path(create_dir=False)
     )
-    status = control.loader_status(target, tighten_mode=False)
+    status = control.loader_status(None if remote is not None else target, tighten_mode=False)
     reachable = status.get("state") != "unavailable"
     daemon_idle = _daemon_idle_sec(status, reachable=reachable)
     warnings = [
@@ -159,7 +164,7 @@ def settings_report() -> JsonObject:
         *_daemon_warnings(settings, status, reachable=reachable, daemon_idle=daemon_idle),
         *_override_warnings(settings),
     ]
-    return {
+    report: JsonObject = {
         "file": None if settings.file is None else str(settings.file),
         "settings": _settings_entries(settings),
         "socket": str(target),
@@ -169,3 +174,6 @@ def settings_report() -> JsonObject:
         "other_daemons": _other_daemons(target),
         "warnings": warnings,
     }
+    if remote is not None:
+        report["endpoint"] = remote.url
+    return report

@@ -1,7 +1,7 @@
 ---
 kind: process
 status: active
-last_verified: 2026-12-01
+last_verified: 2026-12-15
 ---
 
 # Agent Practice Docs user manual
@@ -642,7 +642,9 @@ Order of precedence: variable, then file, then default.
 |---|---|---|
 | `mode` | `AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC=1`, then `AGENT_PRACTICE_DOCS_SEMANTIC_MODE` | `SEMANTIC_MODE=daemon` makes failures raise `SemanticDaemonError`. File `shared` degrades instead. `SEMANTIC_MODE=auto` maps to `shared`, `SEMANTIC_MODE=inproc` to `inproc`, and `SEMANTIC_MODE=disabled` to `lexical`. |
 | `device` | `AGENT_PRACTICE_DOCS_EMBED_DEVICE` | |
-| `endpoint` | `AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR`, `AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID` | Either variable makes the client compute its socket name and ignore an explicit file endpoint. |
+| `endpoint` | `AGENT_PRACTICE_DOCS_EMBED_ENDPOINT`, `AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR`, `AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID` | Accepts `auto`, `unix:///abs/path.sock`, `tcp://host:port` or `http://host:port`. Socket dir/ID variables ignore a file endpoint and compute a local Unix socket. |
+| `fallback` | `AGENT_PRACTICE_DOCS_SEMANTIC_FALLBACK` | `local` (default) falls back to the local Unix daemon when a remote endpoint is unreachable; `lexical` degrades directly to lexical search. |
+| `token_file` | `AGENT_PRACTICE_DOCS_EMBED_TOKEN_FILE`, `AGENT_PRACTICE_DOCS_EMBED_TOKEN` | Shared authentication token for `tcp://` and `http://` remote daemons. |
 | `start` | `AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY=1` | Maps to `never`. |
 | `unload_after` | `AGENT_PRACTICE_DOCS_EMBED_MODEL_IDLE_SEC` | |
 
@@ -768,6 +770,37 @@ reads: it starts no daemon.
 
 For a single command, `AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC=1` turns semantic search off without
 changing the file.
+
+### Remote embedding daemon with automatic local fallback
+
+To offload embeddings to a remote GPU host over Tailscale or a private LAN (for example,
+`omarchy-legion`) while falling back automatically to a local Unix-socket daemon whenever that
+host is asleep or unreachable:
+
+1. **Run the daemon on the GPU host** with `--listen <tailscale-ip>:<port>` and `--token-file`
+   (never bind `0.0.0.0`). Remote TCP/HTTP mode accepts both Protocol 4 line-delimited JSON
+   (`tcp://host:port`) and HTTP POST JSON (`http://host:port`), requires token authentication,
+   and rejects remote `shutdown` requests so systemd owns the service lifecycle. Templates live
+   in `deploy/systemd/agent-practice-docs-embed.service` and `deploy/systemd/legion-server.env`.
+2. **Point clients at the remote endpoint** in `~/.config/agent-practice-docs/config.toml`
+   (see `deploy/systemd/main-client-config.toml`):
+
+```toml
+[semantic]
+mode = "shared"
+endpoint = "tcp://100.102.165.83:8742"
+token_file = "~/.config/agent-practice-docs/embed-remote.token"
+fallback = "local"
+start = "auto"
+unload_after = "15m"
+```
+
+Clients try the remote daemon first with a fast TCP connect timeout (default `1s`, configurable
+via `AGENT_PRACTICE_DOCS_EMBED_REMOTE_CONNECT_TIMEOUT_SEC`). On connect or transport failure,
+clients record a short retry cooldown (`AGENT_PRACTICE_DOCS_EMBED_REMOTE_COOLDOWN_SEC`, default
+`30s`) and fall back to the local Unix-socket daemon automatically (`fallback = "local"`), or
+degrade directly to lexical search (`fallback = "lexical"`). A busy remote daemon
+(`DaemonBusyError`) never triggers local fallback, preventing double model loads.
 
 ### Shared daemon across containers
 

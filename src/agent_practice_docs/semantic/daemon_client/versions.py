@@ -1,10 +1,4 @@
-"""Recognise a running daemon from another release.
-
-One daemon serves every install on the machine and, with a settings file, never idles out. After
-a reinstall that keeps protocol 4, clients would reuse the old daemon and its old code silently.
-These helpers report that case and never refuse the daemon: it still answers correctly. They also
-let ``stop`` and ``kill`` recognise a daemon that 0.14.1 started under its old module name.
-"""
+"""Recognise a running daemon from another release."""
 
 from __future__ import annotations
 
@@ -62,14 +56,7 @@ def version_warning(daemon_version: str | None, *, owner_only: bool) -> str | No
 
 
 def warn_if_daemon_differs(target: Path) -> None:
-    """Log :func:`version_warning` once per socket and version for the daemon on *target*.
-
-    A client whose daemon is owned elsewhere logs at info, not warning: it cannot act on the
-    advice, and a warning would print to stderr on every CLI call.
-
-    Reads only the metadata file. A missing or unreadable file proves nothing about the
-    daemon's release, so it is skipped without a warning.
-    """
+    """Log :func:`version_warning` once per socket and version for the daemon on *target*."""
     try:
         metadata = daemon_files.read_metadata(target)
     except (OSError, ValueError, TypeError, UnicodeError) as exc:

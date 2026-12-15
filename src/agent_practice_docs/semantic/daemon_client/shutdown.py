@@ -19,23 +19,37 @@ if TYPE_CHECKING:
     from agent_practice_docs.semantic.daemon_files import JsonObject
 
 
+def _lifecycle_refusal(path: Path | None, flag: str, owner_hint: str) -> JsonObject | None:
+    settings = load_semantic_settings()
+    if (
+        path is None
+        and settings.remote_endpoint.value is not None
+        and settings.fallback.value != "local"
+    ):
+        return {
+            "ok": False,
+            flag: False,
+            "reason": "remote embedding daemon is managed by its host",
+        }
+    if settings.daemon_owned_elsewhere:
+        return {
+            "ok": False,
+            flag: False,
+            "reason": f"connect-only client: the shared daemon is owner-only ({owner_hint})",
+        }
+    return None
+
+
 def stop_daemon(
     path: Path | None = None,
     *,
     timeout_sec: float,
     daemon_status: Callable[[Path], JsonObject],
 ) -> JsonObject:
+    refusal = _lifecycle_refusal(path, "stopped", "stop it in the owner")
+    if refusal is not None:
+        return refusal
     target = path or daemon_files.socket_path()
-    if load_semantic_settings().daemon_owned_elsewhere:
-        # The settings make this client connect-only: the daemon belongs to another container or
-        # sandbox, whose PID namespace this one may not share. Refuse before poking any recorded
-        # pid (see kill_daemon for the os.kill hazard). A missing semantic extra is not a reason:
-        # a Torch-free install may stop a daemon on its own machine.
-        return {
-            "ok": False,
-            "stopped": False,
-            "reason": "connect-only client: the shared daemon is owner-only (stop it in the owner)",
-        }
     before = daemon_status(target)
     if before.get("connectable") is not True:
         return {
@@ -145,15 +159,10 @@ def kill_daemon(
     timeout_sec: float,
     daemon_status: Callable[[Path], JsonObject],
 ) -> JsonObject:
+    refusal = _lifecycle_refusal(path, "killed", "kill it in the owner")
+    if refusal is not None:
+        return refusal
     target = path or daemon_files.socket_path()
-    if load_semantic_settings().daemon_owned_elsewhere:
-        # Never signal a recorded pid from a connect-only client: that pid belongs to the owner's
-        # PID namespace and could name an unrelated local process here. Owner-only, refuse early.
-        return {
-            "ok": False,
-            "killed": False,
-            "reason": "connect-only client: the shared daemon is owner-only (kill it in the owner)",
-        }
     before = daemon_status(target)
     try:
         metadata = daemon_files.read_metadata(target)
