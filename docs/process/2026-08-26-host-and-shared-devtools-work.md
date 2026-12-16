@@ -2,19 +2,21 @@
 Status: active
 Owner: CT
 Created: 2026-08-26
-Last verified: 2026-10-16
+Last verified: 2026-12-15
 Kind: process
 Level: I1
 ---
 
 # Work This Repository Cannot Finish
 
+This record preserves the fleet dependencies identified in October. Later release and deployment receipts live in [current state](../context/current-state.md). Current local installs use the [built-runtime launch path](../user-manual.md#how-the-plugins-start-the-mcp-server).
+
 ## Agent Index
 
 - **Kind:** process
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-10-16
+- **Last verified:** 2026-12-15
 - **Audience:** decision-record
 - **Read when:** you have finished an agent-practice-docs code change and are asking what
   still blocks it from reaching the fleet, or you are looking for the open items

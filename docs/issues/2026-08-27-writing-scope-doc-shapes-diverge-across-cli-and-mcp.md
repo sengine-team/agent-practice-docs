@@ -2,19 +2,21 @@
 Status: active
 Owner: agent-practice-docs
 Created: 2026-08-27
-Last verified: 2026-08-27
+Last verified: 2026-12-15
 Kind: issue
 Level: I1
 ---
 
 # `writing standard --scope doc` returns a different shape on the CLI than over MCP, and `active_region_kinds` is a list on one and a dict on the other
 
+Current CLI and MCP source call the same `doc_standard_payload` for document scope. See the [writing reference](../architecture/writing-standard.md) for the current contract. The deployed-version statements below are historical.
+
 ## Agent Index
 
 - **Kind:** issue
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-08-27
+- **Last verified:** 2026-12-15
 - **Resolution:** Open
 - **Severity:** Medium — a consumer written against one surface breaks on the other, and MCP/CLI parity is this repo's stated release contract
 - **Affected version:** `agentic-docs-mcp 0.9.6`, `src/agent_practice_docs/cli.py` and `src/agent_practice_docs/server.py`

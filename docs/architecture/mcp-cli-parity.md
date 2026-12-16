@@ -2,7 +2,7 @@
 Status: active
 Owner: agent-practice-docs
 Created: 2026-06-30
-Last verified: 2026-10-16
+Last verified: 2026-12-15
 Kind: architecture
 Level: C1
 ---
@@ -14,7 +14,7 @@ Level: C1
 - **Kind:** architecture
 - **Status:** active
 - **Level:** C1
-- **Last verified:** 2026-10-16
+- **Last verified:** 2026-12-15
 - **Read when:** you need the tested release contract that keeps the MCP tools and
   the `agent-practice-docs` CLI at parity — shared repo resolution, issue shape, the
   canonical tool/command set, the handoff-tool surface, and its path-arg safety
@@ -85,8 +85,8 @@ Search returns an envelope on both surfaces, not a flat list of rows.
 Healthy retrieval explicitly reports `degraded: false` and omits `degraded_reason`.
 Fallback retrieval reports `degraded: true` and includes a non-empty reason.
 Intentional lexical retrieval is healthy. Callers must read the boolean rather
-than interpret a nullable reason. This changes the public response contract.
-The installed 0.10.1 runtime retains its previous contract until a separate rollout.
+than interpret a nullable reason. The old 0.10.1 runtime used a nullable reason. Current source uses the boolean
+and optional reason described here.
 
 The envelope was chosen over per-row fields because per-row fields cannot label a
 response that has no rows. A degraded hybrid search with no results is the case an
@@ -131,6 +131,18 @@ tracebacks when Git-tracked Markdown is missing from the worktree. MCP
 search/show/graph/neighbors/list-issues avoid FastMCP `ToolError` by converting
 blocked refresh state into the same structured payload. Inspection failures use
 `{ok:false, error:"markdown_state_inspection_failed", message}`.
+
+## Workspace selection and bounded output
+
+CLI and MCP document operations share the [sidecar resolver](../features/sidecar-docs.md).
+An explicit `repo` on the MCP context-init tool must select a Git work-tree root
+or a sidecar root. It never falls back to the server's repository. MCP previews by
+default and requires `apply=True, confirm=True` to write. The CLI's
+`context-init --allow-non-git` override has no MCP counterpart.
+
+Graph and neighbors share output limits across CLI and MCP. The
+[read surface](read-surface.md#graph-and-neighbor-limits) lists the defaults,
+truncation fields and complete-export options.
 
 ## Typed options and explicit handoff tools
 

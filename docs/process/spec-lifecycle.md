@@ -2,18 +2,20 @@
 Status: active
 Owner: CT
 Created: 2026-06-24
-Last verified: 2026-10-16
+Last verified: 2026-12-15
 Kind: process
 Level: I1
 ---
 
 # Spec Lifecycle
 
+A documentation check can report freshness without changing lifecycle. Use `agent-practice-docs check --types stale` to find records to verify. Keep both date declarations in sync when frontmatter and the Agent Index duplicate the field.
+
 **Agent Index**
 - **Kind:** process
 - **Level:** I1
 - **Status:** active
-- **Last verified:** 2026-10-16
+- **Last verified:** 2026-12-15
 - **Read when:** retiring a spec, checking whether a spec is live, understanding
   when to set `status: implemented` vs `status: retired`, or auditing the
   adversarial-review requirement.

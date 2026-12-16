@@ -2,19 +2,21 @@
 Status: active
 Owner: agent-practice-docs
 Created: 2026-06-27
-Last verified: 2026-06-27
+Last verified: 2026-12-15
 Kind: research
 Level: I1
 ---
 
 # Agent Doc Templates, Taxonomies & Conventions — Gap Research
 
+This survey describes the June product. For scaffoldable kinds and feature map checks in current source, see the [lifecycle reference](../architecture/lifecycle-engines.md).
+
 ## Agent Index
 
 - **Kind:** research
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-06-27
+- **Last verified:** 2026-12-15
 - **Read when:** deciding what authoring templates, taxonomy axes, or conventions
   agent-practice-docs should add; sizing the gap vs 2025–26 context-engineering practice; or
   grounding the doc-templates-and-taxonomy design, which shipped and now lives in

@@ -2,19 +2,21 @@
 Status: active
 Owner: NW
 Created: 2026-08-29
-Last verified: 2026-08-29
+Last verified: 2026-12-15
 Kind: issue
 Level: I1
 ---
 
 # Codex agents miss deferred agent-practice-docs tools, and worktree semantic indexing never commits a vector
 
+The [discovery and indexing plan](../plans/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md) records the implementation shipped in 0.10.0 and the open acceptance work. The observations below describe the original 0.9.6 failure.
+
 ## Agent Index
 
 - **Kind:** issue
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-08-29
+- **Last verified:** 2026-12-15
 - **Resolution:** Open
 - **Severity:** High — agents silently leave the required MCP path, and one failed embed either strands a worktree at zero vectors or deletes the vectors of the documents it just edited
 - **Affected version:** agent-practice-docs 0.9.6; plugin build `0.9.6+client.20260827T210855.1787864935387586994.c1a8ee7`

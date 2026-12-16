@@ -2,19 +2,21 @@
 Status: active
 Owner: NW
 Created: 2026-08-30
-Last verified: 2026-10-16
+Last verified: 2026-12-15
 Kind: runbook
 Level: I1
 ---
 
 # Rolling back the 0.10.0 release
 
+This procedure applies to the 0.10.0-to-0.9.6 rollback. Release identifiers and environment prefixes below are those versions’ own. For the 0.15.1 daemon rollback receipt see [current state](../context/current-state.md).
+
 ## Agent Index
 
 - **Kind:** runbook
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-10-16
+- **Last verified:** 2026-12-15
 - **Audience:** how-to
 - **Read when:** 0.10.0 is misbehaving in the fleet and you need to go back to 0.9.6, or you are deciding whether rolling back is safe with a mixed-version fleet
 - **Search terms:** rollback, revert release, PROTOCOL_VERSION 4, socket cutover, search envelope, mixed fleet, agent-practice-docs-pins.sh, resident VRAM

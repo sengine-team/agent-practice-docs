@@ -2,19 +2,21 @@
 Status: active
 Owner: agent-practice-docs
 Created: 2026-10-16
-Last verified: 2026-10-16
+Last verified: 2026-12-15
 Kind: decision
 Level: I1
 ---
 
 # Retain the recorded conditional limits after verifying their mitigations
 
+The audit below records the October source and corpus. The current [semantic architecture](../architecture/retrieval-semantic.md) also covers remote transport. The remote transport tests do not re-run the original cross-worktree contention experiment. The [intent map](../context/intent-map.md#deferred-work) tracks the deferrals.
+
 ## Agent Index
 
 - **Kind:** decision
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-10-16
+- **Last verified:** 2026-12-15
 - **Audience:** decision-record
 - **Read when:** auditing deferred daemon, abandonment or temporal-comparison work.
 - **Search terms:** conditional defects, cross-worktree sharing, subject_paths, per-document mapping, non-zero-padded dates, WNOHANG, reaper.

@@ -2,7 +2,7 @@
 Status: active
 Owner: agent-practice-docs
 Created: 2026-06-30
-Last verified: 2026-10-16
+Last verified: 2026-12-15
 Kind: architecture
 Level: C1
 ---
@@ -14,7 +14,7 @@ Level: C1
 - **Kind:** architecture
 - **Status:** active
 - **Level:** C1
-- **Last verified:** 2026-10-16
+- **Last verified:** 2026-12-15
 - **Read when:** you need what agent-practice-docs indexes, how build-consumption markdown
   opts out, how non-markdown reference edges are resolved, and the MCP read
   boundary.
@@ -40,6 +40,18 @@ for the subsystem map.
   `reference_include` and `reference_exclude` select source files. The scanner skips files over 1,000,000 bytes, binary text and lines over 1,000 characters. Only references to indexed docs become edges, and any specified anchor must exist. Source files become endpoints, not document nodes. This remains reference evidence and does not change the document-search contract. A future `find_code` tool can reuse the scanner.
 - **MCP read boundary.** Body fetches run node-gating and path-escape safety
   before any body work, so a read cannot escape the configured roots.
+
+## Sidecar roots and health scans
+
+A sidecar supplies the Markdown roots, config and persisted index. The upstream
+checkout supplies application paths for references in the docs. A Git common-dir
+pointer lets linked worktrees find the same sidecar. See the
+[sidecar walkthrough](../features/sidecar-docs.md) for resolver precedence.
+
+`index-health` compares the persisted baseline with discovery. Its broader inbound
+reference scan includes untracked sources, but respects the repository's `exclude`
+globs. This scan is separate from the non-Markdown graph scanner that uses
+`reference_include` and `reference_exclude`.
 
 ## Check performance: reference-scan gating & incremental build
 

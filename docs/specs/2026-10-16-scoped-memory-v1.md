@@ -2,7 +2,7 @@
 Status: active
 Owner: agent-practice-docs
 Created: 2026-10-16
-Last verified: 2026-10-16
+Last verified: 2026-12-15
 Kind: spec
 Level: C1
 Supersedes: N/A
@@ -12,12 +12,14 @@ Disposition: Reviewed V1 build accepted; implementation and consumer acceptance 
 
 # Scoped read-only memory and evidence-backed promotion
 
+Scoped indexing, recall and evidence-backed promotion are implemented in source. Use the [scoped memory walkthrough](../features/scoped-memory.md) for current commands. The [intent map](../context/intent-map.md) tracks installed-consumer acceptance.
+
 ## Agent Index
 
 - **Kind:** spec
 - **Status:** active
 - **Level:** C1
-- **Last verified:** 2026-10-16
+- **Last verified:** 2026-12-15
 - **Audience:** reference
 - **Read when:** implementing scoped memory recall or promotion into governed documents.
 - **Search terms:** memory V1, profile, repo identity, Claude Markdown, Codex Markdown, wakeup, evidence, promotion.

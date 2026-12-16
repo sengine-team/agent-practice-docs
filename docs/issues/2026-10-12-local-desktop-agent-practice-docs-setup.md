@@ -2,19 +2,21 @@
 Status: active
 Owner: machine owner
 Created: 2026-10-12
-Last verified: 2026-10-16
+Last verified: 2026-12-15
 Kind: issue
 Level: I1
 ---
 
 # Complete agent-practice-docs skill installation and investigate household search latency
 
+The host inventory and latency evidence below are from October. Use the [current setup instructions](../user-manual.md#install) for a new install and the [current state](../context/current-state.md) for later rollout records. Household latency still needs its own measurement.
+
 ## Agent Index
 
 - **Kind:** issue
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-10-16
+- **Last verified:** 2026-12-15
 - **Resolution:** Open
 - **Severity:** Medium — household search latency and remaining consumer checks unverified
 - **Affected version:** deployed 0.10.1; source metadata also declares 0.10.1, with unreleased changes

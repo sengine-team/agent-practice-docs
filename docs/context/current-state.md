@@ -2,7 +2,7 @@
 Status: active
 Owner: agent-practice-docs
 Created: 2026-06-25
-Last verified: 2026-12-06
+Last verified: 2026-12-15
 Kind: process
 Level: I1
 ---
@@ -14,13 +14,20 @@ Level: I1
 - **Kind:** process
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-12-06
+- **Last verified:** 2026-12-15
 - **Read when:** starting any session in this repo, to learn what matters now,
   what is in flight, and where the risk is.
 - **Search terms:** current state, operational digest, in-flight work, release
   status, red tests, stale areas.
 
 ## What matters now
+
+### Current source, 2026-12-15
+
+The source checkout supports sidecar workspaces for CLI and MCP, bounded graph
+exports, local installs from built runtimes, and remote daemon transport with
+local fallback. The [user manual](../user-manual.md) describes those interfaces.
+The deployment records below are dated observations.
 
 ### Overnight gardening, 2026-12-10
 

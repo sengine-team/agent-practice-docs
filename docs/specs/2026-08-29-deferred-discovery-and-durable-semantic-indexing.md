@@ -2,7 +2,7 @@
 Status: partial
 Owner: NW
 Created: 2026-08-29
-Last verified: 2026-10-16
+Last verified: 2026-12-15
 Kind: spec
 Level: C1
 Supersedes: N/A
@@ -12,12 +12,14 @@ Disposition: Core implementation released in 0.10.0; original acceptance work re
 
 # Portable MCP discovery and a semantic index that never loses a vector
 
+This spec defines the 0.10.0 change and its acceptance boundary. Current source also supports token-authenticated TCP and HTTP with a local Unix fallback. See the [remote daemon configuration](../user-manual.md#remote-embedding-daemon-with-automatic-local-fallback).
+
 ## Agent Index
 
 - **Kind:** spec
 - **Status:** partial
 - **Level:** C1
-- **Last verified:** 2026-10-16
+- **Last verified:** 2026-12-15
 - **Audience:** reference
 - **Read when:** changing the deferred tool discovery gate, the embedding daemon's request timeouts or wire protocol, the hybrid index write path, the search result shape, or the semantic fields on `status` and `embed-daemon up`
 - **Search terms:** deferred discovery, ALL_TOOLS, tool_search, embedding timeout, busy response, PROTOCOL_VERSION 4, incremental vector commit, delete before embed, rebuild_all, search envelope, retrieval report, daemon probe

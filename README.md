@@ -1,7 +1,7 @@
 ---
 kind: process
 status: active
-last_verified: 2026-12-12
+last_verified: 2026-12-15
 ---
 
 # Agent Practice Docs
@@ -63,7 +63,8 @@ agent-practice-docs check --types dangling --strict --summary
 
 Search locates candidates. Read the selected document and its lifecycle caution
 before relying on it. Neighbors shows which documents link to it and which
-paths it cites. The last command checks the repository for broken references
+paths it cites, up to 50 edges by default. Use `neighbors --all` for the full
+list and `graph --all` for a complete graph export. The last command checks the repository for broken references
 and exits nonzero on a blocking finding.
 
 ## Where to go next
@@ -75,6 +76,7 @@ and exits nonzero on a blocking finding.
 - [Uninstall](docs/user-manual.md#uninstall) and [troubleshooting](docs/user-manual.md#troubleshooting) when something goes wrong.
 - [Engine architecture](docs/architecture/agent-practice-docs-engine.md) and its [diagrams](docs/diagrams/README.md) for how the CLI, MCP server and embedding daemon fit together.
 - One settings file per machine decides how semantic search runs: see [Machine semantic settings](docs/user-manual.md#machine-semantic-settings) to choose shared, in-process or lexical search and check it with `config show`.
+  Shared mode can use a [remote TCP or HTTP daemon](docs/user-manual.md#remote-embedding-daemon-with-automatic-local-fallback) with a local fallback.
 - [Agent and contributor entry point](AGENTS.md) for project checks and documentation rules.
 - [Agent Practice Builds](https://github.com/sengine-team/agent-practice-builds/blob/master/docs/manual.md) explains how to include the documentation check in a project’s existing build recipes.
 - [Release notes and tags](https://github.com/sengine-team/agent-practice-docs/releases) for published versions.

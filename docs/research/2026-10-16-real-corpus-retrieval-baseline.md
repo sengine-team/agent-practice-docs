@@ -2,19 +2,21 @@
 Status: active
 Owner: agent-practice-docs
 Created: 2026-10-16
-Last verified: 2026-10-16
+Last verified: 2026-12-15
 Kind: research
 Level: C1
 ---
 
 # Real-corpus retrieval baseline and stale-target ordering
 
+The scores below describe the recorded corpus, labels and model configuration. Keep them as a dated comparison baseline. The later [remote transport](../architecture/retrieval-semantic.md) has no scores in this experiment.
+
 ## Agent Index
 
 - **Kind:** research
 - **Status:** active
 - **Level:** C1
-- **Last verified:** 2026-10-16
+- **Last verified:** 2026-12-15
 - **Audience:** investigation
 - **Read when:** interpreting retrieval measurements or planning model trials against a fixed corpus.
 - **Search terms:** retrieval eval, recall, nDCG, draft labels, stale targets, lifecycle ordering, shared CPU, 508 vectors.

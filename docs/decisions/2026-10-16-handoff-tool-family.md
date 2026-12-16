@@ -2,19 +2,21 @@
 Status: active
 Owner: agent-practice-docs
 Created: 2026-10-16
-Last verified: 2026-10-16
+Last verified: 2026-12-15
 Kind: decision
 Level: I1
 ---
 
 # Keep the seven explicit handoff MCP tools
 
+The current MCP registration still exposes all seven handoff tools. A [sidecar](../architecture/handoffs.md#handoffs-in-a-sidecar) changes where these tools look for handoffs and pointers.
+
 ## Agent Index
 
 - **Kind:** decision
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-10-16
+- **Last verified:** 2026-12-15
 - **Audience:** decision-record
 - **Read when:** considering a single action-dispatched handoff MCP tool.
 - **Search terms:** handoff family, consolidation, tool names, compatibility, token estimates

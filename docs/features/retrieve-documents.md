@@ -1,7 +1,7 @@
 ---
 Kind: feature
 Status: active
-Last verified: 2026-12-11
+Last verified: 2026-12-15
 Actors: [human, llm]
 Surfaces: [cli]
 ---
@@ -12,7 +12,7 @@ Surfaces: [cli]
 
 - **Kind:** feature
 - **Status:** active
-- **Last verified:** 2026-12-11
+- **Last verified:** 2026-12-15
 - **Read when:** You need to find an indexed document and inspect a single section or link.
 
 ## Sub-features
@@ -33,4 +33,5 @@ Use the indexed repository from [Scaffold and index](scaffold-and-index.md). Run
 
 ## Gotchas
 
-Pass the repository-relative path from search to show and neighbors. Compact results omit body text. Search scores can vary as other documents enter the index.
+Pass the repository-relative path from search to show and neighbors. Compact results omit body text. Search scores can vary as other documents enter the index. Neighbors returns
+up to 50 edges by default. Pass `--limit 0` or `--all` if you need every edge.

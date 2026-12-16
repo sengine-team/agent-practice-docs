@@ -2,7 +2,7 @@
 Status: active
 Owner: agent-practice-docs
 Created: 2026-06-30
-Last verified: 2026-10-16
+Last verified: 2026-12-15
 Kind: architecture
 Level: C1
 ---
@@ -14,7 +14,7 @@ Level: C1
 - **Kind:** architecture
 - **Status:** active
 - **Level:** C1
-- **Last verified:** 2026-10-16
+- **Last verified:** 2026-12-15
 - **Read when:** you need how index-health, cleanup, doc-retirer, migration,
   field-conflict detection, and abandonment detection work, plus the node
   lifecycle model and status-precedence rules.
@@ -167,6 +167,18 @@ lives in [completion-gate](completion-gate.md).
   `intent-map`/`decisions` writes) to protect shared state.
 - **Migration & checks** (`src/agent_practice_docs/workflows/documents/migrate.py`, `workflows/documents/checks.py`, `core/issues.py`)
   provide structured issue output, baselines, and shared repo-root resolution.
+
+## Feature map and freshness checks
+
+`agent-practice-docs new feature <slug>` scaffolds a feature under
+`docs/features/`. `feature_map` checks each feature's required H2 headings and
+the links from `docs/features/README.md` to features in that directory. An
+active feature can fail the strict gate. Draft violations are advisory.
+
+A `stale` warning means the indexed verification date is older than
+`freshness_days`. The index uses Git's path date when the doc has no declared
+date. Review the claims before refreshing the date. Match the frontmatter
+and Agent Index when both declare it.
 
 ## Field-conflict detection
 

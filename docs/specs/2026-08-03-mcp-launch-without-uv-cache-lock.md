@@ -2,7 +2,7 @@
 Status: partial
 Owner: agent-practice-docs deployment
 Created: 2026-08-03
-Last verified: 2026-10-16
+Last verified: 2026-12-15
 Kind: spec
 Level: C1
 Supersedes: N/A
@@ -12,6 +12,8 @@ Disposition: Launch change implemented; remaining host and fleet verification is
 
 # Launch the MCP Server Without Holding the Shared uv Cache Lock
 
+The local-mode design below records the original launch change. The current [runtime layout](../user-manual.md#how-the-plugins-start-the-mcp-server) installs a built wheel into a separate venv shared by local CLI and plugin entry points.
+
 The launch commands and package names below describe the earlier release. Use the [current installation guide](../user-manual.md#install) for Agent Practice Docs.
 
 ## Agent Index
@@ -19,7 +21,7 @@ The launch commands and package names below describe the earlier release. Use th
 - **Kind:** spec
 - **Status:** partial
 - **Level:** C1
-- **Last verified:** 2026-10-16
+- **Last verified:** 2026-12-15
 - **Audience:** reference
 - **Read when:** changing how the agent-practice-docs MCP server is launched, editing the plugin manifest
   builder, or investigating why the host's nightly uv cache cleanup fails

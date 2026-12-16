@@ -2,7 +2,7 @@
 Status: active
 Owner: agent-practice-docs
 Created: 2026-10-16
-Last verified: 2026-10-16
+Last verified: 2026-12-15
 Kind: plan
 Level: I1
 Supersedes: N/A
@@ -12,12 +12,14 @@ Disposition: Active until the requirement audit proves no required roadmap work 
 
 # Complete the remaining Agent Practice Docs roadmap
 
+The task results below describe the October roadmap run. The [intent map](../context/intent-map.md) carries forward its remaining product work, and [current state](../context/current-state.md) records later releases.
+
 ## Agent Index
 
 - **Kind:** plan
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-10-16
+- **Last verified:** 2026-12-15
 - **Audience:** how-to
 - **Read when:** continuing the owner's request to finish the remaining roadmap.
 - **Search terms:** roadmap completion, open issues, memory, history, retrieval evaluation, host verification, rollout
@@ -222,3 +224,20 @@ The [runtime receipt](../research/data/2026-10-16-0.11-runtime-acceptance.json) 
 ## Session closeout on 2026-10-17
 
 The [delivery and remaining-work report](../research/2026-10-17-session-delivery-and-remaining-work.md) records the 0.11.1 release, actual activation, validation limits and unfinished obligations. The user paused implementation and requested a handoff and pane closure. The original roadmap remains incomplete.
+
+## Complexity budget
+
+This budget covers the December 15 documentation update. The original plan and
+its implementation results remain above.
+
+| Item | Budget | Planned | Over by | Reason |
+| --- | --- | --- | --- | --- |
+| New modules or packages | 0 | 0 | 0 | Documentation only |
+| New external services or daemons | 0 | 0 | 0 | Documentation only |
+| New protocols or wire formats | 0 | 0 | 0 | Documentation only |
+| New abstraction layers or wrappers around a framework | 0 | 0 | 0 | Documentation only |
+| New lines, estimated | 0 | 0 | 0 | No code changes |
+
+## Library search
+
+Not needed: this documentation update only records current source behavior.

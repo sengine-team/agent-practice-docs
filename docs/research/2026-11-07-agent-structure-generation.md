@@ -2,19 +2,21 @@
 Status: active
 Owner: agent-practice-docs
 Created: 2026-11-07
-Last verified: 2026-11-07
+Last verified: 2026-12-15
 Kind: research
 Level: I1
 ---
 
 # Context-init generated redundant agent files
 
+Current bootstrap writes the shared instructions and a Claude pointer. It keeps legacy Codex stub text for migration diagnostics. The seven candidates below are a dated inventory. See the [current bootstrap procedure](../user-manual.md#start-a-documentation-set).
+
 ## Agent Index
 
 - **Kind:** research
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-11-07
+- **Last verified:** 2026-12-15
 - **Read when:** investigating CODEX.md bootstrap stubs or agent-structure checks.
 - **Search terms:** context-init, CODEX.md, AGENTS.md, CLAUDE.md, agent_structure
 - **Relates to:** [current state](../context/current-state.md)

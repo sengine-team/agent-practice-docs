@@ -2,19 +2,21 @@
 Status: active
 Owner: local-user
 Created: 2026-10-17
-Last verified: 2026-10-17
+Last verified: 2026-12-15
 Kind: research
 Level: I1
 ---
 
 # Agent Practice Docs session delivery and remaining work
 
+Installed-module comparisons and trials here belong to the October session. For later release receipts and known deployment gaps, see [current state](../context/current-state.md).
+
 ## Agent Index
 
 - **Kind:** research
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-10-17
+- **Last verified:** 2026-12-15
 - **Read when:** assessing what the long roadmap session shipped and what remains unfinished.
 - **Search terms:** 0.11.1, memory, CPU, GPU, Codex marketplace, rollout, unfinished cleanup
 - **Relates to:** [roadmap completion plan](../plans/2026-10-16-roadmap-completion.md)

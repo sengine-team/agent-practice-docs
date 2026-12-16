@@ -14,6 +14,7 @@ problems.
 - [Check the prerequisites](#before-you-install)
 - [Install the CLI and host plugins](#install)
 - [Run it in a repository for the first time](#start-a-documentation-set)
+- [Keep documentation outside an upstream checkout](#keep-documentation-in-a-sidecar)
 - [Search and inspect a document](#search-and-inspect-a-document)
 - [Check a repository in CI](#check-a-repository-in-ci)
 - [Connect an MCP client](#connect-an-mcp-client)
@@ -162,7 +163,9 @@ plugins alone:
   --wheel-version 0.15.1
 ```
 
-The owner publishes a wheel with `./install.sh local --publish-wheel --wheel-dir DIR`. It never
+To publish the wheel without installing it, run
+`./install.sh client --skip-cli --host none --publish-wheel --wheel-dir DIR`.
+The installer never
 replaces a wheel that is already published under the same version, so bump the version in
 `pyproject.toml`, or use a new `--wheel-dir`, before publishing changed code.
 
@@ -183,14 +186,17 @@ environment with `uv sync --locked --reinstall-package agent-practice-docs`.
 The MCP server initializes lazily after the host handshake. Generated plugin manifests include
 extended startup and tool timeouts for the first semantic indexing. Local and client entries
 start an installed console script by absolute path: local entries use
-`runtime-<hash>/bin/agent-practice-docs` under the staging root, and client entries use the uv
+`runtime-<hash>/bin/agent-practice-docs` under the runtime root, and client entries use the uv
 tool bin directory. Both pass `mcp`. Repo-pinned entries put the version pin in a `uvx` command.
 
 A local runtime venv holds a wheel built from the checkout plus the semantic stack at the
 versions in `uv.lock`. It is never changed after it is built; a rebuild with different content
 makes a new one. Old runtimes stay until you delete them, because a running server may still use
-one. A local entry never names a path inside the checkout, and the build refuses
-`AGENT_PRACTICE_DOCS_LOCAL_BIN_DIR` or `AGENT_PRACTICE_DOCS_RUNTIME_ROOT` values inside it.
+one. The default runtime root is `${XDG_DATA_HOME:-$HOME/.local/share}/agent-practices/agent-practice-docs`.
+Set `AGENT_PRACTICE_DOCS_RUNTIME_ROOT` to relocate it. The CLI link, local plugins and ACP entry
+can reuse the same runtime. Reinstall after checkout edits to select a new runtime.
+The build refuses `AGENT_PRACTICE_DOCS_LOCAL_BIN_DIR` or
+`AGENT_PRACTICE_DOCS_RUNTIME_ROOT` values inside the checkout.
 Starting the script directly lets you run `uv cache prune` while the server runs; a running uv
 process would hold a shared lock on the uv cache until the session ends.
 
@@ -355,6 +361,22 @@ repository printed when this manual was tested.
 
 From here, [connect your agent](#connect-an-mcp-client) so it can use the same index.
 
+## Keep documentation in a sidecar
+
+For an upstream repository whose working tree should stay clean, choose a companion
+directory outside that checkout.
+
+```sh
+agent-practice-docs sidecar init "$UPSTREAM" "$SIDECAR"
+agent-practice-docs reindex --repo "$UPSTREAM"
+agent-practice-docs check --repo "$SIDECAR" --strict --summary
+```
+
+Initialization writes the link in the upstream Git common directory. It scaffolds
+documentation and settings in the sidecar. Reindexing stores the index there too.
+Use either root for CLI and MCP document reads. The
+[sidecar walkthrough](features/sidecar-docs.md) covers path resolution and overrides.
+
 ## Search and inspect a document
 
 This example searches the Agent Practice Docs checkout itself, through `uv run`. In your own
@@ -484,7 +506,7 @@ The `agent-practice-docs.toml` at the repo root carries a `schema_version` integ
 - **Status:** active
 - **Level:** I2
 - **Owner:** platform
-- **Last verified:** 2026-06-23
+- **Last verified:** 2026-12-15
 - **Search terms:** agent-practice-docs, graph, index
 ```
 
@@ -503,6 +525,12 @@ orphan_exclude = ["README.md", "docs/context/**", "docs/runbooks/**", "docs/proc
 other docs still report as orphans unless you explicitly add matching patterns.
 
 ## Export the graph or preview a migration
+
+Graph output defaults to 100 nodes and 100 edges in JSON, or 100 edges in DOT and
+Mermaid. Neighbors defaults to 50 edges. Use `--limit N` to set either bound.
+For complete output, use `--all` or `--limit 0`. MCP `agent_practice_docs_graph`
+and `agent_practice_docs_neighbors` accept `limit=0` for complete results.
+Check the JSON graph's `truncated` flag and total counts before using it as a complete export.
 
 ```bash
 agent-practice-docs graph --format json
@@ -783,12 +811,12 @@ host is asleep or unreachable:
    and rejects remote `shutdown` requests so systemd owns the service lifecycle. Templates live
    in `deploy/systemd/agent-practice-docs-embed.service` and `deploy/systemd/legion-server.env`.
 2. **Point clients at the remote endpoint** in `~/.config/agent-practice-docs/config.toml`
-   (see `deploy/systemd/main-client-config.toml`):
+   (see `deploy/systemd/main-client-config.toml`). Replace the example address with your server’s private address.
 
 ```toml
 [semantic]
 mode = "shared"
-endpoint = "tcp://100.102.165.83:8742"
+endpoint = "tcp://192.0.2.10:8742"
 token_file = "~/.config/agent-practice-docs/embed-remote.token"
 fallback = "local"
 start = "auto"
@@ -800,7 +828,11 @@ via `AGENT_PRACTICE_DOCS_EMBED_REMOTE_CONNECT_TIMEOUT_SEC`). On connect or trans
 clients record a short retry cooldown (`AGENT_PRACTICE_DOCS_EMBED_REMOTE_COOLDOWN_SEC`, default
 `30s`) and fall back to the local Unix-socket daemon automatically (`fallback = "local"`), or
 degrade directly to lexical search (`fallback = "lexical"`). A busy remote daemon
-(`DaemonBusyError`) never triggers local fallback, preventing double model loads.
+(`DaemonBusyError`) keeps the request on the remote path, preventing double model loads.
+The cooldown is per process and endpoint. It applies when a local Unix fallback is supported.
+`start = "never"` prevents spawning a local daemon. `http://` and `tcp://` are both
+unencrypted transports, so use a trusted private network. Use `embed-daemon status` to see the
+remote endpoint, reachability and fallback setting.
 
 ### Shared daemon across containers
 
