@@ -2,19 +2,21 @@
 Status: active
 Owner: NW
 Created: 2026-10-04
-Last verified: 2026-10-04
+Last verified: 2026-12-15
 Kind: research
 Level: I1
 ---
 
 # Retrieval Stack Alternatives: Rerankers, Embedders, Serving, Peer Tools
 
+The comparisons below represent the October candidate set. See the [measured CPU decision](../decisions/2026-10-16-retain-bge-cpu-retrieval.md) for the follow-up and the [retrieval reference](../architecture/retrieval-semantic.md) for current serving behavior.
+
 ## Agent Index
 
 - **Kind:** research
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-10-04
+- **Last verified:** 2026-12-15
 - **Audience:** investigation
 - **Read when:** deciding whether to change agent-practice-docs's embedding model, add a
   reranking stage, replace or re-back the shared embedding daemon, drop the

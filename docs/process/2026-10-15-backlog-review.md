@@ -2,19 +2,21 @@
 Status: active
 Owner: agent-practice-docs
 Created: 2026-10-15
-Last verified: 2026-10-15
+Last verified: 2026-12-15
 Kind: process
 Level: I1
 ---
 
 # Agent Practice Docs backlog review and cleanup record
 
+This is the October backlog receipt. Use the [intent map](../context/intent-map.md) and [issue index](../issues/README.md) to find work that remains open. The inventory below describes the original review.
+
 ## Agent Index
 
 - **Kind:** process
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-10-15
+- **Last verified:** 2026-12-15
 - **Read when:** reconciling the backlog, deployment branch, old handoff, or Obsidian project card.
 - **Search terms:** backlog review, cleanup, October 2026, deployment divergence, open issues
 

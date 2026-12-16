@@ -81,6 +81,17 @@ Before task actions:
 8. A `field_conflict` finding (frontmatter vs Agent Index disagree) routes to `status-reconciler`.
 9. When orchestrating review subagents, run `agent-practice-docs check` **once from the controller** and pass the result as evidence — subagents inspect the diff/content and re-run only with a stated reason. `check` rebuilds the index each CLI run (seconds in a large repo), so re-running it per fan-out is the real cost. Adopt a baseline (`--update-baseline` once, then `--baseline`) so only *new* issues surface, use `--summary`/`--types`/narrow `--repo` to shrink work, and remember advisories and warnings block no gate (only unbaselined `error` findings fail `check` / `check --strict`, unless `--advisory` is passed; only a new `dangling` blocks the completion gate). See `AGENT-PRACTICE-DOCS.md` § Running checks in orchestrated / large repos.
 
+## Work with sidecar documentation
+
+A linked sidecar holds the project's governed docs, config and index. Pass the
+upstream root or the sidecar root as `repo` to document MCP tools. Use the returned
+document paths relative to the sidecar when opening or editing files. Keep new
+context and handoff files in the sidecar.
+
+For CLI fallback, `agent-practice-docs --sidecar <sidecar> check --repo <upstream>`
+selects an existing sidecar explicitly. For MCP server startup, pass `--sidecar`
+with `--repo` when a Git pointer or machine configuration is unavailable.
+
 ## Context budget discipline
 
 Prefer compact agent-practice-docs output by default; load full bodies only when the
@@ -94,6 +105,10 @@ decision or edit needs them. Default ladder:
 3. `agent_practice_docs_show(body_mode="section", heading=..., max_chars=4000)` — pull one named
    section under a char cap (or `rg -n` / `sed -n` once the file is known).
 4. `agent_practice_docs_show(body_mode="full")` only when sectioned context is insufficient.
+
+Graph and neighbors calls default to 100 graph entries per collection and 50
+neighbor edges respectively. Request a smaller `limit` as needed. Use `limit=0`
+when a task requires a complete graph or neighbor list.
 
 When workflow legacy checks are enabled, every live inferred result carries
 `inferred-live status: verify and declare status` in `caution`, at any age.

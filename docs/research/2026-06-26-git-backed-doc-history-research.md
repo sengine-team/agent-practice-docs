@@ -2,12 +2,14 @@
 Status: active
 Owner: agent-practice-docs
 Created: 2026-06-26
-Last verified: 2026-06-26
+Last verified: 2026-12-15
 Kind: research
 Level: I1
 ---
 
 # Git-backed Document History Research
+
+This research supplies design evidence for the [conditional history decision](../decisions/2026-10-16-conditional-document-history.md). The current product indexes current files and has no Git-history search mode.
 
 ## Agent Index
 
@@ -15,7 +17,7 @@ Level: I1
 - **Status:** active
 - **Level:** I1
 - **Owner:** agent-practice-docs
-- **Last verified:** 2026-06-26
+- **Last verified:** 2026-12-15
 - **Read when:** evaluating a future agent-practice-docs extension that can search how
   markdown documents changed over Git history, recover claims that were true in
   past revisions, or show the evolution of a governed document.

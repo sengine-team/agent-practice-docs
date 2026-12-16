@@ -2,7 +2,7 @@
 Status: active
 Owner: agent-practice-docs deployment
 Created: 2026-08-04
-Last verified: 2026-10-16
+Last verified: 2026-12-15
 Kind: plan
 Level: I1
 Supersedes: N/A
@@ -12,6 +12,8 @@ Disposition: Active execution plan; remaining host and fleet acceptance must be 
 
 # Launch Client and Local MCP From Installed Entry Points
 
+This plan records the original change and acceptance work. Local builds now start a wheel installed into a hash-named runtime outside the checkout. See the [current launch contract](../user-manual.md#how-the-plugins-start-the-mcp-server).
+
 The launch commands and package names below describe the earlier release. Use the [current installation guide](../user-manual.md#install) for Agent Practice Docs.
 
 ## Agent Index
@@ -19,7 +21,7 @@ The launch commands and package names below describe the earlier release. Use th
 - **Kind:** plan
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-10-16
+- **Last verified:** 2026-12-15
 - **Audience:** how-to
 - **Read when:** implementing the uv-cache-lock spec, changing how `_mcp_config` builds
   manifest commands, or touching the completion gate's plugin-manifest translation
@@ -433,3 +435,20 @@ remaining consumer checks. No unfinished checklist item is marked complete here.
       with the session and a pointer to this plan.
 - [x] Link this plan from `docs/context/intent-map.md` so it is not an orphan, then
       `agent-practice-docs reindex` and `agent-practice-docs check --strict`.
+
+## Complexity budget
+
+This budget covers the December 15 documentation update. The original plan and
+its implementation results remain above.
+
+| Item | Budget | Planned | Over by | Reason |
+| --- | --- | --- | --- | --- |
+| New modules or packages | 0 | 0 | 0 | Documentation only |
+| New external services or daemons | 0 | 0 | 0 | Documentation only |
+| New protocols or wire formats | 0 | 0 | 0 | Documentation only |
+| New abstraction layers or wrappers around a framework | 0 | 0 | 0 | Documentation only |
+| New lines, estimated | 0 | 0 | 0 | No code changes |
+
+## Library search
+
+Not needed: this documentation update only records current source behavior.

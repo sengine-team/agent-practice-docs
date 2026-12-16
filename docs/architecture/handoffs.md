@@ -2,7 +2,7 @@
 Status: active
 Owner: agent-practice-docs
 Created: 2026-06-30
-Last verified: 2026-10-16
+Last verified: 2026-12-15
 Kind: architecture
 Level: C1
 ---
@@ -14,7 +14,7 @@ Level: C1
 - **Kind:** architecture
 - **Status:** active
 - **Level:** C1
-- **Last verified:** 2026-10-16
+- **Last verified:** 2026-12-15
 - **Read when:** you need the handoff convention — the document & filename shape,
   why pointers are code-spans, the handoff lifecycle and discovery exclusion, when
   to create one, and what the `create-handoff` / `pickup-handoff` skills do.
@@ -45,6 +45,13 @@ This subsystem is part of the [agent-practice-docs engine architecture](agent-pr
 - **`create-handoff`.** The skill selects or creates a scope, writes the new handoff, and runs a secret-scan gate that refuses to commit a detected key, token, or PEM. It retires the named predecessor in that same scope/worktree and prunes the archive. The commit names the new file, the retired predecessor, its surviving archive copy and any tracked archives removed by pruning. On first use the new file can be the only path. The skill uses the same file list for staging and for `git commit --only`, so another workstream's staged files stay in the index. It finishes by printing the prompt to send after `/clear` in Claude or Codex format.
 
 - **`pickup-handoff`.** The skill selects the scoped active handoff. It is loud on malformed frontmatter, lists and asks when scope is ambiguous, and warns on more than one active handoff in the same scope/worktree. It reads the handoff, then drift-checks it. It first lists changed files for `<base_commit>..HEAD` and treats deltas touching only `docs/handoff/**` and `docs/_archive/handoff/**` as non-actionable handoff-landing drift. It inspects `git log` and `diff` only when non-handoff paths changed. It skips that inspection with a warning when the anchor is unreachable after a rebase, squash, or shallow clone. It also existence-checks every pointer. It never changes status: the handoff stays `active` until a successor captures its state.
+
+## Handoffs in a sidecar
+
+CLI and MCP handoff operations resolve their document paths under the sidecar
+when one is linked. Pointer checks also look in the upstream checkout, so
+handoffs can cite both governed docs and application files. See the
+[sidecar walkthrough](../features/sidecar-docs.md) for workspace setup.
 
 ## Verification on 2026-10-16
 

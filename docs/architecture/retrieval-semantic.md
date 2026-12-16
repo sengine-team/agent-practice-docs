@@ -2,7 +2,7 @@
 Status: active
 Owner: agent-practice-docs
 Created: 2026-06-30
-Last verified: 2026-12-01
+Last verified: 2026-12-15
 Kind: architecture
 Level: C1
 ---
@@ -14,7 +14,7 @@ Level: C1
 - **Kind:** architecture
 - **Status:** active
 - **Level:** C1
-- **Last verified:** 2026-12-01
+- **Last verified:** 2026-12-15
 - **Read when:** you need how agent-practice-docs retrieval ranks results, how the optional
   hybrid (lexical + vector) backend fuses scores, how the shared embedding daemon
   works, and how status reports embedding availability honestly.
@@ -69,7 +69,7 @@ embedders, a torch-free backend) are surveyed in the
   `semantic/daemon.py` and `semantic/control.py` stay as thin entry modules for
   `python -m agent_practice_docs.semantic.daemon serve` and `semantic.control.ensure_daemon`.
 - **Single shared embedding daemon.** `src/agent_practice_docs/semantic/embedding/server.py` is the
-  Unix-socket server, brokering one CPU or CUDA model per user/device/model so parallel
+  server. In Unix-socket mode it brokers one CPU or CUDA model per user/device/model so parallel
   agent-practice-docs processes share it instead of each loading their own.
   `AGENT_PRACTICE_DOCS_SEMANTIC_MODE` selects `auto | daemon | inproc | disabled`; forced daemon mode fails loudly through
   indexing/search; idle TTL unloads the model. Status probes do not start or load
@@ -90,6 +90,13 @@ embedders, a torch-free backend) are surveyed in the
   process, and a client never has a daemon child to reap. For the same reason
   `daemon_status` reports `pid_alive` and `command_matches` as `null` there and
   takes `running` from socket connectability alone.
+- **Remote transport.** The same server supports Protocol 4 TCP JSON lines and HTTP
+  POST JSON on a token-authenticated listener. A client selects it through
+  `semantic.endpoint` or `AGENT_PRACTICE_DOCS_EMBED_ENDPOINT`. Transport failure can
+  enter a per-process cooldown and route work to the local Unix daemon, or degrade
+  to lexical under the configured policy. A busy response stays on the remote path.
+  Remote shutdown is rejected. See the
+  [remote daemon configuration](../user-manual.md#remote-embedding-daemon-with-automatic-local-fallback).
 - **Bounded document request framing.** Document embedding keeps the
   1,048,576-byte request limit. The client measures the exact UTF-8 JSON frame,
   including its nonce and trailing newline, and partitions ordered documents

@@ -2,19 +2,21 @@
 Status: active
 Owner: agent-practice-docs
 Created: 2026-08-27
-Last verified: 2026-08-27
+Last verified: 2026-12-15
 Kind: issue
 Level: I1
 ---
 
 # doc-retirer writes one `## Doc Retirement` heading per retired doc, so a multi-doc sweep leaves duplicate headings that section retrieval cannot address
 
+Current source emits a per-document H3 retirement entry. The [lifecycle reference](../architecture/lifecycle-engines.md#engines) describes the format and the two-document test. The installation statements below describe the October checkpoint.
+
 ## Agent Index
 
 - **Kind:** issue
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-08-27
+- **Last verified:** 2026-12-15
 - **Resolution:** Open
 - **Severity:** Medium — no data loss, but a retired decision becomes unaddressable by heading and the log's own convention is broken
 - **Affected version:** `agentic-docs-mcp 0.9.6`, `src/agent_practice_docs/doc_retire.py` `_append_decision`

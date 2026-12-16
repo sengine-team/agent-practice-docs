@@ -2,7 +2,7 @@
 Status: active
 Owner: agentic-docs
 Created: 2026-06-25
-Last verified: 2026-10-16
+Last verified: 2026-12-15
 Kind: process
 Level: I1
 ---
@@ -14,7 +14,7 @@ Level: I1
 - **Kind:** process
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-10-16
+- **Last verified:** 2026-12-15
 - **Read when:** you need the durable rationale behind a past decision before
   changing related behavior.
 - **Search terms:** decisions log, rationale, durable decisions, append-only,

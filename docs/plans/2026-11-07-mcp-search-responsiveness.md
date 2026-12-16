@@ -2,12 +2,14 @@
 Status: active
 Owner: agent:codex
 Created: 2026-11-07
-Last verified: 2026-11-07
+Last verified: 2026-12-15
 Kind: plan
 Level: I1
 ---
 
 # Keep MCP search responsive
+
+Current MCP search uses the 10-second overall deadline with time reserved for lexical fallback. The fresh-process probes below belong to the original patch. See the [MCP contract](../architecture/mcp-cli-parity.md) for the current result envelope.
 
 > **For agentic workers:** Use the Python implementation workflow and run the project gate before review.
 
@@ -16,7 +18,7 @@ Level: I1
 - **Kind:** plan
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-11-07
+- **Last verified:** 2026-12-15
 - **Read when:** implementing or validating bounded MCP search.
 - **Search terms:** MCP search, deadline, cancellation, event loop, lexical fallback
 - **Relates to:** [Read surface](../architecture/read-surface.md)
@@ -127,3 +129,20 @@ A worktree-local link to the existing environment keeps the plugin validator's e
 One broader run failed two daemon tests. `test_build_index_semantic_recovers_via_daemon_shared_model` failed at startup. `test_idle_unload_writes_only_the_actual_custom_socket_status` failed at a ready/unloaded assertion. Both passed in isolated reruns on this patch and unchanged main. The final broader rerun passed. Their relationship to this patch remains unproven.
 
 The independent source review ended with no actionable findings. The patch bounds SQLite waits, keeps status snapshots consistent, and isolates cold initialization by repository.
+
+## Complexity budget
+
+This budget covers the December 15 documentation update. The original plan and
+its implementation results remain above.
+
+| Item | Budget | Planned | Over by | Reason |
+| --- | --- | --- | --- | --- |
+| New modules or packages | 0 | 0 | 0 | Documentation only |
+| New external services or daemons | 0 | 0 | 0 | Documentation only |
+| New protocols or wire formats | 0 | 0 | 0 | Documentation only |
+| New abstraction layers or wrappers around a framework | 0 | 0 | 0 | Documentation only |
+| New lines, estimated | 0 | 0 | 0 | No code changes |
+
+## Library search
+
+Not needed: this documentation update only records current source behavior.

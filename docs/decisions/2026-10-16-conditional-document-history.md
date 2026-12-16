@@ -2,19 +2,21 @@
 Status: active
 Owner: agent-practice-docs
 Created: 2026-10-16
-Last verified: 2026-10-16
+Last verified: 2026-12-15
 Kind: decision
 Level: I1
 ---
 
 # Keep document-history retrieval conditional on its product goal
 
+The [intent map](../context/intent-map.md#deferred-work) keeps document-evolution queries deferred. Sidecar resolution adds a second source root for current references. It adds no historic revision search.
+
 ## Agent Index
 
 - **Kind:** decision
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-10-16
+- **Last verified:** 2026-12-15
 - **Audience:** decision-record
 - **Read when:** deciding whether the current roadmap authorizes Git-backed historical retrieval.
 - **Search terms:** Git history, conditional roadmap, document evolution, deleted content, build decision.

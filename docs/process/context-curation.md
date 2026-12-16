@@ -2,18 +2,20 @@
 Status: active
 Owner: CT
 Created: 2026-06-24
-Last verified: 2026-10-16
+Last verified: 2026-12-15
 Kind: process
 Level: I1
 ---
 
 # Context Curation
 
+Use the freshness finding to choose what to review. Update verification dates after checking claims against source, tests or a dated receipt. For a historical record, state the evidence period and link to the current authority before refreshing it.
+
 **Agent Index**
 - **Kind:** process
 - **Level:** I1
 - **Status:** active
-- **Last verified:** 2026-10-16
+- **Last verified:** 2026-12-15
 - **Read when:** running `context-curator`, seeding `current-state.md` /
   `intent-map.md` / `decisions.md`, or performing the first-sweep classification
   of legacy-unverified docs.

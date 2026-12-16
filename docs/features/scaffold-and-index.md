@@ -1,7 +1,7 @@
 ---
 Kind: feature
 Status: active
-Last verified: 2026-12-11
+Last verified: 2026-12-15
 Actors: [human, llm]
 Surfaces: [cli]
 ---
@@ -12,7 +12,7 @@ Surfaces: [cli]
 
 - **Kind:** feature
 - **Status:** active
-- **Last verified:** 2026-12-11
+- **Last verified:** 2026-12-15
 - **Read when:** You need to create a draft feature and make it searchable.
 
 ## Sub-features
@@ -39,4 +39,7 @@ Start in the empty Git repository from the [verification skill](../../.agents/sk
 
 ## Gotchas
 
-Use a fresh fixture for each run. The scaffold command refuses to overwrite an existing file. Stage new Markdown before indexing a repository that excludes untracked files.
+Use a fresh fixture for each run. Run `context-init --repo .` at the Git
+work-tree root. A Git subdirectory fails and the error names the root.
+Use `--allow-non-git` for an intentional bootstrap outside Git, or
+[initialize a sidecar](sidecar-docs.md) to keep docs beside the checkout. The scaffold command refuses to overwrite an existing file. Stage new Markdown before indexing a repository that excludes untracked files.

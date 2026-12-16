@@ -1,7 +1,7 @@
 ---
 Kind: feature
 Status: active
-Last verified: 2026-12-11
+Last verified: 2026-12-15
 Actors: [human, llm]
 Surfaces: [cli]
 ---
@@ -12,7 +12,7 @@ Surfaces: [cli]
 
 - **Kind:** feature
 - **Status:** active
-- **Last verified:** 2026-12-11
+- **Last verified:** 2026-12-15
 - **Read when:** You need to preview, install or remove the CLI and plugins across Claude Code, Codex, Grok and Antigravity.
 
 ## Sub-features
@@ -37,5 +37,10 @@ Run `./install.sh` or `just install` from the repository checkout root. Use `--d
 6. Run `just install-agent-practice-docs acp`. Expect exit 0 and a JSON object naming `agent-practice-docs`, with a command under `runtime-<hash>/bin/` and `"args": ["mcp"]`.
 
 ## Gotchas
+
+The local plugin and installed CLI start a built runtime from
+`${XDG_DATA_HOME:-$HOME/.local/share}/agent-practices/agent-practice-docs` by default.
+Use `AGENT_PRACTICE_DOCS_RUNTIME_ROOT` to select another directory outside the checkout.
+Reinstall to run code from a newer checkout revision.
 
 `--host auto` registers only hosts found on `PATH`; passing `--host all` without `--dry-run` fails before registration if any of the four host CLIs is missing. Set `AGENT_PRACTICE_DOCS_DIST_DIR` to a scratch path when testing builds so live host marketplaces under `$XDG_DATA_HOME` stay untouched.

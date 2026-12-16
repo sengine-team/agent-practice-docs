@@ -2,19 +2,23 @@
 Status: active
 Owner: NW
 Created: 2026-08-30
-Last verified: 2026-10-16
+Last verified: 2026-12-15
 Kind: runbook
 Level: I1
 ---
 
 # Rolling an agent-practice-docs release into the fleet
 
+Check the target release and current fleet paths before applying this procedure.
+See the [client install instructions](../user-manual.md#install-a-client-that-uses-a-shared-daemon)
+for source checkout and standalone commands.
+
 ## Agent Index
 
 - **Kind:** runbook
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-10-16
+- **Last verified:** 2026-12-15
 - **Audience:** how-to
 - **Read when:** a tagged agent-practice-docs version needs to reach native hosts, daemon owners or container clients, or a consumer reports an unexpected version
 - **Search terms:** fleet rollout, agent-practice-docs-pins.sh, AGENT_PRACTICE_DOCS_REF, AGENT_PRACTICE_DOCS_WHEEL_SHA256, setup-plugins.sh, publish wheel, checkout ref, native host, CPU owner, two sockets, PROTOCOL_VERSION cutover, profiles.toml
@@ -48,7 +52,8 @@ still requires final source gates, a new immutable release and per-consumer acce
 1. Publish the base wheel from an Agent Practice Docs checkout at the tag.
 
    ```
-   ./install.sh client --skip-cli --host none --publish-wheel
+   ./install.sh client --skip-cli --host none --publish-wheel \
+     --wheel-dir /cache/shared-ai/agent-practice-docs-dist
    ```
 
    Pass all three of `client`, `--skip-cli` and `--host none`. Without them, `install.sh`
@@ -56,8 +61,9 @@ still requires final source gates, a new immutable release and per-consumer acce
    with a plain `uv tool` link and reinstalls the Claude and Codex plugins. On native
    hosts, that link displaces the `docgraph-host` wrapper. This happened on 2026-12-01.
 
-   By default it writes `/cache/shared-ai/agent-practice-docs-dist/agent_practice_docs-<version>-py3-none-any.whl`;
-   `AGENT_PRACTICE_DOCS_WHEEL_DIR` selects another publication directory. The script keeps an existing
+   Use the fleet's wheel directory as `--wheel-dir` or set
+   `AGENT_PRACTICE_DOCS_WHEEL_DIR`. The installer defaults to
+   `${XDG_CACHE_HOME:-$HOME/.cache}/agent-practice-docs/wheels` when neither is set. The script keeps an existing
    same-version wheel and skips the build. Builds are not byte-reproducible, so a rebuild can
    produce a different hash under the same filename. Preserve published bytes. Use a new
    version for changed release bytes, then record the artifact hash and full source commit.

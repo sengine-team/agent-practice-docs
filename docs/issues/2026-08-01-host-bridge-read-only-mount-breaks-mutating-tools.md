@@ -2,19 +2,21 @@
 Status: active
 Owner: agent-practice-docs
 Created: 2026-08-01
-Last verified: 2026-10-16
+Last verified: 2026-12-15
 Kind: issue
 Level: I1
 ---
 
 # The legacy 0.9.1 host bridge blocks repository writes with a raw errno
 
+This report documents the legacy bridge. Current [install modes](../user-manual.md#choose-an-install-mode) distinguish the native runtime from a user-supplied bridge. The current source review did not test writes through that legacy bridge.
+
 ## Agent Index
 
 - **Kind:** issue
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-10-16
+- **Last verified:** 2026-12-15
 - **Resolution:** Open
 - **Severity:** High — a whole class of tools is unusable, and the error points at a path the caller can write
 - **Affected version:** `agentic-docs-mcp 0.9.1`, host bridge `agent-practice-docs-host-bridge`

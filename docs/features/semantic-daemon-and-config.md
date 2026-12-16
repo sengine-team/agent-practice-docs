@@ -1,7 +1,7 @@
 ---
 Kind: feature
 Status: active
-Last verified: 2026-12-11
+Last verified: 2026-12-15
 Actors: [human, llm]
 Surfaces: [cli, mcp]
 ---
@@ -12,7 +12,7 @@ Surfaces: [cli, mcp]
 
 - **Kind:** feature
 - **Status:** active
-- **Last verified:** 2026-12-11
+- **Last verified:** 2026-12-15
 - **Read when:** You need to inspect machine semantic configuration and embedding daemon health without spawning a model.
 
 ## Sub-features
@@ -34,5 +34,11 @@ Run `agent-practice-docs config show` and `agent-practice-docs embed-daemon ...`
 5. For `feat.daemon-lifecycle` (`embed-daemon start/up/warm/stop/kill` and `agent_practice_docs_semantic_daemon_stop/kill`), mark `Unrun (requires local model weights or host daemon)` when `AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC=1` is set.
 
 ## Gotchas
+
+For a live remote setup, inspect `settings.endpoint` and `settings.fallback` in
+`config show --json`. In `embed-daemon status`, `remote_reachable` is a connection
+check. Use `loader-status` for the loader state. The
+[remote daemon instructions](../user-manual.md#remote-embedding-daemon-with-automatic-local-fallback)
+cover token files, timeouts and local fallback.
 
 `AGENT_PRACTICE_DOCS_CONFIG` must name an existing TOML file whose `semantic.mode` is `shared`, `inproc` or `lexical`. `config show` and `embed-daemon status` are torch-free and never spawn a daemon. `embed-daemon loader-status` exits 0 for all five live states (`idle`, `loading`, `ready`, `unloaded`, `error`) and exits 1 only for `unavailable`. Keep `AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR` short so Unix domain socket paths stay under 108 bytes.

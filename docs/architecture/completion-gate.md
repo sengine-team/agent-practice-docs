@@ -2,7 +2,7 @@
 Status: active
 Owner: agent-practice-docs
 Created: 2026-06-30
-Last verified: 2026-10-16
+Last verified: 2026-12-15
 Kind: architecture
 Level: C1
 ---
@@ -14,7 +14,7 @@ Level: C1
 - **Kind:** architecture
 - **Status:** active
 - **Level:** C1
-- **Last verified:** 2026-10-16
+- **Last verified:** 2026-12-15
 - **Read when:** you need how the agent-practice-docs plugin's SessionStart+Stop hook pair
   keeps the index honest before "done" is claimed, what blocks a stop, and how it
   degrades.
@@ -28,8 +28,7 @@ for the subsystem map.
 The completion hook blocks a stop only when Markdown changes introduce dangling references.
 It covers that narrow condition. Run the full strict documentation check separately.
 
-Source behavior below was verified on October 16. Installed hook execution needs its
-own runtime evidence.
+This page describes source behavior. Installed hook execution needs its own runtime evidence.
 
 The plugin registers its SessionStart and Stop commands in `hooks/hooks.json`.
 Both call the stdlib-only `scripts/completion_gate.py`.
@@ -76,7 +75,9 @@ prove that a fresh session baseline was captured.
 The hook derives its CLI command from the installed plugin manifest's Agent Practice Docs MCP entry.
 For current manifests, the hook removes the final `mcp` argument from the
 installed `agent-practice-docs mcp` or repo-pinned `uvx --from <pin> agent-practice-docs mcp` invocation.
-It retains the selected executable, package pin and environment.
+It retains the selected executable, package pin and environment. Local manifests
+name the installed `runtime-<hash>` entry point, so the hook runs the same built
+code as the MCP server after checkout edits.
 
 
 If no manifest command can be translated, the hook uses bare `agent-practice-docs` from `PATH`.

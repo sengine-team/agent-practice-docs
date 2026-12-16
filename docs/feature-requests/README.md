@@ -2,19 +2,21 @@
 Status: active
 Owner: agent-practice-docs
 Created: 2026-07-01
-Last verified: 2026-10-16
+Last verified: 2026-12-15
 Kind: process
 Level: I1
 ---
 
 # Feature Requests
 
+Use the issue-subtype convention here for proposed work. For a walkthrough of a capability that exists in the product, use the [feature map](../features/README.md) and `agent-practice-docs new feature <slug>`.
+
 ## Agent Index
 
 - **Kind:** process
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-10-16
+- **Last verified:** 2026-12-15
 - **Read when:** filing or migrating a requested capability that is not yet a bug, spec, or implementation plan.
 - **Search terms:** feature request, capability request, product request, issue subtype, request template.
 - **Relates to:** [issues convention](../issues/README.md); [authoring by kind](../../AGENT-PRACTICE-DOCS.md)

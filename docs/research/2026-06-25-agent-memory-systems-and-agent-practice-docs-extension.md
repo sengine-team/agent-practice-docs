@@ -2,12 +2,14 @@
 Status: active
 Owner: CT
 Created: 2026-06-25
-Last verified: 2026-06-25
+Last verified: 2026-12-15
 Kind: research
 Level: I1
 ---
 
 # Agent Memory Systems and agent-practice-docs Extension Research
+
+This survey predates the V1 implementation. Current usage is in [scoped memory](../features/scoped-memory.md). Its configured sources, scoped recall and evidence-backed promotion now have CLI and MCP entry points.
 
 ## Agent Index
 

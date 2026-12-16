@@ -2,19 +2,21 @@
 Status: active
 Owner: agent-practice-docs
 Created: 2026-10-16
-Last verified: 2026-10-16
+Last verified: 2026-12-15
 Kind: decision
 Level: I1
 ---
 
 # Retain bge-m3 CPU retrieval after the candidate trials
 
+The measurements below apply to the tested October CPU setup. The current daemon also supports a [remote endpoint](../user-manual.md#remote-embedding-daemon-with-automatic-local-fallback). The default model remains `BAAI/bge-m3`.
+
 ## Agent Index
 
 - **Kind:** decision
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-10-16
+- **Last verified:** 2026-12-15
 - **Audience:** decision-record
 - **Read when:** choosing whether the measured embedding, reranking or torch-free candidates should replace production retrieval.
 - **Search terms:** bge-m3, Qwen, EmbeddingGemma, reranker, CPU, CUDA, GGUF, measured decision

@@ -2,7 +2,7 @@
 Status: active
 Owner: NW
 Created: 2026-08-29
-Last verified: 2026-10-16
+Last verified: 2026-12-15
 Kind: plan
 Level: I1
 Supersedes: N/A
@@ -12,12 +12,14 @@ Disposition: Implementation shipped in 0.10.0; original acceptance work remains 
 
 # Implementing portable discovery and a semantic index that never loses a vector
 
+This plan records the 0.10.0 implementation and its acceptance work. For current client transport behavior, including remote fallback, see the [semantic architecture](../architecture/retrieval-semantic.md).
+
 ## Agent Index
 
 - **Kind:** plan
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-10-16
+- **Last verified:** 2026-12-15
 - **Audience:** how-to
 - **Read when:** implementing the 2026-08-29 spec, or picking up part-finished work on the busy protocol, grouped vector commits, or the search envelope
 - **Search terms:** implementation plan, busy response, PROTOCOL_VERSION 4, grouped vector commits, rebuild_all grouping, retrieval envelope, search_with_report, last_query_backend, probe timeout, ALL_TOOLS
@@ -429,3 +431,20 @@ builds a semantic index, which is why it reads vector health from plain sqlite t
       revert. Name `scripts/mcp_startup_smoke.py` as the in-repo canary.
 - [ ] Gate: `uv run --no-group semantic pytest tests/test_install_packaging.py tests/test_plugin_packaging.py`,
       then `agent-practice-docs reindex && agent-practice-docs check --strict`.
+
+## Complexity budget
+
+This budget covers the December 15 documentation update. The original plan and
+its implementation results remain above.
+
+| Item | Budget | Planned | Over by | Reason |
+| --- | --- | --- | --- | --- |
+| New modules or packages | 0 | 0 | 0 | Documentation only |
+| New external services or daemons | 0 | 0 | 0 | Documentation only |
+| New protocols or wire formats | 0 | 0 | 0 | Documentation only |
+| New abstraction layers or wrappers around a framework | 0 | 0 | 0 | Documentation only |
+| New lines, estimated | 0 | 0 | 0 | No code changes |
+
+## Library search
+
+Not needed: this documentation update only records current source behavior.

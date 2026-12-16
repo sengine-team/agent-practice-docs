@@ -2,19 +2,21 @@
 Status: active
 Owner: agent-practice-docs
 Created: 2026-10-16
-Last verified: 2026-10-16
+Last verified: 2026-12-15
 Kind: decision
 Level: C1
 ---
 
 # Keep sibling-repository links external to each graph
 
+A linked [sidecar](../features/sidecar-docs.md) defines an explicit workspace with a docs root and an application root. The sibling-repository policy below applies to independent graphs.
+
 ## Agent Index
 
 - **Kind:** decision
 - **Status:** active
 - **Level:** C1
-- **Last verified:** 2026-10-16
+- **Last verified:** 2026-12-15
 - **Audience:** decision-record
 - **Read when:** linking a governed document to another repository or interpreting local file URI links.
 - **Search terms:** sibling repository, external link, file URI, repo boundary, Markdown parser, explicit navigation.

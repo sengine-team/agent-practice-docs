@@ -1,7 +1,7 @@
 ---
 Kind: feature
 Status: active
-Last verified: 2026-12-12
+Last verified: 2026-12-15
 Actors: [human, llm]
 Surfaces: [cli, mcp]
 ---
@@ -12,7 +12,7 @@ Surfaces: [cli, mcp]
 
 - **Kind:** feature
 - **Status:** active
-- **Last verified:** 2026-12-12
+- **Last verified:** 2026-12-15
 - **Read when:** You need to govern, index, or query documentation for an upstream repository without writing files into its working tree.
 
 ## Sub-features
@@ -45,4 +45,16 @@ Start with an upstream Git repository `<upstream>` and a companion path `<sideca
 
 ## Gotchas
 
-Resolution order is strict: explicit `--sidecar` or `AGENT_PRACTICE_SIDECAR`, then `<git-common-dir>/info/agent-practice-sidecar`, then `sidecar.toml`, then `[sidecars.*]` in `~/.config/agent-ops/config.toml`. A missing configured sidecar or missing `app_root` fails non-zero instead of falling back to an empty index. Symlinks and `..` segments that escape both `<sidecar>` and `<upstream>` are rejected.
+Use `agent-practice-docs --sidecar "$SIDECAR" check --repo "$UPSTREAM"` to
+override discovery. MCP startup also accepts `--sidecar`. An explicit flag
+wins over `AGENT_PRACTICE_SIDECAR`. Discovery then checks the Git common-dir
+pointer, a nearby `sidecar.toml`, and finally `[sidecars.<name>]` in
+`${XDG_CONFIG_HOME:-$HOME/.config}/agent-ops/config.toml`. The Agent Ops entry
+uses `repo` and an optional `dir`. Without `dir`, the candidate is
+`${XDG_STATE_HOME:-$HOME/.local/state}/agent-ops/sidecars/<name>`.
+
+A broken Git pointer, malformed `sidecar.toml` or missing explicit directory
+fails with a resolution error. A discovered `sidecar.toml` must name an
+existing `app_root`. Relative `app_root` values resolve from the sidecar.
+The index and handoff files live in the sidecar. Handoff pointer checks can
+also find files in the upstream checkout.
