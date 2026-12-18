@@ -1,8 +1,8 @@
 ---
-Status: active
+Status: retired
 Owner: agent-practice-docs
 Created: 2026-08-27
-Last verified: 2026-12-15
+Last verified: 2026-12-18
 Kind: issue
 Level: I1
 ---
@@ -14,10 +14,10 @@ Current CLI and MCP source call the same `doc_standard_payload` for document sco
 ## Agent Index
 
 - **Kind:** issue
-- **Status:** active
+- **Status:** retired
 - **Level:** I1
-- **Last verified:** 2026-12-15
-- **Resolution:** Open
+- **Last verified:** 2026-12-18
+- **Resolution:** Resolved
 - **Severity:** Medium — a consumer written against one surface breaks on the other, and MCP/CLI parity is this repo's stated release contract
 - **Affected version:** `agentic-docs-mcp 0.9.6`, `src/agent_practice_docs/cli.py` and `src/agent_practice_docs/server.py`
 - **Audience:** investigation
@@ -117,7 +117,4 @@ about whether a directory is a repo.
 
 ## Resolution
 
-Source repair implemented on 2026-10-16; release and installation remain pending.
-The report stays open until the new version is deployed and verified. Current
-source behavior and regression evidence are recorded in the architecture docs.
-The installed 0.10.1 runtime remains unchanged.
+Resolved in `ecd9f34` (first released in v0.11.0). The CLI command and the MCP tool both build their payload with `doc_standard_payload` in `src/agent_practice_docs/writing/check/payload.py`. On 2026-12-18 the installed 0.15.1 runtime returned the same keys on both surfaces: `active_region_kinds`, `addendum`, `body`, `engine`, `repo`, `scope` and `standard_version`. `active_region_kinds` is a dictionary on both.

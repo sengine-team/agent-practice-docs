@@ -1,8 +1,8 @@
 ---
-Status: active
+Status: retired
 Owner: agent-practice-docs
 Created: 2026-11-24
-Last verified: 2026-11-24
+Last verified: 2026-12-18
 Kind: issue
 Level: I1
 ---
@@ -12,10 +12,10 @@ Level: I1
 ## Agent Index
 
 - **Kind:** issue
-- **Status:** active
+- **Status:** retired
 - **Level:** I1
-- **Last verified:** 2026-11-24
-- **Resolution:** Open
+- **Last verified:** 2026-12-18
+- **Resolution:** Resolved
 - **Severity:** Medium — a correct link is reported as dangling, and a wrong one passes
 - **Affected version:** agent-practice-docs 0.11.x on branch `writing-engine` (commit `cb95864`)
 - **Read when:** a `dangling` error names a link whose fragment matches the heading as a
@@ -104,6 +104,4 @@ Reader tools resolve `the-guide-here`, so agent-practice-docs reports a correct 
 
 ## Resolution
 
-_Open._ When fixed: set frontmatter and Agent Index `Status: retired`, add the resolving
-commit or spec link here, move the README pointer to "Resolved", and route the retirement
-through `doc-retirer`.
+Resolved in `cb88f9c` (first released in v0.13.0). `parse_markdown` slugs a heading's rendered text, so `## The [Guide](a.md) here` gets the slug `the-guide-here`. Verified on 2026-12-18 against source at `4b118f8` and the installed 0.15.1 runtime in a scratch Git repo. A link to `b.md#the-guide-here` passes `check`, and a link to the raw-source slug `b.md#the-guideahref-here` is reported as `dangling`.

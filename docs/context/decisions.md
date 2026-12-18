@@ -880,3 +880,33 @@ Keep the shared bge-m3 CPU owner and current retrieval defaults. The [measured d
 - **Rationale:** The owner approved a direct cutover of the Agent Practices family.
 - **Evidence:** `AGENT-PRACTICE-DOCS.md`, `docs/user-manual.md` and `release-pin.txt`.
 - **Remaining work:** Use the installed runtime and published source to verify the same canonical names.
+
+### 2026-12-18 Retired: docs/issues/2026-11-24-parser-slugs-raw-heading-source.md
+- Retired: `docs/issues/2026-11-24-parser-slugs-raw-heading-source.md`
+- Action: retire in place (inbound links from plans and process records kept)
+- Outcome: Resolved in `cb88f9c`; checked against source `4b118f8` and the installed 0.15.1 runtime.
+- Evidence: the report's `## Resolution` section.
+
+### 2026-12-18 Retired: docs/issues/2026-11-24-parser-skips-html-links-and-encoded-fragments.md
+- Retired: `docs/issues/2026-11-24-parser-skips-html-links-and-encoded-fragments.md`
+- Action: retire in place (inbound links from plans and process records kept)
+- Outcome: Resolved in `cb88f9c`, `4fbd10a`; checked against source `4b118f8` and the installed 0.15.1 runtime.
+- Evidence: the report's `## Resolution` section.
+
+### 2026-12-18 Retired: docs/issues/2026-11-24-self-links-produce-no-edge.md
+- Retired: `docs/issues/2026-11-24-self-links-produce-no-edge.md`
+- Action: retire in place (inbound links from plans and process records kept)
+- Outcome: Resolved in `cb88f9c`; checked against source `4b118f8` and the installed 0.15.1 runtime.
+- Evidence: the report's `## Resolution` section.
+
+### 2026-12-18 Retired: docs/issues/2026-08-27-writing-scope-doc-shapes-diverge-across-cli-and-mcp.md
+- Retired: `docs/issues/2026-08-27-writing-scope-doc-shapes-diverge-across-cli-and-mcp.md`
+- Action: retire in place (inbound links from plans and process records kept)
+- Outcome: Resolved in `ecd9f34`; checked against source `4b118f8` and the installed 0.15.1 runtime.
+- Evidence: the report's `## Resolution` section.
+
+### 2026-12-18 Retired: docs/issues/2026-08-27-doc-retirer-tombstone-format-breaks-heading-retrieval.md
+- Retired: `docs/issues/2026-08-27-doc-retirer-tombstone-format-breaks-heading-retrieval.md`
+- Action: retire in place (inbound links from plans and process records kept)
+- Outcome: Resolved in `ecd9f34`; checked against source `4b118f8` and the installed 0.15.1 runtime.
+- Evidence: the report's `## Resolution` section.

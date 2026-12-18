@@ -1,8 +1,8 @@
 ---
-Status: active
+Status: retired
 Owner: agent-practice-docs
 Created: 2026-11-24
-Last verified: 2026-11-24
+Last verified: 2026-12-18
 Kind: issue
 Level: I1
 ---
@@ -12,10 +12,10 @@ Level: I1
 ## Agent Index
 
 - **Kind:** issue
-- **Status:** active
+- **Status:** retired
 - **Level:** I1
-- **Last verified:** 2026-11-24
-- **Resolution:** Open
+- **Last verified:** 2026-12-18
+- **Resolution:** Resolved
 - **Severity:** Medium — broken HTML links go unreported, and valid encoded links fail
 - **Affected version:** agent-practice-docs 0.11.x on branch `writing-engine` (commit `cb95864`)
 - **Read when:** a link written as `<a href>` is never checked, a link with `%`-escapes in its
@@ -164,6 +164,4 @@ receives the cut one, and the cut one names no heading.
 
 ## Resolution
 
-_Open._ When fixed: set frontmatter and Agent Index `Status: retired`, add the resolving
-commit or spec link here, move the README pointer to "Resolved", and route the retirement
-through `doc-retirer`.
+Resolved in `cb88f9c` and `4fbd10a` (released by v0.13.0 and v0.12.0). The parser returns HTML `<a href>` links, and the indexer unquotes link targets and fragments. Verified on 2026-12-18 against source at `4b118f8` and the installed 0.15.1 runtime in a scratch Git repo. A broken `<a href="missing.md">` reports `ERROR dangling docs/a.md -> missing.md`, and `[enc](b.md#caf%C3%A9)` resolves to the `Café` heading. The engine's separate reference extractor limit is described in the [writing standard](../architecture/writing-standard.md#known-limit-encoded-fragments-in-reference-sources).

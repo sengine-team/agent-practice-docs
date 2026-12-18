@@ -2,7 +2,7 @@
 Status: active
 Owner: agent-practice-docs
 Created: 2026-11-25
-Last verified: 2026-11-25
+Last verified: 2026-12-18
 Kind: issue
 Level: I1
 ---
@@ -14,7 +14,7 @@ Level: I1
 - **Kind:** issue
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-11-25
+- **Last verified:** 2026-12-18
 - **Resolution:** Open
 - **Severity:** High — `writing prepare` loses the session folder silently and exits 0
 - **Affected version:** agent-practice-docs 0.12.0 (`bd6475a`) run through the native host launcher
@@ -200,6 +200,16 @@ Two other options were considered and set aside:
 
 ## Resolution
 
-_Open._ When fixed: set frontmatter + Agent Index `Status: retired`, add the
-resolving commit/spec link here, move the README pointer to "Resolved", and route
-the retirement through `doc-retirer`.
+_Open._ The repository half is fixed; the launcher half is not verified.
+
+`cf8207f` (2026-11-29) added `_writing_path` to
+`src/agent_practice_docs/interfaces/cli/writing_commands.py`. When the launcher sets
+`AGENT_PRACTICE_DOCS_VISIBLE_ROOTS`, a writing path outside those roots now exits 2 with a
+message naming the visible roots, instead of exiting 0. A relative path is resolved against
+`AGENT_PRACTICE_DOCS_HOST_CWD`. `tests/interfaces/cli/writing/test_writing_visible_paths.py`
+covers this behavior.
+
+The refusal only works when the launcher exports the variable. The launcher lives in
+shared-devtools, and no installed launcher has been checked to set it. Close this issue after
+an installed launcher run shows `writing prepare` refusing a session folder outside the
+visible roots.

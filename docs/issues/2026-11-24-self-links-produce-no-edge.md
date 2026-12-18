@@ -1,8 +1,8 @@
 ---
-Status: active
+Status: retired
 Owner: agent-practice-docs
 Created: 2026-11-24
-Last verified: 2026-11-24
+Last verified: 2026-12-18
 Kind: issue
 Level: I1
 ---
@@ -12,10 +12,10 @@ Level: I1
 ## Agent Index
 
 - **Kind:** issue
-- **Status:** active
+- **Status:** retired
 - **Level:** I1
-- **Last verified:** 2026-11-24
-- **Resolution:** Open
+- **Last verified:** 2026-12-18
+- **Resolution:** Resolved
 - **Severity:** Low — broken same-document links go unreported
 - **Affected version:** agent-practice-docs 0.11.x on branch `writing-engine` (commit `cb95864`)
 - **Read when:** a `[text](#slug)` link to a heading in the same document is never checked, or
@@ -85,6 +85,4 @@ No `dangling` issue appears for `docs/a.md`. The parser does list the link:
 
 ## Resolution
 
-_Open._ When fixed: set frontmatter and Agent Index `Status: retired`, add the resolving
-commit or spec link here, move the README pointer to "Resolved", and route the retirement
-through `doc-retirer`.
+Resolved in `cb88f9c` (first released in v0.13.0). `_markdown_destination` in `src/agent_practice_docs/index/indexer.py` maps an empty target to the source document, so the fragment is checked against that document's own headings. Verified on 2026-12-18 against source at `4b118f8` and the installed 0.15.1 runtime in a scratch Git repo. A document holding `[broken self](#no-such-heading)` now reports `ERROR dangling docs/a.md -> #no-such-heading`.
