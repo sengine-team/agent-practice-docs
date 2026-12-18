@@ -92,8 +92,8 @@ headings. `writing verify` now warns, without failing, when a linked heading is
 renamed. A whole-branch review, the measurement run and the release are still to
 do. Behavior is in
 [writing standard and freeze contract](../architecture/writing-standard.md#the-writing-checker-engine).
-Three link-handling defects found along the way are open issues in the
-[intent map](intent-map.md#open-issues).
+Three link-handling defects found along the way were fixed in `cb88f9c` and `4fbd10a`; their
+issue reports were retired on 2026-12-18 (see the [intent map](intent-map.md#recently-resolved)).
 
 The [MCP responsiveness patch](../plans/2026-11-07-mcp-search-responsiveness.md) adds a 10-second search deadline, current lexical fallback, and responsive index tools. It preserves incremental embeddings and CLI behavior. Source review and the 1,570-test suite pass; three opt-in semantic tests were skipped. Fresh source MCP probes verify healthy retrieval, fallback, concurrent status, and same-process recovery. The patch is isolated and unreleased.
 

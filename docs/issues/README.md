@@ -2,7 +2,7 @@
 Status: active
 Owner: agent-practice-docs
 Created: 2026-06-26
-Last verified: 2026-12-15
+Last verified: 2026-12-18
 Kind: process
 Level: I1
 ---
@@ -16,7 +16,7 @@ Read an issue’s Resolution and later [project state](../context/current-state.
 - **Kind:** process
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-12-15
+- **Last verified:** 2026-12-18
 - **Read when:** filing a bug / defect / investigation report, or looking up an
   open issue's status, evidence, or resolution.
 - **Search terms:** issues folder, bug report, defect report, issue template,
@@ -82,13 +82,9 @@ These reports remain open until their own acceptance and deployment requirements
 A source repair does not establish that an installed consumer loaded the new behavior.
 
 - [2026-11-25 — the installed agent-practice-docs loses writing sessions outside `/mnt/work`](2026-11-25-sandboxed-prepare-loses-sessions-outside-mnt-work.md)
-  (`active` / **Open**, High) — `writing prepare` exits 0 for a session folder the sandbox throws away.
-- [2026-11-24 — the parser slugs raw heading source](2026-11-24-parser-slugs-raw-heading-source.md)
-  (`active` / **Open**, Medium) — links to headings that hold links or emphasis resolve wrongly.
-- [2026-11-24 — the parser skips HTML links and encoded fragments](2026-11-24-parser-skips-html-links-and-encoded-fragments.md)
-  (`active` / **Open**, Medium) — broken `<a href>` links go unreported and encoded fragments fail.
-- [2026-11-24 — self-links produce no edge](2026-11-24-self-links-produce-no-edge.md)
-  (`active` / **Open**, Low) — a broken same-document link is never reported.
+  (`active` / **Open**, High) — `writing prepare` exited 0 for a session folder the sandbox throws away.
+  Source now refuses paths outside `AGENT_PRACTICE_DOCS_VISIBLE_ROOTS` (`cf8207f`). Installed launcher
+  acceptance in shared-devtools remains open.
 - [2026-10-12 — local-desktop agent-practice-docs setup](2026-10-12-local-desktop-agent-practice-docs-setup.md)
   (`active` / **Open**, Medium) — Household ranked-search diagnosis, remaining consumer checks,
   and new-release rollout remain open. Fresh installed Claude plugin discovery and hybrid fixture
@@ -100,13 +96,6 @@ A source repair does not establish that an installed consumer loaded the new beh
   vector-commit, and search-envelope changes. Original fresh-session and fresh-worktree acceptance
   remains in the [spec resolution](../specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md#resolution).
   Reviewed production-sized failure tests are in isolated integration. Final serial testing is pending.
-- [2026-08-27 — `writing standard --scope doc` returns a different shape on CLI than MCP](2026-08-27-writing-scope-doc-shapes-diverge-across-cli-and-mcp.md)
-  (`active` / **Open**, Medium) — Source parity repair is implemented and tested. Release,
-  installation, and verification of the changed payloads remain required. Installed 0.10.1 is unchanged.
-- [2026-08-27 — doc-retirer tombstones share one heading, so section retrieval cannot address them](2026-08-27-doc-retirer-tombstone-format-breaks-heading-retrieval.md)
-  (`active` / **Open**, Medium) — Source now emits distinct H3 retirement entries. It includes
-  two-document section-retrieval and rollback regression coverage. Release and installed-consumer
-  verification remain required. Installed 0.10.1 is unchanged.
 - [2026-08-01 — The legacy host bridge blocks repository writes](2026-08-01-host-bridge-read-only-mount-breaks-mutating-tools.md)
   (`active` / **Open**, High) — The recorded 0.9.1 bridge mounted repositories read-only and
   returned raw errno failures. Native fixture mutations pass. Legacy consumer migration, updater
@@ -114,7 +103,23 @@ A source repair does not establish that an installed consumer loaded the new beh
 
 ## Resolved issues
 
-A resolved report is removed once its durable behavior is written into an
+These five reports were retired in place on 2026-12-18. Other documents still link to them, so
+each keeps its full report with a `## Resolution` that names the fix and the check.
+
+- [2026-11-24 — the parser slugs raw heading source](2026-11-24-parser-slugs-raw-heading-source.md)
+  (`retired` / Resolved, Medium) — fixed in `cb88f9c`; headings are slugged from rendered text.
+- [2026-11-24 — the parser skips HTML links and encoded fragments](2026-11-24-parser-skips-html-links-and-encoded-fragments.md)
+  (`retired` / Resolved, Medium) — fixed in `cb88f9c` and `4fbd10a`.
+- [2026-11-24 — self-links produce no edge](2026-11-24-self-links-produce-no-edge.md)
+  (`retired` / Resolved, Low) — fixed in `cb88f9c`; a broken self-link is reported as `dangling`.
+- [2026-08-27 — `writing standard --scope doc` returns a different shape on CLI than MCP](2026-08-27-writing-scope-doc-shapes-diverge-across-cli-and-mcp.md)
+  (`retired` / Resolved, Medium) — fixed in `ecd9f34`; both surfaces use `doc_standard_payload`.
+- [2026-08-27 — doc-retirer tombstones share one heading](2026-08-27-doc-retirer-tombstone-format-breaks-heading-retrieval.md)
+  (`retired` / Resolved, Medium) — fixed in `ecd9f34`; each entry is `### <date> Retired: <path>`.
+
+The installed 0.15.1 runtime contains all five fixes, checked on 2026-12-18.
+
+The reports below were removed once their durable behavior was written into an
 architecture doc. The one-line record stays here, the full tombstone is in
 [`../context/decisions.md`](../context/decisions.md), and the original report
 stays in git history. That is why these entries carry no link.

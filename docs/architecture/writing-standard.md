@@ -383,7 +383,8 @@ so `check` reports a false "unresolved backlink fragment" and sets coverage to
 ### Link-handling gaps in agent-practice-docs itself
 
 The design found three gaps in agent-practice-docs's own `dangling` check, each with an
-issue report. The engine does not share them.
+issue report. All three were fixed in `cb88f9c` and `4fbd10a`, and the reports were retired on
+2026-12-18.
 
 - [The parser slugs raw heading source](../issues/2026-11-24-parser-slugs-raw-heading-source.md).
 - [The parser skips HTML links and encoded fragments](../issues/2026-11-24-parser-skips-html-links-and-encoded-fragments.md).

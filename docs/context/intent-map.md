@@ -308,40 +308,18 @@ The [2026-10-15 review](../process/2026-10-15-backlog-review.md) reconciled the 
 - **The installed agent-practice-docs loses writing sessions outside `/mnt/work`** (`active` / Open,
   High, 2026-11-25) — the native launcher's sandbox shows agent-practice-docs only `/mnt/work`, so
   `writing prepare` exits 0 for a session folder in `/tmp`, the home folder or `/mnt/scratch`
-  that the caller never sees. The proposed fix is a plain refusal. See
+  that the caller never sees. Source now refuses such a path when the launcher sets
+  `AGENT_PRACTICE_DOCS_VISIBLE_ROOTS` (`cf8207f`); the shared-devtools launcher half is unverified. See
   [the issue report](../issues/2026-11-25-sandboxed-prepare-loses-sessions-outside-mnt-work.md).
 
-- **The parser slugs raw heading source** (`active` / Open, Medium, 2026-11-24) — a
-  correct link to a heading that holds a link or emphasis is reported as
-  `dangling`, and a link to the raw-source slug passes. See
-  [the issue report](../issues/2026-11-24-parser-slugs-raw-heading-source.md).
-
-- **The parser skips HTML links and encoded fragments** (`active` / Open, Medium,
-  2026-11-24) — a broken `<a href>` link is never reported, and a valid link with a
-  percent-encoded fragment fails. The reference extractor also cuts a fragment at
-  `%`. See
-  [the issue report](../issues/2026-11-24-parser-skips-html-links-and-encoded-fragments.md).
-
-- **Self-links produce no edge** (`active` / Open, Low, 2026-11-24) — a broken
-  `[x](#slug)` link in the same document is never reported. See
-  [the issue report](../issues/2026-11-24-self-links-produce-no-edge.md).
-
-- **Writing `doc` scope shapes diverge across CLI and MCP** (`active` / Open,
-  Medium, 2026-08-27) — same request, different JSON: the addendum is folded into
-  `body` on the CLI and separate over MCP, and `active_region_kinds` is a dict
-  over MCP but a list from `writing frozen-regions`. Found while writing the
-  subsystem's architecture doc. See
-  [the issue report](../issues/2026-08-27-writing-scope-doc-shapes-diverge-across-cli-and-mcp.md).
-
-- **doc-retirer tombstones share one heading** (`active` / Open, Medium,
-  2026-08-27) — `_append_decision` writes one `## <date> Doc Retirement` block per
-  retired document, so the nine-document sweep left nine identical H2 headings.
-  Section-mode retrieval cannot address them, and the level and title contradict
-  the log's own `###` convention. No content is lost and `check --strict` reports
-  nothing. See
-  [the issue report](../issues/2026-08-27-doc-retirer-tombstone-format-breaks-heading-retrieval.md).
-
 ### Recently resolved
+
+- **Five link and writing-payload defects** (`retired` / Resolved, 2026-12-18) — raw-source
+  heading slugs, skipped HTML links and encoded fragments, and missing self-link edges are fixed
+  in `cb88f9c` and `4fbd10a`. CLI and MCP writing payloads share `doc_standard_payload`, and
+  retirement tombstones use distinct H3 headings, both since `ecd9f34`. The installed 0.15.1
+  runtime passed scratch-repo checks. The reports are retired in place; see the
+  [issues README](../issues/README.md#resolved-issues).
 
 - **Decisions guidance contradicted the `decision` kind** (`retired` / Resolved,
   was Medium, 2026-08-13) — all four defects fixed across `5ee0c8b`, `d3f9d85`
