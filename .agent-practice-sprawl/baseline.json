@@ -1,5 +1,6 @@
 {
   "graph_rule": 1,
+  "identity_origin": "c86ebdba9101c762a876e3c1e1273d127388de76",
   "sections": {
     "arch-api-break": {},
     "arch-crossing": {},
@@ -106,7 +107,7 @@
         "value": 1
       },
       "interfaces-mcp->core": {
-        "value": 17
+        "value": 14
       },
       "interfaces-mcp->index": {
         "value": 3
@@ -503,22 +504,7 @@
       "retrieval-model-trials -> index-store : src/agent_practice_docs/index/store/vectors.py": {
         "value": 1
       },
-      "retrieval-model-trials -> retrieval-trials : scripts/benchmarks/frozen_baseline.py": {
-        "value": 1
-      },
-      "retrieval-model-trials -> retrieval-trials : scripts/benchmarks/retrieval_eval.py": {
-        "value": 1
-      },
       "retrieval-rerank-trials -> core : src/agent_practice_docs/core/type_defs.py": {
-        "value": 1
-      },
-      "retrieval-rerank-trials -> retrieval-model-trials : scripts/benchmarks/trial_endpoints.py": {
-        "value": 1
-      },
-      "retrieval-rerank-trials -> retrieval-trials : scripts/benchmarks/frozen_baseline.py": {
-        "value": 1
-      },
-      "retrieval-rerank-trials -> retrieval-trials : scripts/benchmarks/retrieval_eval.py": {
         "value": 1
       },
       "retrieval-trials -> core : src/agent_practice_docs/core/config.py": {
@@ -979,7 +965,7 @@
         "value": 24
       },
       "src/agent_practice_docs/index/indexer.py::build_index": {
-        "value": 22
+        "value": 19
       },
       "src/agent_practice_docs/index/parse_cache.py::_doc_from_json": {
         "value": 17
@@ -1007,9 +993,6 @@
       },
       "src/agent_practice_docs/semantic/embedding/server.py::_handle_request": {
         "value": 27
-      },
-      "src/agent_practice_docs/semantic/embedding/server.py::serve": {
-        "value": 23
       },
       "src/agent_practice_docs/workflows/documents/checks.py::_append_agent_structure_issues": {
         "value": 19
@@ -1509,9 +1492,6 @@
       "src/agent_practice_docs/semantic/embedding/server.py::_handle_request": {
         "value": 1
       },
-      "src/agent_practice_docs/semantic/embedding/server.py::serve": {
-        "value": 1
-      },
       "src/agent_practice_docs/workflows/documents/checks.py::_append_agent_structure_issues": {
         "value": 1
       },
@@ -1762,7 +1742,7 @@
         "value": 1
       },
       "src/agent_practice_docs/semantic/embedding/server.py::_serve_connection": {
-        "value": 2
+        "value": 1
       },
       "src/agent_practice_docs/workflows/maintenance/cleanup.py::_rollback": {
         "value": 1
