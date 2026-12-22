@@ -131,7 +131,7 @@ shortcuts such as `just install-cli-local` and `just install-codex-plugin-repo`.
 
 Repo mode installs from a Git ref that already exists on the remote: a semver tag or a full
 40-character commit SHA. The installer checks the ref before installing. Without `--ref`, it
-uses the pin in `release-pin.txt`, which was `13aa7947c1f8e1e6fe271a14d9360d2b9adcd440` when
+uses the pin in `release-pin.txt`, which was `444e2393280d1203bbc26854b47646eb7147713f` when
 this manual was written.
 
 ```bash
@@ -176,8 +176,8 @@ replaces a wheel that is already published under the same version, so bump the v
 Run the CLI or the MCP server once with `uvx`:
 
 ```bash
-uvx --from "agent-practice-docs[semantic] @ git+https://github.com/sengine-team/agent-practice-docs@13aa7947c1f8e1e6fe271a14d9360d2b9adcd440" agent-practice-docs --help
-uvx --from "agent-practice-docs[semantic] @ git+https://github.com/sengine-team/agent-practice-docs@13aa7947c1f8e1e6fe271a14d9360d2b9adcd440" agent-practice-docs mcp
+uvx --from "agent-practice-docs[semantic] @ git+https://github.com/sengine-team/agent-practice-docs@444e2393280d1203bbc26854b47646eb7147713f" agent-practice-docs --help
+uvx --from "agent-practice-docs[semantic] @ git+https://github.com/sengine-team/agent-practice-docs@444e2393280d1203bbc26854b47646eb7147713f" agent-practice-docs mcp
 ```
 
 Inside the checkout, `uv run agent-practice-docs ...` uses the checkout's `.venv`. Restore that
@@ -557,7 +557,7 @@ Install the `[semantic]` extra to run keyword and vector search together.
 ```bash
 uv sync --extra semantic
 # or for end users:
-uvx --from "agent-practice-docs[semantic] @ git+https://github.com/sengine-team/agent-practice-docs@13aa7947c1f8e1e6fe271a14d9360d2b9adcd440" agent-practice-docs search "graph indexer"
+uvx --from "agent-practice-docs[semantic] @ git+https://github.com/sengine-team/agent-practice-docs@444e2393280d1203bbc26854b47646eb7147713f" agent-practice-docs search "graph indexer"
 ```
 
 A semantic encoder adds vector matches to the Agent Practice Docs project’s keyword search.
