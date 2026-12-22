@@ -1,6 +1,5 @@
 {
   "graph_rule": 1,
-  "identity_origin": "c86ebdba9101c762a876e3c1e1273d127388de76",
   "sections": {
     "arch-api-break": {},
     "arch-crossing": {},
