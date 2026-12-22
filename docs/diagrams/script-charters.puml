@@ -1,0 +1,57 @@
+@startuml script-charters
+' Source: agent-practice-sprawl.toml, the [[module]] charters outside src/agent_practice_docs/,
+' read 2026-12-01. Arrows point at what a charter may import, from its may_import list.
+' The tests charter and the unassigned charter carry no may_import list.
+title Charters outside the package: what the scripts may import
+
+skinparam shadowing false
+skinparam defaultFontName sans-serif
+skinparam packageStyle rectangle
+skinparam componentStyle rectangle
+
+package "scripts/benchmarks/" {
+  component "**retrieval-rerank-trials**\nbaseline_rerank.py, original_rerank.py" as rerank
+  component "**retrieval-model-trials**\nmodel_trials.py, trial_endpoints.py" as model
+  component "**retrieval-trials**\nfrozen_baseline.py, retrieval_eval.py,\nretrieval_diagnostic_capture.py" as rtrials
+  component "**runtime-trials**\ncpu_embeddings.py, daemon_runtime_trial.py,\nlinux_child_supervisor.py, linux_parent_death_exec.py" as runtime
+}
+
+package "scripts/" {
+  component "**scripts**\nbuild_plugin.py, completion_gate.py, mcp_startup_smoke.py,\nvalidate_plugin_artifacts.py, writing_slug_parity.py" as scripts
+}
+
+package "Imports nothing from the package" {
+  component "**writing-fallback**\nsync_writing_fallback.py and the writing-docs\nplugin's hand-written scripts" as fallback
+  component "**installer**\ninstall.sh, scripts/install-writing-docs.sh,\n.github/scripts/wsl-install-test.sh" as installer
+}
+
+package "src/agent_practice_docs/ (see package-layers)" as pkg {
+  component "core" as core
+  component "semantic" as sem
+  component "semantic-daemon-client" as dc
+  component "semantic-embedding" as emb
+  component "index" as idx
+  component "index-store" as store
+  component "retrieval" as retr
+  component "writing" as wstd
+  component "writing-check" as wcheck
+}
+
+rerank --> rtrials
+rerank --> model
+rerank --> core
+model --> rtrials
+model --> idx
+model --> store
+rtrials --> core
+rtrials --> idx
+rtrials --> retr
+rtrials --> emb
+rtrials --> dc
+rtrials --> store
+runtime --> sem
+runtime --> emb
+scripts --> core
+scripts --> wstd
+scripts --> wcheck
+@enduml

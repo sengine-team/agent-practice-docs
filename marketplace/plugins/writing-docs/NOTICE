@@ -1,0 +1,32 @@
+writing-docs
+
+The writing-docs plugin is licensed under the Apache License, Version 2.0.
+
+The readability standard, the edit-for-readability skill, and the readability-editor
+agent in this plugin are adapted from the "han-core" readability system in
+testdouble/han (https://github.com/testdouble/han), which is MIT licensed:
+
+    Copyright 2026 Test Double, Inc.
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy of
+    this software and associated documentation files (the "Software"), to deal in the
+    Software without restriction, including without limitation the rights to use, copy,
+    modify, merge, publish, distribute, sublicense, and/or sell copies of the Software,
+    and to permit persons to whom the Software is furnished to do so, subject to the
+    following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+    INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+    PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+    HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+    CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE
+    OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+The word-level blocklist in avoided-words.md merges han's list with additions of our
+own. The readability-rule.md draws on published prose-clarity sources catalogued in the
+detailed-notes research (Williams, "Style: Lessons in Clarity and Grace"; Strunk & White,
+"The Elements of Style"; Fowler, "Modern English Usage"; Tufte, "Artful Sentences").
+Those sources are cited as provenance, not reproduced.

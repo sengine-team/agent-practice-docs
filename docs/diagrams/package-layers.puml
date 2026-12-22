@@ -1,0 +1,98 @@
+@startuml package-layers
+' Source: agent-practice-sprawl.toml, the [[module]] charters under src/agent_practice_docs/,
+' read 2026-12-06. tests/project/test_package_layers.py enforces the layer order.
+' Layers stack top to bottom: a charter may import only charters below it or beside it in its
+' own layer, as its may_import lists. Each box names those charters after "imports"; core is
+' left out of the lists because every charter except core and legacy-cli lists it. Arrows show the imports
+' between the halves of one split layer and point at what is imported.
+title Package layers: a charter imports only from the layers below it
+
+skinparam shadowing false
+skinparam defaultFontName sans-serif
+skinparam packageStyle rectangle
+skinparam componentStyle rectangle
+skinparam ranksep 30
+skinparam nodesep 25
+
+package "7  interfaces" as L7 {
+  component "**interfaces-cli**  interfaces/cli/\nimports: interfaces-mcp, every charter in layers 2 to 6\nexcept memory-search, and all four writing charters" as cli
+  component "**legacy-cli**  cli.py, a 0.14.1 shim removed in 0.16.0\nimports: interfaces-cli only" as legacy
+  component "**interfaces-mcp**  interfaces/mcp/\nimports: every charter in layers 2 to 6 except memory-search,\nplus writing and writing-check" as mcp
+}
+
+package "6  workflows" as L6 {
+  component "**workflows-promotion**  workflows/promotion/\nimports: semantic, index, retrieval,\nmemory, memory-search, workflows" as promo
+  component "**workflows-retire**  workflows/retire/\nimports: semantic, index, index-store, retrieval,\nworkflows, workflows-maintenance" as retire
+  component "**workflows-maintenance**  workflows/maintenance/\nimports: semantic, index, index-store,\nretrieval, workflows" as maint
+  component "**workflows**  workflows/documents/\nimports: semantic, index, retrieval" as wf
+}
+
+package "5  memory" as L5 {
+  component "**memory-search**  memory/search/\nimports: semantic-embedding,\nindex-store, memory" as msearch
+  component "**memory**  flat memory/ files\nimports: core only" as mem
+}
+
+package "4  retrieval" as L4 {
+  component "**retrieval**  retrieval/\nimports: semantic, index, index-store" as retr
+}
+
+package "3  index" as L3 {
+  component "**index**  flat index/ files\nimports: semantic, semantic-embedding,\nindex-store" as idx
+  component "**index-store**  index/store/\nimports: semantic, semantic-embedding" as store
+}
+
+package "2  semantic" as L2 {
+  component "**semantic-embedding**  semantic/embedding/, daemon.py\nimports: semantic, semantic-daemon-client" as emb
+  component "**semantic-daemon-client**  semantic/daemon_client/, control.py\nimports: semantic" as dc
+  component "**semantic**  settings, provider, daemon_files\nimports: core only" as sem
+}
+
+package "1  core" as L1 {
+  component "**core**  core/\nimports: nothing" as core
+}
+
+package "Beside the stack: writing" as LW {
+  component "**writing-edit**  writing/edit/\nimports: writing, writing-scan, writing-check" as wedit
+  component "**writing-check**  writing/check/\nimports: writing, writing-scan" as wcheck
+  component "**writing-scan**  writing/scan/\nimports: core only (core.type_defs)" as wscan
+  component "**writing**  writing/standard.py\nimports: core only" as wstd
+}
+
+' Stack order.
+mcp -[hidden]down-> retire
+wf -[hidden]down-> msearch
+mem -[hidden]down-> retr
+retr -[hidden]down-> idx
+store -[hidden]down-> emb
+sem -[hidden]down-> core
+cli -[hidden]right-> wedit
+
+' Imports between the halves of each split layer.
+legacy --> cli
+cli --> mcp
+promo --> wf
+retire --> maint
+retire --> wf
+maint --> wf
+msearch --> mem
+idx --> store
+emb --> dc
+emb --> sem
+dc --> sem
+wedit --> wcheck
+wedit --> wscan
+wedit --> wstd
+wcheck --> wscan
+wcheck --> wstd
+
+note bottom of LW
+  The writing charters import only core
+  and each other. Layers 1 to 6 never
+  import them; only the interfaces do.
+end note
+note right of core
+  Every other charter here except legacy-cli
+  also lists core in may_import. The "imports" lists leave
+  it out. No charter imports one above it.
+end note
+@enduml

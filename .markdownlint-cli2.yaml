@@ -1,0 +1,8 @@
+---
+# Prose here keeps one paragraph per line, so line length does not apply.
+# Test fixtures carry intentionally crafted Markdown for parser and scanner tests.
+config:
+  MD013: false
+ignores:
+  - tests/fixtures/**
+  - marketplace/tests/fixtures/**

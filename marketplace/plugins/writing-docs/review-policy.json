@@ -1,0 +1,17 @@
+{
+  "consumer": "writing-docs",
+  "reviewer_count": {
+    "default": 1,
+    "max": 2,
+    "second_reviewer_conditions": ["cross-component", "broad durable design"]
+  },
+  "lenses": {
+    "spec-design": ["correctness", "completeness", "feasibility", "compatibility", "goals-and-non-goals", "user-impact", "assumptions-and-alternatives", "boundaries-and-failure-modes", "security-and-operability", "migration-and-rollback", "acceptance-criteria"],
+    "implementation-plan": ["correctness", "completeness", "feasibility", "compatibility", "spec-coverage", "dependency-order", "task-completeness", "test-quality-and-negative-paths", "verification-and-rollback", "integration-boundaries", "executable-detail"],
+    "runbook": ["correctness", "completeness", "feasibility", "compatibility", "prerequisites-and-authority", "safe-sequencing", "observability", "stop-conditions", "recovery-and-rollback", "escalation", "final-state-validation"],
+    "findings-review-report": ["factual-correctness", "completeness", "reader-impact", "source-grounding", "evidence-quality", "reproducibility", "severity-and-scope", "counterexamples-and-causal-claims", "uncertainty", "prioritization", "actionable-remediation"],
+    "summary-explanation": ["factual-correctness", "completeness", "reader-impact", "source-grounding", "source-fidelity", "omitted-qualifications", "audience-assumptions", "causal-clarity", "counterarguments-and-uncertainty", "conclusion-support"]
+  },
+  "blocking_severities": ["high"],
+  "no_findings": "No actionable findings."
+}

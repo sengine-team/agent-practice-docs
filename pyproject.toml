@@ -1,0 +1,126 @@
+[project]
+name = "agent-practice-docs"
+version = "0.15.1"
+description = "Agent Practice Docs indexes and searches repository Markdown through a CLI and MCP server."
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.13"
+dependencies = [
+  "mcp>=1.27.2,<2",
+  "markdown-it-py>=4.2,<5",
+  "mdit-py-plugins>=0.6.1,<1",
+  "PyYAML>=6.0.3,<7",
+  "sqlite-vec>=0.1.9",
+  "typer>=0.26,<1",
+  "pysqlite3>=0.6.2",
+]
+
+[project.optional-dependencies]
+semantic = ["sentence-transformers>=5.6.0", "torch>=2.0"]
+
+[project.scripts]
+agent-practice-docs = "agent_practice_docs.interfaces.cli:app"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/agent_practice_docs"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"docs/research/TEMPLATE.md" = "agent_practice_docs/templates/research.md"
+"docs/specs/TEMPLATE.md" = "agent_practice_docs/templates/spec.md"
+"docs/plans/TEMPLATE.md" = "agent_practice_docs/templates/plan.md"
+"docs/runbooks/TEMPLATE.md" = "agent_practice_docs/templates/runbook.md"
+"docs/decisions/TEMPLATE.md" = "agent_practice_docs/templates/decision.md"
+"docs/issues/TEMPLATE.md" = "agent_practice_docs/templates/issue.md"
+"docs/features/TEMPLATE.md" = "agent_practice_docs/templates/feature.md"
+
+[tool.hatch.build.targets.sdist]
+include = ["/src/agent_practice_docs", "/skills", "/.codex-plugin/plugin.json", "/.claude-plugin/plugin.json", "/README.md", "/LICENSE", "/NOTICE", "/pyproject.toml"]
+exclude = ["/.github", "/.superpowers", "/.venv", "/dist", "/docs", "/scripts", "/tests", "/justfile", "/install.sh", "/uv.lock"]
+
+[tool.hatch.build.targets.sdist.force-include]
+"docs/research/TEMPLATE.md" = "docs/research/TEMPLATE.md"
+"docs/specs/TEMPLATE.md" = "docs/specs/TEMPLATE.md"
+"docs/plans/TEMPLATE.md" = "docs/plans/TEMPLATE.md"
+"docs/runbooks/TEMPLATE.md" = "docs/runbooks/TEMPLATE.md"
+"docs/decisions/TEMPLATE.md" = "docs/decisions/TEMPLATE.md"
+"docs/issues/TEMPLATE.md" = "docs/issues/TEMPLATE.md"
+"docs/features/TEMPLATE.md" = "docs/features/TEMPLATE.md"
+
+[dependency-groups]
+test = ["pytest>=8", "pytest-timeout>=2.3", "pytest-xdist>=3.8.0"]
+lint = ["basedpyright>=1.39.8", "gitlint>=0.19.1", "pre-commit>=4.2.0", "ruff>=0.15.18", "types-PyYAML>=6.0,<7"]
+# Semantic search (the bge-m3 model / torch) is the main feature, so the workspace
+# dev environment installs it by default through the project's own `semantic` extra:
+# `uv run` and `uv sync` get torch without `--extra semantic`. The extra stays
+# optional in the published package, so the lean client/bridge base install remains
+# torch-free and connects to the shared embedding daemon instead of loading a model.
+semantic = ["agent-practice-docs[semantic]"]
+dev = [{ include-group = "test" }, { include-group = "lint" }, { include-group = "semantic" }]
+all-dev = [{ include-group = "dev" }]
+
+[tool.uv]
+required-version = ">=0.11.16"
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+extend-exclude = ["dist"]
+
+[tool.ruff.lint]
+select = [
+  "E",
+  "W",
+  "F",
+  "I",
+  "B",
+  "UP",
+  "SIM",
+  "C4",
+  "PERF",
+  "RET",
+  "PT",
+  "RUF",
+  "FA",
+  "PTH",
+  "TC",
+  "PIE",
+  "PLE",
+]
+ignore = [
+  "E501", # line length off (house convention)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["PT011"]
+"marketplace/tests/**/*.py" = ["PT011"]
+"**/__init__.py" = ["F401"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["typer.Option", "typer.Argument"]
+
+[tool.ruff.lint.flake8-type-checking]
+runtime-evaluated-base-classes = ["pydantic.BaseModel"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["agent_practice_docs"]
+
+[tool.basedpyright]
+include = ["src", "tests", "scripts", "marketplace"]
+exclude = ["**/__pycache__", ".venv", "dist"]
+pythonVersion = "3.13"
+typeCheckingMode = "strict"
+reportUnnecessaryTypeIgnoreComment = true
+failOnWarnings = true
+
+[tool.pytest.ini_options]
+addopts = ["-ra", "--strict-config", "--strict-markers"]
+testpaths = ["tests", "marketplace/tests"]
+tmp_path_retention_policy = "none"
+markers = ["linux_only: daemon IPC and host-installer checks that require Linux"]
+# A hung test fails after five minutes instead of blocking the run. The slowest
+# tests, the semantic-model and daemon round trips, finish well inside this.
+timeout = 300

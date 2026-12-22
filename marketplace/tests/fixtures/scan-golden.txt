@@ -1,0 +1,6 @@
+6 paragraphs, 6 sentences, 72 words. Mean 12 words per sentence. Coverage: complete.
+3:1 Long sentence: Review this 49-word sentence for clarity. The restore review base commit:  […]  shows what changed, and the whole team agreed that, after a very long discussion that covered every corner of the backup schedule and every retention rule we could think of, the nightly job should run twice a day without any further delay or change.
+D5 at 5:11, 7:1. Ask the author what this reference identifies or why it matters.
+E2 at 13:7. Ask the author what this reference identifies or why it matters.
+F3 at 17:5. Ask the author what this reference identifies or why it matters.
+line 3:33 Git reference a231a5c: a231a5c resolved. Link available in the draft preview.

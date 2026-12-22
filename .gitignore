@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+.agent-practice-docs/
+dist/
+.claude/
+.worktrees/
+
+# Codex project-level agent dir; agents are managed at ~/.codex
+.codex/
+
+# Per-machine just settings, such as BUILD_SCRATCH_ROOT.
+/.env.just

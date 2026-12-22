@@ -1,0 +1,12 @@
+# Client settings template (~/.config/agent-practice-docs/config.toml).
+# Sends embeddings to a remote GPU host and automatically falls back to a local
+# Unix-socket daemon when that host is unreachable. Replace the example address.
+
+[semantic]
+mode = "shared"
+device = "auto"
+endpoint = "tcp://192.0.2.10:8742"
+token_file = "~/.config/agent-practice-docs/embed-remote.token"
+fallback = "local"
+start = "auto"
+unload_after = "15m"

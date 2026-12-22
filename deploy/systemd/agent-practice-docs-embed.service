@@ -1,0 +1,44 @@
+# Systemd user unit template for running the Agent Practice Docs embedding
+# daemon on a remote GPU host reached over a private network.
+#
+# Install on the GPU host:
+#   1. Install agent-practice-docs with the [semantic] extra (`just install-local`).
+#   2. Generate a shared token (chmod 600) and copy it to every client host:
+#        install -d -m 700 ~/.config/agent-practice-docs
+#        python3 -c 'import secrets; print(secrets.token_urlsafe(32))' \
+#            > ~/.config/agent-practice-docs/embed-remote.token
+#        chmod 600 ~/.config/agent-practice-docs/embed-remote.token
+#   3. Copy embed-server.env to ~/.config/agent-practice-docs/embed-server.env
+#      and set APD_EMBED_LISTEN to this host's private-network address.
+#   4. Copy this unit to ~/.config/systemd/user/agent-practice-docs-embed.service,
+#      then enable and start it:
+#        systemctl --user daemon-reload
+#        systemctl --user enable --now agent-practice-docs-embed.service
+#        loginctl enable-linger "$USER"
+
+[Unit]
+Description=Agent Practice Docs Remote Embedding Daemon (GPU)
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Loopback until embed-server.env sets the private-network address.
+Environment=APD_EMBED_LISTEN=127.0.0.1:8742
+Environment=APD_EMBED_TOKEN_FILE=%h/.config/agent-practice-docs/embed-remote.token
+Environment=AGENT_PRACTICE_DOCS_EMBED_DEVICE=cuda
+Environment=AGENT_PRACTICE_DOCS_EMBED_MODEL_IDLE_SEC=900
+Environment=AGENT_PRACTICE_DOCS_SEMANTIC_MODE=inproc
+Environment=AGENT_PRACTICE_DOCS_EMBED_DAEMON=1
+EnvironmentFile=-%h/.config/agent-practice-docs/embed-server.env
+# Resolve the installed runtime's Python from ~/.local/bin/agent-practice-docs
+# so upgrades via `just install-local` take effect on service restart without
+# hardcoding a runtime-<hash> path or linking into a git checkout.
+ExecStart=/bin/sh -eu -c 'exec "$(dirname -- "$(realpath -- "%h/.local/bin/agent-practice-docs")")/python" -m agent_practice_docs.semantic.daemon serve --listen "${APD_EMBED_LISTEN}" --token-file "${APD_EMBED_TOKEN_FILE}"'
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=default.target

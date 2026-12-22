@@ -1,0 +1,26 @@
+' Registry of the things the Agent Practice Docs pictures draw.
+' One line per thing: alias, label, technology, kind, and API or UI where that applies.
+' user     | Developer                 | -                                  | Person
+' claude   | Claude Code               | agent host                         | System_Ext
+' codex    | Codex                     | agent host                         | System_Ext
+' repo     | Git repository            | Git, Markdown                      | System_Ext
+' hf       | Hugging Face Hub          | HTTPS model host                   | System_Ext
+' apd      | Agent Practice Docs       | Python 3.13 package                | System
+' cli      | agent-practice-docs CLI   | Python, Typer                      | Container | UI
+' mcp      | MCP server                | Python, MCP stdio                  | Container | API
+' daemon   | Embedding daemon          | Python, sentence-transformers      | Container
+' index    | Document index            | SQLite FTS5, sqlite-vec            | ContainerDb
+' memory   | Memory state              | SQLite                             | ContainerDb
+' settings | Machine semantic settings | TOML file                          | ContainerDb
+!$userLabel = "Developer"
+!$claudeLabel = "Claude Code"
+!$codexLabel = "Codex"
+!$repoLabel = "Git repository"
+!$hfLabel = "Hugging Face Hub"
+!$apdLabel = "Agent Practice Docs"
+!$cliLabel = "agent-practice-docs CLI"
+!$mcpLabel = "MCP server"
+!$daemonLabel = "Embedding daemon"
+!$indexLabel = "Document index"
+!$memoryLabel = "Memory state"
+!$settingsLabel = "Machine semantic settings"

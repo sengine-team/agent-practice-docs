@@ -1,0 +1,20 @@
+{
+  "name": "writing-docs",
+  "version": "0.3.0",
+  "description": "Author durable prose through lightweight substantive review, author revision, and a final readability pass. Edit existing prose against the same shared standard while preserving every fact and frozen region.",
+  "author": { "name": "ntwest", "url": "https://github.com/ntwest" },
+  "repository": "https://github.com/sengine-team/agent-practice-docs",
+  "license": "Apache-2.0",
+  "keywords": ["writing", "readability", "editing", "prose", "documentation", "clarity"],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Writing Docs",
+    "shortDescription": "Author and edit prose with lightweight substantive review.",
+    "longDescription": "A skills-plus-agent plugin for new durable documents and existing drafts. It classifies new prose, preserves structural authorities, requests lightweight reviewer punchlists, requires author revision, and runs readability last. Existing prose can use the shared editing workflow, which preserves every claim, quantity, named entity, stated condition, and frozen region.",
+    "developerName": "ntwest",
+    "category": "Developer Tools",
+    "capabilities": ["Interactive"],
+    "defaultPrompt": ["Write or edit this document for readability"],
+    "brandColor": "#2E7D32"
+  }
+}

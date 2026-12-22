@@ -1,0 +1,12 @@
+{
+  "name": "agent-practice-docs-writing",
+  "interface": { "displayName": "Agent Practice Docs writing tools" },
+  "plugins": [
+    {
+      "name": "writing-docs",
+      "source": { "source": "local", "path": "./plugins/writing-docs" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Developer Tools"
+    }
+  ]
+}
