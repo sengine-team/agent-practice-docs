@@ -473,7 +473,7 @@ semantic-smoke:
     #!/bin/sh
     set -eu
     status=0
-    uv run python -c "import agent_practice_docs.semantic.embedding.embed as m; raise SystemExit(0 if m.is_available(load=True) else 77)" || status=$?
+    AGENT_PRACTICE_DOCS_SEMANTIC_MODE=inproc uv run python -c "import agent_practice_docs.semantic.embedding.embed as m; raise SystemExit(0 if m.is_available(load=True) else 77)" || status=$?
     if [ "$status" -eq 0 ]; then
         AGENT_PRACTICE_DOCS_REQUIRE_SEMANTIC=1 uv run pytest -q \
             tests/semantic/embedding/test_embed_model_loading.py::test_required_semantic_available_when_requested \

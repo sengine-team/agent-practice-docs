@@ -8,6 +8,7 @@ from __future__ import annotations
 import contextlib
 import os
 import signal
+import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -36,6 +37,9 @@ def isolate_runtime_dir() -> Iterator[None]:
 
     At session end, stop the daemons started there and remove the folder.
     """
+    if sys.platform == "win32":  # No Unix sockets, so there is no daemon to reach.
+        yield
+        return
     # Imported here because tests.conftest imports this module.
     from tests.conftest import short_af_unix_directory
 
