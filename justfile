@@ -492,7 +492,7 @@ ci-core: pre-commit-check test plugin-check mcp-startup-smoke semantic-smoke bui
 
 # Full local gate: format and lint checks, ci-core on build scratch without pre-commit's second
 # ruff run, then both repository checks.
-ci: format-check lint && docs agent-practice-sprawl
+ci: format-check lint && docs sprawl
     SKIP="ruff-check,ruff-format${SKIP:+,$SKIP}" scripts/with-build-scratch "{{ just_executable() }}" ci-core
 
 # Run pre-commit plus the core CI gates.
@@ -503,11 +503,15 @@ docs:
     uv run agent-practice-docs check --strict --repo .
 
 # Compare the current code against the Agent Practice Sprawl baseline.
-agent-practice-sprawl *ARGS:
+sprawl *args:
     @agent-practice-sprawl check --no-update "$@"
 
+# Run read-only Sprawl audit against per-language base standards and integration-point complexity.
+sprawl-audit *args:
+    @agent-practice-sprawl audit "$@"
+
 # Run format, lint, typecheck, tests and both repository checks.
-check: format-check lint typecheck test docs agent-practice-sprawl
+check: format-check lint typecheck test docs sprawl
 
 # Remove build, plugin, coverage and cache artifacts, then reclaim completed test runs on the scratch disk.
 clean:
