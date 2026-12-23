@@ -41,9 +41,11 @@ def loader_reset() -> Iterator[None]:
         yield
     finally:
         # A loader still running would write its status file into the removed tmp_path.
-        if daemon._loader_thread is not None:
-            daemon._loader_thread.join(timeout=5)
+        thread = daemon._loader_thread
+        if thread is not None:
+            thread.join(timeout=5)
         _reset()
+        assert thread is None or not thread.is_alive(), "the loader thread outlived its test"
 
 
 @pytest.fixture

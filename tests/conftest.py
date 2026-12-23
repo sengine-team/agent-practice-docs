@@ -15,6 +15,7 @@ import pytest
 
 from agent_practice_docs.core.type_defs import JsonObject, JsonValue, is_json_object, is_json_value
 from agent_practice_docs.semantic import settings
+from tests.semantic.private_runtime import isolate_runtime_dir as isolate_runtime_dir
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator, Iterator

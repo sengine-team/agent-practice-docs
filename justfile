@@ -493,7 +493,7 @@ ci-core: pre-commit-check test plugin-check mcp-startup-smoke semantic-smoke bui
 # Full local gate: format and lint checks, ci-core on build scratch without pre-commit's second
 # ruff run, then both repository checks.
 ci: format-check lint && docs agent-practice-sprawl
-    SKIP=ruff-check,ruff-format scripts/with-build-scratch "{{ just_executable() }}" ci-core
+    SKIP="ruff-check,ruff-format${SKIP:+,$SKIP}" scripts/with-build-scratch "{{ just_executable() }}" ci-core
 
 # Run pre-commit plus the core CI gates.
 ci-slow: pre-commit-check ci-core

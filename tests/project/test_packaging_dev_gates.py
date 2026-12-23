@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 import tarfile
 import tomllib
@@ -128,3 +129,14 @@ def test_pyproject_and_precommit_define_dev_gates() -> None:
     assert "run: just repo-ref-check" in workflow
     assert "run: just docs" in workflow
     assert "startsWith(github.ref, 'refs/tags/')" in workflow
+
+
+def test_locked_ruff_matches_the_pre_commit_ruff() -> None:
+    """``just ci`` skips the pre-commit ruff hooks, which is safe only at the same version."""
+    lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
+    locked = next(item["version"] for item in lock["package"] if item["name"] == "ruff")
+    config = (ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8")
+    pinned = re.search(r"ruff-pre-commit\n\s+rev: v(\S+)", config)
+
+    assert pinned is not None
+    assert pinned.group(1) == locked
