@@ -40,6 +40,9 @@ def loader_reset() -> Iterator[None]:
     try:
         yield
     finally:
+        # A loader still running would write its status file into the removed tmp_path.
+        if daemon._loader_thread is not None:
+            daemon._loader_thread.join(timeout=5)
         _reset()
 
 
