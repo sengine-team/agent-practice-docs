@@ -105,31 +105,31 @@ def test_build_index_semantic_recovers_via_daemon_shared_model(
     from agent_practice_docs.index.store.hybrid import HybridBackend
     from agent_practice_docs.semantic.daemon_client import control
     from agent_practice_docs.semantic.embedding import embed
-    from tests.conftest import make_git_repo, make_short_af_unix_directory
+    from tests.conftest import make_git_repo, short_af_unix_directory
 
     # A short AF_UNIX runtime dir: deep pytest tmp paths exceed the ~108-char socket limit.
-    runtime = make_short_af_unix_directory()
-    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(runtime))
-    monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
-    monkeypatch.delenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", raising=False)
-    monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_DAEMON", raising=False)
-    monkeypatch.delenv("AGENT_PRACTICE_DOCS_SEMANTIC_FALLBACK", raising=False)
-    monkeypatch.setattr(embed, "_inproc_fallback_active", False)
+    with short_af_unix_directory() as runtime:
+        monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(runtime))
+        monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
+        monkeypatch.delenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", raising=False)
+        monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_DAEMON", raising=False)
+        monkeypatch.delenv("AGENT_PRACTICE_DOCS_SEMANTIC_FALLBACK", raising=False)
+        monkeypatch.setattr(embed, "_inproc_fallback_active", False)
 
-    repo_root = tmp_path / "repo"
-    repo_root.mkdir()
-    repo = make_git_repo(repo_root, {"docs/a.md": "# Alpha\n\nshared model body\n"})
-    cfg = load_config(repo)
-    db = repo / ".agent-practice-docs" / "index.db"
-    db.parent.mkdir(exist_ok=True)
+        repo_root = tmp_path / "repo"
+        repo_root.mkdir()
+        repo = make_git_repo(repo_root, {"docs/a.md": "# Alpha\n\nshared model body\n"})
+        cfg = load_config(repo)
+        db = repo / ".agent-practice-docs" / "index.db"
+        db.parent.mkdir(exist_ok=True)
 
-    try:
-        idx = build_index(repo, cfg, db, semantic=True)
-        assert isinstance(idx.backend, HybridBackend), (
-            "semantic build must wait for the daemon's shared model and produce HybridBackend"
-        )
-    finally:
-        control.kill_daemon(force=True)
+        try:
+            idx = build_index(repo, cfg, db, semantic=True)
+            assert isinstance(idx.backend, HybridBackend), (
+                "semantic build must wait for the daemon's shared model and produce HybridBackend"
+            )
+        finally:
+            control.kill_daemon(force=True)
 
 
 def test_connect_only_ensure_daemon_never_spawns(

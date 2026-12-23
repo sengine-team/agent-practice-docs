@@ -490,9 +490,10 @@ release-check: ci-core repo-ref-check mcp-startup-smoke-repo release-source-chec
 # Core CI gates, what the CI workflow runs: pre-commit, tests, plugin checks, MCP and semantic smoke, build.
 ci-core: pre-commit-check test plugin-check mcp-startup-smoke semantic-smoke build
 
-# Full local gate: format and lint checks, ci-core on build scratch, then both repository checks.
+# Full local gate: format and lint checks, ci-core on build scratch without pre-commit's second
+# ruff run, then both repository checks.
 ci: format-check lint && docs agent-practice-sprawl
-    scripts/with-build-scratch "{{ just_executable() }}" ci-core
+    SKIP=ruff-check,ruff-format scripts/with-build-scratch "{{ just_executable() }}" ci-core
 
 # Run pre-commit plus the core CI gates.
 ci-slow: pre-commit-check ci-core

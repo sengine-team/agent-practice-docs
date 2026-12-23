@@ -20,10 +20,28 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Generator, Iterator
 
 
+@pytest.fixture(scope="session")
+def isolation_root(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Hold all isolation folders: ``mktemp`` per test slows down as folders pile up."""
+    return tmp_path_factory.mktemp("isolation")
+
+
+@pytest.fixture
+def isolation_dir(isolation_root: Path) -> Iterator[Path]:
+    """Yield this test's own isolation folder and remove it afterwards."""
+    directory = Path(tempfile.mkdtemp(dir=isolation_root))
+    yield directory
+    shutil.rmtree(directory, ignore_errors=True)
+
+
+def _subfolder(parent: Path, name: str) -> Path:
+    directory = parent / name
+    directory.mkdir()
+    return directory
+
+
 @pytest.fixture(autouse=True)
-def isolate_install_dist_dir(
-    monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory
-) -> None:
+def isolate_install_dist_dir(monkeypatch: pytest.MonkeyPatch, isolation_dir: Path) -> None:
     """Send install.sh's staged artifacts to a temp dir instead of the checkout's dist/.
 
     Several install tests run install.sh for real with cwd=ROOT. Without this the
@@ -36,23 +54,19 @@ def isolate_install_dist_dir(
     from os.environ, so no test has to remember to set this, and a new one cannot
     reintroduce the problem by forgetting.
     """
-    monkeypatch.setenv("AGENT_PRACTICE_DOCS_DIST_DIR", str(tmp_path_factory.mktemp("dist")))
-    return
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_DIST_DIR", str(_subfolder(isolation_dir, "dist")))
 
 
 @pytest.fixture(autouse=True)
-def isolate_host_cli_homes(
-    monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory
-) -> None:
+def isolate_host_cli_homes(monkeypatch: pytest.MonkeyPatch, isolation_dir: Path) -> None:
     """Point Codex and Claude CLI state at temp dirs instead of ~/.codex and ~/.claude.
 
     Subprocesses inherit os.environ, so isolating these variables globally ensures no test
     can read or mutate the user's real ~/.codex/config.toml or ~/.claude/ files even if a
     host CLI binary runs.
     """
-    monkeypatch.setenv("CODEX_HOME", str(tmp_path_factory.mktemp("codex-home")))
-    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path_factory.mktemp("claude-home")))
-    return
+    monkeypatch.setenv("CODEX_HOME", str(_subfolder(isolation_dir, "codex-home")))
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(_subfolder(isolation_dir, "claude-home")))
 
 
 def _first_real_bash(path_value: str) -> Path | None:
@@ -73,7 +87,7 @@ def _first_real_bash(path_value: str) -> Path | None:
 
 @pytest.fixture(autouse=True)
 def run_install_script_with_real_bash(
-    monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory
+    monkeypatch: pytest.MonkeyPatch, isolation_dir: Path
 ) -> Iterator[None]:
     """Put the real bash first on PATH, so install.sh never starts through a shim.
 
@@ -86,7 +100,7 @@ def run_install_script_with_real_bash(
     """
     real_bash = _first_real_bash(os.environ.get("PATH", ""))
     if real_bash is not None:
-        bash_dir = tmp_path_factory.mktemp("real-bash")
+        bash_dir = _subfolder(isolation_dir, "real-bash")
         try:
             (bash_dir / "bash").symlink_to(real_bash)
         except OSError:
@@ -98,9 +112,7 @@ def run_install_script_with_real_bash(
 
 
 @pytest.fixture(autouse=True)
-def fake_agent_ops_on_path(
-    monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory
-) -> None:
+def fake_agent_ops_on_path(monkeypatch: pytest.MonkeyPatch, isolation_dir: Path) -> None:
     """Put a no-op ``agent-ops`` ahead of the real one on PATH.
 
     A Codex install ends with ``agent-ops trust-codex-hooks --plugin ...``. Without this,
@@ -108,7 +120,7 @@ def fake_agent_ops_on_path(
     agent-ops, and its result would depend on that version. A test that checks the call
     puts its own fake in its bin directory, which comes first.
     """
-    bin_dir = tmp_path_factory.mktemp("fake-agent-ops")
+    bin_dir = _subfolder(isolation_dir, "fake-agent-ops")
     fake = bin_dir / "agent-ops"
     fake.write_text(
         '#!/usr/bin/env sh\nif [ "$2" = --help ]; then echo "usage: [--plugin NAME]"; fi\nexit 0\n',
@@ -116,13 +128,10 @@ def fake_agent_ops_on_path(
     )
     fake.chmod(0o755)
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}")
-    return
 
 
 @pytest.fixture(autouse=True)
-def isolate_embed_daemon_env(
-    monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory
-) -> None:
+def isolate_embed_daemon_env(monkeypatch: pytest.MonkeyPatch, isolation_dir: Path) -> None:
     """Clear ambient ``AGENT_PRACTICE_DOCS_EMBED_*`` settings so tests observe documented defaults.
 
     Deployments that share an embed daemon export these (notably
@@ -136,11 +145,10 @@ def isolate_embed_daemon_env(
     # No settings file in effect: keeps tests from reading the developer's own machine settings
     # and from taking the stay-up daemon default that applies whenever a file exists. Tests that
     # need a file write one and set AGENT_PRACTICE_DOCS_CONFIG themselves.
-    empty_dir = tmp_path_factory.mktemp("settings")
+    empty_dir = _subfolder(isolation_dir, "settings")
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_CONFIG", raising=False)
     monkeypatch.setenv("XDG_CONFIG_HOME", str(empty_dir))
     monkeypatch.setattr(settings, "SYSTEM_SETTINGS_PATH", empty_dir / "no-system.toml")
-    return
 
 
 # Daemon IPC needs Linux SO_PEERCRED and procfs. Host checks run install.sh against host CLIs.

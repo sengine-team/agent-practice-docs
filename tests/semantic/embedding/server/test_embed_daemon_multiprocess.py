@@ -20,7 +20,6 @@ import contextlib
 
 # pyright: reportPrivateUsage=false
 import os
-import shutil
 import signal
 import socket
 import subprocess
@@ -35,7 +34,7 @@ import pytest
 from agent_practice_docs.semantic import daemon_files
 from agent_practice_docs.semantic.daemon_client import control
 from agent_practice_docs.semantic.embedding import embed
-from tests.conftest import make_short_af_unix_directory
+from tests.conftest import short_af_unix_directory
 
 # AF_UNIX + SO_PEERCRED IPC is POSIX-only.
 pytestmark = pytest.mark.skipif(
@@ -154,112 +153,111 @@ def test_single_shared_model_across_real_processes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # AF_UNIX paths are limited to ~108 bytes; pytest's tmp_path is too deep for the socket name.
-    socket_dir = make_short_af_unix_directory()
-    stub_dir = tmp_path / "stub"
-    count_file = tmp_path / "loads.count"
-    daemon_log = tmp_path / "daemon.log"
-    _write_stubs(stub_dir)
+    with short_af_unix_directory() as socket_dir:
+        stub_dir = tmp_path / "stub"
+        count_file = tmp_path / "loads.count"
+        daemon_log = tmp_path / "daemon.log"
+        _write_stubs(stub_dir)
 
-    # Pinned rendezvous: SOCKET_ID makes the socket name identical for every process regardless
-    # of install path, so the test process, the daemon, and the connect-only client all meet on
-    # one socket. socket_path() is computed HERE and passed to the daemon explicitly via --socket.
-    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(socket_dir))
-    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID", "mptest")
-    monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", raising=False)
-    path = daemon_files.socket_path()
+        # Pinned rendezvous: SOCKET_ID makes the socket name identical for every process regardless
+        # of install path, so the test process, the daemon, and the connect-only client all meet on
+        # one socket. socket_path() is computed HERE and passed to the daemon explicitly via --socket.
+        monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(socket_dir))
+        monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID", "mptest")
+        monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", raising=False)
+        path = daemon_files.socket_path()
 
-    # Child processes do not inherit conftest's in-process patch of the /etc settings path, so
-    # point them at an explicit empty settings file: a developer's /etc file cannot leak in.
-    empty_settings = tmp_path / "empty-settings.toml"
-    empty_settings.write_text("", encoding="utf-8")
-    daemon_env = dict(os.environ)
-    daemon_env["AGENT_PRACTICE_DOCS_CONFIG"] = str(empty_settings)
-    daemon_env["PYTHONPATH"] = f"{stub_dir}{os.pathsep}{os.environ.get('PYTHONPATH', '')}"
-    daemon_env["AGENT_PRACTICE_DOCS_SEMANTIC_MODE"] = "inproc"
-    daemon_env["AGENT_PRACTICE_DOCS_EMBED_DEVICE"] = "cpu"
-    daemon_env["AGENT_PRACTICE_DOCS_EMBED_MODEL_IDLE_SEC"] = (
-        "0"  # keep resident, no unload/reload races
-    )
-    daemon_env["AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR"] = str(socket_dir)
-    daemon_env["AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID"] = "mptest"
-    daemon_env["STUB_LOAD_COUNT_FILE"] = str(count_file)
-    daemon_env.pop("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", None)
-    daemon_env.pop("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", None)
-
-    log_handle = daemon_log.open("wb")
-    proc = subprocess.Popen(
-        [
-            sys.executable,
-            "-m",
-            "agent_practice_docs.semantic.daemon",
-            "serve",
-            "--socket",
-            str(path),
-            "--idle-ttl-sec",
-            "30",
-        ],
-        env=daemon_env,
-        stdin=subprocess.DEVNULL,
-        stdout=log_handle,
-        stderr=subprocess.STDOUT,
-    )
-    try:
-        _wait_connectable(path, proc, daemon_log)
-
-        # Client 1 = this test process. A raw IPC request (no torch here) must return a full vector.
-        # ensure_daemon() inside request() sees the already-running socket and never spawns.
-        result = control.request("embed_query", {"text": "a"})
-        assert isinstance(result, list)
-        vector = cast("list[object]", result)
-        assert len(vector) == embed.DIM
-
-        # Client 2 = a SEPARATE process with NO torch stub on its path, proving a client needs no
-        # torch/model of its own — it connects to the shared daemon (connect-only, never spawns).
-        client_env = dict(os.environ)
-        client_env["AGENT_PRACTICE_DOCS_CONFIG"] = str(empty_settings)
-        client_env["AGENT_PRACTICE_DOCS_SEMANTIC_MODE"] = "daemon"
-        client_env["AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY"] = "1"
-        client_env["AGENT_PRACTICE_DOCS_EMBED_CONNECT_WAIT_SEC"] = "5"
-        client_env["AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR"] = str(socket_dir)
-        client_env["AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID"] = "mptest"
-        client_env["AGENT_PRACTICE_DOCS_EMBED_DEVICE"] = "cpu"
-        client_env.pop("STUB_LOAD_COUNT_FILE", None)
-        client_env.pop("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", None)
-
-        client = subprocess.run(
-            [sys.executable, "-c", _CLIENT_CODE],
-            env=client_env,
-            capture_output=True,
-            timeout=30,
+        # Child processes do not inherit conftest's in-process patch of the /etc settings path, so
+        # point them at an explicit empty settings file: a developer's /etc file cannot leak in.
+        empty_settings = tmp_path / "empty-settings.toml"
+        empty_settings.write_text("", encoding="utf-8")
+        daemon_env = dict(os.environ)
+        daemon_env["AGENT_PRACTICE_DOCS_CONFIG"] = str(empty_settings)
+        daemon_env["PYTHONPATH"] = f"{stub_dir}{os.pathsep}{os.environ.get('PYTHONPATH', '')}"
+        daemon_env["AGENT_PRACTICE_DOCS_SEMANTIC_MODE"] = "inproc"
+        daemon_env["AGENT_PRACTICE_DOCS_EMBED_DEVICE"] = "cpu"
+        daemon_env["AGENT_PRACTICE_DOCS_EMBED_MODEL_IDLE_SEC"] = (
+            "0"  # keep resident, no unload/reload races
         )
-        # returncode 0 <=> the connect-only client got a non-None DIM-length vector from the daemon.
-        assert client.returncode == 0, (
-            f"connect-only client failed rc={client.returncode}\n"
-            f"stdout: {client.stdout.decode('utf-8', 'replace')}\n"
-            f"stderr: {client.stderr.decode('utf-8', 'replace')}"
+        daemon_env["AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR"] = str(socket_dir)
+        daemon_env["AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID"] = "mptest"
+        daemon_env["STUB_LOAD_COUNT_FILE"] = str(count_file)
+        daemon_env.pop("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", None)
+        daemon_env.pop("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", None)
+
+        log_handle = daemon_log.open("wb")
+        proc = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "agent_practice_docs.semantic.daemon",
+                "serve",
+                "--socket",
+                str(path),
+                "--idle-ttl-sec",
+                "30",
+            ],
+            env=daemon_env,
+            stdin=subprocess.DEVNULL,
+            stdout=log_handle,
+            stderr=subprocess.STDOUT,
         )
+        try:
+            _wait_connectable(path, proc, daemon_log)
 
-        # KEY ASSERTION — one shared load. Two independent clients (this process + the subprocess)
-        # each embedded, yet the model was constructed exactly ONCE: one copy in memory, shared.
-        assert _load_count(count_file) == 1
+            # Client 1 = this test process. A raw IPC request (no torch here) must return a full vector.
+            # ensure_daemon() inside request() sees the already-running socket and never spawns.
+            result = control.request("embed_query", {"text": "a"})
+            assert isinstance(result, list)
+            vector = cast("list[object]", result)
+            assert len(vector) == embed.DIM
 
-        # Connect-only never spawns: a client that wrongly started its own daemon would bind a
-        # second socket and construct a second model, so the load count stays exactly 1 and the
-        # rendezvous directory holds exactly one *.sock. These two assertions are the direct proof.
-        assert _load_count(count_file) == 1
-        sockets = sorted(socket_dir.glob("*.sock"))
-        assert sockets == [path]
+            # Client 2 = a SEPARATE process with NO torch stub on its path, proving a client needs no
+            # torch/model of its own — it connects to the shared daemon (connect-only, never spawns).
+            client_env = dict(os.environ)
+            client_env["AGENT_PRACTICE_DOCS_CONFIG"] = str(empty_settings)
+            client_env["AGENT_PRACTICE_DOCS_SEMANTIC_MODE"] = "daemon"
+            client_env["AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY"] = "1"
+            client_env["AGENT_PRACTICE_DOCS_EMBED_CONNECT_WAIT_SEC"] = "5"
+            client_env["AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR"] = str(socket_dir)
+            client_env["AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID"] = "mptest"
+            client_env["AGENT_PRACTICE_DOCS_EMBED_DEVICE"] = "cpu"
+            client_env.pop("STUB_LOAD_COUNT_FILE", None)
+            client_env.pop("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", None)
 
-        # SO_PEERCRED is exercised positively here: both cross-process connects (this process and
-        # the connect-only subprocess) succeed as the SAME uid, which the daemon verifies via
-        # SO_PEERCRED before serving. Rejecting a DIFFERENT uid would require a second uid /
-        # privileges the test environment cannot assume, so only the accept path is covered.
-    finally:
-        proc.kill()
-        with contextlib.suppress(subprocess.TimeoutExpired):
-            proc.wait(timeout=5)
-        log_handle.close()
-        shutil.rmtree(socket_dir, ignore_errors=True)
+            client = subprocess.run(
+                [sys.executable, "-c", _CLIENT_CODE],
+                env=client_env,
+                capture_output=True,
+                timeout=30,
+            )
+            # returncode 0 <=> the connect-only client got a non-None DIM-length vector from the daemon.
+            assert client.returncode == 0, (
+                f"connect-only client failed rc={client.returncode}\n"
+                f"stdout: {client.stdout.decode('utf-8', 'replace')}\n"
+                f"stderr: {client.stderr.decode('utf-8', 'replace')}"
+            )
+
+            # KEY ASSERTION — one shared load. Two independent clients (this process + the subprocess)
+            # each embedded, yet the model was constructed exactly ONCE: one copy in memory, shared.
+            assert _load_count(count_file) == 1
+
+            # Connect-only never spawns: a client that wrongly started its own daemon would bind a
+            # second socket and construct a second model, so the load count stays exactly 1 and the
+            # rendezvous directory holds exactly one *.sock. These two assertions are the direct proof.
+            assert _load_count(count_file) == 1
+            sockets = sorted(socket_dir.glob("*.sock"))
+            assert sockets == [path]
+
+            # SO_PEERCRED is exercised positively here: both cross-process connects (this process and
+            # the connect-only subprocess) succeed as the SAME uid, which the daemon verifies via
+            # SO_PEERCRED before serving. Rejecting a DIFFERENT uid would require a second uid /
+            # privileges the test environment cannot assume, so only the accept path is covered.
+        finally:
+            proc.kill()
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                proc.wait(timeout=5)
+            log_handle.close()
 
 
 # Client body for the two-installs proof: report the socket this install computes, then embed.
@@ -313,45 +311,45 @@ def test_two_installs_share_one_model(tmp_path: Path) -> None:
     The second interpreter is a ``venv --copies`` copy, so it does not resolve to the first.
     """
     # AF_UNIX paths are limited to ~108 bytes; pytest's tmp_path is too deep for the socket name.
-    runtime_dir = make_short_af_unix_directory()
-    stub_dir = tmp_path / "stub"
-    count_file = tmp_path / "loads.count"
-    settings_file = tmp_path / "settings.toml"
-    copy_venv = tmp_path / "copy-venv"
-    _write_stubs(stub_dir)
-    settings_file.write_text(
-        '[semantic]\nmode = "shared"\ndevice = "cpu"\nunload_after = "never"\n', encoding="utf-8"
-    )
-    subprocess.run(
-        [sys.executable, "-m", "venv", "--copies", str(copy_venv)],
-        check=True,
-        capture_output=True,
-        timeout=120,
-    )
-    copied = copy_venv / "bin" / "python"
-    original = Path(sys.executable)
-    assert copied.resolve() != original.resolve()
+    with short_af_unix_directory() as runtime_dir:
+        stub_dir = tmp_path / "stub"
+        count_file = tmp_path / "loads.count"
+        settings_file = tmp_path / "settings.toml"
+        copy_venv = tmp_path / "copy-venv"
+        _write_stubs(stub_dir)
+        settings_file.write_text(
+            '[semantic]\nmode = "shared"\ndevice = "cpu"\nunload_after = "never"\n',
+            encoding="utf-8",
+        )
+        subprocess.run(
+            [sys.executable, "-m", "venv", "--copies", str(copy_venv)],
+            check=True,
+            capture_output=True,
+            timeout=120,
+        )
+        copied = copy_venv / "bin" / "python"
+        original = Path(sys.executable)
+        assert copied.resolve() != original.resolve()
 
-    source_root = Path(embed.__file__).resolve().parents[3]
-    site_packages = Path(sysconfig.get_path("purelib"))
-    env = dict(os.environ)
-    for name in list(env):
-        if name.startswith("AGENT_PRACTICE_DOCS_"):
-            del env[name]
-    env["PYTHONPATH"] = os.pathsep.join([str(stub_dir), str(source_root), str(site_packages)])
-    env["XDG_RUNTIME_DIR"] = str(runtime_dir)
-    env["AGENT_PRACTICE_DOCS_CONFIG"] = str(settings_file)
-    env["STUB_LOAD_COUNT_FILE"] = str(count_file)
+        source_root = Path(embed.__file__).resolve().parents[3]
+        site_packages = Path(sysconfig.get_path("purelib"))
+        env = dict(os.environ)
+        for name in list(env):
+            if name.startswith("AGENT_PRACTICE_DOCS_"):
+                del env[name]
+        env["PYTHONPATH"] = os.pathsep.join([str(stub_dir), str(source_root), str(site_packages)])
+        env["XDG_RUNTIME_DIR"] = str(runtime_dir)
+        env["AGENT_PRACTICE_DOCS_CONFIG"] = str(settings_file)
+        env["STUB_LOAD_COUNT_FILE"] = str(count_file)
 
-    socket_dir = runtime_dir / "agent-practice-docs"
-    try:
-        first_socket, _ = _run_install_client(original, env)
-        second_socket, _ = _run_install_client(copied, env)
+        socket_dir = runtime_dir / "agent-practice-docs"
+        try:
+            first_socket, _ = _run_install_client(original, env)
+            second_socket, _ = _run_install_client(copied, env)
 
-        assert first_socket == second_socket
-        assert Path(first_socket).parent == socket_dir
-        assert _load_count(count_file) == 1
-        assert [sock.name for sock in socket_dir.glob("*.sock")] == [Path(first_socket).name]
-    finally:
-        _stop_spawned_daemons(socket_dir)
-        shutil.rmtree(runtime_dir, ignore_errors=True)
+            assert first_socket == second_socket
+            assert Path(first_socket).parent == socket_dir
+            assert _load_count(count_file) == 1
+            assert [sock.name for sock in socket_dir.glob("*.sock")] == [Path(first_socket).name]
+        finally:
+            _stop_spawned_daemons(socket_dir)
