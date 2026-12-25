@@ -2,7 +2,7 @@
 Status: active
 Owner: agent-practice-docs
 Created: 2026-06-25
-Last verified: 2026-12-22
+Last verified: 2026-12-25
 Kind: process
 Level: I1
 ---
@@ -14,7 +14,7 @@ Level: I1
 - **Kind:** process
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-12-22
+- **Last verified:** 2026-12-25
 - **Read when:** deciding what to build next, or checking whether a direction is
   active, deferred, rejected, blocked, or needs an owner decision.
 - **Search terms:** intent map, active bets, deferred work, rejected directions,
@@ -36,7 +36,7 @@ Level: I1
   [design spec](../specs/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md)
   and [plan](../plans/2026-08-29-deferred-discovery-and-durable-semantic-indexing.md).
   Fresh-session and fresh-worktree acceptance is still open.
-- **Writing checker engine** (`active`, approved 2026-11-24) — `agent-practice-docs
+- **Writing checker engine** (`implemented`, approved 2026-11-24) — `agent-practice-docs
   writing check`, `prepare`, `verify-edit` and `link-commits` run from this package.
   See the [design](../specs/2026-11-24-writing-checker-engine.md) and the
   [writing standard and freeze contract](../architecture/writing-standard.md#the-writing-checker-engine).

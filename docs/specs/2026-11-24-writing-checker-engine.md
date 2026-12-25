@@ -1,8 +1,8 @@
 ---
-Status: active
+Status: implemented
 Owner: agent-practice-docs
 Created: 2026-11-24
-Last verified: 2026-11-24
+Last verified: 2026-12-25
 Kind: spec
 Level: C1
 Supersedes: N/A
@@ -15,9 +15,9 @@ Disposition: Approved 2026-11-24 design for moving the writing checker's determi
 ## Agent Index
 
 - **Kind:** spec
-- **Status:** active
+- **Status:** implemented
 - **Level:** C1
-- **Last verified:** 2026-11-24
+- **Last verified:** 2026-12-25
 - **Audience:** reference
 - **Read when:** building or reviewing `agent-practice-docs writing check`, `prepare` or
   `verify-edit`; changing how writing-docs calls agent-practice-docs; or deciding which

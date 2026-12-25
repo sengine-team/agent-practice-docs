@@ -1,8 +1,8 @@
 ---
-Status: active
+Status: implemented
 Owner: agent-practice-docs
 Created: 2026-11-24
-Last verified: 2026-11-24
+Last verified: 2026-12-25
 Kind: plan
 Level: I1
 Supersedes: N/A
@@ -15,9 +15,9 @@ Disposition: Build plan for the writing checker engine; executing on branch writ
 ## Agent Index
 
 - **Kind:** plan
-- **Status:** active
+- **Status:** implemented
 - **Level:** I1
-- **Last verified:** 2026-11-24
+- **Last verified:** 2026-12-25
 - **Audience:** how-to
 - **Read when:** implementing or reviewing a task of the writing checker engine
   build on branch `writing-engine`.
@@ -112,6 +112,22 @@ both call that function.
   `test_session_folder_inside_repo_is_not_a_link_source`.
 - **A large repo.** `check` on one file in this repo must finish in under 10 seconds on a warm
   run. Task 5 records the time in the commit message. This is a smoke check, not a test.
+
+## Complexity budget
+
+| Item | Budget | Planned | Over by | Reason |
+|---|---|---|---|---|
+| New modules or packages | 16 | 16 | 0 | Ported existing writing-checker modules under `src/agent_practice_docs/writing/` |
+| New external services or daemons | 0 | 0 | 0 | |
+| New protocols or wire formats | 0 | 0 | 0 | |
+| New abstraction layers or wrappers around a framework | 0 | 0 | 0 | |
+| New lines, estimated | 3700 | 3700 | 0 | Historical port of ~3,700 lines from `write-readably` scripts |
+
+Owner approved over-budget items: 2026-11-24: "approved porting the writing checker engine into agent-practice-docs"
+
+## Library search
+
+not needed: ports existing `write-readably` checker scripts with no new runtime dependencies.
 
 ---
 
