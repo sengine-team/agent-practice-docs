@@ -1,20 +1,26 @@
 ---
-Status: draft
+Status: superseded
 Owner: agent-practice-docs
 Created: 2026-11-29
-Last verified: 2026-11-29
+Last verified: 2026-12-28
 Kind: decision
 Level: I1
 ---
 
 # Ownership of the remaining Agent Practice Docs core
 
+This draft map is superseded. The package modularization replaced its twelve flat owners with
+package charters such as `core`, `index`, `semantic`, `memory`, `workflows`, `writing`, and
+`interfaces-cli`. The current charters live in [`agent-practice-sprawl.toml`](../../agent-practice-sprawl.toml),
+described in the [engine architecture](../architecture/agent-practice-docs-engine.md). The record
+below is kept as decision history and is not current truth.
+
 ## Agent Index
 
 - **Kind:** decision
-- **Status:** draft
+- **Status:** superseded
 - **Level:** I1
-- **Last verified:** 2026-11-29
+- **Last verified:** 2026-12-28
 - **Audience:** decision-record
 - **Read when:** proposing a core or writing charter or removing a dependency between owners.
 - **Search terms:** core ownership, module charters, Sprawl, lifecycle checks, scoped memory, boundary edges
@@ -218,4 +224,8 @@ restore the original scope and generated rules together.
 
 ## Supersedes / Superseded-by
 
-_None._
+### 2026-12-28 Superseded by the package charters
+
+- Outcome: superseded; only the `document-inputs` charter was applied, and the `core` charter has since replaced it. The [package modularization spec](../specs/2026-12-01-package-modularization.md) and [plan](../plans/2026-12-01-package-modularization.md) moved the source into package folders under `src/agent_practice_docs/` with their own charters.
+- Superseded by: the module charters in [`agent-practice-sprawl.toml`](../../agent-practice-sprawl.toml) and the [engine architecture](../architecture/agent-practice-docs-engine.md).
+- The file paths, line counts, and import pairs above describe checkpoint `24b987c` only.
