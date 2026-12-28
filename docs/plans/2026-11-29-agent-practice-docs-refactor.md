@@ -22,9 +22,9 @@ Level: I1
 
 ## Unit status on 2026-12-28
 
-Units 1 to 4 have landed. Unit 5's reader routing is verified; its consumer adoption check stays open. The history was squashed into `444e239` (Initial public release), so no per-unit commits exist. The evidence below is the code at `b2cc689`.
+Units 1 to 4 have landed. Unit 5's reader routing is verified; its consumer adoption check stays open. The history was squashed into `444e239` (Initial public release), so no per-unit commits exist. The evidence for units 1 to 4 is the code at `b2cc689`; unit 5 was checked at `925a312`.
 
-| Unit | Status | Evidence at `b2cc689` |
+| Unit | Status | Evidence |
 |---|---|---|
 | 1. Markdown indexing refusal | Implemented | `src/agent_practice_docs/index/md_state.py` defines `indexing_blocker_report`, `indexing_blocked_message` and `indexing_blocked_envelope`. `interfaces/cli/common.py`, `interfaces/cli/documents.py` and `interfaces/mcp/helpers.py` import them. The named tests are in `tests/interfaces/cli/test_markdown_state_cli.py` and `tests/interfaces/mcp/read/test_markdown_state.py`. |
 | 2. Benchmark ownership | Implemented | `agent-practice-sprawl.toml` charters `scripts`, `retrieval-trials` and `runtime-trials`. The owner approved them on 2026-11-29 in the [benchmark charter decision](../decisions/2026-11-29-benchmark-charters.md). The later `scripts/benchmarks/frozen_baseline.py` has one owner, `retrieval-trials`. |
