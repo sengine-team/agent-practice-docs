@@ -27,8 +27,8 @@ A rollback to protocol 3 needs a build from outside this repository. The deferre
 shipped in 0.10.0. This repository's history starts later, at `444e239` ("Initial public
 release"), and that commit already sets `PROTOCOL_VERSION = "4"` and returns the search envelope.
 `git log -S'PROTOCOL_VERSION = "3"' --all -- src` finds no commit. Without `-- src` it finds
-`444e239`, where the string appears in the implementation plan, and `7bd0fad`, which added this
-runbook. No commit, branch or tag here has protocol 3 in source.
+only documentation: the implementation plan in `444e239` and the commits that add this runbook.
+No commit, branch or tag here has protocol 3 in source.
 
 Every ref you can install from this repository is therefore protocol 4 with the envelope:
 
@@ -58,11 +58,12 @@ An explicit `endpoint` setting overrides the digest and names one socket exactly
 configured with the same endpoint would share a socket. Give each version its own endpoint, or
 unset it, before running both.
 
-## The cost: a resident protocol-4 daemon keeps its VRAM
+## The cost: a resident protocol-4 daemon can hold VRAM
 
-A protocol-4 daemon left running holds the model in VRAM, and no rolled-back client will ever use
-it. It exits on its own only after its idle timeout, and a machine settings file can keep the
-process up longer. The rollback therefore includes stopping it, using a protocol-4 client, before
+A protocol-4 daemon left running holds the model in VRAM until it unloads it, and no rolled-back
+client will ever use it. The model unloads after `unload_after`, 900 seconds by default; a value of
+zero keeps it loaded. The process itself exits only after its idle timeout, and with a machine
+settings file it does not idle-exit unless the TTL variable overrides that. The rollback therefore includes stopping it, using a protocol-4 client, before
 or after you install the old build.
 
 ## Consumers of the search envelope
@@ -90,14 +91,20 @@ A rollback is a release action. Do not start it without that decision.
 
 ## Steps
 
-1. List the daemons with the protocol-4 client. The command is read-only and starts nothing.
+1. Close or disable every protocol-4 MCP session and plugin, so none starts the daemon again.
+   Then list the daemons with the protocol-4 client. The command is read-only and starts nothing.
+   Record every socket path that `config show` prints, including other daemons and any explicit
+   `endpoint`; verification checks those paths.
 
    ```bash
    agent-practice-docs config show
    agent-practice-docs embed-daemon status
    ```
 
-2. Stop the protocol-4 daemon. For a socket that `config show` lists under other daemons, pass it
+2. Stop the protocol-4 daemon. `stop` and `kill` refuse, even with `--socket`, on a
+   connect-only client, such as one with `start = "never"`, and refuse without `--socket` when a
+   remote `endpoint` is set. Clear those settings or their environment variables first, or stop
+   the daemon from its owning client. For a socket that `config show` lists under other daemons, pass it
    with `--socket`.
 
    ```bash
@@ -114,10 +121,11 @@ A rollback is a release action. Do not start it without that decision.
 ## Verification
 
 - `agent-practice-docs embed-daemon status` from the protocol-4 client reports no running daemon.
-  If you no longer have that client, check the socket directory for its `embed-<digest>.sock`.
-  The directory is `AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR`, else `$XDG_RUNTIME_DIR/agent-practice-docs`,
+  `status` checks only that client's own socket, so also check that each socket path recorded in
+  step 1 is gone. The default socket directory is `AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR`, else `$XDG_RUNTIME_DIR/agent-practice-docs`,
   else `/tmp/agent-practice-docs-<uid>`.
 - `nvidia-smi` shows no protocol-4 daemon process holding memory.
+- After the install, no protocol-4 session has started a daemon again.
 - A search from the old build returns a flat list.
 
 ## Rollback
