@@ -22,7 +22,7 @@ Level: I1
 
 ## Unit status on 2026-12-28
 
-Units 1 to 4 have landed; unit 5 stays open. The history was squashed into `444e239` (Initial public release), so no per-unit commits exist. The evidence below is the code at `b2cc689`.
+Units 1 to 4 have landed. Unit 5's reader routing is verified; its consumer adoption check stays open. The history was squashed into `444e239` (Initial public release), so no per-unit commits exist. The evidence below is the code at `b2cc689`.
 
 | Unit | Status | Evidence at `b2cc689` |
 |---|---|---|
@@ -30,7 +30,7 @@ Units 1 to 4 have landed; unit 5 stays open. The history was squashed into `444e
 | 2. Benchmark ownership | Implemented | `agent-practice-sprawl.toml` charters `scripts`, `retrieval-trials` and `runtime-trials`. The owner approved them on 2026-11-29 in the [benchmark charter decision](../decisions/2026-11-29-benchmark-charters.md). The later `scripts/benchmarks/frozen_baseline.py` has one owner, `retrieval-trials`. |
 | 3. Core by state ownership | Implemented | The flat files now live under `core/`, `index/`, `retrieval/`, `semantic/`, `memory/`, `workflows/`, `interfaces/` and `writing/`, each chartered in `agent-practice-sprawl.toml`. `semantic/daemon_client/` imports only `semantic.daemon_files`, so the client-to-daemon import cycle is gone. The [core charter proposal](../decisions/2026-11-29-core-charters.md) is still a draft and uses the old flat names. |
 | 4. Agent Practice Docs cutover | Implemented | The package is `agent_practice_docs` and the distribution is `agent-practice-docs`. |
-| 5. Reader routing and adoption | Open | Not checked in this reconciliation. |
+| 5. Reader routing and adoption | Partly verified; adoption open | Checked at `925a312`. The [README](../../README.md) quick start links the [user manual](../user-manual.md). The 38-line [AGENTS.md](../../AGENTS.md) points to `AGENT-PRACTICE-DOCS.md`, the README, the manual and `just ci`. `agent-practice-docs check --strict --json` reports 0 issues, down from the 41 stale-document warnings recorded below. `release-pin.txt` names `444e239`, and the local managed runtime `runtime-d45a58313eebe484` holds `agent_practice_docs-0.15.1`. The repository holds no receipt of staged activation and rollback on the real consumers, so that release check stays open. |
 
 File paths in the unit sections below are the names at the audit base `acded3c`.
 
