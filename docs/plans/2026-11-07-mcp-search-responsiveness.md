@@ -1,8 +1,8 @@
 ---
-Status: active
+Status: implemented
 Owner: agent:codex
 Created: 2026-11-07
-Last verified: 2026-12-15
+Last verified: 2026-12-28
 Kind: plan
 Level: I1
 ---
@@ -16,9 +16,9 @@ Current MCP search uses the 10-second overall deadline with time reserved for le
 ## Agent Index
 
 - **Kind:** plan
-- **Status:** active
+- **Status:** implemented
 - **Level:** I1
-- **Last verified:** 2026-12-15
+- **Last verified:** 2026-12-28
 - **Read when:** implementing or validating bounded MCP search.
 - **Search terms:** MCP search, deadline, cancellation, event loop, lexical fallback
 - **Relates to:** [Read surface](../architecture/read-surface.md)

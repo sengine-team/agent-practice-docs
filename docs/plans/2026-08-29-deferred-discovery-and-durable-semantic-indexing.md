@@ -2,12 +2,12 @@
 Status: active
 Owner: agent-practice-docs
 Created: 2026-08-29
-Last verified: 2026-12-15
+Last verified: 2026-12-28
 Kind: plan
 Level: I1
 Supersedes: N/A
 Promotes to: N/A
-Disposition: Implementation shipped in 0.10.0; original acceptance work remains open.
+Disposition: Implementation shipped in 0.10.0; stays active because the Task 9 release rollback runbook is not in docs/runbooks/ (checked 2026-12-28).
 ---
 
 # Implementing portable discovery and a semantic index that never loses a vector
@@ -19,7 +19,7 @@ This plan records the 0.10.0 implementation and its acceptance work. For current
 - **Kind:** plan
 - **Status:** active
 - **Level:** I1
-- **Last verified:** 2026-12-15
+- **Last verified:** 2026-12-28
 - **Audience:** how-to
 - **Read when:** implementing the 2026-08-29 spec, or picking up part-finished work on the busy protocol, grouped vector commits, or the search envelope
 - **Search terms:** implementation plan, busy response, PROTOCOL_VERSION 4, grouped vector commits, rebuild_all grouping, retrieval envelope, search_with_report, last_query_backend, probe timeout, ALL_TOOLS
