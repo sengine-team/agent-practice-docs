@@ -43,8 +43,9 @@ owns = "Manage daemon socket, metadata and process identity files."
 budget_lines = 1163
 reason = "Measured 1011 nonblank source and test lines plus 15 percent."
 capabilities = ["crypto", "network", "subprocess"]
-consumers = ["runtime-trials", "semantic-daemon-client", "semantic-embedding", "interfaces-cli", "interfaces-mcp", "semantic-daemon-shutdown"]
+consumers = ["semantic-daemon-requests", "runtime-trials", "semantic-daemon-client", "semantic-embedding", "interfaces-cli", "interfaces-mcp", "semantic-daemon-shutdown"]
 may_import = ["core", "semantic", "query-budget"]
+public = ["src/agent_practice_docs/semantic/daemon_files.py"]
 exceptions = []
 
 [[module]]
@@ -56,7 +57,8 @@ budget_lines = 1120
 reason = "Measured 974 nonblank source and test lines plus 15 percent."
 capabilities = ["subprocess"]
 consumers = ["semantic-daemon-client"]
-may_import = ["semantic-daemon-files", "semantic-daemon-client", "semantic"]
+may_import = ["semantic-daemon-files", "semantic-daemon-requests", "semantic"]
+public = ["src/agent_practice_docs/semantic/daemon_client/shutdown.py"]
 exceptions = []
 
 [[module]]
@@ -69,6 +71,10 @@ reason = "Measured 875 nonblank source and test lines plus 15 percent."
 capabilities = ["subprocess"]
 consumers = ["workflows", "workflows-promotion", "interfaces-cli", "interfaces-mcp"]
 may_import = ["core"]
+public = [
+  "src/agent_practice_docs/workflows/documents/scaffold.py",
+  "src/agent_practice_docs/workflows/documents/scaffold_doc.py",
+]
 exceptions = []
 
 [[module]]
@@ -79,8 +85,12 @@ owns = "Enforce search deadlines and SQLite query budgets."
 budget_lines = 497
 reason = "Measured 433 nonblank source and test lines plus 15 percent."
 capabilities = ["database"]
-consumers = ["semantic-daemon-files", "semantic-daemon-client", "semantic-embedding", "index", "index-store", "interfaces-mcp"]
+consumers = ["semantic-daemon-requests", "semantic-daemon-files", "semantic-daemon-client", "semantic-embedding", "index", "index-store", "interfaces-mcp"]
 may_import = []
+public = [
+  "src/agent_practice_docs/core/search_budget.py",
+  "src/agent_practice_docs/core/sqlite_budget.py",
+]
 exceptions = []
 
 [[module]]
@@ -93,6 +103,7 @@ reason = "Measured 216 nonblank source and test lines plus 15 percent."
 capabilities = ["database"]
 consumers = ["workflows-maintenance", "workflows-retire", "workflows-cleanup"]
 may_import = ["core"]
+public = ["src/agent_practice_docs/index/store/db_baseline.py"]
 exceptions = []
 
 [[module]]
@@ -105,6 +116,7 @@ reason = "Measured 1070 nonblank source and test lines plus 15 percent."
 capabilities = ["subprocess"]
 consumers = ["interfaces-cli", "interfaces-mcp"]
 may_import = ["core", "index", "index-db-baseline", "workflows", "workflows-maintenance"]
+public = ["src/agent_practice_docs/workflows/maintenance/cleanup.py"]
 exceptions = []
 
 [[module]]
@@ -515,7 +527,8 @@ reason = "Measured 816 nonblank source lines and 401 recovery test lines plus 15
 owns = "Read and validate promotion files, publish output, and maintain the journal used for crash recovery."
 capabilities = []
 consumers = ["workflows-promotion"]
-may_import = ["core", "memory", "workflows-promotion", "workflows-promotion-values"]
+may_import = ["core", "memory", "workflows-promotion-models", "workflows-promotion-values"]
+public = ["src/agent_practice_docs/workflows/promotion/transaction/__init__.py"]
 exceptions = []
 
 [[module]]
@@ -532,6 +545,7 @@ reason = "Measured 1118 nonblank lines."
 capabilities = ["subprocess"]
 consumers = []
 may_import = ["core"]
+public = []
 exceptions = []
 
 [[module]]
@@ -715,8 +729,22 @@ budget_lines = 1466
 reason = "Measured 1275 nonblank lines plus 15 percent."
 owns = "Read repository configuration and documents, define the shared models and values, resolve links and paths, and hold the package version."
 capabilities = ["database", "network", "subprocess"]
-consumers = ["unassigned", "scripts", "retrieval-trials", "semantic", "index", "retrieval", "memory", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "writing", "semantic-daemon-client", "semantic-embedding", "workflows-maintenance", "writing-scan", "writing-check", "writing-edit", "index-store", "memory-search", "retrieval-rerank-trials", "workflows-promotion-transaction", "workflows-promotion-values", "semantic-daemon-files", "plugin-packaging", "workflows-scaffold", "index-db-baseline", "workflows-cleanup"]
+consumers = ["unassigned", "semantic-daemon-requests", "scripts", "retrieval-trials", "semantic", "index", "retrieval", "memory", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "writing", "semantic-daemon-client", "semantic-embedding", "workflows-maintenance", "writing-scan", "writing-check", "writing-edit", "index-store", "memory-search", "retrieval-rerank-trials", "workflows-promotion-transaction", "workflows-promotion-values", "semantic-daemon-files", "plugin-packaging", "workflows-scaffold", "index-db-baseline", "workflows-cleanup"]
 may_import = []
+public = [
+  "src/agent_practice_docs/core/config.py",
+  "src/agent_practice_docs/core/discover.py",
+  "src/agent_practice_docs/core/issues.py",
+  "src/agent_practice_docs/core/model.py",
+  "src/agent_practice_docs/core/parse.py",
+  "src/agent_practice_docs/core/path_safety.py",
+  "src/agent_practice_docs/core/references.py",
+  "src/agent_practice_docs/core/repo.py",
+  "src/agent_practice_docs/core/safety.py",
+  "src/agent_practice_docs/core/slug.py",
+  "src/agent_practice_docs/core/type_defs.py",
+  "src/agent_practice_docs/core/version.py",
+]
 external = ["markdown_it", "mdit_py_plugins", "pydantic"]
 exceptions = []
 
@@ -740,8 +768,32 @@ budget_lines = 555
 reason = "Measured 483 nonblank lines plus 15 percent."
 owns = "Resolve semantic settings and describe embedding providers."
 capabilities = ["network"]
-consumers = ["runtime-trials", "semantic-daemon-client", "semantic-embedding", "index", "retrieval", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "workflows-maintenance", "index-store", "semantic-daemon-files", "semantic-daemon-shutdown"]
+consumers = ["semantic-daemon-requests", "runtime-trials", "semantic-daemon-client", "semantic-embedding", "index", "retrieval", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "workflows-maintenance", "index-store", "semantic-daemon-files", "semantic-daemon-shutdown"]
 may_import = ["core"]
+public = [
+  "src/agent_practice_docs/semantic/provider.py",
+  "src/agent_practice_docs/semantic/settings.py",
+]
+exceptions = []
+
+[[module]]
+name = "semantic-daemon-requests"
+tests = [
+  "tests/semantic/daemon_client/test_embed_daemon_deadlines.py",
+  "tests/semantic/daemon_client/test_embed_daemon_requests.py",
+  "tests/semantic/daemon_client/test_embed_daemon_version.py",
+]
+paths = ["src/agent_practice_docs/semantic/daemon_client/client.py", "src/agent_practice_docs/semantic/daemon_client/versions.py"]
+budget_lines = 555
+reason = "Split from semantic-daemon-client, so that stopping a daemon no longer imports the module that starts one."
+owns = "Send requests to the embedding daemon over its socket or remote endpoint, and compare its version with this package."
+capabilities = ["network"]
+consumers = ["semantic-daemon-client", "semantic-daemon-shutdown", "semantic-embedding", "interfaces-cli"]
+may_import = ["core", "semantic", "semantic-daemon-files", "query-budget"]
+public = [
+  "src/agent_practice_docs/semantic/daemon_client/client.py",
+  "src/agent_practice_docs/semantic/daemon_client/versions.py",
+]
 exceptions = []
 
 [[module]]
@@ -764,13 +816,18 @@ tests = [
   "tests/semantic/test_peer_credentials.py",
 ]
 # semantic/control.py is the public entry module for ensure_daemon (installed hosts call it).
-paths = ["src/agent_practice_docs/semantic/daemon_client/client.py", "src/agent_practice_docs/semantic/daemon_client/control.py", "src/agent_practice_docs/semantic/daemon_client/report.py", "src/agent_practice_docs/semantic/daemon_client/versions.py", "src/agent_practice_docs/semantic/control.py"]
-budget_lines = 1289
+paths = ["src/agent_practice_docs/semantic/daemon_client/control.py", "src/agent_practice_docs/semantic/daemon_client/report.py", "src/agent_practice_docs/semantic/control.py"]
+budget_lines = 734
 reason = "Measured 1121 nonblank lines plus 15 percent."
 owns = "Reach, start and report the shared embedding daemon from a client process without loading the model."
 capabilities = ["network", "subprocess"]
-consumers = ["retrieval-trials", "semantic-embedding", "interfaces-cli", "interfaces-mcp", "semantic-daemon-shutdown"]
-may_import = ["core", "semantic", "semantic-daemon-files", "semantic-daemon-shutdown", "query-budget"]
+consumers = ["retrieval-trials", "semantic-embedding", "interfaces-cli", "interfaces-mcp"]
+may_import = ["core", "semantic", "semantic-daemon-requests", "semantic-daemon-files", "semantic-daemon-shutdown", "query-budget"]
+public = [
+  "src/agent_practice_docs/semantic/control.py",
+  "src/agent_practice_docs/semantic/daemon_client/control.py",
+  "src/agent_practice_docs/semantic/daemon_client/report.py",
+]
 exceptions = []
 
 [[module]]
@@ -817,7 +874,12 @@ reason = "Measured 1601 nonblank lines plus 15 percent."
 owns = "Produce embeddings by asking the shared daemon or loading the model in-process, and run the daemon process that serves the model."
 capabilities = ["network"]
 consumers = ["retrieval-trials", "runtime-trials", "index", "interfaces-cli", "interfaces-mcp", "index-store", "memory-search"]
-may_import = ["core", "semantic", "semantic-daemon-client", "semantic-daemon-files", "query-budget"]
+may_import = ["core", "semantic", "semantic-daemon-client", "semantic-daemon-requests", "semantic-daemon-files", "query-budget"]
+public = [
+  "src/agent_practice_docs/semantic/daemon.py",
+  "src/agent_practice_docs/semantic/embedding/embed.py",
+  "src/agent_practice_docs/semantic/embedding/server.py",
+]
 exceptions = []
 
 [[module]]
@@ -830,6 +892,7 @@ reason = "Measured 25 nonblank lines plus 15 percent."
 capabilities = ["subprocess"]
 consumers = ["workflows", "interfaces-cli"]
 may_import = []
+public = ["src/agent_practice_docs/index/gitdiff.py"]
 exceptions = []
 
 [[module]]
@@ -876,6 +939,15 @@ owns = "Build the document graph from the repository: discover and parse documen
 capabilities = ["database", "network", "subprocess"]
 consumers = ["retrieval-trials", "retrieval", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "workflows-maintenance", "retrieval-model-trials", "workflows-cleanup"]
 may_import = ["core", "semantic", "semantic-embedding", "index-store", "query-budget"]
+public = [
+  "src/agent_practice_docs/index/conflicts.py",
+  "src/agent_practice_docs/index/export.py",
+  "src/agent_practice_docs/index/indexer.py",
+  "src/agent_practice_docs/index/infer.py",
+  "src/agent_practice_docs/index/lifecycle.py",
+  "src/agent_practice_docs/index/md_state.py",
+  "src/agent_practice_docs/index/operation_txn.py",
+]
 exceptions = []
 
 [[module]]
@@ -906,6 +978,13 @@ owns = "Keep the index's SQLite store: the FTS backend, chunks, vectors, hybrid 
 capabilities = ["database", "network"]
 consumers = ["retrieval-trials", "index", "retrieval", "memory-search", "workflows-retire", "workflows-maintenance", "interfaces-mcp", "interfaces-cli", "retrieval-model-trials"]
 may_import = ["core", "semantic", "semantic-embedding", "query-budget"]
+public = [
+  "src/agent_practice_docs/index/store/backend.py",
+  "src/agent_practice_docs/index/store/chunk.py",
+  "src/agent_practice_docs/index/store/db_health.py",
+  "src/agent_practice_docs/index/store/hybrid.py",
+  "src/agent_practice_docs/index/store/vectors.py",
+]
 exceptions = []
 
 [[module]]
@@ -923,6 +1002,7 @@ owns = "Answer document search queries over the index."
 capabilities = []
 consumers = ["retrieval-trials", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "workflows-maintenance"]
 may_import = ["core", "semantic", "index", "index-store"]
+public = ["src/agent_practice_docs/retrieval/search.py"]
 exceptions = []
 
 [[module]]
@@ -947,6 +1027,12 @@ owns = "Describe scoped agent memory without any index: its configuration, repos
 capabilities = ["database", "network", "subprocess"]
 consumers = ["memory-search", "workflows-promotion", "interfaces-cli", "interfaces-mcp", "workflows-promotion-transaction"]
 may_import = ["core"]
+public = [
+  "src/agent_practice_docs/memory/config.py",
+  "src/agent_practice_docs/memory/identity.py",
+  "src/agent_practice_docs/memory/sources.py",
+  "src/agent_practice_docs/memory/state.py",
+]
 exceptions = []
 
 [[module]]
@@ -963,6 +1049,7 @@ owns = "Sync memory sources into the state database's text and vector tables, se
 capabilities = ["database", "network"]
 consumers = ["workflows-promotion"]
 may_import = ["core", "semantic-embedding", "index-store", "memory"]
+public = ["src/agent_practice_docs/memory/search/__init__.py"]
 exceptions = []
 
 [[module]]
@@ -975,6 +1062,7 @@ owns = "Plan and apply document retirement and render its reports."
 capabilities = ["subprocess"]
 consumers = ["interfaces-cli", "interfaces-mcp"]
 may_import = ["core", "semantic", "index", "retrieval", "workflows", "workflows-maintenance", "index-store", "index-db-baseline"]
+public = ["src/agent_practice_docs/workflows/retire/__init__.py"]
 exceptions = []
 
 [[module]]
@@ -985,20 +1073,38 @@ budget_lines = 21
 reason = "Measured 18 nonblank lines plus 15 percent."
 owns = "Narrow decoded promotion values and compute digests shared by promotion planning and transactions."
 capabilities = []
-consumers = ["workflows-promotion", "workflows-promotion-transaction"]
+consumers = ["workflows-promotion", "workflows-promotion-models", "workflows-promotion-transaction"]
 may_import = ["core"]
+public = ["src/agent_practice_docs/workflows/promotion/values.py"]
+exceptions = []
+
+[[module]]
+name = "workflows-promotion-models"
+tests = ["tests/workflows/promotion/**"]
+paths = ["src/agent_practice_docs/workflows/promotion/models.py"]
+budget_lines = 306
+reason = "Split from workflows-promotion, so that transactions no longer import the module that orchestrates them."
+owns = "Define the memory promotion request, plan and receipt, and convert them to and from JSON."
+capabilities = []
+consumers = ["workflows-promotion", "workflows-promotion-transaction"]
+may_import = ["workflows-promotion-values"]
+public = ["src/agent_practice_docs/workflows/promotion/models.py"]
 exceptions = []
 
 [[module]]
 name = "workflows-promotion"
 tests = ["tests/interfaces/test_memory_surfaces.py", "tests/workflows/promotion/**"]
 paths = ["src/agent_practice_docs/workflows/promotion/**"]
-budget_lines = 1336
+budget_lines = 1030
 reason = "Measured 1161 nonblank lines plus 15 percent after assigning transactions and shared value helpers to their own modules."
 owns = "Plan and orchestrate memory promotion into repository documents and define its shared data types."
 capabilities = []
-consumers = ["interfaces-cli", "interfaces-mcp", "workflows-promotion-transaction"]
-may_import = ["core", "semantic", "index", "retrieval", "memory", "workflows", "memory-search", "workflows-promotion-transaction", "workflows-promotion-values", "workflows-scaffold"]
+consumers = ["interfaces-cli", "interfaces-mcp"]
+may_import = ["core", "semantic", "index", "retrieval", "memory", "workflows", "memory-search", "workflows-promotion-models", "workflows-promotion-transaction", "workflows-promotion-values", "workflows-scaffold"]
+public = [
+  "src/agent_practice_docs/workflows/promotion/__init__.py",
+  "src/agent_practice_docs/workflows/promotion/service.py",
+]
 exceptions = []
 
 [[module]]
@@ -1019,6 +1125,12 @@ owns = "Check, migrate and hand off governed documents, and scan their Markdown 
 capabilities = []
 consumers = ["workflows-maintenance", "workflows-retire", "workflows-promotion", "interfaces-cli", "interfaces-mcp", "workflows-cleanup"]
 may_import = ["core", "semantic", "index", "retrieval", "workflows-scaffold", "index-git-comparison"]
+public = [
+  "src/agent_practice_docs/workflows/documents/checks.py",
+  "src/agent_practice_docs/workflows/documents/handoff.py",
+  "src/agent_practice_docs/workflows/documents/migrate.py",
+  "src/agent_practice_docs/workflows/documents/refactor_refs.py",
+]
 exceptions = []
 
 [[module]]
@@ -1031,6 +1143,10 @@ owns = "Report index health and abandonment, and compute plan identity."
 capabilities = ["subprocess"]
 consumers = ["workflows-retire", "interfaces-cli", "interfaces-mcp", "workflows-cleanup"]
 may_import = ["core", "semantic", "index", "retrieval", "workflows", "index-store", "index-db-baseline"]
+public = [
+  "src/agent_practice_docs/workflows/maintenance/index_health.py",
+  "src/agent_practice_docs/workflows/maintenance/plan_identity.py",
+]
 exceptions = []
 
 [[module]]
@@ -1053,7 +1169,8 @@ reason = "Measured 1969 nonblank lines plus 15 percent, after removing repeated 
 owns = "Expose every capability as the agent-practice-docs command line."
 capabilities = ["subprocess"]
 consumers = ["legacy-cli"]
-may_import = ["core", "semantic", "index", "retrieval", "memory", "workflows", "workflows-retire", "workflows-promotion", "writing", "interfaces-mcp", "semantic-embedding", "semantic-daemon-client", "workflows-maintenance", "writing-scan", "writing-check", "writing-edit", "index-store", "semantic-daemon-files", "workflows-scaffold", "index-git-comparison", "workflows-cleanup"]
+may_import = ["core", "semantic", "index", "retrieval", "memory", "workflows", "workflows-retire", "workflows-promotion", "writing", "interfaces-mcp", "semantic-embedding", "semantic-daemon-client", "semantic-daemon-requests", "workflows-maintenance", "writing-scan", "writing-check", "writing-edit", "index-store", "semantic-daemon-files", "workflows-scaffold", "index-git-comparison", "workflows-cleanup"]
+public = ["src/agent_practice_docs/interfaces/cli/__init__.py"]
 exceptions = []
 
 [[module]]
@@ -1066,6 +1183,7 @@ owns = "Keep a console script generated by 0.14.1, which imports agent_practice_
 capabilities = []
 consumers = []
 may_import = ["interfaces-cli"]
+public = []
 exceptions = []
 
 [[module]]
@@ -1088,6 +1206,7 @@ owns = "Expose every capability as MCP tools, resources and prompts."
 capabilities = ["subprocess"]
 consumers = ["interfaces-cli"]
 may_import = ["core", "semantic", "index", "retrieval", "memory", "workflows", "workflows-retire", "workflows-promotion", "writing", "semantic-embedding", "semantic-daemon-client", "workflows-maintenance", "writing-check", "index-store", "semantic-daemon-files", "workflows-scaffold", "query-budget", "workflows-cleanup"]
+public = ["src/agent_practice_docs/interfaces/mcp/__init__.py"]
 exceptions = []
 
 [[module]]
@@ -1108,6 +1227,7 @@ owns = "Ship the writing standard as package data, load it, and derive a documen
 capabilities = []
 consumers = ["writing-check", "writing-edit", "interfaces-cli", "interfaces-mcp", "scripts"]
 may_import = ["core"]
+public = ["src/agent_practice_docs/writing/standard.py"]
 exceptions = []
 
 [[module]]
@@ -1120,6 +1240,7 @@ reason = "Measured 43 nonblank lines plus 15 percent."
 capabilities = []
 consumers = ["writing-check"]
 may_import = []
+public = ["src/agent_practice_docs/writing/scan/link_targets.py"]
 exceptions = []
 
 [[module]]
@@ -1138,6 +1259,13 @@ owns = "Split one Markdown document into editable prose and protected regions an
 capabilities = ["network", "subprocess"]
 consumers = ["writing-check", "writing-edit", "interfaces-cli"]
 may_import = ["core"]
+public = [
+  "src/agent_practice_docs/writing/scan/definitions.py",
+  "src/agent_practice_docs/writing/scan/git_links.py",
+  "src/agent_practice_docs/writing/scan/known_names.py",
+  "src/agent_practice_docs/writing/scan/rules.py",
+  "src/agent_practice_docs/writing/scan/scope.py",
+]
 exceptions = []
 
 [[module]]
@@ -1163,6 +1291,13 @@ owns = "Check one document in its repository: linked headings, resolved paths, t
 capabilities = ["network", "subprocess"]
 consumers = ["writing-edit", "scripts", "interfaces-cli", "interfaces-mcp"]
 may_import = ["core", "writing", "writing-scan", "writing-link-targets"]
+public = [
+  "src/agent_practice_docs/writing/check/contract.py",
+  "src/agent_practice_docs/writing/check/inbound.py",
+  "src/agent_practice_docs/writing/check/payload.py",
+  "src/agent_practice_docs/writing/check/render.py",
+  "src/agent_practice_docs/writing/check/report.py",
+]
 exceptions = []
 
 [[module]]
@@ -1180,6 +1315,7 @@ owns = "Prepare an edit session for a document and verify and apply the edited c
 capabilities = ["network", "subprocess"]
 consumers = ["interfaces-cli"]
 may_import = ["core", "writing", "writing-scan", "writing-check"]
+public = ["src/agent_practice_docs/writing/edit/session.py"]
 exceptions = []
 
 [[module]]
@@ -1223,6 +1359,7 @@ reason = "Measured 78 nonblank lines plus 15 percent."
 capabilities = ["network", "subprocess"]
 consumers = ["installer"]
 may_import = []
+public = ["scripts/install-writing-docs.sh", "scripts/writing-docs-host.sh"]
 exceptions = []
 
 [[module]]

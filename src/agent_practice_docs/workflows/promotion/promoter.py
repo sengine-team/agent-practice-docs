@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 from agent_practice_docs.core.config import load_config
 from agent_practice_docs.index.indexer import build_index
-from agent_practice_docs.memory.search.retrieval import MemoryRetrieval, MemoryScopeRequest
+from agent_practice_docs.memory.search import MemoryRetrieval, MemoryScopeRequest
 from agent_practice_docs.memory.sources import scan_memory_source
 from agent_practice_docs.memory.state import (
     MemoryStatePaths,
@@ -30,14 +30,19 @@ from agent_practice_docs.workflows.promotion.models import (
     receipt_from_json,
 )
 from agent_practice_docs.workflows.promotion.render import render_promotion_output
-from agent_practice_docs.workflows.promotion.transaction.files import (
+from agent_practice_docs.workflows.promotion.transaction import (
+    Journal,
+    OperationPaths,
     anchor_mentions_destination,
+    collect_evidence,
     date_from_destination,
     directory_identity,
     ensure_operation_directory,
     fsync_directory,
     hash_file,
     link_stage,
+    operation_paths,
+    read_journal,
     read_json_object,
     read_regular_text_with_hash,
     require_governed_destination,
@@ -45,30 +50,20 @@ from agent_practice_docs.workflows.promotion.transaction.files import (
     safe_existing_file,
     safe_governed_file,
     slug_from_destination,
+    validate_approval,
     validate_non_symlink_components,
-    worktree_lock,
-    write_stage,
-)
-from agent_practice_docs.workflows.promotion.transaction.journal import (
-    Journal,
-    OperationPaths,
-    operation_paths,
-    read_journal,
+    validate_request,
     validate_stage,
+    worktree_lock,
     write_journal,
     write_locator,
-)
-from agent_practice_docs.workflows.promotion.transaction.validation import (
-    collect_evidence,
-    validate_approval,
-    validate_request,
+    write_stage,
 )
 from agent_practice_docs.workflows.promotion.values import hash_json, hash_text
 
 if TYPE_CHECKING:
     from agent_practice_docs.index.indexer import Index
-    from agent_practice_docs.memory.search.retrieval import MemoryEntryView
-    from agent_practice_docs.memory.search.store import MemoryIndex
+    from agent_practice_docs.memory.search import MemoryEntryView, MemoryIndex
 
 _RECEIPTS_TABLE = (
     "CREATE TABLE IF NOT EXISTS memory_promotion_receipts("
