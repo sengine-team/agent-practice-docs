@@ -176,10 +176,10 @@ def test_rebuild_all_commits_earlier_groups_when_a_later_group_fails(
     """
     pytest.importorskip("sqlite_vec")
 
-    from agent_practice_docs.index.store import hybrid
+    from agent_practice_docs.index.store import vector_build
     from agent_practice_docs.semantic.embedding import embed
 
-    monkeypatch.setattr(hybrid, "VECTOR_GROUP_TARGET_BYTES", 10)
+    monkeypatch.setattr(vector_build, "VECTOR_GROUP_TARGET_BYTES", 10)
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
     monkeypatch.setattr(embed, "daemon_mode_forced", lambda: False)
 
@@ -245,10 +245,10 @@ def test_rebuild_all_production_groups_commit_before_third_failure_and_retry(
     """A fresh index persists its first two production-sized groups before group three fails."""
     pytest.importorskip("sqlite_vec")
 
-    from agent_practice_docs.index.store import hybrid
+    from agent_practice_docs.index.store import vector_build
     from agent_practice_docs.semantic.embedding import embed
 
-    assert hybrid.VECTOR_GROUP_TARGET_BYTES == 262144
+    assert vector_build.VECTOR_GROUP_TARGET_BYTES == 262144
     monkeypatch.setattr(embed, "model_device", lambda: "cuda")
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_DOCUMENT_BATCH_SIZE", raising=False)
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
@@ -269,9 +269,9 @@ def test_rebuild_all_production_groups_commit_before_third_failure_and_retry(
     raw_missing_bytes = sum(
         len(text.encode()) for chunks in chunks_by_path.values() for text in chunks
     )
-    assert raw_missing_bytes > hybrid.VECTOR_GROUP_TARGET_BYTES
+    assert raw_missing_bytes > vector_build.VECTOR_GROUP_TARGET_BYTES
     assert all(
-        sum(len(text.encode()) for text in chunks) < hybrid.VECTOR_GROUP_TARGET_BYTES
+        sum(len(text.encode()) for text in chunks) < vector_build.VECTOR_GROUP_TARGET_BYTES
         for chunks in chunks_by_path.values()
     )
 
@@ -281,7 +281,7 @@ def test_rebuild_all_production_groups_commit_before_third_failure_and_retry(
     backend.index(nodes, bodies)
 
     grouped_paths = _assert_bounded_whole_document_groups(
-        calls, bodies, hybrid.VECTOR_GROUP_TARGET_BYTES
+        calls, bodies, vector_build.VECTOR_GROUP_TARGET_BYTES
     )
     assert len(grouped_paths) == 3
     assert all(len(paths) == 2 for paths in grouped_paths)
@@ -312,7 +312,7 @@ def test_rebuild_all_production_groups_commit_before_third_failure_and_retry(
     monkeypatch.setattr(embed, "embed_documents", retry_documents)
     backend.index(nodes, bodies)
     retry_groups = _assert_bounded_whole_document_groups(
-        retry_calls, bodies, hybrid.VECTOR_GROUP_TARGET_BYTES
+        retry_calls, bodies, vector_build.VECTOR_GROUP_TARGET_BYTES
     )
     assert {path for group in retry_groups for path in group} == failed_paths
     for path, chunks in chunks_by_path.items():
@@ -385,7 +385,7 @@ def test_incremental_midway_group_failure_keeps_other_docs_prior_vectors(
     """
     pytest.importorskip("sqlite_vec")
 
-    from agent_practice_docs.index.store import hybrid
+    from agent_practice_docs.index.store import vector_build
     from agent_practice_docs.semantic.embedding import embed
 
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
@@ -406,7 +406,7 @@ def test_incremental_midway_group_failure_keeps_other_docs_prior_vectors(
     }
 
     # Shrink the group target so each changed document gets its own group.
-    monkeypatch.setattr(hybrid, "VECTOR_GROUP_TARGET_BYTES", 10)
+    monkeypatch.setattr(vector_build, "VECTOR_GROUP_TARGET_BYTES", 10)
 
     calls: list[list[str]] = []
 
@@ -454,10 +454,10 @@ def test_incremental_production_groups_over_one_mib_keep_uncommitted_prior_vecto
     """A large incremental failure keeps failed and unattempted documents byte-for-byte intact."""
     pytest.importorskip("sqlite_vec")
 
-    from agent_practice_docs.index.store import hybrid
+    from agent_practice_docs.index.store import vector_build
     from agent_practice_docs.semantic.embedding import embed
 
-    assert hybrid.VECTOR_GROUP_TARGET_BYTES == 262144
+    assert vector_build.VECTOR_GROUP_TARGET_BYTES == 262144
     monkeypatch.setattr(embed, "model_device", lambda: "cuda")
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_DOCUMENT_BATCH_SIZE", raising=False)
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
@@ -481,7 +481,7 @@ def test_incremental_production_groups_over_one_mib_keep_uncommitted_prior_vecto
     )
     assert raw_missing_bytes > 1024 * 1024
     assert all(
-        sum(len(text.encode()) for text in chunks) < hybrid.VECTOR_GROUP_TARGET_BYTES
+        sum(len(text.encode()) for text in chunks) < vector_build.VECTOR_GROUP_TARGET_BYTES
         for chunks in chunks_by_path.values()
     )
 
@@ -497,7 +497,7 @@ def test_incremental_production_groups_over_one_mib_keep_uncommitted_prior_vecto
     backend.index(nodes, new_bodies)
 
     grouped_paths = _assert_bounded_whole_document_groups(
-        calls, new_bodies, hybrid.VECTOR_GROUP_TARGET_BYTES
+        calls, new_bodies, vector_build.VECTOR_GROUP_TARGET_BYTES
     )
     assert len(grouped_paths) == 3
     committed_paths = set(grouped_paths[0]) | set(grouped_paths[1])
@@ -534,7 +534,7 @@ def test_incremental_production_groups_over_one_mib_keep_uncommitted_prior_vecto
     monkeypatch.setattr(embed, "embed_documents", retry_documents)
     backend.index(nodes, new_bodies)
     retry_groups = _assert_bounded_whole_document_groups(
-        retry_calls, new_bodies, hybrid.VECTOR_GROUP_TARGET_BYTES
+        retry_calls, new_bodies, vector_build.VECTOR_GROUP_TARGET_BYTES
     )
     assert {path for group in retry_groups for path in group} == untouched_paths
     for path, chunks in chunks_by_path.items():

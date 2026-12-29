@@ -15,6 +15,7 @@ from agent_practice_docs.index.operation_txn import (
     InverseOperation,
     ManifestOperation,
     OperationTransactionManifest,
+    PlannedOperation,
     capture_manifest_operation,
 )
 from agent_practice_docs.workflows.maintenance.cleanup_models import (
@@ -51,30 +52,34 @@ def prepare_manifest(
         backup = _backup_relpath(plan.plan_id, path)
         operations.append(
             capture_manifest_operation(
-                repo_root=repo_root,
-                action="rewrite",
-                source=path,
-                destination=path,
-                inverse=InverseOperation(
-                    action="restore",
-                    source=backup,
+                repo_root,
+                PlannedOperation(
+                    action="rewrite",
+                    source=path,
                     destination=path,
+                    inverse=InverseOperation(
+                        action="restore",
+                        source=backup,
+                        destination=path,
+                    ),
+                    backup_path=backup,
+                    preimage_path="destination",
                 ),
-                backup_path=backup,
-                preimage_path="destination",
             )
         )
 
     operations.extend(
         capture_manifest_operation(
-            repo_root=repo_root,
-            action="move",
-            source=operation.from_path,
-            destination=operation.to_path,
-            inverse=InverseOperation(
+            repo_root,
+            PlannedOperation(
                 action="move",
-                source=operation.to_path,
-                destination=operation.from_path,
+                source=operation.from_path,
+                destination=operation.to_path,
+                inverse=InverseOperation(
+                    action="move",
+                    source=operation.to_path,
+                    destination=operation.from_path,
+                ),
             ),
         )
         for operation in plan.proposed_operations

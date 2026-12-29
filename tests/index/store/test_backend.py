@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import threading
+from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING
 
 import pytest
@@ -133,30 +133,20 @@ def test_search_and_index_are_thread_safe(tmp_path: Path) -> None:
     }
     be.index(nodes, bodies)
 
-    errors: list[Exception] = []
-
     def reader() -> None:
         for _ in range(25):
-            try:
-                be.search("reader state", statuses=None, limit=10)
-            except Exception as exc:
-                errors.append(exc)
+            be.search("reader state", statuses=None, limit=10)
 
     def writer() -> None:
         for _ in range(10):
-            try:
-                be.index(nodes, bodies)
-            except Exception as exc:
-                errors.append(exc)
+            be.index(nodes, bodies)
 
-    threads = [threading.Thread(target=reader) for _ in range(4)]
-    threads.append(threading.Thread(target=writer))
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join()
-
-    assert not errors, f"Thread errors: {errors}"
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        futures = [pool.submit(reader) for _ in range(4)]
+        futures.append(pool.submit(writer))
+        for future in futures:
+            future.result()  # re-raises whatever the thread raised
+    assert [path for path, _ in be.search("reader state", statuses=None, limit=10)] == ["a.md"]
 
 
 # --- RetrievalReport: SqliteFtsBackend always reports lexical, no degradation ---

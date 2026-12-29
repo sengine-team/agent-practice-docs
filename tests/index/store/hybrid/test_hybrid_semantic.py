@@ -19,6 +19,7 @@ import pytest
 from agent_practice_docs.core.model import Node, Status
 from agent_practice_docs.index.store.hybrid import HybridBackend
 from agent_practice_docs.semantic import daemon_connect, daemon_framing, daemon_names
+from agent_practice_docs.semantic.embedding import embed
 from tests.conftest import make_short_af_unix_directory
 from tests.index.store.hybrid.hybrid_support import vector_row_counts
 
@@ -37,6 +38,42 @@ def _skip_if_no_semantic() -> None:
         pytest.skip("real semantic embeddings are not available in this test process")
 
 
+def _read_frame(connection: socket.socket) -> bytes:
+    payload = bytearray()
+    while b"\n" not in payload:
+        block = connection.recv(4096)
+        if not block:
+            break
+        payload.extend(block)
+    return bytes(payload)
+
+
+def _stub_result(frame: bytes, document_frames: list[bytes]) -> object | None:
+    """Answer one daemon request, recording the document requests."""
+    if b'"op": "embed_documents"' in frame:
+        document_frames.append(frame)
+        return [[float(len(document_frames))] + [0.0] * (embed.DIM - 1)]
+    if b'"op": "ensure"' in frame or b'"op": "status"' in frame:
+        return {"state": "ready", "available": True, "model_revision": "stubbed", "device": "cpu"}
+    return None
+
+
+def _serve_embed_stub(
+    listener: socket.socket, stopped: threading.Event, document_frames: list[bytes]
+) -> None:
+    while not stopped.is_set():
+        try:
+            connection, _address = listener.accept()
+        except TimeoutError:
+            continue
+        except OSError:
+            return
+        with connection:
+            result = _stub_result(_read_frame(connection), document_frames)
+            if result is not None:
+                connection.sendall(json.dumps({"ok": True, "result": result}).encode() + b"\n")
+
+
 def test_hybrid_index_keeps_all_vectors_across_batched_daemon_requests(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
 ) -> None:
@@ -47,7 +84,6 @@ def test_hybrid_index_keeps_all_vectors_across_batched_daemon_requests(
 
     from agent_practice_docs.core.config import Config
     from agent_practice_docs.index.indexer import build_index
-    from agent_practice_docs.semantic.embedding import embed
 
     socket_dir = make_short_af_unix_directory()
     request.addfinalizer(lambda: shutil.rmtree(socket_dir, ignore_errors=True))
@@ -60,39 +96,9 @@ def test_hybrid_index_keeps_all_vectors_across_batched_daemon_requests(
     document_frames: list[bytes] = []
     stopped = threading.Event()
 
-    def serve_stub() -> None:
-        while not stopped.is_set():
-            try:
-                connection, _address = listener.accept()
-            except TimeoutError:
-                continue
-            except OSError:
-                return
-            with connection:
-                payload = bytearray()
-                while b"\n" not in payload:
-                    block = connection.recv(4096)
-                    if not block:
-                        break
-                    payload.extend(block)
-                frame = bytes(payload)
-                if not frame:
-                    continue
-                if b'"op": "embed_documents"' in frame:
-                    document_frames.append(frame)
-                    result: object = [[float(len(document_frames))] + [0.0] * (embed.DIM - 1)]
-                elif b'"op": "ensure"' in frame or b'"op": "status"' in frame:
-                    result = {
-                        "state": "ready",
-                        "available": True,
-                        "model_revision": "stubbed",
-                        "device": "cpu",
-                    }
-                else:
-                    continue
-                connection.sendall(json.dumps({"ok": True, "result": result}).encode() + b"\n")
-
-    thread = threading.Thread(target=serve_stub, daemon=True)
+    thread = threading.Thread(
+        target=_serve_embed_stub, args=(listener, stopped, document_frames), daemon=True
+    )
     thread.start()
     metadata_path = socket_path.with_name(f"{socket_path.name}.meta")
     metadata_path.write_text(
@@ -200,10 +206,7 @@ def test_hybrid_surfaces_semantic_match_missed_by_lexical(tmp_path: Path) -> Non
 
     fts = SqliteFtsBackend(tmp_path / "lex.db")
     fts.index(nodes, bodies)
-    try:
-        lex_results = [p for p, _ in fts.search("staleness", statuses=None, limit=10)]
-    except Exception:
-        lex_results = []
+    lex_results = [p for p, _ in fts.search("staleness", statuses=None, limit=10)]
     assert "fresh.md" not in lex_results, (
         "Lexical should NOT find 'fresh.md' for query 'staleness' — word not present"
     )

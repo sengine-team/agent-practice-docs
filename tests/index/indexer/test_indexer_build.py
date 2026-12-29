@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-import agent_practice_docs.index.indexer as _idx_mod
+import agent_practice_docs.index.loading as _loading_mod
 from agent_practice_docs.core.config import Config
 from agent_practice_docs.core.model import EdgeKind
 from agent_practice_docs.index.indexer import build_index
@@ -116,8 +116,8 @@ def test_warm_no_change_zero_parse_and_git_mtime_calls(
     parse_count = 0
     git_mtime_count = 0
 
-    real_parse_markdown = _idx_mod.parse_markdown
-    real_git_mtime = _idx_mod.git_mtime
+    real_parse_markdown = _loading_mod.parse_markdown
+    real_git_mtime = _loading_mod.git_mtime
 
     def spy_parse_markdown(text: str) -> ParsedDoc:
         nonlocal parse_count
@@ -129,8 +129,8 @@ def test_warm_no_change_zero_parse_and_git_mtime_calls(
         git_mtime_count += 1
         return real_git_mtime(root, rel_path)
 
-    monkeypatch.setattr(_idx_mod, "parse_markdown", spy_parse_markdown)
-    monkeypatch.setattr(_idx_mod, "git_mtime", spy_git_mtime)
+    monkeypatch.setattr(_loading_mod, "parse_markdown", spy_parse_markdown)
+    monkeypatch.setattr(_loading_mod, "git_mtime", spy_git_mtime)
 
     # Cold build — must populate the cache; spies must fire.
     build_index(repo, cfg, db_cache, semantic=False, cache=True)

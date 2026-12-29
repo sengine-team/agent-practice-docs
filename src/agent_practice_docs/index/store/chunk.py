@@ -40,6 +40,18 @@ def _split_by_tokens(text: str, max_tokens: int, overlap_tokens: int) -> list[st
     return chunks or [text]
 
 
+def _overlap_tail(paras: list[str], overlap_tokens: int) -> str:
+    """The trailing paragraphs that fit in *overlap_tokens*, to open the next chunk."""
+    tail: list[str] = []
+    tokens = 0
+    for para in reversed(paras):
+        tokens += _estimate_tokens(para)
+        if tokens > overlap_tokens:
+            break
+        tail.insert(0, para)
+    return "\n\n".join(tail) + "\n\n" if tail else ""
+
+
 def _split_paragraphs(text: str, max_tokens: int, overlap_tokens: int) -> list[str]:
     """Split text at blank lines, accumulating chunks up to max_tokens.
 
@@ -57,17 +69,7 @@ def _split_paragraphs(text: str, max_tokens: int, overlap_tokens: int) -> list[s
         if current_tokens + para_tokens > max_tokens and current_paras:
             chunk_text = overlap_tail + "\n\n".join(current_paras)
             chunks.append(chunk_text.strip())
-            # Build overlap from tail of current chunk
-            tail_paras: list[str] = []
-            tail_tokens = 0
-            for p in reversed(current_paras):
-                t = _estimate_tokens(p)
-                if tail_tokens + t <= overlap_tokens:
-                    tail_paras.insert(0, p)
-                    tail_tokens += t
-                else:
-                    break
-            overlap_tail = "\n\n".join(tail_paras) + "\n\n" if tail_paras else ""
+            overlap_tail = _overlap_tail(current_paras, overlap_tokens)
             current_paras = [para]
             current_tokens = para_tokens
         else:

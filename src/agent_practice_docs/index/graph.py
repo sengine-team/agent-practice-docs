@@ -12,6 +12,13 @@ _REVERSE = {
 }
 
 
+def _follows(edge: Edge, edge_kinds: list[EdgeKind] | None, direction: str) -> bool:
+    if edge_kinds and edge.kind not in edge_kinds:
+        return False
+    reverse = edge.kind in _REVERSE.values()
+    return not (direction == "out" and reverse) and not (direction == "in" and not reverse)
+
+
 class Graph:
     def __init__(self, nodes: list[Node], edges: list[Edge]) -> None:
         self.nodes: dict[str, Node] = {n.path: n for n in nodes}
@@ -43,11 +50,7 @@ class Graph:
             nxt: list[str] = []
             for node in frontier:
                 for e in self._out.get(node, []):
-                    if edge_kinds and e.kind not in edge_kinds:
-                        continue
-                    if direction == "out" and e.kind in _REVERSE.values():
-                        continue
-                    if direction == "in" and e.kind not in _REVERSE.values():
+                    if not _follows(e, edge_kinds, direction):
                         continue
                     collected.append(e)
                     if e.dst not in seen:

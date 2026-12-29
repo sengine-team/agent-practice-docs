@@ -31,10 +31,10 @@ def test_search_completes_during_multi_group_build(
     """
     pytest.importorskip("sqlite_vec")
 
-    from agent_practice_docs.index.store import hybrid
+    from agent_practice_docs.index.store import vector_build
     from agent_practice_docs.semantic.embedding import embed
 
-    monkeypatch.setattr(hybrid, "VECTOR_GROUP_TARGET_BYTES", 10)
+    monkeypatch.setattr(vector_build, "VECTOR_GROUP_TARGET_BYTES", 10)
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
     monkeypatch.setattr(embed, "daemon_mode_forced", lambda: False)
 
@@ -100,6 +100,7 @@ import json, sys, time
 from pathlib import Path
 from agent_practice_docs.semantic.embedding import embed
 from agent_practice_docs.index.store.hybrid import HybridBackend
+from agent_practice_docs.index.store import vector_tables
 from agent_practice_docs.core.model import Node
 root = Path(sys.argv[1])
 embed.is_available = lambda **kwargs: True
@@ -116,11 +117,11 @@ def documents(texts):
     return [[1.0] + [0.0] * (embed.DIM - 1) for text in texts]
 embed.embed_documents = documents
 backend = HybridBackend(root / 'idx.db')
-original_needs_rebuild = backend._needs_rebuild_vec
-def needs_rebuild():
+original_needs_rebuild = vector_tables.needs_rebuild
+def needs_rebuild(con):
     (root / (sys.argv[2] + '-cache-compared')).touch()
-    return original_needs_rebuild()
-backend._needs_rebuild_vec = needs_rebuild
+    return original_needs_rebuild(con)
+vector_tables.needs_rebuild = needs_rebuild
 (root / sys.argv[2]).touch()
 backend.index([Node(path='a.md')], {'a.md': 'alpha persistent content'})
 assert backend.con.execute('SELECT COUNT(*) FROM chunks_vec').fetchone()[0] == 1
@@ -170,10 +171,10 @@ def test_two_builds_cannot_interleave_their_group_writes(
     """
     pytest.importorskip("sqlite_vec")
 
-    from agent_practice_docs.index.store import hybrid
+    from agent_practice_docs.index.store import vector_build
     from agent_practice_docs.semantic.embedding import embed
 
-    monkeypatch.setattr(hybrid, "VECTOR_GROUP_TARGET_BYTES", 10)
+    monkeypatch.setattr(vector_build, "VECTOR_GROUP_TARGET_BYTES", 10)
     monkeypatch.setattr(embed, "is_available", lambda *, load=False: True)
     monkeypatch.setattr(embed, "daemon_mode_forced", lambda: False)
 

@@ -1043,14 +1043,21 @@ tests = [
 # store/ subpackage, as for semantic/. index-store never imports these files.
 paths = [
   "src/agent_practice_docs/index/conflicts.py",
+  "src/agent_practice_docs/index/edges.py",
   "src/agent_practice_docs/index/export.py",
+  "src/agent_practice_docs/index/field_targets.py",
   "src/agent_practice_docs/index/graph.py",
   "src/agent_practice_docs/index/indexer.py",
   "src/agent_practice_docs/index/infer.py",
   "src/agent_practice_docs/index/lifecycle.py",
+  "src/agent_practice_docs/index/links.py",
+  "src/agent_practice_docs/index/loading.py",
+  "src/agent_practice_docs/index/md_report.py",
   "src/agent_practice_docs/index/md_state.py",
+  "src/agent_practice_docs/index/nodes.py",
   "src/agent_practice_docs/index/operation_txn.py",
   "src/agent_practice_docs/index/parse_cache.py",
+  "src/agent_practice_docs/index/parse_codec.py",
 ]
 budget_lines = 1856
 reason = "Measured 1614 nonblank lines plus 15 percent."
@@ -1064,6 +1071,7 @@ public = [
   "src/agent_practice_docs/index/indexer.py",
   "src/agent_practice_docs/index/infer.py",
   "src/agent_practice_docs/index/lifecycle.py",
+  "src/agent_practice_docs/index/links.py",
   "src/agent_practice_docs/index/md_state.py",
   "src/agent_practice_docs/index/operation_txn.py",
 ]
@@ -1090,7 +1098,7 @@ tests = [
   "tests/semantic/daemon_client/test_embed_daemon_readiness.py",
   "tests/workflows/documents/checks/test_cross_repo_links.py",
 ]
-paths = ["src/agent_practice_docs/index/store/backend.py", "src/agent_practice_docs/index/store/chunk.py", "src/agent_practice_docs/index/store/db_health.py", "src/agent_practice_docs/index/store/hybrid.py", "src/agent_practice_docs/index/store/vectors.py"]
+paths = ["src/agent_practice_docs/index/store/backend.py", "src/agent_practice_docs/index/store/chunk.py", "src/agent_practice_docs/index/store/db_health.py", "src/agent_practice_docs/index/store/hybrid.py", "src/agent_practice_docs/index/store/vector_build.py", "src/agent_practice_docs/index/store/vector_search.py", "src/agent_practice_docs/index/store/vector_tables.py", "src/agent_practice_docs/index/store/vectors.py"]
 budget_lines = 1020
 reason = "Measured 887 nonblank lines plus 15 percent."
 owns = "Keep the index's SQLite store: the FTS backend, chunks, vectors, hybrid ranking and semantic health."

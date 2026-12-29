@@ -17,6 +17,7 @@ from agent_practice_docs.index.operation_txn import (
     InverseOperation,
     ManifestOperation,
     OperationTransactionManifest,
+    PlannedOperation,
     capture_manifest_operation,
 )
 from agent_practice_docs.workflows.retire.models import (
@@ -143,17 +144,19 @@ class FileTransaction:
 
         self._manifest_operations.append(
             capture_manifest_operation(
-                repo_root=self._repo_root,
-                action=action,
-                source=normalized,
-                destination=normalized,
-                inverse=InverseOperation(
-                    action="restore" if existed else "remove",
-                    source=backup_rel,
+                self._repo_root,
+                PlannedOperation(
+                    action=action,
+                    source=normalized,
                     destination=normalized,
+                    inverse=InverseOperation(
+                        action="restore" if existed else "remove",
+                        source=backup_rel,
+                        destination=normalized,
+                    ),
+                    backup_path=backup_rel,
+                    preimage_path="destination",
                 ),
-                backup_path=backup_rel,
-                preimage_path="destination",
             )
         )
 

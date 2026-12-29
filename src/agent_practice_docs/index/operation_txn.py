@@ -84,26 +84,29 @@ class OperationTransactionManifest:
         )
 
 
-def capture_manifest_operation(
-    *,
-    repo_root: Path,
-    action: str,
-    source: str | Path | None,
-    destination: str | Path | None,
-    inverse: InverseOperation,
-    backup_path: str | Path | None = None,
-    preimage_path: Literal["source", "destination"] = "source",
-) -> ManifestOperation:
-    source_rel = _normalize_operation_path(repo_root, source)
-    destination_rel = _normalize_operation_path(repo_root, destination)
-    backup_rel = _normalize_backup_path(repo_root, backup_path)
-    selected_preimage_path = source_rel if preimage_path == "source" else destination_rel
+@dataclass(frozen=True)
+class PlannedOperation:
+    """A file operation to record, with paths as the caller holds them."""
+
+    action: str
+    source: str | Path | None
+    destination: str | Path | None
+    inverse: InverseOperation
+    backup_path: str | Path | None = None
+    preimage_path: Literal["source", "destination"] = "source"
+
+
+def capture_manifest_operation(repo_root: Path, planned: PlannedOperation) -> ManifestOperation:
+    source_rel = _normalize_operation_path(repo_root, planned.source)
+    destination_rel = _normalize_operation_path(repo_root, planned.destination)
+    backup_rel = _normalize_backup_path(repo_root, planned.backup_path)
+    selected_preimage_path = source_rel if planned.preimage_path == "source" else destination_rel
     preimage = _preimage_sha256(repo_root, selected_preimage_path)
     return ManifestOperation(
-        action=action,
+        action=planned.action,
         source=source_rel,
         destination=destination_rel,
-        inverse=inverse,
+        inverse=planned.inverse,
         preimage_path=selected_preimage_path,
         preimage_sha256=preimage,
         backup_path=backup_rel,
@@ -111,10 +114,8 @@ def capture_manifest_operation(
 
 
 def file_sha256(path: Path) -> str:
-    digest = hashlib.sha256()
     with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
+        digest = hashlib.file_digest(handle, "sha256")
     return f"sha256:{digest.hexdigest()}"
 
 

@@ -43,7 +43,7 @@ def test_search_budget_cancellation_interrupts_a_retry_sleep() -> None:
             with use_search_budget(budget):
                 entered.set()
                 sleep(30.0)
-        except Exception as exc:
+        except SearchDeadlineExceeded as exc:
             errors.append(exc)
 
     thread = threading.Thread(target=retry, daemon=True)

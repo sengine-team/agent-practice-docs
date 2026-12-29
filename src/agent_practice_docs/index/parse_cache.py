@@ -10,20 +10,25 @@ so it never disturbs the ``docs``, ``chunk_meta``, ``vec_meta``, or
 
 from __future__ import annotations
 
-import dataclasses
-import json
 import sqlite3
 from datetime import date
-from typing import TYPE_CHECKING, NamedTuple, cast
+from typing import TYPE_CHECKING, NamedTuple
 
 from agent_practice_docs.core import version
-from agent_practice_docs.core.parse import ParsedDoc, ParsedHeading, ParsedLink
-from agent_practice_docs.core.references import ReferenceMention
+from agent_practice_docs.index.parse_codec import (
+    doc_from_json,
+    doc_to_json,
+    mentions_from_json,
+    mentions_to_json,
+)
 from agent_practice_docs.index.store.backend import SQLITE_BUSY_TIMEOUT_MS
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
     from pathlib import Path
+
+    from agent_practice_docs.core.parse import ParsedDoc
+    from agent_practice_docs.core.references import ReferenceMention
 
 # Bump when ParsedDoc's shape changes (fields added, removed, or renamed).
 # The whole-cache version key = {agent-practice-docs version}:{schema version} ONLY —
@@ -140,6 +145,23 @@ class CacheView:
         return mentions
 
 
+def _parse_entries(con: sqlite3.Connection) -> dict[str, tuple[float, str, ParsedDoc]]:
+    rows = con.execute("SELECT path, signal, content_hash, data FROM parse_cache").fetchall()
+    return {str(p): (float(sig), str(h), doc_from_json(str(d))) for p, sig, h, d in rows}
+
+
+def _git_mtime_entries(con: sqlite3.Connection) -> dict[tuple[str, str], date]:
+    rows = con.execute("SELECT path, head, mtime FROM git_mtime_cache").fetchall()
+    return {(str(p), str(head)): date.fromisoformat(str(miso)) for p, head, miso in rows}
+
+
+def _mention_entries(
+    con: sqlite3.Connection,
+) -> dict[str, tuple[float, str, list[ReferenceMention]]]:
+    rows = con.execute("SELECT src, signal, content_hash, data FROM ref_mentions").fetchall()
+    return {str(s): (float(sig), str(h), mentions_from_json(str(d))) for s, sig, h, d in rows}
+
+
 def load_cache(db_path: Path, version_key: str) -> CacheView | None:
     """Load the cache from *db_path*, returning ``None`` on any error.
 
@@ -161,32 +183,14 @@ def load_cache(db_path: Path, version_key: str) -> CacheView | None:
             if stored_key != version_key:
                 return None
 
-            # Parse rows.
-            parse: dict[str, tuple[float, str, ParsedDoc]] = {}
-            for row in con.execute(
-                "SELECT path, signal, content_hash, data FROM parse_cache"
-            ).fetchall():
-                p, sig, h, d = str(row[0]), float(row[1]), str(row[2]), str(row[3])
-                parse[p] = (sig, h, _doc_from_json(d))
-
-            # Git-mtime rows.
-            git_mtime: dict[tuple[str, str], date] = {}
-            for row in con.execute("SELECT path, head, mtime FROM git_mtime_cache").fetchall():
-                p, head, miso = str(row[0]), str(row[1]), str(row[2])
-                git_mtime[(p, head)] = date.fromisoformat(miso)
-
-            # Reference-mention rows.
-            mentions: dict[str, tuple[float, str, list[ReferenceMention]]] = {}
-            for row in con.execute(
-                "SELECT src, signal, content_hash, data FROM ref_mentions"
-            ).fetchall():
-                src, sig, h, d = str(row[0]), float(row[1]), str(row[2]), str(row[3])
-                mentions[src] = (sig, h, _mentions_from_json(d))
-
-            return CacheView(parse=parse, git_mtime=git_mtime, mentions=mentions)
+            return CacheView(
+                parse=_parse_entries(con),
+                git_mtime=_git_mtime_entries(con),
+                mentions=_mention_entries(con),
+            )
         finally:
             con.close()
-    except Exception:  # intentional: never raise — return None on any error
+    except (sqlite3.Error, OSError, ValueError, TypeError):
         return None
 
 
@@ -218,7 +222,7 @@ def write_cache(
             con.executemany(
                 "INSERT OR REPLACE INTO parse_cache "
                 "(path, signal, content_hash, data) VALUES (?, ?, ?, ?)",
-                [(r.path, r.signal, r.content_hash, _doc_to_json(r.doc)) for r in parse_rows],
+                [(r.path, r.signal, r.content_hash, doc_to_json(r.doc)) for r in parse_rows],
             )
             con.executemany(
                 "INSERT OR REPLACE INTO git_mtime_cache (path, head, mtime) VALUES (?, ?, ?)",
@@ -228,163 +232,9 @@ def write_cache(
                 "INSERT OR REPLACE INTO ref_mentions "
                 "(src, signal, content_hash, data) VALUES (?, ?, ?, ?)",
                 [
-                    (r.src, r.signal, r.content_hash, _mentions_to_json(r.mentions))
+                    (r.src, r.signal, r.content_hash, mentions_to_json(r.mentions))
                     for r in mentions_rows
                 ],
             )
     finally:
         con.close()
-
-
-# ---------------------------------------------------------------------------
-# Serialization
-# ---------------------------------------------------------------------------
-
-
-def _doc_to_json(doc: ParsedDoc) -> str:
-    """Serialize *doc* to JSON via ``dataclasses.asdict``.
-
-    ``dataclasses.asdict`` recursively converts ``ParsedLink`` and
-    ``ParsedHeading`` sub-dataclasses to dicts; ``AgentAttrs`` dict fields
-    pass through as-is.  All fields are JSON-primitive-or-collection, so
-    ``json.dumps`` always succeeds.
-    """
-    return json.dumps(dataclasses.asdict(doc))
-
-
-def _mentions_to_json(mentions: list[ReferenceMention]) -> str:
-    """Serialize a ``ReferenceMention`` list to JSON."""
-    return json.dumps([dataclasses.asdict(m) for m in mentions])
-
-
-# ---------------------------------------------------------------------------
-# Deserialization
-# ---------------------------------------------------------------------------
-
-
-def _doc_from_json(text: str) -> ParsedDoc:
-    """Reconstruct a ``ParsedDoc`` from JSON produced by ``_doc_to_json``."""
-    raw: object = json.loads(text)
-    if not isinstance(raw, dict):
-        raise ValueError("parse_cache: expected JSON object for ParsedDoc")
-    d = cast("dict[str, object]", raw)
-
-    title_v = d.get("title")
-    title = title_v if isinstance(title_v, str) else None
-
-    links_v = d.get("links", [])
-    if not isinstance(links_v, list):
-        raise ValueError("parse_cache: 'links' must be a list")
-    links: list[ParsedLink] = []
-    for item in cast("list[object]", links_v):
-        if not isinstance(item, dict):
-            raise ValueError("parse_cache: each link must be a JSON object")
-        links.append(_link_from_dict(cast("dict[str, object]", item)))
-
-    slugs_v = d.get("heading_slugs", [])
-    if not isinstance(slugs_v, list):
-        raise ValueError("parse_cache: 'heading_slugs' must be a list")
-    heading_slugs = [str(s) for s in cast("list[object]", slugs_v)]
-
-    headings_v = d.get("headings", [])
-    if not isinstance(headings_v, list):
-        raise ValueError("parse_cache: 'headings' must be a list")
-    headings: list[ParsedHeading] = []
-    for item in cast("list[object]", headings_v):
-        if not isinstance(item, dict):
-            raise ValueError("parse_cache: each heading must be a JSON object")
-        headings.append(_heading_from_dict(cast("dict[str, object]", item)))
-
-    agent_index = _coerce_str_dict(d.get("agent_index"))
-    metadata = _coerce_str_dict(d.get("metadata"))
-
-    lc_v = d.get("line_count", 0)
-    line_count = lc_v if isinstance(lc_v, int) and not isinstance(lc_v, bool) else 0
-
-    wc_v = d.get("word_count", 0)
-    word_count = wc_v if isinstance(wc_v, int) and not isinstance(wc_v, bool) else 0
-
-    warn_v = d.get("warnings", [])
-    if not isinstance(warn_v, list):
-        raise ValueError("parse_cache: 'warnings' must be a list")
-    warnings = [str(w) for w in cast("list[object]", warn_v)]
-
-    return ParsedDoc(
-        title=title,
-        links=links,
-        heading_slugs=heading_slugs,
-        headings=headings,
-        agent_index=agent_index,
-        metadata=metadata,
-        line_count=line_count,
-        word_count=word_count,
-        warnings=warnings,
-    )
-
-
-def _link_from_dict(d: dict[str, object]) -> ParsedLink:
-    target_v = d.get("target", "")
-    anchor_v = d.get("anchor")
-    line_v = d.get("line")
-    is_image_v = d.get("is_image", False)
-    is_external_v = d.get("is_external", False)
-    return ParsedLink(
-        target=str(target_v) if target_v is not None else "",
-        anchor=anchor_v if isinstance(anchor_v, str) else None,
-        line=line_v if isinstance(line_v, int) and not isinstance(line_v, bool) else None,
-        is_image=bool(is_image_v),
-        is_external=bool(is_external_v),
-    )
-
-
-def _heading_from_dict(d: dict[str, object]) -> ParsedHeading:
-    text_v = d.get("text", "")
-    slug_v = d.get("slug", "")
-    level_v = d.get("level", 1)
-    line_v = d.get("line", 1)
-    end_line_v = d.get("end_line", 1)
-    return ParsedHeading(
-        text=str(text_v),
-        slug=str(slug_v),
-        level=level_v if isinstance(level_v, int) and not isinstance(level_v, bool) else 1,
-        line=line_v if isinstance(line_v, int) and not isinstance(line_v, bool) else 1,
-        end_line=(
-            end_line_v if isinstance(end_line_v, int) and not isinstance(end_line_v, bool) else 1
-        ),
-    )
-
-
-def _mentions_from_json(text: str) -> list[ReferenceMention]:
-    """Reconstruct ``ReferenceMention`` list from JSON produced by ``_mentions_to_json``."""
-    raw: object = json.loads(text)
-    if not isinstance(raw, list):
-        raise ValueError("parse_cache: expected JSON array for ReferenceMention list")
-    result: list[ReferenceMention] = []
-    for item in cast("list[object]", raw):
-        if not isinstance(item, dict):
-            raise ValueError("parse_cache: each mention must be a JSON object")
-        result.append(_mention_from_dict(cast("dict[str, object]", item)))
-    return result
-
-
-def _mention_from_dict(d: dict[str, object]) -> ReferenceMention:
-    src_v = d.get("src", "")
-    dst_v = d.get("dst", "")
-    rt_v = d.get("raw_target", "")
-    anchor_v = d.get("anchor")
-    sl_v = d.get("source_line", 0)
-    return ReferenceMention(
-        src=str(src_v),
-        dst=str(dst_v),
-        raw_target=str(rt_v),
-        anchor=anchor_v if isinstance(anchor_v, str) else None,
-        source_line=sl_v if isinstance(sl_v, int) and not isinstance(sl_v, bool) else 0,
-    )
-
-
-def _coerce_str_dict(v: object) -> dict[str, str] | None:
-    """Coerce a JSON object to ``dict[str, str]``, or return ``None``."""
-    if not isinstance(v, dict):
-        return None
-    raw = cast("dict[object, object]", v)
-    return {str(k): str(val) for k, val in raw.items()}

@@ -7,8 +7,8 @@ from agent_practice_docs.core.path_safety import (
     validate_destination_path,
     validate_repo_relative_path,
 )
-from agent_practice_docs.index.indexer import resolve_evidence_target
 from agent_practice_docs.index.infer import infer_attrs
+from agent_practice_docs.index.links import resolve_evidence_target
 from agent_practice_docs.workflows.retire.models import (
     DocSnapshot,
     RetainedKnowledge,

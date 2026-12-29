@@ -496,7 +496,7 @@ def test_warm_equals_full(
     elif shape == "day_boundary_stale_since":
         # Inject a far-future date so the doc becomes stale
         fake_today = date.today() + timedelta(days=10_000)
-        monkeypatch.setattr("agent_practice_docs.index.indexer.date", _FixedToday(fake_today))
+        monkeypatch.setattr("agent_practice_docs.index.nodes.date", _FixedToday(fake_today))
 
     elif shape == "mtime_backward":
         fpath = repo / "docs/a.md"
