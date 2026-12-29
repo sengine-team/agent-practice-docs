@@ -35,6 +35,7 @@ from agent_practice_docs.core.search_budget import (
     sleep as sleep_search_budget,
 )
 from agent_practice_docs.semantic import daemon_connect
+from agent_practice_docs.semantic.daemon_client import startup
 from agent_practice_docs.semantic.embedding import model_loading
 from agent_practice_docs.semantic.embedding.model_loading import EmbedState as _EmbedState
 from agent_practice_docs.semantic.embedding.model_loading import SentenceModel
@@ -243,7 +244,6 @@ def device_policy() -> str:
 
 def semantic_search_configuration() -> SemanticSearchConfiguration:
     """Return configured default-search intent without touching semantic runtime state."""
-    from agent_practice_docs.semantic.daemon_client import control
 
     settings = load_search_settings()
     mode: Literal["auto", "daemon", "inproc", "disabled"]
@@ -266,7 +266,7 @@ def semantic_search_configuration() -> SemanticSearchConfiguration:
         "semantic_mode": mode,
         # The same predicate the daemon client acts on: start never, an explicit endpoint, or
         # an install without the semantic extra.
-        "semantic_connect_only": control.connect_only(settings),
+        "semantic_connect_only": startup.connect_only(settings),
         "semantic_device_policy": settings.device.value,
         "semantic_settings_source": None if settings.file is None else str(settings.file),
         "semantic_overrides": [

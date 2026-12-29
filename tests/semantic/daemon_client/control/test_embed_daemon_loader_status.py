@@ -18,7 +18,13 @@ from agent_practice_docs.semantic import (
     daemon_stale,
 )
 from agent_practice_docs.semantic.daemon_client import client as embed_client
-from agent_practice_docs.semantic.daemon_client import control, shutdown
+from agent_practice_docs.semantic.daemon_client import (
+    control,
+    daemon_state,
+    recorded_process,
+    startup,
+    timeouts,
+)
 from agent_practice_docs.semantic.embedding import server as daemon
 from tests.semantic.daemon_support import (
     _always_can_connect,
@@ -38,7 +44,7 @@ def _guard_daemon_side_effects(monkeypatch: pytest.MonkeyPatch, *names: str) -> 
         owner = next(
             (
                 module
-                for module in (daemon_stale, embed_client, control, shutdown)
+                for module in (daemon_stale, embed_client, recorded_process, startup, control)
                 if hasattr(module, name)
             ),
             daemon,
@@ -64,7 +70,7 @@ def test_loader_status_missing_socket_never_touches_loader_or_daemon(
     path = tmp_path / "loader-missing.sock"
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS, "request_once")
 
-    result = control.loader_status(path)
+    result = daemon_state.loader_status(path)
 
     assert result["state"] == "unavailable"
     assert result["available"] is False
@@ -145,8 +151,8 @@ def test_loader_status_returns_daemon_response_unchanged(
         message: dict[str, object],
         *,
         nonce: str | None = None,
-        timeout_sec: float = embed_client.CLIENT_REQUEST_TIMEOUT_SEC,
-    ) -> embed_client._RequestOutcome:
+        timeout_sec: float = timeouts.CLIENT_REQUEST_TIMEOUT_SEC,
+    ) -> embed_client.RequestOutcome:
         captured.append((request_path, message, nonce))
         return _ok(response)
 
@@ -155,7 +161,7 @@ def test_loader_status_returns_daemon_response_unchanged(
     monkeypatch.setattr(embed_client, "request_once", fake_request_once)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS)
 
-    result = control.loader_status(path)
+    result = daemon_state.loader_status(path)
 
     assert result == response
     assert captured == [(path, {"op": "status"}, "loader-nonce")]
@@ -173,7 +179,7 @@ def test_loader_status_unreadable_metadata_reports_unavailable(
     monkeypatch.setattr(daemon_files, "read_metadata", fake_read_metadata)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS, "request_once")
 
-    result = control.loader_status(path)
+    result = daemon_state.loader_status(path)
 
     assert result["state"] == "unavailable"
     assert "not owned by this user" in str(result["error"])
@@ -192,7 +198,7 @@ def test_loader_status_missing_nonce_reports_unavailable(
     monkeypatch.setattr(daemon_files, "read_metadata", fake_read_metadata)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS, "request_once")
 
-    result = control.loader_status(path)
+    result = daemon_state.loader_status(path)
 
     assert result["state"] == "unavailable"
     assert "no nonce" in str(result["error"])
@@ -207,7 +213,7 @@ def test_loader_status_empty_nonce_metadata_reports_unavailable(
     monkeypatch.setattr(daemon_connect, "can_connect", _always_can_connect)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS, "request_once")
 
-    result = control.loader_status(path)
+    result = daemon_state.loader_status(path)
 
     assert result["state"] == "unavailable"
     assert "no nonce" in str(result["error"])
@@ -224,7 +230,7 @@ def test_loader_status_metadata_bound_to_another_socket_reports_unavailable(
     monkeypatch.setattr(daemon_connect, "can_connect", _always_can_connect)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS, "request_once")
 
-    result = control.loader_status(path)
+    result = daemon_state.loader_status(path)
 
     assert result["state"] == "unavailable"
     assert "does not match socket" in str(result["error"])
@@ -271,15 +277,15 @@ def test_loader_status_metadata_source_mismatch_is_not_a_binding_error(
         _message: dict[str, object],
         *,
         nonce: str | None = None,
-        timeout_sec: float = embed_client.CLIENT_REQUEST_TIMEOUT_SEC,
-    ) -> embed_client._RequestOutcome:
+        timeout_sec: float = timeouts.CLIENT_REQUEST_TIMEOUT_SEC,
+    ) -> embed_client.RequestOutcome:
         return _ok(response)
 
     monkeypatch.setattr(daemon_connect, "can_connect", _always_can_connect)
     monkeypatch.setattr(embed_client, "request_once", fake_request_once)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS)
 
-    result = control.loader_status(path)
+    result = daemon_state.loader_status(path)
 
     assert result == response
 
@@ -299,7 +305,7 @@ def test_loader_status_socket_request_failure_reports_unavailable_without_retry(
         _message: dict[str, object],
         *,
         nonce: str | None = None,
-        timeout_sec: float = embed_client.CLIENT_REQUEST_TIMEOUT_SEC,
+        timeout_sec: float = timeouts.CLIENT_REQUEST_TIMEOUT_SEC,
     ) -> object | None:
         calls.append(request_path)
         raise ConnectionResetError("connection reset by peer")
@@ -309,7 +315,7 @@ def test_loader_status_socket_request_failure_reports_unavailable_without_retry(
     monkeypatch.setattr(embed_client, "request_once", fake_request_once)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS)
 
-    result = control.loader_status(path)
+    result = daemon_state.loader_status(path)
 
     assert result["state"] == "unavailable"
     assert calls == [path]
@@ -330,7 +336,7 @@ def test_loader_status_malformed_response_envelope_reports_unavailable(
         _message: dict[str, object],
         *,
         nonce: str | None = None,
-        timeout_sec: float = embed_client.CLIENT_REQUEST_TIMEOUT_SEC,
+        timeout_sec: float = timeouts.CLIENT_REQUEST_TIMEOUT_SEC,
     ) -> object | None:
         raise json.JSONDecodeError("bad envelope", "{", 0)
 
@@ -339,7 +345,7 @@ def test_loader_status_malformed_response_envelope_reports_unavailable(
     monkeypatch.setattr(embed_client, "request_once", fake_request_once)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS)
 
-    result = control.loader_status(path)
+    result = daemon_state.loader_status(path)
 
     assert result["state"] == "unavailable"
     assert "bad envelope" in str(result["error"])
@@ -360,8 +366,8 @@ def test_loader_status_non_dict_reply_reports_unavailable(
         _message: dict[str, object],
         *,
         nonce: str | None = None,
-        timeout_sec: float = embed_client.CLIENT_REQUEST_TIMEOUT_SEC,
-    ) -> embed_client._RequestOutcome:
+        timeout_sec: float = timeouts.CLIENT_REQUEST_TIMEOUT_SEC,
+    ) -> embed_client.RequestOutcome:
         return _ok(reply)
 
     monkeypatch.setattr(daemon_connect, "can_connect", _always_can_connect)
@@ -369,7 +375,7 @@ def test_loader_status_non_dict_reply_reports_unavailable(
     monkeypatch.setattr(embed_client, "request_once", fake_request_once)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS)
 
-    result = control.loader_status(path)
+    result = daemon_state.loader_status(path)
 
     assert result["state"] == "unavailable"
     assert "invalid status" in str(result["error"])
@@ -388,7 +394,7 @@ def test_loader_status_leaves_stale_socket_and_metadata_untouched(
 
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS, "request_once")
 
-    result = control.loader_status(path)
+    result = daemon_state.loader_status(path)
 
     assert result["state"] == "unavailable"
     socket_after = path.lstat()
@@ -412,7 +418,7 @@ def test_loader_status_runtime_dir_permission_error_reports_unavailable(
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(blocked_dir))
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS, "request_once")
 
-    result = control.loader_status()
+    result = daemon_state.loader_status()
 
     assert result["state"] == "unavailable"
     assert "not a directory" in str(result["error"])
@@ -443,8 +449,8 @@ def test_loader_status_uses_socket_path_default_when_no_path_given(
         _message: dict[str, object],
         *,
         nonce: str | None = None,
-        timeout_sec: float = embed_client.CLIENT_REQUEST_TIMEOUT_SEC,
-    ) -> embed_client._RequestOutcome:
+        timeout_sec: float = timeouts.CLIENT_REQUEST_TIMEOUT_SEC,
+    ) -> embed_client.RequestOutcome:
         captured.append(request_path)
         return _ok(response)
 
@@ -454,7 +460,7 @@ def test_loader_status_uses_socket_path_default_when_no_path_given(
     monkeypatch.setattr(embed_client, "request_once", fake_request_once)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS)
 
-    result = control.loader_status()
+    result = daemon_state.loader_status()
 
     assert result == response
     assert captured == [path]
@@ -501,7 +507,7 @@ def test_loader_status_over_real_socket_surfaces_daemons_own_error_for_not_ok_re
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS)
 
     try:
-        result = control.loader_status(path)
+        result = daemon_state.loader_status(path)
     finally:
         thread.join(timeout=1)
 

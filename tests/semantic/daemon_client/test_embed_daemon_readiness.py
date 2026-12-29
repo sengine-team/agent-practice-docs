@@ -13,7 +13,7 @@ import pytest
 
 from agent_practice_docs.semantic import daemon_names
 from agent_practice_docs.semantic.daemon_client import client as embed_client
-from agent_practice_docs.semantic.daemon_client import control
+from agent_practice_docs.semantic.daemon_client import control, readiness, startup
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -144,10 +144,10 @@ def test_connect_only_ensure_daemon_never_spawns(
         def __init__(self, *_args: object, **_kwargs: object) -> None:
             raise AssertionError("connect-only must never spawn a daemon")
 
-    monkeypatch.setattr(control.subprocess, "Popen", FailPopen)
+    monkeypatch.setattr(startup.subprocess, "Popen", FailPopen)
 
     with pytest.raises(embed_client.DaemonUnavailableError, match="no shared embedding daemon"):
-        control.ensure_daemon(path)
+        startup.ensure_daemon(path)
 
     assert not path.exists()
     assert not daemon_names.metadata_file_path(path).exists()
@@ -165,7 +165,7 @@ def test_connect_wait_picks_up_socket_appearing_mid_wait(
         def __init__(self, *_args: object, **_kwargs: object) -> None:
             raise AssertionError("connect-only must never spawn a daemon")
 
-    monkeypatch.setattr(control.subprocess, "Popen", FailPopen)
+    monkeypatch.setattr(startup.subprocess, "Popen", FailPopen)
 
     server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     started = threading.Event()
@@ -181,7 +181,7 @@ def test_connect_wait_picks_up_socket_appearing_mid_wait(
     binder.start()
     try:
         # Returns (does not raise) once the socket appears within the wait budget.
-        control.ensure_daemon(path)
+        startup.ensure_daemon(path)
         assert started.is_set()
     finally:
         binder.join(timeout=1.0)
@@ -200,7 +200,7 @@ def test_connect_only_absent_socket_raises_unavailable(
 
     start = time.monotonic()
     with pytest.raises(embed_client.DaemonUnavailableError, match="no shared embedding daemon"):
-        control.ensure_daemon(path)
+        startup.ensure_daemon(path)
     assert time.monotonic() - start >= 0.15
 
 
@@ -214,7 +214,7 @@ def test_ensure_ready_spawn_true_returns_ready(
     def _no_ensure(_path: Path | None = None) -> None:
         return None
 
-    monkeypatch.setattr(control, "ensure_daemon", _no_ensure)
+    monkeypatch.setattr(startup, "ensure_daemon", _no_ensure)
 
     ops: list[str] = []
 
@@ -233,7 +233,7 @@ def test_ensure_ready_spawn_true_returns_ready(
 
     monkeypatch.setattr(control, "request", fake_request)
 
-    result = control.ensure_ready(5.0, spawn=True)
+    result = readiness.ensure_ready(5.0, spawn=True)
     assert result["state"] == "ready"
     assert result["resident"] is True
     # The loader is kicked once via ``ensure`` before the pure ``status`` polls.
@@ -255,11 +255,11 @@ def test_ensure_ready_returns_loading_within_tight_timeout(
     def _loading_request(_op: str, _payload: dict[str, object]) -> object:
         return {"state": "loading", "available": False, "resident": False}
 
-    monkeypatch.setattr(control, "ensure_daemon", _no_ensure)
+    monkeypatch.setattr(startup, "ensure_daemon", _no_ensure)
     monkeypatch.setattr(control, "request", _loading_request)
 
     start = time.monotonic()
-    result = control.ensure_ready(0.15, spawn=True)
+    result = readiness.ensure_ready(0.15, spawn=True)
     elapsed = time.monotonic() - start
     assert result["state"] == "loading"
     assert elapsed < 1.0
@@ -278,14 +278,14 @@ def test_ensure_ready_connect_only_never_spawns_and_reports_unavailable(
         def __init__(self, *_args: object, **_kwargs: object) -> None:
             raise AssertionError("connect-only must never spawn a daemon")
 
-    monkeypatch.setattr(control.subprocess, "Popen", FailPopen)
+    monkeypatch.setattr(startup.subprocess, "Popen", FailPopen)
 
     def fail_request(_op: str, _payload: dict[str, object]) -> object:
         raise AssertionError("connect-only ensure_ready must not poll an absent daemon")
 
     monkeypatch.setattr(control, "request", fail_request)
 
-    result = control.ensure_ready(0.2)
+    result = readiness.ensure_ready(0.2)
     assert result["state"] == "unavailable"
     assert result["resident"] is False
     assert not target.exists()
@@ -304,10 +304,10 @@ def test_ensure_ready_connect_only_polls_ready_when_socket_present(
     def _ready_request(_op: str, _payload: dict[str, object]) -> object:
         return {"state": "ready", "available": True, "resident": True}
 
-    monkeypatch.setattr(control, "_ensure_connect_only", _no_connect_only)
+    monkeypatch.setattr(startup, "require_running_daemon", _no_connect_only)
     monkeypatch.setattr(control, "request", _ready_request)
 
-    result = control.ensure_ready(1.0, spawn=False)
+    result = readiness.ensure_ready(1.0, spawn=False)
     assert result["state"] == "ready"
     assert result["resident"] is True
 
@@ -326,11 +326,11 @@ def test_ensure_ready_warns_on_device_policy_mismatch_but_proceeds(
     def _cuda_status(_op: str, _payload: dict[str, object]) -> object:
         return {"state": "ready", "resident": True, "device_policy": "cuda"}
 
-    monkeypatch.setattr(control, "ensure_daemon", _no_ensure)
+    monkeypatch.setattr(startup, "ensure_daemon", _no_ensure)
     monkeypatch.setattr(control, "request", _cuda_status)
 
     with caplog.at_level("WARNING"):
-        result = control.ensure_ready(1.0, spawn=True)
+        result = readiness.ensure_ready(1.0, spawn=True)
 
     assert result["state"] == "ready"
     assert any("device policy" in record.getMessage() for record in caplog.records)
@@ -350,10 +350,10 @@ def test_ensure_ready_no_warning_when_device_policy_matches(
     def _auto_status(_op: str, _payload: dict[str, object]) -> object:
         return {"state": "ready", "resident": True, "device_policy": "auto"}
 
-    monkeypatch.setattr(control, "ensure_daemon", _no_ensure)
+    monkeypatch.setattr(startup, "ensure_daemon", _no_ensure)
     monkeypatch.setattr(control, "request", _auto_status)
 
     with caplog.at_level("WARNING"):
-        control.ensure_ready(1.0, spawn=True)
+        readiness.ensure_ready(1.0, spawn=True)
 
     assert not any("device policy" in record.getMessage() for record in caplog.records)

@@ -21,7 +21,7 @@ from agent_practice_docs.semantic import (
     daemon_ownership,
     daemon_stale,
 )
-from agent_practice_docs.semantic.daemon_client import control
+from agent_practice_docs.semantic.daemon_client import startup
 from tests.semantic.daemon_support import _bound_stale_socket
 
 
@@ -33,10 +33,10 @@ def test_daemon_client_configuration_does_not_import_embed_runtime(tmp_path: Pat
             """
 import sys
 from agent_practice_docs.semantic import daemon_names
-from agent_practice_docs.semantic.daemon_client import control
+from agent_practice_docs.semantic.daemon_client import daemon_state
 
 target = daemon_names.socket_path()
-status = control.daemon_status()
+status = daemon_state.daemon_status()
 assert status["socket"] == str(target)
 assert status["running"] is False
 assert "agent_practice_docs.semantic.embedding.embed" not in sys.modules
@@ -156,11 +156,11 @@ def test_ensure_daemon_starts_once_under_lock(
     def no_wait(_path: Path, _timeout_sec: float) -> None:
         return None
 
-    monkeypatch.setattr(control, "_wait_for_socket", no_wait)
-    monkeypatch.setattr(control.subprocess, "Popen", FakePopen)
+    monkeypatch.setattr(startup, "_wait_for_socket", no_wait)
+    monkeypatch.setattr(startup.subprocess, "Popen", FakePopen)
 
-    control.ensure_daemon(path)
-    control.ensure_daemon(path)
+    startup.ensure_daemon(path)
+    startup.ensure_daemon(path)
 
     assert len(starts) == 1
     start = starts[0]
@@ -188,7 +188,7 @@ def test_ensure_daemon_does_not_unlink_non_socket_path(
     monkeypatch.setattr(daemon_connect, "can_connect", cannot_connect)
 
     with pytest.raises(RuntimeError, match="not a socket"):
-        control.ensure_daemon(path)
+        startup.ensure_daemon(path)
 
     assert path.exists()
 
@@ -206,11 +206,11 @@ def test_ensure_daemon_does_not_replace_socket_when_recorded_pid_is_alive(
         def __init__(self, *_args: object, **_kwargs: object) -> None:
             raise AssertionError("must not spawn while recorded daemon pid is alive")
 
-    monkeypatch.setattr(control.subprocess, "Popen", FailPopen)
+    monkeypatch.setattr(startup.subprocess, "Popen", FailPopen)
 
     try:
         with pytest.raises(RuntimeError, match="still alive"):
-            control.ensure_daemon(path)
+            startup.ensure_daemon(path)
         assert path.exists()
     finally:
         sock.close()
@@ -228,10 +228,10 @@ def test_ensure_daemon_does_not_spawn_when_live_metadata_exists_without_socket(
         def __init__(self, *_args: object, **_kwargs: object) -> None:
             raise AssertionError("must not spawn while recorded daemon pid is alive")
 
-    monkeypatch.setattr(control.subprocess, "Popen", FailPopen)
+    monkeypatch.setattr(startup.subprocess, "Popen", FailPopen)
 
     with pytest.raises(RuntimeError, match="still alive"):
-        control.ensure_daemon(path)
+        startup.ensure_daemon(path)
 
     assert daemon_names.metadata_file_path(path).exists()
 
@@ -259,11 +259,11 @@ def test_ensure_daemon_replaces_socket_when_recorded_pid_command_mismatches(
     def no_wait(_path: Path, _timeout_sec: float) -> None:
         return None
 
-    monkeypatch.setattr(control.subprocess, "Popen", FakePopen)
-    monkeypatch.setattr(control, "_wait_for_socket", no_wait)
+    monkeypatch.setattr(startup.subprocess, "Popen", FakePopen)
+    monkeypatch.setattr(startup, "_wait_for_socket", no_wait)
 
     try:
-        control.ensure_daemon(path)
+        startup.ensure_daemon(path)
     finally:
         sock.close()
 

@@ -43,6 +43,7 @@ from agent_practice_docs.retrieval.search import (
     search_docs_with_report,
 )
 from agent_practice_docs.semantic import daemon_names
+from agent_practice_docs.semantic.daemon_client import daemon_state, readiness
 from agent_practice_docs.workflows.documents.checks import list_issues
 
 if TYPE_CHECKING:
@@ -512,9 +513,8 @@ class Tools:
         return doctor_markdown_state(self.repo, self.index.config, is_sidecar=self.is_sidecar)
 
     def agent_practice_docs_semantic_daemon_status(self) -> McpObject:
-        from agent_practice_docs.semantic.daemon_client import control
 
-        return control.daemon_status()
+        return daemon_state.daemon_status()
 
     @staticmethod
     def agent_practice_docs_semantic_daemon_ensure(*, timeout_sec: float = 300.0) -> McpObject:
@@ -524,12 +524,11 @@ class Tools:
         ``ready`` daemon is also probed once with a bounded non-retrying embed request
         and its outcome reported under ``probe`` without downgrading ``state``.
         """
-        from agent_practice_docs.semantic.daemon_client import control
 
-        status = control.ensure_ready(timeout_sec)
+        status = readiness.ensure_ready(timeout_sec)
         probe: McpObject | None = None
         if status.get("state") == "ready":
-            probe = control.probe_embedding(timeout_sec=control.PROBE_TIMEOUT_SEC)
+            probe = readiness.probe_embedding(timeout_sec=readiness.PROBE_TIMEOUT_SEC)
         return {**status, "probe": probe}
 
     def agent_practice_docs_semantic_daemon_stop(self) -> McpObject:

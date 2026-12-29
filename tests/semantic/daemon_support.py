@@ -85,6 +85,6 @@ def _loader_metadata(
     )
 
 
-def _ok(result: object) -> embed_client._RequestOutcome:
+def _ok(result: object) -> embed_client.RequestOutcome:
     """A ``request_once`` stand-in for an ``{"ok": true, "result": ...}`` reply."""
-    return embed_client._RequestOutcome(ok=True, result=result)
+    return embed_client.RequestOutcome(ok=True, result=result)

@@ -7,6 +7,7 @@ import typer
 
 from agent_practice_docs.core.type_defs import is_json_object, is_list
 from agent_practice_docs.interfaces.cli.common import echo_json, echo_lines
+from agent_practice_docs.semantic.daemon_client import daemon_state, readiness, startup
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -91,17 +92,15 @@ def config_show(
 @embed_daemon_app.command("status")
 def embed_daemon_status() -> None:
     """Report semantic daemon process/socket state without spawning it."""
-    from agent_practice_docs.semantic.daemon_client import control
 
-    echo_json(control.daemon_status())
+    echo_json(daemon_state.daemon_status())
 
 
 @embed_daemon_app.command("loader-status")
 def embed_daemon_loader_status() -> None:
     """Report the existing daemon's loader state without spawning or loading it."""
-    from agent_practice_docs.semantic.daemon_client import control
 
-    payload = control.loader_status()
+    payload = daemon_state.loader_status()
     _echo_then_exit(payload, failed=payload.get("state") == "unavailable")
 
 
@@ -115,14 +114,14 @@ def embed_daemon_start() -> None:
     timer) so clients never miss the owner. Reports process/socket state without querying
     the loader. Exits non-zero when the daemon cannot be reached.
     """
-    from agent_practice_docs.semantic.daemon_client import client, control
+    from agent_practice_docs.semantic.daemon_client import client
 
     try:
-        control.ensure_daemon()
+        startup.ensure_daemon()
     except client.DaemonUnavailableError as exc:
         echo_json({"ok": False, "error": str(exc)})
         raise typer.Exit(code=1) from exc
-    echo_json(control.daemon_status())
+    echo_json(daemon_state.daemon_status())
 
 
 def _echo_then_exit(payload: Mapping[str, object], *, failed: bool) -> None:
@@ -180,12 +179,11 @@ def embed_daemon_up(
     did not reach ``ready``). A failed probe never changes ``state`` — the daemon
     really is ready in the sense that field means.
     """
-    from agent_practice_docs.semantic.daemon_client import control
 
-    payload = control.ensure_ready(wait, spawn=False if no_spawn else None)
+    payload = readiness.ensure_ready(wait, spawn=False if no_spawn else None)
     probe: dict[str, object] | None = None
     if payload.get("state") == "ready":
-        probe = control.probe_embedding(timeout_sec=control.PROBE_TIMEOUT_SEC)
+        probe = readiness.probe_embedding(timeout_sec=readiness.PROBE_TIMEOUT_SEC)
     failed = payload.get("state") in {"error", "unavailable"}
     _echo_then_exit({**payload, "probe": probe}, failed=failed)
 

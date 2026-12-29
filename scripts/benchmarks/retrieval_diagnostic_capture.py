@@ -25,7 +25,7 @@ from agent_practice_docs.index.store.vectors import (
     load_sqlite_vec,
     normalized_weighted_fusion,
 )
-from agent_practice_docs.semantic.daemon_client import control
+from agent_practice_docs.semantic.daemon_client import daemon_state, readiness
 from agent_practice_docs.semantic.embedding import embed
 from scripts.benchmarks import frozen_baseline, retrieval_eval
 
@@ -154,7 +154,7 @@ def _validate_connect_only_environment() -> None:
 
 def _require_ready_shared_daemon() -> dict[str, object]:
     """Require the shared daemon to be ready without granting it spawn authority."""
-    status = control.ensure_ready(timeout_sec=30.0, spawn=False)
+    status = readiness.ensure_ready(timeout_sec=30.0, spawn=False)
     expected_revision = embed.PINNED_REVISION
     if (
         status.get("state") != "ready"
@@ -401,7 +401,7 @@ def capture(
                 "revision": embed.PINNED_REVISION,
                 "dimensions": embed.DIM,
             },
-            "transport_status_after_capture": control.daemon_status(),
+            "transport_status_after_capture": daemon_state.daemon_status(),
         },
         "inputs": input_json,
         "vectors": vectors,

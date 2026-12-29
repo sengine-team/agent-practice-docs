@@ -16,7 +16,11 @@ from pathlib import Path
 import pytest
 
 from agent_practice_docs.semantic import daemon_files, daemon_names, daemon_stale
-from agent_practice_docs.semantic.daemon_client import control, shutdown
+from agent_practice_docs.semantic.daemon_client import (
+    control,
+    daemon_state,
+    recorded_process,
+)
 from agent_practice_docs.semantic.embedding import server as daemon
 
 
@@ -393,7 +397,7 @@ def test_reaper_reaps_recorded_exited_daemon() -> None:
     pid = proc.pid
     # Wait for the exit without collecting it, so a loaded machine cannot reach the reaper first.
     os.waitid(os.P_PID, pid, os.WEXITED | os.WNOWAIT)
-    shutdown.reap_recorded_daemon(pid)
+    recorded_process.reap_recorded_daemon(pid)
     with pytest.raises(ChildProcessError):
         os.waitpid(pid, os.WNOHANG)
     # The reaper already collected the child out from under Popen; record the exit so Popen's
@@ -407,7 +411,7 @@ def test_reaper_is_noop_for_living_pid() -> None:
     proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(5)"])
     pid = proc.pid
     try:
-        shutdown.reap_recorded_daemon(pid)  # living child → WNOHANG returns (0, 0)
+        recorded_process.reap_recorded_daemon(pid)  # living child → WNOHANG returns (0, 0)
         assert proc.poll() is None
     finally:
         proc.kill()
@@ -428,7 +432,7 @@ def test_kill_daemon_refuses_in_connect_only_mode(
         pytest.fail("connect-only kill must not call daemon_status / poke pids")
 
     monkeypatch.setattr(daemon.os, "kill", _boom)
-    monkeypatch.setattr(control, "daemon_status", _fail_status)
+    monkeypatch.setattr(daemon_state, "daemon_status", _fail_status)
 
     result = control.kill_daemon()
     assert result["ok"] is False
@@ -453,7 +457,7 @@ def test_reap_recorded_daemon_if_any_is_a_noop_for_a_connect_only_client(
     monkeypatch.setattr(daemon_names, "socket_path", lambda: path)
 
     reaped: list[int | None] = []
-    monkeypatch.setattr(shutdown, "reap_recorded_daemon", reaped.append)
+    monkeypatch.setattr(recorded_process, "reap_recorded_daemon", reaped.append)
 
     control.reap_recorded_daemon_if_any()
 
@@ -469,7 +473,7 @@ def test_reap_recorded_daemon_if_any_still_reaps_for_the_owner(
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", raising=False)
     monkeypatch.setattr(daemon_names, "socket_path", lambda: path)
     reaped: list[int | None] = []
-    monkeypatch.setattr(shutdown, "reap_recorded_daemon", reaped.append)
+    monkeypatch.setattr(recorded_process, "reap_recorded_daemon", reaped.append)
 
     control.reap_recorded_daemon_if_any()
 

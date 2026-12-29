@@ -10,7 +10,7 @@ import pytest
 
 from agent_practice_docs.core import version
 from agent_practice_docs.semantic import daemon_connect, daemon_names
-from agent_practice_docs.semantic.daemon_client import control, report, versions
+from agent_practice_docs.semantic.daemon_client import daemon_state, report, startup, versions
 from tests.conftest import json_list, json_string
 
 if TYPE_CHECKING:
@@ -48,9 +48,9 @@ def _reuse_running_daemon(monkeypatch: pytest.MonkeyPatch, path: Path) -> None:
     def reachable(*_args: object, **_kwargs: object) -> bool:
         return True
 
-    monkeypatch.setattr(control, "connect_only", lambda: False)
+    monkeypatch.setattr(startup, "connect_only", lambda: False)
     monkeypatch.setattr(daemon_connect, "can_connect", reachable)
-    monkeypatch.setattr(control.subprocess, "Popen", no_spawn)
+    monkeypatch.setattr(startup.subprocess, "Popen", no_spawn)
     path.parent.mkdir(mode=0o700, exist_ok=True)
 
 
@@ -67,8 +67,8 @@ def test_ensure_daemon_warns_once_about_a_daemon_from_another_release(
     _write_metadata(path, recorded)
 
     with caplog.at_level("WARNING"):
-        control.ensure_daemon(path)
-        control.ensure_daemon(path)
+        startup.ensure_daemon(path)
+        startup.ensure_daemon(path)
 
     messages = [
         record.getMessage()
@@ -88,7 +88,7 @@ def test_ensure_daemon_is_quiet_about_a_daemon_from_this_release(
     _write_metadata(path, version.__version__)
 
     with caplog.at_level("WARNING"):
-        control.ensure_daemon(path)
+        startup.ensure_daemon(path)
 
     assert not any("embed-daemon stop" in record.getMessage() for record in caplog.records)
 
@@ -98,7 +98,7 @@ def _report_with_status(monkeypatch: pytest.MonkeyPatch, status: dict[str, objec
         del tighten_mode
         return status
 
-    monkeypatch.setattr(control, "loader_status", fake_status)
+    monkeypatch.setattr(daemon_state, "loader_status", fake_status)
     return [json_string(item) for item in json_list(report.settings_report()["warnings"])]
 
 
@@ -140,13 +140,13 @@ def test_connect_only_ensure_daemon_logs_owner_advice_at_info(
     def owner_reachable(_target: Path) -> None:
         return None
 
-    monkeypatch.setattr(control, "_ensure_connect_only", owner_reachable)
+    monkeypatch.setattr(startup, "require_running_daemon", owner_reachable)
     path = tmp_path / "runtime" / "embed.sock"
     path.parent.mkdir(mode=0o700)
     _write_metadata(path, "0.14.1")
 
     with caplog.at_level("INFO", logger=versions.__name__):
-        control.ensure_daemon(path)
+        startup.ensure_daemon(path)
 
     records = [record for record in caplog.records if "0.14.1" in record.getMessage()]
     assert [record.levelname for record in records] == ["INFO"]

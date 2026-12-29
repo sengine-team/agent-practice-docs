@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from agent_practice_docs.interfaces.mcp.state import McpObject, Tools
+from agent_practice_docs.semantic.daemon_client import daemon_state
 
 if TYPE_CHECKING:
     from mcp.server.fastmcp import FastMCP
@@ -16,9 +17,8 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
     @mcp.tool()
     def agent_practice_docs_semantic_daemon_status() -> McpObject:
         """Report semantic daemon process/socket state without spawning it."""
-        from agent_practice_docs.semantic.daemon_client import control
 
-        return control.daemon_status()
+        return daemon_state.daemon_status()
 
     @mcp.tool()
     def agent_practice_docs_semantic_daemon_ensure(timeout_sec: float = 300.0) -> McpObject:

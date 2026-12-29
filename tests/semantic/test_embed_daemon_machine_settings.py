@@ -11,7 +11,7 @@ import pytest
 
 from agent_practice_docs.semantic import daemon_framing, daemon_names
 from agent_practice_docs.semantic.daemon_client import client as embed_client
-from agent_practice_docs.semantic.daemon_client import control
+from agent_practice_docs.semantic.daemon_client import control, readiness, shutdown, startup
 from agent_practice_docs.semantic.embedding import server as daemon
 
 
@@ -27,7 +27,7 @@ def _forbid_spawn(monkeypatch: pytest.MonkeyPatch) -> None:
         def __init__(self, *_args: object, **_kwargs: object) -> None:
             raise AssertionError("must not spawn a daemon")
 
-    monkeypatch.setattr(control.subprocess, "Popen", FailPopen)
+    monkeypatch.setattr(startup.subprocess, "Popen", FailPopen)
 
 
 def test_machine_socket_ignores_install_identity(
@@ -76,11 +76,11 @@ def test_socket_variables_override_endpoint(
     endpoint = tmp_path / "other" / "shared.sock"
     _write_settings(monkeypatch, tmp_path, f'[semantic]\nendpoint = "unix://{endpoint}"\n')
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "sockets"))
-    monkeypatch.setattr(control, "semantic_extra_installed", lambda: True)
+    monkeypatch.setattr(startup, "semantic_extra_installed", lambda: True)
     computed = daemon_names.socket_path()
     assert computed != endpoint
     assert computed.parent == tmp_path / "sockets"
-    assert not control.connect_only()
+    assert not startup.connect_only()
 
 
 def test_explicit_endpoint_never_spawns(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -89,11 +89,11 @@ def test_explicit_endpoint_never_spawns(tmp_path: Path, monkeypatch: pytest.Monk
     _write_settings(
         monkeypatch, tmp_path, f'[semantic]\nstart = "auto"\nendpoint = "unix://{endpoint}"\n'
     )
-    monkeypatch.setattr(control, "semantic_extra_installed", lambda: True)
+    monkeypatch.setattr(startup, "semantic_extra_installed", lambda: True)
     _forbid_spawn(monkeypatch)
 
     with pytest.raises(embed_client.DaemonUnavailableError, match="no shared embedding daemon"):
-        control.ensure_daemon()
+        startup.ensure_daemon()
 
     assert not endpoint_dir.exists()
 
@@ -107,7 +107,7 @@ def test_explicit_endpoint_never_spawns(tmp_path: Path, monkeypatch: pytest.Monk
     metadata.write_text("{}", encoding="utf-8")
 
     with pytest.raises(embed_client.DaemonUnavailableError, match="no shared embedding daemon"):
-        control.ensure_daemon()
+        startup.ensure_daemon()
 
     assert stat.S_ISSOCK(endpoint.lstat().st_mode)
     assert stat.S_IMODE(endpoint.lstat().st_mode) == 0o666
@@ -123,7 +123,7 @@ def test_stop_and_kill_refuse_explicit_endpoint(
     def fail_kill(_pid: int, _sig: int) -> None:
         raise AssertionError("must not signal a recorded pid")
 
-    monkeypatch.setattr(control.os, "kill", fail_kill)
+    monkeypatch.setattr(shutdown.os, "kill", fail_kill)
 
     for result in (control.stop_daemon(), control.kill_daemon()):
         assert result["ok"] is False
@@ -133,12 +133,12 @@ def test_stop_and_kill_refuse_explicit_endpoint(
 
 def test_base_install_does_not_spawn(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     settings = _write_settings(monkeypatch, tmp_path, '[semantic]\nstart = "auto"\n')
-    monkeypatch.setattr(control, "semantic_extra_installed", lambda: False)
+    monkeypatch.setattr(startup, "semantic_extra_installed", lambda: False)
     _forbid_spawn(monkeypatch)
     target = tmp_path / "embed.sock"
 
     with pytest.raises(embed_client.DaemonUnavailableError) as raised:
-        control.ensure_daemon(target)
+        startup.ensure_daemon(target)
 
     assert str(raised.value) == (
         f"no shared embedding daemon at {target}; start one with "
@@ -155,19 +155,19 @@ def test_missing_daemon_message_names_user_file_when_no_file_in_effect(
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", "1")
     target = tmp_path / "embed.sock"
     with pytest.raises(embed_client.DaemonUnavailableError) as raised:
-        control.ensure_daemon(target)
+        startup.ensure_daemon(target)
     user_file = tmp_path / "xdg" / "agent-practice-docs" / "config.toml"
     assert str(raised.value).endswith(f'set mode = "lexical" in {user_file}')
 
 
 def test_start_never_is_connect_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(control, "semantic_extra_installed", lambda: True)
-    assert control.connect_only() is False
+    monkeypatch.setattr(startup, "semantic_extra_installed", lambda: True)
+    assert startup.connect_only() is False
     _write_settings(monkeypatch, tmp_path, '[semantic]\nstart = "never"\n')
-    assert control.connect_only() is True
+    assert startup.connect_only() is True
     _forbid_spawn(monkeypatch)
     with pytest.raises(embed_client.DaemonUnavailableError, match="no shared embedding daemon"):
-        control.ensure_daemon(tmp_path / "embed.sock")
+        startup.ensure_daemon(tmp_path / "embed.sock")
 
 
 def test_semantic_extra_installed_checks_specs_without_importing(
@@ -181,11 +181,11 @@ def test_semantic_extra_installed_checks_specs_without_importing(
     def fake(name: str, package: str | None = None) -> object:
         return None if name in missing else real(name, package)
 
-    monkeypatch.setattr(control.importlib.util, "find_spec", fake)
-    assert control.semantic_extra_installed() is False
+    monkeypatch.setattr(startup.importlib.util, "find_spec", fake)
+    assert startup.semantic_extra_installed() is False
     missing.clear()
     missing.add("sentence_transformers")
-    assert control.semantic_extra_installed() is False
+    assert startup.semantic_extra_installed() is False
 
 
 def test_device_policy_and_disable_follow_settings(
@@ -244,7 +244,7 @@ def test_unload_after_mismatch_warns(
     status: daemon_framing.JsonObject = {"state": "ready", "model_idle_sec": 600.0}
 
     with caplog.at_level("WARNING"):
-        control._warn_on_policy_mismatch(status)
+        readiness.warn_on_policy_mismatch(status)
 
     messages = [record.getMessage() for record in caplog.records]
     assert any("600" in message and "90" in message for message in messages)
@@ -262,7 +262,7 @@ def test_status_reports_startup_idle_budget_after_file_changes(
     assert snapshot["model_idle_sec"] == 90.0
 
     with caplog.at_level("WARNING"):
-        control._warn_on_policy_mismatch({**snapshot, "state": "ready"})
+        readiness.warn_on_policy_mismatch({**snapshot, "state": "ready"})
     assert any("90" in m and "300" in m for m in (r.getMessage() for r in caplog.records))
 
 
@@ -273,7 +273,7 @@ def test_unload_after_match_does_not_warn(
     status: daemon_framing.JsonObject = {"state": "ready", "model_idle_sec": 90.0}
 
     with caplog.at_level("WARNING"):
-        control._warn_on_policy_mismatch(status)
+        readiness.warn_on_policy_mismatch(status)
 
     assert not caplog.records
 

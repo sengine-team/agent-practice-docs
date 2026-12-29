@@ -13,7 +13,12 @@ import pytest
 
 from agent_practice_docs.semantic import daemon_connect, daemon_files, daemon_names, daemon_stale
 from agent_practice_docs.semantic.daemon_client import client as embed_client
-from agent_practice_docs.semantic.daemon_client import control, shutdown
+from agent_practice_docs.semantic.daemon_client import (
+    control,
+    daemon_state,
+    recorded_process,
+    timeouts,
+)
 from agent_practice_docs.semantic.embedding import server as daemon
 from tests.semantic.daemon_support import _always_can_connect, _bound_stale_socket, _ok
 
@@ -25,7 +30,7 @@ if TYPE_CHECKING:
 def test_daemon_status_does_not_spawn_when_socket_is_missing(tmp_path: Path) -> None:
     path = tmp_path / "missing.sock"
 
-    status = control.daemon_status(path)
+    status = daemon_state.daemon_status(path)
 
     assert status["socket"] == str(path)
     assert status["socket_exists"] is False
@@ -150,16 +155,12 @@ def test_stop_daemon_requires_shutdown_ack(tmp_path: Path, monkeypatch: pytest.M
         _message: dict[str, object],
         *,
         nonce: str | None = None,
-        timeout_sec: float = embed_client.CLIENT_REQUEST_TIMEOUT_SEC,
-    ) -> embed_client._RequestOutcome:
+        timeout_sec: float = timeouts.CLIENT_REQUEST_TIMEOUT_SEC,
+    ) -> embed_client.RequestOutcome:
         return _ok(None)
-
-    def fake_wait_for_path_absent(_path: Path, _timeout_sec: float) -> bool:
-        return True
 
     monkeypatch.setattr(daemon_connect, "can_connect", fake_can_connect)
     monkeypatch.setattr(embed_client, "request_once", no_ack_request)
-    monkeypatch.setattr(shutdown, "_wait_for_path_absent", fake_wait_for_path_absent)
 
     result = control.stop_daemon(path, timeout_sec=0.1)
 
@@ -178,7 +179,7 @@ def test_daemon_status_does_not_report_running_from_mismatched_metadata(
     daemon_files.write_metadata(other_path, nonce="secret", pid=os.getpid(), command=command)
     daemon_names.metadata_file_path(other_path).replace(daemon_names.metadata_file_path(path))
 
-    status = control.daemon_status(path)
+    status = daemon_state.daemon_status(path)
 
     assert status["socket_exists"] is False
     assert status["metadata_exists"] is True
@@ -211,7 +212,7 @@ def test_daemon_status_source_mismatch_reports_no_binding_error(tmp_path: Path) 
     )
     metadata_path.chmod(0o600)
 
-    status = control.daemon_status(path)
+    status = daemon_state.daemon_status(path)
 
     assert "metadata_binding_error" not in status
 
@@ -222,7 +223,7 @@ def test_daemon_status_socket_mismatch_still_reports_binding_error(tmp_path: Pat
     daemon_files.write_metadata(other_path, nonce="secret", pid=None, command=None)
     daemon_names.metadata_file_path(other_path).replace(daemon_names.metadata_file_path(path))
 
-    status = control.daemon_status(path)
+    status = daemon_state.daemon_status(path)
 
     assert "does not match socket" in str(status["metadata_binding_error"])
 
@@ -249,11 +250,11 @@ def test_daemon_status_connect_only_never_reaps_or_probes_recorded_pid(
 
         return _raise
 
-    monkeypatch.setattr(shutdown, "reap_recorded_daemon", _fail("_reap_recorded_daemon"))
+    monkeypatch.setattr(recorded_process, "reap_recorded_daemon", _fail("_reap_recorded_daemon"))
     monkeypatch.setattr(daemon_stale, "pid_is_alive", _fail("pid_is_alive"))
     monkeypatch.setattr(daemon_stale, "process_command", _fail("process_command"))
 
-    status = control.daemon_status(path)
+    status = daemon_state.daemon_status(path)
 
     assert status["connectable"] is True
     assert status["pid"] == os.getpid()
@@ -282,11 +283,11 @@ def test_daemon_status_connect_only_running_not_inferred_from_foreign_pid(
 
         return _raise
 
-    monkeypatch.setattr(shutdown, "reap_recorded_daemon", _fail("_reap_recorded_daemon"))
+    monkeypatch.setattr(recorded_process, "reap_recorded_daemon", _fail("_reap_recorded_daemon"))
     monkeypatch.setattr(daemon_stale, "pid_is_alive", _fail("pid_is_alive"))
     monkeypatch.setattr(daemon_stale, "process_command", _fail("process_command"))
 
-    status = control.daemon_status(path)
+    status = daemon_state.daemon_status(path)
 
     assert status["connectable"] is False
     assert status["running"] is False
@@ -304,7 +305,7 @@ def test_stop_daemon_refuses_in_connect_only_mode(
     def _fail_status(_path: Path | None = None) -> dict[str, object]:
         pytest.fail("connect-only stop must not call daemon_status / poke pids")
 
-    monkeypatch.setattr(control, "daemon_status", _fail_status)
+    monkeypatch.setattr(daemon_state, "daemon_status", _fail_status)
 
     result = control.stop_daemon()
     assert result["ok"] is False

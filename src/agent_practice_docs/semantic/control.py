@@ -6,6 +6,6 @@ lifecycle code lives in ``semantic.daemon_client.control``; new code imports it 
 
 from __future__ import annotations
 
-from agent_practice_docs.semantic.daemon_client.control import ensure_daemon
+from agent_practice_docs.semantic.daemon_client.startup import ensure_daemon
 
 __all__ = ["ensure_daemon"]

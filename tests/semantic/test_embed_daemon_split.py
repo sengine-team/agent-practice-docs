@@ -67,6 +67,6 @@ def test_spawn_command_names_semantic_daemon(tmp_path: Path) -> None:
 def test_public_ensure_daemon_path_is_the_daemon_client_function() -> None:
     """Installed hosts and an owner container import ``ensure_daemon`` from this path."""
     from agent_practice_docs.semantic.control import ensure_daemon as public_ensure_daemon
-    from agent_practice_docs.semantic.daemon_client.control import ensure_daemon
+    from agent_practice_docs.semantic.daemon_client.startup import ensure_daemon
 
     assert public_ensure_daemon is ensure_daemon

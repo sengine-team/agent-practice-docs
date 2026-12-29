@@ -16,6 +16,8 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 MAX_METADATA_BYTES = 16_384
+# What ``read_metadata`` raises: an unsafe or unreadable file, or content that is not metadata.
+METADATA_ERRORS = (OSError, ValueError, TypeError)
 
 
 @dataclass(frozen=True, slots=True)

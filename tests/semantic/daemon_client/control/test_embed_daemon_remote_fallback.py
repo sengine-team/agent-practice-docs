@@ -10,7 +10,15 @@ from typing import TYPE_CHECKING
 import pytest
 
 from agent_practice_docs.semantic import daemon_names
-from agent_practice_docs.semantic.daemon_client import client, control, report
+from agent_practice_docs.semantic.daemon_client import (
+    client,
+    control,
+    daemon_state,
+    recovery,
+    remote_daemon,
+    report,
+    startup,
+)
 from agent_practice_docs.semantic.embedding import server as daemon
 
 if TYPE_CHECKING:
@@ -82,7 +90,7 @@ def _configure_remote(
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID", raising=False)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_REMOTE_CONNECT_TIMEOUT_SEC", "0.2")
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_REMOTE_COOLDOWN_SEC", cooldown_sec)
-    control.clear_remote_cooldown()
+    remote_daemon.clear_remote_cooldown()
 
 
 def test_remote_first_uses_server_without_spawning_local(
@@ -113,12 +121,12 @@ def test_remote_first_uses_server_without_spawning_local(
     thread.start()
     assert ready.wait(timeout=5.0)
     _configure_remote(monkeypatch, tmp_path, f"tcp://127.0.0.1:{bound[0]}")
-    monkeypatch.setattr(control.subprocess, "Popen", _forbid_spawn)
+    monkeypatch.setattr(startup.subprocess, "Popen", _forbid_spawn)
     try:
-        control.ensure_daemon()
+        startup.ensure_daemon()
         assert control.request("embed_query", {"text": "abc"}) == [99.0, 3.0]
         assert control.request_document_embeddings(["a", "bc"]) == [[99.0, 1.0], [99.0, 2.0]]
-        status = control.daemon_status()
+        status = daemon_state.daemon_status()
         assert status["remote_reachable"] is True
         assert status["running"] is True
         cfg_report = report.settings_report()
@@ -146,8 +154,8 @@ def test_unreachable_remote_falls_back_to_local_and_respects_lexical_and_busy(
     def _busy_remote(*_args: object, **_kwargs: object) -> object:
         raise client.DaemonBusyError("remote busy")
 
-    monkeypatch.setattr(client, "request", _local_request)
-    monkeypatch.setattr(client, "request_document_embeddings", _local_docs)
+    monkeypatch.setattr(recovery, "request", _local_request)
+    monkeypatch.setattr(recovery, "request_document_embeddings", _local_docs)
 
     assert control.request("embed_query", {"text": "hi"}) == [1.0, 2.0]
     assert control.request_document_embeddings(["doc1"]) == [[1.0, 2.0]]
@@ -193,13 +201,13 @@ def test_remote_cooldown_skips_reprobe_then_recovers(
         return [11.0, 1.0]
 
     monkeypatch.setattr(client, "send_remote_frame", flaky_remote)
-    monkeypatch.setattr(client, "request", local_fallback)
+    monkeypatch.setattr(recovery, "request", local_fallback)
 
     assert control.request("embed_query", {"text": "first"}) == [11.0, 1.0]
     assert control.request("embed_query", {"text": "second"}) == [11.0, 1.0]
     assert remote_attempts == 1  # second call skipped remote during cooldown
 
-    control.clear_remote_cooldown()
+    remote_daemon.clear_remote_cooldown()
     assert control.request("embed_query", {"text": "third"}) == [88.0, 1.0]
     assert remote_attempts == 2  # recovered to remote automatically
     assert time.monotonic() > 0

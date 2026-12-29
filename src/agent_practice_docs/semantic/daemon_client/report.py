@@ -10,7 +10,7 @@ import os
 from typing import TYPE_CHECKING
 
 from agent_practice_docs.semantic import daemon_connect, daemon_names
-from agent_practice_docs.semantic.daemon_client import control, versions
+from agent_practice_docs.semantic.daemon_client import daemon_state, versions
 from agent_practice_docs.semantic.settings import format_duration, load_semantic_settings
 
 if TYPE_CHECKING:
@@ -44,7 +44,7 @@ def _other_daemons(active: Path) -> list[JsonObject]:
         candidate = directory / name
         if not name.endswith(".sock") or candidate == active:
             continue
-        status = control.loader_status(candidate, tighten_mode=False)
+        status = daemon_state.loader_status(candidate, tighten_mode=False)
         if status.get("state") == "unavailable":
             continue
         found.append(
@@ -156,7 +156,7 @@ def settings_report() -> JsonObject:
     target = (
         endpoint.value if endpoint.value is not None else daemon_names.socket_path(create_dir=False)
     )
-    status = control.loader_status(None if remote is not None else target, tighten_mode=False)
+    status = daemon_state.loader_status(None if remote is not None else target, tighten_mode=False)
     reachable = status.get("state") != "unavailable"
     daemon_idle = _daemon_idle_sec(status, reachable=reachable)
     warnings = [

@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from agent_practice_docs.semantic import daemon_connect, daemon_names
+from agent_practice_docs.semantic.daemon_client import remote_daemon, startup
 from tests.semantic.embedding.embed_support import ROOT_SRC, _forbid_inproc_load
 
 if TYPE_CHECKING:
@@ -33,7 +34,6 @@ _SETTINGS_VARIABLES = (
 def _use_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, body: str) -> Path:
     """Point the settings file at *body* and clear every variable that could override it."""
     import agent_practice_docs.semantic.embedding.embed as m
-    from agent_practice_docs.semantic.daemon_client import control
 
     for name in _SETTINGS_VARIABLES:
         monkeypatch.delenv(name, raising=False)
@@ -41,7 +41,7 @@ def _use_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, body: str) ->
     path.write_text(body, encoding="utf-8")
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_CONFIG", str(path))
     monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: True)
-    monkeypatch.setattr(control, "semantic_extra_installed", lambda: True)
+    monkeypatch.setattr(startup, "semantic_extra_installed", lambda: True)
     monkeypatch.setattr(m, "_inproc_fallback_active", False)
     monkeypatch.setattr(m, "_load_attempted", False)
     monkeypatch.setattr(m, "_STATE", m._EmbedState())
@@ -240,7 +240,6 @@ def test_semantic_connect_only_matches_the_control_predicate(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     import agent_practice_docs.semantic.embedding.embed as m
-    from agent_practice_docs.semantic.daemon_client import control
 
     endpoint = tmp_path / "owner" / "shared.sock"
     endpoint_posix = "/" + endpoint.as_posix().lstrip("/")
@@ -252,9 +251,9 @@ def test_semantic_connect_only_matches_the_control_predicate(
     ]
     for body, extra, expected in cases:
         _use_settings(monkeypatch, tmp_path, body)
-        monkeypatch.setattr(control, "semantic_extra_installed", lambda e=extra: e)
+        monkeypatch.setattr(startup, "semantic_extra_installed", lambda e=extra: e)
         assert m.semantic_search_configuration()["semantic_connect_only"] is expected
-        assert control.connect_only() is expected
+        assert startup.connect_only() is expected
 
 
 @pytest.mark.parametrize(
@@ -418,7 +417,7 @@ def test_embed_remote_unreachable_falls_back_to_real_local_unix_daemon(
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_REMOTE_CONNECT_TIMEOUT_SEC", "0.2")
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_REMOTE_COOLDOWN_SEC", "0")
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_MODEL_IDLE_SEC", "0")
-    control.clear_remote_cooldown()
+    remote_daemon.clear_remote_cooldown()
 
     with short_af_unix_directory() as sock_dir:
         local_sock = sock_dir / "fallback.sock"

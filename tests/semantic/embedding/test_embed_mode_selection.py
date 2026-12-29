@@ -5,16 +5,16 @@ from __future__ import annotations
 # pyright: reportPrivateUsage=false
 import pytest
 
+from agent_practice_docs.semantic.daemon_client import startup
 from tests.semantic.embedding.embed_support import _enter_daemon_mode, _forbid_inproc_load
 
 pytestmark = pytest.mark.usefixtures("legacy_embed_tests_use_inproc")
 
 
 def _clear_semantic_configuration(monkeypatch: pytest.MonkeyPatch) -> None:
-    from agent_practice_docs.semantic.daemon_client import control
 
     # semantic_connect_only also reports an install without the semantic extra; pin it.
-    monkeypatch.setattr(control, "semantic_extra_installed", lambda: True)
+    monkeypatch.setattr(startup, "semantic_extra_installed", lambda: True)
     for name in (
         "AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC",
         "AGENT_PRACTICE_DOCS_SEMANTIC_MODE",

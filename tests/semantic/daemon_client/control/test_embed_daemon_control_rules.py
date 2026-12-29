@@ -20,7 +20,14 @@ from typer.testing import CliRunner
 from agent_practice_docs.interfaces.cli import app
 from agent_practice_docs.semantic import daemon_connect, daemon_names, daemon_stale
 from agent_practice_docs.semantic import settings as semantic_settings
-from agent_practice_docs.semantic.daemon_client import client, control
+from agent_practice_docs.semantic.daemon_client import (
+    client,
+    control,
+    daemon_state,
+    readiness,
+    shutdown,
+    startup,
+)
 from agent_practice_docs.semantic.embedding import server as daemon
 
 runner = CliRunner()
@@ -41,7 +48,7 @@ def _forbid_spawn(monkeypatch: pytest.MonkeyPatch) -> None:
         def __init__(self, *_args: object, **_kwargs: object) -> None:
             raise AssertionError("must not spawn a daemon")
 
-    monkeypatch.setattr(control.subprocess, "Popen", FailPopen)
+    monkeypatch.setattr(startup.subprocess, "Popen", FailPopen)
 
 
 # --- Missing-daemon messages, one per cause -------------------------------------------------
@@ -51,12 +58,12 @@ def test_missing_daemon_message_without_semantic_extra(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     settings = _write_settings(monkeypatch, tmp_path, '[semantic]\nstart = "auto"\n')
-    monkeypatch.setattr(control, "semantic_extra_installed", lambda: False)
+    monkeypatch.setattr(startup, "semantic_extra_installed", lambda: False)
     _forbid_spawn(monkeypatch)
     target = tmp_path / "embed.sock"
 
     with pytest.raises(client.DaemonUnavailableError) as raised:
-        control.ensure_daemon(target)
+        startup.ensure_daemon(target)
 
     assert str(raised.value) == (
         f"no shared embedding daemon at {target}; start one with {_EXTRA_HINT}, "
@@ -68,12 +75,12 @@ def test_missing_daemon_message_for_start_never_in_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     settings = _write_settings(monkeypatch, tmp_path, '[semantic]\nstart = "never"\n')
-    monkeypatch.setattr(control, "semantic_extra_installed", lambda: True)
+    monkeypatch.setattr(startup, "semantic_extra_installed", lambda: True)
     _forbid_spawn(monkeypatch)
     target = tmp_path / "embed.sock"
 
     with pytest.raises(client.DaemonUnavailableError) as raised:
-        control.ensure_daemon(target)
+        startup.ensure_daemon(target)
 
     assert str(raised.value) == (
         f'no shared embedding daemon at {target}; this client only connects (start = "never"). '
@@ -86,12 +93,12 @@ def test_missing_daemon_message_for_connect_only_variable(
 ) -> None:
     settings = _write_settings(monkeypatch, tmp_path, "")
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", "1")
-    monkeypatch.setattr(control, "semantic_extra_installed", lambda: True)
+    monkeypatch.setattr(startup, "semantic_extra_installed", lambda: True)
     _forbid_spawn(monkeypatch)
     target = tmp_path / "embed.sock"
 
     with pytest.raises(client.DaemonUnavailableError) as raised:
-        control.ensure_daemon(target)
+        startup.ensure_daemon(target)
 
     assert str(raised.value) == (
         f"no shared embedding daemon at {target}; this client only connects "
@@ -107,11 +114,11 @@ def test_missing_daemon_message_for_explicit_endpoint(
     settings = _write_settings(
         monkeypatch, tmp_path, f'[semantic]\nstart = "auto"\nendpoint = "unix://{endpoint}"\n'
     )
-    monkeypatch.setattr(control, "semantic_extra_installed", lambda: True)
+    monkeypatch.setattr(startup, "semantic_extra_installed", lambda: True)
     _forbid_spawn(monkeypatch)
 
     with pytest.raises(client.DaemonUnavailableError) as raised:
-        control.ensure_daemon()
+        startup.ensure_daemon()
 
     assert str(raised.value) == (
         f"no shared embedding daemon at {endpoint}; this endpoint is set in {settings}, so only "
@@ -139,7 +146,7 @@ def test_connect_only_request_failure_is_not_called_a_failed_start(
         control.request_document_embeddings(["text"])
     assert str(documents.value) == expected
 
-    assert control.ensure_ready(0.1)["error"] == expected
+    assert readiness.ensure_ready(0.1)["error"] == expected
 
 
 def test_start_never_never_spawns_for_explicit_up_start_and_warm(
@@ -147,7 +154,7 @@ def test_start_never_never_spawns_for_explicit_up_start_and_warm(
 ) -> None:
     _write_settings(monkeypatch, tmp_path, '[semantic]\nstart = "never"\n')
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "sockets"))
-    monkeypatch.setattr(control, "semantic_extra_installed", lambda: True)
+    monkeypatch.setattr(startup, "semantic_extra_installed", lambda: True)
     _forbid_spawn(monkeypatch)
 
     for command in (["embed-daemon", "up", "--wait", "0.1"], ["embed-daemon", "warm", "-w", "0.1"]):
@@ -157,7 +164,7 @@ def test_start_never_never_spawns_for_explicit_up_start_and_warm(
     started = runner.invoke(app, ["embed-daemon", "start"])
     assert started.exit_code == 1, started.output
     assert 'only connects (start = "never")' in json.loads(started.output)["error"]
-    assert control.ensure_ready(0.1, spawn=True)["state"] == "unavailable"
+    assert readiness.ensure_ready(0.1, spawn=True)["state"] == "unavailable"
 
 
 def test_missing_daemon_message_when_home_is_unknown(
@@ -171,11 +178,11 @@ def test_missing_daemon_message_when_home_is_unknown(
         raise RuntimeError("Could not determine home directory.")
 
     monkeypatch.setattr(semantic_settings.Path, "home", staticmethod(no_home))
-    monkeypatch.setattr(control, "semantic_extra_installed", lambda: False)
+    monkeypatch.setattr(startup, "semantic_extra_installed", lambda: False)
     target = tmp_path / "embed.sock"
 
     with pytest.raises(client.DaemonUnavailableError) as raised:
-        control.ensure_daemon(target)
+        startup.ensure_daemon(target)
 
     assert str(raised.value).endswith(
         'set mode = "lexical" in the user settings file (home directory unknown)'
@@ -244,7 +251,7 @@ def test_stop_accepts_a_daemon_started_by_another_install(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, semantic_extra: bool
 ) -> None:
     """Install B, with or without Torch, stops the machine daemon install A started."""
-    monkeypatch.setattr(control, "semantic_extra_installed", lambda: semantic_extra)
+    monkeypatch.setattr(startup, "semantic_extra_installed", lambda: semantic_extra)
     path = tmp_path / "d.sock"
     process = _start_real_daemon(path, "secret")
     try:
@@ -325,7 +332,7 @@ def test_kill_refuses_a_daemon_serving_another_socket(
 
     monkeypatch.setattr(daemon_stale, "pid_is_alive", alive)
     monkeypatch.setattr(daemon_stale, "process_command", serving_other)
-    monkeypatch.setattr(control.os, "kill", fail_kill)
+    monkeypatch.setattr(shutdown.os, "kill", fail_kill)
 
     result = control.kill_daemon(path, force=True, timeout_sec=0.1)
 
@@ -336,7 +343,7 @@ def test_kill_refuses_a_daemon_serving_another_socket(
 def test_kill_accepts_a_daemon_started_by_another_install(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(control, "semantic_extra_installed", lambda: False)
+    monkeypatch.setattr(startup, "semantic_extra_installed", lambda: False)
     path = tmp_path / "k.sock"
     process = _start_real_daemon(path, "secret")
     try:
@@ -384,7 +391,7 @@ def test_stop_and_kill_still_refuse_settings_connect_only(
     def fail_status(_path: Path | None = None) -> dict[str, object]:
         raise AssertionError("a connect-only client must not inspect the recorded pid")
 
-    monkeypatch.setattr(control, "daemon_status", fail_status)
+    monkeypatch.setattr(daemon_state, "daemon_status", fail_status)
 
     stopped = control.stop_daemon(target)
     killed = control.kill_daemon(target)
