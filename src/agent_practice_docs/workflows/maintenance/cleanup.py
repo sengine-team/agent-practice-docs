@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import logging
 import subprocess
 from typing import TYPE_CHECKING, cast
@@ -173,7 +174,9 @@ def _reviewed_plan(review: CleanupReview) -> CleanupPlan:
         return review.plan
     if review.plan_file is None:
         raise CleanupApplyError("cleanup apply requires a reviewed plan or plan file")
-    return CleanupPlan.model_validate_json(review.plan_file.read_text(encoding="utf-8"))
+    plan_text = review.plan_file.read_text(encoding="utf-8")
+    raw_plan: object = json.loads(plan_text)
+    return CleanupPlan.model_validate(raw_plan)
 
 
 def _ensure_clean_write_set(repo_root: Path, plan: CleanupPlan) -> None:

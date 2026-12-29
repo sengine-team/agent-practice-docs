@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import sqlite3
 from pathlib import Path
 
@@ -372,6 +373,15 @@ def test_apply_accepts_persisted_reviewed_plan_file(tmp_path: Path) -> None:
 
     assert result.applied is True
     assert (repo / "docs/plans/a.md").is_file()
+
+
+def test_apply_reports_a_plan_file_that_is_not_json(tmp_path: Path) -> None:
+    repo = _repo(tmp_path, {"docs/superpowers/plans/a.md": "# A\n"})
+    plan_file = tmp_path / "cleanup-plan.json"
+    plan_file.write_text("{not json", encoding="utf-8")
+
+    with pytest.raises(json.JSONDecodeError):
+        apply_cleanup_plan(repo, CleanupReview(plan_file=plan_file, plan_id="x", confirm=True))
 
 
 def test_plan_id_changes_when_queued_lifecycle_candidate_status_changes(
