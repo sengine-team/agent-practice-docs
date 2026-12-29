@@ -11,7 +11,7 @@ from agent_practice_docs.core import search_budget
 from agent_practice_docs.core.type_defs import is_list
 from agent_practice_docs.semantic import daemon_connect, daemon_files, daemon_framing, daemon_names
 from agent_practice_docs.semantic.daemon_client import client, timeouts
-from agent_practice_docs.semantic.settings import document_batch_limit
+from agent_practice_docs.semantic.settings_environment import document_batch_limit
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence

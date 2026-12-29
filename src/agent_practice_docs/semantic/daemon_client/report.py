@@ -11,13 +11,14 @@ from typing import TYPE_CHECKING
 
 from agent_practice_docs.semantic import daemon_connect, daemon_names
 from agent_practice_docs.semantic.daemon_client import daemon_state, versions
-from agent_practice_docs.semantic.settings import format_duration, load_semantic_settings
+from agent_practice_docs.semantic.settings import load_semantic_settings
+from agent_practice_docs.semantic.settings_values import format_duration
 
 if TYPE_CHECKING:
     from pathlib import Path
 
     from agent_practice_docs.semantic.daemon_framing import JsonObject
-    from agent_practice_docs.semantic.settings import SemanticSettings, Setting
+    from agent_practice_docs.semantic.settings_values import SemanticSettings, Setting
 
 
 def _setting_entry(value: object, source: str, variable: str | None) -> JsonObject:

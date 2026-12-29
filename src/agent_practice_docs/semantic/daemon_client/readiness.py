@@ -32,7 +32,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from agent_practice_docs.semantic.daemon_framing import JsonObject
-    from agent_practice_docs.semantic.settings import SemanticSettings
+    from agent_practice_docs.semantic.settings_values import SemanticSettings
 
 logger = logging.getLogger(__name__)
 

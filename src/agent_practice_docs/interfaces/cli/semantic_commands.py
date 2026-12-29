@@ -36,7 +36,7 @@ def warm() -> None:
 def _shown_setting(key: str, value: object) -> str:
     """Show ``unload_after`` seconds the way the file writes them (``15m``, ``never``)."""
     if key == "unload_after" and isinstance(value, int | float) and not isinstance(value, bool):
-        from agent_practice_docs.semantic.settings import format_duration
+        from agent_practice_docs.semantic.settings_values import format_duration
 
         return format_duration(float(value))
     return str(value)

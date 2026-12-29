@@ -11,7 +11,7 @@ from agent_practice_docs.core import search_budget
 if TYPE_CHECKING:
     import socket
 
-    from agent_practice_docs.semantic.settings import RemoteEndpoint
+    from agent_practice_docs.semantic.settings_values import RemoteEndpoint
 
 type JsonObject = dict[str, object]
 

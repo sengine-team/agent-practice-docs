@@ -44,8 +44,10 @@ from agent_practice_docs.semantic.provider import (
     PRODUCTION_MODEL_ID,
     PRODUCTION_PINNED_REVISION,
 )
-from agent_practice_docs.semantic.settings import document_batch_limit as document_batch_limit
 from agent_practice_docs.semantic.settings import load_search_settings
+from agent_practice_docs.semantic.settings_environment import (
+    document_batch_limit as document_batch_limit,
+)
 
 logger = logging.getLogger(__name__)
 

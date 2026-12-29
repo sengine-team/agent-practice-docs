@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from agent_practice_docs.semantic.daemon_framing import JsonObject
-    from agent_practice_docs.semantic.settings import RemoteEndpoint, SemanticSettings
+    from agent_practice_docs.semantic.settings_values import RemoteEndpoint, SemanticSettings
 
 logger = logging.getLogger(__name__)
 

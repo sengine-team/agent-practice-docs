@@ -8,12 +8,9 @@ from typing import TYPE_CHECKING
 import pytest
 
 from agent_practice_docs.semantic import settings as semantic_settings
-from agent_practice_docs.semantic.settings import (
-    SettingsError,
-    load_search_settings,
-    load_semantic_settings,
-    parse_duration,
-)
+from agent_practice_docs.semantic import settings_file, settings_values
+from agent_practice_docs.semantic.settings import load_search_settings, load_semantic_settings
+from agent_practice_docs.semantic.settings_values import SettingsError, parse_duration
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -29,7 +26,7 @@ def write(path: Path, text: str) -> Path:
 
 @pytest.fixture(autouse=True)
 def no_system_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(semantic_settings, "SYSTEM_SETTINGS_PATH", tmp_path / "absent-etc.toml")
+    monkeypatch.setattr(settings_file, "SYSTEM_SETTINGS_PATH", tmp_path / "absent-etc.toml")
 
 
 def env_for(tmp_path: Path, **extra: str) -> dict[str, str]:
@@ -62,7 +59,7 @@ def test_defaults_without_file(tmp_path: Path) -> None:
 
 def test_lookup_order(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     etc = write(tmp_path / "etc.toml", '[semantic]\ndevice = "cuda"\nstart = "never"\n')
-    monkeypatch.setattr(semantic_settings, "SYSTEM_SETTINGS_PATH", etc)
+    monkeypatch.setattr(settings_file, "SYSTEM_SETTINGS_PATH", etc)
     xdg_home = tmp_path / "xdg"
     xdg = write(xdg_home / "agent-practice-docs" / "config.toml", '[semantic]\ndevice = "cpu"\n')
     explicit = write(tmp_path / "explicit.toml", '[semantic]\nmode = "inproc"\n')
@@ -121,7 +118,7 @@ def test_unreadable_file_errors(tmp_path: Path) -> None:
         locked.chmod(0o600)
 
 
-def load_text(tmp_path: Path, text: str) -> semantic_settings.SemanticSettings:
+def load_text(tmp_path: Path, text: str) -> settings_values.SemanticSettings:
     path = write(tmp_path / "c.toml", text)
     return load_semantic_settings(env_for(tmp_path, **{f"{P}CONFIG": str(path)}))
 
@@ -383,14 +380,14 @@ def test_unknown_home_still_reads_the_config_variable(
 def test_unknown_home_skips_the_user_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _home_unknown(monkeypatch)
     etc = write(tmp_path / "etc.toml", '[semantic]\ndevice = "cpu"\n')
-    monkeypatch.setattr(semantic_settings, "SYSTEM_SETTINGS_PATH", etc)
+    monkeypatch.setattr(settings_file, "SYSTEM_SETTINGS_PATH", etc)
 
     settings = load_semantic_settings({})
 
     assert settings.file == etc
     assert settings.user_file is None
     assert semantic_settings.settings_file_label(settings) == str(etc)
-    monkeypatch.setattr(semantic_settings, "SYSTEM_SETTINGS_PATH", tmp_path / "absent.toml")
+    monkeypatch.setattr(settings_file, "SYSTEM_SETTINGS_PATH", tmp_path / "absent.toml")
     none = load_semantic_settings({})
     assert none.file is None
     assert (
@@ -450,7 +447,7 @@ def test_relative_config_variable_resolves_to_absolute(
     [(900.0, "15m"), (90.0, "90s"), (7200.0, "2h"), (0.0, "never"), (1.5, "1.5s")],
 )
 def test_format_duration(seconds: float, text: str) -> None:
-    assert semantic_settings.format_duration(seconds) == text
+    assert settings_values.format_duration(seconds) == text
 
 
 @pytest.mark.parametrize(
@@ -470,7 +467,7 @@ def test_search_settings_fall_back_to_lexical_on_an_invalid_file(
 
     settings = load_search_settings(environ)
 
-    assert settings.mode == semantic_settings.Setting("lexical", "file")
+    assert settings.mode == settings_values.Setting("lexical", "file")
     assert settings.daemon_forced is False
     assert settings.device.value == "auto"
     assert settings.file == path
@@ -524,17 +521,17 @@ def test_search_settings_warn_once_per_error(
     [
         (
             "tcp://192.0.2.10:8742",
-            semantic_settings.RemoteEndpoint("tcp", "192.0.2.10", 8742),
+            settings_values.RemoteEndpoint("tcp", "192.0.2.10", 8742),
         ),
-        ("tcp://[::1]:8742", semantic_settings.RemoteEndpoint("tcp", "::1", 8742)),
+        ("tcp://[::1]:8742", settings_values.RemoteEndpoint("tcp", "::1", 8742)),
         (
             "http://192.0.2.10:8742/rpc",
-            semantic_settings.RemoteEndpoint("http", "192.0.2.10", 8742, "/rpc"),
+            settings_values.RemoteEndpoint("http", "192.0.2.10", 8742, "/rpc"),
         ),
     ],
 )
 def test_remote_endpoint_fallback_and_token_file(
-    tmp_path: Path, raw: str, expected: semantic_settings.RemoteEndpoint
+    tmp_path: Path, raw: str, expected: settings_values.RemoteEndpoint
 ) -> None:
     tok = tmp_path / "remote.token"
     settings = load_text(

@@ -38,7 +38,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from agent_practice_docs.semantic.provider import DaemonConfiguration
-    from agent_practice_docs.semantic.settings import SemanticSettings
+    from agent_practice_docs.semantic.settings_values import SemanticSettings
 
 logger = logging.getLogger(__name__)
 

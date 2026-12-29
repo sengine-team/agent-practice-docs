@@ -234,7 +234,8 @@ def test_idle_ttl_keeps_today_default_without_file(
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_CONFIG", raising=False)
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "no-config"))
     monkeypatch.setattr(
-        "agent_practice_docs.semantic.settings.SYSTEM_SETTINGS_PATH", tmp_path / "no-system.toml"
+        "agent_practice_docs.semantic.settings_file.SYSTEM_SETTINGS_PATH",
+        tmp_path / "no-system.toml",
     )
 
     assert daemon_names.idle_ttl_sec() == daemon_names.DEFAULT_IDLE_TTL_SEC

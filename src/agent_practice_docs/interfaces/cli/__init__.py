@@ -43,7 +43,7 @@ from agent_practice_docs.interfaces.cli.workflow_commands import (
     migrate_app,
 )
 from agent_practice_docs.interfaces.cli.writing_commands import writing_app
-from agent_practice_docs.semantic.settings import SettingsError
+from agent_practice_docs.semantic.settings_values import SettingsError
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

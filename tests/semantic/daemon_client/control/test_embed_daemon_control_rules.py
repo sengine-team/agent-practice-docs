@@ -18,7 +18,7 @@ import pytest
 from typer.testing import CliRunner
 
 from agent_practice_docs.interfaces.cli import app
-from agent_practice_docs.semantic import daemon_connect, daemon_names, daemon_stale
+from agent_practice_docs.semantic import daemon_connect, daemon_names, daemon_stale, settings_file
 from agent_practice_docs.semantic import settings as semantic_settings
 from agent_practice_docs.semantic.daemon_client import (
     client,
@@ -172,7 +172,7 @@ def test_missing_daemon_message_when_home_is_unknown(
 ) -> None:
     for name in ("AGENT_PRACTICE_DOCS_CONFIG", "XDG_CONFIG_HOME", "HOME"):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setattr(semantic_settings, "SYSTEM_SETTINGS_PATH", tmp_path / "absent.toml")
+    monkeypatch.setattr(settings_file, "SYSTEM_SETTINGS_PATH", tmp_path / "absent.toml")
 
     def no_home() -> Path:
         raise RuntimeError("Could not determine home directory.")

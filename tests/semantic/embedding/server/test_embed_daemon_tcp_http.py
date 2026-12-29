@@ -13,7 +13,7 @@ import pytest
 from agent_practice_docs.semantic import daemon_names
 from agent_practice_docs.semantic.daemon_client import client as embed_client
 from agent_practice_docs.semantic.embedding import server as daemon
-from agent_practice_docs.semantic.settings import RemoteEndpoint
+from agent_practice_docs.semantic.settings_values import RemoteEndpoint
 
 if TYPE_CHECKING:
     from pathlib import Path

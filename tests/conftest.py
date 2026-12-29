@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, cast
 import pytest
 
 from agent_practice_docs.core.type_defs import JsonObject, JsonValue, is_json_object, is_json_value
-from agent_practice_docs.semantic import settings
+from agent_practice_docs.semantic import settings_file
 from tests.semantic.private_runtime import isolate_runtime_dir as isolate_runtime_dir
 
 if TYPE_CHECKING:
@@ -149,7 +149,7 @@ def isolate_embed_daemon_env(monkeypatch: pytest.MonkeyPatch, isolation_dir: Pat
     empty_dir = _subfolder(isolation_dir, "settings")
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_CONFIG", raising=False)
     monkeypatch.setenv("XDG_CONFIG_HOME", str(empty_dir))
-    monkeypatch.setattr(settings, "SYSTEM_SETTINGS_PATH", empty_dir / "no-system.toml")
+    monkeypatch.setattr(settings_file, "SYSTEM_SETTINGS_PATH", empty_dir / "no-system.toml")
 
 
 # Daemon IPC needs Linux SO_PEERCRED and procfs. Host checks run install.sh against host CLIs.
