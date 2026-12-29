@@ -230,8 +230,8 @@ def test_inproc_fallback_flips_mode_when_daemon_unstartable(
     monkeypatch.setattr(control, "request", unstartable)
 
     def fake_inproc_load() -> bool:
-        m._STATE.available = True
-        m._STATE.model_revision = "inproc-rev"
+        m.STATE.available = True
+        m.STATE.model_revision = "inproc-rev"
         return True
 
     monkeypatch.setattr(m, "_load", fake_inproc_load)
@@ -274,7 +274,7 @@ def test_forced_daemon_mode_does_not_fall_back_even_with_flag(
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "daemon")
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_FALLBACK", "inproc")
     monkeypatch.setattr(daemon_connect, "daemon_ipc_supported", lambda: True)
-    monkeypatch.setattr(m._STATE, "fell_back_in_process", False)
+    monkeypatch.setattr(m.STATE, "fell_back_in_process", False)
 
     def unstartable(_op: str, _payload: dict[str, object]) -> object:
         raise client.DaemonUnavailableError("daemon could not be started")

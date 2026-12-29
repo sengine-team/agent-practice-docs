@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import contextlib
-
-# pyright: reportPrivateUsage=false
 import json
 import os
 import signal

@@ -99,7 +99,7 @@ def _is_sentence_model(value: object) -> TypeGuard[SentenceModel]:
 
 
 @dataclass(frozen=True, slots=True)
-class _ModelSource:
+class ModelSource:
     """Which model to construct, with what, and from which cache."""
 
     factory: Callable[..., object]
@@ -180,7 +180,7 @@ def load(
             logger.debug("embed: torch/sentence_transformers not installed — semantic disabled")
             state.clear("semantic stack not installed (torch/sentence_transformers)")
             return False
-        source = _ModelSource(factory, model_id, pinned_revision, model_cache.configure())
+        source = ModelSource(factory, model_id, pinned_revision, model_cache.configure())
         policy = device_policy()
         device = _select_device(policy, torch)
         if device is None:
@@ -199,7 +199,7 @@ def load(
     return state.available
 
 
-def _load_into(state: EmbedState, source: _ModelSource, device: str, policy: str) -> None:
+def _load_into(state: EmbedState, source: ModelSource, device: str, policy: str) -> None:
     logger.info(
         "embed: loading %s on %s (policy=%s, dtype=%s, cache=%s)",
         source.model_id,

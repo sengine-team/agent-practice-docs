@@ -126,7 +126,7 @@ def test_semantic_search_configuration_ignores_runtime_state(
     import agent_practice_docs.semantic.embedding.embed as m
 
     _clear_semantic_configuration(monkeypatch)
-    monkeypatch.setattr(m._STATE, "fell_back_in_process", True)
+    monkeypatch.setattr(m.STATE, "fell_back_in_process", True)
 
     def forbidden_ipc_probe() -> bool:
         raise AssertionError("configuration must not inspect daemon IPC")
@@ -149,7 +149,7 @@ def test_default_mode_degrades_when_daemon_ipc_is_unsupported(
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", raising=False)
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_DAEMON", raising=False)
     monkeypatch.setattr(daemon_connect, "daemon_ipc_supported", lambda: False, raising=False)
-    monkeypatch.setattr(m, "_STATE", model_loading.EmbedState())
+    monkeypatch.setattr(m, "STATE", model_loading.EmbedState())
     _forbid_inproc_load(monkeypatch)
 
     assert m._semantic_mode() == "disabled"
@@ -167,7 +167,7 @@ def test_default_mode_degrades_without_peer_credentials(
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", raising=False)
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_DAEMON", raising=False)
     monkeypatch.delattr(daemon_connect.socket, "SO_PEERCRED", raising=False)
-    monkeypatch.setattr(m, "_STATE", model_loading.EmbedState())
+    monkeypatch.setattr(m, "STATE", model_loading.EmbedState())
     _forbid_inproc_load(monkeypatch)
 
     assert daemon_connect.daemon_ipc_supported() is False

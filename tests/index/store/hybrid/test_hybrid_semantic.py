@@ -133,7 +133,7 @@ def test_hybrid_index_keeps_all_vectors_across_batched_daemon_requests(
         "# One\n" + chunks[0] + "\n# Two\n" + chunks[1] + "\n# Three\n" + chunks[2],
         encoding="utf-8",
     )
-    previous_state: object = embed._STATE  # pyright: ignore[reportPrivateUsage]
+    previous_state: object = embed.STATE
     if not is_dataclass(previous_state) or isinstance(previous_state, type):
         raise AssertionError("embedding state must be a dataclass instance")
     previous_available = embed.EMBED_AVAILABLE
@@ -141,7 +141,7 @@ def test_hybrid_index_keeps_all_vectors_across_batched_daemon_requests(
     with monkeypatch.context() as transport:
         # The stub proves availability only inside this transport fixture. A
         # leaked True would make later real-model tests start a private daemon.
-        transport.setattr(embed, "_STATE", replace(previous_state))
+        transport.setattr(embed, "STATE", replace(previous_state))
         transport.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
         transport.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "daemon")
         transport.setattr(daemon_connect, "daemon_ipc_supported", lambda: True)
@@ -160,7 +160,7 @@ def test_hybrid_index_keeps_all_vectors_across_batched_daemon_requests(
             listener.close()
             thread.join(timeout=2.0)
 
-    restored_state: object = embed._STATE  # pyright: ignore[reportPrivateUsage]
+    restored_state: object = embed.STATE
     assert restored_state is previous_state
     assert embed.EMBED_AVAILABLE is previous_available
     assert previous_revision == embed.MODEL_REVISION

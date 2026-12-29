@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-# pyright: reportPrivateUsage=false
 import json
 import os
 import socket
@@ -22,7 +21,7 @@ from agent_practice_docs.semantic import (
     daemon_stale,
 )
 from agent_practice_docs.semantic.daemon_client import startup
-from tests.semantic.daemon_support import _bound_stale_socket
+from tests.semantic.daemon_support import bound_stale_socket
 
 
 def test_daemon_client_configuration_does_not_import_embed_runtime(tmp_path: Path) -> None:
@@ -273,7 +272,7 @@ def test_ensure_daemon_replaces_socket_when_recorded_pid_command_mismatches(
 def test_remove_stale_socket_recovers_from_oversized_metadata(tmp_path: Path) -> None:
     path = tmp_path / "embed.sock"
     metadata_path = daemon_names.metadata_file_path(path)
-    _bound_stale_socket(path)
+    bound_stale_socket(path)
     metadata_path.write_text("x" * (daemon_files.MAX_METADATA_BYTES + 1), encoding="utf-8")
     metadata_path.chmod(0o600)
 
@@ -286,7 +285,7 @@ def test_remove_stale_socket_recovers_from_oversized_metadata(tmp_path: Path) ->
 def test_remove_stale_socket_recovers_from_invalid_json_metadata(tmp_path: Path) -> None:
     path = tmp_path / "embed.sock"
     metadata_path = daemon_names.metadata_file_path(path)
-    _bound_stale_socket(path)
+    bound_stale_socket(path)
     metadata_path.write_text("{", encoding="utf-8")
     metadata_path.chmod(0o600)
 
@@ -299,7 +298,7 @@ def test_remove_stale_socket_recovers_from_invalid_json_metadata(tmp_path: Path)
 def test_missing_metadata_command_does_not_validate_live_pid(tmp_path: Path) -> None:
     path = tmp_path / "embed.sock"
     metadata_path = daemon_names.metadata_file_path(path)
-    _bound_stale_socket(path)
+    bound_stale_socket(path)
     daemon_files.write_metadata(path, nonce="secret", pid=os.getpid(), command=None)
 
     daemon_stale.remove_stale_socket_or_raise(path)
@@ -313,7 +312,7 @@ def test_missing_nonce_metadata_does_not_validate_live_pid(tmp_path: Path) -> No
     metadata_path = daemon_names.metadata_file_path(path)
     command = daemon_stale.process_command(os.getpid())
     assert command is not None
-    _bound_stale_socket(path)
+    bound_stale_socket(path)
     metadata_path.write_text(
         json.dumps(
             {
@@ -339,7 +338,7 @@ def test_non_private_metadata_is_recoverable_corrupt(tmp_path: Path) -> None:
     metadata_path = daemon_names.metadata_file_path(path)
     command = daemon_stale.process_command(os.getpid())
     assert command is not None
-    _bound_stale_socket(path)
+    bound_stale_socket(path)
     daemon_files.write_metadata(path, nonce="secret", pid=os.getpid(), command=command)
     metadata_path.chmod(0o644)
 
@@ -354,7 +353,7 @@ def test_wrong_owner_metadata_raises_before_socket_unlink(
 ) -> None:
     path = tmp_path / "embed.sock"
     metadata_path = daemon_names.metadata_file_path(path)
-    _bound_stale_socket(path)
+    bound_stale_socket(path)
     daemon_files.write_metadata(path, nonce="secret", pid=os.getpid(), command=["daemon"])
     metadata_identity = (metadata_path.lstat().st_dev, metadata_path.lstat().st_ino)
     is_owned_by_current_user = daemon_ownership.is_owned_by_current_user
@@ -409,7 +408,7 @@ def test_stale_cleanup_unlinks_metadata_symlink_without_touching_target(
     metadata_path = daemon_names.metadata_file_path(path)
     target = tmp_path / "target.json"
     target.write_text("keep", encoding="utf-8")
-    _bound_stale_socket(path)
+    bound_stale_socket(path)
     metadata_path.symlink_to(target)
 
     daemon_stale.remove_stale_socket_or_raise(path)
@@ -436,7 +435,7 @@ def test_unreadable_actual_command_does_not_validate_live_pid(
 ) -> None:
     path = tmp_path / "embed.sock"
     metadata_path = daemon_names.metadata_file_path(path)
-    _bound_stale_socket(path)
+    bound_stale_socket(path)
     daemon_files.write_metadata(
         path,
         nonce="secret",
@@ -458,7 +457,7 @@ def test_unreadable_actual_command_does_not_validate_live_pid(
 def test_non_regular_metadata_raises_before_socket_unlink(tmp_path: Path) -> None:
     path = tmp_path / "embed.sock"
     metadata_path = daemon_names.metadata_file_path(path)
-    _bound_stale_socket(path)
+    bound_stale_socket(path)
     metadata_path.mkdir()
 
     with pytest.raises(PermissionError, match="metadata"):

@@ -8,8 +8,6 @@ import socket
 import stat
 import threading
 import time
-
-# pyright: reportPrivateUsage=false
 from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING
 
@@ -20,7 +18,7 @@ from agent_practice_docs.semantic.daemon_client import client as embed_client
 from agent_practice_docs.semantic.embedding import connections, requests, server_status
 from agent_practice_docs.semantic.embedding import server as daemon
 from agent_practice_docs.semantic.provider import DaemonConfiguration
-from tests.semantic.daemon_support import _noop_loader_start
+from tests.semantic.daemon_support import noop_loader_start
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -109,7 +107,7 @@ def test_status_op_reports_ready_state(
     from agent_practice_docs.semantic.embedding import embed
 
     host = make_host()
-    monkeypatch.setattr(host, "start_loading", _noop_loader_start)
+    monkeypatch.setattr(host, "start_loading", noop_loader_start)
     monkeypatch.setattr(host, "loader_state", lambda: ("ready", None))
     monkeypatch.setattr(embed, "model_revision", lambda: "rev-1234")
     monkeypatch.setattr(embed, "model_device", lambda: "cuda:0")
@@ -127,7 +125,7 @@ def test_status_op_reports_error_state_with_message(
     make_host: MakeHost, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     host = make_host()
-    monkeypatch.setattr(host, "start_loading", _noop_loader_start)
+    monkeypatch.setattr(host, "start_loading", noop_loader_start)
     monkeypatch.setattr(host, "loader_state", lambda: ("error", "model load failed: boom"))
 
     response = requests.answer({"op": "status"}, host)

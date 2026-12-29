@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-# pyright: reportPrivateUsage=false
 import socket
 import subprocess
 import threading
@@ -28,11 +27,11 @@ from agent_practice_docs.semantic.daemon_client import control, startup, timeout
 from agent_practice_docs.semantic.embedding import requests
 from agent_practice_docs.semantic.embedding import server as daemon
 from tests.semantic.daemon_support import (
-    _forbidden_call,
-    _never_can_connect,
-    _no_ensure,
-    _ok,
-    _secret_metadata_reader,
+    forbidden_call,
+    never_can_connect,
+    ok_outcome,
+    secret_metadata_reader,
+    skip_ensure,
 )
 
 if TYPE_CHECKING:
@@ -150,8 +149,8 @@ def test_interactive_budget_caps_daemon_startup_lock_wait(
 
     target = tmp_path / "daemon.sock"
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", raising=False)
-    monkeypatch.setattr(daemon_connect, "can_connect", _never_can_connect)
-    monkeypatch.setattr(subprocess, "Popen", _forbidden_call("spawn after budget expiry"))
+    monkeypatch.setattr(daemon_connect, "can_connect", never_can_connect)
+    monkeypatch.setattr(subprocess, "Popen", forbidden_call("spawn after budget expiry"))
     with daemon_ownership.open_private_lock(target.with_suffix(".lock")) as held_lock:
         fcntl.flock(held_lock.fileno(), fcntl.LOCK_EX)
 
@@ -227,10 +226,10 @@ def test_request_retries_busy_reply_until_loader_finishes(
     """
     path = tmp_path / "embed.sock"
     monkeypatch.setattr(daemon_names, "socket_path", lambda: path)
-    monkeypatch.setattr(startup, "ensure_daemon", _no_ensure)
-    monkeypatch.setattr(daemon_files, "read_metadata", _secret_metadata_reader(path))
+    monkeypatch.setattr(startup, "ensure_daemon", skip_ensure)
+    monkeypatch.setattr(daemon_files, "read_metadata", secret_metadata_reader(path))
 
-    outcomes = iter([_busy(), _busy(), _ok([0.5, 0.5])])
+    outcomes = iter([_busy(), _busy(), ok_outcome([0.5, 0.5])])
     attempts: list[None] = []
 
     def fake_request_once(
@@ -259,8 +258,8 @@ def test_request_raises_daemon_busy_error_after_deadline_with_elapsed_and_count(
     """
     path = tmp_path / "embed.sock"
     monkeypatch.setattr(daemon_names, "socket_path", lambda: path)
-    monkeypatch.setattr(startup, "ensure_daemon", _no_ensure)
-    monkeypatch.setattr(daemon_files, "read_metadata", _secret_metadata_reader(path))
+    monkeypatch.setattr(startup, "ensure_daemon", skip_ensure)
+    monkeypatch.setattr(daemon_files, "read_metadata", secret_metadata_reader(path))
     monkeypatch.setattr(timeouts, "EMBED_QUERY_DEADLINE_SEC", 0.05)
 
     def always_busy(
@@ -297,7 +296,7 @@ def test_send_embed_frame_does_not_start_a_request_after_its_deadline(
     ) -> embed_client.RequestOutcome:
         del nonce
         calls.append(timeout_sec)
-        return _ok("unexpected")
+        return ok_outcome("unexpected")
 
     monkeypatch.setattr(daemon.time, "monotonic", lambda: 11.0)
     monkeypatch.setattr(embed_client, "request_once", record_request)
@@ -328,7 +327,7 @@ def test_send_embed_frame_caps_each_request_timeout_to_remaining_deadline(
     ) -> embed_client.RequestOutcome:
         del nonce
         request_timeouts.append(timeout_sec)
-        return _ok("completed")
+        return ok_outcome("completed")
 
     monkeypatch.setattr(daemon.time, "monotonic", lambda: 10.0)
     monkeypatch.setattr(embed_client, "request_once", record_request)

@@ -14,7 +14,7 @@ import os
 import time
 from dataclasses import asdict
 from pathlib import Path
-from typing import TYPE_CHECKING, TypedDict
+from typing import TYPE_CHECKING, TypedDict, cast
 
 from agent_practice_docs.core.type_defs import JsonObject, JsonValue, is_json_object
 from agent_practice_docs.index.store.vectors import normalized_weighted_fusion
@@ -89,7 +89,7 @@ def _required_object(value: JsonValue | None, *, context: str) -> JsonObject:
 def _required_string_list(value: JsonValue | None, *, context: str) -> list[str]:
     if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
         raise CaptureError(f"{context} must be an array of strings")
-    return [item for item in value if isinstance(item, str)]
+    return cast("list[str]", value)
 
 
 def _validate_connect_only_environment() -> None:
@@ -202,11 +202,7 @@ def capture(
         started = time.perf_counter()
         vector = query_vector(query.query)
         query_latency_ms[query.identifier] = (time.perf_counter() - started) * 1000.0
-        if (
-            vector is None
-            or len(vector) != embed.DIM
-            or any(not math.isfinite(value) for value in vector)
-        ):
+        if vector is None or len(vector) != embed.DIM or not all(map(math.isfinite, vector)):
             raise CaptureError(
                 f"shared daemon returned an invalid query vector for {query.identifier!r}"
             )

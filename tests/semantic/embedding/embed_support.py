@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-# pyright: reportPrivateUsage=false
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -31,10 +30,10 @@ def _enter_daemon_mode(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_DAEMON", raising=False)
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_SEMANTIC_FALLBACK", raising=False)
     monkeypatch.setattr(daemon_connect, "daemon_ipc_supported", lambda: True)
-    monkeypatch.setattr(m, "_STATE", model_loading.EmbedState())
-    m._STATE.available = False
-    m._STATE.model_revision = "unknown"
-    m._STATE.last_error = None
+    monkeypatch.setattr(m, "STATE", model_loading.EmbedState())
+    m.STATE.available = False
+    m.STATE.model_revision = "unknown"
+    m.STATE.last_error = None
 
 
 def isolate_embed_state(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -44,7 +43,7 @@ def isolate_embed_state(monkeypatch: pytest.MonkeyPatch) -> None:
     """
     import agent_practice_docs.semantic.embedding.embed as m
 
-    monkeypatch.setattr(m, "_STATE", model_loading.EmbedState())
+    monkeypatch.setattr(m, "STATE", model_loading.EmbedState())
 
 
 def _forbid_inproc_load(monkeypatch: pytest.MonkeyPatch) -> None:

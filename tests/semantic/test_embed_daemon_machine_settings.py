@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-# pyright: reportPrivateUsage=false
 import socket
 import stat
 from pathlib import Path
@@ -48,9 +47,9 @@ def test_machine_socket_ignores_install_identity(
 def test_machine_socket_identity_is_machine_without_a_token(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    assert daemon_names._socket_identity() == "machine"
+    assert daemon_names.socket_identity() == "machine"
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID", "team")
-    assert daemon_names._socket_identity() == "id:team"
+    assert daemon_names.socket_identity() == "id:team"
 
 
 def test_socket_id_still_partitions(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

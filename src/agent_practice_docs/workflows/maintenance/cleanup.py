@@ -174,8 +174,8 @@ def _reviewed_plan(review: CleanupReview) -> CleanupPlan:
         return review.plan
     if review.plan_file is None:
         raise CleanupApplyError("cleanup apply requires a reviewed plan or plan file")
-    plan_text = review.plan_file.read_text(encoding="utf-8")
-    raw_plan: object = json.loads(plan_text)
+    with review.plan_file.open(encoding="utf-8") as plan_stream:
+        raw_plan: object = json.load(plan_stream)
     return CleanupPlan.model_validate(raw_plan)
 
 

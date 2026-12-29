@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-# pyright: reportPrivateUsage=false
 import os
 import socket
 import threading
@@ -39,9 +38,9 @@ def test_embed_availability_uses_daemon_by_default(
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_DAEMON", raising=False)
     monkeypatch.setattr(control, "request", fake_request)
     monkeypatch.setattr(embed, "_load", fail_inproc_load)
-    monkeypatch.setattr(embed, "_STATE", model_loading.EmbedState())
-    embed._STATE.available = False
-    embed._STATE.model_revision = "unknown"
+    monkeypatch.setattr(embed, "STATE", model_loading.EmbedState())
+    embed.STATE.available = False
+    embed.STATE.model_revision = "unknown"
 
     assert embed.is_available(load=True) is True
     assert embed.model_revision() == "test-rev"
@@ -66,9 +65,9 @@ def test_embed_query_uses_daemon_by_default(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_DAEMON", raising=False)
     monkeypatch.setattr(control, "request", fake_request)
     monkeypatch.setattr(embed, "_load", fail_inproc_load)
-    monkeypatch.setattr(embed, "_STATE", model_loading.EmbedState())
-    embed._STATE.available = False
-    embed._STATE.model_revision = "unknown"
+    monkeypatch.setattr(embed, "STATE", model_loading.EmbedState())
+    embed.STATE.available = False
+    embed.STATE.model_revision = "unknown"
 
     assert embed.embed_query("hello") == [0.5] * embed.DIM
     assert calls == [("embed_query", {"text": "hello"})]
@@ -116,7 +115,7 @@ def test_build_index_semantic_recovers_via_daemon_shared_model(
         monkeypatch.delenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", raising=False)
         monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_DAEMON", raising=False)
         monkeypatch.delenv("AGENT_PRACTICE_DOCS_SEMANTIC_FALLBACK", raising=False)
-        monkeypatch.setattr(embed._STATE, "fell_back_in_process", False)
+        monkeypatch.setattr(embed.STATE, "fell_back_in_process", False)
 
         repo_root = tmp_path / "repo"
         repo_root.mkdir()

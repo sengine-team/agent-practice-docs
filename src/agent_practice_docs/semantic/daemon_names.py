@@ -68,7 +68,7 @@ def default_configuration() -> DaemonConfiguration:
     return DaemonConfiguration(
         identity=production_identity(),
         protocol_version=PROTOCOL_VERSION,
-        socket_partition=_socket_identity(),
+        socket_partition=socket_identity(),
         device_component=device_component,
         command_builder=_production_command,
     )
@@ -175,7 +175,7 @@ def _socket_id_pinned() -> bool:
     return variables.SOCKET_ID in load_semantic_settings().endpoint_variables
 
 
-def _socket_identity() -> str:
+def socket_identity() -> str:
     """The token component of the socket digest.
 
     ``machine`` when no token is set, so every compatible install on the machine computes the

@@ -55,11 +55,11 @@ def load_docs(
             continue
         text = source.read_text(encoding="utf-8", errors="replace")
         parsed = parse_markdown(text)
-        docs[path] = _doc_health(path, parsed, repo_root, config)
+        docs[path] = read_doc_health(path, parsed, repo_root, config)
     return docs, findings
 
 
-def _doc_health(path: str, parsed: ParsedDoc, repo_root: Path, config: Config) -> DocHealth:
+def read_doc_health(path: str, parsed: ParsedDoc, repo_root: Path, config: Config) -> DocHealth:
     block = parsed.agent_index if config.convention == "agent-index" else None
     metadata = parsed.metadata
     inferred = infer_attrs(path, config.infer_map)

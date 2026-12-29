@@ -43,7 +43,7 @@ def _use_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, body: str) ->
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_CONFIG", str(path))
     monkeypatch.setattr(daemon_connect, "daemon_ipc_supported", lambda: True)
     monkeypatch.setattr(startup, "semantic_extra_installed", lambda: True)
-    monkeypatch.setattr(m, "_STATE", model_loading.EmbedState())
+    monkeypatch.setattr(m, "STATE", model_loading.EmbedState())
     return path
 
 
@@ -95,7 +95,7 @@ def test_file_inproc_never_touches_socket_dir(
 
     def fake_load() -> bool:
         loads.append(True)
-        m._STATE.available = True
+        m.STATE.available = True
         return True
 
     monkeypatch.setattr(m, "_load", fake_load)
@@ -161,7 +161,7 @@ def test_fallback_variable_still_honored(monkeypatch: pytest.MonkeyPatch, tmp_pa
     _daemon_unstartable(monkeypatch)
 
     def fake_load() -> bool:
-        m._STATE.available = True
+        m.STATE.available = True
         return True
 
     monkeypatch.setattr(m, "_load", fake_load)
@@ -188,7 +188,7 @@ def test_shared_without_ipc_degrades(monkeypatch: pytest.MonkeyPatch, tmp_path: 
 
     def fake_load() -> bool:
         loads.append(True)
-        m._STATE.available = True
+        m.STATE.available = True
         return True
 
     monkeypatch.setattr(m, "_load", fake_load)
@@ -342,19 +342,19 @@ def test_disabled_probe_releases_a_latched_inproc_model(
 
     _use_settings(monkeypatch, tmp_path, '[semantic]\nmode = "shared"\n')
     monkeypatch.setattr(daemon_connect, "daemon_ipc_supported", lambda: False)
-    monkeypatch.setattr(m._STATE, "load_attempted", True)
-    m._STATE.available = True
+    monkeypatch.setattr(m.STATE, "load_attempted", True)
+    m.STATE.available = True
 
     assert m.ensure_loaded() is False
-    assert m._STATE.load_attempted is False
-    assert m._STATE.model is None
+    assert m.STATE.load_attempted is False
+    assert m.STATE.model is None
 
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "inproc")
     loads: list[bool] = []
 
     def fake_load() -> bool:
         loads.append(True)
-        m._STATE.available = True
+        m.STATE.available = True
         return True
 
     monkeypatch.setattr(m, "_load", fake_load)

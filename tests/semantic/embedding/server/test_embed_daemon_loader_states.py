@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, cast
 from agent_practice_docs.semantic import daemon_names
 from agent_practice_docs.semantic.embedding import housekeeping, requests
 from agent_practice_docs.semantic.provider import DaemonConfiguration
-from tests.semantic.daemon_support import _noop_loader_start
+from tests.semantic.daemon_support import noop_loader_start
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -229,7 +229,7 @@ def test_status_fields_present_at_each_state(
 
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_DEVICE", "auto")
     host = make_host()
-    monkeypatch.setattr(host, "start_loading", _noop_loader_start)
+    monkeypatch.setattr(host, "start_loading", noop_loader_start)
     monkeypatch.setattr(embed, "model_device", lambda: "cuda:0")
     monkeypatch.setattr(embed, "model_revision", lambda: "rev-1")
 

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-# pyright: reportPrivateUsage=false
 import pytest
 
 from agent_practice_docs.semantic.embedding import model_cache, model_loading
@@ -50,7 +49,7 @@ def test_construct_model_uses_device_appropriate_precision(device: str, dtype: s
         received.update(kwargs)
         return _FakeModel(device)
 
-    source = model_loading._ModelSource(factory, m.MODEL_ID, m.PINNED_REVISION, None)
+    source = model_loading.ModelSource(factory, m.MODEL_ID, m.PINNED_REVISION, None)
     model = source.construct(device)
 
     assert model.device == device
@@ -66,7 +65,7 @@ def test_revision_lookup_failure_does_not_fail_the_load(monkeypatch: pytest.Monk
     def factory(_model_id: str, **_kwargs: object) -> object:
         return _FakeModel("cpu")
 
-    source = model_loading._ModelSource(factory, "model", None, None)
+    source = model_loading.ModelSource(factory, "model", None, None)
 
     assert source.revision_of(source.construct("cpu")) == "latest"
 
@@ -85,7 +84,7 @@ def _setup_inproc_load(
     import agent_practice_docs.semantic.embedding.embed as m
 
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
-    monkeypatch.setattr(m, "_STATE", model_loading.EmbedState())
+    monkeypatch.setattr(m, "STATE", model_loading.EmbedState())
     monkeypatch.setattr(model_loading.model_cache, "configure", lambda: None)
     monkeypatch.setattr(model_loading, "import_torch", lambda: _FakeTorch(cuda_available))
 
@@ -252,6 +251,6 @@ def test_unload_preserves_last_error(monkeypatch: pytest.MonkeyPatch) -> None:
     _setup_inproc_load(monkeypatch, cuda_available=False)
 
     assert m.ensure_loaded() is True
-    m._STATE.last_error = "sticky marker"
+    m.STATE.last_error = "sticky marker"
     m.unload()
     assert m.last_error() == "sticky marker"

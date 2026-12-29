@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import errno
 import hashlib
 import os
@@ -194,11 +195,12 @@ def _prepare_target(target: Path) -> None:
     resolved = target.resolve(strict=False)
     if _is_dangerous_target(resolved):
         raise ValueError(f"refusing to build plugin into unsafe target: {target}")
-    if target.exists():
-        marker = target / BUILD_MARKER
-        if not resolved.is_relative_to((ROOT / "dist").resolve()) and not marker.is_file():
-            raise ValueError(f"refusing to remove existing unmarked target outside dist/: {target}")
-        shutil.rmtree(target)
+    in_dist = resolved.is_relative_to((ROOT / "dist").resolve())
+    if in_dist or (target / BUILD_MARKER).is_file():
+        with contextlib.suppress(FileNotFoundError):
+            shutil.rmtree(target)
+    elif target.exists():
+        raise ValueError(f"refusing to remove existing unmarked target outside dist/: {target}")
 
 
 def _write_build_marker(target: Path) -> None:

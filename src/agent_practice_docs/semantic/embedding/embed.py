@@ -63,15 +63,15 @@ identity = daemon_names.production_identity()
 
 _AVAILABILITY_CHECK = "availability check"
 
-_STATE = model_loading.EmbedState()
+STATE = model_loading.EmbedState()
 
 
 def __getattr__(name: str) -> object:
     """Keep the two flags that callers of older releases import from this module."""
     if name == "EMBED_AVAILABLE":
-        return _STATE.available
+        return STATE.available
     if name == "MODEL_REVISION":
-        return _STATE.model_revision
+        return STATE.model_revision
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
@@ -83,9 +83,9 @@ def ensure_loaded() -> bool:
         return False
     if mode == "daemon":
         return _ensure_daemon_available()
-    if _STATE.load_attempted:
-        return _STATE.available
-    _STATE.load_attempted = True
+    if STATE.load_attempted:
+        return STATE.available
+    STATE.load_attempted = True
     try:
         search_budget.check()
         _load()
@@ -93,48 +93,48 @@ def ensure_loaded() -> bool:
     except search_budget.SearchDeadlineExceeded:
         # A request budget expiring after an in-process load must not leave the
         # process permanently marked unavailable for the next healthy request.
-        _STATE.load_attempted = _STATE.available
+        STATE.load_attempted = STATE.available
         raise
-    return _STATE.available
+    return STATE.available
 
 
 def _forget_model() -> None:
     """Drop everything a disabled mode must not report, and record why it is disabled."""
     unload()
     # Without this, the next in-process call would return the cleared state forever.
-    _STATE.load_attempted = False
+    STATE.load_attempted = False
     _record_daemon_unavailable(None)
     reason = serving_mode.platform_disabled_reason()
-    _STATE.last_error = reason
+    STATE.last_error = reason
     if reason is not None:
         record_serving_fallback(reason)
 
 
 def is_available(load: bool = False) -> bool:
     """Report current embedding availability, optionally triggering load."""
-    return ensure_loaded() if load else _STATE.available
+    return ensure_loaded() if load else STATE.available
 
 
 def model_revision() -> str:
-    return _STATE.model_revision
+    return STATE.model_revision
 
 
 def current_model() -> SentenceModel | None:
-    return _STATE.model
+    return STATE.model
 
 
 def model_device() -> str | None:
     model = current_model()
-    return _STATE.daemon_device if model is None else str(model.device)
+    return STATE.daemon_device if model is None else str(model.device)
 
 
 def _semantic_mode() -> serving_mode.ServingMode:
-    return serving_mode.serving_mode(fell_back_in_process=_STATE.fell_back_in_process)
+    return serving_mode.serving_mode(fell_back_in_process=STATE.fell_back_in_process)
 
 
 def last_error() -> str | None:
     """Most recent semantic-load error string, or None when semantic is healthy/off."""
-    return _STATE.last_error
+    return STATE.last_error
 
 
 def device_policy() -> str:
@@ -144,7 +144,7 @@ def device_policy() -> str:
 
 def degraded_reason() -> str | None:
     """Reason the loader degraded to CPU under the 'auto' policy, or None when not degraded."""
-    return _STATE.degraded_reason
+    return STATE.degraded_reason
 
 
 def unload() -> None:
@@ -152,10 +152,10 @@ def unload() -> None:
 
     Does nothing when no model is loaded. Keeps ``last_error``: an unload is not a load failure.
     """
-    if _STATE.model is None:
+    if STATE.model is None:
         return
-    _STATE.clear(_STATE.last_error)
-    _STATE.load_attempted = False
+    STATE.clear(STATE.last_error)
+    STATE.load_attempted = False
     torch = model_loading.import_torch()
     if torch is not None:
         try:
@@ -178,17 +178,17 @@ def _maybe_inproc_fallback() -> bool | None:
         "embed: semantic daemon unstartable; AGENT_PRACTICE_DOCS_SEMANTIC_FALLBACK=inproc — "
         "falling back to in-process embeddings"
     )
-    _STATE.fell_back_in_process = True
-    _STATE.load_attempted = True
+    STATE.fell_back_in_process = True
+    STATE.load_attempted = True
     return _load()
 
 
 def _record_daemon_unavailable(message: str | None) -> None:
-    _STATE.available = False
-    _STATE.model_revision = "unknown"
-    _STATE.daemon_device = None
+    STATE.available = False
+    STATE.model_revision = "unknown"
+    STATE.daemon_device = None
     if message:
-        _STATE.last_error = message
+        STATE.last_error = message
 
 
 def _ensure_daemon_available() -> bool:
@@ -216,15 +216,15 @@ def _ensure_daemon_available() -> bool:
         serving_trouble.report_failure(_AVAILABILITY_CHECK, exc)
         _record_daemon_unavailable(str(exc))
         return False
-    _STATE.available = True
-    _STATE.model_revision = model.revision
-    _STATE.daemon_device = model.device
-    _STATE.last_error = None
+    STATE.available = True
+    STATE.model_revision = model.revision
+    STATE.daemon_device = model.device
+    STATE.last_error = None
     return True
 
 
 def _load() -> bool:
-    return model_loading.load(_STATE, MODEL_ID, PINNED_REVISION, device_policy)
+    return model_loading.load(STATE, MODEL_ID, PINNED_REVISION, device_policy)
 
 
 def embed_documents(texts: list[str]) -> list[list[float]] | None:

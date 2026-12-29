@@ -17,8 +17,6 @@ socket and bump the count, failing both assertions.
 from __future__ import annotations
 
 import contextlib
-
-# pyright: reportPrivateUsage=false
 import os
 import signal
 import socket
