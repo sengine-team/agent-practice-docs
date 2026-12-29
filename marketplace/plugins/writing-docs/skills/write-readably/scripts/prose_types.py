@@ -2,8 +2,12 @@
 # src/agent_practice_docs/core/type_defs.py. Edit that file, then rerun the script.
 from __future__ import annotations
 
+import json
 import math
-from typing import TypeGuard, cast
+from typing import TYPE_CHECKING, TypeGuard, cast
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 type JsonPrimitive = str | int | float | bool | None
 type JsonValue = JsonPrimitive | list["JsonValue"] | dict[str, "JsonValue"]
@@ -18,33 +22,25 @@ def is_json_value(value: object) -> TypeGuard[JsonValue]:
 
 
 def _is_json_value(value: object, seen: set[int]) -> TypeGuard[JsonValue]:
-    if value is None or isinstance(value, str | bool | int):
-        return True
     if isinstance(value, float):
         return math.isfinite(value)
     if isinstance(value, list):
-        items = cast("list[object]", value)
-        obj_id = id(items)
-        if obj_id in seen:
-            return False
-        seen.add(obj_id)
-        try:
-            return all(_is_json_value(item, seen) for item in items)
-        finally:
-            seen.remove(obj_id)
+        return _are_json_values(items := cast("list[object]", value), id(items), seen)
     if isinstance(value, dict):
         mapping = cast("dict[object, object]", value)
-        obj_id = id(mapping)
-        if obj_id in seen:
-            return False
-        seen.add(obj_id)
-        try:
-            return all(
-                isinstance(key, str) and _is_json_value(item, seen) for key, item in mapping.items()
-            )
-        finally:
-            seen.remove(obj_id)
-    return False
+        return is_object(mapping) and _are_json_values(mapping.values(), id(mapping), seen)
+    return value is None or isinstance(value, str | bool | int)
+
+
+def _are_json_values(children: Iterable[object], container_id: int, seen: set[int]) -> bool:
+    """Check a container's children. *seen* holds its ancestors, so a cycle is refused."""
+    if container_id in seen:
+        return False
+    seen.add(container_id)
+    try:
+        return all(_is_json_value(child, seen) for child in children)
+    finally:
+        seen.remove(container_id)
 
 
 def is_json_object(value: object) -> TypeGuard[JsonObject]:
@@ -62,6 +58,14 @@ def is_object(value: object) -> TypeGuard[dict[str, object]]:
         return False
     mapping = cast("dict[object, object]", value)
     return all(isinstance(key, str) for key in mapping)
+
+
+def parse_json_object(text: str | bytes, *, context: str) -> dict[str, object]:
+    """Decode *text* and return its JSON object. *context* names the source in the error."""
+    value: object = json.loads(text)
+    if not is_object(value):
+        raise TypeError(f"{context} must be a JSON object")
+    return value
 
 
 def is_list(value: object) -> TypeGuard[list[object]]:
