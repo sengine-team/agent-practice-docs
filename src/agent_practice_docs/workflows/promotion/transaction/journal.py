@@ -11,9 +11,11 @@ from agent_practice_docs.workflows.promotion.models import (
     PromotionPlan,
 )
 from agent_practice_docs.workflows.promotion.transaction.files import (
+    hash_file,
+)
+from agent_practice_docs.workflows.promotion.transaction.private_state import (
     atomic_json,
     ensure_operation_directory,
-    hash_file,
     read_json_object,
 )
 from agent_practice_docs.workflows.promotion.values import hash_json
@@ -55,9 +57,6 @@ class Journal:
     physical_repo: str
     recovery_error: str | None
     schema_version: int = 1
-
-    def with_phase(self, phase: str) -> Journal:
-        return replace(self, phase=phase)
 
     def with_receipt(self, check_result: str, receipt_id: str) -> Journal:
         return replace(

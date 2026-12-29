@@ -1153,14 +1153,14 @@ exceptions = []
 [[module]]
 name = "workflows-promotion-models"
 tests = ["tests/workflows/promotion/**"]
-paths = ["src/agent_practice_docs/workflows/promotion/models.py"]
+paths = ["src/agent_practice_docs/workflows/promotion/decoding.py", "src/agent_practice_docs/workflows/promotion/fields.py", "src/agent_practice_docs/workflows/promotion/models.py"]
 budget_lines = 306
 reason = "Split from workflows-promotion, so that transactions no longer import the module that orchestrates them."
 owns = "Define the memory promotion request, plan and receipt, and convert them to and from JSON."
 capabilities = []
 consumers = ["workflows-promotion", "workflows-promotion-transaction"]
 may_import = ["workflows-promotion-values"]
-public = ["src/agent_practice_docs/workflows/promotion/models.py"]
+public = ["src/agent_practice_docs/workflows/promotion/decoding.py", "src/agent_practice_docs/workflows/promotion/models.py"]
 exceptions = []
 
 [[module]]

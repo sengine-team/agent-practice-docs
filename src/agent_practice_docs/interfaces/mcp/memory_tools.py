@@ -63,7 +63,7 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         repo: str | None = None,
     ) -> McpObject:
         """Search private memory in the selected user/repository namespace."""
-        from agent_practice_docs.workflows.promotion.service import memory_service
+        from agent_practice_docs.workflows.promotion.service import MemoryOptions, memory_service
 
         return as_mcp_object(
             memory_service(
@@ -71,10 +71,7 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
                 repo=memory_repo_path(repo, default=lazy_tools.repo),
                 profile_name=profile,
                 config_path=Path(config) if config else None,
-                scope=scope,
-                repo_id=repo_id,
-                query=query,
-                limit=limit,
+                options=MemoryOptions(scope=scope, repo_id=repo_id, query=query, limit=limit),
             )
         )
 
@@ -88,7 +85,7 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         repo: str | None = None,
     ) -> McpObject:
         """Return an original private memory body only within the selected namespace."""
-        from agent_practice_docs.workflows.promotion.service import memory_service
+        from agent_practice_docs.workflows.promotion.service import MemoryOptions, memory_service
 
         return as_mcp_object(
             memory_service(
@@ -96,9 +93,7 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
                 repo=memory_repo_path(repo, default=lazy_tools.repo),
                 profile_name=profile,
                 config_path=Path(config) if config else None,
-                scope=scope,
-                repo_id=repo_id,
-                entry_id=entry_id,
+                options=MemoryOptions(scope=scope, repo_id=repo_id, entry_id=entry_id),
             )
         )
 
@@ -113,7 +108,7 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         repo: str | None = None,
     ) -> McpObject:
         """Build a bounded, cited private-memory wakeup packet without a model."""
-        from agent_practice_docs.workflows.promotion.service import memory_service
+        from agent_practice_docs.workflows.promotion.service import MemoryOptions, memory_service
 
         return as_mcp_object(
             memory_service(
@@ -121,10 +116,9 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
                 repo=memory_repo_path(repo, default=lazy_tools.repo),
                 profile_name=profile,
                 config_path=Path(config) if config else None,
-                scope=scope,
-                repo_id=repo_id,
-                limit=limit,
-                max_characters=max_characters,
+                options=MemoryOptions(
+                    scope=scope, repo_id=repo_id, limit=limit, max_characters=max_characters
+                ),
             )
         )
 
@@ -136,7 +130,7 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         repo: str | None = None,
     ) -> McpObject:
         """Create a read-only, evidence-bound private-memory promotion plan."""
-        from agent_practice_docs.workflows.promotion.service import memory_service
+        from agent_practice_docs.workflows.promotion.service import MemoryOptions, memory_service
 
         return as_mcp_object(
             memory_service(
@@ -144,7 +138,7 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
                 repo=memory_repo_path(repo, default=lazy_tools.repo),
                 profile_name=profile,
                 config_path=Path(config) if config else None,
-                promotion_request_json=request_json,
+                options=MemoryOptions(promotion_request_json=request_json),
             )
         )
 
@@ -157,7 +151,7 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         repo: str | None = None,
     ) -> McpObject:
         """Publish a revalidated promotion plan using its exact confirmation digest."""
-        from agent_practice_docs.workflows.promotion.service import memory_service
+        from agent_practice_docs.workflows.promotion.service import MemoryOptions, memory_service
 
         return as_mcp_object(
             memory_service(
@@ -165,8 +159,9 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
                 repo=memory_repo_path(repo, default=lazy_tools.repo),
                 profile_name=profile,
                 config_path=Path(config) if config else None,
-                promotion_plan_json=plan_json,
-                confirmation_digest=confirmation_digest,
+                options=MemoryOptions(
+                    promotion_plan_json=plan_json, confirmation_digest=confirmation_digest
+                ),
             )
         )
 

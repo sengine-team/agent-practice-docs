@@ -26,7 +26,7 @@ def _memory_output(
     promotion_plan_json: str | None = None,
     confirmation_digest: str | None = None,
 ) -> None:
-    from agent_practice_docs.workflows.promotion.service import memory_service
+    from agent_practice_docs.workflows.promotion.service import MemoryOptions, memory_service
 
     typer.echo(
         _json.dumps(
@@ -35,15 +35,17 @@ def _memory_output(
                 repo=repo,
                 profile_name=profile,
                 config_path=config,
-                scope=scope,
-                repo_id=repo_id,
-                query=query,
-                entry_id=entry_id,
-                limit=limit,
-                max_characters=max_characters,
-                promotion_request_json=promotion_request_json,
-                promotion_plan_json=promotion_plan_json,
-                confirmation_digest=confirmation_digest,
+                options=MemoryOptions(
+                    scope=scope,
+                    repo_id=repo_id,
+                    query=query,
+                    entry_id=entry_id,
+                    limit=limit,
+                    max_characters=max_characters,
+                    promotion_request_json=promotion_request_json,
+                    promotion_plan_json=promotion_plan_json,
+                    confirmation_digest=confirmation_digest,
+                ),
             ),
             indent=2,
         )
