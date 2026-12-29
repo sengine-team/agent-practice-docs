@@ -1377,7 +1377,11 @@ owns = "Prepare an edit session for a document and verify and apply the edited c
 capabilities = ["network", "subprocess"]
 consumers = ["interfaces-cli"]
 may_import = ["core", "writing", "writing-scan", "writing-check"]
-public = ["src/agent_practice_docs/writing/edit/session.py"]
+public = [
+  "src/agent_practice_docs/writing/edit/contract_lines.py",
+  "src/agent_practice_docs/writing/edit/session.py",
+  "src/agent_practice_docs/writing/edit/verification.py",
+]
 exceptions = []
 
 [[module]]

@@ -18,7 +18,7 @@ from agent_practice_docs.interfaces.cli import app
 from agent_practice_docs.interfaces.cli import writing_commands as cli_module
 from agent_practice_docs.writing.check.inbound import linked_headings
 from agent_practice_docs.writing.check.report import draft_scope
-from agent_practice_docs.writing.edit.session import session_digest
+from agent_practice_docs.writing.edit.session_record import session_digest
 from tests.conftest import json_object
 from tests.conftest import make_git_repo as _make_git_repo
 

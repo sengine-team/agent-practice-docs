@@ -13,10 +13,8 @@ import pytest
 
 from agent_practice_docs.writing.check.contract import read_json
 from agent_practice_docs.writing.edit.brief import render_brief
-from agent_practice_docs.writing.edit.session import (
-    FrozenLines,
-    session_digest,
-)
+from agent_practice_docs.writing.edit.contract_lines import FrozenLines
+from agent_practice_docs.writing.edit.session_record import session_digest
 from agent_practice_docs.writing.edit.transfer import (
     TransferReadBackError,
     TransferRefusedError,

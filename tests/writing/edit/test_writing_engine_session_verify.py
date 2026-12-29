@@ -12,12 +12,10 @@ import pytest
 
 from agent_practice_docs.core.type_defs import is_integer, is_list, records
 from agent_practice_docs.writing.check.contract import read_json
-from agent_practice_docs.writing.edit import session as session_module
-from agent_practice_docs.writing.edit.session import (
-    FrozenLines,
-    map_candidate_contract,
-    session_digest,
-)
+from agent_practice_docs.writing.edit import verification as verification_module
+from agent_practice_docs.writing.edit.contract_lines import FrozenLines
+from agent_practice_docs.writing.edit.mapping import map_candidate_contract
+from agent_practice_docs.writing.edit.session_record import session_digest
 from agent_practice_docs.writing.edit.transfer import (
     TransferRefusedError,
     transfer,
@@ -159,7 +157,7 @@ def test_refused_transfer_records_not_applied(
         session.source.write_text(changed, encoding="utf-8")
 
     monkeypatch.setattr(
-        session_module, "scan_document", _after(edit_live, session_module.scan_document)
+        verification_module, "scan_document", _after(edit_live, verification_module.scan_document)
     )
     result = verify_session(session.directory, session.session_sha256, apply=True)
     assert result.status == "source-changed"

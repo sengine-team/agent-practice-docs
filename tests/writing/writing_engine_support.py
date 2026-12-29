@@ -14,21 +14,20 @@ from agent_practice_docs.core.type_defs import is_object, records
 from agent_practice_docs.writing.check.contract import load_contract, read_json
 from agent_practice_docs.writing.check.inbound import link_source_paths
 from agent_practice_docs.writing.check.report import CheckOptions, scan_document
+from agent_practice_docs.writing.edit.contract_lines import parse_protect_lines
 from agent_practice_docs.writing.edit.integrity import compare
-from agent_practice_docs.writing.edit.session import (
-    PrepareOptions,
-    parse_protect_lines,
-    prepare,
-    verify,
-)
+from agent_practice_docs.writing.edit.session import PrepareOptions, prepare
+from agent_practice_docs.writing.edit.verification import verify
 from agent_practice_docs.writing.scan.git_links import GitLinks
 from agent_practice_docs.writing.scan.scope import extract_scope
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from agent_practice_docs.writing.edit.contract_lines import FrozenLines
     from agent_practice_docs.writing.edit.integrity import IntegrityReport
-    from agent_practice_docs.writing.edit.session import FrozenLines, Session, Verification
+    from agent_practice_docs.writing.edit.session import Session
+    from agent_practice_docs.writing.edit.verification import Verification
 
 
 _PATH_FLAGS = frozenset(

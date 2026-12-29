@@ -6,6 +6,7 @@ import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from hashlib import sha256
+from itertools import chain
 from typing import TYPE_CHECKING
 
 from agent_practice_docs.writing.check.report import scope_eligibility
@@ -40,18 +41,7 @@ class IntegrityReport:
 
 
 def _literals(scope: ProseScope) -> Counter[str]:
-    return Counter(
-        match.group() for block in scope.blocks for match in _LITERAL.finditer(block.text)
-    )
-
-
-def _anonymous_positions(scope: ProseScope) -> dict[str, list[bytes]]:
-    groups: dict[str, list[bytes]] = defaultdict(list)
-    for region in scope.protected:
-        if region.position is None and region.key.startswith("markdown:"):
-            kind = region.key.rsplit(":", 1)[0]
-            groups[kind].append(scope.source[region.start : region.end])
-    return groups
+    return Counter(chain.from_iterable(_LITERAL.findall(block.text) for block in scope.blocks))
 
 
 type RegionSignature = tuple[str, bytes]
@@ -140,15 +130,18 @@ def _check_section_regions(
 
 
 def _ambiguous_blocks(before: ProseScope, after: ProseScope) -> tuple[str, ...]:
+    """Name each kind of unpositioned protected region that repeats the same bytes."""
     if before.source == after.source:
         return ()
-    ambiguous = {
-        kind
-        for scope in (before, after)
-        for kind, spans in _anonymous_positions(scope).items()
-        if kind not in {"markdown:heading-prefix", "markdown:container-prefix"}
-        and len(spans) != len(set(spans))
-    }
+    ambiguous: set[str] = set()
+    for scope in (before, after):
+        groups: dict[str, list[bytes]] = defaultdict(list)
+        for region in scope.protected:
+            if region.position is None and region.key.startswith("markdown:"):
+                kind = region.key.rsplit(":", 1)[0]
+                groups[kind].append(scope.source[region.start : region.end])
+        ambiguous.update(kind for kind, spans in groups.items() if len(spans) != len(set(spans)))
+    ambiguous -= {"markdown:heading-prefix", "markdown:container-prefix"}
     return tuple(f"Protected identity is ambiguous: {kind}." for kind in sorted(ambiguous))
 
 

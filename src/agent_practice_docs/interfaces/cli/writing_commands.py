@@ -42,15 +42,12 @@ from agent_practice_docs.writing.check.report import (
     draft_scope,
     inspect_git,
 )
-from agent_practice_docs.writing.edit.session import (
-    PrepareOptions,
-    Session,
-    Verification,
+from agent_practice_docs.writing.edit.contract_lines import (
     parse_editable_lines,
     parse_protect_lines,
-    prepare,
-    verify,
 )
+from agent_practice_docs.writing.edit.session import PrepareOptions, Session, prepare
+from agent_practice_docs.writing.edit.verification import Verification, verify
 from agent_practice_docs.writing.scan.git_links import GitLinks, preview_links
 from agent_practice_docs.writing.standard import (
     FrozenRegion,

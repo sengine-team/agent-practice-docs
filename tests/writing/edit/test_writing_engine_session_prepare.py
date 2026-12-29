@@ -14,7 +14,7 @@ from agent_practice_docs.core.version import __version__
 from agent_practice_docs.writing.check.contract import read_json
 from agent_practice_docs.writing.check.inbound import InboundLinks, LinkedHeading, heading_slugs
 from agent_practice_docs.writing.edit import session as session_module
-from agent_practice_docs.writing.edit.session import (
+from agent_practice_docs.writing.edit.contract_lines import (
     FrozenLines,
     build_contract,
     line_span,
