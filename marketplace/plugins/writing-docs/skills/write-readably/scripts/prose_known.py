@@ -9,6 +9,7 @@ import re
 import tomllib
 from typing import TYPE_CHECKING
 
+from prose_findings import word_set
 from prose_types import is_list, is_object
 
 if TYPE_CHECKING:
@@ -16,35 +17,12 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 # Import names with a digit, which the plan ID shape would otherwise match.
-KNOWN_MODULES = frozenset(
-    {
-        "base64",
-        "boto3",
-        "bs4",
-        "bz2",
-        "cv2",
-        "h5py",
-        "html2text",
-        "html5lib",
-        "httplib2",
-        "img2pdf",
-        "jinja2",
-        "lz4",
-        "oauth2client",
-        "onnx2torch",
-        "pdf2image",
-        "pg8000",
-        "psycopg2",
-        "py3exiv2",
-        "py7zr",
-        "PyQt5",
-        "PyQt6",
-        "PySide2",
-        "PySide6",
-        "s3fs",
-        "tf2onnx",
-        "web3",
-    }
+KNOWN_MODULES = word_set(
+    """
+    base64 boto3 bs4 bz2 cv2 h5py html2text html5lib httplib2 img2pdf jinja2 lz4 oauth2client
+    onnx2torch pdf2image pg8000 psycopg2 py3exiv2 py7zr PyQt5 PyQt6 PySide2 PySide6 s3fs
+    tf2onnx web3
+    """
 )
 _REQUIREMENT_NAME = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?")
 _NODE_SECTIONS = (

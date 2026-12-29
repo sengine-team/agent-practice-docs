@@ -17,6 +17,7 @@ _AI_KIND = re.compile(r"^\s*-\s*\*\*kind:\*\*\s*(.+?)\s*$", re.IGNORECASE)
 _HEADING_LINE = re.compile(r"^\s*#{1,6}(?:\s|$)")
 _CHECKBOX_LINE = re.compile(r"^\s*(?:[-+*]|\d+[.)])\s+\[[ xX]\]\s+")
 _LIST_LINE = re.compile(r"^\s*(?:[-+*]|\d+[.)])\s+")
+_CODE_AND_TABLES = ("markdown:fence:", "markdown:code_block:", "markdown:table_open:")
 
 
 def _clean_kind(raw: str) -> str | None:
@@ -36,6 +37,10 @@ def _lines(scope: ProseScope) -> Iterator[tuple[int, bytes]]:
 
 def _spans_of(scope: ProseScope, prefixes: tuple[str, ...]) -> list[Span]:
     return [(r.start, r.end) for r in scope.protected if r.key.startswith(prefixes)]
+
+
+def _size_of(scope: ProseScope, prefixes: tuple[str, ...]) -> int:
+    return sum(end - start for start, end in _spans_of(scope, prefixes))
 
 
 def _in_spans(spans: list[Span], pos: int) -> bool:
@@ -73,22 +78,12 @@ def _agent_index_kind(lines: list[str]) -> tuple[bool, str | None]:
 
 
 def protected_ratios(scope: ProseScope) -> tuple[float, float]:
-    front_bytes = sum(
-        r.end - r.start
-        for r in scope.protected
-        if r.key.startswith(("markdown:frontmatter:", "markdown:bom:"))
-    )
+    front_bytes = _size_of(scope, ("markdown:frontmatter:", "markdown:bom:"))
     body_bytes = max(0, len(scope.source) - front_bytes)
     if not body_bytes:
         return 0.0, 0.0
-    block_ct = sum(
-        r.end - r.start
-        for r in scope.protected
-        if r.key.startswith(("markdown:fence:", "markdown:code_block:", "markdown:table_open:"))
-    )
-    inline_code = sum(
-        r.end - r.start for r in scope.protected if r.key.startswith("markdown:backticks:")
-    )
+    block_ct = _size_of(scope, _CODE_AND_TABLES)
+    inline_code = _size_of(scope, ("markdown:backticks:",))
     return round(block_ct / body_bytes, 4), round((block_ct + inline_code) / body_bytes, 4)
 
 
@@ -106,7 +101,7 @@ def _classify_body_line(line: str, *, in_code_or_table: bool) -> str | None:
 
 def line_structure(scope: ProseScope) -> tuple[int, int, int, float]:
     fm_spans = _spans_of(scope, ("markdown:frontmatter:",))
-    ct_spans = _spans_of(scope, ("markdown:fence:", "markdown:code_block:", "markdown:table_open:"))
+    ct_spans = _spans_of(scope, _CODE_AND_TABLES)
     checklist = structured = body = structured_bytes = body_bytes = 0
     for start, raw_line in _lines(scope):
         if _in_spans(fm_spans, start):

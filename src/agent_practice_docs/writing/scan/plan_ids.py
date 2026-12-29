@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
-from agent_practice_docs.writing.scan.findings import STOP, WORD
+from agent_practice_docs.writing.scan.findings import STOP, WORD, word_set
 from agent_practice_docs.writing.scan.known_names import KNOWN_MODULES
 
 if TYPE_CHECKING:
@@ -33,65 +33,18 @@ _ID_LABEL_SUFFIX = re.compile(r"(?:[ \t]*[:\u2013\u2014]|[ \t]+-)[ \t]+([A-Za-z]
 _ID_PLAIN_LABEL = re.compile(r"[ \t]+([A-Z][a-z]+)\b")
 _ID_NAME_BEFORE = re.compile(r"\b([A-Za-z]{2,})[*_]*[ \t]+$")
 _ID_NAME_AFTER = re.compile(r"[ \t]+\(([A-Za-z]{2,})(?:[ \t]+[A-Za-z]{2,})*\)")
-ID_REFERENCE_WORDS = frozenset(
-    {
-        "above",
-        "after",
-        "as",
-        "before",
-        "below",
-        "during",
-        "finding",
-        "for",
-        "from",
-        "if",
-        "in",
-        "of",
-        "once",
-        "only",
-        "phase",
-        "see",
-        "step",
-        "task",
-        "that",
-        "them",
-        "this",
-        "to",
-        "unless",
-        "until",
-        "when",
-        "while",
-        "with",
-    }
+ID_REFERENCE_WORDS = word_set(
+    """
+    above after as before below during finding for from if in of once only phase see step task
+    that them this to unless until when while with
+    """
 )
 # An ID-first parenthesis can be a condition. Accept common action labels only.
-_ID_ACTION_WORDS = frozenset(
-    {
-        "add",
-        "build",
-        "check",
-        "compare",
-        "deploy",
-        "enable",
-        "inspect",
-        "install",
-        "measure",
-        "prepare",
-        "publish",
-        "record",
-        "remove",
-        "restart",
-        "restore",
-        "review",
-        "run",
-        "start",
-        "stop",
-        "test",
-        "update",
-        "validate",
-        "verify",
-        "write",
-    }
+_ID_ACTION_WORDS = word_set(
+    """
+    add build check compare deploy enable inspect install measure prepare publish record
+    remove restart restore review run start stop test update validate verify write
+    """
 )
 
 ENV_VARIABLE = re.compile(r"[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+")
@@ -110,28 +63,11 @@ _NOT_PLAN_ID = (_DIGEST_NAME, _ISSUE_NUMBER, _VERSION_TAG, _LINT_CODE)
 # Context7, Detectron2 or HyphenV1.
 _NAME_PREFIX = re.compile(r"[A-Z][a-z]+[A-Za-z]*")
 # A capitalised plan label before the number still makes a plan ID (Phase2).
-_PLAN_LABELS = frozenset(
-    {
-        "epic",
-        "finding",
-        "fix",
-        "item",
-        "lane",
-        "milestone",
-        "part",
-        "pass",
-        "ph",
-        "phase",
-        "round",
-        "section",
-        "sprint",
-        "stage",
-        "step",
-        "task",
-        "ticket",
-        "track",
-        "wave",
-    }
+_PLAN_LABELS = word_set(
+    """
+    epic finding fix item lane milestone part pass ph phase round section sprint stage step
+    task ticket track wave
+    """
 )
 # An upper-case snake name names itself unless a segment is a number or a
 # short ID, as in PHASE_2 or D5_2.

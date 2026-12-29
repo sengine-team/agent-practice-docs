@@ -12,6 +12,11 @@ if TYPE_CHECKING:
     from prose_document import Block, ProseScope, Span
 
 
+def word_set(text: str) -> frozenset[str]:
+    """Return the words of a wrapped word list."""
+    return frozenset(text.split())
+
+
 WORD = re.compile(r"\d+(?:\.\d+)+|[^\W_]+(?:[\u2019'\-][^\W_]+)*")
 STOP = re.compile(r"[.!?]+[\"'\u201d\u2019)*_]*(?=[\s\x00]|$)")
 _ABBREVIATION = re.compile(r"(?:\b(?i:fig|dr|mr|mrs|ms|prof|no|vs|etc|e\.g|i\.e)|\b[A-Z])\.$")

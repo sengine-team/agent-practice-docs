@@ -51,19 +51,14 @@ class GitReference:
 
 def _occurrences(block: Block) -> list[tuple[Span, str, CommitReference]]:
     text = block.text
-    found = [
-        (match.span(), match.group(), reference)
-        for match in COMMIT_REFERENCES.finditer(text)
-        if (reference := commit_reference(text, match.start(), match.group())) is not None
-        and not is_labeled_digest(text, match.start(), match.group())
-    ]
-    found.extend(
-        (inline.syntax_span, inline.value, reference)
-        for inline in block.references
-        if (reference := commit_reference(text, inline.syntax_span[0], inline.value)) is not None
-        and not is_labeled_digest(text, inline.syntax_span[0], inline.value)
+    candidates = [(match.span(), match.group()) for match in COMMIT_REFERENCES.finditer(text)]
+    candidates.extend((inline.syntax_span, inline.value) for inline in block.references)
+    return sorted(
+        (span, value, reference)
+        for span, value in candidates
+        if (reference := commit_reference(text, span[0], value)) is not None
+        and not is_labeled_digest(text, span[0], value)
     )
-    return sorted(found)
 
 
 def _demoted(block: Block, start: int, value: str, commits: tuple[Commit, ...]) -> bool:
@@ -115,9 +110,7 @@ def _git_reference(
 
 
 def inspect_references(
-    scope: ProseScope,
-    resolver: GitResolver,
-    links: GitLinks,
+    scope: ProseScope, resolver: GitResolver, links: GitLinks
 ) -> tuple[GitReference, ...]:
     references: list[GitReference] = []
     for block in scope.blocks:

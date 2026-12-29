@@ -65,10 +65,7 @@ class _Sentence:
 
 
 def _read_sentence(
-    place: Place,
-    span: Span,
-    profile: RuleProfile,
-    openers: re.Pattern[str] | None,
+    place: Place, span: Span, profile: RuleProfile, openers: re.Pattern[str] | None
 ) -> _Sentence:
     start, end = span
     sentence = place.block.text[start:end]

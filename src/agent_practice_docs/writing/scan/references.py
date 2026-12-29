@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, Protocol
 
-from agent_practice_docs.writing.scan.findings import STOP, WORD, finding
+from agent_practice_docs.writing.scan.findings import STOP, WORD, finding, word_set
 from agent_practice_docs.writing.scan.git_refs import (
     commit_reference,
     commit_role,
@@ -44,44 +44,12 @@ _RELEASE_VERSION = re.compile(r"v[0-9]+(?:\.[0-9]+){2}(?:-[A-Za-z0-9.-]+)?", re.
 _RELEASE_LABEL = re.compile(r"(?:release|version)[ \t]+$", re.IGNORECASE)
 _LICENSE_LABEL = re.compile(r"^[ \t]+licen[cs](?:e|ed)\b", re.IGNORECASE)
 _ENV_FALLBACK = re.compile(r"^[ \t]+is[ \t]+unset\b", re.IGNORECASE)
-_CONTEXT_FILLER = ID_REFERENCE_WORDS | frozenset(
-    {
-        "a",
-        "an",
-        "and",
-        "by",
-        "checksum",
-        "commit",
-        "commits",
-        "click",
-        "details",
-        "further",
-        "here",
-        "information",
-        "more",
-        "digest",
-        "file",
-        "hash",
-        "id",
-        "identifier",
-        "is",
-        "it",
-        "link",
-        "or",
-        "path",
-        "ref",
-        "reference",
-        "revision",
-        "sha",
-        "source",
-        "the",
-        "then",
-        "use",
-        "url",
-        "value",
-        "version",
-        "was",
-    }
+_CONTEXT_FILLER = ID_REFERENCE_WORDS | word_set(
+    """
+    a an and by checksum click commit commits details digest file further hash here id
+    identifier information is it link more or path ref reference revision sha source the then
+    url use value version was
+    """
 )
 
 
@@ -104,10 +72,7 @@ def _has_technical_label(block: Block, start: int, end: int, value: str) -> bool
 
 
 def _is_known_reference(
-    block: Block,
-    reference: InlineReference,
-    profile: RuleProfile,
-    paths: PathResolver | None,
+    block: Block, reference: InlineReference, profile: RuleProfile, paths: PathResolver | None
 ) -> bool:
     """A reference the reader can already follow or that the profile exempts."""
     value = reference.value
@@ -133,10 +98,7 @@ def _identity_of(value: str, profile: RuleProfile, paths: PathResolver | None) -
 
 
 def _reference_needs_context(
-    block: Block,
-    reference: InlineReference,
-    profile: RuleProfile,
-    paths: PathResolver | None,
+    block: Block, reference: InlineReference, profile: RuleProfile, paths: PathResolver | None
 ) -> bool:
     text = block.text
     value = reference.value
