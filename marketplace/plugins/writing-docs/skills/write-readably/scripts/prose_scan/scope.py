@@ -30,7 +30,6 @@ from prose_scan.tables import TableReader, masked
 if TYPE_CHECKING:
     from markdown_it.token import Token
     from markdown_it.utils import EnvType
-
     from prose_scan.document import (
         InlineReference,
         ScopeContract,

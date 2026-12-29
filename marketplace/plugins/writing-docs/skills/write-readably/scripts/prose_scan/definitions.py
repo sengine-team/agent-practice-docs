@@ -21,7 +21,6 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from markdown_it.token import Token
-
     from prose_scan.findings import Finding
 
 

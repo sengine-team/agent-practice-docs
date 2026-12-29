@@ -1734,7 +1734,6 @@ paths = [
   "marketplace/plugins/writing-docs/skills/write-readably/scripts/prose_anchors.py",
   "marketplace/plugins/writing-docs/skills/write-readably/scripts/prose_paths.py",
   "marketplace/plugins/writing-docs/skills/write-readably/scripts/prose_report.py",
-  "marketplace/plugins/writing-docs/skills/write-readably/scripts/prose_scan/__init__.py",
   "marketplace/plugins/writing-docs/skills/write-readably/scripts/writing_engine.py",
   "scripts/sync_writing_fallback.py",
 ]

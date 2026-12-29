@@ -14,7 +14,6 @@ from prose_scan.inline import inline_ranges, source_positions
 if TYPE_CHECKING:
     from markdown_it import MarkdownIt
     from markdown_it.utils import EnvType
-
     from prose_scan.document import Span
 
 

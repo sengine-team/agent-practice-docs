@@ -25,7 +25,6 @@ if TYPE_CHECKING:
     from markdown_it.rules_inline import StateInline
     from markdown_it.token import Token
     from markdown_it.utils import EnvType
-
     from prose_scan.document import Source, Span
 
 

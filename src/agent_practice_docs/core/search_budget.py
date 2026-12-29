@@ -23,6 +23,7 @@ class SearchBudget:
     cancelled: Event
 
     def remaining_timeout(self) -> float:
+        """Seconds left; raises once the budget is spent or cancelled."""
         if self.cancelled.is_set():
             raise SearchDeadlineExceeded("MCP search cancelled")
         remaining = self.deadline_monotonic - time.monotonic()
@@ -30,14 +31,11 @@ class SearchBudget:
             raise SearchDeadlineExceeded("MCP search deadline exceeded")
         return remaining
 
-    def check(self) -> None:
-        self.remaining_timeout()
-
     def sleep(self, seconds: float) -> None:
         if seconds < 0:
             raise ValueError("sleep length must be non-negative")
         self.cancelled.wait(min(seconds, self.remaining_timeout()))
-        self.check()
+        self.remaining_timeout()
 
 
 _CURRENT_BUDGET: ContextVar[SearchBudget | None] = ContextVar("mcp_search_budget", default=None)
@@ -57,9 +55,10 @@ current_budget = _CURRENT_BUDGET.get
 
 
 def check() -> None:
+    """Raise when the current request's budget, if it has one, is spent."""
     budget = current_budget()
     if budget is not None:
-        budget.check()
+        budget.remaining_timeout()
 
 
 def remaining_timeout(timeout_sec: float) -> float:
