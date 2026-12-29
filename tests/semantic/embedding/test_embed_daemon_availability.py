@@ -36,7 +36,7 @@ def test_availability_waits_for_loading_daemon_then_reports_ready(
     assert m.is_available(load=True) is True
     assert m.model_revision() == "rev-x"
     assert m.model_device() == "cuda:0"
-    assert m.last_semantic_error() is None
+    assert m.last_error() is None
     assert len(calls) >= 3  # polled through the loading states
     assert calls[0] == "ensure"  # the loader is armed before the first status poll
 
@@ -93,7 +93,7 @@ def test_availability_cold_idle_daemon_loads_via_ensure_then_ready(
     assert m.is_available(load=True) is True
     assert m.model_revision() == "rev-cold"
     assert m.model_device() == "cuda:0"
-    assert m.last_semantic_error() is None
+    assert m.last_error() is None
     assert calls[0] == "ensure"  # ensure kicks the load first
     assert "status" in calls[1:]  # then the pure status poll drives to ready
 
@@ -123,7 +123,7 @@ def test_availability_busy_daemon_is_not_collapsed_to_unavailable(
     assert len(calls) >= 3
 
 
-def test_availability_captures_last_semantic_error_on_error_state(
+def test_availability_captures_last_error_on_error_state(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import agent_practice_docs.semantic.embedding.embed as m
@@ -141,7 +141,7 @@ def test_availability_captures_last_semantic_error_on_error_state(
     monkeypatch.setattr(control, "request", fake_request)
 
     assert m.is_available(load=True) is False
-    assert m.last_semantic_error() == "model load failed: missing weights"
+    assert m.last_error() == "model load failed: missing weights"
 
 
 def test_availability_still_loading_after_budget_reports_unavailable(
@@ -205,13 +205,13 @@ def test_budget_bounds_one_client_then_self_heals_on_reprobe(
     # First client: budget exhausted while still loading -> unavailable, no raise.
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_LOAD_TIMEOUT_SEC", "0")
     assert m.is_available(load=True) is False
-    assert m.last_semantic_error() == "semantic model still loading"
+    assert m.last_error() == "semantic model still loading"
 
     # The daemon's background loader has since finished; a re-probe self-heals.
     state_box[0] = {"state": "ready", "available": True, "model_revision": "rev-warm"}
     assert m.is_available(load=True) is True
     assert m.model_revision() == "rev-warm"
-    assert m.last_semantic_error() is None
+    assert m.last_error() is None
 
 
 def test_inproc_fallback_flips_mode_when_daemon_unstartable(

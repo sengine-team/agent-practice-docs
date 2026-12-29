@@ -124,7 +124,7 @@ def test_shared_failure_degrades_without_inproc(
         f'no shared embedding daemon at {socket}; this client only connects (start = "never"). '
         f'Start the daemon\'s owner, or set start = "auto" or mode = "lexical" in {settings}'
     )
-    error = m.last_semantic_error()
+    error = m.last_error()
     assert error is not None
     assert missing in error
 
@@ -179,7 +179,7 @@ def test_shared_without_ipc_degrades(monkeypatch: pytest.MonkeyPatch, tmp_path: 
     _forbid_inproc_load(monkeypatch)
 
     assert m.is_available(load=True) is False
-    error = m.last_semantic_error()
+    error = m.last_error()
     assert error is not None
     assert "platform" in error
 
@@ -217,7 +217,7 @@ def test_shared_without_ipc_never_sends_a_daemon_request(
     assert m._semantic_mode() == "disabled"
     assert m.embed_query("hello") is None
     assert m.embed_documents(["hello", "world"]) is None
-    error = m.last_semantic_error()
+    error = m.last_error()
     assert error is not None
     assert "platform" in error
     assert 'mode = "inproc"' in error

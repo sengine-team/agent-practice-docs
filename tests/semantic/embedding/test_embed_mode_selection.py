@@ -153,7 +153,7 @@ def test_default_mode_degrades_when_daemon_ipc_is_unsupported(
 
     assert m._semantic_mode() == "disabled"
     assert m.is_available(load=True) is False
-    assert "platform" in (m.last_semantic_error() or "")
+    assert "platform" in (m.last_error() or "")
 
 
 def test_default_mode_degrades_without_peer_credentials(

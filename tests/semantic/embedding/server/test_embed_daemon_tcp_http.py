@@ -68,7 +68,7 @@ def _start_tcp_server(
 
     thread = threading.Thread(
         target=daemon.serve_tcp,
-        args=("127.0.0.1", 0),
+        args=(("127.0.0.1", 0),),
         kwargs={
             "idle_ttl_sec": idle_ttl_sec,
             "expected_nonce": token,
@@ -169,14 +169,16 @@ def test_serve_tcp_requires_token_and_cli_reads_token_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     with pytest.raises(ValueError, match="authentication token"):
-        daemon.serve_tcp("127.0.0.1", 0, expected_nonce="   ")
+        daemon.serve_tcp(("127.0.0.1", 0), expected_nonce="   ")
 
     token_file = tmp_path / "embed.token"
     token_file.write_text("  file-secret-token \n", encoding="utf-8")
     captured: list[tuple[str, int, str, float]] = []
 
-    def fake_serve_tcp(host: str, port: int, *, idle_ttl_sec: float, expected_nonce: str) -> int:
-        captured.append((host, port, expected_nonce, idle_ttl_sec))
+    def fake_serve_tcp(
+        address: tuple[str, int], *, idle_ttl_sec: float, expected_nonce: str
+    ) -> int:
+        captured.append((*address, expected_nonce, idle_ttl_sec))
         return 0
 
     monkeypatch.setattr(daemon, "serve_tcp", fake_serve_tcp)

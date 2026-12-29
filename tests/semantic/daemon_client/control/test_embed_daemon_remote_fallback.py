@@ -109,7 +109,7 @@ def test_remote_first_uses_server_without_spawning_local(
 
     thread = threading.Thread(
         target=daemon.serve_tcp,
-        args=("127.0.0.1", 0),
+        args=(("127.0.0.1", 0),),
         kwargs={
             "idle_ttl_sec": 0.4,
             "expected_nonce": "shared-tok",

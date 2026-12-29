@@ -33,7 +33,7 @@ def _enter_daemon_mode(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(m, "_STATE", m._EmbedState())
     m._set_available(False)
     m._set_model_revision("unknown")
-    m._set_last_semantic_error(None)
+    m._set_last_error(None)
 
 
 def isolate_embed_state(monkeypatch: pytest.MonkeyPatch) -> None:

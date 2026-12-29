@@ -110,10 +110,10 @@ def test_device_policy_cuda_without_cuda_errors(monkeypatch: pytest.MonkeyPatch)
 
     assert m.ensure_loaded() is False
     assert m.is_available() is False
-    error = m.last_semantic_error()
+    error = m.last_error()
     assert error is not None
     assert "cuda" in error.lower()
-    assert m.last_degraded_reason() is None
+    assert m.degraded_reason() is None
     assert devices == []  # never attempted a load
 
 
@@ -127,8 +127,8 @@ def test_device_policy_cuda_load_failure_does_not_fall_back(
 
     assert m.ensure_loaded() is False
     assert m.is_available() is False
-    assert m.last_semantic_error() is not None
-    assert m.last_degraded_reason() is None
+    assert m.last_error() is not None
+    assert m.degraded_reason() is None
     assert devices == ["cuda"]  # tried cuda, refused to retry on cpu
 
 
@@ -140,11 +140,11 @@ def test_device_policy_auto_falls_back_to_cpu(monkeypatch: pytest.MonkeyPatch) -
 
     assert m.ensure_loaded() is True
     assert m.model_device() == "cpu"
-    reason = m.last_degraded_reason()
+    reason = m.degraded_reason()
     assert reason is not None
     assert "cuda load failed" in reason
     assert "CPU" in reason
-    assert m.last_semantic_error() is None
+    assert m.last_error() is None
     assert devices == ["cuda", "cpu"]  # cuda attempt then cpu retry
 
 
@@ -157,7 +157,7 @@ def test_device_policy_cpu_forces_cpu(monkeypatch: pytest.MonkeyPatch) -> None:
 
     assert m.ensure_loaded() is True
     assert m.model_device() == "cpu"
-    assert m.last_degraded_reason() is None
+    assert m.degraded_reason() is None
     assert devices == ["cpu"]
 
 
@@ -172,7 +172,7 @@ def test_device_policy_unset_uses_cuda_when_available(
 
     assert m.ensure_loaded() is True
     assert m.model_device() == "cuda"
-    assert m.last_degraded_reason() is None
+    assert m.degraded_reason() is None
     assert devices == ["cuda"]
 
 
@@ -187,7 +187,7 @@ def test_device_policy_unset_uses_cpu_without_cuda(
 
     assert m.ensure_loaded() is True
     assert m.model_device() == "cpu"
-    assert m.last_degraded_reason() is None  # cpu-because-no-cuda is not a degrade
+    assert m.degraded_reason() is None  # cpu-because-no-cuda is not a degrade
     assert devices == ["cpu"]
 
 
@@ -204,7 +204,7 @@ def test_unload_clears_model_and_allows_reload(monkeypatch: pytest.MonkeyPatch) 
     assert m.current_model() is None
     assert m.is_available() is False
     assert m.model_revision() == "unknown"
-    assert m.last_degraded_reason() is None
+    assert m.degraded_reason() is None
 
     # A later ensure_loaded() reloads cleanly (a second construction happens).
     assert m.ensure_loaded() is True
@@ -231,13 +231,13 @@ def test_unload_calls_empty_cache_and_is_noop_when_unloaded(
     assert torch.cuda.empty_cache_calls == 1
 
 
-def test_unload_preserves_last_semantic_error(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_unload_preserves_last_error(monkeypatch: pytest.MonkeyPatch) -> None:
     import agent_practice_docs.semantic.embedding.embed as m
 
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_DEVICE", "cpu")
     _setup_inproc_load(monkeypatch, cuda_available=False)
 
     assert m.ensure_loaded() is True
-    m._set_last_semantic_error("sticky marker")
+    m._set_last_error("sticky marker")
     m.unload()
-    assert m.last_semantic_error() == "sticky marker"
+    assert m.last_error() == "sticky marker"

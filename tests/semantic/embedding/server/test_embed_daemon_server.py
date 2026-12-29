@@ -13,14 +13,18 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from agent_practice_docs.semantic import daemon_connect, daemon_framing, daemon_names
+from agent_practice_docs.semantic import daemon_connect, daemon_framing, daemon_names, daemon_stale
 from agent_practice_docs.semantic.daemon_client import client as embed_client
+from agent_practice_docs.semantic.embedding import connections, requests, server_status
 from agent_practice_docs.semantic.embedding import server as daemon
+from agent_practice_docs.semantic.provider import DaemonConfiguration
 from tests.semantic.daemon_support import _noop_loader_start
 
 if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
+
+    from tests.semantic.conftest import MakeHost
 
 
 def _record_loader_start(started: list[bool]) -> Callable[..., None]:
@@ -31,13 +35,14 @@ def _record_loader_start(started: list[bool]) -> Callable[..., None]:
 
 
 def test_status_op_reports_state_without_synchronous_model_load(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, make_host: MakeHost
 ) -> None:
     from agent_practice_docs.semantic.embedding import embed
 
     started: list[bool] = []
-    monkeypatch.setattr(daemon, "_start_loader", _record_loader_start(started))
-    monkeypatch.setattr(daemon, "_loader_snapshot", lambda: ("loading", None))
+    host = make_host()
+    monkeypatch.setattr(host, "start_loading", _record_loader_start(started))
+    monkeypatch.setattr(host, "loader_state", lambda: ("loading", None))
 
     def fail_load(*_args: object, **_kwargs: object) -> object:
         raise AssertionError("status op must not load the model inside the request")
@@ -45,7 +50,7 @@ def test_status_op_reports_state_without_synchronous_model_load(
     monkeypatch.setattr(embed, "ensure_loaded", fail_load)
     monkeypatch.setattr(embed, "_load", fail_load)
 
-    response = daemon._handle_request({"op": "status"})
+    response = requests.handle({"op": "status"}, host)
 
     assert response["ok"] is True
     result = response["result"]
@@ -57,13 +62,14 @@ def test_status_op_reports_state_without_synchronous_model_load(
 
 
 def test_ensure_op_kicks_loader_without_blocking(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, make_host: MakeHost
 ) -> None:
     from agent_practice_docs.semantic.embedding import embed
 
     started: list[bool] = []
-    monkeypatch.setattr(daemon, "_start_loader", _record_loader_start(started))
-    monkeypatch.setattr(daemon, "_loader_snapshot", lambda: ("loading", None))
+    host = make_host()
+    monkeypatch.setattr(host, "start_loading", _record_loader_start(started))
+    monkeypatch.setattr(host, "loader_state", lambda: ("loading", None))
 
     def fail_load(*_args: object, **_kwargs: object) -> object:
         raise AssertionError("ensure op must not load the model synchronously in the request")
@@ -71,7 +77,7 @@ def test_ensure_op_kicks_loader_without_blocking(
     monkeypatch.setattr(embed, "ensure_loaded", fail_load)
     monkeypatch.setattr(embed, "_load", fail_load)
 
-    response = daemon._handle_request({"op": "ensure"})
+    response = requests.handle({"op": "ensure"}, host)
 
     assert response["ok"] is True
     result = response["result"]
@@ -82,28 +88,31 @@ def test_ensure_op_kicks_loader_without_blocking(
     assert result["available"] is False
 
 
-def test_default_protocol_four_configuration_rejects_experimental_rerank() -> None:
+def test_default_protocol_four_configuration_rejects_experimental_rerank(
+    make_host: MakeHost,
+) -> None:
     configuration = daemon_names.default_configuration()
 
     assert configuration.protocol_version == daemon_names.PROTOCOL_VERSION
     assert configuration.supports_embeddings is True
     assert configuration.supports_rerank is False
+    host = make_host()
     with pytest.raises(ValueError, match="unknown embedding daemon operation"):
-        daemon._handle_request(
-            {"op": "rerank", "query": "q", "documents": ["document"]},
-            configuration=configuration,
-        )
+        requests.handle({"op": "rerank", "query": "q", "documents": ["document"]}, host)
 
 
-def test_status_op_reports_ready_state(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_status_op_reports_ready_state(
+    make_host: MakeHost, monkeypatch: pytest.MonkeyPatch
+) -> None:
     from agent_practice_docs.semantic.embedding import embed
 
-    monkeypatch.setattr(daemon, "_start_loader", _noop_loader_start)
-    monkeypatch.setattr(daemon, "_loader_snapshot", lambda: ("ready", None))
+    host = make_host()
+    monkeypatch.setattr(host, "start_loading", _noop_loader_start)
+    monkeypatch.setattr(host, "loader_state", lambda: ("ready", None))
     monkeypatch.setattr(embed, "model_revision", lambda: "rev-1234")
     monkeypatch.setattr(embed, "model_device", lambda: "cuda:0")
 
-    response = daemon._handle_request({"op": "status"})
+    response = requests.handle({"op": "status"}, host)
     result = response["result"]
     assert isinstance(result, dict)
     assert result["state"] == "ready"
@@ -112,11 +121,14 @@ def test_status_op_reports_ready_state(monkeypatch: pytest.MonkeyPatch) -> None:
     assert result["device"] == "cuda:0"
 
 
-def test_status_op_reports_error_state_with_message(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(daemon, "_start_loader", _noop_loader_start)
-    monkeypatch.setattr(daemon, "_loader_snapshot", lambda: ("error", "model load failed: boom"))
+def test_status_op_reports_error_state_with_message(
+    make_host: MakeHost, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    host = make_host()
+    monkeypatch.setattr(host, "start_loading", _noop_loader_start)
+    monkeypatch.setattr(host, "loader_state", lambda: ("error", "model load failed: boom"))
 
-    response = daemon._handle_request({"op": "status"})
+    response = requests.handle({"op": "status"}, host)
     result = response["result"]
     assert isinstance(result, dict)
     assert result["state"] == "error"
@@ -139,24 +151,26 @@ def test_persist_and_read_semantic_error_round_trips(
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
 
-    daemon._persist_semantic_error("model load failed: kaboom")
+    server_status.persist_semantic_error(
+        "model load failed: kaboom", path=daemon_names.socket_path()
+    )
     assert daemon_names.read_semantic_error() == "model load failed: kaboom"
 
-    daemon._persist_semantic_error(None)
+    server_status.persist_semantic_error(None, path=daemon_names.socket_path())
     assert daemon_names.read_semantic_error() is None
 
 
 def test_loader_semantic_marker_uses_experimental_socket_and_preserves_production_marker(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, loader_reset: None
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, make_host: MakeHost
 ) -> None:
     """Experimental loader failures and recovery never mutate the production marker."""
     from agent_practice_docs.semantic.embedding import embed
 
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
     production_marker = daemon_names.semantic_error_path()
-    daemon._persist_semantic_error("production failure")
+    server_status.persist_semantic_error("production failure", path=daemon_names.socket_path())
     production = daemon_names.default_configuration()
-    experimental = daemon.DaemonConfiguration(
+    experimental = DaemonConfiguration(
         identity=production.identity,
         protocol_version="test-experimental",
         socket_partition="test-experimental",
@@ -166,18 +180,18 @@ def test_loader_semantic_marker_uses_experimental_socket_and_preserves_productio
     experimental_socket = tmp_path / "experimental.sock"
     experimental_marker = daemon_names.semantic_error_path(experimental_socket)
     monkeypatch.setattr(embed, "ensure_loaded", lambda: False)
-    monkeypatch.setattr(embed, "last_semantic_error", lambda: "experimental failure")
+    monkeypatch.setattr(embed, "last_error", lambda: "experimental failure")
 
-    daemon._run_loader(daemon._ProductionEmbeddingProvider(), experimental, experimental_socket)
+    make_host(experimental_socket, experimental).load()
 
     assert production_marker.read_text(encoding="utf-8") == "production failure"
     assert experimental_marker.read_text(encoding="utf-8") == "experimental failure"
 
     monkeypatch.setattr(embed, "ensure_loaded", lambda: True)
-    monkeypatch.setattr(embed, "last_degraded_reason", lambda: None, raising=False)
+    monkeypatch.setattr(embed, "degraded_reason", lambda: None, raising=False)
     monkeypatch.setattr(embed, "model_device", lambda: "cpu")
     monkeypatch.setattr(embed, "model_revision", lambda: "test")
-    daemon._run_loader(daemon._ProductionEmbeddingProvider(), experimental, experimental_socket)
+    make_host(experimental_socket, experimental).load()
 
     assert production_marker.read_text(encoding="utf-8") == "production failure"
     assert not experimental_marker.exists()
@@ -187,7 +201,7 @@ def test_read_semantic_error_is_none_when_semantic_disabled(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
-    daemon._persist_semantic_error("stale error")
+    server_status.persist_semantic_error("stale error", path=daemon_names.socket_path())
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", "1")
 
     assert daemon_names.read_semantic_error() is None
@@ -206,7 +220,9 @@ def test_read_semantic_error_heals_stale_marker(
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_IDLE_TTL_SEC", raising=False)
 
-    daemon._persist_semantic_error("model load failed: transient")
+    server_status.persist_semantic_error(
+        "model load failed: transient", path=daemon_names.socket_path()
+    )
     # Fresh marker still surfaces.
     assert daemon_names.read_semantic_error() == "model load failed: transient"
 
@@ -225,7 +241,9 @@ def test_read_semantic_error_surfaces_fresh_marker_within_ttl(
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_IDLE_TTL_SEC", raising=False)
 
-    daemon._persist_semantic_error("model load failed: recent")
+    server_status.persist_semantic_error(
+        "model load failed: recent", path=daemon_names.socket_path()
+    )
     marker = daemon_names.semantic_error_path()
     recent = time.time() - (daemon_names.DEFAULT_IDLE_TTL_SEC / 2.0)
     os.utime(marker, (recent, recent))
@@ -261,7 +279,9 @@ def test_idle_ttl_never_exit_marker_is_not_stale(
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_IDLE_TTL_SEC", "-1")
 
-    daemon._persist_semantic_error("model load failed: persistent")
+    server_status.persist_semantic_error(
+        "model load failed: persistent", path=daemon_names.socket_path()
+    )
     marker = daemon_names.semantic_error_path()
     ancient = time.time() - (daemon_names.DEFAULT_IDLE_TTL_SEC * 1000.0)
     os.utime(marker, (ancient, ancient))
@@ -276,7 +296,7 @@ def test_private_socket_is_created_with_owner_only_permissions(
     def fake_handle(_message: dict[str, object], *_args: object) -> dict[str, object]:
         return {"ok": True}
 
-    monkeypatch.setattr(daemon, "_handle_request", fake_handle)
+    monkeypatch.setattr(requests, "handle", fake_handle)
     thread = threading.Thread(
         target=lambda: daemon.serve(path, idle_ttl_sec=0.05),
     )
@@ -299,7 +319,7 @@ def test_serve_rejects_wrong_nonce(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     def fake_handle(_message: dict[str, object], *_args: object) -> dict[str, object]:
         return {"ok": True, "result": "accepted"}
 
-    monkeypatch.setattr(daemon, "_handle_request", fake_handle)
+    monkeypatch.setattr(requests, "handle", fake_handle)
     thread = threading.Thread(
         target=lambda: daemon.serve(path, idle_ttl_sec=0.2, expected_nonce="secret"),
     )
@@ -335,7 +355,7 @@ def test_readiness_probe_does_not_stop_server(
     def fake_handle(_message: dict[str, object], *_args: object) -> dict[str, object]:
         return {"ok": True, "result": "alive"}
 
-    monkeypatch.setattr(daemon, "_handle_request", fake_handle)
+    monkeypatch.setattr(requests, "handle", fake_handle)
     thread = threading.Thread(
         target=lambda: daemon.serve(path, idle_ttl_sec=0.05),
     )
@@ -353,13 +373,13 @@ def test_readiness_probe_does_not_stop_server(
 
 
 def test_stalled_connection_is_not_counted_as_daemon_activity(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, make_host: MakeHost
 ) -> None:
     server, client = socket.socketpair()
-    monkeypatch.setattr(daemon, "SERVER_READ_TIMEOUT_SEC", 0.01)
+    monkeypatch.setattr(connections, "SERVER_READ_TIMEOUT_SEC", 0.01)
 
     try:
-        assert daemon._serve_connection(server) is False
+        assert connections.serve_local(server, make_host(), None) == "ignored"
     finally:
         server.close()
         client.close()
@@ -373,8 +393,8 @@ def test_serve_stalled_client_does_not_block_accept_loop(
     def fake_handle(_message: dict[str, object], *_args: object) -> dict[str, object]:
         return {"ok": True, "result": "alive"}
 
-    monkeypatch.setattr(daemon, "_handle_request", fake_handle)
-    monkeypatch.setattr(daemon, "SERVER_READ_TIMEOUT_SEC", 0.05)
+    monkeypatch.setattr(requests, "handle", fake_handle)
+    monkeypatch.setattr(connections, "SERVER_READ_TIMEOUT_SEC", 0.05)
     thread = threading.Thread(
         target=lambda: daemon.serve(path, idle_ttl_sec=0.3),
     )
@@ -416,7 +436,7 @@ def test_serve_drops_oversized_requests(tmp_path: Path, monkeypatch: pytest.Monk
     def fake_handle(_message: dict[str, object], *_args: object) -> dict[str, object]:
         return {"ok": True}
 
-    monkeypatch.setattr(daemon, "_handle_request", fake_handle)
+    monkeypatch.setattr(requests, "handle", fake_handle)
     thread = threading.Thread(
         target=lambda: daemon.serve(path, idle_ttl_sec=0.05),
     )
@@ -443,14 +463,16 @@ def test_serve_drops_oversized_requests(tmp_path: Path, monkeypatch: pytest.Monk
 
 
 def test_serve_connection_returns_error_after_draining_oversized_request(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, make_host: MakeHost
 ) -> None:
     monkeypatch.setattr(daemon_framing, "MAX_REQUEST_BYTES", 32)
     server, client = socket.socketpair()
 
+    host = make_host()
+
     def serve_connection() -> None:
         with server:
-            daemon._serve_connection(server)
+            connections.serve_local(server, host, None)
 
     thread = threading.Thread(target=serve_connection)
     thread.start()
@@ -484,7 +506,7 @@ def test_serve_bounds_oversized_request_without_newline(
         handled_requests.append(message)
         return {"ok": True}
 
-    monkeypatch.setattr(daemon, "_handle_request", fake_handle)
+    monkeypatch.setattr(requests, "handle", fake_handle)
     thread = threading.Thread(
         target=lambda: daemon.serve(path, idle_ttl_sec=0.05),
     )
@@ -517,7 +539,7 @@ def test_shutdown_requires_nonce_even_when_server_was_started_without_one(
     def fail_handle(_message: dict[str, object]) -> dict[str, object]:
         raise AssertionError("shutdown without a configured nonce must not reach handler")
 
-    monkeypatch.setattr(daemon, "_handle_request", fail_handle)
+    monkeypatch.setattr(requests, "handle", fail_handle)
     thread = threading.Thread(
         target=lambda: daemon.serve(path, idle_ttl_sec=0.5),
     )
@@ -596,3 +618,21 @@ def test_serve_exits_after_idle_without_requests(tmp_path: Path) -> None:
 
     assert daemon.serve(path, idle_ttl_sec=0.01) == 0
     assert not path.exists()
+
+
+def test_failed_bind_leaves_the_other_daemons_socket(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two daemons can race for one path; the loser must not delete the winner's socket."""
+    path = tmp_path / "embed.sock"
+
+    def ignore_socket(_path: Path) -> None:
+        """Stand in for the race: the path was free when this daemon looked."""
+
+    monkeypatch.setattr(daemon_stale, "remove_stale_socket_or_raise", ignore_socket)
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as winner:
+        winner.bind(str(path))
+        winner.listen(1)
+        with pytest.raises(OSError, match="in use"):
+            daemon.serve(path, idle_ttl_sec=0.0)
+        assert path.exists()

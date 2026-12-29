@@ -26,14 +26,12 @@ from agent_practice_docs.semantic.settings import load_search_settings, load_sem
 # device policy + the AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID pin.)
 # Bumped to "4" for the busy-reply wire contract: a slow-loading embed op now answers within
 # SERVER_BUSY_WAIT_SEC with an honest ``{"ok": False, "busy": True, ...}`` envelope instead of
-# holding the connection open for up to EMBED_LOADER_WAIT_SEC, and ``request_once`` returns a
+# holding the connection open for up to five minutes, and ``request_once`` returns a
 # small result object instead of collapsing every non-ok reply to bare ``None``. A pre-bump ("3")
 # client cannot parse a busy envelope and would misread it as an empty response, so the two must
 # not rendezvous — the digest partition leaves a stale-protocol daemon to idle-exit rather than
 # serving a client that would never understand a busy reply.
 PROTOCOL_VERSION = "4"
-
-
 DEFAULT_IDLE_TTL_SEC = 300.0
 
 

@@ -15,10 +15,13 @@ import pytest
 from agent_practice_docs.core import version
 from agent_practice_docs.semantic import daemon_files, daemon_names
 from agent_practice_docs.semantic.daemon_client import client as embed_client
+from agent_practice_docs.semantic.embedding import housekeeping, requests, server_status
 from agent_practice_docs.semantic.embedding import server as daemon
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+    from tests.semantic.conftest import MakeHost
 
 # The liveness fields the status file adds on top of the shared status snapshot; excluded when
 # comparing the file body against the ``status`` op response. ``last_embed_age_sec`` is also
@@ -43,7 +46,7 @@ def _status_snapshot_fields(body: dict[str, object]) -> dict[str, object]:
 
 
 def test_status_file_tracks_loader_transitions_and_matches_status_op(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, loader_reset: None
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, make_host: MakeHost
 ) -> None:
     """The status file appears at ``idle`` and follows loading -> ready -> unloaded, and its
     state fields equal the ``status`` op's at every point (one producer, C3)."""
@@ -63,16 +66,18 @@ def test_status_file_tracks_loader_transitions_and_matches_status_op(
     monkeypatch.setattr(embed, "unload", lambda: None, raising=False)
     monkeypatch.setattr(embed, "model_device", lambda: "cpu")
     monkeypatch.setattr(embed, "model_revision", lambda: "rev-fake")
-    monkeypatch.setattr(embed, "last_degraded_reason", lambda: None, raising=False)
-    monkeypatch.setattr(embed, "last_semantic_error", lambda: "unavailable")
+    monkeypatch.setattr(embed, "degraded_reason", lambda: None, raising=False)
+    monkeypatch.setattr(embed, "last_error", lambda: "unavailable")
 
     status_path = daemon_names.status_file_path()
 
     def read_body() -> dict[str, object]:
         return cast("dict[str, object]", json.loads(status_path.read_text(encoding="utf-8")))
 
+    host = make_host()
+
     def op_result() -> dict[str, object]:
-        result = daemon._handle_request({"op": "status"})["result"]
+        result = requests.handle({"op": "status"}, host)["result"]
         assert isinstance(result, dict)
         return cast("dict[str, object]", result)
 
@@ -86,7 +91,7 @@ def test_status_file_tracks_loader_transitions_and_matches_status_op(
             time.sleep(0.02)
 
     # Initial ``idle`` (serve writes this right after listen; simulate that first write here).
-    daemon._persist_status_file()
+    host.publish_status()
     idle = read_body()
     assert idle["state"] == "idle"
     assert idle["resident"] is False
@@ -102,7 +107,7 @@ def test_status_file_tracks_loader_transitions_and_matches_status_op(
     assert isinstance(idle["written_at_iso"], str)
 
     # loading: the transition write fires from _start_loader after _loader_lock is released.
-    daemon._start_loader()
+    host.start_loading()
     loading = wait_for_state("loading")
     assert loading["resident"] is False
     assert _status_snapshot_fields(loading) == _status_snapshot_fields(op_result())
@@ -116,8 +121,8 @@ def test_status_file_tracks_loader_transitions_and_matches_status_op(
     assert _status_snapshot_fields(ready) == _status_snapshot_fields(op_result())
 
     # unloaded: the model-idle reaper publishes the file from _mark_unloaded.
-    daemon._last_embed_monotonic = time.monotonic() - 100.0
-    assert daemon._maybe_unload_idle_model(1.0) is True
+    host._last_embed = time.monotonic() - 100.0
+    assert host.unload_if_idle(1.0) is True
     unloaded = wait_for_state("unloaded")
     assert unloaded["resident"] is False
     assert unloaded["device"] is None
@@ -125,12 +130,13 @@ def test_status_file_tracks_loader_transitions_and_matches_status_op(
 
 
 def test_status_file_is_atomic_and_private(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, loader_reset: None
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, make_host: MakeHost
 ) -> None:
     """A concurrent reader never parses a partial file, and the file mode is 0o600."""
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
 
-    daemon._persist_status_file()
+    host = make_host()
+    host.publish_status()
     status_path = daemon_names.status_file_path()
     assert stat.S_IMODE(status_path.stat().st_mode) == 0o600
 
@@ -140,7 +146,7 @@ def test_status_file_is_atomic_and_private(
 
     def writer() -> None:
         while not stop.is_set():
-            daemon._persist_status_file()
+            host.publish_status()
 
     def reader() -> None:
         while not stop.is_set():
@@ -175,7 +181,7 @@ def _drive_heartbeat_advance(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, model_idle_sec: str | None
 ) -> tuple[float, float, object, bool]:
     """Run a live daemon until its heartbeat advances ``written_at`` and return the readings."""
-    monkeypatch.setattr(daemon, "HEARTBEAT_INTERVAL_SEC", 0.05)
+    monkeypatch.setattr(housekeeping, "HEARTBEAT_INTERVAL_SEC", 0.05)
     if model_idle_sec is None:
         monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_MODEL_IDLE_SEC", raising=False)
     else:
@@ -225,7 +231,7 @@ def _drive_heartbeat_advance(
 def test_heartbeat_advances_written_at(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
-    loader_reset: None,
+    make_host: MakeHost,
     model_idle_sec: str | None,
 ) -> None:
     """Heartbeat refreshes ``written_at`` with state unchanged whether or not the reaper runs."""
@@ -238,17 +244,18 @@ def test_heartbeat_advances_written_at(
 
 
 def test_heartbeat_is_not_stalled_by_model_lock(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, loader_reset: None
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, make_host: MakeHost
 ) -> None:
     """A long operation holding ``_model_lock`` must not stall the heartbeat into staleness."""
-    monkeypatch.setattr(daemon, "HEARTBEAT_INTERVAL_SEC", 0.05)
+    monkeypatch.setattr(housekeeping, "HEARTBEAT_INTERVAL_SEC", 0.05)
     # Isolate the heartbeat: no reaper (which also takes _model_lock) should be involved.
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_MODEL_IDLE_SEC", "0")
 
     path = tmp_path / "locked.sock"
     daemon_files.write_metadata(path, nonce="secret", pid=None, command=None)
+    host = make_host(path)
     thread = threading.Thread(
-        target=lambda: daemon.serve(path, idle_ttl_sec=30.0, expected_nonce="secret"),
+        target=lambda: daemon.serve_host(host, path, idle_ttl_sec=30.0, expected_nonce="secret"),
         daemon=True,
     )
     thread.start()
@@ -260,7 +267,7 @@ def test_heartbeat_is_not_stalled_by_model_lock(
             time.sleep(0.01)
 
         # Simulate a multi-second encode holding _model_lock for many heartbeat intervals.
-        with daemon._model_lock:
+        with host.model_lock:
             before = cast("dict[str, object]", json.loads(status_path.read_text(encoding="utf-8")))
             w0 = before["written_at"]
             assert isinstance(w0, float)
@@ -282,29 +289,32 @@ def test_heartbeat_is_not_stalled_by_model_lock(
 
 
 def test_status_file_goes_stale_when_writes_stop(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, loader_reset: None
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, make_host: MakeHost
 ) -> None:
     """With no further writes, ``now - written_at`` crosses STATUS_STALE_SEC in a bounded window."""
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
     # STATUS_STALE_SEC has no daemon-side reader; the observer (this test) owns the threshold.
-    monkeypatch.setattr(daemon, "STATUS_STALE_SEC", 0.3)
+    monkeypatch.setattr(server_status, "STATUS_STALE_SEC", 0.3)
 
     # A daemon that wrote once and then died: the file is frozen at its last written_at.
-    daemon._persist_status_file()
+    host = make_host()
+    host.publish_status()
     status_path = daemon_names.status_file_path()
     body = cast("dict[str, object]", json.loads(status_path.read_text(encoding="utf-8")))
     written_at = body["written_at"]
     assert isinstance(written_at, float)
-    assert time.time() - written_at < daemon.STATUS_STALE_SEC  # fresh immediately after write
+    assert (
+        time.time() - written_at < server_status.STATUS_STALE_SEC
+    )  # fresh immediately after write
 
-    deadline = time.monotonic() + daemon.STATUS_STALE_SEC * 4 + 1.0
-    while time.time() - written_at <= daemon.STATUS_STALE_SEC:
+    deadline = time.monotonic() + server_status.STATUS_STALE_SEC * 4 + 1.0
+    while time.time() - written_at <= server_status.STATUS_STALE_SEC:
         assert time.monotonic() < deadline, "frozen status file never read as stale"
         time.sleep(0.02)
 
 
 def test_clean_shutdown_unlinks_status_file(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, loader_reset: None
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, make_host: MakeHost
 ) -> None:
     """A clean daemon shutdown removes the status file next to the socket."""
     path = tmp_path / "shutdown-status.sock"
@@ -329,20 +339,21 @@ def test_clean_shutdown_unlinks_status_file(
 
 
 def test_status_file_not_resurrected_after_shutdown(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, loader_reset: None
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, make_host: MakeHost
 ) -> None:
     """A loader thread completing during/after teardown must not recreate the status file once
     serve() has begun shutdown — the _status_shutdown latch suppresses late writes (regression)."""
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
-    daemon._persist_status_file()
+    host = make_host()
+    host.publish_status()
     status_path = daemon_names.status_file_path()
     assert status_path.exists()
 
     # Teardown begins exactly as serve()'s finally does: latch first, then unlink.
-    daemon._status_shutdown.set()
+    host.begin_shutdown()
     status_path.unlink()
 
     # A loader thread finishing now (e.g. a blocked load that just completed) must NOT resurrect it.
-    daemon._loader_state = "ready"
-    daemon._persist_status_file()
+    host._state = "ready"
+    host.publish_status()
     assert not status_path.exists()

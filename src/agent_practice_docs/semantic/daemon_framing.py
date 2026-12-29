@@ -32,6 +32,16 @@ MAX_RESPONSE_BYTES = 67_108_864
 MAX_HTTP_HEADER_BYTES = 16_384
 
 
+def busy_reply(state: str) -> JsonObject:
+    """Tell the client that the daemon is alive and to ask again, not that the request failed."""
+    return {
+        "ok": False,
+        "busy": True,
+        "state": state,
+        "retry_after_sec": SERVER_BUSY_WAIT_SEC,
+    }
+
+
 def json_object(value: object) -> JsonObject:
     if not isinstance(value, dict):
         raise TypeError("embedding daemon message must be a JSON object")

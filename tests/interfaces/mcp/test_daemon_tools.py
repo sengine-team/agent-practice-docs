@@ -229,36 +229,21 @@ def test_agent_practice_docs_status_does_not_invoke_ensure_ready(
     assert out["semantic_device_policy"] == "auto"
 
 
-@pytest.mark.parametrize(
-    ("runtime_state", "marker_error"),
-    [
-        pytest.param(None, None, id="absent"),
-        pytest.param("unloaded", None, id="unloaded"),
-        pytest.param("loading", None, id="loading"),
-        pytest.param("ready", None, id="ready"),
-        pytest.param("error", "semantic daemon failed", id="error"),
-    ],
-)
+@pytest.mark.parametrize("marker_error", [None, "semantic daemon failed"])
 def test_registered_mcp_status_configuration_ignores_runtime_health(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
-    runtime_state: str | None,
     marker_error: str | None,
 ) -> None:
     import asyncio
 
     from agent_practice_docs.interfaces.mcp import build_server
     from agent_practice_docs.semantic.embedding import embed
-    from agent_practice_docs.semantic.embedding import server as daemon
 
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "daemon")
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", "1")
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_DEVICE", "auto")
-    if runtime_state is None:
-        monkeypatch.delattr(daemon, "_loader_state", raising=False)
-    else:
-        monkeypatch.setattr(daemon, "_loader_state", runtime_state)
 
     def forbidden(*args: object, **kwargs: object) -> object:
         raise AssertionError("status must not probe or load semantic runtime state")

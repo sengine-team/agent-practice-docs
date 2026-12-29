@@ -15,17 +15,19 @@ import threading
 import time
 from typing import TYPE_CHECKING, cast
 
-import pytest
-
 from agent_practice_docs.semantic import daemon_connect, daemon_files, daemon_framing, daemon_names
 from agent_practice_docs.semantic.daemon_client import client as embed_client
 from agent_practice_docs.semantic.daemon_client import control, readiness, startup
 from agent_practice_docs.semantic.embedding import embed
 from agent_practice_docs.semantic.embedding import server as daemon
+from agent_practice_docs.semantic.embedding.residency import ModelHost
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
     from pathlib import Path
+
+    import pytest
+
+    from tests.semantic.conftest import MakeHost
 
 NONCE = "secret"
 
@@ -38,24 +40,6 @@ def _assert_vector(value: object) -> None:
 def _assert_vectors(value: object, count: int) -> None:
     assert isinstance(value, list)
     assert len(cast("list[object]", value)) == count
-
-
-@pytest.fixture
-def loader_reset() -> Iterator[None]:
-    """Reset the module-level loader/model state around each cross-container test."""
-
-    def _reset() -> None:
-        daemon._loader_thread = None
-        daemon._loader_state = "idle"
-        daemon._loader_error = None
-        daemon._loader_degraded_reason = None
-        daemon._last_embed_monotonic = None
-
-    _reset()
-    try:
-        yield
-    finally:
-        _reset()
 
 
 def _stub_embed(
@@ -88,17 +72,21 @@ def _stub_embed(
     monkeypatch.setattr(embed, "embed_documents", fake_embed_documents)
     monkeypatch.setattr(embed, "model_device", lambda: device)
     monkeypatch.setattr(embed, "model_revision", lambda: "rev-fake")
-    monkeypatch.setattr(embed, "last_degraded_reason", lambda: degraded, raising=False)
-    monkeypatch.setattr(embed, "last_semantic_error", lambda: None)
+    monkeypatch.setattr(embed, "degraded_reason", lambda: degraded, raising=False)
+    monkeypatch.setattr(embed, "last_error", lambda: None)
     return calls
 
 
-def _serve_in_thread(path: Path, monkeypatch: pytest.MonkeyPatch) -> threading.Thread:
+def _serve_in_thread(
+    path: Path, monkeypatch: pytest.MonkeyPatch, host: ModelHost | None = None
+) -> threading.Thread:
     """Start a real daemon on ``path`` and point the client path at it."""
     daemon_files.write_metadata(path, nonce=NONCE, pid=None, command=None)
     monkeypatch.setattr(daemon_names, "socket_path", lambda: path)
     thread = threading.Thread(
-        target=lambda: daemon.serve(path, idle_ttl_sec=30.0, expected_nonce=NONCE),
+        target=lambda: daemon.serve_host(
+            host or ModelHost(path), path, idle_ttl_sec=30.0, expected_nonce=NONCE
+        ),
         daemon=True,
     )
     thread.start()
@@ -116,7 +104,7 @@ def _shutdown(path: Path, thread: threading.Thread) -> None:
 
 
 def test_shared_daemon_single_load_across_owner_and_connect_only_client(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, loader_reset: None
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """One owner + one connect-only client share exactly one model load over the socket."""
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
@@ -166,22 +154,23 @@ def test_shared_daemon_single_load_across_owner_and_connect_only_client(
 
 
 def test_shared_daemon_idle_unload_then_reload_serves_vectors(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, loader_reset: None
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, make_host: MakeHost
 ) -> None:
     """The shared model unloads when idle, then transparently reloads on the next embed."""
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
     calls = _stub_embed(monkeypatch)
     path = tmp_path / "embed.sock"
-    thread = _serve_in_thread(path, monkeypatch)
+    host = make_host(path)
+    thread = _serve_in_thread(path, monkeypatch, host)
 
     try:
         _assert_vector(control.request("embed_query", {"text": "warm"}))
         assert len(calls["load"]) == 1
 
         # Backdate the last embed so the idle budget is exceeded, then unload.
-        daemon._last_embed_monotonic = time.monotonic() - 100.0
-        assert daemon._maybe_unload_idle_model(1.0) is True
-        assert daemon._loader_snapshot()[0] == "unloaded"
+        host._last_embed = time.monotonic() - 100.0
+        assert host.unload_if_idle(1.0) is True
+        assert host.loader_state()[0] == "unloaded"
         assert len(calls["unload"]) == 1
 
         # Next embed reloads the one shared model and still returns a valid vector.
@@ -192,7 +181,7 @@ def test_shared_daemon_idle_unload_then_reload_serves_vectors(
 
 
 def test_shared_daemon_status_reports_cpu_fallback(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, loader_reset: None
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Under auto policy, a CUDA-load failure that fell back to CPU is visible in status.
 

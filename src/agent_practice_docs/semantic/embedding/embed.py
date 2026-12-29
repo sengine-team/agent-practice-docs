@@ -34,7 +34,7 @@ from agent_practice_docs.core.search_budget import (
 from agent_practice_docs.core.search_budget import (
     sleep as sleep_search_budget,
 )
-from agent_practice_docs.semantic import daemon_connect
+from agent_practice_docs.semantic import daemon_connect, daemon_names
 from agent_practice_docs.semantic.daemon_client import startup
 from agent_practice_docs.semantic.embedding import model_loading
 from agent_practice_docs.semantic.embedding.model_loading import EmbedState as _EmbedState
@@ -54,6 +54,8 @@ _PINNED_REVISION: str | None = PRODUCTION_PINNED_REVISION
 PINNED_REVISION: str | None = _PINNED_REVISION
 
 DIM = PRODUCTION_DIM
+# The daemon uses this module as its ``EmbeddingProvider``.
+identity = daemon_names.production_identity()
 EMBED_AVAILABLE: bool = False
 MODEL_REVISION: str = "unknown"
 
@@ -110,11 +112,8 @@ _inproc_fallback_active: bool = False
 # wedged/non-progressing loader); it does NOT kill the load — the daemon's background
 # loader keeps going. So a cold FIRST load (model download) that exceeds this budget is
 # safe and self-heals: this caller falls back to lexical, but the next invocation re-probes
-# and finds the model ready. 300s matches the daemon-side cold-load budget
-# (daemon.EMBED_LOADER_WAIT_SEC) so a normal cold load completes within one invocation;
+# and finds the model ready. A normal cold load completes within 300s, so within one invocation;
 # raise AGENT_PRACTICE_DOCS_EMBED_LOAD_TIMEOUT_SEC further only for an unusually slow first download.
-# This budget governs how long a client polls availability; EMBED_LOADER_WAIT_SEC governs the
-# daemon answering an embed request.
 _EMBED_LOAD_TIMEOUT_DEFAULT_SEC: float = 300.0
 _DAEMON_POLL_INTERVAL_SEC: float = 0.05
 
@@ -138,7 +137,7 @@ def ensure_loaded() -> bool:
         _STATE.model = None
         _STATE.daemon_device = None
         reason = _platform_disabled_reason()
-        _set_last_semantic_error(reason)
+        _set_last_error(reason)
         if reason is not None:
             record_serving_fallback(reason)
         return False
@@ -228,12 +227,12 @@ def _platform_disabled_reason() -> str | None:
     return _NO_IPC_REASON
 
 
-def last_semantic_error() -> str | None:
+def last_error() -> str | None:
     """Most recent semantic-load error string, or None when semantic is healthy/off."""
     return _STATE.last_error
 
 
-def _set_last_semantic_error(value: str | None) -> None:
+def _set_last_error(value: str | None) -> None:
     _STATE.last_error = value
 
 
@@ -276,7 +275,7 @@ def semantic_search_configuration() -> SemanticSearchConfiguration:
     }
 
 
-def last_degraded_reason() -> str | None:
+def degraded_reason() -> str | None:
     """Reason the loader degraded to CPU under the 'auto' policy, or None when not degraded."""
     return _STATE.degraded_reason
 
@@ -287,7 +286,7 @@ def unload() -> None:
     No-op when nothing is loaded. Resets ``_load_attempted`` so a later ``ensure_loaded()``
     reloads cleanly, frees the device allocator via ``torch.cuda.empty_cache()`` when torch is
     present, and clears the degraded-reason marker. Deliberately does NOT touch
-    ``last_semantic_error`` — an unload is not a load failure.
+    ``last_error`` — an unload is not a load failure.
     """
     global _load_attempted
     if _STATE.model is None:
@@ -374,7 +373,7 @@ def _record_daemon_unavailable(message: str | None) -> None:
     _set_model_revision("unknown")
     _STATE.daemon_device = None
     if message:
-        _set_last_semantic_error(message)
+        _set_last_error(message)
 
 
 def _daemon_ipc_supported() -> bool:
@@ -506,7 +505,7 @@ def _apply_daemon_status(status: dict[str, object], deadline: float) -> bool | N
         _set_model_revision(revision if isinstance(revision, str) else "unknown")
         device = status.get("device")
         _STATE.daemon_device = device if isinstance(device, str) else None
-        _set_last_semantic_error(None)
+        _set_last_error(None)
         return True
 
     _handle_daemon_empty_result("availability check")

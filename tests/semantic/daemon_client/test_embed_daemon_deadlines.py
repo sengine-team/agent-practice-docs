@@ -25,6 +25,7 @@ from agent_practice_docs.semantic import (
 )
 from agent_practice_docs.semantic.daemon_client import client as embed_client
 from agent_practice_docs.semantic.daemon_client import control, startup, timeouts
+from agent_practice_docs.semantic.embedding import requests
 from agent_practice_docs.semantic.embedding import server as daemon
 from tests.semantic.daemon_support import (
     _forbidden_call,
@@ -36,6 +37,8 @@ from tests.semantic.daemon_support import (
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+    from tests.semantic.conftest import MakeHost
 
 
 def test_interactive_budget_caps_a_silent_socket_read() -> None:
@@ -177,7 +180,7 @@ def _busy(*, state: str = "loading", retry_after_sec: float = 0.01) -> embed_cli
 
 
 def test_embed_query_returns_busy_within_server_busy_wait_sec_when_loader_not_ready(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, loader_reset: None
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, make_host: MakeHost
 ) -> None:
     """A loader that has not finished within ``SERVER_BUSY_WAIT_SEC`` yields an honest busy
     envelope instead of holding the connection open for the full ``EMBED_LOADER_WAIT_SEC`` —
@@ -199,9 +202,10 @@ def test_embed_query_returns_busy_within_server_busy_wait_sec_when_loader_not_re
     monkeypatch.setattr(embed, "ensure_loaded", blocking_load)
     monkeypatch.setattr(embed, "embed_query", fail_embed_query)
 
+    host = make_host()
     try:
         started = time.monotonic()
-        response = daemon._handle_request({"op": "embed_query", "text": "hi"})
+        response = requests.handle({"op": "embed_query", "text": "hi"}, host)
         elapsed = time.monotonic() - started
 
         assert response == {

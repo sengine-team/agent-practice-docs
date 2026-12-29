@@ -6,13 +6,16 @@ from __future__ import annotations
 import socket
 import stat
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from agent_practice_docs.semantic import daemon_framing, daemon_names
 from agent_practice_docs.semantic.daemon_client import client as embed_client
 from agent_practice_docs.semantic.daemon_client import control, readiness, shutdown, startup
-from agent_practice_docs.semantic.embedding import server as daemon
+
+if TYPE_CHECKING:
+    from tests.semantic.conftest import MakeHost
 
 
 def _write_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, body: str) -> Path:
@@ -201,13 +204,13 @@ def test_device_policy_and_disable_follow_settings(
 
 
 def test_daemon_reads_unload_after_from_file(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, make_host: MakeHost
 ) -> None:
     _write_settings(monkeypatch, tmp_path, '[semantic]\nunload_after = "90s"\n')
 
-    assert daemon._model_idle_sec() == 90.0
-    assert daemon._start_model_idle_budget() == 90.0
-    assert daemon._build_status_snapshot()["model_idle_sec"] == 90.0
+    assert make_host().model_idle_sec == 90.0
+    host = make_host()
+    assert host.snapshot()["model_idle_sec"] == 90.0
 
 
 def test_idle_ttl_defaults_to_stay_up_with_file(
@@ -251,14 +254,16 @@ def test_unload_after_mismatch_warns(
 
 
 def test_status_reports_startup_idle_budget_after_file_changes(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    make_host: MakeHost,
 ) -> None:
     _write_settings(monkeypatch, tmp_path, '[semantic]\nunload_after = "90s"\n')
-    monkeypatch.setattr(daemon, "_active_model_idle_sec", 900.0)
-    daemon._start_model_idle_budget()
+    host = make_host()
 
     _write_settings(monkeypatch, tmp_path, '[semantic]\nunload_after = "5m"\n')
-    snapshot = daemon._build_status_snapshot()
+    snapshot = host.snapshot()
     assert snapshot["model_idle_sec"] == 90.0
 
     with caplog.at_level("WARNING"):
@@ -288,16 +293,13 @@ def test_explicit_idle_ttl_ignores_a_broken_settings_file(
 
 
 def test_status_op_survives_settings_file_breaking_after_startup(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, make_host: MakeHost
 ) -> None:
     _write_settings(monkeypatch, tmp_path, '[semantic]\ndevice = "cpu"\nunload_after = "90s"\n')
-    monkeypatch.setattr(daemon, "_active_model_idle_sec", 900.0)
-    monkeypatch.setattr(daemon, "_active_device_policy", "auto")
-    daemon._start_device_policy()
-    daemon._start_model_idle_budget()
+    host = make_host()
 
     _write_settings(monkeypatch, tmp_path, "not = [valid")
-    snapshot = daemon._build_status_snapshot()
+    snapshot = host.snapshot()
 
     assert snapshot["device_policy"] == "cpu"
     assert snapshot["model_idle_sec"] == 90.0

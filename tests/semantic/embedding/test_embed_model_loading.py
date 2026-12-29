@@ -293,7 +293,7 @@ def test_pinned_model_loads_from_cache_when_the_hub_refuses(
     code = (
         "import sentence_transformers as st; "
         "import agent_practice_docs.semantic.embedding.embed as m; "
-        "print(m.is_available(load=True), st.calls, '401' in str(m.last_semantic_error()))"
+        "print(m.is_available(load=True), st.calls, '401' in str(m.last_error()))"
     )
 
     result = subprocess.run(
