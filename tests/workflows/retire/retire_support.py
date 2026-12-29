@@ -9,6 +9,7 @@ from agent_practice_docs.core.model import Node, Status
 from agent_practice_docs.index.store.backend import SqliteFtsBackend
 from agent_practice_docs.workflows.retire import (
     DocRetireService,
+    RetireHooks,
     RetirementRequest,
     WorktreeState,
 )
@@ -57,13 +58,15 @@ def retire_service_for(
     return DocRetireService(
         repo_root=repo,
         db_path=repo / ".agent-practice-docs" / "index.db",
-        worktree_state_fn=lambda _repo: WorktreeState(
-            clean=True,
-            isolated=True,
-            detail="test worktree",
+        hooks=RetireHooks(
+            worktree_state_fn=lambda _repo: WorktreeState(
+                clean=True,
+                isolated=True,
+                detail="test worktree",
+            ),
+            strict_check_fn=strict_check_fn,
+            reindex_fn=reindex_fn,
         ),
-        strict_check_fn=strict_check_fn,
-        reindex_fn=reindex_fn,
     )
 
 

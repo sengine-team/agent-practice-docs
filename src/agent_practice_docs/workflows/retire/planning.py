@@ -272,17 +272,22 @@ def retention_action(
         return RetentionAction.DEFER
     if owner_decision_reasons:
         return RetentionAction.REQUIRES_OWNER_DECISION
-    if request.move_to is not None and not is_retirement_signal(request, snapshot):
+    signalled = is_retirement_signal(request, snapshot)
+    if request.move_to is not None and not signalled:
         return RetentionAction.MOVE_ONLY
     if request.target_status == "stale":
         return RetentionAction.REQUIRES_OWNER_DECISION
+    return _retirement_outcome(request, signalled=signalled)
+
+
+def _retirement_outcome(request: RetirementRequest, *, signalled: bool) -> RetentionAction:
     if request.decision:
         return RetentionAction.RETIRE_WITH_DECISION
-    if request.delete and is_retirement_signal(request, snapshot):
+    if not signalled:
+        return RetentionAction.KEEP_CURRENT
+    if request.delete:
         return RetentionAction.DELETE_AFTER_RETIREMENT
-    if is_retirement_signal(request, snapshot):
-        return RetentionAction.RETIRE_KEEP_FILE
-    return RetentionAction.KEEP_CURRENT
+    return RetentionAction.RETIRE_KEEP_FILE
 
 
 def plan_operations(items: Sequence[PlanItem]) -> tuple[JsonObject, ...]:

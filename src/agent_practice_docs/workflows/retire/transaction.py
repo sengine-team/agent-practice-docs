@@ -46,6 +46,10 @@ class FileTransaction:
         self._manifest_operations: list[ManifestOperation] = []
 
     @property
+    def repo_root(self) -> Path:
+        return self._repo_root
+
+    @property
     def transaction_id(self) -> str:
         return self._transaction_id
 

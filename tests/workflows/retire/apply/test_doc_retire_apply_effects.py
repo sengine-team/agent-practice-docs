@@ -219,7 +219,7 @@ def test_default_health_uses_index_health_without_rebuilding(
         return real_read_db_baseline(db_path)
 
     monkeypatch.setattr(
-        "agent_practice_docs.workflows.retire.service.build_index", forbidden_build_index
+        "agent_practice_docs.workflows.retire.environment.build_index", forbidden_build_index
     )
     monkeypatch.setattr(
         "agent_practice_docs.workflows.maintenance.index_health.read_db_baseline",

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from agent_practice_docs.workflows.retire.environment import RetireHooks
 from agent_practice_docs.workflows.retire.models import (
     ApplyConfirmationError,
     ApplyResult,
@@ -37,6 +38,7 @@ __all__ = [
     "ReportOnlyReference",
     "RetainedKnowledge",
     "RetentionAction",
+    "RetireHooks",
     "RetirementPlan",
     "RetirementRequest",
     "RetirementRequestError",
