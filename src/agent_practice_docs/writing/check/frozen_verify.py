@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import re
 import subprocess
 from dataclasses import dataclass, field
@@ -21,6 +22,8 @@ if TYPE_CHECKING:
     from agent_practice_docs.core.config import Config
     from agent_practice_docs.core.issues import JsonObject
     from agent_practice_docs.writing.standard import FrozenRegion
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -125,8 +128,9 @@ class _LinkedHeadingCheck:
             self._report.warnings_note = (
                 "linked headings could not be checked: the repository could not be listed"
             )
-        except (LookupError, OSError, RuntimeError, ValueError) as exc:
+        except Exception as exc:
             # The warnings are advice: no error in them may fail the verification.
+            logger.debug("linked headings of %s could not be checked", rel, exc_info=True)
             self._report.warnings_note = (
                 f"linked headings could not be checked in every document ({type(exc).__name__})"
             )

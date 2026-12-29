@@ -95,7 +95,9 @@ def _write_fallback_session(file: str, rest: Sequence[str], reason: str) -> int:
         sys.stderr.write(scan.stderr)
         return 2
     session.mkdir(parents=True, exist_ok=True)
-    (session / "candidate.md").write_bytes(content)
+    # Creating the first file exclusively stops two prepares from sharing one folder.
+    with (session / "candidate.md").open("xb") as candidate:
+        candidate.write(content)
     (session / "source.snapshot").write_bytes(content)
     (session / "scan.json").write_text(scan.stdout, encoding="utf-8")
     manifest = {

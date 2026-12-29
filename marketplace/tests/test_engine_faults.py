@@ -21,6 +21,7 @@ SCRIPTS = AUTHORING_SKILL_DIR / "scripts"
 WRAPPER = SCRIPTS / "writing_engine.py"
 sys.path.insert(0, str(SCRIPTS))
 writing_engine = importlib.import_module("writing_engine")
+fallback_session = importlib.import_module("fallback_session")
 
 PROTECTED_SENTENCE = "Never edit the generated files by hand."
 PROTECT = ("--protect-lines", "16:16:generated-note")
@@ -275,3 +276,27 @@ def test_fallback_marks_fault_unverified_and_unwritten(
     assert payload["applied"] is False
     assert payload["issues"] == [UNVERIFIED]
     assert live == expected
+
+
+def test_fallback_prepare_leaves_a_session_another_prepare_took(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    document, session = tmp_path / "doc.md", tmp_path / "session"
+    document.write_text("# Mine\n", encoding="utf-8")
+
+    def scan_while_another_prepares(
+        _file: str, _args: list[str]
+    ) -> subprocess.CompletedProcess[str]:
+        session.mkdir()
+        (session / "candidate.md").write_text("# Theirs\n", encoding="utf-8")
+        return subprocess.CompletedProcess([], 0, stdout="{}", stderr="")
+
+    monkeypatch.setattr(fallback_session, "run_scan", scan_while_another_prepares)
+
+    code = fallback_session.fallback_prepare(
+        str(document), ["--session", str(session)], "no engine"
+    )
+
+    assert code == 2
+    assert "could not write the fallback session" in capsys.readouterr().err
+    assert (session / "candidate.md").read_text(encoding="utf-8") == "# Theirs\n"
