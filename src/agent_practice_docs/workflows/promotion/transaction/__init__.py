@@ -5,21 +5,19 @@ The promoter imports the names listed here. The submodules are internal.
 
 from __future__ import annotations
 
-from agent_practice_docs.workflows.promotion.transaction.approval import validate_approval
 from agent_practice_docs.workflows.promotion.transaction.files import (
     directory_identity,
     fsync_directory,
     hash_file,
     link_stage,
+    read_regular_file,
     read_regular_text_with_hash,
     safe_destination,
+    safe_existing_file,
 )
 from agent_practice_docs.workflows.promotion.transaction.governed import (
-    anchor_mentions_destination,
-    date_from_destination,
     require_governed_destination,
     safe_governed_file,
-    slug_from_destination,
 )
 from agent_practice_docs.workflows.promotion.transaction.journal import (
     Journal,
@@ -43,19 +41,12 @@ from agent_practice_docs.workflows.promotion.transaction.recovery import (
     pending_locators,
     read_pending,
 )
-from agent_practice_docs.workflows.promotion.transaction.request_checks import (
-    collect_evidence,
-    validate_request,
-)
 from agent_practice_docs.workflows.promotion.transaction.worktree import worktree_lock
 
 __all__ = [
     "Journal",
     "OperationPaths",
-    "anchor_mentions_destination",
-    "collect_evidence",
     "compensate",
-    "date_from_destination",
     "directory_identity",
     "discard_stage",
     "fsync_directory",
@@ -66,15 +57,14 @@ __all__ = [
     "operation_paths",
     "pending_locators",
     "read_pending",
+    "read_regular_file",
     "read_regular_text_with_hash",
     "receipt_for_digest",
     "require_governed_destination",
     "safe_destination",
+    "safe_existing_file",
     "safe_governed_file",
-    "slug_from_destination",
-    "validate_approval",
     "validate_committed_receipt",
-    "validate_request",
     "worktree_lock",
     "write_journal",
     "write_locator",

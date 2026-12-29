@@ -13,12 +13,11 @@ from agent_practice_docs.workflows.documents.handoff import (
     handoff_filename,
     list_active,
     missing_pointers,
-    prune_archive,
     read_frontmatter,
-    retire_handoff,
     scan_secrets,
     select_active,
 )
+from agent_practice_docs.workflows.documents.handoff_retire import prune_archive, retire_handoff
 
 if TYPE_CHECKING:
     from pathlib import Path

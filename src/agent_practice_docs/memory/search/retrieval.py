@@ -8,12 +8,12 @@ from typing import TYPE_CHECKING
 
 from agent_practice_docs.index.store.backend import RetrievalReport
 from agent_practice_docs.index.store.vectors import load_sqlite_vec, normalized_weighted_fusion
+from agent_practice_docs.memory.search.namespaces import resolve_namespaces
 from agent_practice_docs.memory.search.queries import (
     citations_for_entries,
     entry_row,
     lexical_candidates,
     model_matches,
-    resolve_namespaces,
     vector_candidates,
     vector_table_exists,
     wakeup_rows,

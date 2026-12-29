@@ -19,12 +19,12 @@ from agent_practice_docs.workflows.maintenance.cleanup_models import (
     CleanupReview,
     CleanupRollbackInfo,
 )
-from agent_practice_docs.workflows.maintenance.cleanup_plan import (
-    build_cleanup_plan,
+from agent_practice_docs.workflows.maintenance.cleanup_paths import (
     default_db_path,
     discover_doc_paths,
     write_set_paths_for,
 )
+from agent_practice_docs.workflows.maintenance.cleanup_plan import build_cleanup_plan
 from agent_practice_docs.workflows.maintenance.cleanup_references import collect_reference_edits
 from agent_practice_docs.workflows.maintenance.cleanup_transaction import (
     cleanup_manifest_relpath,
@@ -55,7 +55,7 @@ __all__ = [
     "discover_doc_paths",
 ]
 
-_LOG = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 
 
 def apply_cleanup_plan(
@@ -123,7 +123,7 @@ def _apply_or_roll_back(
             rollback(repo_root, applied_operations)
             _reindex_current_files(repo_root, index_db)
         except Exception as rollback_exc:
-            _LOG.exception("cleanup rollback failed for plan %s", plan.plan_id)
+            logger.exception("cleanup rollback failed for plan %s", plan.plan_id)
             write_manifest(
                 repo_root,
                 manifest.with_phase(

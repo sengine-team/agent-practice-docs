@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING
 from agent_practice_docs.index.store.backend import fts_query
 from agent_practice_docs.index.store.vectors import pack_vector
 from agent_practice_docs.memory.search.results import (
-    MemoryRetrievalError,
     citation_from_row,
 )
 
@@ -15,7 +14,7 @@ if TYPE_CHECKING:
     import sqlite3
     from collections.abc import Sequence
 
-    from agent_practice_docs.memory.search.results import MemoryCitation, MemoryScopeRequest
+    from agent_practice_docs.memory.search.results import MemoryCitation
     from agent_practice_docs.memory.search.store import MemoryIndex, MemoryModelIdentity
 
 _CITATION_COLUMNS = (
@@ -35,9 +34,9 @@ def entry_row(
     return connection.execute(
         f"SELECT {_CITATION_COLUMNS}, e.original_text "
         "FROM memory_entries e JOIN memory_namespaces n ON n.namespace_id=e.namespace_id "
-        f"WHERE e.entry_id=? AND e.namespace_id IN ({_placeholders(len(namespaces))}) "
+        f"WHERE e.entry_id=? AND e.namespace_id IN ({placeholders(len(namespaces))}) "
         f"AND ({_active_source_predicate(index)})",
-        [entry_id, *namespaces, *_active_source_parameters(index)],
+        [entry_id, *namespaces, *active_source_parameters(index)],
     ).fetchone()
 
 
@@ -47,9 +46,9 @@ def wakeup_rows(
     return connection.execute(
         f"SELECT {_CITATION_COLUMNS}, e.original_text, e.last_verified, e.expires_at "
         "FROM memory_entries e JOIN memory_namespaces n ON n.namespace_id=e.namespace_id "
-        f"WHERE e.namespace_id IN ({_placeholders(len(namespaces))}) "
+        f"WHERE e.namespace_id IN ({placeholders(len(namespaces))}) "
         f"AND ({_active_source_predicate(index)})",
-        [*namespaces, *_active_source_parameters(index)],
+        [*namespaces, *active_source_parameters(index)],
     ).fetchall()
 
 
@@ -61,44 +60,11 @@ def citations_for_entries(
     rows = connection.execute(
         f"SELECT {_CITATION_COLUMNS} FROM memory_entries e "
         "JOIN memory_namespaces n ON n.namespace_id=e.namespace_id "
-        f"WHERE e.entry_id IN ({_placeholders(len(entry_ids))})",
+        f"WHERE e.entry_id IN ({placeholders(len(entry_ids))})",
         list(entry_ids),
     ).fetchall()
     citations = [citation_from_row(row) for row in rows]
     return {citation.entry_id: citation for citation in citations}
-
-
-def resolve_namespaces(
-    connection: sqlite3.Connection,
-    index: MemoryIndex,
-    request: MemoryScopeRequest,
-    current_repo_id: str | None,
-) -> tuple[int, ...]:
-    if request.scope in {"repo", "all"}:
-        selected_repo = request.repo_id if request.repo_id is not None else current_repo_id
-        if selected_repo is None:
-            raise MemoryRetrievalError(
-                "repository memory scope requires a resolvable repository id"
-            )
-    else:
-        selected_repo = None
-    requested: list[tuple[str, str]] = []
-    if request.scope in {"user", "all"}:
-        requested.append(("user", index.profile.name))
-    if selected_repo is not None:
-        requested.append(("repo", selected_repo))
-    allowed = _active_namespace_pairs(connection, index)
-    namespace_ids: list[int] = []
-    for scope, scope_id in requested:
-        if (scope, scope_id) not in allowed:
-            continue
-        row = connection.execute(
-            "SELECT namespace_id FROM memory_namespaces WHERE scope=? AND scope_id=?",
-            (scope, scope_id),
-        ).fetchone()
-        if row is not None and isinstance(row[0], int):
-            namespace_ids.append(row[0])
-    return tuple(namespace_ids)
 
 
 def lexical_candidates(
@@ -112,7 +78,7 @@ def lexical_candidates(
     if not namespaces:
         return scores
     source_predicate = _active_source_predicate(index)
-    source_parameters = _active_source_parameters(index)
+    source_parameters = active_source_parameters(index)
     for namespace_id in namespaces:
         rows = connection.execute(
             "SELECT e.entry_id, bm25(memory_fts) FROM memory_fts "
@@ -143,22 +109,34 @@ def vector_candidates(
     for namespace_id in namespaces:
         if _namespace_vector_coverage_is_incomplete(connection, index, namespace_id):
             incomplete = True
-        population = _eligible_vector_population(connection, index, namespace_id)
-        if population == 0:
-            continue
-        distances = _nearest_chunks(connection, packed, namespace_id, min(12 * limit, population))
-        if not distances:
-            continue
-        current = _current_chunk_entries(connection, index, namespace_id, list(distances))
-        for chunk_id, entry_id in current.items():
-            distance = distances[chunk_id]
-            if distance is None:
-                continue
-            similarity = 1.0 - distance
+        found, usable = _namespace_similarities(connection, index, namespace_id, packed, limit)
+        for entry_id, similarity in found:
             scores[entry_id] = max(similarity, scores.get(entry_id, similarity))
-        if sum(distances[chunk_id] is not None for chunk_id in current) != len(distances):
-            incomplete = True
+        incomplete = incomplete or not usable
     return scores, incomplete
+
+
+def _namespace_similarities(
+    connection: sqlite3.Connection,
+    index: MemoryIndex,
+    namespace_id: int,
+    packed: bytes,
+    limit: int,
+) -> tuple[list[tuple[str, float]], bool]:
+    """Similarity per current chunk, and whether every retrieved chunk was usable."""
+    population = _eligible_vector_population(connection, index, namespace_id)
+    if population == 0:
+        return [], True
+    distances = _nearest_chunks(connection, packed, namespace_id, min(12 * limit, population))
+    if not distances:
+        return [], True
+    current = _current_chunk_entries(connection, index, namespace_id, list(distances))
+    found = [
+        (entry_id, 1.0 - distance)
+        for chunk_id, entry_id in current.items()
+        if (distance := distances[chunk_id]) is not None
+    ]
+    return found, len(found) == len(distances)
 
 
 def _nearest_chunks(
@@ -186,9 +164,9 @@ def _current_chunk_entries(
     rows = connection.execute(
         "SELECT c.chunk_id, c.entry_id, c.content_hash, e.content_hash "
         "FROM memory_chunk_meta c JOIN memory_entries e ON e.entry_id=c.entry_id "
-        f"WHERE c.chunk_id IN ({_placeholders(len(chunk_ids))}) AND e.namespace_id=? "
+        f"WHERE c.chunk_id IN ({placeholders(len(chunk_ids))}) AND e.namespace_id=? "
         f"AND ({_active_source_predicate(index)})",
-        [*chunk_ids, namespace_id, *_active_source_parameters(index)],
+        [*chunk_ids, namespace_id, *active_source_parameters(index)],
     ).fetchall()
     return {
         chunk_id: entry_id
@@ -207,38 +185,18 @@ def model_matches(connection: sqlite3.Connection, identity: MemoryModelIdentity)
     return row == (identity.model_id, identity.revision, identity.dimension)
 
 
-def _active_namespace_pairs(
-    connection: sqlite3.Connection, index: MemoryIndex
-) -> set[tuple[str, str]]:
-    if not index.profile.sources:
-        return set()
-    rows = connection.execute(
-        "SELECT DISTINCT n.scope, n.scope_id FROM memory_entries e "
-        "JOIN memory_namespaces n ON n.namespace_id=e.namespace_id "
-        "JOIN memory_source_bindings b ON b.source_id=e.source_id "
-        "AND b.binding=e.source_binding "
-        f"WHERE e.source_id IN ({_placeholders(len(index.profile.sources))})",
-        _active_source_parameters(index),
-    ).fetchall()
-    return {
-        (scope, scope_id)
-        for scope, scope_id in rows
-        if isinstance(scope, str) and scope in {"user", "repo"} and isinstance(scope_id, str)
-    }
-
-
 def _active_source_predicate(index: MemoryIndex) -> str:
     count = len(index.profile.sources)
     if count == 0:
         return "0"
     return (
-        f"e.source_id IN ({_placeholders(count)}) AND EXISTS ("
+        f"e.source_id IN ({placeholders(count)}) AND EXISTS ("
         "SELECT 1 FROM memory_source_bindings b WHERE b.source_id=e.source_id "
         "AND b.binding=e.source_binding)"
     )
 
 
-def _active_source_parameters(index: MemoryIndex) -> list[str]:
+def active_source_parameters(index: MemoryIndex) -> list[str]:
     return [source.source_id for source in index.profile.sources]
 
 
@@ -256,7 +214,7 @@ def _eligible_vector_population(
         "SELECT COUNT(*) FROM memory_chunk_meta c JOIN memory_entries e ON e.entry_id=c.entry_id "
         "WHERE c.namespace_id=? AND c.content_hash=e.content_hash AND "
         f"({_active_source_predicate(index)})",
-        [namespace_id, *_active_source_parameters(index)],
+        [namespace_id, *active_source_parameters(index)],
     ).fetchone()
     return row[0] if row is not None and isinstance(row[0], int) else 0
 
@@ -269,12 +227,12 @@ def _namespace_vector_coverage_is_incomplete(
         f"({_active_source_predicate(index)}) AND NOT EXISTS ("
         "SELECT 1 FROM memory_chunk_meta c WHERE c.entry_id=e.entry_id "
         "AND c.content_hash=e.content_hash)",
-        [namespace_id, *_active_source_parameters(index)],
+        [namespace_id, *active_source_parameters(index)],
     ).fetchone()
     return row is not None and isinstance(row[0], int) and row[0] > 0
 
 
-def _placeholders(count: int) -> str:
+def placeholders(count: int) -> str:
     if count < 1:
         raise ValueError("SQL placeholders require at least one value")
     return ",".join("?" for _ in range(count))

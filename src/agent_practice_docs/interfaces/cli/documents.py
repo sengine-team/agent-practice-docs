@@ -5,6 +5,7 @@ import json as _json
 import os
 from datetime import date
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import typer
 
@@ -33,6 +34,11 @@ from agent_practice_docs.retrieval.search import (
 )
 from agent_practice_docs.workflows.documents import scaffold_doc as _sdoc
 
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from agent_practice_docs.workflows.documents.scaffold import BootstrapItem
+
 sidecar_app = typer.Typer(help="Link and bootstrap a sidecar documentation directory.")
 
 
@@ -51,8 +57,17 @@ def sidecar_init(
         return
     echo_lines(
         f"linked {res.upstream_root} -> {res.sidecar_root}",
-        *scaffold.format_bootstrap_lines(res.directories, res.files),
+        *_bootstrap_lines(res.directories, res.files),
     )
+
+
+def _bootstrap_lines(
+    dir_items: Sequence[BootstrapItem], file_items: Sequence[BootstrapItem]
+) -> list[str]:
+    return [
+        *(f"exists {i.path}" if i.exists else f"created {i.path}" for i in dir_items),
+        *(f"skip {i.path} (exists)" if i.exists else f"created {i.path}" for i in file_items),
+    ]
 
 
 class GraphFormat(enum.StrEnum):
@@ -267,8 +282,8 @@ def context_init(
     sc = effective_sidecar(sidecar)
     if sc is not None:
         res = scaffold.init_sidecar(repo, sc)
-        echo_lines(*scaffold.format_bootstrap_lines(res.directories, res.files))
+        echo_lines(*_bootstrap_lines(res.directories, res.files))
         return
     ws = scaffold.resolve_target(repo, allow_non_git=allow_non_git)
     dirs, files = scaffold.bootstrap_context(ws.docs_root, apply=True)
-    echo_lines(*scaffold.format_bootstrap_lines(dirs, files))
+    echo_lines(*_bootstrap_lines(dirs, files))

@@ -1,13 +1,11 @@
 from __future__ import annotations
 
 import tempfile
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 from agent_practice_docs.core.config import Config, load_config
-from agent_practice_docs.core.discover import discover_docs
 from agent_practice_docs.core.path_safety import (
-    PathSafetyError,
     validate_destination_path,
     validate_repo_relative_path,
     validate_source_path,
@@ -19,6 +17,11 @@ from agent_practice_docs.workflows.maintenance.cleanup_models import (
     CleanupPlan,
     CleanupReferenceUpdate,
     QueuedDocRetirement,
+)
+from agent_practice_docs.workflows.maintenance.cleanup_paths import (
+    default_db_path,
+    discover_doc_paths,
+    write_set_paths_for,
 )
 from agent_practice_docs.workflows.maintenance.cleanup_references import collect_reference_counts
 from agent_practice_docs.workflows.maintenance.plan_identity import PlanInputs, compute_plan_id
@@ -117,37 +120,6 @@ def build_cleanup_plan(
     )
 
 
-def default_db_path(repo_root: Path, db_path: Path | None) -> Path:
-    if db_path is None:
-        rel_path = ".agent-practice-docs/index.db"
-    elif db_path.is_absolute():
-        try:
-            rel_path = db_path.resolve().relative_to(repo_root.resolve()).as_posix()
-        except ValueError as exc:
-            raise PathSafetyError(f"db_path escapes repo root: {db_path}") from exc
-    else:
-        rel_path = validate_repo_relative_path(db_path)
-
-    rel = PurePosixPath(rel_path)
-    agent_practice_docs_root = PurePosixPath(".agent-practice-docs")
-    if rel == agent_practice_docs_root or not rel.is_relative_to(agent_practice_docs_root):
-        raise PathSafetyError(f"db_path must be under .agent-practice-docs: {db_path}")
-    validate_destination_path(repo_root, rel_path)
-    return repo_root / rel_path
-
-
-def discover_doc_paths(repo_root: Path, cfg: Config) -> tuple[str, ...]:
-    return tuple(
-        path.as_posix()
-        for path in discover_docs(
-            repo_root,
-            cfg.doc_scope(),
-            cfg.mode,
-            include_untracked=cfg.index_untracked,
-        )
-    )
-
-
 def _normalize_only_paths(only: Sequence[str] | None) -> tuple[str, ...]:
     return tuple(sorted(validate_repo_relative_path(path) for path in (only or ())))
 
@@ -234,21 +206,6 @@ def _identity_operations(
             for retirement in queued_retirements
         ],
     ]
-
-
-def write_set_paths_for(
-    operations: Sequence[CleanupMoveOperation],
-    queued_retirements: Sequence[QueuedDocRetirement] = (),
-) -> tuple[str, ...]:
-    paths: set[str] = set()
-    for operation in operations:
-        paths.add(operation.from_path)
-        paths.add(operation.to_path)
-        for update in operation.reference_updates:
-            paths.add(update.path)
-    for retirement in queued_retirements:
-        paths.add(retirement.path)
-    return tuple(sorted(paths))
 
 
 def _candidate_filters_payload(

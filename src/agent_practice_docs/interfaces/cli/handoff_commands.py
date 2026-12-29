@@ -11,6 +11,7 @@ from agent_practice_docs.interfaces.cli.common import (
     effective_sidecar,
 )
 from agent_practice_docs.workflows.documents import handoff as _ho
+from agent_practice_docs.workflows.documents import handoff_retire as _hr
 
 handoff_app = typer.Typer(help="Session-continuity handoff docs (docs/handoff/).")
 
@@ -102,12 +103,12 @@ def handoff_retire(
     pred, base = _ho.resolve_handoff_path(predecessor, sidecar=effective_sidecar())
     arch, _ = _ho.resolve_handoff_path(archive_dir, sidecar=effective_sidecar())
     print(
-        _ho.display_handoff_path(_ho.retire_handoff(pred, successor, arch, datetime.now(UTC)), base)
+        _ho.display_handoff_path(_hr.retire_handoff(pred, successor, arch, datetime.now(UTC)), base)
     )
 
 
 @handoff_app.command("prune")
 def handoff_prune(archive_dir: str = "docs/_archive/handoff", keep: int = 20) -> None:
     arch, base = _ho.resolve_handoff_path(archive_dir, sidecar=effective_sidecar())
-    for p in _ho.prune_archive(arch, keep):
+    for p in _hr.prune_archive(arch, keep):
         print(f"PRUNED {_ho.display_handoff_path(p, base)}")

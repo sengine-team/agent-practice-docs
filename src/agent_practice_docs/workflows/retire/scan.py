@@ -7,7 +7,13 @@ from agent_practice_docs.core.discover import DocScope, discover_docs
 from agent_practice_docs.core.parse import parse_markdown
 from agent_practice_docs.core.path_safety import validate_destination_path, validate_source_path
 from agent_practice_docs.workflows.documents.refactor_refs import scan_references
-from agent_practice_docs.workflows.retire.documents import snapshot_from_parsed
+from agent_practice_docs.workflows.retire.blockers import (
+    deletion_lacks_retained_evidence,
+    promotion_blockers,
+    reference_blockers,
+    replacement_missing,
+)
+from agent_practice_docs.workflows.retire.documents import retained_knowledge, snapshot_from_parsed
 from agent_practice_docs.workflows.retire.models import (
     InboundReference,
     PlanItem,
@@ -17,15 +23,10 @@ from agent_practice_docs.workflows.retire.models import (
 )
 from agent_practice_docs.workflows.retire.planning import (
     PROMOTION_KINDS,
-    deletion_lacks_retained_evidence,
     excluded_reference_sources,
     exclusion_reason,
     is_retirement_signal,
-    promotion_blockers,
-    reference_blockers,
     reference_rewrite_target,
-    replacement_missing,
-    retained_knowledge,
     retention_action,
 )
 

@@ -1,9 +1,8 @@
 from __future__ import annotations
 
-import posixpath
 import re
 from dataclasses import dataclass
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from agent_practice_docs.core.path_safety import (
@@ -13,6 +12,14 @@ from agent_practice_docs.core.path_safety import (
     validate_source_path,
 )
 from agent_practice_docs.workflows.documents.code_spans import ignored_code_spans, inside_spans
+from agent_practice_docs.workflows.documents.ref_paths import (
+    EXTERNAL_RE,
+    normalize_repo_path,
+    relative_from_source,
+    resolve_code_markdown_path,
+    resolve_repo_path,
+    split_target_suffix,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
@@ -28,7 +35,6 @@ _MARKDOWN_DEFINITION_RE = re.compile(
     re.MULTILINE,
 )
 _INLINE_CODE_RE = re.compile(r"`(?P<target>[^`\n]+)`")
-_EXTERNAL_RE = re.compile(r"^[a-z][a-z0-9+.\-]*:", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -125,7 +131,7 @@ def _occurrence_from_code_target(
     source: _Source, match: re.Match[str]
 ) -> ReferenceOccurrence | None:
     raw_target = match.group("target")
-    resolved_repo_path = _resolve_code_markdown_path(source.repo_root, source.path, raw_target)
+    resolved_repo_path = resolve_code_markdown_path(source.repo_root, source.path, raw_target)
     if resolved_repo_path is None:
         return None
     return source.occurrence(match.span("target"), raw_target, resolved_repo_path, "code")
@@ -154,12 +160,12 @@ def _classify_markdown_target(
     *,
     kind_if_local: str,
 ) -> tuple[str, str | None]:
-    if _EXTERNAL_RE.match(raw_target):
+    if EXTERNAL_RE.match(raw_target):
         return "external", None
     target_path, _suffix = split_target_suffix(raw_target)
     if not target_path and raw_target.startswith("#"):
         return "anchor", source_rel
-    resolved = _resolve_repo_path(source_rel, target_path)
+    resolved = resolve_repo_path(source_rel, target_path)
     return kind_if_local, resolved
 
 
@@ -179,72 +185,11 @@ def _replacement_text(
     return f"{relative_from_source(source_rel, replacement)}{suffix}"
 
 
-def split_target_suffix(raw_target: str) -> tuple[str, str]:
-    indexes = [idx for idx in (raw_target.find("#"), raw_target.find("?")) if idx >= 0]
-    if not indexes:
-        return raw_target, ""
-    split_at = min(indexes)
-    return raw_target[:split_at], raw_target[split_at:]
-
-
-def _resolve_repo_path(source_rel: str, target_path: str) -> str | None:
-    if not target_path:
-        return source_rel
-    if target_path.startswith("/"):
-        combined = PurePosixPath(target_path.lstrip("/"))
-    else:
-        combined = PurePosixPath(source_rel).parent / target_path
-
-    parts: list[str] = []
-    for part in combined.parts:
-        if part in {"", "."}:
-            continue
-        if part == "..":
-            if not parts:
-                return None
-            parts.pop()
-            continue
-        parts.append(part)
-    return "/".join(parts) if parts else None
-
-
-def _resolve_code_markdown_path(repo_root: Path, source_rel: str, raw_target: str) -> str | None:
-    if _EXTERNAL_RE.match(raw_target) or any(char.isspace() for char in raw_target):
-        return None
-    target_path, _suffix = split_target_suffix(raw_target)
-    if not target_path.lower().endswith(".md"):
-        return None
-
-    if target_path.startswith(("./", "../", "/")):
-        resolved = _resolve_repo_path(source_rel, target_path)
-    else:
-        repo_relative = _normalize_repo_path(target_path)
-        if (repo_root / repo_relative).is_file():
-            resolved = repo_relative
-        else:
-            resolved = _resolve_repo_path(source_rel, target_path)
-
-    if resolved is None or not (repo_root / resolved).is_file():
-        return None
-    return resolved
-
-
-def relative_from_source(source_rel: str, target_repo_path: str) -> str:
-    source_dir = PurePosixPath(source_rel).parent.as_posix()
-    if source_dir == ".":
-        source_dir = "."
-    return posixpath.relpath(target_repo_path, start=source_dir)
-
-
 def _normalize_replacements(repo_root: Path, replacements: Mapping[str, str]) -> dict[str, str]:
     return {
-        _normalize_repo_path(source): _replacement_repo_path(repo_root, destination)
+        normalize_repo_path(source): _replacement_repo_path(repo_root, destination)
         for source, destination in replacements.items()
     }
-
-
-def _normalize_repo_path(path: str) -> str:
-    return PurePosixPath(path.replace("\\", "/").lstrip("/")).as_posix()
 
 
 def _replacement_repo_path(repo_root: Path, path: str) -> str:

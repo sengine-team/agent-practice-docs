@@ -8,7 +8,7 @@ from agent_practice_docs.workflows.promotion.models import (
     MemoryPromotionError,
     PromotionEvidence,
 )
-from agent_practice_docs.workflows.promotion.transaction.files import hash_file, safe_existing_file
+from agent_practice_docs.workflows.promotion.transaction import hash_file, safe_existing_file
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

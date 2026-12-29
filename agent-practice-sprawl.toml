@@ -62,8 +62,16 @@ owns = "Name the served model and the daemon's socket, and manage its files, con
 budget_lines = 1163
 reason = "Measured 1011 nonblank source and test lines plus 15 percent."
 capabilities = ["crypto", "network", "subprocess"]
-consumers = ["semantic-daemon-requests", "runtime-trials", "semantic-daemon-client", "semantic-embedding", "interfaces-cli", "interfaces-mcp", "semantic-daemon-shutdown"]
-may_import = ["core", "semantic", "query-budget"]
+consumers = [
+  "interfaces-cli",
+  "interfaces-mcp",
+  "runtime-trials",
+  "semantic-daemon-client",
+  "semantic-daemon-requests",
+  "semantic-daemon-shutdown",
+  "semantic-embedding",
+]
+may_import = ["core", "query-budget", "semantic"]
 public = [
   "src/agent_practice_docs/semantic/daemon_connect.py",
   "src/agent_practice_docs/semantic/daemon_files.py",
@@ -82,7 +90,10 @@ paths = [
   "src/agent_practice_docs/semantic/daemon_client/shutdown.py",
   "src/agent_practice_docs/semantic/daemon_client/versions.py",
 ]
-tests = ["tests/semantic/daemon_client/control/test_embed_daemon_kill.py", "tests/semantic/daemon_client/control/test_embed_daemon_stop_status.py"]
+tests = [
+  "tests/semantic/daemon_client/control/test_embed_daemon_kill.py",
+  "tests/semantic/daemon_client/control/test_embed_daemon_stop_status.py",
+]
 owns = "Recognise, stop, kill and reap the recorded embedding daemon, including one from another release."
 budget_lines = 1120
 reason = "Measured 974 nonblank source and test lines plus 15 percent."
@@ -98,13 +109,16 @@ exceptions = []
 
 [[module]]
 name = "workflows-scaffold"
-paths = ["src/agent_practice_docs/workflows/documents/scaffold.py", "src/agent_practice_docs/workflows/documents/scaffold_doc.py"]
+paths = [
+  "src/agent_practice_docs/workflows/documents/scaffold.py",
+  "src/agent_practice_docs/workflows/documents/scaffold_doc.py",
+]
 tests = ["tests/workflows/documents/test_scaffold.py", "tests/workflows/documents/test_scaffold_doc.py"]
 owns = "Validate and render new governed documents."
 budget_lines = 1006
 reason = "Measured 875 nonblank source and test lines plus 15 percent."
 capabilities = ["subprocess"]
-consumers = ["workflows", "workflows-promotion", "interfaces-cli", "interfaces-mcp"]
+consumers = ["interfaces-cli", "interfaces-mcp", "workflows", "workflows-promotion"]
 may_import = ["core"]
 public = [
   "src/agent_practice_docs/workflows/documents/scaffold.py",
@@ -114,18 +128,23 @@ exceptions = []
 
 [[module]]
 name = "query-budget"
-paths = ["src/agent_practice_docs/core/sqlite_budget.py", "src/agent_practice_docs/core/search_budget.py"]
+paths = ["src/agent_practice_docs/core/search_budget.py", "src/agent_practice_docs/core/sqlite_budget.py"]
 tests = ["tests/core/test_search_budget.py", "tests/core/test_sqlite_budget.py"]
 owns = "Enforce search deadlines and SQLite query budgets."
 budget_lines = 497
 reason = "Measured 433 nonblank source and test lines plus 15 percent."
 capabilities = ["database"]
-consumers = ["semantic-daemon-requests", "semantic-daemon-files", "semantic-daemon-client", "semantic-embedding", "index", "index-store", "interfaces-mcp"]
-may_import = []
-public = [
-  "src/agent_practice_docs/core/search_budget.py",
-  "src/agent_practice_docs/core/sqlite_budget.py",
+consumers = [
+  "index",
+  "index-store",
+  "interfaces-mcp",
+  "semantic-daemon-client",
+  "semantic-daemon-files",
+  "semantic-daemon-requests",
+  "semantic-embedding",
 ]
+may_import = []
+public = ["src/agent_practice_docs/core/search_budget.py", "src/agent_practice_docs/core/sqlite_budget.py"]
 exceptions = []
 
 [[module]]
@@ -136,14 +155,21 @@ owns = "Read a snapshot of document identities from an existing index database."
 budget_lines = 248
 reason = "Measured 216 nonblank source and test lines plus 15 percent."
 capabilities = ["database"]
-consumers = ["workflows-maintenance", "workflows-retire", "workflows-cleanup"]
+consumers = ["workflows-cleanup", "workflows-maintenance", "workflows-retire"]
 may_import = ["core"]
 public = ["src/agent_practice_docs/index/store/db_baseline.py"]
 exceptions = []
 
 [[module]]
 name = "workflows-cleanup"
-paths = ["src/agent_practice_docs/workflows/maintenance/cleanup.py", "src/agent_practice_docs/workflows/maintenance/cleanup_models.py", "src/agent_practice_docs/workflows/maintenance/cleanup_plan.py", "src/agent_practice_docs/workflows/maintenance/cleanup_references.py", "src/agent_practice_docs/workflows/maintenance/cleanup_transaction.py"]
+paths = [
+  "src/agent_practice_docs/workflows/maintenance/cleanup.py",
+  "src/agent_practice_docs/workflows/maintenance/cleanup_models.py",
+  "src/agent_practice_docs/workflows/maintenance/cleanup_paths.py",
+  "src/agent_practice_docs/workflows/maintenance/cleanup_plan.py",
+  "src/agent_practice_docs/workflows/maintenance/cleanup_references.py",
+  "src/agent_practice_docs/workflows/maintenance/cleanup_transaction.py",
+]
 tests = ["tests/workflows/maintenance/test_cleanup.py"]
 owns = "Plan and apply document cleanup and resolve affected references."
 budget_lines = 1230
@@ -646,34 +672,34 @@ paths = [
   "scripts/benchmarks/retrieval/baseline_binding.py",
   "scripts/benchmarks/retrieval/baseline_files.py",
   "scripts/benchmarks/retrieval/capture_outputs.py",
+  "scripts/benchmarks/retrieval/dataset.py",
   "scripts/benchmarks/retrieval/frozen_baseline.py",
   "scripts/benchmarks/retrieval/frozen_index.py",
   "scripts/benchmarks/retrieval/frozen_replay.py",
   "scripts/benchmarks/retrieval/index_coverage.py",
-  "scripts/benchmarks/retrieval/receipts.py",
-  "scripts/benchmarks/retrieval/dataset.py",
-  "scripts/benchmarks/retrieval_diagnostic_capture.py",
-  "scripts/benchmarks/retrieval_eval.py",
   "scripts/benchmarks/retrieval/manifest.py",
   "scripts/benchmarks/retrieval/metrics.py",
   "scripts/benchmarks/retrieval/paths.py",
+  "scripts/benchmarks/retrieval/receipts.py",
+  "scripts/benchmarks/retrieval_diagnostic_capture.py",
+  "scripts/benchmarks/retrieval_eval.py",
 ]
 budget_lines = 1675
 reason = "Measured 1456 nonblank lines plus 15 percent."
 owns = "Evaluate retrieval against judged queries, capture per-query baseline diagnostics, and read and replay the frozen baseline index that every trial binds to."
 capabilities = ["database", "llm", "subprocess"]
 consumers = ["retrieval-model-trials", "retrieval-rerank-trials"]
-may_import = ["core", "index", "retrieval", "semantic-embedding", "semantic-daemon-client", "index-store"]
+may_import = ["core", "index", "index-store", "retrieval", "semantic-daemon-client", "semantic-embedding"]
 public = [
   "scripts/benchmarks/retrieval/baseline_binding.py",
   "scripts/benchmarks/retrieval/baseline_files.py",
+  "scripts/benchmarks/retrieval/dataset.py",
   "scripts/benchmarks/retrieval/frozen_baseline.py",
   "scripts/benchmarks/retrieval/frozen_index.py",
   "scripts/benchmarks/retrieval/frozen_replay.py",
-  "scripts/benchmarks/retrieval/receipts.py",
-  "scripts/benchmarks/retrieval/dataset.py",
-  "scripts/benchmarks/retrieval_eval.py",
   "scripts/benchmarks/retrieval/metrics.py",
+  "scripts/benchmarks/retrieval/receipts.py",
+  "scripts/benchmarks/retrieval_eval.py",
 ]
 external = []
 exceptions = []
@@ -682,11 +708,11 @@ exceptions = []
 name = "retrieval-model-trials"
 tests = ["tests/benchmarks/model_trials/**", "tests/benchmarks/rerank_trials/test_baseline_rerank.py"]
 paths = [
+  "scripts/benchmarks/model_trials.py",
   "scripts/benchmarks/models/candidate_scoring.py",
   "scripts/benchmarks/models/candidate_vectors.py",
   "scripts/benchmarks/models/embedding_cache.py",
   "scripts/benchmarks/models/endpoint_responses.py",
-  "scripts/benchmarks/model_trials.py",
   "scripts/benchmarks/models/runtime_observation.py",
   "scripts/benchmarks/models/trial_endpoints.py",
 ]
@@ -695,11 +721,8 @@ reason = "Measured 900 nonblank lines plus 15 percent."
 owns = "Call loopback embedding and rerank endpoints, cache candidate vectors under a provenance-bound identity, and compare a candidate embedding model with the frozen baseline."
 capabilities = ["network"]
 consumers = ["retrieval-rerank-trials"]
-may_import = ["index", "retrieval-trials", "index-store"]
-public = [
-  "scripts/benchmarks/models/runtime_observation.py",
-  "scripts/benchmarks/models/trial_endpoints.py",
-]
+may_import = ["index", "index-store", "retrieval-trials"]
+public = ["scripts/benchmarks/models/runtime_observation.py", "scripts/benchmarks/models/trial_endpoints.py"]
 external = []
 exceptions = []
 
@@ -707,12 +730,12 @@ exceptions = []
 name = "retrieval-rerank-trials"
 tests = ["tests/benchmarks/rerank_trials/**"]
 paths = [
+  "scripts/benchmarks/baseline_rerank.py",
+  "scripts/benchmarks/original_rerank.py",
   "scripts/benchmarks/rerank/baseline_fields.py",
   "scripts/benchmarks/rerank/baseline_replay.py",
-  "scripts/benchmarks/baseline_rerank.py",
   "scripts/benchmarks/rerank/original_checkpoint.py",
   "scripts/benchmarks/rerank/original_errors.py",
-  "scripts/benchmarks/original_rerank.py",
   "scripts/benchmarks/rerank/original_tokens.py",
   "scripts/benchmarks/rerank/original_torch.py",
 ]
@@ -721,7 +744,7 @@ reason = "Measured 1208 nonblank lines plus 15 percent."
 owns = "Rerank the frozen baseline's fused candidates through a loopback endpoint or the original in-process checkpoint, and report the before and after metrics."
 capabilities = ["llm"]
 consumers = []
-may_import = ["core", "retrieval-trials", "retrieval-model-trials"]
+may_import = ["core", "retrieval-model-trials", "retrieval-trials"]
 public = []
 external = ["torch", "transformers"]
 exceptions = []
@@ -744,7 +767,7 @@ reason = "Measured 765 nonblank lines plus 15 percent."
 owns = "Measure embedding runtime and supervise the benchmark child process lifetime."
 capabilities = ["network", "subprocess"]
 consumers = []
-may_import = ["semantic", "semantic-embedding", "semantic-daemon-files"]
+may_import = ["semantic", "semantic-daemon-files", "semantic-embedding"]
 public = []
 external = []
 exceptions = []
@@ -821,7 +844,24 @@ tests = [
   "tests/writing/test_frozen_regions.py",
   "tests/writing/test_writing_content.py",
 ]
-paths = ["src/agent_practice_docs/core/agent_ops_sidecars.py", "src/agent_practice_docs/core/config.py", "src/agent_practice_docs/core/discover.py", "src/agent_practice_docs/core/doc_blocks.py", "src/agent_practice_docs/core/globs.py", "src/agent_practice_docs/core/issues.py", "src/agent_practice_docs/core/model.py", "src/agent_practice_docs/core/parse.py", "src/agent_practice_docs/core/path_safety.py", "src/agent_practice_docs/core/references.py", "src/agent_practice_docs/core/repo.py", "src/agent_practice_docs/core/roots.py", "src/agent_practice_docs/core/safety.py", "src/agent_practice_docs/core/slug.py", "src/agent_practice_docs/core/type_defs.py", "src/agent_practice_docs/core/version.py"]
+paths = [
+  "src/agent_practice_docs/core/agent_ops_sidecars.py",
+  "src/agent_practice_docs/core/config.py",
+  "src/agent_practice_docs/core/discover.py",
+  "src/agent_practice_docs/core/doc_blocks.py",
+  "src/agent_practice_docs/core/globs.py",
+  "src/agent_practice_docs/core/issues.py",
+  "src/agent_practice_docs/core/model.py",
+  "src/agent_practice_docs/core/parse.py",
+  "src/agent_practice_docs/core/path_safety.py",
+  "src/agent_practice_docs/core/references.py",
+  "src/agent_practice_docs/core/repo.py",
+  "src/agent_practice_docs/core/roots.py",
+  "src/agent_practice_docs/core/safety.py",
+  "src/agent_practice_docs/core/slug.py",
+  "src/agent_practice_docs/core/type_defs.py",
+  "src/agent_practice_docs/core/version.py",
+]
 budget_lines = 1466
 reason = "Measured 1275 nonblank lines plus 15 percent."
 owns = "Read repository configuration and documents, define the shared models and values, resolve links and paths, and hold the package version."
@@ -934,8 +974,8 @@ budget_lines = 555
 reason = "Split from semantic-daemon-client, so that stopping a daemon no longer imports the module that starts one."
 owns = "Send requests to the embedding daemon over its socket or remote endpoint, with deadlines and retries."
 capabilities = ["network"]
-consumers = ["semantic-daemon-client", "semantic-daemon-shutdown", "semantic-embedding", "interfaces-cli"]
-may_import = ["core", "semantic", "semantic-daemon-files", "query-budget"]
+consumers = ["interfaces-cli", "semantic-daemon-client", "semantic-daemon-shutdown", "semantic-embedding"]
+may_import = ["core", "query-budget", "semantic", "semantic-daemon-files"]
 public = [
   "src/agent_practice_docs/semantic/daemon_client/client.py",
   "src/agent_practice_docs/semantic/daemon_client/recovery.py",
@@ -976,8 +1016,15 @@ budget_lines = 734
 reason = "Measured 1121 nonblank lines plus 15 percent."
 owns = "Reach, start and report the shared embedding daemon from a client process without loading the model."
 capabilities = ["network", "subprocess"]
-consumers = ["retrieval-trials", "semantic-embedding", "interfaces-cli", "interfaces-mcp"]
-may_import = ["core", "semantic", "semantic-daemon-requests", "semantic-daemon-files", "semantic-daemon-shutdown", "query-budget"]
+consumers = ["interfaces-cli", "interfaces-mcp", "retrieval-trials", "semantic-embedding"]
+may_import = [
+  "core",
+  "query-budget",
+  "semantic",
+  "semantic-daemon-files",
+  "semantic-daemon-requests",
+  "semantic-daemon-shutdown",
+]
 public = [
   "src/agent_practice_docs/semantic/control.py",
   "src/agent_practice_docs/semantic/daemon_client/control.py",
@@ -1023,16 +1070,28 @@ tests = [
   "tests/semantic/test_embed_daemon_socket_files.py",
 ]
 # semantic/daemon.py is the public entry module for `python -m agent_practice_docs.semantic.daemon serve`.
-paths = [
-  "src/agent_practice_docs/semantic/embedding/**",
-  "src/agent_practice_docs/semantic/daemon.py",
-]
+paths = ["src/agent_practice_docs/semantic/daemon.py", "src/agent_practice_docs/semantic/embedding/**"]
 budget_lines = 1841
 reason = "Measured 1601 nonblank lines plus 15 percent."
 owns = "Produce embeddings by asking the shared daemon or loading the model in-process, and run the daemon process that serves the model."
 capabilities = ["network"]
-consumers = ["retrieval-trials", "runtime-trials", "index", "interfaces-cli", "interfaces-mcp", "index-store", "memory-search"]
-may_import = ["core", "semantic", "semantic-daemon-client", "semantic-daemon-requests", "semantic-daemon-files", "query-budget"]
+consumers = [
+  "index",
+  "index-store",
+  "interfaces-cli",
+  "interfaces-mcp",
+  "memory-search",
+  "retrieval-trials",
+  "runtime-trials",
+]
+may_import = [
+  "core",
+  "query-budget",
+  "semantic",
+  "semantic-daemon-client",
+  "semantic-daemon-files",
+  "semantic-daemon-requests",
+]
 public = [
   "src/agent_practice_docs/semantic/daemon.py",
   "src/agent_practice_docs/semantic/embedding/embed.py",
@@ -1048,7 +1107,7 @@ owns = "Resolve Git bases and find changed Markdown documents."
 budget_lines = 29
 reason = "Measured 25 nonblank lines plus 15 percent."
 capabilities = ["subprocess"]
-consumers = ["workflows", "interfaces-cli"]
+consumers = ["interfaces-cli", "workflows"]
 may_import = []
 public = ["src/agent_practice_docs/index/gitdiff.py"]
 exceptions = []
@@ -1102,7 +1161,18 @@ budget_lines = 1856
 reason = "Measured 1614 nonblank lines plus 15 percent."
 owns = "Build the document graph from the repository: discover and parse documents, infer their attributes, cache parses, detect conflicts, and report Markdown state, lifecycle cautions, exports and operation transactions."
 capabilities = ["database", "network", "subprocess"]
-consumers = ["retrieval-trials", "retrieval", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "workflows-maintenance", "retrieval-model-trials", "workflows-cleanup"]
+consumers = [
+  "interfaces-cli",
+  "interfaces-mcp",
+  "retrieval",
+  "retrieval-model-trials",
+  "retrieval-trials",
+  "workflows",
+  "workflows-cleanup",
+  "workflows-maintenance",
+  "workflows-promotion",
+  "workflows-retire",
+]
 may_import = ["core", "index-store", "query-budget", "semantic-embedding"]
 public = [
   "src/agent_practice_docs/index/conflicts.py",
@@ -1137,7 +1207,16 @@ tests = [
   "tests/semantic/daemon_client/test_embed_daemon_readiness.py",
   "tests/workflows/documents/checks/test_cross_repo_links.py",
 ]
-paths = ["src/agent_practice_docs/index/store/backend.py", "src/agent_practice_docs/index/store/chunk.py", "src/agent_practice_docs/index/store/db_health.py", "src/agent_practice_docs/index/store/hybrid.py", "src/agent_practice_docs/index/store/vector_build.py", "src/agent_practice_docs/index/store/vector_search.py", "src/agent_practice_docs/index/store/vector_tables.py", "src/agent_practice_docs/index/store/vectors.py"]
+paths = [
+  "src/agent_practice_docs/index/store/backend.py",
+  "src/agent_practice_docs/index/store/chunk.py",
+  "src/agent_practice_docs/index/store/db_health.py",
+  "src/agent_practice_docs/index/store/hybrid.py",
+  "src/agent_practice_docs/index/store/vector_build.py",
+  "src/agent_practice_docs/index/store/vector_search.py",
+  "src/agent_practice_docs/index/store/vector_tables.py",
+  "src/agent_practice_docs/index/store/vectors.py",
+]
 budget_lines = 1020
 reason = "Measured 887 nonblank lines plus 15 percent."
 owns = "Keep the index's SQLite store: the FTS backend, chunks, vectors, hybrid ranking and semantic health."
@@ -1231,7 +1310,7 @@ reason = "Measured 1347 nonblank lines plus 15 percent."
 owns = "Sync memory sources into the state database's text and vector tables, search them, and build the wake-up packet."
 capabilities = ["database", "network"]
 consumers = ["workflows-promotion"]
-may_import = ["core", "semantic-embedding", "index-store", "memory"]
+may_import = ["core", "index-store", "memory", "semantic-embedding"]
 public = ["src/agent_practice_docs/memory/search/__init__.py"]
 exceptions = []
 
@@ -1264,14 +1343,21 @@ exceptions = []
 [[module]]
 name = "workflows-promotion-models"
 tests = ["tests/workflows/promotion/**"]
-paths = ["src/agent_practice_docs/workflows/promotion/decoding.py", "src/agent_practice_docs/workflows/promotion/fields.py", "src/agent_practice_docs/workflows/promotion/models.py"]
+paths = [
+  "src/agent_practice_docs/workflows/promotion/decoding.py",
+  "src/agent_practice_docs/workflows/promotion/fields.py",
+  "src/agent_practice_docs/workflows/promotion/models.py",
+]
 budget_lines = 306
 reason = "Split from workflows-promotion, so that transactions no longer import the module that orchestrates them."
 owns = "Define the memory promotion request, plan and receipt, and convert them to and from JSON."
 capabilities = []
 consumers = ["workflows-promotion", "workflows-promotion-transaction"]
 may_import = ["workflows-promotion-values"]
-public = ["src/agent_practice_docs/workflows/promotion/decoding.py", "src/agent_practice_docs/workflows/promotion/models.py"]
+public = [
+  "src/agent_practice_docs/workflows/promotion/decoding.py",
+  "src/agent_practice_docs/workflows/promotion/models.py",
+]
 exceptions = []
 
 [[module]]
@@ -1311,17 +1397,39 @@ tests = [
 ]
 # The document workflows in workflows/documents/. The charter keeps the name `workflows` so the
 # charters that already import it keep their rules; workflows-maintenance builds on it.
-paths = ["src/agent_practice_docs/workflows/documents/checks.py", "src/agent_practice_docs/workflows/documents/agent_structure.py", "src/agent_practice_docs/workflows/documents/code_spans.py", "src/agent_practice_docs/workflows/documents/feature_checks.py", "src/agent_practice_docs/workflows/documents/ledger.py", "src/agent_practice_docs/workflows/documents/workflow_checks.py", "src/agent_practice_docs/workflows/documents/handoff.py", "src/agent_practice_docs/workflows/documents/migrate.py", "src/agent_practice_docs/workflows/documents/refactor_refs.py"]
+paths = [
+  "src/agent_practice_docs/workflows/documents/agent_structure.py",
+  "src/agent_practice_docs/workflows/documents/checks.py",
+  "src/agent_practice_docs/workflows/documents/code_spans.py",
+  "src/agent_practice_docs/workflows/documents/feature_checks.py",
+  "src/agent_practice_docs/workflows/documents/handoff.py",
+  "src/agent_practice_docs/workflows/documents/handoff_retire.py",
+  "src/agent_practice_docs/workflows/documents/ledger.py",
+  "src/agent_practice_docs/workflows/documents/level_checks.py",
+  "src/agent_practice_docs/workflows/documents/migrate.py",
+  "src/agent_practice_docs/workflows/documents/ref_paths.py",
+  "src/agent_practice_docs/workflows/documents/refactor_refs.py",
+  "src/agent_practice_docs/workflows/documents/workflow_checks.py",
+]
 budget_lines = 1617
 reason = "Measured 1406 nonblank lines plus 15 percent."
 owns = "Check, migrate and hand off governed documents, and scan their Markdown references."
 capabilities = []
-consumers = ["workflows-maintenance", "workflows-retire", "workflows-promotion", "interfaces-cli", "interfaces-mcp", "workflows-cleanup"]
+consumers = [
+  "interfaces-cli",
+  "interfaces-mcp",
+  "workflows-cleanup",
+  "workflows-maintenance",
+  "workflows-promotion",
+  "workflows-retire",
+]
 may_import = ["core", "index", "index-git-comparison", "workflows-scaffold"]
 public = [
   "src/agent_practice_docs/workflows/documents/checks.py",
   "src/agent_practice_docs/workflows/documents/handoff.py",
+  "src/agent_practice_docs/workflows/documents/handoff_retire.py",
   "src/agent_practice_docs/workflows/documents/migrate.py",
+  "src/agent_practice_docs/workflows/documents/ref_paths.py",
   "src/agent_practice_docs/workflows/documents/refactor_refs.py",
 ]
 exceptions = []
@@ -1329,12 +1437,20 @@ exceptions = []
 [[module]]
 name = "workflows-maintenance"
 tests = ["tests/workflows/maintenance/**", "tests/workflows/retire/apply/test_doc_retire_apply_effects.py"]
-paths = ["src/agent_practice_docs/workflows/maintenance/abandonment.py", "src/agent_practice_docs/workflows/maintenance/doc_health.py", "src/agent_practice_docs/workflows/maintenance/health_models.py", "src/agent_practice_docs/workflows/maintenance/index_health.py", "src/agent_practice_docs/workflows/maintenance/plan_identity.py"]
+paths = [
+  "src/agent_practice_docs/workflows/maintenance/abandonment.py",
+  "src/agent_practice_docs/workflows/maintenance/doc_health.py",
+  "src/agent_practice_docs/workflows/maintenance/doc_metadata.py",
+  "src/agent_practice_docs/workflows/maintenance/health_discovery.py",
+  "src/agent_practice_docs/workflows/maintenance/health_models.py",
+  "src/agent_practice_docs/workflows/maintenance/index_health.py",
+  "src/agent_practice_docs/workflows/maintenance/plan_identity.py",
+]
 budget_lines = 968
 reason = "Measured 842 nonblank lines plus 15 percent."
 owns = "Report index health and abandonment, and compute plan identity."
 capabilities = ["subprocess"]
-consumers = ["workflows-retire", "interfaces-cli", "interfaces-mcp", "workflows-cleanup"]
+consumers = ["interfaces-cli", "interfaces-mcp", "workflows-cleanup", "workflows-retire"]
 may_import = ["core", "index", "index-db-baseline", "workflows"]
 public = [
   "src/agent_practice_docs/workflows/maintenance/index_health.py",
@@ -1448,10 +1564,7 @@ tests = [
   "tests/writing/*.py",
   "tests/writing/edit/test_writing_engine_session_prepare.py",
 ]
-paths = [
-  "src/agent_practice_docs/writing/__init__.py",
-  "src/agent_practice_docs/writing/standard.py",
-]
+paths = ["src/agent_practice_docs/writing/__init__.py", "src/agent_practice_docs/writing/standard.py"]
 budget_lines = 227
 reason = "Measured 197 nonblank lines plus 15 percent."
 owns = "Ship the writing standard as package data, load it, and derive a document's frozen regions."
@@ -1530,7 +1643,7 @@ budget_lines = 1339
 reason = "Split from the 1999-line writing scan budget; the children sum to 1999."
 owns = "Flag readability problems in a mapped document and resolve its opaque references, with no repository."
 capabilities = ["network", "subprocess"]
-consumers = ["writing-check", "writing-edit", "interfaces-cli"]
+consumers = ["interfaces-cli", "writing-check", "writing-edit"]
 may_import = ["core", "writing-scan"]
 public = [
   "src/agent_practice_docs/writing/scan/definitions.py",
@@ -1565,8 +1678,8 @@ budget_lines = 1466
 reason = "Measured 1274 nonblank lines plus 15 percent."
 owns = "Check one document in its repository: linked headings, resolved paths, the scan report and the CLI and MCP check payloads."
 capabilities = ["network", "subprocess"]
-consumers = ["writing-edit", "scripts", "interfaces-cli", "interfaces-mcp"]
-may_import = ["core", "writing", "writing-scan", "writing-rules", "writing-link-targets"]
+consumers = ["interfaces-cli", "interfaces-mcp", "scripts", "writing-edit"]
+may_import = ["core", "writing", "writing-link-targets", "writing-rules", "writing-scan"]
 public = [
   "src/agent_practice_docs/writing/check/contract.py",
   "src/agent_practice_docs/writing/check/frozen_verify.py",
@@ -1591,7 +1704,7 @@ reason = "Measured 1161 nonblank lines plus 15 percent."
 owns = "Prepare an edit session for a document and verify and apply the edited copy."
 capabilities = ["network", "subprocess"]
 consumers = ["interfaces-cli"]
-may_import = ["core", "writing", "writing-scan", "writing-rules", "writing-check"]
+may_import = ["core", "writing", "writing-check", "writing-rules", "writing-scan"]
 public = [
   "src/agent_practice_docs/writing/edit/contract_lines.py",
   "src/agent_practice_docs/writing/edit/session.py",
@@ -1608,7 +1721,6 @@ tests = [
   "tests/writing/fallback/**",
 ]
 paths = [
-  "scripts/sync_writing_fallback.py",
   "marketplace/plugins/writing-docs/skills/write-readably/scripts/check_prose.py",
   "marketplace/plugins/writing-docs/skills/write-readably/scripts/engine_probe.py",
   "marketplace/plugins/writing-docs/skills/write-readably/scripts/fallback_session.py",
@@ -1616,6 +1728,7 @@ paths = [
   "marketplace/plugins/writing-docs/skills/write-readably/scripts/prose_paths.py",
   "marketplace/plugins/writing-docs/skills/write-readably/scripts/prose_report.py",
   "marketplace/plugins/writing-docs/skills/write-readably/scripts/writing_engine.py",
+  "scripts/sync_writing_fallback.py",
 ]
 budget_lines = 955
 reason = "Measured 830 nonblank lines plus 15 percent."
@@ -1628,7 +1741,24 @@ exceptions = []
 [[module]]
 name = "unassigned"
 # Keep package markers here when they would make an import rule cover unrelated charters.
-paths = ["scripts/__init__.py", "scripts/benchmarks/__init__.py", "scripts/benchmarks/models/__init__.py", "scripts/benchmarks/rerank/__init__.py", "scripts/benchmarks/retrieval/__init__.py", "scripts/benchmarks/runtime/__init__.py", "scripts/plugin_build/__init__.py", "src/agent_practice_docs/__init__.py", "src/agent_practice_docs/core/__init__.py", "src/agent_practice_docs/index/store/__init__.py", "src/agent_practice_docs/interfaces/__init__.py", "src/agent_practice_docs/semantic/daemon_client/__init__.py", "src/agent_practice_docs/workflows/__init__.py", "src/agent_practice_docs/workflows/documents/__init__.py", "src/agent_practice_docs/workflows/maintenance/__init__.py", "src/agent_practice_docs/writing/scan/__init__.py"]
+paths = [
+  "scripts/__init__.py",
+  "scripts/benchmarks/__init__.py",
+  "scripts/benchmarks/models/__init__.py",
+  "scripts/benchmarks/rerank/__init__.py",
+  "scripts/benchmarks/retrieval/__init__.py",
+  "scripts/benchmarks/runtime/__init__.py",
+  "scripts/plugin_build/__init__.py",
+  "src/agent_practice_docs/__init__.py",
+  "src/agent_practice_docs/core/__init__.py",
+  "src/agent_practice_docs/index/store/__init__.py",
+  "src/agent_practice_docs/interfaces/__init__.py",
+  "src/agent_practice_docs/semantic/daemon_client/__init__.py",
+  "src/agent_practice_docs/workflows/__init__.py",
+  "src/agent_practice_docs/workflows/documents/__init__.py",
+  "src/agent_practice_docs/workflows/maintenance/__init__.py",
+  "src/agent_practice_docs/writing/scan/__init__.py",
+]
 budget_lines = 23
 reason = "Measured 20 nonblank lines of package __init__ files plus 15 percent."
 
@@ -1648,10 +1778,7 @@ exceptions = []
 [[module]]
 name = "installer"
 tests = ["tests/project/installer/**"]
-paths = [
-  "install.sh",
-  ".github/scripts/wsl-install-test.sh",
-]
+paths = [".github/scripts/wsl-install-test.sh", "install.sh"]
 budget_lines = 747
 reason = "Measured 650 nonblank lines plus 15 percent."
 owns = "Install the CLI and its host plugins from this checkout, a pinned repo ref or published wheels, and smoke-test the client install under WSL."

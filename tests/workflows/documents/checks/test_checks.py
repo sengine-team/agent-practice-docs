@@ -537,12 +537,13 @@ def test_blocking_capable_types_drift_guard() -> None:
     from agent_practice_docs.workflows.documents import (
         agent_structure,
         feature_checks,
+        level_checks,
         workflow_checks,
     )
 
     trees = [
         ast.parse(inspect.getsource(module))
-        for module in (checks_mod, agent_structure, feature_checks, workflow_checks)
+        for module in (checks_mod, agent_structure, feature_checks, level_checks, workflow_checks)
     ]
 
     # Types with a guaranteed-literal "error" severity.

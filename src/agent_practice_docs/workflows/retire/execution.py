@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     from agent_practice_docs.workflows.retire.transaction import FileTransaction
 
 
-_LOG = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 
 
 def apply_or_roll_back(
@@ -51,7 +51,7 @@ def apply_or_roll_back(
             tx.rollback()
             reindex()
         except Exception as rollback_exc:
-            _LOG.exception("retirement rollback failed for plan %s", plan.plan_id)
+            logger.exception("retirement rollback failed for plan %s", plan.plan_id)
             tx.write_manifest("rollback_failed", rollback_result="failed")
             raise DocRetireError(f"{exc}; rollback reindex failed: {rollback_exc}") from exc
         tx.write_manifest("rolled_back", rollback_result="success")

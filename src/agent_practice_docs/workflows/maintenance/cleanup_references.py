@@ -8,11 +8,13 @@ from typing import TYPE_CHECKING
 from pydantic import BaseModel
 
 from agent_practice_docs.core.path_safety import validate_destination_path
+from agent_practice_docs.workflows.documents.ref_paths import (
+    relative_from_source,
+    split_target_suffix,
+)
 from agent_practice_docs.workflows.documents.refactor_refs import (
     ReferenceOccurrence,
-    relative_from_source,
     scan_references,
-    split_target_suffix,
 )
 
 if TYPE_CHECKING:

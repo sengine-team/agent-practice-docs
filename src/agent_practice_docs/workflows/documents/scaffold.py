@@ -267,18 +267,20 @@ def _bootstrap_directory(target_dir: Path, name: str, *, apply: bool) -> Bootstr
 def _bootstrap_file(target_dir: Path, name: str, content: str, *, apply: bool) -> BootstrapItem:
     path = target_dir / name
     existed = _exists(path)
-    if apply and not existed:
+    created = apply and not existed
+    if created:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8")
-    return BootstrapItem(name, existed, apply and not existed)
+    return BootstrapItem(name, existed, created)
 
 
 def _bootstrap_link(target_dir: Path, name: str, target: str, *, apply: bool) -> BootstrapItem:
     path = target_dir / name
     existed = _exists(path)
-    if apply and not existed:
+    created = apply and not existed
+    if created:
         path.symlink_to(target)
-    return BootstrapItem(name, existed, apply and not existed, target)
+    return BootstrapItem(name, existed, created, target)
 
 
 def bootstrap_context(
@@ -293,16 +295,6 @@ def bootstrap_context(
         _bootstrap_link(target_dir, name, target, apply=apply) for name, target in links().items()
     )
     return dir_items, file_items
-
-
-def format_bootstrap_lines(
-    dir_items: list[BootstrapItem] | tuple[BootstrapItem, ...],
-    file_items: list[BootstrapItem] | tuple[BootstrapItem, ...],
-) -> list[str]:
-    return [
-        *(f"exists {i.path}" if i.exists else f"created {i.path}" for i in dir_items),
-        *(f"skip {i.path} (exists)" if i.exists else f"created {i.path}" for i in file_items),
-    ]
 
 
 def _write_sidecar_toml(sidecar_dir: Path, upstream_root: Path) -> Path:
@@ -326,8 +318,12 @@ def _abs_path(value: str | Path, work: Path) -> Path:
     return path.resolve(strict=False) if path.is_absolute() else (work / path).resolve(strict=False)
 
 
+def _enclosing_git_root(path: Path) -> Path | None:
+    return next((p for p in (path, *path.parents) if (p / ".git").exists()), None)
+
+
 def _upstream_git_info(up_norm: Path) -> tuple[Path, Path]:
-    git_root = next((p for p in (up_norm, *up_norm.parents) if (p / ".git").exists()), None)
+    git_root = _enclosing_git_root(up_norm)
     if git_root is None:
         raise RepoResolutionError(f"upstream path is not a git repository: {up_norm}")
     cmd = ["git", "-C", str(git_root), "rev-parse", "--git-common-dir"]
@@ -345,7 +341,7 @@ def resolve_target(
     """Resolve a bootstrap target: a git root or sidecar root, never a fallback elsewhere."""
     path = target.expanduser().resolve(strict=False)
     ws = resolve_workspace(path, sidecar=sidecar, cwd=path, require_git=False)
-    git_root = next((p for p in (path, *path.parents) if (p / ".git").exists()), None)
+    git_root = _enclosing_git_root(path)
     if path in (ws.sidecar_root, git_root) or (git_root is None and allow_non_git):
         return ws
     if git_root is None:

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import sqlite3
 from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING, Literal, Required, TypedDict
 
@@ -14,6 +13,7 @@ from agent_practice_docs.memory.identity import (
 )
 from agent_practice_docs.memory.search import (
     DefaultMemoryEmbeddingTransport,
+    MemoryDatabaseError,
     MemoryIndex,
     MemoryRetrieval,
     MemoryScopeRequest,
@@ -116,7 +116,7 @@ def memory_service(
         profile = select_memory_profile(config, profile_name)
         call = _MemoryCall(repo, MemoryIndex(config, profile), options or MemoryOptions())
         return _run(selected_operation, call)
-    except (KeyError, OSError, RuntimeError, TypeError, ValueError, sqlite3.Error) as exc:
+    except (KeyError, OSError, RuntimeError, TypeError, ValueError, MemoryDatabaseError) as exc:
         return _error_envelope(operation, exc)
     except Exception as exc:
         logger.exception("memory %s failed unexpectedly", operation)

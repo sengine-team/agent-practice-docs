@@ -7,6 +7,12 @@ from typing import TYPE_CHECKING
 
 from agent_practice_docs.memory.search import MemoryRetrieval, MemoryScopeRequest
 from agent_practice_docs.memory.sources import scan_memory_source
+from agent_practice_docs.workflows.promotion.approval import validate_approval
+from agent_practice_docs.workflows.promotion.destinations import (
+    anchor_mentions_destination,
+    date_from_destination,
+    slug_from_destination,
+)
 from agent_practice_docs.workflows.promotion.models import (
     MemoryPromotionError,
     PromotionPlan,
@@ -14,19 +20,17 @@ from agent_practice_docs.workflows.promotion.models import (
     plan_digest_input,
 )
 from agent_practice_docs.workflows.promotion.render import render_promotion_output
-from agent_practice_docs.workflows.promotion.transaction import (
-    anchor_mentions_destination,
+from agent_practice_docs.workflows.promotion.request_checks import (
     collect_evidence,
-    date_from_destination,
+    validate_request,
+)
+from agent_practice_docs.workflows.promotion.transaction import (
     directory_identity,
     hash_file,
     read_regular_text_with_hash,
     require_governed_destination,
     safe_destination,
     safe_governed_file,
-    slug_from_destination,
-    validate_approval,
-    validate_request,
 )
 from agent_practice_docs.workflows.promotion.values import hash_json, hash_text
 

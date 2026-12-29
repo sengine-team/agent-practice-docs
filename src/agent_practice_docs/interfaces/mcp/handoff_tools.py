@@ -10,6 +10,7 @@ from agent_practice_docs.core.path_safety import (
 from agent_practice_docs.interfaces.mcp.markdown_state import blocked_state_as_result
 from agent_practice_docs.interfaces.mcp.tool_contract import McpObject, run_index_tool_in_thread
 from agent_practice_docs.workflows.documents import handoff
+from agent_practice_docs.workflows.documents import handoff_retire as _hr
 
 if TYPE_CHECKING:
     from mcp.server.fastmcp import FastMCP
@@ -115,7 +116,7 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         arch_rel = validate_repo_relative_base(archive_dir)
         if not confirm:
             raise ValueError("handoff retire requires confirm=True")
-        dest = handoff.retire_handoff(
+        dest = _hr.retire_handoff(
             resolved_repo / pred_rel,
             successor,
             resolved_repo / arch_rel,
@@ -135,7 +136,7 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         arch_rel = validate_repo_relative_base(archive_dir)
         if not confirm:
             raise ValueError("handoff prune requires confirm=True")
-        pruned = handoff.prune_archive(resolved_repo / arch_rel, keep)
+        pruned = _hr.prune_archive(resolved_repo / arch_rel, keep)
         return {"pruned": [p.relative_to(resolved_repo).as_posix() for p in pruned]}
 
     @mcp.tool()

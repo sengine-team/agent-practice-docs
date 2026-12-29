@@ -166,7 +166,7 @@ def _misplaced_superpowers_findings(
         if not classification.in_scope:
             continue
         rel = rel_path.as_posix()
-        proposed = _misplaced_superpowers_proposal(rel)
+        proposed = misplaced_superpowers_proposal(rel)
         if proposed is None:
             continue
         move_action = _move_to_canonical_action(
@@ -249,7 +249,7 @@ def _move_to_canonical_action(
     )
 
 
-def _misplaced_superpowers_proposal(path: str) -> str | None:
+def misplaced_superpowers_proposal(path: str) -> str | None:
     prefix = "docs/superpowers/"
     if not path.startswith(prefix):
         return None

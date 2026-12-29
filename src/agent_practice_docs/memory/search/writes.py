@@ -5,12 +5,9 @@ from __future__ import annotations
 import hashlib
 import json
 import time
-from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from agent_practice_docs.index.store.chunk import chunk_doc
 from agent_practice_docs.index.store.vectors import pack_vector
-from agent_practice_docs.memory.identity import memory_entry_id
 from agent_practice_docs.memory.search.schema import table_exists
 
 if TYPE_CHECKING:
@@ -19,23 +16,12 @@ if TYPE_CHECKING:
 
     from agent_practice_docs.core.type_defs import JsonValue
     from agent_practice_docs.memory.config import MemorySourceConfig
-    from agent_practice_docs.memory.search.transport import MemoryEmbeddingTransport
-    from agent_practice_docs.memory.sources import MemorySourceDocument, MemorySourceScan
+    from agent_practice_docs.memory.search.prepare import PreparedDocument
+    from agent_practice_docs.memory.sources import MemorySourceScan
 
 
 class MemoryIndexError(RuntimeError):
     """Raised when a derived memory index cannot satisfy its storage contract."""
-
-
-@dataclass(frozen=True)
-class PreparedDocument:
-    profile: str
-    document: MemorySourceDocument
-    entry_id: str
-    namespace_id: int
-    binding: str
-    chunks: tuple[tuple[str | None, str], ...]
-    vectors: tuple[tuple[float, ...], ...] | None
 
 
 def namespace_id(
@@ -55,43 +41,6 @@ def namespace_id(
     if row is None or not isinstance(row[0], int):
         raise MemoryIndexError("memory namespace could not be resolved")
     return row[0]
-
-
-def prepare_documents(
-    documents: Sequence[MemorySourceDocument],
-    profile_name: str,
-    namespace_id: int,
-    source: MemorySourceConfig,
-) -> tuple[PreparedDocument, ...]:
-    binding = source_binding(source)
-    return tuple(
-        PreparedDocument(
-            profile=profile_name,
-            document=document,
-            entry_id=memory_entry_id(profile_name, source.source_id, document.relative_path),
-            namespace_id=namespace_id,
-            binding=binding,
-            chunks=tuple(chunk_doc(document.body)),
-            vectors=None,
-        )
-        for document in documents
-    )
-
-
-def embed_prepared(
-    prepared: Sequence[PreparedDocument], embedding: MemoryEmbeddingTransport
-) -> tuple[tuple[float, ...], ...] | None:
-    texts = [text for item in prepared for _heading, text in item.chunks]
-    vectors = embedding.embed_documents(texts)
-    if vectors is None or len(vectors) != len(texts):
-        return None
-    identity = embedding.model_identity()
-    converted: list[tuple[float, ...]] = []
-    for vector in vectors:
-        if len(vector) != identity.dimension:
-            return None
-        converted.append(tuple(vector))
-    return tuple(converted)
 
 
 def entry_changed(

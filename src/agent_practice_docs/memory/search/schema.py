@@ -7,6 +7,9 @@ import sqlite3
 from agent_practice_docs.index.store.vectors import LOADABLE_OPERATIONAL_ERROR
 from agent_practice_docs.memory.search.transport import MemoryModelIdentity
 
+# What a caller of memory search catches for a failed index database.
+MemoryDatabaseError = sqlite3.Error
+
 
 def initialize_schema(connection: sqlite3.Connection, dimension: int | None) -> None:
     connection.executescript(

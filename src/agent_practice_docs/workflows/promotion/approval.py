@@ -7,13 +7,13 @@ from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING
 
 from agent_practice_docs.core.parse import parse_markdown
+from agent_practice_docs.workflows.promotion.approval_record import approval_record
 from agent_practice_docs.workflows.promotion.models import (
     MemoryPromotionError,
     PromotionClaim,
     PromotionEvidence,
 )
-from agent_practice_docs.workflows.promotion.transaction.approval_record import approval_record
-from agent_practice_docs.workflows.promotion.transaction.files import (
+from agent_practice_docs.workflows.promotion.transaction import (
     read_regular_file,
 )
 from agent_practice_docs.workflows.promotion.values import is_object_list, string_key_mapping
