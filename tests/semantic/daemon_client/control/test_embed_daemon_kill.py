@@ -391,8 +391,8 @@ def test_reaper_reaps_recorded_exited_daemon() -> None:
     # multi-threaded test process. `-c ""` exits almost immediately, leaving a zombie until waited.
     proc = subprocess.Popen([sys.executable, "-c", ""])
     pid = proc.pid
-    # The child exits nearly instantly; 100 ms is conservative enough to guarantee a zombie.
-    time.sleep(0.1)
+    # Wait for the exit without collecting it, so a loaded machine cannot reach the reaper first.
+    os.waitid(os.P_PID, pid, os.WEXITED | os.WNOWAIT)
     shutdown.reap_recorded_daemon(pid)
     with pytest.raises(ChildProcessError):
         os.waitpid(pid, os.WNOHANG)

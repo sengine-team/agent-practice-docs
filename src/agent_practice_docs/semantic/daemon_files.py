@@ -16,10 +16,12 @@ import stat
 import struct
 import sys
 import time
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import BinaryIO, cast
+from typing import TYPE_CHECKING, BinaryIO, cast
 
 from agent_practice_docs.core import search_budget, version
+from agent_practice_docs.core.type_defs import is_list
 from agent_practice_docs.semantic.provider import (
     PRODUCTION_DIM,
     PRODUCTION_MODEL_ID,
@@ -28,6 +30,9 @@ from agent_practice_docs.semantic.provider import (
     ModelIdentity,
 )
 from agent_practice_docs.semantic.settings import load_search_settings, load_semantic_settings
+
+if TYPE_CHECKING:
+    from agent_practice_docs.semantic.settings import RemoteEndpoint
 
 type JsonObject = dict[str, object]
 
@@ -257,38 +262,23 @@ def metadata_file_path(path: Path) -> Path:
     return path.with_name(f"{path.name}.meta")
 
 
+@dataclass(frozen=True, slots=True)
 class DaemonMetadata:
-    def __init__(
-        self,
-        *,
-        nonce: str | None,
-        pid: int | None,
-        command: list[str] | None,
-        socket_path: str | None,
-        source: str | None,
-        release: str | None = None,
-    ) -> None:
-        self.nonce = nonce
-        self.pid = pid
-        self.command = command
-        self.socket_path = socket_path
-        self.source = source
-        # The release of the client that started the daemon, stored on disk as "version";
-        # ``None`` from 0.15.0 or older.
-        self.release = release
+    nonce: str | None = None
+    pid: int | None = None
+    command: list[str] | None = None
+    socket_path: str | None = None
+    source: str | None = None
+    # The release of the client that started the daemon, stored on disk as "version";
+    # ``None`` from 0.15.0 or older.
+    release: str | None = None
 
 
+@dataclass(frozen=True, slots=True)
 class _MetadataState:
-    def __init__(
-        self,
-        *,
-        metadata: DaemonMetadata | None = None,
-        removable: bool = False,
-        unsafe_error: Exception | None = None,
-    ) -> None:
-        self.metadata = metadata
-        self.removable = removable
-        self.unsafe_error = unsafe_error
+    metadata: DaemonMetadata | None = None
+    removable: bool = False
+    unsafe_error: Exception | None = None
 
 
 def lstat(path: Path) -> os.stat_result | None:
@@ -321,14 +311,13 @@ def prepare_runtime_dir(path: Path) -> Path:
     return path
 
 
+# Neither follow a link nor leak the descriptor to a child, where the platform supports it.
+SAFE_OPEN_FLAGS = getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
+
+
 def open_private_lock(path: Path) -> BinaryIO:
-    flags = os.O_RDWR | os.O_CREAT
-    if hasattr(os, "O_CLOEXEC"):
-        flags |= os.O_CLOEXEC
-    if hasattr(os, "O_NOFOLLOW"):
-        flags |= os.O_NOFOLLOW
     try:
-        fd = os.open(path, flags, 0o600)
+        fd = os.open(path, os.O_RDWR | os.O_CREAT | SAFE_OPEN_FLAGS, 0o600)
     except OSError as exc:
         raise PermissionError(f"could not open embedding daemon lock safely: {path}") from exc
     try:
@@ -340,19 +329,14 @@ def open_private_lock(path: Path) -> BinaryIO:
         if stat.S_IMODE(st_result.st_mode) != 0o600:
             os.fchmod(fd, 0o600)
         return cast("BinaryIO", os.fdopen(fd, "r+b"))
-    except Exception:
+    except BaseException:
         os.close(fd)
         raise
 
 
 def _open_metadata_fd(path: Path) -> int:
-    flags = os.O_RDONLY
-    if hasattr(os, "O_CLOEXEC"):
-        flags |= os.O_CLOEXEC
-    if hasattr(os, "O_NOFOLLOW"):
-        flags |= os.O_NOFOLLOW
     try:
-        return os.open(path, flags)
+        return os.open(path, os.O_RDONLY | SAFE_OPEN_FLAGS)
     except FileNotFoundError:
         raise
     except OSError as exc:
@@ -371,22 +355,19 @@ def _validate_metadata_fd(fd: int, metadata_path: Path) -> os.stat_result:
 
 
 def _parse_metadata_payload(raw_bytes: bytes, metadata_path: Path) -> DaemonMetadata:
-    raw = json.loads(raw_bytes.decode("utf-8"))
-    metadata = json_object(raw)
+    metadata = json_object(json.loads(raw_bytes.decode("utf-8")))
     if metadata.get("protocol") != PROTOCOL_VERSION:
         raise ValueError(f"embedding daemon metadata protocol mismatch: {metadata_path}")
     nonce = metadata.get("nonce")
     pid = metadata.get("pid")
     raw_command = metadata.get("command")
     command: list[str] | None = None
-    if isinstance(raw_command, list):
-        command_items = cast("list[object]", raw_command)
-        if all(isinstance(item, str) for item in command_items):
-            command = cast("list[str]", command_items)
+    if is_list(raw_command) and all(isinstance(item, str) for item in raw_command):
+        command = cast("list[str]", raw_command)
     return DaemonMetadata(
         nonce=nonce if isinstance(nonce, str) and nonce else None,
         pid=pid if isinstance(pid, int) and pid > 0 else None,
-        command=command if command else None,
+        command=command or None,
         socket_path=_nonempty_text(metadata.get("socket")),
         source=_nonempty_text(metadata.get("source")),
         release=_nonempty_text(metadata.get("version")),
@@ -401,11 +382,7 @@ def write_metadata(
     command: list[str] | None = None,
 ) -> None:
     metadata_path = metadata_file_path(path)
-    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
-    if hasattr(os, "O_CLOEXEC"):
-        flags |= os.O_CLOEXEC
-    if hasattr(os, "O_NOFOLLOW"):
-        flags |= os.O_NOFOLLOW
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | SAFE_OPEN_FLAGS
     fd = os.open(metadata_path, flags, 0o600)
     try:
         st_result = _validate_metadata_fd(fd, metadata_path)
@@ -431,13 +408,7 @@ def read_metadata(path: Path) -> DaemonMetadata:
     try:
         fd = _open_metadata_fd(metadata_path)
     except FileNotFoundError:
-        return DaemonMetadata(
-            nonce=None,
-            pid=None,
-            command=None,
-            socket_path=None,
-            source=None,
-        )
+        return DaemonMetadata()
     try:
         st_result = _validate_metadata_fd(fd, metadata_path)
         if stat.S_IMODE(st_result.st_mode) & 0o077:
@@ -475,44 +446,35 @@ def metadata_for_stale_cleanup(path: Path) -> _MetadataState:
     except FileNotFoundError:
         return _MetadataState()
     except OSError:
-        return _MetadataState(
-            unsafe_error=PermissionError(
-                f"could not inspect embedding daemon metadata safely: {metadata_path}"
-            )
-        )
+        return _unsafe_metadata("could not inspect embedding daemon metadata safely", metadata_path)
     if not _is_owned_by_current_user(st_result):
-        return _MetadataState(
-            unsafe_error=PermissionError(
-                f"embedding daemon metadata is not owned by this user: {metadata_path}"
-            )
+        return _unsafe_metadata(
+            "embedding daemon metadata is not owned by this user", metadata_path
         )
     if stat.S_ISLNK(st_result.st_mode):
         if _private_runtime_dir(metadata_path.parent):
             return _MetadataState(removable=True)
-        return _MetadataState(
-            unsafe_error=PermissionError(
-                f"embedding daemon metadata symlink is not in a private runtime directory: {metadata_path}"
-            )
+        return _unsafe_metadata(
+            "embedding daemon metadata symlink is not in a private runtime directory", metadata_path
         )
     if not stat.S_ISREG(st_result.st_mode):
-        return _MetadataState(
-            unsafe_error=PermissionError(
-                f"embedding daemon metadata is not a regular file: {metadata_path}"
-            )
-        )
+        return _unsafe_metadata("embedding daemon metadata is not a regular file", metadata_path)
+    return _MetadataState(metadata=_complete_metadata(path), removable=True)
+
+
+def _unsafe_metadata(problem: str, metadata_path: Path) -> _MetadataState:
+    return _MetadataState(unsafe_error=PermissionError(f"{problem}: {metadata_path}"))
+
+
+def _complete_metadata(path: Path) -> DaemonMetadata | None:
+    """Return the metadata when it can be read and names a daemon process, else ``None``."""
     try:
         metadata = read_metadata(path)
-    except (
-        PermissionError,
-        ValueError,
-        json.JSONDecodeError,
-        TypeError,
-        UnicodeDecodeError,
-    ):
-        return _MetadataState(removable=True)
+    except (PermissionError, ValueError, TypeError):
+        return None
     if metadata.nonce is None or metadata.pid is None or metadata.command is None:
-        return _MetadataState(removable=True)
-    return _MetadataState(metadata=metadata, removable=True)
+        return None
+    return metadata
 
 
 def unlink_removable_metadata(path: Path) -> None:
@@ -570,16 +532,9 @@ def process_command(pid: int) -> list[str] | None:
 
 
 def recorded_daemon_is_alive(metadata: DaemonMetadata) -> bool:
-    if metadata.nonce is None:
+    if metadata.nonce is None or metadata.pid is None or metadata.command is None:
         return False
-    if metadata.pid is None or not pid_is_alive(metadata.pid):
-        return False
-    if metadata.command is None:
-        return False
-    actual_command = process_command(metadata.pid)
-    if actual_command is None:
-        return False
-    return actual_command == metadata.command
+    return pid_is_alive(metadata.pid) and process_command(metadata.pid) == metadata.command
 
 
 def remove_stale_socket_or_raise(path: Path) -> None:
@@ -616,28 +571,28 @@ def can_connect(path: Path, *, timeout_sec: float = 0.05, tighten_mode: bool = T
     """
     search_budget.check()
     st_result = lstat(path)
-    if st_result is None:
-        return False
-    if stat.S_ISLNK(st_result.st_mode) or not stat.S_ISSOCK(st_result.st_mode):
-        return False
-    if not _is_owned_by_current_user(st_result):
+    if (
+        st_result is None
+        or not stat.S_ISSOCK(st_result.st_mode)
+        or not _is_owned_by_current_user(st_result)
+    ):
         return False
     if tighten_mode and stat.S_IMODE(st_result.st_mode) & 0o077:
         try:
             path.chmod(0o600)
         except OSError:
             return False
-    if not hasattr(socket, "AF_UNIX"):
-        return False
-    client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    try:
-        client.settimeout(search_budget.remaining_timeout(timeout_sec))
-        client.connect(str(path))
-    except OSError:
-        search_budget.check()
-        return False
-    finally:
-        client.close()
+    return hasattr(socket, "AF_UNIX") and _accepts_connection(path, timeout_sec)
+
+
+def _accepts_connection(path: Path, timeout_sec: float) -> bool:
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+        try:
+            client.settimeout(search_budget.remaining_timeout(timeout_sec))
+            client.connect(str(path))
+        except OSError:
+            search_budget.check()
+            return False
     return True
 
 
@@ -659,46 +614,21 @@ def read_line_limited(
     timeout_sec: float,
     discard_after_limit: int = 0,
 ) -> bytes:
+    """Read up to the first newline or the end of the stream.
+
+    An oversized message is still read for *discard_after_limit* more bytes before the error, so
+    that the peer can finish sending and then read the reply.
+    """
     deadline = time.monotonic() + timeout_sec
-    chunks: list[bytes] = []
-    total = 0
-    oversized = False
-    total_limit = max_bytes + discard_after_limit
-    while True:
-        search_budget.check()
-        remaining_timeout = deadline - time.monotonic()
-        if remaining_timeout <= 0:
-            raise TimeoutError("embedding daemon message read timed out")
-        timeout = search_budget.remaining_timeout(remaining_timeout)
-        if search_budget.current_budget() is not None:
-            timeout = min(timeout, 0.05)
-        conn.settimeout(timeout)
-        remaining = total_limit - total
-        if remaining <= 0:
-            raise ValueError("embedding daemon message too large")
-        try:
-            chunk = conn.recv(min(4096, remaining))
-        except TimeoutError:
-            search_budget.check()
-            if search_budget.current_budget() is not None and time.monotonic() < deadline:
-                continue
-            raise
-        if not chunk:
-            if oversized:
-                raise ValueError("embedding daemon message too large")
-            return b"".join(chunks)
-        total += len(chunk)
-        if total > max_bytes:
-            oversized = True
-            chunks.clear()
-        if not oversized:
-            chunks.append(chunk)
-        if b"\n" in chunk:
-            if oversized:
-                raise ValueError("embedding daemon message too large")
-            line = b"".join(chunks)
-            line, _separator, _rest = line.partition(b"\n")
-            return line
+    received = bytearray()
+    while (room := max_bytes + discard_after_limit - len(received)) > 0:
+        chunk = _recv_chunk(conn, min(4096, room), deadline=deadline)
+        received.extend(chunk)
+        if not chunk or b"\n" in chunk:
+            if len(received) > max_bytes:
+                break
+            return bytes(received).partition(b"\n")[0]
+    raise ValueError("embedding daemon message too large")
 
 
 def parse_listen_address(raw: str) -> tuple[str, int]:
@@ -786,38 +716,41 @@ def _recv_chunk(conn: socket.socket, size: int, *, deadline: float) -> bytes:
             raise
 
 
-def recv_until(
-    conn: socket.socket,
-    marker: bytes,
-    *,
-    buf: bytearray,
-    max_bytes: int,
-    deadline: float,
-    require_marker: bool = False,
-) -> tuple[bytes, bytes]:
-    while marker not in buf:
-        if len(buf) > max_bytes:
+@dataclass(slots=True)
+class FrameReader:
+    """Read delimited and fixed-size parts of one message, keeping what follows each part."""
+
+    conn: socket.socket
+    deadline: float
+    pending: bytearray = field(default_factory=bytearray)
+
+    def until(self, marker: bytes, *, max_bytes: int, require_marker: bool = False) -> bytes:
+        """Return the bytes before *marker*, or all of them when the stream ends without it."""
+        while marker not in self.pending:
+            if len(self.pending) > max_bytes:
+                raise ValueError("embedding daemon message too large")
+            room = max_bytes - len(self.pending) + len(marker)
+            chunk = _recv_chunk(self.conn, min(4096, room), deadline=self.deadline)
+            if not chunk:
+                if require_marker:
+                    raise ValueError("embedding daemon message truncated before delimiter")
+                break
+            self.pending.extend(chunk)
+        head, _marker, tail = self.pending.partition(marker)
+        if len(head) > max_bytes:
             raise ValueError("embedding daemon message too large")
-        chunk = _recv_chunk(conn, min(4096, max_bytes - len(buf) + len(marker)), deadline=deadline)
-        if not chunk:
-            if require_marker:
-                raise ValueError("embedding daemon message truncated before delimiter")
-            return bytes(buf), b""
-        buf.extend(chunk)
-    head, _sep, tail = bytes(buf).partition(marker)
-    if len(head) > max_bytes:
-        raise ValueError("embedding daemon message too large")
-    return head, tail
+        self.pending = tail
+        return bytes(head)
 
-
-def recv_exact(conn: socket.socket, length: int, *, initial: bytes, deadline: float) -> bytes:
-    buf = bytearray(initial)
-    while len(buf) < length:
-        chunk = _recv_chunk(conn, min(4096, length - len(buf)), deadline=deadline)
-        if not chunk:
-            raise ValueError("embedding daemon HTTP body truncated")
-        buf.extend(chunk)
-    return bytes(buf[:length])
+    def exactly(self, length: int) -> bytes:
+        while len(self.pending) < length:
+            chunk = _recv_chunk(
+                self.conn, min(4096, length - len(self.pending)), deadline=self.deadline
+            )
+            if not chunk:
+                raise ValueError("embedding daemon HTTP body truncated")
+            self.pending.extend(chunk)
+        return bytes(self.pending[:length])
 
 
 def parse_http_headers(header_block: bytes) -> dict[str, str]:
@@ -831,42 +764,33 @@ def parse_http_headers(header_block: bytes) -> dict[str, str]:
 
 def exchange_http_json(
     conn: socket.socket,
-    *,
-    host: str,
-    port: int,
-    path: str,
+    endpoint: RemoteEndpoint,
     body: bytes,
+    *,
     token: str | None,
     deadline: float,
 ) -> bytes:
-    host_hdr = f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
+    host = f"[{endpoint.host}]" if ":" in endpoint.host else endpoint.host
     auth_hdr = (
         f"Authorization: Bearer {token}\r\n"
         if token and all(0x20 <= ord(ch) < 0x7F for ch in token)
         else ""
     )
     header = (
-        f"POST {path} HTTP/1.1\r\nHost: {host_hdr}\r\nContent-Type: application/json\r\n"
+        f"POST {endpoint.path} HTTP/1.1\r\nHost: {host}:{endpoint.port}\r\n"
+        f"Content-Type: application/json\r\n"
         f"Content-Length: {len(body)}\r\n{auth_hdr}Connection: close\r\n\r\n"
     ).encode("ascii")
     conn.sendall(header + body)
-    header_block, tail = recv_until(
-        conn,
-        b"\r\n\r\n",
-        buf=bytearray(),
-        max_bytes=MAX_HTTP_HEADER_BYTES,
-        deadline=deadline,
-        require_marker=True,
-    )
+    reader = FrameReader(conn, deadline)
+    header_block = reader.until(b"\r\n\r\n", max_bytes=MAX_HTTP_HEADER_BYTES, require_marker=True)
     headers = parse_http_headers(header_block.partition(b"\r\n")[2])
     if "content-length" in headers:
         length = int(headers["content-length"])
         if not (0 <= length <= MAX_RESPONSE_BYTES):
             raise ValueError("embedding daemon HTTP response too large")
-        return recv_exact(conn, length, initial=tail, deadline=deadline)
-    return recv_until(
-        conn, b"\n", buf=bytearray(tail), max_bytes=MAX_RESPONSE_BYTES, deadline=deadline
-    )[0]
+        return reader.exactly(length)
+    return reader.until(b"\n", max_bytes=MAX_RESPONSE_BYTES)
 
 
 def verify_peer_uid(conn: socket.socket) -> None:

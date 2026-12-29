@@ -711,9 +711,8 @@ def _send_http_response(conn: socket.socket, status: str, response: JsonObject) 
 def _serve_http_connection(
     conn: socket.socket,
     request_line: bytes,
-    remainder: bytes,
+    reader: daemon_files.FrameReader,
     *,
-    deadline: float,
     expected_nonce: str | None,
     provider: EmbeddingProvider,
     configuration: DaemonConfiguration,
@@ -727,13 +726,10 @@ def _serve_http_connection(
         if len(parts) < 2:
             return _fail("400 Bad Request", "malformed HTTP line")
         method, target = parts[0], parts[1]
-        header_block, tail = daemon_files.recv_until(
-            conn,
-            b"\r\n\r\n",
-            buf=bytearray(b"\r\n" + remainder),
-            max_bytes=daemon_files.MAX_HTTP_HEADER_BYTES,
-            deadline=deadline,
-            require_marker=True,
+        # Put back the request line's end, so a request without headers still ends in a blank line.
+        reader.pending[:0] = b"\r\n"
+        header_block = reader.until(
+            b"\r\n\r\n", max_bytes=daemon_files.MAX_HTTP_HEADER_BYTES, require_marker=True
         )
         headers = daemon_files.parse_http_headers(header_block)
         auth = headers.get("authorization", "")
@@ -746,7 +742,7 @@ def _serve_http_connection(
             length = int(headers.get("content-length", "0"))
             if not (0 <= length <= daemon_files.MAX_REQUEST_BYTES):
                 return _fail("413 Payload Too Large", "request too large")
-            body = daemon_files.recv_exact(conn, length, initial=tail, deadline=deadline)
+            body = reader.exactly(length)
             request = daemon_files.json_object(json.loads(body.decode("utf-8")))
         else:
             return _fail("405 Method Not Allowed", f"unsupported {method}")
@@ -803,22 +799,15 @@ def _serve_connection(
 ) -> bool | str:
     active_provider = provider or _ProductionEmbeddingProvider()
     active_configuration = configuration or daemon_files.default_configuration()
-    deadline = time.monotonic() + SERVER_READ_TIMEOUT_SEC
     try:
         if tcp:
-            line, remainder = daemon_files.recv_until(
-                conn,
-                b"\n",
-                buf=bytearray(),
-                max_bytes=daemon_files.MAX_REQUEST_BYTES,
-                deadline=deadline,
-            )
+            reader = daemon_files.FrameReader(conn, time.monotonic() + SERVER_READ_TIMEOUT_SEC)
+            line = reader.until(b"\n", max_bytes=daemon_files.MAX_REQUEST_BYTES)
             if re.match(rb"^[A-Z]+ \S+ HTTP/\d", line):
                 return _serve_http_connection(
                     conn,
                     line,
-                    remainder,
-                    deadline=deadline,
+                    reader,
                     expected_nonce=expected_nonce,
                     provider=active_provider,
                     configuration=active_configuration,

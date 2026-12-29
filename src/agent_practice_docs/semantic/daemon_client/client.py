@@ -525,10 +525,8 @@ def request_once_remote(
         if endpoint.scheme == "http":
             raw = daemon_files.exchange_http_json(
                 conn,
-                host=endpoint.host,
-                port=endpoint.port,
-                path=endpoint.path,
-                body=outbound,
+                endpoint,
+                outbound,
                 token=token,
                 deadline=time.monotonic() + req_timeout,
             )
