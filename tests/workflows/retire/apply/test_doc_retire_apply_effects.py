@@ -9,9 +9,11 @@ import pytest
 
 from agent_practice_docs.workflows.maintenance import index_health
 from agent_practice_docs.workflows.retire import (
+    DocRetireError,
     RetentionAction,
     RetirementRequest,
     StrictCheckFailed,
+    transaction,
 )
 from agent_practice_docs.workflows.retire import service as retire_service
 from tests.workflows.retire.retire_support import db_with_paths as _db_with_paths
@@ -333,3 +335,19 @@ def test_strict_check_failure_after_reindex_rolls_back_db_to_file_state(
     status, body = _indexed_doc(repo, "docs/architecture/old.md")
     assert status == "superseded"
     assert "agent-practice-docs-retired" not in body
+
+
+def test_rollback_restores_the_other_files_when_one_restore_fails(tmp_path: Path) -> None:
+    (tmp_path / "a.md").write_text("a\n", encoding="utf-8")
+    (tmp_path / "b.md").write_text("b\n", encoding="utf-8")
+    tx = transaction.FileTransaction(tmp_path)
+    tx.write_text("a.md", "new a\n", action="rewrite_references")
+    tx.write_text("b.md", "new b\n", action="rewrite_references")
+    # A directory in the file's place makes that one restore fail.
+    (tmp_path / "b.md").unlink()
+    (tmp_path / "b.md").mkdir()
+
+    with pytest.raises(DocRetireError, match=r"b\.md: "):
+        tx.rollback()
+
+    assert (tmp_path / "a.md").read_text(encoding="utf-8") == "a\n"

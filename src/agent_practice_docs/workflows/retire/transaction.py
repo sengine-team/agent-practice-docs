@@ -56,8 +56,7 @@ class FileTransaction:
     def delete(self, rel_path: str) -> None:
         self._snapshot(rel_path, action="delete")
         destination = validate_destination_path(self._repo_root, rel_path)
-        if destination.exists():
-            destination.unlink()
+        destination.unlink(missing_ok=True)
 
     def move(self, source: str, destination: str) -> None:
         self._snapshot(source, action="move")
@@ -70,14 +69,24 @@ class FileTransaction:
         shutil.move(str(source_path), str(destination_path))
 
     def rollback(self) -> None:
+        """Restore every backup, reporting the failures only after trying them all."""
+        errors: list[str] = []
         for backup in reversed(tuple(self._backups.values())):
-            destination = validate_destination_path(self._repo_root, backup.rel_path)
-            if backup.existed:
-                if backup.data is None:
-                    raise DocRetireError(f"missing rollback data for {backup.rel_path}")
-                _atomic_write_bytes(self._repo_root, backup.rel_path, backup.data)
-            elif destination.exists():
-                destination.unlink()
+            try:
+                self._restore(backup)
+            except (DocRetireError, OSError, ValueError) as exc:
+                errors.append(f"{backup.rel_path}: {exc}")
+        if errors:
+            raise DocRetireError("; ".join(errors))
+
+    def _restore(self, backup: _FileBackup) -> None:
+        destination = validate_destination_path(self._repo_root, backup.rel_path)
+        if not backup.existed:
+            destination.unlink(missing_ok=True)
+            return
+        if backup.data is None:
+            raise DocRetireError(f"missing rollback data for {backup.rel_path}")
+        _atomic_write_bytes(self._repo_root, backup.rel_path, backup.data)
 
     def manifest(
         self, phase: str, *, rollback_result: str | None = None
