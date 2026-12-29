@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 import pytest
 from typer.testing import CliRunner
 
-import agent_practice_docs.writing.check.inbound as inbound_module
+import agent_practice_docs.writing.check.inbound_sources as inbound_module
 import agent_practice_docs.writing.check.payload as payload_module
 from agent_practice_docs.interfaces.cli import app
 from agent_practice_docs.interfaces.cli import writing_commands as cli_module
@@ -462,7 +462,7 @@ def test_frozen_regions_unlistable_repo_exits_2(
     repo = tmp_path / "repo"
     repo.mkdir()
     _linked_repo(repo, _LINKED_TARGET, "See [steps](target.md#steps).\n")
-    monkeypatch.setattr(payload_module, "linked_headings", _unlistable)
+    monkeypatch.setattr(payload_module, "lenient_linked_headings", _unlistable)
     result = runner.invoke(
         app, ["writing", "frozen-regions", "docs/target.md", "--repo", str(repo)]
     )

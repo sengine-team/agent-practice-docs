@@ -4,13 +4,12 @@
 
 from __future__ import annotations
 
-import json
 from hashlib import sha256
 from typing import TYPE_CHECKING
 
 from prose_rules import RuleProfile
 from prose_scope import Region, ScopeContract
-from prose_types import is_integer, is_list, is_object
+from prose_types import is_integer, is_list, is_object, parse_json_object
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -19,10 +18,11 @@ if TYPE_CHECKING:
 
 
 def read_json(path: Path) -> dict[str, object]:
-    value: object = json.loads(path.read_text(encoding="utf-8"))
-    if not is_object(value):
-        raise ValueError(f"Expected a JSON object in {path}.")
-    return value
+    text = path.read_text(encoding="utf-8")
+    try:
+        return parse_json_object(text, context=str(path))
+    except TypeError as exc:
+        raise ValueError(f"Expected a JSON object in {path}.") from exc
 
 
 def _interval(value: object) -> Span:

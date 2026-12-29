@@ -2,19 +2,20 @@
 
 from __future__ import annotations
 
-import os
 import posixpath
 import re
 import subprocess
 from dataclasses import asdict, dataclass
-from pathlib import Path
 from typing import TYPE_CHECKING, Final
 from urllib.parse import quote, unquote
 
 from agent_practice_docs.writing.check.inbound import heading_slugs
+from agent_practice_docs.writing.check.repo_files import git_files, walk_files, with_folders
 from agent_practice_docs.writing.scan.rules import location
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from agent_practice_docs.writing.scan.scope import Block, ProseScope
 
 # The one place the untracked-file policy lives. An untracked file may never be
@@ -44,11 +45,7 @@ class Target:
 
 def _listed(root: Path, *args: str) -> set[str]:
     try:
-        result = subprocess.run(
-            ["git", "-C", str(root), "ls-files", "-z", *args],
-            check=True,
-            capture_output=True,
-        )
+        items = git_files(root, *args)
     except subprocess.CalledProcessError as exc:
         stderr: object = exc.stderr
         detail = stderr.decode("utf-8", "replace").strip() if isinstance(stderr, bytes) else ""
@@ -56,33 +53,15 @@ def _listed(root: Path, *args: str) -> set[str]:
     except OSError as exc:
         raise RepoUnavailableError(f"Could not list the repo's files: {exc}") from exc
     # Keep undecodable bytes; such a name simply never matches written text.
-    return {
-        item.decode("utf-8", errors="surrogateescape")
-        for item in result.stdout.split(b"\0")
-        if item
-    }
+    return {item.decode("utf-8", errors="surrogateescape") for item in items}
 
 
 def _walked(root: Path) -> set[str]:
     """List every file under ``root`` without Git, for a repo in filesystem mode."""
-    errors: list[OSError] = []
-    found: set[str] = set()
-    for directory, subdirectories, names in os.walk(root, onerror=errors.append):
-        subdirectories[:] = [name for name in subdirectories if name != ".git"]
-        base = Path(directory).relative_to(root)
-        found.update((base / name).as_posix() for name in names)
-    if errors:
-        raise RepoUnavailableError(f"Could not list the repo's files: {errors[0]}")
-    return found
-
-
-def _with_folders(names: set[str]) -> set[str]:
-    entries: set[str] = set()
-    for name in names:
-        while name and name not in entries:
-            entries.add(name)
-            name = posixpath.dirname(name)
-    return entries
+    try:
+        return {path.relative_to(root).as_posix() for path in walk_files(root)}
+    except OSError as exc:
+        raise RepoUnavailableError(f"Could not list the repo's files: {exc}") from exc
 
 
 class RepoPaths:
@@ -91,9 +70,9 @@ class RepoPaths:
     def __init__(self, root: Path, folder: str, tracked: set[str], untracked: set[str]) -> None:
         self._root = root
         self._folder = folder
-        self._tracked = _with_folders(tracked)
+        self._tracked = with_folders(tracked)
         # A folder that holds any tracked file counts as tracked.
-        self._untracked = _with_folders(untracked) - self._tracked
+        self._untracked = with_folders(untracked) - self._tracked
 
     def _lookup(self, written: str) -> tuple[str, bool] | None:
         written = written.rstrip("/")
@@ -110,34 +89,35 @@ class RepoPaths:
                 return candidate, False
         return None
 
+    def _headings(self, written: str, fragment: str) -> tuple[str, bool, str, set[str]] | None:
+        """Read the slugs of the Markdown file ``written`` names, when a heading was written."""
+        found = self._lookup(written)
+        slug = unquote(fragment)
+        if found is None or not slug or not found[0].endswith(_MARKDOWN_SUFFIXES):
+            return None
+        try:
+            slugs = set(heading_slugs((self._root / found[0]).read_bytes()))
+        except (OSError, ValueError):
+            return None
+        return found[0], found[1], slug, slugs
+
     def target(self, value: str) -> Target | None:
         """Name the file, folder or heading that ``value`` points at, or ``None``."""
         written, hash_mark, fragment = value.partition("#")
         if not hash_mark:
             found = self._lookup(_LINE_SUFFIX.sub("", written))
             return None if found is None else Target(found[0], None, found[1])
-        found = self._lookup(written)
-        slug = unquote(fragment)
-        if found is None or not slug or not found[0].endswith(_MARKDOWN_SUFFIXES):
+        read = self._headings(written, fragment)
+        if read is None:
             return None
-        try:
-            slugs = heading_slugs((self._root / found[0]).read_bytes())
-        except (OSError, ValueError):
-            return None
-        return Target(found[0], slug, found[1]) if slug in slugs else None
+        path, tracked, slug, slugs = read
+        return Target(path, slug, tracked) if slug in slugs else None
 
     def missing_heading(self, value: str) -> bool:
         """Say whether ``value`` is ``path#slug`` for a repo Markdown file lacking that heading."""
         written, hash_mark, fragment = value.partition("#")
-        found = self._lookup(written) if hash_mark else None
-        slug = unquote(fragment)
-        if found is None or not slug or not found[0].endswith(_MARKDOWN_SUFFIXES):
-            return False
-        try:
-            slugs = heading_slugs((self._root / found[0]).read_bytes())
-        except (OSError, ValueError):
-            return False
-        return slug not in slugs
+        read = self._headings(written, fragment) if hash_mark else None
+        return read is not None and read[2] not in read[3]
 
     def resolves(self, value: str) -> bool:
         """Say whether ``value`` names a file, folder or heading in the repo."""

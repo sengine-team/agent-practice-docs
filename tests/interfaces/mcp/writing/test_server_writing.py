@@ -381,7 +381,7 @@ def test_frozen_regions_tool_unlistable_repo_error_is_path_free(
     def unlistable(*_args: object, **_kwargs: object) -> object:
         raise InboundUnavailableError(f"git failed in {repo}")
 
-    monkeypatch.setattr(payload_module, "linked_headings", unlistable)
+    monkeypatch.setattr(payload_module, "lenient_linked_headings", unlistable)
     with pytest.raises(ToolError) as caught:
         asyncio.run(
             build_server(repo).call_tool(

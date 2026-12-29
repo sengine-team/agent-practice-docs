@@ -10,7 +10,10 @@ from typing import TYPE_CHECKING, TypedDict
 
 from agent_practice_docs.core.repo import RepoResolutionError, resolve_repo
 from agent_practice_docs.core.type_defs import JsonObject, is_json_object, is_object, records
-from agent_practice_docs.writing.check.inbound import InboundUnavailableError, linked_headings
+from agent_practice_docs.writing.check.inbound import (
+    InboundUnavailableError,
+    lenient_linked_headings,
+)
 from agent_practice_docs.writing.check.render import RULE_NAMES
 from agent_practice_docs.writing.check.report import (
     CheckOptions,
@@ -167,7 +170,7 @@ def file_frozen_regions(
     root = repo.resolve()
     scope = root if path.resolve().is_relative_to(root) else None
     try:
-        inbound = linked_headings(path, source, scope, cfg, lenient=True, link_sources=link_sources)
+        inbound = lenient_linked_headings(path, source, scope, cfg, link_sources=link_sources)
     except InboundUnavailableError as exc:
         raise ValueError("could not list the repository's documents for linked headings") from exc
     return compute_frozen_regions(
