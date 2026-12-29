@@ -10,8 +10,8 @@ from typing import TYPE_CHECKING
 import yaml
 from yaml.tokens import AliasToken
 
-from agent_practice_docs.memory.config_values import is_object_list, is_object_mapping
-from agent_practice_docs.memory.source_model import MemorySourceDiagnostic, diagnostic
+from agent_practice_docs.memory.configuration.values import is_object_list, is_object_mapping
+from agent_practice_docs.memory.reading.model import MemorySourceDiagnostic, diagnostic
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

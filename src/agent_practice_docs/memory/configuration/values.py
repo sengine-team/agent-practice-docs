@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping as MappingABC
 from typing import TYPE_CHECKING, TypeGuard
 
-from agent_practice_docs.memory.config_model import (
+from agent_practice_docs.memory.configuration.model import (
     MAX_IDENTIFIER_LENGTH,
     MAX_REPO_CONFIG_VALUE_LENGTH,
     MemoryConfigError,

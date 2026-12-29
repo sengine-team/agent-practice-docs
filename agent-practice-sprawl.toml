@@ -1270,15 +1270,17 @@ tests = [
 # search/ subpackage, as for semantic/. The base never imports memory-search.
 paths = [
   "src/agent_practice_docs/memory/config.py",
-  "src/agent_practice_docs/memory/config_files.py",
-  "src/agent_practice_docs/memory/config_model.py",
-  "src/agent_practice_docs/memory/config_schema.py",
-  "src/agent_practice_docs/memory/config_values.py",
+  "src/agent_practice_docs/memory/configuration/__init__.py",
+  "src/agent_practice_docs/memory/configuration/files.py",
+  "src/agent_practice_docs/memory/configuration/model.py",
+  "src/agent_practice_docs/memory/configuration/schema.py",
+  "src/agent_practice_docs/memory/configuration/values.py",
   "src/agent_practice_docs/memory/frontmatter.py",
   "src/agent_practice_docs/memory/identity.py",
-  "src/agent_practice_docs/memory/source_guard.py",
-  "src/agent_practice_docs/memory/source_model.py",
-  "src/agent_practice_docs/memory/source_reading.py",
+  "src/agent_practice_docs/memory/reading/__init__.py",
+  "src/agent_practice_docs/memory/reading/files.py",
+  "src/agent_practice_docs/memory/reading/guard.py",
+  "src/agent_practice_docs/memory/reading/model.py",
   "src/agent_practice_docs/memory/sources.py",
   "src/agent_practice_docs/memory/state.py",
   "src/agent_practice_docs/memory/state_files.py",
@@ -1399,6 +1401,7 @@ tests = [
 # charters that already import it keep their rules; workflows-maintenance builds on it.
 paths = [
   "src/agent_practice_docs/workflows/documents/agent_structure.py",
+  "src/agent_practice_docs/workflows/documents/bootstrap_report.py",
   "src/agent_practice_docs/workflows/documents/checks.py",
   "src/agent_practice_docs/workflows/documents/code_spans.py",
   "src/agent_practice_docs/workflows/documents/feature_checks.py",
@@ -1425,6 +1428,7 @@ consumers = [
 ]
 may_import = ["core", "index", "index-git-comparison", "workflows-scaffold"]
 public = [
+  "src/agent_practice_docs/workflows/documents/bootstrap_report.py",
   "src/agent_practice_docs/workflows/documents/checks.py",
   "src/agent_practice_docs/workflows/documents/handoff.py",
   "src/agent_practice_docs/workflows/documents/handoff_retire.py",

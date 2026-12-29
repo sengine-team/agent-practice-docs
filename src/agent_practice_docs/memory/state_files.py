@@ -6,7 +6,7 @@ import os
 import stat
 from typing import TYPE_CHECKING
 
-from agent_practice_docs.memory.config_model import MemoryConfigError
+from agent_practice_docs.memory.configuration.model import MemoryConfigError
 
 if TYPE_CHECKING:
     from pathlib import Path

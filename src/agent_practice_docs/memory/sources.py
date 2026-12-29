@@ -8,15 +8,15 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from agent_practice_docs.memory.frontmatter import split_frontmatter
-from agent_practice_docs.memory.source_model import (
-    MAX_MEMORY_SOURCE_FILE_BYTES,
-    MemorySourceDiagnostic,
-    diagnostic,
-)
-from agent_practice_docs.memory.source_reading import (
+from agent_practice_docs.memory.reading.files import (
     iter_markdown_paths,
     read_stable_markdown,
     source_root_stat,
+)
+from agent_practice_docs.memory.reading.model import (
+    MAX_MEMORY_SOURCE_FILE_BYTES,
+    MemorySourceDiagnostic,
+    diagnostic,
 )
 
 if TYPE_CHECKING:

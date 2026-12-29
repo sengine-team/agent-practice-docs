@@ -18,6 +18,7 @@ from agent_practice_docs.workflows.documents.checks import (
 from tests.conftest import json_object, make_git_repo
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
     from pathlib import Path
 
 # Positional index of the severity argument in Issue() call sites — used by the
@@ -515,6 +516,31 @@ def test_blocking_capable_types_excludes_advisory_types() -> None:
     )
 
 
+def _error_severity_types(trees: Sequence[ast.Module]) -> tuple[set[str], set[str]]:
+    """Types whose ``Issue()`` severity is literally "error", and those where it varies."""
+    definite_error: set[str] = set()
+    maybe_error: set[str] = set()
+    calls = (node for tree in trees for node in ast.walk(tree))
+    for issue_type, severity in filter(None, map(_issue_call, calls)):
+        if isinstance(severity, ast.Name):
+            maybe_error.add(issue_type)
+        elif isinstance(severity, ast.Constant) and severity.value == "error":
+            definite_error.add(issue_type)
+    return definite_error, maybe_error
+
+
+def _issue_call(node: ast.AST) -> tuple[str, ast.expr] | None:
+    """Return (type, severity) for an ``Issue(type, path, detail, line, severity)`` call."""
+    if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)):
+        return None
+    if node.func.id != "Issue" or len(node.args) < _SEVERITY_ARG_POS:
+        return None
+    type_arg = node.args[0]
+    if not (isinstance(type_arg, ast.Constant) and isinstance(type_arg.value, str)):
+        return None
+    return type_arg.value, node.args[4]
+
+
 def test_blocking_capable_types_drift_guard() -> None:
     """Drift guard: blocking_capable_types() must equal the types that checks.py can emit as 'error'.
 
@@ -546,31 +572,7 @@ def test_blocking_capable_types_drift_guard() -> None:
         for module in (checks_mod, agent_structure, feature_checks, level_checks, workflow_checks)
     ]
 
-    # Types with a guaranteed-literal "error" severity.
-    definite_error: set[str] = set()
-    # Types with a variable severity (the variable CAN be "error").
-    maybe_error: set[str] = set()
-
-    for node in (node for tree in trees for node in ast.walk(tree)):
-        if not isinstance(node, ast.Call):
-            continue
-        func = node.func
-        if not (isinstance(func, ast.Name) and func.id == "Issue"):
-            continue
-        # Issue(type, path, detail, line, severity, ...)
-        if len(node.args) < _SEVERITY_ARG_POS:
-            continue
-        type_arg = node.args[0]
-        sev_arg = node.args[4]
-        if not isinstance(type_arg, ast.Constant) or not isinstance(type_arg.value, str):
-            continue
-        issue_type = type_arg.value
-        if isinstance(sev_arg, ast.Constant):
-            if sev_arg.value == "error":
-                definite_error.add(issue_type)
-        elif isinstance(sev_arg, ast.Name):
-            # Variable severity — this call site can emit "error".
-            maybe_error.add(issue_type)
+    definite_error, maybe_error = _error_severity_types(trees)
 
     error_capable = definite_error | maybe_error
     assert error_capable == set(blocking_capable_types()), (

@@ -8,8 +8,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from agent_practice_docs.memory.source_guard import check_source_path
-from agent_practice_docs.memory.source_model import (
+from agent_practice_docs.memory.reading.guard import check_source_path
+from agent_practice_docs.memory.reading.model import (
     MAX_MEMORY_SOURCE_FILE_BYTES,
     MemorySourceDiagnostic,
     diagnostic,

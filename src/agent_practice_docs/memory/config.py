@@ -13,24 +13,24 @@ import tomllib
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from agent_practice_docs.memory.config_files import (
+from agent_practice_docs.memory.configuration.files import (
     read_private_config_text,
     read_regular_text,
     validate_existing_state_ancestors,
     validate_private_regular_file,
 )
-from agent_practice_docs.memory.config_model import (
+from agent_practice_docs.memory.configuration.model import (
     MemoryConfig,
     MemoryConfigError,
     MemoryProfileConfig,
     MemoryProfileRequiredError,
     MemoryRepoConfig,
 )
-from agent_practice_docs.memory.config_model import MemoryScope as MemoryScope
-from agent_practice_docs.memory.config_model import MemorySourceConfig as MemorySourceConfig
-from agent_practice_docs.memory.config_model import MemorySourceKind as MemorySourceKind
-from agent_practice_docs.memory.config_schema import parse_memory_config
-from agent_practice_docs.memory.config_values import (
+from agent_practice_docs.memory.configuration.model import MemoryScope as MemoryScope
+from agent_practice_docs.memory.configuration.model import MemorySourceConfig as MemorySourceConfig
+from agent_practice_docs.memory.configuration.model import MemorySourceKind as MemorySourceKind
+from agent_practice_docs.memory.configuration.schema import parse_memory_config
+from agent_practice_docs.memory.configuration.values import (
     parse_optional_repo_value,
     require_exact_keys,
     require_table,

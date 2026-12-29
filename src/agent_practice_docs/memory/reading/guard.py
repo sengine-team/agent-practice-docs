@@ -5,7 +5,7 @@ from __future__ import annotations
 import stat
 from typing import TYPE_CHECKING
 
-from agent_practice_docs.memory.source_model import MemorySourceDiagnostic, diagnostic
+from agent_practice_docs.memory.reading.model import MemorySourceDiagnostic, diagnostic
 
 if TYPE_CHECKING:
     import os

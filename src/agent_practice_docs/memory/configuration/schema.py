@@ -5,14 +5,14 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from agent_practice_docs.memory.config_model import (
+from agent_practice_docs.memory.configuration.model import (
     MEMORY_CONFIG_SCHEMA_VERSION,
     MemoryConfig,
     MemoryConfigError,
     MemoryProfileConfig,
     MemorySourceConfig,
 )
-from agent_practice_docs.memory.config_values import (
+from agent_practice_docs.memory.configuration.values import (
     contains_control_character,
     is_object_list,
     require_exact_keys,
@@ -22,7 +22,7 @@ from agent_practice_docs.memory.config_values import (
 )
 
 if TYPE_CHECKING:
-    from agent_practice_docs.memory.config_model import MemoryScope, MemorySourceKind
+    from agent_practice_docs.memory.configuration.model import MemoryScope, MemorySourceKind
 
 
 def parse_memory_config(raw: object, *, path: Path) -> MemoryConfig:
