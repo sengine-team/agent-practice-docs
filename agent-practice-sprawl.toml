@@ -1571,7 +1571,7 @@ tests = [
   "tests/writing/*.py",
   "tests/writing/edit/test_writing_engine_session_prepare.py",
 ]
-paths = ["src/agent_practice_docs/writing/__init__.py", "src/agent_practice_docs/writing/standard.py"]
+paths = ["src/agent_practice_docs/writing/standard.py"]
 budget_lines = 227
 reason = "Measured 197 nonblank lines plus 15 percent."
 owns = "Ship the writing standard as package data, load it, and derive a document's frozen regions."
@@ -1764,6 +1764,7 @@ paths = [
   "src/agent_practice_docs/workflows/__init__.py",
   "src/agent_practice_docs/workflows/documents/__init__.py",
   "src/agent_practice_docs/workflows/maintenance/__init__.py",
+  "src/agent_practice_docs/writing/__init__.py",
   "src/agent_practice_docs/writing/scan/__init__.py",
 ]
 budget_lines = 23
